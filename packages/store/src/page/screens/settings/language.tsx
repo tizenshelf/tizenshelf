@@ -1,0 +1,59 @@
+// Settings: language. Automatic first, then every shipped language by its own name.
+// Written for TizenShelf (GPL-3.0).
+
+import { h, type VNode } from "preact";
+import type { Api, StoreState } from "../../api";
+import { Focusable } from "../../focusable";
+import { PaneHead } from "../../components/settings-parts";
+import { addStrings, applyLanguage, pickLanguage, t } from "../../i18n";
+import { LANGUAGES } from "../../lang";
+import { Icon } from "../../icons";
+import { Label } from "../../kit";
+
+addStrings({
+  "settings.language": "Language",
+  "settings.language.auto": "Automatic (TV language)",
+  "settings.language.lead": "The store changes at once. Apps keep their own language."
+});
+
+/** The language's own name for the list row's value; "auto" is the TV's language. */
+export function languageName(code: string): string {
+  if (!code || code === "auto") return t("settings.language.auto");
+  // pickLanguage only gives codes of LANGUAGES
+  const picked = pickLanguage(code);
+  let name = picked;
+  for (const l of LANGUAGES) if (l.code === picked) name = l.name;
+  return name;
+}
+
+export function LanguagePane(props: { state: StoreState; api: Api | null }): VNode {
+  const saved = props.state.settings.language;
+  const current = !saved || saved === "auto" ? "auto" : pickLanguage(saved);
+  const rows = [{ code: "auto", name: t("settings.language.auto") }].concat(LANGUAGES);
+  return (
+    <div>
+      <PaneHead title={t("settings.language")} lead={t("settings.language.lead")} />
+      <div class="os-langs">
+        {rows.map((l) => (
+          <Focusable
+            key={l.code}
+            id={"set-lang-" + l.code}
+            group="set-pane"
+            class={
+              "os-btn os-lang" +
+              (l.code === "auto" ? " auto" : "") +
+              (l.code === current ? " pri" : "")
+            }
+            onSelect={() => {
+              applyLanguage(l.code);
+              if (props.api) void props.api.setSettings({ language: l.code });
+            }}
+          >
+            <Label text={l.name} />
+            {l.code === current ? <Icon name="check" size={26} /> : null}
+          </Focusable>
+        ))}
+      </div>
+    </div>
+  );
+}

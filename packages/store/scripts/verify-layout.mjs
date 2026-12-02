@@ -1,0 +1,288 @@
+// The in-page layout checks of verify-screens.mjs. `measure` and `scrollRegions` run inside the page
+// (passed as source text), so they use nothing from outside their own body. All boxes are converted
+// to frame pixels (the 1920x1080 design frame), whatever the window size.
+//
+//   text     text outside its box or spilling out of the box it sits in, or cut off by a box that
+//            hides overflow, unless it is a deliberate truncation: an ellipsis on a marquee label
+//            (.os-mq, read in full when focused) or a box marked data-trunc (a summary whose full
+//            text is on another screen)
+//   overlap  sibling boxes that both carry text overlapping each other
+//   panel    text or a surface (a box with a fill or a shadow) reaching past the surface it sits on
+//            (a box marked data-layer, like a count badge or a notice, may hang over it)
+//   safe     text and icons outside the safe area, the frame outside the window
+//   grid     [data-grid] boxes whose start edge is not on a grid line
+// Panel and safe-area checks look at the part of a box that shows (boxes that hide overflow cut the
+// rest). Content hidden inside a scroll region ([data-scroll]) is not "cut off": verify-screens.mjs
+// scrolls each region with the D-pad (scrollRegions lists them) and fails when the end cannot be
+// reached or no hint (.os-more next to the region, or the box its data-hint selector names) shows
+// while content is below.
+// Written for TizenShelf (GPL-3.0).
+
+export function measure(cfg) {
+  var out = { text: [], overlap: [], panel: [], safe: [], grid: [] };
+  var frame = document.querySelector(".os-frame");
+  if (!frame) return out;
+  var fr = frame.getBoundingClientRect();
+  var k = fr.width / 1920;
+  if (
+    fr.left < -1 ||
+    fr.top < -1 ||
+    fr.right > window.innerWidth + 1 ||
+    fr.bottom > window.innerHeight + 1
+  )
+    out.safe.push(
+      "frame does not fit the " + window.innerWidth + "x" + window.innerHeight + " window"
+    );
+  function box(r) {
+    return {
+      l: (r.left - fr.left) / k,
+      t: (r.top - fr.top) / k,
+      r: (r.right - fr.left) / k,
+      b: (r.bottom - fr.top) / k
+    };
+  }
+  function label(el) {
+    var cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).join(".") : "";
+    return (
+      el.tagName.toLowerCase() +
+      (cls ? "." + cls : "") +
+      ' "' +
+      (el.textContent || "").trim().slice(0, 32) +
+      '"'
+    );
+  }
+  function where(b) {
+    return "[" + [b.l, b.t, b.r, b.b].map(Math.round).join(",") + "]";
+  }
+  function shown(el) {
+    var s = getComputedStyle(el);
+    var r = el.getBoundingClientRect();
+    return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0;
+  }
+  function inside(a, b, slack) {
+    return a.l >= b.l - slack && a.r <= b.r + slack && a.t >= b.t - slack && a.b <= b.b + slack;
+  }
+  function ownText(el) {
+    return Array.prototype.filter.call(el.childNodes, function (n) {
+      return n.nodeType === 3 && n.textContent.trim();
+    });
+  }
+  function textBox(nodes) {
+    var range = document.createRange();
+    var u = null;
+    nodes.forEach(function (n) {
+      range.selectNodeContents(n);
+      Array.prototype.forEach.call(range.getClientRects(), function (r) {
+        if (r.width === 0) return;
+        var b = box(r);
+        u = u
+          ? {
+              l: Math.min(u.l, b.l),
+              t: Math.min(u.t, b.t),
+              r: Math.max(u.r, b.r),
+              b: Math.max(u.b, b.b)
+            }
+          : b;
+      });
+    });
+    return u;
+  }
+  function clips(el) {
+    var s = getComputedStyle(el);
+    return s.overflowX !== "visible" || s.overflowY !== "visible";
+  }
+  function surface(el) {
+    if (el === frame) return false;
+    var s = getComputedStyle(el);
+    var fill = s.backgroundColor !== "rgba(0, 0, 0, 0)" && s.backgroundColor !== "transparent";
+    return (
+      fill ||
+      (s.backgroundImage !== "none" && !el.classList.contains("os-amb")) ||
+      s.boxShadow !== "none"
+    );
+  }
+  // A deliberate truncation: ellipsis (or a line clamp) on a marquee label or a data-trunc box.
+  function truncationOk(el) {
+    var s = getComputedStyle(el);
+    var marked = el.classList.contains("os-mq") || el.closest("[data-trunc]") !== null;
+    var dots = s.textOverflow === "ellipsis" || (s.webkitLineClamp && s.webkitLineClamp !== "none");
+    return marked && dots;
+  }
+
+  // ---- grid ----
+  // The direction the page rendered in, not the one asked for: "ar-sa" renders Arabic (code "ar").
+  var rtl = document.documentElement.dir === "rtl";
+  var lines = [];
+  for (var n = 0; n <= 12; n += 1) {
+    var x = cfg.grid.left + n * (cfg.grid.col + cfg.grid.gutter);
+    lines.push(rtl ? 1920 - x : x);
+    lines.push(rtl ? 1920 - x - cfg.grid.col : x + cfg.grid.col);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-grid]"), function (el) {
+    if (!shown(el)) return;
+    var b = box(el.getBoundingClientRect());
+    var edge = rtl ? b.r : b.l;
+    var near = lines.some(function (l) {
+      return Math.abs(l - edge) <= 1;
+    });
+    if (!near) out.grid.push(label(el) + " edge " + edge.toFixed(1));
+  });
+
+  var all = Array.prototype.filter.call(frame.querySelectorAll("*"), shown);
+  var hasText = function (el) {
+    return (el.textContent || "").trim() !== "";
+  };
+  all.forEach(function (el) {
+    var b = box(el.getBoundingClientRect());
+    var own = ownText(el);
+    var media =
+      el.tagName === "IMG" ||
+      el.tagName.toLowerCase() === "svg" ||
+      el.classList.contains("os-appicon");
+    // What of the box shows through the boxes above it that hide overflow (null: none of it).
+    // (`own`: the box's own text, which its own overflow cuts too)
+    var seen = function (r, own) {
+      for (var c = own ? el : el.parentElement; r && c && c !== frame; c = c.parentElement) {
+        if (!clips(c)) continue;
+        var cb = box(c.getBoundingClientRect());
+        r = {
+          l: Math.max(r.l, cb.l),
+          t: Math.max(r.t, cb.t),
+          r: Math.min(r.r, cb.r),
+          b: Math.min(r.b, cb.b)
+        };
+        if (r.r - r.l < 1 || r.b - r.t < 1) r = null;
+      }
+      return r;
+    };
+
+    // ---- text ----
+    if (own.length) {
+      var t = textBox(own);
+      var truncated = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1;
+      if (truncated && clips(el) && !truncationOk(el))
+        out.text.push(label(el) + " cut off " + where(b));
+      else if (t && !(truncated && truncationOk(el))) {
+        var fs = parseFloat(getComputedStyle(el).fontSize) || 16;
+        var sideways = t.l < b.l - 1 || t.r > b.r + 1;
+        var down = t.t < b.t - fs * 0.3 || t.b > b.b + fs * 0.3;
+        if (sideways || down)
+          out.text.push(label(el) + " text outside its box " + where(t) + " in " + where(b));
+        // spilling out of the box it sits in (into the next cell of a row, say); a box that hides
+        // its overflow is the clip check's, one with no size of its own (absolute children) has no
+        // edge to spill past
+        var host = el.parentElement;
+        var hb = host && host !== frame ? box(host.getBoundingClientRect()) : null;
+        if (
+          !sideways &&
+          !down &&
+          hb &&
+          hb.r - hb.l > 0 &&
+          hb.b - hb.t > 0 &&
+          !clips(host) &&
+          !el.closest("[data-layer]") &&
+          getComputedStyle(host).display !== "inline" &&
+          (t.l < hb.l - 1 || t.r > hb.r + 1 || t.t < hb.t - fs * 0.3 || t.b > hb.b + fs * 0.3)
+        )
+          out.text.push(label(el) + " text spills out of " + label(host) + " " + where(t));
+        // cut off by a box above it that hides overflow (scroll regions excepted)
+        for (var p = el.parentElement; p && p !== frame; p = p.parentElement) {
+          if (p.hasAttribute("data-scroll")) break;
+          if (clips(p) && !truncationOk(p) && !inside(t, box(p.getBoundingClientRect()), 1)) {
+            out.text.push(label(el) + " cut off by " + label(p));
+            break;
+          }
+          if (truncationOk(p)) break;
+        }
+      }
+    }
+
+    // ---- panel: text and surfaces stay on the surface they sit on ----
+    var vb = seen(b);
+    if ((own.length || surface(el) || media) && vb && !el.closest("[data-layer]")) {
+      for (var a = el.parentElement; a && a !== frame; a = a.parentElement) {
+        if (a.hasAttribute("data-scroll")) break;
+        if (surface(a)) {
+          if (!inside(vb, box(a.getBoundingClientRect()), 1.5))
+            out.panel.push(
+              label(el) +
+                " " +
+                where(vb) +
+                " past " +
+                label(a) +
+                " " +
+                where(box(a.getBoundingClientRect()))
+            );
+          break;
+        }
+      }
+    }
+
+    // ---- safe area ----
+    var tb = own.length ? seen(textBox(own) || b, true) : seen(b);
+    if ((own.length || media) && tb) {
+      var inRail = el.closest(".os-rail") !== null;
+      var left = inRail ? 0 : cfg.safe.left;
+      var right = inRail ? 1920 : cfg.safe.right;
+      if (
+        tb.t < cfg.safe.top - 1 ||
+        tb.b > cfg.safe.bottom + 1 ||
+        tb.l < left - 1 ||
+        tb.r > right + 1
+      )
+        out.safe.push(label(el) + " " + where(tb));
+    }
+  });
+
+  // ---- overlap: children that carry text must not cover each other (any parent, even one with no
+  // size of its own, like a screen whose boxes are all placed absolutely) ----
+  Array.prototype.forEach.call(frame.querySelectorAll("*"), function (el) {
+    var kids = Array.prototype.filter.call(el.children, function (c) {
+      return shown(c) && hasText(c) && !c.hasAttribute("data-layer");
+    });
+    for (var i = 0; i < kids.length; i += 1) {
+      var bi = box(kids[i].getBoundingClientRect());
+      for (var j = i + 1; j < kids.length; j += 1) {
+        var bj = box(kids[j].getBoundingClientRect());
+        var w = Math.min(bi.r, bj.r) - Math.max(bi.l, bj.l);
+        var h = Math.min(bi.b, bj.b) - Math.max(bi.t, bj.t);
+        if (w > 2 && h > 2) out.overlap.push(label(kids[i]) + " covers " + label(kids[j]));
+      }
+    }
+  });
+  return out;
+}
+
+/**
+ * The scroll regions whose content is longer than their viewport: index, the focus id to start
+ * from, whether the end is in view and whether the "more" hint shows. Run again after each key.
+ */
+export function scrollRegions() {
+  var out = [];
+  Array.prototype.forEach.call(document.querySelectorAll("[data-scroll]"), function (el, index) {
+    var v = el.getBoundingClientRect();
+    var bottom = -Infinity;
+    Array.prototype.forEach.call(el.querySelectorAll("*"), function (d) {
+      var r = d.getBoundingClientRect();
+      if (r.height > 0 && (d.textContent || "").trim()) bottom = Math.max(bottom, r.bottom);
+    });
+    var first = el.closest('[id^="f-"]') || el.querySelector('[id^="f-"]');
+    var hint =
+      el.parentElement.querySelector(".os-more") ||
+      document.querySelector(el.getAttribute("data-hint") || ".os-none");
+    var shownHint =
+      hint !== null &&
+      getComputedStyle(hint).visibility !== "hidden" &&
+      getComputedStyle(hint).display !== "none";
+    var cur = document.querySelector(".f");
+    out.push({
+      index: index,
+      long: bottom > v.bottom + 1,
+      atEnd: bottom <= v.bottom + 1,
+      hint: shownHint,
+      start: first ? first.id.slice(2) : null,
+      focusInside: cur !== null && (el.contains(cur) || cur.contains(el))
+    });
+  });
+  return out;
+}

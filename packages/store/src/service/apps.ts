@@ -1,0 +1,76 @@
+// apps.json: what the store has installed, kept in the private data folder.
+// Written for TizenShelf (GPL-3.0).
+
+import type { Policy } from "./api";
+import { readJson, writeJsonAtomic } from "./state";
+
+/** The signed package of the version before the last update, kept so the update can be undone. */
+export interface PreviousVersion {
+  version: string;
+  counter: number;
+  /** The package's sha256 when it was installed; checked again before an undo. */
+  sha256: string;
+  /** ISO time after which the kept package is deleted. */
+  expires: string;
+}
+
+export interface AppRecord {
+  entryId: string;
+  packageId: string;
+  /** The module's version as the catalog names it ("" while a first install runs). */
+  version: string;
+  /** The install counter of the widget on the TV (0 while a first install runs). */
+  counter: number;
+  status: "installed" | "installing";
+  policy: Policy;
+  installedAt: string;
+  /** The widget version the store last saw in its own config.xml (the store's own record only). */
+  widget?: string;
+  /** sha256 of current/<packageId>.wgt, the signed package that is installed. */
+  sha256?: string;
+  /** Set while an install runs: the version and counter being installed. */
+  next?: { version: string; counter: number };
+  previous?: PreviousVersion;
+  /** The version the person undid: not offered again until the catalog offers another. */
+  skip?: string;
+  /** A development app installed from a PC: marked DEV, never updated by the store. */
+  dev?: boolean;
+  /** The tile name, kept for development apps (the catalog has no entry for them). */
+  name?: string;
+}
+
+export interface AppsStore {
+  list(): AppRecord[];
+  get(entryId: string): AppRecord | null;
+  put(record: AppRecord): void;
+  remove(entryId: string): void;
+}
+
+export function createAppsStore(file: string): AppsStore {
+  let apps = readJson<{ apps: Record<string, AppRecord> }>(file, { apps: {} }).apps;
+  const save = function (): void {
+    writeJsonAtomic(file, { apps: apps });
+  };
+  return {
+    list: function () {
+      return Object.keys(apps).map(function (id) {
+        return apps[id];
+      });
+    },
+    get: function (entryId) {
+      return Object.prototype.hasOwnProperty.call(apps, entryId) ? apps[entryId] : null;
+    },
+    put: function (record) {
+      apps[record.entryId] = record;
+      save();
+    },
+    remove: function (entryId) {
+      const rest: Record<string, AppRecord> = {};
+      Object.keys(apps).forEach(function (id) {
+        if (id !== entryId) rest[id] = apps[id];
+      });
+      apps = rest;
+      save();
+    }
+  };
+}

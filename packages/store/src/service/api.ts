@@ -1,0 +1,448 @@
+// The store's local API: loopback only, one token, JSON in and out, Server-Sent Events for progress.
+// Written for TizenShelf (GPL-3.0).
+
+import * as crypto from "crypto";
+import * as http from "http";
+import * as urlModule from "url";
+import { codedError, type CodedError } from "@tizenshelf/core/dist/errors";
+import { contains } from "./util";
+
+export const API_PORT = 2790;
+export type Policy = "auto" | "ask" | "manual";
+
+export interface StoreEvent {
+  type: "queue" | "catalog" | "notice";
+  data: unknown;
+}
+
+/** What the routes do; the controller implements it. A rejection carries a `code`. */
+export interface StoreActions {
+  install(entryId: string): Promise<void>;
+  update(entryId: string): Promise<void>;
+  updateAll(): Promise<void>;
+  undo(entryId: string): Promise<void>;
+  remove(entryId: string): Promise<void>;
+  setPolicy(entryId: string, policy: Policy): Promise<void>;
+  setSettings(patch: Record<string, unknown>): Promise<void>;
+  refreshCatalog(): Promise<void>;
+  health(): Promise<unknown>;
+  open(entryId: string): Promise<void>;
+  /** Arms the phone's one-shot download; resolves with the passphrase the TV shows. */
+  certBackup(): Promise<{ passphrase: string }>;
+  certLock(pin: string): Promise<void>;
+  certUnlock(pin: string): Promise<void>;
+  certRemoveShared(): Promise<{ removed: boolean }>;
+  certAdopt(): Promise<void>;
+  /** TizenBrew's module list and whether Installer left a certificate; null without TizenBrew. */
+  tizenbrew(): Promise<unknown>;
+  /** Development apps (`tizenshelf dev`): install one, remove them all, DevTools per app. */
+  devInstall(body: Record<string, unknown>): Promise<void>;
+  devRemoveAll(): Promise<void>;
+  setDevtools(entryId: string, on: boolean): Promise<void>;
+}
+
+export interface ApiDeps {
+  /** 0 picks a free port (tests). */
+  port: number;
+  /** The token every request must carry; read on each request. */
+  token(): string;
+  state(): unknown;
+  subscribe(listener: (event: StoreEvent) => void): () => void;
+  actions: StoreActions;
+  /** A kept app icon or screenshot by its SHA-256, or null. */
+  icon?(sha256: string): Buffer | null;
+}
+
+export interface RunningApi {
+  /** The port in use once `ready` has resolved. */
+  port: number;
+  ready: Promise<void>;
+  close(): void;
+}
+
+const MAX_BODY_BYTES = 16 * 1024;
+const KEEPALIVE_MS = 15000;
+const ENTRY_ID = /^[a-z0-9-]{3,40}$/;
+const POLICIES = ["auto", "ask", "manual"];
+const CONFLICTS = [
+  "BUSY_APP_RUNNING",
+  "UNDO_EXPIRED",
+  "UNDO_REVOKED",
+  "HASH_MISMATCH",
+  "JOB_RUNNING",
+  "NOT_INSTALLED",
+  "NOT_AVAILABLE",
+  "NO_IDENTITY",
+  "IDENTITY_OTHER_TV",
+  "IDENTITY_EXPIRED",
+  "UNSUPPORTED_IDENTITY_FORMAT",
+  "BAD_PASSWORD"
+];
+const BAD_REQUESTS = ["UNKNOWN_ENTRY", "BAD_REQUEST"];
+
+type Body = Record<string, unknown>;
+
+function sameSecret(expected: string, given: string): boolean {
+  // Node 4 has no crypto.timingSafeEqual; an empty secret never matches.
+  let difference = expected.length ^ given.length;
+  for (let i = 0; i < expected.length; i += 1) {
+    difference |= expected.charCodeAt(i) ^ given.charCodeAt(i % Math.max(given.length, 1));
+  }
+  return expected.length > 0 && difference === 0;
+}
+
+/** What the service answers to a nonce: only whoever holds the token can compute it. */
+export function proveToken(token: string, nonce: string): string {
+  return crypto.createHmac("sha256", token).update(nonce).digest("hex");
+}
+
+/**
+ * Asks whoever listens on `port` to prove it holds `token`: true for a twin of this service, false
+ * for any other program, which cannot compute the answer. Sends only a random nonce, never the token.
+ */
+export function probePort(port: number, token: string): Promise<boolean> {
+  return new Promise<boolean>(function (resolve) {
+    const nonce = crypto.randomBytes(16).toString("hex");
+    const request = http.get(
+      { host: "127.0.0.1", port: port, path: "/whoami?nonce=" + nonce },
+      function (response) {
+        const chunks: Buffer[] = [];
+        response.on("data", function (chunk: Buffer) {
+          if (chunks.length < 16) chunks.push(chunk);
+        });
+        response.on("end", function () {
+          try {
+            const proof = (
+              JSON.parse(Buffer.concat(chunks).toString("utf8")) as { proof?: unknown }
+            ).proof;
+            resolve(typeof proof === "string" && sameSecret(proveToken(token, nonce), proof));
+          } catch {
+            resolve(false);
+          }
+        });
+        response.on("error", function () {
+          resolve(false);
+        });
+      }
+    );
+    request.setTimeout(3000, function () {
+      request.abort();
+      resolve(false);
+    });
+    request.on("error", function () {
+      resolve(false);
+    });
+  });
+}
+
+function allowedOrigin(origin: string): boolean {
+  return origin === "null" || origin.startsWith("file://");
+}
+
+function allowedHost(host: string, port: number): boolean {
+  return host === "127.0.0.1:" + String(port) || host === "localhost:" + String(port);
+}
+
+function statusFor(code: string | undefined): number {
+  if (code !== undefined && contains(CONFLICTS, code)) return 409;
+  if (code !== undefined && contains(BAD_REQUESTS, code)) return 400;
+  return 500;
+}
+
+function readBody(request: http.IncomingMessage): Promise<Body> {
+  return new Promise(function (resolve, reject) {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    request.on("data", function (chunk: Buffer) {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(codedError("BAD_REQUEST", "The request body is too large"));
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", function () {
+      const text = Buffer.concat(chunks).toString("utf8");
+      if (text === "") {
+        resolve({});
+        return;
+      }
+      try {
+        const value = JSON.parse(text) as unknown;
+        if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error();
+        resolve(value as Body);
+      } catch {
+        reject(codedError("BAD_REQUEST", "The request body is not a JSON object"));
+      }
+    });
+    request.on("error", function () {
+      reject(codedError("BAD_REQUEST", "The request could not be read"));
+    });
+  });
+}
+
+function entryIdOf(body: Body): string {
+  const id = body.entryId;
+  if (typeof id !== "string" || !ENTRY_ID.test(id)) {
+    throw codedError("BAD_REQUEST", "entryId must be a catalog id");
+  }
+  return id;
+}
+
+/** The routes that change something: each reads the body and calls one action. */
+function postRoute(actions: StoreActions, route: string, body: Body): Promise<unknown> | null {
+  switch (route) {
+    case "/install":
+      return actions.install(entryIdOf(body));
+    case "/update":
+      return actions.update(entryIdOf(body));
+    case "/update-all":
+      return actions.updateAll();
+    case "/undo":
+      return actions.undo(entryIdOf(body));
+    case "/remove":
+      return actions.remove(entryIdOf(body));
+    case "/policy": {
+      const id = entryIdOf(body);
+      if (typeof body.policy !== "string" || !contains(POLICIES, body.policy)) {
+        throw codedError("BAD_REQUEST", "policy must be auto, ask or manual");
+      }
+      return actions.setPolicy(id, body.policy as Policy);
+    }
+    case "/open":
+      return actions.open(entryIdOf(body));
+    case "/certificate/backup":
+      return actions.certBackup();
+    case "/certificate/lock":
+    case "/certificate/unlock": {
+      const pin = body.pin;
+      if (typeof pin !== "string" || pin.length < 4 || pin.length > 64) {
+        throw codedError("BAD_REQUEST", "pin must have 4 to 64 characters");
+      }
+      return route === "/certificate/lock" ? actions.certLock(pin) : actions.certUnlock(pin);
+    }
+    case "/certificate/remove-shared":
+      return actions.certRemoveShared();
+    case "/certificate/adopt":
+      return actions.certAdopt();
+    case "/settings":
+      return actions.setSettings(body);
+    case "/catalog/refresh":
+      return actions.refreshCatalog();
+    case "/dev/install":
+      return actions.devInstall(body);
+    case "/dev/remove-all":
+      return actions.devRemoveAll();
+    case "/dev/devtools":
+      if (typeof body.on !== "boolean") throw codedError("BAD_REQUEST", "on must be true or false");
+      return actions.setDevtools(entryIdOf(body), body.on);
+    default:
+      return null;
+  }
+}
+
+export function startApi(deps: ApiDeps): RunningApi {
+  const streams: http.ServerResponse[] = [];
+
+  function send(
+    response: http.ServerResponse,
+    status: number,
+    value: unknown,
+    extra?: object
+  ): void {
+    response.writeHead(
+      status,
+      Object.assign({ "Content-Type": "application/json", "Cache-Control": "no-store" }, extra)
+    );
+    response.end(JSON.stringify(value));
+  }
+
+  function fail(response: http.ServerResponse, error: unknown, headers: object): void {
+    const coded = error as Partial<CodedError>;
+    const code = typeof coded.code === "string" ? coded.code : "INTERNAL";
+    const status = statusFor(code);
+    const message = status === 500 ? "The store could not do that" : String(coded.message);
+    send(response, status, { code: code, message: message }, headers);
+  }
+
+  function openStream(response: http.ServerResponse, headers: object): void {
+    response.writeHead(
+      200,
+      Object.assign(
+        {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-store",
+          Connection: "keep-alive"
+        },
+        headers
+      )
+    );
+    response.write(": ready\n\n");
+    streams.push(response);
+    const unsubscribe = deps.subscribe(function (event) {
+      response.write("event: " + event.type + "\ndata: " + JSON.stringify(event.data) + "\n\n");
+    });
+    const keepalive = setInterval(function () {
+      response.write(": ping\n\n");
+    }, KEEPALIVE_MS);
+    // `end()` (a stop) emits "finish", not "close": either way nothing may write to it again.
+    const release = function (): void {
+      clearInterval(keepalive);
+      unsubscribe();
+      const at = streams.indexOf(response);
+      if (at >= 0) streams.splice(at, 1);
+    };
+    response.on("close", release);
+    response.on("finish", release);
+  }
+
+  const server = http.createServer(function (request, response) {
+    // Node's parser only lets through a path, "*" or an absolute URL: there is always a path name.
+    const parsed = urlModule.parse(String(request.url), true);
+    const route = String(parsed.pathname);
+    const origin = request.headers.origin;
+    const denied = function (): void {
+      response.writeHead(403);
+      response.end();
+    };
+    if (
+      (origin !== undefined && !allowedOrigin(origin)) ||
+      !allowedHost(request.headers.host ?? "", api.port)
+    ) {
+      denied();
+      return;
+    }
+    const cors: Record<string, string> =
+      origin === undefined
+        ? {}
+        : {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Headers": "X-TizenShelf-Token, Content-Type",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            Vary: "Origin"
+          };
+    if (request.method === "OPTIONS") {
+      response.writeHead(204, cors);
+      response.end();
+      return;
+    }
+    // The page asks this before it sends the token anywhere: an impostor that took the
+    // port first has no token, so it cannot answer.
+    if (route === "/whoami" && request.method === "GET") {
+      const nonce = parsed.query.nonce;
+      if (typeof nonce !== "string" || !/^[0-9a-f]{16,64}$/.test(nonce)) {
+        send(
+          response,
+          400,
+          { code: "BAD_REQUEST", message: "nonce must be 16 to 64 hex digits" },
+          cors
+        );
+        return;
+      }
+      send(response, 200, { proof: proveToken(deps.token(), nonce) }, cors);
+      return;
+    }
+    // An <img> cannot send the token. An icon or screenshot is public catalog art, checked against its pin and
+    // named by its hash, so it is served without one; nothing here downloads anything.
+    const icon = /^\/icon\/([0-9a-f]{64})$/.exec(route);
+    if (icon && request.method === "GET") {
+      const data = deps.icon ? deps.icon(icon[1]) : null;
+      if (!data) {
+        response.writeHead(404, cors);
+        response.end();
+        return;
+      }
+      response.writeHead(
+        200,
+        Object.assign(
+          {
+            // a kept picture is a PNG or, for a screenshot, a JPEG (checked when it was kept)
+            "Content-Type": data[0] === 0xff ? "image/jpeg" : "image/png",
+            "Cache-Control": "max-age=31536000, immutable",
+            "X-Content-Type-Options": "nosniff"
+          },
+          cors
+        )
+      );
+      response.end(data);
+      return;
+    }
+    // EventSource cannot set headers, so the event stream also takes the token as a query.
+    const queryToken = route === "/events" ? parsed.query.token : undefined;
+    const given = request.headers["x-tizenshelf-token"] ?? queryToken;
+    if (typeof given !== "string" || !sameSecret(deps.token(), given)) {
+      denied();
+      return;
+    }
+
+    if (request.method === "GET") {
+      if (route === "/state") {
+        send(response, 200, deps.state(), cors);
+        return;
+      }
+      if (route === "/events") {
+        openStream(response, cors);
+        return;
+      }
+      if (route === "/tizenbrew") {
+        deps.actions.tizenbrew().then(
+          function (found) {
+            send(response, 200, found, cors);
+          },
+          function (error: unknown) {
+            fail(response, error, cors);
+          }
+        );
+        return;
+      }
+      if (route === "/health") {
+        deps.actions.health().then(
+          function (rows) {
+            send(response, 200, rows, cors);
+          },
+          function (error: unknown) {
+            fail(response, error, cors);
+          }
+        );
+        return;
+      }
+    } else if (request.method === "POST") {
+      readBody(request)
+        .then(function (body) {
+          const done = postRoute(deps.actions, route, body);
+          if (done === null) {
+            send(response, 404, { code: "NOT_FOUND", message: "No such route" }, cors);
+            return;
+          }
+          return done.then(function (result) {
+            const extra = typeof result === "object" && result !== null ? result : {};
+            send(response, 200, Object.assign({ ok: true }, extra), cors);
+          });
+        })
+        .catch(function (error: unknown) {
+          fail(response, error, cors);
+        });
+      return;
+    }
+    send(response, 404, { code: "NOT_FOUND", message: "No such route" }, cors);
+  });
+
+  const api: RunningApi = {
+    port: deps.port,
+    ready: new Promise<void>(function (resolve, reject) {
+      server.once("error", reject);
+      server.listen(deps.port, "127.0.0.1", function () {
+        api.port = (server.address() as { port: number }).port;
+        resolve();
+      });
+    }),
+    close: function () {
+      streams.forEach(function (stream) {
+        stream.end();
+      });
+      server.close();
+    }
+  };
+  return api;
+}

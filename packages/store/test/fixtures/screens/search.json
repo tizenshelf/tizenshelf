@@ -1,0 +1,36 @@
+{
+  "screen": "search",
+  "states": [
+    {
+      "name": "default"
+    },
+    {
+      "name": "phone",
+      "state": {
+        "phone": {
+          "url": "http://192.0.2.10:2791/",
+          "code": "482913",
+          "paired": 0
+        }
+      }
+    },
+    {
+      "name": "line",
+      "params": {
+        "line": "video"
+      }
+    },
+    {
+      "name": "results",
+      "params": {
+        "q": "tube"
+      }
+    },
+    {
+      "name": "none",
+      "params": {
+        "q": "zzzz"
+      }
+    }
+  ]
+}

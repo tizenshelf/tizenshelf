@@ -1,0 +1,502 @@
+// Builds the file list of a signed-ready widget from a TizenBrew module or a catalog widget.
+// Written for TizenShelf (GPL-3.0).
+
+// packModule turns a module (app, site modification or service) into an app with
+// its own tile: a boot page, the page shim, the service runtime and the module's
+// own files under module/. repackWgt keeps a catalog widget as it is, gives it
+// the store's id and version, trims its privileges and access to what the
+// catalog entry declares, and loads the update-notice shim into its start page.
+// The result is a Map of file names to bytes for writeZip and signCheckedWgt.
+
+import type { CatalogEntry } from "./catalog";
+import { fromString } from "./buffers";
+import { buildConfigXml, readConfigXml } from "./config-xml";
+import { codedError } from "./errors";
+import { readModuleManifest, type ModuleManifest } from "./module-source";
+import { packageIdFor, widgetVersionFor } from "./package-id";
+import { attributeOf, parseXml, type XmlElement } from "./xml";
+
+export interface RuntimeFiles {
+  /** The page shim, bundled (shim.js). */
+  pageShim: Buffer;
+  /** The service runtime, bundled (becomes service/service.js). */
+  serviceRuntime: Buffer;
+  /** The start screen template: {{o}} (path to the tizenshelf folder), {{name}} and {{attrs}}. */
+  startScreen: Buffer;
+  markPng: Buffer;
+  /** The dev loader (dev-loader.js); only apps packed by packDevModule carry it. */
+  devLoader?: Buffer;
+  /** More files for the tizenshelf folder: the style sheets and the font. */
+  assets?: Map<string, Buffer>;
+}
+
+export interface PackInput {
+  entry: CatalogEntry;
+  files: Map<string, Buffer>;
+  /** The store's install counter for this app, from 1. */
+  counter: number;
+  runtime: RuntimeFiles;
+  /** A user agent for a site modification to present. */
+  userAgent?: string;
+  /** The app's own icon (a PNG the store checked against the entry's pin) for its home-screen tile. */
+  icon?: Buffer;
+}
+
+const RUNTIME_PRIVILEGES = [
+  "http://tizen.org/privilege/internet",
+  "http://tizen.org/privilege/application.launch",
+  "http://tizen.org/privilege/tv.inputdevice"
+];
+// A repacked widget only gets the privilege its page and the notice service need to talk to each other.
+const REPACK_PRIVILEGES = ["http://tizen.org/privilege/application.launch"];
+const KIND_TO_TYPE: Record<string, string> = {
+  "tizenbrew-app": "app",
+  "tizenbrew-mods": "mods",
+  "tizenbrew-service": "service"
+};
+
+function invalid(message: string): Error {
+  return codedError("PACK_INVALID", message);
+}
+
+function htmlEscape(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// A path a module names must stay inside the package and exist in it.
+function modulePath(files: Map<string, Buffer>, value: string | undefined, what: string): string {
+  /* c8 ignore next -- readModuleManifest already refuses a module without the field its type needs */
+  if (value === undefined) throw invalid(`The module has no ${what}`);
+  const path = value.replace(/^\.\//, "");
+  const segments = path.split("/");
+  const bad =
+    path === "" ||
+    path.startsWith("/") ||
+    path.includes("\\") ||
+    path.includes("\0") ||
+    /^[A-Za-z]:/.test(path) ||
+    segments.some(function (segment) {
+      return segment === "" || segment === "." || segment === "..";
+    });
+  if (bad) throw invalid(`The module's ${what} leaves the package: ${value.slice(0, 80)}`);
+  if (!files.has(path)) throw invalid(`The module's ${what} is not in the package: ${path}`);
+  return path;
+}
+
+// Array#includes is missing on Node 4.
+function contains(list: string[], value: string): boolean {
+  return list.some(function (item) {
+    return item === value;
+  });
+}
+
+function isDnsName(host: string): boolean {
+  return /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/.test(host);
+}
+
+function hostOrigins(hosts: string[]): string[] {
+  const origins: string[] = [];
+  hosts.forEach(function (host) {
+    const origin = host === "*" ? "*" : isDnsName(host) ? "https://" + host : "";
+    if (origin && !contains(origins, origin)) origins.push(origin);
+  });
+  return origins;
+}
+
+function union(first: string[], second: string[]): string[] {
+  return first.concat(
+    second.filter(function (value) {
+      return !contains(first, value);
+    })
+  );
+}
+
+function fill(
+  template: Buffer,
+  prefix: string,
+  name: string,
+  attrs: Record<string, string>
+): Buffer {
+  const attributes = Object.keys(attrs)
+    .map(function (key) {
+      return `data-${key}="${htmlEscape(attrs[key])}"`;
+    })
+    .join(" ");
+  // Function replacers: a "$&" or "$`" in a module's own text must stay text.
+  return fromString(
+    template
+      .toString("utf8")
+      .replace(/\{\{o\}\}/g, () => prefix)
+      .replace(/\{\{name\}\}/g, () => htmlEscape(name))
+      .replace(/\{\{attrs\}\}/g, () => attributes)
+  );
+}
+
+function addRuntimeFiles(out: Map<string, Buffer>, runtime: RuntimeFiles): void {
+  out.set("tizenshelf/shim.js", runtime.pageShim);
+  out.set("tizenshelf/mark.png", runtime.markPng);
+  (runtime.assets ?? new Map<string, Buffer>()).forEach(function (data, name) {
+    out.set("tizenshelf/" + name, data);
+  });
+}
+
+function shimAttributes(
+  entry: CatalogEntry,
+  manifest: ModuleManifest,
+  packageId: string,
+  appPath: string | undefined
+): Record<string, string> {
+  const attrs: Record<string, string> = {
+    mode: manifest.packageType,
+    package: packageId,
+    name: entry.name,
+    version: manifest.version
+  };
+  if (appPath !== undefined) attrs["app-path"] = "module/" + encodeURI(appPath);
+  if (manifest.websiteURL !== undefined) attrs.website = manifest.websiteURL;
+  if (entry.debugStart) attrs["debug-start"] = "1";
+  if (manifest.keys?.length) attrs.keys = manifest.keys.join(",");
+  return attrs;
+}
+
+/** Packs a TizenBrew module (app, mods or service) as a widget of its own. */
+export function packModule(input: PackInput): Map<string, Buffer> {
+  const { entry, files, runtime } = input;
+  const packageJson = files.get("package.json");
+  if (!packageJson) throw invalid("The module has no package.json");
+  const manifest = readModuleManifest(packageJson);
+  if (KIND_TO_TYPE[entry.kind] !== manifest.packageType) {
+    throw invalid(
+      `The entry says ${entry.kind} but the module is a ${manifest.packageType} module`
+    );
+  }
+  const appPath =
+    manifest.packageType === "app" ? modulePath(files, manifest.appPath, "appPath") : undefined;
+  const main =
+    manifest.packageType === "mods" ? modulePath(files, manifest.main, "main") : undefined;
+  const serviceFile =
+    manifest.serviceFile === undefined
+      ? undefined
+      : modulePath(files, manifest.serviceFile, "serviceFile");
+
+  const packageId = packageIdFor(entry.id);
+  const origins = hostOrigins(entry.hosts);
+  const isMods = manifest.packageType === "mods";
+  // A site modification is its script injected over DevTools; without the relaunch it is a bare browser.
+  if (isMods && !entry.debugStart) {
+    throw invalid(
+      "A site modification needs debugStart: without it the module's script never runs"
+    );
+  }
+  // A site modification may go wherever its site goes: the known limit of the format.
+  const access = isMods ? union(origins, ["*"]) : origins;
+  const sources = ["'self'"].concat(origins).join(" ");
+  const config = buildConfigXml({
+    packageId,
+    appName: entry.name,
+    version: widgetVersionFor(input.counter),
+    widgetId: "https://tizenshelf.invalid/app/" + packageId,
+    contentSrc: "index.html",
+    icon: input.icon ? "tizenshelf/icon.png" : "tizenshelf/mark.png",
+    privileges: union(entry.privileges, RUNTIME_PRIVILEGES),
+    accessOrigins: access,
+    allowNavigation: access,
+    csp:
+      manifest.packageType === "app" ? `default-src ${sources}; script-src ${sources}` : undefined,
+    service: { src: "service/service.js", name: entry.name + " service" }
+  });
+
+  const out = new Map<string, Buffer>();
+  out.set("config.xml", fromString(config));
+  const attrs = shimAttributes(entry, manifest, packageId, appPath);
+  out.set("index.html", fill(runtime.startScreen, "tizenshelf/", entry.name, attrs));
+  out.set("tizenshelf/start.html", fill(runtime.startScreen, "", entry.name, attrs));
+  addRuntimeFiles(out, runtime);
+  if (input.icon) out.set("tizenshelf/icon.png", input.icon);
+  out.set(
+    "tizenshelf/app.json",
+    fromString(
+      JSON.stringify(
+        {
+          entryId: entry.id,
+          packageId,
+          kind: entry.kind,
+          appName: manifest.appName,
+          appPath: appPath === undefined ? null : "module/" + appPath,
+          websiteURL: manifest.websiteURL ?? null,
+          main: main === undefined ? null : "module/" + main,
+          serviceFile: serviceFile === undefined ? null : "module/" + serviceFile,
+          evaluateScriptOnDocumentStart: manifest.evaluateScriptOnDocumentStart === true,
+          keys: manifest.keys ?? [],
+          hosts: entry.hosts,
+          userAgent: input.userAgent ?? null,
+          debugStart: entry.debugStart,
+          moduleVersion: manifest.version
+        },
+        null,
+        2
+      ) + "\n"
+    )
+  );
+  out.set("service/service.js", runtime.serviceRuntime);
+  files.forEach(function (data, name) {
+    out.set("module/" + name, data);
+  });
+  return out;
+}
+
+function isSignatureFile(name: string): boolean {
+  return name === "author-signature.xml" || /^signature\d+\.xml$/.test(name);
+}
+
+// Elements the repack takes away whatever their prefix: it declares its own.
+const STRIPPED = ["privilege", "access", "allow-navigation"];
+const WEB_SERVICE = "http://tizen.org/feature/web.service";
+
+interface Edit {
+  start: number;
+  end: number;
+  text: string;
+}
+
+// Applies edits that do not overlap, from the last one back.
+function edited(text: string, edits: Edit[]): string {
+  let out = text;
+  edits
+    .sort(function (a, b) {
+      return b.start - a.start;
+    })
+    .forEach(function (edit) {
+      out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
+    });
+  return out;
+}
+
+function named(elements: XmlElement[], local: string): XmlElement[] {
+  return elements.filter(function (element) {
+    return element.local === local;
+  });
+}
+
+function isNamespace(name: string): boolean {
+  return /^xmlns(?::|$)/.test(name);
+}
+
+function rewriteConfig(
+  text: string,
+  entry: CatalogEntry,
+  packageId: string,
+  version: string
+): string {
+  // Exactly one application element under any prefix, read the way the TV reads it.
+  const old = readConfigXml(text).packageId;
+  // Every privilege, access and allow-navigation element goes, with what it holds.
+  let strippedUntil = -1;
+  const removals: Edit[] = [];
+  parseXml(text).forEach(function (element) {
+    if (element.start < strippedUntil || !contains(STRIPPED, element.local)) return;
+    removals.push({ start: element.start, end: element.end, text: "" });
+    strippedUntil = element.end;
+  });
+  let xml = edited(text, removals);
+
+  // The widget gets the store's id and version, and the package and every id
+  // under it (application, services) move to the new id. Each rewritten
+  // attribute is written again in double quotes.
+  const elements = parseXml(xml);
+  const root = elements[0];
+  const edits: Edit[] = [];
+  const widgetValues: Record<string, string> = {
+    id: "https://tizenshelf.invalid/app/" + packageId,
+    version: version
+  };
+  Object.keys(widgetValues).forEach(function (name) {
+    if (attributeOf(root, name) === undefined) {
+      const at = root.start + 1 + root.name.length;
+      edits.push({ start: at, end: at, text: ` ${name}="${htmlEscape(widgetValues[name])}"` });
+    }
+  });
+  elements.forEach(function (element, index) {
+    element.attributes.forEach(function (attribute) {
+      if (isNamespace(attribute.name)) return;
+      let value = attribute.value;
+      if (index === 0 && Object.prototype.hasOwnProperty.call(widgetValues, attribute.local)) {
+        value = widgetValues[attribute.local];
+      } else if (attribute.local === "package") {
+        if (value !== old) throw invalid("A package attribute names another package: " + value);
+        value = packageId;
+      } else if (value.startsWith(old + ".")) {
+        value = packageId + value.slice(old.length);
+      } else {
+        return;
+      }
+      edits.push({
+        start: attribute.start,
+        end: attribute.end,
+        text: `${attribute.name}="${htmlEscape(value)}"`
+      });
+    });
+  });
+
+  const allowed = union(entry.privileges, REPACK_PRIVILEGES);
+  const origins = hostOrigins(entry.hosts);
+  const added = allowed
+    .map(function (name) {
+      return `  <tizen:privilege name="${htmlEscape(name)}"/>\n`;
+    })
+    .concat(
+      origins.map(function (origin) {
+        return `  <access origin="${htmlEscape(origin)}" subdomains="true"/>\n`;
+      })
+    );
+  if (origins.length) {
+    added.push(
+      `  <tizen:allow-navigation>${htmlEscape(origins.join(" "))}</tizen:allow-navigation>\n`
+    );
+  }
+  // The notice service: ours, notice-only, next to whatever services the widget has.
+  const hasWebService = named(elements, "feature").some(function (feature) {
+    return attributeOf(feature, "name") === WEB_SERVICE;
+  });
+  if (!hasWebService) added.push(`  <feature name="${WEB_SERVICE}"/>\n`);
+  added.push(
+    `  <tizen:service id="${packageId}.TsNotice" type="ui" auto-restart="false" on-boot="false">\n` +
+      '    <tizen:content src="tizenshelf-service/service.js"/>\n' +
+      `    <tizen:name>${htmlEscape(entry.name)} notices</tizen:name>\n` +
+      '    <tizen:category name="http://tizen.org/category/service"/>\n' +
+      "  </tizen:service>\n"
+  );
+  edits.push({ start: root.closeStart, end: root.closeStart, text: added.join("") });
+  xml = edited(xml, edits);
+  checkRewritten(xml, packageId, allowed, origins);
+  return xml;
+}
+
+// The rewritten config, read again, must hold the store's package everywhere
+// and exactly the privileges and origins the packer wrote, nothing else.
+function checkRewritten(
+  xml: string,
+  packageId: string,
+  allowed: string[],
+  origins: string[]
+): void {
+  const elements = parseXml(xml);
+  const values = function (local: string, attribute: string): string[] {
+    return named(elements, local).map(function (element) {
+      /* c8 ignore next -- every privilege and access element here was written by the packer, attribute included */
+      return attributeOf(element, attribute) ?? "";
+    });
+  };
+  const same = function (found: string[], expected: string[]): boolean {
+    return found.slice().sort().join("\n") === expected.slice().sort().join("\n");
+  };
+  const navigation = named(elements, "allow-navigation").map(function (element) {
+    return element.text;
+  });
+  const foreignIds = elements.some(function (element, index) {
+    const id = attributeOf(element, "id");
+    return index > 0 && id !== undefined && !id.startsWith(packageId + ".");
+  });
+  const foreignPackage = elements.some(function (element) {
+    const value = attributeOf(element, "package");
+    return value !== undefined && value !== packageId;
+  });
+  if (
+    named(elements, "application").length !== 1 ||
+    foreignIds ||
+    foreignPackage ||
+    !same(values("privilege", "name"), allowed) ||
+    !same(values("access", "origin"), origins) ||
+    !same(navigation, origins.length ? [origins.join(" ")] : [])
+  ) {
+    throw invalid("The rewritten config.xml still names another package or undeclared access");
+  }
+}
+
+function relativeToRoot(path: string): string {
+  const depth = path.split("/").length - 1;
+  let prefix = "";
+  for (let i = 0; i < depth; i += 1) prefix += "../";
+  return prefix;
+}
+
+/** Repacks a catalog widget: its files, the store's id and version, declared privileges only, and the notice shim. */
+export function repackWgt(input: PackInput): Map<string, Buffer> {
+  const { entry, files, runtime } = input;
+  const configBytes = files.get("config.xml");
+  if (!configBytes) throw invalid("The widget has no config.xml");
+  const packageId = packageIdFor(entry.id);
+  const version = widgetVersionFor(input.counter);
+  const configText = configBytes.toString("utf8");
+  let config: string;
+  try {
+    config = rewriteConfig(configText, entry, packageId, version);
+  } catch (error) {
+    throw invalid("The widget's config.xml cannot be rewritten: " + (error as Error).message);
+  }
+  const content = parseXml(config).find(function (element) {
+    return element.parent === 0 && element.local === "content";
+  });
+  const start = (content && attributeOf(content, "src")) || "index.html";
+  const startPage = files.get(start);
+  if (!startPage || !/\.html?$/i.test(start))
+    throw invalid("The widget's start page is not in the package: " + start);
+  const attrs: Record<string, string> = {
+    mode: "notice",
+    package: packageId,
+    service: `${packageId}.TsNotice`,
+    name: entry.name,
+    version: readConfigXml(configText).version
+  };
+  const tag = `<script src="${relativeToRoot(start)}tizenshelf/shim.js" ${Object.keys(attrs)
+    .map(function (key) {
+      return `data-${key}="${htmlEscape(attrs[key])}"`;
+    })
+    .join(" ")}></script>`;
+  const html = startPage.toString("utf8");
+  const close = html.search(/<\/body>(?![\s\S]*<\/body>)/i);
+  const patched =
+    close < 0 ? html + "\n" + tag + "\n" : html.slice(0, close) + tag + "\n" + html.slice(close);
+
+  const out = new Map<string, Buffer>();
+  out.set("config.xml", fromString(config));
+  files.forEach(function (data, name) {
+    if (name !== "config.xml" && !isSignatureFile(name))
+      out.set(name, name === start ? fromString(patched) : data);
+  });
+  addRuntimeFiles(out, runtime);
+  // The notice service runs the same runtime, which reads the notice file for the page.
+  out.set("tizenshelf-service/service.js", runtime.serviceRuntime);
+  out.set(
+    "tizenshelf/app.json",
+    fromString(
+      JSON.stringify(
+        {
+          entryId: entry.id,
+          packageId,
+          kind: "wgt",
+          appName: entry.name,
+          appPath: null,
+          websiteURL: null,
+          main: null,
+          serviceFile: null,
+          evaluateScriptOnDocumentStart: false,
+          keys: [],
+          hosts: entry.hosts,
+          userAgent: null,
+          debugStart: false,
+          moduleVersion: "",
+          startPage: start
+        },
+        null,
+        2
+      ) + "\n"
+    )
+  );
+  return out;
+}

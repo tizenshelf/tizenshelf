@@ -1,0 +1,201 @@
+// The installer on a phone: the engine and the page of the desktop installer, running in the WebView.
+// Written for TizenShelf (GPL-3.0).
+
+import { createEngine, type Action } from "@tizenshelf/installer/build/engine/index";
+import { hostIpFor } from "@tizenshelf/installer/build/host-ip";
+import { CALLBACK_PORT, callbackPath } from "@tizenshelf/installer/build/engine/sign-in";
+import type { Deps } from "@tizenshelf/installer/build/engine/types";
+import { renderView } from "@tizenshelf/installer/build/ui/page";
+import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
+import { sdbPull, sdbPush } from "@tizenshelf/core/dist/sdb-sync";
+import { requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
+import { signCheckedWgt } from "@tizenshelf/core/dist/sign";
+import { discoverTvs, parseTv } from "@tizenshelf/core/dist/tv-discovery";
+import authorCa from "../../core/ca/vd_tizen_dev_author_ca.cer";
+import distributorCa from "../../core/ca/vd_tizen_dev_partner2.crt";
+import { Tcp } from "./tcp";
+
+const HANDOFF_WAIT_MS = 3 * 60 * 1000;
+const HANDOFF_ACK_MS = 30 * 1000;
+const POLL_MS = 3000;
+
+async function httpGet(url: string, timeoutMs: number): Promise<string | null> {
+  try {
+    const answer = await Tcp.httpGet({ url, timeoutMs });
+    return answer.status === 200 ? answer.body : null;
+  } catch {
+    return null;
+  }
+}
+
+/** RSA-2048 keys from the WebView's own crypto: the page has no Node generateKeyPair. */
+async function generateKeyPair(): Promise<{ privateKeyPem: string; publicKeyDer: Buffer }> {
+  const pair = await crypto.subtle.generateKey(
+    {
+      name: "RSASSA-PKCS1-v1_5",
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: "SHA-512"
+    },
+    true,
+    ["sign", "verify"]
+  );
+  const pkcs8 = Buffer.from(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+  const spki = Buffer.from(await crypto.subtle.exportKey("spki", pair.publicKey));
+  const lines = pkcs8.toString("base64").match(/.{1,64}/g) ?? [];
+  return {
+    privateKeyPem:
+      "-----BEGIN PRIVATE KEY-----\n" + lines.join("\n") + "\n-----END PRIVATE KEY-----\n",
+    publicKeyDer: spki
+  };
+}
+
+async function start(): Promise<void> {
+  const interfaces = (await Tcp.interfaces()).list;
+  const widget = Buffer.from(await (await fetch("widget.bin")).arrayBuffer());
+  const deps: Deps = {
+    dir: "/tizenshelf-installer",
+    discover: () =>
+      discoverTvs({
+        // Every LAN prefix is scanned: the first interface may be the mobile network.
+        interfaces: { all: interfaces },
+        fetchText: httpGet,
+        ssdp: () => Promise.resolve([])
+      }),
+    probeTv: async (ip) => {
+      const text = await httpGet("http://" + ip + ":8001/api/v2/", 2000);
+      return text === null ? null : parseTv(ip, text);
+    },
+    hostIpFor: (tvIp) => hostIpFor(tvIp, { all: interfaces }),
+    sdbShell: (command, options) => sdbShell(command, options),
+    sdbPull: (remote, options) => sdbPull(remote, options),
+    sdbPush: (data, remote, options) => sdbPush(data, remote, options),
+    packageCommand: (command, options) => packageCommand(command, options),
+    readWidget: () => Promise.resolve(widget),
+    signWidget: (archive, identity) => signCheckedWgt(archive, identity),
+    generateKeyPair,
+    requestIdentity: (options) =>
+      requestIdentity({
+        ...options,
+        caCertificates: { author: authorCa, distributor: distributorCa },
+        request: async (url, requestOptions, body) => {
+          const answer = await Tcp.httpPost({
+            url,
+            headers: requestOptions.headers,
+            body: body.toString("base64")
+          });
+          return { status: answer.status, body: Buffer.from(answer.body, "base64") };
+        }
+      }),
+    now: () => new Date(),
+    serveHandoff: async (options) => {
+      // The listeners come first: an early fetch must not be lost between the call and the listener.
+      const seen = {
+        fetched: new Set<number>(),
+        acked: new Set<number>(),
+        contested: new Set<number>(),
+        notneeded: new Set<number>()
+      };
+      let mine = 0;
+      let onAcked: () => void = () => undefined;
+      let onContested: () => void = () => undefined;
+      let onNotNeeded: () => void = () => undefined;
+      const notNeeded = new Promise<void>((resolve) => {
+        onNotNeeded = resolve;
+      });
+      const acked = new Promise<void>((resolve) => {
+        onAcked = resolve;
+      });
+      const contested = new Promise<void>((resolve) => {
+        onContested = resolve;
+      });
+      const handles = await Promise.all(
+        (["fetched", "acked", "contested", "notneeded"] as const).map((event) =>
+          Tcp.addListener(event, (payload) => {
+            seen[event].add(payload.id);
+            if (payload.id !== mine) return;
+            if (event === "acked") onAcked();
+            if (event === "contested") onContested();
+            if (event === "notneeded") onNotNeeded();
+          })
+        )
+      );
+      const { id, port } = await Tcp.serveOnce({
+        host: options.host,
+        tvIp: options.tvIp,
+        serveId: options.serveId,
+        key: options.key.toString("hex"),
+        body: options.body.toString("base64"),
+        ackWaitMs: options.ackWaitMs
+      });
+      mine = id;
+      if (seen.acked.has(id)) onAcked();
+      if (seen.contested.has(id)) onContested();
+      if (seen.notneeded.has(id)) onNotNeeded();
+      return {
+        port,
+        acked,
+        contested,
+        notNeeded,
+        fetched: () => seen.fetched.has(id),
+        close: async () => {
+          for (const handle of handles) await handle.remove();
+          await Tcp.stopServing({ id });
+        }
+      };
+    },
+    adoptionCas: null,
+    handoffAckMs: HANDOFF_ACK_MS,
+    handoffWaitMs: HANDOFF_WAIT_MS,
+    pollMs: POLL_MS
+  };
+  const engine = createEngine(deps);
+  const app = document.getElementById("app");
+  if (!app) return;
+  let last = "";
+  const draw = (): void => {
+    const field = document.querySelector("textarea");
+    if (field && (field.value !== "" || document.activeElement === field)) return;
+    const html = renderView(engine.state(), { update: null });
+    if (html === last) return;
+    last = html;
+    app.innerHTML = html;
+  };
+  document.addEventListener("click", (event) => {
+    const target = (event.target as Element).closest("[data-copy],[data-act]");
+    if (!target) return;
+    if (target.hasAttribute("data-copy")) {
+      void navigator.clipboard.writeText(target.getAttribute("data-copy") ?? "");
+      target.textContent = "Copied";
+      return;
+    }
+    const action = JSON.parse(target.getAttribute("data-act") ?? "{}") as Record<string, unknown>;
+    if (target.hasAttribute("data-text")) {
+      const field = document.querySelector<HTMLTextAreaElement>(
+        target.getAttribute("data-text") ?? ""
+      );
+      action.text = field ? field.value : "";
+      if (field) field.value = "";
+    }
+    void engine.act(action as unknown as Action);
+  });
+  // Samsung's redirect comes back to the phone itself: the plugin listens on localhost while the step waits.
+  let listening = "";
+  void Tcp.addListener("signin", (payload) => {
+    if (payload.data) void engine.act({ type: "answer", text: payload.data });
+  });
+  engine.subscribe(() => {
+    const state = engine.state();
+    const nonce = /\/signin\/callback\/([0-9a-f]{32})/.exec(state.signInUrl ?? "");
+    const wanted = state.step === "sign-in" && nonce && !state.busy ? nonce[1] : "";
+    if (wanted === listening) return;
+    listening = wanted;
+    if (wanted) void Tcp.listenSignIn({ path: callbackPath(wanted), port: CALLBACK_PORT });
+    else void Tcp.stopSignIn();
+  });
+  engine.subscribe(draw);
+  setInterval(draw, 500);
+  draw();
+}
+
+void start();

@@ -1,0 +1,28 @@
+name: canary
+
+# Every week, with nothing changed: the whole of ci.yml, every installer build included, so a
+# registry, a runner image or a download that broke shows up as an issue before a release needs it.
+on:
+  schedule:
+    - cron: "37 2 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ci
+    permissions:
+      contents: read
+      id-token: write # the Sigstore steps sign with the run's identity
+    # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+
+  notify:
+    name: notify
+    needs: ci
+    if: failure()
+    permissions:
+      issues: write # open or update the failure issue
+    uses: ./.github/workflows/ci-failure.yml # zizmor: ignore[self-repository]

@@ -1,0 +1,212 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { createFocus } from "../build/page/focus.js";
+import { handleKey, installKeys, keyAction } from "../build/page/keys.js";
+import { createRouter, registerScreen } from "../build/page/router.js";
+
+const require = createRequire(import.meta.url);
+const { h } = require("preact");
+
+const rect = (x, y, w = 100, h = 100) => ({ x, y, w, h });
+
+test("focus moves by overlap first, remembers rows, recovers from a lost item", () => {
+  const f = createFocus();
+  f.register("a1", rect(0, 0), { group: "a", initial: true });
+  f.register("a2", rect(200, 0), { group: "a" });
+  f.register("a3", rect(400, 0), { group: "a" });
+  f.register("b1", rect(0, 200), { group: "b" });
+  f.register("b2", rect(200, 200), { group: "b" });
+  assert.equal(f.current(), "a1");
+  assert.equal(f.move("right"), "a2");
+  assert.equal(f.move("down"), "b2");
+  assert.equal(f.move("up"), "a2");
+  f.move("right"); // a3
+  f.move("down"); // nothing under a3 overlaps: nearest by distance is b2
+  assert.equal(f.current(), "b2");
+  assert.equal(f.move("left"), "b1");
+  assert.equal(f.move("left"), null);
+  assert.equal(f.current(), "b1");
+  // row memory: leave row b from b1, come back to row a lands on a3 (remembered)
+  f.set("a1");
+  f.move("down");
+  assert.equal(f.current(), "b1");
+  f.set("b2");
+  f.set("a3");
+  assert.equal(f.move("down"), "b2");
+  // lost focus: b2 disappears, focus lands on its row neighbour
+  f.unregister("b2");
+  assert.equal(f.current(), "b1");
+  f.unregister("b1");
+  assert.ok(["a1", "a2", "a3"].includes(f.current()));
+  f.clear();
+  assert.equal(f.current(), null);
+  assert.equal(f.move("down"), null);
+});
+
+test("a rect update does not steal focus; initial wins on first registration", () => {
+  const f = createFocus();
+  f.register("rail", rect(0, 0));
+  assert.equal(f.current(), "rail");
+  f.register("main", rect(300, 0), { initial: true });
+  assert.equal(f.current(), "main");
+  f.set("rail");
+  f.register("main", rect(310, 0), { initial: true });
+  assert.equal(f.current(), "rail");
+});
+
+test("keys: arrows move, Enter selects, Back goes up and exits on Home", () => {
+  const f = createFocus();
+  let picked = 0;
+  f.register("a", rect(0, 0), { onSelect: () => picked++ });
+  f.register("b", rect(200, 0));
+  registerScreen({ name: "home", render: () => h("div") });
+  registerScreen({ name: "settings", parent: "home", render: () => h("div") });
+  const router = createRouter("home");
+  let exited = 0;
+  const deps = { focus: f, router, exit: () => exited++ };
+  assert.equal(handleKey(39, deps), true);
+  assert.equal(f.current(), "b");
+  handleKey(37, deps);
+  handleKey(13, deps);
+  assert.equal(picked, 1);
+  router.go("settings");
+  handleKey(10009, deps);
+  assert.equal(router.current().name, "home");
+  assert.equal(exited, 0);
+  handleKey(27, deps);
+  assert.equal(exited, 1);
+  router.push("settings");
+  let overlayOpen = true;
+  router.pushBack(() => (overlayOpen ? ((overlayOpen = false), true) : false));
+  handleKey(10009, deps);
+  assert.equal(router.current().name, "settings");
+  handleKey(10009, deps);
+  assert.equal(router.current().name, "home");
+  assert.equal(handleKey(65, deps), false);
+  assert.equal(handleKey(415, deps), true); // media key swallowed
+  // a scroll region that uses an arrow keeps focus where it is
+  const asked = [];
+  const scrolling = { ...deps, scroll: (dir) => (asked.push(dir), dir === "right") };
+  assert.equal(f.current(), "a");
+  handleKey(39, scrolling);
+  assert.equal(f.current(), "a");
+  handleKey(39, { ...scrolling, scroll: () => false });
+  assert.equal(f.current(), "b");
+  assert.deepEqual(asked, ["right"]);
+});
+
+test("peek tells where a move would land without moving", () => {
+  const f = createFocus();
+  assert.equal(f.peek("down"), null);
+  f.register("a1", rect(0, 0), { group: "a", initial: true });
+  f.register("b1", rect(0, 200), { group: "b" });
+  f.register("b2", rect(200, 200), { group: "b" });
+  f.set("b2");
+  f.set("a1");
+  assert.equal(f.peek("down"), "b2"); // the row's remembered item, as move() would
+  assert.equal(f.current(), "a1");
+  assert.equal(f.peek("up"), null);
+  assert.equal(f.move("down"), "b2");
+});
+
+test("entering a group lands on its remembered item until another of it has had focus", () => {
+  const f = createFocus();
+  f.register("go", rect(200, 100), { group: "acts", initial: true });
+  f.register("rail-home", rect(0, 0), { group: "rail" });
+  f.register("rail-search", rect(0, 100), { group: "rail", remembered: true });
+  f.register("rail-apps", rect(0, 200), { group: "rail" });
+  f.set("go");
+  // the nearest rail item would be "rail-search" anyway: move the button so it is not
+  f.register("go", rect(200, 200), { group: "acts", initial: true });
+  assert.equal(f.move("left"), "rail-search");
+  f.set("rail-apps");
+  f.set("go");
+  assert.equal(f.move("left"), "rail-apps");
+});
+
+test("with nothing lined up that way, focus stays in its own group", () => {
+  const f = createFocus();
+  // a list on the left, a pane on the right whose next button is far to the right of this one
+  f.register("li-a", { x: 0, y: 0, w: 400, h: 50 }, { group: "list" });
+  f.register("li-z", { x: 0, y: 300, w: 400, h: 50 }, { group: "list" });
+  f.register("btn", { x: 500, y: 200, w: 200, h: 70 }, { group: "pane", initial: true });
+  f.register("far", { x: 1100, y: 380, w: 200, h: 70 }, { group: "pane" });
+  assert.equal(f.move("down"), "far");
+});
+
+test("focus lost with nothing left waits for a key, which lands on the first item drawn", () => {
+  const f = createFocus();
+  f.register("only", rect(0, 0));
+  f.unregister("only");
+  assert.equal(f.current(), null);
+  f.unregister("never-registered"); // nothing happens
+  // the next screen's items do not grab focus on their own...
+  f.register("second", rect(0, 200));
+  f.register("first", rect(0, 0));
+  assert.equal(f.current(), null);
+  // ...the first key does, on the first of them to register
+  assert.equal(f.move("up"), "second");
+  assert.equal(f.select(), false); // no action on it
+  f.clear();
+  assert.equal(f.select(), false); // nothing focused
+});
+
+test("restore focuses a group's remembered item, else its first, else nothing", () => {
+  const f = createFocus();
+  f.register("list", rect(0, 0), { group: "list", initial: true });
+  f.register("p1", rect(200, 0), { group: "pane" });
+  f.register("p2", rect(200, 100), { group: "pane" });
+  assert.equal(f.restore("pane"), "p1");
+  f.set("p2");
+  f.set("list");
+  assert.equal(f.restore("pane"), "p2");
+  assert.equal(f.restore("empty"), null);
+  assert.equal(f.current(), "p2");
+});
+
+test("keys: every remote key has its action; colour keys go to onColor when there is one", () => {
+  assert.deepEqual(keyAction(38), { type: "move", dir: "up" });
+  assert.deepEqual(keyAction(40), { type: "move", dir: "down" });
+  const colours = [403, 404, 405, 406].map((code) => keyAction(code).color);
+  assert.deepEqual(colours, ["red", "green", "yellow", "blue"]);
+  const f = createFocus();
+  const deps = { focus: f, router: createRouter("home"), exit: () => undefined };
+  assert.equal(handleKey(403, deps), true); // used even with no Settings shortcut
+  const seen = [];
+  handleKey(406, { ...deps, onColor: (c) => seen.push(c) });
+  assert.deepEqual(seen, ["blue"]);
+});
+
+test("Back on a screen nobody registered has nowhere to go", () => {
+  assert.equal(createRouter("nowhere-registered").back(), false);
+});
+
+test("installKeys outside Tizen: keys still work, Back on Home does not throw, the remover detaches", () => {
+  const listeners = [];
+  const saved = { window: globalThis.window, document: globalThis.document };
+  globalThis.window = {};
+  globalThis.document = {
+    addEventListener: (type, fn) => listeners.push(fn),
+    removeEventListener: (type, fn) => listeners.splice(listeners.indexOf(fn), 1)
+  };
+  try {
+    const f = createFocus();
+    let picked = 0;
+    f.register("a", rect(0, 0), { onSelect: () => picked++ });
+    const remove = installKeys({ focus: f, router: createRouter("nowhere-registered") });
+    let prevented = 0;
+    const press = (keyCode) =>
+      listeners.forEach((fn) => fn({ keyCode, preventDefault: () => prevented++ }));
+    press(13);
+    press(10009); // no tizen.application to exit through: nothing happens
+    press(65); // not the page's key
+    assert.deepEqual([picked, prevented], [1, 2]);
+    remove();
+    assert.equal(listeners.length, 0);
+  } finally {
+    Object.assign(globalThis, saved);
+    if (saved.window === undefined) delete globalThis.window;
+    if (saved.document === undefined) delete globalThis.document;
+  }
+});

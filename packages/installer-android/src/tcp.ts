@@ -1,0 +1,46 @@
+// The native side of the app, as the page sees it (TcpSocketPlugin.java).
+// Written for TizenShelf (GPL-3.0).
+
+import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+
+export interface NetworkInterfaceInfo {
+  family: string;
+  internal: boolean;
+  address: string;
+  netmask: string;
+}
+
+export interface TcpPlugin {
+  connect(options: { host: string; port: number }): Promise<{ id: number }>;
+  write(options: { id: number; data: string }): Promise<void>;
+  close(options: { id: number }): Promise<void>;
+  /**
+   * Serves `body` (base64) at /handoff/<serveId> to `tvIp` only and takes the acknowledgement of
+   * docs/handoff.md; reports "fetched", "acked" and "contested". Resolves with the port.
+   */
+  serveOnce(options: {
+    host: string;
+    tvIp: string;
+    serveId: string;
+    key: string;
+    body: string;
+    ackWaitMs: number;
+  }): Promise<{ id: number; port: number }>;
+  stopServing(options: { id: number }): Promise<void>;
+  /** Catches Samsung's sign-in redirect on 127.0.0.1 and ::1, port `port`, on `path` only; reports "signin" once. */
+  listenSignIn(options: { path: string; port: number }): Promise<void>;
+  stopSignIn(): Promise<void>;
+  httpGet(options: { url: string; timeoutMs: number }): Promise<{ status: number; body: string }>;
+  httpPost(options: {
+    url: string;
+    headers: Record<string, string>;
+    body: string;
+  }): Promise<{ status: number; body: string }>;
+  interfaces(): Promise<{ list: NetworkInterfaceInfo[] }>;
+  addListener(
+    event: "data" | "close" | "error" | "fetched" | "acked" | "contested" | "notneeded" | "signin",
+    handler: (payload: { id: number; data?: string; code?: string; message?: string }) => void
+  ): Promise<PluginListenerHandle>;
+}
+
+export const Tcp = registerPlugin<TcpPlugin>("Tcp");

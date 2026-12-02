@@ -1,0 +1,12 @@
+{
+  "name": "@tizenshelf/core",
+  "version": "0.0.0",
+  "description": "Zip, sign, verify and install Tizen widgets on Node 4.4.3 and newer.",
+  "license": "GPL-3.0-only",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "ca"
+  ]
+}

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and answers
+    url: https://github.com/tizenshelf/tizenshelf/blob/main/docs/troubleshooting.md#questions
+    about: Short answers to common questions, and what to do when something does not work.
+  - name: Report an app in the catalog
+    url: https://github.com/tizenshelf/tizenshelf-catalog/issues/new/choose
+    about: An app does something it should not, or a version is broken.
+  - name: Report a security vulnerability
+    url: https://github.com/tizenshelf/tizenshelf/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue.

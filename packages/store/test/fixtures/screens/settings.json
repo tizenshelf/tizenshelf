@@ -1,0 +1,110 @@
+{
+  "screen": "settings",
+  "states": [
+    { "name": "updates" },
+    {
+      "name": "list",
+      "saved": "auto",
+      "state": { "health": { "ok": false, "problems": 1 }, "settings": { "unreviewed": true } }
+    },
+    {
+      "name": "cert",
+      "params": { "pane": "cert" },
+      "state": {
+        "certificate": {
+          "validUntil": "2027-06-01T00:00:00Z",
+          "deviceIds": ["ABCDEF0123456789"],
+          "signsApps": true,
+          "sharedCopyPresent": true,
+          "present": true,
+          "locked": false
+        }
+      }
+    },
+    {
+      "name": "cert-remove",
+      "params": { "pane": "cert" },
+      "keys": ["ArrowRight", "ArrowDown", "Enter"],
+      "state": {
+        "certificate": {
+          "validUntil": "2027-06-01T00:00:00Z",
+          "deviceIds": ["ABCDEF0123456789"],
+          "signsApps": true,
+          "sharedCopyPresent": true,
+          "present": true,
+          "locked": false
+        }
+      }
+    },
+    {
+      "name": "health",
+      "params": { "pane": "health" },
+      "state": { "health": { "ok": false, "problems": 1 } },
+      "health": [
+        { "id": "developer-mode", "ok": true, "detail": "On, pointing at this TV" },
+        { "id": "install-service", "ok": true, "detail": "Running" },
+        { "id": "free-space", "ok": true, "detail": "1.2 GB free" },
+        {
+          "id": "certificate",
+          "ok": false,
+          "detail": "Expires in 3 days, renew it before then",
+          "fix": "renew-certificate"
+        },
+        { "id": "catalog", "ok": true, "detail": "Fetched today", "fix": "refresh-catalog" },
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "detail": "Kept for TizenBrew Installer and apps that update themselves"
+        }
+      ]
+    },
+    { "name": "language", "params": { "pane": "language" }, "saved": "auto" },
+    { "name": "unreviewed", "params": { "pane": "unreviewed" } },
+    {
+      "name": "dev",
+      "params": { "pane": "dev" },
+      "entries": [{ "id": "long-app" }],
+      "state": {
+        "phone": { "url": "http://192.0.2.10:2791/", "code": "482913", "paired": 1 },
+        "apps": [
+          {
+            "entryId": "long-app",
+            "packageId": "sample.long",
+            "version": "12.34.566-beta.11",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null
+          },
+          {
+            "entryId": "nuvio",
+            "packageId": "sample.nuvio",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null
+          },
+          {
+            "entryId": "dev-module",
+            "packageId": "dev.module",
+            "version": "0.0.1",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null,
+            "dev": true,
+            "name": "My module under development with a long name"
+          }
+        ],
+        "devtools": { "nuvio": "2026-12-01T21:30:00" }
+      }
+    },
+    { "name": "about", "params": { "pane": "about" } },
+    { "name": "health-loading", "params": { "pane": "health" }, "pending": ["/health"] },
+    { "name": "health-failed", "params": { "pane": "health" }, "fail": ["/health"] }
+  ]
+}

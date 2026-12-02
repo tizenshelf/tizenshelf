@@ -1,0 +1,193 @@
+// The emulator: a fixture widget renders, starts its service and is watched.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+// Playwright needs Node 20; on older Nodes the whole file skips.
+const emulator = await import("../dist/index.js").catch(() => null);
+const skip = emulator?.findChromium()
+  ? false
+  : "no Chromium installed (npx playwright-core install chromium) or Node below 20";
+
+const CONFIG = `<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://example.test/fixture" version="1.2.3">
+  <tizen:application id="Fixture001.App" package="Fixture001" required_version="2.3"/>
+  <content src="index.html"/>
+  <tizen:service id="Fixture001.Svc" type="ui">
+    <tizen:content src="service/service.js"/>
+  </tizen:service>
+</widget>
+`;
+const PAGE = `<!doctype html><html><body><p id="out">starting</p><script src="app.js"></script></body></html>`;
+const APP = `
+document.getElementById("out").textContent = "ready";
+window.pageNow = Date.now();
+window.ua = navigator.userAgent;
+tizen.application.launchAppControl(
+  new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/service"),
+  "Fixture001.Svc",
+  function () { window.started = true; },
+  function () { window.started = false; }
+);
+fetch("http://page-host.test/ping").catch(function () {});
+var file = tizen.filesystem.openFile("wgt-private/state.txt", "w");
+file.writeString("kept");
+file.close();
+window.kept = tizen.filesystem.openFile("wgt-private/state.txt", "r").readString();
+window.model = webapis.productinfo.getModel();
+`;
+const SERVICE = `
+var http = require("http");
+module.exports.onStart = function () {
+  console.log("service-now " + Date.now());
+  http.get("http://service-host.test/ping").on("error", function () {});
+  var end = Date.now() + 200;
+  while (Date.now() < end) {}
+};
+`;
+
+function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), "emulator-fixture-"));
+  mkdirSync(join(dir, "service"));
+  writeFileSync(join(dir, "config.xml"), CONFIG);
+  writeFileSync(join(dir, "index.html"), PAGE);
+  writeFileSync(join(dir, "app.js"), APP);
+  writeFileSync(join(dir, "service", "service.js"), SERVICE);
+  return dir;
+}
+
+async function waitFor(check, ms = 8000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (check()) return;
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  assert.fail("timed out");
+}
+
+test("the widget renders, its service starts and every request is recorded", { skip }, async () => {
+  const dir = fixture();
+  const tv = await emulator.launchTv({
+    widgetDir: dir,
+    profile: "tizen-9",
+    clockOffsetDays: 90,
+    record: { network: true, cpu: true },
+    offline: true
+  });
+  try {
+    assert.equal(await tv.page.textContent("#out"), "ready");
+    assert.match(await tv.page.evaluate("window.ua"), /SMART-TV; LINUX; Tizen 9\.0/);
+    assert.equal(await tv.page.evaluate("navigator.webdriver"), false);
+    assert.equal(await tv.page.evaluate("window.model"), "TizenTV");
+    assert.equal(await tv.page.evaluate("window.kept"), "kept");
+    await waitFor(() => tv.logs().some((line) => line.includes("service-now")));
+    const day = 86400 * 1000;
+    const ahead = (value) => Math.abs(value - Date.now() - 90 * day) < 60000;
+    assert.ok(ahead(await tv.page.evaluate("window.pageNow")));
+    assert.ok(
+      ahead(
+        Number(
+          tv
+            .logs()
+            .find((l) => l.includes("service-now"))
+            .split(" ")
+            .pop()
+        )
+      )
+    );
+    assert.ok(ahead(await tv.page.evaluate("Date.now()")));
+    await waitFor(() => tv.requests().some((r) => r.host === "service-host.test"));
+    await waitFor(() => tv.requests().some((r) => r.host === "page-host.test"));
+    const page = tv.requests().find((r) => r.host === "page-host.test");
+    assert.equal(page.source, "page");
+    assert.ok(
+      page.initiators.some((url) => url.endsWith("/app.js")),
+      String(page.initiators)
+    );
+    assert.equal(tv.requests().find((r) => r.host === "service-host.test").source, "service");
+    // The page's own files and the emulator's control calls are not "the network".
+    assert.ok(tv.requests().some((r) => r.url.endsWith("/app.js")));
+    assert.ok(!tv.requests().some((r) => r.url.includes("/__tv/")));
+    await waitFor(() => tv.cpuMs() > 100);
+  } finally {
+    await tv.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a clock offset of zero leaves the clock alone", { skip }, async () => {
+  const dir = fixture();
+  const tv = await emulator.launchTv({
+    widgetDir: dir,
+    profile: "tizen-9",
+    record: { network: false, cpu: false },
+    offline: true
+  });
+  try {
+    const now = await tv.page.evaluate("Date.now()");
+    assert.ok(Math.abs(now - Date.now()) < 5000);
+    assert.deepEqual(tv.requests(), []);
+  } finally {
+    await tv.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an unknown profile or a widget without config.xml is refused", { skip: !emulator }, () => {
+  assert.throws(() => emulator.loadProfile("../x"), /Unknown profile/);
+  assert.equal(emulator.loadProfile("tizen-9").hardware.cores, 4);
+  assert.throws(() => emulator.readWidget(tmpdir() + "/tizenshelf-no-such-widget"));
+});
+
+test(
+  "what a service sees is clean, and its connections are judged by where they go",
+  { skip },
+  async () => {
+    const dir = fixture();
+    writeFileSync(
+      join(dir, "service", "service.js"),
+      `module.exports.onStart = function () {
+  console.log("env " + Object.keys(process.env).join(","));
+  console.log("date " + Date.name + " " + Function.prototype.toString.call(Date) + " " + typeof process.env.TV_CLOCK_SOURCE);
+  require("net").connect({ host: "localhost", port: 443, lookup: function (h, o, cb) { cb(null, "203.0.113.5", 4); } }).on("error", function () {});
+  require("dns").lookup("dns-host.test", function () {});
+};`
+    );
+    writeFileSync(
+      join(dir, "app.js"),
+      APP +
+        `new WebSocket("wss://socket-host.test/ws"); new Worker(URL.createObjectURL(new Blob(["fetch('https://worker-host.test/x').catch(function(){})"])));`
+    );
+    const tv = await emulator.launchTv({
+      widgetDir: dir,
+      profile: "tizen-9",
+      record: { network: true, cpu: true },
+      offline: true
+    });
+    try {
+      await waitFor(() => tv.logs().some((line) => line.includes("date ")));
+      const lines = tv.logs();
+      assert.ok(
+        lines.some((line) => /env PATH(,NODE_V8_COVERAGE)?$/.test(line)),
+        lines.join("\n")
+      );
+      assert.ok(
+        lines.some((line) => line.includes("date Date function Date() { [native code] } undefined"))
+      );
+      await waitFor(() =>
+        ["socket-host.test", "worker-host.test", "dns-host.test"].every((h) =>
+          tv.requests().some((r) => r.host === h)
+        )
+      );
+      const lookup = tv.requests().find((r) => r.host === "localhost" && r.port === 443);
+      assert.equal(lookup.address, "203.0.113.5");
+      assert.equal(tv.requests().find((r) => r.host === "dns-host.test").method, "DNS");
+      assert.equal(await tv.page.evaluate("navigator.userAgentData.brands[0].version"), "120");
+    } finally {
+      await tv.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+);

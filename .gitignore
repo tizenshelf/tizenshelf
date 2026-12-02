@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tgz
+coverage
+packages/runtime/build/
+packages/runtime/dist/
+packages/store/build/
+packages/store/out/
+packages/installer/build/
+packages/installer/out/
+/out/
+packages/installer-android/android/
+packages/installer-android/www/
+packages/installer-android/out/
+site/docs/

@@ -1,0 +1,224 @@
+// Search: a QR and a short code for typing on the phone (results appear here), or the remote's
+// own keyboard, and browse by line. The address shown is the TV's IP, not a name that may not
+// resolve. Left column: spanW(6) from the grid's left; right column from column 6.
+// Written for TizenShelf (GPL-3.0).
+
+import { h, type VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
+import type { StoreState } from "./api";
+import { CommunityLine } from "./community";
+import { addCss } from "./css";
+import { focus } from "./focus";
+import { Focusable } from "./focusable";
+import { addStrings, t } from "./i18n";
+import { Icon } from "./icons";
+import { At, FitText, Label, Panel } from "./kit";
+import { router } from "./router";
+import { Keyboard, KB_W } from "./search-keyboard";
+import { communityOf } from "./entry-info";
+import { inLine, searchEntries } from "./search-model";
+import { Qr } from "./search-qr";
+import { Hits, Lines } from "./search-results";
+import { GRID, colors, colX, hang, radius, spanW } from "./tokens";
+
+addStrings({
+  "search.title": "Search from your phone",
+  "search.titleRemote": "Search",
+  "search.titleKeys": "Search with the remote",
+  "search.lead": "Scan with your phone’s camera and type there. Results show up here on the TV.",
+  "search.noCamera": "No camera? Open",
+  "search.enter": "and enter this code:",
+  "search.codeNote": "The code changes each time. Pairing ends when you close TizenShelf.",
+  "search.remote": "Type with the remote",
+  "search.soon": "Phone page coming soon",
+  "search.placeholder": "Type an app name"
+});
+
+/** What the service tells the page about its phone page (Plan 5); null until then. */
+export interface PhoneLink {
+  /** The phone page's address with its random path (the QR adds #code). */
+  url: string;
+  /** Four characters. */
+  code: string;
+}
+export function phoneOf(state: StoreState): PhoneLink | null {
+  const link = state.phone;
+  if (!link) return null;
+  // The service sends the URL and the code; the page shows the URL without its scheme.
+  return { url: link.url, code: link.code };
+}
+
+export function SearchView(props: {
+  state: StoreState;
+  phone: PhoneLink | null;
+  /** Dev builds say the phone page is coming; release builds just leave it out. */
+  dev?: boolean;
+  /** Fixtures and tests. */
+  start?: { query?: string; keyboard?: boolean; line?: string };
+}): VNode {
+  const s = props.start ?? {};
+  const [query, setQuery] = useState(s.query ?? "");
+  const [kb, setKb] = useState(s.keyboard === true);
+  const [line, setLine] = useState<string | null>(s.line ?? null);
+  const entries = props.state.catalog ? props.state.catalog.entries : [];
+  const community = communityOf(props.state);
+  const hits =
+    query !== ""
+      ? searchEntries(entries.concat(community), query)
+      : line === "community"
+        ? community
+        : line
+          ? inLine(entries, line)
+          : null;
+  useEffect(() => {
+    if (!kb && line === null) return;
+    return router.pushBack(() => {
+      if (kb) setKb(false);
+      else setLine(null);
+      return true;
+    });
+  }, [kb, line]);
+  useEffect(() => {
+    if (kb) focus.set("kb-q");
+    else focus.set("remote");
+  }, [kb]);
+  const open = (id: string): void => {
+    router.push("app", { id: id });
+  };
+  const phone = props.phone;
+  const remoteY = phone ? 790 : 230;
+  const field = hang(colX(0), KB_W, 24);
+  const right =
+    hits === null ? (
+      <div>
+        <h3 class="sr-h">{t("search.browse")}</h3>
+        <Lines
+          entries={entries}
+          onPick={(l) => {
+            setLine(l);
+          }}
+        />
+        {community.length > 0 ? (
+          <CommunityLine
+            count={community.length}
+            onPick={() => {
+              setLine("community");
+            }}
+          />
+        ) : null}
+      </div>
+    ) : (
+      <div>
+        <h3 class="sr-h">
+          {/* hits come from a query or a line */}
+          {query !== "" ? t("search.results", { q: query }) : t("common." + String(line))}
+        </h3>
+        <Hits hits={hits} query={query} onOpen={open} />
+      </div>
+    );
+  return (
+    <div>
+      <At x={colX(0)} y={96} w={spanW(6)} grid>
+        <FitText
+          tag="div"
+          class="sr-title"
+          text={kb ? t("search.titleKeys") : phone ? t("search.title") : t("search.titleRemote")}
+          min={0.6}
+          lines={1}
+        />
+      </At>
+      {kb ? (
+        <div>
+          <Panel x={field.x} y={196} w={field.w} h={88} corner="m" class="sr-field">
+            {query !== "" ? <span>{query}</span> : <em>{t("search.placeholder")}</em>}
+            <i />
+          </Panel>
+          <At x={colX(0) - 24} y={316}>
+            <Keyboard
+              value={query}
+              onChange={setQuery}
+              onDone={() => {
+                setKb(false);
+              }}
+            />
+          </At>
+        </div>
+      ) : (
+        <div>
+          {phone ? (
+            <div>
+              {/* the lead, then the QR and the typed alternative side by side, in one flow */}
+              <At x={colX(0)} y={196} w={spanW(6)} grid>
+                <div class="sr-lead">{t("search.lead")}</div>
+                <div class="sr-pair">
+                  <Qr text={phone.url + "#" + phone.code} size={Math.round(spanW(3))} />
+                  <div class="sr-alt">
+                    <p>{t("search.noCamera")}</p>
+                    <div class="sr-addr">{phone.url.replace(/^https?:\/\//, "")}</div>
+                    <p>{t("search.enter")}</p>
+                    <div class="sr-code">
+                      {phone.code.split("").map((c, i) => (
+                        <b key={i}>{c}</b>
+                      ))}
+                    </div>
+                    <div class="sr-note">{t("search.codeNote")}</div>
+                  </div>
+                </div>
+              </At>
+            </div>
+          ) : props.dev ? (
+            <At x={colX(0)} y={336} class="sr-soon" grid>
+              <Icon name="phone" size={34} />
+              <span>{t("search.soon")}</span>
+            </At>
+          ) : null}
+          <At x={colX(0)} y={remoteY} w={spanW(6)}>
+            <Focusable
+              id="remote"
+              group="left"
+              initial
+              class="os-btn pri"
+              onSelect={() => {
+                setKb(true);
+              }}
+            >
+              <Icon name="remote" size={30} />
+              <Label text={t("search.remote")} />
+            </Focusable>
+          </At>
+        </div>
+      )}
+      <At x={colX(6)} y={96} w={spanW(6)} class="sr-right">
+        {right}
+      </At>
+    </div>
+  );
+}
+
+addCss(
+  [
+    ".sr-title{font-size:72px;font-weight:800;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".sr-lead{font-size:30px;color:" + colors.text2 + ";line-height:1.3}",
+    ".sr-pair{display:flex;align-items:flex-start;margin-top:24px}",
+    ".sr-pair>*{flex:none}",
+    ".sr-alt{flex:1;min-width:0;margin-left:" + String(GRID.gutter) + "px}",
+    ".sr-alt p{margin:0;font-size:26px;color:" + colors.text2 + ";line-height:1.35}",
+    ".sr-addr{font-size:34px;font-weight:800;margin:4px 0 22px;color:" + colors.text + "}",
+    ".sr-code{display:flex;margin:12px 0 0}",
+    ".sr-code>*+*{margin-left:12px}",
+    ".sr-code b{width:76px;height:96px;border-radius:" +
+      String(radius.m) +
+      "px;background:" +
+      colors.raised +
+      ";box-shadow:inset 0 1px 0 rgba(190,210,255,.10),0 6px 16px rgba(0,4,16,.55);display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:800}",
+    ".sr-note{font-size:22px;color:" + colors.muted + ";margin-top:22px;line-height:1.4}",
+    ".sr-soon{display:flex;align-items:center;font-size:28px;color:" + colors.muted + "}",
+    ".sr-soon>*+*{margin-left:14px}",
+    ".sr-h{margin:0 0 14px;font-size:32px;font-weight:800;white-space:nowrap}",
+    ".sr-field{display:flex;align-items:center;padding:0 24px;font-size:40px;font-weight:700;overflow:hidden}",
+    ".sr-field em{font-style:normal;color:" + colors.muted + ";font-weight:600}",
+    ".sr-field i{display:block;width:4px;height:48px;margin-left:6px;background:" +
+      colors.focus +
+      "}"
+  ].join("\n")
+);

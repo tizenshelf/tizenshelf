@@ -1,0 +1,139 @@
+// Small read helpers over catalog entries and the store snapshot, shared by Home and the app page.
+// Written for TizenShelf (GPL-3.0).
+
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import type { AppView, CommunityView, StoreState } from "./api";
+import { lines } from "./tokens";
+import { addStrings, language, t } from "./i18n";
+import { two } from "./board-model";
+
+/* eslint-disable @typescript-eslint/restrict-plus-operands -- numbers join into display text */
+
+addStrings({
+  "app.hostsDeclared": "Sites it may reach",
+  "app.hostsDetail": "Every other site is blocked by the app's own rules.",
+  "app.hostsAny": "Any site",
+  "app.hostsAnyDetail": "Its own rules let it reach every site.",
+  "app.hostsSeen": "Reached in TizenShelf's test run",
+  "app.hostsSite": "The website's own servers",
+  "app.hostsUnchecked": "Sites not checked",
+  "app.hostsUncheckedDetail": "Nobody has reviewed which sites it talks to."
+});
+
+export interface HostGroup {
+  title: string;
+  detail?: string;
+  /** One host per line; empty for a group that is only its title. */
+  hosts: string[];
+}
+
+function covers(list: string[], host: string): boolean {
+  return list.some((name) => host === name || host.slice(-name.length - 1) === "." + name);
+}
+
+/**
+ * The hosts people are shown, grouped: what the entry declares (or that it may reach any site),
+ * what the catalog's test run saw it reach beyond that, and a site modification's website. Never
+ * the addresses a scan found in its code: a community row (`scan`) says its sites were not checked.
+ */
+export function hostGroups(entry: CatalogEntry): HostGroup[] {
+  if ("scan" in entry) {
+    return [{ title: t("app.hostsUnchecked"), detail: t("app.hostsUncheckedDetail"), hosts: [] }];
+  }
+  const groups: HostGroup[] = [];
+  const any = entry.hosts.some((host) => host === "*");
+  const declared = entry.hosts.filter((host) => host !== "*").sort();
+  if (any) groups.push({ title: t("app.hostsAny"), detail: t("app.hostsAnyDetail"), hosts: [] });
+  else if (declared.length)
+    groups.push({ title: t("app.hostsDeclared"), detail: t("app.hostsDetail"), hosts: declared });
+  const seen = (entry.observedHosts ?? []).filter((host) => !covers(declared, host)).sort();
+  if (seen.length) groups.push({ title: t("app.hostsSeen"), hosts: seen });
+  const site = (entry.siteHosts ?? []).slice().sort();
+  if (site.length) groups.push({ title: t("app.hostsSite"), hosts: site });
+  return groups;
+}
+
+export function entries(state: StoreState | null): CatalogEntry[] {
+  return state?.catalog ? state.catalog.entries : [];
+}
+/** The community rows, which the service sends only while the unreviewed switch is on. */
+export function communityOf(state: StoreState | null): CommunityView[] {
+  return state?.catalog?.community ?? [];
+}
+export function entryById(state: StoreState | null, id: string): CatalogEntry | null {
+  return (
+    entries(state).find((entry) => entry.id === id) ??
+    communityOf(state).find((entry) => entry.id === id) ??
+    null
+  );
+}
+export function installedApp(state: StoreState | null, id: string): AppView | null {
+  return state ? (state.apps.find((app) => app.entryId === id) ?? null) : null;
+}
+
+/** The version the catalog entry points at (release tag without the leading v, or the npm version). */
+export function versionOf(entry: CatalogEntry): string {
+  const raw = entry.source.type === "npm" ? entry.source.version : entry.source.tag;
+  return raw.replace(/^v(?=\d)/, "");
+}
+
+/** Where the entry comes from, as the plain text of the route's first stop. */
+export function sourceOf(entry: CatalogEntry): { place: string; tag: string } {
+  const s = entry.source;
+  return s.type === "npm" ? { place: s.package, tag: s.version } : { place: s.repo, tag: s.tag };
+}
+
+/** Entry id -> address of its kept icon: `base` (the service's icon route) plus the icon's hash. */
+export function iconAddresses(
+  base: string,
+  icons: Record<string, string> | undefined
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  const given = icons ?? {};
+  Object.keys(given).forEach((id) => {
+    map[id] = base + given[id];
+  });
+  return map;
+}
+
+/** The entry's summary and description in the page's language, falling back to English. */
+export function textsOf(entry: CatalogEntry): { summary: string; description: string } {
+  const own = entry.localized?.[language()] ?? entry.localized?.[language().split("-")[0]] ?? {};
+  return {
+    summary: own.summary ?? entry.summary,
+    description: own.description ?? entry.description ?? ""
+  };
+}
+
+/** "r,g,b" of the entry's category line, the ambient field's colour until the catalog carries art colours. */
+export function artColor(entry: CatalogEntry): string {
+  const line = lines[entry.category] as { color: string } | undefined;
+  const hex = (line ? line.color : "#e0362c").replace("#", "");
+  return [0, 2, 4].map((at) => parseInt(hex.substr(at, 2), 16)).join(",");
+}
+
+export type Action = "install" | "update" | "open" | "busy";
+export function actionFor(state: StoreState | null, id: string): Action {
+  if (state?.queue.some((job) => job.entryId === id)) return "busy";
+  const app = installedApp(state, id);
+  if (!app) return "install";
+  if (app.status === "installing") return "busy";
+  return app.updateVersion !== null ? "update" : "open";
+}
+
+export function sizeText(bytes: number): string {
+  return bytes >= 1048576
+    ? (bytes / 1048576).toFixed(1) + " MB"
+    : Math.max(1, Math.round(bytes / 1024)) + " KB";
+}
+export function dayText(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString(language(), { day: "numeric", month: "short" });
+  } catch {
+    return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+}
+export function timeText(iso: string): string {
+  const d = new Date(iso);
+  return two(d.getHours()) + ":" + two(d.getMinutes());
+}

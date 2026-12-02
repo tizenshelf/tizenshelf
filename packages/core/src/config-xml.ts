@@ -1,0 +1,176 @@
+// Writes and reads the config.xml of a Tizen TV widget.
+// Written for TizenShelf (GPL-3.0).
+
+// The shape follows the widget the spike installed on a TV
+// (research/spike/openshelf-s1/build.mjs). readConfigXml reads through the
+// strict parseXml, like the packer and the catalog's scanner, so all three
+// see the same application, name and privileges.
+
+import { codedError } from "./errors";
+import { attributeOf, parseXml } from "./xml";
+
+export interface WidgetConfig {
+  /** 10 characters, [A-Za-z0-9]. */
+  packageId: string;
+  /** The tile name. */
+  appName: string;
+  /** x.y.z, each part 0-255 as Tizen requires. */
+  version: string;
+  /** An https URL. */
+  widgetId: string;
+  /** The start page inside the widget. */
+  contentSrc: string;
+  icon: string;
+  /** Full privilege URIs. */
+  privileges: string[];
+  /** "*" or https origins. */
+  accessOrigins: string[];
+  allowNavigation: string[];
+  /** tizen:content-security-policy */
+  csp?: string;
+  /** The id defaults to `<packageId>.Svc`. */
+  service?: { id?: string; src: string; name: string };
+  /** Defaults to "2.3". */
+  requiredVersion?: string;
+}
+
+export type ReadConfig = Pick<WidgetConfig, "packageId" | "appName" | "version" | "privileges">;
+
+const ENTITIES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&apos;"
+};
+
+function escapeXml(text: string): string {
+  return text.replace(/[&<>"']/g, function (char) {
+    return ENTITIES[char];
+  });
+}
+
+function validVersion(version: string): boolean {
+  const parts = version.split(".");
+  return parts.length === 3 && parts.every((part) => /^\d+$/.test(part) && Number(part) <= 255);
+}
+
+const ORIGIN = /^(\*|https:\/\/[^\s"<>]+)$/;
+const WIDGET_ID = /^https:\/\/[^\s"<>]+$/;
+// Tizen's own privileges and Samsung's TV ones, as full URIs.
+const PRIVILEGE = /^http:\/\/(?:tizen\.org|developer\.samsung\.com)\/privilege\/[a-z0-9.]+$/;
+
+function invalid(message: string): Error {
+  return codedError("CONFIG_INVALID", message);
+}
+
+function checkAll(values: string[], pattern: RegExp, what: string): void {
+  values.forEach(function (value) {
+    if (!pattern.test(value)) throw invalid("Not a valid " + what + ": " + value);
+  });
+}
+
+export function buildConfigXml(config: WidgetConfig): string {
+  if (!/^[A-Za-z0-9]{10}$/.test(config.packageId)) {
+    throw codedError("CONFIG_INVALID", "The package id must be 10 letters or digits");
+  }
+  if (!validVersion(config.version)) {
+    throw codedError("CONFIG_INVALID", "The version must be x.y.z with each part 0 to 255");
+  }
+  if (!WIDGET_ID.test(config.widgetId)) throw invalid("The widget id must be an https URL");
+  checkAll(config.accessOrigins, ORIGIN, "access origin");
+  checkAll(config.allowNavigation, ORIGIN, "navigation origin");
+  checkAll(config.privileges, PRIVILEGE, "privilege");
+  const pkg = config.packageId;
+  const lines: string[] = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="' +
+      escapeXml(config.widgetId) +
+      '" version="' +
+      config.version +
+      '" viewmodes="maximized">',
+    '  <tizen:application id="' +
+      pkg +
+      '.App" package="' +
+      pkg +
+      '" required_version="' +
+      escapeXml(config.requiredVersion || "2.3") +
+      '"/>',
+    '  <content src="' + escapeXml(config.contentSrc) + '"/>'
+  ];
+  if (config.service) lines.push('  <feature name="http://tizen.org/feature/web.service"/>');
+  lines.push(
+    '  <icon src="' + escapeXml(config.icon) + '"/>',
+    "  <name>" + escapeXml(config.appName) + "</name>"
+  );
+  config.accessOrigins.forEach(function (origin) {
+    lines.push('  <access origin="' + escapeXml(origin) + '" subdomains="true"/>');
+  });
+  if (config.allowNavigation.length) {
+    lines.push(
+      "  <tizen:allow-navigation>" +
+        escapeXml(config.allowNavigation.join(" ")) +
+        "</tizen:allow-navigation>"
+    );
+  }
+  if (config.csp) {
+    lines.push(
+      "  <tizen:content-security-policy>" +
+        escapeXml(config.csp) +
+        "</tizen:content-security-policy>"
+    );
+  }
+  config.privileges.forEach(function (privilege) {
+    lines.push('  <tizen:privilege name="' + escapeXml(privilege) + '"/>');
+  });
+  if (config.service) {
+    lines.push(
+      '  <tizen:service id="' +
+        escapeXml(config.service.id || pkg + ".Svc") +
+        '" type="ui" auto-restart="false" on-boot="false">',
+      '    <tizen:content src="' + escapeXml(config.service.src) + '"/>',
+      "    <tizen:name>" + escapeXml(config.service.name) + "</tizen:name>",
+      "    <tizen:description>" + escapeXml(config.service.name) + "</tizen:description>",
+      '    <tizen:category name="http://tizen.org/category/service"/>',
+      "  </tizen:service>"
+    );
+  }
+  lines.push(
+    '  <tizen:profile name="tv-samsung"/>',
+    '  <tizen:setting screen-orientation="landscape" context-menu="enable" background-support="enable" encryption="disable" install-location="auto"/>',
+    "</widget>",
+    ""
+  );
+  return lines.join("\n");
+}
+
+export function readConfigXml(xml: string): ReadConfig {
+  const elements = parseXml(xml);
+  const root = elements[0];
+  // An application element under any prefix: the TV's parser reads namespaces, not prefixes.
+  const applications = elements.filter(function (element) {
+    return element.local === "application";
+  });
+  if (root.local !== "widget" || applications.length !== 1) {
+    throw codedError("CONFIG_INVALID", "The config.xml must have exactly one tizen:application");
+  }
+  const name = elements.find(function (element) {
+    return element.parent === 0 && element.name === "name";
+  });
+  const packageId = attributeOf(applications[0], "package");
+  const version = attributeOf(root, "version");
+  if (!packageId || !version || !name) {
+    throw codedError("CONFIG_INVALID", "The config.xml has no package, version or name");
+  }
+  const privileges: string[] = [];
+  elements.forEach(function (element) {
+    const privilege = element.local === "privilege" ? attributeOf(element, "name") : undefined;
+    if (privilege) privileges.push(privilege);
+  });
+  return {
+    packageId: packageId,
+    appName: name.text.trim(),
+    version: version,
+    privileges: privileges
+  };
+}

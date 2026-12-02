@@ -1,0 +1,22 @@
+Throw-away signing identities for the tests. They are not Samsung certificates
+and sign nothing outside these tests.
+
+- `author-forge.p12`, `distributor-forge.p12`: node-forge 1.3.1
+  `pkcs12.toPkcs12Asn1(key, [leaf, ca], password, { generateLocalKeyId: true,
+friendlyName: "UserCertificate" })`, the call tizen.js uses for Samsung
+  identities (PBES2, PBKDF2-HMAC-SHA1, AES-128-CBC, certificates unencrypted).
+- `author-openssl.p12`: `openssl pkcs12 -export -keypbe AES-128-CBC -certpbe NONE`
+  for the same author key (PBKDF2-HMAC-SHA256).
+- `author-3des.p12`: node-forge with `{ algorithm: "3des" }` (key bag with
+  pbeWithSHAAnd3-KeyTripleDES-CBC, certificates unencrypted).
+- `identities.json`: the password and each chain (leaf first, base64 DER).
+- `signer/unsigned-widget.bin`: a small unsigned widget archive (named `.bin`
+  so it is not mistaken for a real package), and the `author-signature.xml`
+  and `signature1.xml` that NuvioTVSmart-Installer's
+  `src/vendor/tizen-js/src/packageSigner.js` writes for it with these
+  identities.
+- `author-slow.p12`: `openssl pkcs12 -export -keypbe AES-128-CBC -certpbe NONE
+  -iter 300000` for a throw-away key, a round count the reader refuses.
+- `distributor-san.der`: a throw-away self-signed certificate, DER, with the
+  subject alternative names `URN:tizen:packageid=` and
+  `URN:tizen:deviceid=TESTDUID01`, made with `openssl req -x509 -addext`.

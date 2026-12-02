@@ -1,0 +1,139 @@
+{
+  "screen": "my-apps",
+  "states": [
+    {
+      "name": "default"
+    },
+    {
+      "name": "long",
+      "entries": [
+        {
+          "id": "long-app"
+        }
+      ],
+      "state": {
+        "apps": [
+          {
+            "entryId": "long-app",
+            "packageId": "sample.long",
+            "version": "12.34.566-beta.11",
+            "counter": 3,
+            "status": "installed",
+            "policy": "auto",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "12.34.567-beta.12"
+          },
+          {
+            "entryId": "nuvio",
+            "packageId": "sample.nuvio",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "1.2.0"
+          },
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T08:10:00",
+            "updateVersion": null
+          },
+          {
+            "entryId": "sample-tools",
+            "packageId": "sample.tools",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-28T08:10:00",
+            "updateVersion": null
+          },
+          {
+            "entryId": "sample-photos",
+            "packageId": "sample.photos",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-27T08:10:00",
+            "updateVersion": null
+          },
+          {
+            "entryId": "sample-player",
+            "packageId": "sample.player",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-26T08:10:00",
+            "updateVersion": null
+          },
+          {
+            "entryId": "sample-game",
+            "packageId": "sample.game",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-25T08:10:00",
+            "updateVersion": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty",
+      "state": {
+        "apps": [],
+        "queue": []
+      }
+    },
+    {
+      "name": "dated",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "2026-11-20-1200",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "2026-12-01-0438"
+          },
+          {
+            "entryId": "nuvio",
+            "packageId": "sample.nuvio",
+            "version": "2026-12-01-0438",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "working",
+      "state": {
+        "queue": [
+          {
+            "entryId": "nuvio",
+            "kind": "update",
+            "reason": "user",
+            "state": "running",
+            "step": "sign"
+          }
+        ]
+      }
+    }
+  ]
+}

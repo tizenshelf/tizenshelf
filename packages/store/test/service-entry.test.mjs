@@ -1,0 +1,246 @@
+// The store service's entry points as Tizen calls them. The controller, the data folder lookup
+// and the fetch maker are replaced by recorders (their own tests cover them); these tests pin
+// how the entry point starts the store once, stops it at any moment and passes it its world.
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tempDir } from "../../core/test/temp-dir.mjs";
+import path from "node:path";
+import test, { after, beforeEach } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const here = path.dirname(fileURLToPath(import.meta.url));
+// The service runs from <widget>/service/; build/ stands in for the widget.
+const widgetDir = path.join(here, "..", "build");
+const entry = path.join(widgetDir, "service", "index.js");
+
+const controller = require("../build/service/controller.js");
+const privateData = require("../build/service/private-data.js");
+const catalogSync = require("../build/service/catalog-sync.js");
+const { packageCommand, sdbShell } = require("@tizenshelf/core/dist/sdb");
+
+let starts;
+let found;
+let fetchCa;
+controller.startStore = (deps) => {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => ((resolve = res), (reject = rej)));
+  starts.push({ deps, resolve, reject });
+  return promise;
+};
+privateData.findDataDir = () => found();
+const realCreateFetch = catalogSync.createFetch;
+catalogSync.createFetch = (ca) => {
+  fetchCa.push(ca);
+  return realCreateFetch(ca);
+};
+
+const realVersion = process.version;
+beforeEach(() => {
+  starts = [];
+  fetchCa = [];
+  found = () => null;
+});
+after(() => {
+  Object.defineProperty(process, "version", { value: realVersion });
+  rmSync(path.join(widgetDir, "ca"), { recursive: true, force: true });
+});
+
+function load() {
+  delete require.cache[entry];
+  delete globalThis.tizen;
+  return require(entry);
+}
+
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+const dataDir = () => tempDir("os-store-entry-");
+const events = (dir) =>
+  readFileSync(path.join(dir, "tizenshelf.log"), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line))
+    .map((line) => [line.e, line.x]);
+const fakeStore = () => {
+  const store = { stops: 0, handoffs: 0 };
+  store.stop = () => (store.stops += 1);
+  store.checkHandoff = () => (store.handoffs += 1);
+  return store;
+};
+
+test("the store starts once in its private folder, with the TV's world, and stops on exit", async () => {
+  const dir = dataDir();
+  found = () => dir;
+  const service = load();
+  service.onStart();
+  service.onStart();
+  await turn();
+  assert.equal(starts.length, 1, "a second start while starting is ignored");
+  const { deps } = starts[0];
+  assert.equal(deps.dataDir, dir);
+  assert.equal(deps.widgetDir, widgetDir);
+  assert.equal(deps.stageDir, "/home/owner/share/tmp/sdk_tools");
+  assert.deepEqual(deps.sdb, { packageCommand, sdbShell });
+  assert.equal(typeof deps.fetch, "function");
+  assert.deepEqual(fetchCa, [undefined], "a current Node uses its own roots");
+  assert.ok(deps.now() instanceof Date);
+  assert.equal("mirrors" in deps, false, "a release build uses the real catalog");
+  assert.throws(deps.runtime, (error) => error.path.startsWith(path.join(widgetDir, "runtime")));
+
+  const store = fakeStore();
+  starts[0].resolve(store);
+  await turn();
+  service.onStart();
+  assert.equal(starts.length, 1, "a running store is not started again");
+  service.onRequest();
+  assert.equal(store.handoffs, 1, "a request looks for the installer's handoff again");
+  service.onExit();
+  assert.equal(store.stops, 1);
+  service.onRequest();
+  assert.equal(store.handoffs, 1);
+  assert.deepEqual(
+    events(dir).map(([event]) => event),
+    ["service-start", "request", "request"]
+  );
+  assert.deepEqual(events(dir)[0][1], { node: process.version, owner: true });
+});
+
+test("without a private folder nothing starts, and a later start tries again", async () => {
+  const service = load();
+  service.onStart();
+  await turn();
+  assert.equal(starts.length, 0);
+  const dir = dataDir();
+  found = () => dir;
+  service.onStart();
+  await turn();
+  assert.equal(starts.length, 1);
+});
+
+test("a failed lookup of the folder, or a failed start, leaves the service ready to start again", async () => {
+  const dir = dataDir();
+  let calls = 0;
+  found = () => {
+    calls += 1;
+    if (calls === 1) return null;
+    throw new Error("lookup failed");
+  };
+  const service = load();
+  service.onStart();
+  await turn();
+  assert.equal(starts.length, 0);
+  found = () => dir;
+  service.onStart();
+  await turn();
+  starts[0].reject(new Error("api down"));
+  await turn();
+  assert.ok(
+    events(dir).some(
+      ([event, detail]) => event === "service-start-failed" && /api down/.test(detail)
+    )
+  );
+  service.onStart();
+  await turn();
+  assert.equal(starts.length, 2);
+});
+
+test("a twin holding the port leaves this service idle; a store that frees the port later takes over", async () => {
+  const dir = dataDir();
+  found = () => dir;
+  const service = load();
+  service.onStart();
+  await turn();
+  starts[0].resolve(null);
+  await turn();
+  assert.deepEqual(events(dir).at(-1), ["service-start", { node: process.version, owner: false }]);
+  service.onRequest();
+  const late = fakeStore();
+  starts[0].deps.onLate(late);
+  service.onRequest();
+  assert.equal(late.handoffs, 1);
+  service.onStop();
+  assert.equal(late.stops, 1);
+  const tooLate = fakeStore();
+  starts[0].deps.onLate(tooLate);
+  assert.equal(tooLate.stops, 1, "a store that starts after the stop is stopped at once");
+});
+
+test("a stop while the store is starting stops it as soon as it is up", async () => {
+  const dir = dataDir();
+  found = () => dir;
+  const service = load();
+  service.onStart();
+  await turn();
+  service.onStop();
+  const store = fakeStore();
+  starts[0].resolve(store);
+  await turn();
+  assert.equal(store.stops, 1);
+  service.onRequest();
+  assert.equal(store.handoffs, 0);
+
+  service.onStart();
+  await turn();
+  service.onStop();
+  starts[1].resolve(null);
+  await turn();
+  assert.equal(starts.length, 2);
+});
+
+test("on Node 4 the catalog's https uses the roots the widget brings", async (t) => {
+  t.after(() => Object.defineProperty(process, "version", { value: realVersion }));
+  const dir = dataDir();
+  found = () => dir;
+  mkdirSync(path.join(widgetDir, "ca"), { recursive: true });
+  writeFileSync(path.join(widgetDir, "ca", "roots.pem"), "ROOTS");
+  for (const version of ["v4.4.3", "unknown"]) {
+    Object.defineProperty(process, "version", { value: version });
+    const service = load();
+    service.onStart();
+    await turn();
+  }
+  rmSync(path.join(widgetDir, "ca"), { recursive: true });
+  load().onStart();
+  await turn();
+  assert.deepEqual(
+    fetchCa,
+    ["ROOTS", "ROOTS", undefined],
+    "a widget without roots uses Node's own"
+  );
+});
+
+test("a test build passes its catalog mirrors and trusted root to the store", async (t) => {
+  globalThis.TIZENSHELF_TEST_BUILD = true;
+  globalThis.TIZENSHELF_TEST_CONFIG = JSON.stringify({
+    mirrors: ["http://a", "http://b"],
+    root: { v: 1 }
+  });
+  t.after(() => {
+    delete globalThis.TIZENSHELF_TEST_BUILD;
+    delete globalThis.TIZENSHELF_TEST_CONFIG;
+  });
+  const dir = dataDir();
+  found = () => dir;
+  load().onStart();
+  await turn();
+  assert.deepEqual(starts[0].deps.mirrors, ["http://a", "http://b"]);
+  assert.deepEqual(starts[0].deps.root, { v: 1 });
+});
+
+test("when no known folder is there, the one tizen names is used", async () => {
+  const dir = dataDir();
+  const service = load();
+  globalThis.tizen = {
+    filesystem: {
+      resolve: (name, ok) => ok({ toURI: () => "file://" + dir })
+    }
+  };
+  try {
+    service.onStart();
+    await turn();
+  } finally {
+    delete globalThis.tizen;
+  }
+  assert.equal(starts[0].deps.dataDir, dir);
+});

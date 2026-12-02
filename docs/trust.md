@@ -1,0 +1,182 @@
+# Catalog and trust
+
+This page explains where apps come from and how the catalog checks them. It
+also explains the catalog's signature, and what your TV checks before an
+install. [How it stays safe](security-model.md) is the short version.
+
+The catalog is live at
+[tizenshelf.github.io/tizenshelf-catalog](https://tizenshelf.github.io/tizenshelf-catalog/).
+Automatic merging is built but switched off, so a reviewer approves every
+change. The rules below are the rules in the code.
+
+## The line from the source to your TV
+
+An app from the catalog reaches your TV only along one line:
+
+1. **Source.** The author's GitHub release or npm package. The catalog entry
+   names the author's account by its numeric id, or the npm maintainers.
+2. **Pinned.** The catalog entry names one exact version, the size of its file
+   and its SHA-256 hash.
+3. **Scanned.** Malware scanners, a static scan and a run in a TV emulator
+   check every version.
+4. **Reviewed.** A reviewer approves every new app, and every update that the
+   rules do not allow to merge alone.
+5. **Signed.** The catalog's own workflow signs the catalog with Sigstore. The
+   signature is in a public log.
+6. **Your TV.** The store checks the signature, the hash and the access list
+   before it installs the app.
+
+The catalog lives in its own repository,
+[tizenshelf/tizenshelf-catalog](https://github.com/tizenshelf/tizenshelf-catalog).
+Each app is one JSON file in its `apps/` folder.
+
+## Badges
+
+Every app shows its badge, its author and what it can access before you
+install it.
+
+| Badge         | What it means                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Verified**  | Rebuilt from its source and identical to the published file, clean in the TV emulator, confirmed by its author, and approved by a reviewer once. |
+| **Reviewed**  | Scanned, and a reviewer looked at the package and its entry.                                                                                     |
+| **Community** | Found on GitHub and npm automatically and scanned every day. Nobody reviewed it.                                                                 |
+
+No app has the **Verified** badge yet. The catalog tools refuse the badge
+without a matching rebuild and the author's confirmation file.
+
+**Community** apps are hidden until you turn on **Show unreviewed apps**. The
+store installs one only after a full warning, and never updates it.
+
+## What the app page shows
+
+- **Sites it may reach**: the hosts that the catalog entry declares. The
+  app's own rules block every other site.
+- **Reached in TizenShelf's test run**: the hosts that the app reached in the
+  TV emulator.
+- **The website's own servers**: for a site modification, the hosts of the
+  website itself.
+- The access that the app asks for, in plain words. For example
+  **Media keys on the remote** or **Save files on the TV**.
+- **From source to your TV**: the source, the pinned version and the badge.
+
+The store writes each app's `config.xml` with only the access and the sites
+that its catalog entry lists.
+
+## How an app gets into the catalog
+
+1. Someone opens a pull request that adds `apps/<id>.json`. The
+   [`tizenshelf submit`](developers.md#tizenshelf-submit) command does this for
+   you.
+2. The scan runs without any secret. It downloads the file and checks the
+   pinned size and hash. Then it:
+   - reads every file of the package for risky code: privileges, hosts,
+     `eval`, remote scripts, `child_process`, the shared folder, the debug
+     bridge, obfuscated code and native binaries,
+   - runs ClamAV, OSV-Scanner and YARA,
+   - runs the app in the TV emulator with the clock set to now, +30, +90 and
+     +365 days. Every request to a host that the entry does not declare is a
+     finding,
+   - rebuilds the app from source, if the entry has a build recipe,
+   - compares the version with the earlier one,
+   - asks GitHub and npm directly about the source. It never takes these facts
+     from the pull request.
+3. A bot comment shows the result as a review card.
+4. A reviewer reviews a new app and approves it.
+
+### When an update merges alone
+
+An update from the catalog's update bot can merge without a reviewer. All of
+these must be true:
+
+- A reviewer approved the app before. It has the **Reviewed** or **Verified**
+  badge.
+- Only the version pins changed.
+- The facts from GitHub and npm match the entry.
+- The app asks for nothing new and talks to no new host. The scan has no new
+  finding.
+- The emulator run is clean at every clock setting. YARA, ClamAV and OSV are
+  clean.
+- No `upstream-changed` issue is open for the app.
+
+If one rule fails, a reviewer decides, and the comment says which rule failed.
+A version that merged alone reaches TVs later. The early group gets it 24
+hours after the merge, and everyone else 72 hours after. The full rules are in the
+catalog's
+[review document](https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/review.md).
+
+Every day, the catalog asks GitHub and npm again about every app. If an owner,
+a tag, a release file or an npm maintainer changed, it opens an
+`upstream-changed` issue. Until a reviewer closes it, updates of that app need a
+reviewer.
+
+### Reports and revocations
+
+To report an app, use the "Report an app" form in the catalog's issues. On
+the TV, the app page has **Report this app** with a QR code. A report never
+removes an app by itself: people look at it first.
+
+A version that proves unsafe is revoked. The list of revoked versions is a
+signed part of the catalog and can only grow. The store never offers a revoked
+version again, as an update or as an undo.
+
+## The catalog's signature
+
+Nobody holds a key that signs the catalog. The catalog repository's own
+`publish` and `timestamp` workflows sign it with Sigstore keyless signing:
+
+1. The workflow runs on `main`. GitHub gives it an identity token.
+2. Sigstore's Fulcio service gives the workflow a certificate for ten minutes,
+   for exactly that workflow.
+3. The workflow signs the catalog metadata. The signature goes into Sigstore's
+   public Rekor log.
+
+The store has Sigstore's trusted root built in. It checks each signature on
+the TV, with no network access:
+
+- The certificate chains to a Fulcio CA in the trusted root.
+- The certificate names the `publish` or `timestamp` workflow, on
+  `refs/heads/main` of `tizenshelf/tizenshelf-catalog`, and GitHub's token
+  issuer.
+- The certificate was valid when Rekor recorded the signature.
+- Rekor's signed timestamp and inclusion proof are correct.
+- The signature covers the exact bytes.
+
+Then the store applies the rules of TUF (The Update Framework):
+
+- A version number never goes down. The TV refuses an older catalog than the
+  newest one it saw.
+- The timestamp expires after one day. The workflow signs it again twice a
+  day. A catalog that is too old is stale.
+- The timestamp pins the targets file by hash. The targets file pins every
+  entry.
+- The store reads two mirrors and keeps the newest copy that verifies.
+
+## What your TV checks
+
+| When                     | Check                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------- |
+| Every catalog refresh    | Signature, identity, Rekor proof, version, expiry and hashes, as above.                 |
+| Every install and update | The file's size and SHA-256 hash, before the store unpacks it.                          |
+| Every install and update | The version is offered to this TV (rollout) and is not revoked.                         |
+| Every install and update | `config.xml` gets only the access and the sites that the entry declares.                |
+| Every undo               | The catalog is fresh, the old version is not revoked, the kept file still has its hash. |
+| Icons and screenshots    | Each picture is pinned by size and hash like the app file.                              |
+
+The store refreshes the catalog every six hours while its service runs. If a
+refresh fails, the store shows the last good copy and the health check says
+so.
+
+## What these checks cannot stop
+
+- **Whoever can change `main` of the catalog can sign.** Branch protection on
+  `main` is the signing control.
+- **Sigstore and GitHub are trusted.** A compromised Fulcio, or GitHub, could
+  sign. That signature would be public in Rekor. The store does not check
+  Fulcio's certificate transparency timestamps.
+- **Sigstore's keys change.** A new Fulcio CA or Rekor key reaches the TV in a
+  store update. A store that did not update stops refreshing the catalog.
+- **A review is not a proof.** A reviewer and the scan can miss bad code. The
+  service guard of a packed module is a fence, not a boundary.
+
+[SECURITY.md](../SECURITY.md) has the full policy, the limits of the first
+install and how to check a catalog signature yourself.

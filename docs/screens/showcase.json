@@ -1,0 +1,629 @@
+{
+  "screen": "showcase",
+  "state": {
+    "apps": [
+      {
+        "entryId": "nuvio",
+        "packageId": "OpnShlfnuv.App",
+        "version": "1.5.320",
+        "counter": 3,
+        "status": "installed",
+        "policy": "ask",
+        "installedAt": "2026-11-24T20:40:00",
+        "updateVersion": "1.5.329"
+      },
+      {
+        "entryId": "twellie",
+        "packageId": "OpnShlftwe.App",
+        "version": "4.0.3",
+        "counter": 3,
+        "status": "installed",
+        "policy": "auto",
+        "installedAt": "2026-12-01T03:12:00",
+        "updateVersion": null,
+        "previous": {
+          "version": "4.0.2",
+          "counter": 2,
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "expires": "2026-12-08T03:12:00Z"
+        }
+      },
+      {
+        "entryId": "jellyfin",
+        "packageId": "OpnShlfjel.App",
+        "version": "2026-12-01-0438",
+        "counter": 3,
+        "status": "installed",
+        "policy": "auto",
+        "installedAt": "2026-11-27T19:05:00",
+        "updateVersion": null
+      },
+      {
+        "entryId": "moonlight",
+        "packageId": "OpnShlfmoo.App",
+        "version": "v1.20.0",
+        "counter": 3,
+        "status": "installed",
+        "policy": "manual",
+        "installedAt": "2026-11-26T22:31:00",
+        "updateVersion": null
+      },
+      {
+        "entryId": "fake-08",
+        "packageId": "OpnShlffak.App",
+        "version": "v1.0.1",
+        "counter": 3,
+        "status": "installed",
+        "policy": "ask",
+        "installedAt": "2026-11-22T17:48:00",
+        "updateVersion": null
+      }
+    ],
+    "queue": [
+      {
+        "entryId": "stremiok",
+        "kind": "install",
+        "reason": "user",
+        "state": "running",
+        "step": "download",
+        "percent": 62
+      }
+    ],
+    "catalog": {
+      "entries": [
+        {
+          "id": "tizentube",
+          "name": "TizenTube",
+          "summary": "YouTube on the TV with ad blocking, SponsorBlock and DeArrow, as a TizenBrew module.",
+          "category": "video",
+          "kind": "tizenbrew-mods",
+          "source": {
+            "type": "npm",
+            "package": "@foxreis/tizentube",
+            "version": "1.15.2",
+            "maintainers": ["foxreis"]
+          },
+          "artifact": {
+            "url": "https://registry.npmjs.org/@foxreis/tizentube/-/tizentube-1.15.2.tgz",
+            "sha256": "1284a8f02fcde97ea20eb9674afccc0c731254f6a130076e7be20685fa5a4df1",
+            "size": 547836
+          },
+          "author": {
+            "name": "reisxd",
+            "github": "reisxd",
+            "confirmed": false
+          },
+          "badge": "reviewed",
+          "privileges": [],
+          "hosts": [
+            "api.github.com",
+            "dearrow-thumb.ajay.app",
+            "i.ytimg.com",
+            "sponsor.ajay.app",
+            "www.gstatic.com"
+          ],
+          "siteHosts": [
+            "doubleclick.net",
+            "google.com",
+            "googlevideo.com",
+            "gstatic.com",
+            "youtube-nocookie.com",
+            "youtube.com",
+            "ytimg.com"
+          ],
+          "minTizen": "5.5",
+          "debugStart": true,
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-01T00:00:00Z"
+          },
+          "icon": {
+            "url": "https://raw.githubusercontent.com/reisxd/TizenTube/f99945a84ff767bf14ad8c1146e8e3fd49a3d628/standalone/icon.png",
+            "sha256": "12a9ddcd5436d737917710a62417a613dc401a358c80875f0168ff5b0d6c814c",
+            "size": 62346
+          },
+          "description": "TizenTube removes the ads from YouTube's TV site and adds SponsorBlock, to skip sponsored segments, and DeArrow, for better titles and thumbnails.\n\nIt is a site modification: the TV opens YouTube and TizenTube's script runs inside the page. It needs the DevTools relaunch, so it starts with the debugger open on your network.",
+          "license": "GPL-3.0-only",
+          "links": {
+            "homepage": "https://tizentube.app",
+            "source": "https://github.com/reisxd/TizenTube"
+          }
+        },
+        {
+          "id": "nuvio",
+          "name": "Nuvio",
+          "summary": "A media hub for Samsung TVs: catalogs, add-ons and your own sources in one place.",
+          "category": "video",
+          "kind": "wgt",
+          "source": {
+            "type": "github-release",
+            "repo": "voidnpe/NuvioTVSmart",
+            "ownerId": 362398322,
+            "tag": "1.5.329",
+            "asset": "NuvioTV-Tizen-1.5.329.wgt"
+          },
+          "artifact": {
+            "url": "https://github.com/voidnpe/NuvioTVSmart/releases/download/1.5.329/NuvioTV-Tizen-1.5.329.wgt",
+            "sha256": "ae827162d8fe88010e46cb98a03455c00142d14d17035501873c792645c359ca",
+            "size": 12832842
+          },
+          "author": {
+            "name": "voidnpe",
+            "github": "voidnpe",
+            "confirmed": true
+          },
+          "badge": "reviewed",
+          "privileges": [
+            "http://developer.samsung.com/privilege/network.public",
+            "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/filesystem.read",
+            "http://tizen.org/privilege/internet",
+            "http://tizen.org/privilege/tv.inputdevice",
+            "http://tizen.org/privilege/unlimitedstorage"
+          ],
+          "hosts": ["*"],
+          "minTizen": "5.5",
+          "debugStart": false,
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-01T00:00:00Z"
+          },
+          "icon": {
+            "url": "https://raw.githubusercontent.com/voidnpe/NuvioTVSmart/1.5.329/assets/images/tizenIcon.png",
+            "sha256": "cb8a9cc9b1d891724f7124cdd84cee107bf6ceeb92f7b95763a30dc2462ac994",
+            "size": 73029
+          },
+          "description": "Nuvio brings catalogs, add-ons and your own sources together in one TV app, with Trakt, Simkl and debrid services as options.\n\nThis catalog lists the voidnpe fork of NuvioTVSmart by NuvioMedia, built for Samsung TVs.",
+          "license": "GPL-3.0-only",
+          "links": {
+            "homepage": "https://nuvio.tv",
+            "source": "https://github.com/voidnpe/NuvioTVSmart"
+          }
+        },
+        {
+          "id": "jellyfin",
+          "name": "Jellyfin",
+          "summary": "Watch your own Jellyfin media server's films, shows and music on the TV.",
+          "category": "video",
+          "kind": "wgt",
+          "source": {
+            "type": "github-release",
+            "repo": "jeppevinkel/jellyfin-tizen-builds",
+            "ownerId": 1492684,
+            "tag": "2026-12-01-0438",
+            "asset": "Jellyfin.wgt"
+          },
+          "artifact": {
+            "url": "https://github.com/jeppevinkel/jellyfin-tizen-builds/releases/download/2026-12-01-0438/Jellyfin.wgt",
+            "sha256": "0d05be1ae6dca5b44c9ea34c6995db5b1a241b2d57b6bacfb7bd02368073992d",
+            "size": 10768526
+          },
+          "author": {
+            "name": "Jellyfin project (build by jeppevinkel)",
+            "github": "jeppevinkel",
+            "confirmed": false
+          },
+          "badge": "community",
+          "privileges": [
+            "http://developer.samsung.com/privilege/productinfo",
+            "http://tizen.org/privilege/tv.inputdevice"
+          ],
+          "hosts": ["*"],
+          "minTizen": "4.0",
+          "debugStart": false,
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-01T00:00:00Z"
+          },
+          "icon": {
+            "url": "https://raw.githubusercontent.com/jellyfin/jellyfin-tizen/31408c121e34e73c9f50c4e201c05e95140675df/icon.png",
+            "sha256": "fe3c2a0bb677b3bd74a79b5667f1bfcbfff88c789955d88bfa32dac5593b1a0b",
+            "size": 38341
+          },
+          "description": "The Jellyfin client for Samsung TVs: the Jellyfin web client in the jellyfin-tizen wrapper, connected to a Jellyfin server you run yourself.\n\nThis is the stable build from jeppevinkel's automatic builds of jellyfin/jellyfin-tizen, made with the latest stable release of jellyfin-web. TVs from before 2018 are reported to work poorly.",
+          "license": "MPL-2.0 AND GPL-2.0-or-later",
+          "links": {
+            "homepage": "https://jellyfin.org",
+            "source": "https://github.com/jeppevinkel/jellyfin-tizen-builds"
+          }
+        },
+        {
+          "id": "stremiok",
+          "name": "StremioK",
+          "summary": "A Stremio add-on client for Tizen 3.0 and newer: catalogs, sources, subtitles and Trakt.",
+          "category": "video",
+          "kind": "wgt",
+          "source": {
+            "type": "github-release",
+            "repo": "Kepler75/StremioK",
+            "ownerId": 5480393,
+            "tag": "v2.4.17",
+            "asset": "StremioK-2.4.17.wgt"
+          },
+          "artifact": {
+            "url": "https://github.com/Kepler75/StremioK/releases/download/v2.4.17/StremioK-2.4.17.wgt",
+            "sha256": "51ea3110aeb3460686ad44d30c64617befd3542679ee1c3f26b8d6b8e3bda1d8",
+            "size": 3297440
+          },
+          "author": {
+            "name": "Kepler75",
+            "github": "Kepler75",
+            "confirmed": false
+          },
+          "badge": "community",
+          "privileges": [
+            "http://developer.samsung.com/privilege/drmplay",
+            "http://developer.samsung.com/privilege/network.public",
+            "http://developer.samsung.com/privilege/productinfo",
+            "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/filesystem.read",
+            "http://tizen.org/privilege/internet",
+            "http://tizen.org/privilege/tv.inputdevice"
+          ],
+          "hosts": ["*"],
+          "minTizen": "3.0",
+          "debugStart": false,
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-01T00:00:00Z"
+          },
+          "icon": {
+            "url": "https://raw.githubusercontent.com/Kepler75/StremioK/v2.4.17/icon.png",
+            "sha256": "56b8be2c52667ba2ba6696dec56ab550ef75ae0a5982a0131686a516309cbbdc",
+            "size": 85615
+          },
+          "description": "StremioK is a from-scratch client for Stremio add-ons, written in ES5 for the old Chromium of Tizen 3.0 TVs and tested up to Tizen 6.0. Catalogs, sources and subtitles come from the add-ons you add.\n\nIt syncs Continue Watching with Trakt or Stremio, plays through Samsung's AVPlay with resume and skip intro, and also handles IPTV playlists and radio.",
+          "license": "MIT",
+          "links": {
+            "source": "https://github.com/Kepler75/StremioK"
+          }
+        },
+        {
+          "id": "moonlight",
+          "name": "Moonlight",
+          "summary": "Stream games from your PC to the TV with NVIDIA GameStream or Sunshine.",
+          "category": "games",
+          "kind": "wgt",
+          "source": {
+            "type": "github-release",
+            "repo": "brightcraft/moonlight-tizen",
+            "ownerId": 72756158,
+            "tag": "v1.20.0",
+            "asset": "Moonlight.wgt"
+          },
+          "artifact": {
+            "url": "https://github.com/brightcraft/moonlight-tizen/releases/download/v1.20.0/Moonlight.wgt",
+            "sha256": "1792975033be111c5f958b06dd659fc3f5a212d821df457a34a67ae2cb4febc4",
+            "size": 2382796
+          },
+          "author": {
+            "name": "brightcraft",
+            "github": "brightcraft",
+            "confirmed": false
+          },
+          "badge": "community",
+          "privileges": [
+            "http://developer.samsung.com/privilege/network.public",
+            "http://developer.samsung.com/privilege/productinfo",
+            "http://tizen.org/privilege/application.info",
+            "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/filesystem.read",
+            "http://tizen.org/privilege/filesystem.write",
+            "http://tizen.org/privilege/fullscreen",
+            "http://tizen.org/privilege/ime",
+            "http://tizen.org/privilege/internet",
+            "http://tizen.org/privilege/mediastorage",
+            "http://tizen.org/privilege/network.get",
+            "http://tizen.org/privilege/system",
+            "http://tizen.org/privilege/tv.audio",
+            "http://tizen.org/privilege/tv.inputdevice",
+            "http://tizen.org/privilege/unlimitedstorage"
+          ],
+          "hosts": ["*"],
+          "minTizen": "5.5",
+          "debugStart": false,
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-01T00:00:00Z"
+          },
+          "icon": {
+            "url": "https://raw.githubusercontent.com/brightcraft/moonlight-tizen/v1.20.0/res/icon.png",
+            "sha256": "66faa10df11928c430e03a3b7ecb6e323e1cf4addbc9434fc0a420feb5665ffa",
+            "size": 36483
+          },
+          "description": "Moonlight Tizen is a port of Moonlight ChromeOS, an open-source client for NVIDIA GameStream and Sunshine. It streams games from a PC on your network to the TV.\n\nYou need a gaming PC with a GPU that can encode video, a good home network (a wired PC is recommended) and a gamepad the TV supports.",
+          "license": "GPL-3.0-only",
+          "links": {
+            "source": "https://github.com/brightcraft/moonlight-tizen"
+          }
+        },
+        {
+          "id": "twellie",
+          "name": "Twellie",
+          "summary": "An unofficial Twitch client for the TV: live streams, chat, VODs and clips.",
+          "category": "video",
+          "kind": "wgt",
+          "source": {
+            "type": "github-release",
+            "repo": "nkatchik/smarttv-twitch",
+            "ownerId": 3012458,
+            "tag": "4.0.3",
+            "asset": "Twellie.wgt"
+          },
+          "artifact": {
+            "url": "https://github.com/nkatchik/smarttv-twitch/releases/download/4.0.3/Twellie.wgt",
+            "sha256": "41cd1af35194236bc2b997e882d349e96188b22007af534a04adaf3e8bc45054",
+            "size": 404332
+          },
+          "author": {
+            "name": "nkatchik",
+            "github": "nkatchik",
+            "confirmed": false
+          },
+          "badge": "community",
+          "privileges": [
+            "http://developer.samsung.com/privilege/avplay",
+            "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/internet",
+            "http://tizen.org/privilege/tv.inputdevice"
+          ],
+          "hosts": ["*"],
+          "minTizen": "2.3",
+          "debugStart": false,
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-01T00:00:00Z"
+          },
+          "icon": {
+            "url": "https://raw.githubusercontent.com/nkatchik/smarttv-twitch/4.0.3/src/assets/icon/icon.png",
+            "sha256": "193fb5a6b1dd80dd5b49991814f66b347d621d4f896d0fd172bbc81bd1c0a2b6",
+            "size": 201215
+          },
+          "description": "Twellie is an independent TV client for watching Twitch, built for remote-friendly browsing on older and newer Samsung TVs. It plays live streams, VODs and clips with quality selection and chat, without a Twellie server in between.\n\nIt is not affiliated with Twitch, Amazon or Samsung.",
+          "license": "GPL-3.0-only",
+          "links": {
+            "homepage": "https://nkatchik.github.io/smarttv-twitch/",
+            "source": "https://github.com/nkatchik/smarttv-twitch"
+          }
+        },
+        {
+          "id": "openiptv",
+          "name": "OpenIPTV",
+          "summary": "An IPTV player for your own M3U playlists and Xtream accounts.",
+          "category": "video",
+          "kind": "wgt",
+          "source": {
+            "type": "github-release",
+            "repo": "shayanline/OpenIPTV",
+            "ownerId": 6969424,
+            "tag": "2.0.0",
+            "asset": "OpenIPTV.wgt"
+          },
+          "artifact": {
+            "url": "https://github.com/shayanline/OpenIPTV/releases/download/2.0.0/OpenIPTV.wgt",
+            "sha256": "95ace9a397bdd8063ae123103a6441d8701f0dac09bc665d9e5fee342038e8ac",
+            "size": 15223596
+          },
+          "author": {
+            "name": "shayanline",
+            "github": "shayanline",
+            "confirmed": false
+          },
+          "badge": "community",
+          "privileges": [
+            "http://developer.samsung.com/privilege/avplay",
+            "http://developer.samsung.com/privilege/network.public",
+            "http://tizen.org/privilege/internet",
+            "http://tizen.org/privilege/tv.audio",
+            "http://tizen.org/privilege/tv.inputdevice"
+          ],
+          "hosts": ["*"],
+          "minTizen": "5.5",
+          "debugStart": false,
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-01T00:00:00Z"
+          },
+          "icon": {
+            "url": "https://raw.githubusercontent.com/shayanline/OpenIPTV/2.0.0/public/icon.png",
+            "sha256": "46c1cc43a7f6aa2cd171e1134756cccec918638e1ebafce2eb1558502451bc60",
+            "size": 48828
+          },
+          "description": "OpenIPTV plays live channels from an extended M3U playlist, or the live TV, films and series of an Xtream account. Browse, search and organise channels with the remote, or pair a phone on the same network to manage playlists.\n\nIt includes no channels or subscriptions: you bring a playlist or provider you have the right to use. Playlists and favourites stay on the TV.",
+          "license": "MIT",
+          "links": {
+            "source": "https://github.com/shayanline/OpenIPTV"
+          }
+        },
+        {
+          "id": "fake-08",
+          "name": "FAKE-08",
+          "summary": "Play PICO-8 carts on the TV with a Bluetooth gamepad.",
+          "category": "games",
+          "kind": "wgt",
+          "source": {
+            "type": "github-release",
+            "repo": "giobauermeister/fake08_tv",
+            "ownerId": 5951684,
+            "tag": "v1.0.1",
+            "asset": "FAKE-08-TV.wgt"
+          },
+          "artifact": {
+            "url": "https://github.com/giobauermeister/fake08_tv/releases/download/v1.0.1/FAKE-08-TV.wgt",
+            "sha256": "4263dbb081ff4ff9f6192b384b4ef332088f1109bdf128e15cd0ecb3e636f231",
+            "size": 630245
+          },
+          "author": {
+            "name": "Giovanni Bauermeister",
+            "github": "giobauermeister",
+            "confirmed": false
+          },
+          "badge": "community",
+          "privileges": [
+            "http://tizen.org/privilege/filesystem.read",
+            "http://tizen.org/privilege/internet"
+          ],
+          "hosts": ["*"],
+          "minTizen": "3.0",
+          "debugStart": false,
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-01T00:00:00Z"
+          },
+          "icon": {
+            "url": "https://raw.githubusercontent.com/giobauermeister/fake08_tv/v1.0.1/app/icon.png",
+            "sha256": "7d6d3bb571b8eff106f864daedc8e2d7b6b41762126903b48f891c6d4ef82bb8",
+            "size": 253130
+          },
+          "description": "A cart player for .p8 and .p8.png carts made for PICO-8, built on FAKE-08 (an independent player) compiled to WebAssembly. It ships without games.\n\nFAKE-08 and this port are not affiliated with or endorsed by Lexaloffle Games.",
+          "license": "MIT",
+          "links": {
+            "source": "https://github.com/giobauermeister/fake08_tv"
+          }
+        },
+        {
+          "id": "free-my-tv",
+          "name": "Free My TV",
+          "summary": "An ad-free home screen: your apps on one shelf, trending picks and the weather.",
+          "category": "tools",
+          "kind": "wgt",
+          "source": {
+            "type": "github-release",
+            "repo": "simbasjungles/free-my-tv",
+            "ownerId": 192837953,
+            "tag": "v1.5.0",
+            "asset": "FreeMyTV-tizen.wgt"
+          },
+          "artifact": {
+            "url": "https://github.com/simbasjungles/free-my-tv/releases/download/v1.5.0/FreeMyTV-tizen.wgt",
+            "sha256": "2b0215ca6e0776106e71a983cf63023e726bf83c1dc337e6e0102b0b15e1cae9",
+            "size": 1551687
+          },
+          "author": {
+            "name": "simbasjungles",
+            "github": "simbasjungles",
+            "confirmed": false
+          },
+          "badge": "community",
+          "privileges": [
+            "http://developer.samsung.com/privilege/network.public",
+            "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/internet",
+            "http://tizen.org/privilege/tv.channel",
+            "http://tizen.org/privilege/tv.inputdevice",
+            "http://tizen.org/privilege/tv.window"
+          ],
+          "hosts": ["*"],
+          "minTizen": "2.3",
+          "debugStart": false,
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-01T00:00:00Z"
+          },
+          "icon": {
+            "url": "https://raw.githubusercontent.com/simbasjungles/free-my-tv/v1.5.0/tizen/icon.png",
+            "sha256": "e2454917cf8043eb8e8247b785da2919002d4a970600f0fc18ac45e62cca1769",
+            "size": 68167
+          },
+          "description": "Free My TV is a fast home screen without ads or sponsored rows. Your streaming apps sit on one shelf, with trending picks from the apps you have, the weather and a look that follows the sunset.\n\nOn Samsung TVs it runs as an app; the TV's own home screen stays as it is.",
+          "license": "MIT",
+          "links": {
+            "homepage": "https://freemytv.io",
+            "source": "https://github.com/simbasjungles/free-my-tv"
+          }
+        }
+      ],
+      "fetchedAt": "2026-12-01T06:00:00Z",
+      "expires": "2026-12-02T06:00:00Z",
+      "stale": false,
+      "community": []
+    },
+    "icons": {
+      "tizentube": "12a9ddcd5436d737917710a62417a613dc401a358c80875f0168ff5b0d6c814c",
+      "nuvio": "cb8a9cc9b1d891724f7124cdd84cee107bf6ceeb92f7b95763a30dc2462ac994",
+      "jellyfin": "fe3c2a0bb677b3bd74a79b5667f1bfcbfff88c789955d88bfa32dac5593b1a0b",
+      "stremiok": "56b8be2c52667ba2ba6696dec56ab550ef75ae0a5982a0131686a516309cbbdc",
+      "moonlight": "66faa10df11928c430e03a3b7ecb6e323e1cf4addbc9434fc0a420feb5665ffa",
+      "twellie": "193fb5a6b1dd80dd5b49991814f66b347d621d4f896d0fd172bbc81bd1c0a2b6",
+      "openiptv": "46c1cc43a7f6aa2cd171e1134756cccec918638e1ebafce2eb1558502451bc60",
+      "fake-08": "7d6d3bb571b8eff106f864daedc8e2d7b6b41762126903b48f891c6d4ef82bb8",
+      "free-my-tv": "e2454917cf8043eb8e8247b785da2919002d4a970600f0fc18ac45e62cca1769"
+    },
+    "settings": {
+      "quietStart": "02:00",
+      "quietEnd": "06:00",
+      "unreviewed": true
+    }
+  },
+  "states": [
+    {
+      "name": "home",
+      "route": "home",
+      "langs": ["en"]
+    },
+    {
+      "name": "app",
+      "route": "app",
+      "params": {
+        "id": "tizentube"
+      },
+      "langs": ["en"]
+    },
+    {
+      "name": "my-apps",
+      "route": "my-apps",
+      "langs": ["en"]
+    },
+    {
+      "name": "my-apps-tabs",
+      "route": "my-apps",
+      "keys": ["ArrowUp"],
+      "langs": ["en"]
+    },
+    {
+      "name": "search-phone",
+      "route": "search",
+      "langs": ["en"],
+      "state": {
+        "phone": {
+          "url": "http://192.0.2.10:2791/",
+          "code": "482913",
+          "paired": 0
+        }
+      }
+    },
+    {
+      "name": "search-video",
+      "route": "search",
+      "params": {
+        "line": "video"
+      },
+      "langs": ["en"]
+    },
+    {
+      "name": "settings",
+      "route": "settings",
+      "langs": ["en"]
+    },
+    {
+      "name": "first-run",
+      "route": "first-run",
+      "langs": ["en"],
+      "state": {
+        "apps": [],
+        "queue": []
+      },
+      "tizenbrew": {
+        "installerCertificate": true,
+        "modules": [
+          {
+            "id": "tizentube",
+            "name": "TizenTube",
+            "source": "npm/@foxreis/tizentube",
+            "autolaunch": true
+          }
+        ]
+      }
+    }
+  ]
+}

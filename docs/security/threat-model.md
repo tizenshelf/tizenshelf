@@ -1,0 +1,222 @@
+# Threat model
+
+This page says what TizenShelf protects, from whom, where the trust
+boundaries are, and what each part does about it. It also says plainly what
+it does not stop. How to report a problem is in
+[SECURITY.md](../../SECURITY.md).
+
+## What we protect
+
+- **Your TV.** The store installs or changes an app only with the exact
+  package that the signed catalog lists. Apps that you install yourself are
+  yours to judge.
+- **The TV's certificate.** Whoever holds it can sign updates of every app
+  the store installed. It lives only in the store's private data.
+- **What is on your network.** The phone page and the debug ports must not
+  open a way into the TV or into your other devices.
+- **The catalog.** Only a reviewed change to the catalog repository can
+  change what TVs install, and every change is public.
+- **The computers and phones that run the installer or `tizenshelf dev`.**
+
+There is no account, no server of ours and no telemetry. So we hold no user
+data that we can lose.
+
+## Who might attack
+
+| Who                                                | What they can do to start with                                         |
+| -------------------------------------------------- | ---------------------------------------------------------------------- |
+| An app author gone bad, or whose account was taken | Publish a new version of an app that is in the catalog                 |
+| Anyone on GitHub                                   | Open pull requests and issues on the catalog and on this repository    |
+| A device on your home network                      | Reach the TV's ports and the installer's or `tizenshelf dev`'s server  |
+| A website you visit                                | Make your browser send requests to `localhost` or LAN addresses        |
+| Another app on the TV                              | Write the TV's shared folders and talk to the TV's debug bridge (sdbd) |
+| A mirror or CDN                                    | Serve old, changed or missing catalog files                            |
+| GitHub, npm or Sigstore themselves                 | Out of scope beyond what the sections below say                        |
+
+## Trust boundaries
+
+1. **Upstream to catalog.** An app's code comes from its author. It enters
+   the catalog only as an exact version, pinned by its hash. The scan checks
+   it first. Then a reviewer approves it, unless it is an update from the
+   update bot that passed every check.
+2. **Catalog to TV.** The catalog's own GitHub workflow signs the catalog
+   metadata with Sigstore keyless signing. The TV checks it with the rules of
+   TUF. Mirrors are not trusted.
+3. **Store to the apps it installs.** Each app gets only the privileges and
+   hosts that its entry declares. The store signs it with the TV's
+   certificate.
+4. **TV to your network.** The store's API listens on the loopback only.
+   The phone page listens on the network only while the store is open.
+5. **Installer to TV.** The installer runs once, on a computer or phone on
+   the same network. It gives the certificate to the store.
+
+## Entry points
+
+### Catalog supply chain
+
+- **Pull requests with app entries.** The scan runs on `pull_request`, with
+  no secrets and a read-only token. The workflows that can write
+  (`report.yml`, `merge.yml`) run from the default branch. They never check
+  out or run pull request code. They read the result of the scan only as
+  data. They ignore a result for an older head of the branch.
+- **Merging.** A reviewer approves each merge. The only exception is an
+  update bot pull request that passes every check, while automatic merging is
+  switched on. Such a pull request must:
+  - come from the bot's own bump branch;
+  - have only the bot's commits;
+  - change only app entries;
+  - merge at exactly the scanned head, on exactly the scanned `main`.
+
+  The update bot gets its facts from GitHub and npm itself: release file
+  digests, tag commits and npm maintainers.
+
+- **The emulator run.** The app's own code runs in a jail: its own pid
+  namespace, every mount read-only, a private `/tmp`, an ordinary user with
+  no capabilities. Its result leaves only through standard output. The review
+  checks the shape of the result, and the entry and file that it names.
+- **Rebuilds.** The rebuild fetches the dependencies first, with install
+  scripts off. The build steps then run in a container with no network, no
+  capabilities and a non-root user. The container image is pinned by digest.
+- **Workflows.** Every action is pinned by commit. Jobs start with no
+  permissions and ask only for what they use. In the catalog, only the
+  signing jobs have `id-token: write`. A separate job without it builds their
+  tools, and the signing jobs check the tools by hash. Release jobs use no
+  dependency cache. No dependency install script runs (`ignore-scripts`).
+- **Signing.** There is no catalog key to steal. The TV accepts a signature
+  only from the catalog's `publish` or `timestamp` workflow on `main`. So
+  branch protection on `main` is the signing control. Every signature is in
+  the public Rekor log.
+- **Freeze and rollback.** The timestamp expires after one day. Version
+  numbers never go down. The timestamp pins the targets file, and the targets
+  file pins every entry. The store keeps the newest copy of the two mirrors
+  that verifies. The health check shows a lasting disagreement.
+
+### The store on the TV
+
+- **Local API (127.0.0.1:2790).** Every request needs a 32-byte token. Only
+  the store's page can read the token, in the private data folder. The
+  `Host` header must be the loopback address. So a website cannot reach the
+  API by DNS rebinding. The API refuses a web origin. Bodies are small JSON
+  objects with strict fields. The page first asks `/whoami` with a random
+  nonce. Only the real service can answer with the HMAC of the nonce under
+  the token. So a program that took the port first gets no token.
+- **Phone page (port 2792).** It is open only while the store is open, at a
+  random path. Pairing needs the 4-character code on the TV. A code works
+  once and changes every ten minutes. Five wrong codes lock that address for
+  one minute. Twenty wrong codes from all addresses together lock pairing
+  for everyone for one minute, and change the code. A paired phone gets a
+  session cookie (`HttpOnly`, `SameSite=Strict`). The server checks the
+  `Host` and `Origin` headers. It sends a strict content security policy. A
+  phone can:
+  - browse and queue installs;
+  - take a certificate backup that the TV prepared, once, encrypted with a
+    passphrase that only the TV shows;
+  - install development apps that load from its own address.
+
+  A phone cannot undo, remove or change settings.
+
+- **Packages.** The download must match the pinned size and hash before the
+  store unpacks it. The ZIP, tar, gzip and XML readers refuse absolute or
+  `..` names, tar links, duplicate names, bombs, DOCTYPEs and other entities.
+  Fuzz tests cover these readers. The store reads the new `config.xml` back.
+  It must list exactly the declared privileges and hosts.
+- **Staging.** The TV's installer reads packages from a shared folder. So the
+  store writes a package under a random name, with exclusive create. It
+  checks the package again right before the install, and deletes it after.
+  The store also checks the installed versions. It puts back any app that it
+  finds at a lower version.
+- **Undo.** One version back, within seven days, from the TV only. Never to a
+  version that the catalog revoked.
+- **Self-update.** The store updates itself only to the version that the
+  signed catalog lists. A small helper app does the update, and the store
+  signs the helper itself. The helper installs only a store package whose
+  hash matches its plan. The store accepts only the result of the plan that
+  it started.
+
+### Packed apps and their runtime
+
+- **Privileges and hosts.** Only what the entry declares, plus what the
+  runtime needs to show update notices.
+- **Module services.** A TizenBrew module's Node service runs behind a
+  guard. The guard allows files only in the module's own folders, and network
+  only to the declared hosts. It blocks the debug bridge, the store's API and
+  `child_process`. The guard is a fence against mistakes, not a security
+  boundary (see below).
+- **Site modifications.** A module that changes a website runs in a browser
+  with DevTools on. The app page in the store shows a warning before the
+  install.
+
+### Installers
+
+- **Desktop.** The installer serves its UI on 127.0.0.1, behind a random
+  path. It checks the `Host` and `Origin` headers and sends a strict content
+  security policy. Samsung's sign-in answer comes back to a loopback port.
+  The path holds a random nonce and takes one answer only. The installer
+  calls Samsung's certificate service over https, with its CA pinned.
+- **Android.** The plugin:
+  - opens raw sockets only to the debug port of private addresses;
+  - serves the certificate only to the TV's address;
+  - reads only the TV's own REST answer;
+  - posts only to Samsung's certificate service.
+
+  Cleartext HTTP is off for the WebView. Backups do not include the app data.
+
+- **Certificate handoff.** The installer serves the certificate once, to the
+  TV's address only, encrypted with a one-time key. The handoff is done only
+  when the store answers with an HMAC under that key.
+  [Certificate handoff](../handoff.md) has the details.
+
+### Developers: `tizenshelf dev`
+
+The development server answers only the TV named by `--tv` and the computer
+itself. It answers only under its own host name. It never serves hidden
+files (`.git`, `.env`). It never follows a link out of the module folder.
+Development apps get only network and remote-control privileges, and a
+`DEV` name.
+
+### Build and release
+
+The lock file pins every dependency with its integrity hash. No install
+script runs. The store widget builds byte for byte the same from its tag.
+`SHA256SUMS` lists every release file, and build provenance from the release
+workflow covers it. The signing keys are in a GitHub environment. Only
+release tags can use it, and only after the owner approves.
+
+### Websites
+
+The project site is static files on GitHub Pages. It has no script, no
+third-party resources and no analytics. Its content security policy allows
+only its own files. The catalog site holds only signed metadata. The TV
+trusts it only after it checks the signature.
+
+## Known limits
+
+- **Any app on the TV can talk to the debug bridge (sdbd).** With a
+  certificate of its own, it can install apps. It cannot replace an app that
+  the store installed, because the author certificate differs. But it can
+  install again an older package that the store once signed. The store then
+  finds the older version and puts its own version back.
+- **The module service guard is not a sandbox.** Node's `vm` is not a
+  security boundary. Code that tries to escape can reach the real `Function`
+  through objects that the guard gives it. The scan flags the usual ways to
+  do that. The review and the emulator run are the real defence.
+- **DevTools on the network.** A site modification, or an app with "DevTools
+  per app", runs with its debugger open. Anyone on your network can then act
+  as that app. Use these only on networks that you trust.
+- **Malware already on the TV** can read the files of the certificate
+  handoff before the store deletes them. See [SECURITY.md](../../SECURITY.md).
+- **Your network.** Pairing codes, the certificate handoff and the phone page
+  cross your home network without TLS. Someone who records that traffic at
+  the right moment can see what a paired phone sees.
+- **The PIN lock** stops the store from signing until you enter the PIN. It
+  is not connected in Settings yet. It is a lock against people with the
+  remote, not strong encryption. Someone who already has the store's private
+  files can guess a short PIN.
+- **A device on your network can keep pairing locked** by sending wrong
+  codes. That costs you the phone page for a while, not your TV.
+- **The emulator run can be fooled.** An app can see that it is not on a
+  real TV, and behave well there. The emulator run is one check of several,
+  never the only one.
+- **Rebuilds prove only what the source holds.** A rebuild matches if the
+  source repository already contains the built files.
+- **GitHub, npm and Sigstore are trusted** as described in SECURITY.md.

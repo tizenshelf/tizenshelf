@@ -1,0 +1,7 @@
+{
+  "extends": "./.c8rc.json",
+  "lines": 99.8,
+  "functions": 99.8,
+  "statements": 99.8,
+  "branches": 99.8
+}

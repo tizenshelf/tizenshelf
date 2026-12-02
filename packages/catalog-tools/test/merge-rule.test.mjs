@@ -1,0 +1,752 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { entry } from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+const {
+  decideMerge,
+  renderCard,
+  renderReport,
+  scanPackage,
+  liveResolver
+} = require("../dist/index.js");
+
+const INTERNET = "http://tizen.org/privilege/internet";
+const BOT = "catalog-bot";
+
+const previous = entry("demo-app", {
+  privileges: [INTERNET],
+  hosts: ["api.example.invalid"]
+});
+const bumped = {
+  ...previous,
+  source: { ...previous.source, tag: "v1.1.0", asset: "demo-app-1.1.0.wgt" },
+  artifact: {
+    url: "https://example.invalid/v1.1.0/demo-app.wgt",
+    sha256: "b".repeat(64),
+    size: 2048
+  }
+};
+const scan = {
+  privileges: [INTERNET],
+  hosts: ["api.example.invalid"],
+  findings: [
+    { rule: "eval", file: "app.js", fileHash: "1111111111111111", line: 3, excerpt: "eval(code)" }
+  ]
+};
+const clean = { clamav: "clean", osv: "clean" };
+const noRevocations = { revoked: [] };
+const SHA = "a".repeat(40);
+const clocks = (loaded = true) =>
+  [0, 30, 90, 365].map((offsetDays) => ({ offsetDays, hosts: [], cpuMs: 1, loaded }));
+const dynamicFor = (value, extra = {}) => ({
+  entryId: value.id,
+  artifactSha256: value.artifact.sha256,
+  clean: true,
+  findings: [],
+  perClock: clocks(),
+  ...extra
+});
+const yaraClean = { hits: [], previousHits: [] };
+const resolvedFor = (value) => ({
+  ownerId: 1234,
+  assetUrl: value.artifact.url,
+  assetSha256: value.artifact.sha256
+});
+
+function input(changes = {}) {
+  return {
+    entry: bumped,
+    previous,
+    scan,
+    previousScan: scan,
+    external: clean,
+    humanApprovedBefore: true,
+    resolved: resolvedFor(bumped),
+    prAuthor: BOT,
+    botLogin: BOT,
+    dynamic: dynamicFor(changes.entry ?? bumped),
+    yara: yaraClean,
+    revocations: noRevocations,
+    scannedSha: SHA,
+    ...changes
+  };
+}
+
+test("a clean bump from the update bot, confirmed by GitHub, could merge alone", () => {
+  assert.deepEqual(decideMerge(input()), { auto: true, reasons: [] });
+});
+
+const npmPrevious = entry("npm-app", {
+  kind: "tizenbrew-mods",
+  source: { type: "npm", package: "demo", version: "1.0.0", maintainers: ["a", "b"] },
+  artifact: {
+    url: "https://registry.npmjs.org/demo/-/demo-1.0.0.tgz",
+    sha256: "c".repeat(64),
+    size: 10
+  }
+});
+const npmBumped = {
+  ...npmPrevious,
+  source: { ...npmPrevious.source, version: "1.0.1" },
+  artifact: {
+    url: "https://registry.npmjs.org/demo/-/demo-1.0.1.tgz",
+    sha256: "d".repeat(64),
+    size: 11
+  }
+};
+const npmResolved = {
+  tarballUrl: npmBumped.artifact.url,
+  integrity: "sha512-x",
+  maintainers: ["b", "a"]
+};
+const npmInput = (changes = {}) =>
+  input({
+    entry: npmBumped,
+    previous: npmPrevious,
+    resolved: npmResolved,
+    integrity: "ok",
+    ...changes
+  });
+
+const tagPrevious = entry("tag-app", {
+  kind: "tizenbrew-app",
+  source: {
+    type: "github-tag",
+    repo: "example/tag-app",
+    ownerId: 1234,
+    tag: "v1",
+    commit: "c".repeat(40)
+  },
+  artifact: {
+    url: "https://github.com/example/tag-app/archive/v1.tar.gz",
+    sha256: "e".repeat(64),
+    size: 5
+  }
+});
+const tagBumped = {
+  ...tagPrevious,
+  source: { ...tagPrevious.source, tag: "v2", commit: "d".repeat(40) },
+  artifact: {
+    url: "https://github.com/example/tag-app/archive/v2.tar.gz",
+    sha256: "f".repeat(64),
+    size: 6
+  }
+};
+const tagInput = (changes = {}) =>
+  input({
+    entry: tagBumped,
+    previous: tagPrevious,
+    scan: { ...scan, privileges: [] },
+    previousScan: { ...scan, privileges: [] },
+    resolved: { ownerId: 1234, commit: "d".repeat(40) },
+    ...changes
+  });
+
+test("npm and tag updates that match their sources could merge alone too", () => {
+  assert.deepEqual(decideMerge(npmInput()).reasons, []);
+  assert.deepEqual(decideMerge(tagInput()).reasons, []);
+});
+
+const one = (change, pattern) => {
+  const decision = decideMerge(change);
+  assert.equal(decision.auto, false);
+  assert.ok(
+    decision.reasons.some((reason) => pattern.test(reason)),
+    decision.reasons.join(" | ")
+  );
+  return decision;
+};
+
+test("a new app, an unapproved one and a pull request that is not the bot's go to a person", () => {
+  assert.equal(
+    one(input({ previous: undefined, previousScan: undefined }), /new app/).reasons.length,
+    1
+  );
+  assert.equal(
+    one(input({ humanApprovedBefore: false }), /No person has approved/).reasons.length,
+    1
+  );
+  assert.equal(one(input({ prAuthor: "someone" }), /update bot's pull requests/).reasons.length, 1);
+  assert.equal(one(input({ prAuthor: undefined }), /update bot's pull requests/).reasons.length, 1);
+  one(
+    input({
+      entry: { ...bumped, badge: "verified" },
+      previous: { ...previous, badge: "verified" }
+    }),
+    /verified badge/
+  );
+});
+
+test("the dynamic run, YARA and the scanned commit each have to be clean and present", () => {
+  one(input({ dynamic: null }), /dynamic run did not happen/);
+  one(input({ dynamic: undefined }), /dynamic run did not happen/);
+  const bomb = {
+    ...dynamicFor(bumped),
+    clean: false,
+    findings: [
+      { kind: "undeclared-host", offsetDays: 90, detail: "bomb.test (GET Fetch)" },
+      { kind: "undeclared-host", offsetDays: 365, detail: "bomb.test (GET Fetch)" },
+      { kind: "crash", offsetDays: 0, detail: "crash: x" }
+    ]
+  };
+  one(
+    input({ dynamic: bomb }),
+    /dynamic run found: `undeclared-host at \+90 days`, `undeclared-host at \+365 days`, `crash at \+0 days`/
+  );
+  one(
+    input({ dynamic: dynamicFor(bumped, { perClock: clocks().slice(1) }) }),
+    /did not load the app at every clock/
+  );
+  one(
+    input({ dynamic: dynamicFor(bumped, { perClock: clocks(false) }) }),
+    /did not load the app at every clock/
+  );
+  one(input({ dynamic: dynamicFor(previous) }), /about another entry or file/);
+  const reached = clocks().map((clock) => ({ ...clock, hosts: ["api.new.test", "localhost"] }));
+  one(
+    input({ dynamic: dynamicFor(bumped, { perClock: reached }) }),
+    /reached hosts observedHosts does not list: `api\.new\.test`/
+  );
+  const shown = { ...bumped, observedHosts: ["new.test"] };
+  const before = { ...previous, observedHosts: ["new.test"] };
+  assert.deepEqual(
+    decideMerge(
+      input({ entry: shown, previous: before, dynamic: dynamicFor(shown, { perClock: reached }) })
+    ),
+    { auto: true, reasons: [] }
+  );
+  one(input({ yara: null }), /YARA could not scan/);
+  const hit = "crypto_miner\tjs/a.js\t" + "1".repeat(16);
+  one(
+    input({ yara: { hits: [hit], previousHits: [] } }),
+    /YARA matched 1 new file\(s\): rules `crypto_miner`/
+  );
+  // A match the approved version already had, in a file that did not change, is not new.
+  assert.deepEqual(decideMerge(input({ yara: { hits: [hit], previousHits: [hit] } })).reasons, []);
+  // ...but the same rule in a changed file is.
+  const changed = "crypto_miner\tjs/a.js\t" + "2".repeat(16);
+  one(input({ yara: { hits: [changed], previousHits: [hit] } }), /YARA matched 1 new/);
+  one(input({ scannedSha: undefined }), /commit that was scanned is not recorded/);
+  one(input({ scannedSha: "main" }), /commit that was scanned is not recorded/);
+});
+
+test("a version that revocations.json revokes never merges, and an unread list is a doubt", () => {
+  const revoked = { revoked: [{ id: "demo-app", versions: ["v1.1.0"], reason: "stole data" }] };
+  one(input({ revocations: revoked }), /revocations\.json revokes/);
+  const elsewhere = { revoked: [{ id: "other-app", versions: ["v1.1.0"], reason: "x" }] };
+  assert.deepEqual(decideMerge(input({ revocations: elsewhere })).reasons, []);
+  one(input({ revocations: null }), /list of revoked versions was not checked/);
+  one(input({ revocations: undefined }), /list of revoked versions was not checked/);
+});
+
+test("a rebuild recipe and the verified badge need the rebuild to match", () => {
+  const recipe = { image: "node@sha256:" + "a".repeat(64), steps: ["make"], output: "a.wgt" };
+  const built = { ...bumped, build: recipe };
+  const builtBefore = { ...previous, build: recipe };
+  const equal = { status: "equal", equal: true, differences: [], authorConfirmed: false };
+  assert.deepEqual(
+    decideMerge(input({ entry: built, previous: builtBefore, rebuild: equal })).reasons,
+    []
+  );
+  one(input({ entry: built, previous: builtBefore }), /rebuild from source does not match/);
+  one(
+    input({
+      entry: built,
+      previous: builtBefore,
+      rebuild: { ...equal, status: "different", equal: false }
+    }),
+    /rebuild from source does not match/
+  );
+  const verified = {
+    entry: { ...built, badge: "verified" },
+    previous: { ...builtBefore, badge: "verified" }
+  };
+  const reasons = decideMerge(input({ ...verified, rebuild: equal })).reasons;
+  assert.deepEqual(reasons, [
+    "The verified badge needs the author's confirmation file in the source."
+  ]);
+  assert.deepEqual(
+    decideMerge(input({ ...verified, rebuild: { ...equal, authorConfirmed: true } })).reasons,
+    []
+  );
+  assert.equal(decideMerge(input({ ...verified, rebuild: null })).reasons.length, 2);
+  // Changing the recipe is a change to the entry, so a person looks at it.
+  one(input({ entry: built, rebuild: equal }), /entry fields changed.*`build`/);
+});
+
+test("the report lists the dynamic findings and the rebuild differences as code spans", () => {
+  const dynamic = {
+    clean: false,
+    findings: [{ kind: "undeclared-host", offsetDays: 90, detail: "@evil.test (GET Fetch)" }],
+    perClock: [{ offsetDays: 90, hosts: ["evil.test"], cpuMs: 12 }]
+  };
+  const rebuild = {
+    status: "different",
+    equal: false,
+    differences: ["js/app.js: content differs"],
+    authorConfirmed: false
+  };
+  const given = input({ dynamic, rebuild });
+  const report = renderReport({ ...given, decision: decideMerge(given) });
+  assert.match(report, /- Dynamic run: \*\*findings\*\*/);
+  assert.match(report, /- observedHosts: `\["evil\.test"\]`/);
+  assert.match(report, /- `undeclared-host` at \+90 days: `@evil\.test \(GET Fetch\)`/);
+  assert.match(report, /- Rebuild from source: different\n {2}- `js\/app\.js: content differs`/);
+  assert.match(report, /- Author confirmation in the source: missing/);
+});
+
+test("facts that GitHub or npm do not confirm go to a person: transfer, takeover, moved tag, replaced file", () => {
+  // Same name, new numeric owner id: the entry's own ownerId is still the old one.
+  one(
+    input({ resolved: { ...resolvedFor(bumped), ownerId: 999 } }),
+    /owner id on GitHub is `999`, not `1234`/
+  );
+  one(
+    npmInput({ resolved: { ...npmResolved, maintainers: ["a", "mallory"] } }),
+    /npm maintainers on the registry is `a, mallory`/
+  );
+  one(
+    tagInput({ resolved: { ownerId: 1234, commit: "e".repeat(40) } }),
+    /commit the tag points at now is `e+`/
+  );
+  one(
+    input({ resolved: { ...resolvedFor(bumped), assetSha256: "9".repeat(64) } }),
+    /release file digest on GitHub is/
+  );
+  one(
+    input({ resolved: { ...resolvedFor(bumped), assetSha256: undefined } }),
+    /release file digest on GitHub is/
+  );
+  // The attacker's own file under a new address.
+  one(
+    input({ resolved: { ...resolvedFor(bumped), assetUrl: "https://example.invalid/real.wgt" } }),
+    /release file address on GitHub/
+  );
+  one(
+    npmInput({ resolved: { ...npmResolved, tarballUrl: "https://evil.example.invalid/x.tgz" } }),
+    /npm tarball address on the registry/
+  );
+  one(npmInput({ integrity: "mismatch" }), /npm integrity of the downloaded file/);
+  one(npmInput({ integrity: undefined }), /npm integrity of the downloaded file/);
+  one(input({ resolved: null }), /could not be asked/);
+});
+
+test("a source that moved since the last version is caught even when the entry copies the old facts", () => {
+  one(
+    npmInput({
+      resolved: { ...npmResolved, maintainers: ["a", "b", "c"] },
+      entry: { ...npmBumped, source: { ...npmBumped.source, maintainers: ["a", "b", "c"] } }
+    }),
+    /maintainers/
+  );
+  const moved = {
+    ...tagBumped,
+    source: { ...tagBumped.source, tag: "v1", commit: "e".repeat(40) }
+  };
+  one(
+    tagInput({ entry: moved, resolved: { ownerId: 1234, commit: "e".repeat(40) } }),
+    /commit of the same tag is `e+`, not `c+`/
+  );
+  one(
+    input({ entry: { ...bumped, source: { ...bumped.source, repo: "someone/demo-app" } } }),
+    /repository is/
+  );
+});
+
+test("every entry field except the version pins must equal the approved one", () => {
+  const edits = {
+    name: "Another name",
+    summary: "Another summary.",
+    category: "audio",
+    kind: "tizenbrew-mods",
+    debugStart: true,
+    minTizen: "9.0",
+    badge: "community",
+    hosts: ["api.example.invalid", "new.example.invalid"],
+    privileges: [INTERNET, "http://tizen.org/privilege/application.launch"],
+    author: { name: "Example", confirmed: false },
+    rollout: { approvedBy: "human", mergedAt: "2001-01-01T00:00:00Z" },
+    id: "other-app"
+  };
+  for (const [field, value] of Object.entries(edits)) {
+    one(
+      input({ entry: { ...bumped, [field]: value } }),
+      new RegExp(`entry fields changed.*\`${field}\``)
+    );
+  }
+  // The pins themselves may move.
+  assert.deepEqual(decideMerge(input()).reasons, []);
+});
+
+test("a widget's privileges must be what its own config.xml asks for", () => {
+  one(
+    input({
+      entry: { ...bumped, privileges: [] },
+      previous: { ...previous, privileges: [] },
+      scan,
+      previousScan: scan
+    }),
+    /not the widget's own/
+  );
+});
+
+test("the revoked list only grows, and a revoked version cannot be pinned", () => {
+  const revoked = { versions: ["v0.9.0"], reason: "bad" };
+  const withRevoked = { ...previous, revoked };
+  one(
+    input({
+      previous: withRevoked,
+      entry: { ...bumped, revoked: { versions: [], reason: "bad" } }
+    }),
+    /lost a version/
+  );
+  one(input({ previous: withRevoked, entry: { ...bumped, revoked: undefined } }), /lost a version/);
+  assert.deepEqual(
+    decideMerge(
+      input({
+        previous: withRevoked,
+        entry: { ...bumped, revoked: { versions: ["v0.9.0", "v0.9.1"], reason: "bad" } }
+      })
+    ).reasons,
+    []
+  );
+  one(input({ entry: { ...bumped, revoked: { versions: ["v1.1.0"], reason: "bad" } } }), /revokes/);
+  one(
+    input({ previous: { ...previous, revoked: { versions: ["v1.1.0"], reason: "bad" } } }),
+    /was revoked/
+  );
+});
+
+test("scanner results, new privileges, hosts and findings, and a changed manifest go to a person", () => {
+  one(input({ external: { clamav: "infected", osv: "clean" } }), /ClamAV reports an infection/);
+  one(input({ external: { clamav: "error", osv: "clean" } }), /ClamAV could not scan/);
+  one(
+    input({ external: { clamav: "clean", osv: "vulnerable" } }),
+    /OSV reports a known vulnerability/
+  );
+  one(input({ external: { clamav: "clean", osv: "error" } }), /OSV could not check/);
+  one(
+    input({
+      scan: { ...scan, privileges: [INTERNET, "http://tizen.org/privilege/tv.inputdevice"] }
+    }),
+    /new privileges: `http:\/\/tizen\.org\/privilege\/tv\.inputdevice`/
+  );
+  one(
+    input({ scan: { ...scan, hosts: [...scan.hosts, "evil.example.invalid"] } }),
+    /new hosts: `evil\.example\.invalid`/
+  );
+  one(
+    input({
+      scan: {
+        ...scan,
+        findings: [
+          ...scan.findings,
+          { rule: "sdbd", file: "a.js", fileHash: "2222222222222222", line: 1, excerpt: "26101" }
+        ]
+      }
+    }),
+    /1 new finding\(s\): `sdbd`/
+  );
+  const manifest = { main: '"a.js"', websiteURL: '"https://a.invalid/"' };
+  one(
+    input({
+      previousScan: { ...scan, manifest },
+      scan: {
+        ...scan,
+        manifest: { ...manifest, websiteURL: '"https://evil.invalid/"', serviceFile: '"s.js"' }
+      }
+    }),
+    /package\.json changed: `serviceFile`, `websiteURL`/
+  );
+});
+
+test("without an earlier scan, the previous entry's lists are the baseline", () => {
+  one(
+    input({
+      previousScan: undefined,
+      scan: { ...scan, hosts: ["api.example.invalid", "new.example.invalid"] }
+    }),
+    /new hosts: `new\.example\.invalid`/
+  );
+});
+
+test("a finding in an unchanged file stays known; a changed file's findings are all new", () => {
+  const same = { ...scan, findings: [{ ...scan.findings[0], line: 40 }] };
+  assert.deepEqual(decideMerge(input({ scan: same })).reasons, []);
+  const edited = scanPackage(new Map([["app.js", Buffer.from("a = eval(x);")]]));
+  const base = scanPackage(new Map([["app.js", Buffer.from("a = eval(x);")]]));
+  const grown = scanPackage(new Map([["app.js", Buffer.from("a = eval(x); b = eval(y);")]]));
+  const known = { ...scan, findings: base.findings };
+  assert.deepEqual(
+    decideMerge(input({ scan: { ...scan, findings: edited.findings }, previousScan: known }))
+      .reasons,
+    []
+  );
+  one(
+    input({ scan: { ...scan, findings: grown.findings }, previousScan: known }),
+    /new finding\(s\): `eval`/
+  );
+  const swapped = scanPackage(new Map([["lib/x.node", Buffer.from("other binary")]]));
+  const original = scanPackage(new Map([["lib/x.node", Buffer.from("first binary")]]));
+  one(
+    input({
+      scan: { ...scan, findings: swapped.findings },
+      previousScan: { ...scan, findings: original.findings }
+    }),
+    /`native-binary`/
+  );
+});
+
+test("several failed conditions each add a reason", () => {
+  const decision = decideMerge(
+    input({ humanApprovedBefore: false, external: { clamav: "infected", osv: "error" } })
+  );
+  assert.equal(decision.reasons.length, 3);
+});
+
+test("untrusted text in reasons is always a code span", () => {
+  const evil = "`@everyone` [x](http://evil.invalid)\n# h";
+  const decision = decideMerge(
+    npmInput({ entry: { ...npmBumped, source: { ...npmBumped.source, package: evil } } })
+  );
+  const reason = decision.reasons.find((text) => /npm package/.test(text));
+  assert.ok(reason);
+  assert.ok(!/^[^`]*@everyone/.test(reason) && !reason.includes("\n"));
+  assert.match(reason, /npm package is ` @everyone/);
+});
+
+test("the report has its sections in order and says what would happen", () => {
+  const evil = {
+    ...scan,
+    hosts: [...scan.hosts, "evil.example.invalid"],
+    findings: [
+      ...scan.findings,
+      {
+        rule: "eval",
+        file: "x`y.js",
+        fileHash: "3".repeat(16),
+        line: 1,
+        excerpt: "@everyone [click](http://x)\n# heading `tick`"
+      }
+    ]
+  };
+  const input1 = input({ scan: evil, entry: { ...bumped, name: "@maintainers" } });
+  const report = renderReport({ ...input1, decision: decideMerge(input1) });
+  const headings = [...report.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(headings, [
+    "Decision",
+    "Privileges",
+    "Hosts",
+    "Findings",
+    "Scanners",
+    "Identity checks"
+  ]);
+  assert.match(report, /Needs a person\./);
+  assert.match(report, /- Added: `evil\.example\.invalid`/);
+  assert.match(
+    report,
+    /\*\*new\*\* `eval` in `x y\.js:1`: `@everyone \[click\]\(http:\/\/x\) # heading {2}tick `/
+  );
+  assert.match(report, /- ClamAV: clean/);
+  assert.ok(!/^# /m.test(report));
+  const good = input();
+  const text = renderReport({ ...good, decision: decideMerge(good) });
+  assert.match(text, /Can merge on its own\.\*\*/);
+  assert.match(text, /- YARA: clean/);
+  assert.match(text, /- Dynamic run: clean/);
+  assert.match(text, /- ok: owner id on GitHub/);
+  const first = input({ previous: undefined, previousScan: undefined });
+  assert.match(
+    renderReport({ ...first, decision: decideMerge(first) }),
+    /No earlier version to compare with/
+  );
+  const unresolved = input({ resolved: null });
+  assert.match(
+    renderReport({ ...unresolved, decision: decideMerge(unresolved) }),
+    /could not be asked, so the source facts are unconfirmed/
+  );
+  const many = {
+    ...scan,
+    findings: Array.from({ length: 60 }, (_, i) => ({
+      rule: "sdbd",
+      file: "a.js",
+      fileHash: "4".repeat(16),
+      line: i + 1,
+      excerpt: "26101"
+    }))
+  };
+  const long = input({ scan: many });
+  assert.match(renderReport({ ...long, decision: decideMerge(long) }), /and 10 more/);
+});
+
+test("the live resolver asks GitHub and npm read-only, with a stub standing in for the network", async () => {
+  const asked = [];
+  const get = async (url) => {
+    asked.push(url);
+    if (url === "https://api.github.com/repos/example/demo-app") return { owner: { id: 1234 } };
+    if (url === "https://api.github.com/repos/example/demo-app/releases/tags/v1.1.0") {
+      return {
+        assets: [
+          { name: "other.wgt", browser_download_url: "https://x.invalid/other" },
+          {
+            name: "demo-app-1.1.0.wgt",
+            browser_download_url:
+              "https://github.com/x/releases/download/v1.1.0/demo-app-1.1.0.wgt",
+            digest: `sha256:${"b".repeat(64)}`,
+            size: 2048
+          }
+        ]
+      };
+    }
+    if (url === "https://registry.npmjs.org/@scope%2fdemo/1.0.1") {
+      return {
+        dist: {
+          tarball: "https://registry.npmjs.org/@scope/demo/-/demo-1.0.1.tgz",
+          integrity: "sha512-abc"
+        },
+        maintainers: [{ name: "a" }, { name: "b" }]
+      };
+    }
+    throw new Error("unexpected " + url);
+  };
+  const resolver = liveResolver({
+    get,
+    lsRemote: (repo, tag) => (tag === "v2" ? "d".repeat(40) : undefined)
+  });
+  const release = await resolver.resolve({
+    ...bumped,
+    source: { ...bumped.source, asset: "demo-app-1.1.0.wgt" }
+  });
+  assert.deepEqual(release, {
+    ownerId: 1234,
+    assetUrl: "https://github.com/x/releases/download/v1.1.0/demo-app-1.1.0.wgt",
+    assetSha256: "b".repeat(64),
+    assetSize: 2048
+  });
+  const tag = { ...tagBumped, source: { ...tagBumped.source, repo: "example/demo-app" } };
+  assert.deepEqual(await resolver.resolve(tag), { ownerId: 1234, commit: "d".repeat(40) });
+  const npm = await resolver.resolve({
+    ...npmBumped,
+    source: { ...npmBumped.source, package: "@scope/demo", version: "1.0.1" }
+  });
+  assert.deepEqual(npm, {
+    tarballUrl: "https://registry.npmjs.org/@scope/demo/-/demo-1.0.1.tgz",
+    integrity: "sha512-abc",
+    maintainers: ["a", "b"]
+  });
+  await assert.rejects(
+    resolver.resolve({ ...bumped, source: { ...bumped.source, asset: "missing.wgt" } }),
+    /has no file missing\.wgt/
+  );
+  assert.ok(asked.every((url) => url.startsWith("https://")));
+});
+
+test("the review card: icon, name, version change, a line of checks and links", () => {
+  const icon = { url: "https://example.invalid/icon.png", sha256: "c".repeat(64), size: 100 };
+  const given = input({
+    entry: { ...bumped, icon, links: { homepage: "https://example.invalid/" } },
+    yara: yaraClean,
+    dynamic: dynamicFor(bumped)
+  });
+  const report = renderCard({ ...given, decision: decideMerge(given) });
+  assert.ok(
+    report.startsWith(`<img src="${icon.url}" width="64" height="64" align="right" alt="">`)
+  );
+  assert.match(report, /`v1\.0\.0` → `v1\.1\.0`/);
+  assert.match(report, /privileges \+0 −0 · hosts \+0 −0 · findings 1 · ClamAV clean/);
+  assert.match(report, /YARA no new match · dynamic clean · rebuild no recipe/);
+  assert.match(
+    report,
+    /\[upstream diff\]\(https:\/\/github\.com\/[^)]+\/compare\/v1\.0\.0\.\.\.v1\.1\.0\)/
+  );
+  assert.match(report, /\[homepage\]\(https:\/\/example\.invalid\/\)/);
+  // An address that could close the tag or the link is left out, not escaped.
+  const odd = input({
+    entry: { ...bumped, icon: { ...icon, url: 'https://x.invalid/a"onerror=b' } }
+  });
+  assert.ok(!renderCard({ ...odd, decision: decideMerge(odd) }).includes("<img"));
+  const fresh = input({ previous: undefined, previousScan: undefined });
+  assert.match(renderCard({ ...fresh, decision: decideMerge(fresh) }), /new app at `v1\.1\.0`/);
+});
+
+test("a field added or dropped since the approved entry is a changed field", () => {
+  one(
+    input({ entry: { ...bumped, observedHosts: ["cdn.example.invalid"] } }),
+    /entry fields changed.*`observedHosts`/
+  );
+  one(
+    input({ previous: { ...previous, observedHosts: ["cdn.example.invalid"] } }),
+    /entry fields changed.*`observedHosts`/
+  );
+});
+
+test("a fact GitHub or npm leave out is shown as missing and never passes", () => {
+  const reasons = (change) => decideMerge(change).reasons.join(" | ");
+  const github = reasons(input({ resolved: {} }));
+  assert.match(github, /owner id on GitHub is `unknown`, not `1234`/);
+  assert.match(github, /owner id since the last version is `unknown`/);
+  assert.match(github, /release file address on GitHub is `none`/);
+  assert.match(reasons(tagInput({ resolved: {} })), /commit the tag points at now is `unknown`/);
+  const npm = reasons(npmInput({ resolved: {} }));
+  assert.match(npm, /npm tarball address on the registry is `none`/);
+  assert.match(npm, /npm maintainers on the registry is ``, not `a, b`/);
+  assert.match(npm, /npm maintainers since the last version is ``/);
+});
+
+test("the card links a tag's commits; the report reads the earlier entry when there was no earlier scan", () => {
+  const tag = tagInput();
+  const card = renderCard({ ...tag, decision: decideMerge(tag) });
+  const c = "c".repeat(40);
+  const d = "d".repeat(40);
+  assert.match(
+    card,
+    new RegExp(`\\[commit\\]\\(https://github\\.com/example/tag-app/commit/${d}\\)`)
+  );
+  assert.match(
+    card,
+    new RegExp(
+      `\\[upstream diff\\]\\(https://github\\.com/example/tag-app/compare/${c}\\.\\.\\.${d}\\)`
+    )
+  );
+  // Without an earlier scan, the earlier entry's lists are what the new scan is compared with.
+  const wider = { ...scan, hosts: [...scan.hosts, "new.example.invalid"], findings: [] };
+  const unscanned = input({ scan: wider, previousScan: undefined });
+  const decided = { ...unscanned, decision: decideMerge(unscanned) };
+  assert.match(renderCard(decided), /privileges \+0 −0 · hosts \+1 −0/);
+  assert.match(renderReport(decided), /## Hosts\n\n- Added: `new\.example\.invalid`/);
+});
+
+test("the report names a finding's file alone when it has no line, and shows what changed", () => {
+  const lineless = {
+    ...scan,
+    findings: [{ rule: "eval", file: "app.js", fileHash: "1".repeat(16), excerpt: "eval(x)" }]
+  };
+  const moved = input({ scan: lineless, resolved: { ...resolvedFor(bumped), ownerId: 999 } });
+  const report = renderReport({ ...moved, decision: decideMerge(moved) });
+  assert.match(report, /`eval` in `app\.js`: `eval\(x\)`/);
+  assert.match(report, /- \*\*changed\*\*: owner id on GitHub: `1234` to `999`/);
+});
+
+test("the card and report say when the dynamic run found something and whether the author confirmed", () => {
+  const rebuilt = (authorConfirmed) => ({
+    status: "equal",
+    equal: true,
+    differences: [],
+    authorConfirmed
+  });
+  const finding = { kind: "sdbd", offsetDays: 30, detail: "127.0.0.1:26101" };
+  const found = input({
+    dynamic: dynamicFor(bumped, { clean: false, findings: [finding] }),
+    rebuild: rebuilt(true)
+  });
+  const decided = { ...found, decision: decideMerge(found) };
+  assert.match(renderCard(decided), /dynamic \*\*findings\*\* · rebuild equal/);
+  assert.match(renderReport(decided), /- Author confirmation in the source: found/);
+  const missing = input({ rebuild: rebuilt(false) });
+  assert.match(
+    renderReport({ ...missing, decision: decideMerge(missing) }),
+    /- Author confirmation in the source: missing/
+  );
+});

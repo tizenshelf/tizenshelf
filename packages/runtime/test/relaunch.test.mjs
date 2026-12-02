@@ -1,0 +1,277 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test, { afterEach } from "node:test";
+import { startServer } from "../../core/test/ws-server.mjs";
+
+const require = createRequire(import.meta.url);
+const { createRelauncher } = require("../build/service/relaunch.js");
+const { connectWebSocket } = require("@tizenshelf/core/dist/websocket");
+
+const SCRIPT = "window.__mod = 1;";
+
+// Every fake page opened by a test is closed after it, even when the test fails halfway:
+// a server left open keeps the whole test run (and so the coverage step) from ever ending.
+const opened = [];
+afterEach(async () => {
+  while (opened.length)
+    await opened
+      .pop()
+      .close()
+      .catch(() => undefined);
+});
+
+// A fake page: records every DevTools command, can simulate reloads, and a fake
+// sdb and app list around it.
+async function setup(options = {}) {
+  const commands = [];
+  let connection;
+  const server = await startServer({
+    onConnection: (value) => {
+      connection = value;
+      value.on("message", (text) => commands.push(JSON.parse(text)));
+    }
+  });
+  opened.push(server);
+  const logs = [];
+  const sdbCalls = [];
+  const failures = [];
+  let jsonTries = 0;
+  let listCalls = 0;
+  const deps = {
+    appId: "TsAAAAAAAA.App",
+    config: {
+      websiteURL: "https://site.invalid/tv",
+      userAgent: options.userAgent ?? null,
+      evaluateScriptOnDocumentStart: options.atStart ?? true
+    },
+    readScript: () => SCRIPT,
+    sdbShell: async (command, sdbOptions) => {
+      sdbCalls.push([command, sdbOptions]);
+      if (options.sdbError) throw Object.assign(new Error("sdb down"), { code: options.sdbError });
+      return options.sdbOutput ?? "launching... debug port: 33001\n";
+    },
+    listRunningApps: async () => {
+      listCalls += 1;
+      if (options.listError) throw new Error("no list");
+      return listCalls <= (options.runningFor ?? 0) ? ["TsAAAAAAAA.App"] : [];
+    },
+    getJson: async (url) => {
+      jsonTries += 1;
+      assert.equal(url, "http://127.0.0.1:33001/json");
+      if (jsonTries <= (options.jsonFailures ?? 0)) throw new Error("not yet");
+      if (jsonTries <= (options.jsonNotList ?? 0)) return { not: "a list" };
+      return (
+        options.targets ?? [
+          { type: "background_page", webSocketDebuggerUrl: "ws://127.0.0.1:1/ignored" },
+          { type: "page", webSocketDebuggerUrl: server.url }
+        ]
+      );
+    },
+    connect: connectWebSocket,
+    sleep: async () => undefined,
+    log: (event, detail) => logs.push([event, detail]),
+    onPort: options.onPort,
+    onFailure: (reason) => failures.push(reason)
+  };
+  const relauncher = createRelauncher(deps);
+  const commandsNamed = (method) => commands.filter((command) => command.method === method);
+  // Waits for a condition, and says what it waited for when it never comes (ten seconds).
+  const until = async (condition, what = "the condition") => {
+    for (let i = 0; i < 1000; i += 1) {
+      if (condition()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error("timed out waiting for " + what);
+  };
+  // Waits until the page stops receiving commands (no fixed pause: a busy machine is slower, not wrong).
+  const settled = async () => {
+    let last = -1;
+    let quiet = 0;
+    for (let i = 0; i < 1000 && quiet < 6; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      quiet = commands.length === last ? quiet + 1 : 0;
+      last = commands.length;
+    }
+    if (quiet < 6) throw new Error("timed out waiting for the page to go quiet");
+  };
+  return {
+    relauncher,
+    commands,
+    commandsNamed,
+    logs,
+    sdbCalls,
+    failures,
+    server,
+    settled,
+    until,
+    connection: () => connection,
+    counts: () => ({ json: jsonTries, list: listCalls })
+  };
+}
+
+test("a relaunch debug-starts the app once, injects at document start and navigates", async () => {
+  const t = await setup();
+  await t.relauncher.request();
+  await t.settled();
+  assert.equal(t.sdbCalls.length, 1);
+  assert.equal(t.sdbCalls[0][0], "0 debug TsAAAAAAAA.App");
+  assert.match(String(t.sdbCalls[0][1].doneMarker), /port/i);
+  assert.deepEqual(
+    t.commands.map((command) => command.method),
+    ["Page.enable", "Page.addScriptToEvaluateOnNewDocument", "Page.navigate"]
+  );
+  assert.equal(t.commandsNamed("Page.addScriptToEvaluateOnNewDocument")[0].params.source, SCRIPT);
+  assert.equal(t.commandsNamed("Page.navigate")[0].params.url, "https://site.invalid/tv");
+  await t.server.close();
+});
+
+test("a second request while one is under way is ignored and logged", async () => {
+  const t = await setup();
+  const first = t.relauncher.request();
+  const second = t.relauncher.request();
+  await Promise.all([first, second]);
+  await t.relauncher.request();
+  await t.settled();
+  assert.equal(t.sdbCalls.length, 1);
+  assert.equal(t.logs.filter(([event]) => event === "relaunch-ignored").length, 2);
+  assert.equal(t.relauncher.isBusy(), true);
+  // Each ignored request tells its page, so no page waits on "Starting" forever.
+  assert.deepEqual(t.failures, ["BUSY", "BUSY"]);
+  assert.equal(t.commandsNamed("Page.navigate").length, 1);
+  // The shared-folder-visible log never names the debug port.
+  assert.equal(JSON.stringify(t.logs).includes("33001"), false);
+  await t.server.close();
+});
+
+test("a script registered for new documents is not injected again after reloads or in-site navigation", async () => {
+  const t = await setup({ atStart: true });
+  await t.relauncher.request();
+  await t.settled();
+  for (let i = 0; i < 3; i += 1)
+    t.connection().send(JSON.stringify({ method: "Page.loadEventFired", params: {} }));
+  await t.settled();
+  assert.equal(t.commandsNamed("Page.addScriptToEvaluateOnNewDocument").length, 1);
+  assert.equal(t.commandsNamed("Runtime.evaluate").length, 0);
+  await t.server.close();
+});
+
+test("without document-start injection the script runs once per load, reloads included", async () => {
+  const t = await setup({ atStart: false });
+  await t.relauncher.request();
+  await t.settled();
+  assert.equal(t.commandsNamed("Page.addScriptToEvaluateOnNewDocument").length, 0);
+  for (let i = 0; i < 3; i += 1)
+    t.connection().send(JSON.stringify({ method: "Page.loadEventFired", params: {} }));
+  await t.settled();
+  const evaluations = t.commandsNamed("Runtime.evaluate");
+  assert.equal(evaluations.length, 3);
+  assert.equal(evaluations[0].params.expression, SCRIPT);
+  await t.server.close();
+});
+
+test("a user agent is set before the navigation", async () => {
+  const t = await setup({ userAgent: "Mozilla/5.0 (Test)" });
+  await t.relauncher.request();
+  await t.settled();
+  const methods = t.commands.map((command) => command.method);
+  assert.ok(methods.indexOf("Network.setUserAgentOverride") < methods.indexOf("Page.navigate"));
+  assert.equal(
+    t.commandsNamed("Network.setUserAgentOverride")[0].params.userAgent,
+    "Mozilla/5.0 (Test)"
+  );
+  await t.server.close();
+});
+
+test("the relaunch waits until the app has left, and the attach retries until the target is there", async () => {
+  const t = await setup({ runningFor: 3, jsonFailures: 4 });
+  await t.relauncher.request();
+  await t.settled();
+  assert.equal(t.counts().list, 4);
+  assert.equal(t.counts().json, 5);
+  assert.equal(t.commandsNamed("Page.navigate").length, 1);
+  await t.server.close();
+});
+
+test("an app that never leaves is waited for a bounded time, and an answer that is not a list is retried", async () => {
+  const t = await setup({ runningFor: Infinity, jsonNotList: 2 });
+  await t.relauncher.request();
+  await t.settled();
+  assert.equal(t.counts().list, 60);
+  assert.equal(t.sdbCalls.length, 1);
+  assert.equal(t.counts().json, 3);
+  assert.equal(t.commandsNamed("Page.navigate").length, 1);
+  await t.server.close();
+});
+
+test("when the app list is unavailable the relaunch still goes ahead", async () => {
+  const t = await setup({ listError: true });
+  await t.relauncher.request();
+  await t.settled();
+  assert.equal(t.sdbCalls.length, 1);
+  await t.server.close();
+});
+
+test("an sdb failure is logged, reported once, and a new request is allowed", async () => {
+  const t = await setup({ sdbError: "SDB_UNREACHABLE" });
+  await t.relauncher.request();
+  assert.deepEqual(t.failures, ["SDB_UNREACHABLE"]);
+  assert.equal(t.relauncher.isBusy(), false);
+  assert.ok(t.logs.some(([event]) => event === "relaunch-failed"));
+  await t.relauncher.request();
+  assert.equal(t.sdbCalls.length, 2);
+  await t.server.close();
+});
+
+test("an answer without a port, or no page target, is a failure", async () => {
+  const noPort = await setup({ sdbOutput: "debug refused\n" });
+  await noPort.relauncher.request();
+  assert.deepEqual(noPort.failures, ["SDB_NO_PORT"]);
+  await noPort.server.close();
+  const noPage = await setup({ targets: [{ type: "service_worker" }] });
+  await noPage.relauncher.request();
+  assert.deepEqual(noPage.failures, ["CDP_NO_TARGET"]);
+  await noPage.server.close();
+});
+
+test("when DevTools closes, the next request is accepted", async () => {
+  const t = await setup();
+  await t.relauncher.request();
+  await t.settled();
+  t.connection().close();
+  // The close arrives when the machine gets to it, not after a fixed pause.
+  await t.until(() => !t.relauncher.isBusy(), "the relauncher to see DevTools close");
+  assert.equal(t.relauncher.isBusy(), false);
+  await t.relauncher.request();
+  assert.equal(t.sdbCalls.length, 2);
+  await t.server.close();
+});
+
+test("a message that is not JSON, and a command error, are tolerated and logged", async () => {
+  const t = await setup();
+  await t.relauncher.request();
+  await t.settled();
+  t.connection().send("not json");
+  t.connection().send(JSON.stringify({ id: 2, error: { message: "boom" } }));
+  t.connection().send(JSON.stringify({ error: {} }));
+  await t.until(
+    () => t.logs.some(([event, detail]) => event === "cdp-error" && detail.message === "boom"),
+    "the relauncher to log the DevTools error"
+  );
+  assert.ok(t.logs.some(([event, detail]) => event === "cdp-error" && detail.message === "boom"));
+  await t.until(
+    () => t.logs.some(([event, detail]) => event === "cdp-error" && detail.id === null),
+    "the error without an id or message"
+  );
+  assert.ok(t.logs.some(([e, d]) => e === "cdp-error" && d.id === null && d.message === ""));
+  await t.server.close();
+});
+
+test("the DevTools port is reported to a test build's hook", async () => {
+  const ports = [];
+  const t = await setup({ onPort: (port) => ports.push(port) });
+  await t.relauncher.request();
+  await t.settled();
+  assert.equal(ports.length, 1);
+  assert.equal(ports[0], 33001);
+  await t.server.close();
+});

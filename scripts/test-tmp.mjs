@@ -1,0 +1,39 @@
+// Runs `node --test <args>` with a private TMPDIR, then fails if any test left a temporary
+// file or folder behind (tests make theirs with core/test/temp-dir.mjs, which removes them),
+// and removes that TMPDIR either way so a leaking test cannot fill the disk. test-guard.cjs fails a
+// test file whose process is kept alive by something a test left open.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = mkdtempSync(path.join(tmpdir(), "tizenshelf-test-"));
+const guard = path.join(path.dirname(fileURLToPath(import.meta.url)), "test-guard.cjs");
+const env = {
+  ...process.env,
+  // each test file's process fails, naming what it left open, instead of hanging (test-guard.cjs)
+  NODE_OPTIONS: [process.env.NODE_OPTIONS, "--require " + JSON.stringify(guard)]
+    .filter(Boolean)
+    .join(" "),
+  TMPDIR: root,
+  TEMP: root,
+  TMP: root
+};
+const run = spawnSync(process.execPath, ["--test", ...process.argv.slice(2)], {
+  env,
+  stdio: "inherit"
+});
+const left = readdirSync(root);
+rmSync(root, { recursive: true, force: true });
+if (left.length > 0) {
+  console.error(`tests left ${left.length} temporary entries behind:`);
+  const kinds = {};
+  for (const name of left) {
+    const k = name.replace(/-[^-]*$/, "");
+    kinds[k] = (kinds[k] || 0) + 1;
+  }
+  console.error(kinds);
+  process.exit(1);
+}
+process.exit(run.status === null ? 1 : run.status);

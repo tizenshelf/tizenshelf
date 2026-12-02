@@ -1,0 +1,489 @@
+// The phone page's server: a second listener on the TV's LAN address, only while the store runs.
+// A random path per start, a 4-character code shown on the TV pairs one phone, the phone gets a
+// session cookie. Reachable from the phone: browse, install (queued as "phone"), queue events and
+// the one-shot certificate backup. Undo, remove and settings have no route here at all.
+// Written for TizenShelf (GPL-3.0).
+
+import * as crypto from "crypto";
+import * as fs from "fs";
+import * as http from "http";
+import * as os from "os";
+import { codedError } from "@tizenshelf/core/dist/errors";
+import type { StoreEvent } from "./api";
+
+// Not 2712: other TV apps serve their own phone pages there (Nuvio's certificate sign-in does).
+export const PHONE_PORT = 2792;
+export const CODE_TTL_MS = 10 * 60 * 1000;
+export const MAX_WRONG = 5;
+export const WINDOW_MS = 60 * 1000;
+/** Wrong codes from all addresses together in a minute before pairing stops for everyone. */
+export const MAX_WRONG_ALL = 20;
+const COOKIE = "os_phone";
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 symbols: no I and O, no 0 and 1
+const MAX_BODY_BYTES = 2048;
+const KEEPALIVE_MS = 15000;
+const ENTRY_ID = /^[a-z0-9-]{3,40}$/;
+const FILES: Record<string, string> = {
+  "index.html": "text/html; charset=utf-8",
+  "phone.js": "application/javascript; charset=utf-8",
+  "phone.css": "text/css; charset=utf-8",
+  "overpass.woff2": "font/woff2"
+};
+const CSP =
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; " +
+  "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
+
+export interface PhoneDeps {
+  /** The widget's folder; the phone page's files are in `<widgetDir>/phone`. */
+  widgetDir: string;
+  /** The TV's LAN address; found from the network interfaces when absent. */
+  address?: string;
+  /** 0 picks a free port (tests). */
+  port?: number;
+  now(): number;
+  /** The store's /state; the phone gets a trimmed copy. */
+  state(): unknown;
+  subscribe(listener: (event: StoreEvent) => void): () => void;
+  /** Queues an install with reason "phone"; a rejection carries a `code`. */
+  install(entryId: string): Promise<void>;
+  /** A kept app icon by its SHA-256, or null. */
+  icon?(sha256: string): Buffer | null;
+  /** `tizenshelf dev` from a paired PC: installs a development app. Left out, the route is 404. */
+  devInstall?(body: Record<string, unknown>): Promise<void>;
+  log(event: string, detail?: unknown): void;
+}
+
+export interface PhoneServer {
+  /** `http://<tv-ip>:<port>/p/<path>/`, "" until the listener is up. */
+  readonly url: string;
+  /** The pairing code now valid (a fresh one once it expired or was used). */
+  readonly code: string;
+  /** How many phones are paired in this run. */
+  readonly paired: number;
+  readonly port: number;
+  /** Resolves true once listening, false when the port could not be taken. */
+  ready: Promise<boolean>;
+  close(): void;
+  /** The phone may download this once (the TV's "Back up to your phone"); then it is gone. */
+  armBackup(blob: Buffer): void;
+}
+
+/** The first non-internal IPv4 address, or null when the TV has no network. */
+export function lanAddress(
+  interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces()
+): string | null {
+  const names = Object.keys(interfaces);
+  for (let i = 0; i < names.length; i += 1) {
+    const list = interfaces[names[i]] ?? [];
+    for (let j = 0; j < list.length; j += 1) {
+      const info = list[j];
+      // Node 18 reports the family as "IPv4", older ones as it always did.
+      if (!info.internal && (info.family === "IPv4" || (info.family as unknown) === 4))
+        return info.address;
+    }
+  }
+  return null;
+}
+
+function randomCode(): string {
+  const bytes = crypto.randomBytes(4);
+  let code = "";
+  for (let i = 0; i < 4; i += 1) code += ALPHABET.charAt(bytes[i] & 31);
+  return code;
+}
+
+function readBody(request: http.IncomingMessage): Promise<Record<string, unknown>> {
+  return new Promise(function (resolve, reject) {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    request.on("data", function (chunk: Buffer) {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(codedError("BAD_REQUEST", "The request body is too large"));
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", function () {
+      try {
+        const text = Buffer.concat(chunks).toString("utf8");
+        const value = (text === "" ? {} : JSON.parse(text)) as unknown;
+        if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error();
+        resolve(value as Record<string, unknown>);
+      } catch {
+        reject(codedError("BAD_REQUEST", "The request body is not a JSON object"));
+      }
+    });
+    request.on("error", function () {
+      reject(codedError("BAD_REQUEST", "The request could not be read"));
+    });
+  });
+}
+
+function cookieOf(request: http.IncomingMessage): string {
+  const parts = (request.headers.cookie ?? "").split(";");
+  for (let i = 0; i < parts.length; i += 1) {
+    const pair = parts[i].trim();
+    if (pair.startsWith(COOKIE + "=")) return pair.substring(COOKIE.length + 1);
+  }
+  return "";
+}
+
+export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
+  const address = deps.address ?? lanAddress();
+  if (address === null) {
+    deps.log("phone-no-network");
+    return null;
+  }
+  const base = "/p/" + crypto.randomBytes(8).toString("hex") + "/";
+  const sessions: Record<string, true> = {};
+  const failures: Record<string, { times: number[]; lockedUntil: number }> = {};
+  // Every address together: a network that claims many addresses still gets few guesses.
+  const everyone = { times: [] as number[], lockedUntil: 0 };
+  const streams: http.ServerResponse[] = [];
+  let paired = 0;
+  let code = randomCode();
+  let codeAt = deps.now();
+  let backup: Buffer | null = null;
+  let listening = false;
+  let closed = false;
+  let settle!: (ok: boolean) => void;
+
+  const currentCode = function (): string {
+    if (deps.now() - codeAt >= CODE_TTL_MS) {
+      code = randomCode();
+      codeAt = deps.now();
+    }
+    return code;
+  };
+  const hostHeader = function (): string {
+    // Only asked while the server listens (a request, or the url once listening).
+    return address + ":" + String((server.address() as { port: number }).port);
+  };
+  const send = function (
+    response: http.ServerResponse,
+    status: number,
+    value: unknown,
+    extra?: object
+  ): void {
+    response.writeHead(
+      status,
+      Object.assign(
+        {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff"
+        },
+        extra
+      )
+    );
+    response.end(JSON.stringify(value));
+  };
+  const fail = function (response: http.ServerResponse, status: number, code2: string): void {
+    send(response, status, { code: code2 });
+  };
+
+  /**
+   * Counts a wrong code; the fifth inside a minute locks that address for a minute, the twentieth
+   * from all addresses together locks pairing for everyone.
+   */
+  const wrong = function (ip: string): void {
+    const now = deps.now();
+    const entry = failures[ip] ?? { times: [], lockedUntil: 0 };
+    entry.times = entry.times
+      .filter(function (time) {
+        return now - time < WINDOW_MS;
+      })
+      .concat([now]);
+    if (entry.times.length >= MAX_WRONG) {
+      entry.lockedUntil = now + WINDOW_MS;
+      entry.times = [];
+    }
+    failures[ip] = entry;
+    everyone.times = everyone.times
+      .filter(function (time) {
+        return now - time < WINDOW_MS;
+      })
+      .concat([now]);
+    if (everyone.times.length >= MAX_WRONG_ALL) {
+      // Pairing stops for a minute and the code changes, so nothing learnt about it is worth keeping.
+      everyone.lockedUntil = now + WINDOW_MS;
+      everyone.times = [];
+      code = randomCode();
+      codeAt = now;
+    }
+  };
+
+  const pair = function (
+    request: http.IncomingMessage,
+    response: http.ServerResponse,
+    body: Record<string, unknown>
+  ): void {
+    // A connection that is already gone has no address: it counts as "undefined".
+    const ip = String(request.socket.remoteAddress);
+    const now = deps.now();
+    const entry = failures[ip] as { lockedUntil: number } | undefined;
+    if ((entry && entry.lockedUntil > now) || everyone.lockedUntil > now) {
+      send(response, 429, { code: "TOO_MANY" }, { "Retry-After": "60" });
+      return;
+    }
+    const given = typeof body.code === "string" ? body.code.toUpperCase() : "";
+    if (given.length !== 4 || given !== currentCode()) {
+      wrong(ip);
+      fail(response, 403, "BAD_CODE");
+      return;
+    }
+    // One pairing per code: the next phone needs the code the TV shows after this one.
+    code = randomCode();
+    codeAt = now;
+    const token = crypto.randomBytes(16).toString("hex");
+    sessions[token] = true;
+    paired += 1;
+    deps.log("phone-paired", paired);
+    send(
+      response,
+      200,
+      { ok: true },
+      { "Set-Cookie": COOKIE + "=" + token + "; Path=" + base + "; HttpOnly; SameSite=Strict" }
+    );
+  };
+
+  const view = function (): unknown {
+    const state = (deps.state() ?? {}) as {
+      apps?: { entryId: string; status: string; version: string; updateVersion?: string | null }[];
+      queue?: unknown[];
+      catalog?: { entries?: unknown[] } | null;
+      icons?: Record<string, string>;
+    };
+    return {
+      apps: (state.apps ?? []).map(function (app) {
+        return {
+          entryId: app.entryId,
+          status: app.status,
+          version: app.version,
+          updateVersion: app.updateVersion ?? null
+        };
+      }),
+      queue: state.queue ?? [],
+      catalog: state.catalog ? { entries: state.catalog.entries ?? [] } : null,
+      icons: state.icons ?? {},
+      backup: backup !== null
+    };
+  };
+
+  const openStream = function (response: http.ServerResponse): void {
+    response.writeHead(200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-store",
+      Connection: "keep-alive"
+    });
+    response.write(": ready\n\n");
+    streams.push(response);
+    const unsubscribe = deps.subscribe(function (event) {
+      if (event.type !== "queue") return;
+      response.write("event: queue\ndata: " + JSON.stringify(event.data) + "\n\n");
+    });
+    const keepalive = setInterval(function () {
+      response.write(": ping\n\n");
+    }, KEEPALIVE_MS);
+    // `end()` (a stop) emits "finish", not "close": either way nothing may write to it again.
+    const release = function (): void {
+      clearInterval(keepalive);
+      unsubscribe();
+      const at = streams.indexOf(response);
+      if (at >= 0) streams.splice(at, 1);
+    };
+    response.on("close", release);
+    response.on("finish", release);
+  };
+
+  /** `name` is one of FILES (the router only sends those). */
+  const serveFile = function (response: http.ServerResponse, name: string): void {
+    let data: Buffer;
+    try {
+      data = fs.readFileSync(deps.widgetDir + "/phone/" + name);
+    } catch {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    response.writeHead(200, {
+      "Content-Type": FILES[name],
+      "Cache-Control": "no-cache",
+      "Content-Security-Policy": CSP,
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff"
+    });
+    response.end(data);
+  };
+
+  const server = http.createServer(function (request, response) {
+    const path = String(request.url).split("?")[0];
+    const origin = request.headers.origin;
+    // Anything but the random path, or a page from another origin: nothing to see.
+    if (
+      !path.startsWith(base) ||
+      request.headers.host !== hostHeader() ||
+      (origin !== undefined && origin !== "http://" + hostHeader())
+    ) {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    const route = path.substring(base.length);
+    if (
+      request.method === "GET" &&
+      (route === "" || Object.prototype.hasOwnProperty.call(FILES, route))
+    ) {
+      serveFile(response, route === "" ? "index.html" : route);
+      return;
+    }
+    if (request.method === "POST" && route === "pair") {
+      readBody(request).then(
+        function (body) {
+          pair(request, response, body);
+        },
+        function () {
+          fail(response, 400, "BAD_REQUEST");
+        }
+      );
+      return;
+    }
+    const token = cookieOf(request);
+    if (!Object.prototype.hasOwnProperty.call(sessions, token)) {
+      fail(response, 401, "NOT_PAIRED");
+      return;
+    }
+    const icon = /^icon\/([0-9a-f]{64})$/.exec(route);
+    if (request.method === "GET" && icon) {
+      const data = deps.icon ? deps.icon(icon[1]) : null;
+      if (!data) {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
+      response.writeHead(200, {
+        "Content-Type": "image/png",
+        "Cache-Control": "max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff"
+      });
+      response.end(data);
+    } else if (request.method === "GET" && route === "state") {
+      send(response, 200, view());
+    } else if (request.method === "GET" && route === "events") {
+      openStream(response);
+    } else if (request.method === "GET" && route === "backup") {
+      if (backup === null) {
+        fail(response, 404, "NO_BACKUP");
+        return;
+      }
+      const blob = backup;
+      backup = null;
+      response.writeHead(200, {
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": 'attachment; filename="tizenshelf-certificate-backup.json"',
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff"
+      });
+      response.end(blob);
+    } else if (request.method === "POST" && route === "dev/install" && deps.devInstall) {
+      const devInstall = deps.devInstall.bind(deps);
+      // A connection that is already gone matches no devUrl ("undefined" is not an address).
+      const remote = String(request.socket.remoteAddress).replace(/^::ffff:/, "");
+      readBody(request)
+        .then(function (body) {
+          // The dev server must be on the machine that asks: nobody installs a page from elsewhere.
+          if (
+            typeof body.devUrl !== "string" ||
+            !body.devUrl.startsWith("http://" + remote + ":")
+          ) {
+            throw codedError("BAD_REQUEST", "devUrl must be on the machine that asks");
+          }
+          return devInstall(body);
+        })
+        .then(
+          function () {
+            send(response, 200, { ok: true });
+          },
+          function (error: unknown) {
+            const known = (error as { code?: unknown }).code;
+            const text = typeof known === "string" ? known : "INTERNAL";
+            const status = text === "JOB_RUNNING" ? 409 : text === "INTERNAL" ? 500 : 400;
+            fail(response, status, text);
+          }
+        );
+    } else if (request.method === "POST" && route === "install") {
+      readBody(request)
+        .then(function (body) {
+          const id = body.entryId;
+          if (typeof id !== "string" || !ENTRY_ID.test(id)) {
+            throw codedError("BAD_REQUEST", "entryId must be a catalog id");
+          }
+          return deps.install(id);
+        })
+        .then(
+          function () {
+            send(response, 200, { ok: true });
+          },
+          function (error: unknown) {
+            const known = (error as { code?: unknown }).code;
+            const text = typeof known === "string" ? known : "INTERNAL";
+            const status = text === "JOB_RUNNING" ? 409 : text === "INTERNAL" ? 500 : 400;
+            fail(response, status, text);
+          }
+        );
+    } else {
+      fail(response, 404, "NOT_FOUND");
+    }
+  });
+
+  const phone: PhoneServer = {
+    get url() {
+      return listening ? "http://" + hostHeader() + base : "";
+    },
+    get code() {
+      return currentCode();
+    },
+    get paired() {
+      return paired;
+    },
+    get port() {
+      return (server.address() as { port: number } | null)?.port ?? 0;
+    },
+    ready: new Promise<boolean>(function (resolve) {
+      settle = resolve;
+      server.once("error", function (error: unknown) {
+        // A listen error always carries its errno code (EADDRINUSE, EADDRNOTAVAIL, ...).
+        deps.log("phone-server-failed", String((error as { code?: unknown }).code));
+        resolve(false);
+      });
+      server.listen(deps.port ?? PHONE_PORT, address, function () {
+        // Closed while the address was looked up: Node 18 (the TV's) still listens then, newer
+        // Nodes drop the listen. Its CI job runs the test for this.
+        /* c8 ignore next 4 -- reached on Node 18 only; coverage is measured on Node 22 */
+        if (closed) {
+          server.close();
+          return;
+        }
+        listening = true;
+        resolve(true);
+      });
+    }),
+    close: function () {
+      closed = true;
+      // Not listening yet: ready answers false now.
+      settle(false);
+      listening = false;
+      backup = null;
+      streams.forEach(function (stream) {
+        stream.end();
+      });
+      server.close();
+    },
+    armBackup: function (blob) {
+      backup = blob;
+    }
+  };
+  return phone;
+}

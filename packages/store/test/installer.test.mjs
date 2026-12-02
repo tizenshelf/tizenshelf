@@ -1,0 +1,965 @@
+import assert from "node:assert/strict";
+import fs, {
+  chmodSync,
+  existsSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { fakeCatalog, installerDeps, moduleArtifact, NOW, tempDir } from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+const core = require("@tizenshelf/core");
+const { createAppsStore } = require("../build/service/apps.js");
+const { createInstaller, KEEP_DAYS, withVersion } = require("../build/service/installer.js");
+const { createQueue } = require("../build/service/queue.js");
+const { ensureRealDir, stageFile, unstage } = require("../build/service/stage.js");
+
+const PACKAGE_ID = core.packageIdFor("demo-app");
+
+function setup(overrides = {}) {
+  const fixture = installerDeps({
+    ...overrides,
+    deps: { sleep: async () => {}, settleTries: 3, ...overrides.deps }
+  });
+  const catalog = fakeCatalog(moduleArtifact("demo-app", "1.0.0"));
+  const apps = createAppsStore(path.join(fixture.dir, "apps.json"));
+  const installer = createInstaller({ catalog, apps, ...fixture.deps });
+  const events = [];
+  const queue = createQueue({ run: installer.run });
+  queue.onChange((event) => events.push(event));
+  return { ...fixture, catalog, apps, installer, queue, events };
+}
+
+const job = (kind, reason = "user") => ({ kind, entryId: "demo-app", reason });
+const widgetVersion = (signed) =>
+  /<widget[^>]* version="([^"]+)"/.exec(
+    core.zip
+      .inflateEntry(core.zip.readZip(signed).find((entry) => entry.name === "config.xml"))
+      .toString("utf8")
+  )[1];
+
+test("an install runs download, verify, pack, sign and install in order, with the TV's percent", async () => {
+  const s = setup();
+  const result = await s.queue.enqueue(job("install"));
+  assert.deepEqual(result, { entryId: "demo-app", kind: "install", ok: true });
+  const steps = s.events.map((event) =>
+    event.step === "install" ? "install:" + String(event.percent) : event.step
+  );
+  assert.deepEqual(steps, [
+    "queued",
+    "download",
+    "download",
+    "verify",
+    "pack",
+    "sign",
+    "install:0",
+    "install:10",
+    "install:55",
+    "install:90",
+    "install:100",
+    "done"
+  ]);
+  assert.deepEqual(
+    s.events.filter((event) => event.step === "download").map((event) => event.bytes),
+    [0, s.catalog.byId.get("demo-app").data.length]
+  );
+  assert.equal(s.tv.commands.length, 1);
+  assert.match(s.tv.commands[0], new RegExp("^0 vd_appinstall " + PACKAGE_ID + " "));
+  const record = s.apps.get("demo-app");
+  assert.equal(record.status, "installed");
+  assert.equal(record.counter, 1);
+  assert.equal(record.version, "1.0.0");
+  assert.equal(record.packageId, PACKAGE_ID);
+  assert.equal(record.policy, "auto");
+  assert.equal(widgetVersion(s.tv.staged[0]), core.widgetVersionFor(1));
+  assert.equal(
+    core.hash.sha256Hex(readFileSync(s.installer.currentFile(PACKAGE_ID))),
+    record.sha256
+  );
+  // The staged copy is gone once the TV has it.
+  assert.equal(existsSync(s.tv.stagedPaths[0]), false);
+  assert.match(path.basename(s.tv.stagedPaths[0]), /^[0-9a-f]{32}\.wgt$/);
+  assert.deepEqual(readdirSync(s.deps.stageDir), []);
+  // The package is signed.
+  const names = core.zip.readZip(s.tv.staged[0]).map((entry) => entry.name);
+  assert.ok(names.includes("author-signature.xml") && names.includes("signature1.xml"));
+});
+
+test("a packed module carries the app's own icon when the store has one", async () => {
+  const icon = Buffer.from("icon bytes");
+  const asked = [];
+  const s = setup({
+    deps: {
+      icon: async (entry) => {
+        asked.push(entry.id);
+        return icon;
+      }
+    }
+  });
+  await s.queue.enqueue(job("install"));
+  assert.deepEqual(asked, ["demo-app"]);
+  const files = core.zip.readZip(s.tv.staged[0]);
+  const packed = files.find((entry) => entry.name === "tizenshelf/icon.png");
+  assert.ok(core.zip.inflateEntry(packed).equals(icon));
+});
+
+test("two requests for one app run one install and both get its result", async () => {
+  const s = setup();
+  const first = s.queue.enqueue(job("install"));
+  const second = s.queue.enqueue(job("install", "quiet-hours"));
+  assert.equal(first, second);
+  assert.equal(s.queue.list().length, 1);
+  assert.equal(s.queue.list()[0].state, "queued");
+  const [a, b] = await Promise.all([first, second]);
+  assert.equal(a, b);
+  assert.equal(s.tv.commands.filter((command) => command.includes("vd_appinstall")).length, 1);
+  assert.deepEqual(s.queue.list(), []);
+  // Once it is over a new request is a new job.
+  assert.equal((await s.queue.enqueue(job("update"))).ok, true);
+  assert.equal(s.tv.commands.length, 2);
+});
+
+test("jobs for different apps run one after the other", async () => {
+  const order = [];
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  const queue = createQueue({
+    run: async (item) => {
+      order.push("start " + item.entryId);
+      if (item.entryId === "first-app") await gate;
+      order.push("end " + item.entryId);
+      return { entryId: item.entryId, kind: item.kind, ok: true };
+    }
+  });
+  const a = queue.enqueue({ kind: "install", entryId: "first-app", reason: "user" });
+  const b = queue.enqueue({ kind: "install", entryId: "second-app", reason: "user" });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(order, ["start first-app"]);
+  assert.deepEqual(
+    queue.list().map((item) => item.state),
+    ["running", "queued"]
+  );
+  release();
+  await Promise.all([a, b]);
+  assert.deepEqual(order, [
+    "start first-app",
+    "end first-app",
+    "start second-app",
+    "end second-app"
+  ]);
+});
+
+test("a job that throws is a failed result, not a stuck queue", async () => {
+  const queue = createQueue({
+    run: (item) =>
+      item.entryId === "broken-app"
+        ? Promise.reject(Object.assign(new Error("boom"), { code: "ODD" }))
+        : Promise.resolve({ entryId: item.entryId, kind: item.kind, ok: true })
+  });
+  const events = [];
+  queue.onChange((event) => events.push(event.step));
+  const broken = await queue.enqueue({ kind: "install", entryId: "broken-app", reason: "user" });
+  assert.deepEqual(broken, {
+    entryId: "broken-app",
+    kind: "install",
+    ok: false,
+    code: "ODD",
+    message: "boom"
+  });
+  assert.equal(
+    (await queue.enqueue({ kind: "install", entryId: "fine-app", reason: "user" })).ok,
+    true
+  );
+  assert.deepEqual(events, ["queued", "failed", "queued", "done"]);
+});
+
+test("a job that throws something odd, or fails without saying why, gets the generic code", async () => {
+  const queue = createQueue({
+    run: (item) => {
+      if (item.entryId === "odd-app") throw "not an error";
+      return Promise.resolve({ entryId: item.entryId, kind: item.kind, ok: false });
+    }
+  });
+  const events = [];
+  queue.onChange((event) => events.push(event));
+  const odd = await queue.enqueue({ kind: "install", entryId: "odd-app", reason: "user" });
+  assert.deepEqual(odd, {
+    entryId: "odd-app",
+    kind: "install",
+    ok: false,
+    code: "INSTALL_FAILED",
+    message: "The job failed"
+  });
+  const quiet = await queue.enqueue({ kind: "install", entryId: "quiet-app", reason: "user" });
+  assert.equal(quiet.ok, false);
+  assert.deepEqual(events.at(-1), {
+    entryId: "quiet-app",
+    kind: "install",
+    step: "failed",
+    code: "INSTALL_FAILED",
+    message: "The job failed"
+  });
+});
+
+test("an update signs a new package, keeps the old one for a week and raises the counter", async () => {
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  const first = s.apps.get("demo-app");
+  s.catalog.publish(moduleArtifact("demo-app", "1.1.0"));
+  const result = await s.queue.enqueue(job("update"));
+  assert.equal(result.ok, true);
+  const record = s.apps.get("demo-app");
+  assert.equal(record.counter, 2);
+  assert.equal(record.version, "1.1.0");
+  assert.equal(widgetVersion(s.tv.staged[1]), core.widgetVersionFor(2));
+  assert.deepEqual(record.previous, {
+    version: "1.0.0",
+    counter: 1,
+    sha256: first.sha256,
+    expires: new Date(NOW.getTime() + KEEP_DAYS * 86400000).toISOString()
+  });
+  assert.equal(core.hash.sha256Hex(readFileSync(s.installer.keptFile(PACKAGE_ID))), first.sha256);
+  assert.equal(
+    core.hash.sha256Hex(readFileSync(s.installer.currentFile(PACKAGE_ID))),
+    record.sha256
+  );
+});
+
+test("a failure while signing leaves the installed app as it was", async () => {
+  const s = setup({ deps: { identity: () => null } });
+  const fresh = await s.queue.enqueue(job("install"));
+  assert.equal(fresh.code, "NO_IDENTITY");
+  assert.equal(s.apps.get("demo-app"), null);
+  assert.deepEqual(s.tv.commands, []);
+
+  const t = setup();
+  await t.queue.enqueue(job("install"));
+  const before = JSON.stringify(t.apps.get("demo-app"));
+  const again = createInstaller({
+    catalog: t.catalog,
+    apps: t.apps,
+    ...t.deps,
+    identity: () => null
+  });
+  t.catalog.publish(moduleArtifact("demo-app", "1.1.0"));
+  const failed = await again.run(job("update"), () => {});
+  assert.equal(failed.code, "NO_IDENTITY");
+  assert.equal(JSON.stringify(t.apps.get("demo-app")), before);
+  assert.equal(t.tv.commands.length, 1);
+});
+
+test("a TV that refuses the install leaves no record of a first install and keeps an old one", async () => {
+  const s = setup();
+  s.tv.failNext = "INSTALL_REFUSED_AUTHOR";
+  const refused = await s.queue.enqueue(job("install"));
+  assert.equal(refused.ok, false);
+  assert.equal(refused.code, "INSTALL_REFUSED_AUTHOR");
+  assert.equal(s.apps.get("demo-app"), null);
+  await s.queue.enqueue(job("install"));
+  s.catalog.publish(moduleArtifact("demo-app", "1.1.0"));
+  s.tv.failNext = "INSTALL_REFUSED_CERT";
+  const second = await s.queue.enqueue(job("update"));
+  assert.equal(second.code, "INSTALL_REFUSED_CERT");
+  const record = s.apps.get("demo-app");
+  assert.equal(record.status, "installed");
+  assert.equal(record.counter, 1);
+  assert.equal(record.version, "1.0.0");
+  assert.equal(record.next, undefined);
+});
+
+test("an unknown app, a running app and a tampered download are refused before anything installs", async () => {
+  const s = setup();
+  const unknown = await s.queue.enqueue({
+    kind: "install",
+    entryId: "nothing-app",
+    reason: "user"
+  });
+  assert.equal(unknown.code, "UNKNOWN_ENTRY");
+  assert.equal((await s.queue.enqueue(job("update"))).code, "NOT_INSTALLED");
+  await s.queue.enqueue(job("install"));
+  assert.equal((await s.queue.enqueue(job("install"))).code, "JOB_RUNNING");
+  s.tv.running.add(PACKAGE_ID + ".App");
+  assert.equal((await s.queue.enqueue(job("update"))).code, "BUSY_APP_RUNNING");
+  assert.equal((await s.queue.enqueue(job("remove"))).code, "BUSY_APP_RUNNING");
+  s.tv.running.clear();
+  const item = s.catalog.byId.get("demo-app");
+  const flipped = Buffer.from(item.data);
+  flipped[flipped.length - 40] ^= 1;
+  s.catalog.publish({ entry: item.entry, data: flipped });
+  assert.equal((await s.queue.enqueue(job("update"))).code, "HASH_MISMATCH");
+  assert.equal(s.tv.commands.length, 1);
+});
+
+test("start-up reconciliation settles installs the TV never confirmed, both ways", async () => {
+  const s = setup();
+  const base = {
+    packageId: PACKAGE_ID,
+    version: "1.0.0",
+    counter: 1,
+    status: "installing",
+    policy: "ask",
+    installedAt: NOW.toISOString(),
+    sha256: "a".repeat(64),
+    next: { version: "1.1.0", counter: 2 }
+  };
+  // The TV has the new widget: installed, with the counter it had.
+  s.tv.installed.set(PACKAGE_ID + ".App", { version: core.widgetVersionFor(2) });
+  s.apps.put({
+    ...base,
+    entryId: "demo-app",
+    previous: { version: "0", counter: 0, sha256: "b".repeat(64), expires: NOW.toISOString() }
+  });
+  await s.installer.reconcile();
+  let record = s.apps.get("demo-app");
+  assert.equal(record.status, "installed");
+  assert.equal(record.counter, 2);
+  assert.equal(record.version, "1.1.0");
+  assert.equal(record.policy, "ask");
+  assert.equal(record.next, undefined);
+  assert.equal(record.previous, undefined);
+  // The TV still has the old widget: the old counter stays.
+  s.tv.installed.set(PACKAGE_ID + ".App", { version: core.widgetVersionFor(1) });
+  s.apps.put({ ...base, entryId: "demo-app" });
+  await s.installer.reconcile();
+  record = s.apps.get("demo-app");
+  assert.equal(record.status, "installed");
+  assert.equal(record.counter, 1);
+  assert.equal(record.version, "1.0.0");
+  // The TV has no such app: it was never installed.
+  s.tv.installed.clear();
+  s.apps.put({ ...base, entryId: "demo-app", counter: 0, version: "" });
+  await s.installer.reconcile();
+  assert.equal(s.apps.get("demo-app"), null);
+});
+
+test("remove uninstalls and forgets, and expired kept packages are deleted", async () => {
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  s.catalog.publish(moduleArtifact("demo-app", "1.1.0"));
+  await s.queue.enqueue(job("update"));
+  const kept = s.installer.keptFile(PACKAGE_ID);
+  assert.equal(existsSync(kept), true);
+  const later = { ...s.deps, now: () => new Date(NOW.getTime() + 8 * 86400000) };
+  createInstaller({ catalog: s.catalog, apps: s.apps, ...later }).purgeKept();
+  assert.equal(existsSync(kept), false);
+  assert.equal(s.apps.get("demo-app").previous, undefined);
+  assert.equal(s.apps.get("demo-app").counter, 2);
+  const removed = await s.queue.enqueue(job("remove"));
+  assert.equal(removed.ok, true);
+  assert.equal(s.tv.commands[s.tv.commands.length - 1], "0 vd_appuninstall " + PACKAGE_ID);
+  assert.equal(s.apps.get("demo-app"), null);
+  assert.equal(existsSync(s.installer.currentFile(PACKAGE_ID)), false);
+  assert.equal((await s.queue.enqueue(job("remove"))).code, "NOT_INSTALLED");
+});
+
+test("apps.json survives a restart", async () => {
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  const again = createAppsStore(path.join(s.dir, "apps.json"));
+  assert.equal(again.list().length, 1);
+  assert.equal(again.get("demo-app").counter, 1);
+  assert.equal(again.get("other-app"), null);
+});
+
+test("staging uses a random exclusive file in a real folder and refuses links", () => {
+  const dir = tempDir();
+  const stage = path.join(dir, "sdk_tools");
+  const a = stageFile(stage, Buffer.from("one"));
+  const b = stageFile(stage, Buffer.from("two"));
+  assert.notEqual(a, b);
+  assert.equal(readFileSync(a, "utf8"), "one");
+  assert.equal(lstatSync(a).mode & 0o777, 0o644);
+  // A folder that is a link, or a file, is refused, and nothing is written through it.
+  const victim = path.join(dir, "victim");
+  mkdirSync(victim);
+  symlinkSync(victim, path.join(dir, "linked"));
+  assert.throws(() => stageFile(path.join(dir, "linked"), Buffer.from("x")), {
+    code: "STAGE_FAILED"
+  });
+  assert.deepEqual(readdirSync(victim), []);
+  writeFileSync(path.join(dir, "plain"), "x");
+  assert.throws(() => ensureRealDir(path.join(dir, "plain")), { code: "STAGE_FAILED" });
+});
+
+test("staging fails cleanly where the folder cannot be made or written", () => {
+  const dir = tempDir();
+  writeFileSync(path.join(dir, "file"), "x");
+  assert.throws(() => stageFile(path.join(dir, "file", "stage"), Buffer.from("x")), {
+    code: "STAGE_FAILED",
+    message: /cannot be used/
+  });
+  const locked = path.join(dir, "locked");
+  mkdirSync(locked);
+  chmodSync(locked, 0o555);
+  assert.throws(() => stageFile(locked, Buffer.from("x")), {
+    code: "STAGE_FAILED",
+    message: /could not be staged/
+  });
+  assert.deepEqual(readdirSync(locked), []);
+});
+
+test("a staged file another app links to before it is written is refused and removed", () => {
+  const dir = tempDir();
+  const stage = path.join(dir, "stage");
+  const planted = path.join(dir, "planted");
+  const realFstat = fs.fstatSync;
+  // The race: another app hard-links the fresh file between its creation and the check.
+  fs.fstatSync = (fd) => {
+    linkSync(path.join(stage, readdirSync(stage)[0]), planted);
+    return realFstat(fd);
+  };
+  try {
+    assert.throws(() => stageFile(stage, Buffer.from("package")), {
+      code: "STAGE_FAILED",
+      message: /not a plain file/
+    });
+  } finally {
+    fs.fstatSync = realFstat;
+  }
+  assert.deepEqual(readdirSync(stage), []);
+  assert.equal(readFileSync(planted, "utf8"), "", "nothing was written for the other app to read");
+});
+
+test("unstaging a file that is already gone is fine", () => {
+  const file = stageFile(path.join(tempDir(), "stage"), Buffer.from("x"));
+  unstage(file);
+  assert.equal(existsSync(file), false);
+  assert.doesNotThrow(() => unstage(file));
+});
+
+test("an install through a staging folder that is a link fails cleanly and changes nothing", async () => {
+  const s = setup();
+  const victim = path.join(s.dir, "victim");
+  mkdirSync(victim);
+  symlinkSync(victim, s.deps.stageDir);
+  const result = await s.queue.enqueue(job("install"));
+  assert.equal(result.code, "STAGE_FAILED");
+  assert.deepEqual(readdirSync(victim), []);
+  assert.equal(s.apps.get("demo-app"), null);
+  assert.deepEqual(s.tv.commands, []);
+});
+
+test("a timeout after the TV took the package waits for it to land, keeps the file and sends nothing twice", async () => {
+  const slept = [];
+  const s = setup({ deps: { sleep: async () => slept.push("wait") } });
+  s.tv.timeoutAfterInstall = true;
+  const checks = [];
+  const real = s.tv.appInfo;
+  const result = await createInstaller({
+    catalog: s.catalog,
+    apps: s.apps,
+    ...s.deps,
+    appInfo: async (id) => {
+      checks.push(existsSync(s.tv.stagedPaths[0]));
+      return real(id);
+    }
+  }).run(job("install"), () => {});
+  assert.equal(result.ok, true);
+  assert.equal(s.apps.get("demo-app").counter, 1);
+  assert.equal(s.tv.commands.length, 1);
+  assert.deepEqual(checks, [true], "the staged file was still there while it was polled");
+  assert.equal(existsSync(s.tv.stagedPaths[0]), false);
+});
+
+test("a timeout where the TV never finishes ends as a failure, and the record goes back", async () => {
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  s.catalog.publish(moduleArtifact("demo-app", "1.1.0"));
+  s.tv.cutShort = true;
+  const result = await s.queue.enqueue(job("update"));
+  assert.equal(result.ok, false);
+  assert.equal(s.apps.get("demo-app").counter, 1);
+  assert.equal(s.apps.get("demo-app").status, "installed");
+});
+
+test("an expired catalog installs and updates nothing", async () => {
+  const s = setup();
+  s.catalog.expired = true;
+  assert.equal((await s.queue.enqueue(job("install"))).code, "CATALOG_EXPIRED");
+  assert.deepEqual(s.tv.commands, []);
+});
+
+test("a request of another kind for a busy app is refused, not dropped", async () => {
+  const s = setup();
+  const first = s.queue.enqueue(job("update", "quiet-hours"));
+  const remove = await s.queue.enqueue(job("remove"));
+  assert.equal(remove.code, "JOB_RUNNING");
+  assert.equal(s.queue.active("demo-app").kind, "update");
+  assert.equal(s.queue.active("other-app"), null);
+  await first;
+});
+
+test("a run that throws at once is a failed job, and the next job still runs", async () => {
+  const queue = createQueue({
+    run: (item) => {
+      if (item.entryId === "broken-app") throw new Error("thrown, not rejected");
+      return Promise.resolve({ entryId: item.entryId, kind: item.kind, ok: true });
+    }
+  });
+  const broken = await queue.enqueue({ kind: "install", entryId: "broken-app", reason: "user" });
+  assert.equal(broken.ok, false);
+  assert.equal(
+    (await queue.enqueue({ kind: "install", entryId: "fine-app", reason: "user" })).ok,
+    true
+  );
+});
+
+test("a listener that throws does not stop the queue", async () => {
+  const s = setup();
+  s.queue.onChange(() => {
+    throw new Error("closed stream");
+  });
+  assert.equal((await s.queue.enqueue(job("install"))).ok, true);
+  s.catalog.publish(moduleArtifact("demo-app", "1.1.0"));
+  assert.equal((await s.queue.enqueue(job("update"))).ok, true);
+  assert.deepEqual(s.queue.list(), []);
+});
+
+test("reconciliation does not write back a record that changed while the TV was asked", async () => {
+  const s = setup();
+  const base = {
+    entryId: "demo-app",
+    packageId: PACKAGE_ID,
+    version: "1.0.0",
+    counter: 1,
+    status: "installing",
+    policy: "auto",
+    installedAt: NOW.toISOString(),
+    next: { version: "1.1.0", counter: 2 }
+  };
+  s.apps.put(base);
+  const installer = createInstaller({
+    catalog: s.catalog,
+    apps: s.apps,
+    ...s.deps,
+    appInfo: async () => {
+      s.apps.remove("demo-app"); // a remove finishes while the TV is being asked
+      return { version: core.widgetVersionFor(1) };
+    }
+  });
+  await installer.reconcile();
+  assert.equal(s.apps.get("demo-app"), null);
+  // A job that finished meanwhile is not overwritten either.
+  s.apps.put(base);
+  const finished = {
+    ...base,
+    status: "installed",
+    counter: 2,
+    version: "1.1.0",
+    sha256: "c".repeat(64)
+  };
+  delete finished.next;
+  const second = createInstaller({
+    catalog: s.catalog,
+    apps: s.apps,
+    ...s.deps,
+    appInfo: async () => {
+      s.apps.put(finished);
+      return { version: core.widgetVersionFor(1) };
+    }
+  });
+  await second.reconcile();
+  assert.deepEqual(s.apps.get("demo-app"), finished);
+});
+
+test("a TV answer that is an error is not 'not installed': the record stays and is asked again", async () => {
+  const s = setup();
+  s.apps.put({
+    entryId: "demo-app",
+    packageId: PACKAGE_ID,
+    version: "",
+    counter: 0,
+    status: "installing",
+    policy: "auto",
+    installedAt: NOW.toISOString(),
+    next: { version: "1.0.0", counter: 1 }
+  });
+  s.tv.appInfoError = Object.assign(new Error("UnknownError"), { name: "UnknownError" });
+  await assert.rejects(s.installer.reconcile());
+  assert.equal(s.apps.get("demo-app").status, "installing");
+  s.tv.appInfoError = null;
+  await s.installer.reconcile();
+  assert.equal(s.apps.get("demo-app"), null);
+});
+
+test("an app the TV has at a lower or unknown version than recorded is found and reinstalled", async () => {
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  s.catalog.publish(moduleArtifact("demo-app", "1.1.0"));
+  await s.queue.enqueue(job("update"));
+  assert.deepEqual(await s.installer.findTampered(), []);
+  // Someone reinstalled a copy of the first package over it.
+  s.tv.installed.set(PACKAGE_ID + ".App", { version: core.widgetVersionFor(1) });
+  assert.deepEqual(await s.installer.findTampered(), [
+    { entryId: "demo-app", expected: core.widgetVersionFor(2), found: core.widgetVersionFor(1) }
+  ]);
+  const before = s.apps.get("demo-app");
+  const repaired = await s.queue.enqueue({ kind: "repair", entryId: "demo-app", reason: "repair" });
+  assert.equal(repaired.ok, true);
+  const after = s.apps.get("demo-app");
+  assert.equal(after.counter, 3);
+  assert.equal(after.version, "1.1.0", "the recorded version is the one that comes back");
+  assert.deepEqual(after.previous, before.previous, "what undo goes back to stays");
+  assert.equal(widgetVersion(s.tv.staged[2]), core.widgetVersionFor(3));
+  assert.equal(
+    core.zip
+      .inflateEntry(core.zip.readZip(s.tv.staged[2]).find((e) => e.name === "index.html"))
+      .toString()
+      .includes("1.1.0"),
+    true
+  );
+  assert.deepEqual(await s.installer.findTampered(), []);
+  // An unknown version is tampering too; a higher one and an unanswered question are not claimed.
+  s.tv.installed.set(PACKAGE_ID + ".App", { version: "weird" });
+  assert.equal((await s.installer.findTampered()).length, 1);
+  s.tv.installed.set(PACKAGE_ID + ".App", { version: "1.9.0" });
+  assert.deepEqual(await s.installer.findTampered(), []);
+  s.tv.appInfoError = new Error("later");
+  assert.deepEqual(await s.installer.findTampered(), []);
+});
+
+test("a repair needs the store's own copy to be intact and the app to be closed", async () => {
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  s.tv.running.add(PACKAGE_ID + ".App");
+  const repair = { kind: "repair", entryId: "demo-app", reason: "repair" };
+  assert.equal((await s.queue.enqueue(repair)).code, "BUSY_APP_RUNNING");
+  s.tv.running.clear();
+  const file = s.installer.currentFile(PACKAGE_ID);
+  const bytes = readFileSync(file);
+  bytes[bytes.length - 30] ^= 1;
+  writeFileSync(file, bytes);
+  assert.equal((await s.queue.enqueue(repair)).code, "HASH_MISMATCH");
+  assert.equal(s.apps.get("demo-app").counter, 1);
+});
+
+test("an app removed outside the store is forgotten, and Remove of one succeeds", async () => {
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  s.tv.installed.delete(PACKAGE_ID + ".App");
+  assert.deepEqual(await s.installer.findTampered(), []);
+  assert.equal(s.apps.get("demo-app"), null, "no update can bring it back");
+  assert.equal(existsSync(s.installer.currentFile(PACKAGE_ID)), false);
+  // The same through Remove, which has nothing to uninstall.
+  const t = setup();
+  await t.queue.enqueue(job("install"));
+  t.tv.installed.delete(PACKAGE_ID + ".App");
+  const before = t.tv.commands.length;
+  assert.equal((await t.queue.enqueue(job("remove"))).ok, true);
+  assert.equal(t.tv.commands.length, before, "no uninstall was sent");
+  assert.equal(t.apps.get("demo-app"), null);
+});
+
+test("a copy the catalog has withdrawn is not repaired back", async () => {
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  s.catalog.revokedVersions.add("demo-app@1.0.0");
+  const result = await s.queue.enqueue({ kind: "repair", entryId: "demo-app", reason: "repair" });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "UNDO_REVOKED");
+});
+
+// A catalog entry for an app its author packed as a .wgt, published as a GitHub release asset.
+function wgtArtifact(id, version = "1.0.0") {
+  const config = core.configXml.buildConfigXml({
+    packageId: "AuthorPkg1",
+    appName: "Packed",
+    version,
+    widgetId: "https://example.invalid/" + id,
+    contentSrc: "index.html",
+    icon: "icon.png",
+    privileges: ["http://tizen.org/privilege/internet"],
+    accessOrigins: ["*"],
+    allowNavigation: []
+  });
+  const data = core.zip.writeZip([
+    { name: "config.xml", data: Buffer.from(config) },
+    { name: "index.html", data: Buffer.from("<html><body>packed</body></html>") },
+    { name: "icon.png", data: Buffer.from([1, 2, 3]) }
+  ]);
+  const entry = core.validateEntry({
+    id,
+    name: "Packed",
+    summary: "Packed by its author.",
+    category: "tools",
+    kind: "wgt",
+    source: {
+      type: "github-release",
+      repo: "o/" + id,
+      ownerId: 1,
+      tag: "v" + version,
+      asset: "a.wgt"
+    },
+    artifact: {
+      url: "https://example.invalid/" + id + ".wgt",
+      sha256: core.hash.sha256Hex(data),
+      size: data.length
+    },
+    author: { name: "A", confirmed: true },
+    badge: "reviewed",
+    privileges: [],
+    hosts: [],
+    minTizen: "5.5",
+    debugStart: false,
+    rollout: { approvedBy: "human", mergedAt: "2026-12-01T00:00:00Z" }
+  });
+  return { entry, data };
+}
+
+test("an app packed as a .wgt is installed under the store's package id with the shim, and without an icon fetch", async () => {
+  const fixture = installerDeps({ deps: { sleep: async () => {} } });
+  const catalog = fakeCatalog(wgtArtifact("packed-app"));
+  const apps = createAppsStore(path.join(fixture.dir, "apps.json"));
+  const icons = [];
+  const installer = createInstaller({
+    catalog,
+    apps,
+    ...fixture.deps,
+    icon: async (entry) => (icons.push(entry.id), null)
+  });
+  const result = await installer.run(
+    { kind: "install", entryId: "packed-app", reason: "user" },
+    () => {}
+  );
+  assert.equal(result.ok, true);
+  const packageId = core.packageIdFor("packed-app");
+  const files = core.zip.readZip(fixture.tv.staged[0]);
+  const read = (name) => core.zip.inflateEntry(files.find((e) => e.name === name)).toString();
+  assert.match(read("config.xml"), new RegExp('package="' + packageId + '"'));
+  assert.equal(widgetVersion(fixture.tv.staged[0]), core.widgetVersionFor(1));
+  assert.match(read("index.html"), /tizenshelf\/shim\.js/);
+  assert.deepEqual(icons, []);
+  assert.equal(apps.get("packed-app").version, "v1.0.0");
+});
+
+test("a package without config.xml, or without a widget version, cannot be re-versioned", async () => {
+  const zip = (files) =>
+    core.zip.writeZip(files.map(([name, text]) => ({ name, data: Buffer.from(text) })));
+  await assert.rejects(withVersion(zip([["index.html", "x"]]), "1.0.1"), {
+    code: "HASH_MISMATCH",
+    message: /no config.xml/
+  });
+  await assert.rejects(withVersion(zip([["config.xml", "<widget id='x'/>"]]), "1.0.1"), {
+    code: "HASH_MISMATCH",
+    message: /no widget version/
+  });
+});
+
+test("a refusal without a code or line, an odd failure, and undo sent to the installer are failed jobs", async () => {
+  const s = setup();
+  const sdb = s.tv.sdb.packageCommand;
+  s.tv.sdb.packageCommand = async (command, options) =>
+    command.includes("vd_appinstall") || command.includes("vd_appuninstall")
+      ? { ok: false, code: null, line: "", output: "", accepted: false }
+      : sdb(command, options);
+  const refused = await s.installer.run(job("install"), () => {});
+  assert.deepEqual(
+    [refused.code, refused.message],
+    ["INSTALL_FAILED", "The TV refused the install"]
+  );
+  assert.equal(s.apps.get("demo-app"), null);
+  s.tv.sdb.packageCommand = sdb;
+  await s.queue.enqueue(job("install"));
+  s.tv.sdb.packageCommand = async () => ({
+    ok: false,
+    code: null,
+    line: "",
+    output: "",
+    accepted: true
+  });
+  const kept = await s.installer.run(job("remove"), () => {});
+  assert.deepEqual([kept.code, kept.message], ["UNINSTALL_FAILED", "The TV refused"]);
+  s.tv.sdb.packageCommand = async () => ({
+    ok: false,
+    code: "UNINSTALL_REFUSED",
+    line: "app is locked",
+    output: "",
+    accepted: true
+  });
+  const locked = await s.installer.run(job("remove"), () => {});
+  assert.deepEqual([locked.code, locked.message], ["UNINSTALL_REFUSED", "app is locked"]);
+  assert.notEqual(s.apps.get("demo-app"), null);
+  assert.equal((await s.installer.run(job("undo"), () => {})).code, "UNSUPPORTED");
+  const odd = createInstaller({
+    ...s.deps,
+    catalog: { ...s.catalog, artifact: () => Promise.reject("network gone") },
+    apps: createAppsStore(path.join(tempDir(), "apps.json"))
+  });
+  assert.deepEqual(await odd.run(job("install"), () => {}), {
+    entryId: "demo-app",
+    kind: "install",
+    ok: false,
+    code: "INSTALL_FAILED",
+    message: "The install failed"
+  });
+});
+
+test("while the TV settles an install it is asked every five seconds, and a failed question is asked again", async () => {
+  const fixture = installerDeps();
+  fixture.tv.timeoutAfterInstall = true;
+  const slept = [];
+  let asked = 0;
+  const apps = createAppsStore(path.join(fixture.dir, "apps.json"));
+  const installer = createInstaller({
+    catalog: fakeCatalog(moduleArtifact("demo-app", "1.0.0")),
+    apps,
+    ...fixture.deps,
+    sleep: async (ms) => slept.push(ms),
+    appInfo: async (id) => {
+      asked += 1;
+      if (asked === 1) throw new Error("busy");
+      return asked < 3 ? null : fixture.tv.appInfo(id);
+    }
+  });
+  assert.equal((await installer.run(job("install"), () => {})).ok, true);
+  assert.deepEqual(slept, [5000, 5000]);
+  assert.equal(apps.get("demo-app").counter, 1);
+});
+
+test("an install the TV never confirms, and that it cannot be asked about, stays to be reconciled", async () => {
+  const fixture = installerDeps();
+  fixture.tv.cutShort = true;
+  const apps = createAppsStore(path.join(fixture.dir, "apps.json"));
+  const installer = createInstaller({
+    catalog: fakeCatalog(moduleArtifact("demo-app", "1.0.0")),
+    apps,
+    ...fixture.deps,
+    // The real wait, kept short.
+    settleMs: 1,
+    settleTries: 2,
+    appInfo: () => Promise.reject(new Error("tizen is busy"))
+  });
+  const result = await installer.run(job("install"), () => {});
+  assert.deepEqual(
+    [result.code, result.message],
+    ["SDB_CLOSED", "The TV did not finish the install"]
+  );
+  assert.equal(apps.get("demo-app").status, "installing", "the next reconcile asks again");
+  assert.deepEqual(readdirSync(fixture.deps.stageDir), []);
+  // The TV answers, but the install never shows up: the same failure, and the record goes.
+  const quiet = createInstaller({
+    catalog: fakeCatalog(moduleArtifact("demo-app", "1.0.0")),
+    apps: createAppsStore(path.join(tempDir(), "apps.json")),
+    ...fixture.deps,
+    settleMs: 1,
+    settleTries: 2,
+    appInfo: async () => null
+  });
+  assert.equal((await quiet.run(job("install"), () => {})).code, "SDB_CLOSED");
+});
+
+test("a reconcile leaves a record alone that a job changed while the TV was asked", async () => {
+  const s = setup();
+  const pending = {
+    entryId: "demo-app",
+    packageId: PACKAGE_ID,
+    version: "",
+    counter: 0,
+    status: "installing",
+    policy: "auto",
+    installedAt: NOW.toISOString(),
+    next: { version: "1.0.0", counter: 1 }
+  };
+  const other = { ...pending, entryId: "other-app", packageId: core.packageIdFor("other-app") };
+  s.apps.put(pending);
+  s.apps.put(other);
+  const installer = createInstaller({
+    ...s.deps,
+    catalog: s.catalog,
+    apps: s.apps,
+    appInfo: async (appId) => {
+      // Meanwhile a job removed one app and started a newer install of the other.
+      if (appId === PACKAGE_ID + ".App") s.apps.remove("demo-app");
+      else s.apps.put({ ...other, next: { version: "1.0.1", counter: 2 } });
+      return { version: core.widgetVersionFor(1) };
+    }
+  });
+  await installer.reconcile();
+  assert.equal(s.apps.get("demo-app"), null);
+  assert.deepEqual(s.apps.get("other-app").next, { version: "1.0.1", counter: 2 });
+  assert.equal(s.apps.get("other-app").status, "installing");
+});
+
+test("an installing record that does not say what it installs is settled as it is once the TV has the app", async () => {
+  const s = setup();
+  // Written by an older store: no "next".
+  s.apps.put({
+    entryId: "demo-app",
+    packageId: PACKAGE_ID,
+    version: "1.0.0",
+    counter: 1,
+    status: "installing",
+    policy: "auto",
+    installedAt: NOW.toISOString()
+  });
+  s.tv.installed.set(PACKAGE_ID + ".App", { version: core.widgetVersionFor(1) });
+  await s.installer.reconcile();
+  const record = s.apps.get("demo-app");
+  assert.deepEqual([record.status, record.version, record.counter], ["installed", "1.0.0", 1]);
+});
+
+test("a repair of an app the store has no record of installs it with nothing to undo to", async () => {
+  const s = setup();
+  const other = setup();
+  await other.queue.enqueue(job("install"));
+  const signed = readFileSync(other.installer.currentFile(PACKAGE_ID));
+  await s.installer.installSigned(
+    {
+      entryId: "demo-app",
+      packageId: PACKAGE_ID,
+      version: "1.0.0",
+      counter: 1,
+      signed,
+      mode: "repair"
+    },
+    () => {}
+  );
+  const record = s.apps.get("demo-app");
+  assert.equal(record.status, "installed");
+  assert.equal(record.previous, undefined);
+});
+
+test("a repair needs a recorded install, a certificate and the store's copy; one with nothing to undo to keeps none", async () => {
+  const s = setup();
+  const repair = { kind: "repair", entryId: "demo-app", reason: "repair" };
+  assert.equal((await s.installer.run(repair, () => {})).code, "NOT_INSTALLED");
+  await s.queue.enqueue(job("install"));
+  const record = s.apps.get("demo-app");
+  s.apps.put({ ...record, sha256: undefined });
+  assert.equal((await s.installer.run(repair, () => {})).code, "NOT_INSTALLED");
+  s.apps.put(record);
+  const unsigned = createInstaller({
+    ...s.deps,
+    catalog: s.catalog,
+    apps: s.apps,
+    identity: () => null
+  });
+  assert.equal((await unsigned.run(repair, () => {})).code, "NO_IDENTITY");
+  assert.equal((await s.installer.run(repair, () => {})).ok, true);
+  assert.equal(s.apps.get("demo-app").previous, undefined);
+  assert.equal(s.apps.get("demo-app").counter, 2);
+  rmSync(s.installer.currentFile(PACKAGE_ID));
+  const missing = await s.installer.run(repair, () => {});
+  assert.deepEqual(
+    [missing.code, missing.message],
+    ["HASH_MISMATCH", "The store's copy of the package is missing"]
+  );
+});
+
+test("an app the TV lists without a version is reported as changed outside the store", async () => {
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  s.tv.installed.set(PACKAGE_ID + ".App", {});
+  assert.deepEqual(await s.installer.findTampered(), [
+    { entryId: "demo-app", expected: core.widgetVersionFor(1), found: "" }
+  ]);
+});

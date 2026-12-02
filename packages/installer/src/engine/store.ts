@@ -1,0 +1,198 @@
+// What the installer remembers of each TV in the OS temp folder, so a reopened page resumes where the install was.
+// Written for TizenShelf (GPL-3.0).
+
+import * as crypto from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
+import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
+import type { InstallerState, StepId } from "./types";
+
+interface Saved {
+  v: 1;
+  step: StepId;
+  tv: Tv;
+  hostIp: string | null;
+  duid?: string | null;
+}
+
+/** The folder of one TV below `root`; the address is the only thing in its name. */
+export function tvDir(root: string, ip: string): string {
+  return path.join(root, "tv-" + ip.replace(/[^0-9a-f:.]/gi, "_").replace(/[:.]/g, "-"));
+}
+
+export function save(root: string, state: InstallerState): void {
+  if (!state.tv) return;
+  const dir = tvDir(root, state.tv.ip);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const saved: Saved = {
+    v: 1,
+    step: state.step,
+    tv: state.tv,
+    hostIp: state.hostIp,
+    duid: state.duid
+  };
+  const file = path.join(dir, "state.json");
+  fs.writeFileSync(file + ".part", JSON.stringify(saved), { mode: 0o600 });
+  fs.renameSync(file + ".part", file);
+}
+
+/** What stays on disk after this long is a leftover, and goes. */
+export const KEEP_MS = 24 * 60 * 60 * 1000;
+const SECRET_FILES = ["identity.json", "identity.key"];
+
+/** Deletes the progress and the certificate files of any TV older than KEEP_MS, before anything is read. */
+export function cleanOld(root: string, now: number): void {
+  let names: string[];
+  try {
+    names = fs.readdirSync(root);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const dir = path.join(root, name);
+    try {
+      if (now - fs.statSync(path.join(dir, "state.json")).mtimeMs <= KEEP_MS) continue;
+    } catch {
+      // no state file: the secrets, if any, are judged by their own age below
+    }
+    for (const file of ["state.json", ...SECRET_FILES]) {
+      try {
+        if (now - fs.statSync(path.join(dir, file)).mtimeMs > KEEP_MS) {
+          fs.rmSync(path.join(dir, file), { force: true });
+        }
+      } catch {
+        // not there
+      }
+    }
+  }
+}
+
+/** The state of the TV that was worked on last and is not done, or null. */
+export function resume(root: string): Saved | null {
+  let best: { saved: Saved; time: number } | null = null;
+  let names: string[];
+  try {
+    names = fs.readdirSync(root);
+  } catch {
+    return null;
+  }
+  for (const name of names) {
+    const file = path.join(root, name, "state.json");
+    try {
+      const saved = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<Saved>;
+      const time = fs.statSync(file).mtimeMs;
+      if (
+        saved.v === 1 &&
+        saved.tv &&
+        saved.step &&
+        saved.step !== "done" &&
+        (!best || time > best.time)
+      ) {
+        best = { saved: saved as Saved, time };
+      }
+    } catch {
+      // a folder without readable progress is not a TV in progress
+    }
+  }
+  return best ? best.saved : null;
+}
+
+interface PlainKey {
+  key: string;
+  chain: string[];
+}
+/** The certificate as the store reads a handoff: PEM keys and base64 chains. */
+export interface PlainIdentity {
+  author: PlainKey;
+  distributor: PlainKey;
+}
+
+function wrap(key: SigningIdentity["author"]): PlainKey {
+  return { key: key.keyPem, chain: key.chain.map((der) => der.toString("base64")) };
+}
+
+function unwrap(key: PlainKey): SigningIdentity["author"] {
+  return { keyPem: key.key, chain: key.chain.map((text) => Buffer.from(text, "base64")) };
+}
+
+export function toPlain(identity: SigningIdentity): PlainIdentity {
+  return { author: wrap(identity.author), distributor: wrap(identity.distributor) };
+}
+
+export function fromPlain(plain: PlainIdentity): SigningIdentity {
+  return { author: unwrap(plain.author), distributor: unwrap(plain.distributor) };
+}
+
+// The certificate waits in the temp folder under AES-256-GCM. The key is a random file next to it: no keychain
+// exists on every system, so this only keeps the private keys from sitting in the clear. Both files are owner-only
+// and go together after success, on the next start after a day, or when a new certificate is chosen.
+function readKey(dir: string): Buffer | null {
+  const file = path.join(dir, "identity.key");
+  try {
+    const key = Buffer.from(fs.readFileSync(file, "utf8"), "base64");
+    if (key.length === 32) return key;
+  } catch {
+    // none yet
+  }
+  return null;
+}
+
+function keyFor(dir: string): Buffer {
+  const found = readKey(dir);
+  if (found) return found;
+  const key = crypto.randomBytes(32);
+  fs.writeFileSync(path.join(dir, "identity.key"), key.toString("base64"), { mode: 0o600 });
+  return key;
+}
+
+/** Keeps a certificate made for this TV in its temp folder until the store has it. */
+export function saveIdentity(root: string, ip: string, identity: SigningIdentity): void {
+  const dir = tvDir(root, ip);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const key = keyFor(dir);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const data = Buffer.concat([
+    cipher.update(JSON.stringify(toPlain(identity)), "utf8"),
+    cipher.final()
+  ]);
+  const file = path.join(dir, "identity.json");
+  fs.writeFileSync(
+    file + ".part",
+    JSON.stringify({
+      v: 1,
+      iv: iv.toString("base64"),
+      tag: cipher.getAuthTag().toString("base64"),
+      data: data.toString("base64")
+    }),
+    { mode: 0o600 }
+  );
+  fs.renameSync(file + ".part", file);
+}
+
+export function loadIdentity(root: string, ip: string): SigningIdentity | null {
+  const dir = tvDir(root, ip);
+  try {
+    const key = readKey(dir);
+    if (!key) return null;
+    const sealed = JSON.parse(fs.readFileSync(path.join(dir, "identity.json"), "utf8")) as {
+      iv: string;
+      tag: string;
+      data: string;
+    };
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(sealed.iv, "base64"));
+    decipher.setAuthTag(Buffer.from(sealed.tag, "base64"));
+    const text = Buffer.concat([
+      decipher.update(Buffer.from(sealed.data, "base64")),
+      decipher.final()
+    ]).toString("utf8");
+    return fromPlain(JSON.parse(text) as PlainIdentity);
+  } catch {
+    return null;
+  }
+}
+
+export function forgetIdentity(root: string, ip: string): void {
+  for (const name of SECRET_FILES) fs.rmSync(path.join(tvDir(root, ip), name), { force: true });
+}

@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fakeDeps, TV } from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+const { createEngine } = require("../build/engine/index.js");
+
+test("a scan lists the TVs and choosing one starts the Developer Mode step", async () => {
+  const engine = createEngine(fakeDeps());
+  assert.equal(engine.state().step, "find");
+  await engine.act({ type: "scan" });
+  assert.deepEqual(engine.state().tvs, [TV]);
+  await engine.act({ type: "choose", ip: TV.ip });
+  assert.equal(engine.state().step, "developer-mode");
+  assert.equal(engine.state().hostIp, "192.0.2.18");
+  engine.stop();
+});
+
+test("a scan without a TV says so in words", async () => {
+  const engine = createEngine(fakeDeps({ discover: () => Promise.resolve([]) }));
+  await engine.act({ type: "scan" });
+  assert.equal(engine.state().problem.code, "NO_TV");
+  assert.match(engine.state().problem.message, /same Wi-Fi/);
+});
+
+test("a TV that was not found cannot be chosen, nor one without a shared network", async () => {
+  const engine = createEngine(fakeDeps({ hostIpFor: () => null }));
+  await engine.act({ type: "choose", ip: "192.0.2.77" });
+  assert.equal(engine.state().problem.code, "UNKNOWN_TV");
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: TV.ip });
+  assert.equal(engine.state().problem.code, "NO_HOST_IP");
+  assert.equal(engine.state().step, "find");
+});
+
+test("a failing scan becomes a problem, not a crash", async () => {
+  const engine = createEngine(
+    fakeDeps({ discover: () => Promise.reject(new Error("no network")) })
+  );
+  await engine.act({ type: "scan" });
+  assert.equal(engine.state().problem.message, "no network");
+  assert.equal(engine.state().busy, null);
+});
+
+test("a second engine on the same folder resumes the step, in a folder with spaces and accents", async () => {
+  const deps = fakeDeps();
+  const first = createEngine(deps);
+  await first.act({ type: "scan" });
+  await first.act({ type: "choose", ip: TV.ip });
+  first.stop();
+  const second = createEngine(deps);
+  assert.equal(second.state().step, "developer-mode");
+  assert.equal(second.state().tv.ip, TV.ip);
+  assert.equal(second.state().hostIp, "192.0.2.18");
+});
+
+test("a resume asks for this computer's address again, and starts over without one", async () => {
+  const deps = fakeDeps();
+  const first = createEngine(deps);
+  await first.act({ type: "scan" });
+  await first.act({ type: "choose", ip: TV.ip });
+  first.stop();
+  const moved = createEngine({ ...deps, hostIpFor: () => "192.0.2.77" });
+  assert.equal(moved.state().hostIp, "192.0.2.77");
+  const offline = createEngine({ ...deps, hostIpFor: () => null });
+  assert.equal(offline.state().step, "find");
+  assert.equal(offline.state().problem.code, "NO_HOST_IP");
+});
+
+test("progress ticks are not written, and leftovers older than a day go", async () => {
+  const deps = fakeDeps();
+  const engine = createEngine(deps);
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: TV.ip });
+  const dir = path.join(deps.dir, fs.readdirSync(deps.dir)[0]);
+  const before = fs.statSync(path.join(dir, "state.json")).mtimeMs;
+  fs.writeFileSync(path.join(dir, "identity.json"), "{}");
+  fs.writeFileSync(path.join(dir, "identity.key"), "k");
+  const old = new Date(deps.now().getTime() - 25 * 3600 * 1000);
+  for (const name of ["identity.json", "identity.key", "state.json"])
+    fs.utimesSync(path.join(dir, name), old, old);
+  engine.stop();
+  const again = createEngine(deps);
+  assert.deepEqual(fs.readdirSync(dir), []);
+  assert.equal(again.state().step, "find");
+  assert.ok(before > 0);
+});

@@ -1,0 +1,20 @@
+{
+  "name": "@tizenshelf/catalog-tools",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Writes, signs and checks the TizenShelf app catalog. Runs on Node 22+, never on the TV.",
+  "license": "GPL-3.0-only",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "tizenshelf-catalog": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@tizenshelf/core": "0.0.0",
+    "@tizenshelf/tizen-emulator": "0.0.0",
+    "@tizenshelf/runtime": "0.0.0"
+  }
+}

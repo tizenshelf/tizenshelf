@@ -1,0 +1,40 @@
+{
+ "mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1",
+ "tlogs": [
+  {
+   "baseUrl": "https://rekor.localhost",
+   "hashAlgorithm": "SHA2_256",
+   "publicKey": {
+    "rawBytes": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUmTzUMrLy2b2PNoonWGdGZ3sUU3uJi1/yiVE5pV0TSV2iwau+Cvmuk3pPdO0FWPwN0M+ARtv5gzwDl0Ccd9l5Q==",
+    "keyDetails": "PKIX_ECDSA_P256_SHA_256",
+    "validFor": {
+     "start": "2000-01-01T00:00:00Z"
+    }
+   },
+   "logId": {
+    "keyId": "eV8uioBnZkFy3M7AxP2nmVj0gEMCbAXidf4ufbY4y54="
+   }
+  }
+ ],
+ "certificateAuthorities": [
+  {
+   "subject": {
+    "organization": "tizenshelf",
+    "commonName": "tizenshelf local fulcio"
+   },
+   "uri": "https://fulcio.localhost",
+   "certChain": {
+    "certificates": [
+     {
+      "rawBytes": "MIIBRzCB7qADAgECAgEBMAoGCCqGSM49BAMCMCIxIDAeBgNVBAMMF3RpemVuc2hlbGYgbG9jYWwgZnVsY2lvMCAXDTAwMDEwMTAwMDAwMFoYDzIxMDAwMTAxMDAwMDAwWjAiMSAwHgYDVQQDDBd0aXplbnNoZWxmIGxvY2FsIGZ1bGNpbzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLJXu0rnDcaFJH+LRdNXy2lIfOp9WLiz7gCT2pJR9Hp/h/JR/AKoaRzjaddP5GGRtadOFZoLyU+BYIy+n7iCyjyjEzARMA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSAAwRQIgH0gQranbhFJPmxwKUOx2NsdKseLIzWgnzwkj3FI16AkCIQDyLmZU8vi6Zbh/uGoROeZk84bmYOIi5Zr/NJBHUv8VzQ=="
+     }
+    ]
+   },
+   "validFor": {
+    "start": "2000-01-01T00:00:00Z"
+   }
+  }
+ ],
+ "ctlogs": [],
+ "timestampAuthorities": []
+}

@@ -1,0 +1,110 @@
+name: installer
+
+on:
+  workflow_dispatch:
+  # ci.yml builds the installers through this workflow (on a pull request only when their sources
+  # changed), release.yml a tag's installers.
+  workflow_call:
+    inputs:
+      targets:
+        description: JSON list of the single-file targets to build; empty for all of them
+        type: string
+        default: ""
+      skip-single-file:
+        type: boolean
+        default: false
+      skip-android:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Both jobs build the store widget into what they make: a tag's build carries the tag's version
+# and refuses the test trusted root.
+env:
+  TIZENSHELF_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+  TIZENSHELF_RELEASE: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '' }}
+
+# A newer run for the same branch or pull request replaces this one. The group is named, not
+# github.workflow: called from release.yml, that would be the caller's group (which calls it twice).
+concurrency:
+  group: installer-${{ github.ref }}-${{ inputs.targets }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  single-file:
+    if: ${{ !inputs.skip-single-file }}
+    name: ${{ matrix.target }}
+    # zizmor reads a literal JSON map as obfuscation; it is the plain runner for each target.
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-latest","macos-x64":"macos-15-intel","windows-x64":"windows-latest","windows-arm64":"windows-11-arm"}')[matrix.target] }} # zizmor: ignore[obfuscation]
+    timeout-minutes: 30
+    # GitHub's macOS arm64 runners are often short: a failed build there does not fail the run.
+    # A release builds it in a separate call and adds it after publishing (release.yml, late).
+    continue-on-error: ${{ matrix.target == 'macos-arm64' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.targets || '["linux-x64","linux-arm64","macos-arm64","macos-x64","windows-x64","windows-arm64"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No dependency cache: what this job builds is released. setup-node caches on request, and
+      # on its own when package.json names a packageManager: both stay off.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: bash scripts/retry.sh npm ci --ignore-scripts
+        shell: bash
+      - run: npm run build
+      - run: node scripts/build-sea.mjs out
+      # The file starts, finds what it carries and serves its page, without a browser or a TV.
+      - run: |
+          for file in out/tizenshelf-installer-*; do "./$file" --self-check; done
+        shell: bash
+      # A zip made by upload-artifact drops the executable bit: Linux and macOS get a tar.gz that keeps it.
+      - if: runner.os != 'Windows'
+        run: |
+          cd out
+          for file in tizenshelf-installer-*; do tar -czf "$file.tar.gz" "$file" && rm "$file"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tizenshelf-installer-${{ matrix.target }}
+          path: out/tizenshelf-installer-*
+          if-no-files-found: error
+          retention-days: 7
+      - if: failure() && matrix.target == 'macos-arm64'
+        run: echo "macOS arm64 did not build. The run goes on without it; re-run this job to add it." >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+  android:
+    name: android
+    if: ${{ !inputs.skip-android }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No dependency cache: what this job builds is released. setup-node caches on request, and
+      # on its own when package.json names a packageManager: both stay off.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: bash scripts/retry.sh npm ci --ignore-scripts
+      - run: npm run build
+      # Gradle fetches its distribution and the Android dependencies.
+      - run: bash scripts/retry.sh npm run build:installer-android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tizenshelf-installer-android
+          path: packages/installer-android/out/tizenshelf-installer-android-debug.apk
+          if-no-files-found: error
+          retention-days: 7

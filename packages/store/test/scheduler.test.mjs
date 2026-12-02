@@ -1,0 +1,399 @@
+import assert from "node:assert/strict";
+import fs, {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync
+} from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { fakeCatalog, moduleArtifact, NOW, tempDir } from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+const core = require("@tizenshelf/core");
+const { createAppsStore } = require("../build/service/apps.js");
+const { writeNoticeFile } = require("../build/service/notice-file.js");
+const { createScheduler, inQuietHours } = require("../build/service/scheduler.js");
+const { createSettings, DEFAULT_SETTINGS } = require("../build/service/settings.js");
+const { dueNotice } = require("../../runtime/build/service/notice.js");
+
+const at = (hour, minute) => new Date(2026, 11, 1, hour, minute);
+
+function record(entryId, policy, version = "1.0.0") {
+  return {
+    entryId,
+    packageId: core.packageIdFor(entryId),
+    version,
+    counter: 1,
+    status: "installed",
+    policy,
+    installedAt: NOW.toISOString()
+  };
+}
+
+function setup({
+  running = [],
+  settings = {},
+  offer = ["auto-app", "ask-app", "manual-app"]
+} = {}) {
+  const dir = tempDir("os-sched-");
+  const apps = createAppsStore(path.join(dir, "apps.json"));
+  apps.put(record("auto-app", "auto"));
+  apps.put(record("ask-app", "ask"));
+  apps.put(record("manual-app", "manual"));
+  apps.put(record("auto-two", "auto"));
+  const catalog = fakeCatalog(...offer.map((id) => moduleArtifact(id, "1.1.0")));
+  const enqueued = [];
+  const notices = [];
+  const state = { running };
+  const scheduler = createScheduler({
+    apps,
+    catalog,
+    settings: () => ({ ...DEFAULT_SETTINGS, ...settings }),
+    runningApps: async () => state.running,
+    enqueue: async (job) => {
+      enqueued.push(job);
+      return { entryId: job.entryId, kind: job.kind, ok: true };
+    },
+    writeNotice: (list) => notices.push(list),
+    intervalMs: 0
+  });
+  return { apps, catalog, enqueued, notices, scheduler, state, dir };
+}
+
+test("quiet hours run across midnight, and a window inside one day works too", () => {
+  const night = (h, m) => inQuietHours(at(h, m), "23:30", "07:00");
+  assert.deepEqual(
+    [night(23, 29), night(23, 30), night(0, 0), night(6, 59), night(7, 0), night(12, 0)],
+    [false, true, true, true, false, false]
+  );
+  assert.equal(inQuietHours(at(3, 0), "01:00", "05:00"), true);
+  assert.equal(inQuietHours(at(5, 0), "01:00", "05:00"), false);
+  assert.equal(inQuietHours(at(3, 0), "04:00", "04:00"), false);
+});
+
+test("nothing is updated outside the quiet hours, but ask apps are told", async () => {
+  const s = setup();
+  await s.scheduler.tick(at(15, 0));
+  assert.deepEqual(s.enqueued, []);
+  assert.deepEqual(s.notices, [[{ packageId: core.packageIdFor("ask-app"), version: "1.1.0" }]]);
+});
+
+test("inside the quiet hours only auto apps with an offered update are queued", async () => {
+  const s = setup();
+  await s.scheduler.tick(at(23, 45));
+  assert.deepEqual(s.enqueued, [{ kind: "update", entryId: "auto-app", reason: "quiet-hours" }]);
+  // Notices go out once, not at every tick.
+  await s.scheduler.tick(at(23, 50));
+  assert.equal(s.notices.length, 1);
+});
+
+test("an update that is not rolled out, or already installed, is not queued", async () => {
+  const s = setup({ offer: ["ask-app"] });
+  await s.scheduler.tick(at(1, 0));
+  assert.deepEqual(s.enqueued, []);
+  const t = setup();
+  t.apps.put(record("auto-app", "auto", "1.1.0"));
+  await t.scheduler.tick(at(1, 0));
+  assert.deepEqual(t.enqueued, []);
+});
+
+test("a running app is skipped and retried at the next tick", async () => {
+  const s = setup({ running: [core.packageIdFor("auto-app") + ".App"] });
+  await s.scheduler.tick(at(1, 0));
+  assert.deepEqual(s.enqueued, []);
+  s.state.running = [];
+  await s.scheduler.tick(at(1, 5));
+  assert.deepEqual(
+    s.enqueued.map((job) => job.entryId),
+    ["auto-app"]
+  );
+});
+
+test("a busy app blocks every update", async () => {
+  const s = setup({
+    running: ["com.example.player.Main"],
+    settings: { busyPrefixes: ["com.example.player"] }
+  });
+  await s.scheduler.tick(at(1, 0));
+  assert.deepEqual(s.enqueued, []);
+  // An app that is not busy does not.
+  const free = setup({
+    running: ["com.example.other.Main"],
+    settings: { busyPrefixes: ["com.example.player"] }
+  });
+  await free.scheduler.tick(at(1, 0));
+  assert.equal(free.enqueued.length, 1);
+  // Any app the store packed is busy.
+  const packed = setup({ running: [core.packageIdFor("manual-app") + ".App"] });
+  await packed.scheduler.tick(at(1, 0));
+  assert.deepEqual(packed.enqueued, []);
+});
+
+test("quiet hours and busy apps are asked again before each update of a night", async () => {
+  const s = setup();
+  s.apps.put(record("auto-two", "auto"));
+  s.catalog.publish(moduleArtifact("auto-two", "1.1.0"));
+  const queued = [];
+  let clock = at(23, 45);
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => s.state.running,
+    enqueue: async (job) => {
+      queued.push(job.entryId);
+      // While the first update runs a film is started.
+      s.state.running = ["111299001912.Youtube"];
+      return { entryId: job.entryId, kind: job.kind, ok: true };
+    },
+    writeNotice: () => {},
+    localNow: () => clock,
+    intervalMs: 0
+  });
+  await scheduler.tick(clock);
+  assert.deepEqual(queued, ["auto-app"]);
+  // The night ends while the first update runs.
+  s.state.running = [];
+  queued.length = 0;
+  const morning = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => [],
+    enqueue: async (job) => {
+      queued.push(job.entryId);
+      clock = at(7, 5);
+      return { entryId: job.entryId, kind: job.kind, ok: true };
+    },
+    writeNotice: () => {},
+    localNow: () => clock,
+    intervalMs: 0
+  });
+  clock = at(6, 50);
+  await morning.tick(clock);
+  assert.equal(queued.length, 1);
+});
+
+test("a clock that is not set yet updates nothing, and the video apps are busy by default", async () => {
+  const s = setup();
+  await s.scheduler.tick(new Date(1970, 0, 1, 1, 0));
+  assert.deepEqual(s.enqueued, []);
+  assert.ok(DEFAULT_SETTINGS.busyPrefixes.includes("org.tizen.tv-viewer"));
+  const watching = setup({ running: ["org.tizen.tv-viewer.Viewer"] });
+  await watching.scheduler.tick(at(1, 0));
+  assert.deepEqual(watching.enqueued, []);
+});
+
+test("a failure to list running apps skips the tick, and ticks do not overlap", async () => {
+  const s = setup();
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  const calls = [];
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => {
+      calls.push("running");
+      await gate;
+      throw new Error("no tizen");
+    },
+    enqueue: async () => assert.fail("nothing should be queued"),
+    writeNotice: () => {},
+    intervalMs: 0
+  });
+  const first = scheduler.tick(at(1, 0));
+  const second = scheduler.tick(at(1, 0));
+  release();
+  await Promise.all([first, second]);
+  assert.deepEqual(calls, ["running"]);
+  await scheduler.tick(at(1, 0));
+  assert.equal(calls.length, 2);
+});
+
+test("an app whose install the TV has not confirmed is offered no update", async () => {
+  const s = setup();
+  s.apps.put({ ...record("auto-app", "auto"), status: "installing" });
+  s.apps.put({ ...record("ask-app", "ask"), status: "installing" });
+  await s.scheduler.tick(at(1, 0));
+  assert.deepEqual(s.enqueued, []);
+  assert.deepEqual(s.notices, [[]]);
+});
+
+test("once a film holds back an update, the rest of the night's updates are not even asked", async () => {
+  const s = setup({ offer: ["auto-app", "auto-two", "auto-three"] });
+  s.apps.put(record("auto-three", "auto"));
+  let asked = 0;
+  const queued = [];
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => {
+      asked += 1;
+      return queued.length ? ["111299001912.Youtube"] : [];
+    },
+    enqueue: async (job) => {
+      queued.push(job.entryId);
+      return { entryId: job.entryId, kind: job.kind, ok: true };
+    },
+    writeNotice: () => {},
+    intervalMs: 0
+  });
+  await scheduler.tick(at(1, 0));
+  assert.equal(queued.length, 1);
+  assert.equal(asked, 2);
+});
+
+test("the timer reads the TV's local clock", async () => {
+  const s = setup();
+  const queued = [];
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => [],
+    enqueue: async (job) => {
+      queued.push(job.entryId);
+      return { entryId: job.entryId, kind: job.kind, ok: true };
+    },
+    writeNotice: () => {},
+    // The process's clock may be UTC; the TV's says it is the middle of the night.
+    localNow: () => at(1, 0),
+    intervalMs: 60000
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  scheduler.stop();
+  assert.deepEqual(queued, ["auto-app"]);
+});
+
+test("a timer ticks until it is stopped", async () => {
+  const s = setup();
+  let ticks = 0;
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => {
+      ticks += 1;
+      return [];
+    },
+    enqueue: async (job) => ({ entryId: job.entryId, kind: job.kind, ok: true }),
+    writeNotice: () => {},
+    intervalMs: 20
+  });
+  await new Promise((resolve) => setTimeout(resolve, 70));
+  scheduler.stop();
+  const seen = ticks;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(ticks, seen);
+});
+
+test("the notice file is shared-readable, and a packed app's runtime reads it", () => {
+  const dir = tempDir("os-notice-");
+  const file = path.join(dir, "tizenshelf", "updates.json");
+  assert.equal(writeNoticeFile([{ packageId: "TsAAAAAAAA", version: "1.9.0" }], file), true);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), {
+    apps: { TsAAAAAAAA: { version: "1.9.0", notified: false } }
+  });
+  assert.equal(statSync(file).mode & 0o777, 0o644);
+  assert.equal(statSync(path.dirname(file)).mode & 0o777, 0o755);
+  const own = tempDir("os-own-");
+  assert.equal(dueNotice("TsAAAAAAAA", own, file), "1.9.0");
+  assert.equal(dueNotice("TsBBBBBBBB", own, file), null);
+  // An empty list clears every notice.
+  assert.equal(writeNoticeFile([], file), true);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { apps: {} });
+});
+
+test("a notice file that cannot be made, or made readable to the apps, is not written", () => {
+  const dir = tempDir("os-notice-");
+  const locked = path.join(dir, "locked");
+  mkdirSync(locked);
+  chmodSync(locked, 0o555);
+  const apps = [{ packageId: "TsAAAAAAAA", version: "1" }];
+  assert.equal(writeNoticeFile(apps, path.join(locked, "tizenshelf", "updates.json")), false);
+  const file = path.join(dir, "tizenshelf", "updates.json");
+  const realChmod = fs.chmodSync;
+  fs.chmodSync = (target, mode) => {
+    if (target === file) throw new Error("EPERM");
+    return realChmod(target, mode);
+  };
+  try {
+    assert.equal(writeNoticeFile(apps, file), false);
+  } finally {
+    fs.chmodSync = realChmod;
+  }
+});
+
+test("the notice file is never written through a link", () => {
+  const dir = tempDir("os-notice-");
+  const target = path.join(dir, "elsewhere.txt");
+  writeFileSync(target, "keep");
+  mkdirSync(path.join(dir, "share"));
+  const file = path.join(dir, "share", "updates.json");
+  symlinkSync(target, file);
+  assert.equal(writeNoticeFile([{ packageId: "TsAAAAAAAA", version: "1" }], file), false);
+  assert.equal(readFileSync(target, "utf8"), "keep");
+});
+
+test("a linked share folder is refused, and an existing one keeps its mode", () => {
+  const dir = tempDir("os-notice-");
+  const target = path.join(dir, "private");
+  mkdirSync(target);
+  chmodSync(target, 0o700);
+  symlinkSync(target, path.join(dir, "tizenshelf"));
+  assert.equal(
+    writeNoticeFile(
+      [{ packageId: "TsAAAAAAAA", version: "1" }],
+      path.join(dir, "tizenshelf", "updates.json")
+    ),
+    false
+  );
+  assert.equal(statSync(target).mode & 0o777, 0o700);
+  assert.deepEqual(require("node:fs").readdirSync(target), []);
+  const existing = path.join(dir, "existing");
+  mkdirSync(existing);
+  chmodSync(existing, 0o700);
+  assert.equal(writeNoticeFile([], path.join(existing, "updates.json")), true);
+  assert.equal(statSync(existing).mode & 0o777, 0o700);
+});
+
+test("settings have defaults, validate what changes and survive a restart", () => {
+  const dir = tempDir("os-settings-");
+  const file = path.join(dir, "settings.json");
+  const store = createSettings(file);
+  assert.deepEqual(store.get(), DEFAULT_SETTINGS);
+  const saved = store.patch({
+    quietStart: "22:00",
+    earlyGroup: true,
+    busyPrefixes: ["com.netflix"]
+  });
+  assert.equal(saved.quietStart, "22:00");
+  assert.equal(createSettings(file).get().earlyGroup, true);
+  for (const language of ["auto", "it", "pt-BR", "sr-Latn", "tlh"]) {
+    assert.equal(store.patch({ language }).language, language);
+  }
+  for (const change of [
+    { quietStart: "25:00" },
+    { quietEnd: "7am" },
+    { earlyGroup: "yes" },
+    { language: "english" },
+    { busyPrefixes: ["a b"] },
+    { busyPrefixes: "com.netflix" },
+    { nothing: 1 }
+  ]) {
+    assert.throws(() => store.patch(change), { code: "BAD_REQUEST" }, JSON.stringify(change));
+  }
+  // A bad patch changes nothing, not even its good keys.
+  assert.throws(() => store.patch({ autolaunch: true, quietEnd: "x" }));
+  assert.equal(store.get().autolaunch, false);
+  writeFileSync(file, JSON.stringify({ quietStart: "nope", unreviewed: true }));
+  const damaged = createSettings(file).get();
+  assert.equal(damaged.quietStart, "23:30");
+  assert.equal(damaged.unreviewed, true);
+});

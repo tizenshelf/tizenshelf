@@ -1,0 +1,189 @@
+name: release-pr
+
+# Keeps one pull request "chore(release): vX.Y.Z" open while main has features, fixes or
+# performance work that no tag carries yet. The version comes from those Conventional Commits
+# (cliff.toml, [bump]); the pull request moves the changelog's Unreleased lines under it and
+# carries the release notes as its description. Approving it merges it once the checks pass, and
+# the merge tags that commit: the tag starts release.yml, whose signing jobs wait for the owner's
+# "Approve and deploy" in the `release` environment.
+# "Run workflow" here tags main at once (the version given, or the next one), without the pull
+# request, for when the pull request cannot be used.
+# The tag, the branch and the pull request are written with the TizenShelf GitHub App's token: the
+# default token may not open pull requests, and a tag it pushed would not start release.yml.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Tag main now as this version (vX.Y.Z); empty for the next version from the commits"
+        required: false
+        default: ""
+
+permissions: {}
+
+# One at a time, in order. A run that a later push replaced is made up for: every run tags the
+# newest merged release commit that has no tag yet.
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+env:
+  BRANCH: release-next
+
+jobs:
+  release-pr:
+    name: release-pr
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The App's key is a secret of this environment, which only main may use.
+    environment: release-bot
+    permissions:
+      contents: read
+    steps:
+      # The whole history and its tags, for the version and the notes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.TIZENSHELF_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.TIZENSHELF_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          # Moving the release branch to a main that changed a workflow counts as changing it.
+          permission-workflows: write
+      # Only a commit whose subject is exactly the release pull request's title (squash adds the
+      # number) is tagged, so text in a commit body cannot cut a release.
+      - name: Tag the merged release commit
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          line=$(git log -n 500 --format='%H %s' |
+            grep -m1 -E '^[0-9a-f]{40} chore\(release\): v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?( \(#[0-9]+\))?$' || true)
+          [ -n "$line" ] || exit 0
+          sha=${line%% *}
+          version=$(sed -E 's/^[0-9a-f]{40} chore\(release\): (v[^ ]+).*$/\1/' <<< "$line")
+          if git rev-parse -q --verify "refs/tags/$version" > /dev/null; then exit 0; fi
+          gh api "repos/$REPO/git/refs" -f ref="refs/tags/$version" -f sha="$sha" --silent
+          git tag "$version" "$sha"
+          echo "Tagged $sha as $version: release.yml takes it from here." >> "$GITHUB_STEP_SUMMARY"
+      - id: bump
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          version: v2.14.2
+          args: --bumped-version
+        env:
+          OUTPUT: ${{ runner.temp }}/bumped.txt
+      - id: plan
+        name: Decide what to do
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          ASKED: ${{ inputs.version }}
+          BUMPED: ${{ steps.bump.outputs.content }}
+        run: |
+          semver='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+          bumped=$(tr -d '[:space:]' <<< "$BUMPED")
+          if [ "$EVENT" = workflow_dispatch ]; then
+            version=${ASKED:-$bumped}
+            if ! [[ "$version" =~ $semver ]]; then
+              echo "::error::'$version' is not vX.Y.Z"
+              exit 1
+            fi
+            if git rev-parse -q --verify "refs/tags/$version" > /dev/null; then
+              echo "::error::$version is already tagged"
+              exit 1
+            fi
+            gh api "repos/$REPO/git/refs" -f ref="refs/tags/$version" -f sha="$GITHUB_SHA" --silent
+            echo "Tagged main ($GITHUB_SHA) as $version: release.yml takes it from here." >> "$GITHUB_STEP_SUMMARY"
+            echo "mode=done" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Docs, CI and chores alone do not make a release.
+          if last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2> /dev/null); then range="$last..HEAD"; else range=HEAD; fi
+          if ! git log --format=%s "$range" | grep -qE '^(feat|fix|perf)(\([^)]*\))?!?: ' ||
+            ! [[ "$bumped" =~ $semver ]] || git rev-parse -q --verify "refs/tags/$bumped" > /dev/null; then
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          { echo "mode=pr"; echo "version=$bumped"; } >> "$GITHUB_OUTPUT"
+      - id: notes
+        if: steps.plan.outputs.mode == 'pr'
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          version: v2.14.2
+          args: --unreleased --tag ${{ steps.plan.outputs.version }} --strip all
+        env:
+          OUTPUT: ${{ runner.temp }}/notes.md
+      - name: Open or update the release pull request
+        if: steps.plan.outputs.mode == 'pr'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          NOTES: ${{ steps.notes.outputs.changelog }}
+        run: |
+          # The changelog: the Unreleased lines now sit under the new version.
+          awk -v heading="## [${VERSION#v}] - $(date -u +%Y-%m-%d)" '
+            { print }
+            /^## \[Unreleased\]$/ && !done { print ""; print heading; done = 1 }
+            END { if (!done) exit 1 }' CHANGELOG.md > "$RUNNER_TEMP/CHANGELOG.md"
+          # One commit on top of main, made through the API (GitHub signs it), and the branch
+          # moved onto it, so the pull request is always up to date with main.
+          blob=$(jq -n --rawfile text "$RUNNER_TEMP/CHANGELOG.md" '{content: $text, encoding: "utf-8"}' |
+            gh api "repos/$REPO/git/blobs" --input - --jq .sha)
+          tree=$(jq -n --arg base "$(git rev-parse "$GITHUB_SHA^{tree}")" --arg blob "$blob" \
+            '{base_tree: $base, tree: [{path: "CHANGELOG.md", mode: "100644", type: "blob", sha: $blob}]}' |
+            gh api "repos/$REPO/git/trees" --input - --jq .sha)
+          commit=$(jq -n --arg message "chore(release): $VERSION" --arg tree "$tree" --arg parent "$GITHUB_SHA" \
+            '{message: $message, tree: $tree, parents: [$parent]}' |
+            gh api "repos/$REPO/git/commits" --input - --jq .sha)
+          if gh api "repos/$REPO/git/ref/heads/$BRANCH" --silent 2> /dev/null; then
+            gh api -X PATCH "repos/$REPO/git/refs/heads/$BRANCH" -f sha="$commit" -F force=true --silent
+          else
+            gh api "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$commit" --silent
+          fi
+          {
+            head -c 60000 "$NOTES"
+            echo
+            echo "---"
+            echo "Approving this pull request merges it once the checks pass. The merge tags the commit"
+            echo "\`$VERSION\`; the release workflow then builds everything and waits for **Approve and deploy**"
+            echo "in the \`release\` environment before it signs and publishes."
+          } > "$RUNNER_TEMP/body.md"
+          number=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            jq -n --arg title "chore(release): $VERSION" --rawfile body "$RUNNER_TEMP/body.md" '{title: $title, body: $body}' |
+              gh api -X PATCH "repos/$REPO/pulls/$number" --input - --silent
+          else
+            number=$(jq -n --arg title "chore(release): $VERSION" --rawfile body "$RUNNER_TEMP/body.md" \
+              --arg head "$BRANCH" '{title: $title, body: $body, head: $head, base: "main"}' |
+              gh api "repos/$REPO/pulls" --input - --jq .number)
+          fi
+          gh pr merge "$number" --repo "$REPO" --auto --squash ||
+            echo "::notice::Auto-merge is off for this repository: merge #$number by hand once approved."
+          echo "Release pull request #$number: $VERSION." >> "$GITHUB_STEP_SUMMARY"
+      - name: Close a release pull request with nothing left to release
+        if: steps.plan.outputs.mode == 'none'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          number=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty')
+          [ -z "$number" ] || gh api -X PATCH "repos/$REPO/pulls/$number" -f state=closed --silent
+
+  notify:
+    name: notify
+    needs: release-pr
+    if: failure()
+    permissions:
+      issues: write # open or update the failure issue
+    # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
+    uses: ./.github/workflows/ci-failure.yml # zizmor: ignore[self-repository]

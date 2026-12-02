@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cleartext HTTP is off for the whole app. The one plain-HTTP call (the TV's REST answer) and the TV
+     sockets go through the plugin's own sockets, which this setting does not govern. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

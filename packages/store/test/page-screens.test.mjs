@@ -1,0 +1,597 @@
+// The whole page as the TV runs it: the Shell mounted in a document, the remote's keys installed,
+// every screen reached by route and driven by key presses. One store and one router for the file,
+// so the tests run in order and each starts by going to its screen.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { isDeepStrictEqual } from "node:util";
+import { fakeDocument, fakeIo, until } from "./page-fake.mjs";
+
+const require = createRequire(import.meta.url);
+const preact = require("preact");
+const { h } = preact;
+
+// A page opened with ?dev (search.tsx reads it once, when it loads).
+globalThis.location = { search: "?x=1&dev" };
+const doc = fakeDocument();
+const proto = Object.getPrototypeOf(doc.body);
+proto.contains = function (node) {
+  for (let n = node; n; n = n.parentNode) if (n === this) return true;
+  return false;
+};
+const keyListeners = [];
+const launched = [];
+let exits = 0;
+globalThis.document = doc;
+let listening = 0;
+globalThis.window = {
+  addEventListener: (type, fn) => {
+    keyListeners.push(fn);
+    listening += 1;
+  },
+  removeEventListener: (type, fn) => keyListeners.splice(keyListeners.indexOf(fn), 1),
+  tizen: {
+    tvinputdevice: { registerKeyBatch: (keys) => launched.push(["keys", keys]) },
+    application: {
+      getCurrentApplication: () => ({ exit: () => (exits += 1) }),
+      launch: (id) => {
+        launched.push(["launch", id]);
+      }
+    }
+  }
+};
+globalThis.getComputedStyle = () => ({
+  paddingTop: "0",
+  paddingBottom: "0",
+  direction: "ltr",
+  fontSize: "60px"
+});
+
+require("../build/page/screens/index.js");
+const { sharedStore } = require("../build/page/state.js");
+const { focus } = require("../build/page/focus.js");
+const { router } = require("../build/page/router.js");
+const { installKeys } = require("../build/page/keys.js");
+const { followFocus, scrollFirst } = require("../build/page/scroll.js");
+const { Shell } = require("../build/page/shell.js");
+const { t } = require("../build/page/i18n.js");
+
+const entry = (id, badge, extra = {}) => ({
+  id,
+  name: id.toUpperCase(),
+  summary: "Summary of " + id,
+  category: "video",
+  kind: "wgt",
+  source: { type: "github-release", repo: "a/" + id, ownerId: 1, tag: "v1.0.0", asset: "x" },
+  artifact: { url: "u", sha256: "s", size: 1024 },
+  author: { name: "Ann", confirmed: true },
+  badge,
+  privileges: [],
+  hosts: ["example.com"],
+  minTizen: "3.0",
+  debugStart: false,
+  rollout: { approvedBy: "human", mergedAt: "2026-11-28T10:00:00Z" },
+  ...extra
+});
+const app = (entryId, extra = {}) => ({
+  entryId,
+  packageId: entryId + "pkg",
+  version: "1.0.0",
+  counter: 1,
+  status: "installed",
+  policy: "auto",
+  installedAt: "2026-12-01T20:58:00Z",
+  updateVersion: null,
+  ...extra
+});
+
+const fake = fakeIo();
+const failing = new Set();
+const replies = {};
+/** Paths whose answer waits for the promise here (a slow service). */
+const held = {};
+const request = fake.io.request;
+fake.io.request = async (method, path, token, body) => {
+  if (Object.hasOwn(held, path)) {
+    fake.log.requests.push([method, path, token, body]);
+    await held[path];
+    return { status: 200, body: { ok: true } };
+  }
+  if (Object.hasOwn(replies, path)) {
+    fake.log.requests.push([method, path, token, body]);
+    return { status: 200, body: replies[path] };
+  }
+  if (failing.has(path)) {
+    fake.log.requests.push([method, path, token, body]);
+    return { status: 500, body: { code: "SOMETHING_ODD", message: "odd" } };
+  }
+  return request(method, path, token, body);
+};
+const setState = (patch) => {
+  for (const key of Object.keys(fake.state)) delete fake.state[key];
+  Object.assign(
+    fake.state,
+    {
+      apps: [],
+      queue: [],
+      catalog: { entries: [], fetchedAt: "", expires: "", stale: false },
+      settings: { quietStart: "23:30", quietEnd: "07:00", language: "en", unreviewed: false },
+      certificate: { present: false, deviceIds: [], signsApps: false, locked: false },
+      health: null
+    },
+    patch
+  );
+};
+setState({});
+const store = sharedStore(fake.io);
+installKeys({ focus, router, scroll: (dir) => scrollFirst(focus, dir) });
+followFocus(focus);
+const root = doc.body.appendChild(doc.createElement("div"));
+
+const settle = () => new Promise((r) => setTimeout(r, 60));
+const posts = () => fake.log.requests.filter((r) => r[0] === "POST").map((r) => [r[1], r[3]]);
+let prevented = 0;
+/** A remote key: the window's capturing listeners first, then the page's own on the document. */
+async function key(code) {
+  let stopped = false;
+  const event = {
+    keyCode: code,
+    stopPropagation: () => (stopped = true),
+    preventDefault: () => (prevented += 1)
+  };
+  for (const fn of keyListeners.slice()) fn(event);
+  if (!stopped) doc.dispatch("keydown", event);
+  await settle();
+}
+/** Focuses an item once it is on screen and presses OK on it. */
+async function press(id) {
+  await until(() => focus.set(id), id + " is on screen");
+  await key(13);
+}
+/** Gives the service a new snapshot and lets the page fetch it (an event refreshes it). */
+async function refresh(patch) {
+  setState(patch);
+  const reads = stateReads();
+  fake.events().handler({ type: "catalog", data: {} });
+  await until(() => stateReads() > reads, "the page fetched the new state");
+  await settle();
+}
+async function go(name, params) {
+  router.go(name, params);
+  await settle();
+}
+const stateReads = () => fake.log.requests.filter((r) => r[1] === "/state").length;
+const text = () => root.textContent;
+// Each check waits for the page to get there: renders, effects and refreshes take their own time.
+const has = (words) => until(() => text().includes(words), words + " is on screen");
+const shows = (pattern) => until(() => pattern.test(text()), pattern + " is on screen");
+const posted = (expected) =>
+  until(
+    () => isDeepStrictEqual(posts().at(-1), expected),
+    "the page posted " + JSON.stringify(expected)
+  );
+const on = (name, params) =>
+  until(
+    () =>
+      router.current().name === name &&
+      (!params || isDeepStrictEqual(router.current().params, params)),
+    "the router is on " + name
+  );
+const focused = (id) => until(() => focus.current() === id, id + " has focus");
+/**
+ * Waits until `item`, which focusing `from` draws, has registered (an effect, after a paint), then
+ * puts focus back on `from`: the key pressed next meets a page at rest. A late refresh may draw the
+ * screen again and move focus, so `from` is focused again until `item` is there.
+ */
+async function reach(item, from) {
+  await until(() => focus.set(item) || (focus.set(from) && false), item + " is on screen");
+  focus.set(from);
+}
+/** Opens a My apps row as `reach` does and waits until the board takes over Down for it. */
+async function openRow(row, action) {
+  await reach(action, row);
+  const before = listening;
+  await until(() => listening > before, "Down is taken over for " + row);
+}
+
+test("the page starts, asks Tizen for the colour keys and draws Home", async () => {
+  // Before the service answers, a screen draws nothing (the Shell shows the splash instead).
+  const { render } = require("preact-render-to-string");
+  const { screenFor } = require("../build/page/router.js");
+  for (const name of ["home", "app", "my-apps", "search", "settings"]) {
+    assert.equal(render(screenFor(name).render({ id: "x" })), "", name);
+  }
+  preact.render(h(Shell), root);
+  await until(() => store.view().status === "ready", "the page is ready");
+  assert.deepEqual(launched.shift(), [
+    "keys",
+    ["ColorF0Red", "ColorF1Green", "ColorF2Yellow", "ColorF3Blue"]
+  ]);
+  await has(t("home.emptyTitle"));
+});
+
+test("Home with no catalog offers a retry and the health checks", async () => {
+  replies["/health"] = [
+    { id: "catalog", ok: false, detail: "Never downloaded", fix: "refresh-catalog" },
+    { id: "certificate", ok: false, detail: "Expired", fix: "renew-certificate" },
+    { id: "brand-new-check", ok: true, detail: "Fine" }
+  ];
+  // a slow download: the line says so under the buttons, a second press does not ask again
+  let answer;
+  held["/catalog/refresh"] = new Promise((resolve) => (answer = resolve));
+  await press("home-retry");
+  await posted(["/catalog/refresh", undefined]);
+  await has(t("home.refreshing"));
+  const asked = posts().length;
+  await press("home-retry");
+  assert.equal(posts().length, asked);
+  delete held["/catalog/refresh"];
+  answer();
+  await until(() => !text().includes(t("home.refreshing")), "the line is gone");
+  await press("home-health");
+  await on("settings", { pane: "health" });
+  await settle();
+  // the health pane: a check the page has no name for shows its id
+  await shows(/1 of 3|brand-new-check/);
+  await shows(/Never downloaded/);
+  await press("set-fix-catalog");
+  await posted(["/catalog/refresh", undefined]);
+  await press("set-fix-certificate");
+  await has(t("settings.unavailable"));
+});
+
+test("Home shows the featured app; its button installs, opens, updates or shows progress", async () => {
+  const picks = ["a", "b", "c"].map((id) => entry(id, "verified"));
+  const noisy = {
+    ...entry("noisy", "community"),
+    scan: { privileges: [], hosts: [], findings: 0, rules: [] }
+  };
+  await refresh({
+    catalog: { entries: picks, fetchedAt: "", expires: "", stale: false, community: [noisy] }
+  });
+  await go("home");
+  await shows(/Summary of a/);
+  await press("home-primary");
+  await posted(["/install", { entryId: "a" }]);
+  await press("home-tile-b");
+  await on("app", { id: "b" });
+  await go("home");
+  await press("home-details");
+  await on("app", { id: "a" });
+  await go("home");
+  await press("home-community");
+  await on("search", { line: "community" });
+
+  // Every trusted app is installed: the first one is featured, and the store service opens it.
+  await refresh({
+    apps: picks.map((e) => app(e.id)),
+    catalog: { entries: picks, fetchedAt: "", expires: "", stale: false }
+  });
+  await go("home");
+  await press("home-primary");
+  await posted(["/open", { entryId: "a" }]);
+  await refresh({
+    apps: [app("a", { updateVersion: "2.0.0" })],
+    catalog: { entries: [entry("a", "verified")], fetchedAt: "", expires: "", stale: false }
+  });
+  await go("home");
+  await press("home-primary");
+  await posted(["/update", { entryId: "a" }]);
+  await refresh({
+    apps: [app("a", { status: "installing" })],
+    catalog: { entries: [entry("a", "verified")], fetchedAt: "", expires: "", stale: false }
+  });
+  await go("home");
+  await press("home-primary");
+  await on("my-apps");
+});
+
+test("an app the catalog no longer lists says so and leads Home or to My apps", async () => {
+  await go("app", { id: "gone" });
+  await has(t("app.goneTitle"));
+  await press("app-gone-mine");
+  await on("my-apps");
+  await go("app", { id: "gone" });
+  await press("app-gone-home");
+  await on("home");
+});
+
+test("the app page: a community install asks first, Back closes the warning and the report", async () => {
+  const noisy = {
+    ...entry("noisy", "community"),
+    scan: { privileges: [], hosts: [], findings: 0, rules: [] }
+  };
+  await refresh({
+    apps: [app("mine", { packageId: "broken" })],
+    catalog: {
+      entries: [entry("mine", "verified"), entry("plain", "reviewed")],
+      fetchedAt: "",
+      expires: "",
+      stale: false,
+      community: [noisy]
+    }
+  });
+  await go("app", { id: "noisy" });
+  await press("app-primary");
+  await until(() => focus.set("app-confirm-cancel"), "the warning is up");
+  await key(10009); // Back closes the warning, not the page
+  await on("app");
+  await press("app-primary");
+  await press("app-confirm-cancel");
+  await press("app-primary");
+  await press("app-confirm-install");
+  await posted(["/install", { entryId: "noisy" }]);
+  await press("app-report-btn");
+  await until(() => focus.set("app-report-close"), "the report QR is up");
+  await key(27);
+  await until(() => focus.set("app-report-btn"), "Back returned to the page");
+  await press("app-report-btn");
+  await press("app-report-close");
+  await until(() => focus.set("app-primary"), "app-primary is on screen");
+
+  await go("app", { id: "plain" });
+  await press("app-primary");
+  await posted(["/install", { entryId: "plain" }]);
+  // installed: Open asks the store service, which launches it
+  await go("app", { id: "mine" });
+  await press("app-primary");
+  await posted(["/open", { entryId: "mine" }]);
+  await on("app");
+});
+
+test("a failed action shows the generic notice when the page has no words for its code", async () => {
+  failing.add("/install");
+  await go("app", { id: "plain" });
+  await press("app-primary");
+  await has(t("notice.failed"));
+  failing.delete("/install");
+});
+
+test("Back returns to the item that had focus, and on Home it leaves the app", async () => {
+  await go("home");
+  await go("search", { q: "plain" });
+  await shows(/PLAIN/);
+  await go("search", { line: "video" });
+  await shows(/PLAIN/);
+  await go("search");
+  await has(t("search.soon"));
+  await go("home");
+  await press("home-details");
+  await on("app");
+  await key(10009);
+  await settle();
+  await on("home");
+  await focused("home-details");
+  const exitsBefore = exits;
+  await key(10009);
+  assert.equal(exits, exitsBefore + 1);
+  const used = prevented;
+  await key(65); // a key the page has no use for goes to the platform
+  assert.equal(prevented, used);
+});
+
+test("Settings: the pane follows the list, OK enters it, each row shows its value", async () => {
+  await refresh({
+    settings: { quietStart: "23:30", quietEnd: "07:00", language: "de", unreviewed: true },
+    certificate: {
+      present: true,
+      validUntil: "2028-03-14T00:00:00Z",
+      deviceIds: ["0123456789abcdef7f2a"],
+      signsApps: true,
+      locked: true,
+      sharedCopyPresent: true
+    },
+    health: { ok: false, problems: 2 }
+  });
+  await go("settings");
+  await shows(/Deutsch/);
+  await has(t("settings.shown"));
+  await has(t("settings.health.toFix", { n: 2 }));
+  await reach("set-cert-backup", "set-li-cert");
+  await shows(/7F2A/);
+  await key(13); // OK on a row moves into its pane
+  await focused("set-cert-backup");
+  await press("set-cert-remove");
+  await has(t("settings.cert.removeWarn"));
+  focus.set("set-cert-lock"); // leaving the button disarms it
+  await settle();
+  await until(
+    () => !text().includes(t("settings.cert.removeWarn")),
+    t("settings.cert.removeWarn") + " is gone"
+  );
+  await press("set-cert-remove");
+  await press("set-cert-remove");
+  await posted(["/certificate/remove-shared", undefined]);
+  for (const id of ["unreviewed", "dev", "about", "language", "updates"]) {
+    focus.set("set-li-" + id);
+    await settle();
+  }
+  await shows(/23:30/);
+  await refresh({
+    settings: { quietStart: "23:30", quietEnd: "07:00", language: "auto", unreviewed: false },
+    certificate: { present: false, deviceIds: [], signsApps: false, locked: false }
+  });
+  focus.set("set-li-cert");
+  await settle();
+  await has(t("settings.language.auto"));
+  await has(t("settings.hidden"));
+  await has(t("settings.cert.none"));
+});
+
+test("My apps: Down from an open row goes to its first action, the window scrolls with focus", async () => {
+  const many = Array.from({ length: 10 }, (_, i) => entry("m" + i, "verified"));
+  await refresh({
+    apps: many.map((e, i) => app(e.id, i === 1 ? { updateVersion: "2.0.0", policy: "ask" } : {})),
+    catalog: { entries: many, fetchedAt: "", expires: "", stale: false }
+  });
+  await go("my-apps");
+  await shows(/Showing 1 to 7 of 10/);
+  await openRow("row-m1", "act-m1:update");
+  await key(40);
+  await focused("act-m1:update");
+  await openRow("row-m0", "act-m0:setting");
+  await key(40);
+  await focused("act-m0:setting");
+  focus.set("row-m9");
+  await settle();
+  await shows(/Showing 5 to 10 of 10/);
+  focus.set("row-m0"); // second in the list: the window scrolls back up to it
+  await settle();
+  await shows(/Showing 2 to 8 of 10/);
+  await key(39); // only Down is taken over
+  await press("tab-installing");
+  await has(t("myApps.empty"));
+});
+
+test("Search: the remote's keyboard and a line close with Back, long result lists say how many more", async () => {
+  const many = Array.from({ length: 9 }, (_, i) => entry("v" + i, "verified"));
+  await refresh({ catalog: { entries: many, fetchedAt: "", expires: "", stale: false } });
+  await go("home");
+  await press("rail-search");
+  await on("search");
+  await press("remote");
+  await until(() => focus.current().startsWith("kb-"), "the keyboard takes focus");
+  await key(10009);
+  await focused("remote");
+  await on("search");
+  await press("line-video");
+  await has(t("search.more", { n: 3 }));
+  await key(10009);
+  await until(
+    () => !text().includes(t("search.more", { n: 3 })),
+    t("search.more", { n: 3 }) + " is gone"
+  );
+  await on("search");
+});
+
+test("the app page: a queued app shows progress, an update updates, a report names the installed version", async () => {
+  await refresh({
+    apps: [app("old", { version: "0.9.0", updateVersion: "1.0.0" })],
+    queue: [{ entryId: "waiting", kind: "install", state: "queued" }],
+    catalog: {
+      entries: [entry("old", "verified"), entry("waiting", "verified")],
+      fetchedAt: "",
+      expires: "",
+      stale: false
+    }
+  });
+  await go("app", { id: "waiting" });
+  await has(t("common.seeProgress"));
+  await press("app-primary");
+  await on("my-apps");
+  await go("app", { id: "old" });
+  await press("app-primary");
+  await posted(["/update", { entryId: "old" }]);
+  await press("app-report-btn");
+  await has("0.9.0");
+});
+
+test("My apps: Remove asks a second press, leaving the row forgets it; an undoable row offers Undo first", async () => {
+  await refresh({
+    apps: [
+      app("u", {
+        version: "2.0.0",
+        previous: { version: "1.0.0", counter: 1, sha256: "x", expires: "2026-12-08T00:00:00Z" }
+      }),
+      app("r")
+    ],
+    catalog: {
+      entries: [entry("u", "verified"), entry("r", "verified")],
+      fetchedAt: "",
+      expires: "",
+      stale: false
+    }
+  });
+  await go("my-apps");
+  await openRow("row-u", "act-u:undo");
+  await key(40);
+  await focused("act-u:undo");
+  focus.set("row-r");
+  await settle();
+  await press("act-r:remove");
+  await has(t("myApps.confirmRemove"));
+  focus.set("row-u"); // leaving the row disarms Remove
+  await settle();
+  focus.set("row-r");
+  await settle();
+  await until(
+    () => !text().includes(t("myApps.confirmRemove")),
+    t("myApps.confirmRemove") + " is gone"
+  );
+  await press("act-r:remove");
+  await press("act-r:remove");
+  await posted(["/remove", { entryId: "r" }]);
+});
+
+test("Back to a screen whose item has gone lands on the screen's own first item", async () => {
+  await go("my-apps");
+  focus.set("row-r");
+  await settle();
+  await press("row-r");
+  await on("app", { id: "r" });
+  await refresh({
+    apps: [app("u")],
+    catalog: {
+      entries: [entry("u", "verified"), entry("r", "verified")],
+      fetchedAt: "",
+      expires: "",
+      stale: false
+    }
+  });
+  await key(10009);
+  await on("my-apps");
+  await focused("row-u");
+});
+
+test("the app page's screenshot strip shows the focused one large and keeps it in view, mirrored in Arabic", async () => {
+  const shas = ["s0", "s1", "s2", "s3", "s4"];
+  // how far the strip is moved, in px
+  const shifts = () =>
+    Number(/translateX\((-?[\d.]+)px\)/.exec(root.querySelector(".os-shots-c").style.transform)[1]);
+  const art = () =>
+    root
+      .querySelectorAll(".os-shot")
+      .map((el) => el.style.background)
+      .join(" ");
+  await refresh({
+    catalog: { entries: [entry("pics", "verified")], fetchedAt: "", expires: "", stale: false },
+    screenshots: { pics: shas }
+  });
+  await go("app", { id: "pics" });
+  await until(() => /\/s0\)/.test(art()), "the large shot is " + /\/s0\)/);
+  focus.set("app-shot-4");
+  await settle();
+  await until(() => /\/s4\)/.test(art()), "the large shot is " + /\/s4\)/);
+  const step = -shifts() / 2; // two along: 3 and 4 stay in view with 2
+  assert.ok(step > 0);
+  focus.set("app-shot-3");
+  await settle();
+  await until(() => shifts() === -2 * step, "3 is already in view");
+  focus.set("app-shot-0");
+  await settle();
+  await until(() => shifts() === 0, "the strip moved to " + 0);
+  await refresh({
+    catalog: { entries: [entry("pics", "verified")], fetchedAt: "", expires: "", stale: false },
+    screenshots: { pics: shas },
+    settings: { quietStart: "23:30", quietEnd: "07:00", language: "ar" }
+  });
+  focus.set("app-shot-4");
+  await settle();
+  await until(() => shifts() === 2 * step, "the strip moved to " + 2 * step);
+  await refresh({});
+});
+
+test("the first-run route draws first run", async () => {
+  replies["/tizenbrew"] = null; // no TizenBrew on this TV
+  await go("first-run");
+  await has(t("firstrun.welcomeTitle"));
+  await go("home");
+});
+
+test("an unmounted page no longer follows the router", async () => {
+  preact.render(null, root);
+  router.go("settings");
+  await settle();
+  assert.equal(text(), "");
+  store.stop();
+});

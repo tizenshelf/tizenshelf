@@ -1,0 +1,12 @@
+{
+  "name": "@tizenshelf/runtime",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The code that ships inside every app TizenShelf packs: the page shim and the service runtime.",
+  "license": "GPL-3.0-only",
+  "main": "dist/files.js",
+  "types": "build/files.d.ts",
+  "dependencies": {
+    "@tizenshelf/core": "0.0.0"
+  }
+}

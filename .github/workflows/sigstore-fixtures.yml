@@ -1,0 +1,53 @@
+name: sigstore-fixtures
+
+# Run by hand: signs our own test payloads with Sigstore keyless signing exactly as the catalog's
+# workflows do (cosign sign-blob --new-bundle-format from a job with id-token: write; this
+# workflow's OIDC token, a Fulcio certificate, a Rekor v1 entry) and uploads the bundles, plus a
+# small catalog site signed through the same publish code, as an artifact. Committed to
+# packages/core/test/fixtures/sigstore/, they become the real-bundle fixtures of the verifier
+# tests, with this workflow on main as the signer.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# One signing run at a time.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    name: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # sign with this run's Sigstore identity
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v2.5.3
+      - name: Sign
+        run: |
+          out="$RUNNER_TEMP/sigstore-fixtures"
+          mkdir -p "$out"
+          cp packages/core/test/fixtures/sigstore/payload.txt "$out/payload.txt"
+          cosign sign-blob --yes --new-bundle-format --bundle "$out/payload.txt.sigstore.json" "$out/payload.txt"
+          node scripts/sigstore-e2e.mjs "$out/site"
+          node scripts/sigstore-e2e-verify.cjs "$out/site"
+          rm -rf "$out/e2e-entries"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sigstore-fixtures
+          path: ${{ runner.temp }}/sigstore-fixtures
+          retention-days: 30

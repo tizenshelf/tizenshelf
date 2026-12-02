@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Pages cannot send headers: this site's own files, plus reads from the catalog and its icons. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://raw.githubusercontent.com; font-src 'self'; connect-src https://tizenshelf.github.io https://cdn.jsdelivr.net; manifest-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Apps in the TizenShelf catalog</title>
+    <meta
+      name="description"
+      content="Every app in the TizenShelf catalog, read live: its badge, source, size, sha256, what it can use on the TV and the sites it talks to."
+    />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0a1530" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef2f9" media="(prefers-color-scheme: light)" />
+    <link rel="canonical" href="https://tizenshelf.github.io/tizenshelf/apps.html" />
+    <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/Overpass-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="apps.js" defer></script>
+  </head>
+  <body>
+    <svg class="sprite" width="0" height="0" aria-hidden="true">
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" />
+        <path d="M8.5 12l2.5 2.5 4.5-5" />
+      </symbol>
+      <symbol id="i-shield-o" viewBox="0 0 24 24">
+        <path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" />
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="i-warn" viewBox="0 0 24 24">
+        <path d="M12 3l10 18H2z" />
+        <path d="M12 10v4M12 17.5v.5" />
+      </symbol>
+    </svg>
+
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="wrap top">
+      <a class="brand" href="./" aria-label="TizenShelf home">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="16" fill="#ffc72c" />
+          <path
+            d="M17 28v15a5 5 0 0 0 5 5h20a5 5 0 0 0 5-5V28"
+            fill="none"
+            stroke="#0a1830"
+            stroke-width="6"
+            stroke-linecap="round"
+          />
+          <rect x="25" y="14" width="14" height="14" rx="3.5" fill="#0a1830" />
+        </svg>
+        TizenShelf
+      </a>
+      <nav aria-label="Site">
+        <ul>
+          <li><a href="apps.html" aria-current="page">Apps</a></li>
+          <li><a href="safety.html">Safety</a></li>
+          <li><a href="./#install">Install</a></li>
+          <li><a href="docs/">Docs</a></li>
+          <li><a href="https://github.com/tizenshelf/tizenshelf">GitHub</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="main" class="wrap">
+      <div class="apps-head">
+        <h1>Apps in the catalog.</h1>
+        <div class="apps-intro">
+          <p>
+            Every app here was pinned and scanned, and a person reviewed the ones marked Reviewed.
+            <a href="safety.html">How your TV stays safe</a>.
+          </p>
+          <p class="apps-trust">
+            This page reads the live catalog and checks each entry against its SHA-256. To propose
+            an app, run <code>tizenshelf submit</code> or open a pull request on
+            <a href="https://github.com/tizenshelf/tizenshelf-catalog">the catalog</a>.
+          </p>
+        </div>
+      </div>
+
+      <div class="apps-bar">
+        <p id="count" role="status"></p>
+        <div id="filters" class="switch">
+          <input type="checkbox" id="unreviewed" role="switch" />
+          <label for="unreviewed">Show unreviewed apps</label>
+        </div>
+      </div>
+
+      <noscript>
+        <p class="notice">
+          This list is read from the catalog in your browser, which needs JavaScript. The entries
+          are also on
+          <a href="https://github.com/tizenshelf/tizenshelf-catalog/tree/main/apps">GitHub</a>.
+        </p>
+      </noscript>
+
+      <div id="error" class="notice" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
+        <div>
+          <p>
+            <strong>The catalog could not be read.</strong> Check your connection, then try again.
+          </p>
+          <button type="button" id="retry" class="btn">Try again</button>
+        </div>
+      </div>
+
+      <ul id="apps" class="apps" aria-label="Apps"></ul>
+      <p id="empty" class="apps-empty" hidden></p>
+    </main>
+
+    <footer class="wrap foot">
+      <div class="row">
+        <a class="brand" href="./" aria-label="TizenShelf home">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="16" fill="#ffc72c" />
+            <path
+              d="M17 28v15a5 5 0 0 0 5 5h20a5 5 0 0 0 5-5V28"
+              fill="none"
+              stroke="#0a1830"
+              stroke-width="6"
+              stroke-linecap="round"
+            />
+            <rect x="25" y="14" width="14" height="14" rx="3.5" fill="#0a1830" />
+          </svg>
+          TizenShelf
+        </a>
+        <ul>
+          <li><a href="https://github.com/tizenshelf/tizenshelf">Source</a></li>
+          <li><a href="https://github.com/tizenshelf/tizenshelf-catalog">Catalog</a></li>
+          <li>
+            <a href="https://github.com/tizenshelf/tizenshelf/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+          <li>
+            <a href="https://github.com/tizenshelf/tizenshelf/blob/main/CONTRIBUTING.md"
+              >Contributing</a
+            >
+          </li>
+          <li><a href="https://voidnpe.github.io/">voidnpe</a></li>
+        </ul>
+      </div>
+      <p>
+        Free software under the
+        <a href="https://github.com/tizenshelf/tizenshelf/blob/main/LICENSE"
+          >GNU General Public License 3.0</a
+        >. Not affiliated with Samsung. No cookies, no tracking. Set in Overpass, under the SIL Open
+        Font License.
+      </p>
+    </footer>
+  </body>
+</html>

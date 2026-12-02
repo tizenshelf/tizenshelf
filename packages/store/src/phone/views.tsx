@@ -1,0 +1,391 @@
+// The phone page's screens: pairing, the catalog list, an app's page and the queue dock.
+// Strings go through t() like the TV page; colours and radii come from the shared tokens.
+// Written for TizenShelf (GPL-3.0).
+
+import { h, type VNode } from "preact";
+import { useState } from "preact/hooks";
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import { hostGroups, textsOf } from "../page/entry-info";
+import { addStrings, t } from "../page/i18n";
+import { Icon, type IconName } from "../page/icons";
+import { AppIcon, LineRoundel } from "../page/kit";
+import { Bone, RunLine, useShown } from "../page/loading";
+import { colors } from "../page/tokens";
+import { versionOf, type PhoneJob, type PhoneState } from "./net";
+
+addStrings({
+  "phone.pairedWith": "Paired with TizenShelf",
+  "phone.pairTitle": "Pair with your TV",
+  "phone.pairBody": "Open TizenShelf on the TV and type the code it shows.",
+  "phone.pair": "Pair",
+  "phone.badCode": "That code is not right. Check the TV.",
+  "phone.locked": "Too many tries. Wait a minute.",
+  "phone.unreachable": "The TV does not answer. Is TizenShelf open?",
+  "phone.search": "Search apps",
+  "phone.apps": "{count} apps",
+  "phone.noApps": "No app matches.",
+  "phone.installOnTv": "Install on TV",
+  "phone.installed": "Installed",
+  "phone.queued": "Queued",
+  "phone.installing": "Installing",
+  "phone.now": "Now",
+  "phone.by": "by {author}",
+  "phone.size": "{size} MB",
+  "phone.accessRemote": "Media keys on the remote",
+  "phone.accessFiles": "Files on the TV",
+  "phone.accessLaunch": "Can start other apps",
+  "phone.accessProduct": "Reads the TV's model and ID",
+  "phone.accessDebug": "Starts with DevTools open on your network",
+  "phone.stopSource": "Source",
+  "phone.stopPinned": "Pinned",
+  "phone.stopReviewed": "Reviewed",
+  "phone.stopTv": "Your TV",
+  "phone.backupTitle": "Certificate backup is ready",
+  "phone.backupBody": "Save it somewhere safe. This link works once.",
+  "phone.backupGet": "Download backup",
+  "phone.failed": "The TV could not queue that: {code}",
+  "phone.back": "Back"
+});
+
+const KNOWN_ACCESS: Record<string, { icon: IconName; key: string }> = {
+  "tv.inputdevice": { icon: "remote", key: "phone.accessRemote" },
+  "filesystem.read": { icon: "info", key: "phone.accessFiles" },
+  "filesystem.write": { icon: "info", key: "phone.accessFiles" },
+  "application.launch": { icon: "play", key: "phone.accessLaunch" },
+  productinfo: { icon: "info", key: "phone.accessProduct" }
+};
+
+/** What the entry can reach, one line each: its hosts, known privileges, the DevTools warning. */
+export function accessLines(
+  entry: CatalogEntry
+): { icon: IconName; text: string; warn?: boolean; hosts?: string[] }[] {
+  const lines: { icon: IconName; text: string; warn?: boolean; hosts?: string[] }[] = [];
+  hostGroups(entry).forEach((group) => {
+    lines.push({ icon: "globe", text: group.title, hosts: group.hosts });
+  });
+  const seen: Record<string, boolean> = {};
+  entry.privileges.forEach((privilege) => {
+    const known = KNOWN_ACCESS[privilege.slice(privilege.lastIndexOf("/") + 1)] as
+      (typeof KNOWN_ACCESS)[string] | undefined;
+    if (known && !seen[known.key]) {
+      seen[known.key] = true;
+      lines.push({ icon: known.icon, text: t(known.key) });
+    }
+  });
+  if (entry.debugStart) lines.push({ icon: "warn", text: t("phone.accessDebug"), warn: true });
+  return lines;
+}
+
+export function jobOf(state: PhoneState, entryId: string): PhoneJob | undefined {
+  return state.queue.find((job) => job.entryId === entryId);
+}
+
+export function InstallButton(props: {
+  entry: CatalogEntry;
+  state: PhoneState;
+  big?: boolean;
+  onInstall: (id: string) => void;
+}): VNode {
+  const { entry, state } = props;
+  const job = jobOf(state, entry.id);
+  const done = state.apps.some((app) => app.entryId === entry.id && app.status === "installed");
+  const label = job
+    ? t(job.state === "running" ? "phone.installing" : "phone.queued")
+    : done
+      ? t("phone.installed")
+      : t("phone.installOnTv");
+  const idle = !job && !done;
+  return (
+    <button
+      type="button"
+      class={(props.big ? "big" : "pb") + (idle ? "" : " q")}
+      disabled={!idle}
+      onClick={(event) => {
+        event.stopPropagation();
+        props.onInstall(entry.id);
+      }}
+    >
+      {props.big && idle ? <Icon name="down" size={22} /> : null}
+      {label}
+    </button>
+  );
+}
+
+export function PairView(props: {
+  error: "bad" | "locked" | "error" | null;
+  busy: boolean;
+  onPair(code: string): void;
+}): VNode {
+  const [code, setCode] = useState("");
+  const pairing = useShown(props.busy);
+  const message = props.error
+    ? t(
+        props.error === "bad"
+          ? "phone.badCode"
+          : props.error === "locked"
+            ? "phone.locked"
+            : "phone.unreachable"
+      )
+    : "";
+  return (
+    <form
+      class="pair"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (code.length === 4) props.onPair(code);
+      }}
+    >
+      <Icon name="mark" size={64} class="os-mark" />
+      <h1>{t("phone.pairTitle")}</h1>
+      <p>{t("phone.pairBody")}</p>
+      <input
+        type="text"
+        value={code}
+        maxLength={4}
+        autocapitalize="characters"
+        autoComplete="off"
+        spellcheck={false}
+        aria-label={t("phone.pairTitle")}
+        onInput={(event) => {
+          setCode(event.currentTarget.value.toUpperCase());
+        }}
+      />
+      <button type="submit" class="big" disabled={code.length !== 4 || props.busy}>
+        {t("phone.pair")}
+      </button>
+      {pairing === "shown" ? <RunLine width={220} class="os-ld" /> : null}
+      {message ? <div class="err">{message}</div> : null}
+    </form>
+  );
+}
+
+export function Header(): VNode {
+  return (
+    <div class="hd">
+      <Icon name="mark" size={36} class="os-mark" />
+      <div>
+        <b>{location.hostname}</b>
+        <span>
+          <i />
+          {t("phone.pairedWith")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function Backup(): VNode {
+  return (
+    <div class="panel">
+      <b>{t("phone.backupTitle")}</b>
+      <p>{t("phone.backupBody")}</p>
+      <a href="backup" download>
+        {t("phone.backupGet")}
+      </a>
+    </div>
+  );
+}
+
+function matches(entry: CatalogEntry, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return (
+    q === "" ||
+    [entry.name, entry.summary, entry.author.name, entry.category].some((text) =>
+      text.toLowerCase().includes(q)
+    )
+  );
+}
+
+export function ListView(props: {
+  state: PhoneState;
+  query: string;
+  onQuery(query: string): void;
+  onOpen(id: string): void;
+  onInstall: (id: string) => void;
+}): VNode {
+  const entries = (props.state.catalog?.entries ?? []).filter((entry) =>
+    matches(entry, props.query)
+  );
+  return (
+    <div>
+      <label class="in">
+        <Icon name="search" size={20} />
+        <input
+          type="search"
+          value={props.query}
+          placeholder={t("phone.search")}
+          aria-label={t("phone.search")}
+          onInput={(event) => {
+            props.onQuery(event.currentTarget.value);
+          }}
+        />
+      </label>
+      <div class="cap">{t("phone.apps", { count: entries.length })}</div>
+      {entries.length === 0 ? <div class="empty">{t("phone.noApps")}</div> : null}
+      {entries.map((entry) => (
+        <div
+          class="row"
+          key={entry.id}
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            props.onOpen(entry.id);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") props.onOpen(entry.id);
+          }}
+        >
+          <AppIcon id={entry.id} name={entry.name} size={52} />
+          <div>
+            <b>{entry.name}</b>
+            <small>
+              <LineRoundel category={entry.category} size={16} />
+              {t("common." + entry.badge)}
+            </small>
+          </div>
+          <InstallButton entry={entry} state={props.state} onInstall={props.onInstall} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Route(props: { entry: CatalogEntry }): VNode {
+  // Source and pin are checked for every entry; the third stop only when a person reviewed it.
+  const reviewed = props.entry.badge !== "community";
+  const stops: [string, boolean][] = [
+    ["phone.stopSource", true],
+    ["phone.stopPinned", true],
+    ["phone.stopReviewed", reviewed],
+    ["phone.stopTv", false]
+  ];
+  return (
+    <div class="route">
+      {stops.map(([key, passed]) => (
+        <div class={passed ? "" : "o"} key={key}>
+          <i
+            style={
+              !passed && key === "phone.stopReviewed" ? { borderColor: colors.overlay } : undefined
+            }
+          />
+          <b>{t(key)}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function DetailView(props: {
+  entry: CatalogEntry;
+  state: PhoneState;
+  onBack: () => void;
+  onInstall: (id: string) => void;
+}): VNode {
+  const { entry } = props;
+  const source = entry.source;
+  const repo = source.type === "npm" ? null : source.repo;
+  const megabytes = (entry.artifact.size / (1024 * 1024)).toFixed(1);
+  return (
+    <div class="det">
+      <button type="button" class="back" onClick={props.onBack}>
+        <Icon name="chevron" size={20} />
+        {t("phone.back")}
+      </button>
+      <div class="top">
+        <AppIcon id={entry.id} name={entry.name} size={76} />
+        <div>
+          <h1>{entry.name}</h1>
+          <div class="by">
+            {t("phone.by", { author: entry.author.name }) + (repo ? " · github.com/" + repo : "")}
+          </div>
+        </div>
+      </div>
+      <div class="meta">
+        <span
+          class="os-badge"
+          style={{ color: entry.badge === "verified" ? colors.ok : colors.text2 }}
+        >
+          <Icon name={entry.badge === "verified" ? "shieldok" : "shield"} size={18} />
+          {t("common." + entry.badge)}
+        </span>
+        <span>{versionOf(entry)}</span>
+        <span>{t("phone.size", { size: megabytes })}</span>
+      </div>
+      <p>{textsOf(entry).summary}</p>
+      <InstallButton entry={entry} state={props.state} big onInstall={props.onInstall} />
+      <Route entry={entry} />
+      <div class="acc">
+        {accessLines(entry).map((line) => (
+          <div class={line.warn ? "w" : ""} key={line.text}>
+            <Icon name={line.icon} size={20} />
+            <span>
+              {line.text}
+              {line.hosts?.length ? (
+                <ul>
+                  {line.hosts.map((host) => (
+                    <li key={host}>{host}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Dock(props: { state: PhoneState }): VNode | null {
+  const queue = props.state.queue;
+  const job =
+    queue.find((item) => item.state === "running") ?? (queue.length > 0 ? queue[0] : undefined);
+  if (!job) return null;
+  const entry = props.state.catalog?.entries.find((item) => item.id === job.entryId);
+  // a running step that reports no percent (signing, installing) runs the line, not a stuck bar
+  const percent =
+    job.percent === undefined && job.state === "running"
+      ? undefined
+      : Math.max(0, Math.min(100, Math.round(job.percent ?? 0)));
+  return (
+    <div class="dock">
+      <b>{t(job.state === "running" ? "phone.now" : "phone.queued")}</b>
+      <div>
+        <div style={{ fontWeight: 700 }}>{entry?.name ?? job.entryId}</div>
+        {percent === undefined ? (
+          <RunLine width="100%" class="pr" />
+        ) : (
+          <div class="pr">
+            <i style={{ width: String(percent) + "%" }} />
+          </div>
+        )}
+      </div>
+      <span>{percent === undefined ? "" : String(percent) + "%"}</span>
+    </div>
+  );
+}
+
+/** The list as bones while the TV's first answer comes: header, search field, six rows. */
+export function ListBones(): VNode {
+  return (
+    <div>
+      <div class="sk-hd">
+        <Bone w={36} h={36} class="ic" />
+        <div>
+          <Bone w="45%" h={16} />
+          <Bone w="30%" h={12} />
+        </div>
+      </div>
+      <Bone w="100%" h={52} class="sk-in" />
+      {[62, 48, 70, 54, 40, 58].map((w) => (
+        <div class="sk-row" key={w}>
+          <Bone w={52} h={52} class="ic" />
+          <div>
+            <Bone w={String(w) + "%"} h={16} />
+            <Bone w="35%" h={12} />
+          </div>
+          <Bone w={92} h={44} class="bt" />
+        </div>
+      ))}
+    </div>
+  );
+}

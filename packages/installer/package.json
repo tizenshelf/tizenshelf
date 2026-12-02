@@ -1,0 +1,10 @@
+{
+  "name": "@tizenshelf/installer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The TizenShelf installer for a computer: finds the TV, guides Developer Mode, signs and installs the store.",
+  "license": "GPL-3.0-only",
+  "dependencies": {
+    "@tizenshelf/core": "0.0.0"
+  }
+}

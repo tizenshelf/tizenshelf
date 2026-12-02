@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { moduleDir, run, tarball } from "./helpers.mjs";
+
+const CATALOG = "tizenshelf/tizenshelf-catalog";
+
+function setup({ existing } = {}) {
+  const bytes = readFileSync(tarball(moduleDir({ "app.js": "console.log(1)" })));
+  const source = { type: "npm", package: "demo-app", version: "1.0.0", maintainers: ["dev"] };
+  const resolver = {
+    latest: async () => ({
+      source,
+      artifactUrl: "https://registry.invalid/demo-app.tgz",
+      integrity: "sha512-" + createHash("sha512").update(bytes).digest("base64")
+    }),
+    resolve: async () => ({
+      tarballUrl: "https://registry.invalid/demo-app.tgz",
+      integrity: "sha512-" + createHash("sha512").update(bytes).digest("base64"),
+      maintainers: ["dev"]
+    })
+  };
+  const calls = [];
+  let forkPolls = 0;
+  const github = async (method, path, body) => {
+    calls.push({ method, path, body });
+    const reply = (status, data) => ({ status, body: data });
+    if (path === `/repos/${CATALOG}`) return reply(200, { default_branch: "main" });
+    if (path.startsWith(`/repos/${CATALOG}/contents/`)) {
+      return existing
+        ? reply(200, {
+            sha: "blob1",
+            content: Buffer.from(JSON.stringify(existing)).toString("base64")
+          })
+        : reply(404, { message: "Not Found" });
+    }
+    if (path === `/repos/${CATALOG}/forks`) return reply(202, { full_name: "dev/fork" });
+    if (path === "/repos/dev/fork") return reply((forkPolls += 1) < 2 ? 404 : 200, {});
+    if (path === `/repos/${CATALOG}/git/ref/heads/main`)
+      return reply(200, { object: { sha: "tip1" } });
+    if (path === "/repos/dev/fork/git/refs") return reply(201, {});
+    if (method === "PUT") return reply(201, {});
+    if (path === `/repos/${CATALOG}/pulls`)
+      return reply(201, { html_url: "https://github.invalid/pull/7" });
+    return reply(500, { message: "unexpected " + method + " " + path });
+  };
+  return {
+    deps: { resolver, github, fetchBytes: async () => bytes, sleep: async () => {} },
+    calls
+  };
+}
+
+test("an update of the same app keeps its source check and passes the file's blob sha", async () => {
+  const same = {
+    id: "demo-app",
+    name: "Demo",
+    summary: "Demo",
+    category: "tools",
+    kind: "tizenbrew-app",
+    source: { type: "npm", package: "demo-app", version: "0.9.0", maintainers: ["dev"] },
+    artifact: { url: "https://registry.invalid/o.tgz", sha256: "a".repeat(64), size: 1 },
+    author: { name: "dev", confirmed: true },
+    badge: "reviewed",
+    privileges: [],
+    hosts: [],
+    minTizen: "3.0",
+    debugStart: false,
+    rollout: { approvedBy: "human", mergedAt: "2026-12-01T00:00:00Z" }
+  };
+  const { deps, calls } = setup({ existing: same });
+  const { code } = await run(["submit", "npm/demo-app"], deps);
+  assert.equal(code, 0);
+  const put = calls.find((c) => c.method === "PUT");
+  assert.equal(put.body.sha, "blob1");
+  assert.equal(put.body.branch, "tizenshelf/update-demo-app");
+});
+
+const writes = (calls) => calls.filter((c) => c.method !== "GET");
+
+test("forks, branches, commits the entry and opens a pull request with the report", async () => {
+  const { deps, calls } = setup();
+  const { code, text } = await run(["submit", "npm/demo-app"], deps);
+  assert.equal(code, 0);
+  assert.equal(text, "https://github.invalid/pull/7");
+  const put = calls.find((c) => c.method === "PUT");
+  assert.equal(put.path, "/repos/dev/fork/contents/apps/demo-app.json");
+  assert.equal(put.body.branch, "tizenshelf/add-demo-app");
+  const entry = JSON.parse(Buffer.from(put.body.content, "base64").toString("utf8"));
+  assert.equal(entry.id, "demo-app");
+  assert.equal(entry.kind, "tizenbrew-app");
+  assert.equal(entry.source.version, "1.0.0");
+  assert.equal(entry.badge, "community");
+  assert.equal(entry.artifact.url, "https://registry.invalid/demo-app.tgz");
+  const pull = calls.find((c) => c.path === `/repos/${CATALOG}/pulls`);
+  assert.equal(pull.body.head, "dev:tizenshelf/add-demo-app");
+  assert.equal(pull.body.base, "main");
+  assert.match(pull.body.body, /^## Decision/);
+  // The fork was polled until it existed.
+  assert.equal(calls.filter((c) => c.path === "/repos/dev/fork").length, 2);
+});
+
+test("an id that exists under another source is refused before any fork", async () => {
+  const other = {
+    id: "demo-app",
+    name: "Other",
+    summary: "Other",
+    category: "tools",
+    kind: "tizenbrew-app",
+    source: { type: "npm", package: "someone-elses", version: "1.0.0", maintainers: ["x"] },
+    artifact: { url: "https://registry.invalid/o.tgz", sha256: "a".repeat(64), size: 1 },
+    author: { name: "x", confirmed: true },
+    badge: "reviewed",
+    privileges: [],
+    hosts: [],
+    minTizen: "3.0",
+    debugStart: false,
+    rollout: { approvedBy: "human", mergedAt: "2026-12-01T00:00:00Z" }
+  };
+  const { deps, calls } = setup({ existing: other });
+  const { code, errors } = await run(["submit", "npm/demo-app"], deps);
+  assert.equal(code, 1);
+  assert.match(errors, /already belongs to another app/);
+  assert.deepEqual(writes(calls), []);
+});
+
+test("--dry-run prints the entry and the report and writes nothing", async () => {
+  const { deps, calls } = setup();
+  const { code, text } = await run(
+    ["submit", "npm/demo-app", "--dry-run", "--id", "my-demo"],
+    deps
+  );
+  assert.equal(code, 0);
+  assert.match(text, /"id": "my-demo"/);
+  assert.match(text, /## Decision/);
+  assert.deepEqual(writes(calls), []);
+});
+
+test("a pinned version, a url module and a missing token are refused", async () => {
+  const { deps } = setup();
+  assert.match((await run(["submit", "npm/demo-app@0.9.0"], deps)).errors, /newest version/);
+  assert.match((await run(["submit", "url/https://x.invalid/m"], deps)).errors, /url\/ modules/);
+  const saved = { ...process.env };
+  delete process.env.GITHUB_TOKEN;
+  delete process.env.GH_TOKEN;
+  try {
+    const none = await run(["submit", "npm/demo-app"], { ...deps, github: undefined });
+    assert.match(none.errors, /GITHUB_TOKEN/);
+  } finally {
+    Object.assign(process.env, saved);
+  }
+});

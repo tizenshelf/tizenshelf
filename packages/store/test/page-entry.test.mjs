@@ -1,0 +1,57 @@
+// The page's entry (index.js) as the TV runs it: a language's strings load on their own (the
+// page build sets TIZENSHELF_PAGE), so this file has its own process and module copies.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { fakeDocument, fakeIo, until } from "./page-fake.mjs";
+
+const require = createRequire(import.meta.url);
+
+test("the page waits for the TV language's strings, then draws in it, scaled to the window", async () => {
+  const doc = fakeDocument();
+  const root = doc.body.appendChild(doc.createElement("div"));
+  root.setAttribute("id", "root");
+  const listeners = {};
+  globalThis.TIZENSHELF_PAGE = true;
+  globalThis.document = doc;
+  globalThis.window = {
+    innerWidth: 1280,
+    innerHeight: 720,
+    addEventListener: (type, fn) => (listeners[type] = fn),
+    tizen: { systeminfo: { getPropertyValue: (p, ok) => ok({ language: "it_IT" }) } }
+  };
+  const store = require("../build/page/state.js").sharedStore(fakeIo().io);
+  try {
+    require("../build/page/index.js");
+    assert.equal(root.style.transform, "scale(0.6666666666666666)");
+    globalThis.window.innerWidth = 1920;
+    globalThis.window.innerHeight = 1080;
+    listeners.resize();
+    assert.equal(root.style.transform, "");
+
+    assert.deepEqual(
+      doc.head.childNodes.map((s) => s.src),
+      ["lang-it.js"]
+    );
+    await until(() => store.view().status === "ready", "the store is ready");
+    // Ready, but the strings are not: the splash stays, rather than a screen in English.
+    assert.match(root.textContent, /Starting TizenShelf/);
+    assert.doesNotMatch(root.textContent, /Search|Cerca/);
+
+    // lang-it.js arrives and hands its strings over.
+    globalThis.window.__osStrings("it", require("../build/page/lang/dicts.js").DICTS.it);
+    await until(() => /Cerca/.test(root.textContent), "the Italian screen");
+    assert.doesNotMatch(root.textContent, /Search/);
+    // the remote's arrows reach the page (a scroll area gets the first look at them)
+    let used = 0;
+    doc.dispatch("keydown", { keyCode: 40, preventDefault: () => (used += 1) });
+    assert.equal(used, 1);
+  } finally {
+    // the page's pending effects end with it, before the document goes
+    require("preact").render(null, root);
+    store.stop();
+    delete globalThis.TIZENSHELF_PAGE;
+    delete globalThis.document;
+    delete globalThis.window;
+  }
+});

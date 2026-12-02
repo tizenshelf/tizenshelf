@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { fakeDeps, tizenBrewConfig, TV } from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+const { createEngine } = require("../build/engine/index.js");
+
+async function atInstall(overrides) {
+  const engine = createEngine(
+    fakeDeps({ sdbPull: () => Promise.resolve(tizenBrewConfig()), ...overrides })
+  );
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: TV.ip });
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().step, "install");
+  return engine;
+}
+
+test("signs, pushes with progress and installs the store; an adopted certificate ends here", async () => {
+  const seen = { pushed: null, command: null, progress: [] };
+  const engine = await atInstall({
+    sdbPush: (data, path, options) => {
+      seen.pushed = [data.toString(), path, options.host];
+      options.onProgress(3, 10);
+      options.onProgress(10, 10);
+      return Promise.resolve();
+    },
+    packageCommand: (command, options) => {
+      seen.command = [command, options.host];
+      return Promise.resolve({ ok: true, code: null, line: "" });
+    }
+  });
+  engine.subscribe((state) => state.progress && seen.progress.push(state.progress.sent));
+  await engine.act({ type: "install" });
+  assert.deepEqual(seen.pushed, [
+    "signed:unsigned",
+    "/home/owner/share/tmp/sdk_tools/tizenshelf.wgt",
+    TV.ip
+  ]);
+  assert.deepEqual(seen.command, [
+    "0 vd_appinstall TizenShelf /home/owner/share/tmp/sdk_tools/tizenshelf.wgt",
+    TV.ip
+  ]);
+  assert.deepEqual(seen.progress, [3, 10]);
+  assert.equal(engine.state().step, "done");
+  assert.equal(engine.state().busy, null);
+});
+
+test("each refusal of the TV has words and leaves the step open for another try", async () => {
+  for (const [code, pattern] of [
+    ["INSTALL_REFUSED_AUTHOR", /another certificate/],
+    ["INSTALL_REFUSED_CERT", /new certificate/],
+    ["INSTALL_STAGING_FAILED", /space/],
+    ["INSTALL_FAILED", /could not install it: odd line/]
+  ]) {
+    const engine = await atInstall({
+      packageCommand: () => Promise.resolve({ ok: false, code, line: "odd line" })
+    });
+    await engine.act({ type: "install" });
+    assert.equal(engine.state().step, "install");
+    assert.equal(engine.state().problem.code, code);
+    assert.match(engine.state().problem.message, pattern);
+  }
+});
+
+test("a broken connection while sending is a problem and a second try works", async () => {
+  let attempt = 0;
+  const engine = await atInstall({
+    sdbPush: () =>
+      ++attempt === 1
+        ? Promise.reject(Object.assign(new Error("closed"), { code: "SDB_CLOSED" }))
+        : Promise.resolve()
+  });
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().problem.code, "SDB_CLOSED");
+  assert.match(engine.state().problem.message, /Developer Mode/);
+  assert.equal(engine.state().busy, null);
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().step, "done");
+});
+
+test("install does nothing before there is a certificate", async () => {
+  const engine = createEngine(fakeDeps());
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().step, "find");
+});
+
+test("a 5000-chunk push does not tell the page 5000 times", async () => {
+  let told = 0;
+  const engine = await atInstall({
+    sdbPush: (data, path, options) => {
+      for (let sent = 1; sent <= 5000; sent += 1) options.onProgress(sent, 5000);
+      return Promise.resolve();
+    }
+  });
+  engine.subscribe((state) => state.progress && (told += 1));
+  await engine.act({ type: "install" });
+  assert.ok(told >= 1 && told < 50, "told " + told);
+});

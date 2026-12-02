@@ -1,0 +1,1682 @@
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from "node:fs";
+import http from "node:http";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { buildWidget } from "../scripts/build-widget.mjs";
+import {
+  catalogSite,
+  fakeTv,
+  MIRRORS,
+  moduleArtifact,
+  NOW,
+  runtime,
+  tempDir,
+  testIdentity
+} from "./helpers.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+const require = createRequire(import.meta.url);
+const core = require("@tizenshelf/core");
+const { startStore } = require("../build/service/controller.js");
+const { runtimeFiles } = require("@tizenshelf/runtime/build/files");
+
+const { stage: widgetDir } = await buildWidget({ outDir: tempDir("os-ctl-build-"), env: {} });
+// The store only keeps a certificate that signed it: the stage gets the signature the installer would have made.
+writeFileSync(
+  path.join(widgetDir, "author-signature.xml"),
+  "<Signature><KeyInfo><X509Data>\n<X509Certificate>\n" +
+    testIdentity().author.chain[0].toString("base64") +
+    "\n</X509Certificate>\n</X509Data></KeyInfo></Signature>"
+);
+const fixtures = path.join(here, "..", "..", "core", "test", "fixtures");
+
+function tizenbrewFile(dir) {
+  const { password } = JSON.parse(readFileSync(path.join(fixtures, "identities.json"), "utf8"));
+  const file = path.join(dir, "tizenbrewInstallerConfig.json");
+  writeFileSync(
+    file,
+    JSON.stringify({
+      authorCert: readFileSync(path.join(fixtures, "author-forge.p12")).toString("base64"),
+      distributorCert: readFileSync(path.join(fixtures, "distributor-forge.p12")).toString(
+        "base64"
+      ),
+      password
+    })
+  );
+  return file;
+}
+
+// A whole store on a loopback port: a signed catalog, a fake TV, the real runtime and the built widget.
+async function running({
+  prepare,
+  badge,
+  community,
+  entries = {},
+  serve = {},
+  listing = {},
+  ...extra
+} = {}) {
+  const dir = tempDir("os-ctl-");
+  const dataDir = path.join(dir, "data");
+  mkdirSync(dataDir);
+  const tv = fakeTv();
+  if (prepare) prepare(dataDir, dir, tv);
+  const demo = moduleArtifact("demo-app", "1.0.0");
+  const { entry: listed } = demo;
+  const site = await catalogSite(
+    {
+      "demo-app": {
+        kind: listed.kind,
+        source: listed.source,
+        artifact: listed.artifact,
+        ...(badge ? { badge } : {}),
+        ...listing
+      },
+      ...entries
+    },
+    { community: community ? community.list : undefined }
+  );
+  const fetch = async (url, max) =>
+    serve[url] ??
+    (url === listed.artifact.url
+      ? demo.data
+      : community && url === community.artifact.entry.artifact.url
+        ? community.artifact.data
+        : site.fetch(url, max));
+  const logs = [];
+  const launched = [];
+  const deps = {
+    dataDir,
+    widgetDir,
+    fetch,
+    tizen: {
+      runningApps: async () => [...tv.running],
+      appInfo: tv.appInfo,
+      freeSpace: async () => 500 * 1024 * 1024,
+      localNow: () => new Date(NOW),
+      launch: async (id) => {
+        launched.push(id);
+      },
+      command: async (id, cmd) => {
+        launched.push(id + " " + cmd);
+      }
+    },
+    sdb: {
+      packageCommand: tv.sdb.packageCommand,
+      sdbShell: async () => "0 getduid\nABCDEF123456XYZ\n"
+    },
+    runtime: () => runtimeFiles(path.join(widgetDir, "runtime")),
+    stageDir: path.join(dir, "sdk_tools"),
+    now: () => NOW,
+    log: (event, detail) => logs.push([event, detail]),
+    port: 0,
+    phone: { address: "127.0.0.1", port: 0 },
+    mirrors: MIRRORS,
+    root: site.root,
+    sharedIdentityFile: tizenbrewFile(dir),
+    noticeFile: path.join(dir, "share", "updates.json"),
+    resultFile: path.join(dir, "result.json"),
+    tickMs: 0,
+    refreshMs: 0,
+    startDelayMs: 0,
+    checkMs: 0,
+    portRetryMs: 0,
+    deviceIdsOf: () => ["ABCDEF123456XYZ"],
+    ...extra
+  };
+  const store = await startStore(deps);
+  const token = () => readFileSync(path.join(dataDir, "token"), "utf8");
+  const call = (method, route, body) =>
+    new Promise((resolve, reject) => {
+      const request = http.request(
+        {
+          host: "127.0.0.1",
+          port: store.api.port,
+          path: route,
+          method,
+          headers: { "X-TizenShelf-Token": token() }
+        },
+        (response) => {
+          const chunks = [];
+          response.on("data", (chunk) => chunks.push(chunk));
+          response.on("end", () =>
+            resolve({
+              status: response.statusCode,
+              body: JSON.parse(Buffer.concat(chunks).toString() || "null")
+            })
+          );
+        }
+      );
+      request.on("error", reject);
+      request.end(body === undefined ? undefined : JSON.stringify(body));
+    });
+  const until = async (condition) => {
+    for (let i = 0; i < 300; i += 1) {
+      if (await condition()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.fail("the condition never became true");
+  };
+  const idle = async () => {
+    for (let i = 0; i < 200; i += 1) {
+      if (store.queue.list().length === 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.fail("the queue did not empty");
+  };
+  return { dir, dataDir, store, tv, logs, launched, call, idle, until, token, site, deps };
+}
+
+test("a store starts, syncs the catalog, installs, changes policy, undoes nothing and removes", async () => {
+  const s = await running();
+  try {
+    const first = (await s.call("GET", "/state")).body;
+    // The store knows itself, and took over TizenBrew Installer's certificate.
+    assert.deepEqual(
+      first.apps.map((app) => [app.entryId, app.version]),
+      [["tizenshelf", "0.0.1"]]
+    );
+
+    assert.equal(first.catalog, null);
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 400);
+
+    assert.equal((await s.call("POST", "/catalog/refresh")).status, 200);
+    const synced = (await s.call("GET", "/state")).body;
+    assert.deepEqual(
+      synced.catalog.entries.map((entry) => entry.id),
+      ["demo-app"]
+    );
+
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    const installed = (await s.call("GET", "/state")).body.apps.find(
+      (app) => app.entryId === "demo-app"
+    );
+    assert.equal(installed.status, "installed");
+    assert.equal(installed.counter, 1);
+    assert.equal(installed.policy, "ask");
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 409);
+
+    assert.equal(
+      (await s.call("POST", "/policy", { entryId: "demo-app", policy: "ask" })).status,
+      200
+    );
+    assert.equal(
+      (await s.call("POST", "/policy", { entryId: "other-app", policy: "ask" })).status,
+      409
+    );
+    assert.equal((await s.call("POST", "/settings", { quietStart: "22:00" })).status, 200);
+    assert.equal((await s.call("GET", "/state")).body.settings.quietStart, "22:00");
+    assert.equal((await s.call("POST", "/settings", { nothing: 1 })).status, 400);
+
+    // Nothing to undo after a first install; nothing to update either.
+    assert.equal((await s.call("POST", "/undo", { entryId: "demo-app" })).status, 409);
+    assert.equal((await s.call("POST", "/update-all")).status, 200);
+    assert.equal(s.store.queue.list().length, 0);
+
+    // A running app cannot be updated or removed.
+    s.tv.running.add(core.packageIdFor("demo-app") + ".App");
+    assert.equal((await s.call("POST", "/update", { entryId: "demo-app" })).status, 409);
+    assert.equal((await s.call("POST", "/remove", { entryId: "demo-app" })).status, 409);
+    s.tv.running.clear();
+    assert.equal((await s.call("POST", "/update", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    assert.equal(
+      (await s.call("GET", "/state")).body.apps.find((app) => app.entryId === "demo-app").counter,
+      2
+    );
+    assert.equal((await s.call("POST", "/remove", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    assert.equal(
+      (await s.call("GET", "/state")).body.apps.some((app) => app.entryId === "demo-app"),
+      false
+    );
+    assert.equal((await s.call("POST", "/remove", { entryId: "demo-app" })).status, 409);
+
+    const health = (await s.call("GET", "/health")).body;
+    assert.deepEqual(
+      health.map((row) => row.id),
+      ["developer-mode", "install-service", "free-space", "certificate", "catalog", "shared-copy"]
+    );
+    assert.equal(health.find((row) => row.id === "catalog").ok, true);
+    assert.equal(health.find((row) => row.id === "shared-copy").ok, true);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("the state carries the phone page's address and code", async () => {
+  const ctx = await running();
+  const phone = (await ctx.call("GET", "/state")).body.phone;
+  assert.match(phone.url, /^http:\/\/127\.0\.0\.1:\d+\/p\/[0-9a-f]{16}\/$/);
+  assert.match(phone.code, /^[A-HJ-NP-Z2-9]{4}$/);
+  assert.equal(phone.paired, 0);
+  const off = await running({ phone: false });
+  assert.equal((await off.call("GET", "/state")).body.phone, null);
+  ctx.store.stop();
+  off.store.stop();
+});
+
+test("an update can be undone through the api", async () => {
+  const s = await running();
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    await s.call("POST", "/update", { entryId: "demo-app" });
+    await s.idle();
+    assert.equal((await s.call("POST", "/undo", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    const app = (await s.call("GET", "/state")).body.apps.find(
+      (item) => item.entryId === "demo-app"
+    );
+    assert.equal(app.counter, 3);
+    assert.equal(app.previous, undefined);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("events reach the page: queue steps, then the catalog", async () => {
+  const s = await running();
+  try {
+    const seen = [];
+    const request = http.get(
+      { host: "127.0.0.1", port: s.store.api.port, path: "/events?token=" + s.token() },
+      (response) => response.on("data", (chunk) => seen.push(String(chunk)))
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    request.destroy();
+    const text = seen.join("");
+    assert.match(text, /event: catalog\ndata: {"fetchedAt":/);
+    assert.match(
+      text,
+      /event: queue\ndata: {"entryId":"demo-app","kind":"install","step":"queued"}/
+    );
+    assert.match(text, /"step":"install","percent":90/);
+    assert.match(text, /"step":"done"/);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a second start of the service finds the port taken and leaves the token alone", async () => {
+  const s = await running();
+  try {
+    const before = s.token();
+    const second = await startStore({
+      dataDir: s.dataDir,
+      widgetDir,
+      fetch: async () => null,
+      tizen: { runningApps: async () => [], appInfo: async () => null, freeSpace: async () => 0 },
+      sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
+      runtime: () => runtime,
+      stageDir: s.dir,
+      now: () => NOW,
+      log: () => {},
+      port: s.store.api.port,
+      tickMs: 0,
+      refreshMs: 0
+    });
+    assert.equal(second, null);
+    assert.equal(s.token(), before);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("the store's own update result is recorded when it is the result of its own update", async () => {
+  const dir = tempDir("os-ctl-result-");
+  const resultFile = path.join(dir, "result.json");
+  const result = { planId: "1-ab", version: "1.2.0", ok: true, code: null };
+  const pending = { planId: "1-ab", version: "1.2.0", entryVersion: "v1.2.0" };
+  writeFileSync(resultFile, JSON.stringify(result));
+  const s = await running({
+    resultFile,
+    prepare: (dataDir) =>
+      writeFileSync(path.join(dataDir, "self-update-pending.json"), JSON.stringify(pending))
+  });
+  try {
+    const own = (await s.call("GET", "/state")).body.apps.find(
+      (app) => app.entryId === "tizenshelf"
+    );
+    // The widget on the TV is still the one the config.xml says; the result names what was installed.
+    assert.equal(existsSync(resultFile), false);
+    assert.equal(own.policy, "ask");
+  } finally {
+    s.store.stop();
+  }
+  // A result nobody launched is ignored, and never blocks the start.
+  const forged = path.join(dir, "forged.json");
+  writeFileSync(forged, JSON.stringify({ planId: "evil", version: "9.9.9", ok: true }));
+  const t = await running({ resultFile: forged });
+  try {
+    const own = (await t.call("GET", "/state")).body.apps.find(
+      (app) => app.entryId === "tizenshelf"
+    );
+    assert.equal(own.version, "0.0.1");
+    assert.equal(existsSync(forged), false);
+  } finally {
+    t.store.stop();
+  }
+});
+
+test("without a certificate installs say so, and the health row asks for one", async () => {
+  const s = await running({ sharedIdentityFile: path.join(tempDir(), "missing.json") });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    assert.equal(
+      (await s.call("GET", "/state")).body.apps.some((app) => app.entryId === "demo-app"),
+      false
+    );
+    const row = (await s.call("GET", "/health")).body.find((item) => item.id === "certificate");
+    assert.equal(row.ok, false);
+    assert.equal(row.fix, "renew-certificate");
+    assert.ok(s.logs.some(([event, detail]) => event === "job" && detail.code === "NO_IDENTITY"));
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an app reinstalled from an older copy is flagged and put back by the store", async () => {
+  const s = await running({ checkMs: 20 });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    const count = (await s.call("GET", "/state")).body.apps.find(
+      (app) => app.entryId === "demo-app"
+    ).counter;
+    assert.equal(count, 1);
+    // Someone copied the staged package of version 0.0.1 and installed it again.
+    s.tv.installed.set(core.packageIdFor("demo-app") + ".App", { version: "0.0.1" });
+    await s.until(
+      async () =>
+        (await s.call("GET", "/state")).body.apps.find((app) => app.entryId === "demo-app")
+          .counter === 2
+    );
+    await s.idle();
+    assert.ok(s.logs.some(([event]) => event === "tampered"));
+    await s.until(
+      async () => !(await s.call("GET", "/health")).body.some((row) => row.id === "tampered")
+    );
+    assert.equal(
+      s.tv.installed.get(core.packageIdFor("demo-app") + ".App").version,
+      core.widgetVersionFor(2)
+    );
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a request of another kind for an app that is busy is refused with 409", async () => {
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  const tv = fakeTv();
+  const sdb = {
+    packageCommand: async (command, options) => {
+      if (command.includes("vd_appinstall")) await gate;
+      return tv.sdb.packageCommand(command, options);
+    },
+    sdbShell: async () => "0 getduid\nABCDEF123456XYZ\n"
+  };
+  const s = await running({ sdb });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    // The install is under way (its record is there) when the remove is asked for.
+    await s.until(async () =>
+      (await s.call("GET", "/state")).body.apps.some((app) => app.entryId === "demo-app")
+    );
+    const refused = await s.call("POST", "/remove", { entryId: "demo-app" });
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.code, "JOB_RUNNING");
+    release();
+    await s.idle();
+  } finally {
+    release();
+    s.store.stop();
+  }
+});
+
+test("the first sdb session waits for the delay after start", async () => {
+  let shells = 0;
+  const sdb = {
+    packageCommand: async () => ({ ok: true }),
+    sdbShell: async () => {
+      shells += 1;
+      return "0 getduid\nABCDEF123456XYZ\n";
+    }
+  };
+  const s = await running({ sdb, startDelayMs: 200 });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(shells, 0);
+    await s.until(() => shells > 0);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("another program on the store's port is not taken for a twin, is reported, and the store starts when it leaves", async () => {
+  const squatter = http.createServer((request, response) => response.end('{"proof":"nope"}'));
+  await new Promise((resolve) => squatter.listen(0, "127.0.0.1", resolve));
+  const port = squatter.address().port;
+  let late = null;
+  const logs = [];
+  const dir = tempDir("os-ctl-squat-");
+  const dataDir = path.join(dir, "data");
+  mkdirSync(dataDir);
+  writeFileSync(path.join(dataDir, "token"), "a".repeat(64));
+  const deps = {
+    dataDir,
+    widgetDir,
+    fetch: async () => null,
+    tizen: {
+      runningApps: async () => [],
+      appInfo: async () => null,
+      freeSpace: async () => 0,
+      localNow: () => NOW
+    },
+    sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
+    runtime: () => runtime,
+    stageDir: path.join(dir, "stage"),
+    now: () => NOW,
+    log: (event) => logs.push(event),
+    port,
+    tickMs: 0,
+    refreshMs: 0,
+    startDelayMs: 0,
+    checkMs: 0,
+    portRetryMs: 50,
+    onLate: (store) => (late = store)
+  };
+  const first = await startStore(deps);
+  assert.equal(first, null);
+  assert.ok(logs.includes("port-held-by-other"));
+  assert.equal(existsSync(path.join(dataDir, "port-problem.json")), true);
+  assert.equal(
+    readFileSync(path.join(dataDir, "token"), "utf8"),
+    "a".repeat(64),
+    "the token is left alone"
+  );
+  squatter.closeAllConnections();
+  await new Promise((resolve) => squatter.close(resolve));
+  for (let i = 0; i < 200 && !late; i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(late, "the store started once the port was free");
+  assert.equal(existsSync(path.join(dataDir, "port-problem.json")), false);
+  late.stop();
+});
+
+test("the first catalog download is flagged while it runs, and settles even when it fails", async () => {
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  const s = await running({
+    refreshMs: 60000,
+    fetch: async () => {
+      await gate;
+      throw Object.assign(new Error("offline"), { code: "OFFLINE" });
+    }
+  });
+  try {
+    const during = (await s.call("GET", "/state")).body;
+    assert.equal(during.catalog, null);
+    assert.equal(during.catalogLoading, true);
+    release();
+    await s.until(async () => (await s.call("GET", "/state")).body.catalogLoading === false);
+    assert.equal((await s.call("GET", "/state")).body.catalog, null);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("open starts a DevTools site mod through its service, in one launch", async () => {
+  const packageId = core.packageIdFor("demo-app");
+  const s = await running({
+    listing: { kind: "tizenbrew-mods", debugStart: true },
+    // Installed already (a site mod's pack needs a mods package; the route only needs the record).
+    prepare: (dataDir, _dir, tv) => {
+      tv.installed.set(packageId + ".App", { version: "1.0.1" });
+      writeFileSync(
+        path.join(dataDir, "apps.json"),
+        JSON.stringify({
+          apps: {
+            "demo-app": {
+              entryId: "demo-app",
+              packageId,
+              version: "1.0.0",
+              counter: 1,
+              status: "installed",
+              policy: "ask",
+              installedAt: "2026-12-01T00:00:00.000Z"
+            }
+          }
+        })
+      );
+    }
+  });
+  try {
+    // No catalog yet: nothing says it is a site mod, so it is launched as it is.
+    assert.equal((await s.call("POST", "/open", { entryId: "demo-app" })).status, 200);
+    await s.call("POST", "/catalog/refresh");
+    assert.equal((await s.call("POST", "/open", { entryId: "demo-app" })).status, 200);
+    assert.deepEqual(s.launched, [packageId + ".App", packageId + ".Svc relaunch-debug"]);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("routes: open, default policy, first run, tizenbrew config, shared copy and adoption", async () => {
+  const s = await running();
+  try {
+    const bad = await s.call("POST", "/open", { entryId: "demo-app" }); // not installed yet
+    assert.equal(bad.status, 409);
+    assert.equal((await s.call("POST", "/open", { entryId: "../x" })).status, 400);
+    assert.equal((await s.call("POST", "/settings", { defaultPolicy: "now" })).status, 400);
+    assert.equal(
+      (await s.call("POST", "/settings", { defaultPolicy: "manual", firstRunDone: true })).status,
+      200
+    );
+    const state = (await s.call("GET", "/state")).body.settings;
+    assert.equal(state.defaultPolicy, "manual");
+    assert.equal(state.firstRunDone, true);
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    assert.equal(
+      (await s.call("GET", "/state")).body.apps.find((a) => a.entryId === "demo-app").policy,
+      "manual"
+    );
+    assert.equal((await s.call("POST", "/open", { entryId: "demo-app" })).status, 200);
+    const mine = (await s.call("GET", "/state")).body.apps.find((a) => a.entryId === "demo-app");
+    assert.deepEqual(s.launched, [mine.packageId + ".App"]);
+    // No TizenBrew config at the default place: null.
+    assert.equal((await s.call("GET", "/tizenbrew")).body, null);
+    const removed = await s.call("POST", "/certificate/remove-shared");
+    assert.equal(removed.status, 200);
+    assert.equal(typeof removed.body.removed, "boolean");
+    // The store already has a certificate, so there is nothing to adopt.
+    assert.equal((await s.call("POST", "/certificate/adopt")).status, 400);
+    assert.equal((await s.call("POST", "/certificate/lock", { pin: "12" })).status, 400);
+    assert.equal((await s.call("POST", "/certificate/backup")).status, 409);
+    await pairPhone(s);
+    const backup = await s.call("POST", "/certificate/backup");
+    assert.equal(backup.status, 200);
+    assert.match(backup.body.passphrase, /^[0-9a-f]{4}(-[0-9a-f]{4}){3}$/);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("routes: tizenbrew config is validated, backup arms the phone download", async () => {
+  const cfg = path.join(tempDir("os-tb-"), "tbconfig.json");
+  writeFileSync(
+    cfg,
+    JSON.stringify({
+      modules: ["npm/tizentube", "gh/o/r", "bad name", 7],
+      autoLaunchModules: ["gh/o/r"]
+    })
+  );
+  const s = await running({ tizenbrewFile: cfg });
+  try {
+    const found = (await s.call("GET", "/tizenbrew")).body;
+    assert.deepEqual(
+      found.modules.map((m) => [m.id, m.name, m.autolaunch]),
+      [
+        ["npm/tizentube", "tizentube", false],
+        ["gh/o/r", "r", true]
+      ]
+    );
+  } finally {
+    s.store.stop();
+  }
+});
+
+async function pairPhone(s) {
+  const { url, code } = (await s.call("GET", "/state")).body.phone;
+  const u = new URL(url);
+  const reply = await fetch(url + "pair", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Host: u.host },
+    body: JSON.stringify({ code })
+  });
+  assert.equal(reply.status, 200);
+  return reply.headers.get("set-cookie").split(";")[0];
+}
+
+test("the phone sees and installs community apps only while the unreviewed switch is on", async () => {
+  const s = await running({ badge: "community" });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    const cookie = await pairPhone(s);
+    const base = (await s.call("GET", "/state")).body.phone.url;
+    const phone = (route, init) =>
+      fetch(base + route, {
+        ...init,
+        headers: { Cookie: cookie, "Content-Type": "application/json" }
+      });
+    const entries = async () => (await (await phone("state")).json()).catalog.entries;
+    const install = () =>
+      phone("install", { method: "POST", body: JSON.stringify({ entryId: "demo-app" }) });
+    assert.equal((await entries()).length, 0);
+    assert.equal((await install()).status, 400);
+    await s.call("POST", "/settings", { unreviewed: true });
+    assert.equal((await entries()).length, 1);
+    assert.equal((await install()).status, 200);
+    await s.idle();
+  } finally {
+    s.store.stop();
+  }
+});
+
+const HANDOFF_KEY = crypto.randomBytes(32);
+const SERVE_ID = "ab".repeat(16);
+function sealedIdentity() {
+  const identity = testIdentity();
+  const part = (p) => ({ key: p.keyPem, chain: p.chain.map((der) => der.toString("base64")) });
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", HANDOFF_KEY, iv);
+  const data = Buffer.concat([
+    cipher.update(
+      JSON.stringify({ author: part(identity.author), distributor: part(identity.distributor) })
+    ),
+    cipher.final()
+  ]);
+  return Buffer.from(
+    JSON.stringify({
+      v: 1,
+      iv: iv.toString("base64"),
+      tag: cipher.getAuthTag().toString("base64"),
+      data: data.toString("base64")
+    })
+  );
+}
+function plantHandoff(stageDir) {
+  mkdirSync(stageDir, { recursive: true });
+  const name = "cd".repeat(16) + ".json";
+  const base = "http://10.0.0.20:4000/handoff/" + SERVE_ID;
+  writeFileSync(
+    path.join(stageDir, name),
+    JSON.stringify({
+      v: 1,
+      serveId: SERVE_ID,
+      url: base,
+      ack: base + "/ack",
+      key: HANDOFF_KEY.toString("hex")
+    })
+  );
+  writeFileSync(
+    path.join(stageDir, "tizenshelf-handoff.json"),
+    JSON.stringify({ v: 1, file: name })
+  );
+}
+
+test("a certificate of TizenBrew Installer is not adopted while a handoff is under way", async () => {
+  let release = () => {};
+  const s = await running({
+    prepare: (_data, dir) => plantHandoff(path.join(dir, "sdk_tools")),
+    handoffDeps: {
+      get: () => new Promise((resolve) => (release = () => resolve(null)))
+    }
+  });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(s.store.identity.status().present, false);
+    release();
+    await s.until(() => s.store.identity.status().present);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("the page starting the service looks for the handoff again after the first window", async () => {
+  const dirs = {};
+  const s = await running({
+    sharedIdentityFile: "/nonexistent/tizenbrew.json",
+    prepare: (_data, dir) => (dirs.stage = path.join(dir, "sdk_tools")),
+    handoffDeps: { windowMs: 0, get: async () => sealedIdentity(), post: async () => undefined }
+  });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(s.store.identity.status().present, false);
+    plantHandoff(dirs.stage);
+    s.store.checkHandoff();
+    await s.until(() => s.store.identity.status().present);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a clock that was once far ahead does not expire the catalog for good", async () => {
+  const s = await running({
+    prepare: (dataDir) =>
+      writeFileSync(
+        path.join(dataDir, "clock.json"),
+        JSON.stringify({ max: Date.parse("2031-01-01") })
+      )
+  });
+  try {
+    await s.store.catalog.refresh();
+    assert.equal(s.store.catalog.usable(), true);
+    assert.equal((await s.call("GET", "/state")).body.catalog.stale, false);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("the store can update itself while its own page is running", async () => {
+  const s = await running();
+  try {
+    s.tv.running.add("TizenShelf.App");
+    const answer = await s.call("POST", "/update", { entryId: "tizenshelf" });
+    // This catalog has no store release; what matters is that the running page is not the reason.
+    assert.notEqual(answer.body.code, "BUSY_APP_RUNNING");
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("the phone page closes a minute after the store page's last stream and opens again with it", async () => {
+  // Long enough that a loaded machine still sees the page open before it closes.
+  const s = await running({ phoneIdleMs: 1000 });
+  try {
+    const open = async () => {
+      const url = (await s.call("GET", "/state")).body.phone;
+      return url;
+    };
+    assert.notEqual(await open(), null);
+    // No page stream: the phone listener goes.
+    await s.until(async () => (await open()) === null);
+    // The page's event stream comes back.
+    const request = http.get({
+      host: "127.0.0.1",
+      port: s.store.api.port,
+      path: "/events?token=" + s.token()
+    });
+    await new Promise((resolve) => request.on("response", resolve));
+    assert.notEqual(await open(), null, "it opens again for the page");
+    request.destroy();
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("community apps show and install only with the unreviewed switch on, and are never updated", async () => {
+  const artifact = moduleArtifact("comm-app", "2.0.0");
+  const { entry } = artifact;
+  const row = {
+    id: "comm-app",
+    name: "Comm",
+    summary: "From the community.",
+    source: entry.source,
+    artifact: entry.artifact,
+    scan: { privileges: [], hosts: ["example.com"], findings: 2, rules: ["eval"] },
+    scannedAt: "2026-12-01T03:00:00Z"
+  };
+  const bad = { ...row, id: "bad-app", source: { type: "nope" } };
+  const list = { version: 1, generatedAt: "2026-12-01T03:00:00Z", entries: [row, bad] };
+  const gone = {
+    entryId: "gone-app",
+    packageId: "TsGONEGONE",
+    version: "1.0.0",
+    counter: 1,
+    status: "installed",
+    policy: "auto",
+    installedAt: "2026-12-01T00:00:00Z"
+  };
+  const s = await running({
+    community: { list, artifact },
+    prepare: (dataDir, _dir, tv) => {
+      // Still on the TV, so the start-up check keeps the record.
+      tv.installed.set("TsGONEGONE.App", { version: "1.0.0" });
+      writeFileSync(
+        path.join(dataDir, "apps.json"),
+        JSON.stringify({ apps: { "gone-app": gone } })
+      );
+    }
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    // Off: the list is not shown and the app cannot be installed, however it is asked for.
+    let state = (await s.call("GET", "/state")).body;
+    assert.deepEqual(state.catalog.community, []);
+    assert.equal((await s.call("POST", "/install", { entryId: "comm-app" })).status, 400);
+    await s.call("POST", "/settings", { unreviewed: true });
+    state = (await s.call("GET", "/state")).body;
+    assert.deepEqual(
+      state.catalog.community.map((item) => [item.id, item.badge, item.scan.findings]),
+      [["comm-app", "community", 2]]
+    );
+    assert.deepEqual(state.catalog.community[0].hosts, ["example.com"]);
+    assert.deepEqual(
+      state.catalog.entries.map((item) => item.id),
+      ["demo-app"]
+    );
+    assert.equal((await s.call("POST", "/install", { entryId: "comm-app" })).status, 200);
+    await s.idle();
+    state = (await s.call("GET", "/state")).body;
+    const installed = state.apps.find((app) => app.entryId === "comm-app");
+    assert.equal(installed.status, "installed");
+    assert.equal(installed.unlisted, false);
+    assert.equal(installed.updateVersion, null);
+    // An update of a community app is refused; an installed app no list names is marked unlisted.
+    assert.equal((await s.call("POST", "/update", { entryId: "comm-app" })).status, 400);
+    assert.equal(state.apps.find((app) => app.entryId === "gone-app").unlisted, true);
+  } finally {
+    s.store.stop();
+  }
+});
+
+const devBody = (extra = {}) => ({
+  id: "my-mod",
+  name: "My Mod",
+  version: "1.2.3",
+  appPath: "index.html",
+  keys: ["MediaPlay"],
+  devUrl: "http://192.0.2.9:4567",
+  ...extra
+});
+
+test("a development app installs under TsDev, is marked DEV, is never updated and goes with remove all", async () => {
+  const shells = [];
+  const s = await running({
+    sdb: {
+      packageCommand: (command, options) => s.tv.sdb.packageCommand(command, options),
+      sdbShell: async (command) => {
+        shells.push(command);
+        return "0 getduid\nABCDEF123456XYZ\n";
+      }
+    }
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    assert.equal(
+      (await s.call("POST", "/dev/install", devBody({ devUrl: "https://x:1" }))).status,
+      400
+    );
+    assert.equal((await s.call("POST", "/dev/install", devBody({ id: "A" }))).status, 400);
+    assert.equal((await s.call("POST", "/dev/install", devBody())).status, 200);
+    await s.idle();
+    const state = (await s.call("GET", "/state")).body;
+    const app = state.apps.find((item) => item.entryId === "dev-my-mod");
+    assert.equal(app.dev, true);
+    assert.equal(app.name, "My Mod");
+    assert.match(app.packageId, /^TsDev[A-Z2-7]{5}$/);
+    assert.equal(app.unlisted, false);
+    assert.equal(app.updateVersion, null);
+    assert.equal(app.policy, "manual");
+    const config = core.zip
+      .readZip(s.tv.staged[s.tv.staged.length - 1])
+      .find((entry) => entry.name === "config.xml");
+    assert.match(core.zip.inflateEntry(config).toString("utf8"), /<name>DEV My Mod<\/name>/);
+    // The same dev app again is a reinstall with the next counter; an update is not a thing.
+    assert.equal((await s.call("POST", "/dev/install", devBody())).status, 200);
+    await s.idle();
+    assert.equal(
+      (await s.call("GET", "/state")).body.apps.find((item) => item.entryId === "dev-my-mod")
+        .counter,
+      2
+    );
+    assert.equal((await s.call("POST", "/update", { entryId: "dev-my-mod" })).status, 400);
+
+    // DevTools: opt in per app, switches itself off in an hour (in the state), a busy app is refused.
+    const appId = app.packageId + ".App";
+    assert.equal(
+      (await s.call("POST", "/dev/devtools", { entryId: "dev-my-mod", on: true })).status,
+      200
+    );
+    assert.ok(shells.includes("0 debug " + appId));
+    assert.equal(
+      (await s.call("GET", "/state")).body.devtools["dev-my-mod"],
+      new Date(NOW.getTime() + 3600000).toISOString()
+    );
+    assert.equal(
+      (await s.call("POST", "/dev/devtools", { entryId: "dev-my-mod", on: false })).status,
+      200
+    );
+    assert.deepEqual((await s.call("GET", "/state")).body.devtools, {});
+    s.tv.running.add(appId);
+    assert.equal(
+      (await s.call("POST", "/dev/devtools", { entryId: "dev-my-mod", on: true })).status,
+      409
+    );
+    s.tv.running.clear();
+    assert.equal(
+      (await s.call("POST", "/dev/devtools", { entryId: "nothing", on: true })).status,
+      409
+    );
+
+    // Remove all development apps leaves the others alone.
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    assert.equal((await s.call("POST", "/dev/remove-all")).status, 200);
+    await s.idle();
+    assert.deepEqual((await s.call("GET", "/state")).body.apps.map((item) => item.entryId).sort(), [
+      "demo-app",
+      "tizenshelf"
+    ]);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("the phone route installs a development app only for a paired machine whose dev server is its own", async () => {
+  const s = await running();
+  try {
+    const phone = (await s.call("GET", "/state")).body.phone;
+    const url = new URL(phone.url);
+    const post = (route, body, cookie) =>
+      new Promise((resolve, reject) => {
+        const request = http.request(
+          {
+            host: url.hostname,
+            port: url.port,
+            path: url.pathname + route,
+            method: "POST",
+            headers: cookie ? { Cookie: cookie } : {}
+          },
+          (response) => {
+            response.resume();
+            response.on("end", () =>
+              resolve({ status: response.statusCode, cookie: response.headers["set-cookie"] })
+            );
+          }
+        );
+        request.on("error", reject);
+        request.end(JSON.stringify(body));
+      });
+    assert.equal(
+      (await post("dev/install", devBody({ devUrl: "http://127.0.0.1:4567" }))).status,
+      401
+    );
+    const pairing = await post("pair", { code: phone.code });
+    const cookie = pairing.cookie[0].split(";")[0];
+    assert.equal((await post("dev/install", devBody(), cookie)).status, 400);
+    assert.equal(
+      (await post("dev/install", devBody({ devUrl: "http://127.0.0.1:4567" }), cookie)).status,
+      200
+    );
+    await s.idle();
+    assert.ok(
+      (await s.call("GET", "/state")).body.apps.some((item) => item.entryId === "dev-my-mod")
+    );
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an install asked for before the delayed start-up takes TizenBrew Installer's certificate takes it itself", async () => {
+  // The service waits before it adopts the shared certificate; a fast first install must not fail on it.
+  const s = await running({ startDelayMs: 60000 });
+  try {
+    assert.equal(s.store.identity.status().present, false);
+    await s.call("POST", "/catalog/refresh");
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    const app = (await s.call("GET", "/state")).body.apps.find((a) => a.entryId === "demo-app");
+    assert.equal(app.status, "installed");
+    assert.equal(s.store.identity.status().present, true);
+  } finally {
+    s.store.stop();
+  }
+});
+
+// The store's own release as the catalog lists it: a widget of package TizenShelf.
+function storeRelease(version) {
+  const config = core.configXml.buildConfigXml({
+    packageId: "TizenShelf",
+    appName: "TizenShelf",
+    version,
+    widgetId: "https://tizenshelf.github.io/tizenshelf",
+    contentSrc: "index.html",
+    icon: "icon.png",
+    privileges: ["http://tizen.org/privilege/internet"],
+    accessOrigins: ["*"],
+    allowNavigation: []
+  });
+  const data = core.zip.writeZip([
+    { name: "config.xml", data: Buffer.from(config) },
+    { name: "index.html", data: Buffer.from("<html></html>") },
+    { name: "icon.png", data: Buffer.from([1, 2, 3]) }
+  ]);
+  const url = "https://example.invalid/tizenshelf-" + version + ".wgt";
+  return {
+    url,
+    data,
+    fields: {
+      kind: "wgt",
+      source: {
+        type: "github-release",
+        repo: "tizenshelf/tizenshelf",
+        ownerId: 1,
+        tag: "v" + version,
+        asset: "tizenshelf.wgt"
+      },
+      artifact: { url, sha256: core.hash.sha256Hex(data), size: data.length }
+    }
+  };
+}
+
+const installed = (entryId, version) => ({
+  entryId,
+  packageId: core.packageIdFor(entryId),
+  version,
+  counter: 1,
+  status: "installed",
+  policy: "auto",
+  installedAt: NOW.toISOString()
+});
+
+test("tizenbrew's config that is not JSON, or lists no modules, gives nothing to show", async () => {
+  const dir = tempDir("os-tb-");
+  const broken = path.join(dir, "broken.json");
+  writeFileSync(broken, "not json");
+  const odd = path.join(dir, "odd.json");
+  writeFileSync(odd, JSON.stringify({ modules: "npm/x" }));
+  const s = await running({ tizenbrewFile: broken });
+  try {
+    assert.equal((await s.call("GET", "/tizenbrew")).body, null);
+    writeFileSync(broken, readFileSync(odd));
+    assert.deepEqual((await s.call("GET", "/tizenbrew")).body.modules, []);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a store that cannot read its own signature or config.xml takes no certificate and keeps no record of itself", async () => {
+  for (const change of [
+    (dir) => {
+      rmSync(path.join(dir, "author-signature.xml"));
+      rmSync(path.join(dir, "config.xml"));
+    },
+    (dir) => writeFileSync(path.join(dir, "author-signature.xml"), "<Signature/>")
+  ]) {
+    const copy = path.join(tempDir("os-ctl-widget-"), "widget");
+    cpSync(widgetDir, copy, { recursive: true });
+    change(copy);
+    const s = await running({ widgetDir: copy });
+    try {
+      await s.until(() => s.logs.some(([event]) => event === "certificate-not-adopted"));
+      assert.equal(s.store.identity.status().present, false);
+      const row = (await s.call("GET", "/health")).body.find((item) => item.id === "handoff");
+      assert.equal(row.ok, false);
+      assert.match(row.detail, /not taken over/);
+    } finally {
+      s.store.stop();
+    }
+  }
+  const copy = path.join(tempDir("os-ctl-widget-"), "widget");
+  cpSync(widgetDir, copy, { recursive: true });
+  rmSync(path.join(copy, "config.xml"));
+  const s = await running({ widgetDir: copy });
+  try {
+    const apps = (await s.call("GET", "/state")).body.apps;
+    assert.equal(
+      apps.some((app) => app.entryId === "tizenshelf"),
+      false
+    );
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("update all queues every offered update with the store's own last, and the store updates itself through its helper", async () => {
+  const release = storeRelease("0.0.2");
+  const s = await running({
+    entries: { tizenshelf: release.fields },
+    serve: { [release.url]: release.data },
+    prepare: (dataDir, _dir, tv) => {
+      writeFileSync(
+        path.join(dataDir, "apps.json"),
+        JSON.stringify({ apps: { "demo-app": installed("demo-app", "0.9.0") } })
+      );
+      tv.installed.set(core.packageIdFor("demo-app") + ".App", {
+        version: core.widgetVersionFor(1)
+      });
+      // The store's own page is open while it updates.
+      tv.running.add("TizenShelf.App");
+    }
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => s.store.identity.status().present);
+    const offered = (await s.call("GET", "/state")).body.apps;
+    assert.deepEqual(offered.map((app) => [app.entryId, app.updateVersion]).sort(), [
+      ["demo-app", "1.0.0"],
+      ["tizenshelf", "v0.0.2"]
+    ]);
+    assert.equal((await s.call("POST", "/update-all")).status, 200);
+    await s.idle();
+    const installs = s.tv.commands.filter((command) => / vd_appinstall /.test(command));
+    assert.deepEqual(
+      installs.map((command) => command.split(" ")[2]),
+      [core.packageIdFor("demo-app"), "TizenShlfU"]
+    );
+    assert.ok(s.tv.commands.some((command) => command.includes("was_execute TizenShlfU.App")));
+    // Asked for on its own, the store's update is not held back by its own running page.
+    assert.equal((await s.call("POST", "/update", { entryId: "tizenshelf" })).status, 200);
+    await s.idle();
+    assert.equal(s.tv.commands.filter((command) => command.includes("was_execute")).length, 2);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("the certificate routes: lock, unlock, adopt and back up, each refused when it cannot be done", async () => {
+  const s = await running({ startDelayMs: 60000 });
+  try {
+    const post = (route, body) => s.call("POST", route, body);
+    assert.equal((await post("/certificate/lock", { pin: "1234" })).body.code, "NO_IDENTITY");
+    await pairPhone(s);
+    assert.equal((await post("/certificate/backup")).body.code, "NO_IDENTITY");
+    assert.equal((await post("/certificate/adopt")).status, 200);
+    assert.equal(s.store.identity.status().present, true);
+    assert.equal((await post("/certificate/lock", { pin: "1234" })).status, 200);
+    assert.equal((await post("/certificate/unlock", { pin: "0000" })).body.code, "BAD_PASSWORD");
+    assert.equal((await post("/certificate/unlock", { pin: "1234" })).status, 200);
+  } finally {
+    s.store.stop();
+  }
+  const none = await running({
+    startDelayMs: 60000,
+    sharedIdentityFile: path.join(tempDir(), "missing.json"),
+    phone: false
+  });
+  try {
+    const adopt = await none.call("POST", "/certificate/adopt");
+    assert.deepEqual(
+      [adopt.body.code, adopt.body.message],
+      ["NO_IDENTITY", "TizenBrew Installer left no certificate"]
+    );
+    const backup = await none.call("POST", "/certificate/backup");
+    assert.deepEqual(
+      [backup.body.code, backup.body.message],
+      ["NOT_AVAILABLE", "The phone page is off"]
+    );
+  } finally {
+    none.store.stop();
+  }
+});
+
+test("a job that signs takes the shared certificate only when no handoff is under way, and logs why it could not", async () => {
+  // The installer's pointer is there and the look for it has not read it yet: the job leaves it be.
+  const stage = {};
+  const waiting = await running({
+    startDelayMs: 60000,
+    prepare: (_data, dir) => (stage.dir = path.join(dir, "sdk_tools")),
+    handoffDeps: { sleep: () => new Promise(() => {}) }
+  });
+  try {
+    plantHandoff(stage.dir);
+    await waiting.call("POST", "/catalog/refresh");
+    await waiting.call("POST", "/install", { entryId: "demo-app" });
+    await waiting.idle();
+    assert.ok(
+      waiting.logs.some(([event, detail]) => event === "job" && detail.code === "NO_IDENTITY")
+    );
+    assert.equal(
+      waiting.logs.some(([event]) => event.startsWith("certificate-adopt")),
+      false
+    );
+  } finally {
+    waiting.store.stop();
+  }
+  for (const [sdbShell, logged] of [
+    [async () => "no id here", "IDENTITY_OTHER_TV"],
+    [async () => Promise.reject(new Error("sdbd is busy")), "Error: sdbd is busy"]
+  ]) {
+    const s = await running({
+      startDelayMs: 60000,
+      sdb: { packageCommand: fakeTv().sdb.packageCommand, sdbShell }
+    });
+    try {
+      await s.call("POST", "/catalog/refresh");
+      await s.call("POST", "/install", { entryId: "demo-app" });
+      await s.idle();
+      assert.ok(
+        s.logs.some(([event, detail]) => event === "certificate-adopt-failed" && detail === logged),
+        logged
+      );
+      assert.equal(s.store.identity.status().present, false);
+    } finally {
+      s.store.stop();
+    }
+  }
+});
+
+test("the delayed take-over of the shared certificate says why it failed", async () => {
+  const other = await running({
+    sdb: { packageCommand: fakeTv().sdb.packageCommand, sdbShell: async () => "no id here" }
+  });
+  try {
+    await other.until(() =>
+      other.logs.some(
+        ([event, detail]) => event === "certificate-not-adopted" && detail === "IDENTITY_OTHER_TV"
+      )
+    );
+    const row = (await other.call("GET", "/health")).body.find((item) => item.id === "handoff");
+    assert.match(row.detail, /did not say which TV it is/);
+  } finally {
+    other.store.stop();
+  }
+  const down = await running({
+    sdb: {
+      packageCommand: fakeTv().sdb.packageCommand,
+      sdbShell: async () => Promise.reject(new Error("sdbd is busy"))
+    }
+  });
+  try {
+    await down.until(() =>
+      down.logs.some(([event, detail]) => event === "certificate-not-adopted" && detail === "sdb")
+    );
+  } finally {
+    down.store.stop();
+  }
+});
+
+test("a look for the handoff is not started twice, nor after the stop or once there is a certificate", async () => {
+  const s = await running({ startDelayMs: 60000 });
+  const looks = () => s.logs.filter(([event]) => event === "handoff").length;
+  try {
+    // The first look is still waiting for the installer's pointer.
+    s.store.checkHandoff();
+    assert.equal(looks(), 0);
+  } finally {
+    s.store.stop();
+  }
+  await s.until(() => looks() === 1);
+  s.store.checkHandoff();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(looks(), 1, "nothing looks after the stop");
+  const done = await running({ handoffDeps: { windowMs: 0 } });
+  try {
+    await done.until(() => done.store.identity.status().present);
+    const before = done.logs.filter(([event]) => event === "handoff").length;
+    done.store.checkHandoff();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(done.logs.filter(([event]) => event === "handoff").length, before);
+  } finally {
+    done.store.stop();
+  }
+});
+
+function png(side) {
+  const data = Buffer.alloc(40);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(data);
+  data.write("IHDR", 12, "ascii");
+  data.writeUInt32BE(side, 16);
+  data.writeUInt32BE(side, 20);
+  return data;
+}
+
+test("a new icon reaches the page with a second catalog event, and is served to the page and the phone", async () => {
+  const icon = png(256);
+  const sha = core.hash.sha256Hex(icon);
+  const url = "https://example.invalid/icon.png";
+  const demo = moduleArtifact("demo-app", "1.0.0").entry;
+  const s = await running({
+    entries: {
+      "demo-app": {
+        kind: demo.kind,
+        source: demo.source,
+        artifact: demo.artifact,
+        icon: { url, sha256: sha, size: icon.length }
+      }
+    },
+    serve: { [url]: icon }
+  });
+  try {
+    const events = [];
+    const stream = http.get(
+      { host: "127.0.0.1", port: s.store.api.port, path: "/events?token=" + s.token() },
+      (response) => response.on("data", (chunk) => events.push(String(chunk)))
+    );
+    await new Promise((resolve) => stream.on("response", resolve));
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => events.join("").split("event: catalog").length === 3);
+    stream.destroy();
+    const served = await new Promise((resolve) =>
+      http.get({ host: "127.0.0.1", port: s.store.api.port, path: "/icon/" + sha }, (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => resolve(Buffer.concat(chunks)));
+      })
+    );
+    assert.ok(served.equals(icon));
+    const cookie = await pairPhone(s);
+    const { url: phoneUrl } = (await s.call("GET", "/state")).body.phone;
+    const reply = await fetch(phoneUrl + "icon/" + sha, {
+      headers: { Cookie: cookie, Host: new URL(phoneUrl).host }
+    });
+    assert.equal(reply.status, 200);
+    assert.ok(Buffer.from(await reply.arrayBuffer()).equals(icon));
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("before any catalog the phone sees none, and a page stream that ends at the stop leaves nothing armed", async () => {
+  const s = await running();
+  const cookie = await pairPhone(s);
+  const { url } = (await s.call("GET", "/state")).body.phone;
+  const view = await (
+    await fetch(url + "state", { headers: { Cookie: cookie, Host: new URL(url).host } })
+  ).json();
+  assert.equal(view.catalog, null);
+  const ended = new Promise((resolve) => {
+    const request = http.get(
+      { host: "127.0.0.1", port: s.store.api.port, path: "/events?token=" + s.token() },
+      (response) => {
+        response.resume();
+        response.on("end", resolve);
+        s.store.stop();
+      }
+    );
+    request.on("error", resolve);
+  });
+  await ended;
+  assert.equal(s.store.state().phone, null, "the phone page closed with the store");
+});
+
+test("an app found changed outside the store stays flagged in health while the TV refuses to put it back", async () => {
+  const tv = fakeTv();
+  let installs = 0;
+  const s = await running({
+    checkMs: 20,
+    sdb: {
+      packageCommand: async (command, options) => {
+        if (command.includes("vd_appinstall") && (installs += 1) > 1) {
+          return { ok: false, code: "INSTALL_FAILED", line: "no", output: "", accepted: false };
+        }
+        return tv.sdb.packageCommand(command, options);
+      },
+      sdbShell: async () => "0 getduid\nABCDEF123456XYZ\n"
+    },
+    tizen: {
+      runningApps: async () => [],
+      appInfo: tv.appInfo,
+      freeSpace: async () => 500 * 1024 * 1024,
+      localNow: () => new Date(NOW),
+      launch: async () => {}
+    }
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    tv.installed.set(core.packageIdFor("demo-app") + ".App", { version: "0.0.1" });
+    await s.until(async () =>
+      (await s.call("GET", "/health")).body.some(
+        (row) => row.id === "tampered" && /demo-app/.test(row.detail)
+      )
+    );
+    // The store's records cannot be written: the check says so and the service goes on.
+    chmodSync(s.dataDir, 0o555);
+    tv.installed.delete(core.packageIdFor("demo-app") + ".App");
+    try {
+      await s.until(() => s.logs.some(([event]) => event === "tamper-check-failed"));
+    } finally {
+      chmodSync(s.dataDir, 0o755);
+    }
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("the port of another program with no token of ours, or one that cannot be used at all, starts nothing", async () => {
+  const squatter = http.createServer((request, response) => response.end("{}"));
+  await new Promise((resolve) => squatter.listen(0, "127.0.0.1", resolve));
+  const dir = tempDir("os-ctl-squat-");
+  const dataDir = path.join(dir, "data");
+  // The problem note cannot be written where a folder is in the way.
+  mkdirSync(path.join(dataDir, "port-problem.json"), { recursive: true });
+  const logs = [];
+  const deps = {
+    dataDir,
+    widgetDir,
+    fetch: async () => null,
+    tizen: { runningApps: async () => [], appInfo: async () => null, freeSpace: async () => 0 },
+    sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
+    runtime: () => runtime,
+    stageDir: path.join(dir, "stage"),
+    now: () => NOW,
+    log: (event, detail) => logs.push([event, detail]),
+    port: squatter.address().port,
+    tickMs: 0,
+    refreshMs: 0
+  };
+  const realSetTimeout = globalThis.setTimeout;
+  const retries = [];
+  globalThis.setTimeout = (fn, ms, ...rest) =>
+    ms === 30000
+      ? (retries.push(fn), realSetTimeout(() => {}, 0))
+      : realSetTimeout(fn, ms, ...rest);
+  try {
+    assert.equal(await startStore(deps), null);
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+    squatter.close();
+  }
+  assert.ok(logs.some(([event]) => event === "port-held-by-other"));
+  assert.equal(retries.length, 1, "it tries again in thirty seconds");
+  assert.equal(await startStore({ ...deps, port: 70000 }), null);
+  assert.ok(
+    logs.some(([event, detail]) => event === "api-not-started" && detail === "ERR_SOCKET_BAD_PORT")
+  );
+});
+
+test("without a port the store takes its own, and reports another program on it", async () => {
+  const { API_PORT } = require("../build/service/api.js");
+  const squatter = http.createServer((request, response) => response.end("{}"));
+  const held = await new Promise((resolve) => {
+    squatter.once("error", () => resolve(false));
+    squatter.listen(API_PORT, "127.0.0.1", () => resolve(true));
+  });
+  const dir = tempDir("os-ctl-own-");
+  const dataDir = path.join(dir, "data");
+  mkdirSync(dataDir);
+  const logs = [];
+  try {
+    const store = await startStore({
+      dataDir,
+      widgetDir,
+      fetch: async () => null,
+      tizen: { runningApps: async () => [], appInfo: async () => null, freeSpace: async () => 0 },
+      sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
+      runtime: () => runtime,
+      stageDir: path.join(dir, "stage"),
+      now: () => NOW,
+      log: (event) => logs.push(event),
+      tickMs: 0,
+      refreshMs: 0,
+      portRetryMs: 0
+    });
+    // The port is held, by this test or by something else on this machine.
+    assert.equal(store, null);
+    assert.ok(logs.includes("api-not-started"));
+  } finally {
+    if (held) squatter.close();
+  }
+});
+
+test("the store's own record follows its widget: from its update's result, the catalog, or the widget itself", async () => {
+  const release = storeRelease("0.0.1");
+  const s = await running({
+    entries: { tizenshelf: release.fields },
+    serve: { [release.url]: release.data }
+  });
+  const { deps } = s;
+  await s.call("POST", "/catalog/refresh");
+  s.store.stop();
+  const restart = async (record, files = {}) => {
+    const appsFile = path.join(deps.dataDir, "apps.json");
+    const apps = JSON.parse(readFileSync(appsFile, "utf8"));
+    apps.apps.tizenshelf = { ...apps.apps.tizenshelf, ...record };
+    writeFileSync(appsFile, JSON.stringify(apps));
+    for (const [name, value] of Object.entries(files)) writeFileSync(name, JSON.stringify(value));
+    const store = await startStore(deps);
+    const own = store.state().apps.find((app) => app.entryId === "tizenshelf");
+    store.stop();
+    return own;
+  };
+  // An earlier widget: the catalog's name for this version.
+  let own = await restart({ widget: "0.0.0", version: "0.0.0" });
+  assert.deepEqual([own.widget, own.version], ["0.0.1", "v0.0.1"]);
+  // The result of its own update names it.
+  own = await restart(
+    { widget: "0.0.0" },
+    {
+      [deps.resultFile]: { planId: "1-ab", version: "0.0.1", ok: true, code: null },
+      [path.join(deps.dataDir, "self-update-pending.json")]: {
+        planId: "1-ab",
+        version: "0.0.1",
+        entryVersion: "v0.0.1-result"
+      }
+    }
+  );
+  assert.equal(own.version, "v0.0.1-result");
+  // Neither knows it: the widget's own version.
+  rmSync(path.join(deps.dataDir, "catalog"), { recursive: true });
+  own = await restart({ widget: "0.0.0" });
+  assert.equal(own.version, "0.0.1");
+});
+
+test("by default the store refreshes the catalog at once, ticks and writes the notice file, and waits before using sdb", async () => {
+  const shells = [];
+  const s = await running({
+    refreshMs: undefined,
+    tickMs: undefined,
+    startDelayMs: undefined,
+    checkMs: undefined,
+    sdb: {
+      packageCommand: fakeTv().sdb.packageCommand,
+      sdbShell: async (c) => (shells.push(c), "")
+    }
+  });
+  try {
+    await s.until(() => s.store.catalog.current() !== null);
+    assert.deepEqual(JSON.parse(readFileSync(s.deps.noticeFile, "utf8")), { apps: {} });
+    assert.deepEqual(shells, [], "sdb waits three seconds after the start");
+  } finally {
+    s.store.stop();
+  }
+  // Offline at the start, then a mirror that answers with an error code at the next refresh.
+  let tries = 0;
+  const offline = await running({
+    refreshMs: 20,
+    fetch: async () =>
+      Promise.reject(
+        (tries += 1) === 1
+          ? new Error("offline")
+          : Object.assign(new Error("bad gateway"), { code: "FETCH_FAILED" })
+      )
+  });
+  try {
+    const failures = () =>
+      offline.logs.filter(([event]) => event === "catalog-refresh-failed").map(([, why]) => why);
+    await offline.until(() => failures().includes("FETCH_FAILED"));
+    assert.equal(failures()[0], "Error: offline");
+  } finally {
+    offline.store.stop();
+  }
+});
+
+test("installs the TV cannot be asked about are left for the next check, which says so too", async () => {
+  const s = await running({
+    checkMs: 20,
+    prepare: (dataDir) =>
+      writeFileSync(
+        path.join(dataDir, "apps.json"),
+        JSON.stringify({
+          apps: {
+            "demo-app": {
+              ...installed("demo-app", ""),
+              counter: 0,
+              status: "installing",
+              next: { version: "1.0.0", counter: 1 }
+            }
+          }
+        })
+      ),
+    tizen: {
+      runningApps: async () => [],
+      appInfo: async () => Promise.reject(new Error("tizen is busy")),
+      freeSpace: async () => 0,
+      localNow: () => new Date(NOW),
+      launch: async () => {}
+    }
+  });
+  try {
+    await s.until(() => s.logs.filter(([event]) => event === "reconcile-failed").length >= 2);
+    assert.equal(
+      s.store.state().apps.find((app) => app.entryId === "demo-app").status,
+      "installing"
+    );
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("kept packages are dropped by the daily purge once they expire", async () => {
+  let clock = NOW.getTime();
+  const realSetInterval = globalThis.setInterval;
+  const daily = [];
+  globalThis.setInterval = (fn, ms, ...rest) =>
+    ms === 24 * 60 * 60 * 1000
+      ? (daily.push(fn), realSetInterval(() => {}, 1e9))
+      : realSetInterval(fn, ms, ...rest);
+  let s;
+  try {
+    s = await running({
+      now: () => new Date(clock),
+      prepare: (dataDir) =>
+        writeFileSync(
+          path.join(dataDir, "apps.json"),
+          JSON.stringify({
+            apps: {
+              "demo-app": {
+                ...installed("demo-app", "1.1.0"),
+                previous: {
+                  version: "1.0.0",
+                  counter: 1,
+                  sha256: "a".repeat(64),
+                  expires: new Date(clock + 60 * 60 * 1000).toISOString()
+                }
+              }
+            }
+          })
+        )
+    });
+  } finally {
+    globalThis.setInterval = realSetInterval;
+  }
+  try {
+    const previous = () => s.store.state().apps.find((app) => app.entryId === "demo-app").previous;
+    assert.notEqual(previous(), undefined);
+    clock += 2 * 60 * 60 * 1000;
+    daily.forEach((fn) => fn());
+    assert.equal(previous(), undefined);
+  } finally {
+    s.store.stop();
+  }
+});

@@ -1,0 +1,64 @@
+// Staging a package where the TV's installer can read it: a folder every app of this user can write.
+// Written for TizenShelf (GPL-3.0).
+
+// vd_appinstall needs a path in the shared folder, so the file is staged under a random
+// name, created exclusively (an existing file or link is refused), checked after writing,
+// and deleted the moment the install is over. No fixed name is ever used.
+
+import * as crypto from "crypto";
+import * as fs from "fs";
+import { codedError } from "@tizenshelf/core/dist/errors";
+import { makeFolders } from "@tizenshelf/runtime/build/service/files";
+
+const MODE_644 = 420;
+
+/** Creates the folder if it is missing and refuses one that is a link or not a folder. */
+export function ensureRealDir(dir: string): void {
+  makeFolders(dir);
+  let stat: fs.Stats;
+  try {
+    stat = fs.lstatSync(dir);
+  } catch {
+    throw codedError("STAGE_FAILED", "The staging folder cannot be used");
+  }
+  if (!stat.isDirectory())
+    throw codedError("STAGE_FAILED", "The staging folder is not a real folder");
+}
+
+/** Writes `data` to `<dir>/<32 random hex>.wgt`, never over anything that exists; returns the path. */
+export function stageFile(dir: string, data: Buffer): string {
+  ensureRealDir(dir);
+  const file = dir + "/" + crypto.randomBytes(16).toString("hex") + ".wgt";
+  let fd: number;
+  try {
+    fd = fs.openSync(file, "wx", MODE_644);
+  } catch {
+    throw codedError("STAGE_FAILED", "The package could not be staged");
+  }
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.nlink !== 1) {
+      throw codedError("STAGE_FAILED", "The staged file is not a plain file");
+    }
+    let offset = 0;
+    while (offset < data.length) {
+      offset += fs.writeSync(fd, data, offset, data.length - offset, null);
+    }
+    fs.fchmodSync(fd, MODE_644);
+  } catch (error) {
+    fs.closeSync(fd);
+    unstage(file);
+    throw error;
+  }
+  fs.closeSync(fd);
+  return file;
+}
+
+/** Deletes a staged file; a missing one is fine. */
+export function unstage(file: string): void {
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    // Already gone.
+  }
+}

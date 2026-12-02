@@ -1,0 +1,148 @@
+name: screens
+
+# Every store screen state rendered and checked for layout (npm run verify:screens) on the
+# tv-harness's Chromium. A pull request checks en, it and one right-to-left language at 1920x1080;
+# the full sweep (every language, both sizes) runs for a release: the release pull request
+# (release-next, rebuilt after every push to main) and a pull request labelled `release`. The full
+# sweep is split over four runners, and each renders four screens at a time. A sweep that already
+# passed on the same key (verify:screens --key: the served page, the fixtures, the tools, the
+# tv-harness's commit and the language files) is skipped; the marker is written only once every
+# shard of a sweep passed, and the full and the pull request sweeps keep markers of their own.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces its running check. Adding a label is a run of its own, so
+# labelling a pull request never cancels its check; only `release` does anything.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && format('-{0}', github.event.label.name) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Which sweep: none for a text-only pull request (as ci.yml), the full one for a release.
+  mode:
+    name: mode
+    if: github.event.action != 'labeled' || github.event.label.name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      args: ${{ steps.mode.outputs.args }}
+      shards: ${{ steps.mode.outputs.shards }}
+      skip: ${{ steps.mode.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: mode
+        name: mode
+        env:
+          RELEASE: ${{ github.head_ref == 'release-next' || contains(github.event.pull_request.labels.*.name, 'release') }}
+        run: |
+          text='\.md$|^docs/|^site/[^/]*\.(html|txt)$'
+          if [ "$RELEASE" = true ]; then
+            echo "args=--full" >> "$GITHUB_OUTPUT"
+            echo 'shards=["1/4","2/4","3/4","4/4"]' >> "$GITHUB_OUTPUT"
+          elif git diff --name-only HEAD^1 HEAD | grep -Evq "$text"; then
+            echo "args=" >> "$GITHUB_OUTPUT"
+            echo 'shards=["1/1"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo 'shards=["1/1"]' >> "$GITHUB_OUTPUT"
+          fi
+          cat "$GITHUB_OUTPUT"
+
+  screens:
+    needs: mode
+    if: needs.mode.outputs.skip != 'true'
+    name: screens ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+      passed: ${{ steps.passed.outputs.cache-hit }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.mode.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tizenshelf/tv-harness
+          path: tv-harness
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tv-harness/package-lock.json
+      - run: |
+          bash scripts/retry.sh npm ci --ignore-scripts
+          (cd tv-harness && bash ../scripts/retry.sh npm ci --ignore-scripts --omit=dev)
+      - id: key
+        name: sweep key
+        env:
+          TV_HARNESS: ${{ github.workspace }}/tv-harness
+          SWEEP: ${{ needs.mode.outputs.args == '--full' && 'full' || 'pr' }}
+        run: |
+          hash=$(npm run verify:screens --silent -- "$RUNNER_TEMP/screens" --key | tail -n 1 | cut -d' ' -f3)
+          echo "key=screens-passed-$SWEEP-$hash" >> "$GITHUB_OUTPUT"
+      - id: passed
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: screens-passed
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - if: steps.passed.outputs.cache-hit == 'true'
+        env:
+          KEY: ${{ steps.key.outputs.key }}
+        run: echo "::notice title=screens skipped::this sweep already passed on the same page, fixtures, tools, tv-harness and languages ($KEY)"
+      - id: playwright
+        if: steps.passed.outputs.cache-hit != 'true'
+        working-directory: tv-harness
+        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+      - if: steps.passed.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.passed.outputs.cache-hit != 'true'
+        working-directory: tv-harness
+        run: bash ../scripts/retry.sh npx playwright-core install --with-deps chromium
+      - if: steps.passed.outputs.cache-hit != 'true'
+        env:
+          TV_HARNESS: ${{ github.workspace }}/tv-harness
+          ARGS: ${{ needs.mode.outputs.args }}
+          SHARD: ${{ matrix.shard }}
+        run: npm run verify:screens -- "$RUNNER_TEMP/screens" --shard "$SHARD" --jobs 4 ${ARGS:+"$ARGS"}
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/screens/*.*
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Every shard passed: the marker that lets the same sweep be skipped next time.
+  passed:
+    name: passed
+    needs: screens
+    if: needs.screens.outputs.passed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          KEY: ${{ needs.screens.outputs.key }}
+        run: mkdir screens-passed && echo "$KEY" > screens-passed/key
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: screens-passed
+          key: ${{ needs.screens.outputs.key }}

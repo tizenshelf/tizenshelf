@@ -1,0 +1,181 @@
+# For developers
+
+This page is for people who make TV apps or TizenBrew modules, and for people
+who work on TizenShelf itself. It explains the `tizenshelf` command, how to
+build from source and how to contribute.
+
+## The `tizenshelf` command
+
+The `tizenshelf` command runs the catalog's own checks on your computer. You
+know what the review will say before you ask for one. It needs Node 22 or
+newer. It runs on your computer, never on the TV.
+
+> **Not on npm.** The command is not on npm yet. Build it from source (see
+> [Build from source](#build-from-source)), then run
+> `node packages/cli/dist/cli.js`. The examples below write `tizenshelf` for
+> short.
+
+```sh
+tizenshelf check gh/you/your-app                       # the catalog's scan and merge rule
+tizenshelf pack npm/your-module --out your-module.wgt  # a TV app file from a module
+tizenshelf dev . --tv 192.0.2.7:2792/p/0123abcd --code ABCD  # run your module on the TV
+tizenshelf submit npm/your-module --category video \
+  --summary "What it does, in one line"                # a pull request to the catalog
+```
+
+Each command takes one target:
+
+- a folder,
+- a `.wgt` widget file or a `.tgz` npm tarball,
+- `npm/<package>`: the latest version on npm, or `npm/<package>@<version>`,
+- `gh/<owner>/<repo>`: the default branch on GitHub.
+
+### `tizenshelf check`
+
+```text
+tizenshelf check <target> [--entry ENTRY.json] [--previous ENTRY.json] [--json]
+```
+
+Scans the package as the catalog does and prints the report. With `--entry`,
+it also asks GitHub and npm about the entry's source. With `--previous`, it
+applies the merge rule against the earlier entry, so you see if an update
+would merge alone. `--json` prints the result as JSON.
+
+The command exits with 1 when the scan has findings, and with 0 when it has
+none. ClamAV and OSV-Scanner run only in the catalog's checks, so the report
+shows them as errors. The emulator run is not part of this command yet.
+
+### `tizenshelf pack`
+
+```text
+tizenshelf pack <target> --out FILE [--id ID] [--sign tizenbrewInstallerConfig.json]
+```
+
+Makes a TV app file from a module or a widget, as the store does on the TV.
+The file is unsigned. To sign it with your certificate, pass `--sign` with the
+`tizenbrewInstallerConfig.json` file that TizenBrew Installer made.
+
+### `tizenshelf dev`
+
+```text
+tizenshelf dev <folder> --tv ADDRESS --code CODE [--id ID] [--port N] [--host IP]
+```
+
+Runs your app module on your TV while you work on it. You do not need to
+install it again after each change.
+
+1. On the TV, open TizenShelf, then **Settings** > **For developers**. The
+   pane shows the full command, with the address and the code.
+2. On your computer, in the module's folder, run that command.
+3. The command serves the folder on your network. It pairs with the store and
+   asks it to install a development app named "DEV" and the module's name.
+4. Open the development app on the TV. It loads the module's page from your
+   computer.
+5. Save a file. The page on the TV reloads. Changes within 300 ms cause one
+   reload.
+
+The TV can fail to ask for the first file within 30 seconds. The command then
+tells you which TCP port to open in your computer's firewall. Give `--port` to use a
+fixed port. Give `--host` if the command picks the wrong network address.
+
+Limits:
+
+- `tizenshelf dev` runs app modules (`packageType: app`) only.
+- Development apps have their own package ids (`TsDev` and five more
+  characters). The store never updates them.
+- A development app can reach any host. The store does not know the address
+  of your computer when it makes the app.
+- **Remove all development apps** in **Settings** > **For developers** removes
+  them all.
+- **Add a module**, **Live reload** and **DevTools per app** in that pane are
+  not connected yet.
+
+### `tizenshelf submit`
+
+```text
+tizenshelf submit <npm/name|gh/owner/repo> [--asset FILE.wgt] [--id ID] [--summary TEXT]
+  [--category NAME] [--author NAME] [--min-tizen X.Y] [--catalog OWNER/REPO] [--dry-run]
+```
+
+Proposes your app to the catalog:
+
+1. It finds the newest version on npm or GitHub. It makes the catalog entry,
+   with the size and the hash of the package.
+2. It runs the same check as `tizenshelf check`.
+3. It forks the catalog, adds `apps/<id>.json` on a branch and opens a pull
+   request with the check report.
+
+Set `GITHUB_TOKEN` (or `GH_TOKEN`) to a GitHub token first. `--dry-run` prints
+the entry and the report and changes nothing on GitHub. The categories are
+`video`, `audio`, `photos`, `tools`, `games` and `developers`. If the id
+already belongs to another app, the command stops: pass `--id` with another
+id.
+
+The catalog's
+[entries document](https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/entries.md)
+lists every field of an entry. [Catalog and trust](trust.md) explains the
+review.
+
+## Your TizenBrew module works as it is
+
+TizenShelf reads modules as TizenBrew does. [TizenBrew modules](tizenbrew.md)
+lists the fields and explains how the store packs each kind. A module's
+service runs behind a guard. The guard keeps its files to its own folders and
+its network to the hosts that its catalog entry declares.
+
+## Build from source
+
+Node 18 or newer builds and tests everything. The CLI and the catalog tools
+need Node 22. The emulator needs Node 20. The code that runs on the TV
+compiles to ES5. It must also run on Node 4.4.3, the runtime of Tizen 5.5
+services. [Volta](https://volta.sh) fetches that version for the legacy check.
+
+```sh
+npm ci
+npm run check:changed             # format, lint, types, tests and coverage of what you changed
+FULL=1 npm run check              # everything CI checks: also docs, all tests, Node 4.4.3
+npm run build:installer           # one installer file for this system
+npm run build:installer-android   # the Android installer (needs an Android SDK)
+node packages/cli/dist/cli.js help
+```
+
+`npm run build:installer` writes `packages/installer/out/tizenshelf-installer-<os>-<arch>`
+(with `.exe` on Windows). Run `npm run build` first.
+
+TypeScript is pinned to 5.9.x, because later versions drop `target: ES5`.
+
+### The packages
+
+| Package                                                       | What it is                                                                  |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [`packages/core`](../packages/core)                           | Zip, signing, certificates, sdb, catalog verification, the module packer.   |
+| [`packages/runtime`](../packages/runtime)                     | The start page and service runtime inside every packed app.                 |
+| [`packages/store`](../packages/store)                         | The store app on the TV: service, page, phone page, updater helper.         |
+| [`packages/installer`](../packages/installer)                 | The installer for the first install, on a computer.                         |
+| [`packages/installer-android`](../packages/installer-android) | The same installer as an Android app.                                       |
+| [`packages/cli`](../packages/cli)                             | The `tizenshelf` command: `check`, `pack`, `dev`, `submit`.                 |
+| [`packages/catalog-tools`](../packages/catalog-tools)         | Signs and checks the catalog: Sigstore, scans, rebuilds, the merge rule.    |
+| [`packages/tizen-emulator`](../packages/tizen-emulator)       | Runs a Tizen TV app in Chromium at a TV's speed, for tests and the catalog. |
+
+[Architecture](architecture.md) explains how the packages work together.
+
+### The documentation
+
+These pages are the Markdown files in `docs/`. `npm run docs` renders them
+into `site/docs/` for the website and checks every link and anchor. It fails
+on a broken link. The full check (`FULL=1 npm run check`, and CI) runs it too.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](../CONTRIBUTING.md) for the
+commit rules and the Node 4.4.3 rules, and the
+[code of conduct](../CODE_OF_CONDUCT.md). Add a line to
+[CHANGELOG.md](../CHANGELOG.md) for a change that people will notice. To
+translate the store, read [Translating](TRANSLATING.md).
+
+## Security
+
+Report a vulnerability privately, in a
+[security advisory](https://github.com/tizenshelf/tizenshelf/security/advisories/new).
+Never report it in a public issue. [SECURITY.md](../SECURITY.md) has the
+policy, how to check a release and the limits of the first install.

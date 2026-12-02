@@ -1,0 +1,946 @@
+// Layout, alignment and budget check of every store screen state, in every shipped language (plus a
+// pseudo language "xl" whose strings are 40 % longer than English), at 1920x1080 and 1280x720, at
+// text scales 100, 115 and 130 %, on the tv-harness's Chromium. Without --full (CI runs it on
+// release) the languages are en, it and one right-to-left language, at 1920x1080 only;
+// --screens, --locales (or --lang) and --sizes (or --size) pick the matrix by hand.
+//
+//   npm run verify:screens -- [shots-dir] [--full] [--screens home,settings] [--only text]
+//       [--locales it,de] [--sizes 1920,1280] [--scale 100,130] [--shard 1/4] [--jobs 8] [--shots fail|all|none] [--no-perf]
+//       [--full-speed] [--profile tizen-9] [--fixtures dir] [--icons dir] [--key]
+//
+// Builds the page and serves it with a fake store service answering the states in
+// test/fixtures/screens/*.json. For each render it checks text (cut off, outside its box), sibling
+// boxes overlapping, content past its panel or the safe area, grid alignment, page errors, and that
+// every scroll region ([data-scroll]) reaches its end with the D-pad and shows its hint
+// (verify-layout.mjs). Any failure exits 1. The base renders (en, 1920x1080, 100 %) of each
+// fixture's first state also measure the time to interactive, key latency and heap on the
+// profile's throttled CPU (skip with --no-perf). PNGs (failed renders, plus the en and it base
+// renders; --shots all for every one) and report.json go to the shots folder, never inside the
+// repo (default: <tmp>/tizenshelf-screens). --fixtures renders another folder of fixtures (the
+// screenshots in site/ use docs/screens) and --icons serves <dir>/<sha256> for an app icon. Needs the tv-harness checkout (TV_HARNESS, default:
+// next to the repo's parent folder) for its Playwright and profiles.
+//
+// Fixture file: { "screen": "home", "state": {shared /state overrides}, "states": [ {
+//   "name": "default", "route": "home" (default: screen), "params": {}, "langs": ["en"] (default all),
+//   "state": {overrides}, "saved": "auto" (saved language; default the render's),
+//   "entries": [{id, ...overrides}] (first in the catalog; an id of a sample, e.g. "long-app", moves it),
+//   "health": [GET /health rows], "tizenbrew": {GET /tizenbrew}, "events": [{type,data}],
+//   "keys": ["ArrowDown"], "perf": true,
+//   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
+//   that answer 500), "service": "starting" | "impostor" | "port" (the start screen: /state never
+//   answers, /whoami fails its proof, or the service's port note says another program holds its port) } ] }
+// Written for TizenShelf (GPL-3.0).
+import { execFileSync } from "node:child_process";
+import { createHash, createHmac } from "node:crypto";
+import { createServer } from "node:http";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { cpus, tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { deflateSync } from "node:zlib";
+import { build } from "esbuild";
+import { buildPage } from "./build-page.mjs";
+import { measure, scrollRegions } from "./verify-layout.mjs";
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const repo = path.join(root, "..", "..");
+const ownFixtures = path.join(root, "test", "fixtures", "screens");
+const SERVICE_PORT = 2790;
+const TOKEN = "tok";
+const BUDGET = { interactiveMs: 1500, keyP95Ms: 100, heapMB: 60, presses: 50 };
+const GRID = { left: 184, col: 114.6667, gutter: 24 };
+const SAFE = { top: 54, bottom: 1026, left: 96, right: 1824 };
+const SIZES = { 1920: { width: 1920, height: 1080 }, 1280: { width: 1280, height: 720 } };
+const SCALES = [100, 115, 130];
+const PSEUDO = "xl";
+
+const args = process.argv.slice(2);
+const VALUED = [
+  "--only",
+  "--profile",
+  "--screens",
+  "--lang",
+  "--locales",
+  "--size",
+  "--sizes",
+  "--scale",
+  "--shard",
+  "--jobs",
+  "--shots",
+  "--fixtures",
+  "--icons"
+];
+const flag = (name) => args.includes(name);
+const option = (name, fallback) => (flag(name) ? args[args.indexOf(name) + 1] : fallback);
+const list = (name) => option(name)?.split(",").filter(Boolean);
+const positional = args.filter((a, i) => !a.startsWith("--") && !VALUED.includes(args[i - 1]));
+const outDir = path.resolve(positional[0] ?? path.join(tmpdir(), "tizenshelf-screens"));
+if (!path.relative(repo, outDir).startsWith("..")) {
+  console.error("the shots folder must be outside the repo: " + outDir);
+  process.exit(2);
+}
+const fixtureDir = path.resolve(option("--fixtures", ownFixtures));
+const iconDir = option("--icons");
+const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
+const harnessRequire = createRequire(path.join(harness, "package.json"));
+const { chromium } = harnessRequire("playwright-core");
+const { applyToPage, browserExecutable, chromiumArgs } = await import(
+  pathToFileURL(path.join(harness, "src", "performance.mjs")).href
+);
+const { loadProfile } = await import(pathToFileURL(path.join(harness, "src", "profiles.mjs")).href);
+
+const results = []; // { render, check, ok, detail }
+const record = (render, check, ok, detail) =>
+  results.push({ render, check, ok, detail: detail ?? "" });
+
+// ---- build, static checks ----
+mkdirSync(outDir, { recursive: true });
+execFileSync("npm", ["run", "build", "--silent"], { cwd: repo, stdio: "inherit" });
+const dist = path.join(outDir, "dist");
+await buildPage(dist);
+const css = readFileSync(path.join(dist, "page.css"), "utf8");
+const html = readFileSync(path.join(dist, "index.html"), "utf8");
+for (const [what, pattern] of [
+  ["var(", /var\(/],
+  ["grid", /display:\s*(inline-)?grid|grid-template|grid-area/],
+  ["gap", /(^|[;{\s])(grid-)?gap:/],
+  ["backdrop-filter", /backdrop-filter/]
+]) {
+  record("static", "css " + what, !pattern.test(css));
+}
+record(
+  "static",
+  "inline scripts",
+  !/<script(?![^>]*\bsrc=)[^>]*>/i.test(html) && !/\son\w+\s*=/i.test(html)
+);
+
+/** The stylesheet with every font size (and px line height in `font:`) times `scale` %. */
+function scaledCss(scale) {
+  const k = scale / 100;
+  const px = (v) => String(Math.round(parseFloat(v) * k * 10) / 10) + "px";
+  return css
+    .replace(/font-size:\s*([\d.]+)px/g, (_, v) => "font-size:" + px(v))
+    .replace(
+      /(font:[^;}]*?)([\d.]+)px(\/([\d.]+)px)?/g,
+      (_, head, size, slash, lh) => head + px(size) + (slash ? "/" + px(lh) : "")
+    );
+}
+
+// The served page.js is the shipped bundle plus a hook module that runs first: it adds the pseudo
+// language and exposes the router and focus to this tool (module singletons are shared in one bundle).
+const buildDir = path.join(root, "build", "page");
+const req = (f) => "require(" + JSON.stringify(path.join(buildDir, f)) + ")";
+writeFileSync(
+  path.join(outDir, "verify-entry.js"),
+  `var i18n = ${req("i18n.js")};
+var lang = ${req("lang/index.js")};
+var router = ${req("router.js")};
+var focus = ${req("focus.js")};
+${req("screens/index.js")};
+if (window.__verifyLang === ${JSON.stringify(PSEUDO)}) {
+  var words = "lunghe parole di prova per allungare ogni frase".split(" ");
+  var src = i18n.sourceStrings(), dict = {};
+  Object.keys(src).forEach(function (key) {
+    var s = src[key], add = Math.ceil(s.length * 0.4), extra = "";
+    for (var i = 0; extra.length < add; i += 1) extra += " " + words[i % words.length];
+    dict[key] = s + extra;
+  });
+  lang.LANGUAGES.push({ code: ${JSON.stringify(PSEUDO)}, file: "xl", name: "Pseudo lungo", rtl: false, plural: "one", dict: dict });
+}
+// The next render in place: a new store on the render's fixture (r= tag), the route, and a fresh
+// Shell (every screen and overlay mounted anew, so no state, focus, history or scroll offset is left
+// over). Screens take the store from state.js's exports, so they get the new one.
+var state = ${req("state.js")}, api = ${req("api.js")}, shell = ${req("shell.js")}, preact = require("preact");
+var store = null, sharedStore = state.sharedStore, useStore = state.useStore;
+state.sharedStore = function () { return store || sharedStore(); };
+state.useStore = function (s) { return useStore(s || state.sharedStore()); };
+window.__os = { router: router.router, screenFor: router.screenFor, focus: focus.focus,
+  swap: function (r, route, params) {
+    var root = document.getElementById("root");
+    // unmounted first, so the old Shell does not see the route change (it would restore its focus)
+    preact.render(null, root);
+    state.sharedStore().stop();
+    window.__r = r;
+    store = state.createStore(api.browserIo());
+    store.start();
+    router.router.go(route, params);
+    focus.focus.clear();
+    preact.render(preact.h(shell.Shell, null), root);
+  } };
+${req("index.js")};
+`
+);
+await build({
+  entryPoints: [path.join(outDir, "verify-entry.js")],
+  outfile: path.join(dist, "page.js"),
+  bundle: true,
+  format: "iife",
+  platform: "browser",
+  target: "es5",
+  mainFields: ["main"],
+  // As shipped: a language's strings come from dist/lang-<file>.js (buildPage wrote them).
+  define: { TIZENSHELF_PAGE: "true" },
+  logLevel: "warning",
+  nodePaths: [path.join(repo, "node_modules")],
+  minify: true
+});
+const { LANGUAGES } = await import(
+  pathToFileURL(path.join(buildDir, "lang", "index.js")).href
+).then((m) => m.default ?? m);
+
+// ---- fixtures and registered screens ----
+const walk = (dir, ext) =>
+  readdirSync(dir).flatMap((n) => {
+    const f = path.join(dir, n);
+    return statSync(f).isDirectory() ? walk(f, ext) : f.endsWith(ext) ? [f] : [];
+  });
+// --key: what the sweep's result depends on, hashed (CI skips a sweep that passed on the same key):
+// the served page, the fixtures, this tool, the tv-harness's commit and the language files.
+if (flag("--key")) {
+  const hash = createHash("sha256");
+  const scripts = path.join(root, "scripts");
+  for (const [dir, files] of [
+    [dist, walk(dist, "")],
+    [fixtureDir, walk(fixtureDir, ".json")],
+    [repo, walk(path.join(root, "src", "page", "lang"), ".json")],
+    [repo, [path.join(scripts, "verify-screens.mjs"), path.join(scripts, "verify-layout.mjs")]]
+  ])
+    for (const f of files) hash.update(path.relative(dir, f) + "\0").update(readFileSync(f));
+  hash.update(execFileSync("git", ["rev-parse", "HEAD"], { cwd: harness, encoding: "utf8" }));
+  console.log("screens key " + hash.digest("hex"));
+  process.exit(0);
+}
+const registered = walk(path.join(root, "src", "page", "screens"), ".tsx").flatMap((f) =>
+  [...readFileSync(f, "utf8").matchAll(/registerScreen\(\{\s*name:\s*"([^"]+)"/g)].map((m) => m[1])
+);
+const states = [];
+for (const file of walk(fixtureDir, ".json").sort()) {
+  const fx = JSON.parse(readFileSync(file, "utf8"));
+  (fx.states ?? []).forEach((s, i) =>
+    states.push({
+      ...s,
+      screen: fx.screen,
+      route: s.route ?? fx.route ?? fx.screen,
+      id: fx.screen + "-" + s.name,
+      state: { ...(fx.state ?? {}), ...(s.state ?? {}) },
+      perf: s.perf ?? i === 0
+    })
+  );
+}
+for (const name of fixtureDir === ownFixtures ? registered : []) {
+  record(
+    "fixtures",
+    "screen " + name,
+    states.some((s) => s.route === name),
+    "no fixture state routes to it"
+  );
+}
+
+// ---- fake store service ----
+// A realistic snapshot: three real apps, five labelled samples, some installed, one install running.
+const entry = (id, name, category, badge, extra = {}) => ({
+  id,
+  name,
+  summary: "Summary of " + name + " for the verify screens",
+  category,
+  kind: "tizenbrew-app",
+  source: { type: "github-release", repo: "sample/" + id, ownerId: 1, tag: "v1.2.0", asset: "x" },
+  artifact: { url: "u", sha256: "s", size: 2516582 },
+  author: { name: "Sample author", confirmed: true },
+  badge,
+  privileges: ["http://tizen.org/privilege/internet"],
+  hosts: ["example.com"],
+  minTizen: "3.0",
+  debugStart: false,
+  rollout: { approvedBy: "human", mergedAt: "2026-11-28T10:00:00Z" },
+  ...extra
+});
+// The store's mark stands in for a kept app icon, so the screens show both an icon and letter tiles.
+const ICON_SHA = "1".repeat(64);
+const ICON_PNG = readFileSync(path.join(root, "..", "runtime", "assets", "mark.png"));
+// Screenshots: 1280x720 PNGs drawn here, a gradient with a bar and tiles in a hue of their own, served
+// as kept pictures under the hashes "2...", "3...", "4...", "5...".
+const crc32 = (buf) => {
+  let c = -1;
+  for (const byte of buf) {
+    c ^= byte;
+    for (let k = 0; k < 8; k += 1) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return (c ^ -1) >>> 0;
+};
+const chunk = (type, data) => {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(data.length, 0);
+  head.write(type, 4, "ascii");
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
+  return Buffer.concat([head, data, crc]);
+};
+const screenshotPng = (rgb) => {
+  const [w, hgt] = [1280, 720];
+  const rows = Buffer.alloc((w * 3 + 1) * hgt);
+  for (let y = 0; y < hgt; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const bar = y < 90;
+      const tile = y > 300 && y < 560 && x % 300 > 60 && x % 300 < 280;
+      const k = bar ? 0.35 : tile ? 0.9 : 0.25 + (0.35 * (hgt - y)) / hgt;
+      const at = y * (w * 3 + 1) + 1 + x * 3;
+      rgb.forEach((v, i) => (rows[at + i] = Math.round(v * k)));
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(hgt, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0))
+  ]);
+};
+const SHOTS = new Map(
+  [
+    [224, 54, 44],
+    [63, 175, 243],
+    [95, 220, 159],
+    [255, 199, 44]
+  ].map((rgb, i) => [String(i + 2).repeat(64), screenshotPng(rgb)])
+);
+const ENTRIES = [
+  entry("tizentube", "TizenTube", "video", "verified", {
+    kind: "tizenbrew-mods",
+    hosts: ["sponsor.ajay.app", "dearrow-thumb.ajay.app", "i.ytimg.com"],
+    observedHosts: ["sponsor.ajay.app", "api.github.com"],
+    siteHosts: ["youtube.com", "googlevideo.com", "ytimg.com"],
+    description:
+      "Removes the ads from YouTube's TV site and adds SponsorBlock and DeArrow.\n\nRuns as a site modification: the TV opens YouTube and the module's script runs inside it.",
+    license: "GPL-3.0-only",
+    links: { homepage: "https://tizentube.app", source: "https://github.com/reisxd/TizenTube" }
+  }),
+  entry("nuvio", "Nuvio", "video", "verified"),
+  entry("jellyfin", "Jellyfin", "video", "verified"),
+  entry("sample-player", "Sample Player", "audio", "verified"),
+  entry("sample-photos", "Sample Photos", "photos", "reviewed"),
+  entry("sample-tools", "Sample Tools", "tools", "reviewed"),
+  entry("sample-game", "Sample Game", "games", "community"),
+  entry("sample-dev", "Sample Dev Kit", "developers", "community"),
+  // Everything long at once: name, summary, author, source, version, 60 hosts, every privilege.
+  entry("long-app", "Sample Media Centre Extended Edition Pro", "video", "verified", {
+    summary:
+      "Plays local and network media, keeps a watch history across rooms, syncs with your phone and shows subtitles in every language the TV knows, with a remote-friendly layout.",
+    kind: "tizenbrew-mods",
+    author: { name: "The Sample Collective of Independent Developers", confirmed: true },
+    source: {
+      type: "github-release",
+      repo: "sample-collective-of-independent-developers/media-centre-extended",
+      ownerId: 1,
+      tag: "v12.34.567-beta.12",
+      asset: "x"
+    },
+    artifact: { url: "u", sha256: "s", size: 123456789 },
+    privileges: [
+      "internet",
+      "network.get",
+      "tv.inputdevice",
+      "application.launch",
+      "filesystem.write",
+      "filesystem.read",
+      "systemsettings",
+      "power",
+      "tv.audio",
+      "download"
+    ].map((p) => "http://tizen.org/privilege/" + p),
+    hosts: Array.from(
+      { length: 60 },
+      (_, i) =>
+        ["api", "cdn", "images", "stream", "auth", "metadata"][i % 6] +
+        "-" +
+        i +
+        ".media-centre-extended-example.org"
+    ),
+    observedHosts: Array.from(
+      { length: 20 },
+      (_, i) => "telemetry-region-" + i + ".observed-only.media-centre-extended-example.org"
+    ),
+    siteHosts: ["media-centre-extended-example.org", "very-long-content-delivery-network.example"],
+    description: Array.from(
+      { length: 6 },
+      () =>
+        "Plays local and network media, keeps a watch history across rooms and syncs with your phone."
+    ).join("\n\n"),
+    license: "GPL-3.0-or-later WITH Classpath-exception-2.0",
+    links: {
+      homepage:
+        "https://media-centre-extended.sample-collective-of-independent-developers.example/",
+      source: "https://github.com/sample-collective-of-independent-developers/media-centre-extended"
+    },
+    minTizen: "5.5",
+    debugStart: true,
+    rollout: { approvedBy: "auto", mergedAt: "2026-11-28T10:00:00Z" }
+  })
+];
+const app = (entryId, extra = {}) => ({
+  entryId,
+  packageId: "sample." + entryId,
+  version: "1.1.0",
+  counter: 3,
+  status: "installed",
+  policy: "ask",
+  installedAt: "2026-11-30T20:58:00",
+  updateVersion: null,
+  ...extra
+});
+const baseState = {
+  apps: [app("nuvio", { updateVersion: "1.2.0" }), app("jellyfin"), app("sample-tools")],
+  queue: [
+    {
+      entryId: "tizentube",
+      kind: "install",
+      reason: "user",
+      state: "running",
+      step: "download",
+      percent: 40
+    }
+  ],
+  catalog: {
+    entries: ENTRIES,
+    fetchedAt: "2026-12-01T00:00:00Z",
+    expires: "2027-01-01T00:00:00Z",
+    stale: false
+  },
+  icons: { tizentube: ICON_SHA, jellyfin: ICON_SHA, "long-app": ICON_SHA },
+  settings: {
+    quietStart: "02:00",
+    quietEnd: "06:00",
+    unreviewed: false,
+    language: "en",
+    earlyGroup: false,
+    autolaunch: false,
+    busyPrefixes: []
+  },
+  certificate: {
+    validUntil: "2027-06-01T00:00:00Z",
+    deviceIds: [],
+    signsApps: true,
+    sharedCopyPresent: false,
+    present: true,
+    locked: false
+  },
+  health: { ok: true, problems: 0 }
+};
+const HEALTH = [
+  { id: "developer-mode", ok: true, detail: "On, pointing at this TV" },
+  { id: "install-service", ok: true, detail: "Running" },
+  { id: "free-space", ok: true, detail: "1.2 GB free" },
+  { id: "certificate", ok: true, detail: "Valid until 1 June 2027" },
+  { id: "catalog", ok: true, detail: "Fetched today", fix: "refresh-catalog" }
+];
+const snapshot = (render) => {
+  const fx = render.fx;
+  const merged = { ...baseState, ...fx.state };
+  if (fx.entries) {
+    // listed entries go first (a sample with the same id is moved there, with the overrides)
+    const ids = fx.entries.map((e) => e.id);
+    const added = fx.entries.map((e) => ({
+      ...(ENTRIES.find((x) => x.id === e.id) ?? entry(e.id, e.name, "video", "verified")),
+      ...e
+    }));
+    const rest = merged.catalog.entries.filter((e) => !ids.includes(e.id));
+    merged.catalog = { ...merged.catalog, entries: added.concat(rest) };
+  }
+  // The render's language is the saved one (the TV's own for "saved": "auto"), or the shell resets
+  // the page to the base one.
+  merged.settings = {
+    ...baseState.settings,
+    ...merged.settings,
+    language: fx.saved ?? render.lang
+  };
+  return merged;
+};
+
+const renders = new Map(); // id -> render, for the service
+const service = createServer((req, res) => {
+  const cors = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "X-TizenShelf-Token, Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
+  };
+  const url = new URL(req.url, "http://x");
+  const render = renders.get(url.searchParams.get("r"));
+  if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
+  const json = (body) => {
+    res.writeHead(200, { ...cors, "Content-Type": "application/json" });
+    res.end(JSON.stringify(body));
+  };
+  if (url.pathname === "/icon/" + ICON_SHA) {
+    res.writeHead(200, { "Content-Type": "image/png" });
+    return res.end(ICON_PNG);
+  }
+  const shot = SHOTS.get(url.pathname.slice("/icon/".length));
+  if (shot) {
+    res.writeHead(200, { "Content-Type": "image/png" });
+    return res.end(shot);
+  }
+  const icon = /^\/icon\/([0-9a-f]{64})$/.exec(url.pathname);
+  if (icon && iconDir) {
+    try {
+      const body = readFileSync(path.join(iconDir, icon[1]));
+      res.writeHead(200, { "Content-Type": "image/png" });
+      return res.end(body);
+    } catch {
+      return res.writeHead(404).end();
+    }
+  }
+  if (url.pathname === "/whoami") {
+    if (render?.fx.service === "impostor") return json({ proof: "0" });
+    const nonce = url.searchParams.get("nonce") ?? "";
+    return json({ proof: createHmac("sha256", TOKEN).update(nonce).digest("hex") });
+  }
+  const token = req.headers["x-tizenshelf-token"] ?? url.searchParams.get("token");
+  if (token !== TOKEN || !render) return res.writeHead(403, cors).end();
+  if (render.fx.service === "starting" || render.fx.service === "port")
+    return res.writeHead(503, cors).end();
+  // a loading state: the page keeps waiting for this route (dropped once the render is checked)
+  if (render.fx.pending?.includes(url.pathname)) return void render.hanging.push(res);
+  if (render.fx.fail?.includes(url.pathname)) {
+    res.writeHead(500, { ...cors, "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ code: "INTERNAL", message: "verify: failed on purpose" }));
+  }
+  if (url.pathname === "/state") return json(snapshot(render));
+  if (url.pathname === "/health") return json(render.fx.health ?? HEALTH);
+  if (url.pathname === "/tizenbrew") return json(render.fx.tizenbrew ?? null);
+  if (url.pathname === "/events") {
+    res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
+    res.write(": open\n\n");
+    for (const e of render.fx.events ?? [])
+      res.write("event: " + e.type + "\ndata: " + JSON.stringify(e.data) + "\n\n");
+    return;
+  }
+  if (req.method === "POST") {
+    req.resume();
+    return json({ ok: true });
+  }
+  res.writeHead(404, cors).end();
+});
+await new Promise((resolve, reject) => {
+  service.once("error", reject);
+  service.listen(SERVICE_PORT, "127.0.0.1", resolve);
+});
+const cssByScale = new Map(SCALES.map((s) => [String(s), scaledCss(s)]));
+const pageServer = createServer((req, res) => {
+  // /s<scale>/<file>: page.css with that text scale, every other file as built
+  const parts = req.url.split("?")[0].split("/").filter(Boolean);
+  const scale = (parts[0] ?? "").replace(/^s/, "");
+  const name = parts[parts.length - 1] ?? "index.html";
+  const types = {
+    ".js": "text/javascript",
+    ".css": "text/css",
+    ".html": "text/html",
+    ".woff2": "font/woff2"
+  };
+  try {
+    const body =
+      name === "page.css" && cssByScale.has(scale)
+        ? cssByScale.get(scale)
+        : readFileSync(path.join(dist, path.basename(name)));
+    res.writeHead(200, { "Content-Type": types[path.extname(name)] ?? "application/octet-stream" });
+    res.end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((resolve) => pageServer.listen(0, "127.0.0.1", resolve));
+const pageBase = "http://127.0.0.1:" + pageServer.address().port;
+
+// ---- the matrix ----
+const only = option("--only");
+const screens = list("--screens");
+const picked = (s) => (!only || s.id.includes(only)) && (!screens || screens.includes(s.screen));
+const full = flag("--full");
+const langs =
+  list("--locales") ??
+  list("--lang") ??
+  (full
+    ? LANGUAGES.map((l) => l.code).concat([PSEUDO])
+    : ["en", "it", LANGUAGES.find((l) => l.rtl).code]);
+const sizes = list("--sizes") ?? list("--size") ?? (full ? Object.keys(SIZES).reverse() : ["1920"]);
+const scales = (list("--scale") ?? SCALES.map(String)).map(Number);
+const [shard, shards] = (option("--shard", "1/1") ?? "1/1").split("/").map(Number);
+const jobs = Number(option("--jobs", String(Math.max(2, Math.min(8, cpus().length >> 1)))));
+const shots = option("--shots", "fail");
+const all = [];
+for (const size of sizes)
+  for (const scale of scales)
+    for (const lang of langs)
+      for (const fx of states) {
+        if (!picked(fx)) continue;
+        if (fx.langs && !fx.langs.includes(lang)) continue;
+        all.push({ fx, lang, size: Number(size), scale });
+      }
+const todo = all.filter((_, i) => i % shards === shard - 1);
+todo.forEach((r, i) => {
+  r.id = String(i);
+  r.name = r.fx.id + " " + r.lang + " " + r.size + " " + r.scale + "%";
+  r.file = [r.fx.id, r.lang, r.size, r.scale].join("_") + ".png";
+  r.hanging = [];
+  renders.set(r.id, r);
+});
+
+const initScript = (lang) => `window.__verifyLang = ${JSON.stringify(lang)};
+var renders = ${JSON.stringify(Object.fromEntries([...renders].map(([id, r]) => [id, r.fx.service ?? ""])))};
+window.__r = (location.search.match(/[?&]r=(\\d+)/) || [])[1];
+var tag = function (u) { return u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + window.__r; };
+var open = XMLHttpRequest.prototype.open;
+XMLHttpRequest.prototype.open = function (m, u) { var a = [].slice.call(arguments); a[1] = tag(u); return open.apply(this, a); };
+var ES = window.EventSource;
+window.EventSource = function (u) { return new ES(tag(u)); };
+window.tizen = {
+  filesystem: { resolve: function (p, ok, err) {
+    if (/port-problem/.test(p)) {
+      var held = renders[window.__r] === "port";
+      return held ? ok({ readAsText: function (cb) { cb(JSON.stringify({ at: new Date().toISOString() })); } }) : err(new Error("none"));
+    }
+    ok({ readAsText: function (cb) { cb(${JSON.stringify(TOKEN)} + "\\n"); } });
+  } },
+  systeminfo: { getPropertyValue: function (p, ok) { ok({ language: ${JSON.stringify(lang)} }); } }
+};
+window.__mut = 0;
+new MutationObserver(function () { window.__mut += 1; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+window.__ready = 0;
+(function poll() {
+  if (!window.__ready && document.querySelector(".os-frame") && !document.querySelector(".os-start")) window.__ready = performance.now();
+  else if (!window.__ready) requestAnimationFrame(poll);
+})();`;
+
+// At rest: no focus lift, no marquee, no transitions, so boxes are where the layout puts them.
+const REST_CSS =
+  "*{transition:none!important;animation:none!important}.f{transform:none!important}" +
+  ".os-mq.run{text-overflow:ellipsis!important}.os-mq.run>span{display:inline!important;transform:none!important}";
+
+// Waits, `ms` at most, until the page is calm: `condition` holds, the DOM has not changed for two
+// frames and, with `from`, it changed since the mutation count `from`. False when it never got
+// there (the checks after it then see whatever the page shows). A bound, never a fixed sleep.
+const calm = (page, condition, { from = null, ms = 2000 } = {}) =>
+  page.evaluate(
+    `new Promise(function (done) {
+      var end = performance.now() + ${ms}, last = -1, quiet = 0;
+      (function tick() {
+        var m = window.__mut;
+        quiet = m === last ? quiet + 1 : 0;
+        last = m;
+        if (quiet >= 2 && m !== ${JSON.stringify(from)} && (${condition})) return done(true);
+        if (performance.now() > end) return done(false);
+        requestAnimationFrame(tick);
+      })();
+    })`
+  );
+// The focused item carries its "f" class: the page has drawn the focus.
+const DRAWN =
+  "(function () { var id = window.__os.focus.current(), el = id === null ? null : document.getElementById('f-' + id);" +
+  " return el !== null && /\\bf\\b/.test(el.className); })()";
+/** Presses `key`, then waits until the page changed and is calm again; false when nothing did. */
+async function press(page, key) {
+  const from = await page.evaluate("window.__mut");
+  await page.keyboard.press(key);
+  return calm(page, DRAWN, { from, ms: 1000 });
+}
+
+const settle = (page) =>
+  page.evaluate(
+    "document.fonts.ready.then(function () { return new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); }); })"
+  );
+
+/**
+ * Draws `r`: in place on a page that already shows a render of the same scale (window.__os.swap),
+ * else by loading the page; a start screen (service not ready) always loads it.
+ */
+async function show(page, r) {
+  const errors = [];
+  const onError = (e) => errors.push(String(e));
+  page.on("pageerror", onError);
+  const route = JSON.stringify(r.fx.route) + ", " + JSON.stringify(r.fx.params ?? {});
+  if (page.__scale === r.scale && !r.fx.service) {
+    await page.evaluate(`window.__os.swap(${JSON.stringify(r.id)}, ${route})`);
+  } else {
+    page.__scale = null;
+    await page.goto(pageBase + "/s" + r.scale + "/index.html?r=" + r.id);
+    if (r.fx.service) {
+      // The start screen: the service never gets ready, so there is no route to go to.
+      // A problem screen shows after the splash, with its one button.
+      await page.waitForSelector(r.fx.service === "starting" ? ".os-start" : ".os-start .os-acts", {
+        timeout: 15000
+      });
+      await settle(page);
+      return { errors, stop: () => page.off("pageerror", onError) };
+    }
+    await page.waitForFunction("window.__ready > 0", null, { timeout: 15000 });
+    await page.evaluate(`window.__os.router.go(${route})`);
+    page.__scale = r.scale;
+  }
+  record(
+    r.name,
+    "screen registered",
+    await page.evaluate(`!!window.__os.screenFor(${JSON.stringify(r.fx.route)})`),
+    r.fx.route
+  );
+  // The screen has drawn once its items registered (the Shell clears focus on every route change
+  // and the screen's initial item takes it) and its data is in: only then do keys reach it.
+  const idle = "!document.querySelector('.os-ld')";
+  if (r.fx.keys) {
+    await calm(page, DRAWN + " && " + idle, { ms: 15000 });
+    for (const key of r.fx.keys) await press(page, key);
+  }
+  // A loading state is checked once its indicator shows; every other state once nothing loads.
+  const loaded = r.fx.pending ? "!!document.querySelector('.os-ld:not(.wait)')" : idle;
+  await page.waitForFunction(DRAWN + " && " + loaded, null, { timeout: 15000 });
+  await calm(page, "document.fonts.status === 'loaded'");
+  return { errors, stop: () => page.off("pageerror", onError) };
+}
+
+async function check(page, r) {
+  const mark = results.length;
+  const { errors, stop } = await show(page, r);
+  const rest = await page.addStyleTag({ content: REST_CSS });
+  const found = await page.evaluate(
+    `(${measure.toString()})(${JSON.stringify({ grid: GRID, safe: SAFE })})`
+  );
+  await rest.evaluate((el) => el.remove());
+  const base = r.size === 1920 && r.scale === 100 && (r.lang === "en" || r.lang === "it");
+  const failed = Object.keys(found).some((k) => found[k].length > 0) || errors.length > 0;
+  for (const k of Object.keys(found))
+    record(r.name, k, found[k].length === 0, found[k].slice(0, 3).join("; "));
+  record(r.name, "page errors", errors.length === 0, errors[0]);
+
+  // Scroll regions: from the first item inside, Down until the end is in view; the hint shows meanwhile.
+  const regions = await page.evaluate(`(${scrollRegions.toString()})()`);
+  for (const region of regions.filter((g) => g.long)) {
+    const what = "scroll region " + region.index;
+    if (!region.start) {
+      record(r.name, what, false, "nothing to focus in it");
+      continue;
+    }
+    await page.evaluate(`window.__os.focus.set(${JSON.stringify(region.start)})`);
+    await calm(page, DRAWN);
+    let now = (await page.evaluate(`(${scrollRegions.toString()})()`))[region.index];
+    const hinted = now.atEnd || now.hint;
+    for (let i = 0; i < 60 && !now.atEnd && now.focusInside; i += 1) {
+      // A key that changes nothing leaves the region where it is: pressing again would too.
+      if (!(await press(page, "ArrowDown"))) break;
+      now = (await page.evaluate(`(${scrollRegions.toString()})()`))[region.index];
+    }
+    record(r.name, what + " reaches its end", now.atEnd, now.focusInside ? "" : "focus left it");
+    record(r.name, what + " shows its hint", hinted, "no visible .os-more while content is below");
+  }
+  stop();
+  const bad = failed || results.slice(mark).some((x) => !x.ok);
+  if (shots === "all" || (shots !== "none" && (bad || base))) {
+    await show(page, r).then((s) => s.stop());
+    await page.screenshot({ path: path.join(outDir, r.file) });
+  }
+}
+
+const startBrowser = (performance) =>
+  chromium.launch({
+    headless: true,
+    executablePath:
+      (performance && browserExecutable(performance, chromium.executablePath(), outDir)) ||
+      undefined,
+    args: [
+      ...chromiumArgs(performance),
+      "--force-device-scale-factor=1",
+      ...(performance ? [] : ["--disable-frame-rate-limit", "--disable-gpu-vsync"])
+    ]
+  });
+const profile = loadProfile(option("--profile", "tizen-9"));
+const browser = await startBrowser(null);
+let next = 0;
+let done = 0;
+const started = Date.now();
+await Promise.all(
+  Array.from({ length: jobs }, async () => {
+    let context = null;
+    let page = null;
+    let key = "";
+    while (next < todo.length) {
+      const r = todo[next++];
+      const want = r.size + " " + r.lang;
+      if (want !== key) {
+        if (context) await context.close();
+        context = await browser.newContext({
+          viewport: SIZES[r.size],
+          userAgent: profile.userAgent,
+          deviceScaleFactor: 1
+        });
+        await context.addInitScript(initScript(r.lang));
+        page = await context.newPage();
+        key = want;
+      }
+      try {
+        await check(page, r);
+      } catch (e) {
+        record(r.name, "render", false, String(e.message).split("\n")[0]);
+        await context.close();
+        context = null;
+        key = "";
+      }
+      // its loading routes answer nothing; the next render on that page must not wait behind them
+      r.hanging.forEach((res) => res.destroy());
+      done += 1;
+      if (done % 50 === 0 || done === todo.length)
+        process.stdout.write(
+          "\r" +
+            done +
+            "/" +
+            todo.length +
+            " renders, " +
+            Math.round((Date.now() - started) / 1000) +
+            " s"
+        );
+    }
+    if (context) await context.close();
+  })
+);
+await browser.close();
+console.log("");
+
+// ---- budgets: the base render of each fixture's first state, on the profile's throttled CPU ----
+const percentile = (xs, p) =>
+  xs.length ? xs.slice().sort((a, b) => a - b)[Math.ceil(xs.length * p) - 1] : 0;
+const perfRenders = todo.filter(
+  (r) => r.fx.perf && r.lang === "en" && r.size === 1920 && r.scale === 100
+);
+if (!flag("--no-perf") && perfRenders.length > 0) {
+  const performance = flag("--full-speed") ? null : profile.performance;
+  const slow = await startBrowser(performance);
+  for (const r of perfRenders) {
+    const context = await slow.newContext({
+      viewport: SIZES[1920],
+      userAgent: profile.userAgent,
+      deviceScaleFactor: 1
+    });
+    await context.addInitScript(
+      initScript("en") +
+        `
+window.__t = { lat: [], start: 0 };
+document.addEventListener("keydown", function (e) { window.__t.start = e.timeStamp; }, true);
+new MutationObserver(function (ms) {
+  if (!window.__t.start) return;
+  var hit = ms.some(function (m) { return m.type === "attributes" && /\\bf\\b/.test(String(m.target.className)) !== /\\bf\\b/.test(m.oldValue || ""); });
+  if (!hit) return;
+  var s = window.__t.start; window.__t.start = 0;
+  requestAnimationFrame(function () { requestAnimationFrame(function () { window.__t.lat.push(performance.now() - s); }); });
+}).observe(document, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });`
+    );
+    const page = await context.newPage();
+    const session = performance
+      ? await applyToPage(context, page, performance, (url) => url.startsWith(pageBase))
+      : null;
+    const cdp = session ?? (await context.newCDPSession(page));
+    try {
+      // A shared CI runner only ever adds time, so a load over budget is measured again: the
+      // best of up to three loads is the page's own cost. A page that is really slow stays
+      // over budget every time and still fails.
+      let interactive = Infinity;
+      let loads = 0;
+      while (loads < 3 && interactive >= BUDGET.interactiveMs) {
+        loads += 1;
+        await page.goto(pageBase + "/s100/index.html?r=" + r.id);
+        await page.waitForFunction("window.__ready > 0", null, { timeout: 30000 });
+        interactive = Math.min(interactive, await page.evaluate("window.__ready"));
+      }
+      await page.evaluate(
+        `window.__os.router.go(${JSON.stringify(r.fx.route)}, ${JSON.stringify(r.fx.params ?? {})})`
+      );
+      await page.waitForTimeout(1000);
+      const keys = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"];
+      for (let i = 0; i < BUDGET.presses; i += 1) {
+        await page.keyboard.press(keys[i % 4]);
+        await page.waitForTimeout(200);
+      }
+      await page.waitForTimeout(500);
+      const lat = await page.evaluate("window.__t.lat");
+      // A state with nothing to move to has no latency to measure: report it, do not fail.
+      const p95 = lat.length >= 5 ? percentile(lat, 0.95) : null;
+      await cdp.send("HeapProfiler.collectGarbage").catch(() => {});
+      const heap = (await page.evaluate("performance.memory.usedJSHeapSize")) / 1048576;
+      const name = r.name + " (throttled)";
+      record(
+        name,
+        "interactive < " + BUDGET.interactiveMs + " ms",
+        interactive < BUDGET.interactiveMs,
+        interactive.toFixed(0) + " ms" + (loads > 1 ? " (best of " + loads + " loads)" : "")
+      );
+      record(
+        name,
+        "key p95 < " + BUDGET.keyP95Ms + " ms",
+        p95 === null || p95 < BUDGET.keyP95Ms,
+        p95 === null ? "not measured" : p95.toFixed(0) + " ms"
+      );
+      record(
+        name,
+        "heap < " + BUDGET.heapMB + " MB",
+        heap < BUDGET.heapMB,
+        heap.toFixed(1) + " MB"
+      );
+    } catch (e) {
+      record(r.name + " (throttled)", "render", false, String(e.message).split("\n")[0]);
+    }
+    await context.close();
+  }
+  await slow.close();
+}
+service.close();
+pageServer.close();
+
+// ---- summary: failures grouped by state and check, with the renders they happened in ----
+writeFileSync(path.join(outDir, "report.json"), JSON.stringify(results, null, 1));
+const failed = results.filter((r) => !r.ok);
+const groups = new Map();
+for (const f of failed) {
+  const [state, ...rest] = f.render.split(" ");
+  const k = state + " / " + f.check;
+  if (!groups.has(k)) groups.set(k, { renders: [], detail: f.detail });
+  groups.get(k).renders.push(rest.join(" "));
+}
+for (const r of results.filter((x) => x.check.includes("<")))
+  console.log(
+    r.render.padEnd(40) + " " + r.check.padEnd(22) + " " + (r.ok ? "ok  " : "FAIL") + " " + r.detail
+  );
+for (const [k, g] of groups) {
+  console.log(
+    "FAIL " +
+      k +
+      " (" +
+      g.renders.length +
+      " renders: " +
+      g.renders.slice(0, 4).join(", ") +
+      (g.renders.length > 4 ? ", ..." : "") +
+      ")"
+  );
+  if (g.detail) console.log("     " + g.detail);
+}
+console.log(
+  "\n" +
+    todo.length +
+    " renders (" +
+    states.filter(picked).length +
+    " states x " +
+    langs.length +
+    " languages x " +
+    sizes.length +
+    " sizes x " +
+    scales.length +
+    " scales" +
+    (shards > 1 ? ", shard " + shard + "/" + shards : "") +
+    "), " +
+    results.length +
+    " checks, " +
+    failed.length +
+    " failed in " +
+    Math.round((Date.now() - started) / 1000) +
+    " s; PNGs and report.json in " +
+    outDir
+);
+process.exit(failed.length ? 1 : 0);

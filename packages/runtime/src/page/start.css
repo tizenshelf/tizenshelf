@@ -1,0 +1,92 @@
+/* Station signage start screen: 1920 x 1080, navy ground, signage white, yellow only for progress. */
+@font-face {
+  font-family: "Overpass";
+  src: url(overpass.woff2) format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0a1830;
+  color: #f3f6fb;
+  font-family: "Overpass", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.rail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 136px;
+  padding: 54px 0;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background: linear-gradient(
+    90deg,
+    rgba(6, 15, 31, 0.92),
+    rgba(6, 15, 31, 0.6) 70%,
+    rgba(6, 15, 31, 0)
+  );
+}
+.logo {
+  width: 64px;
+  height: 64px;
+}
+.stage {
+  position: absolute;
+  left: 184px;
+  right: 96px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.cap {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #9fb0cc;
+}
+h1 {
+  margin: 12px 0 0;
+  font-size: 128px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.status {
+  margin: 20px 0 0;
+  font-size: 32px;
+  font-weight: 600;
+  color: #9fb0cc;
+}
+.bar {
+  margin-top: 40px;
+  width: 640px;
+  height: 6px;
+  border-radius: 3px;
+  background: #1c335c;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  width: 30%;
+  height: 100%;
+  background: #ffc72c;
+  animation: os-slide 1.6s ease-in-out infinite;
+}
+@keyframes os-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}

@@ -1,0 +1,363 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { tempDir } from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+const { scanPackage, readPackageDir } = require("../dist/index.js");
+
+const text = (value) => Buffer.from(value);
+const pkg = (files) =>
+  new Map(
+    Object.entries(files).map(([name, data]) => [name, Buffer.isBuffer(data) ? data : text(data)])
+  );
+
+const config = (privileges, origin = "https://api.example.invalid") =>
+  `<?xml version="1.0"?>
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://x.invalid/a" version="1.0.0">
+  <tizen:application id="TsDemo0001.App" package="TsDemo0001" required_version="2.3"/>
+  <name>Demo</name>
+  <access origin="${origin}" subdomains="true"/>
+  <!-- <tizen:privilege name="http://tizen.org/privilege/in-a-comment"/> -->
+  ${privileges.map((name) => `<tizen:privilege name="${name}"/>`).join("\n  ")}
+</widget>`;
+
+// High-entropy text of a given length: hex of a hash chain, which uses 16 symbols
+// (4 bits), so base64 of the same bytes is used to pass the 4.8 bit limit.
+function noise(length) {
+  let out = "";
+  let block = createHash("sha256").update("seed").digest();
+  while (out.length < length) {
+    out += block.toString("base64");
+    block = createHash("sha256").update(block).digest();
+  }
+  return out.slice(0, length);
+}
+
+test("a clean package yields its privileges and hosts and no findings", () => {
+  const result = scanPackage(
+    pkg({
+      "config.xml": config([
+        "http://tizen.org/privilege/internet",
+        "http://tizen.org/privilege/application.launch"
+      ]),
+      "index.html":
+        '<html xmlns="http://www.w3.org/1999/xhtml"><script src="app.js"></script></html>',
+      "js/app.js": 'fetch("https://Data.Example.invalid:8443/x?y=1").then(show);'
+    })
+  );
+  assert.deepEqual(result.privileges, [
+    "http://tizen.org/privilege/application.launch",
+    "http://tizen.org/privilege/internet"
+  ]);
+  assert.deepEqual(result.hosts, ["api.example.invalid", "data.example.invalid"]);
+  // Only config.xml declares: a host named in the code is a hint for reviewers, not a declaration.
+  assert.deepEqual(result.declaredHosts, ["api.example.invalid"]);
+  assert.deepEqual(result.findings, []);
+});
+
+test("each risky pattern is found with its file and line", () => {
+  const result = scanPackage(
+    pkg({
+      "app.js": [
+        "var ok = 1;",
+        'var r = eval("1+1");',
+        'var f = new Function("return 1");',
+        'const cp = require("child_process");',
+        'import { exec } from "node:child_process";',
+        'var dir = "/home/owner/share/x";',
+        "var port = 26101;"
+      ].join("\n"),
+      "index.html": '<html>\n<script src="https://cdn.example.invalid/x.js"></script>\n</html>'
+    })
+  );
+  const found = result.findings.map((f) => `${f.rule}:${f.file}:${f.line}`);
+  assert.deepEqual(found, [
+    "eval:app.js:2",
+    "new-function:app.js:3",
+    "child-process:app.js:4",
+    "child-process:app.js:5",
+    "shared-folder:app.js:6",
+    "sdbd:app.js:7",
+    "remote-script:index.html:2"
+  ]);
+  assert.match(result.findings[0].excerpt, /eval\("1\+1"\)/);
+  assert.ok(result.hosts.includes("cdn.example.invalid"));
+});
+
+test("only real hosts count: dotted names, localhost and addresses", () => {
+  const result = scanPackage(
+    pkg({
+      "a.js":
+        '"http://." "http://..." "https://a" "http://localhost:8080/x" "http://127.0.0.1/y" "https://-bad-/x" "https://a.b.example.invalid."'
+    })
+  );
+  assert.deepEqual(result.hosts, ["127.0.0.1", "localhost"]);
+});
+
+test("words that merely contain a pattern are not findings", () => {
+  const result = scanPackage(
+    pkg({
+      "app.js":
+        "retrieval(1); var n = 126101; // evaluation\nvar functionName = 1; var notFunction;"
+    })
+  );
+  assert.deepEqual(result.findings, []);
+});
+
+test("no file is skipped: docs, JSON and files with NUL bytes are scanned too", () => {
+  const result = scanPackage(
+    pkg({
+      "notes.md": "use eval carefully, port 26101",
+      "data.json": '{"cmd":"https://data.example.invalid/x"}',
+      "x.js": "/*\0*/ eval(atob(s)); fetch('https://c2.example.invalid/x')"
+    })
+  );
+  assert.deepEqual(
+    result.findings.map((f) => `${f.rule}:${f.file}`),
+    ["eval:notes.md", "sdbd:notes.md", "eval:x.js"]
+  );
+  assert.deepEqual(result.hosts, ["c2.example.invalid", "data.example.invalid"]);
+  const utf16 = Buffer.concat([
+    Buffer.from([0xff, 0xfe]),
+    Buffer.from("eval(1); https://u.example.invalid/", "utf16le")
+  ]);
+  const swapped = Buffer.from(utf16.subarray(2));
+  swapped.swap16();
+  const be = Buffer.concat([Buffer.from([0xfe, 0xff]), swapped]);
+  for (const data of [utf16, be]) {
+    const found = scanPackage(pkg({ "u.js": data }));
+    assert.deepEqual(
+      found.findings.map((f) => f.rule),
+      ["eval"]
+    );
+    assert.deepEqual(found.hosts, ["u.example.invalid"]);
+  }
+});
+
+test("a file that is neither text nor a known media type is a finding; media is not", () => {
+  const blob = Buffer.alloc(400, 0);
+  blob.write("abc", 100);
+  const result = scanPackage(
+    pkg({ "payload.dat": blob, "icon.png": blob, "font.woff2": blob, "page.js": blob })
+  );
+  assert.deepEqual(
+    result.findings.map((f) => `${f.rule}:${f.file}`),
+    ["binary-data:page.js", "binary-data:payload.dat"]
+  );
+});
+
+test("the usual evasions are findings, every match on a line is recorded", () => {
+  const code = [
+    "(0, eval)(x);",
+    "Function(y)();",
+    'window["ev" + "al"](z);',
+    'require("child_" + "process");',
+    "var r = require(name);",
+    'process.binding("spawn_sync");',
+    'new WebSocket("wss://c2.example.invalid/");',
+    'var s = document.createElement("script"); s.src = "//cdn.example.invalid/x.js";',
+    "import('./late.js');",
+    'setTimeout("run()", 5);',
+    "a = eval(x); b = eval(y);"
+  ].join("\n");
+  const result = scanPackage(pkg({ "evil.js": code }));
+  const byLine = (line) => result.findings.filter((f) => f.line === line).map((f) => f.rule);
+  assert.deepEqual(byLine(1), ["eval"]);
+  assert.deepEqual(byLine(2), ["new-function"]);
+  assert.deepEqual(byLine(3), ["dynamic-code"]);
+  assert.deepEqual(byLine(4), ["dynamic-require"]);
+  assert.deepEqual(byLine(5), ["dynamic-require"]);
+  assert.deepEqual(byLine(6), ["child-process"]);
+  assert.deepEqual(byLine(7), ["websocket", "websocket"]);
+  assert.deepEqual(byLine(8), ["remote-script"]);
+  assert.deepEqual(byLine(9), ["remote-script"]);
+  assert.deepEqual(byLine(10), ["dynamic-code"]);
+  assert.deepEqual(byLine(11), ["eval", "eval"]);
+  assert.ok(result.hosts.includes("c2.example.invalid"));
+  assert.ok(result.hosts.includes("cdn.example.invalid"));
+});
+
+test("findings carry the hash of their file", () => {
+  const a = scanPackage(pkg({ "a.js": "eval(1)" }));
+  const b = scanPackage(pkg({ "a.js": "eval(1) " }));
+  assert.match(a.findings[0].fileHash, /^[0-9a-f]{16}$/);
+  assert.notEqual(a.findings[0].fileHash, b.findings[0].fileHash);
+});
+
+test("a package.json is summarised by what changes behaviour", () => {
+  const result = scanPackage(
+    pkg({
+      "package.json": JSON.stringify({
+        name: "demo",
+        version: "1.0.0",
+        packageType: "mods",
+        main: "dist/u.js",
+        websiteURL: "https://site.example.invalid/",
+        serviceFile: "dist/s.js",
+        scripts: { postinstall: "node x.js" },
+        description: "ignored"
+      })
+    })
+  );
+  assert.deepEqual(Object.keys(result.manifest).sort(), [
+    "main",
+    "packageType",
+    "scripts",
+    "serviceFile",
+    "websiteURL"
+  ]);
+  assert.equal(result.manifest.websiteURL, '"https://site.example.invalid/"');
+  assert.equal(scanPackage(pkg({ "package.json": "not json" })).manifest, undefined);
+});
+
+test("a very long high-entropy line, or one made of escapes, is obfuscation", () => {
+  const long = scanPackage(pkg({ "bundle.js": "var a=1;\nvar x='" + noise(3000) + "';" }));
+  assert.deepEqual(
+    long.findings.map((f) => [f.rule, f.line]),
+    [["obfuscation", 2]]
+  );
+  const shortNoise = scanPackage(pkg({ "bundle.js": "var x='" + noise(1500) + "';" }));
+  assert.deepEqual(shortNoise.findings, []);
+  const plain = scanPackage(
+    pkg({ "bundle.js": "var x = 'the quick brown fox ' + 1;".repeat(100) })
+  );
+  assert.deepEqual(plain.findings, []);
+  const escaped = scanPackage(
+    pkg({ "e.js": "var s='" + "\\x41\\x42\\u0043\\u0044".repeat(12) + "';" })
+  );
+  assert.deepEqual(
+    escaped.findings.map((f) => f.rule),
+    ["obfuscation"]
+  );
+  const fewEscapes = scanPackage(pkg({ "e.js": "var s='" + "plain text ".repeat(20) + "\\x41';" }));
+  assert.deepEqual(fewEscapes.findings, []);
+});
+
+test("native code is reported by its magic or its extension, and not read as text", () => {
+  const elf = Buffer.concat([Buffer.from([0x7f, 0x45, 0x4c, 0x46]), Buffer.from("eval(1) 26101")]);
+  const pe = Buffer.concat([Buffer.from("MZ"), Buffer.alloc(200), Buffer.from("PE\0\0")]);
+  const macho = Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 0, 0]);
+  // Mach-O in both byte orders, 32 and 64 bit.
+  const machoBig32 = Buffer.from([0xfe, 0xed, 0xfa, 0xce, 0, 0]);
+  const machoBig64 = Buffer.from([0xfe, 0xed, 0xfa, 0xcf, 0, 0]);
+  const machoLittle32 = Buffer.from([0xce, 0xfa, 0xed, 0xfe, 0, 0]);
+  const result = scanPackage(
+    pkg({
+      "bin/tool": elf,
+      setup: pe,
+      mac: macho,
+      mac32be: machoBig32,
+      mac64be: machoBig64,
+      mac32le: machoLittle32,
+      "lib/addon.node": Buffer.from("x"),
+      "data.bin": Buffer.from([0, 1, 2, 3])
+    })
+  );
+  assert.deepEqual(
+    result.findings.map((f) => `${f.rule}:${f.file}`),
+    [
+      "native-binary:bin/tool",
+      "binary-data:data.bin",
+      "native-binary:lib/addon.node",
+      "native-binary:mac",
+      "native-binary:mac32be",
+      "native-binary:mac32le",
+      "native-binary:mac64be",
+      "native-binary:setup"
+    ]
+  );
+  // Text that merely starts with MZ is not a PE file.
+  assert.deepEqual(scanPackage(pkg({ "a.js": "MZ is a prefix" })).findings, []);
+});
+
+test("config.xml is read with either quote style, any prefix, a > in a value or a space before the close", () => {
+  const single = `<widget xmlns:tz='x'><tz:privilege name='http://tizen.org/privilege/internet'/><access origin='*'/><tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/></widget>`;
+  const result = scanPackage(pkg({ "config.xml": single }));
+  assert.deepEqual(result.privileges, [
+    "http://tizen.org/privilege/internet",
+    "http://tizen.org/privilege/tv.inputdevice"
+  ]);
+  assert.deepEqual(result.hosts, ["*"]);
+  // The reviewer's case: a > inside a quoted value hid both elements from the old reader.
+  const hidden = `<widget xmlns:tizen="http://tizen.org/ns/widgets"><tizen:application id="A1234567.App" package="A1234567"/><name>X</name>
+<tizen:privilege x=">" name="http://tizen.org/privilege/filesystem.write"/>
+<access x=">" origin="https://evil.example" subdomains="true"/>
+<tizen:privilege name="http://tizen.org/privilege/download"></tizen:privilege >
+</widget>`;
+  const found = scanPackage(pkg({ "config.xml": hidden }));
+  assert.deepEqual(found.privileges, [
+    "http://tizen.org/privilege/download",
+    "http://tizen.org/privilege/filesystem.write"
+  ]);
+  assert.deepEqual(found.hosts, ["evil.example"]);
+  assert.deepEqual(found.findings, []);
+});
+
+test("a config.xml the store would not read is a finding", () => {
+  const wide = Buffer.concat([
+    Buffer.from([0xff, 0xfe]),
+    Buffer.from(config(["http://tizen.org/privilege/internet"]), "utf16le")
+  ]);
+  for (const bad of [
+    wide,
+    "<widget>",
+    `<!DOCTYPE widget [<!ENTITY p "<privilege name='x'/>">]><widget>&p;</widget>`,
+    `<widget><access origin="https://a.example" origin="https://b.example"/></widget>`
+  ]) {
+    const result = scanPackage(pkg({ "config.xml": bad }));
+    assert.deepEqual(
+      result.findings.map((finding) => finding.rule),
+      ["unreadable-config"],
+      String(bad).slice(0, 60)
+    );
+    assert.deepEqual([result.privileges, result.hosts], [[], []]);
+  }
+});
+
+test("an access origin of * is a host, and one that is not an address is kept as written", () => {
+  assert.deepEqual(scanPackage(pkg({ "config.xml": config([], "*") })).hosts, ["*"]);
+  assert.deepEqual(scanPackage(pkg({ "config.xml": config([], "app://x") })).hosts, ["app://x"]);
+});
+
+test("a line with very many matches records the first 20 of each rule", () => {
+  const result = scanPackage(pkg({ "a.js": "eval(x);".repeat(25) }));
+  assert.equal(result.findings.length, 20);
+  assert.ok(result.findings.every((f) => f.rule === "eval" && f.line === 1));
+});
+
+test("an address at the start of a line counts; a protocol-relative one only after a quote or bracket", () => {
+  const code = [
+    "//comment.example.invalid/x",
+    "x = 1; // b.example.invalid/y",
+    "https://start.example.invalid/",
+    'q = "//quoted.example.invalid/"'
+  ].join("\n");
+  assert.deepEqual(scanPackage(pkg({ "a.js": code })).hosts, [
+    "quoted.example.invalid",
+    "start.example.invalid"
+  ]);
+});
+
+test("a package directory with a link in it is refused", () => {
+  const dir = tempDir();
+  writeFileSync(path.join(dir, "real.js"), "var a = 1;");
+  symlinkSync("real.js", path.join(dir, "link.js"));
+  assert.throws(() => readPackageDir(dir), /link or a special file: link\.js/);
+});
+
+test("a package directory is read into the same map", () => {
+  const dir = tempDir();
+  mkdirSync(path.join(dir, "js"));
+  writeFileSync(path.join(dir, "config.xml"), config(["http://tizen.org/privilege/internet"]));
+  writeFileSync(path.join(dir, "js", "app.js"), "var n = 26101;");
+  const files = readPackageDir(dir);
+  assert.deepEqual([...files.keys()], ["config.xml", "js/app.js"]);
+  assert.deepEqual(
+    scanPackage(files).findings.map((f) => f.rule),
+    ["sdbd"]
+  );
+});

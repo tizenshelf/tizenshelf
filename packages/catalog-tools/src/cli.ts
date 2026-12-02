@@ -1,0 +1,505 @@
+#!/usr/bin/env node
+// The tizenshelf-catalog command: publish and re-sign the catalog, and the review tools.
+// Written for TizenShelf (GPL-3.0).
+
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  CATALOG_SIGNERS,
+  packModule,
+  readRevocations,
+  validateEntry,
+  type CatalogEntry,
+  type CatalogTrust
+} from "@tizenshelf/core";
+import { checkMedia, downloadArtifact, integrityMatches, unpackArtifact } from "./artifact.js";
+import { publish, resign, stampRollout, type Verification } from "./metadata.js";
+import { discoverCommand } from "./discover.js";
+import { triageCommand } from "./triage.js";
+import { bumpEntry, type Download } from "./bump.js";
+import { dynamicRun, validateDynamicResult, type DynamicResult } from "./dynamic-run.js";
+import { decideMerge, type YaraResult } from "./merge-rule.js";
+import { dockerRunner, rebuild, type BuildRunner, type RebuildResult } from "./rebuild.js";
+import { renderCard, renderReport } from "./report.js";
+import { watchEntries } from "./watch.js";
+import { liveResolver, type ResolvedFacts, type SourceResolver } from "./resolve.js";
+import { readPackageDir, scanPackage } from "./scan.js";
+import { cosignSigner } from "./signer.js";
+
+type Flags = Map<string, string[]>;
+
+const USAGE = `Usage: tizenshelf-catalog <command> [options]
+
+  publish      --site DIR --entries DIR --rollout FILE --trust FILE [--revocations FILE]
+               [--community FILE] [--under-review FILE]   (signed community list; {"ids":[...]})
+               [--verification FILE]   id -> {rebuild, dynamic}: needed for a verified entry
+  stamp-rollout --repo DIR --entries NAME --bot LOGIN --out FILE
+               takes each entry's rollout from the git history, never from the entry
+  resign       --site DIR --trust FILE
+               re-signs the timestamp, and the targets when they run low
+
+  fetch-artifact --entry ENTRY.json --out DIR [--keep FILE]
+               downloads the pinned artifact, checks size and hash, unpacks it
+  check-media  --entry ENTRY.json
+               downloads the icon and screenshots, checks size, hash, format and pixel size
+  review       --entry ENTRY.json --dir DIR --clamav clean|infected|error --osv clean|vulnerable|error
+               --report FILE --decision FILE [--artifact FILE] [--pr-author LOGIN --bot LOGIN]
+               [--previous ENTRY.json --previous-dir DIR]
+               [--revocations FILE --dynamic FILE --rebuild FILE --yara FILE --yara-previous FILE --scanned-sha SHA]
+               asks GitHub and npm about the entry's source, scans, applies the merge
+               rule, writes the Markdown report and
+               {"label":"auto-merge|needs-review","wouldMerge":bool,"scannedSha":SHA}
+
+  dynamic-run  --entry ENTRY.json --dir DIR --out FILE.json|- [--duration-ms N] [--isolate 1] [--offline 1]
+               runs the package in the Tizen emulator at +0, +30, +90 and +365 days and writes
+               {"entryId","artifactSha256","clean","findings":[...],"perClock":[...]}   (apps are packed
+               first, as installed). --isolate 1 runs it inside a new network namespace with a fresh
+               HOME (Linux, unshare); the package's code never runs next to anything that decides.
+
+  rebuild      --entry ENTRY.json --artifact FILE --out FILE.json
+               rebuilds the entry from its source tag (fetch with the network on, build in a
+               container with none) and writes {"status":"equal|different|none|error",...}
+
+  watch        --entries DIR --out FILE.json
+               asks GitHub and npm about every entry and writes
+               {"changed":[{"id","changes":[...]}],"unreachable":[ids]}; changes nothing else
+
+  bump         --entries DIR [--revocations FILE]
+               the update bot: writes the entry of the newest upstream version of each
+               listed app (facts from GitHub and npm, size and hash measured on the
+               download) and prints one "bumped ID OLD NEW" line per app that moved
+
+  discover     --entries DIR [--previous community.json] --out FILE
+               finds community apps (GitHub topics, npm keyword), scans them, writes the list
+  triage       --repo OWNER/NAME --entries DIR --out FILE [--trusted LOGIN,LOGIN]
+               counts open report issues and writes {"ids":[entries under review]}
+
+publish and resign sign with Sigstore through cosign (--cosign PATH for another program
+taking cosign's arguments) and check each signature against --trust, Sigstore's
+trusted_root.json, and the catalog's signer workflows before anything is written.
+All commands accept --now ISO_DATE.
+`;
+
+function parseFlags(args: string[]): Flags {
+  const flags: Flags = new Map();
+  for (let i = 0; i < args.length; i += 2) {
+    const name = args[i];
+    const value = args[i + 1] as string | undefined;
+    if (!name.startsWith("--") || value === undefined) throw new Error("Bad option near " + name);
+    flags.set(name.slice(2), [...(flags.get(name.slice(2)) ?? []), value]);
+  }
+  return flags;
+}
+
+function all(flags: Flags, name: string): string[] {
+  return flags.get(name) ?? [];
+}
+
+function one(flags: Flags, name: string): string {
+  const values = all(flags, name);
+  if (values.length !== 1) throw new Error(`Give --${name} exactly once`);
+  return values[0];
+}
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+function readTrust(flags: Flags): CatalogTrust {
+  return {
+    sigstore: JSON.parse(readFileSync(one(flags, "trust"), "utf8")) as object,
+    signers: CATALOG_SIGNERS
+  };
+}
+
+/** Runs one command and returns its exit code. */
+function readEntry(path: string): CatalogEntry {
+  return validateEntry(JSON.parse(readFileSync(path, "utf8")));
+}
+
+function choice<T extends string>(flags: Flags, name: string, allowed: readonly T[]): T {
+  const value = one(flags, name);
+  const found = allowed.find((item) => item === value);
+  if (!found) throw new Error(`--${name} must be one of ${allowed.join(", ")}`);
+  return found;
+}
+
+export interface Deps {
+  /** Where the source facts come from; GitHub and npm unless a test stands in. */
+  resolver?: SourceResolver;
+  /** Fetches an artifact for the bot; a test stands in for the network. */
+  download?: Download;
+  /** Stand-ins for the community search and the report list. */
+  discover?: Parameters<typeof discoverCommand>[2];
+  reports?: Parameters<typeof triageCommand>[2];
+  /** Runs a rebuild; Docker and git unless a test stands in. */
+  runner?: BuildRunner;
+}
+
+// The commands that work on a proposed entry, not on the site.
+async function entryCommand(
+  command: string,
+  args: string[],
+  out: (line: string) => void,
+  deps: Deps
+): Promise<number> {
+  try {
+    const flags = parseFlags(args);
+    const entry = readEntry(one(flags, "entry"));
+    if (command === "fetch-artifact") {
+      const data = await downloadArtifact(entry);
+      if (flags.has("keep")) writeFileSync(one(flags, "keep"), data);
+      await unpackArtifact(data, one(flags, "out"));
+      out(`unpacked ${entry.id}`);
+      return 0;
+    }
+    if (command === "check-media") {
+      for (const line of await checkMedia(entry)) out(line);
+      return 0;
+    }
+    if (command === "dynamic-run" && flags.has("isolate")) {
+      // The package's code runs in a child with no network and an empty home, and leaves one file.
+      const home = mkdtempSync(join(tmpdir(), "tizenshelf-home-"));
+      try {
+        const cleaned: string[] = [];
+        for (let i = 0; i < args.length; i += 2) {
+          if (args[i] !== "--isolate") cleaned.push(args[i], args[i + 1]);
+        }
+        execFileSync(
+          "unshare",
+          [
+            "--net",
+            "--map-root-user",
+            "sh",
+            "-c",
+            'ip link set lo up; exec "$0" "$@"',
+            process.execPath,
+            __filename,
+            "dynamic-run",
+            ...cleaned,
+            "--offline",
+            "1"
+          ],
+          {
+            stdio: "inherit",
+            env: {
+              PATH: process.env.PATH ?? "",
+              HOME: home,
+              PLAYWRIGHT_BROWSERS_PATH:
+                process.env.PLAYWRIGHT_BROWSERS_PATH ?? join(homedir(), ".cache", "ms-playwright")
+            }
+          }
+        );
+        return 0;
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+      }
+    }
+    if (command === "dynamic-run") {
+      const files = readPackageDir(one(flags, "dir"));
+      const widgetFiles =
+        entry.kind === "wgt"
+          ? files
+          : packModule({
+              entry,
+              files,
+              counter: 1,
+              runtime: (await import("@tizenshelf/runtime")).runtimeFiles()
+            });
+      const result = await dynamicRun({
+        entry,
+        widgetFiles,
+        durationMs: flags.has("duration-ms") ? Number(one(flags, "duration-ms")) : undefined,
+        offline: flags.has("offline")
+      });
+      const summary = result.clean
+        ? "dynamic clean"
+        : `dynamic found ${String(result.findings.length)}`;
+      if (one(flags, "out") === "-") {
+        // The result goes to the caller's pipe, written only now, after the package's processes are gone.
+        process.stdout.write(JSON.stringify(result) + "\n");
+        console.error(summary);
+      } else {
+        writeFileSync(one(flags, "out"), JSON.stringify(result) + "\n");
+        out(summary);
+      }
+      return 0;
+    }
+    if (command === "rebuild") {
+      const result = await rebuild(
+        entry,
+        readFileSync(one(flags, "artifact")),
+        deps.runner ?? dockerRunner()
+      );
+      writeFileSync(one(flags, "out"), JSON.stringify(result) + "\n");
+      out(`rebuild ${result.status}`);
+      return 0;
+    }
+    const previousPath = flags.get("previous")?.[0];
+    const previous = previousPath ? readEntry(previousPath) : undefined;
+    const previousDir = flags.get("previous-dir")?.[0];
+    const scan = scanPackage(readPackageDir(one(flags, "dir")));
+    const previousScan = previousDir ? scanPackage(readPackageDir(previousDir)) : undefined;
+    const external = {
+      clamav: choice(flags, "clamav", ["clean", "infected", "error"]),
+      osv: choice(flags, "osv", ["clean", "vulnerable", "error"])
+    };
+    // What GitHub and npm say about the source, not what the pull request says.
+    let resolved: ResolvedFacts | null = null;
+    try {
+      resolved = await (deps.resolver ?? liveResolver()).resolve(entry);
+    } catch (error) {
+      console.error(`could not resolve the source: ${(error as Error).message}`);
+    }
+    let integrity: "ok" | "mismatch" | undefined;
+    if (resolved?.integrity !== undefined && flags.has("artifact")) {
+      integrity = integrityMatches(readFileSync(one(flags, "artifact")), resolved.integrity)
+        ? "ok"
+        : "mismatch";
+    }
+    // The dynamic result comes from a job that ran package code: it is data to validate, not to believe.
+    let dynamic: DynamicResult | null = null;
+    if (flags.has("dynamic")) {
+      try {
+        dynamic = validateDynamicResult(
+          JSON.parse(readFileSync(one(flags, "dynamic"), "utf8")),
+          entry
+        );
+      } catch (error) {
+        console.error(messageOf(error));
+      }
+    }
+    const rebuilt = flags.has("rebuild")
+      ? (JSON.parse(readFileSync(one(flags, "rebuild"), "utf8")) as RebuildResult)
+      : null;
+    // One match per line (rule, file, file hash, tab separated); no file at all means YARA did not run.
+    const lines = (name: string) =>
+      readFileSync(one(flags, name), "utf8")
+        .split("\n")
+        .filter((line) => line !== "");
+    const yara: YaraResult | null = flags.has("yara")
+      ? {
+          hits: lines("yara"),
+          previousHits: flags.has("yara-previous") ? lines("yara-previous") : []
+        }
+      : null;
+    const scannedSha = flags.get("scanned-sha")?.[0];
+    const revocations = flags.has("revocations")
+      ? readRevocations(readFileSync(one(flags, "revocations")))
+      : null;
+    const decision = decideMerge({
+      entry,
+      previous,
+      scan,
+      previousScan,
+      external,
+      resolved,
+      integrity,
+      // A listed app was approved by a person only when its badge says someone reviewed it.
+      humanApprovedBefore: previous?.badge === "reviewed" || previous?.badge === "verified",
+      prAuthor: flags.get("pr-author")?.[0],
+      botLogin: flags.get("bot")?.[0],
+      dynamic,
+      yara,
+      rebuild: rebuilt,
+      revocations,
+      scannedSha
+    });
+    const reportInput = {
+      entry,
+      previous,
+      scan,
+      previousScan,
+      external,
+      decision,
+      resolved,
+      integrity,
+      dynamic,
+      yara,
+      rebuild: rebuilt
+    };
+    writeFileSync(one(flags, "report"), renderCard(reportInput) + renderReport(reportInput));
+    // Whether the change merges is the report job's call (a switch and the head commit); this is the rule's.
+    const label = decision.auto ? "auto-merge" : "needs-review";
+    writeFileSync(
+      one(flags, "decision"),
+      JSON.stringify({ label, wouldMerge: decision.auto, scannedSha: scannedSha ?? null }) + "\n"
+    );
+    out(label);
+    return 0;
+  } catch (error) {
+    console.error(messageOf(error));
+    return 1;
+  }
+}
+
+async function watchCommand(
+  args: string[],
+  out: (line: string) => void,
+  deps: Deps
+): Promise<number> {
+  try {
+    const flags = parseFlags(args);
+    const dir = one(flags, "entries");
+    const entries = readdirSync(dir)
+      .filter((name) => name.endsWith(".json"))
+      .sort()
+      .map((name) => readEntry(join(dir, name)));
+    const report = await watchEntries(entries, deps.resolver ?? liveResolver());
+    writeFileSync(one(flags, "out"), JSON.stringify(report, null, 2) + "\n");
+    out(
+      `${String(report.changed.length)} changed, ${String(report.unreachable.length)} unreachable`
+    );
+    return 0;
+  } catch (error) {
+    console.error(messageOf(error));
+    return 1;
+  }
+}
+
+async function bumpCommand(
+  args: string[],
+  out: (line: string) => void,
+  deps: Deps
+): Promise<number> {
+  try {
+    const bumpFlags = parseFlags(args);
+    const dir = one(bumpFlags, "entries");
+    const revocations = bumpFlags.has("revocations")
+      ? readRevocations(readFileSync(one(bumpFlags, "revocations")))
+      : undefined;
+    const resolver = deps.resolver ?? liveResolver();
+    let failed = 0;
+    for (const name of readdirSync(dir).sort()) {
+      if (!name.endsWith(".json")) continue;
+      try {
+        const entry = readEntry(join(dir, name));
+        const next = await bumpEntry(entry, resolver, deps.download, revocations);
+        if (!next) continue;
+        writeFileSync(join(dir, name), JSON.stringify(next, null, 2) + "\n");
+        const was = entry.source.type === "npm" ? entry.source.version : entry.source.tag;
+        const now = next.source.type === "npm" ? next.source.version : next.source.tag;
+        out(`bumped ${entry.id} ${was} ${now}`);
+      } catch (error) {
+        failed += 1;
+        console.error(`${name}: ${messageOf(error)}`);
+      }
+    }
+    return failed === 0 ? 0 : 1;
+  } catch (error) {
+    console.error(messageOf(error));
+    return 1;
+  }
+}
+
+export async function main(
+  args: string[],
+  out: (line: string) => void = console.log,
+  deps: Deps = {}
+): Promise<number> {
+  const [command, ...rest] = args as [string | undefined, ...string[]];
+  if (command === undefined || command === "help") {
+    out(USAGE);
+    return 0;
+  }
+  if (command === "bump") return bumpCommand(rest, out, deps);
+  if (command === "watch") return watchCommand(rest, out, deps);
+  if (["fetch-artifact", "check-media", "review", "rebuild", "dynamic-run"].includes(command)) {
+    return entryCommand(command, rest, out, deps);
+  }
+  if (command === "discover" || command === "triage") {
+    try {
+      const flags = parseFlags(rest);
+      if (command === "discover") {
+        await discoverCommand(
+          {
+            entries: one(flags, "entries"),
+            previous: flags.get("previous")?.[0],
+            out: one(flags, "out"),
+            now: flags.has("now") ? new Date(one(flags, "now")) : new Date()
+          },
+          out,
+          deps.discover
+        );
+      } else {
+        await triageCommand(
+          {
+            repo: one(flags, "repo"),
+            entries: one(flags, "entries"),
+            out: one(flags, "out"),
+            trusted: flags.get("trusted")?.[0] ?? ""
+          },
+          out,
+          deps.reports
+        );
+      }
+      return 0;
+    } catch (error) {
+      console.error(messageOf(error));
+      return 1;
+    }
+  }
+  if (!["publish", "resign", "stamp-rollout"].includes(command)) {
+    out(USAGE);
+    return 2;
+  }
+  try {
+    const flags = parseFlags(rest);
+    const now = flags.has("now") ? new Date(one(flags, "now")) : new Date();
+    if (command === "stamp-rollout") {
+      const stamps = stampRollout({
+        repoDir: one(flags, "repo"),
+        entriesDir: one(flags, "entries"),
+        bot: one(flags, "bot")
+      });
+      writeFileSync(one(flags, "out"), JSON.stringify(stamps, null, 2) + "\n");
+      out(`stamped ${String(Object.keys(stamps).length)} entries`);
+      return 0;
+    }
+    const siteDir = one(flags, "site");
+    const trust = readTrust(flags);
+    const signer = cosignSigner(flags.has("cosign") ? one(flags, "cosign") : undefined);
+    if (command === "publish") {
+      const result = await publish({
+        entriesDir: one(flags, "entries"),
+        siteDir,
+        now,
+        trust,
+        signer,
+        verification: flags.has("verification")
+          ? (JSON.parse(readFileSync(one(flags, "verification"), "utf8")) as Record<
+              string,
+              Verification
+            >)
+          : undefined,
+        revocationsPath: flags.has("revocations") ? one(flags, "revocations") : undefined,
+        communityPath: flags.has("community") ? one(flags, "community") : undefined,
+        underReview: flags.has("under-review")
+          ? (JSON.parse(readFileSync(one(flags, "under-review"), "utf8")) as { ids: string[] }).ids
+          : undefined,
+        rollout: JSON.parse(readFileSync(one(flags, "rollout"), "utf8")) as Record<
+          string,
+          { approvedBy: "human" | "auto"; mergedAt: string }
+        >
+      });
+      out(`published targets ${String(result.targets)}, timestamp ${String(result.timestamp)}`);
+    } else {
+      const result = await resign({ siteDir, now, trust, signer });
+      out(
+        `re-signed timestamp ${String(result.timestamp)}` +
+          (result.targets ? `, targets ${String(result.targets)}` : "")
+      );
+    }
+    return 0;
+  } catch (error) {
+    console.error(messageOf(error));
+    return 1;
+  }
+}
+
+if (require.main === module) {
+  void main(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
+}

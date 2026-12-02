@@ -1,0 +1,85 @@
+# Changelog
+
+All notable changes to this project are written here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-02
+
+### Name
+
+- The project is now TizenShelf, formerly Openshelf: a name of its own,
+  easier to find. Packages, commands, app ids and links changed with it.
+
+### Store on the TV
+
+- Home, app page, search, My apps, Settings and first run, built for the
+  remote on a 12-column grid at 1920x1080.
+- Every install is signed with the TV's own certificate and becomes an app
+  with its own tile; the store is not needed to open it.
+- One queue for install, update and remove; updates run in quiet hours and
+  never touch a running app.
+- Undo the last update of an app, one version back, within seven days.
+- A signed catalog kept in sync from two mirrors and verified the way TUF
+  clients do; downloads checked against their pinned SHA-256 hash first.
+- The certificate stays in the store's private data; a certificate made by
+  TizenBrew Installer can be adopted.
+- A health check for everything that can stop an install.
+- Search from the phone (QR code) or the remote; a phone page to browse and
+  install.
+- The 28 languages of TizenBrew's interface, right to left included; the
+  TV's language by default.
+- A welcome for TizenBrew users that brings their modules along.
+- The store updates itself through a small helper app.
+- Calm loading states: content-shaped placeholders that fade into the real
+  content, with no flicker on fast loads and no empty screen while data
+  is on its way.
+- A clear screen, with a retry, when another app holds the store's
+  connection or the store's service does not answer.
+- Every language reviewed against English, warnings and trust words first.
+
+### Packed apps
+
+- TizenBrew app modules, site modifications and services packed into TV
+  apps with stable ids and always-rising versions.
+- Module services run behind a guard. Site modifications get their script
+  through a debug relaunch of that app only.
+- An "update available" notice when an app starts.
+- Site modifications start once, straight into the site, with no restart
+  in between: TizenTube opens in about 3 to 4 seconds.
+
+### Installers
+
+- A desktop installer for Windows, macOS and Linux, one file per system:
+  finds the TV, guides Developer Mode, adopts the TV's certificate or signs
+  in to Samsung, installs the store and hands the certificate over.
+- The same installer as an Android app.
+
+### Safety
+
+- Every app version in the catalog is scanned before it is listed: ClamAV,
+  a VirusTotal lookup by hash, YARA rules, OSV for known vulnerable
+  dependencies, and a run in the TV emulator. A weekly rescan checks every
+  listed version again with fresh signatures.
+- A daily watch on every listed app reports changed owners, tags, files and
+  npm maintainers.
+- Release files are scanned with ClamAV, listed in a `SHA256SUMS` signed with
+  Sigstore, and carry build provenance.
+
+### Developers
+
+- `tizenshelf check`, `tizenshelf pack` and `tizenshelf submit`: the catalog's
+  checks on your computer, a module packed as a TV app, and a catalog pull
+  request with the check report.
+- A TV emulator in Chromium, with a Tizen 9 TV's speed and stand-ins for
+  its web APIs.
+
+### Catalog tools
+
+- Catalog metadata signed with Sigstore keyless signing: `publish` writes
+  it, and `resign` signs the timestamp again twice a day.
+- A static scan, a rebuild from source, an emulator run at four clock
+  settings, and the rule that decides what may merge without a reviewer.
+- Community discovery, report triage, and a watch on upstreams that stop
+  matching their entry.

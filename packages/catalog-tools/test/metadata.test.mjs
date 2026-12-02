@@ -1,0 +1,469 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { entry, sigstore, tempDir, writeEntries } from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+const core = require("@tizenshelf/core");
+const tools = require("../dist/index.js");
+
+const NOW = new Date("2026-12-01T12:00:00Z");
+
+// An empty site, and what publish and resign sign with: the tests' local Sigstore.
+async function newSite(dir = tempDir()) {
+  const signers = { signer: sigstore.signer, trust: sigstore.trust };
+  return { dir, site: path.join(dir, "site"), signers };
+}
+
+function readJson(...parts) {
+  return JSON.parse(readFileSync(path.join(...parts), "utf8"));
+}
+
+function fetchFromDir(site) {
+  return async (url) => {
+    try {
+      return readFileSync(path.join(site, url.slice("https://m.example/".length)));
+    } catch {
+      return null;
+    }
+  };
+}
+
+async function refresh(site, state) {
+  return core.refreshCatalog({
+    mirrors: ["https://m.example/", "https://m.example/"],
+    fetch: fetchFromDir(site),
+    trust: sigstore.trust,
+    state: state ?? { timestampVersion: 0, targetsVersion: 0 },
+    now: NOW
+  });
+}
+
+test("publish writes the metadata and content-addressed entry files", async () => {
+  const { dir, site, signers } = await newSite();
+  const entries = writeEntries(path.join(dir, "apps"), ["alpha-app", "beta-app"]);
+  const result = await tools.publish({ entriesDir: entries, siteDir: site, now: NOW, ...signers });
+  assert.deepEqual([result.targets, result.timestamp], [1, 1]);
+  const names = readdirSync(site).sort();
+  assert.deepEqual(names, ["1.targets.json", "targets", "timestamp.json"]);
+  const targets = readJson(site, "1.targets.json").signed.targets;
+  assert.deepEqual(Object.keys(targets), ["alpha-app.json", "beta-app.json"]);
+  for (const [name, info] of Object.entries(targets)) {
+    const file = path.join(site, "targets", `${info.hashes.sha256}.${name}`);
+    assert.equal(readFileSync(file).length, info.length);
+  }
+  // Each document carries its Sigstore bundle, over the canonical JSON of its signed part.
+  const timestamp = readJson(site, "timestamp.json");
+  const data = Buffer.from(core.canonicalJson(timestamp.signed));
+  assert.equal(
+    core.verifyBundle(timestamp.bundle, data, sigstore.trustedRoot, core.CATALOG_SIGNERS).identity,
+    core.CATALOG_SIGNERS.identities[0]
+  );
+});
+
+test("publish lists the verified badge only when it sees the rebuild and the dynamic run pass", async () => {
+  const { dir, site, signers } = await newSite();
+  const apps = path.join(dir, "apps");
+  const recipe = {
+    image: "node@sha256:" + "a".repeat(64),
+    steps: ["npm run build"],
+    output: "out/a.wgt"
+  };
+  const subject = entry("alpha-app", { badge: "verified", build: recipe });
+  writeEntries(apps, ["alpha-app"]);
+  writeFileSync(path.join(apps, "alpha-app.json"), JSON.stringify(subject));
+  const dynamic = {
+    entryId: "alpha-app",
+    artifactSha256: subject.artifact.sha256,
+    clean: true,
+    findings: [],
+    perClock: [0, 30, 90, 365].map((offsetDays) => ({
+      offsetDays,
+      hosts: [],
+      cpuMs: 1,
+      loaded: true
+    }))
+  };
+  const proof = { rebuild: { status: "equal", authorConfirmed: true }, dynamic };
+  const publish = (verification) =>
+    tools.publish({ entriesDir: apps, siteDir: site, now: NOW, ...signers, verification });
+  const refused = (verification, pattern) => assert.rejects(publish(verification), pattern);
+  // The entry's own flags (author.confirmed is true here) are not the proof.
+  await refused(undefined, /no verification result/);
+  await refused(
+    { "alpha-app": { ...proof, rebuild: { status: "different", authorConfirmed: true } } },
+    /not come out equal/
+  );
+  await refused(
+    { "alpha-app": { ...proof, rebuild: { status: "equal", authorConfirmed: false } } },
+    /no author confirmation/
+  );
+  await refused(
+    { "alpha-app": { ...proof, dynamic: { ...dynamic, artifactSha256: "f".repeat(64) } } },
+    /another entry or artifact/
+  );
+  const bomb = { ...dynamic, findings: [{ kind: "crash", offsetDays: 0, detail: "x" }] };
+  await refused({ "alpha-app": { ...proof, dynamic: bomb } }, /dynamic run was not clean/);
+  writeFileSync(
+    path.join(apps, "alpha-app.json"),
+    JSON.stringify({ ...subject, build: undefined })
+  );
+  await refused({ "alpha-app": proof }, /no build recipe/);
+  writeFileSync(path.join(apps, "alpha-app.json"), JSON.stringify(subject));
+  assert.equal((await publish({ "alpha-app": proof })).targets, 1);
+});
+
+test("the TV client accepts what publish wrote, and downloads the entries", async () => {
+  const { dir, site, signers } = await newSite();
+  const entries = writeEntries(path.join(dir, "apps"), ["alpha-app", "beta-app"]);
+  await tools.publish({ entriesDir: entries, siteDir: site, now: NOW, ...signers });
+  const catalog = await refresh(site);
+  assert.deepEqual(Object.keys(catalog.targets), ["alpha-app.json", "beta-app.json"]);
+  const data = await core.fetchTarget({
+    mirrors: ["https://m.example/", "https://m.example/"],
+    fetch: fetchFromDir(site),
+    catalog,
+    path: "beta-app.json"
+  });
+  assert.equal(core.validateEntry(JSON.parse(data.toString("utf8"))).id, "beta-app");
+});
+
+test("republishing bumps every version, and resign alone bumps only the timestamp", async () => {
+  const { dir, site, signers } = await newSite();
+  const entries = writeEntries(path.join(dir, "apps"), ["alpha-app"]);
+  await tools.publish({ entriesDir: entries, siteDir: site, now: NOW, ...signers });
+  const second = await tools.publish({ entriesDir: entries, siteDir: site, now: NOW, ...signers });
+  assert.deepEqual([second.targets, second.timestamp], [2, 2]);
+  const result = await tools.resign({
+    siteDir: site,
+    now: new Date(NOW.getTime() + 12 * 3600000),
+    ...signers
+  });
+  assert.deepEqual(result, { timestamp: 3 });
+  const timestamp = readJson(site, "timestamp.json");
+  assert.equal(timestamp.signed.version, 3);
+  assert.equal(timestamp.signed.meta["targets.json"].version, 2);
+  assert.equal(readdirSync(site).filter((name) => name.endsWith(".targets.json")).length, 2);
+  const catalog = await refresh(site);
+  assert.equal(catalog.state.timestampVersion, 3);
+  assert.equal(catalog.state.targetsVersion, 2);
+  // A client that saw version 4 refuses to go back to 3.
+  const old = { ...catalog.state, timestampVersion: 4 };
+  await assert.rejects(refresh(site, old), { code: "ROLLBACK" });
+});
+
+test("the expiries are the ones the design sets", async () => {
+  const { dir, site, signers } = await newSite();
+  await tools.publish({
+    entriesDir: writeEntries(path.join(dir, "apps"), ["alpha-app"]),
+    siteDir: site,
+    now: NOW,
+    ...signers
+  });
+  const hours = (file) =>
+    (Date.parse(readJson(site, file).signed.expires) - NOW.getTime()) / 3600000;
+  assert.equal(hours("1.targets.json"), 90 * 24);
+  assert.equal(hours("timestamp.json"), 24);
+});
+
+test("publish refuses entries that are invalid or named after something else", async () => {
+  const { dir, site, signers } = await newSite();
+  const entries = writeEntries(path.join(dir, "apps"), ["alpha-app"]);
+  writeFileSync(path.join(entries, "other.json"), JSON.stringify(entry("alpha-app")));
+  await assert.rejects(
+    tools.publish({ entriesDir: entries, siteDir: site, now: NOW, ...signers }),
+    /named alpha-app\.json/
+  );
+  writeFileSync(
+    path.join(entries, "other.json"),
+    JSON.stringify({ ...entry("other"), badge: "gold" })
+  );
+  await assert.rejects(
+    tools.publish({ entriesDir: entries, siteDir: site, now: NOW, ...signers }),
+    {
+      code: "ENTRY_INVALID"
+    }
+  );
+});
+
+async function publishedSite(ids = ["alpha-app"]) {
+  const site = await newSite();
+  const entries = writeEntries(path.join(site.dir, "apps"), ids);
+  await tools.publish({ entriesDir: entries, siteDir: site.site, now: NOW, ...site.signers });
+  return { ...site, entries };
+}
+
+test("a site that already has metadata is only signed over once it verifies", async () => {
+  const { site, entries, signers } = await publishedSite();
+  // Someone with write access plants a timestamp signed under another Sigstore.
+  const stranger = tools.localSigstore();
+  const planted = JSON.parse(readFileSync(path.join(site, "timestamp.json"), "utf8"));
+  planted.signed.version = 99;
+  planted.bundle = stranger.sign(Buffer.from(core.canonicalJson(planted.signed)));
+  writeFileSync(path.join(site, "timestamp.json"), JSON.stringify(planted));
+  await assert.rejects(
+    tools.publish({ entriesDir: entries, siteDir: site, now: NOW, ...signers }),
+    /does not verify/
+  );
+  await assert.rejects(tools.resign({ siteDir: site, now: NOW, ...signers }), /does not verify/);
+});
+
+test("a site that lost a file it names is not signed over", async () => {
+  const { site, entries, signers } = await publishedSite();
+  rmSync(path.join(site, "1.targets.json"));
+  await assert.rejects(
+    tools.publish({ entriesDir: entries, siteDir: site, now: NOW, ...signers }),
+    /does not verify/
+  );
+});
+
+test("an npm entry is pinned by its version: a revoked one cannot be listed", async () => {
+  const { dir, site, signers } = await newSite();
+  const entries = path.join(dir, "apps");
+  const mod = entry("mod-app", {
+    kind: "tizenbrew-mods",
+    source: { type: "npm", package: "mod-app", version: "2.0.0", maintainers: ["a"] }
+  });
+  writeEntries(entries, []);
+  writeFileSync(path.join(entries, "mod-app.json"), JSON.stringify(mod));
+  const revocations = path.join(dir, "revocations.json");
+  const revoke = (version) =>
+    writeFileSync(
+      revocations,
+      JSON.stringify({ revoked: [{ id: "mod-app", versions: [version], reason: "r" }] })
+    );
+  const publish = () =>
+    tools.publish({
+      entriesDir: entries,
+      siteDir: site,
+      now: NOW,
+      ...signers,
+      revocationsPath: revocations
+    });
+  revoke("2.0.0");
+  await assert.rejects(publish(), /mod-app\.json: version 2\.0\.0 is revoked/);
+  revoke("1.0.0");
+  await publish();
+  assert.ok("mod-app.json" in (await refresh(site)).targets);
+});
+
+test("a signer whose bundle does not verify for the catalog's workflow writes nothing", async () => {
+  const { dir, site } = await newSite();
+  const entries = writeEntries(path.join(dir, "apps"), ["alpha-app"]);
+  const scan =
+    "https://github.com/tizenshelf/tizenshelf-catalog/.github/workflows/scan.yml@refs/heads/main";
+  const wrong = (data) => Promise.resolve(sigstore.sign(data, { identity: scan }));
+  await assert.rejects(
+    tools.publish({
+      entriesDir: entries,
+      siteDir: site,
+      now: NOW,
+      signer: wrong,
+      trust: sigstore.trust
+    }),
+    { code: "WRONG_SIGNER" }
+  );
+  assert.deepEqual(
+    readdirSync(site).filter((name) => name.endsWith(".json")),
+    []
+  );
+});
+
+test("old targets behind a newly signed timestamp are not signed over", async () => {
+  const { site, entries, signers } = await publishedSite();
+  await tools.publish({ entriesDir: entries, siteDir: site, now: NOW, ...signers });
+  // Point the timestamp (validly signed, as a hijacked workflow could) at targets 1 with a high version.
+  const targets1 = readFileSync(path.join(site, "1.targets.json"));
+  const forged = await tools.buildTimestamp(
+    { version: 50, now: NOW, targetsVersion: 1, targetsData: targets1 },
+    signers.signer,
+    signers.trust
+  );
+  writeFileSync(path.join(site, "timestamp.json"), tools.serialize(forged));
+  const result = await tools.resign({ siteDir: site, now: NOW, ...signers });
+  // What was verified is what is signed on: version 51, over targets 1 as the site really holds it.
+  assert.deepEqual(result, { timestamp: 51 });
+  assert.equal(readJson(site, "timestamp.json").signed.meta["targets.json"].version, 1);
+});
+
+test("the rollout stamp is written by publish, never taken from the entry", async () => {
+  const { dir, site, signers } = await newSite();
+  const entries = writeEntries(path.join(dir, "apps"), ["alpha-app"]);
+  const file = path.join(entries, "alpha-app.json");
+  const proposed = JSON.parse(readFileSync(file, "utf8"));
+  proposed.rollout = { approvedBy: "human", mergedAt: "2001-01-01T00:00:00Z" };
+  writeFileSync(file, JSON.stringify(proposed));
+  const stamp = { "alpha-app": { approvedBy: "auto", mergedAt: "2026-12-01T09:00:00Z" } };
+  await tools.publish({ entriesDir: entries, siteDir: site, now: NOW, ...signers, rollout: stamp });
+  const published = readdirSync(path.join(site, "targets")).find((name) =>
+    name.endsWith(".alpha-app.json")
+  );
+  const entryOut = JSON.parse(readFileSync(path.join(site, "targets", published), "utf8"));
+  assert.deepEqual(entryOut.rollout, stamp["alpha-app"]);
+  await assert.rejects(
+    tools.publish({
+      entriesDir: entries,
+      siteDir: path.join(dir, "again"),
+      now: NOW,
+      ...signers,
+      rollout: {}
+    }),
+    /no rollout stamp/
+  );
+});
+
+test("stampRollout reads the merge time and the bot from git history", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const repo = tempDir();
+  const git = (...args) =>
+    execFileSync("git", ["-C", repo, ...args], {
+      env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" }
+    });
+  git("init", "-q", "-b", "main");
+  writeEntries(path.join(repo, "apps"), ["human-app", "bot-app"]);
+  const commit = (name, email, date, ...files) => {
+    git("add", ...files);
+    execFileSync(
+      "git",
+      [
+        "-C",
+        repo,
+        "-c",
+        `user.name=${name}`,
+        "-c",
+        `user.email=${email}`,
+        "commit",
+        "-q",
+        "-m",
+        "x",
+        "--date",
+        date
+      ],
+      {
+        env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_CONFIG_GLOBAL: "/dev/null" }
+      }
+    );
+  };
+  commit("A Person", "person@example.invalid", "2026-11-01T10:00:00Z", "apps/human-app.json");
+  commit(
+    "catalog-bot",
+    "1+catalog-bot@users.noreply.github.com",
+    "2026-11-20T08:30:00Z",
+    "apps/bot-app.json"
+  );
+  // A file that is not an entry has no rollout.
+  writeFileSync(path.join(repo, "apps", "README.md"), "notes");
+  const stamps = tools.stampRollout({ repoDir: repo, entriesDir: "apps", bot: "catalog-bot" });
+  assert.deepEqual(stamps, {
+    "bot-app": { approvedBy: "auto", mergedAt: "2026-11-20T08:30:00Z" },
+    "human-app": { approvedBy: "human", mergedAt: "2026-11-01T10:00:00Z" }
+  });
+  writeFileSync(path.join(repo, "apps", "new-app.json"), "{}");
+  assert.throws(
+    () => tools.stampRollout({ repoDir: repo, entriesDir: "apps", bot: "catalog-bot" }),
+    /no commit/
+  );
+});
+
+test("revocations.json is published as a signed target, the client reads it, and a revoked version cannot be listed", async () => {
+  const { dir, site, signers } = await newSite();
+  const entries = writeEntries(path.join(dir, "apps"), ["alpha-app"]);
+  const revocations = path.join(dir, "revocations.json");
+  writeFileSync(
+    revocations,
+    JSON.stringify({ revoked: [{ id: "alpha-app", versions: ["v0.9.0"], reason: "stole data" }] })
+  );
+  await tools.publish({
+    entriesDir: entries,
+    siteDir: site,
+    now: NOW,
+    ...signers,
+    revocationsPath: revocations
+  });
+  const catalog = await refresh(site);
+  assert.ok("revocations.json" in catalog.targets);
+  const data = await core.fetchTarget({
+    mirrors: ["https://m.example/", "https://m.example/"],
+    fetch: fetchFromDir(site),
+    catalog,
+    path: "revocations.json"
+  });
+  const list = core.readRevocations(data);
+  const alpha = core.validateEntry(
+    JSON.parse(readFileSync(path.join(entries, "alpha-app.json"), "utf8"))
+  );
+  assert.equal(core.isRevoked(alpha, "v0.9.0", list), true);
+  assert.equal(core.isRevoked(alpha, "v1.0.0", list), false);
+  // Pinning a revoked version is refused, by the list or by the entry's own.
+  writeFileSync(
+    revocations,
+    JSON.stringify({ revoked: [{ id: "alpha-app", versions: ["v1.0.0"], reason: "r" }] })
+  );
+  await assert.rejects(
+    tools.publish({
+      entriesDir: entries,
+      siteDir: site,
+      now: NOW,
+      ...signers,
+      revocationsPath: revocations
+    }),
+    /revoked and cannot be listed/
+  );
+  writeFileSync(revocations, "not json");
+  await assert.rejects(
+    tools.publish({
+      entriesDir: entries,
+      siteDir: site,
+      now: NOW,
+      ...signers,
+      revocationsPath: revocations
+    }),
+    { code: "REVOCATIONS_INVALID" }
+  );
+  writeFileSync(revocations, '{"revoked":[]}');
+  writeFileSync(
+    path.join(entries, "alpha-app.json"),
+    JSON.stringify({
+      ...JSON.parse(readFileSync(path.join(entries, "alpha-app.json"), "utf8")),
+      revoked: { versions: ["v1.0.0"], reason: "r" }
+    })
+  );
+  await assert.rejects(
+    tools.publish({
+      entriesDir: entries,
+      siteDir: site,
+      now: NOW,
+      ...signers,
+      revocationsPath: revocations
+    }),
+    /revoked and cannot be listed/
+  );
+});
+
+test("resign keeps the catalog from expiring: timestamp every time, targets when they run low", async () => {
+  const { site, signers } = await publishedSite();
+  const at = (days, hours = 0) => new Date(NOW.getTime() + days * 86400000 + hours * 3600000);
+  const sign = (when) => tools.resign({ siteDir: site, now: when, ...signers });
+  assert.deepEqual(await sign(at(0, 12)), { timestamp: 2 });
+  assert.deepEqual(await sign(at(1)), { timestamp: 3 });
+  // The targets (90 days) have fewer than 30 left from day 60: they are re-signed.
+  assert.deepEqual(await sign(at(61)), { timestamp: 4, targets: 2 });
+  assert.deepEqual(await sign(at(62)), { timestamp: 5 });
+  // After a long outage, with every expiry in the past, the site is still signed on.
+  assert.deepEqual(await sign(at(300)), { timestamp: 6, targets: 3 });
+  const catalog = await core.refreshCatalog({
+    mirrors: ["https://m.example/", "https://m.example/"],
+    fetch: fetchFromDir(site),
+    trust: sigstore.trust,
+    state: { timestampVersion: 0, targetsVersion: 0 },
+    now: at(300)
+  });
+  assert.deepEqual(Object.keys(catalog.targets), ["alpha-app.json"]);
+  assert.equal(catalog.state.targetsVersion, 3);
+  await assert.rejects(
+    tools.resign({ siteDir: path.join(tempDir(), "empty"), now: NOW, ...signers }),
+    /nothing published/
+  );
+});

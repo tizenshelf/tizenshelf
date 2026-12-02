@@ -1,0 +1,546 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test, { afterEach } from "node:test";
+import { connect } from "../build/page/api.js";
+import { createStore } from "../build/page/state.js";
+import { fakeIo, until } from "./page-fake.mjs";
+
+const require = createRequire(import.meta.url);
+// Runs everything already queued (the fake service answers without timers): for checks that
+// something did not happen.
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test("connect retries the token, starts the service, and waits until /state answers", async () => {
+  const fake = fakeIo({ tokenAfter: 3 });
+  const seen = [];
+  const api = await connect(fake.io, (s) => seen.push(s));
+  assert.equal(fake.log.started, 1);
+  assert.ok(seen.includes("starting"));
+  assert.deepEqual((await api.state()).apps, []);
+  await assert.rejects(api.undo("tizentube"), (e) => e.code === "UNDO_EXPIRED" && e.status === 409);
+  await api.install("tizentube");
+  const post = fake.log.requests.find((r) => r[1] === "/install");
+  assert.deepEqual(post, ["POST", "/install", "tok", { entryId: "tizentube" }]);
+});
+
+test("the store shows starting, then ready; events refresh and reconnect with backoff", async () => {
+  const fake = fakeIo();
+  const store = createStore(fake.io);
+  assert.equal(store.view().status, "starting");
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  assert.equal(fake.opens(), 1);
+  fake.events().handler({
+    type: "queue",
+    data: { entryId: "x", kind: "install", step: "download", percent: 40 }
+  });
+  assert.equal(store.view().jobs.x.percent, 40);
+  fake.events().handler({ type: "queue", data: { entryId: "x", kind: "install", step: "done" } });
+  assert.equal(store.view().jobs.x, undefined);
+  fake.events().onError();
+  await until(() => fake.opens() === 2, "the events reopen");
+  store.stop();
+});
+
+test("the page proves the service before sending the token, and refuses an impostor", async () => {
+  const good = fakeIo();
+  await connect(good.io);
+  const first = good.log.requests.find(([, p]) => p.startsWith("/whoami"));
+  assert.equal(first[2], "");
+  assert.ok(
+    good.log.requests.findIndex(([, p]) => p === "/state") > good.log.requests.indexOf(first)
+  );
+  const bad = fakeIo({ impostor: true });
+  const seen = [];
+  const attempt = connect(bad.io, (s) => {
+    seen.push(s);
+    if (seen.length > 2) throw new Error("stop");
+  });
+  await assert.rejects(attempt, /stop/);
+  assert.ok(seen.includes("impostor"));
+  assert.equal(
+    bad.log.requests.some(([, p, t]) => p === "/state" || t === "tok"),
+    false
+  );
+});
+
+test("after a service restart the page reads the token again and proves the service again", async () => {
+  const f = fakeIo();
+  let token = "tok";
+  f.io.readToken = async () => token;
+  const base = f.io.request;
+  f.io.request = async (m, p, t, b) => {
+    if (!p.startsWith("/whoami") && t !== token) return { status: 403, body: null };
+    return base(m, p, t, b);
+  };
+  const api = await connect(f.io);
+  // The first state() is the answer connect() already has; this one asks the service.
+  await api.state();
+  // The fake proves with "tok": a restart that changes the token to something the fake cannot prove is an impostor.
+  token = "new";
+  await assert.rejects(api.state(), (e) => e.code === "IMPOSTOR");
+  token = "tok";
+  await api.state();
+});
+
+test("a cold start is polled every 100 ms: a service up after 5 s is connected within 6 s", async () => {
+  const fake = fakeIo();
+  let clock = 0;
+  let started = 0;
+  const io = {
+    ...fake.io,
+    readToken: async () => (clock >= 5000 ? "tok" : null),
+    startService: async () => {
+      started += 1;
+      await fake.io.startService();
+      if (clock !== 0) throw new Error("the service starts at the first failed attempt");
+    },
+    wait: async (ms) => {
+      clock += ms;
+    }
+  };
+  await connect(io);
+  assert.ok(clock >= 5000 && clock <= 6000, "connected at " + clock);
+  assert.equal(started, 1);
+});
+
+// boot.js runs once, at load: each case loads a fresh copy against its own fake TV (left in place
+// for the probe's callbacks; the tests remove it).
+function boot(options) {
+  const launched = [];
+  const probes = [];
+  class Control {
+    constructor(...args) {
+      this.args = args;
+    }
+  }
+  class Probe {
+    constructor() {
+      probes.push(this);
+    }
+    open(method, url) {
+      if (options.openThrows) throw new Error("blocked");
+      this.url = method + " " + url;
+    }
+    send() {}
+  }
+  globalThis.window = {
+    tizen: options.noTizen
+      ? undefined
+      : {
+          application: {
+            launchAppControl: (control, id, ok, err) => {
+              if (options.launchThrows) throw new Error("no such app");
+              launched.push([control.args[0], control.args[4][0].args, id]);
+              (options.launchFails ? err : ok)();
+            }
+          },
+          ApplicationControl: Control,
+          ApplicationControlData: Control
+        }
+  };
+  globalThis.XMLHttpRequest = Probe;
+  const file = require.resolve("../build/page/boot.js");
+  delete require.cache[file];
+  require(file);
+  return { launched, probe: probes[0] };
+}
+
+afterEach(() => {
+  delete globalThis.window;
+  delete globalThis.XMLHttpRequest;
+});
+
+test("boot asks the service to start only when nothing answers its first probe", () => {
+  const start = [
+    ["http://tizen.org/appcontrol/operation/service", ["cmd", ["start"]], "TizenShelf.Svc"]
+  ];
+  const answered = boot({});
+  assert.equal(answered.probe.url, "GET http://127.0.0.1:2790/whoami?nonce=boot");
+  assert.equal(answered.probe.timeout, 1000);
+  answered.probe.onload?.();
+  assert.deepEqual(answered.launched, []);
+
+  const refused = boot({});
+  refused.probe.onerror();
+  assert.deepEqual(refused.launched, start);
+
+  const silent = boot({ launchFails: true });
+  silent.probe.ontimeout();
+  assert.deepEqual(silent.launched, start);
+
+  // No XMLHttpRequest to ask with: start at once.
+  assert.deepEqual(boot({ openThrows: true }).launched, start);
+});
+
+test("boot never stops the page: no tizen, or a launch that throws, is ignored", () => {
+  assert.doesNotThrow(() => boot({ noTizen: true }).probe.onerror());
+  assert.doesNotThrow(() => boot({ openThrows: true, launchThrows: true }));
+});
+
+test("a store stopped before the service answers never turns ready nor listens", async () => {
+  const fake = fakeIo();
+  const store = createStore(fake.io);
+  store.start();
+  store.stop();
+  await flush();
+  assert.equal(store.view().status, "starting");
+  assert.equal(fake.opens(), 0);
+});
+
+test("a failed action's notice shows for 6 s, the page polls /state every 30 s and keeps its snapshot when /state fails", async () => {
+  // The long timers are taken over; the store's 150 ms refresh runs for real.
+  const real = {
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+    setInterval: globalThis.setInterval
+  };
+  const notices = [];
+  const polls = [];
+  globalThis.setTimeout = (fn, ms) =>
+    ms >= 6000 ? notices.push({ fn, live: true }) : real.setTimeout(fn, ms);
+  globalThis.clearTimeout = (id) =>
+    typeof id === "number" && notices[id - 1]
+      ? (notices[id - 1].live = false)
+      : real.clearTimeout(id);
+  // a browser's setInterval gives a number, with no unref
+  globalThis.setInterval = (fn, ms) =>
+    ms === 30000 ? (polls.push(fn), 7) : real.setInterval(fn, ms);
+  const fake = fakeIo();
+  const down = new Set();
+  const base = fake.io.request;
+  let stateCalls = 0;
+  fake.io.request = async (m, p, t, b) => {
+    if (p === "/state") stateCalls += 1;
+    if (down.has(p)) throw new Error("network");
+    // each /state answer is a snapshot of its own, as over HTTP
+    const reply = await base(m, p, t, b);
+    return { ...reply, body: JSON.parse(JSON.stringify(reply.body)) };
+  };
+  const store = createStore(fake.io);
+  try {
+    store.start();
+    await until(() => store.view().status === "ready", "the store is ready");
+    // no answer at all, even after proving the service again: the notice has no code to show
+    down.add("/install");
+    await store.view().api.install("x");
+    assert.equal(store.view().notice, "FAILED");
+    await store.view().api.undo("x"); // the fake's 409 UNDO_EXPIRED
+    assert.equal(store.view().notice, "UNDO_EXPIRED");
+    assert.deepEqual(
+      notices.map((n) => n.live),
+      [false, true],
+      "the second failure restarts the 6 s"
+    );
+    notices[1].fn();
+    assert.equal(store.view().notice, "");
+
+    const calls = stateCalls;
+    await until(() => stateCalls > calls, "the refresh the failures asked for");
+    await flush();
+    fake.state.apps = [{ entryId: "polled" }];
+    polls[0]();
+    await until(() => store.view().state.apps.length === 1, "the poll's snapshot");
+    assert.deepEqual(store.view().state.apps, [{ entryId: "polled" }]);
+    down.add("/state");
+    fake.state.apps = [];
+    const before = stateCalls;
+    polls[0]();
+    await until(() => stateCalls > before, "the poll asks again");
+    await flush();
+    assert.deepEqual(store.view().state.apps, [{ entryId: "polled" }], "the last snapshot stays");
+  } finally {
+    store.stop();
+    Object.assign(globalThis, real);
+  }
+});
+
+test("the page's HMAC matches Node's, also for a token longer than a block", async () => {
+  const { createHmac } = await import("node:crypto");
+  const { hmacSha256Hex } = await import("../build/page/hmac.js");
+  for (const key of ["tok", "k".repeat(64), "long".repeat(40)]) {
+    const want = createHmac("sha256", key).update("0123456789abcdef").digest("hex");
+    assert.equal(hmacSha256Hex(key, "0123456789abcdef"), want, key.length + " chars");
+  }
+});
+
+test("a refused action is sent once: only a 403 or no answer makes the page prove the service again", async () => {
+  const fake = fakeIo();
+  const api = await connect(fake.io);
+  const before = fake.log.requests.length;
+  await assert.rejects(api.undo("x"), (e) => e.code === "UNDO_EXPIRED" && e.status === 409);
+  assert.deepEqual(
+    fake.log.requests.slice(before).map((r) => r[1]),
+    ["/undo"],
+    "no second /undo, no new /whoami"
+  );
+});
+
+test("a refused token stays refused when the TV gives no new one or no service proves it", async () => {
+  const fake = fakeIo();
+  const api = await connect(fake.io);
+  await api.state(); // the answer connect() already had
+  const base = fake.io.request;
+  let whoami = true;
+  fake.io.request = async (m, p, t, b) => {
+    if (p.startsWith("/whoami") && !whoami) throw new Error("network");
+    return p === "/state" ? { status: 403, body: null } : base(m, p, t, b);
+  };
+  // no token file any more: read 10 times, a pause between each
+  fake.io.readToken = async () => null;
+  const reads = fake.log.waits;
+  await assert.rejects(api.state(), (e) => e.status === 403 && e.code === "HTTP_403");
+  assert.equal(fake.log.waits - reads, 10);
+  // a token, but nothing answers /whoami: the 403 stands
+  fake.io.readToken = async () => "tok";
+  whoami = false;
+  await assert.rejects(api.state(), (e) => e.status === 403);
+});
+
+test("a /whoami answer with no proof at all is an impostor", async () => {
+  const fake = fakeIo();
+  await fake.io.startService();
+  const base = fake.io.request;
+  fake.io.request = async (m, p, t, b) =>
+    p.startsWith("/whoami") ? { status: 200, body: null } : base(m, p, t, b);
+  const seen = [];
+  await assert.rejects(
+    connect(fake.io, (s) => {
+      seen.push(s);
+      throw new Error("stop");
+    }),
+    /stop/
+  );
+  assert.deepEqual(seen, ["impostor"]);
+});
+
+test("events without a renewer reconnect after a pause; closed in that pause, they stay closed", async () => {
+  const { createApi } = await import("../build/page/api.js");
+  const fake = fakeIo();
+  let resume;
+  let pauses = 0;
+  fake.io.wait = () => new Promise((r) => ((resume = r), (pauses += 1)));
+  const api = createApi(fake.io, "tok");
+  const stop = api.events(() => undefined);
+  fake.events().onError();
+  await until(() => pauses === 1, "the events pause");
+  resume();
+  await until(() => fake.opens() === 2, "reopened after the pause");
+  fake.events().onError();
+  await until(() => pauses === 2, "the events pause again");
+  stop();
+  resume();
+  await flush();
+  assert.equal(fake.opens(), 2, "closed while waiting: no new stream");
+});
+
+test("a service that stays down is polled every 2 s after 20 s and asked to start again every 8 s", async () => {
+  const fake = fakeIo();
+  fake.io.readToken = async () => null;
+  const pauses = [];
+  let waited = 0;
+  fake.io.wait = async (ms) => {
+    pauses.push(ms);
+    waited += ms;
+    if (waited >= 40000) throw new Error("enough");
+  };
+  await assert.rejects(connect(fake.io), /enough/);
+  assert.equal(pauses.filter((ms) => ms === 100).length, 200, "fast for the first 20 s");
+  assert.deepEqual(new Set(pauses.slice(200)), new Set([2000]));
+  // started at once, then again at 24 s, 32 s (and 40 s, where the test stops)
+  assert.equal(fake.log.started, 3);
+});
+
+test("the page's own store connects through the browser: token file, /whoami, /state, events", async () => {
+  const { createHmac } = await import("node:crypto");
+  const { sharedStore } = await import("../build/page/state.js");
+  class XHR {
+    open(method, url) {
+      this.path = url.replace(/^http:\/\/127\.0\.0\.1:2790/, "");
+    }
+    setRequestHeader() {}
+    send() {
+      this.status = 200;
+      const nonce = this.path.split("nonce=")[1];
+      this.responseText = JSON.stringify(
+        nonce
+          ? { proof: createHmac("sha256", "tok").update(nonce).digest("hex") }
+          : { apps: [], queue: [], catalog: null, settings: {}, certificate: {}, health: null }
+      );
+      this.onload();
+    }
+  }
+  class ES {
+    constructor(url) {
+      ES.url = url;
+    }
+    addEventListener() {}
+    close() {
+      ES.closed = true;
+    }
+  }
+  const saved = {
+    window: globalThis.window,
+    XMLHttpRequest: globalThis.XMLHttpRequest,
+    EventSource: globalThis.EventSource
+  };
+  globalThis.window = {
+    crypto: globalThis.crypto || (await import("node:crypto")).webcrypto,
+    tizen: { filesystem: { resolve: (path, ok) => ok({ readAsText: (done) => done("tok\n") }) } }
+  };
+  globalThis.XMLHttpRequest = XHR;
+  globalThis.EventSource = ES;
+  const store = sharedStore();
+  try {
+    await until(() => store.view().status === "ready", "the store is ready");
+    assert.deepEqual(store.view().state.apps, []);
+    assert.equal(ES.url, "http://127.0.0.1:2790/events?token=tok");
+    assert.equal(sharedStore(), store, "one store for the page");
+  } finally {
+    store.stop();
+    assert.equal(ES.closed, true);
+    Object.assign(globalThis, saved);
+    for (const key of Object.keys(saved)) if (saved[key] === undefined) delete globalThis[key];
+  }
+});
+
+test("outside a browser the browser io has no token to read", async () => {
+  const { browserIo } = await import("../build/page/api.js");
+  assert.equal(globalThis.window, undefined);
+  assert.equal(await browserIo().readToken(), null);
+});
+
+// A service that is never up: the clock moves only when connect() waits.
+function silentIo(extra = {}) {
+  const fake = fakeIo();
+  const clock = { now: 0, started: 0 };
+  const io = {
+    ...fake.io,
+    readToken: async () => null,
+    startService: async () => {
+      clock.started += 1;
+    },
+    wait: async (ms) => {
+      clock.now += ms;
+      // A macrotask, so the test's own timers run between the attempts.
+      await new Promise((r) => setImmediate(r));
+    },
+    ...extra
+  };
+  return { io, clock, fake };
+}
+
+test("a service that never answers is called silent after 30 s, and retry starts it over", async () => {
+  const { io, clock, fake } = silentIo();
+  const seen = [];
+  let startedAtRetry = 0;
+  await connect(io, (status, retry) => {
+    seen.push([status, clock.now]);
+    if (status !== "silent") return;
+    if (!startedAtRetry) {
+      // The first time: OK on the problem screen asks the service again and waits again.
+      startedAtRetry = clock.started;
+      retry();
+      return;
+    }
+    // The second time: the service comes up.
+    io.readToken = async () => "tok";
+    void fake.io.startService();
+  });
+  const silent = seen.filter(([status]) => status === "silent");
+  assert.equal(seen[0][0], "starting");
+  assert.ok(silent[0][1] >= 30000 && silent[0][1] < 32000, "silent at " + silent[0][1]);
+  // The retry started the service at once and the wait over: the next silent is 30 s later.
+  assert.equal(seen[seen.length - 1][0], "silent");
+  assert.ok(silent[1][1] - silent[0][1] >= 30000);
+  assert.ok(clock.started > startedAtRetry);
+});
+
+test("the service's port note shows the port problem; an old or broken note does not", async () => {
+  const at = (ms) => JSON.stringify({ at: new Date(Date.now() - ms).toISOString() });
+  for (const [note, expected] of [
+    [at(1000), "port"],
+    [at(10 * 60 * 1000), "starting"],
+    ["{", "starting"],
+    [null, "starting"]
+  ]) {
+    const { io } = silentIo({ readPortNote: async () => note });
+    const seen = [];
+    await assert.rejects(
+      connect(io, (status) => {
+        seen.push(status);
+        throw new Error("stop");
+      }),
+      /stop/
+    );
+    assert.deepEqual(seen, [expected], String(note));
+  }
+  // A held port wins over an impostor answering on it: the same problem, in plain words.
+  const held = fakeIo({ impostor: true, portNote: at(0) });
+  const seen = [];
+  await assert.rejects(
+    connect(held.io, (status) => {
+      seen.push(status);
+      throw new Error("stop");
+    }),
+    /stop/
+  );
+  assert.deepEqual(seen, ["port"]);
+});
+
+test("the store shows a start problem and goes back to starting on retry", async () => {
+  const note = JSON.stringify({ at: new Date().toISOString() });
+  let held = true;
+  const { io, clock } = silentIo({ readPortNote: async () => (held ? note : null) });
+  const store = createStore(io);
+  // Before connect() waits there is nothing to start over.
+  store.retry();
+  assert.equal(store.view().status, "starting");
+  let changes = 0;
+  store.subscribe(() => (changes += 1));
+  store.start();
+  const until = async (fn) => {
+    for (let i = 0; i < 500 && !fn(); i += 1) await new Promise((r) => setTimeout(r, 1));
+    assert.ok(fn());
+  };
+  await until(() => store.view().status === "port");
+  // The same status again does not redraw the page.
+  const after = changes;
+  await until(() => clock.now >= 1000);
+  assert.equal(changes, after);
+  held = false;
+  store.retry();
+  assert.equal(store.view().status, "starting");
+  await until(() => store.view().status === "silent");
+  store.stop();
+});
+
+test("retry does nothing once the store is ready", async () => {
+  const fake = fakeIo();
+  const store = createStore(fake.io);
+  store.start();
+  await new Promise((r) => setTimeout(r, 20));
+  store.retry();
+  assert.equal(store.view().status, "ready");
+  store.stop();
+});
+
+test("a store stopped while it connects stays as it was, and stops waiting", async () => {
+  // stopped before the service answered: the answer changes nothing
+  const fake = fakeIo();
+  await fake.io.startService();
+  const quick = createStore(fake.io);
+  quick.start();
+  quick.stop();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(quick.view().status, "starting");
+  // stopped while the service is silent: the polling ends at its next look
+  const { io, clock } = silentIo();
+  const slow = createStore(io);
+  slow.start();
+  await new Promise((r) => setTimeout(r, 5));
+  slow.stop();
+  const at = clock.now;
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(clock.now - at <= 1000, "kept polling: " + (clock.now - at) + " ms");
+});

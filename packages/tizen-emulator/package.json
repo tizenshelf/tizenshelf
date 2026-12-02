@@ -1,0 +1,19 @@
+{
+  "name": "@tizenshelf/tizen-emulator",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs a Tizen TV app on a laptop the way a Tizen 9 TV runs it: Chromium, the TV's speed, and stand-ins for the Tizen web APIs.",
+  "license": "GPL-3.0-only",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "profiles"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.1"
+  }
+}

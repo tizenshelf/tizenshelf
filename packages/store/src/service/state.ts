@@ -1,0 +1,51 @@
+// Small JSON state files in the private data folder, written atomically.
+// Written for TizenShelf (GPL-3.0).
+
+import * as fs from "fs";
+import * as path from "path";
+import { makeFolders } from "@tizenshelf/runtime/build/service/files";
+
+const PRIVATE_MODE = 384; // 0600
+
+/** The parsed file, or `fallback` when it is missing or not valid JSON. */
+export function readJson<T>(file: string, fallback: T): T {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8")) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Writes `data` to a fresh `<file>.tmp` and renames it over `file`, so a
+ * reader (or a power cut) sees the old file or the new one, never half of it.
+ */
+export function writeFileAtomic(file: string, data: string | Buffer): void {
+  makeFolders(path.dirname(file));
+  const temporary = file + ".tmp";
+  try {
+    fs.unlinkSync(temporary);
+  } catch {
+    // Nothing left over from an earlier write.
+  }
+  fs.writeFileSync(temporary, data, { mode: PRIVATE_MODE });
+  fs.renameSync(temporary, file);
+}
+
+export function writeJsonAtomic(file: string, value: unknown): void {
+  writeFileAtomic(file, JSON.stringify(value));
+}
+
+/**
+ * A file another app could have written (everything under /home/owner/share): it must be a plain
+ * file, not a link, FIFO or device, and no larger than `maxBytes`. Null when it is not.
+ */
+export function readUntrusted(file: string, maxBytes: number): Buffer | null {
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > maxBytes) return null;
+    return fs.readFileSync(file);
+  } catch {
+    return null;
+  }
+}

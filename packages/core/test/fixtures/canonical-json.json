@@ -1,0 +1,79 @@
+{
+ "cases": [
+  {
+   "value": {
+    "a": 1,
+    "b": [
+     1,
+     2,
+     {
+      "z": null,
+      "y": true,
+      "x": false
+     }
+    ],
+    "A": "upper"
+   },
+   "canonical": "{\"A\":\"upper\",\"a\":1,\"b\":[1,2,{\"x\":false,\"y\":true,\"z\":null}]}"
+  },
+  {
+   "value": {
+    "nested": {
+     "b": {
+      "d": 4,
+      "c": 3
+     },
+     "a": []
+    },
+    "empty": {}
+   },
+   "canonical": "{\"empty\":{},\"nested\":{\"a\":[],\"b\":{\"c\":3,\"d\":4}}}"
+  },
+  {
+   "value": {
+    "q": "say \"hi\" and back\\slash",
+    "nl": "line\nbreak",
+    "tab": "a\tb"
+   },
+   "canonical": "{\"nl\":\"line\nbreak\",\"q\":\"say \\\"hi\\\" and back\\\\slash\",\"tab\":\"a\tb\"}"
+  },
+  {
+   "value": {
+    "uni": "café ☃ 😀",
+    "😀": 1,
+    "￿": 2,
+    "z": 3
+   },
+   "canonical": "{\"uni\":\"café ☃ 😀\",\"z\":3,\"￿\":2,\"😀\":1}"
+  },
+  {
+   "value": [
+    3,
+    "x",
+    null,
+    [],
+    {}
+   ],
+   "canonical": "[3,\"x\",null,[],{}]"
+  },
+  {
+   "value": {
+    "neg": -5,
+    "zero": 0,
+    "big": 9007199254740991
+   },
+   "canonical": "{\"big\":9007199254740991,\"neg\":-5,\"zero\":0}"
+  },
+  {
+   "value": "plain string",
+   "canonical": "\"plain string\""
+  },
+  {
+   "value": {
+    "k with space": 1,
+    "": 2
+   },
+   "canonical": "{\"\":2,\"k with space\":1}"
+  }
+ ]
+}

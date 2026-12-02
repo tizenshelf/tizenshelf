@@ -1,0 +1,276 @@
+// A static scan of a package's files: what it asks for, who it talks to, and what looks risky.
+// Written for TizenShelf (GPL-3.0).
+
+// Every file is read: text in any encoding a BOM announces, text with stray
+// NUL bytes, JSON and docs included. A file that is neither text nor a known
+// media type is itself a finding, so nothing is skipped by accident.
+
+import { createHash } from "node:crypto";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { attributeOf, parseXml } from "@tizenshelf/core";
+
+export type Rule =
+  | "eval"
+  | "new-function"
+  | "dynamic-code"
+  | "remote-script"
+  | "child-process"
+  | "dynamic-require"
+  | "websocket"
+  | "shared-folder"
+  | "sdbd"
+  | "obfuscation"
+  | "native-binary"
+  | "binary-data"
+  | "unreadable-config";
+
+export interface Finding {
+  rule: Rule;
+  file: string;
+  /** The first 16 hex digits of the file's SHA-256: a changed file's findings are all new. */
+  fileHash: string;
+  line?: number;
+  excerpt: string;
+}
+
+export interface ScanResult {
+  privileges: string[];
+  /** Every host named anywhere in the files: a hint for reviewers, never what people are shown. */
+  hosts: string[];
+  /** The hosts the package itself declares: its config.xml's access origins. */
+  declaredHosts: string[];
+  findings: Finding[];
+  /** The behaviour-relevant fields of the root package.json, as text, when there is one. */
+  manifest?: Record<string, string>;
+}
+
+const MEDIA =
+  /\.(?:png|jpe?g|gif|webp|bmp|ico|woff2?|ttf|otf|eot|mp3|m4a|ogg|oga|wav|mp4|webm|mkv|mov|avif|svgz)$/i;
+const EXECUTABLE_EXTENSIONS = /\.(?:node|so|dll|exe|dylib)$/i;
+const MANIFEST_FIELDS = [
+  "packageType",
+  "main",
+  "websiteURL",
+  "serviceFile",
+  "appPath",
+  "scripts",
+  "bin"
+];
+// Namespace identifiers that are not hosts the code talks to.
+const NAMESPACE_HOSTS = ["www.w3.org"];
+const LONG_LINE = 2000;
+const ENTROPY_LIMIT = 4.8;
+const ESCAPE_SHARE = 0.3;
+const ESCAPE_MIN_LINE = 100;
+const EXCERPT_BEFORE = 40;
+const EXCERPT_AFTER = 80;
+const MAX_MATCHES_PER_LINE = 20;
+// Line and paragraph separators end a line in JavaScript too.
+const LINE_BREAK = new RegExp("\\r\\n|[\\r\\n\\u2028\\u2029]");
+
+const LINE_RULES: { rule: Rule; pattern: RegExp }[] = [
+  { rule: "eval", pattern: /\beval\b/g },
+  {
+    rule: "new-function",
+    pattern: /\bnew\s+Function\b|\bFunction\s*\(|\.constructor\s*\(\s*["'`]/g
+  },
+  {
+    rule: "dynamic-code",
+    pattern:
+      /\b(?:window|globalThis|self|global|top|parent)\s*\[|\bset(?:Timeout|Interval)\s*\(\s*["'`]/g
+  },
+  {
+    rule: "remote-script",
+    pattern:
+      /<script\b[^>]*\bsrc\s*=\s*["']?(?:https?:)?\/\/|createElement\s*\(\s*["'`]script["'`]|\bimportScripts\s*\(|\bimport\s*\(/gi
+  },
+  {
+    rule: "child-process",
+    pattern: /child_process|\bprocess\s*\.\s*binding\b|\bprocess\s*\[/g
+  },
+  {
+    rule: "dynamic-require",
+    pattern: /\brequire\s*\(\s*(?:[^"'`\s)]|(?:"[^"]*"|'[^']*'|`[^`]*`)\s*\+)/g
+  },
+  { rule: "websocket", pattern: /\bnew\s+WebSocket\b|\bwss?:\/\//g },
+  { rule: "shared-folder", pattern: /\/home\/owner\/share/g },
+  { rule: "sdbd", pattern: /\b26101\b/g }
+];
+
+function isNative(name: string, data: Buffer): boolean {
+  if (EXECUTABLE_EXTENSIONS.test(name)) return true;
+  const magic = data.subarray(0, 4);
+  const is = (bytes: number[]) => magic.equals(Buffer.from(bytes));
+  if (is([0x7f, 0x45, 0x4c, 0x46])) return true; // ELF
+  if (is([0xfe, 0xed, 0xfa, 0xce]) || is([0xfe, 0xed, 0xfa, 0xcf])) return true; // Mach-O
+  if (is([0xce, 0xfa, 0xed, 0xfe]) || is([0xcf, 0xfa, 0xed, 0xfe])) return true;
+  return data[0] === 0x4d && data[1] === 0x5a && data.subarray(0, 1024).includes("PE\0\0"); // PE
+}
+
+// The text of a file, or null when it is not text. UTF-16 with a BOM is decoded;
+// stray NUL bytes (valid in a JavaScript comment) are dropped; a file that is
+// mostly NUL is binary.
+function decode(data: Buffer): string | null {
+  if (data[0] === 0xff && data[1] === 0xfe) return data.subarray(2).toString("utf16le");
+  if (data[0] === 0xfe && data[1] === 0xff) {
+    const swapped = Buffer.from(data.subarray(2));
+    swapped.swap16();
+    return swapped.toString("utf16le");
+  }
+  const head = data.subarray(0, 8000);
+  let nuls = 0;
+  for (const byte of head) if (byte === 0) nuls += 1;
+  if (nuls > head.length * 0.05) return null;
+  return data.toString("utf8").replaceAll("\0", "");
+}
+
+function entropy(text: string): number {
+  const counts = new Map<string, number>();
+  for (const char of text) counts.set(char, (counts.get(char) ?? 0) + 1);
+  let bits = 0;
+  const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+  for (const count of counts.values()) bits -= (count / total) * Math.log2(count / total);
+  return bits;
+}
+
+function escapeShare(line: string): number {
+  const escapes = line.match(/\\x[0-9a-fA-F]{2}|\\u[0-9a-fA-F]{4}|\\u\{[0-9a-fA-F]+\}/g) ?? [];
+  return escapes.reduce((sum, escape) => sum + escape.length, 0) / line.length;
+}
+
+function excerptAt(line: string, index: number): string {
+  const start = Math.max(0, index - EXCERPT_BEFORE);
+  return line.slice(start, index + EXCERPT_AFTER).trim();
+}
+
+function hostOf(url: string): string | undefined {
+  const match = /^(?:(?:https?|wss?):)?\/\/(?:[^/@\s]*@)?([A-Za-z0-9.-]+)/i.exec(url);
+  const host = match?.[1].toLowerCase();
+  // A real host is dotted (or localhost); "http://." and "http://a" in a comment are not.
+  return host && (host === "localhost" || /^(?:[a-z0-9-]+\.)+[a-z0-9-]+$/.test(host))
+    ? host
+    : undefined;
+}
+
+function sortedUnique(values: Iterable<string>): string[] {
+  return [...new Set(values)].sort();
+}
+
+// config.xml, read by the core's parseXml exactly as the TV's store reads it
+// before it repacks the widget: any prefix, either quote style.
+function configFacts(xml: string): { privileges: string[]; hosts: string[] } {
+  const elements = parseXml(xml);
+  const values = (local: string, attribute: string): string[] =>
+    elements.flatMap((element) => {
+      const value = element.local === local ? attributeOf(element, attribute) : undefined;
+      return value ? [value] : [];
+    });
+  return {
+    privileges: values("privilege", "name"),
+    hosts: values("access", "origin").map((origin) =>
+      origin === "*" ? "*" : (hostOf(origin) ?? origin)
+    )
+  };
+}
+
+function manifestFacts(text: string): Record<string, string> | undefined {
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown>;
+    const facts: Record<string, string> = {};
+    for (const field of MANIFEST_FIELDS) {
+      if (parsed[field] !== undefined) facts[field] = JSON.stringify(parsed[field]);
+    }
+    return facts;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Scans a package given as file name to bytes (names relative to the package root). */
+export function scanPackage(files: Map<string, Buffer>): ScanResult {
+  const privileges: string[] = [];
+  const hosts: string[] = [];
+  const declaredHosts: string[] = [];
+  const findings: Finding[] = [];
+  let manifest: Record<string, string> | undefined;
+  for (const [name, data] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const fileHash = createHash("sha256").update(data).digest("hex").slice(0, 16);
+    const found = (rule: Rule, excerpt: string, line?: number) => {
+      findings.push({
+        rule,
+        file: name,
+        fileHash,
+        ...(line === undefined ? {} : { line }),
+        excerpt
+      });
+    };
+    if (isNative(name, data)) {
+      found("native-binary", "native executable code");
+      continue;
+    }
+    if (name === "config.xml") {
+      // The bytes as UTF-8, as the store reads them; what it would refuse is a finding.
+      try {
+        const facts = configFacts(data.toString("utf8"));
+        privileges.push(...facts.privileges);
+        hosts.push(...facts.hosts);
+        declaredHosts.push(...facts.hosts);
+      } catch (error) {
+        found("unreadable-config", (error as Error).message.slice(0, EXCERPT_AFTER));
+      }
+      continue;
+    }
+    const text = decode(data);
+    if (text === null) {
+      if (!MEDIA.test(name)) found("binary-data", "not text and not a known media type");
+      continue;
+    }
+    if (name === "package.json") manifest = manifestFacts(text);
+    text.split(LINE_BREAK).forEach((line, index) => {
+      for (const { rule, pattern } of LINE_RULES) {
+        let count = 0;
+        for (const match of line.matchAll(pattern)) {
+          if ((count += 1) > MAX_MATCHES_PER_LINE) break;
+          found(rule, excerptAt(line, match.index), index + 1);
+        }
+      }
+      if (
+        (line.length > LONG_LINE && entropy(line) > ENTROPY_LIMIT) ||
+        (line.length >= ESCAPE_MIN_LINE && escapeShare(line) > ESCAPE_SHARE)
+      ) {
+        found("obfuscation", line.slice(0, EXCERPT_AFTER), index + 1);
+      }
+      for (const match of line.matchAll(/(?:(?:https?|wss?):)?\/\/[^\s"'<>)\\]+/gi)) {
+        // Protocol-relative addresses count only when a quote or bracket opens them.
+        const before = match.index > 0 ? line[match.index - 1] : "";
+        if (!/^(?:https?|wss?):/i.test(match[0]) && !/["'`(=]/.test(before)) continue;
+        const host = hostOf(match[0]);
+        if (host && !NAMESPACE_HOSTS.includes(host)) hosts.push(host);
+      }
+    });
+  }
+  return {
+    privileges: sortedUnique(privileges),
+    hosts: sortedUnique(hosts),
+    declaredHosts: sortedUnique(declaredHosts),
+    findings,
+    ...(manifest ? { manifest } : {})
+  };
+}
+
+/** Reads every file under `dir`; a link or special file is refused, as the unpacker never makes one. */
+export function readPackageDir(dir: string): Map<string, Buffer> {
+  const files = new Map<string, Buffer>();
+  const walk = (relative: string) => {
+    for (const name of readdirSync(join(dir, relative)).sort()) {
+      const path = relative ? `${relative}/${name}` : name;
+      const stat = lstatSync(join(dir, path));
+      if (stat.isDirectory()) walk(path);
+      else if (stat.isFile()) files.set(path, readFileSync(join(dir, path)));
+      else throw new Error(`The package holds a link or a special file: ${path}`);
+    }
+  };
+  walk("");
+  return files;
+}

@@ -1,0 +1,176 @@
+// The checks behind "everything that can stop an install", the same rows the installer shows.
+// Written for TizenShelf (GPL-3.0).
+
+import { contains } from "./util";
+import { parseDuid } from "@tizenshelf/core/dist/device";
+import type { CatalogSync } from "./catalog-sync";
+import type { IdentityStatus } from "./identity-store";
+
+export interface HealthRow {
+  id:
+    | "developer-mode"
+    | "install-service"
+    | "free-space"
+    | "certificate"
+    | "catalog"
+    | "shared-copy"
+    | "tampered"
+    | "port"
+    | "handoff";
+  ok: boolean;
+  detail: string;
+  fix?: "renew-certificate" | "refresh-catalog";
+}
+
+export interface HealthDeps {
+  /** Runs one command on the TV's own sdbd (the core's sdbShell). */
+  sdbShell(command: string, options: { timeoutMs: number }): Promise<string>;
+  /** Free bytes on the TV's app storage (`tizen.systeminfo`, STORAGE). */
+  freeSpace(): Promise<number>;
+  identity(): IdentityStatus;
+  catalog: Pick<CatalogSync, "current">;
+  now(): Date;
+  /** Rows the service adds from what it saw itself (an app changed outside the store, the port, the handoff). */
+  extra?: () => HealthRow[];
+}
+
+export const MIN_FREE_BYTES = 100 * 1024 * 1024;
+export const CERTIFICATE_WARNING_DAYS = 14;
+const PROBE_TIMEOUT_MS = 3000;
+
+function megabytes(bytes: number): string {
+  return String(Math.floor(bytes / (1024 * 1024))) + " MB";
+}
+
+function day(iso: string): string {
+  return iso.slice(0, 10);
+}
+
+export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
+  let duid: string | null = null;
+  const probe = deps.sdbShell("0 getduid", { timeoutMs: PROBE_TIMEOUT_MS }).then(
+    function (output): HealthRow[] {
+      duid = parseDuid(output);
+      return [
+        { id: "developer-mode", ok: true, detail: "Developer Mode is on" },
+        duid
+          ? { id: "install-service", ok: true, detail: "The TV's install service answers" }
+          : {
+              id: "install-service",
+              ok: false,
+              detail: "The TV answered, but not with its id; restart the TV and try again"
+            }
+      ];
+    },
+    function (error: unknown): HealthRow[] {
+      const code = (error as { code?: unknown }).code;
+      if (code === "SDB_UNREACHABLE") {
+        return [
+          {
+            id: "developer-mode",
+            ok: false,
+            detail: "Turn on Developer Mode with Host PC IP 127.0.0.1, then restart the TV"
+          },
+          { id: "install-service", ok: false, detail: "Needs Developer Mode first" }
+        ];
+      }
+      return [
+        { id: "developer-mode", ok: true, detail: "Developer Mode is on" },
+        {
+          id: "install-service",
+          ok: false,
+          detail: "The TV's install service did not answer in time; restart the TV"
+        }
+      ];
+    }
+  );
+  const space = deps.freeSpace().then(
+    function (bytes): HealthRow {
+      return bytes >= MIN_FREE_BYTES
+        ? { id: "free-space", ok: true, detail: megabytes(bytes) + " free" }
+        : {
+            id: "free-space",
+            ok: false,
+            detail: "Only " + megabytes(bytes) + " free; remove an app to make room"
+          };
+    },
+    function (): HealthRow {
+      return { id: "free-space", ok: false, detail: "The TV did not say how much space is left" };
+    }
+  );
+  return Promise.all([probe, space]).then(function (done) {
+    const identity = deps.identity();
+    const now = deps.now().getTime();
+    let certificate: HealthRow;
+    if (!identity.present) {
+      certificate = {
+        id: "certificate",
+        ok: false,
+        detail: "No certificate yet",
+        fix: "renew-certificate"
+      };
+    } else if (identity.locked) {
+      certificate = {
+        id: "certificate",
+        ok: false,
+        detail: "The certificate is locked: enter the PIN"
+      };
+    } else if (!identity.validUntil || Date.parse(identity.validUntil) <= now) {
+      certificate = {
+        id: "certificate",
+        ok: false,
+        detail: "The certificate has expired",
+        fix: "renew-certificate"
+      };
+    } else if (duid !== null && identity.deviceIds.length && !contains(identity.deviceIds, duid)) {
+      certificate = {
+        id: "certificate",
+        ok: false,
+        detail: "The certificate is for another TV",
+        fix: "renew-certificate"
+      };
+    } else if (Date.parse(identity.validUntil) - now < CERTIFICATE_WARNING_DAYS * 86400000) {
+      certificate = {
+        id: "certificate",
+        ok: false,
+        detail: "The certificate ends on " + day(identity.validUntil),
+        fix: "renew-certificate"
+      };
+    } else {
+      certificate = {
+        id: "certificate",
+        ok: true,
+        detail: "Valid until " + day(identity.validUntil)
+      };
+    }
+    const view = deps.catalog.current();
+    let catalog: HealthRow;
+    if (!view) {
+      catalog = {
+        id: "catalog",
+        ok: false,
+        detail: "The catalog has not been loaded yet",
+        fix: "refresh-catalog"
+      };
+    } else if (view.stale) {
+      catalog = {
+        id: "catalog",
+        ok: false,
+        detail: "The catalog could not be refreshed; showing the copy from " + day(view.fetchedAt),
+        fix: "refresh-catalog"
+      };
+    } else {
+      catalog = { id: "catalog", ok: true, detail: "Updated " + day(view.fetchedAt) };
+    }
+    // TizenBrew Installer and apps that update themselves sign with the shared copy: it is not a
+    // problem to fix, only a fact (Settings > Certificate says who uses it and can remove it).
+    const shared: HealthRow = {
+      id: "shared-copy",
+      ok: true,
+      detail: identity.sharedCopyPresent
+        ? "Kept for TizenBrew Installer and apps that update themselves"
+        : "No shared copy"
+    };
+    return done[0].concat([done[1], certificate, catalog, shared], deps.extra ? deps.extra() : []);
+  });
+}

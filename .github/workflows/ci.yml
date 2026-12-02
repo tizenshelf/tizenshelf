@@ -1,0 +1,289 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # canary.yml runs the whole of it every week.
+  workflow_call:
+
+# Read the code, nothing else; jobs that need more say so.
+permissions:
+  contents: read
+
+# A new push to a pull request replaces its running checks; main keeps every run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Which parts a pull request needs (its merge commit against its base): text alone (Markdown,
+  # docs/, the site's pages) needs no build, tests or installers, and an installer is built only
+  # when something it is made of changed. Every other run needs everything.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+      installer: ${{ steps.paths.outputs.installer }}
+      android: ${{ steps.paths.outputs.android }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: paths
+        name: paths
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          changed() {
+            [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -Eq "$1"
+          }
+          text='\.md$|^docs/|^site/[^/]*\.(html|txt)$'
+          if [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -Evq "$text"; then echo "code=true" >> "$GITHUB_OUTPUT"; fi
+          both='^(packages/(core|runtime|installer|store/scripts)/|scripts/retry\.sh$|package(-lock)?\.json$|\.github/workflows/(ci|installer)\.yml$)'
+          if changed "$both|^(packages/cli/|scripts/build-sea\.mjs$)"; then echo "installer=true" >> "$GITHUB_OUTPUT"; fi
+          if changed "$both|^packages/installer-android/"; then echo "android=true" >> "$GITHUB_OUTPUT"; fi
+          cat "$GITHUB_OUTPUT"
+
+  # A text-only pull request: the formatting of its files and the site's links.
+  docs:
+    name: docs
+    needs: changes
+    if: needs.changes.outputs.code != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: bash scripts/retry.sh npm ci --ignore-scripts
+      - run: npm run format:check
+      - run: npm run docs
+
+  check:
+    name: check
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: bash scripts/retry.sh npm ci --ignore-scripts
+      # The emulator tests and the benchmark need a browser. Its download is cached per
+      # playwright-core version (which pins the browser build); the system packages come from apt.
+      - if: matrix.node == 22
+        id: playwright
+        run: echo "version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+      - if: matrix.node == 22
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: matrix.node == 22
+        run: bash scripts/retry.sh npx playwright-core install --with-deps chromium
+      # Ubuntu 24.04 blocks unprivileged user namespaces; the dynamic run isolates packages with them.
+      - if: matrix.node == 22
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      # The same tests as npm test, once, under c8. Node 20 has no browser, so the emulator and
+      # dynamic-run tests skip: it checks the lower floor in .c8rc-node20.json instead of 100%.
+      - if: matrix.node == 22
+        run: npm run coverage
+      - if: matrix.node != 22
+        run: npm run coverage:build && npx c8 --config .c8rc-node20.json npm run test:run
+      - run: npm audit --omit=dev --audit-level=moderate
+      - if: matrix.node == 22
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          retention-days: 7
+      # How long the store, a packed app and an install take at the TV's speed, against the budgets
+      # in scripts/bench-budgets.json: a change that makes the TV slower fails here.
+      - if: matrix.node == 22
+        name: bench
+        run: npm run bench -- --json bench.json
+      - if: always() && matrix.node == 22
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench
+          path: bench.json
+          if-no-files-found: ignore
+
+  # What needs no Node: secrets in the history and the workflows' own lint.
+  static:
+    name: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The gitleaks CLI, not gitleaks-action (which needs a paid licence on organisation repos):
+      # a pinned release checked by sha256. It scans a pull request's or a push's own commits,
+      # and the whole history on any other event, like the action did.
+      - name: gitleaks
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          version=8.30.1
+          tarball="gitleaks_${version}_linux_x64.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$tarball" "https://github.com/gitleaks/gitleaks/releases/download/v$version/$tarball"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" gitleaks
+          range=""
+          if [ "$EVENT" = pull_request ]; then range="$PR_BASE..$PR_HEAD";
+          elif [ "$EVENT" = push ] && [ -n "$PUSH_BEFORE" ] && ! [[ "$PUSH_BEFORE" =~ ^0+$ ]]; then range="$PUSH_BEFORE..$SHA"; fi
+          if [ -n "$range" ]; then
+            "$RUNNER_TEMP/gitleaks" git --redact --exit-code 1 --log-opts="--no-merges --first-parent $range" .
+          else
+            "$RUNNER_TEMP/gitleaks" git --redact --exit-code 1 .
+          fi
+      # Go checks the module against its checksum database, so the version pins the binary.
+      - name: actionlint
+        run: |
+          bash scripts/retry.sh go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint"
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.32.0
+          # The strictest audits: undocumented permissions, unnamed jobs and the like fail too.
+          persona: pedantic
+          advanced-security: false
+          annotations: true
+
+  # A built tree and then, one after the other: a second build elsewhere, the fuzzers, Sigstore
+  # signing, and the TV's older Nodes. No dependency cache: this job signs, and npm ci takes
+  # seconds without one.
+  floors:
+    name: floors
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    # about two minutes when green; a hung test fails in one (scripts/test-guard.cjs)
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # the Sigstore steps sign with this run's identity
+    defaults:
+      run:
+        working-directory: first
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: first
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: second/elsewhere
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: |
+          bash scripts/retry.sh npm ci --ignore-scripts
+          npm run build
+      # The store widget must come out byte for byte the same from the same commit, whatever the
+      # folder or the time zone, so anyone can rebuild a release and compare its sha256.
+      - name: reproducible
+        run: |
+          (cd ../second/elsewhere && bash scripts/retry.sh npm ci --ignore-scripts && TZ=Pacific/Chatham npm run build)
+          sha256sum packages/store/out/tizenshelf-unsigned.bin ../second/elsewhere/packages/store/out/tizenshelf-unsigned.bin
+          cmp packages/store/out/tizenshelf-unsigned.bin ../second/elsewhere/packages/store/out/tizenshelf-unsigned.bin
+      # About a minute: fresh inputs on every run, so a long tail of runs keeps looking.
+      - name: fuzz
+        run: npm run fuzz
+        env:
+          FUZZ_RUNS: "50000"
+      # Signs a throwaway catalog with Sigstore keyless signing as the catalog's workflows do (this
+      # workflow's OIDC token, a Fulcio certificate, a Rekor entry, through cosign), then reads it
+      # back with the TV's client on Node 22 and on 4.4.3. Pull requests from forks get no token.
+      - if: env.SIGN == 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v2.5.3
+      - if: env.SIGN == 'true'
+        name: sigstore
+        run: |
+          node scripts/sigstore-e2e.mjs "$RUNNER_TEMP/site"
+          node scripts/sigstore-e2e-verify.cjs "$RUNNER_TEMP/site"
+      # The TV's service runtime is Node 18.18.2: the TV-facing tests on exactly that.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 18.18.2
+          package-manager-cache: false
+      - name: tv-node
+        run: node scripts/test-tmp.mjs packages/core/test/*.test.mjs packages/runtime/test/*.test.mjs packages/store/test/*.test.mjs
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 4.4.3
+          package-manager-cache: false
+      - name: legacy
+        run: node scripts/legacy-node.cjs
+      - if: env.SIGN == 'true'
+        name: sigstore on 4.4.3
+        run: node scripts/sigstore-e2e-verify.cjs "$RUNNER_TEMP/site"
+    env:
+      SIGN: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+  # The desktop and Android installers (installer.yml), on a pull request only when their sources
+  # changed (see changes).
+  installers:
+    name: installers
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.outputs.installer == 'true' || needs.changes.outputs.android == 'true') }}
+    permissions:
+      contents: read
+    # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
+    uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
+    with:
+      # GitHub's Apple-silicon runners can sit queued for hours, and a queued job never ends, so
+      # pull requests and main pushes build the other five; the weekly canary builds all six, and
+      # releases build macos-arm64 on their own (release.yml, installers-late).
+      targets: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '["linux-x64","linux-arm64","macos-x64","windows-x64","windows-arm64"]' || '' }}
+      skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
+      skip-android: ${{ needs.changes.outputs.android != 'true' }}
+
+  # The one check the main ruleset requires from this workflow: it fails when any job above failed
+  # or was cancelled, and passes when a path filter skipped one.
+  required:
+    name: required
+    needs: [changes, docs, check, static, floors, installers]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac

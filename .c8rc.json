@@ -1,0 +1,16 @@
+{
+  "all": true,
+  "include": [
+    "packages/core/dist/**/*.js",
+    "packages/catalog-tools/dist/**/*.js",
+    "packages/runtime/build/**/*.js",
+    "packages/store/build/**/*.js"
+  ],
+  "reporter": ["text-summary", "lcov"],
+  "check-coverage": true,
+  "lines": 100,
+  "functions": 100,
+  "statements": 100,
+  "branches": 100,
+  "exclude": ["packages/runtime/build/page/shim.js", "packages/store/build/phone/index.js"]
+}

@@ -1,0 +1,125 @@
+// The phone page's entry: pairs with the TV (code from the QR's #fragment or typed), then shows the
+// catalog and the queue. State is the phone server's trimmed /state plus its queue events.
+// Written for TizenShelf (GPL-3.0).
+
+import { h, render } from "preact";
+import { useEffect, useState } from "preact/hooks";
+import { iconAddresses } from "../page/entry-info";
+import { isRtl, setLanguage, t } from "../page/i18n";
+import { setIconSources } from "../page/kit";
+import { install, loadState, pair, type PairResult, type PhoneState } from "./net";
+import { Loading } from "../page/loading";
+import { Backup, DetailView, Dock, Header, ListBones, ListView, PairView } from "./views";
+
+export function App(): ReturnType<typeof h> {
+  const [state, setState] = useState<PhoneState | "unpaired" | "loading" | "unreachable">(
+    "loading"
+  );
+  const [pairError, setPairError] = useState<Exclude<PairResult, "ok"> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+
+  const refresh = async (): Promise<void> => {
+    const next = await loadState();
+    // Relative to the page, under the phone server's random path.
+    if (next && next !== "unpaired") setIconSources(iconAddresses("icon/", next.icons));
+    setState(next === null ? "unreachable" : next);
+  };
+  const doPair = async (code: string): Promise<void> => {
+    setBusy(true);
+    const result = await pair(code);
+    setBusy(false);
+    setPairError(result === "ok" ? null : result);
+    if (result === "ok") await refresh();
+  };
+
+  useEffect(() => {
+    // The QR carries the code after the #; use it once and drop it from the address bar.
+    const fromQr = location.hash.replace("#", "").toUpperCase();
+    if (fromQr.length === 4) {
+      history.replaceState(null, "", location.pathname);
+      void doPair(fromQr).then(() => undefined);
+    } else {
+      void refresh();
+    }
+  }, []);
+
+  const paired = typeof state === "object";
+  useEffect(() => {
+    if (!paired) return;
+    const stream = new EventSource("events");
+    stream.addEventListener("queue", () => {
+      void refresh();
+    });
+    return () => {
+      stream.close();
+    };
+  }, [paired]);
+
+  // What the TV answered: pairing, or the list and an app's page.
+  const page = (current: Exclude<typeof state, "loading">): ReturnType<typeof h> => {
+    if (typeof current !== "object") {
+      return (
+        <PairView
+          error={current === "unreachable" ? "error" : pairError}
+          busy={busy}
+          onPair={(code) => void doPair(code)}
+        />
+      );
+    }
+    const onInstall = (id: string): void => {
+      void install(id).then(async (code) => {
+        setNotice(code === "" ? "" : t("phone.failed", { code: code }));
+        await refresh();
+      });
+    };
+    const entry = open ? current.catalog?.entries.find((item) => item.id === open) : undefined;
+    return (
+      <div>
+        <Header />
+        {current.backup ? <Backup /> : null}
+        {notice ? <div class="msg">{notice}</div> : null}
+        {entry ? (
+          <DetailView
+            entry={entry}
+            state={current}
+            onBack={() => {
+              setOpen(null);
+            }}
+            onInstall={onInstall}
+          />
+        ) : (
+          <ListView
+            state={current}
+            query={query}
+            onQuery={setQuery}
+            onOpen={setOpen}
+            onInstall={onInstall}
+          />
+        )}
+        <Dock state={current} />
+      </div>
+    );
+  };
+  // Bones until the first answer comes (none at all when it comes at once), then the page.
+  return (
+    <Loading busy={state === "loading"} skeleton={<ListBones />}>
+      {state === "loading" ? null : page(state)}
+    </Loading>
+  );
+}
+
+const root = document.getElementById("root");
+if (root) {
+  setLanguage(navigator.language);
+  document.documentElement.lang = navigator.language;
+  document.documentElement.dir = isRtl() ? "rtl" : "ltr";
+  render(
+    <div>
+      <App />
+    </div>,
+    root
+  );
+}

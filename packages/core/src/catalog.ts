@@ -1,0 +1,377 @@
+// The catalog entry schema, checked by hand so it runs on Node 4.4.3 with no dependency.
+// Written for TizenShelf (GPL-3.0).
+
+import { codedError } from "./errors";
+import { NPM_NAME, NPM_VERSION } from "./module-source";
+
+export type Category = "video" | "audio" | "photos" | "tools" | "games" | "developers";
+export type Kind = "wgt" | "tizenbrew-app" | "tizenbrew-mods" | "tizenbrew-service";
+export type Badge = "verified" | "reviewed" | "community";
+
+export type Source =
+  | { type: "github-release"; repo: string; ownerId: number; tag: string; asset: string }
+  | { type: "npm"; package: string; version: string; maintainers: string[] }
+  | { type: "github-tag"; repo: string; ownerId: number; tag: string; commit: string };
+
+/** A picture the entry pins like its artifact: where it is, its SHA-256 and its size in bytes. */
+export interface ImagePin {
+  url: string;
+  sha256: string;
+  size: number;
+}
+
+/** Text in one more language, keyed by a language tag such as "it" or "pt-BR". */
+export interface LocalizedText {
+  summary?: string;
+  description?: string;
+}
+
+export interface CatalogEntry {
+  /** Lowercase slug, 3 to 40 characters, unique in the catalog. */
+  id: string;
+  name: string;
+  summary: string;
+  category: Category;
+  kind: Kind;
+  source: Source;
+  artifact: { url: string; sha256: string; size: number };
+  author: { name: string; github?: string; confirmed: boolean };
+  badge: Badge;
+  privileges: string[];
+  hosts: string[];
+  /** Site modifications only: the hosts the website itself uses; its own page traffic may go there. */
+  siteHosts?: string[];
+  /** The lowest Tizen version it runs on, such as "3.0". */
+  minTizen: string;
+  /** Site mods that need the DevTools relaunch. */
+  debugStart: boolean;
+  rollout: { approvedBy: "human" | "auto"; mergedAt: string };
+  /** How to rebuild the artifact from its source tag; needed for the verified badge. */
+  build?: { image: string; steps: string[]; output: string };
+  revoked?: { versions: string[]; reason: string };
+  /** The app's own icon: a PNG of at most ICON_MAX_BYTES, 64 to 2048 pixels a side. */
+  icon?: ImagePin;
+  /** Pictures of the app at work, each a PNG or JPEG of at most SCREENSHOT_MAX_BYTES. */
+  screenshots?: ImagePin[];
+  /** A few paragraphs about the app, in English like the summary. */
+  description?: string;
+  /** The summary and description in other languages. */
+  localized?: Record<string, LocalizedText>;
+  /** An SPDX licence expression, such as "GPL-3.0-only" or "MIT". */
+  license?: string;
+  links?: { homepage?: string; source?: string };
+  /** The hosts the catalog's dynamic run saw the app reach, at every clock setting together. */
+  observedHosts?: string[];
+}
+
+export const ICON_MAX_BYTES = 256 * 1024;
+export const SCREENSHOT_MAX_BYTES = 1024 * 1024;
+export const MAX_SCREENSHOTS = 8;
+const MAX_DESCRIPTION = 4000;
+const MAX_SUMMARY = 400;
+const HTTPS_URL = /^https:\/\/[^\s"<>]+$/;
+const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+const SPDX = /^\(?[A-Za-z0-9.+-]+(?: (?:AND|OR|WITH) \(?[A-Za-z0-9.+-]+\)?)*\)?$/;
+const HOST = /^(?:\*|localhost|(?:[a-z0-9-]+\.)+[a-z0-9-]+)$/;
+// A git tag name the tools can pass to git: never one that starts with "-" and reads as an option.
+const TAG = /^[A-Za-z0-9_][A-Za-z0-9._+\/-]*$/;
+
+const CATEGORIES = ["video", "audio", "photos", "tools", "games", "developers"];
+const KINDS = ["wgt", "tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"];
+const BADGES = ["verified", "reviewed", "community"];
+const HOURS = 3600 * 1000;
+const EARLY_GROUP_HOURS = 24;
+const EVERYONE_HOURS = 72;
+
+type Obj = Record<string, unknown>;
+
+function invalid(path: string, problem: string): Error {
+  return codedError("ENTRY_INVALID", path + ": " + problem);
+}
+
+function object(value: unknown, path: string): Obj {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw invalid(path, "must be an object");
+  }
+  return value as Obj;
+}
+
+function text(value: unknown, path: string, pattern?: RegExp): string {
+  if (typeof value !== "string" || value === "") throw invalid(path, "must be a non-empty string");
+  if (pattern && !pattern.test(value)) throw invalid(path, "has the wrong format");
+  return value;
+}
+
+function integer(value: unknown, path: string): number {
+  if (typeof value !== "number" || Math.floor(value) !== value || value <= 0) {
+    throw invalid(path, "must be a positive integer");
+  }
+  return value;
+}
+
+function bool(value: unknown, path: string): boolean {
+  if (typeof value !== "boolean") throw invalid(path, "must be true or false");
+  return value;
+}
+
+// Array#includes is missing on Node 4.
+function contains(list: string[], value: string): boolean {
+  return list.some(function (item) {
+    return item === value;
+  });
+}
+
+function oneOf(value: unknown, path: string, allowed: string[]): string {
+  if (typeof value !== "string" || !contains(allowed, value)) {
+    throw invalid(path, "must be one of " + allowed.join(", "));
+  }
+  return value;
+}
+
+function strings(value: unknown, path: string): string[] {
+  if (!Array.isArray(value)) throw invalid(path, "must be a list");
+  return (value as unknown[]).map(function (item, index) {
+    return text(item, path + "[" + String(index) + "]");
+  });
+}
+
+function limited(value: unknown, path: string, max: number): string {
+  const result = text(value, path);
+  if (result.length > max) throw invalid(path, "is longer than " + String(max) + " characters");
+  return result;
+}
+
+function imagePin(value: unknown, path: string, maxBytes: number): ImagePin {
+  const pin = object(value, path);
+  const size = integer(pin.size, path + ".size");
+  if (size > maxBytes) throw invalid(path + ".size", "is above " + String(maxBytes) + " bytes");
+  return {
+    url: text(pin.url, path + ".url", HTTPS_URL),
+    sha256: text(pin.sha256, path + ".sha256", /^[0-9a-f]{64}$/),
+    size: size
+  };
+}
+
+function readLocalized(value: unknown): Record<string, LocalizedText> {
+  const all = object(value, "localized");
+  const result: Record<string, LocalizedText> = {};
+  Object.keys(all).forEach(function (language) {
+    const path = "localized." + language;
+    if (!LANGUAGE.test(language)) throw invalid(path, "is not a language tag");
+    const item = object(all[language], path);
+    const texts: LocalizedText = {};
+    if (item.summary !== undefined)
+      texts.summary = limited(item.summary, path + ".summary", MAX_SUMMARY);
+    if (item.description !== undefined)
+      texts.description = limited(item.description, path + ".description", MAX_DESCRIPTION);
+    result[language] = texts;
+  });
+  return result;
+}
+
+function hostList(value: unknown, path: string): string[] {
+  return strings(value, path).map(function (host, index) {
+    if (!HOST.test(host)) throw invalid(path + "[" + String(index) + "]", "is not a host name");
+    return host;
+  });
+}
+
+// The optional facts that describe an app to people; none of them changes what it may do.
+function readDescription(entry: Obj, result: CatalogEntry): void {
+  if (entry.icon !== undefined) result.icon = imagePin(entry.icon, "icon", ICON_MAX_BYTES);
+  if (entry.screenshots !== undefined) {
+    if (!Array.isArray(entry.screenshots)) throw invalid("screenshots", "must be a list");
+    const shots = entry.screenshots as unknown[];
+    if (shots.length > MAX_SCREENSHOTS)
+      throw invalid("screenshots", "has more than " + String(MAX_SCREENSHOTS));
+    result.screenshots = shots.map(function (shot, index) {
+      return imagePin(shot, "screenshots[" + String(index) + "]", SCREENSHOT_MAX_BYTES);
+    });
+  }
+  if (entry.description !== undefined)
+    result.description = limited(entry.description, "description", MAX_DESCRIPTION);
+  if (entry.localized !== undefined) result.localized = readLocalized(entry.localized);
+  if (entry.license !== undefined) result.license = text(entry.license, "license", SPDX);
+  if (entry.links !== undefined) {
+    const links = object(entry.links, "links");
+    result.links = {};
+    if (links.homepage !== undefined)
+      result.links.homepage = text(links.homepage, "links.homepage", HTTPS_URL);
+    if (links.source !== undefined)
+      result.links.source = text(links.source, "links.source", HTTPS_URL);
+  }
+  if (entry.observedHosts !== undefined)
+    result.observedHosts = hostList(entry.observedHosts, "observedHosts");
+}
+
+function date(value: unknown, path: string): string {
+  const stamp = text(value, path);
+  if (isNaN(Date.parse(stamp))) throw invalid(path, "must be an ISO date");
+  return stamp;
+}
+
+function readSource(value: unknown): Source {
+  const source = object(value, "source");
+  const type = oneOf(source.type, "source.type", ["github-release", "npm", "github-tag"]) as
+    "github-release" | "npm" | "github-tag";
+  if (type === "npm") {
+    return {
+      type: "npm",
+      // The resolver builds registry URLs from both: "a/b/../../evil" must not name another package.
+      package: text(source.package, "source.package", NPM_NAME),
+      version: text(source.version, "source.version", NPM_VERSION),
+      maintainers: strings(source.maintainers, "source.maintainers")
+    };
+  }
+  const repo = text(source.repo, "source.repo", /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/);
+  const ownerId = integer(source.ownerId, "source.ownerId");
+  const tag = text(source.tag, "source.tag", TAG);
+  if (type === "github-release") {
+    return {
+      type: type,
+      repo: repo,
+      ownerId: ownerId,
+      tag: tag,
+      asset: text(source.asset, "source.asset")
+    };
+  }
+  return {
+    type: type,
+    repo: repo,
+    ownerId: ownerId,
+    tag: tag,
+    commit: text(source.commit, "source.commit", /^[0-9a-f]{40}$/)
+  };
+}
+
+/** Returns the entry if it is well formed; otherwise throws `ENTRY_INVALID` naming the field. */
+export function validateEntry(value: unknown): CatalogEntry {
+  const entry = object(value, "entry");
+  const artifact = object(entry.artifact, "artifact");
+  const author = object(entry.author, "author");
+  const rollout = object(entry.rollout, "rollout");
+  const result: CatalogEntry = {
+    id: text(entry.id, "id", /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/),
+    name: text(entry.name, "name"),
+    summary: text(entry.summary, "summary"),
+    category: oneOf(entry.category, "category", CATEGORIES) as Category,
+    kind: oneOf(entry.kind, "kind", KINDS) as Kind,
+    source: readSource(entry.source),
+    artifact: {
+      url: text(artifact.url, "artifact.url", HTTPS_URL),
+      sha256: text(artifact.sha256, "artifact.sha256", /^[0-9a-f]{64}$/),
+      size: integer(artifact.size, "artifact.size")
+    },
+    author: {
+      name: text(author.name, "author.name"),
+      confirmed: bool(author.confirmed, "author.confirmed")
+    },
+    badge: oneOf(entry.badge, "badge", BADGES) as Badge,
+    privileges: strings(entry.privileges, "privileges"),
+    hosts: strings(entry.hosts, "hosts"),
+    minTizen: text(entry.minTizen, "minTizen", /^\d+\.\d+$/),
+    debugStart: bool(entry.debugStart, "debugStart"),
+    rollout: {
+      approvedBy: oneOf(rollout.approvedBy, "rollout.approvedBy", ["human", "auto"]) as
+        "human" | "auto",
+      mergedAt: date(rollout.mergedAt, "rollout.mergedAt")
+    }
+  };
+  if (author.github !== undefined) result.author.github = text(author.github, "author.github");
+  if (entry.siteHosts !== undefined) {
+    if (result.kind !== "tizenbrew-mods")
+      throw invalid("siteHosts", "only a site modification has them");
+    result.siteHosts = strings(entry.siteHosts, "siteHosts");
+  }
+  if (entry.build !== undefined) {
+    const build = object(entry.build, "build");
+    const steps = strings(build.steps, "build.steps");
+    if (steps.length === 0) throw invalid("build.steps", "must not be empty");
+    const output = text(build.output, "build.output", /^(?!\/)(?!.*(^|\/)\.\.(\/|$))[^\0\\]+$/);
+    result.build = {
+      // Pinned by digest, so the same bytes run the build every time.
+      image: text(
+        build.image,
+        "build.image",
+        /^[a-z0-9][a-z0-9._\/-]*(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$/
+      ),
+      steps: steps,
+      output: output
+    };
+  }
+  if (entry.revoked !== undefined) {
+    const revoked = object(entry.revoked, "revoked");
+    result.revoked = {
+      versions: strings(revoked.versions, "revoked.versions"),
+      reason: text(revoked.reason, "revoked.reason")
+    };
+  }
+  readDescription(entry, result);
+  return result;
+}
+
+/**
+ * Whether the entry's current version is offered yet. A human-approved
+ * version is offered from its merge time; an auto-merged one reaches the early
+ * group 24 hours after, everyone 72 hours after.
+ */
+export function isRolledOut(entry: CatalogEntry, now: Date, earlyGroup: boolean): boolean {
+  const elapsed = now.getTime() - Date.parse(entry.rollout.mergedAt);
+  if (entry.rollout.approvedBy === "human") return elapsed >= 0;
+  return elapsed >= (earlyGroup ? EARLY_GROUP_HOURS : EVERYONE_HOURS) * HOURS;
+}
+
+export interface Revocation {
+  id: string;
+  versions: string[];
+  reason: string;
+}
+
+/** What `revocations.json` holds: the versions that must never be offered again. */
+export interface RevocationList {
+  revoked: Revocation[];
+}
+
+/** Reads `revocations.json` (a signed catalog target); throws `REVOCATIONS_INVALID` for anything else. */
+export function readRevocations(data: Buffer): RevocationList {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(data.toString("utf8"));
+  } catch {
+    throw codedError("REVOCATIONS_INVALID", "revocations.json is not valid JSON");
+  }
+  const top = object(parsed, "revocations");
+  if (!Array.isArray(top.revoked))
+    throw codedError("REVOCATIONS_INVALID", "revocations: revoked must be a list");
+  return {
+    revoked: (top.revoked as unknown[]).map(function (item, index) {
+      const where = "revoked[" + String(index) + "]";
+      const record = object(item, where);
+      return {
+        id: text(record.id, where + ".id"),
+        versions: strings(record.versions, where + ".versions"),
+        reason: text(record.reason, where + ".reason")
+      };
+    })
+  };
+}
+
+/**
+ * A revoked version can never be installed again, by update or by undo. It is
+ * revoked when the entry's own list or the signed `revocations.json` names it.
+ */
+// "v1.2.0" and "1.2.0" are the same release: a revocation written either way covers both.
+function containsVersion(list: string[], version: string): boolean {
+  const bare = version.replace(/^v/, "");
+  return list.some(function (item) {
+    return item.replace(/^v/, "") === bare;
+  });
+}
+
+export function isRevoked(entry: CatalogEntry, version: string, list?: RevocationList): boolean {
+  if (entry.revoked !== undefined && containsVersion(entry.revoked.versions, version)) return true;
+  if (!list) return false;
+  return list.revoked.some(function (item) {
+    return item.id === entry.id && containsVersion(item.versions, version);
+  });
+}

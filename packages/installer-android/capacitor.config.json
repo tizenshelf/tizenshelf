@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.tizenshelf.tizenshelf.installer",
+  "appName": "TizenShelf Installer",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

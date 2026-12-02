@@ -1,0 +1,245 @@
+// The spatial focus engine: pure logic over rectangles, no DOM.
+//
+// Items register an id and a rect (screen px). `move(dir)` picks the nearest item in that direction,
+// preferring items that overlap the current one on the other axis (so Down from a tile lands on the
+// tile below, not a diagonal neighbour). Groups remember their last focused item: moving into a
+// group other than the current one lands on its remembered item (the row you left). When the
+// focused item unregisters (list emptied, row moved) focus lands on the nearest remaining item,
+// preferring its own group, never on nothing while anything is registered.
+// Written for TizenShelf (GPL-3.0).
+
+export type Dir = "up" | "down" | "left" | "right";
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface FocusOptions {
+  /** Row / column / pane the item belongs to; used for memory. */
+  group?: string;
+  /** Takes focus when nothing is focused yet. */
+  initial?: boolean;
+  /** Where moving into its group lands until another item of the group has had focus (the rail's current section). */
+  remembered?: boolean;
+  /** Called by `select()` (the Enter key) while this item is focused. */
+  onSelect?: () => void;
+}
+export interface Focus {
+  /** Registers or updates an item (call again when its rect changes). */
+  register(id: string, rect: Rect, options?: FocusOptions): void;
+  unregister(id: string): void;
+  /** Moves focus; returns the new id, or null when nothing lies that way (focus stays). */
+  move(dir: Dir): string | null;
+  /** Where `move(dir)` would go, without moving; null when nothing lies that way. */
+  peek(dir: Dir): string | null;
+  current(): string | null;
+  /** Focuses `id` if registered. */
+  set(id: string): boolean;
+  /** Focuses the remembered item of `group`, else its first; returns the id or null. */
+  restore(group: string): string | null;
+  /** Runs the focused item's onSelect; false when there is none. */
+  select(): boolean;
+  /** Forget everything (screen change). */
+  clear(): void;
+  onChange(listener: (id: string | null) => void): () => void;
+}
+
+interface Item {
+  id: string;
+  rect: Rect;
+  options: FocusOptions;
+  order: number;
+}
+
+function centre(r: Rect): { x: number; y: number } {
+  return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+}
+function overlap(a: Rect, b: Rect, vertical: boolean): number {
+  return vertical
+    ? Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
+    : Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+}
+
+/** Score of `to` as a target from `from` in `dir` (lower is better), or null when not in that direction. */
+function score(from: Rect, to: Rect, dir: Dir): number | null {
+  const a = centre(from);
+  const b = centre(to);
+  const vertical = dir === "up" || dir === "down";
+  const along = vertical
+    ? dir === "down"
+      ? b.y - a.y
+      : a.y - b.y
+    : dir === "right"
+      ? b.x - a.x
+      : a.x - b.x;
+  if (along <= 0) return null;
+  const across = Math.abs(vertical ? b.x - a.x : b.y - a.y);
+  // Items that share the other axis win over every item that does not.
+  return (overlap(from, to, vertical) > 0 ? 0 : 1e6) + along + across * 2;
+}
+
+export function createFocus(): Focus {
+  const items: Record<string, Item> = {};
+  const memory: Record<string, string> = {};
+  const listeners: ((id: string | null) => void)[] = [];
+  let order = 0;
+  let current: string | null = null;
+  let lastRect: Rect | null = null;
+
+  const list = (): Item[] => Object.keys(items).map((id) => items[id]);
+  const setCurrent = (id: string | null): void => {
+    if (id === current) return;
+    current = id;
+    if (id !== null) {
+      const item = items[id];
+      lastRect = item.rect;
+      if (item.options.group !== undefined) memory[item.options.group] = id;
+    }
+    listeners.slice().forEach((listener) => {
+      listener(id);
+    });
+  };
+  const nearest = (rect: Rect, among: Item[]): Item | null => {
+    const c = centre(rect);
+    let best: Item | null = null;
+    let bestD = Infinity;
+    among.forEach((item) => {
+      const p = centre(item.rect);
+      const d = (p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y);
+      if (d < bestD) {
+        best = item;
+        bestD = d;
+      }
+    });
+    return best;
+  };
+
+  /** The item `move(dir)` lands on from `here` (a group's remembered item when entering it). */
+  const targetOf = (here: string, dir: Dir): string | null => {
+    const from = items[here];
+    let best: Item | null = null;
+    let bestScore = Infinity;
+    list().forEach((item) => {
+      if (item.id === here) return;
+      let s = score(from.rect, item.rect, dir);
+      // Neither lined up: stay in the item's own group (the pane's next button, not the list beside it).
+      if (s !== null && s >= 1e6 && item.options.group !== from.options.group) s += 1e5;
+      if (s !== null && s < bestScore) {
+        best = item;
+        bestScore = s;
+      }
+    });
+    const target = best as Item | null;
+    if (!target) return null;
+    const group = target.options.group;
+    if (group !== undefined && group !== from.options.group) {
+      const remembered = Object.prototype.hasOwnProperty.call(memory, group)
+        ? items[memory[group]]
+        : undefined;
+      if (remembered) return remembered.id;
+    }
+    return target.id;
+  };
+
+  return {
+    register: function (id, rect, options) {
+      const known = Object.prototype.hasOwnProperty.call(items, id);
+      items[id] = {
+        id: id,
+        rect: rect,
+        options: options ?? {},
+        order: known ? items[id].order : order++
+      };
+      if (id === current) lastRect = rect;
+      const group = options?.group;
+      if (
+        options?.remembered &&
+        group !== undefined &&
+        !Object.prototype.hasOwnProperty.call(memory, group)
+      ) {
+        memory[group] = id;
+      }
+      if (known) return;
+      // First registration only: a rect update must never steal focus back.
+      const here = current === null ? undefined : items[current];
+      if (options?.initial && !(here?.options.initial ?? false)) setCurrent(id);
+      else if (current === null && lastRect === null) setCurrent(id);
+    },
+    unregister: function (id) {
+      if (!Object.prototype.hasOwnProperty.call(items, id)) return;
+      const gone = items[id];
+      const group = gone.options.group;
+      delete items[id];
+      if (current !== id) return;
+      const rest = list();
+      const sameGroup = rest.filter((item) => group !== undefined && item.options.group === group);
+      // the focused item's rect is where focus was: the nearest item takes over
+      const pick = nearest(gone.rect, sameGroup.length > 0 ? sameGroup : rest);
+      current = null;
+      setCurrent(pick ? pick.id : null);
+    },
+    move: function (dir) {
+      if (current === null) {
+        const first = list().sort((a, b) => a.order - b.order)[0] as Item | undefined;
+        if (first) setCurrent(first.id);
+        return current;
+      }
+      const target = targetOf(current, dir);
+      if (target === null) return null;
+      setCurrent(target);
+      return current;
+    },
+    peek: function (dir) {
+      return current === null ? null : targetOf(current, dir);
+    },
+    current: function () {
+      return current;
+    },
+    set: function (id) {
+      if (!Object.prototype.hasOwnProperty.call(items, id)) return false;
+      setCurrent(id);
+      return true;
+    },
+    restore: function (group) {
+      const inGroup = list()
+        .filter((item) => item.options.group === group)
+        .sort((a, b) => a.order - b.order);
+      const remembered = Object.prototype.hasOwnProperty.call(memory, group)
+        ? items[memory[group]]
+        : undefined;
+      const pick = (remembered ?? inGroup[0]) as Item | undefined;
+      if (!pick) return null;
+      setCurrent(pick.id);
+      return pick.id;
+    },
+    select: function () {
+      if (current === null) return false;
+      const onSelect = items[current].options.onSelect;
+      if (!onSelect) return false;
+      onSelect();
+      return true;
+    },
+    clear: function () {
+      Object.keys(items).forEach((id) => {
+        delete items[id];
+      });
+      Object.keys(memory).forEach((group) => {
+        delete memory[group];
+      });
+      lastRect = null;
+      order = 0;
+      setCurrent(null);
+    },
+    onChange: function (listener) {
+      listeners.push(listener);
+      return function () {
+        const at = listeners.indexOf(listener);
+        if (at >= 0) listeners.splice(at, 1);
+      };
+    }
+  };
+}
+
+/** The page's one focus engine (tests make their own with createFocus). */
+export const focus = createFocus();

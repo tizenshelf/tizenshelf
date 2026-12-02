@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Pages cannot send headers: nothing but this site's own files, no script at all. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TizenShelf, an open-source app store for Samsung TVs</title>
+    <meta
+      name="description"
+      content="TizenShelf is an open-source app store for Samsung Tizen TVs. Every app you install gets its own tile on the home screen, TizenBrew modules included. Pinned, scanned, signed catalog. Not released yet."
+    />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0a1530" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef2f9" media="(prefers-color-scheme: light)" />
+    <link rel="canonical" href="https://tizenshelf.github.io/tizenshelf/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://tizenshelf.github.io/tizenshelf/" />
+    <meta property="og:title" content="TizenShelf, an open-source app store for Samsung TVs" />
+    <meta
+      property="og:description"
+      content="Every app you install gets its own tile on your Samsung TV's home screen. Pinned, scanned, signed catalog. GPL-3.0."
+    />
+    <meta property="og:image" content="https://tizenshelf.github.io/tizenshelf/assets/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="The TizenShelf mark and name, the icons of the nine apps in its catalog, and My apps on a TV."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://tizenshelf.github.io/tizenshelf/assets/og.jpg" />
+    <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/Overpass-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <svg class="sprite" width="0" height="0" aria-hidden="true">
+      <symbol id="i-warn" viewBox="0 0 24 24">
+        <path d="M12 3l10 18H2z" />
+        <path d="M12 10v4M12 17.5v.5" />
+      </symbol>
+      <symbol id="i-next" viewBox="0 0 24 24">
+        <path d="M5 12h14M13 6l6 6-6 6" />
+      </symbol>
+    </svg>
+
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="wrap top">
+      <a class="brand" href="./" aria-label="TizenShelf home">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="16" fill="#ffc72c" />
+          <path
+            d="M17 28v15a5 5 0 0 0 5 5h20a5 5 0 0 0 5-5V28"
+            fill="none"
+            stroke="#0a1830"
+            stroke-width="6"
+            stroke-linecap="round"
+          />
+          <rect x="25" y="14" width="14" height="14" rx="3.5" fill="#0a1830" />
+        </svg>
+        TizenShelf
+      </a>
+      <nav aria-label="Site">
+        <ul>
+          <li><a href="apps.html">Apps</a></li>
+          <li><a href="safety.html">Safety</a></li>
+          <li><a href="#install">Install</a></li>
+          <li><a href="docs/">Docs</a></li>
+          <li><a href="https://github.com/tizenshelf/tizenshelf">GitHub</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="main">
+      <div class="wrap">
+        <div class="open">
+          <div class="open-copy">
+            <h1>Open-source apps on your Samsung TV, from the remote.</h1>
+            <p class="lede">
+              Jellyfin, Moonlight, TizenTube and more, each with its own tile on the home screen.
+              You need a computer once. After that, the TV installs and updates apps itself.
+            </p>
+            <div class="actions">
+              <a class="btn primary" href="https://github.com/tizenshelf/tizenshelf"
+                >Watch for the first release</a
+              >
+              <a class="btn" href="#how">See how it works</a>
+            </div>
+            <p class="action-note">
+              Not released yet. On GitHub, choose Watch, then Custom, then Releases.
+            </p>
+          </div>
+
+          <figure class="open-tv">
+            <div class="tv">
+              <img
+                src="assets/screens/my-apps-all-1600.webp"
+                srcset="
+                  assets/screens/my-apps-all-800.webp   800w,
+                  assets/screens/my-apps-all-1600.webp 1600w
+                "
+                sizes="(max-width: 1100px) 92vw, 50vw"
+                width="1600"
+                height="900"
+                alt="My apps in TizenShelf on a TV: Twellie, Nuvio, Jellyfin, Moonlight and FAKE-08 with their icons, versions, update settings and status."
+                fetchpriority="high"
+              />
+            </div>
+          </figure>
+        </div>
+
+        <dl class="strip" aria-label="Project status">
+          <div>
+            <dt class="now">Now</dt>
+            <dd>Runs on a Tizen 9 TV</dd>
+          </div>
+          <div>
+            <dt>Next</dt>
+            <dd>Catalog keys, then a first release</dd>
+          </div>
+          <div>
+            <dt>Licence</dt>
+            <dd>GPL-3.0</dd>
+          </div>
+          <div>
+            <dt>Telemetry</dt>
+            <dd>None</dd>
+          </div>
+        </dl>
+
+        <section id="how" aria-labelledby="how-h">
+          <div class="head">
+            <h2 id="how-h">How it works.</h2>
+            <p>
+              These screens come from the store's own code, with the catalog's real apps. The lit
+              parts show the feature.
+            </p>
+          </div>
+
+          <div class="gallery">
+            <figure>
+              <img
+                class="visual"
+                src="assets/visuals/feature-trust-1600.webp"
+                srcset="
+                  assets/visuals/feature-trust-800.webp   800w,
+                  assets/visuals/feature-trust-1600.webp 1600w
+                "
+                sizes="(max-width: 900px) 92vw, 580px"
+                width="1600"
+                height="900"
+                loading="lazy"
+                alt="The TizenTube page with three parts lit: the author reisxd and the npm package, the pinned version 1.15.2 with the line from source to your TV, and the list of sites it may reach."
+              />
+              <figcaption>
+                <h3>See who made it, before you install.</h3>
+                <p>
+                  The app page shows the author, the source, the pinned version and every site the
+                  app can reach.
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <img
+                class="visual"
+                src="assets/screens/browse-1600.webp"
+                srcset="assets/screens/browse-800.webp 800w, assets/screens/browse-1600.webp 1600w"
+                sizes="(max-width: 900px) 92vw, 580px"
+                width="1600"
+                height="900"
+                loading="lazy"
+                alt="The Video line: TizenTube, Nuvio, Jellyfin, StremioK, Twellie and OpenIPTV with their icons and summaries."
+              />
+              <figcaption>
+                <h3>Every app gets its own tile.</h3>
+                <p>
+                  The store signs each app with your TV's certificate. Your apps open without the
+                  store, and TizenBrew modules too.
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <img
+                class="visual"
+                src="assets/visuals/feature-updates-1600.webp"
+                srcset="
+                  assets/visuals/feature-updates-800.webp   800w,
+                  assets/visuals/feature-updates-1600.webp 1600w
+                "
+                sizes="(max-width: 900px) 92vw, 580px"
+                width="1600"
+                height="900"
+                loading="lazy"
+                alt="My apps with three parts lit: the quiet hours line, 02:00 to 06:00; the Undo update button on Twellie, possible until 8 December; and the update setting of each app."
+              />
+              <figcaption>
+                <h3>Updates wait for your quiet hours.</h3>
+                <p>
+                  Choose for each app how it updates. Undo update brings back the previous version
+                  for seven days.
+                </p>
+              </figcaption>
+            </figure>
+            <figure>
+              <img
+                class="visual"
+                src="assets/visuals/feature-phone-1600.webp"
+                srcset="
+                  assets/visuals/feature-phone-800.webp   800w,
+                  assets/visuals/feature-phone-1600.webp 1600w
+                "
+                sizes="(max-width: 900px) 92vw, 580px"
+                width="1600"
+                height="900"
+                loading="lazy"
+                alt="Search with two parts lit: the QR code to scan with a phone, and the four-character pairing code."
+              />
+              <figcaption>
+                <h3>Search with your phone.</h3>
+                <p>
+                  Scan the code, enter the pairing code and type. The remote's keyboard works too.
+                </p>
+              </figcaption>
+            </figure>
+          </div>
+
+          <p class="credit">
+            App icons belong to their authors: TizenTube by reisxd, Nuvio by NuvioMedia (Tizen build
+            by voidnpe), Jellyfin by the Jellyfin project, StremioK by Kepler75, Twellie by
+            nkatchik, OpenIPTV by shayanline, Moonlight by brightcraft, FAKE-08 by Giovanni
+            Bauermeister and Free My TV by simbasjungles. What is real and what is staged in these
+            screens:
+            <a
+              href="https://github.com/tizenshelf/tizenshelf/blob/main/site/assets/screens/PROVENANCE.md"
+              >PROVENANCE.md</a
+            >.
+          </p>
+        </section>
+
+        <section id="safety" aria-labelledby="safety-h">
+          <div class="head">
+            <h2 id="safety-h">Checked at every stop, from the source to your TV.</h2>
+            <p>
+              A new version reaches no TV until the catalog's checks pass. Then your TV checks it
+              again.
+            </p>
+          </div>
+
+          <ol class="line">
+            <li><strong>Source</strong><span>The author's GitHub release or npm package</span></li>
+            <li><strong>Pinned</strong><span>One version, its size and its SHA-256</span></li>
+            <li>
+              <strong>Scanned</strong><span>Malware scanners, a static scan, a TV emulator</span>
+            </li>
+            <li><strong>Reviewed</strong><span>A person approves every new app</span></li>
+            <li>
+              <strong>Signed</strong><span>Sigstore, with every signature in a public log</span>
+            </li>
+            <li><strong>Your TV</strong><span>Checks every signature and hash first</span></li>
+          </ol>
+
+          <a class="btn more" href="safety.html"
+            >How your TV stays safe<svg class="icon" aria-hidden="true"><use href="#i-next" /></svg
+          ></a>
+        </section>
+
+        <section id="tizenbrew" aria-labelledby="tb-h">
+          <div class="head">
+            <h2 id="tb-h">Coming from TizenBrew? Keep it.</h2>
+            <p>
+              <a href="https://github.com/reisxd/TizenBrew">TizenBrew</a> by reisxd opened Samsung
+              TVs to homebrew. TizenShelf reads the same module format, and packs each module from
+              the catalog as its own app.
+            </p>
+          </div>
+          <img
+            class="visual"
+            src="assets/visuals/compare-1600.webp"
+            srcset="assets/visuals/compare-800.webp 800w, assets/visuals/compare-1600.webp 1600w"
+            sizes="(max-width: 1180px) 92vw, 1180px"
+            width="1600"
+            height="620"
+            loading="lazy"
+            alt="Diagram. Opening an app: with TizenBrew, Home, then TizenBrew, then TizenTube; with TizenShelf, Home, then TizenTube. Adding an app: with TizenBrew, you type npm/@foxreis/tizentube; with TizenShelf, TizenTube, Reviewed, Install."
+          />
+          <p class="aside">
+            You do not have to choose. TizenShelf uses the certificate that TizenBrew Installer made
+            for your TV, and TizenBrew stays installed until you remove it.
+          </p>
+        </section>
+
+        <section id="install" aria-labelledby="install-h">
+          <div class="head">
+            <h2 id="install-h">Install once. Then the TV does the rest.</h2>
+            <p>
+              A Samsung TV accepts its first app only from a device it trusts. The installer does
+              this one time, on Windows, macOS, Linux or Android.
+            </p>
+          </div>
+
+          <p class="notice" role="note">
+            <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
+            <span>
+              <strong>Not released yet.</strong> There is no installer to download, and the catalog
+              is not published. The steps show what the installer does when you build it from
+              source.
+            </span>
+          </p>
+
+          <ol class="steps">
+            <li>
+              <h3>Developer Mode</h3>
+              <p>
+                On the TV, open <b>Apps</b> and press
+                <span class="keys"
+                  ><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></span
+                >. Turn Developer mode on, enter the address that the installer shows, then restart
+                the TV.
+              </p>
+            </li>
+            <li>
+              <h3>Certificate and store</h3>
+              <p>
+                The installer uses the certificate that TizenBrew Installer made, or you sign in to
+                Samsung to make one. Then it installs TizenShelf.
+              </p>
+            </li>
+            <li>
+              <h3>Close the door</h3>
+              <p>
+                Set Host PC IP back to <code>127.0.0.1</code> and restart the TV. Now only the TV
+                itself can install apps.
+              </p>
+            </li>
+          </ol>
+          <p class="needs">
+            For Samsung TVs with Tizen 3.0 or newer. Tested on a Tizen 9 TV so far. To build from
+            source, read <a href="docs/developers.html#build-from-source">the developer docs</a>.
+          </p>
+        </section>
+
+        <section id="developers" aria-labelledby="dev-h">
+          <div class="dev">
+            <div>
+              <h2 id="dev-h">Bring your app or module.</h2>
+              <p>
+                Your TizenBrew module works as it is. The <code>tizenshelf</code> command runs the
+                catalog's checks on your computer, so you see the result before a person reviews it.
+              </p>
+              <p><a href="docs/developers.html">Read the developer docs</a></p>
+            </div>
+            <pre
+              class="term"
+              aria-label="Example tizenshelf commands"
+            ><code><i># the catalog's scan and merge rule</i>
+<b>$</b> tizenshelf check gh/you/your-app
+
+<i># a TV app file from a module</i>
+<b>$</b> tizenshelf pack npm/your-module --out your-module.wgt
+
+<i># a pull request to the catalog, with the report</i>
+<b>$</b> tizenshelf submit npm/your-module --category video</code></pre>
+          </div>
+        </section>
+
+        <section id="faq" aria-labelledby="faq-h">
+          <div class="head">
+            <h2 id="faq-h">Questions.</h2>
+            <p>
+              Something missing? Ask in the
+              <a href="https://github.com/tizenshelf/tizenshelf/issues">issues</a>.
+            </p>
+          </div>
+          <div class="faq">
+            <details>
+              <summary>Does it cost anything?</summary>
+              <p>
+                No. TizenShelf is free software under the GPL-3.0, and so is the tooling that checks
+                and signs the catalog.
+              </p>
+            </details>
+            <details>
+              <summary>Which TVs does it support?</summary>
+              <p>
+                Samsung TVs with Tizen 3.0 or newer. It runs on a Tizen 9 TV so far. Tizen 3.0 to
+                6.5 are not tested on real TVs yet.
+              </p>
+            </details>
+            <details>
+              <summary>Do I need a Samsung account?</summary>
+              <p>
+                Only to make a certificate for your TV. If TizenBrew Installer already made one,
+                TizenShelf uses that.
+              </p>
+            </details>
+            <details>
+              <summary>Do I need a computer for every install?</summary>
+              <p>
+                No. You need the computer or phone once, for the first install. After that, the
+                store installs and updates apps on the TV.
+              </p>
+            </details>
+            <details>
+              <summary>What if an update breaks an app?</summary>
+              <p>
+                Press Undo update in My apps. You get the previous version back with the app's data,
+                for seven days after the update. A version that the catalog revoked cannot come
+                back.
+              </p>
+            </details>
+            <details>
+              <summary>Will it slow my TV down?</summary>
+              <p>
+                No. The store and its service run only while the store is open, and your apps do not
+                need the store to run.
+              </p>
+            </details>
+            <details>
+              <summary>Can I keep TizenBrew?</summary>
+              <p>Yes. Both run side by side, and TizenBrew stays installed until you remove it.</p>
+            </details>
+            <details>
+              <summary>Does it track me?</summary>
+              <p>
+                No. The store has no telemetry and no account, and this site has no cookies and no
+                tracking.
+              </p>
+            </details>
+          </div>
+        </section>
+
+        <section id="credits" class="credits" aria-labelledby="credits-h">
+          <h2 id="credits-h">Built on the work of others.</h2>
+          <ul>
+            <li>
+              <a href="https://github.com/reisxd/TizenBrew">TizenBrew</a> and
+              <a href="https://github.com/reisxd/TizenBrewInstaller">TizenBrew Installer</a> by
+              reisxd. The module format comes from here.
+            </li>
+            <li>
+              <a href="https://github.com/reisxd/TizenTube">TizenTube</a> by reisxd. It showed what
+              a module can do.
+            </li>
+            <li>
+              <a href="https://github.com/NuvioMedia/NuvioTVSmart">NuvioTVSmart</a> by NuvioMedia.
+              The signing and install engine builds on its code.
+            </li>
+          </ul>
+        </section>
+      </div>
+    </main>
+
+    <footer class="wrap foot">
+      <div class="row">
+        <a class="brand" href="./" aria-label="TizenShelf home">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="16" fill="#ffc72c" />
+            <path
+              d="M17 28v15a5 5 0 0 0 5 5h20a5 5 0 0 0 5-5V28"
+              fill="none"
+              stroke="#0a1830"
+              stroke-width="6"
+              stroke-linecap="round"
+            />
+            <rect x="25" y="14" width="14" height="14" rx="3.5" fill="#0a1830" />
+          </svg>
+          TizenShelf
+        </a>
+        <ul>
+          <li><a href="https://github.com/tizenshelf/tizenshelf">Source</a></li>
+          <li><a href="https://github.com/tizenshelf/tizenshelf-catalog">Catalog</a></li>
+          <li>
+            <a href="https://github.com/tizenshelf/tizenshelf/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+          <li>
+            <a href="https://github.com/tizenshelf/tizenshelf/blob/main/CONTRIBUTING.md"
+              >Contributing</a
+            >
+          </li>
+          <li><a href="https://voidnpe.github.io/">voidnpe</a></li>
+        </ul>
+      </div>
+      <p>
+        Free software under the
+        <a href="https://github.com/tizenshelf/tizenshelf/blob/main/LICENSE"
+          >GNU General Public License 3.0</a
+        >. Not affiliated with Samsung. No cookies, no tracking. Set in Overpass, under the SIL Open
+        Font License.
+      </p>
+    </footer>
+  </body>
+</html>

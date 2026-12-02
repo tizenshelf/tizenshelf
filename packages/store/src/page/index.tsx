@@ -1,0 +1,44 @@
+// The store page's entry: styles are in page.css, this mounts the Shell and the remote.
+// Written for TizenShelf (GPL-3.0).
+
+import { h, render } from "preact";
+import "./screens";
+import { focus } from "./focus";
+import { detectTvLocale, onStrings } from "./i18n";
+import { installKeys } from "./keys";
+import { router } from "./router";
+import { followFocus, scrollFirst } from "./scroll";
+import { Shell } from "./shell";
+
+const root = document.getElementById("root");
+if (root) {
+  installKeys({
+    focus: focus,
+    router: router,
+    scroll: (dir) => scrollFirst(focus, dir)
+  });
+  followFocus(focus);
+  // A window other than 1920x1080 (1280x720 on some TVs) shows the whole frame, scaled to fit.
+  const fit = (): void => {
+    const k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    // the frame's own box, at the top left in either direction, scaled from that corner
+    root.style.position = "absolute";
+    root.style.left = "0";
+    root.style.top = "0";
+    root.style.width = "1920px";
+    root.style.height = "1080px";
+    root.style.transformOrigin = "0 0";
+    root.style.transform = k > 0 && k !== 1 ? "scale(" + String(k) + ")" : "";
+  };
+  fit();
+  window.addEventListener("resize", fit);
+  render(<Shell />, root);
+  // The TV's language arrives asynchronously: draw again once it is known.
+  detectTvLocale(() => {
+    render(<Shell />, root);
+  });
+  // So do a language's strings (lang-<file>.js).
+  onStrings(() => {
+    render(<Shell />, root);
+  });
+}

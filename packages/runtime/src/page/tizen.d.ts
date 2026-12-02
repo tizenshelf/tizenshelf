@@ -1,0 +1,55 @@
+// The part of the Tizen Web Device API the page uses.
+interface TizenAppControlData {
+  key: string;
+  value: string[];
+}
+interface TizenFileHandle {
+  toURI(): string;
+}
+interface TizenApi {
+  ApplicationControl: new (
+    operation: string,
+    uri: null,
+    mime: null,
+    category: null,
+    data: TizenAppControlData[]
+  ) => object;
+  ApplicationControlData: new (key: string, value: string[]) => TizenAppControlData;
+  application: {
+    launchAppControl(
+      control: object,
+      appId: string | null,
+      onSuccess?: () => void,
+      onError?: (error: Error) => void,
+      reply?: { onsuccess(data: TizenAppControlData[]): void; onfailure(): void }
+    ): void;
+    getAppsContext(
+      onSuccess: (contexts: { appId: string }[]) => void,
+      onError?: (error: Error) => void
+    ): void;
+    launch(appId: string, onSuccess?: () => void, onError?: (error: Error) => void): void;
+    getCurrentApplication(): {
+      exit(): void;
+      getRequestedAppControl(): {
+        appControl: { data: TizenAppControlData[] };
+        replyResult(data?: TizenAppControlData[]): void;
+      };
+    };
+  };
+  tvinputdevice: {
+    registerKeyBatch(
+      keys: string[],
+      onSuccess?: () => void,
+      onError?: (error: Error) => void
+    ): void;
+  };
+  filesystem: {
+    resolve(
+      location: string,
+      onSuccess: (file: TizenFileHandle) => void,
+      onError: (error: Error) => void,
+      mode: string
+    ): void;
+  };
+}
+declare const tizen: TizenApi | undefined;

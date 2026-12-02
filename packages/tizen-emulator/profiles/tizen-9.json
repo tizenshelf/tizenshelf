@@ -1,0 +1,19 @@
+{
+  "id": "tizen-9",
+  "name": "Samsung TV, Tizen 9.0",
+  "tizen": "9.0",
+  "chromium": "120.0.6099.5",
+  "userAgent": "Mozilla/5.0 (SMART-TV; LINUX; Tizen 9.0) AppleWebKit/537.36 (KHTML, like Gecko) 120.0.6099.5/9.0 TV Safari/537.36",
+  "viewport": { "width": 1920, "height": 1080 },
+  "language": "en-US",
+  "serviceNode": "18.18.2",
+  "model": "TizenTV",
+  "firmware": "0000.0",
+  "hardware": { "cores": 4, "deviceMemoryGB": 2 },
+  "performance": {
+    "cpuSlowdown": 5,
+    "browserCpuPercent": 80,
+    "networkMbps": 92,
+    "jsHeapMB": 347
+  }
+}

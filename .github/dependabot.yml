@@ -1,0 +1,43 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # A release gets a week in the wild before it is proposed here.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    # Every update in one pull request, majors included: one CI run a week instead of one per
+    # package. The commitlint cli and its config only work as a pair, and land together here.
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: ["major", "minor", "patch"]
+    ignore:
+      # Later majors drop target ES5, which the Node 4.4.3 floor needs.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The build floor is Node 18; newer typings would hide missing APIs.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # c8 12 pulls test-exclude 8 with glob 13 and minimatch 10, which carry open advisories
+      # (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Lift this once test-exclude moves past them.
+      - dependency-name: c8
+        update-types: ["version-update:semver-major"]
+      # preact 11 schedules renders with queueMicrotask (Chrome 71) and ships only ES modules;
+      # the store runs on Chromium 47.
+      - dependency-name: preact
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # A release gets a week in the wild before it is proposed here.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: ["major", "minor", "patch"]

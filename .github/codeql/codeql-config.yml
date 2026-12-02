@@ -1,0 +1,5 @@
+name: codeql config
+
+# Test fixtures are other projects' published bundles and sample data, kept byte for byte.
+paths-ignore:
+  - packages/*/test/fixtures/**

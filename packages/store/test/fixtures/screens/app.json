@@ -1,0 +1,125 @@
+{
+  "screen": "app",
+  "states": [
+    {
+      "name": "default",
+      "params": {
+        "id": "tizentube"
+      }
+    },
+    {
+      "name": "installed",
+      "params": {
+        "id": "nuvio"
+      }
+    },
+    {
+      "name": "open",
+      "params": {
+        "id": "jellyfin"
+      }
+    },
+    {
+      "name": "long",
+      "params": {
+        "id": "long-app"
+      }
+    },
+    {
+      "name": "long-installed",
+      "params": {
+        "id": "long-app"
+      },
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "long-app",
+            "packageId": "sample.long",
+            "version": "12.34.566-beta.11",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "12.34.567-beta.12"
+          }
+        ]
+      }
+    },
+    {
+      "name": "confirm",
+      "params": {
+        "id": "sample-game"
+      },
+      "keys": ["Enter"],
+      "entries": [
+        {
+          "id": "sample-game",
+          "scan": {
+            "privileges": ["http://tizen.org/privilege/internet"],
+            "hosts": ["example.com"],
+            "findings": 0,
+            "rules": []
+          },
+          "scannedAt": "2026-11-30T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "name": "report",
+      "params": {
+        "id": "tizentube"
+      },
+      "keys": ["ArrowRight", "ArrowRight", "Enter"]
+    },
+    {
+      "name": "gone",
+      "params": {
+        "id": "no-such-app"
+      }
+    },
+    {
+      "name": "screenshots",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "screenshots": {
+          "tizentube": [
+            "2222222222222222222222222222222222222222222222222222222222222222",
+            "3333333333333333333333333333333333333333333333333333333333333333",
+            "4444444444444444444444444444444444444444444444444444444444444444",
+            "5555555555555555555555555555555555555555555555555555555555555555"
+          ]
+        }
+      }
+    },
+    {
+      "name": "screenshots-strip",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "screenshots": {
+          "tizentube": [
+            "2222222222222222222222222222222222222222222222222222222222222222",
+            "3333333333333333333333333333333333333333333333333333333333333333",
+            "4444444444444444444444444444444444444444444444444444444444444444",
+            "5555555555555555555555555555555555555555555555555555555555555555"
+          ]
+        }
+      },
+      "keys": [
+        "ArrowDown",
+        "ArrowDown",
+        "ArrowDown",
+        "ArrowDown",
+        "ArrowDown",
+        "ArrowDown",
+        "ArrowRight",
+        "ArrowRight",
+        "ArrowRight"
+      ]
+    }
+  ]
+}

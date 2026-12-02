@@ -1,0 +1,76 @@
+import js from "@eslint/js";
+import prettier from "eslint-config-prettier";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+
+export default tseslint.config(
+  {
+    ignores: [
+      "**/dist/**",
+      "**/build/**",
+      "**/test/fixtures/**",
+      "coverage/**",
+      "node_modules/**",
+      "packages/installer-android/{android,www,out}/**"
+    ]
+  },
+  {
+    files: ["packages/*/src/**/*.{ts,tsx}"],
+    extends: [...tseslint.configs.strictTypeChecked, ...tseslint.configs.stylisticTypeChecked],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname }
+    }
+  },
+  {
+    // Rules that contradict the Node 4.4.3 floor or the ported behaviour:
+    // - no-deprecated: Buffer#slice (Node 4 has no reliable Buffer#subarray) and
+    //   ClientRequest#abort (destroy needs Node 14) are the portable calls.
+    // - prefer-nullish-coalescing: the ported defaults treat 0 and "" as absent
+    //   on purpose (a port of 0 or an empty host means "use the default").
+    // - prefer-for-of: for-of over a Buffer needs downlevelIteration at ES5, and
+    //   an index loop is what Node 4 runs fast.
+    files: ["packages/*/src/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-deprecated": "off",
+      "@typescript-eslint/prefer-nullish-coalescing": "off",
+      "@typescript-eslint/prefer-for-of": "off"
+    }
+  },
+  {
+    // The page keeps id-keyed maps (focus items, memory, jobs): deleting a computed key is the intent.
+    files: ["packages/store/src/page/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-dynamic-delete": "off",
+      "@typescript-eslint/unbound-method": "off"
+    }
+  },
+  {
+    files: [
+      "packages/*/test/**/*.mjs",
+      "packages/store/scripts/*.mjs",
+      "packages/runtime/scripts/*.mjs",
+      "packages/installer-android/scripts/*.mjs",
+      "scripts/*.mjs",
+      "eslint.config.mjs"
+    ],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: globals.node }
+  },
+  {
+    // verify-layout.mjs holds the functions verify-screens.mjs runs in the browser under test.
+    files: ["packages/store/scripts/verify-layout.mjs"],
+    languageOptions: { globals: globals.browser }
+  },
+  {
+    // The website's one script, run by browsers that open the Apps page.
+    files: ["site/*.js"],
+    extends: [js.configs.recommended],
+    languageOptions: { sourceType: "script", globals: globals.browser }
+  },
+  {
+    files: ["scripts/**/*.cjs", "fuzz/**/*.js"],
+    extends: [js.configs.recommended],
+    languageOptions: { sourceType: "commonjs", globals: globals.node }
+  },
+  prettier
+);

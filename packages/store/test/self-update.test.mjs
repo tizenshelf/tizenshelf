@@ -1,0 +1,496 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  symlinkSync,
+  writeFileSync
+} from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { buildWidget } from "../scripts/build-widget.mjs";
+import { fakeCatalog, NOW, tempDir, testIdentity } from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+const core = require("@tizenshelf/core");
+const { createSelfUpdate } = require("../build/service/self-update.js");
+const { validPlan } = require("../build/helper/service.js");
+
+const outDir = tempDir("os-self-build-");
+const { stage: widgetStage } = await buildWidget({ outDir, env: {} });
+const helperDir = path.join(widgetStage, "helper");
+
+// The store's own release: an unsigned widget of package TizenShelf.
+function storeRelease(version, packageId = "TizenShelf") {
+  const config = core.configXml.buildConfigXml({
+    packageId,
+    appName: "TizenShelf",
+    version,
+    widgetId: "https://tizenshelf.github.io/tizenshelf",
+    contentSrc: "index.html",
+    icon: "icon.png",
+    privileges: ["http://tizen.org/privilege/internet"],
+    accessOrigins: ["*"],
+    allowNavigation: []
+  });
+  const data = core.zip.writeZip([
+    { name: "config.xml", data: Buffer.from(config) },
+    { name: "index.html", data: Buffer.from("<html></html>") },
+    { name: "icon.png", data: Buffer.from([1, 2, 3]) }
+  ]);
+  const entry = core.validateEntry({
+    id: "tizenshelf",
+    name: "TizenShelf",
+    summary: "The store.",
+    category: "tools",
+    kind: "wgt",
+    source: {
+      type: "github-release",
+      repo: "tizenshelf/tizenshelf",
+      ownerId: 1,
+      tag: "v" + version,
+      asset: "o.zip"
+    },
+    artifact: {
+      url: "https://example.invalid/o.zip",
+      sha256: crypto.createHash("sha256").update(data).digest("hex"),
+      size: data.length
+    },
+    author: { name: "A", confirmed: true },
+    badge: "reviewed",
+    privileges: [],
+    hosts: [],
+    minTizen: "5.5",
+    debugStart: false,
+    rollout: { approvedBy: "human", mergedAt: "2026-12-01T00:00:00Z" }
+  });
+  return { entry, data };
+}
+
+function setup({ identity = testIdentity(), release = storeRelease("1.2.3"), results = {} } = {}) {
+  const dir = tempDir("os-self-");
+  const stageDir = path.join(dir, "sdk_tools");
+  const commands = [];
+  const logs = [];
+  const staged = {};
+  const stagedFiles = [];
+  const pendingFile = path.join(dir, "pending.json");
+  const resultFile = path.join(dir, "result.json");
+  const catalog = fakeCatalog(release);
+  const selfUpdate = createSelfUpdate({
+    catalog,
+    identity: () => identity,
+    sdb: {
+      packageCommand: async (command) => {
+        commands.push(command);
+        const [, verb, packageId, file] = command.split(" ");
+        if (verb === "vd_appinstall") staged[packageId] = readFileSync(file);
+        if (verb === "vd_appinstall") stagedFiles.push(file);
+        return results[verb] ?? { ok: true, code: null, line: "", output: "", accepted: true };
+      }
+    },
+    stageDir,
+    helperDir,
+    now: () => NOW,
+    resultFile,
+    pendingFile,
+    log: (event, detail) => logs.push([event, detail])
+  });
+  const events = [];
+  const run = (kind = "update") =>
+    selfUpdate.run({ kind, entryId: "tizenshelf", reason: "user" }, (event) =>
+      events.push(event.step)
+    );
+  return {
+    dir,
+    catalog,
+    stageDir,
+    commands,
+    staged,
+    stagedFiles,
+    selfUpdate,
+    run,
+    events,
+    resultFile,
+    pendingFile,
+    logs
+  };
+}
+
+const names = (archive) => core.zip.readZip(archive).map((entry) => entry.name);
+const text = (archive, name) =>
+  core.zip
+    .inflateEntry(core.zip.readZip(archive).find((entry) => entry.name === name))
+    .toString("utf8");
+
+test("the store signs its update, builds the helper around the plan and starts it", async () => {
+  const s = setup();
+  const result = await s.run();
+  assert.deepEqual(result, { entryId: "tizenshelf", kind: "update", ok: true });
+  assert.deepEqual(s.events, ["download", "download", "verify", "sign", "install", "install"]);
+  assert.deepEqual(s.commands, [
+    "0 vd_appinstall TizenShlfU " + s.stagedFiles[0],
+    "0 was_execute TizenShlfU.App"
+  ]);
+  const helper = s.staged.TizenShlfU;
+  for (const name of [
+    "config.xml",
+    "index.html",
+    "page.js",
+    "wrt.js",
+    "icon.png",
+    "service/service.js",
+    "service/plan.json",
+    "signature1.xml",
+    "author-signature.xml"
+  ]) {
+    assert.ok(names(helper).includes(name), name + " is in the helper");
+  }
+  const config = core.configXml.readConfigXml(text(helper, "config.xml"));
+  assert.equal(config.packageId, "TizenShlfU");
+  assert.match(text(helper, "config.xml"), /<tizen:service id="TizenShlfU\.Svc"/);
+  assert.match(text(helper, "config.xml"), /<tizen:content src="service\/service\.js"\/>/);
+  // No inline script anywhere in the page.
+  assert.doesNotMatch(text(helper, "index.html"), /<script(?![^>]*\ssrc=)[^>]*>/);
+  const plan = JSON.parse(text(helper, "service/plan.json"));
+  assert.ok(validPlan(plan, { staging: s.stageDir }), "the helper accepts the plan");
+  assert.equal(plan.version, "1.2.3");
+  assert.equal(plan.packageId, "TizenShelf");
+  assert.match(text(helper, "page.js"), new RegExp('var TOKEN = "' + plan.token + '";'));
+  // The staged update is the signed package, and the plan pins its hash.
+  const update = readFileSync(plan.stagedPath);
+  assert.equal(core.hash.sha256Hex(update), plan.stagedSha256);
+  assert.ok(
+    names(update).includes("signature1.xml") && names(update).includes("author-signature.xml")
+  );
+  assert.equal(core.configXml.readConfigXml(text(update, "config.xml")).version, "1.2.3");
+  assert.equal(path.dirname(plan.stagedPath), s.stageDir);
+  // Random names, and the helper's file is gone as soon as it was installed; the update waits for the helper.
+  assert.match(path.basename(plan.stagedPath), /^[0-9a-f]{32}\.wgt$/);
+  assert.match(path.basename(s.stagedFiles[0]), /^[0-9a-f]{32}\.wgt$/);
+  assert.notEqual(plan.stagedPath, s.stagedFiles[0]);
+  assert.deepEqual(readdirSync(s.stageDir), [path.basename(plan.stagedPath)]);
+  assert.deepEqual(JSON.parse(readFileSync(s.pendingFile, "utf8")), {
+    planId: plan.planId,
+    version: "1.2.3",
+    entryVersion: "v1.2.3"
+  });
+});
+
+test("the packaged helper service runs the plan the store wrote, on its own", async () => {
+  const s = setup();
+  await s.run();
+  const dir = tempDir("os-helper-pkg-");
+  for (const entry of core.zip.readZip(s.staged.TizenShlfU)) {
+    if (entry.name.startsWith("service/")) {
+      mkdirSync(path.dirname(path.join(dir, entry.name)), { recursive: true });
+      writeFileSync(path.join(dir, entry.name), core.zip.inflateEntry(entry));
+    }
+  }
+  const packaged = require(path.join(dir, "service", "service.js"));
+  assert.equal(typeof packaged.onStart, "function");
+  const commands = [];
+  const later = [];
+  const updater = packaged.createUpdater({
+    paths: {
+      plan: path.join(dir, "service", "plan.json"),
+      dir: path.join(dir, "share"),
+      result: path.join(dir, "share", "result.json"),
+      staging: s.stageDir
+    },
+    sdb: {
+      packageCommand: async (command) => {
+        commands.push(command);
+        return { ok: true, code: null };
+      }
+    },
+    setTimeout: (fn) => later.push(fn),
+    now: () => 5
+  });
+  updater.run();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const plan = JSON.parse(readFileSync(path.join(dir, "service", "plan.json"), "utf8"));
+  assert.deepEqual(commands, [
+    "0 vd_appinstall TizenShelf " + plan.stagedPath,
+    "0 was_execute TizenShelf.App"
+  ]);
+  assert.equal(JSON.parse(readFileSync(path.join(dir, "share", "result.json"), "utf8")).ok, true);
+});
+
+test("nothing is staged or started when the update cannot be trusted", async () => {
+  const none = setup({ identity: null });
+  assert.equal((await none.run()).code, "NO_IDENTITY");
+  assert.deepEqual(none.commands, []);
+  assert.equal(existsSync(none.stageDir), false);
+
+  const other = setup({ release: storeRelease("1.2.3", "OtherApp01") });
+  assert.equal((await other.run()).code, "SELF_UPDATE_INVALID");
+  assert.deepEqual(other.commands, []);
+
+  const flipped = storeRelease("1.2.3");
+  const bad = setup({
+    release: { entry: flipped.entry, data: Buffer.concat([flipped.data, Buffer.from("x")]) }
+  });
+  assert.equal((await bad.run()).code, "HASH_MISMATCH");
+  assert.deepEqual(bad.commands, []);
+
+  const install = setup();
+  assert.equal((await install.run("install")).code, "UNSUPPORTED");
+  const missing = createSelfUpdate({
+    catalog: fakeCatalog(),
+    identity: () => testIdentity(),
+    sdb: { packageCommand: async () => assert.fail("no command") },
+    stageDir: tempDir(),
+    helperDir,
+    now: () => NOW,
+    pendingFile: path.join(tempDir(), "pending.json")
+  });
+  assert.equal(
+    (await missing.run({ kind: "update", entryId: "tizenshelf", reason: "user" }, () => {})).code,
+    "UNKNOWN_ENTRY"
+  );
+});
+
+test("a TV that refuses the helper is reported with its code", async () => {
+  const s = setup({
+    results: { vd_appinstall: { ok: false, code: "INSTALL_REFUSED_CERT", line: "no" } }
+  });
+  const result = await s.run();
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "INSTALL_REFUSED_CERT");
+  assert.deepEqual(s.commands.length, 1);
+});
+
+test("a refused helper install leaves nothing staged", async () => {
+  const s = setup({
+    results: { vd_appinstall: { ok: false, code: "INSTALL_REFUSED_CERT", line: "no" } }
+  });
+  assert.equal((await s.run()).ok, false);
+  assert.deepEqual(readdirSync(s.stageDir), []);
+});
+
+test("only the result of the update this store launched is believed", async () => {
+  const s = setup();
+  assert.equal(s.selfUpdate.collectResult(), null);
+  await s.run();
+  const pending = JSON.parse(readFileSync(s.pendingFile, "utf8"));
+  const result = { planId: pending.planId, version: "1.2.3", ok: true, code: null, at: 1 };
+  writeFileSync(s.resultFile, JSON.stringify(result));
+  assert.deepEqual(s.selfUpdate.collectResult(), {
+    ok: true,
+    code: null,
+    version: "1.2.3",
+    planId: pending.planId,
+    entryVersion: "v1.2.3"
+  });
+  assert.equal(existsSync(s.resultFile), false);
+  assert.equal(existsSync(s.pendingFile), false, "the pending record is used up");
+  assert.equal(s.selfUpdate.collectResult(), null);
+});
+
+test("a result nobody asked for is ignored, logged and deleted", async () => {
+  const s = setup();
+  await s.run();
+  const pending = JSON.parse(readFileSync(s.pendingFile, "utf8"));
+  for (const forged of [
+    { planId: "x", version: "9.9.9", ok: true },
+    { planId: pending.planId, version: "9.9.9", ok: true },
+    { planId: pending.planId, version: "1.2.3", ok: "yes" },
+    { planId: "../../x", version: "1.2.3", ok: true }
+  ]) {
+    writeFileSync(s.resultFile, JSON.stringify(forged));
+    assert.equal(s.selfUpdate.collectResult(), null, JSON.stringify(forged));
+    assert.equal(existsSync(s.resultFile), false);
+  }
+  assert.ok(s.logs.some(([event]) => event === "self-update-result-ignored"));
+  // The pending record is still there for the real result.
+  assert.equal(existsSync(s.pendingFile), true);
+  writeFileSync(s.resultFile, "not json");
+  assert.equal(s.selfUpdate.collectResult(), null);
+  // A result with nothing pending is not believed either.
+  const idle = setup();
+  writeFileSync(idle.resultFile, JSON.stringify({ planId: "a", version: "1.2.3", ok: true }));
+  assert.equal(idle.selfUpdate.collectResult(), null);
+});
+
+test("a link, a FIFO or a huge file in place of the result never hangs or crashes the start", () => {
+  const s = setup();
+  symlinkSync("/dev/zero", s.resultFile);
+  assert.equal(s.selfUpdate.collectResult(), null);
+  assert.equal(existsSync(s.resultFile), false);
+  require("node:child_process").execFileSync("mkfifo", [s.resultFile]);
+  assert.equal(s.selfUpdate.collectResult(), null);
+  assert.equal(existsSync(s.resultFile), false);
+  writeFileSync(s.resultFile, " ".repeat(10000));
+  assert.equal(s.selfUpdate.collectResult(), null);
+});
+
+test("an answer to was_execute that the TV cut short still hands the update off, and keeps the staged update", async () => {
+  // The helper coming to the front pauses this service: sdbd took the command, the answer never came.
+  for (const answer of [
+    { ok: false, code: "SDB_CLOSED", line: "closed", output: "", accepted: true },
+    {
+      ok: false,
+      code: "INSTALL_FAILED",
+      line: "no result from the TV",
+      output: "launch app",
+      accepted: true
+    }
+  ]) {
+    const s = setup({ results: { was_execute: answer } });
+    assert.deepEqual(await s.run(), { entryId: "tizenshelf", kind: "update", ok: true });
+    const plan = JSON.parse(text(s.staged.TizenShlfU, "service/plan.json"));
+    assert.equal(existsSync(plan.stagedPath), true, "the helper owns the staged update now");
+  }
+});
+
+test("a launch the TV reported as failed, or never took, fails the update and removes the staged update", async () => {
+  for (const answer of [
+    {
+      ok: false,
+      code: "INSTALL_FAILED",
+      line: "launch failed",
+      output: "launch failed",
+      accepted: true
+    },
+    { ok: false, code: "SDB_CONNECT", line: "refused", output: "", accepted: false }
+  ]) {
+    const s = setup({ results: { was_execute: answer } });
+    const result = await s.run();
+    assert.equal(result.ok, false);
+    assert.deepEqual(readdirSync(s.stageDir), [], "nothing is left staged");
+  }
+});
+
+test("an expired catalog does not update the store either", async () => {
+  const s = setup();
+  s.catalog.expired = true;
+  assert.equal((await s.run()).code, "CATALOG_EXPIRED");
+  assert.deepEqual(s.commands, []);
+});
+
+test("a TV that refuses without saying why, or a launch failure without a line, gets the generic code and text", async () => {
+  const refused = setup({ results: { vd_appinstall: { ok: false, code: null, line: "" } } });
+  assert.deepEqual(await refused.run(), {
+    entryId: "tizenshelf",
+    kind: "update",
+    ok: false,
+    code: "INSTALL_FAILED",
+    message: "The TV refused"
+  });
+  const silent = setup({
+    results: { was_execute: { ok: false, code: null, line: "", output: "", accepted: false } }
+  });
+  assert.deepEqual(await silent.run(), {
+    entryId: "tizenshelf",
+    kind: "update",
+    ok: false,
+    code: "LAUNCH_FAILED",
+    message: "The TV did not start the updater"
+  });
+});
+
+test("an update without config.xml, a helper that cannot be built, or sdb failing oddly stages and starts nothing", async () => {
+  const release = storeRelease("1.2.3");
+  const files = core.zip.readZip(release.data).filter((item) => item.name !== "config.xml");
+  const data = core.zip.writeZip(
+    files.map((item) => ({ name: item.name, data: core.zip.inflateEntry(item) }))
+  );
+  const bare = setup({
+    release: {
+      entry: {
+        ...release.entry,
+        artifact: {
+          ...release.entry.artifact,
+          sha256: crypto.createHash("sha256").update(data).digest("hex"),
+          size: data.length
+        }
+      },
+      data
+    }
+  });
+  const result = await bare.run();
+  assert.equal(result.code, "SELF_UPDATE_INVALID");
+  assert.match(result.message, /no config.xml/);
+  assert.deepEqual(bare.commands, []);
+
+  // The widget's helper folder is missing: the update staged so far is removed again.
+  const dir = tempDir("os-self-");
+  const stageDir = path.join(dir, "sdk_tools");
+  const broken = createSelfUpdate({
+    catalog: fakeCatalog(storeRelease("1.2.3")),
+    identity: () => testIdentity(),
+    sdb: { packageCommand: async () => assert.fail("no command") },
+    stageDir,
+    helperDir: path.join(dir, "no-helper"),
+    now: () => NOW,
+    pendingFile: path.join(dir, "pending.json")
+  });
+  const job = { kind: "update", entryId: "tizenshelf", reason: "user" };
+  assert.equal((await broken.run(job, () => {})).ok, false);
+  assert.deepEqual(readdirSync(stageDir), []);
+
+  const odd = createSelfUpdate({
+    catalog: fakeCatalog(storeRelease("1.2.3")),
+    identity: () => testIdentity(),
+    sdb: { packageCommand: () => Promise.reject("sdbd went away") },
+    stageDir: path.join(dir, "odd"),
+    helperDir,
+    now: () => NOW,
+    pendingFile: path.join(dir, "pending.json")
+  });
+  assert.deepEqual(await odd.run(job, () => {}), {
+    entryId: "tizenshelf",
+    kind: "update",
+    ok: false,
+    code: "INSTALL_FAILED",
+    message: "The update failed"
+  });
+  assert.deepEqual(readdirSync(path.join(dir, "odd")), []);
+});
+
+test("a failed update's code is passed on, and a result whose files cannot be deleted is still read once", async () => {
+  const s = setup();
+  await s.run();
+  const pending = JSON.parse(readFileSync(s.pendingFile, "utf8"));
+  writeFileSync(
+    s.resultFile,
+    JSON.stringify({ planId: pending.planId, version: "1.2.3", ok: false, code: "INSTALL_REFUSED" })
+  );
+  chmodSync(s.dir, 0o555);
+  try {
+    assert.deepEqual(s.selfUpdate.collectResult(), {
+      ok: false,
+      code: "INSTALL_REFUSED",
+      version: "1.2.3",
+      planId: pending.planId,
+      entryVersion: "v1.2.3"
+    });
+  } finally {
+    chmodSync(s.dir, 0o755);
+  }
+});
+
+test("a store without a log ignores a bad result quietly", () => {
+  const dir = tempDir("os-self-");
+  const resultFile = path.join(dir, "result.json");
+  const quiet = createSelfUpdate({
+    catalog: fakeCatalog(),
+    identity: () => null,
+    sdb: { packageCommand: async () => assert.fail("no command") },
+    stageDir: dir,
+    helperDir,
+    now: () => NOW,
+    resultFile,
+    pendingFile: path.join(dir, "pending.json")
+  });
+  writeFileSync(resultFile, "not json");
+  assert.equal(quiet.collectResult(), null);
+  writeFileSync(resultFile, JSON.stringify({ planId: "a", version: "1.2.3", ok: true }));
+  assert.equal(quiet.collectResult(), null);
+  assert.equal(existsSync(resultFile), false);
+});

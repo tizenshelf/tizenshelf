@@ -1,0 +1,118 @@
+// Node's net.connect for the page: the same calls the core makes, carried by the TCP plugin.
+// Written for TizenShelf (GPL-3.0).
+
+import { Tcp } from "../tcp";
+
+type Handler = (...args: unknown[]) => void;
+
+const sockets = new Map<number, Socket>();
+let listening = false;
+
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  void Tcp.addListener("data", (payload) => {
+    sockets.get(payload.id)?.emit("data", Buffer.from(payload.data ?? "", "base64"));
+  });
+  void Tcp.addListener("close", (payload) => {
+    sockets.get(payload.id)?.emit("close");
+    sockets.delete(payload.id);
+  });
+  void Tcp.addListener("error", (payload) => {
+    const error = Object.assign(new Error(payload.message ?? "connection failed"), {
+      code: payload.code
+    });
+    sockets.get(payload.id)?.emit("error", error);
+  });
+}
+
+export class Socket {
+  private handlers = new Map<string, Handler[]>();
+  private id = 0;
+  private closed = false;
+  private queue: Buffer[] = [];
+
+  constructor(host: string, port: number) {
+    listen();
+    Tcp.connect({ host, port }).then(
+      (answer) => {
+        this.id = answer.id;
+        sockets.set(answer.id, this);
+        if (this.closed) {
+          void Tcp.close({ id: answer.id });
+          return;
+        }
+        this.emit("connect");
+        for (const data of this.queue) this.send(data);
+        this.queue = [];
+      },
+      (failure: unknown) => {
+        const error = failure as { code?: string; message?: string };
+        this.emit("error", Object.assign(new Error(error.message), { code: error.code }));
+        this.emit("close");
+      }
+    );
+  }
+
+  on(event: string, handler: Handler): this {
+    this.handlers.set(event, [...(this.handlers.get(event) ?? []), handler]);
+    return this;
+  }
+
+  once(event: string, handler: Handler): this {
+    const wrapper: Handler = (...args) => {
+      this.removeListener(event, wrapper);
+      handler(...args);
+    };
+    return this.on(event, wrapper);
+  }
+
+  removeListener(event: string, handler: Handler): this {
+    this.handlers.set(
+      event,
+      (this.handlers.get(event) ?? []).filter((candidate) => candidate !== handler)
+    );
+    return this;
+  }
+
+  removeAllListeners(event?: string): this {
+    if (event) this.handlers.delete(event);
+    else this.handlers.clear();
+    return this;
+  }
+
+  emit(event: string, ...args: unknown[]): void {
+    for (const handler of this.handlers.get(event) ?? []) handler(...args);
+  }
+
+  private send(data: Buffer): void {
+    // A failed write is a broken connection: it is reported, not left to a later timeout.
+    Tcp.write({ id: this.id, data: data.toString("base64") }).catch((failure: unknown) => {
+      const error = failure as { code?: string; message?: string };
+      this.emit("error", Object.assign(new Error(error.message), { code: error.code }));
+    });
+  }
+
+  write(data: Buffer): boolean {
+    if (this.closed) return false;
+    if (this.id) this.send(data);
+    else this.queue.push(data);
+    return true;
+  }
+
+  end(): void {
+    this.destroy();
+  }
+
+  destroy(): void {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.id) void Tcp.close({ id: this.id });
+  }
+}
+
+export function connect(options: { host: string; port: number }): Socket {
+  return new Socket(options.host, options.port);
+}
+
+export default { connect, Socket };

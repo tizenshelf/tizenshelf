@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://tizenshelf.github.io/tizenshelf/updater" version="@@VERSION@@" viewmodes="maximized">
+  <tizen:application id="TizenShlfU.App" package="TizenShlfU" required_version="2.3"/>
+  <content src="index.html"/>
+  <feature name="http://tizen.org/feature/screen.size.all"/>
+  <feature name="http://tizen.org/feature/web.service"/>
+  <icon src="icon.png"/>
+  <name>TizenShelf Updater</name>
+  <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+  <tizen:service id="TizenShlfU.Svc" type="ui" auto-restart="false" on-boot="false">
+    <tizen:content src="service/service.js"/>
+    <tizen:name>TizenShelf Updater Service</tizen:name>
+    <tizen:icon src="icon.png"/>
+    <tizen:description>Installs a TizenShelf update and opens TizenShelf again</tizen:description>
+    <tizen:category name="http://tizen.org/category/service"/>
+  </tizen:service>
+  <tizen:profile name="tv-samsung"/>
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="enable" encryption="disable" install-location="auto"/>
+</widget>

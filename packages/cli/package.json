@@ -1,0 +1,20 @@
+{
+  "name": "@tizenshelf/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The tizenshelf command for people who make apps: check, pack and submit. Runs on Node 22+, never on the TV.",
+  "license": "GPL-3.0-only",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "tizenshelf": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@tizenshelf/catalog-tools": "0.0.0",
+    "@tizenshelf/core": "0.0.0",
+    "@tizenshelf/runtime": "0.0.0"
+  }
+}

@@ -1,0 +1,42 @@
+name: TV test report
+description: Tell us how TizenShelf runs on your TV model.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing. A report that says "it works" helps as much as a report of a problem.
+  - type: input
+    id: model
+    attributes:
+      label: TV model
+      description: For example QE55QN90C.
+    validations:
+      required: true
+  - type: input
+    id: tizen
+    attributes:
+      label: Tizen version
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Store version
+      description: Settings > About TizenShelf.
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked
+      options:
+        - label: The first install with the installer
+        - label: An app install
+        - label: An update
+        - label: Undo update
+        - label: Search from the phone
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: What did not work, and what you saw. Remove addresses, tokens and certificates first.

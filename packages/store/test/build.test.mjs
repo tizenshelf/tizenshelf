@@ -1,0 +1,139 @@
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tempDir } from "../../core/test/temp-dir.mjs";
+import path from "node:path";
+import test from "node:test";
+import { parse } from "acorn";
+import { buildWidget, PACKAGE_ID, PRIVILEGES, widgetVersion } from "../scripts/build-widget.mjs";
+import { signLocal } from "../scripts/sign-local.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+const require = createRequire(import.meta.url);
+const core = require("@tizenshelf/core");
+
+function entryText(archive, name) {
+  const entry = core.zip.readZip(archive).find((item) => item.name === name);
+  assert.ok(entry, name + " is in the widget");
+  return core.zip.inflateEntry(entry).toString("utf8");
+}
+
+test("the built widget names the store's app, service and privileges", async () => {
+  // A folder of its own: packages/store/out is npm run build's, and another run may be building there.
+  const outDir = tempDir("os-store-build-");
+  const { file } = await buildWidget({ outDir, env: {} });
+  const archive = readFileSync(file);
+  const xml = entryText(archive, "config.xml");
+  const read = core.configXml.readConfigXml(xml);
+  assert.equal(read.packageId, "TizenShelf");
+  assert.equal(PACKAGE_ID.length, 10);
+  assert.deepEqual(read.privileges, PRIVILEGES);
+  assert.match(xml, /<tizen:application id="TizenShelf\.App"/);
+  assert.match(xml, /<tizen:service id="TizenShelf\.Svc"/);
+  assert.match(xml, /<tizen:content src="service\/service\.js"\/>/);
+  // Kept icons and screenshots are served by the service: the page may load images from it.
+  assert.match(xml, /img-src &apos;self&apos; data: https: http:\/\/127\.0\.0\.1:2790 /);
+  assert.doesNotMatch(path.basename(file), /\.(wgt|zip)$/);
+});
+
+test("the service bundle parses as ES5 and exports what Tizen calls", async () => {
+  const outDir = tempDir("os-store-build-");
+  const { file } = await buildWidget({ outDir, env: {} });
+  const code = entryText(readFileSync(file), "service/service.js");
+  parse(code, { ecmaVersion: 5 });
+  const module = { exports: {} };
+  new Function("module", "exports", "require", "__dirname", code)(
+    module,
+    module.exports,
+    require,
+    "/widget/service"
+  );
+  for (const name of ["onStart", "onRequest", "onStop", "onExit"]) {
+    assert.equal(typeof module.exports[name], "function", name);
+  }
+});
+
+test("a release build refuses the test-build flag", async () => {
+  const outDir = tempDir("os-store-build-");
+  await assert.rejects(
+    buildWidget({ outDir, env: { TIZENSHELF_RELEASE: "1", TIZENSHELF_TEST_BUILD: "1" } }),
+    /release build cannot be a test build/
+  );
+});
+
+test("a test build can carry a throwaway catalog, and nothing else can", async () => {
+  const dir = tempDir("os-store-build-");
+  const config = path.join(dir, "test-config.json");
+  writeFileSync(
+    config,
+    JSON.stringify({
+      mirrors: ["http://192.0.2.7:8000/", "http://192.0.2.7:8000/"],
+      root: { signed: {} }
+    })
+  );
+  const env = { TIZENSHELF_TEST_BUILD: "1", TIZENSHELF_TEST_CONFIG: config };
+  const { file } = await buildWidget({ outDir: dir, env });
+  assert.match(entryText(readFileSync(file), "service/service.js"), /http:\/\/192\.0\.2\.7:8000\//);
+  const plain = await buildWidget({ outDir: dir, env: {} });
+  assert.doesNotMatch(entryText(readFileSync(plain.file), "service/service.js"), /192\.0\.2\.7/);
+  await assert.rejects(
+    buildWidget({ outDir: dir, env: { TIZENSHELF_TEST_CONFIG: config } }),
+    /only goes into a test build/
+  );
+  await assert.rejects(
+    buildWidget({ outDir: dir, env: { ...env, TIZENSHELF_RELEASE: "1" } }),
+    /release build cannot be a test build/
+  );
+});
+
+test("only a test build packs apps with a runtime that publishes its DevTools port", async () => {
+  const dir = tempDir("os-store-build-");
+  const release = await buildWidget({ outDir: path.join(dir, "a"), env: {} });
+  const test = await buildWidget({
+    outDir: path.join(dir, "b"),
+    env: { TIZENSHELF_TEST_BUILD: "1" }
+  });
+  const read = (built) => entryText(readFileSync(built.file), "runtime/service.js");
+  const shipped = readFileSync(
+    path.join(here, "..", "..", "runtime", "dist", "service.js"),
+    "utf8"
+  );
+  assert.equal(read(release), shipped);
+  assert.notEqual(read(test), shipped);
+  parse(read(test), { ecmaVersion: 5 });
+  // The flag is folded to true in the test bundle: the check for it is gone, not just false.
+  assert.doesNotMatch(read(test), /typeof TIZENSHELF_TEST_BUILD/);
+});
+
+test("signing refuses to write inside the repository", async () => {
+  const dir = tempDir("os-store-sign-");
+  const input = path.join(dir, "in.bin");
+  writeFileSync(input, "x");
+  await assert.rejects(
+    signLocal(input, path.join(here, "signed.out"), {}),
+    /outside the repository/
+  );
+});
+
+test("the widget carries the release's version, not a constant", async () => {
+  assert.equal(widgetVersion({ TIZENSHELF_VERSION: "v0.2.0" }), "0.2.0");
+  assert.equal(widgetVersion({ TIZENSHELF_VERSION: "1.4.12-rc.1" }), "1.4.12");
+  assert.equal(
+    widgetVersion({ TIZENSHELF_VERSION: "0.0.0" }),
+    "0.0.1",
+    "all zeros is not a version"
+  );
+  assert.throws(() => widgetVersion({ TIZENSHELF_VERSION: "next" }), /x\.y\.z/);
+  const outDir = tempDir("os-store-version-");
+  const { file } = await buildWidget({ outDir, env: { TIZENSHELF_VERSION: "v0.2.0" } });
+  const read = core.configXml.readConfigXml(entryText(readFileSync(file), "config.xml"));
+  assert.equal(read.version, "0.2.0");
+  const own = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+  const other = await buildWidget({ outDir, env: {} });
+  assert.equal(
+    core.configXml.readConfigXml(entryText(readFileSync(other.file), "config.xml")).version,
+    widgetVersion({ TIZENSHELF_VERSION: own })
+  );
+});

@@ -1,0 +1,618 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const core = require("../dist/index.js");
+const { packModule, repackWgt, readConfigXml, validateEntry, packageIdFor } = {
+  ...core,
+  readConfigXml: core.configXml.readConfigXml
+};
+const here = path.dirname(fileURLToPath(import.meta.url));
+const tizentubeManifest = readFileSync(path.join(here, "fixtures", "tizentube-package.json"));
+
+const runtime = {
+  pageShim: Buffer.from("/* shim */"),
+  serviceRuntime: Buffer.from("/* service runtime */"),
+  startScreen: Buffer.from(
+    '<!doctype html><html><head><link rel="stylesheet" href="{{o}}start.css"></head>' +
+      '<body><h1>{{name}}</h1><script src="{{o}}shim.js" {{attrs}}></script></body></html>'
+  ),
+  markPng: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+  assets: new Map([["start.css", Buffer.from("body{}")]])
+};
+
+function entryFor(id, kind, extra = {}) {
+  return validateEntry({
+    id,
+    name: "Demo <App>",
+    summary: "A demo.",
+    category: "video",
+    kind,
+    source: { type: "npm", package: "demo", version: "1.0.0", maintainers: ["a"] },
+    artifact: { url: "https://example.invalid/d.tgz", sha256: "a".repeat(64), size: 10 },
+    author: { name: "A", confirmed: true },
+    badge: "reviewed",
+    privileges: ["http://tizen.org/privilege/application.launch"],
+    hosts: ["api.example.com", "localhost", "127.0.0.1"],
+    minTizen: "5.5",
+    debugStart: false,
+    rollout: { approvedBy: "human", mergedAt: "2026-12-01T00:00:00Z" },
+    ...extra
+  });
+}
+
+const pkgJson = (value) => Buffer.from(JSON.stringify(value));
+
+function appModule(extra = {}) {
+  return new Map([
+    [
+      "package.json",
+      pkgJson({
+        name: "demo-app",
+        version: "10.9.300",
+        appName: "Demo",
+        packageType: "app",
+        appPath: "app/index.html",
+        keys: ["Menu"],
+        serviceFile: "svc.js",
+        ...extra
+      })
+    ],
+    ["app/index.html", Buffer.from("<html><body>app</body></html>")],
+    ["svc.js", Buffer.from("module.exports = 1;")]
+  ]);
+}
+
+function modsModule(extra = {}) {
+  return new Map([
+    [
+      "package.json",
+      pkgJson({
+        name: "demo-mod",
+        version: "2.0.0-beta.1",
+        appName: "Demo",
+        packageType: "mods",
+        websiteURL: "https://youtube.com/tv",
+        main: "dist/user.js",
+        serviceFile: "dist/service.js",
+        ...extra
+      })
+    ],
+    ["dist/user.js", Buffer.from("console.log(1)")],
+    ["dist/service.js", Buffer.from("module.exports = 2;")]
+  ]);
+}
+
+const names = (files) => [...files.keys()];
+const text = (files, name) => files.get(name).toString("utf8");
+
+test("an app module is packed with the layout of a widget of its own", () => {
+  const entry = entryFor("demo-app", "tizenbrew-app");
+  const files = packModule({ entry, files: appModule(), counter: 3, runtime });
+  assert.deepEqual(
+    names(files)
+      .filter((name) => !name.startsWith("module/"))
+      .sort(),
+    [
+      "config.xml",
+      "index.html",
+      "service/service.js",
+      "tizenshelf/app.json",
+      "tizenshelf/mark.png",
+      "tizenshelf/shim.js",
+      "tizenshelf/start.css",
+      "tizenshelf/start.html"
+    ]
+  );
+  assert.deepEqual(
+    names(files)
+      .filter((name) => name.startsWith("module/"))
+      .sort(),
+    ["module/app/index.html", "module/package.json", "module/svc.js"]
+  );
+  const config = text(files, "config.xml");
+  const id = packageIdFor("demo-app");
+  assert.match(config, new RegExp(`<tizen:application id="${id}\\.App" package="${id}"`));
+  assert.match(config, new RegExp(`<tizen:service id="${id}\\.Svc"`));
+  assert.match(config, /version="1\.0\.3"/);
+  assert.match(config, /<name>Demo &lt;App&gt;<\/name>/);
+  // Only https hosts become origins; the CSP is the entry's hosts and nothing else.
+  assert.match(config, /<access origin="https:\/\/api\.example\.com"/);
+  assert.ok(!config.includes('origin="*"'));
+  assert.match(
+    config,
+    /default-src &apos;self&apos; https:\/\/api\.example\.com; script-src &apos;self&apos; https:\/\/api\.example\.com/
+  );
+  const app = JSON.parse(text(files, "tizenshelf/app.json"));
+  assert.equal(app.appPath, "module/app/index.html");
+  assert.equal(app.serviceFile, "module/svc.js");
+  assert.equal(app.moduleVersion, "10.9.300");
+  assert.deepEqual(app.hosts, ["api.example.com", "localhost", "127.0.0.1"]);
+  assert.deepEqual(app.keys, ["Menu"]);
+  assert.equal(text(files, "service/service.js"), "/* service runtime */");
+  assert.match(
+    text(files, "index.html"),
+    /data-mode="app" data-package="[^"]+" data-name="Demo &lt;App&gt;" data-version="10.9.300" data-app-path="module\/app\/index.html" data-keys="Menu"/
+  );
+  assert.match(text(files, "index.html"), /href="tizenshelf\/start\.css"/);
+  assert.match(text(files, "tizenshelf/start.html"), /href="start\.css"/);
+});
+
+test("a site modification is packed with the debug flag, the site and a wildcard origin", () => {
+  const entry = entryFor("demo-mod", "tizenbrew-mods", { debugStart: true });
+  const files = packModule({
+    entry,
+    files: modsModule({ evaluateScriptOnDocumentStart: true }),
+    counter: 1,
+    runtime,
+    userAgent: "Mozilla/5.0 (Test)"
+  });
+  const config = text(files, "config.xml");
+  assert.match(config, /<access origin="\*"/);
+  assert.match(
+    config,
+    /<tizen:allow-navigation>https:\/\/api\.example\.com \*<\/tizen:allow-navigation>/
+  );
+  assert.ok(!config.includes("content-security-policy"));
+  const app = JSON.parse(text(files, "tizenshelf/app.json"));
+  assert.deepEqual(
+    [app.websiteURL, app.main, app.debugStart, app.evaluateScriptOnDocumentStart, app.userAgent],
+    ["https://youtube.com/tv", "module/dist/user.js", true, true, "Mozilla/5.0 (Test)"]
+  );
+  assert.match(
+    text(files, "index.html"),
+    /data-mode="mods".*data-website="https:\/\/youtube\.com\/tv".*data-debug-start="1"/
+  );
+  assert.ok(files.has("module/dist/service.js"));
+});
+
+test("a service module is packed too", () => {
+  const entry = entryFor("demo-svc", "tizenbrew-service");
+  const modules = new Map([
+    [
+      "package.json",
+      pkgJson({
+        name: "s",
+        version: "0.1.0",
+        appName: "S",
+        packageType: "service",
+        serviceFile: "svc.js"
+      })
+    ],
+    ["svc.js", Buffer.from("x")]
+  ]);
+  const files = packModule({ entry, files: modules, counter: 2, runtime });
+  assert.equal(JSON.parse(text(files, "tizenshelf/app.json")).serviceFile, "module/svc.js");
+  assert.match(text(files, "index.html"), /data-mode="service"/);
+});
+
+test("TizenTube's real manifest packs with its keys and script", () => {
+  const modules = new Map([
+    ["package.json", tizentubeManifest],
+    ["dist/userScript.js", Buffer.from("1")],
+    ["dist/service.js", Buffer.from("2")]
+  ]);
+  const files = packModule({
+    entry: entryFor("tizentube", "tizenbrew-mods", { debugStart: true }),
+    files: modules,
+    counter: 1,
+    runtime
+  });
+  const app = JSON.parse(text(files, "tizenshelf/app.json"));
+  assert.equal(app.keys.length, 8);
+  assert.equal(app.moduleVersion, "1.15.2");
+});
+
+test("paths that leave the package, or are not in it, are refused", () => {
+  const entry = entryFor("demo-app", "tizenbrew-app");
+  for (const appPath of [
+    "../x",
+    "../../etc/x",
+    "/etc/passwd",
+    "a/../../x",
+    "C:x",
+    "a\\b",
+    "a//b",
+    "app/missing.html"
+  ]) {
+    assert.throws(
+      () => packModule({ entry, files: appModule({ appPath }), counter: 1, runtime }),
+      (error) => error.code === "PACK_INVALID",
+      JSON.stringify(appPath)
+    );
+  }
+  const mods = entryFor("demo-mod", "tizenbrew-mods", { debugStart: true });
+  assert.throws(
+    () =>
+      packModule({ entry: mods, files: modsModule({ main: "../../etc/x" }), counter: 1, runtime }),
+    { code: "PACK_INVALID" }
+  );
+  assert.throws(
+    () =>
+      packModule({
+        entry: mods,
+        files: modsModule({ serviceFile: "/abs.js" }),
+        counter: 1,
+        runtime
+      }),
+    { code: "PACK_INVALID" }
+  );
+  assert.throws(() => packModule({ entry, files: new Map(), counter: 1, runtime }), {
+    code: "PACK_INVALID"
+  });
+  assert.throws(() => packModule({ entry: mods, files: appModule(), counter: 1, runtime }), {
+    code: "PACK_INVALID"
+  });
+  assert.equal(
+    packModule({
+      entry,
+      files: appModule({ appPath: "./app/index.html" }),
+      counter: 1,
+      runtime
+    }).has("index.html"),
+    true
+  );
+});
+
+test("the widget version comes from the counter, never from the module's version", () => {
+  for (const [files, entry, version] of [
+    [appModule(), entryFor("demo-app", "tizenbrew-app"), "10.9.300"],
+    [modsModule(), entryFor("demo-mod", "tizenbrew-mods", { debugStart: true }), "2.0.0-beta.1"]
+  ]) {
+    const packed = packModule({ entry, files, counter: 257, runtime });
+    const config = text(packed, "config.xml");
+    assert.match(config, /<widget [^>]*version="1\.1\.1"/);
+    assert.ok(!config.includes(version));
+    assert.equal(JSON.parse(text(packed, "tizenshelf/app.json")).moduleVersion, version);
+  }
+  assert.throws(
+    () =>
+      packModule({
+        entry: entryFor("demo-app", "tizenbrew-app"),
+        files: appModule(),
+        counter: 65536,
+        runtime
+      }),
+    { code: "VERSION_EXHAUSTED" }
+  );
+});
+
+test("the packed config reads back the store's id and the privileges", () => {
+  const files = packModule({
+    entry: entryFor("demo-app", "tizenbrew-app"),
+    files: appModule(),
+    counter: 1,
+    runtime
+  });
+  const read = readConfigXml(text(files, "config.xml"));
+  assert.equal(read.packageId, packageIdFor("demo-app"));
+  assert.deepEqual(read.privileges, [
+    "http://tizen.org/privilege/application.launch",
+    "http://tizen.org/privilege/internet",
+    "http://tizen.org/privilege/tv.inputdevice"
+  ]);
+  // The pages never read the shared folder: the service delivers the notice.
+  assert.ok(!text(files, "config.xml").includes("filesystem"));
+});
+
+const wgtConfig = `<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://old.example/OldPkg1234" version="9.9.9" viewmodes="maximized">
+  <tizen:application id="OldPkg1234.Main" package="OldPkg1234" required_version="2.3"/>
+  <content src="web/index.html"/>
+  <icon src="icon.png"/>
+  <name>Old</name>
+  <access origin="*" subdomains="true"/>
+  <tizen:allow-navigation>*</tizen:allow-navigation>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+  <tizen:privilege name="http://tizen.org/privilege/systemsettings"/>
+  <!-- <tizen:privilege name="http://tizen.org/privilege/in-a-comment"/> -->
+  <tizen:service id="OldPkg1234.Svc" type="ui"><tizen:content src="svc.js"/></tizen:service>
+  <tizen:profile name="tv-samsung"/>
+</widget>
+`;
+
+function wgtFiles() {
+  return new Map([
+    ["config.xml", Buffer.from(wgtConfig)],
+    ["web/index.html", Buffer.from("<html><head></head><body><p>hi</p></body></html>")],
+    ["icon.png", Buffer.from([1, 2, 3])],
+    ["svc.js", Buffer.from("x")],
+    ["author-signature.xml", Buffer.from("<old/>")],
+    ["signature1.xml", Buffer.from("<old/>")]
+  ]);
+}
+
+test("a catalog widget keeps its files, gets the store's id and version and loses undeclared privileges", () => {
+  const entry = entryFor("demo-wgt", "wgt", {
+    privileges: [
+      "http://tizen.org/privilege/internet",
+      "http://tizen.org/privilege/application.launch"
+    ],
+    hosts: ["api.example.com"]
+  });
+  const files = repackWgt({ entry, files: wgtFiles(), counter: 300, runtime });
+  const config = text(files, "config.xml");
+  const id = packageIdFor("demo-wgt");
+  assert.match(
+    config,
+    new RegExp(`<widget [^>]*id="https://tizenshelf.invalid/app/${id}" version="1\\.1\\.44"`)
+  );
+  assert.match(config, new RegExp(`<tizen:application id="${id}\\.Main" package="${id}"`));
+  assert.match(config, new RegExp(`<tizen:service id="${id}\\.Svc"`));
+  assert.ok(!config.includes("OldPkg1234"));
+  assert.ok(!config.includes("systemsettings"));
+  assert.ok(!config.includes('origin="*"'));
+  assert.match(config, /<access origin="https:\/\/api\.example\.com"/);
+  assert.match(config, /<content src="web\/index.html"\/>/);
+  assert.match(config, /<tizen:profile name="tv-samsung"\/>/);
+  assert.deepEqual(readConfigXml(text(files, "config.xml")).privileges.sort(), [
+    "http://tizen.org/privilege/application.launch",
+    "http://tizen.org/privilege/internet"
+  ]);
+  assert.ok(!config.includes("filesystem"));
+  // The widget gets the store's own notice-only service and its page is told to talk to it.
+  assert.match(config, new RegExp(`<tizen:service id="${id}\\.TsNotice"`));
+  assert.match(config, /<feature name="http:\/\/tizen\.org\/feature\/web\.service"\/>/);
+  assert.ok(
+    files.get("tizenshelf-service/service.js").equals(Buffer.from("/* service runtime */"))
+  );
+  assert.match(text(files, "web/index.html"), new RegExp(`data-service="${id}\\.TsNotice"`));
+  assert.deepEqual(
+    names(files).filter((name) => /signature/.test(name)),
+    []
+  );
+  assert.ok(files.get("icon.png").equals(Buffer.from([1, 2, 3])));
+  assert.ok(files.get("svc.js").equals(Buffer.from("x")));
+  assert.equal(files.has("service/service.js"), false);
+  const page = text(files, "web/index.html");
+  assert.match(
+    page,
+    /<p>hi<\/p>\n?<script src="\.\.\/tizenshelf\/shim\.js" data-mode="notice" data-package="[^"]+" data-service="[^"]+" data-name="Demo &lt;App&gt;" data-version="9\.9\.9"><\/script>\n<\/body>/
+  );
+});
+
+test("privileges and access in every form XML allows are removed, and nothing hides in CDATA", () => {
+  const config = `<?xml version="1.0"?>
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns:t="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://old.example/x" version="1.0.0">
+  <tizen:application id="OldPkg1234.Main" package="OldPkg1234" required_version="2.3"/>
+  <content src="index.html"/>
+  <name>Old</name>
+  <access origin="*"></access>
+  <access
+    origin="https://other.example"
+    subdomains="true"
+  >
+  </access>
+  <access x=">" origin='https://evil.example'/>
+  <tizen:privilege name="http://tizen.org/privilege/filesystem.write"></tizen:privilege >
+  <tizen:privilege
+    name="http://tizen.org/privilege/systemsettings"
+  />
+  <tizen:privilege x=">" name="http://tizen.org/privilege/content.write"/>
+  <t:privilege name='http://tizen.org/privilege/download'/>
+  <privilege name="http://tizen.org/privilege/externalstorage"/>
+  <tizen:allow-navigation>*</tizen:allow-navigation>
+  <![CDATA[ <tizen:privilege name="http://tizen.org/privilege/hidden"/> ]]>
+  <tizen:feature name="http://tizen.org/feature/web.service"/>
+</widget>`;
+  const files = new Map([
+    ["config.xml", Buffer.from(config)],
+    ["index.html", Buffer.from("<html><body></body></html>")]
+  ]);
+  const out = text(
+    repackWgt({
+      entry: entryFor("demo-wgt", "wgt", { hosts: [], privileges: [] }),
+      files,
+      counter: 1,
+      runtime
+    }),
+    "config.xml"
+  );
+  for (const gone of [
+    "filesystem.write",
+    "systemsettings",
+    "content.write",
+    "download",
+    "externalstorage",
+    'origin="*"',
+    "other.example",
+    "evil.example",
+    "allow-navigation"
+  ]) {
+    assert.ok(!out.includes(gone), gone);
+  }
+  // CDATA is text: its markup is no element for any XML parser.
+  const elements = core.xml.parseXml(out);
+  assert.deepEqual(
+    elements.filter((element) => element.local === "privilege").map((e) => e.attributes[0].value),
+    ["http://tizen.org/privilege/application.launch"]
+  );
+  assert.deepEqual(readConfigXml(out).privileges, [
+    "http://tizen.org/privilege/application.launch"
+  ]);
+  // The widget already has the web service feature: it is not added twice.
+  assert.equal(out.match(/web\.service/g).length, 1);
+});
+
+test("a second application under any prefix, or another package's id, refuses the repack", () => {
+  const entry = entryFor("demo-wgt", "wgt", { hosts: [], privileges: [] });
+  const repack = (config) =>
+    repackWgt({
+      entry,
+      files: new Map([
+        ["config.xml", Buffer.from(config)],
+        ["index.html", Buffer.from("<body></body>")]
+      ]),
+      counter: 1,
+      runtime
+    });
+  const widget = (inner) =>
+    `<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" xmlns:t="http://tizen.org/ns/widgets" id='http://x/y' version="1.0.0">\n${inner}\n<content src="index.html"/><name>X</name></widget>`;
+  for (const inner of [
+    // The reviewer's case: a victim's application next to a single-quoted decoy.
+    `<t:application id="TsVICTIM01.App" package="TsVICTIM01" required_version="2.3"/>\n<tizen:application id='Decoy12345.App' package="Decoy12345" required_version="2.3"/>`,
+    `<tizen:application id="Decoy12345.App" package="Decoy12345"/><tizen:service id="TsVICTIM01.Svc"/>`,
+    `<tizen:application id="TsVICTIM01.App" package="Decoy12345"/>`,
+    `<tizen:application id="Decoy12345.App" package="Decoy12345"/><tizen:app-widget package="TsVICTIM01"/>`,
+    `<access><tizen:application id="Decoy12345.App" package="Decoy12345"/></access>`
+  ]) {
+    assert.throws(() => repack(widget(inner)), { code: "PACK_INVALID" }, inner);
+  }
+  // Single-quoted ids and versions are rewritten and written in double quotes.
+  const id = packageIdFor("demo-wgt");
+  const out = text(
+    repack(
+      widget(
+        `<tizen:application id='Decoy12345.App' package='Decoy12345'/><t:service id='Decoy12345.Svc'/>`
+      ).replace('version="1.0.0"', "version='1.0.0'")
+    ),
+    "config.xml"
+  );
+  assert.ok(!out.includes("Decoy12345"));
+  assert.match(
+    out,
+    new RegExp(`<widget [^>]*id="https://tizenshelf.invalid/app/${id}" version="1\\.0\\.1"`)
+  );
+  assert.match(out, new RegExp(`<tizen:application id="${id}\\.App" package="${id}"/>`));
+  assert.match(out, new RegExp(`<t:service id="${id}\\.Svc"/>`));
+});
+
+test("text with replacement patterns in a module's name or version stays text", () => {
+  const entry = entryFor("demo-app", "tizenbrew-app", { name: "A $& B $` C $' D $$" });
+  const files = appModule({ version: "1.0.0" });
+  const html = text(packModule({ entry, files, counter: 1, runtime }), "index.html");
+  assert.match(html, /<h1>A \$&amp; B \$` C \$&#39; D \$\$<\/h1>/);
+  assert.equal(html.match(/<script\b/g).length, 1);
+});
+
+test("a site modification without debugStart is refused, and an app path is encoded", () => {
+  assert.throws(
+    () =>
+      packModule({
+        entry: entryFor("demo-mod", "tizenbrew-mods", { debugStart: false }),
+        files: modsModule(),
+        counter: 1,
+        runtime
+      }),
+    { code: "PACK_INVALID" }
+  );
+  const files = appModule({ appPath: "app/in dex#1.html" });
+  files.set("app/in dex#1.html", Buffer.from("<html></html>"));
+  const html = text(
+    packModule({ entry: entryFor("demo-app", "tizenbrew-app"), files, counter: 1, runtime }),
+    "index.html"
+  );
+  assert.match(html, /data-app-path="module\/app\/in%20dex#1\.html"/);
+});
+
+test("a widget without a usable start page or config is refused", () => {
+  const entry = entryFor("demo-wgt", "wgt");
+  const noPage = wgtFiles();
+  noPage.delete("web/index.html");
+  assert.throws(() => repackWgt({ entry, files: noPage, counter: 1, runtime }), {
+    code: "PACK_INVALID"
+  });
+  const noConfig = wgtFiles();
+  noConfig.delete("config.xml");
+  assert.throws(() => repackWgt({ entry, files: noConfig, counter: 1, runtime }), {
+    code: "PACK_INVALID"
+  });
+  const broken = wgtFiles();
+  broken.set("config.xml", Buffer.from("<widget/>"));
+  assert.throws(() => repackWgt({ entry, files: broken, counter: 1, runtime }), {
+    code: "PACK_INVALID"
+  });
+  const plain = wgtFiles();
+  plain.set("web/index.html", Buffer.from("<p>no body tag</p>"));
+  assert.match(
+    text(repackWgt({ entry, files: plain, counter: 1, runtime }), "web/index.html"),
+    /<p>no body tag<\/p>\n<script src="\.\.\/tizenshelf\/shim\.js"/
+  );
+});
+
+test("no generated page has an inline script", () => {
+  const generated = [
+    packModule({
+      entry: entryFor("demo-app", "tizenbrew-app"),
+      files: appModule(),
+      counter: 1,
+      runtime
+    }),
+    packModule({
+      entry: entryFor("demo-mod", "tizenbrew-mods", { debugStart: true }),
+      files: modsModule(),
+      counter: 1,
+      runtime
+    }),
+    repackWgt({ entry: entryFor("demo-wgt", "wgt"), files: wgtFiles(), counter: 1, runtime })
+  ];
+  for (const files of generated) {
+    for (const [name, data] of files) {
+      if (!/\.html?$/.test(name) || name.startsWith("module/")) continue;
+      const html = data.toString("utf8");
+      for (const script of html.match(/<script\b[^>]*>/gi) ?? []) {
+        assert.match(script, /\ssrc="/, `${name}: ${script}`);
+      }
+      assert.ok(!/<script[^>]*>[^<]+<\/script>/i.test(html), name);
+    }
+  }
+});
+
+test("a packed module's tile shows the app's own icon when the store has it", () => {
+  const entry = entryFor("demo-app", "tizenbrew-app");
+  const icon = Buffer.from("png bytes");
+  const files = packModule({ entry, files: appModule(), counter: 1, runtime, icon });
+  assert.ok(files.get("tizenshelf/icon.png").equals(icon));
+  assert.match(text(files, "config.xml"), /<icon src="tizenshelf\/icon\.png"\/>/);
+  const plain = packModule({ entry, files: appModule(), counter: 1, runtime });
+  assert.equal(plain.get("tizenshelf/icon.png"), undefined);
+  assert.match(text(plain, "config.xml"), /<icon src="tizenshelf\/mark\.png"\/>/);
+});
+
+test("an app without a service or runtime assets, open to any host, packs without them", () => {
+  const entry = entryFor("demo-open", "tizenbrew-app", {
+    hosts: ["*", "api.example.com", "api.example.com"]
+  });
+  const modules = appModule({ serviceFile: undefined });
+  modules.delete("svc.js");
+  const files = packModule({
+    entry,
+    files: modules,
+    counter: 1,
+    runtime: { ...runtime, assets: undefined }
+  });
+  const config = text(files, "config.xml");
+  // "*" stays a wildcard origin; a repeated host is one origin.
+  assert.equal(config.match(/<access origin="\*"/g).length, 1);
+  assert.equal(config.match(/<access origin="https:\/\/api\.example\.com"/g).length, 1);
+  assert.equal(JSON.parse(text(files, "tizenshelf/app.json")).serviceFile, null);
+  assert.ok(!files.has("tizenshelf/start.css"));
+  assert.ok(!names(files).includes("module/svc.js"));
+});
+
+test("a catalog widget without an id or a content element gets the defaults", () => {
+  const entry = entryFor("demo-wgt", "wgt", { hosts: ["api.example.com"] });
+  const files = wgtFiles();
+  files.set(
+    "config.xml",
+    Buffer.from(
+      wgtConfig
+        .replace(' id="https://old.example/OldPkg1234"', "")
+        .replace('  <content src="web/index.html"/>\n', "")
+    )
+  );
+  files.set("index.html", Buffer.from("<html><body>root</body></html>"));
+  const out = repackWgt({ entry, files, counter: 2, runtime });
+  const id = packageIdFor("demo-wgt");
+  assert.match(
+    text(out, "config.xml"),
+    new RegExp(`<widget id="https://tizenshelf.invalid/app/${id}" [^>]*version="1\\.0\\.2"`)
+  );
+  // No content element: the start page is index.html at the root, and it gets the shim.
+  assert.match(text(out, "index.html"), /<script src="tizenshelf\/shim\.js"/);
+});
