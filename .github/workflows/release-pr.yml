@@ -70,6 +70,12 @@ jobs:
           sha=${line%% *}
           version=$(sed -E 's/^[0-9a-f]{40} chore\(release\): (v[^ ]+).*$/\1/' <<< "$line")
           if git rev-parse -q --verify "refs/tags/$version" > /dev/null; then exit 0; fi
+          # The changelog section is written on the release branch after the release commit; a
+          # rebase merge lands it as the next commit(s). The tag goes on the last of them.
+          while next=$(git rev-list --reverse --ancestry-path "$sha..HEAD" | head -n 1) && [ -n "$next" ] &&
+            [ "$(git diff-tree --no-commit-id --name-only -r "$next")" = CHANGELOG.md ]; do
+            sha=$next
+          done
           gh api "repos/$REPO/git/refs" -f ref="refs/tags/$version" -f sha="$sha" --silent
           git tag "$version" "$sha"
           echo "Tagged $sha as $version: release.yml takes it from here." >> "$GITHUB_STEP_SUMMARY"
