@@ -78,21 +78,14 @@ The installer opens a page in your browser and shows four steps.
    until the Samsung logo appears. The installer checks the TV every 3 seconds
    and continues when the TV trusts it.
 3. **Certificate.** The TV accepts only apps signed with a certificate made for
-   that TV.
-   - Sign in to your Samsung account. Samsung makes a new certificate. Apps
-     that are signed with a different certificate (for example TizenBrew)
-     must then be installed again.
-   - If TizenBrew Installer made a certificate for this TV, the installer
-     offers **Use TizenBrew's certificate anyway**. Your TizenBrew apps then
-     keep working, but TizenBrew Installer keeps a copy of that certificate in
-     a folder that every app on the TV can read. Any app could use it to
-     replace the apps signed with it. A new certificate is the safer choice.
-   - Some TVs do not let the installer read TizenBrew Installer's file (they
-     answer "You cannot pull files from this path"). The installer then goes
-     straight to the Samsung sign-in.
+   that TV. Sign in to your Samsung account. Samsung makes a new certificate
+   for TizenShelf. The installer always makes its own certificate and never
+   uses the one that TizenBrew Installer made. Apps that TizenBrew installed
+   (for example TizenBrew itself) must then be installed again through
+   TizenShelf.
 4. **Install TizenShelf.** The installer signs the store and installs it. This
-   takes about one minute. If the installer made a new certificate, it gives
-   the certificate to the store over your network. The
+   takes about one minute. The installer then gives the certificate to the
+   store over your network. The
    [certificate handoff](handoff.md) page has the details.
 
 When the installer is done, close the door that step 2 opened:

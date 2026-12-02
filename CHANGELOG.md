@@ -5,6 +5,8 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
 ## [0.3.0] - 2026-12-02
 
 ### Installers

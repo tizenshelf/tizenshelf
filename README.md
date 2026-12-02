@@ -45,8 +45,8 @@ telemetry.
 
 1. Turn on Developer Mode on the TV and point it at the installer.
 2. The installer signs TizenShelf with your TV's certificate and installs it.
-   It makes a new certificate from your Samsung account, or, if you choose
-   it and the TV lets the installer read it, uses TizenBrew Installer's.
+   It always makes a new certificate from your Samsung account, so apps that
+   TizenBrew installed must be installed again through TizenShelf.
 3. Point Developer Mode back at the TV.
 
 The installer runs once, on Windows, macOS, Linux or Android. Download it

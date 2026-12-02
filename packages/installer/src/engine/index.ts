@@ -5,7 +5,7 @@ import { checkDeveloperMode } from "./developer-mode";
 import { choose, noAddressMessage, scan } from "./find";
 import { handoff } from "./handoff";
 import { install } from "./install";
-import { adopt, newCertificate, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
+import { newCertificate, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
 import {
   initialState,
@@ -21,7 +21,6 @@ export type Action =
   | { type: "choose"; ip: string }
   | { type: "check" }
   | { type: "answer"; text: string }
-  | { type: "adopt" }
   | { type: "sign-in-blocked" }
   | { type: "new-certificate" }
   | { type: "install" }
@@ -72,7 +71,7 @@ export function createEngine(deps: Deps): Engine {
     }
   }
 
-  const secret: Secret = { identity: null, adoptable: null };
+  const secret: Secret = { identity: null };
   const context: Context = {
     deps,
     secret,
@@ -104,7 +103,7 @@ export function createEngine(deps: Deps): Engine {
         if (action.type === "scan") await scan(context);
         else if (action.type === "choose") choose(context, action.ip);
         else if (action.type === "check") {
-          if (await checkDeveloperMode(context)) await startIdentity(context);
+          if (await checkDeveloperMode(context)) startIdentity(context);
         } else if (action.type === "answer") await submitAnswer(context, action.text);
         else if (action.type === "install") {
           if ((await install(context)) && state.step === "handoff") await handoff(context);
@@ -112,8 +111,7 @@ export function createEngine(deps: Deps): Engine {
         else if (action.type === "back") {
           const step = previousStep(state.step);
           if (step) context.set({ step, problem: null, signInUrl: null, notices: [] });
-        } else if (action.type === "adopt") adopt(context);
-        else if (action.type === "sign-in-blocked") signInBlocked(context);
+        } else if (action.type === "sign-in-blocked") signInBlocked(context);
         else newCertificate(context);
       } catch (error) {
         context.set({

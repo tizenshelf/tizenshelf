@@ -12,9 +12,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const { createIdentityStore } = require("../build/service/identity-store.js");
 
-const CHECK = { duid: "ABCDEF123456XYZ", now: new Date("2026-12-01T12:00:00Z") };
-const forTv = () => [CHECK.duid];
-
 const fixtures = path.join(here, "..", "..", "core", "test", "fixtures");
 
 const chains = (identity) => ({
@@ -253,8 +250,9 @@ test("a shared copy that cannot be deleted is reported as kept", () => {
   const shared = tizenbrewConfig(shareDir);
   const own = path.join(dir, "private");
   require("node:fs").mkdirSync(own);
-  const store = createIdentityStore({ dir: own, sharedFile: shared, deviceIdsOf: forTv });
-  store.adoptTizenBrewInstallerIdentity(CHECK);
+  const store = createIdentityStore({ dir: own, sharedFile: shared });
+  const key = Buffer.alloc(32, 7);
+  store.importFromHandoff(handoff(testIdentity(), key), key);
   chmodSync(shareDir, 0o555);
   try {
     assert.equal(store.removeSharedCopy(), false);
@@ -264,99 +262,30 @@ test("a shared copy that cannot be deleted is reported as kept", () => {
   }
 });
 
-test("TizenBrew Installer's certificate is adopted into the store's own folder", () => {
+test("TizenBrew Installer's shared copy goes only on request, once the store has its own certificate", () => {
   const dir = tempDir("os-id-");
   const shared = tizenbrewConfig(dir);
   const own = path.join(dir, "private");
   require("node:fs").mkdirSync(own);
-  const store = createIdentityStore({ dir: own, sharedFile: shared, deviceIdsOf: forTv });
+  const store = createIdentityStore({ dir: own, sharedFile: shared });
   assert.equal(store.status().sharedCopyPresent, true);
-  assert.equal(store.status().signsApps, false);
-  const identity = testIdentity();
-  const adopted = store.adoptTizenBrewInstallerIdentity(CHECK);
-  assert.deepEqual(chains(adopted), chains(identity));
+  // The store never takes the shared copy: it stays without a certificate.
+  assert.equal(store.status().present, false);
+  const key = Buffer.alloc(32, 7);
+  store.importFromHandoff(handoff(testIdentity(), key), key);
   assert.equal(statSync(path.join(own, "identity.json")).mode & 0o777, 0o600);
-  assert.equal(
-    createIdentityStore({ dir: own, sharedFile: shared }).loadIdentity().author.keyPem,
-    identity.author.keyPem
-  );
-  const status = store.status();
-  assert.equal(status.signsApps, true);
-  assert.equal(status.sharedCopyPresent, true);
-  assert.ok(Date.parse(status.validUntil) > Date.parse("2030-01-01"));
-  assert.ok(Array.isArray(status.deviceIds));
-  // The shared copy goes only on request, and only because the store has its own.
+  assert.equal(store.status().sharedCopyPresent, true);
   assert.equal(store.removeSharedCopy(), true);
   assert.equal(existsSync(shared), false);
   assert.equal(store.status().sharedCopyPresent, false);
   assert.equal(store.removeSharedCopy(), false);
 });
-
 test("the shared copy is kept while the store has no certificate of its own", () => {
   const dir = tempDir("os-id-");
   const shared = tizenbrewConfig(dir);
   const store = createIdentityStore({ dir: path.join(dir, "empty"), sharedFile: shared });
   assert.equal(store.removeSharedCopy(), false);
   assert.equal(existsSync(shared), true);
-});
-
-test("an unreadable or incomplete TizenBrew Installer file is a clear error", () => {
-  const dir = tempDir("os-id-");
-  const store = createIdentityStore({
-    dir,
-    sharedFile: path.join(dir, "missing.json"),
-    deviceIdsOf: forTv
-  });
-  assert.throws(() => store.adoptTizenBrewInstallerIdentity(CHECK), { code: "NO_IDENTITY" });
-  const partial = path.join(dir, "partial.json");
-  writeFileSync(partial, JSON.stringify({ authorCert: "x" }));
-  assert.throws(() => store.adoptTizenBrewInstallerIdentity(CHECK, partial), {
-    code: "UNSUPPORTED_IDENTITY_FORMAT"
-  });
-  const wrong = tizenbrewConfig(dir);
-  writeFileSync(
-    wrong,
-    JSON.stringify({ ...JSON.parse(readFileSync(wrong, "utf8")), password: "nope" })
-  );
-  assert.throws(() => store.adoptTizenBrewInstallerIdentity(CHECK, wrong), {
-    code: "BAD_PASSWORD"
-  });
-});
-
-test("a shared certificate is taken only when it is for this TV and has not expired", () => {
-  const dir = tempDir("os-id-");
-  const shared = tizenbrewConfig(dir);
-  const make = (extra) =>
-    createIdentityStore({ dir: path.join(dir, "p" + Math.random()), sharedFile: shared, ...extra });
-  const other = make({ deviceIdsOf: () => ["SOMEOTHERTV"] });
-  assert.throws(() => other.adoptTizenBrewInstallerIdentity(CHECK), { code: "IDENTITY_OTHER_TV" });
-  assert.equal(other.status().present, false);
-  const none = make({ deviceIdsOf: () => [] });
-  assert.throws(() => none.adoptTizenBrewInstallerIdentity(CHECK), { code: "IDENTITY_OTHER_TV" });
-  const late = { ...CHECK, now: new Date("2050-01-01T00:00:00Z") };
-  assert.throws(() => make({ deviceIdsOf: forTv }).adoptTizenBrewInstallerIdentity(late), {
-    code: "IDENTITY_EXPIRED"
-  });
-  assert.ok(make({ deviceIdsOf: forTv }).adoptTizenBrewInstallerIdentity(CHECK));
-});
-
-test("the shared file is read as untrusted: not a link, not a FIFO, not huge", () => {
-  const dir = tempDir("os-id-");
-  const real = tizenbrewConfig(dir);
-  const store = createIdentityStore({
-    dir: path.join(dir, "own"),
-    sharedFile: real,
-    deviceIdsOf: forTv
-  });
-  const link = path.join(dir, "link.json");
-  require("node:fs").symlinkSync(real, link);
-  assert.throws(() => store.adoptTizenBrewInstallerIdentity(CHECK, link), { code: "NO_IDENTITY" });
-  const fifo = path.join(dir, "fifo.json");
-  require("node:child_process").execFileSync("mkfifo", [fifo]);
-  assert.throws(() => store.adoptTizenBrewInstallerIdentity(CHECK, fifo), { code: "NO_IDENTITY" });
-  const big = path.join(dir, "big.json");
-  writeFileSync(big, " ".repeat(300 * 1024));
-  assert.throws(() => store.adoptTizenBrewInstallerIdentity(CHECK, big), { code: "NO_IDENTITY" });
 });
 
 test("a short backup passphrase and a truncated GCM tag or IV are refused", () => {
@@ -378,33 +307,23 @@ test("a short backup passphrase and a truncated GCM tag or IV are refused", () =
   });
 });
 
-test("a certificate that did not sign the store is not adopted, and a kept one is never replaced", () => {
-  const dir = tempDir("os-id-");
-  const shared = tizenbrewConfig(dir);
-  const own = path.join(dir, "private");
-  require("node:fs").mkdirSync(own);
+test("a handoff certificate that did not sign the store is refused, and a kept one is never replaced", () => {
+  const own = tempDir("os-id-");
+  const key = Buffer.alloc(32, 1);
   const foreign = createIdentityStore({
     dir: own,
-    sharedFile: shared,
-    deviceIdsOf: forTv,
     ownAuthorCert: () => Buffer.from("another author")
   });
-  assert.throws(() => foreign.adoptTizenBrewInstallerIdentity(CHECK), {
+  assert.throws(() => foreign.importFromHandoff(handoff(testIdentity(), key), key), {
     code: "IDENTITY_NOT_OURS"
   });
   assert.equal(foreign.status().present, false);
   const ours = createIdentityStore({
     dir: own,
-    sharedFile: shared,
-    deviceIdsOf: forTv,
     ownAuthorCert: () => testIdentity().author.chain[0]
   });
-  assert.ok(ours.adoptTizenBrewInstallerIdentity(CHECK));
-  assert.throws(() => ours.adoptTizenBrewInstallerIdentity(CHECK), { code: "IDENTITY_EXISTS" });
-  assert.throws(
-    () => ours.importFromHandoff(handoff(testIdentity(), Buffer.alloc(32, 1)), Buffer.alloc(32, 1)),
-    {
-      code: "IDENTITY_EXISTS"
-    }
-  );
+  assert.ok(ours.importFromHandoff(handoff(testIdentity(), key), key));
+  assert.throws(() => ours.importFromHandoff(handoff(testIdentity(), key), key), {
+    code: "IDENTITY_EXISTS"
+  });
 });

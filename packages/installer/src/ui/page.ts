@@ -55,11 +55,7 @@ const STOPS: { title: string; steps: StepId[] }[] = [
 function stopNote(index: number, state: InstallerState): string {
   if (index === 0) return state.tv ? state.tv.name : "On your network";
   if (index === 1) return "One time only";
-  if (index === 2) {
-    return state.identity?.source === "adopted"
-      ? "Uses the certificate on your TV"
-      : "Makes your certificate";
-  }
+  if (index === 2) return "Makes your certificate";
   return "About a minute";
 }
 
@@ -268,11 +264,6 @@ function signIn(state: InstallerState): string {
           : '<button class="btn" data-text="#answer" data-act="' +
             act({ type: "answer" }) +
             '">Continue</button>') +
-        (state.adoptable && !state.busy
-          ? '<button class="link" data-act="' +
-            act({ type: "adopt" }) +
-            "\">Use TizenBrew's certificate anyway</button>"
-          : "") +
         "</div>"
     )
   );
@@ -290,7 +281,6 @@ function install(state: InstallerState): string {
           '"></progress>'
         : '<progress aria-label="' + escapeHtml(state.busy) + '"></progress>')
     : "";
-  const adopted = state.identity?.source === "adopted";
   return (
     "<h2>Install TizenShelf</h2><p>TizenShelf is signed for your TV and installed. This takes about a minute.</p>" +
     tvCard(state) +
@@ -301,11 +291,6 @@ function install(state: InstallerState): string {
       busy +
         '<div class="row">' +
         button("Install TizenShelf", { type: "install" }, !!state.busy) +
-        (adopted && !state.busy
-          ? '<button class="link" data-act="' +
-            act({ type: "new-certificate" }) +
-            '">Make a new certificate instead</button>'
-          : "") +
         "</div>"
     )
   );
@@ -332,12 +317,9 @@ function handoff(state: InstallerState): string {
 }
 
 function done(state: InstallerState): string {
-  const handed = state.identity?.source === "new";
   return (
     DONE +
-    "<h2>TizenShelf is on your TV</h2><p>Open it from the TV's app list." +
-    (handed ? " Certificate handed over." : "") +
-    "</p>" +
+    "<h2>TizenShelf is on your TV</h2><p>Open it from the TV's app list. Certificate handed over.</p>" +
     tvCard(state) +
     rows(state) +
     notices(state)

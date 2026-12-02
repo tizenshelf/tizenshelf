@@ -1,8 +1,7 @@
 # Certificate handoff, installer to store
 
-Used when the installer made a new certificate for a TV. A certificate adopted
-from TizenBrew Installer never travels this way. Both sides must match this
-text exactly.
+Used each time the installer installs the store: the installer always makes a
+new certificate for the TV. Both sides must match this text exactly.
 
 Order on the installer's side:
 
@@ -43,8 +42,7 @@ Descriptor, `/home/owner/share/tmp/sdk_tools/<32 hex>.json`:
 
 The store polls for the pointer every 200 ms for 2 minutes. It starts when its
 service starts, and again each time its page starts the service. So a reopen
-of the store renews the window. A handoff under way holds back the adoption of
-TizenBrew Installer's certificate. When it finds the pointer, it reads the
+of the store renews the window. When it finds the pointer, it reads the
 descriptor and deletes both files at once. Same-uid apps on the TV can still read the files in that window (see
 SECURITY.md).
 
@@ -53,8 +51,9 @@ SECURITY.md).
 The store keeps the certificate only when its author certificate signed the
 store. The store reads that certificate from its own `author-signature.xml`.
 It never replaces a certificate that the store already has. Anything else is
-refused (`IDENTITY_NOT_OURS`) and shown as a health row. The same rule holds
-for an adopted TizenBrew Installer certificate.
+refused (`IDENTITY_NOT_OURS`) and shown as a health row. The store never takes
+the certificate TizenBrew Installer leaves in the shared folder; it only warns
+that the copy is there and offers to delete it.
 
 ## Fetch
 

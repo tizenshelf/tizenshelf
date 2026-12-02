@@ -8,7 +8,9 @@ var core = require(path.join(__dirname, "..", "packages", "core", "dist", "index
 // Node 4 has no fs.mkdtempSync, nor a recursive remove: the folders are removed on exit.
 var made = [];
 function tempDir() {
-  var dir = path.join(require("os").tmpdir(), "os-legacy-" + process.pid + "-" + Date.now());
+  // Random, not the clock: two folders made in the same millisecond would collide (EEXIST).
+  var name = "os-legacy-" + process.pid + "-" + require("crypto").randomBytes(8).toString("hex");
+  var dir = path.join(require("os").tmpdir(), name);
   fs.mkdirSync(dir);
   made.push(dir);
   return dir;
@@ -996,31 +998,45 @@ var checks = [
       var password = JSON.parse(
         fs.readFileSync(path.join(fixtures, "identities.json"), "utf8")
       ).password;
-      var shared = path.join(dir, "tizenbrewInstallerConfig.json");
-      fs.writeFileSync(
-        shared,
+      var shared = path.join(dir, "none.json");
+      var adopted = {
+        author: core.readPkcs12(fs.readFileSync(path.join(fixtures, "author-forge.p12")), password),
+        distributor: core.readPkcs12(
+          fs.readFileSync(path.join(fixtures, "distributor-forge.p12")),
+          password
+        )
+      };
+      var part = function (p) {
+        return {
+          key: p.keyPem,
+          chain: p.chain.map(function (der) {
+            return der.toString("base64");
+          })
+        };
+      };
+      // The installer's handoff, sealed as the store expects it.
+      var key = require("crypto").randomBytes(32);
+      var iv = require("crypto").randomBytes(12);
+      var cipher = require("crypto").createCipheriv("aes-256-gcm", key, iv);
+      var data = Buffer.concat([
+        cipher.update(
+          JSON.stringify({ author: part(adopted.author), distributor: part(adopted.distributor) })
+        ),
+        cipher.final()
+      ]);
+      var handoff = new Buffer(
         JSON.stringify({
-          authorCert: fs.readFileSync(path.join(fixtures, "author-forge.p12")).toString("base64"),
-          distributorCert: fs
-            .readFileSync(path.join(fixtures, "distributor-forge.p12"))
-            .toString("base64"),
-          password: password
+          v: 1,
+          iv: iv.toString("base64"),
+          tag: cipher.getAuthTag().toString("base64"),
+          data: data.toString("base64")
         })
       );
       var own = path.join(dir, "own");
       fs.mkdirSync(own);
       var create = require(path.join(service, "identity-store.js")).createIdentityStore;
-      var store = create({
-        dir: own,
-        sharedFile: shared,
-        deviceIdsOf: function () {
-          return ["ABCDEF123456XYZ"];
-        }
-      });
-      var adopted = store.adoptTizenBrewInstallerIdentity({
-        duid: "ABCDEF123456XYZ",
-        now: new Date("2026-12-01T12:00:00Z")
-      });
+      var store = create({ dir: own, sharedFile: shared });
+      store.importFromHandoff(handoff, key);
       store.setPin("1234");
       var sealed = JSON.parse(fs.readFileSync(path.join(own, "identity.json"), "utf8")).sealed;
       if (sealed.kdf !== "pbkdf2") throw new Error("kdf " + sealed.kdf);

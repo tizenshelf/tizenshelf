@@ -3,7 +3,7 @@
 
 import * as http from "node:http";
 import type { Action, Engine } from "../engine/index";
-import { CALLBACK_PORT, callbackPath } from "../engine/sign-in";
+import { CALLBACK_PATH, CALLBACK_PORT, signInNonce } from "../engine/sign-in";
 import { CLIENT_SCRIPT, renderPage, renderView, stylesheet, type ViewExtras } from "./page";
 
 export interface UiServer {
@@ -155,8 +155,8 @@ const PASTE_PAGE =
 /**
  * Catches Samsung's sign-in redirect for as long as the sign-in step waits, and for one answer only.
  * Samsung hands the answer back as a form post (`code=<JSON>`, as for TizenBrew Installer); a plain address
- * with the answer in its query is taken too. The address carries a nonce that only the opened Samsung page
- * knows, so a page of another site cannot feed the installer an answer of its own. Both loopback addresses
+ * with the answer in its query is taken too. Samsung accepts only its registered address, so the
+ * path carries no secret; the listener is up only while the sign-in step waits, for one answer. Both loopback addresses
  * are served, since `localhost` may name either. Where the port is taken the person pastes the answer instead.
  */
 export function watchSignIn(
@@ -198,8 +198,8 @@ export function watchSignIn(
     );
     void engine.act({ type: "answer", text });
   };
-  const start = function (nonce: string): void {
-    path = callbackPath(nonce);
+  const start = function (): void {
+    path = CALLBACK_PATH;
     const handle = function (request: http.IncomingMessage, response: http.ServerResponse): void {
       const host = request.headers.host ?? "";
       const own =
@@ -263,8 +263,8 @@ export function watchSignIn(
   };
   const follow = function (): void {
     const state = engine.state();
-    const nonce = /\/signin\/callback\/([0-9a-f]{32})/.exec(state.signInUrl ?? "");
-    if (state.step === "sign-in" && nonce && !servers.length && !state.busy) start(nonce[1]);
+    const nonce = signInNonce(state.signInUrl);
+    if (state.step === "sign-in" && nonce && !servers.length && !state.busy) start();
     else if (state.step !== "sign-in" && servers.length) void stop();
   };
   const unsubscribe = engine.subscribe(follow);

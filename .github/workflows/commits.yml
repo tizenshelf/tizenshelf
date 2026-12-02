@@ -32,7 +32,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: npx commitlint --from "$BASE" --to "$HEAD"
+        run: |
+          npx commitlint --from "$BASE" --to "$HEAD"
+          bash scripts/check-authors.sh "$BASE" "$HEAD"
       - if: github.event_name == 'push'
         env:
           BEFORE: ${{ github.event.before }}

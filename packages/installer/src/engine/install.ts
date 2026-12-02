@@ -2,7 +2,7 @@
 // Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "node:crypto";
-import { finish, SDK_TOOLS } from "./handoff";
+import { SDK_TOOLS } from "./handoff";
 import type { Context } from "./types";
 
 export const PACKAGE_ID = "TizenShelf";
@@ -67,9 +67,7 @@ export async function install(ctx: Context): Promise<boolean> {
       ctx.set({ busy: null, problem: failure(result.code ?? "INSTALL_FAILED", result.line) });
       return false;
     }
-    if (ctx.state().identity?.source === "new")
-      ctx.set({ busy: null, problem: null, step: "handoff" });
-    else finish(ctx);
+    ctx.set({ busy: null, problem: null, step: "handoff" });
     return true;
   } catch (error) {
     const code = (error as { code?: unknown }).code;

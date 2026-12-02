@@ -8,7 +8,6 @@
       "name": "modules",
       "keys": ["Enter"],
       "tizenbrew": {
-        "installerCertificate": true,
         "modules": [
           {
             "id": "tizentube",
@@ -45,7 +44,6 @@
       "name": "modules-many",
       "keys": ["Enter", "Enter"],
       "tizenbrew": {
-        "installerCertificate": true,
         "modules": [
           {
             "id": "tizentube",

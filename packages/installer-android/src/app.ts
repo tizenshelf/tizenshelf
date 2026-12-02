@@ -4,13 +4,17 @@
 import { registerPlugin } from "@capacitor/core";
 import { createEngine, type Action } from "@tizenshelf/installer/build/engine/index";
 import { hostIpFor } from "@tizenshelf/installer/build/host-ip";
-import { CALLBACK_PORT, callbackPath } from "@tizenshelf/installer/build/engine/sign-in";
+import {
+  CALLBACK_PATH,
+  CALLBACK_PORT,
+  signInNonce
+} from "@tizenshelf/installer/build/engine/sign-in";
 import { previousStep, type Deps } from "@tizenshelf/installer/build/engine/types";
 import { renderView } from "@tizenshelf/installer/build/ui/page";
 import { paint, press, release } from "@tizenshelf/installer/build/ui/client";
 import { motion } from "@tizenshelf/installer/build/ui/tokens";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
-import { sdbPull, sdbPush } from "@tizenshelf/core/dist/sdb-sync";
+import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
 import { signCheckedWgt } from "@tizenshelf/core/dist/sign";
 import { discoverTvs, parseTv } from "@tizenshelf/core/dist/tv-discovery";
@@ -77,7 +81,6 @@ async function start(): Promise<void> {
     },
     hostIpFor: (tvIp) => hostIpFor(tvIp, { all: interfaces }),
     sdbShell: (command, options) => sdbShell(command, options),
-    sdbPull: (remote, options) => sdbPull(remote, options),
     sdbPush: (data, remote, options) => sdbPush(data, remote, options),
     packageCommand: (command, options) => packageCommand(command, options),
     readWidget: () => widget,
@@ -153,7 +156,6 @@ async function start(): Promise<void> {
         }
       };
     },
-    adoptionCas: null,
     handoffAckMs: HANDOFF_ACK_MS,
     handoffWaitMs: HANDOFF_WAIT_MS,
     pollMs: POLL_MS
@@ -206,13 +208,13 @@ async function start(): Promise<void> {
   });
   engine.subscribe(() => {
     const state = engine.state();
-    const nonce = /\/signin\/callback\/([0-9a-f]{32})/.exec(state.signInUrl ?? "");
-    const wanted = state.step === "sign-in" && nonce && !state.busy ? nonce[1] : "";
+    const nonce = signInNonce(state.signInUrl);
+    const wanted = state.step === "sign-in" && nonce && !state.busy ? nonce : "";
     if (wanted === listening) return;
     listening = wanted;
     // Another app on the port would get Samsung's answer: no sign-in is offered then.
     if (wanted) {
-      Tcp.listenSignIn({ path: callbackPath(wanted), port: CALLBACK_PORT }).catch(() => {
+      Tcp.listenSignIn({ path: CALLBACK_PATH, port: CALLBACK_PORT }).catch(() => {
         listening = "";
         void engine.act({ type: "sign-in-blocked" });
       });

@@ -24,7 +24,6 @@ const STEP_ROOM = FRAME.h - FRAME.safeY - 200;
 addStrings({
   "firstrun.welcome": "Welcome",
   "firstrun.modules": "Your modules",
-  "firstrun.cert": "Certificate",
   "firstrun.updates": "Updates",
   "firstrun.done": "Done",
   "firstrun.welcomeTitle": "Welcome to TizenShelf",
@@ -39,11 +38,6 @@ addStrings({
   "firstrun.pack": "Pack {n} as apps",
   "firstrun.skip": "Skip for now",
   "firstrun.modulesNote": "Modules that are not reviewed start unticked.",
-  "firstrun.certTitle": "Use the certificate you already have",
-  "firstrun.certLead":
-    "TizenBrew Installer made a certificate for this TV. TizenShelf can sign its installs with it, so you do not need to make another one.",
-  "firstrun.certUse": "Use it",
-  "firstrun.certNot": "Not now",
   "firstrun.updatesTitle": "When may apps update?",
   "firstrun.updatesLead":
     "Automatic updates run only inside quiet hours, so nothing changes while you watch. You can change this in Settings.",
@@ -59,7 +53,7 @@ addStrings({
   "firstrun.installing": "Installing"
 });
 
-type StepId = "welcome" | "modules" | "cert" | "updates" | "done";
+type StepId = "welcome" | "modules" | "updates" | "done";
 
 /** Steps and the welcome step as bones, while TizenBrew's config is read (it decides the steps). */
 const BONES = (
@@ -115,10 +109,8 @@ export function FirstRun(): VNode | null {
   if (!state) return null;
   if (found === undefined) return <Loading busy skeleton={BONES} />;
   const mods = found ? found.modules : [];
-  const adopt = !state.certificate.present && !!found && found.installerCertificate;
   const ids: StepId[] = ["welcome"];
   if (mods.length > 0) ids.push("modules");
-  if (adopt) ids.push("cert");
   ids.push("updates", "done");
   const id = ids[step];
   const next = (): void => {
@@ -203,36 +195,6 @@ export function FirstRun(): VNode | null {
               <span class="os-note" style={{ margin: "0 0 0 12px" }}>
                 {t("firstrun.modulesNote")}
               </span>
-            </div>
-            <Note text={message} />
-          </ScrollArea>
-        </At>
-      ) : null}
-      {id === "cert" ? (
-        <At x={colX(0)} y={200} w={spanW(8)} grid>
-          <ScrollArea max={STEP_ROOM} bleed={40}>
-            <h1 class="os-fr-h">{t("firstrun.certTitle")}</h1>
-            <p class="os-fr-lead">{t("firstrun.certLead")}</p>
-            <div class="os-sacts" style={{ marginTop: 56 }}>
-              <Button
-                id="fr-cert-use"
-                initial
-                icon="shieldok"
-                label={t("firstrun.certUse")}
-                onSelect={() => {
-                  void run(
-                    extras.adoptCertificate
-                      ? () => (extras.adoptCertificate as () => Promise<void>)().then(next)
-                      : undefined
-                  );
-                }}
-              />
-              <Button
-                id="fr-cert-not"
-                kind="secondary"
-                label={t("firstrun.certNot")}
-                onSelect={next}
-              />
             </div>
             <Note text={message} />
           </ScrollArea>

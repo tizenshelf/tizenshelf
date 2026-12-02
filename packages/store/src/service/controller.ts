@@ -7,7 +7,6 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import type { RuntimeFiles } from "@tizenshelf/core/dist/packer";
 import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
-import { parseDuid } from "@tizenshelf/core/dist/device";
 import type { PackageResult, SdbOptions } from "@tizenshelf/core/dist/sdb";
 import type { Fetch } from "@tizenshelf/core/dist/tuf-verify";
 import {
@@ -31,7 +30,7 @@ import { createIdentityStore, type IdentityStore } from "./identity-store";
 import { createInstaller, type Job, type JobResult, type Tampered } from "./installer";
 import { createClock } from "./clock";
 import { fromString } from "@tizenshelf/core/dist/buffers";
-import { HANDOFF_POINTER, takeHandoff, type HandoffDeps } from "./handoff";
+import { takeHandoff, type HandoffDeps } from "./handoff";
 import { contains } from "./util";
 import { createDevApps } from "./dev-apps";
 import { writeNoticeFile } from "./notice-file";
@@ -101,8 +100,6 @@ export interface StoreDeps {
   onLate?: (store: RunningStore) => void;
   /** Test seam: replaces the handoff's network calls, window and address rule. */
   handoffDeps?: Partial<HandoffDeps>;
-  /** Test seam: the device ids a certificate names. */
-  deviceIdsOf?: (der: Buffer) => string[];
   /** 0 turns the timers off (tests). */
   tickMs?: number;
   refreshMs?: number;
@@ -132,9 +129,8 @@ const MODULE_SOURCE =
  * is a list of "npm/<name>" or "gh/<owner>/<repo>"; `autoLaunchModules` names the ones it starts.
  * ponytail: shape taken from TizenBrew's docs, not checked against a real TV's file.
  */
-function readTizenbrew(file: string, identity: IdentityStore): unknown {
+function readTizenbrew(file: string): unknown {
   const raw = readUntrusted(file, 256 * 1024);
-  const installerCertificate = identity.status().sharedCopyPresent;
   if (raw === null) return null;
   let data: { modules?: unknown; autoLaunchModules?: unknown };
   try {
@@ -150,7 +146,6 @@ function readTizenbrew(file: string, identity: IdentityStore): unknown {
       : [];
   const auto = names(data.autoLaunchModules);
   return {
-    installerCertificate: installerCertificate,
     modules: names(data.modules)
       .slice(0, 100)
       .map(function (source) {
@@ -198,7 +193,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const identity = createIdentityStore({
     dir: dir,
     sharedFile: deps.sharedIdentityFile,
-    deviceIdsOf: deps.deviceIdsOf,
     ownAuthorCert: function () {
       try {
         const xml = fs.readFileSync(deps.widgetDir + "/author-signature.xml", "utf8");
@@ -270,32 +264,12 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   });
   const queue: Queue = createQueue({
     run: function (job, report) {
-      return certificateReady(job).then(function () {
-        if (job.kind === "undo") return undo.run(job, report);
-        if (job.kind === "install" && devApps.owns(job.entryId)) return devApps.run(job, report);
-        if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report);
-        return installer.run(job, report);
-      });
+      if (job.kind === "undo") return undo.run(job, report);
+      if (job.kind === "install" && devApps.owns(job.entryId)) return devApps.run(job, report);
+      if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report);
+      return installer.run(job, report);
     }
   });
-  // The service takes TizenBrew Installer's certificate a little after it starts (sdbd is busy
-  // then); a job that signs and comes first takes it itself instead of failing on NO_IDENTITY.
-  // A handoff from the installer under way wins: the job then fails as before and can be retried.
-  const certificateReady = function (job: Job): Promise<void> {
-    const status = identity.status();
-    if (job.kind === "remove" || status.present || !status.sharedCopyPresent) {
-      return Promise.resolve();
-    }
-    if (fs.existsSync(deps.stageDir + "/" + HANDOFF_POINTER)) return Promise.resolve();
-    return adoptNow().then(
-      function () {
-        deps.log("certificate-adopted", { by: "job" });
-      },
-      function (error: unknown) {
-        deps.log("certificate-adopt-failed", String((error as { code?: unknown }).code ?? error));
-      }
-    );
-  };
   const undo = createUndo({
     apps: apps,
     catalog: catalog,
@@ -545,17 +519,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     certRemoveShared: function (): Promise<{ removed: boolean }> {
       return Promise.resolve({ removed: identity.removeSharedCopy() });
     },
-    certAdopt: function (): Promise<void> {
-      if (identity.status().present) {
-        return refuse(codedError("BAD_REQUEST", "The store already has a certificate"));
-      }
-      if (!identity.status().sharedCopyPresent) {
-        return refuse(codedError("NO_IDENTITY", "TizenBrew Installer left no certificate"));
-      }
-      return adoptNow();
-    },
     tizenbrew: function (): Promise<unknown> {
-      return Promise.resolve(readTizenbrew(deps.tizenbrewFile ?? TIZENBREW_FILE, identity));
+      return Promise.resolve(readTizenbrew(deps.tizenbrewFile ?? TIZENBREW_FILE));
     },
     devInstall: function (body: Record<string, unknown>) {
       return devApps.request(body);
@@ -573,14 +538,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   };
 
   let phone: PhoneServer | null = null;
-  const adoptNow = function (): Promise<void> {
-    return deps.sdb.sdbShell("0 getduid", { timeoutMs: 3000 }).then(function (output) {
-      const duid = parseDuid(output);
-      if (!duid) throw codedError("IDENTITY_OTHER_TV", "The TV did not say which TV it is");
-      identity.adoptTizenBrewInstallerIdentity({ duid: duid, now: now() });
-      delete notes.handoff;
-    });
-  };
   // How many page event streams are open, and what to do when the first opens or the last closes.
   let pageStreams = 0;
   // Set once the API listens, before it can handle any request.
@@ -913,44 +870,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       );
     }
 
-    // A handoff in progress comes first: adopting at the same moment would make it find a certificate.
-    let handoffPending = false;
-    const adopt = function (): void {
-      if (handoffPending || fs.existsSync(deps.stageDir + "/" + HANDOFF_POINTER)) return;
-      if (identity.status().present || !identity.status().sharedCopyPresent) return;
-      deps.sdb.sdbShell("0 getduid", { timeoutMs: 3000 }).then(
-        function (output) {
-          const duid = parseDuid(output);
-          try {
-            if (!duid) throw codedError("IDENTITY_OTHER_TV", "The TV did not say which TV it is");
-            identity.adoptTizenBrewInstallerIdentity({ duid: duid, now: now() });
-            delete notes.handoff;
-            deps.log("certificate-adopted");
-          } catch (error) {
-            deps.log(
-              "certificate-not-adopted",
-              // The identity store throws coded errors only.
-              String((error as { code?: unknown }).code)
-            );
-            notes.handoff = {
-              id: "handoff",
-              ok: false,
-              detail:
-                "TizenBrew Installer's certificate was not taken over: " +
-                (error as Error).message +
-                ". Run the installer to make one for this TV"
-            };
-          }
-        },
-        function () {
-          deps.log("certificate-not-adopted", "sdb");
-        }
-      );
-    };
-
-    // The certificate: the installer's handoff (files only, no sdb) and, when the TV already has
-    // TizenBrew Installer's, that one after the checks (it needs sdb, so it waits). The look repeats
-    // whenever the page starts the service (`checkHandoff`), so a retry of the installer finds it.
+    // The certificate: the installer's handoff (files only, no sdb). The look repeats whenever the page starts the service (`checkHandoff`), so a retry of the installer finds it.
     let looking = false;
     const lookForHandoff = function (): void {
       if (looking || stopped || identity.status().present) return;
@@ -961,13 +881,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         identity: identity,
         cancelled: function () {
           return stopped;
-        },
-        onTaking: function () {
-          handoffPending = true;
         }
       }).then(function (result) {
         looking = false;
-        handoffPending = false;
         deps.log("handoff", { state: result.state, code: result.code ?? null });
         mirror("handoff", { state: result.state, code: result.code ?? null });
         if (result.state === "failed" || result.ackFailed) {
@@ -979,8 +895,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
               String(result.message) + ": run the installer again if the store has no certificate"
           };
         }
-        // The shared copy waited for the handoff; it may be taken now.
-        if (result.state !== "ok") adopt();
       });
     };
     lookForHandoff();
@@ -1019,7 +933,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         });
         // sdbd serves one session at a time and the TV is busy right after the service starts.
         later(function () {
-          adopt();
           void health();
           checkTampered();
         }, startDelay);

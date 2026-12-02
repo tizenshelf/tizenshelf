@@ -6,18 +6,10 @@ import * as fs from "fs";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import { certificateDeviceIds, certificateNotAfter } from "@tizenshelf/core/dist/device";
 import { codedError } from "@tizenshelf/core/dist/errors";
-import { readPkcs12, type SigningIdentity, type SigningKey } from "@tizenshelf/core/dist/pkcs12";
-import { readJson, readUntrusted, writeJsonAtomic } from "./state";
-import { contains } from "./util";
+import type { SigningIdentity, SigningKey } from "@tizenshelf/core/dist/pkcs12";
+import { readJson, writeJsonAtomic } from "./state";
 
 export const TIZENBREW_INSTALLER_FILE = "/home/owner/share/tizenbrewInstallerConfig.json";
-
-/** What a certificate from the shared folder must show before the store takes it. */
-export interface AdoptCheck {
-  /** This TV's id (`0 getduid`). */
-  duid: string;
-  now: Date;
-}
 
 export interface IdentityStatus {
   /** ISO time the certificate stops working, or null without one. */
@@ -38,12 +30,6 @@ export interface IdentityStore {
   loadIdentity(): SigningIdentity | null;
   /** Takes a certificate sent by the installer: AES-256-GCM `{v, iv, tag, data}` under a one-time key. */
   importFromHandoff(file: Buffer, oneTimeKey: Buffer): SigningIdentity;
-  /**
-   * Takes the certificate TizenBrew Installer keeps in the shared folder (decision 2a), but only
-   * one whose distributor certificate names this TV and has not expired. Any app can write that
-   * file, so it is read as untrusted input.
-   */
-  adoptTizenBrewInstallerIdentity(check: AdoptCheck, path?: string): SigningIdentity;
   /** Protects the certificate with a PIN; the store unlocks it from then on with `unlock`. */
   setPin(pin: string): void;
   unlock(pin: string): void;
@@ -80,7 +66,6 @@ interface Stored {
 }
 
 const PBKDF2_ROUNDS = 200000;
-const MAX_SHARED_BYTES = 256 * 1024;
 export const MIN_PASSPHRASE = 12;
 const IV_BYTES_EXPECTED = 12;
 const TAG_BYTES_EXPECTED = 16;
@@ -190,10 +175,8 @@ export function createIdentityStore(options: {
   /** The private data folder. */
   dir: string;
   sharedFile?: string;
-  /** Test seam: the device ids a certificate names. */
-  deviceIdsOf?: (der: Buffer) => string[];
   /**
-   * The author certificate (DER) that signed the running store. A handoff or an adopted certificate is
+   * The author certificate (DER) that signed the running store. A handoff is
    * kept only when its author certificate is this one; without the function nothing is compared (tests).
    */
   ownAuthorCert?: () => Buffer | null;
@@ -229,7 +212,7 @@ export function createIdentityStore(options: {
       return false;
     }
   };
-  // Any app can plant a handoff or the shared file: only a certificate that signed this very store is taken,
+  // Any app can plant a handoff: only a certificate that signed this very store is taken,
   // and one the store already has is never replaced.
   const accept = function (found: SigningIdentity): void {
     if (stored()) throw codedError("IDENTITY_EXISTS", "The store already has a certificate");
@@ -239,42 +222,6 @@ export function createIdentityStore(options: {
     if (!own?.equals(leaf)) {
       throw codedError("IDENTITY_NOT_OURS", "That certificate did not sign this store");
     }
-  };
-  const idsOf = options.deviceIdsOf ?? certificateDeviceIds;
-  const adopt = function (check: AdoptCheck, path?: string): SigningIdentity {
-    let data: { authorCert?: unknown; distributorCert?: unknown; password?: unknown };
-    try {
-      const raw = readUntrusted(path ?? shared, MAX_SHARED_BYTES);
-      if (raw === null) throw new Error("unreadable");
-      data = JSON.parse(raw.toString("utf8")) as typeof data;
-    } catch {
-      throw codedError("NO_IDENTITY", "TizenBrew Installer's certificate file cannot be read");
-    }
-    if (
-      typeof data.authorCert !== "string" ||
-      typeof data.distributorCert !== "string" ||
-      typeof data.password !== "string"
-    ) {
-      throw codedError("UNSUPPORTED_IDENTITY_FORMAT", "TizenBrew Installer's file is incomplete");
-    }
-    const found: SigningIdentity = {
-      author: readPkcs12(fromString(data.authorCert, "base64"), data.password),
-      distributor: readPkcs12(fromString(data.distributorCert, "base64"), data.password)
-    };
-    // A certificate for another TV, or one that has run out, would only make every install fail.
-    if (!contains(idsOf(found.distributor.chain[0]), check.duid)) {
-      throw codedError("IDENTITY_OTHER_TV", "That certificate is not for this TV");
-    }
-    const ends = [found.author.chain[0], found.distributor.chain[0]].map(certificateNotAfter);
-    if (
-      ends.some(function (end) {
-        return end === null || end.getTime() <= check.now.getTime();
-      })
-    ) {
-      throw codedError("IDENTITY_EXPIRED", "That certificate has expired");
-    }
-    accept(found);
-    return keep(found);
   };
 
   return {
@@ -287,7 +234,6 @@ export function createIdentityStore(options: {
       accept(found);
       return keep(found);
     },
-    adoptTizenBrewInstallerIdentity: adopt,
     setPin: function (pin) {
       const identity = loadIdentity();
       if (!identity) throw codedError("NO_IDENTITY", "There is no certificate to protect");

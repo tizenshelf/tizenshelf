@@ -391,7 +391,6 @@ test("the certificate, TizenBrew and open calls go to their routes", async () =>
   await api.lockCertificate("1234");
   await api.unlockCertificate("1234");
   await api.removeSharedCopy();
-  await api.adoptCertificate();
   await api.tizenbrew();
   assert.deepEqual(
     f.log.requests.map((r) => [r[0] + " " + r[1], r[3]]),
@@ -401,7 +400,6 @@ test("the certificate, TizenBrew and open calls go to their routes", async () =>
       ["POST /certificate/lock", { pin: "1234" }],
       ["POST /certificate/unlock", { pin: "1234" }],
       ["POST /certificate/remove-shared", undefined],
-      ["POST /certificate/adopt", undefined],
       ["GET /tizenbrew", undefined]
     ]
   );
@@ -412,7 +410,6 @@ test("the wired extras: the backup's passphrase line, TizenBrew's modules as unr
   const { t } = await import("../build/page/i18n.js");
   const saved = { ...extras };
   let found = {
-    installerCertificate: true,
     modules: [{ id: "tt", name: "TizenTube", source: "npm/tt", autolaunch: true }]
   };
   wireExtras({
@@ -422,7 +419,6 @@ test("the wired extras: the backup's passphrase line, TizenBrew's modules as unr
   try {
     assert.equal(await extras.backup(), t("settings.cert.backupReady", { pass: "correct horse" }));
     assert.deepEqual(await extras.tizenbrew(), {
-      installerCertificate: true,
       modules: [
         {
           id: "tt",

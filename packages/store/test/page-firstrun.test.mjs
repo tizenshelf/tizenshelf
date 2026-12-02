@@ -76,8 +76,7 @@ test("first run walks its steps on the remote and tells the service each choice"
       autolaunch: false
     });
     extras.tizenbrew = async () => ({
-      modules: [mod("tt", "TizenTube", true), mod("other", "Other", false)],
-      installerCertificate: true
+      modules: [mod("tt", "TizenTube", true), mod("other", "Other", false)]
     });
     let imported = null;
     extras.importModules = async (ids) => {
@@ -88,7 +87,7 @@ test("first run walks its steps on the remote and tells the service each choice"
     await settle();
     await sees(box, /Welcome to TizenShelf/);
     await sees(box, /modules you already use in TizenBrew/);
-    for (const step of ["Your modules", "Certificate", "Updates", "Done"]) {
+    for (const step of ["Your modules", "Updates", "Done"]) {
       await sees(box, new RegExp(step));
     }
 
@@ -100,10 +99,7 @@ test("first run walks its steps on the remote and tells the service each choice"
     await press("fr-pack");
     await equals(() => imported, ["tt", "other"], "the import");
 
-    await sees(box, /TizenBrew Installer|certificate/i);
-    await press("fr-cert-use");
     const posts = () => fake.log.requests.filter((r) => r[0] === "POST").map((r) => [r[1], r[3]]);
-    await equals(() => posts().at(-1), ["/certificate/adopt", undefined], "the last post");
 
     await press("fr-qs-p");
     await equals(() => posts().at(-1), ["/settings", { quietStart: "02:30" }], "the last post");
@@ -185,7 +181,7 @@ test("first run without TizenBrew, without the optional actions, and the done li
     preact.render(null, box);
     await settle();
 
-    // TizenBrew with an installer certificate, but no import or adopt in this version
+    // TizenBrew, but no import in this version
     const mod = (id, name) => ({
       id,
       name,
@@ -196,11 +192,9 @@ test("first run without TizenBrew, without the optional actions, and the done li
       autolaunch: false
     });
     extras.tizenbrew = async () => ({
-      modules: [mod("run", "Runner"), mod("wait", "Waiter"), mod("none", "Nobody")],
-      installerCertificate: true
+      modules: [mod("run", "Runner"), mod("wait", "Waiter"), mod("none", "Nobody")]
     });
     delete extras.importModules;
-    delete extras.adoptCertificate;
     const again = await draw();
     await press("fr-next");
     await press("fr-pack");
@@ -208,9 +202,6 @@ test("first run without TizenBrew, without the optional actions, and the done li
     for (const id of ["run", "wait", "none"]) await press("fr-mod-" + id);
     await until(() => !focus.set("fr-pack"), "nothing ticked: only Skip");
     await press("fr-skip");
-    await press("fr-cert-use");
-    await sees(again, new RegExp(t("settings.unavailable")));
-    await press("fr-cert-not");
     await sees(again, new RegExp(t("firstrun.updatesTitle")));
     preact.render(null, again);
     await settle();
@@ -220,7 +211,6 @@ test("first run without TizenBrew, without the optional actions, and the done li
     const done = await draw();
     await press("fr-next");
     await press("fr-pack");
-    await press("fr-cert-not");
     await press("fr-next");
     await sees(done, new RegExp(t("firstrun.doneLead")));
     const rows = done.textContent;

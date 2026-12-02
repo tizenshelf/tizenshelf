@@ -57,11 +57,9 @@ export interface InstallerState {
   /** What runs now, in words, or null when the installer waits for something. */
   busy: string | null;
   /** The certificate the store will be signed with, or null before there is one. */
-  identity: { source: "adopted" | "new"; validUntil: string | null } | null;
+  identity: { validUntil: string | null } | null;
   /** Where the Samsung sign-in starts; set while the sign-in step waits. */
   signInUrl: string | null;
-  /** TizenBrew Installer's certificate on the TV works and may be chosen instead of a new one. */
-  adoptable: boolean;
   progress: { sent: number; total: number } | null;
   rows: Row[];
   problem: Problem | null;
@@ -104,8 +102,6 @@ export interface Deps {
   hostIpFor(tvIp: string): string | null;
   /** Runs one command on the TV's sdbd (the core's sdbShell). */
   sdbShell(command: string, options: { host: string; timeoutMs: number }): Promise<string>;
-  /** Reads a file under /home/owner/share/ from the TV (the core's sdbPull). */
-  sdbPull(path: string, options: { host: string; timeoutMs: number }): Promise<Buffer>;
   /** The store widget, unsigned, as bundled into the installer at build time. */
   readWidget(): Promise<Buffer>;
   /** Signs it with the certificate (the core's signCheckedWgt). */
@@ -133,8 +129,6 @@ export interface Deps {
   allowHost?(ip: string): boolean;
   /** The first wait before a failed push to the TV is tried again, in ms (doubles each time); 1000 by default. */
   pushRetryMs?: number;
-  /** Samsung's developer CAs (PEM): an adopted certificate must be issued by them; null skips the check. */
-  adoptionCas: { author: string; distributor: string } | null;
   serveHandoff: ServeHandoff;
   /** How long the handoff waits for the store to fetch the certificate. */
   handoffWaitMs: number;
@@ -147,8 +141,6 @@ export interface Deps {
 /** The certificate in hand; it never goes into the state the page can read. */
 export interface Secret {
   identity: SigningIdentity | null;
-  /** TizenBrew Installer's certificate, held until the person chooses it or another. */
-  adoptable: SigningIdentity | null;
 }
 
 export interface Context {
@@ -169,7 +161,6 @@ export function initialState(device: Device = "computer"): InstallerState {
     busy: null,
     identity: null,
     signInUrl: null,
-    adoptable: false,
     progress: null,
     rows: [],
     problem: null,

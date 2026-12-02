@@ -23,8 +23,6 @@ export interface TizenbrewModule {
 }
 export interface TizenbrewFound {
   modules: TizenbrewModule[];
-  /** TizenBrew Installer left a certificate config the store can adopt. */
-  installerCertificate: boolean;
 }
 
 export interface Extras {
@@ -42,8 +40,6 @@ export interface Extras {
   tizenbrew?: () => Promise<TizenbrewFound | null>;
   /** Packs the ticked modules as apps (they go to the install queue). */
   importModules?: (ids: string[]) => Promise<void>;
-  /** Takes over TizenBrew Installer's certificate. */
-  adoptCertificate?: () => Promise<void>;
   /** Marks first run as done. */
   finishFirstRun?: () => Promise<void>;
 }
@@ -59,14 +55,12 @@ export function wireExtras(api: Api): void {
   extras.backup = () =>
     api.armBackup().then((passphrase) => t("settings.cert.backupReady", { pass: passphrase }));
   extras.removeSharedCopy = () => api.removeSharedCopy();
-  extras.adoptCertificate = () => api.adoptCertificate();
   extras.setDefaultPolicy = (policy) => api.setSettings({ defaultPolicy: policy });
   extras.finishFirstRun = () => api.setSettings({ firstRunDone: true });
   extras.tizenbrew = () =>
     api.tizenbrew().then((found) =>
       found
         ? {
-            installerCertificate: found.installerCertificate,
             modules: found.modules.map((m) => ({
               ...m,
               kind: "app" as const,

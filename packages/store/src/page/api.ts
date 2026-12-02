@@ -167,7 +167,6 @@ export interface Io {
 /** What /tizenbrew finds. */
 export interface TizenbrewConfig {
   modules: { id: string; name: string; source: string; autolaunch: boolean }[];
-  installerCertificate: boolean;
 }
 
 export interface Api {
@@ -188,7 +187,6 @@ export interface Api {
   lockCertificate(pin: string): Promise<void>;
   unlockCertificate(pin: string): Promise<void>;
   removeSharedCopy(): Promise<void>;
-  adoptCertificate(): Promise<void>;
   tizenbrew(): Promise<TizenbrewConfig | null>;
   /** Removes every development app. */
   devRemoveAll(): Promise<void>;
@@ -247,7 +245,6 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     lockCertificate: (pin) => post("/certificate/lock", { pin: pin }),
     unlockCertificate: (pin) => post("/certificate/unlock", { pin: pin }),
     removeSharedCopy: () => post("/certificate/remove-shared"),
-    adoptCertificate: () => post("/certificate/adopt"),
     tizenbrew: () => call("GET", "/tizenbrew") as Promise<TizenbrewConfig | null>,
     devRemoveAll: () => post("/dev/remove-all"),
     devWindow: () => post("/dev/window"),

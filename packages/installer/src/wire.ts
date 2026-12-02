@@ -7,7 +7,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { signCheckedWgt } from "@tizenshelf/core/dist/sign";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
-import { sdbPull, sdbPush } from "@tizenshelf/core/dist/sdb-sync";
+import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { generateKeyPair, requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
 import { discoverTvs, parseTv, type Tv } from "@tizenshelf/core/dist/tv-discovery";
 import type { Assets } from "./assets";
@@ -49,7 +49,6 @@ export function productionDeps(dir: string, assets: Assets): Deps {
     probeTv,
     hostIpFor: (tvIp) => hostIpFor(tvIp, os.networkInterfaces()),
     sdbShell: (command, options) => sdbShell(command, options),
-    sdbPull: (remote, options) => sdbPull(remote, options),
     sdbPush: (data, remote, options) => sdbPush(data, remote, options),
     packageCommand: (command, options) => packageCommand(command, options),
     readWidget: () => Promise.resolve(assets.widget),
@@ -61,7 +60,6 @@ export function productionDeps(dir: string, assets: Assets): Deps {
         caCertificates: { author: assets.authorCa, distributor: assets.distributorCa }
       }),
     now: () => new Date(),
-    adoptionCas: { author: assets.authorCa, distributor: assets.distributorCa },
     handoffWaitMs: HANDOFF_WAIT_MS,
     handoffAckMs: HANDOFF_ACK_MS,
     serveHandoff,

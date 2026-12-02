@@ -1,24 +1,30 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { fakeDeps, tizenBrewConfig, TV } from "./helpers.mjs";
+import { fakeDeps, identityFile, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
 
+// A new certificate from Samsung's answer; the handoff that follows the install is tested in handoff.test.mjs,
+// here it stops at once because the address is not one it may serve from.
 async function atInstall(overrides) {
   const engine = createEngine(
-    fakeDeps({ sdbPull: () => Promise.resolve(tizenBrewConfig()), ...overrides })
+    fakeDeps({
+      requestIdentity: () => Promise.resolve(identityFile),
+      allowHost: () => false,
+      ...overrides
+    })
   );
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
   await engine.act({ type: "check" });
-  await engine.act({ type: "adopt" });
+  await engine.act({ type: "answer", text: '{"access_token":"t","userId":"u"}' });
   assert.equal(engine.state().step, "install");
   return engine;
 }
 
-test("signs, pushes with progress and installs the store; an adopted certificate ends here", async () => {
+test("signs, pushes with progress and installs the store, then goes on to the handoff", async () => {
   const seen = { pushed: [], command: null, progress: [] };
   const engine = await atInstall({
     sdbPush: (data, path, options) => {
@@ -43,7 +49,7 @@ test("signs, pushes with progress and installs the store; an adopted certificate
   ]);
   assert.deepEqual(seen.command, ["0 vd_appinstall TizenShelf " + staged, TV.ip]);
   assert.deepEqual(seen.progress, [3, 10]);
-  assert.equal(engine.state().step, "done");
+  assert.equal(engine.state().step, "handoff");
   assert.equal(engine.state().busy, null);
 });
 
@@ -84,7 +90,7 @@ test("a broken connection while sending is a problem and a second try works", as
   assert.match(engine.state().problem.message, /Developer Mode/);
   assert.equal(engine.state().busy, null);
   await engine.act({ type: "install" });
-  assert.equal(engine.state().step, "done");
+  assert.equal(engine.state().step, "handoff");
 });
 
 test("install does nothing before there is a certificate", async () => {

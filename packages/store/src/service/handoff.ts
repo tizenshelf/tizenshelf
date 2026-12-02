@@ -48,8 +48,6 @@ export interface HandoffDeps {
   windowMs?: number;
   /** True once the service is stopping: the polling ends. */
   cancelled?: () => boolean;
-  /** Called once, when the pointer is found: from then on the certificate is on its way. */
-  onTaking?: () => void;
   /** Which addresses the installer may serve from; docs/handoff.md has the rule (tests widen it). */
   privateHost?: (host: string) => boolean;
 }
@@ -184,7 +182,6 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
   const waitForPointer = function (): Promise<Buffer | null> {
     const raw = readUntrusted(pointerFile, MAX_DESCRIPTOR_BYTES);
     if (raw !== null) {
-      if (deps.onTaking) deps.onTaking();
       return Promise.resolve(raw);
     }
     if (clock() >= deadline || deps.cancelled?.() === true) return Promise.resolve(null);

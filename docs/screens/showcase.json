@@ -613,7 +613,6 @@
         "queue": []
       },
       "tizenbrew": {
-        "installerCertificate": true,
         "modules": [
           {
             "id": "tizentube",

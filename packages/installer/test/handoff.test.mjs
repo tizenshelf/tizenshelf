@@ -68,10 +68,7 @@ async function atHandoff(overrides = {}, tv = TV) {
     discover: () => Promise.resolve([TV]),
     probeTv: () => Promise.resolve(TV),
     hostIpFor: () => "127.0.0.1",
-    sdbPull: () =>
-      Promise.reject(Object.assign(new Error("No such file"), { code: "SDB_PULL_FAILED" })),
     requestIdentity: () => Promise.resolve(IDENTITY_FILE),
-    adoptionCas: null,
     // The test "TV" is this computer's loopback: the address rule is tested on its own below.
     allowHost: () => true,
     pushRetryMs: 5,

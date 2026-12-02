@@ -32,7 +32,6 @@ export interface StoreActions {
   certLock(pin: string): Promise<void>;
   certUnlock(pin: string): Promise<void>;
   certRemoveShared(): Promise<{ removed: boolean }>;
-  certAdopt(): Promise<void>;
   /** TizenBrew's module list and whether Installer left a certificate; null without TizenBrew. */
   tizenbrew(): Promise<unknown>;
   /** Development apps (`tizenshelf dev`): install one, remove them all, DevTools per app. */
@@ -226,8 +225,6 @@ function postRoute(actions: StoreActions, route: string, body: Body): Promise<un
     }
     case "/certificate/remove-shared":
       return actions.certRemoveShared();
-    case "/certificate/adopt":
-      return actions.certAdopt();
     case "/settings":
       return actions.setSettings(body);
     case "/catalog/refresh":

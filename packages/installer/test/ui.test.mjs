@@ -48,22 +48,10 @@ test("every step renders its words and the metro line marks where the person is"
   const blocked = renderView(at("sign-in", { signInUrl: null }), NO_UPDATE);
   assert.doesNotMatch(blocked, /Open Samsung sign-in/);
   assert.match(blocked, /data-act="\{&quot;type&quot;:&quot;check&quot;\}">Try again/);
-  const offered = renderView(
-    at("sign-in", { adoptable: true, signInUrl: "https://account.example/start" }),
-    NO_UPDATE
-  );
-  assert.match(
-    offered,
-    /data-act="\{&quot;type&quot;:&quot;adopt&quot;\}">Use TizenBrew's certificate anyway/
-  );
 
-  const install = renderView(
-    at("install", { identity: { source: "adopted", validUntil: null } }),
-    NO_UPDATE
-  );
+  const install = renderView(at("install", { identity: { validUntil: null } }), NO_UPDATE);
   assert.match(install, /Install TizenShelf<\/button>/);
-  assert.match(install, /Uses the certificate on your TV/);
-  assert.match(install, /Make a new certificate instead/);
+  assert.match(install, /Makes your certificate/);
 
   const working = renderView(
     at("install", { busy: "Sending TizenShelf to the TV", progress: { sent: 5, total: 20 } }),
@@ -73,7 +61,7 @@ test("every step renders its words and the metro line marks where the person is"
   assert.doesNotMatch(working, /data-act="\{&quot;type&quot;:&quot;install/);
 
   const done = renderView(
-    at("done", { identity: { source: "new", validUntil: null }, notices: ["Set it back."] }),
+    at("done", { identity: { validUntil: null }, notices: ["Set it back."] }),
     NO_UPDATE
   );
   assert.match(done, /Certificate handed over/);
@@ -239,39 +227,34 @@ test("Samsung's redirect is caught only while the sign-in waits, with the nonce,
     move({
       step: "sign-in",
       busy: null,
-      signInUrl: `https://account.example/?redirect_uri=http://localhost:4794/signin/callback/${nonce}`
+      signInUrl: `https://account.example/?redirect_uri=http://localhost:4794/signin/callback#${nonce}`
     });
     await until(() => watch.port() !== null, "the sign-in step listens");
     let port = watch.port();
     let base = `http://127.0.0.1:${port}`;
-    // A hostile page does not know the nonce, and a rebound name is refused.
-    assert.equal((await request(base + "/signin/callback?access_token=A&userId=B")).status, 404);
-    assert.equal(
-      (await request(base + "/signin/callback/" + "0".repeat(32) + "?access_token=A")).status,
-      404
-    );
+    // Only Samsung's registered path is served, and a rebound name is refused.
+    assert.equal((await request(base + "/signin/callback/x?access_token=A")).status, 404);
     assert.equal(
       (
-        await request(base + "/signin/callback/" + nonce + "?access_token=A", {
+        await request(base + "/signin/callback" + "?access_token=A", {
           headers: { host: "evil.example:" + port }
         })
       ).status,
       404
     );
-    const form = (body, path = "/signin/callback/" + nonce, extra = {}) =>
+    const form = (body, path = "/signin/callback", extra = {}) =>
       request(base + path, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded", ...extra.headers },
         body
       });
-    assert.equal((await form("code=%7B%7D", "/signin/callback/" + "0".repeat(32))).status, 404);
     assert.equal(
       (await form("code=x", undefined, { headers: { host: "evil.example" } })).status,
       404
     );
     assert.equal((await form("other=1")).status, 400);
     // Without data the callback shows a page to paste into, and nothing is taken.
-    assert.match((await request(base + "/signin/callback/" + nonce)).text, /<textarea/);
+    assert.match((await request(base + "/signin/callback")).text, /<textarea/);
     assert.deepEqual(acted, []);
     // Samsung's answer is a form post with the JSON in `code`.
     const answer = '{"access_token":"T","userId":"U"}';
@@ -284,23 +267,23 @@ test("Samsung's redirect is caught only while the sign-in waits, with the nonce,
     move({
       step: "sign-in",
       busy: null,
-      signInUrl: `https://account.example/?redirect_uri=http://localhost:4794/signin/callback/${nonce}`
+      signInUrl: `https://account.example/?redirect_uri=http://localhost:4794/signin/callback#${nonce}`
     });
     await until(() => watch.port() !== null, "a new sign-in step listens again");
     port = watch.port();
     base = `http://127.0.0.1:${port}`;
-    const caught = await request(base + "/signin/callback/" + nonce + "?access_token=T&userId=U");
+    const caught = await request(base + "/signin/callback" + "?access_token=T&userId=U");
     assert.equal(caught.status, 200);
     assert.deepEqual(acted, [
       {
         type: "answer",
-        text: `http://localhost:${port}/signin/callback/${nonce}?access_token=T&userId=U`
+        text: `http://localhost:${port}/signin/callback?access_token=T&userId=U`
       }
     ]);
     await until(() => watch.port() === null, "closed after the one answer");
     // A new sign-in step listens again; leaving the step closes it.
     move({ step: "find", signInUrl: null, busy: null });
-    move({ step: "sign-in", busy: null, signInUrl: `x/signin/callback/${"cd".repeat(16)}` });
+    move({ step: "sign-in", busy: null, signInUrl: `x/signin/callback#${"cd".repeat(16)}` });
     await until(() => watch.port() !== null, "the next sign-in step listens");
     assert.equal((await request(`http://127.0.0.1:${watch.port()}/`)).status, 404);
     move({ step: "install", signInUrl: null, busy: null });

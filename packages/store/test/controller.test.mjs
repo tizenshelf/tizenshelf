@@ -31,6 +31,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const core = require("@tizenshelf/core");
 const { startStore } = require("../build/service/controller.js");
+const { createIdentityStore } = require("../build/service/identity-store.js");
 const { runtimeFiles } = require("@tizenshelf/runtime/build/files");
 
 const { stage: widgetDir } = await buildWidget({ outDir: tempDir("os-ctl-build-"), env: {} });
@@ -67,12 +68,17 @@ async function running({
   entries = {},
   serve = {},
   listing = {},
+  identity = true,
   ...extra
 } = {}) {
   const dir = tempDir("os-ctl-");
   const dataDir = path.join(dir, "data");
   mkdirSync(dataDir);
   const tv = fakeTv();
+  // The store's certificate, as the installer's handoff leaves it; `identity: false` starts without one.
+  if (identity) {
+    createIdentityStore({ dir: dataDir }).importFromHandoff(sealedIdentity(), HANDOFF_KEY);
+  }
   if (prepare) prepare(dataDir, dir, tv);
   const demo = moduleArtifact("demo-app", "1.0.0");
   const { entry: listed } = demo;
@@ -134,7 +140,6 @@ async function running({
     startDelayMs: 0,
     checkMs: 0,
     portRetryMs: 0,
-    deviceIdsOf: () => ["ABCDEF123456XYZ"],
     ...extra
   };
   const store = await startStore(deps);
@@ -184,7 +189,7 @@ test("a store starts, syncs the catalog, installs, changes policy, undoes nothin
   const s = await running();
   try {
     const first = (await s.call("GET", "/state")).body;
-    // The store knows itself, and took over TizenBrew Installer's certificate.
+    // The store knows itself.
     assert.deepEqual(
       first.apps.map((app) => [app.entryId, app.version]),
       [["tizenshelf", "0.0.1"]]
@@ -252,7 +257,7 @@ test("a store starts, syncs the catalog, installs, changes policy, undoes nothin
       ["developer-mode", "install-service", "free-space", "certificate", "catalog", "shared-copy"]
     );
     assert.equal(health.find((row) => row.id === "catalog").ok, true);
-    // The store took TizenBrew Installer's copy, which every app can still read: a warning it can fix.
+    // TizenBrew Installer's copy is still there, and every app can read it: a warning the store can fix.
     const shared = health.find((row) => row.id === "shared-copy");
     assert.deepEqual([shared.ok, shared.fix], [false, "remove-shared-copy"]);
   } finally {
@@ -381,7 +386,7 @@ test("the store's own update result is recorded when it is the result of its own
 });
 
 test("without a certificate installs say so, and the health row asks for one", async () => {
-  const s = await running({ sharedIdentityFile: path.join(tempDir(), "missing.json") });
+  const s = await running({ identity: false });
   try {
     await s.call("POST", "/catalog/refresh");
     await s.call("POST", "/catalog/refresh");
@@ -588,7 +593,7 @@ test("open starts a DevTools site mod through its service, in one launch", async
   }
 });
 
-test("routes: open, default policy, first run, tizenbrew config, shared copy and adoption", async () => {
+test("routes: open, default policy, first run, tizenbrew config and shared copy", async () => {
   const s = await running();
   try {
     const bad = await s.call("POST", "/open", { entryId: "demo-app" }); // not installed yet
@@ -617,8 +622,6 @@ test("routes: open, default policy, first run, tizenbrew config, shared copy and
     const removed = await s.call("POST", "/certificate/remove-shared");
     assert.equal(removed.status, 200);
     assert.equal(typeof removed.body.removed, "boolean");
-    // The store already has a certificate, so there is nothing to adopt.
-    assert.equal((await s.call("POST", "/certificate/adopt")).status, 400);
     assert.equal((await s.call("POST", "/certificate/lock", { pin: "12" })).status, 400);
     assert.equal((await s.call("POST", "/certificate/backup")).status, 409);
     await pairPhone(s);
@@ -733,28 +736,10 @@ function plantHandoff(stageDir) {
   );
 }
 
-test("a certificate of TizenBrew Installer is not adopted while a handoff is under way", async () => {
-  let release = () => {};
-  const s = await running({
-    prepare: (_data, dir) => plantHandoff(path.join(dir, "sdk_tools")),
-    handoffDeps: {
-      get: () => new Promise((resolve) => (release = () => resolve(null)))
-    }
-  });
-  try {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.equal(s.store.identity.status().present, false);
-    release();
-    await s.until(() => s.store.identity.status().present);
-  } finally {
-    s.store.stop();
-  }
-});
-
 test("the page starting the service looks for the handoff again after the first window", async () => {
   const dirs = {};
   const s = await running({
-    sharedIdentityFile: "/nonexistent/tizenbrew.json",
+    identity: false,
     prepare: (_data, dir) => (dirs.stage = path.join(dir, "sdk_tools")),
     handoffDeps: { windowMs: 0, get: async () => sealedIdentity(), post: async () => undefined }
   });
@@ -1033,22 +1018,6 @@ test("the phone route installs a development app only for a paired machine whose
   }
 });
 
-test("an install asked for before the delayed start-up takes TizenBrew Installer's certificate takes it itself", async () => {
-  // The service waits before it adopts the shared certificate; a fast first install must not fail on it.
-  const s = await running({ startDelayMs: 60000 });
-  try {
-    assert.equal(s.store.identity.status().present, false);
-    await s.call("POST", "/catalog/refresh");
-    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
-    await s.idle();
-    const app = (await s.call("GET", "/state")).body.apps.find((a) => a.entryId === "demo-app");
-    assert.equal(app.status, "installed");
-    assert.equal(s.store.identity.status().present, true);
-  } finally {
-    s.store.stop();
-  }
-});
-
 // The store's own release as the catalog lists it: a widget of package TizenShelf.
 function storeRelease(version) {
   const config = core.configXml.buildConfigXml({
@@ -1122,13 +1091,19 @@ test("a store that cannot read its own signature or config.xml takes no certific
     const copy = path.join(tempDir("os-ctl-widget-"), "widget");
     cpSync(widgetDir, copy, { recursive: true });
     change(copy);
-    const s = await running({ widgetDir: copy });
+    const s = await running({
+      widgetDir: copy,
+      identity: false,
+      prepare: (_data, dir) => plantHandoff(path.join(dir, "sdk_tools")),
+      handoffDeps: { get: async () => sealedIdentity(), post: async () => undefined }
+    });
     try {
-      await s.until(() => s.logs.some(([event]) => event === "certificate-not-adopted"));
+      await s.until(() =>
+        s.logs.some(([event, detail]) => event === "handoff" && detail.code === "IDENTITY_NOT_OURS")
+      );
       assert.equal(s.store.identity.status().present, false);
       const row = (await s.call("GET", "/health")).body.find((item) => item.id === "handoff");
       assert.equal(row.ok, false);
-      assert.match(row.detail, /not taken over/);
     } finally {
       s.store.stop();
     }
@@ -1231,120 +1206,39 @@ test("update all queues every offered update with the store's own last, and the 
   }
 });
 
-test("the certificate routes: lock, unlock, adopt and back up, each refused when it cannot be done", async () => {
-  const s = await running({ startDelayMs: 60000 });
+test("the certificate routes: lock, unlock and back up, each refused when it cannot be done", async () => {
+  const none = await running({ identity: false });
+  try {
+    const post = (route, body) => none.call("POST", route, body);
+    assert.equal((await post("/certificate/lock", { pin: "1234" })).body.code, "NO_IDENTITY");
+    await pairPhone(none);
+    assert.equal((await post("/certificate/backup")).body.code, "NO_IDENTITY");
+  } finally {
+    none.store.stop();
+  }
+  const s = await running();
   try {
     const post = (route, body) => s.call("POST", route, body);
-    assert.equal((await post("/certificate/lock", { pin: "1234" })).body.code, "NO_IDENTITY");
-    await pairPhone(s);
-    assert.equal((await post("/certificate/backup")).body.code, "NO_IDENTITY");
-    assert.equal((await post("/certificate/adopt")).status, 200);
-    assert.equal(s.store.identity.status().present, true);
     assert.equal((await post("/certificate/lock", { pin: "1234" })).status, 200);
     assert.equal((await post("/certificate/unlock", { pin: "0000" })).body.code, "BAD_PASSWORD");
     assert.equal((await post("/certificate/unlock", { pin: "1234" })).status, 200);
   } finally {
     s.store.stop();
   }
-  const none = await running({
-    startDelayMs: 60000,
-    sharedIdentityFile: path.join(tempDir(), "missing.json"),
-    phone: false
-  });
+  const off = await running({ phone: false });
   try {
-    const adopt = await none.call("POST", "/certificate/adopt");
-    assert.deepEqual(
-      [adopt.body.code, adopt.body.message],
-      ["NO_IDENTITY", "TizenBrew Installer left no certificate"]
-    );
-    const backup = await none.call("POST", "/certificate/backup");
+    const backup = await off.call("POST", "/certificate/backup");
     assert.deepEqual(
       [backup.body.code, backup.body.message],
       ["NOT_AVAILABLE", "The phone page is off"]
     );
   } finally {
-    none.store.stop();
-  }
-});
-
-test("a job that signs takes the shared certificate only when no handoff is under way, and logs why it could not", async () => {
-  // The installer's pointer is there and the look for it has not read it yet: the job leaves it be.
-  const stage = {};
-  const waiting = await running({
-    startDelayMs: 60000,
-    prepare: (_data, dir) => (stage.dir = path.join(dir, "sdk_tools")),
-    handoffDeps: { sleep: () => new Promise(() => {}) }
-  });
-  try {
-    plantHandoff(stage.dir);
-    await waiting.call("POST", "/catalog/refresh");
-    await waiting.call("POST", "/install", { entryId: "demo-app" });
-    await waiting.idle();
-    assert.ok(
-      waiting.logs.some(([event, detail]) => event === "job" && detail.code === "NO_IDENTITY")
-    );
-    assert.equal(
-      waiting.logs.some(([event]) => event.startsWith("certificate-adopt")),
-      false
-    );
-  } finally {
-    waiting.store.stop();
-  }
-  for (const [sdbShell, logged] of [
-    [async () => "no id here", "IDENTITY_OTHER_TV"],
-    [async () => Promise.reject(new Error("sdbd is busy")), "Error: sdbd is busy"]
-  ]) {
-    const s = await running({
-      startDelayMs: 60000,
-      sdb: { packageCommand: fakeTv().sdb.packageCommand, sdbShell }
-    });
-    try {
-      await s.call("POST", "/catalog/refresh");
-      await s.call("POST", "/install", { entryId: "demo-app" });
-      await s.idle();
-      assert.ok(
-        s.logs.some(([event, detail]) => event === "certificate-adopt-failed" && detail === logged),
-        logged
-      );
-      assert.equal(s.store.identity.status().present, false);
-    } finally {
-      s.store.stop();
-    }
-  }
-});
-
-test("the delayed take-over of the shared certificate says why it failed", async () => {
-  const other = await running({
-    sdb: { packageCommand: fakeTv().sdb.packageCommand, sdbShell: async () => "no id here" }
-  });
-  try {
-    await other.until(() =>
-      other.logs.some(
-        ([event, detail]) => event === "certificate-not-adopted" && detail === "IDENTITY_OTHER_TV"
-      )
-    );
-    const row = (await other.call("GET", "/health")).body.find((item) => item.id === "handoff");
-    assert.match(row.detail, /did not say which TV it is/);
-  } finally {
-    other.store.stop();
-  }
-  const down = await running({
-    sdb: {
-      packageCommand: fakeTv().sdb.packageCommand,
-      sdbShell: async () => Promise.reject(new Error("sdbd is busy"))
-    }
-  });
-  try {
-    await down.until(() =>
-      down.logs.some(([event, detail]) => event === "certificate-not-adopted" && detail === "sdb")
-    );
-  } finally {
-    down.store.stop();
+    off.store.stop();
   }
 });
 
 test("a look for the handoff is not started twice, nor after the stop or once there is a certificate", async () => {
-  const s = await running({ startDelayMs: 60000 });
+  const s = await running({ identity: false });
   const looks = () => s.logs.filter(([event]) => event === "handoff").length;
   try {
     // The first look is still waiting for the installer's pointer.
