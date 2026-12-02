@@ -127,17 +127,20 @@ test("the catalog row follows the last good copy", async () => {
   assert.match(stale.detail, /2026-12-01/);
 });
 
-test("a shared copy of the certificate is a fact, never a problem to fix", async () => {
+test("a shared copy of the certificate is a warning, removable once the store has its own", async () => {
   const row = async (change) =>
     byId(await checkHealth(deps({ identity: () => ({ ...goodIdentity, ...change }) })))[
       "shared-copy"
     ];
   assert.equal((await row({ sharedCopyPresent: false })).ok, true);
+  // Every app on the TV can read it and sign with it.
   const present = await row({ sharedCopyPresent: true });
-  assert.deepEqual([present.ok, present.fix], [true, undefined]);
+  assert.deepEqual([present.ok, present.fix], [false, "remove-shared-copy"]);
+  assert.match(present.detail, /Any app on this TV/);
   assert.match(present.detail, /TizenBrew Installer/);
+  // Before the store took it, removing it would leave the store without a certificate.
   const untaken = await row({ sharedCopyPresent: true, present: false });
-  assert.deepEqual([untaken.ok, untaken.fix], [true, undefined]);
+  assert.deepEqual([untaken.ok, untaken.fix], [false, undefined]);
 });
 
 test("rows the service saw itself are added after the six", async () => {

@@ -34,7 +34,7 @@ export const PRIVILEGES = [
 // The page talks to the service on the loopback only; kept icons and screenshots come from it too.
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-  "img-src 'self' data: https: http://127.0.0.1:2790 http://localhost:2790; font-src 'self'; " +
+  "img-src 'self' data: http://127.0.0.1:2790 http://localhost:2790; font-src 'self'; " +
   "connect-src http://127.0.0.1:2790 http://localhost:2790";
 
 /**

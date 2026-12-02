@@ -236,7 +236,18 @@ function developerMode(state: InstallerState): string {
 }
 
 function signIn(state: InstallerState): string {
-  const url = state.signInUrl ?? "";
+  const url = state.signInUrl;
+  if (!url) {
+    // No sign-in to offer (another app could catch its answer): only the way to try again.
+    return (
+      "<h2>Sign in to Samsung</h2>" +
+      tvCard(state) +
+      problem(state) +
+      '<div class="row"><button class="btn" data-act="' +
+      act({ type: "check" }) +
+      '">Try again</button></div>'
+    );
+  }
   return (
     "<h2>Sign in to Samsung</h2><p>The TV only accepts apps signed with your own certificate. Samsung makes it when you sign in with your Samsung account.</p>" +
     tvCard(state) +
@@ -257,6 +268,11 @@ function signIn(state: InstallerState): string {
           : '<button class="btn" data-text="#answer" data-act="' +
             act({ type: "answer" }) +
             '">Continue</button>') +
+        (state.adoptable && !state.busy
+          ? '<button class="link" data-act="' +
+            act({ type: "adopt" }) +
+            "\">Use TizenBrew's certificate anyway</button>"
+          : "") +
         "</div>"
     )
   );

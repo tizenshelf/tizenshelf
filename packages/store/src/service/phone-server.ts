@@ -30,7 +30,7 @@ const FILES: Record<string, string> = {
   "overpass.woff2": "font/woff2"
 };
 const CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; " +
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
   "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
 
 export interface PhoneDeps {
@@ -50,6 +50,8 @@ export interface PhoneDeps {
   icon?(sha256: string): Buffer | null;
   /** `tizenshelf dev` from a paired PC: installs a development app. Left out, the route is 404. */
   devInstall?(body: Record<string, unknown>): Promise<void>;
+  /** Whether the TV allows a development install now (For developers is open there). */
+  devAllowed?(): boolean;
   log(event: string, detail?: unknown): void;
 }
 
@@ -387,6 +389,14 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
         "X-Content-Type-Options": "nosniff"
       });
       response.end(blob);
+    } else if (
+      request.method === "POST" &&
+      route === "dev/install" &&
+      deps.devInstall &&
+      deps.devAllowed &&
+      !deps.devAllowed()
+    ) {
+      fail(response, 403, "DEV_CLOSED");
     } else if (request.method === "POST" && route === "dev/install" && deps.devInstall) {
       const devInstall = deps.devInstall.bind(deps);
       // A connection that is already gone matches no devUrl ("undefined" is not an address).

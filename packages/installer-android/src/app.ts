@@ -210,8 +210,13 @@ async function start(): Promise<void> {
     const wanted = state.step === "sign-in" && nonce && !state.busy ? nonce[1] : "";
     if (wanted === listening) return;
     listening = wanted;
-    if (wanted) void Tcp.listenSignIn({ path: callbackPath(wanted), port: CALLBACK_PORT });
-    else void Tcp.stopSignIn();
+    // Another app on the port would get Samsung's answer: no sign-in is offered then.
+    if (wanted) {
+      Tcp.listenSignIn({ path: callbackPath(wanted), port: CALLBACK_PORT }).catch(() => {
+        listening = "";
+        void engine.act({ type: "sign-in-blocked" });
+      });
+    } else void Tcp.stopSignIn();
   });
   // Android's back (MainActivity) asks here first: an earlier step, or nothing to go back to.
   // While work runs, back is taken and ignored, so the app does not close in the middle of it.

@@ -5,6 +5,35 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
+### Installers
+
+- The Developer Mode step no longer loops on TVs that refuse to let the
+  installer read TizenBrew Installer's certificate: it goes on to the
+  Samsung sign-in for a new certificate.
+- A new certificate is the default; TizenBrew Installer's certificate is
+  only used when you choose it.
+- The installer stages the store under a random name and empties it after
+  the install, and on Android refuses the sign-in when another app holds
+  its callback port.
+
+### Safety
+
+- The store installs and updates only from a catalog verified within two
+  days, and refuses expiry dates and versions too far ahead.
+- Catalog apps get public-level privileges only. Repacked apps no longer
+  start at boot or hook other apps unless their catalog entry declares it.
+- The catalog scan flags apps that talk to the TV's debug bridge or to
+  local ports, and sends any partner privilege to a person.
+- Community apps are installed with the "ask" update policy and follow
+  revocations.
+- Phone installs of development apps work only while "For developers" is
+  open on the TV.
+- The store warns about TizenBrew Installer's shared certificate copy and
+  offers to remove it, and reports a store older than one that already ran.
+- A signed recovery document can start a new trust epoch for the catalog.
+
 ## [0.2.0] - 2026-12-02
 
 ### Installers

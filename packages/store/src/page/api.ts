@@ -87,7 +87,7 @@ export interface HealthRow {
   id: string;
   ok: boolean;
   detail: string;
-  fix?: "renew-certificate" | "refresh-catalog";
+  fix?: "renew-certificate" | "refresh-catalog" | "remove-shared-copy";
 }
 /** The /state snapshot. */
 export interface PhoneLink {
@@ -192,6 +192,8 @@ export interface Api {
   tizenbrew(): Promise<TizenbrewConfig | null>;
   /** Removes every development app. */
   devRemoveAll(): Promise<void>;
+  /** Tells the service For developers is open, so a paired computer may install for a while. */
+  devWindow(): Promise<void>;
   /** DevTools on or off for one app; on lasts an hour. */
   setDevtools(entryId: string, on: boolean): Promise<void>;
   /** Subscribes to the event stream (reconnects with backoff); returns the unsubscriber. */
@@ -248,6 +250,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     adoptCertificate: () => post("/certificate/adopt"),
     tizenbrew: () => call("GET", "/tizenbrew") as Promise<TizenbrewConfig | null>,
     devRemoveAll: () => post("/dev/remove-all"),
+    devWindow: () => post("/dev/window"),
     setDevtools: (entryId, on) => post("/dev/devtools", { entryId: entryId, on: on }),
     events: function (listener) {
       let closed = false;

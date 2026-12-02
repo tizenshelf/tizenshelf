@@ -66,7 +66,9 @@ install it again after each change.
 
 1. On the TV, open TizenShelf, then **Settings** > **For developers**. The
    pane shows the full command, with the address and the code.
-2. On your computer, in the module's folder, run that command.
+2. On your computer, in the module's folder, run that command. The TV takes
+   a development app only while **For developers** is open there, or was in
+   the last 10 minutes.
 3. The command serves the folder on your network. It pairs with the store and
    asks it to install a development app named "DEV" and the module's name.
 4. Open the development app on the TV. It loads the module's page from your

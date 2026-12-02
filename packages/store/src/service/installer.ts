@@ -77,6 +77,8 @@ export interface SignedInstall {
   counter: number;
   signed: Buffer;
   mode: "install" | "update" | "undo" | "repair";
+  /** The policy a first install gets instead of the default setting. */
+  policy?: "auto" | "ask" | "manual";
 }
 
 export interface Installer {
@@ -248,6 +250,10 @@ export function createInstaller(deps: InstallerDeps): Installer {
     );
   };
 
+  const firstPolicy = function (input: SignedInstall): "auto" | "ask" | "manual" {
+    return input.policy ?? (deps.defaultPolicy ? deps.defaultPolicy() : "auto");
+  };
+
   const installSigned = function (
     input: SignedInstall,
     report: (event: StepEvent) => void
@@ -259,7 +265,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
       version: before ? before.version : "",
       counter: before ? before.counter : 0,
       status: "installing",
-      policy: before ? before.policy : deps.defaultPolicy ? deps.defaultPolicy() : "auto",
+      policy: before ? before.policy : firstPolicy(input),
       installedAt: before ? before.installedAt : deps.now().toISOString(),
       next: { version: input.version, counter: input.counter }
     };
@@ -340,7 +346,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
       version: input.version,
       counter: input.counter,
       status: "installed",
-      policy: before ? before.policy : deps.defaultPolicy ? deps.defaultPolicy() : "auto",
+      policy: before ? before.policy : firstPolicy(input),
       installedAt: deps.now().toISOString(),
       sha256: digest
     };
@@ -440,7 +446,9 @@ export function createInstaller(deps: InstallerDeps): Installer {
             version: entryVersion(entry),
             counter: counter,
             signed: signed,
-            mode: job.kind === "update" ? "update" : "install"
+            mode: job.kind === "update" ? "update" : "install",
+            // Nobody reviewed a community app: its updates are only ever offered, never applied quietly.
+            policy: entry.badge === "community" ? "ask" : undefined
           },
           report
         );

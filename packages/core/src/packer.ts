@@ -8,7 +8,7 @@
 // catalog entry declares, and loads the update-notice shim into its start page.
 // The result is a Map of file names to bytes for writeZip and signCheckedWgt.
 
-import type { CatalogEntry } from "./catalog";
+import { isPublicPrivilege, type CatalogEntry } from "./catalog";
 import { fromString } from "./buffers";
 import { buildConfigXml, readConfigXml } from "./config-xml";
 import { codedError } from "./errors";
@@ -203,7 +203,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
     widgetId: "https://tizenshelf.invalid/app/" + packageId,
     contentSrc: "index.html",
     icon: input.icon ? "tizenshelf/icon.png" : "tizenshelf/mark.png",
-    privileges: union(entry.privileges, RUNTIME_PRIVILEGES),
+    privileges: union(entry.privileges.filter(isPublicPrivilege), RUNTIME_PRIVILEGES),
     accessOrigins: access,
     allowNavigation: access,
     csp:
@@ -254,8 +254,20 @@ function isSignatureFile(name: string): boolean {
   return name === "author-signature.xml" || /^signature\d+\.xml$/.test(name);
 }
 
-// Elements the repack takes away whatever their prefix: it declares its own.
-const STRIPPED = ["privilege", "access", "allow-navigation"];
+// Elements the repack takes away whatever their prefix: it declares its own privileges and
+// access, and an app may not hook other apps' launches (app-control).
+const STRIPPED = ["privilege", "access", "allow-navigation", "app-control"];
+// Samsung metadata that starts the app in the background before anyone opens it.
+const BACKGROUND_METADATA = /prelaunch|preview/i;
+
+// What an entry's `background` keeps of what the repack strips.
+function stripped(element: XmlElement, keep: string[]): boolean {
+  if (element.local === "app-control") return !contains(keep, "app-control");
+  if (contains(STRIPPED, element.local)) return true;
+  const key = String(attributeOf(element, "key"));
+  if (element.local !== "metadata" || !BACKGROUND_METADATA.test(key)) return false;
+  return !contains(keep, /preview/i.test(key) ? "preview" : "prelaunch");
+}
 const WEB_SERVICE = "http://tizen.org/feature/web.service";
 
 interface Edit {
@@ -295,11 +307,13 @@ function rewriteConfig(
 ): string {
   // Exactly one application element under any prefix, read the way the TV reads it.
   const old = readConfigXml(text).packageId;
-  // Every privilege, access and allow-navigation element goes, with what it holds.
+  const keep: string[] = entry.background ?? [];
+  // Every privilege, access, allow-navigation and app-control element goes, with what it holds,
+  // and so does prelaunch or preview metadata, unless the entry's `background` keeps them.
   let strippedUntil = -1;
   const removals: Edit[] = [];
   parseXml(text).forEach(function (element) {
-    if (element.start < strippedUntil || !contains(STRIPPED, element.local)) return;
+    if (element.start < strippedUntil || !stripped(element, keep)) return;
     removals.push({ start: element.start, end: element.end, text: "" });
     strippedUntil = element.end;
   });
@@ -332,6 +346,12 @@ function rewriteConfig(
         value = packageId;
       } else if (value.startsWith(old + ".")) {
         value = packageId + value.slice(old.length);
+      } else if (
+        (attribute.local === "on-boot" || attribute.local === "auto-restart") &&
+        !contains(keep, "service-start")
+      ) {
+        // No service starts with the TV or keeps itself running.
+        value = "false";
       } else {
         return;
       }
@@ -343,7 +363,7 @@ function rewriteConfig(
     });
   });
 
-  const allowed = union(entry.privileges, REPACK_PRIVILEGES);
+  const allowed = union(entry.privileges.filter(isPublicPrivilege), REPACK_PRIVILEGES);
   const origins = hostOrigins(entry.hosts);
   const added = allowed
     .map(function (name) {

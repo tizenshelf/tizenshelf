@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { attributeOf, parseXml } from "@tizenshelf/core";
+import { attributeOf, isPublicPrivilege, parseXml } from "@tizenshelf/core";
 
 export type Rule =
   | "eval"
@@ -20,10 +20,13 @@ export type Rule =
   | "websocket"
   | "shared-folder"
   | "sdbd"
+  | "loopback"
+  | "partner-privilege"
   | "obfuscation"
   | "native-binary"
   | "binary-data"
-  | "unreadable-config";
+  | "unreadable-config"
+  | "background-start";
 
 export interface Finding {
   rule: Rule;
@@ -95,7 +98,14 @@ const LINE_RULES: { rule: Rule; pattern: RegExp }[] = [
   },
   { rule: "websocket", pattern: /\bnew\s+WebSocket\b|\bwss?:\/\//g },
   { rule: "shared-folder", pattern: /\/home\/owner\/share/g },
-  { rule: "sdbd", pattern: /\b26101\b/g }
+  // The debug bridge: its port, its protocol words and the TV's install commands.
+  {
+    rule: "sdbd",
+    pattern:
+      /\b2610[01]\b(?!\s*[-+*])|\b26100\s*\+|\bCNXN\b|["'`]shell:|\b0 debug\b|\bvd_app(?:install|uninstall)\b/g
+  },
+  // Talking to this TV itself: the store's API, the debug bridge or another app's server.
+  { rule: "loopback", pattern: /\b127\.0\.0\.1\b|\[::1\]/g }
 ];
 
 function isNative(name: string, data: Buffer): boolean {
@@ -159,7 +169,11 @@ function sortedUnique(values: Iterable<string>): string[] {
 
 // config.xml, read by the core's parseXml exactly as the TV's store reads it
 // before it repacks the widget: any prefix, either quote style.
-function configFacts(xml: string): { privileges: string[]; hosts: string[] } {
+function configFacts(xml: string): {
+  privileges: string[];
+  hosts: string[];
+  background: string[];
+} {
   const elements = parseXml(xml);
   const values = (local: string, attribute: string): string[] =>
     elements.flatMap((element) => {
@@ -170,7 +184,16 @@ function configFacts(xml: string): { privileges: string[]; hosts: string[] } {
     privileges: values("privilege", "name"),
     hosts: values("access", "origin").map((origin) =>
       origin === "*" ? "*" : (hostOf(origin) ?? origin)
-    )
+    ),
+    // What starts the app without anyone opening it (the store's repack takes these away).
+    background: elements.flatMap((element) => {
+      if (element.local === "app-control") return ["app-control"];
+      const key = element.local === "metadata" ? String(attributeOf(element, "key")) : "";
+      if (/prelaunch|preview/i.test(key)) return [key];
+      return ["on-boot", "auto-restart"].filter(
+        (name) => (attributeOf(element, name) ?? "").toLowerCase() === "true"
+      );
+    })
   };
 }
 
@@ -214,6 +237,10 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
       try {
         const facts = configFacts(data.toString("utf8"));
         privileges.push(...facts.privileges);
+        for (const name of facts.privileges) {
+          if (!isPublicPrivilege(name)) found("partner-privilege", name);
+        }
+        for (const what of facts.background) found("background-start", what);
         hosts.push(...facts.hosts);
         declaredHosts.push(...facts.hosts);
       } catch (error) {

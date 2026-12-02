@@ -7,6 +7,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  CATALOG_RECOVERY_SIGNERS,
   CATALOG_SIGNERS,
   packModule,
   readRevocations,
@@ -71,7 +72,7 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
                listed app (facts from GitHub and npm, size and hash measured on the
                download) and prints one "bumped ID OLD NEW" line per app that moved
 
-  discover     --entries DIR [--previous community.json] --out FILE
+  discover     --entries DIR [--previous community.json] [--deny deny.json] --out FILE
                finds community apps (GitHub topics, npm keyword), scans them, writes the list
   triage       --repo OWNER/NAME --entries DIR --out FILE [--trusted LOGIN,LOGIN]
                counts open report issues and writes {"ids":[entries under review]}
@@ -109,7 +110,8 @@ const messageOf = (error: unknown): string =>
 function readTrust(flags: Flags): CatalogTrust {
   return {
     sigstore: JSON.parse(readFileSync(one(flags, "trust"), "utf8")) as object,
-    signers: CATALOG_SIGNERS
+    signers: CATALOG_SIGNERS,
+    recovery: CATALOG_RECOVERY_SIGNERS
   };
 }
 
@@ -416,6 +418,7 @@ export async function main(
           {
             entries: one(flags, "entries"),
             previous: flags.get("previous")?.[0],
+            deny: flags.get("deny")?.[0],
             out: one(flags, "out"),
             now: flags.has("now") ? new Date(one(flags, "now")) : new Date()
           },

@@ -16,10 +16,11 @@ export interface HealthRow {
     | "shared-copy"
     | "tampered"
     | "port"
-    | "handoff";
+    | "handoff"
+    | "downgrade";
   ok: boolean;
   detail: string;
-  fix?: "renew-certificate" | "refresh-catalog";
+  fix?: "renew-certificate" | "refresh-catalog" | "remove-shared-copy";
 }
 
 export interface HealthDeps {
@@ -162,15 +163,18 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
     } else {
       catalog = { id: "catalog", ok: true, detail: "Updated " + day(view.fetchedAt) };
     }
-    // TizenBrew Installer and apps that update themselves sign with the shared copy: it is not a
-    // problem to fix, only a fact (Settings > Certificate says who uses it and can remove it).
-    const shared: HealthRow = {
-      id: "shared-copy",
-      ok: true,
-      detail: identity.sharedCopyPresent
-        ? "Kept for TizenBrew Installer and apps that update themselves"
-        : "No shared copy"
-    };
+    // Any app can read the shared copy and sign with it, so it is a warning. It can only be removed
+    // once the store has its own; TizenBrew Installer and apps that update themselves stop working then.
+    let shared: HealthRow = { id: "shared-copy", ok: true, detail: "No shared copy" };
+    if (identity.sharedCopyPresent) {
+      shared = {
+        id: "shared-copy",
+        ok: false,
+        detail:
+          "Any app on this TV can read this copy of the certificate and use it to replace your apps. Remove it unless you still install with TizenBrew Installer."
+      };
+      if (identity.present) shared.fix = "remove-shared-copy";
+    }
     return done[0].concat([done[1], certificate, catalog, shared], deps.extra ? deps.extra() : []);
   });
 }

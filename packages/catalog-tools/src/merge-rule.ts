@@ -5,7 +5,13 @@
 // itself is the trusted report job's, behind a repository switch and a check
 // that the head commit is the scanned one.
 
-import { canonicalJson, isRevoked, type CatalogEntry, type RevocationList } from "@tizenshelf/core";
+import {
+  canonicalJson,
+  isPublicPrivilege,
+  isRevoked,
+  type CatalogEntry,
+  type RevocationList
+} from "@tizenshelf/core";
 import { CLOCK_DAYS, unshownHosts, type DynamicResult } from "./dynamic-run.js";
 import type { RebuildResult } from "./rebuild.js";
 import type { ResolvedFacts } from "./resolve.js";
@@ -329,6 +335,10 @@ export function decideMerge(input: MergeInput): MergeDecision {
     if (previous.revoked?.versions.includes(pinned)) {
       reasons.push(`It pins ${q(pinned)}, a version that was revoked.`);
     }
+    // A partner privilege is never granted, so an update that keeps asking for one needs a person too.
+    const partner = scan.privileges.filter((name) => !isPublicPrivilege(name));
+    if (partner.length)
+      reasons.push(`It asks for privileges above the public level: ${list(partner)}.`);
     const privileges = added(scan.privileges, previousScan?.privileges ?? previous.privileges);
     if (privileges.length) reasons.push(`It asks for new privileges: ${list(privileges)}.`);
     const hosts = added(scan.hosts, previousScan?.hosts ?? previous.hosts);

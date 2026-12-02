@@ -168,6 +168,18 @@ test("a backup under a passphrase round trips, and the wrong passphrase is BAD_P
   assert.equal(other.loadIdentity(), null);
   assert.deepEqual(chains(other.importBackup(backup, "correct horse battery")), chains(identity));
   assert.deepEqual(chains(other.loadIdentity()), chains(identity));
+  // Like any other way in: never over a certificate the store has, never one that did not sign it.
+  assert.throws(() => other.importBackup(backup, "correct horse battery"), {
+    code: "IDENTITY_EXISTS"
+  });
+  const foreign = createIdentityStore({
+    dir: tempDir("os-id-"),
+    sharedFile: path.join(dir, "none.json"),
+    ownAuthorCert: () => Buffer.from("another author")
+  });
+  assert.throws(() => foreign.importBackup(backup, "correct horse battery"), {
+    code: "IDENTITY_NOT_OURS"
+  });
 });
 
 test("a PIN file without its kdf is pbkdf2, one without its salt or a store without a PIN unlocks nothing", () => {

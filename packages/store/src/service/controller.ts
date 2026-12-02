@@ -123,6 +123,7 @@ export interface RunningStore {
 }
 
 const TIZENBREW_FILE = "/home/owner/share/tizenbrewConfig.json";
+const DEV_WINDOW_MS = 10 * 60 * 1000;
 const MODULE_SOURCE =
   /^(npm\/[A-Za-z0-9@._/-]{1,100}|gh\/[A-Za-z0-9._-]{1,40}\/[A-Za-z0-9._-]{1,100})$/;
 
@@ -169,6 +170,17 @@ const PHONE_IDLE_MS = 60 * 1000;
 const PORT_RETRY_MS = 30000;
 const REFRESH_MS = 6 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whether widget version `a` (x.y.z, parts below 1000) is lower than `b`; unreadable is not. */
+function olderWidget(a: string, b: string): boolean {
+  // Not localeCompare: Node 4 on older TVs has no numeric collation.
+  const value = function (version: string): number {
+    return version.split(".").reduce(function (total, part) {
+      return total * 1000 + Number(part);
+    }, 0);
+  };
+  return value(a) < value(b);
+}
 
 /** Starts the service: the API first, so a second start of the service finds the port taken and does nothing. */
 export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
@@ -317,6 +329,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const tampered = new Map<string, Tampered>();
   const repairs = new Map<string, number>();
   const notes: Record<string, HealthRow | undefined> = {};
+  // Development apps load code from a computer: one installs only while someone opened For
+  // developers on the TV in the last few minutes, never because a guest's phone paired once.
+  let devOpenUntil = 0;
   const extraRows = function (): HealthRow[] {
     const rows: HealthRow[] = [];
     if (tampered.size) {
@@ -333,7 +348,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
           "; the store is putting it back"
       });
     }
-    (["handoff"] as const).forEach(function (id) {
+    (["handoff", "downgrade"] as const).forEach(function (id) {
       const note = notes[id];
       if (note) rows.push(note);
     });
@@ -547,6 +562,10 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     },
     devRemoveAll: function () {
       return devApps.removeAll();
+    },
+    devWindow: function (): Promise<void> {
+      devOpenUntil = now().getTime() + DEV_WINDOW_MS;
+      return Promise.resolve();
     },
     setDevtools: function (entryId: string, on: boolean) {
       return devApps.setDevtools(entryId, on);
@@ -782,6 +801,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
             devInstall: function (body) {
               return devApps.request(body);
             },
+            devAllowed: function () {
+              return now().getTime() < devOpenUntil;
+            },
             log: function (event, detail) {
               deps.log(event, detail);
             }
@@ -840,6 +862,22 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         policy: "ask",
         installedAt: now().toISOString()
       });
+    } else if (known?.widget && widget && olderWidget(widget, known.widget)) {
+      // Something put an older, signed copy of the store back over sdbd. The record's version
+      // becomes what runs, so the newer one is offered again; its widget stays the high-water
+      // mark, so this fires until the update lands, and the health check says so.
+      deps.log("store-downgraded", { found: widget, expected: known.widget });
+      apps.put({ ...known, version: widget });
+      notes.downgrade = {
+        id: "downgrade",
+        ok: false,
+        detail:
+          "TizenShelf " +
+          widget +
+          " is older than " +
+          known.widget +
+          ", which already ran on this TV: something installed an older copy. Update TizenShelf."
+      };
     } else if (widget && known && known.widget !== widget) {
       const entry = catalog.knownEntry(STORE_ENTRY_ID);
       let version = widget;

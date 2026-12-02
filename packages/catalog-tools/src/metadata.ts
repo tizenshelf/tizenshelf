@@ -242,7 +242,8 @@ async function verifiedVersions(siteDir: string, trust: CatalogTrust): Promise<V
       fetch,
       trust,
       state: { timestampVersion: 0, targetsVersion: 0 },
-      now: new Date(0)
+      now: new Date(),
+      ignoreExpiry: true
     });
     return { timestamp: catalog.state.timestampVersion, targets: catalog.state.targetsVersion };
   } catch (error) {

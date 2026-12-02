@@ -41,7 +41,7 @@ install it.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Verified**  | Rebuilt from its source and identical to the published file, clean in the TV emulator, confirmed by its author, and approved by a reviewer once. |
 | **Reviewed**  | Scanned, and a reviewer looked at the package and its entry.                                                                                     |
-| **Community** | Scanned. Nobody reviewed it.                                                                                                                     |
+| **Community** | Static scan only: no malware scanner or emulator run. Nobody reviewed it.                                                                        |
 
 No app has the **Verified** badge yet. The catalog tools refuse the badge
 without a matching rebuild and the author's confirmation file.
@@ -155,6 +155,9 @@ Then the store applies the rules of TUF (The Update Framework):
 - The timestamp pins the targets file by hash. The targets file pins every
   entry.
 - The store reads two mirrors and keeps the newest copy that verifies.
+- An expiry or a version too far ahead is refused, so one rogue signature
+  cannot freeze the catalog.
+- Installs and updates need a catalog verified in the last 48 hours.
 
 ## What your TV checks
 

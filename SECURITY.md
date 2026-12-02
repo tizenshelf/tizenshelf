@@ -55,6 +55,21 @@ cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json --new-bundle-for
   --certificate-identity-regexp '^https://github\.com/tizenshelf/tizenshelf/\.github/workflows/release\.yml@refs/tags/v'
 ```
 
+These checks prove that the release workflow ran for a `v` tag. The workflow
+refuses a tag whose commit is not on `main`, but a tag can carry its own copy
+of the workflow, so this is not proof that the tag is on reviewed `main`. Also check that the
+signed commit is the tag's and that it is on `main`:
+
+```sh
+git fetch origin main --tags
+sha=$(git rev-parse 'vX.Y.Z^{commit}')
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json --new-bundle-format \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/tizenshelf/tizenshelf/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-github-workflow-sha "$sha"
+git merge-base --is-ancestor "$sha" origin/main && echo "the release commit is on main"
+```
+
 ClamAV scans every file before the upload, with signatures fetched during the
 release.
 
@@ -103,6 +118,11 @@ Then the store applies the rules of TUF:
 - The timestamp pins the targets file by hash. The targets file pins every
   entry.
 - The store reads two mirrors. It keeps the newest copy that verifies.
+- The store refuses a timestamp that expires more than 7 days ahead, targets
+  that expire more than 120 days ahead, and a version that jumps more than a
+  million. One rogue signature then cannot freeze the catalog.
+- Installs and updates need a timestamp verified in the last 48 hours. An
+  older catalog is only shown.
 
 ### What this trusts
 
@@ -177,4 +197,10 @@ possible leak after:
   during the install holds both.
 
 A certificate that the installer takes from TizenBrew Installer never
-travels this way.
+travels this way. But TizenBrew Installer keeps that certificate and its
+password in the TV's shared folder, where every app on the TV can read it. So
+the installer makes a new certificate by default and offers TizenBrew
+Installer's only as a choice. If you choose it, remove the shared copy in the
+store's health check once you no longer need TizenBrew Installer. The
+[threat model](docs/security/threat-model.md#known-limits) also explains how
+one malicious app on the TV could take over the store.

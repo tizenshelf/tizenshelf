@@ -11,6 +11,8 @@ export interface HttpFetchOptions {
   timeoutMs?: number;
   /** Trusted roots for https (see samsung-cert's `ca`). */
   ca?: string | string[];
+  /** How many redirects to follow; default 3. 0 makes any redirect a failure. */
+  maxRedirects?: number;
 }
 
 const MAX_REDIRECTS = 3;
@@ -65,7 +67,7 @@ export function httpFetch(
           status >= 300 &&
           status < 400 &&
           response.headers.location &&
-          redirects < MAX_REDIRECTS
+          redirects < (options?.maxRedirects ?? MAX_REDIRECTS)
         ) {
           response.resume();
           const next = urlModule.resolve(address, response.headers.location);

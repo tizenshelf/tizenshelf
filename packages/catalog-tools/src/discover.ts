@@ -52,6 +52,8 @@ export interface DiscoverDeps {
   /** Turns a downloaded file into the package's files; the real one unpacks to a temp folder. */
   unpack: (data: Buffer) => Promise<Map<string, Buffer>>;
   log: (line: string) => void;
+  /** Ids, GitHub repositories (owner/name) and npm packages the owner took off the list for good. */
+  denied?: ReadonlySet<string>;
 }
 
 const ID = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
@@ -87,6 +89,9 @@ export async function discover(
   for (const candidate of await deps.finder.search()) {
     // Listed by the catalog already: the catalog's entry wins, the community copy goes.
     if (listedIds.has(candidate.id) || seen.has(candidate.id)) continue;
+    const upstream =
+      candidate.source.type === "npm" ? candidate.source.package : candidate.source.repo;
+    if (deps.denied?.has(candidate.id) || deps.denied?.has(upstream)) continue;
     seen.add(candidate.id);
     const old = before.get(candidate.id);
     try {
@@ -222,9 +227,12 @@ async function unpackToFiles(data: Buffer): Promise<Map<string, Buffer>> {
   }
 }
 
-/** `discover --entries DIR [--previous FILE] --out FILE`: writes the new list and prints what moved. */
+/**
+ * `discover --entries DIR [--previous FILE] [--deny FILE] --out FILE`: writes the new list and prints
+ * what moved. The deny file is a JSON array of ids, GitHub repositories and npm packages.
+ */
 export async function discoverCommand(
-  flags: { entries: string; previous?: string; out: string; now: Date },
+  flags: { entries: string; previous?: string; deny?: string; out: string; now: Date },
   out: (line: string) => void,
   deps: Partial<DiscoverDeps> = {}
 ): Promise<void> {
@@ -241,6 +249,9 @@ export async function discoverCommand(
     resolver: deps.resolver ?? liveResolver(),
     download: deps.download ?? ((url, max) => httpsFetch(url, max)),
     unpack: deps.unpack ?? unpackToFiles,
+    denied: new Set(
+      flags.deny ? (JSON.parse(readFileSync(flags.deny, "utf8")) as string[]).map(String) : []
+    ),
     log:
       deps.log ??
       ((line) => {

@@ -45,6 +45,19 @@ export function DeveloperPane(props: { state: StoreState; api?: Api | null }): V
   useEffect(() => {
     if (extras.liveReload) void extras.liveReload().then(setReload, () => undefined);
   }, []);
+  // While this pane is open, a paired computer may install development apps (`tizenshelf dev`).
+  const api = props.api;
+  useEffect(() => {
+    if (!api) return undefined;
+    const open = (): void => {
+      void api.devWindow().then(undefined, () => undefined);
+    };
+    open();
+    const timer = setInterval(open, 5 * 60 * 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [api]);
   const entries = props.state.catalog ? props.state.catalog.entries : [];
   const apps = props.state.apps.map((a) => ({
     id: a.entryId,

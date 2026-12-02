@@ -14,11 +14,13 @@ import { codedError } from "@tizenshelf/core/dist/errors";
 import { httpFetch } from "@tizenshelf/core/dist/fetch";
 import { sha256Hex, verifySha256 } from "@tizenshelf/core/dist/hash";
 import {
+  CATALOG_RECOVERY_SIGNERS,
   CATALOG_SIGNERS,
   fetchTarget,
   refreshCatalog,
   type CatalogTrust,
   type Fetch,
+  type TargetInfo,
   type TrustState
 } from "@tizenshelf/core/dist/tuf-verify";
 import * as trusted from "./trusted-root.json";
@@ -33,6 +35,9 @@ export const MIRRORS: [string, string] = [
 const FETCH_TIMEOUT_MS = 20000;
 const REVOCATIONS_TARGET = "revocations.json";
 const FRESH_MS = 24 * 60 * 60 * 1000;
+// Installs and updates need a timestamp verified this recently, so a blocked network cannot
+// keep a TV installing versions revoked since (a stale catalog is only for display).
+const USABLE_MS = 2 * FRESH_MS;
 
 export interface CatalogView {
   /** The entries this TV may be offered: rolled out to it and not revoked. */
@@ -57,7 +62,7 @@ export interface CatalogSync {
   knownEntry(id: string): CatalogEntry | null;
   /** Whether a version of an entry is revoked, by the entry or by the signed revocation list. */
   revoked(entry: CatalogEntry, version: string): boolean;
-  /** The signed metadata has not run out: installs, updates and undo need this. */
+  /** The signed metadata has not run out and verified within two days: installs, updates and undo need this. */
   usable(): boolean;
   /** The last successful refresh is less than a day old: undo needs this (revocations must be recent). */
   fresh(): boolean;
@@ -82,6 +87,8 @@ interface Saved {
   community?: CommunityRow[];
   fetchedAt: string;
   expires: string;
+  /** The signed SHA-256 of each entry target the kept entries came from. */
+  hashes?: Record<string, string>;
   /** The trusted root this view was fetched under. */
   rootDigest?: string;
 }
@@ -103,16 +110,31 @@ export function createFetch(ca?: string | string[]): Fetch {
   };
 }
 
+function hashesOf(targets: Record<string, TargetInfo>, names: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  names.forEach(function (name) {
+    out[name] = targets[name].hashes.sha256;
+  });
+  return out;
+}
+
 function bundledRoot(): object {
   return JSON.parse(JSON.stringify(trusted)) as object;
 }
 
 export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
   const trustFile = deps.stateDir + "/trust.json";
-  const trust: CatalogTrust = { sigstore: deps.root ?? bundledRoot(), signers: CATALOG_SIGNERS };
+  const trust: CatalogTrust = {
+    sigstore: deps.root ?? bundledRoot(),
+    signers: CATALOG_SIGNERS,
+    recovery: CATALOG_RECOVERY_SIGNERS
+  };
   // The saved trust state belongs to the trust it started from: a build with another
-  // (a test build, then a release, or a new Sigstore root) starts again from its own.
-  const rootDigest = sha256Hex(fromString(JSON.stringify(trust)));
+  // (a test build, then a release, or a new Sigstore root) starts again from its own. Only the
+  // root and the signers count, as before recovery existed, so adding it resets no TV.
+  const rootDigest = sha256Hex(
+    fromString(JSON.stringify({ sigstore: trust.sigstore, signers: trust.signers }))
+  );
   const viewFile = deps.stateDir + "/view.json";
   let saved: Saved | null = readJson<Saved | null>(viewFile, null);
   // A view fetched under another root (a test catalog, then a release) is not this build's to use.
@@ -140,7 +162,9 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
       fetchedAt: copy.fetchedAt,
       expires: copy.expires,
       stale: failed || Date.parse(copy.expires) <= deps.now().getTime(),
-      community: copy.community ?? []
+      community: (copy.community ?? []).filter(function (row) {
+        return !revoked(row, entryVersion(row));
+      })
     };
   };
   const current = function (): CatalogView | null {
@@ -190,9 +214,13 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
               // A target that does not match its signed hash is an attack, not a gap: the refresh fails.
               const code = (error as { code?: unknown }).code;
               if (code === "HASH_MISMATCH" || code === "LENGTH_MISMATCH") throw error;
-              // One target neither mirror has (or that lags) keeps the copy from the last refresh.
+              // One target neither mirror has (or that lags) keeps the copy from the last refresh,
+              // but only when the signed list still names those bytes: never an old entry under
+              // a new signature. Otherwise that entry is left out until the mirrors have it.
               const id = name.replace(/\.json$/, "");
-              return known(id);
+              return saved?.hashes?.[name] === catalog.targets[name].hashes.sha256
+                ? known(id)
+                : null;
             }
           );
         });
@@ -224,6 +252,7 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
           community: results[2],
           fetchedAt: deps.now().toISOString(),
           expires: catalog.expires,
+          hashes: hashesOf(catalog.targets, names),
           rootDigest: rootDigest
         };
         writeJsonAtomic(trustFile, { ...catalog.state, rootDigest: rootDigest });
@@ -263,13 +292,19 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
       const found = known(id);
       if (found) return offered(found) ? found : null;
       const rows = withCommunity && saved?.community ? saved.community : [];
+      // Community rows are not reviewed, but a revocation still holds for them.
       const row = rows.filter(function (item) {
-        return item.id === id;
+        return item.id === id && !revoked(item, entryVersion(item));
       });
       return row.length ? row[0] : null;
     },
     usable: function () {
-      return saved !== null && Date.parse(saved.expires) > deps.now().getTime();
+      const now = deps.now().getTime();
+      return (
+        saved !== null &&
+        Date.parse(saved.expires) > now &&
+        now - Date.parse(saved.fetchedAt) < USABLE_MS
+      );
     },
     fresh: function () {
       return (

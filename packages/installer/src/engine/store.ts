@@ -38,7 +38,8 @@ export function save(root: string, state: InstallerState): void {
 }
 
 /** What stays on disk after this long is a leftover, and goes. */
-export const KEEP_MS = 24 * 60 * 60 * 1000;
+// Short: the certificate and its key sit side by side here until the store has them.
+export const KEEP_MS = 6 * 60 * 60 * 1000;
 const SECRET_FILES = ["identity.json", "identity.key"];
 
 /** Deletes the progress and the certificate files of any TV older than KEEP_MS, before anything is read. */

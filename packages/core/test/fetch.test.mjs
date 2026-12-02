@@ -44,6 +44,10 @@ test("a small file is returned, a 404 is null, other statuses fail", async () =>
   });
   assert.equal((await httpFetch(server.base + "/ok", 100)).toString(), "hello");
   assert.equal((await httpFetch(server.base + "/redirect", 100)).toString(), "hello");
+  // A caller that allows no redirect gets none: the answer is a failure, not the other page.
+  await assert.rejects(httpFetch(server.base + "/redirect", 100, { maxRedirects: 0 }), {
+    code: "FETCH_FAILED"
+  });
   assert.equal(await httpFetch(server.base + "/missing", 100), null);
   await assert.rejects(httpFetch(server.base + "/error", 100), { code: "FETCH_FAILED" });
   await assert.rejects(httpFetch(server.base + "/loop", 100), { code: "FETCH_FAILED" });

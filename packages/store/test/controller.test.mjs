@@ -252,7 +252,9 @@ test("a store starts, syncs the catalog, installs, changes policy, undoes nothin
       ["developer-mode", "install-service", "free-space", "certificate", "catalog", "shared-copy"]
     );
     assert.equal(health.find((row) => row.id === "catalog").ok, true);
-    assert.equal(health.find((row) => row.id === "shared-copy").ok, true);
+    // The store took TizenBrew Installer's copy, which every app can still read: a warning it can fix.
+    const shared = health.find((row) => row.id === "shared-copy");
+    assert.deepEqual([shared.ok, shared.fix], [false, "remove-shared-copy"]);
   } finally {
     s.store.stop();
   }
@@ -980,7 +982,7 @@ test("a development app installs under TsDev, is marked DEV, is never updated an
   }
 });
 
-test("the phone route installs a development app only for a paired machine whose dev server is its own", async () => {
+test("the phone route installs a development app only for a paired machine whose dev server is its own, while For developers is open on the TV", async () => {
   const s = await running();
   try {
     const phone = (await s.call("GET", "/state")).body.phone;
@@ -1011,6 +1013,12 @@ test("the phone route installs a development app only for a paired machine whose
     );
     const pairing = await post("pair", { code: phone.code });
     const cookie = pairing.cookie[0].split(";")[0];
+    // A paired guest cannot install code while nobody opened For developers on the TV.
+    assert.equal(
+      (await post("dev/install", devBody({ devUrl: "http://127.0.0.1:4567" }), cookie)).status,
+      403
+    );
+    assert.equal((await s.call("POST", "/dev/window")).status, 200);
     assert.equal((await post("dev/install", devBody(), cookie)).status, 400);
     assert.equal(
       (await post("dev/install", devBody({ devUrl: "http://127.0.0.1:4567" }), cookie)).status,
@@ -1135,6 +1143,47 @@ test("a store that cannot read its own signature or config.xml takes no certific
       apps.some((app) => app.entryId === "tizenshelf"),
       false
     );
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a store older than one this TV already ran is a health fault, and its update is offered again", async () => {
+  const s = await running({
+    prepare: (dataDir) => {
+      writeFileSync(
+        path.join(dataDir, "apps.json"),
+        JSON.stringify({
+          apps: {
+            tizenshelf: {
+              entryId: "tizenshelf",
+              packageId: "TizenShelf",
+              version: "v99.0.0",
+              widget: "99.0.0",
+              counter: 0,
+              status: "installed",
+              policy: "ask",
+              installedAt: "2026-11-01T00:00:00.000Z"
+            }
+          }
+        })
+      );
+    }
+  });
+  try {
+    const row = (await s.call("GET", "/health")).body.find((item) => item.id === "downgrade");
+    assert.equal(row.ok, false);
+    assert.match(row.detail, /99\.0\.0/);
+    assert.match(row.detail, /older/);
+    const own = (await s.call("GET", "/state")).body.apps.find(
+      (app) => app.entryId === "tizenshelf"
+    );
+    // The newest widget stays the mark; the version is what runs, so v99 is an update again.
+    assert.equal(own.widget, "99.0.0");
+    assert.notEqual(own.version, "v99.0.0");
+    const { offeredUpdate } = require("../build/service/scheduler.js");
+    const v99 = { id: "tizenshelf", source: { type: "npm", version: "99.0.0" } };
+    assert.equal(offeredUpdate(own, { entry: () => v99 }), v99);
   } finally {
     s.store.stop();
   }

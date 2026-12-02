@@ -44,6 +44,7 @@ function makeSite(options = {}) {
   files["timestamp.json"] = sign(
     {
       _type: "timestamp",
+      ...(options.timestampEpoch === undefined ? {} : { epoch: options.timestampEpoch }),
       version: options.timestampVersion ?? 7,
       expires: options.timestampExpires ?? days(1),
       meta: {
@@ -146,6 +147,22 @@ test("a frozen catalog runs out: an expired timestamp or targets is refused", as
     }),
     { code: "EXPIRED" }
   );
+});
+
+test("an expiry or version too far ahead is refused, so one rogue signature cannot freeze the catalog", async () => {
+  // A timestamp may run a week ahead, targets 120 days; anything further is not trusted.
+  await refresh(makeSite({ timestampExpires: days(7), targetsExpires: days(120) }));
+  await assert.rejects(refresh(makeSite({ timestampExpires: "9999-12-31T00:00:00Z" })), {
+    code: "IMPLAUSIBLE"
+  });
+  await assert.rejects(refresh(makeSite({ targetsExpires: days(121) })), { code: "IMPLAUSIBLE" });
+  // A version a million above the last one seen would turn every later real one into a rollback.
+  await refresh(makeSite({ timestampVersion: 1000007 }), { ...initial(), timestampVersion: 7 });
+  await assert.rejects(
+    refresh(makeSite({ timestampVersion: 2 ** 53 - 1 }), { ...initial(), timestampVersion: 7 }),
+    { code: "IMPLAUSIBLE" }
+  );
+  await assert.rejects(refresh(makeSite({ targetsVersion: 1000004 })), { code: "IMPLAUSIBLE" });
 });
 
 test("targets that are not the file the timestamp pins, or with another version inside, are refused", async () => {
@@ -385,4 +402,84 @@ test("a target's custom fields are handed out as they are, and must be an object
   assert.deepEqual(catalog.targets["demo.json"].custom, { kind: "app", order: 2 });
   const bad = makeSite({ file, targets: listed("app") });
   await assert.rejects(refresh(bad), { code: "BAD_METADATA", message: /custom of demo\.json/ });
+});
+
+// Trust recovery: after a rogue timestamp froze the TVs at a huge version, the owner signs
+// recovery/<epoch>.json with the recovery workflow, and timestamps of that epoch start over.
+const RECOVERY = core.CATALOG_RECOVERY_SIGNERS;
+const RECOVERY_TRUST = { ...TRUST, recovery: RECOVERY };
+const frozen = () => ({ timestampVersion: 999999, targetsVersion: 999999 });
+
+function epochSite(
+  epoch,
+  recovery = { epoch },
+  recoverySign = { identity: RECOVERY.identities[0] }
+) {
+  const site = makeSite({ timestampEpoch: epoch });
+  if (recovery)
+    site.files[`recovery/${epoch}.json`] = sign({ _type: "recovery", ...recovery }, recoverySign);
+  return site;
+}
+
+const refreshWith = (site, state, trust = RECOVERY_TRUST) =>
+  refreshCatalog({
+    mirrors: [A, B],
+    fetch: fetchFrom({ [A]: site.files, [B]: site.files }),
+    trust,
+    state,
+    now: NOW
+  });
+
+test("a timestamp of a new epoch with its recovery document starts the versions over", async () => {
+  const seen = [];
+  const catalog = await refreshCatalog({
+    mirrors: [A, B],
+    fetch: fetchFrom({ [A]: epochSite(1).files, [B]: epochSite(1).files }),
+    trust: RECOVERY_TRUST,
+    state: frozen(),
+    now: NOW,
+    onTrusted: (partial) => seen.push(partial)
+  });
+  assert.deepEqual(catalog.state, { epoch: 1, timestampVersion: 7, targetsVersion: 3 });
+  assert.deepEqual(seen[0], { epoch: 1, timestampVersion: 7, targetsVersion: 0 });
+  // The same epoch afterwards: the usual rules, no recovery document needed.
+  const later = makeSite({ timestampEpoch: 1, timestampVersion: 8 });
+  assert.equal((await refreshWith(later, catalog.state)).state.timestampVersion, 8);
+});
+
+test("a new epoch needs a recovery document signed by the recovery workflow for that epoch", async () => {
+  await assert.rejects(refreshWith(epochSite(1, null), frozen()), { code: "NOT_FOUND" });
+  await assert.rejects(refreshWith(epochSite(1, { epoch: 2 }), frozen()), { code: "BAD_METADATA" });
+  const byPublish = epochSite(1, { epoch: 1 }, {});
+  await assert.rejects(refreshWith(byPublish, frozen()), { code: "WRONG_SIGNER" });
+  // A store built without a recovery identity takes no recovery at all.
+  await assert.rejects(refreshWith(epochSite(1), frozen(), TRUST), { code: "WRONG_SIGNER" });
+  // And the recovery workflow cannot sign a timestamp.
+  const site = makeSite({ timestampSign: { identity: RECOVERY.identities[0] } });
+  await assert.rejects(refreshWith(site, initial()), { code: "WRONG_SIGNER" });
+});
+
+test("a timestamp of an older epoch is a rollback, whatever its version", async () => {
+  const old = makeSite({ timestampVersion: 99 });
+  await assert.rejects(refreshWith(old, { epoch: 1, timestampVersion: 1, targetsVersion: 1 }), {
+    code: "ROLLBACK"
+  });
+});
+
+test("between mirrors, a newer epoch wins over a higher version of an older one", async () => {
+  const renewed = epochSite(1);
+  const old = makeSite({ timestampVersion: 9 });
+  for (const [a, b] of [
+    [renewed.files, old.files],
+    [old.files, renewed.files]
+  ]) {
+    const catalog = await refreshCatalog({
+      mirrors: [A, B],
+      fetch: fetchFrom({ [A]: a, [B]: b }),
+      trust: RECOVERY_TRUST,
+      state: initial(),
+      now: NOW
+    });
+    assert.equal(catalog.state.epoch, 1);
+  }
 });

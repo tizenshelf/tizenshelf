@@ -94,6 +94,13 @@ test("an install runs download, verify, pack, sign and install in order, with th
   assert.ok(names.includes("author-signature.xml") && names.includes("signature1.xml"));
 });
 
+test("a community app is installed as ask, whatever the default, so it is never updated silently", async () => {
+  const s = setup({ deps: { defaultPolicy: () => "auto" } });
+  s.catalog.byId.get("demo-app").entry.badge = "community";
+  await s.queue.enqueue(job("install"));
+  assert.equal(s.apps.get("demo-app").policy, "ask");
+});
+
 test("a packed module carries the app's own icon when the store has one", async () => {
   const icon = Buffer.from("icon bytes");
   const asked = [];

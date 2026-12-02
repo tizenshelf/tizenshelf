@@ -27,7 +27,10 @@ export interface TcpPlugin {
     ackWaitMs: number;
   }): Promise<{ id: number; port: number }>;
   stopServing(options: { id: number }): Promise<void>;
-  /** Catches Samsung's sign-in redirect on 127.0.0.1 and ::1, port `port`, on `path` only; reports "signin" once. */
+  /**
+   * Catches Samsung's sign-in redirect on 127.0.0.1 and ::1, port `port`, on `path` only; reports "signin" once.
+   * Rejects when another app holds the port, since that app would get the redirect.
+   */
   listenSignIn(options: { path: string; port: number }): Promise<void>;
   stopSignIn(): Promise<void>;
   httpGet(options: { url: string; timeoutMs: number }): Promise<{ status: number; body: string }>;

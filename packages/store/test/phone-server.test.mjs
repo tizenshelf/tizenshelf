@@ -491,6 +491,19 @@ test("install and dev install failures map to the phone's status codes", async (
   ctx.phone.close();
 });
 
+test("a dev install is refused while the TV does not allow one", async () => {
+  const ctx = await start({ devInstall: async () => undefined, devAllowed: () => false });
+  const cookie = await paired(ctx);
+  const refused = await call(ctx, {
+    method: "POST",
+    route: "dev/install",
+    cookie,
+    body: { id: "fine", devUrl: "http://127.0.0.1:4567" }
+  });
+  assert.deepEqual([refused.status, refused.json], [403, { code: "DEV_CLOSED" }]);
+  ctx.phone.close();
+});
+
 test("without kept pictures a paired phone gets no icon, and a route it does not know is 404", async () => {
   const ctx = await start();
   const cookie = await paired(ctx);

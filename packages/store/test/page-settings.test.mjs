@@ -172,6 +172,30 @@ test("panes on screen: live reload, DevTools names, a health check with no servi
     await press("set-fix-catalog"); // no service to refresh with: nothing happens
     preact.render(null, box);
 
+    // removing the shared copy says what it stops, and needs a second press
+    let removed = 0;
+    extras.removeSharedCopy = async () => {
+      removed += 1;
+    };
+    box = await show(
+      preact.h(HealthPane, {
+        api: null,
+        rows: [{ id: "shared-copy", ok: false, detail: "Readable", fix: "remove-shared-copy" }]
+      })
+    );
+    assert.match(box.textContent, new RegExp(t("settings.cert.removeCopy")));
+    await press("set-fix-shared-copy");
+    await sees(t("settings.cert.removeWarn"));
+    await sees(t("myApps.confirmRemove"));
+    assert.equal(removed, 0);
+    await press("set-fix-shared-copy");
+    await until(() => removed === 1, "the copy was removed");
+    delete extras.removeSharedCopy; // a page without the call: both presses do nothing
+    await press("set-fix-shared-copy");
+    await press("set-fix-shared-copy");
+    assert.equal(removed, 1);
+    preact.render(null, box);
+
     // no language saved at all: the TV's language, as "auto"
     assert.equal(languageName(""), t("settings.language.auto"));
     assert.equal(languageName("sv_SE"), "English", "a language the page lacks is shown in English");

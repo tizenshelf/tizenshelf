@@ -25,8 +25,10 @@ and a read-only token. It:
 
 - downloads the package and checks the pinned size and hash;
 - reads every file for risky code: privileges, hosts, `eval`, remote
-  scripts, `child_process`, the shared folder, the debug bridge, obfuscated
-  code and native binaries;
+  scripts, `child_process`, the shared folder, the debug bridge and its
+  protocol, connections to the TV itself, obfuscated code and native
+  binaries;
+- flags any privilege above the public level;
 - runs ClamAV, OSV-Scanner and YARA;
 - looks up the package on VirusTotal by its hash, when the catalog has a
   VirusTotal key. It never uploads the package;
@@ -97,16 +99,24 @@ offline:
 Then the store applies the rules of TUF (The Update Framework). A version
 number never goes down. The timestamp expires after one day. The timestamp
 pins the targets file by hash, and the targets file pins every entry. The
-store reads two mirrors and keeps the newest copy that verifies.
+store reads two mirrors and keeps the newest copy that verifies. It refuses
+an expiry or a version too far ahead, so one rogue signature cannot freeze
+the catalog.
 
 Before each install the store also checks that:
 
+- the catalog was verified in the last 48 hours;
+
 - the package has its pinned size and hash;
 - the version is not revoked, and its rollout reached this TV;
-- `config.xml` lists only the privileges and hosts of the entry.
+- `config.xml` lists only the privileges and hosts of the entry, and only
+  public-level privileges. An entry that asks for a partner or platform
+  privilege is refused.
 
-The store signs the app with your TV's own certificate. The certificate stays
-in the store's private data.
+The store signs the app with your TV's own certificate. A new certificate
+stays in the store's private data. A certificate taken from TizenBrew
+Installer also has a copy in the TV's shared folder, which every app can read,
+until you remove it.
 
 Code: `packages/core/src/sigstore.ts`, `tuf-verify.ts` and `config-xml.ts`,
 and `packages/store/src/service/catalog-sync.ts` and `installer.ts`.

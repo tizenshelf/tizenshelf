@@ -398,22 +398,31 @@ public class TcpSocketPlugin extends Plugin {
     }
     closeSignIn();
     for (String host : new String[] {"127.0.0.1", "::1"}) {
+      final ServerSocket socket;
       try {
-        final ServerSocket socket = new ServerSocket(port, 5, InetAddress.getByName(host));
-        signIn.add(socket);
-        workers.execute(() -> {
-          while (!socket.isClosed()) {
-            try {
-              final Socket client = socket.accept();
-              workers.execute(() -> answerSignIn(client, path, port));
-            } catch (Exception closed) {
-              return;
-            }
-          }
-        });
+        socket = new ServerSocket(port, 5, InetAddress.getByName(host));
       } catch (Exception busy) {
-        // the port is taken or there is no ::1: the person pastes the answer instead
+        // A phone without ::1 is fine. A port another app holds is not: it would get Samsung's
+        // redirect with the access token, so the sign-in is refused instead.
+        String reason = String.valueOf(busy.getMessage());
+        if (host.equals("127.0.0.1") || reason.contains("EADDRINUSE") || reason.contains("in use")) {
+          closeSignIn();
+          call.reject("port " + port + " is taken by another app");
+          return;
+        }
+        continue;
       }
+      signIn.add(socket);
+      workers.execute(() -> {
+        while (!socket.isClosed()) {
+          try {
+            final Socket client = socket.accept();
+            workers.execute(() -> answerSignIn(client, path, port));
+          } catch (Exception closed) {
+            return;
+          }
+        }
+      });
     }
     call.resolve();
   }

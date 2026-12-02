@@ -1,11 +1,11 @@
 // Step 4: sign the store with the certificate, send it to the TV and install it.
 // Written for TizenShelf (GPL-3.0).
 
-import { finish } from "./handoff";
+import * as crypto from "node:crypto";
+import { finish, SDK_TOOLS } from "./handoff";
 import type { Context } from "./types";
 
 export const PACKAGE_ID = "TizenShelf";
-export const WIDGET_PATH = "/home/owner/share/tmp/sdk_tools/tizenshelf.wgt";
 const PUSH_TIMEOUT_MS = 30000;
 const INSTALL_TIMEOUT_MS = 180000;
 const PROGRESS_EVERY_MS = 250;
@@ -39,11 +39,15 @@ export async function install(ctx: Context): Promise<boolean> {
   if (step !== "install" || !tv || !identity) return false;
   const host = tv.ip;
   let lastTick = 0;
+  // Every app can read the shared folder: a fixed name would let one keep a signed store to put back later.
+  const staged = SDK_TOOLS + crypto.randomBytes(16).toString("hex") + ".wgt";
+  let pushed = false;
   try {
     ctx.set({ busy: "Signing TizenShelf for your TV", problem: null, progress: null });
     const signed = await ctx.deps.signWidget(await ctx.deps.readWidget(), identity);
     ctx.set({ busy: "Sending TizenShelf to the TV" });
-    await ctx.deps.sdbPush(signed, WIDGET_PATH, {
+    pushed = true;
+    await ctx.deps.sdbPush(signed, staged, {
       host,
       timeoutMs: PUSH_TIMEOUT_MS,
       onProgress: function (sent, total) {
@@ -55,13 +59,10 @@ export async function install(ctx: Context): Promise<boolean> {
       }
     });
     ctx.set({ busy: "Installing on the TV", progress: null });
-    const result = await ctx.deps.packageCommand(
-      "0 vd_appinstall " + PACKAGE_ID + " " + WIDGET_PATH,
-      {
-        host,
-        timeoutMs: INSTALL_TIMEOUT_MS
-      }
-    );
+    const result = await ctx.deps.packageCommand("0 vd_appinstall " + PACKAGE_ID + " " + staged, {
+      host,
+      timeoutMs: INSTALL_TIMEOUT_MS
+    });
     if (!result.ok) {
       ctx.set({ busy: null, problem: failure(result.code ?? "INSTALL_FAILED", result.line) });
       return false;
@@ -81,5 +82,16 @@ export async function install(ctx: Context): Promise<boolean> {
       )
     });
     return false;
+  } finally {
+    // sdb cannot delete a file, so the copy is overwritten with nothing.
+    if (pushed) {
+      await ctx.deps
+        .sdbPush(Buffer.alloc(0), staged, {
+          host,
+          timeoutMs: PUSH_TIMEOUT_MS,
+          onProgress: () => undefined
+        })
+        .catch(() => undefined);
+    }
   }
 }

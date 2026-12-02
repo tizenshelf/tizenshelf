@@ -134,17 +134,14 @@ export function Stepper(props: {
 
 /** A notice on a plate: icon, headline, body, optional button on the right. */
 export function Callout(props: {
-  tone: "warn" | "err" | "info";
+  tone: "warn" | "err";
   title: string;
   body: string;
   children?: ComponentChildren;
 }): VNode {
   return (
     <div class={"os-callout " + props.tone}>
-      <Icon
-        name={props.tone === "info" ? "info" : props.tone === "err" ? "cross" : "warn"}
-        size={36}
-      />
+      <Icon name={props.tone === "err" ? "cross" : "warn"} size={36} />
       <div class="tx">
         <b>{props.title}</b>
         <span>{props.body}</span>
@@ -231,7 +228,6 @@ addCss(
       "}",
     ".os-callout.err{background:" + c.errPlate + ";color:" + c.err + "}",
     // a fact, not a problem: the raised step with a muted icon
-    ".os-callout.info{background:" + c.raised + ";color:" + c.muted + "}",
     ".os-callout>.tx{flex:1;min-width:0;margin:0 24px}",
     ".os-callout>.tx b{display:block;font-size:28px;color:" + c.text + "}",
     ".os-callout>.tx span{display:block;font-size:24px;color:" + c.text2 + ";line-height:1.4}",

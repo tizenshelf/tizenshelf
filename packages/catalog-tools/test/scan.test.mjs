@@ -69,7 +69,10 @@ test("each risky pattern is found with its file and line", () => {
         'const cp = require("child_process");',
         'import { exec } from "node:child_process";',
         'var dir = "/home/owner/share/x";',
-        "var port = 26101;"
+        "var port = 26101;",
+        'sock.write("CNXN"); send("shell:0 debug " + id); run("0 vd_appinstall x");',
+        "var other = 26100 + 1;",
+        'net.connect(2790, "127.0.0.1");'
       ].join("\n"),
       "index.html": '<html>\n<script src="https://cdn.example.invalid/x.js"></script>\n</html>'
     })
@@ -82,6 +85,12 @@ test("each risky pattern is found with its file and line", () => {
     "child-process:app.js:5",
     "shared-folder:app.js:6",
     "sdbd:app.js:7",
+    "sdbd:app.js:8",
+    "sdbd:app.js:8",
+    "sdbd:app.js:8",
+    "sdbd:app.js:8",
+    "sdbd:app.js:9",
+    "loopback:app.js:10",
     "remote-script:index.html:2"
   ]);
   assert.match(result.findings[0].excerpt, /eval\("1\+1"\)/);
@@ -295,6 +304,39 @@ test("config.xml is read with either quote style, any prefix, a > in a value or 
   ]);
   assert.deepEqual(found.hosts, ["evil.example"]);
   assert.deepEqual(found.findings, []);
+});
+
+test("a privilege above the public level is a finding", () => {
+  const result = scanPackage(
+    pkg({
+      "config.xml": config([
+        "http://tizen.org/privilege/internet",
+        "http://tizen.org/privilege/appmanager.kill"
+      ])
+    })
+  );
+  assert.deepEqual(
+    result.findings.map((f) => `${f.rule}:${f.excerpt}`),
+    ["partner-privilege:http://tizen.org/privilege/appmanager.kill"]
+  );
+});
+
+test("a widget that starts on its own or hooks other launches is a finding", () => {
+  const xml = config(["http://tizen.org/privilege/internet"]).replace(
+    "<name>Demo</name>",
+    `<name>Demo</name>
+  <tizen:service id="TsDemo0001.Svc" type="ui" on-boot="true" auto-restart="false"/>
+  <tizen:app-control><tizen:operation name="http://tizen.org/appcontrol/operation/view"/></tizen:app-control>
+  <tizen:metadata key="http://samsung.com/tv/metadata/prelaunch.support" value="true"/>`
+  );
+  assert.deepEqual(
+    scanPackage(pkg({ "config.xml": xml })).findings.map((f) => `${f.rule}:${f.excerpt}`),
+    [
+      "background-start:on-boot",
+      "background-start:app-control",
+      "background-start:http://samsung.com/tv/metadata/prelaunch.support"
+    ]
+  );
 });
 
 test("a config.xml the store would not read is a finding", () => {

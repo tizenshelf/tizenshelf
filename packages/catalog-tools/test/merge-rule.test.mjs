@@ -419,6 +419,15 @@ test("the revoked list only grows, and a revoked version cannot be pinned", () =
   );
 });
 
+test("a partner privilege goes to a person even when the last version asked for it too", () => {
+  const kill = "http://tizen.org/privilege/appmanager.kill";
+  const both = { ...scan, privileges: [kill] };
+  one(
+    tagInput({ scan: both, previousScan: both }),
+    /above the public level: `http:\/\/tizen\.org\/privilege\/appmanager\.kill`/
+  );
+});
+
 test("scanner results, new privileges, hosts and findings, and a changed manifest go to a person", () => {
   one(input({ external: { clamav: "infected", osv: "clean" } }), /ClamAV reports an infection/);
   one(input({ external: { clamav: "error", osv: "clean" } }), /ClamAV could not scan/);

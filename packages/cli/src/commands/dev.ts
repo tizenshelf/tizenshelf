@@ -277,6 +277,9 @@ export async function startDev(
     );
     if (installed.status !== 200) {
       const why = (installed.body as { code?: string } | null)?.code ?? String(installed.status);
+      if (why === "DEV_CLOSED") {
+        throw new Error("Open Settings > For developers on the TV, then run this again");
+      }
       throw new Error("The TV did not take the dev app: " + why);
     }
   } catch (error) {

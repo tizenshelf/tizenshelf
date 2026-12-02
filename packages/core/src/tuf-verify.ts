@@ -9,8 +9,10 @@
 // timestamp (valid a day, re-signed twice a day) pins the targets file by
 // version, length and SHA-256; versions never go down. Every failure is an
 // Error with a `code`: ROLLBACK, EXPIRED, BAD_SIGNATURE, WRONG_SIGNER,
-// LENGTH_MISMATCH, HASH_MISMATCH, NOT_FOUND, TOO_LARGE, or BAD_METADATA for a
-// document that is not shaped like catalog metadata. Nothing here keeps state:
+// LENGTH_MISMATCH, HASH_MISMATCH, NOT_FOUND, TOO_LARGE, BAD_METADATA for a
+// document that is not shaped like catalog metadata, or IMPLAUSIBLE for an
+// expiry or version too far ahead (one rogue signature must not freeze the
+// catalog: every later real version would look like a rollback). Nothing here keeps state:
 // the caller stores `catalog.state` after a successful refresh.
 
 import * as buffers from "./buffers";
@@ -28,6 +30,12 @@ export interface CatalogTrust {
   /** Sigstore's trusted_root.json (Fulcio CAs and Rekor keys). */
   sigstore: object;
   signers: SignerPolicy;
+  /**
+   * Who may sign a recovery document (recovery/<epoch>.json), which lets the
+   * timestamps of a new epoch start their versions over. Left out, no
+   * recovery is ever taken. See docs/security/trust-recovery.md.
+   */
+  recovery?: SignerPolicy;
 }
 
 const CATALOG_REPOSITORY = "https://github.com/tizenshelf/tizenshelf-catalog";
@@ -46,8 +54,21 @@ export const CATALOG_SIGNERS: SignerPolicy = {
   ref: "refs/heads/main"
 };
 
-/** The newest versions seen: a refresh never goes below them. */
+/**
+ * Who signs a recovery document: the catalog's recovery workflow on main, which runs only
+ * behind an environment with a required reviewer. Changing this needs a store update.
+ */
+export const CATALOG_RECOVERY_SIGNERS: SignerPolicy = {
+  identities: [CATALOG_REPOSITORY + "/.github/workflows/recovery.yml@refs/heads/main"],
+  issuer: CATALOG_SIGNERS.issuer,
+  repository: CATALOG_REPOSITORY,
+  ref: "refs/heads/main"
+};
+
+/** The newest versions seen: a refresh never goes below them within an epoch. */
 export interface TrustState {
+  /** The trust epoch; absent is 0. A higher one needs a recovery document. */
+  epoch?: number;
   timestampVersion: number;
   targetsVersion: number;
 }
@@ -77,6 +98,8 @@ export interface RefreshOptions {
   trust: CatalogTrust;
   state: TrustState;
   now: Date;
+  /** Skip the expiry checks: only for the catalog tools re-signing a lapsed site, never on a TV. */
+  ignoreExpiry?: boolean;
   /**
    * Called with each part of the new trust state as soon as it has verified:
    * the timestamp version, then the targets version. A caller that stores
@@ -96,6 +119,12 @@ export interface TargetOptions {
 // A Sigstore bundle is about 8 KB: a Fulcio certificate twice and a Merkle path.
 const MAX_TIMESTAMP_BYTES = 64 * 1024;
 const MAX_TARGETS_BYTES = 4 * 1024 * 1024;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// How far ahead an expiry may lie: the catalog signs a day and 90 days, so this leaves room for clock drift.
+const MAX_AHEAD_MS: Record<string, number> = { timestamp: 7 * DAY_MS, targets: 120 * DAY_MS };
+// The catalog adds one per signing (twice a day): a bigger jump is not a real catalog.
+const MAX_VERSION_JUMP = 1000000;
 
 type Obj = Record<string, unknown>;
 
@@ -151,6 +180,18 @@ function checkFresh(signed: Obj, role: string, now: Date): void {
   if (isNaN(expires)) throw bad(role + " expiry");
   if (expires <= now.getTime()) {
     throw codedError("EXPIRED", "The " + role + " metadata has expired");
+  }
+  if (expires > now.getTime() + MAX_AHEAD_MS[role]) {
+    throw codedError("IMPLAUSIBLE", "The " + role + " metadata expires too far ahead");
+  }
+}
+
+function checkVersion(version: number, seen: number, role: string): void {
+  if (version < seen) {
+    throw codedError("ROLLBACK", "The " + role + " is older than one already seen");
+  }
+  if (version - seen > MAX_VERSION_JUMP) {
+    throw codedError("IMPLAUSIBLE", "The " + role + " version jumps too far ahead");
   }
 }
 
@@ -250,8 +291,13 @@ function checkHashes(data: Buffer, meta: Obj, path: string): void {
 
 interface TimestampChoice {
   envelope: Envelope;
+  epoch: number;
   version: number;
   mirror: number;
+}
+
+function epochOf(signed: Obj): number {
+  return has(signed, "epoch") ? int(signed.epoch, "timestamp epoch") : 0;
 }
 
 // Both mirrors are asked; each answer is checked on its own, and the highest
@@ -278,12 +324,16 @@ function chooseTimestamp(
       try {
         const envelope = parseEnvelope(answer.data, "timestamp");
         const version = int(envelope.signed.version, "timestamp version");
-        if (version < options.state.timestampVersion) {
-          throw codedError("ROLLBACK", "The timestamp is older than one already seen");
+        const epoch = epochOf(envelope.signed);
+        const seenEpoch = options.state.epoch ?? 0;
+        if (epoch < seenEpoch) {
+          throw codedError("ROLLBACK", "The timestamp is from an older trust epoch");
         }
-        checkFresh(envelope.signed, "timestamp", options.now);
+        // A new epoch starts the versions over; its recovery document is checked next.
+        checkVersion(version, epoch > seenEpoch ? 0 : options.state.timestampVersion, "timestamp");
+        if (!options.ignoreExpiry) checkFresh(envelope.signed, "timestamp", options.now);
         checkSignature(envelope, options.trust);
-        choices.push({ envelope: envelope, version: version, mirror: mirror });
+        choices.push({ envelope: envelope, epoch: epoch, version: version, mirror: mirror });
       } catch (error) {
         failure.error = failure.error ?? asError(error);
       }
@@ -292,11 +342,16 @@ function chooseTimestamp(
       throw failure.error ?? codedError("NOT_FOUND", path + " is not on any mirror");
     }
     const best = choices.reduce(function (winner, candidate) {
+      if (candidate.epoch !== winner.epoch)
+        return candidate.epoch > winner.epoch ? candidate : winner;
       return candidate.version > winner.version ? candidate : winner;
     });
     const first = answers[0].data;
     const second = answers[1].data;
-    return { choice: best, mismatch: first !== null && second !== null && !first.equals(second) };
+    const mismatch = first !== null && second !== null && !first.equals(second);
+    return checkRecovery(options, best).then(function () {
+      return { choice: best, mismatch: mismatch };
+    });
   });
 }
 
@@ -312,15 +367,20 @@ export function refreshCatalog(options: RefreshOptions): Promise<Catalog> {
   return chooseTimestamp(options).then(function (picked) {
     const timestamp = picked.choice.envelope;
     const timestampVersion = picked.choice.version;
-    trust({ timestampVersion: timestampVersion });
+    const epoch = picked.choice.epoch;
+    const renewed = epoch > (options.state.epoch ?? 0);
+    const seenTargets = renewed ? 0 : options.state.targetsVersion;
+    trust(
+      renewed
+        ? { epoch: epoch, timestampVersion: timestampVersion, targetsVersion: 0 }
+        : { timestampVersion: timestampVersion }
+    );
     const targetsMeta = obj(
       obj(timestamp.signed.meta, "timestamp meta")["targets.json"],
       "targets entry"
     );
     const targetsVersion = int(targetsMeta.version, "targets version");
-    if (targetsVersion < options.state.targetsVersion) {
-      throw codedError("ROLLBACK", "The targets are older than ones already seen");
-    }
+    checkVersion(targetsVersion, seenTargets, "targets");
     // The timestamp pins the file by length and hash: a mirror can not swap in another signed one.
     int(targetsMeta.length, "targets length");
     str(obj(targetsMeta.hashes, "targets hashes").sha256, "targets sha256");
@@ -337,7 +397,7 @@ export function refreshCatalog(options: RefreshOptions): Promise<Catalog> {
         if (int(targets.signed.version, "targets version") !== targetsVersion) {
           throw codedError("ROLLBACK", "The targets have a different version than listed");
         }
-        checkFresh(targets.signed, "targets", options.now);
+        if (!options.ignoreExpiry) checkFresh(targets.signed, "targets", options.now);
         checkSignature(targets, options.trust);
         return targets;
       },
@@ -349,9 +409,42 @@ export function refreshCatalog(options: RefreshOptions): Promise<Catalog> {
         targets: readTargets(targets.signed),
         expires: str(targets.signed.expires, "targets expiry"),
         mirrorMismatch: picked.mismatch,
-        state: { timestampVersion: timestampVersion, targetsVersion: targetsVersion }
+        state: epoch
+          ? { epoch: epoch, timestampVersion: timestampVersion, targetsVersion: targetsVersion }
+          : { timestampVersion: timestampVersion, targetsVersion: targetsVersion }
       };
     });
+  });
+}
+
+const MAX_RECOVERY_BYTES = 64 * 1024;
+
+// A timestamp of a newer epoch counts only with recovery/<epoch>.json, signed by the recovery
+// workflow: the normal signers alone can never reset the versions a TV has seen.
+function checkRecovery(options: RefreshOptions, choice: TimestampChoice): Promise<void> {
+  if (choice.epoch <= (options.state.epoch ?? 0)) return Promise.resolve();
+  const path = "recovery/" + String(choice.epoch) + ".json";
+  const policy = options.trust.recovery;
+  return fetchVerified(
+    options.mirrors,
+    options.fetch,
+    path,
+    MAX_RECOVERY_BYTES,
+    true,
+    function (data) {
+      const recovery = parseEnvelope(data, "recovery");
+      if (int(recovery.signed.epoch, "recovery epoch") !== choice.epoch) {
+        throw bad("recovery epoch");
+      }
+      if (!policy) {
+        throw codedError("WRONG_SIGNER", "This store takes no trust recovery");
+      }
+      checkSignature(recovery, { sigstore: options.trust.sigstore, signers: policy });
+      return true;
+    },
+    choice.mirror
+  ).then(function (found) {
+    required(found, path);
   });
 }
 

@@ -1,4 +1,4 @@
-// Step 3: the certificate. Adopt the one TizenBrew Installer left on the TV when it is good, otherwise sign in to Samsung.
+// Step 3: the certificate. Sign in to Samsung for a new one, or, when the person chooses it, adopt the one TizenBrew Installer left on the TV.
 // Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "node:crypto";
@@ -26,6 +26,8 @@ export function signInUrl(nonce: string): string {
 const PULL_TIMEOUT_MS = 10000;
 const REINSTALL_NOTICE =
   "A new certificate means apps signed with another one (Nuvio, TizenBrew) have to be installed again.";
+const SHARED_NOTICE =
+  "TizenBrew Installer left a certificate on this TV. TizenShelf can use it, but its copy sits in a folder every app on the TV can read, so any app could use it to replace the apps signed with it. A new certificate stays private to TizenShelf.";
 
 type Adoption =
   | { kind: "none" }
@@ -83,11 +85,15 @@ async function readAdoption(ctx: Context, duid: string): Promise<Adoption> {
       timeoutMs: PULL_TIMEOUT_MS
     });
   } catch (error) {
-    // Only the TV's "no such file" means there is nothing to adopt; a refusal or a read error is real.
+    // The TV's "no such file" means there is nothing to adopt. So does "You cannot pull files from
+    // this path": some TVs refuse every read from the share folder, and a certificate that cannot be
+    // read cannot be adopted. Any other refusal or read error is a real problem.
     const failure = error as { code?: unknown; message?: unknown };
     if (
       failure.code === "SDB_PULL_FAILED" &&
-      /no such file|not exist|not found/i.test(String(failure.message))
+      /no such file|not exist|not found|cannot pull files from this path/i.test(
+        String(failure.message)
+      )
     ) {
       return { kind: "none" };
     }
@@ -123,6 +129,7 @@ async function readAdoption(ctx: Context, duid: string): Promise<Adoption> {
 function useIdentity(ctx: Context, identity: SigningIdentity, source: "adopted" | "new"): void {
   const until = validUntil(identity);
   ctx.secret.identity = identity;
+  ctx.secret.adoptable = null;
   const rows = ctx.state().rows.filter((row) => row.id !== "certificate");
   rows.push({
     id: "certificate",
@@ -135,17 +142,20 @@ function useIdentity(ctx: Context, identity: SigningIdentity, source: "adopted" 
   ctx.set({
     identity: { source, validUntil: until ? until.toISOString() : null },
     signInUrl: null,
+    adoptable: false,
     problem: null,
     rows,
     step: "install"
   });
 }
 
-function askForSignIn(ctx: Context, notices: string[]): void {
+function askForSignIn(ctx: Context, notices: string[], adoptable: SigningIdentity | null): void {
   ctx.secret.identity = null;
+  ctx.secret.adoptable = adoptable;
   ctx.set({
     step: "sign-in",
     identity: null,
+    adoptable: adoptable !== null,
     signInUrl: signInUrl(crypto.randomBytes(16).toString("hex")),
     notices,
     problem: null
@@ -166,17 +176,29 @@ export async function startIdentity(ctx: Context): Promise<void> {
   const adoption = await readAdoption(ctx, duid);
   ctx.set({ busy: null });
   if (adoption.kind === "ok") {
-    useIdentity(ctx, adoption.identity, "adopted");
+    // Offered, never taken by itself: its file is readable by every app on the TV.
+    askForSignIn(ctx, [SHARED_NOTICE, REINSTALL_NOTICE], adoption.identity);
   } else if (adoption.kind === "unusable") {
-    askForSignIn(ctx, [
-      "The certificate TizenBrew Installer left on this TV cannot be used: " +
-        adoption.reason +
-        ".",
-      REINSTALL_NOTICE
-    ]);
+    askForSignIn(
+      ctx,
+      [
+        "The certificate TizenBrew Installer left on this TV cannot be used: " +
+          adoption.reason +
+          ".",
+        REINSTALL_NOTICE
+      ],
+      null
+    );
   } else {
-    askForSignIn(ctx, []);
+    askForSignIn(ctx, [], null);
   }
+}
+
+/** The person chose TizenBrew Installer's certificate over a new one. */
+export function adopt(ctx: Context): void {
+  const identity = ctx.secret.adoptable;
+  if (ctx.state().step !== "sign-in" || !identity) return;
+  useIdentity(ctx, identity, "adopted");
 }
 
 /** The person wants a new certificate although the adopted one works. */
@@ -184,7 +206,23 @@ export function newCertificate(ctx: Context): void {
   const { step, tv } = ctx.state();
   if ((step !== "install" && step !== "handoff") || !tv) return;
   forgetIdentity(ctx.deps.dir, tv.ip);
-  askForSignIn(ctx, [REINSTALL_NOTICE]);
+  askForSignIn(ctx, [REINSTALL_NOTICE], null);
+}
+
+/**
+ * The phone could not listen for Samsung's answer: another app holds the port and would get the
+ * sign-in instead, so the sign-in is taken away until the person tries again.
+ */
+export function signInBlocked(ctx: Context): void {
+  if (ctx.state().step !== "sign-in") return;
+  ctx.set({
+    signInUrl: null,
+    problem: {
+      code: "CALLBACK_PORT_BUSY",
+      message:
+        "Another app on this phone is using the port that Samsung's sign-in answers on, so it could catch your sign-in. Close other apps or restart the phone, then try again."
+    }
+  });
 }
 
 /** Samsung's answer, pasted or caught on the sign-in callback: makes the certificate for this TV. */

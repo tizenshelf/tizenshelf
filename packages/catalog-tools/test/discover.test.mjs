@@ -49,6 +49,19 @@ test("a new candidate is scanned and listed, without a badge", async () => {
   assert.equal("badge" in list.entries[0], false);
 });
 
+test("a denied id, GitHub repository or npm package is never listed, even when listed before", async () => {
+  const first = (await run(undefined, [], deps([cand("alpha-app"), cand("beta-app")]))).list;
+  const d = { ...deps([cand("alpha-app"), cand("beta-app")]), denied: new Set(["alpha-app"]) };
+  const { list, removed } = await run(first, [], d);
+  assert.deepEqual(
+    list.entries.map((e) => e.id),
+    ["beta-app"]
+  );
+  assert.deepEqual(removed, ["alpha-app"]);
+  const byPackage = { ...deps([cand("beta-app")]), denied: new Set([npm("beta-app").package]) };
+  assert.deepEqual((await run(undefined, [], byPackage)).list.entries, []);
+});
+
 test("an unchanged version is not downloaded or scanned again; a new one is", async () => {
   const first = (await run(undefined, [], deps([cand("alpha-app")]))).list;
   let downloads = 0;
@@ -326,6 +339,14 @@ test("the discover command needs only the network: search, resolve, download, un
       0
     );
     assert.equal(await main(["discover", "--entries", entries, "--out", out], () => {}), 0);
+    const deny = path.join(dir, "deny.json");
+    writeFileSync(deny, JSON.stringify(["mod-one"]));
+    const denied = path.join(dir, "denied.json");
+    assert.equal(
+      await main(["discover", "--entries", entries, "--deny", deny, "--out", denied], () => {}),
+      0
+    );
+    assert.deepEqual(JSON.parse(readFileSync(denied, "utf8")).entries, []);
     assert.equal(await main(["discover", "--entries", entries], () => {}), 1);
   } finally {
     globalThis.fetch = original;

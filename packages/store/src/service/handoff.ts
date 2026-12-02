@@ -119,7 +119,9 @@ function parseDescriptor(raw: Buffer, lan: (host: string) => boolean): Descripto
 }
 
 function defaultGet(url: string, maxBytes: number, timeoutMs: number): Promise<Buffer | null> {
-  return httpFetch(url, maxBytes, { timeoutMs: timeoutMs });
+  // No redirect: the descriptor's address was checked to be on the LAN, and a redirect could
+  // send the request anywhere (the TV itself, the internet).
+  return httpFetch(url, maxBytes, { timeoutMs: timeoutMs, maxRedirects: 0 });
 }
 
 function defaultPost(url: string, body: string, timeoutMs: number): Promise<void> {

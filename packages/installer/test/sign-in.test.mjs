@@ -22,7 +22,7 @@ async function atSignIn(overrides) {
   return { engine, deps };
 }
 
-test("a good certificate on the TV is adopted and the sign-in is skipped", async () => {
+test("a good certificate on the TV is offered, but a new one is the default", async () => {
   const asked = [];
   const { engine } = await atSignIn({
     sdbPull: (file, options) => {
@@ -30,7 +30,15 @@ test("a good certificate on the TV is adopted and the sign-in is skipped", async
       return Promise.resolve(tizenBrewConfig());
     }
   });
+  // Its file sits where every app can read it: the person is told, and has to choose it.
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(engine.state().adoptable, true);
+  assert.equal(engine.state().identity, null);
+  assert.match(engine.state().notices[0], /every app on the TV can read/);
+  assert.match(engine.state().notices[1], /Nuvio, TizenBrew/);
+  await engine.act({ type: "adopt" });
   const state = engine.state();
+  assert.equal(state.adoptable, false);
   assert.equal(state.step, "install");
   assert.equal(state.identity.source, "adopted");
   assert.match(state.identity.validUntil, /^20(4|5)\d-/);
@@ -41,11 +49,29 @@ test("a good certificate on the TV is adopted and the sign-in is skipped", async
 test("without a certificate on the TV the Samsung sign-in is asked for", async () => {
   const { engine } = await atSignIn({ sdbPull: missing });
   assert.equal(engine.state().step, "sign-in");
+  assert.equal(engine.state().adoptable, false);
+  // Nothing to adopt: the action does nothing.
+  await engine.act({ type: "adopt" });
+  assert.equal(engine.state().step, "sign-in");
   assert.match(
     engine.state().signInUrl,
     /^https:\/\/account\.samsung\.com\/.*redirect_uri=http:\/\/localhost:4794\/signin\/callback\/[0-9a-f]{32}$/
   );
   assert.deepEqual(engine.state().notices, []);
+});
+
+test("a sign-in whose answer another app could catch is not offered; trying again starts a new one", async () => {
+  const { engine } = await atSignIn({ sdbPull: missing });
+  const first = engine.state().signInUrl;
+  await engine.act({ type: "sign-in-blocked" });
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(engine.state().signInUrl, null);
+  assert.equal(engine.state().problem.code, "CALLBACK_PORT_BUSY");
+  assert.match(engine.state().problem.message, /another app/i);
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().problem, null);
+  assert.match(engine.state().signInUrl, /callback\/[0-9a-f]{32}$/);
+  assert.notEqual(engine.state().signInUrl, first);
 });
 
 test("an expired certificate is not adopted, and the person is told what a new one costs", async () => {
@@ -119,6 +145,19 @@ test("a refusal to read the file is a problem, not a missing file", async () => 
   assert.equal(engine.state().step, "developer-mode");
 });
 
+test("a TV that refuses every read from the share folder goes on with a new certificate", async () => {
+  const { engine } = await atSignIn({
+    sdbPull: () =>
+      Promise.reject(
+        Object.assign(new Error("You cannot pull files from this path."), {
+          code: "SDB_PULL_FAILED"
+        })
+      )
+  });
+  assert.equal(engine.state().problem, null);
+  assert.equal(engine.state().step, "sign-in");
+});
+
 test("a TV that fails to answer for the file is a problem, not a missing file", async () => {
   const { engine } = await atSignIn({
     sdbPull: () => Promise.reject(Object.assign(new Error("slow"), { code: "SDB_TIMEOUT" }))
@@ -183,6 +222,7 @@ test("a refusal from Samsung is shown in its words", async () => {
 
 test("a new certificate can be chosen over the adopted one, with the warning", async () => {
   const { engine } = await atSignIn({ sdbPull: () => Promise.resolve(tizenBrewConfig()) });
+  await engine.act({ type: "adopt" });
   await engine.act({ type: "new-certificate" });
   assert.equal(engine.state().step, "sign-in");
   assert.match(engine.state().notices[0], /Nuvio, TizenBrew/);

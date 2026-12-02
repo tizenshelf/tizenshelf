@@ -125,7 +125,7 @@ export function CertificatePane(props: { state: StoreState }): VNode {
       </div>
       {c.sharedCopyPresent ? (
         <Callout
-          tone={armed ? "warn" : "info"}
+          tone="warn"
           title={t("settings.cert.sharedTitle")}
           body={t(armed ? "settings.cert.removeWarn" : "settings.cert.shared")}
         >

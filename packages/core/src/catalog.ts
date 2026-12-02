@@ -62,7 +62,20 @@ export interface CatalogEntry {
   links?: { homepage?: string; source?: string };
   /** The hosts the catalog's dynamic run saw the app reach, at every clock setting together. */
   observedHosts?: string[];
+  /**
+   * Start features of the app's own config.xml the repack keeps (it strips them otherwise):
+   * app-control hooks, Smart Hub preview, prelaunch, and a service that starts with the TV.
+   */
+  background?: BackgroundFeature[];
 }
+
+export type BackgroundFeature = "app-control" | "preview" | "prelaunch" | "service-start";
+export const BACKGROUND_FEATURES: BackgroundFeature[] = [
+  "app-control",
+  "preview",
+  "prelaunch",
+  "service-start"
+];
 
 export const ICON_MAX_BYTES = 256 * 1024;
 export const SCREENSHOT_MAX_BYTES = 1024 * 1024;
@@ -79,6 +92,52 @@ const TAG = /^[A-Za-z0-9_][A-Za-z0-9._+\/-]*$/;
 const CATEGORIES = ["video", "audio", "photos", "tools", "games", "developers"];
 const KINDS = ["wgt", "tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"];
 const BADGES = ["verified", "reviewed", "community"];
+
+const TIZEN = "http://tizen.org/privilege/";
+const SAMSUNG = "http://developer.samsung.com/privilege/";
+/**
+ * The public-level privileges a catalog app may ask for. The TV's certificate is a Partner one,
+ * so the TV would grant more: anything else (partner or platform level) is refused here, by
+ * the packer and by the scan.
+ */
+export const PUBLIC_PRIVILEGES: string[] = [
+  "alarm",
+  "application.info",
+  "application.launch",
+  "content.read",
+  "content.write",
+  "display",
+  "download",
+  "externalstorage",
+  "filesystem.read",
+  "filesystem.write",
+  "fullscreen",
+  "ime",
+  "internet",
+  "mediastorage",
+  "network.get",
+  "notification",
+  "package.info",
+  "power",
+  "system",
+  "tv.audio",
+  "tv.channel",
+  "tv.display",
+  "tv.inputdevice",
+  "tv.window",
+  "unlimitedstorage"
+]
+  .map((name) => TIZEN + name)
+  .concat(
+    ["adinfo", "avplay", "billing", "drmplay", "network.public", "productinfo", "widgetdata"].map(
+      (name) => SAMSUNG + name
+    )
+  );
+
+/** Whether a catalog app may ask for this privilege. */
+export function isPublicPrivilege(name: string): boolean {
+  return contains(PUBLIC_PRIVILEGES, name);
+}
 const HOURS = 3600 * 1000;
 const EARLY_GROUP_HOURS = 24;
 const EVERYONE_HOURS = 72;
@@ -126,6 +185,25 @@ function oneOf(value: unknown, path: string, allowed: string[]): string {
     throw invalid(path, "must be one of " + allowed.join(", "));
   }
   return value;
+}
+
+function background(value: unknown): BackgroundFeature[] {
+  const list = strings(value, "background");
+  list.forEach(function (name, index) {
+    oneOf(name, "background[" + String(index) + "]", BACKGROUND_FEATURES);
+    if (list.indexOf(name) !== index) throw invalid("background", "lists " + name + " twice");
+  });
+  return list as BackgroundFeature[];
+}
+
+function publicPrivileges(value: unknown): string[] {
+  const list = strings(value, "privileges");
+  list.forEach(function (name, index) {
+    if (!isPublicPrivilege(name)) {
+      throw invalid("privileges[" + String(index) + "]", "is not a public-level privilege");
+    }
+  });
+  return list;
 }
 
 function strings(value: unknown, path: string): string[] {
@@ -267,7 +345,7 @@ export function validateEntry(value: unknown): CatalogEntry {
       confirmed: bool(author.confirmed, "author.confirmed")
     },
     badge: oneOf(entry.badge, "badge", BADGES) as Badge,
-    privileges: strings(entry.privileges, "privileges"),
+    privileges: publicPrivileges(entry.privileges),
     hosts: strings(entry.hosts, "hosts"),
     minTizen: text(entry.minTizen, "minTizen", /^\d+\.\d+$/),
     debugStart: bool(entry.debugStart, "debugStart"),
@@ -278,6 +356,7 @@ export function validateEntry(value: unknown): CatalogEntry {
     }
   };
   if (author.github !== undefined) result.author.github = text(author.github, "author.github");
+  if (entry.background !== undefined) result.background = background(entry.background);
   if (entry.siteHosts !== undefined) {
     if (result.kind !== "tizenbrew-mods")
       throw invalid("siteHosts", "only a site modification has them");

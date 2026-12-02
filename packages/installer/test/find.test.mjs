@@ -90,7 +90,7 @@ test("a resume asks for this computer's address again, and starts over without o
   assert.equal(offline.state().problem.code, "NO_HOST_IP");
 });
 
-test("progress ticks are not written, and leftovers older than a day go", async () => {
+test("progress ticks are not written, and leftovers older than six hours go", async () => {
   const deps = fakeDeps();
   const engine = createEngine(deps);
   await engine.act({ type: "scan" });

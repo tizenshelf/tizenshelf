@@ -5,7 +5,7 @@ import { checkDeveloperMode } from "./developer-mode";
 import { choose, noAddressMessage, scan } from "./find";
 import { handoff } from "./handoff";
 import { install } from "./install";
-import { newCertificate, startIdentity, submitAnswer } from "./sign-in";
+import { adopt, newCertificate, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
 import {
   initialState,
@@ -21,6 +21,8 @@ export type Action =
   | { type: "choose"; ip: string }
   | { type: "check" }
   | { type: "answer"; text: string }
+  | { type: "adopt" }
+  | { type: "sign-in-blocked" }
   | { type: "new-certificate" }
   | { type: "install" }
   | { type: "handoff" }
@@ -70,7 +72,7 @@ export function createEngine(deps: Deps): Engine {
     }
   }
 
-  const secret: Secret = { identity: null };
+  const secret: Secret = { identity: null, adoptable: null };
   const context: Context = {
     deps,
     secret,
@@ -110,7 +112,9 @@ export function createEngine(deps: Deps): Engine {
         else if (action.type === "back") {
           const step = previousStep(state.step);
           if (step) context.set({ step, problem: null, signInUrl: null, notices: [] });
-        } else newCertificate(context);
+        } else if (action.type === "adopt") adopt(context);
+        else if (action.type === "sign-in-blocked") signInBlocked(context);
+        else newCertificate(context);
       } catch (error) {
         context.set({
           busy: null,

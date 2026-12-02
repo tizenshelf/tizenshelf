@@ -55,8 +55,8 @@ how to check the signature and the build provenance as well.
   3.0 to 6.5 are not tested on real TVs yet.
 - A computer with Windows, macOS or Linux, or an Android phone. It must be on
   the same network as the TV.
-- A Samsung account, if your TV has no certificate yet. If TizenBrew Installer
-  made a certificate for this TV, the installer uses that one.
+- A Samsung account. The installer makes a new certificate for the TV with
+  it, unless you choose TizenBrew Installer's certificate (see step 3).
 
 ## Why the first install needs a computer
 
@@ -79,11 +79,17 @@ The installer opens a page in your browser and shows four steps.
    and continues when the TV trusts it.
 3. **Certificate.** The TV accepts only apps signed with a certificate made for
    that TV.
-   - If TizenBrew Installer made a certificate for this TV, the installer uses
-     it.
-   - If not, sign in to your Samsung account. Samsung makes a new certificate.
-     Apps that are signed with a different certificate (for example
-     TizenBrew) must then be installed again.
+   - Sign in to your Samsung account. Samsung makes a new certificate. Apps
+     that are signed with a different certificate (for example TizenBrew)
+     must then be installed again.
+   - If TizenBrew Installer made a certificate for this TV, the installer
+     offers **Use TizenBrew's certificate anyway**. Your TizenBrew apps then
+     keep working, but TizenBrew Installer keeps a copy of that certificate in
+     a folder that every app on the TV can read. Any app could use it to
+     replace the apps signed with it. A new certificate is the safer choice.
+   - Some TVs do not let the installer read TizenBrew Installer's file (they
+     answer "You cannot pull files from this path"). The installer then goes
+     straight to the Samsung sign-in.
 4. **Install TizenShelf.** The installer signs the store and installs it. This
    takes about one minute. If the installer made a new certificate, it gives
    the certificate to the store over your network. The

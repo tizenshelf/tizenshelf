@@ -325,7 +325,9 @@ export function createIdentityStore(options: {
     importBackup: function (backup, passphrase) {
       const sealed = readSealed(backup);
       const salt = fromString(sealed.salt ?? "", "base64");
-      return keep(fromPlain(open(sealed, derive(passphrase, "pbkdf2", salt), "BAD_PASSWORD")));
+      const found = fromPlain(open(sealed, derive(passphrase, "pbkdf2", salt), "BAD_PASSWORD"));
+      accept(found);
+      return keep(found);
     },
     removeSharedCopy: function () {
       // Only once the store has a certificate of its own to keep working with.

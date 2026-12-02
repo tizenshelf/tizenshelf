@@ -11,7 +11,9 @@ it does not stop. How to report a problem is in
   package that the signed catalog lists. Apps that you install yourself are
   yours to judge.
 - **The TV's certificate.** Whoever holds it can sign updates of every app
-  the store installed. It lives only in the store's private data.
+  the store installed. A new certificate lives only in the store's private
+  data. A certificate taken from TizenBrew Installer also has a copy in the
+  TV's shared folder until you remove it (see Known limits).
 - **What is on your network.** The phone page and the debug ports must not
   open a way into the TV or into your other devices.
 - **The catalog.** Only a reviewed change to the catalog repository can
@@ -94,6 +96,18 @@ data that we can lose.
   numbers never go down. The timestamp pins the targets file, and the targets
   file pins every entry. The store keeps the newest copy of the two mirrors
   that verifies. The health check shows a lasting disagreement.
+- **Installs need a recent catalog.** The store installs and updates only
+  from a timestamp that it verified in the last 48 hours. An older copy is
+  still shown, but nothing installs from it. So a network that blocks the
+  mirrors cannot keep a TV installing versions that were revoked since.
+- **One bad signature cannot freeze the catalog.** The store refuses a
+  timestamp that expires more than 7 days ahead, targets that expire more
+  than 120 days ahead, and a version more than a million above the last one
+  it saw. Otherwise a single rogue signature, for example with an expiry in
+  the year 9999, would make every later real catalog look like a rollback.
+  A rogue signature within those caps is undone by a trust recovery: a
+  document signed by a separate workflow that starts a new epoch (see
+  [trust recovery](trust-recovery.md)).
 
 ### The store on the TV
 
@@ -115,7 +129,9 @@ data that we can lose.
   - browse and queue installs;
   - take a certificate backup that the TV prepared, once, encrypted with a
     passphrase that only the TV shows;
-  - install development apps that load from its own address.
+  - install development apps that load from its own address, but only while
+    **For developers** is open on the TV (or was in the last 10 minutes), so
+    a guest who paired once to browse cannot.
 
   A phone cannot undo, remove or change settings.
 
@@ -129,6 +145,9 @@ data that we can lose.
   checks the package again right before the install, and deletes it after.
   The store also checks the installed versions. It puts back any app that it
   finds at a lower version.
+- **Community apps.** Nobody reviewed them. The store installs them with the
+  update policy "ask", whatever your default is, and never updates them by
+  itself.
 - **Undo.** One version back, within seven days, from the TV only. Never to a
   version that the catalog revoked.
 - **Self-update.** The store updates itself only to the version that the
@@ -156,7 +175,15 @@ data that we can lose.
   path. It checks the `Host` and `Origin` headers and sends a strict content
   security policy. Samsung's sign-in answer comes back to a loopback port.
   The path holds a random nonce and takes one answer only. The installer
-  calls Samsung's certificate service over https, with its CA pinned.
+  calls Samsung's certificate service over https. Like the Android app, it
+  trusts the system's root store: no CA is pinned, so a pin cannot break when
+  Samsung renews its server certificate.
+- **The certificate on the TV.** If TizenBrew Installer left a certificate,
+  the installer offers it but makes a new one by default. It says that any
+  app on the TV can read TizenBrew Installer's copy.
+- **Staging.** The installer sends the store to the TV's shared folder under
+  a random name. After the install it overwrites the file with nothing, so no
+  app can keep a signed store to install again later.
 - **Android.** The plugin:
   - opens raw sockets only to the debug port of private addresses;
   - serves the certificate only to the TV's address;
@@ -164,6 +191,8 @@ data that we can lose.
   - posts only to Samsung's certificate service.
 
   Cleartext HTTP is off for the WebView. Backups do not include the app data.
+  When another app holds the sign-in port (4794), the app refuses the
+  sign-in, because that app would get Samsung's answer.
 
 - **Certificate handoff.** The installer serves the certificate once, to the
   TV's address only, encrypted with a one-time key. The handoff is done only
@@ -184,7 +213,19 @@ The lock file pins every dependency with its integrity hash. No install
 script runs. The store widget builds byte for byte the same from its tag.
 `SHA256SUMS` lists every release file, and build provenance from the release
 workflow covers it. The signing keys are in a GitHub environment. Only
-release tags can use it, and only after the owner approves.
+release tags can use it, and only after the owner approves. Without the
+Android keystore the release fails, so the debug APK never ships. The
+Android build runs with no secret in reach. A separate job signs its APK
+with zipalign and apksigner from Google's build-tools archive, checked by
+hash. Gradle itself is checked by its published checksum, and every Gradle
+dependency by the hashes in `verification-metadata.xml`.
+
+The release stops before any build unless the tagged commit is on `main`,
+and a release commit must carry exactly the tag's version. But that step
+runs from the tag's own copy of the workflow, and the release signatures
+prove only that `release.yml` ran for a `v` tag: whoever can push a tag can
+also run their own copy. So a careful check also confirms from outside that
+the signed commit is on `main`. SECURITY.md shows how.
 
 ### Websites
 
@@ -200,6 +241,30 @@ trusts it only after it checks the signature.
   the store installed, because the author certificate differs. But it can
   install again an older package that the store once signed. The store then
   finds the older version and puts its own version back.
+- **One bad app can take over the store.** This is the worst case, and only
+  part of it can be closed. A malicious app that the store installed (for
+  example a listed app whose author turned bad, a community app, or a
+  TizenBrew module) can:
+  1. use the debug bridge to restart the store with its debugger open, since
+     the store is signed with the same certificate;
+  2. read the store's private files from inside the store's page, including
+     the TV's certificate, or ask the store's API for a certificate backup;
+  3. sign a newer "store" with that certificate and install it over the real
+     one.
+
+  From then on the fake store ignores the catalog, so a revocation no longer
+  helps. Recovery means removing every app the store installed and making a
+  new certificate. What reduces the risk today: every app is reviewed or
+  scanned before it is listed, unreviewed apps are off by default, and
+  community apps are never updated by themselves.
+
+- **TizenBrew Installer's certificate is readable by every app.** TizenBrew
+  Installer keeps the certificate and its password in the TV's shared folder
+  (`tizenbrewInstallerConfig.json`). If you chose that certificate, any app
+  can read it and sign updates of every app the store installed, without any
+  trick. The health check warns about this copy. Remove it with **Remove the
+  copy** once you no longer install with TizenBrew Installer, or make a new
+  certificate.
 - **The module service guard is not a sandbox.** Node's `vm` is not a
   security boundary. Code that tries to escape can reach the real `Function`
   through objects that the guard gives it. The scan flags the usual ways to

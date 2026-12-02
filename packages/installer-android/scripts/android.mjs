@@ -96,6 +96,31 @@ xml = xml
     'android:configChanges="$1|fontScale"'
   );
 writeFileSync(manifest, xml);
+
+// The build trusts only what it can check: Gradle by its published checksum, every dependency
+// by the hashes in android-src/gradle/verification-metadata.xml (regenerate them with
+// `./gradlew --write-verification-metadata sha256 assembleDebug assembleRelease` after a
+// Capacitor update), and no Google services plugin, which the app does not use.
+const GRADLE = {
+  url: "https\\://services.gradle.org/distributions/gradle-8.14.3-all.zip",
+  sha256: "ed1a8d686605fd7c23bdf62c7fc7add1c5b23b2bbc3721e661934ef4a4911d7c"
+};
+const wrapper = path.join(root, "android", "gradle", "wrapper", "gradle-wrapper.properties");
+let properties = readFileSync(wrapper, "utf8");
+if (!properties.includes("distributionUrl=" + GRADLE.url + "\n")) {
+  throw new Error("The Capacitor template moved to another Gradle: update GRADLE in android.mjs");
+}
+properties = properties.replace(/^distributionSha256Sum=.*\n/m, "");
+writeFileSync(wrapper, properties + "distributionSha256Sum=" + GRADLE.sha256 + "\n");
+copyFileSync(
+  path.join(root, "android-src", "gradle", "verification-metadata.xml"),
+  path.join(root, "android", "gradle", "verification-metadata.xml")
+);
+const buildFile = path.join(root, "android", "build.gradle");
+writeFileSync(
+  buildFile,
+  readFileSync(buildFile, "utf8").replace(/^.*com\.google\.gms:google-services.*\n/m, "")
+);
 run(npx, ["cap", "sync", "android"], root);
 
 if (process.argv.includes("--apk")) {

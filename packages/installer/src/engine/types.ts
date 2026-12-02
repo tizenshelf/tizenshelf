@@ -60,6 +60,8 @@ export interface InstallerState {
   identity: { source: "adopted" | "new"; validUntil: string | null } | null;
   /** Where the Samsung sign-in starts; set while the sign-in step waits. */
   signInUrl: string | null;
+  /** TizenBrew Installer's certificate on the TV works and may be chosen instead of a new one. */
+  adoptable: boolean;
   progress: { sent: number; total: number } | null;
   rows: Row[];
   problem: Problem | null;
@@ -145,6 +147,8 @@ export interface Deps {
 /** The certificate in hand; it never goes into the state the page can read. */
 export interface Secret {
   identity: SigningIdentity | null;
+  /** TizenBrew Installer's certificate, held until the person chooses it or another. */
+  adoptable: SigningIdentity | null;
 }
 
 export interface Context {
@@ -165,6 +169,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     busy: null,
     identity: null,
     signInUrl: null,
+    adoptable: false,
     progress: null,
     rows: [],
     problem: null,

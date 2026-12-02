@@ -104,6 +104,10 @@ the certificate that TizenBrew Installer made.
 **Certificate**. If the shared copy is gone, this is expected: TizenBrew
 Installer, and apps that update themselves, sign with that copy.
 
+**The health check warns about the shared certificate copy.** Any app on the
+TV can read that copy and use it to replace your apps. Remove it with **Remove
+the copy** unless you still install with TizenBrew Installer.
+
 ## The phone page
 
 **The TV refuses the code.** The code changes after each pairing and after 10

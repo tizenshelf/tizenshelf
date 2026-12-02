@@ -177,7 +177,7 @@ test("an artifact is checked against the entry's size and sha256", async () => {
   });
 });
 
-test("an expired catalog is browsable but not usable, and undo needs a refresh within a day", async () => {
+test("an old catalog is browsable but not usable: installs need a refresh within two days, undo within one", async () => {
   const site = await catalogSite({ "alpha-app": {} });
   const stateDir = path.join(tempDir(), "catalog");
   const catalog = sync(site, stateDir);
@@ -189,8 +189,12 @@ test("an expired catalog is browsable but not usable, and undo needs a refresh w
   const later = (days) =>
     sync(site, stateDir, { now: () => new Date(NOW.getTime() + days * 86400000) });
   assert.equal(later(0.5).fresh(), true);
-  assert.equal(later(2).usable(), true);
-  assert.equal(later(2).fresh(), false);
+  assert.equal(later(1.9).usable(), true);
+  assert.equal(later(1.9).fresh(), false);
+  // A blocked network must not keep a TV installing from a catalog that may have revoked since.
+  const blocked = later(2.1);
+  assert.equal(blocked.usable(), false);
+  assert.equal(blocked.current().entries.length, 1);
   const expired = later(100);
   assert.equal(expired.usable(), false);
   assert.equal(expired.current().stale, true);
@@ -214,6 +218,26 @@ test("trust saved under another bundled root is not carried into a build with a 
   assert.equal(view.stale, false);
 });
 
+test("the saved state's digest covers only the Sigstore root and the signers, as before recovery", async () => {
+  const site = await catalogSite({ "alpha-app": {} });
+  const stateDir = path.join(tempDir(), "catalog");
+  await sync(site, stateDir).refresh();
+  const { CATALOG_SIGNERS } = require("@tizenshelf/core");
+  const { createHash } = require("node:crypto");
+  // What a store before trust recovery wrote: adding the recovery signers must not reset TVs.
+  const digest = createHash("sha256")
+    .update(JSON.stringify({ sigstore: site.root, signers: CATALOG_SIGNERS }))
+    .digest("hex");
+  assert.equal(
+    JSON.parse(readFileSync(path.join(stateDir, "trust.json"), "utf8")).rootDigest,
+    digest
+  );
+  assert.equal(
+    JSON.parse(readFileSync(path.join(stateDir, "view.json"), "utf8")).rootDigest,
+    digest
+  );
+});
+
 test("a view saved under another root is dropped, not used until it expires", async () => {
   const stateDir = path.join(tempDir(), "catalog");
   const first = await catalogSite({ "alpha-app": {} });
@@ -224,7 +248,7 @@ test("a view saved under another root is dropped, not used until it expires", as
   assert.equal(other.usable(), false);
 });
 
-test("one target neither mirror serves keeps the last copy; a tampered one still fails the refresh", async () => {
+test("one target neither mirror serves keeps the last copy while its hash holds; a tampered one fails the refresh", async () => {
   const stateDir = path.join(tempDir(), "catalog");
   const site = await catalogSite({ "alpha-app": {}, "beta-app": {} });
   await sync(site, stateDir).refresh();
@@ -242,6 +266,28 @@ test("one target neither mirror serves keeps the last copy; a tampered one still
   const view = await missing.refresh();
   assert.deepEqual(view.entries.map((entry) => entry.id).sort(), ["alpha-app", "beta-app"]);
   assert.equal(view.stale, false);
+  // When the signed list names other bytes than the copy kept, the old copy is not mixed in:
+  // that entry is left out, and the refresh goes on with the others.
+  const viewFile = path.join(stateDir, "view.json");
+  const kept = JSON.parse(readFileSync(viewFile, "utf8"));
+  kept.hashes["beta-app.json"] = "0".repeat(64);
+  writeFileSync(viewFile, JSON.stringify(kept));
+  const gone = {
+    ...site,
+    fetch: async (url, max) => {
+      if (/targets\/.*beta-app/.test(url))
+        throw Object.assign(new Error("gone"), { code: "NOT_FOUND" });
+      return site.fetch(url, max);
+    }
+  };
+  const ids = (view) => view.entries.map((entry) => entry.id);
+  const after = await sync(gone, stateDir).refresh();
+  assert.deepEqual([ids(after), after.stale], [["alpha-app"], false]);
+  // A view kept by a store that did not record hashes, or none at all: nothing to fall back to.
+  delete kept.hashes;
+  writeFileSync(viewFile, JSON.stringify(kept));
+  assert.deepEqual(ids(await sync(gone, stateDir).refresh()), ["alpha-app"]);
+  assert.deepEqual(ids(await sync(gone, path.join(tempDir(), "catalog")).refresh()), ["alpha-app"]);
 });
 
 test("an entry this store cannot read, or one signed under another app's name, hides only itself", async () => {
@@ -284,6 +330,32 @@ test("a community list neither mirror serves is an empty list, not a failed refr
   const view = await sync({ ...site, fetch }, path.join(tempDir(), "catalog")).refresh();
   assert.deepEqual(view.community, []);
   assert.equal(view.stale, false);
+});
+
+test("a revoked community version is neither listed nor installable", async () => {
+  const { entry } = moduleArtifact("comm-app", "1.0.0");
+  const row = {
+    id: "comm-app",
+    name: "Comm",
+    summary: "From the community.",
+    source: entry.source,
+    artifact: entry.artifact,
+    scan: { privileges: [], hosts: [], findings: 0, rules: [] },
+    scannedAt: "2026-12-01T03:00:00Z"
+  };
+  const community = { version: 1, generatedAt: "2026-12-01T03:00:00Z", entries: [row] };
+  const listed = sync(
+    await catalogSite({ "alpha-app": {} }, { community }),
+    path.join(tempDir(), "c")
+  );
+  assert.equal((await listed.refresh()).community.length, 1);
+  assert.equal(listed.installable("comm-app", true).id, "comm-app");
+  const version = entryVersion(row);
+  const revocations = { revoked: [{ id: "comm-app", versions: [version], reason: "bad" }] };
+  const site = await catalogSite({ "alpha-app": {} }, { community, revocations });
+  const catalog = sync(site, path.join(tempDir(), "catalog"));
+  assert.deepEqual((await catalog.refresh()).community, []);
+  assert.equal(catalog.installable("comm-app", true), null);
 });
 
 test("a view saved by a store without community rows shows none, and nothing is revoked before any catalog", async () => {

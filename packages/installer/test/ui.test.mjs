@@ -44,6 +44,18 @@ test("every step renders its words and the metro line marks where the person is"
   );
   assert.match(signIn, /href="https:\/\/account\.example\/start\?a=1&amp;b=2"/);
   assert.match(signIn, /<textarea id="answer"/);
+  assert.doesNotMatch(signIn, /TizenBrew's certificate/);
+  const blocked = renderView(at("sign-in", { signInUrl: null }), NO_UPDATE);
+  assert.doesNotMatch(blocked, /Open Samsung sign-in/);
+  assert.match(blocked, /data-act="\{&quot;type&quot;:&quot;check&quot;\}">Try again/);
+  const offered = renderView(
+    at("sign-in", { adoptable: true, signInUrl: "https://account.example/start" }),
+    NO_UPDATE
+  );
+  assert.match(
+    offered,
+    /data-act="\{&quot;type&quot;:&quot;adopt&quot;\}">Use TizenBrew's certificate anyway/
+  );
 
   const install = renderView(
     at("install", { identity: { source: "adopted", validUntil: null } }),

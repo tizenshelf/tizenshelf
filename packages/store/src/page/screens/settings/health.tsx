@@ -2,7 +2,7 @@
 // Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
-import { useMemo } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import type { Api, HealthRow } from "../../api";
 import { Button } from "../../kit";
 import { extras } from "../../components/settings-extras";
@@ -98,10 +98,20 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
   // a check run again keeps the last rows; only the summary line says it runs
   const again = useShown(load.busy && rows !== undefined);
   const [message, run] = useAction();
+  // removing the shared copy stops TizenBrew Installer: the first press says so, the second removes it
+  const [armed, setArmed] = useState(false);
   const fix = (row: HealthRow): void => {
     if (row.fix === "refresh-catalog" && api) {
       void run(() => api.refreshCatalog().then(load.reload));
     } else if (row.fix === "renew-certificate") void run(extras.renew);
+    else if (row.fix === "remove-shared-copy") {
+      if (!armed) setArmed(true);
+      else {
+        setArmed(false);
+        const remove = extras.removeSharedCopy;
+        void run(remove ? () => remove().then(load.reload) : undefined);
+      }
+    }
   };
   const good = rows ? rows.filter((r) => r.ok).length : 0;
   return (
@@ -141,7 +151,11 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                       id={"set-fix-" + r.id}
                       group="set-pane"
                       kind={r.ok ? "secondary" : "primary"}
-                      label={t("settings.health.fix." + r.fix)}
+                      label={
+                        r.fix === "remove-shared-copy"
+                          ? t(armed ? "myApps.confirmRemove" : "settings.cert.removeCopy")
+                          : t("settings.health.fix." + r.fix)
+                      }
                       onSelect={() => {
                         fix(r);
                       }}
@@ -166,7 +180,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
           }}
         />
       </div>
-      <Note text={message} />
+      <Note text={armed ? t("settings.cert.removeWarn") : message} />
     </div>
   );
 }

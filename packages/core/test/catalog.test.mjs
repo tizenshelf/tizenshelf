@@ -144,6 +144,9 @@ test("wrong values are refused with the field's path", () => {
     ["debugStart", "yes"],
     ["privileges", "internet"],
     ["privileges", [1]],
+    // Partner and platform privileges are never granted to a catalog app.
+    ["privileges", ["http://tizen.org/privilege/appmanager.kill"]],
+    ["privileges", ["http://developer.samsung.com/privilege/drminfo"]],
     ["rollout.approvedBy", "bot"],
     ["rollout.mergedAt", "yesterday"],
     ["source.ownerId", "1234"],
@@ -217,6 +220,15 @@ test("a human-approved version is offered at once, never before its merge", () =
   const merged = Date.parse(base.rollout.mergedAt);
   assert.equal(isRolledOut(base, new Date(merged), false), true);
   assert.equal(isRolledOut(base, new Date(merged - 1000), true), false);
+});
+
+test("background lists only the start features the store can keep, each once", () => {
+  assert.equal("background" in validateEntry(base), false);
+  const all = ["app-control", "preview", "prelaunch", "service-start"];
+  assert.deepEqual(validateEntry({ ...base, background: all }).background, all);
+  assert.throws(() => validateEntry({ ...base, background: ["on-boot"] }), /background\[0\]/);
+  assert.throws(() => validateEntry({ ...base, background: ["preview", "preview"] }), /background/);
+  assert.throws(() => validateEntry({ ...base, background: "preview" }), /background/);
 });
 
 test("siteHosts belong to site modifications only", () => {

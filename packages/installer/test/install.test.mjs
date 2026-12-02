@@ -13,15 +13,16 @@ async function atInstall(overrides) {
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
   await engine.act({ type: "check" });
+  await engine.act({ type: "adopt" });
   assert.equal(engine.state().step, "install");
   return engine;
 }
 
 test("signs, pushes with progress and installs the store; an adopted certificate ends here", async () => {
-  const seen = { pushed: null, command: null, progress: [] };
+  const seen = { pushed: [], command: null, progress: [] };
   const engine = await atInstall({
     sdbPush: (data, path, options) => {
-      seen.pushed = [data.toString(), path, options.host];
+      seen.pushed.push([data.toString(), path, options.host]);
       options.onProgress(3, 10);
       options.onProgress(10, 10);
       return Promise.resolve();
@@ -33,15 +34,14 @@ test("signs, pushes with progress and installs the store; an adopted certificate
   });
   engine.subscribe((state) => state.progress && seen.progress.push(state.progress.sent));
   await engine.act({ type: "install" });
+  // A name nobody can guess, emptied once installed: no app on the TV keeps a signed store to put back later.
+  const staged = seen.pushed[0][1];
+  assert.match(staged, /^\/home\/owner\/share\/tmp\/sdk_tools\/[0-9a-f]{32}\.wgt$/);
   assert.deepEqual(seen.pushed, [
-    "signed:unsigned",
-    "/home/owner/share/tmp/sdk_tools/tizenshelf.wgt",
-    TV.ip
+    ["signed:unsigned", staged, TV.ip],
+    ["", staged, TV.ip]
   ]);
-  assert.deepEqual(seen.command, [
-    "0 vd_appinstall TizenShelf /home/owner/share/tmp/sdk_tools/tizenshelf.wgt",
-    TV.ip
-  ]);
+  assert.deepEqual(seen.command, ["0 vd_appinstall TizenShelf " + staged, TV.ip]);
   assert.deepEqual(seen.progress, [3, 10]);
   assert.equal(engine.state().step, "done");
   assert.equal(engine.state().busy, null);
@@ -54,10 +54,17 @@ test("each refusal of the TV has words and leaves the step open for another try"
     ["INSTALL_STAGING_FAILED", /space/],
     ["INSTALL_FAILED", /could not install it: odd line/]
   ]) {
+    const pushed = [];
     const engine = await atInstall({
+      sdbPush: (data) => {
+        pushed.push(data.length);
+        return Promise.resolve();
+      },
       packageCommand: () => Promise.resolve({ ok: false, code, line: "odd line" })
     });
     await engine.act({ type: "install" });
+    // A refused package is emptied too.
+    assert.equal(pushed.at(-1), 0);
     assert.equal(engine.state().step, "install");
     assert.equal(engine.state().problem.code, code);
     assert.match(engine.state().problem.message, pattern);

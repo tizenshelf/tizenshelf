@@ -335,6 +335,8 @@ test("a catalog widget keeps its files, gets the store's id and version and lose
     ],
     hosts: ["api.example.com"]
   });
+  // An entry that got past validation with a partner privilege still does not get it.
+  entry.privileges.push("http://tizen.org/privilege/appmanager.kill");
   const files = repackWgt({ entry, files: wgtFiles(), counter: 300, runtime });
   const config = text(files, "config.xml");
   const id = packageIdFor("demo-wgt");
@@ -355,6 +357,7 @@ test("a catalog widget keeps its files, gets the store's id and version and lose
     "http://tizen.org/privilege/internet"
   ]);
   assert.ok(!config.includes("filesystem"));
+  assert.ok(!config.includes("appmanager"));
   // The widget gets the store's own notice-only service and its page is told to talk to it.
   assert.match(config, new RegExp(`<tizen:service id="${id}\\.TsNotice"`));
   assert.match(config, /<feature name="http:\/\/tizen\.org\/feature\/web\.service"\/>/);
@@ -374,6 +377,55 @@ test("a catalog widget keeps its files, gets the store's id and version and lose
     page,
     /<p>hi<\/p>\n?<script src="\.\.\/tizenshelf\/shim\.js" data-mode="notice" data-package="[^"]+" data-service="[^"]+" data-name="Demo &lt;App&gt;" data-version="9\.9\.9"><\/script>\n<\/body>/
   );
+});
+
+test("a catalog widget loses boot start, restarts, app-control hooks and prelaunch", () => {
+  const entry = entryFor("demo-wgt", "wgt", { hosts: [], privileges: [] });
+  const config = wgtConfig
+    .replace(
+      '<tizen:service id="OldPkg1234.Svc" type="ui">',
+      `<tizen:service id="OldPkg1234.Svc" type="ui" on-boot="true" auto-restart='TRUE'>`
+    )
+    .replace(
+      "<name>Old</name>",
+      `<name>Old</name>
+  <tizen:app-control><tizen:src name="index.html"/><tizen:operation name="http://tizen.org/appcontrol/operation/view"/></tizen:app-control>
+  <tizen:metadata key="http://samsung.com/tv/metadata/prelaunch.support" value="true"/>
+  <tizen:metadata key="http://samsung.com/tv/metadata/use.preview" value="bg_service"/>
+  <tizen:metadata key="http://samsung.com/tv/metadata/devel.api.version" value="2.4"/>`
+    );
+  const files = wgtFiles();
+  files.set("config.xml", Buffer.from(config));
+  const out = text(repackWgt({ entry, files, counter: 1, runtime }), "config.xml");
+  assert.match(
+    out,
+    /<tizen:service id="[^"]+\.Svc" type="ui" on-boot="false" auto-restart="false">/
+  );
+  assert.ok(!out.includes("app-control"));
+  assert.ok(!out.includes("prelaunch"));
+  assert.ok(!out.includes("use.preview"));
+  assert.match(out, /devel\.api\.version/);
+  // An entry that declares what the app needs keeps exactly that: here everything.
+  const declared = entryFor("demo-wgt", "wgt", {
+    hosts: [],
+    privileges: [],
+    background: ["app-control", "preview", "prelaunch", "service-start"]
+  });
+  const kept = text(repackWgt({ entry: declared, files, counter: 1, runtime }), "config.xml");
+  assert.match(kept, /on-boot="true" auto-restart='TRUE'/);
+  assert.match(kept, /<tizen:app-control>/);
+  assert.match(kept, /prelaunch\.support/);
+  assert.match(kept, /use\.preview/);
+  // Only the preview: the rest still goes.
+  const preview = entryFor("demo-wgt", "wgt", {
+    hosts: [],
+    privileges: [],
+    background: ["preview"]
+  });
+  const some = text(repackWgt({ entry: preview, files, counter: 1, runtime }), "config.xml");
+  assert.match(some, /use\.preview/);
+  assert.ok(!some.includes("prelaunch") && !some.includes("app-control"));
+  assert.match(some, /on-boot="false"/);
 });
 
 test("privileges and access in every form XML allows are removed, and nothing hides in CDATA", () => {

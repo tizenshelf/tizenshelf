@@ -38,6 +38,8 @@ export interface StoreActions {
   /** Development apps (`tizenshelf dev`): install one, remove them all, DevTools per app. */
   devInstall(body: Record<string, unknown>): Promise<void>;
   devRemoveAll(): Promise<void>;
+  /** For developers is open on the TV: a paired computer may install development apps for a while. */
+  devWindow(): Promise<void>;
   setDevtools(entryId: string, on: boolean): Promise<void>;
 }
 
@@ -234,6 +236,8 @@ function postRoute(actions: StoreActions, route: string, body: Body): Promise<un
       return actions.devInstall(body);
     case "/dev/remove-all":
       return actions.devRemoveAll();
+    case "/dev/window":
+      return actions.devWindow();
     case "/dev/devtools":
       if (typeof body.on !== "boolean") throw codedError("BAD_REQUEST", "on must be true or false");
       return actions.setDevtools(entryIdOf(body), body.on);

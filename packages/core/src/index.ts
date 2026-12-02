@@ -38,7 +38,14 @@ export type {
   RevocationList,
   Source
 } from "./catalog";
-export { isRevoked, isRolledOut, readRevocations, validateEntry } from "./catalog";
+export {
+  isPublicPrivilege,
+  isRevoked,
+  isRolledOut,
+  PUBLIC_PRIVILEGES,
+  readRevocations,
+  validateEntry
+} from "./catalog";
 export { httpFetch } from "./fetch";
 export { checkImage, imageInfo, imageType } from "./image";
 export { packModule, repackWgt } from "./packer";
@@ -52,7 +59,12 @@ export type { WebSocketClient } from "./websocket";
 export { readTarGz, readTarGzChecked } from "./tar";
 export { attributeOf, parseXml } from "./xml";
 export type { XmlAttribute, XmlElement } from "./xml";
-export { CATALOG_SIGNERS, fetchTarget, refreshCatalog } from "./tuf-verify";
+export {
+  CATALOG_RECOVERY_SIGNERS,
+  CATALOG_SIGNERS,
+  fetchTarget,
+  refreshCatalog
+} from "./tuf-verify";
 export type { CatalogTrust, TrustState } from "./tuf-verify";
 export { verifyBundle } from "./sigstore";
 export type { SignerPolicy, Verified } from "./sigstore";

@@ -26,7 +26,10 @@ function fakes({ pairStatus = 200, installStatus = 200 } = {}) {
           ? { status: pairStatus, body: null, cookie: "os_phone=abc" }
           : {
               status: installStatus,
-              body: installStatus === 200 ? { ok: true } : { code: "BAD_REQUEST" }
+              body:
+                installStatus === 200
+                  ? { ok: true }
+                  : { code: installStatus === 403 ? "DEV_CLOSED" : "BAD_REQUEST" }
             };
       }
     }
@@ -182,6 +185,14 @@ test("refusals: a wrong code, a TV that says no, a bad address and a site mod", 
   await assert.rejects(
     startDev({ dir: moduleDir(), tv: TV, code: "K7F2" }, () => {}, refused.deps),
     /did not take the dev app: BAD_REQUEST/
+  );
+  await assert.rejects(
+    startDev(
+      { dir: moduleDir(), tv: TV, code: "K7F2" },
+      () => {},
+      fakes({ installStatus: 403 }).deps
+    ),
+    /Open Settings > For developers on the TV/
   );
   await assert.rejects(
     startDev({ dir: moduleDir(), tv: "192.0.2.7", code: "K7F2" }, () => {}, fakes().deps),

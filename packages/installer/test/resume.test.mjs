@@ -94,13 +94,37 @@ test("a resume at the install and handoff steps finds the certificate again and 
   assert.equal(third.state().step, "handoff");
 });
 
-test("a resume at an adopted install goes back to the install", async () => {
+test("a resume at an adopted install asks again which certificate to use", async () => {
   const { deps, first } = await through({ sdbPull: () => Promise.resolve(tizenBrewConfig()) });
   await first.act({ type: "check" });
+  await first.act({ type: "adopt" });
   assert.equal(first.state().step, "install");
   first.stop();
   const second = createEngine(deps);
   await second.act({ type: "check" });
-  assert.equal(second.state().step, "install");
+  assert.equal(second.state().step, "sign-in");
+  assert.equal(second.state().adoptable, true);
+  await second.act({ type: "adopt" });
   assert.equal(second.state().identity.source, "adopted");
+});
+
+test("a certificate left by an abandoned run is deleted after six hours, a newer one is kept", async () => {
+  const { cleanOld, KEEP_MS } = require("../build/engine/store.js");
+  const { tempDir } = await import("../../core/test/temp-dir.mjs");
+  const root = tempDir("os-inst-");
+  const now = Date.now();
+  for (const [name, age] of [
+    ["old", 7 * 60 * 60 * 1000],
+    ["new", 5 * 60 * 60 * 1000]
+  ]) {
+    fs.mkdirSync(path.join(root, name));
+    for (const file of ["state.json", "identity.json", "identity.key"]) {
+      fs.writeFileSync(path.join(root, name, file), "x");
+      fs.utimesSync(path.join(root, name, file), (now - age) / 1000, (now - age) / 1000);
+    }
+  }
+  cleanOld(root, now);
+  assert.equal(KEEP_MS, 6 * 60 * 60 * 1000);
+  assert.deepEqual(fs.readdirSync(path.join(root, "old")), []);
+  assert.equal(fs.readdirSync(path.join(root, "new")).length, 3);
 });

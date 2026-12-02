@@ -215,16 +215,21 @@ The health check shows each thing that can stop an install. Choose
 | **Free space**              | The TV has 100 MB or more free.                                                                  |
 | **Certificate**             | There is a certificate, it is for this TV, it is not locked and it is valid for 14 days or more. |
 | **Catalog**                 | The store has a catalog, and the last refresh worked.                                            |
-| **Shared certificate copy** | Whether the shared copy exists. This row is only a fact, not a problem.                          |
+| **Shared certificate copy** | A warning while TizenBrew Installer's copy of the certificate is on the TV. Any app can read it. |
 
-Two more rows show only when there is a problem:
+Three more rows show only when there is a problem:
 
 - An app was changed outside the store (an older copy was installed). The
   store puts its own version back.
+- TizenShelf itself is older than a version that already ran on this TV.
+  Something installed an older copy: update TizenShelf.
 - The certificate handoff from the installer did not work.
 
 Some rows have a button. **Refresh** loads the catalog again. **Renew** on the
-certificate row is not connected yet.
+certificate row is not connected yet. **Remove the copy** deletes TizenBrew
+Installer's shared copy once the store has its own certificate. Press it twice:
+after that, TizenBrew Installer and apps that update themselves cannot install
+or update any more.
 
 ### For developers
 
