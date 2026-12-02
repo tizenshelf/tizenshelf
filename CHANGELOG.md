@@ -7,6 +7,20 @@ All notable changes to this project are written here. The format follows
 
 ## [0.4.0] - 2026-12-02
 
+### Installers
+
+- The Samsung sign-in works again: Samsung refused the installer's return
+  address with "redirect_uri not registered" (error 400).
+- The installer always makes a new certificate from your Samsung account.
+  It no longer offers TizenBrew Installer's certificate, whose copy any app
+  on the TV can read. Apps that TizenBrew installed keep working; install
+  them through TizenShelf to have the store update them.
+
+### Store
+
+- The store no longer takes TizenBrew Installer's shared certificate copy.
+  It still warns about that copy and offers to remove it.
+
 ## [0.3.0] - 2026-12-02
 
 ### Installers
