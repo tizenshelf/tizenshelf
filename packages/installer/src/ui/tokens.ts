@@ -19,12 +19,20 @@ export const color = {
   danger: "#ff6b79",
   onLight: "#0a1530",
   surface: "#f2f5fb",
-  shadow: "rgba(0, 0, 0, 0.35)"
+  shadow: "rgba(0, 0, 0, 0.35)",
+  /** The halo that breathes around "now" and around a check that passed. */
+  accentHalo: "rgba(255, 199, 44, 0.45)",
+  okHalo: "rgba(95, 220, 159, 0.4)",
+  hover: "#344a7a",
+  /** The foot of the side rail, a step deeper than its top. */
+  sideDeep: "#15244a",
+  /** The TV's glass when it is off. */
+  glass: "#08112a"
 } as const;
 
 /** Pixels, unless the name says otherwise. */
 export const size = {
-  windowMaxWidth: 1040,
+  windowMaxWidth: 1120,
   windowRadius: 20,
   titleBarHeight: 40,
   titleDot: 12,
@@ -50,7 +58,8 @@ export const size = {
   stepGap: 14,
   ipFont: 22,
   chipRadius: 6,
-  buttonHeight: 44,
+  buttonHeight: 48,
+  touchTarget: 48,
   buttonRadius: 28,
   progressHeight: 8,
   fieldHeight: 120,
@@ -63,7 +72,6 @@ export const size = {
   titleLabelGap: 10,
   logoGap: 10,
   logoBottom: 34,
-  railInset: 10,
   railLeft: 8,
   railRadius: 2,
   stepColumn: 34,
@@ -75,7 +83,6 @@ export const size = {
   ipRadius: 10,
   ipGap: 10,
   waitTop: 26,
-  waitDot: 10,
   outline: 2,
   outlineOffset: 2,
   paragraphTop: 10,
@@ -86,7 +93,39 @@ export const size = {
   chipPadY: 4,
   stopNudge: 1,
   mobileBreak: 760,
-  buttonPadX: 20
+  /** On a big screen the window grows as a whole, by this factor. */
+  largeBreak: 1600,
+  largeBreakHeight: 1000,
+  largeZoom: 1.15,
+  buttonPadX: 20,
+  windowMaxHeight: 780,
+  railGap: 6,
+  halo: 10,
+  yay: 72,
+  yayRing: 3,
+  linkPadX: 8,
+  chipTouchPadX: 14,
+  chevron: 8,
+  chevronShift: 4,
+  phoneStop: 14,
+  outlineGap: 3,
+  spinner: 16,
+  appBar: 56,
+  appBarTop: 0,
+  appBarFont: 20,
+  appBarIcon: 28,
+  segmentGap: 4,
+  sceneWidth: 200,
+  sceneBezel: 5,
+  sceneRadius: 10,
+  sceneMark: 40,
+  sceneStand: 46,
+  sceneLeg: 10,
+  sceneGlow: 60,
+  columnMax: 680,
+  wideHeadingFont: 36,
+  wideMainTop: 56,
+  wideBreak: 1000
 } as const;
 
 export const font = {
@@ -97,8 +136,25 @@ export const font = {
   weightRange: "100 900",
   trackingTight: "-0.02em",
   trackingWide: "0.02em",
-  leading: "1.5"
+  leading: "1.5",
+  leadingTight: "1.15",
+  leadingLabel: "1.25",
+  underlineOffset: "0.2em"
 } as const;
 
-/** Where a stop of the metro line sits between its colours (percent of the rail). */
-export const rail = { done: 24, now: 40 } as const;
+/**
+ * Milliseconds and curves of the page's motion: Material's standard timings, nothing that plays for
+ * its own sake. Loops (the spinner, an unknown-length bar) share one period so a redraw never jumps.
+ */
+export const motion = {
+  state: 150,
+  ripple: 225,
+  fill: 200,
+  /** How long after a step change a redraw still belongs to its entrance. */
+  enterWindow: 200,
+  loop: 1600,
+  /** The pressed state layer, as on Android. */
+  pressedOpacity: 0.12,
+  standard: "cubic-bezier(0.2, 0, 0, 1)",
+  decelerate: "cubic-bezier(0, 0, 0, 1)"
+} as const;

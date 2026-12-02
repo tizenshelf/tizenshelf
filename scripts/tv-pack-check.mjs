@@ -4,10 +4,14 @@
 // runtime log, and uninstalls it. Needs a built repo (`npm run build`).
 //
 //   node scripts/tv-pack-check.mjs <tv-ip> [--entry path/to/tizentube.json]
-//        [--laptop-ip <ip>] [--agent <dir with agent.mjs and .token>] [--keep]
+//        [--laptop-ip <ip>] [--agent <dir with .token>] [--keep]
 //   node scripts/tv-pack-check.mjs --dry-run [--out file.wgt]
 //
 // --dry-run packs and signs only, touching nothing on a TV.
+//
+// The dev agent is not part of this repository: a small service on the TV that listens on
+// port 2799 and runs package commands (install, launch, debug, read a file) for a caller that
+// sends the token from <dir>/.token in the x-agent-token header. Pass that dir with --agent.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
@@ -35,7 +39,7 @@ const entryPath = option(
   "--entry",
   path.join(root, "..", "tizenshelf-catalog", "apps", "tizentube.json")
 );
-const agentDir = option("--agent", path.join(root, "..", "..", "research", "spike", "tv-agent"));
+const agentDir = option("--agent", "");
 const COUNTER = 1;
 
 function identity() {
@@ -80,6 +84,10 @@ if (dryRun) {
   process.exit(0);
 }
 
+if (!agentDir) {
+  console.error("Pass --agent <dir with the dev agent's .token> to reach the TV");
+  process.exit(2);
+}
 const token = readFileSync(path.join(agentDir, ".token"), "utf8").trim();
 async function agent(route, body = {}, timeoutMs = 300000) {
   const response = await fetch(`http://${tv}:2799/${route}`, {

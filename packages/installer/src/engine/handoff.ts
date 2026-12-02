@@ -10,7 +10,7 @@
 import * as crypto from "node:crypto";
 import { privateLan } from "./lan";
 import { forgetIdentity, toPlain } from "./store";
-import type { Context, HandoffServer } from "./types";
+import { thisDevice, type Context, type Device, type HandoffServer } from "./types";
 
 export const SDK_TOOLS = "/home/owner/share/tmp/sdk_tools/";
 export const POINTER_PATH = SDK_TOOLS + "tizenshelf-handoff.json";
@@ -22,8 +22,15 @@ const PUSH_ATTEMPTS = 4;
 
 export const DONE_NOTICE =
   "Set the Host PC IP in Developer Mode back to 127.0.0.1 and restart the TV, so only the TV itself can install apps.";
-export const ADDRESS_MESSAGE =
-  "This computer's address on the TV's network is not a home-network address (10.x.x.x, 172.16-31.x.x or 192.168.x.x), and the TV does not take a certificate from anywhere else. Connect this computer to the same router as the TV, without a VPN, and try again.";
+export function addressMessage(device: Device): string {
+  const here = thisDevice(device);
+  return (
+    thisDevice(device, true) +
+    "'s address on the TV's network is not a home-network address (10.x.x.x, 172.16-31.x.x or 192.168.x.x), and the TV does not take a certificate from anywhere else. Connect " +
+    here +
+    " to the same router as the TV, without a VPN, and try again."
+  );
+}
 export const CONTESTED_MESSAGE = "Someone else may have taken the certificate. Create a new one.";
 
 /** Ends the installation: the notes for the person, and the certificate leaves the temp folder. */
@@ -54,14 +61,17 @@ export function seal(plain: string, key: Buffer): Buffer {
   );
 }
 
-function timeoutMessage(fetched: boolean): string {
+function timeoutMessage(fetched: boolean, device: Device): string {
   if (fetched) return CONTESTED_MESSAGE;
   const firewall =
     process.platform === "win32" || process.platform === "darwin"
-      ? " If this computer asked whether to allow incoming connections, allow it."
+      ? " If " + thisDevice(device) + " asked whether to allow incoming connections, allow it."
       : "";
   return (
-    "The TV never connected to this computer. Open TizenShelf on the TV and try again." + firewall
+    "The TV never connected to " +
+    thisDevice(device) +
+    ". Open TizenShelf on the TV and try again." +
+    firewall
   );
 }
 
@@ -100,7 +110,7 @@ export async function handoff(ctx: Context): Promise<void> {
   if (!(ctx.deps.allowHost ?? privateLan)(hostIp)) {
     ctx.set({
       busy: null,
-      problem: { code: "HANDOFF_ADDRESS", message: ADDRESS_MESSAGE }
+      problem: { code: "HANDOFF_ADDRESS", message: addressMessage(ctx.state().device) }
     });
     return;
   }
@@ -176,7 +186,7 @@ export async function handoff(ctx: Context): Promise<void> {
     } else {
       ctx.set({
         busy: null,
-        problem: { code: "HANDOFF_TIMEOUT", message: timeoutMessage(false) }
+        problem: { code: "HANDOFF_TIMEOUT", message: timeoutMessage(false, ctx.state().device) }
       });
     }
     if (outcome !== "acked" && outcome !== "notneeded") await neutralise(push, descriptorPath);

@@ -5,6 +5,14 @@ import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import type { IdentityFile, IdentityRequest } from "@tizenshelf/core/dist/samsung-cert";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 
+/** What the installer runs on; the words for "this computer" follow it. */
+export type Device = "computer" | "phone";
+
+/** "this computer" or "this phone"; `start` capitalises it for the start of a sentence. */
+export function thisDevice(device: Device, start = false): string {
+  return (start ? "This " : "this ") + device;
+}
+
 export type StepId = "find" | "developer-mode" | "sign-in" | "install" | "handoff" | "done";
 
 export const STEPS: readonly StepId[] = [
@@ -15,6 +23,13 @@ export const STEPS: readonly StepId[] = [
   "handoff",
   "done"
 ];
+
+/** The step a back press returns to, or null where back leaves the installer. */
+export function previousStep(step: StepId): StepId | null {
+  if (step === "developer-mode") return "find";
+  if (step === "sign-in" || step === "install") return "developer-mode";
+  return null;
+}
 
 /** The same rows, ids and wording as the store's health check shows. */
 export interface Row {
@@ -30,11 +45,12 @@ export interface Problem {
 
 export interface InstallerState {
   step: StepId;
+  device: Device;
   /** The TV chosen, or null before one is chosen. */
   tv: Tv | null;
   /** What the last scan found. */
   tvs: Tv[];
-  /** This computer's address on the TV's network: what the TV must trust. */
+  /** This device's address on the TV's network: what the TV must trust. */
   hostIp: string | null;
   /** The TV's own id, read once the TV answers on its sdb port. */
   duid: string | null;
@@ -75,6 +91,8 @@ export type ServeHandoff = (options: {
 }) => Promise<HandoffServer>;
 
 export interface Deps {
+  /** What the installer runs on; "computer" by default. */
+  device?: Device;
   /** The folder the progress of each TV is kept in (the OS temp folder). */
   dir: string;
   discover(): Promise<Tv[]>;
@@ -136,9 +154,10 @@ export interface Context {
   set(patch: Partial<InstallerState>): void;
 }
 
-export function initialState(): InstallerState {
+export function initialState(device: Device = "computer"): InstallerState {
   return {
     step: "find",
+    device,
     tv: null,
     tvs: [],
     hostIp: null,

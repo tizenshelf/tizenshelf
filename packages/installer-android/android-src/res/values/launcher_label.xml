@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written for TizenShelf (GPL-3.0). The name under the icon: "TizenShelf Installer" is cut short there. -->
+<resources>
+    <string name="launcher_label">TizenShelf</string>
+</resources>

@@ -32,3 +32,16 @@ test(
     fs.rmSync(path.join(out, "dossier à espaces"), { recursive: true, force: true });
   }
 );
+
+test("the Node for another architecture is checked against the line naming that exact file", async () => {
+  const { checksumFor } = await import(
+    pathToFileURL(path.join(root, "scripts", "build-sea.mjs")).href
+  );
+  const sums =
+    "a".repeat(64) +
+    "  node-v22.0.0-darwin-arm64.tar.gz.extra\n" +
+    "b".repeat(64) +
+    "  node-v22.0.0-darwin-arm64.tar.gz\n";
+  assert.equal(checksumFor(sums, "node-v22.0.0-darwin-arm64.tar.gz"), "b".repeat(64));
+  assert.throws(() => checksumFor(sums, "node-v22.0.0-darwin-x64.tar.gz"), /does not list/);
+});

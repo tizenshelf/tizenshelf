@@ -2,12 +2,19 @@
 // Written for TizenShelf (GPL-3.0).
 
 import { checkDeveloperMode } from "./developer-mode";
-import { choose, scan } from "./find";
+import { choose, noAddressMessage, scan } from "./find";
 import { handoff } from "./handoff";
 import { install } from "./install";
 import { newCertificate, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
-import { initialState, type Context, type Deps, type InstallerState, type Secret } from "./types";
+import {
+  initialState,
+  previousStep,
+  type Context,
+  type Deps,
+  type InstallerState,
+  type Secret
+} from "./types";
 
 export type Action =
   | { type: "scan" }
@@ -16,7 +23,8 @@ export type Action =
   | { type: "answer"; text: string }
   | { type: "new-certificate" }
   | { type: "install" }
-  | { type: "handoff" };
+  | { type: "handoff" }
+  | { type: "back" };
 
 export interface Engine {
   state(): InstallerState;
@@ -28,7 +36,7 @@ export interface Engine {
 }
 
 export function createEngine(deps: Deps): Engine {
-  let state: InstallerState = initialState();
+  let state: InstallerState = initialState(deps.device);
   const listeners = new Set<(state: InstallerState) => void>();
   cleanOld(deps.dir, deps.now().getTime());
   const saved = resume(deps.dir);
@@ -40,11 +48,7 @@ export function createEngine(deps: Deps): Engine {
       ? { ...state, step: "developer-mode", tv: saved.tv, hostIp, duid: saved.duid ?? null }
       : {
           ...state,
-          problem: {
-            code: "NO_HOST_IP",
-            message:
-              "This computer has no address on the TV's network. Connect it to the same network."
-          }
+          problem: { code: "NO_HOST_IP", message: noAddressMessage(state.device) }
         };
   }
   // Only a change of step, TV or address is written; progress ticks are not.
@@ -58,7 +62,8 @@ export function createEngine(deps: Deps): Engine {
       poller = setInterval(function () {
         if (!state.busy) void engine.act({ type: "check" });
       }, deps.pollMs);
-      poller.unref();
+      // Node's timer must not hold the process open; a browser's timer is a number without unref.
+      if (typeof poller === "object" && "unref" in poller) poller.unref();
     } else if (!wanted && poller) {
       clearInterval(poller);
       poller = null;
@@ -102,7 +107,10 @@ export function createEngine(deps: Deps): Engine {
         else if (action.type === "install") {
           if ((await install(context)) && state.step === "handoff") await handoff(context);
         } else if (action.type === "handoff") await handoff(context);
-        else newCertificate(context);
+        else if (action.type === "back") {
+          const step = previousStep(state.step);
+          if (step) context.set({ step, problem: null, signInUrl: null, notices: [] });
+        } else newCertificate(context);
       } catch (error) {
         context.set({
           busy: null,

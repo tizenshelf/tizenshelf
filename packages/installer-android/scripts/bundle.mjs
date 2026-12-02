@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { widgetVersion } from "../../store/scripts/build-widget.mjs";
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -35,6 +36,19 @@ const replacements = {
 };
 
 /** The esbuild alias table: each module under both its plain and its `node:` name. */
+/**
+ * The APK's versionName and versionCode from the release version (TIZENSHELF_VERSION), the same
+ * x.y.z as the store's widget. versionCode is major * 10000 + minor * 100 + patch, so it grows with
+ * every release while minor and patch stay below 100.
+ */
+export function androidVersion(env = process.env) {
+  const name = widgetVersion(env);
+  const [major, minor, patch] = name.split(".").map(Number);
+  if (minor > 99 || patch > 99)
+    throw new Error("versionCode needs minor and patch below 100: " + name);
+  return { name, code: major * 10000 + minor * 100 + patch };
+}
+
 export function aliases() {
   const table = {};
   for (const [name, target] of Object.entries(replacements)) {
@@ -72,7 +86,9 @@ export async function buildWeb(wwwDir, widgetFile) {
   const font = readFileSync(path.join(root, "..", "runtime", "fonts", "Overpass-latin.woff2"));
   writeFileSync(
     path.join(wwwDir, "index.html"),
-    renderPage(initialState(), { update: null }).replace("<head>", '<head><base href="./">')
+    renderPage(initialState("phone"), { update: null })
+      .replace("<head>", '<head><base href="./">')
+      .replace('<html lang="en">', '<html lang="en" class="app">')
   );
   writeFileSync(
     path.join(wwwDir, "style.css"),

@@ -1,7 +1,14 @@
 // Step 1: find the TV on the local network and choose one.
 // Written for TizenShelf (GPL-3.0).
 
-import type { Context } from "./types";
+import { thisDevice, type Context, type Device } from "./types";
+
+export function noAddressMessage(device: Device): string {
+  return (
+    thisDevice(device, true) +
+    " has no address on the TV's network. Connect it to the same network."
+  );
+}
 
 export async function scan(ctx: Context): Promise<void> {
   ctx.set({ busy: "Looking for Samsung TVs on your network", problem: null });
@@ -14,7 +21,9 @@ export async function scan(ctx: Context): Promise<void> {
       : {
           code: "NO_TV",
           message:
-            "No Samsung TV answered. Turn the TV on and make sure this computer is on the same Wi-Fi or cable network."
+            "No Samsung TV answered. Turn the TV on and make sure " +
+            thisDevice(ctx.state().device) +
+            " is on the same Wi-Fi or cable network."
         }
   });
 }
@@ -35,7 +44,7 @@ export function choose(ctx: Context, ip: string): boolean {
     ctx.set({
       problem: {
         code: "NO_HOST_IP",
-        message: "This computer has no address on the TV's network. Connect it to the same network."
+        message: noAddressMessage(ctx.state().device)
       }
     });
     return false;

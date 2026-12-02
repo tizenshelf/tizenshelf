@@ -22,8 +22,12 @@
 //      TizenTube and the store (unless --keep).
 //
 // --dry-run builds, signs and serves nothing to a TV: it checks the catalog, the test build
-// and the signature, then stops. Needs a built repo (`npm run build`). Never run against the
-// owner's TV without their go; the dev agent must be running (NuvAgent01 on :2799).
+// and the signature, then stops. Needs a built repo (`npm run build`). It installs and
+// removes apps, so run it only on a TV set aside for tests.
+//
+// The dev agent is not part of this repository: a small service on the TV that listens on
+// port 2799 and runs package commands (install, launch, debug, read a file) for a caller that
+// sends the token from <dir>/.token in the x-agent-token header. Pass that dir with --agent.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
@@ -51,7 +55,7 @@ const entryPath = option(
   "--entry",
   path.join(root, "..", "tizenshelf-catalog", "apps", "tizentube.json")
 );
-const agentDir = option("--agent", path.join(root, "..", "..", "research", "spike", "tv-agent"));
+const agentDir = option("--agent", "");
 const STORE_PACKAGE = "TizenShelf";
 const STORE_APP = STORE_PACKAGE + ".App";
 const STORE_SERVICE = STORE_PACKAGE + ".Svc";
@@ -156,6 +160,10 @@ if (dryRun) {
 
 // ---- the dev agent ----
 
+if (!agentDir) {
+  console.error("Pass --agent <dir with the dev agent's .token> to reach the TV");
+  process.exit(2);
+}
 const agentToken = readFileSync(path.join(agentDir, ".token"), "utf8").trim();
 async function agent(route, body = {}, timeoutMs = 300000) {
   const response = await fetch(`http://${tv}:2799/${route}`, {

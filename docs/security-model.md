@@ -47,15 +47,20 @@ has the full list.
 
 ## 3. The review and the badges
 
-A reviewer approves every new app. The review card on the pull request shows
-the result of the scan. The badge on the app page tells you how far the
-review went:
+Only the apps with the Reviewed badge were read by a person: TizenTube and
+Nuvio today. The other apps are scanned and marked Community. The review card
+on each pull request shows the result of the scan. The badge on the app page
+tells you how far the review went:
 
 | Badge         | What it means                                                                                   |
 | ------------- | ----------------------------------------------------------------------------------------------- |
 | **Verified**  | Rebuilt from source and identical, clean in the TV emulator, confirmed by its author, approved. |
 | **Reviewed**  | Scanned, and a reviewer looked at the package and its entry.                                    |
-| **Community** | Found on GitHub and npm and scanned. Nobody reviewed it. Hidden by default, and never updated.  |
+| **Community** | Scanned. Nobody reviewed it. Hidden until you turn on unreviewed apps.                          |
+
+A Community app listed in the catalog gets new versions from the update bot,
+and the store installs them as the app's update setting says. A Community app
+that the daily search only found is never updated.
 
 An update from the update bot can merge without a reviewer only when every
 rule of the merge rule passes. Automatic merging is switched off today.

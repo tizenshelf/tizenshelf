@@ -68,6 +68,27 @@ test("every step renders its words and the metro line marks where the person is"
   assert.match(done, /<div class="vs all">/);
 });
 
+test("busy steps show that work is going on and the last step celebrates", () => {
+  const searching = renderView(
+    { ...initialState(), busy: "Looking for Samsung TVs on your network" },
+    NO_UPDATE
+  );
+  assert.match(searching, /<div class="main" data-step="find">/);
+  assert.match(searching, /role="status"><i><\/i>Looking for Samsung TVs/);
+  // The action stays in place while the search runs, so nothing on the page jumps.
+  assert.match(searching, /<button class="btn" disabled>Search for TVs<\/button>/);
+
+  const signing = renderView(at("install", { busy: "Signing TizenShelf for your TV" }), NO_UPDATE);
+  assert.match(signing, /<progress aria-label="Signing TizenShelf for your TV"><\/progress>/);
+
+  assert.match(renderView(at("done"), NO_UPDATE), /<div class="yay">/);
+  const phone = renderView(at("developer-mode", { device: "phone" }), NO_UPDATE);
+  assert.match(phone, /enter this phone's address/);
+  assert.doesNotMatch(phone, /computer/);
+  assert.match(renderView(at("find"), NO_UPDATE), /installs from this computer/);
+  assert.match(renderPage(initialState(), NO_UPDATE), /<div id="app" data-step="find">/);
+});
+
 test("what comes from the TV or the network is escaped", () => {
   const evil = { ...TV, name: '<img src=x onerror="alert(1)">', model: "<b>" };
   const view = renderView(

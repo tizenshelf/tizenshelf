@@ -1,11 +1,14 @@
 // The installer on a phone: the engine and the page of the desktop installer, running in the WebView.
 // Written for TizenShelf (GPL-3.0).
 
+import { registerPlugin } from "@capacitor/core";
 import { createEngine, type Action } from "@tizenshelf/installer/build/engine/index";
 import { hostIpFor } from "@tizenshelf/installer/build/host-ip";
 import { CALLBACK_PORT, callbackPath } from "@tizenshelf/installer/build/engine/sign-in";
-import type { Deps } from "@tizenshelf/installer/build/engine/types";
+import { previousStep, type Deps } from "@tizenshelf/installer/build/engine/types";
 import { renderView } from "@tizenshelf/installer/build/ui/page";
+import { paint, press, release } from "@tizenshelf/installer/build/ui/client";
+import { motion } from "@tizenshelf/installer/build/ui/tokens";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { sdbPull, sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
@@ -14,6 +17,8 @@ import { discoverTvs, parseTv } from "@tizenshelf/core/dist/tv-discovery";
 import authorCa from "../../core/ca/vd_tizen_dev_author_ca.cer";
 import distributorCa from "../../core/ca/vd_tizen_dev_partner2.crt";
 import { Tcp } from "./tcp";
+
+const Launch = registerPlugin<{ ready(): Promise<void> }>("Launch");
 
 const HANDOFF_WAIT_MS = 3 * 60 * 1000;
 const HANDOFF_ACK_MS = 30 * 1000;
@@ -52,9 +57,13 @@ async function generateKeyPair(): Promise<{ privateKeyPem: string; publicKeyDer:
 
 async function start(): Promise<void> {
   const interfaces = (await Tcp.interfaces()).list;
-  const widget = Buffer.from(await (await fetch("widget.bin")).arrayBuffer());
+  // The store is only needed at the install step: it loads on the side, not before the first view.
+  const widget = fetch("widget.bin")
+    .then((answer) => answer.arrayBuffer())
+    .then((bytes) => Buffer.from(bytes));
   const deps: Deps = {
     dir: "/tizenshelf-installer",
+    device: "phone",
     discover: () =>
       discoverTvs({
         // Every LAN prefix is scanned: the first interface may be the mobile network.
@@ -71,7 +80,7 @@ async function start(): Promise<void> {
     sdbPull: (remote, options) => sdbPull(remote, options),
     sdbPush: (data, remote, options) => sdbPush(data, remote, options),
     packageCommand: (command, options) => packageCommand(command, options),
-    readWidget: () => Promise.resolve(widget),
+    readWidget: () => widget,
     signWidget: (archive, identity) => signCheckedWgt(archive, identity),
     generateKeyPair,
     requestIdentity: (options) =>
@@ -159,14 +168,25 @@ async function start(): Promise<void> {
     const html = renderView(engine.state(), { update: null });
     if (html === last) return;
     last = html;
-    app.innerHTML = html;
+    paint(app, html, motion.enterWindow, motion.loop);
   };
+  document.addEventListener("pointerdown", press);
+  // A long press on a control is a press, not a request for the link or text menu.
+  document.addEventListener("contextmenu", (event) => {
+    if ((event.target as Element).closest(".btn,.chip,.link,button.card")) event.preventDefault();
+  });
+  for (const name of ["pointerup", "pointercancel"]) {
+    document.addEventListener(name, () => {
+      release(document);
+    });
+  }
   document.addEventListener("click", (event) => {
     const target = (event.target as Element).closest("[data-copy],[data-act]");
     if (!target) return;
     if (target.hasAttribute("data-copy")) {
       void navigator.clipboard.writeText(target.getAttribute("data-copy") ?? "");
       target.textContent = "Copied";
+      target.classList.add("ok");
       return;
     }
     const action = JSON.parse(target.getAttribute("data-act") ?? "{}") as Record<string, unknown>;
@@ -193,9 +213,24 @@ async function start(): Promise<void> {
     if (wanted) void Tcp.listenSignIn({ path: callbackPath(wanted), port: CALLBACK_PORT });
     else void Tcp.stopSignIn();
   });
+  // Android's back (MainActivity) asks here first: an earlier step, or nothing to go back to.
+  // While work runs, back is taken and ignored, so the app does not close in the middle of it.
+  (window as unknown as { tizenshelfBack: () => boolean }).tizenshelfBack = () => {
+    const state = engine.state();
+    if (state.busy) return true;
+    if (!previousStep(state.step)) return false;
+    void engine.act({ type: "back" });
+    return true;
+  };
   engine.subscribe(draw);
   setInterval(draw, 500);
   draw();
+  // The splash (MainActivity) gives way once this view has reached the screen.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      void Launch.ready();
+    })
+  );
 }
 
 void start();

@@ -13,7 +13,7 @@
   <a href="https://github.com/tizenshelf/tizenshelf/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/tizenshelf/tizenshelf/codeql.yml?branch=main&label=CodeQL" alt="CodeQL status" /></a>
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/tizenshelf/tizenshelf"><img src="https://img.shields.io/ossf-scorecard/github.com/tizenshelf/tizenshelf?label=OpenSSF%20Scorecard" alt="OpenSSF Scorecard" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/tizenshelf/tizenshelf?label=licence" alt="Licence: GPL-3.0" /></a>
-  <a href="https://github.com/tizenshelf/tizenshelf/releases"><img src="https://img.shields.io/badge/release-none%20yet-lightgrey" alt="Release: none yet" /></a>
+  <a href="https://github.com/tizenshelf/tizenshelf/releases/latest"><img src="https://img.shields.io/github/v/release/tizenshelf/tizenshelf?label=release" alt="Latest release" /></a>
 </p>
 
 <p align="center">
@@ -32,16 +32,12 @@
 A free, open-source app store for Samsung TVs with Tizen. No account, no
 telemetry.
 
-> [!IMPORTANT]
-> **Not released yet.** To hear when it is, choose **Watch**, then
-> **Custom**, then **Releases** on this repository.
-
-- **Every app gets its own tile** on the TV's home screen: Jellyfin,
-  Moonlight, TizenTube and more.
+- **Every app gets its own tile** on the TV's home screen: TizenTube, Nuvio
+  and more.
 - **A computer once.** After setup, the TV installs and updates apps itself.
 - **Updates at night**, and Undo takes one back for seven days.
-- **Checked before it reaches you:** pinned by hash, scanned, approved by a
-  reviewer, signed in public.
+- **Checked before it reaches you:** pinned by hash, scanned and signed in
+  public. Reviewed apps were also read by a person.
 
 <img src="site/assets/visuals/feature-updates-1600.webp" width="800" alt="My apps with three parts lit: the quiet hours line, 02:00 to 06:00; the Undo update button on Twellie, possible until 8 December; and the update setting of each app." />
 
@@ -53,22 +49,25 @@ telemetry.
    Samsung account.
 3. Point Developer Mode back at the TV.
 
-The installer runs once, on Windows, macOS, Linux or Android. Until the first
-release, build it from source. Every step is in
+The installer runs once, on Windows, macOS, Linux or Android. Download it
+from the [latest release](https://github.com/tizenshelf/tizenshelf/releases/latest).
+Every step is in
 [Getting started](docs/getting-started.md).
 
 ## What is in the catalog
 
-Nine apps today, two of them reviewed: Jellyfin, Moonlight, TizenTube, Nuvio,
-Twellie, StremioK, Free My TV, OpenIPTV and FAKE-08. The catalog is live at
+Two reviewed apps today: TizenTube and Nuvio. Seven more are scanned but not
+reviewed: Jellyfin, Moonlight, Twellie, StremioK, Free My TV, OpenIPTV and
+FAKE-08. They carry the Community badge and stay hidden until you turn on
+**Show unreviewed apps**. The catalog is live at
 [tizenshelf.github.io/tizenshelf-catalog](https://tizenshelf.github.io/tizenshelf-catalog/).
 [Browse the apps](https://tizenshelf.github.io/tizenshelf/apps.html), or
 [propose your own](CONTRIBUTING.md#propose-an-app-to-the-catalog).
 
 ## How it stays safe
 
-Each app version is pinned by its hash and scanned. A reviewer approves each
-new app. Sigstore signs the catalog, in a public log. Before each install,
+Each app version is pinned by its hash and scanned. Only apps with the
+Reviewed badge were read by a person; the others are marked Community. Sigstore signs the catalog, in a public log. Before each install,
 the TV checks the signature, the hash and the revocations.
 [How it stays safe](docs/security-model.md) explains each step.
 

@@ -5,12 +5,12 @@
       {
         "entryId": "nuvio",
         "packageId": "OpnShlfnuv.App",
-        "version": "1.5.320",
+        "version": "1.5.2",
         "counter": 3,
         "status": "installed",
         "policy": "ask",
         "installedAt": "2026-11-24T20:40:00",
-        "updateVersion": "1.5.329"
+        "updateVersion": "1.5.3"
       },
       {
         "entryId": "twellie",
@@ -132,31 +132,30 @@
         {
           "id": "nuvio",
           "name": "Nuvio",
-          "summary": "A media hub for Samsung TVs: catalogs, add-ons and your own sources in one place.",
+          "summary": "Catalogs, add-ons and your own sources in one TV app, from NuvioMedia.",
           "category": "video",
           "kind": "wgt",
           "source": {
             "type": "github-release",
-            "repo": "voidnpe/NuvioTVSmart",
-            "ownerId": 362398322,
-            "tag": "1.5.329",
-            "asset": "NuvioTV-Tizen-1.5.329.wgt"
+            "repo": "NuvioMedia/NuvioTVSmart",
+            "ownerId": 267417830,
+            "tag": "1.5.3",
+            "asset": "NuvioTV-Tizen-1.5.3.wgt"
           },
           "artifact": {
-            "url": "https://github.com/voidnpe/NuvioTVSmart/releases/download/1.5.329/NuvioTV-Tizen-1.5.329.wgt",
-            "sha256": "ae827162d8fe88010e46cb98a03455c00142d14d17035501873c792645c359ca",
-            "size": 12832842
+            "url": "https://github.com/NuvioMedia/NuvioTVSmart/releases/download/1.5.3/NuvioTV-Tizen-1.5.3.wgt",
+            "sha256": "314d03fc778a915afa804cad6f15cd045d29b2385d78bf975113286127119426",
+            "size": 8938727
           },
           "author": {
-            "name": "voidnpe",
-            "github": "voidnpe",
-            "confirmed": true
+            "name": "NuvioMedia",
+            "github": "NuvioMedia",
+            "confirmed": false
           },
           "badge": "reviewed",
           "privileges": [
             "http://developer.samsung.com/privilege/network.public",
             "http://tizen.org/privilege/application.launch",
-            "http://tizen.org/privilege/filesystem.read",
             "http://tizen.org/privilege/internet",
             "http://tizen.org/privilege/tv.inputdevice",
             "http://tizen.org/privilege/unlimitedstorage"
@@ -169,15 +168,15 @@
             "mergedAt": "2026-12-01T00:00:00Z"
           },
           "icon": {
-            "url": "https://raw.githubusercontent.com/voidnpe/NuvioTVSmart/1.5.329/assets/images/tizenIcon.png",
+            "url": "https://raw.githubusercontent.com/NuvioMedia/NuvioTVSmart/1.5.3/assets/images/tizenIcon.png",
             "sha256": "cb8a9cc9b1d891724f7124cdd84cee107bf6ceeb92f7b95763a30dc2462ac994",
             "size": 73029
           },
-          "description": "Nuvio brings catalogs, add-ons and your own sources together in one TV app, with Trakt, Simkl and debrid services as options.\n\nThis catalog lists the voidnpe fork of NuvioTVSmart by NuvioMedia, built for Samsung TVs.",
+          "description": "Nuvio brings catalogs, add-ons and your own sources together in one TV app, with Trakt, Simkl and debrid services as options.\n\nThis is NuvioMedia's own Tizen build, listed as published in their releases. All credit for Nuvio goes to NuvioMedia and its contributors.",
           "license": "GPL-3.0-only",
           "links": {
-            "homepage": "https://nuvio.tv",
-            "source": "https://github.com/voidnpe/NuvioTVSmart"
+            "homepage": "https://github.com/NuvioMedia/NuvioTVSmart",
+            "source": "https://github.com/NuvioMedia/NuvioTVSmart"
           }
         },
         {

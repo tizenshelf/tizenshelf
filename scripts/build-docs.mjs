@@ -211,7 +211,7 @@ ${page.body.replace(/(<\/h1>\n(?:<p>[\s\S]*?<\/p>\n)?)/, `$1${outline}`)}
 </div>
 <footer class="vn-wrap foot">
 <div class="row"><a class="vn-brand" href="../" aria-label="TizenShelf home">${MARK}TizenShelf</a>
-<ul><li><a href="${REPO}">Source</a></li><li><a href="https://github.com/tizenshelf/tizenshelf-catalog">Catalog</a></li><li><a href="${REPO}/blob/main/SECURITY.md">Security policy</a></li><li><a href="${REPO}/blob/main/CONTRIBUTING.md">Contributing</a></li><li><a href="https://voidnpe.github.io/">voidnpe</a></li></ul></div>
+<ul><li><a href="${REPO}">Source</a></li><li><a href="https://github.com/tizenshelf/tizenshelf-catalog">Catalog</a></li><li><a href="${REPO}/blob/main/SECURITY.md">Security policy</a></li><li><a href="${REPO}/blob/main/CONTRIBUTING.md">Contributing</a></li><li><a href="https://github.com/tizenshelf">TizenShelf on GitHub</a></li></ul></div>
 <p>Free software under the <a href="${REPO}/blob/main/LICENSE">GNU General Public License 3.0</a>. Not affiliated with Samsung. No cookies, no tracking. Set in Overpass, under the SIL Open Font License.</p>
 </footer>
 </body>

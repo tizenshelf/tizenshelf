@@ -10,12 +10,12 @@ explains how that works and how to move from TizenBrew.
 to homebrew. [TizenTube](https://github.com/reisxd/TizenTube) showed what a
 module can do. TizenShelf takes a different shape:
 
-|                     | TizenBrew                                  | TizenShelf                                                        |
-| ------------------- | ------------------------------------------ | ----------------------------------------------------------------- |
-| Where apps live     | Inside TizenBrew: open it, choose one      | Each app is its own tile on the home screen                       |
-| What it installs    | Modules that you add by npm or GitHub name | Catalog apps: TizenBrew modules packed as apps, and TV apps       |
-| How apps are vetted | You choose what to trust                   | Pinned by hash, scanned, approved by a reviewer, signed in public |
-| Status              | Released and in wide use                   | In development, no release yet                                    |
+|                     | TizenBrew                                  | TizenShelf                                                                |
+| ------------------- | ------------------------------------------ | ------------------------------------------------------------------------- |
+| Where apps live     | Inside TizenBrew: open it, choose one      | Each app is its own tile on the home screen                               |
+| What it installs    | Modules that you add by npm or GitHub name | Catalog apps: TizenBrew modules packed as apps, and TV apps               |
+| How apps are vetted | You choose what to trust                   | Pinned by hash, scanned, signed in public; Reviewed apps read by a person |
+| Status              | Released and in wide use                   | Released in December 2026                                                 |
 
 ![Diagram. Opening an app: with TizenBrew, Home, then TizenBrew, then TizenTube; with TizenShelf, Home, then TizenTube.](../site/assets/visuals/compare-1600.webp)
 

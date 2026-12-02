@@ -25,12 +25,12 @@ walks you through it.
 | Android phone | \`tizenshelf-installer-android.apk\` |
 | Windows (most PCs) | \`tizenshelf-installer-windows-x64.exe\` |
 | Windows on Arm | \`tizenshelf-installer-windows-arm64.exe\` |
-| Mac with Apple silicon | \`tizenshelf-installer-macos-arm64\` |
-| Mac with Intel | \`tizenshelf-installer-macos-x64\` |
-| Linux (x64) | \`tizenshelf-installer-linux-x64\` |
-| Linux (Arm) | \`tizenshelf-installer-linux-arm64\` |
+| Mac with Apple silicon | \`tizenshelf-installer-macos-arm64.tar.gz\` |
+| Mac with Intel | \`tizenshelf-installer-macos-x64.tar.gz\` |
+| Linux (x64) | \`tizenshelf-installer-linux-x64.tar.gz\` |
+| Linux (Arm) | \`tizenshelf-installer-linux-arm64.tar.gz\` |
 
-The installer finds the TV, helps you turn on Developer Mode and installs the store. After that,
+On a Mac or Linux, unpack the \`.tar.gz\` and run the file inside. The installer finds the TV, helps you turn on Developer Mode and installs the store. After that,
 the store on the TV installs and updates apps on its own.
 
 ## Check what you downloaded

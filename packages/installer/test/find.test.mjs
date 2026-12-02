@@ -19,6 +19,26 @@ test("a scan lists the TVs and choosing one starts the Developer Mode step", asy
   engine.stop();
 });
 
+test("back returns to the step before, and the first step has none", async () => {
+  const { previousStep } = require("../build/engine/types.js");
+  const engine = createEngine(fakeDeps({ pollMs: 0 }));
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: TV.ip });
+  await engine.act({ type: "back" });
+  assert.equal(engine.state().step, "find");
+  assert.equal(previousStep("find"), null);
+  assert.equal(previousStep("sign-in"), "developer-mode");
+  assert.equal(previousStep("done"), null);
+  engine.stop();
+});
+
+test("the words name the device the installer runs on", async () => {
+  const engine = createEngine(fakeDeps({ device: "phone", discover: () => Promise.resolve([]) }));
+  await engine.act({ type: "scan" });
+  assert.match(engine.state().problem.message, /make sure this phone is on the same/);
+  engine.stop();
+});
+
 test("a scan without a TV says so in words", async () => {
   const engine = createEngine(fakeDeps({ discover: () => Promise.resolve([]) }));
   await engine.act({ type: "scan" });

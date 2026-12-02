@@ -71,7 +71,8 @@ closed.
 
 The store never updates two kinds of apps:
 
-- apps with the **Community** badge (see [Badges](trust.md#badges)),
+- **Community** apps that the daily search only found, not listed in the
+  catalog (see [Badges](trust.md#badges)),
 - development apps (see [For developers](developers.md#tizenshelf-dev)).
 
 ## Quiet hours
@@ -170,7 +171,8 @@ How the phone page is protected:
 The catalog also lists apps that nobody reviewed. They have the **Community**
 badge. They are hidden until you turn on **Show unreviewed apps**. Before you
 install one, the store shows a warning and asks you to choose
-**Install anyway**. The store never updates these apps. Install one only if
+**Install anyway**. The store updates only the ones listed in the catalog,
+as their update setting says. Install one only if
 you trust the person who made it.
 
 ### Certificate

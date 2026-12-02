@@ -1,5 +1,5 @@
 // Design tokens of the store page: colours, radii, shadows, type scale and the 12-column grid.
-// Source of truth: docs/openshelf/design/direction.md, direction A "Night line".
+// Direction A, "Night line": a blue-black ground with raised navy surfaces.
 // The page runs on Chromium 47 (no CSS custom properties): these values are substituted into
 // page.css at build time (see css.ts) and read directly by components for inline styles.
 // Written for TizenShelf (GPL-3.0).

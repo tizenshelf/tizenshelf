@@ -6,8 +6,9 @@ install. [How it stays safe](security-model.md) is the short version.
 
 The catalog is live at
 [tizenshelf.github.io/tizenshelf-catalog](https://tizenshelf.github.io/tizenshelf-catalog/).
-Automatic merging is built but switched off, so a reviewer approves every
-change. The rules below are the rules in the code.
+Automatic merging is built but switched off, so the maintainer merges every
+change. Only apps with the Reviewed badge (TizenTube and Nuvio today) had a
+person read the package. The rules below are the rules in the code.
 
 ## The line from the source to your TV
 
@@ -19,8 +20,9 @@ An app from the catalog reaches your TV only along one line:
    and its SHA-256 hash.
 3. **Scanned.** Malware scanners, a static scan and a run in a TV emulator
    check every version.
-4. **Reviewed.** A reviewer approves every new app, and every update that the
-   rules do not allow to merge alone.
+4. **Merged.** The maintainer merges every new app, and every update that the
+   rules do not allow to merge alone. An app gets the Reviewed badge only
+   after a person read its package and entry.
 5. **Signed.** The catalog's own workflow signs the catalog with Sigstore. The
    signature is in a public log.
 6. **Your TV.** The store checks the signature, the hash and the access list
@@ -39,13 +41,16 @@ install it.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Verified**  | Rebuilt from its source and identical to the published file, clean in the TV emulator, confirmed by its author, and approved by a reviewer once. |
 | **Reviewed**  | Scanned, and a reviewer looked at the package and its entry.                                                                                     |
-| **Community** | Found on GitHub and npm automatically and scanned every day. Nobody reviewed it.                                                                 |
+| **Community** | Scanned. Nobody reviewed it.                                                                                                                     |
 
 No app has the **Verified** badge yet. The catalog tools refuse the badge
 without a matching rebuild and the author's confirmation file.
 
 **Community** apps are hidden until you turn on **Show unreviewed apps**. The
-store installs one only after a full warning, and never updates it.
+store installs one only after a full warning. A Community app listed in the
+catalog gets new versions from the update bot, and the store installs them as
+the app's update setting says. A Community app that the daily search only
+found is never updated.
 
 ## What the app page shows
 

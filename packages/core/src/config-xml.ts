@@ -1,8 +1,7 @@
 // Writes and reads the config.xml of a Tizen TV widget.
 // Written for TizenShelf (GPL-3.0).
 
-// The shape follows the widget the spike installed on a TV
-// (research/spike/openshelf-s1/build.mjs). readConfigXml reads through the
+// The shape follows the first widget installed on a real TV. readConfigXml reads through the
 // strict parseXml, like the packer and the catalog's scanner, so all three
 // see the same application, name and privileges.
 

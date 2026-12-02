@@ -23,7 +23,7 @@ concurrency:
 
 env:
   TIZENSHELF_VERSION: ${{ github.ref_name }}
-  # The build refuses the test trusted root: run the key ceremony before the first tag.
+  # A release build refuses the test trusted root and trusts only the catalog workflows.
   TIZENSHELF_RELEASE: "1"
 
 jobs:

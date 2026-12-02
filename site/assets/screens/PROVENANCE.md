@@ -53,7 +53,7 @@ everything inside the TV is the store's own render.
 ## App icons
 
 The icons belong to the apps' authors and are shown to identify their apps:
-TizenTube by reisxd, Nuvio by NuvioMedia (Tizen build by voidnpe), Jellyfin by the Jellyfin project
+TizenTube by reisxd, Nuvio by NuvioMedia, Jellyfin by the Jellyfin project
 (Tizen builds by jeppevinkel), StremioK by Kepler75, Twellie by nkatchik,
 OpenIPTV by shayanline, Moonlight by brightcraft, FAKE-08 by Giovanni
 Bauermeister and Free My TV by simbasjungles.

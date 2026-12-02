@@ -5,7 +5,11 @@
 //   node scripts/build-sea.mjs [outDir]
 //
 // Run `npm run build` first. The result is outDir/tizenshelf-installer-<os>-<arch>[.exe].
+// TIZENSHELF_SEA_ARCH=arm64 on an Intel Mac builds the Apple silicon file from the official Node
+// of the same version, checked against nodejs.org's SHASUMS256.txt: GitHub's Apple silicon runners
+// are often too busy to get one.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -21,6 +25,35 @@ const FUSE = "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2";
 export function executableName(platform = process.platform, arch = process.arch) {
   const os = { win32: "windows", darwin: "macos", linux: "linux" }[platform] ?? platform;
   return "tizenshelf-installer-" + os + "-" + arch + (platform === "win32" ? ".exe" : "");
+}
+
+/** The SHA-256 that a SHASUMS256.txt lists for `name`, or throws. */
+export function checksumFor(shasums, name) {
+  const line = shasums.split("\n").find((entry) => entry.trim().endsWith("  " + name));
+  if (!line) throw new Error("SHASUMS256.txt does not list " + name);
+  return line.slice(0, 64);
+}
+
+// The official Node of this version for another architecture of this OS (macOS and Linux).
+async function nodeFor(arch, work) {
+  const os = { darwin: "darwin", linux: "linux" }[process.platform];
+  if (!os) throw new Error("Building for another architecture works on macOS and Linux only");
+  const base = "https://nodejs.org/dist/" + process.version + "/";
+  const name = "node-" + process.version + "-" + os + "-" + arch + ".tar.gz";
+  const get = async (url) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(url + ": HTTP " + response.status);
+    return Buffer.from(await response.arrayBuffer());
+  };
+  const expected = checksumFor((await get(base + "SHASUMS256.txt")).toString("utf8"), name);
+  const archive = await get(base + name);
+  if (createHash("sha256").update(archive).digest("hex") !== expected) {
+    throw new Error(name + " does not match nodejs.org's SHASUMS256.txt");
+  }
+  const file = path.join(work, name);
+  writeFileSync(file, archive);
+  run("tar", ["-xzf", file, "-C", work]);
+  return path.join(work, name.replace(/\.tar\.gz$/, ""), "bin", "node");
 }
 
 function run(command, args) {
@@ -77,9 +110,11 @@ export async function buildSea(outDir, env = process.env) {
   );
   run(process.execPath, ["--experimental-sea-config", config]);
 
-  const target = path.join(outDir, executableName());
+  const arch = env.TIZENSHELF_SEA_ARCH || process.arch;
+  const node = arch === process.arch ? process.execPath : await nodeFor(arch, work);
+  const target = path.join(outDir, executableName(process.platform, arch));
   rmSync(target, { force: true });
-  copyFileSync(process.execPath, target);
+  copyFileSync(node, target);
   if (process.platform === "darwin") run("codesign", ["--remove-signature", target]);
   await inject(target, "NODE_SEA_BLOB", readFileSync(blob), {
     sentinelFuse: FUSE,

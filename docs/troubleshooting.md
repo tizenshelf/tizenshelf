@@ -8,6 +8,12 @@ Start with the health check when the store does not install or update apps:
 
 ## The first install
 
+**Windows or macOS will not open the installer.** The installers are not
+signed with a paid code-signing certificate yet. On Windows, choose **More
+info** > **Run anyway**. On macOS, choose **Open Anyway** in **System
+Settings** > **Privacy & Security**. See
+[When the system warns you](getting-started.md#when-the-system-warns-you).
+
 **"No Samsung TV answered."** Turn the TV on. Connect the computer to the same
 network as the TV, Wi-Fi or cable. Then choose **Search again**.
 

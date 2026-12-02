@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { build } from "esbuild";
-import { bundleOptions } from "../scripts/bundle.mjs";
+import { androidVersion, bundleOptions } from "../scripts/bundle.mjs";
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -150,4 +150,13 @@ test("the core runs in a context without Node's modules and gives the same resul
   assert.equal(result.duid, "TESTDUID123\n");
   assert.equal(result.pushed.at(-1), 300);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("the APK carries the release's version", () => {
+  assert.deepEqual(androidVersion({ TIZENSHELF_VERSION: "v0.1.0" }), { name: "0.1.0", code: 100 });
+  assert.deepEqual(androidVersion({ TIZENSHELF_VERSION: "v1.2.3" }), {
+    name: "1.2.3",
+    code: 10203
+  });
+  assert.throws(() => androidVersion({ TIZENSHELF_VERSION: "v0.100.0" }), /below 100/);
 });

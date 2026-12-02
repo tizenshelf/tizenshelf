@@ -12,7 +12,7 @@
     <title>TizenShelf, an open-source app store for Samsung TVs</title>
     <meta
       name="description"
-      content="TizenShelf is an open-source app store for Samsung Tizen TVs. Every app you install gets its own tile on the home screen, TizenBrew modules included. Pinned, scanned, signed catalog. Not released yet."
+      content="TizenShelf is an open-source app store for Samsung Tizen TVs. Every app you install gets its own tile on the home screen, TizenBrew modules included. Pinned, scanned, signed catalog. Free download."
     />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#0a1530" media="(prefers-color-scheme: dark)" />
@@ -89,18 +89,14 @@
           <div class="open-copy">
             <h1>Open-source apps on your Samsung TV, from the remote.</h1>
             <p class="lede">
-              Jellyfin, Moonlight, TizenTube and more, each with its own tile on the home screen.
-              You need a computer once. After that, the TV installs and updates apps itself.
+              TizenTube, Nuvio and more, each with its own tile on the home screen. You need a
+              computer once. After that, the TV installs and updates apps itself.
             </p>
             <div class="actions">
-              <a class="btn primary" href="https://github.com/tizenshelf/tizenshelf"
-                >Watch for the first release</a
-              >
+              <a class="btn primary" href="#download">Download the installer</a>
               <a class="btn" href="#how">See how it works</a>
             </div>
-            <p class="action-note">
-              Not released yet. On GitHub, choose Watch, then Custom, then Releases.
-            </p>
+            <p class="action-note">Free, for Windows, macOS, Linux and Android.</p>
           </div>
 
           <figure class="open-tv">
@@ -128,7 +124,7 @@
           </div>
           <div>
             <dt>Next</dt>
-            <dd>Catalog keys, then a first release</dd>
+            <dd>More reviewed apps, an Apple silicon installer, more TV models</dd>
           </div>
           <div>
             <dt>Licence</dt>
@@ -237,11 +233,10 @@
           </div>
 
           <p class="credit">
-            App icons belong to their authors: TizenTube by reisxd, Nuvio by NuvioMedia (Tizen build
-            by voidnpe), Jellyfin by the Jellyfin project, StremioK by Kepler75, Twellie by
-            nkatchik, OpenIPTV by shayanline, Moonlight by brightcraft, FAKE-08 by Giovanni
-            Bauermeister and Free My TV by simbasjungles. What is real and what is staged in these
-            screens:
+            App icons belong to their authors: TizenTube by reisxd, Nuvio by NuvioMedia, Jellyfin by
+            the Jellyfin project, StremioK by Kepler75, Twellie by nkatchik, OpenIPTV by shayanline,
+            Moonlight by brightcraft, FAKE-08 by Giovanni Bauermeister and Free My TV by
+            simbasjungles. What is real and what is staged in these screens:
             <a
               href="https://github.com/tizenshelf/tizenshelf/blob/main/site/assets/screens/PROVENANCE.md"
               >PROVENANCE.md</a
@@ -264,7 +259,7 @@
             <li>
               <strong>Scanned</strong><span>Malware scanners, a static scan, a TV emulator</span>
             </li>
-            <li><strong>Reviewed</strong><span>A person approves every new app</span></li>
+            <li><strong>Reviewed</strong><span>A person reads the apps marked Reviewed</span></li>
             <li>
               <strong>Signed</strong><span>Sigstore, with every signature in a public log</span>
             </li>
@@ -310,14 +305,66 @@
             </p>
           </div>
 
-          <p class="notice" role="note">
-            <svg class="icon" aria-hidden="true"><use href="#i-warn" /></svg>
-            <span>
-              <strong>Not released yet.</strong> There is no installer to download, and the catalog
-              is not published. The steps show what the installer does when you build it from
-              source.
-            </span>
-          </p>
+          <div id="download">
+            <h3>Download</h3>
+            <p>Take the file for your device. Every file is scanned before it is published.</p>
+            <ul>
+              <li>
+                Android phone:
+                <a
+                  href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk"
+                  >tizenshelf-installer-android.apk</a
+                >
+              </li>
+              <li>
+                Windows (most PCs):
+                <a
+                  href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.exe"
+                  >tizenshelf-installer-windows-x64.exe</a
+                >
+              </li>
+              <li>
+                Windows on Arm:
+                <a
+                  href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.exe"
+                  >tizenshelf-installer-windows-arm64.exe</a
+                >
+              </li>
+              <li>
+                Mac with Apple silicon:
+                <a
+                  href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.tar.gz"
+                  >tizenshelf-installer-macos-arm64.tar.gz</a
+                >
+              </li>
+              <li>
+                Mac with Intel:
+                <a
+                  href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.tar.gz"
+                  >tizenshelf-installer-macos-x64.tar.gz</a
+                >
+              </li>
+              <li>
+                Linux (x64):
+                <a
+                  href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.tar.gz"
+                  >tizenshelf-installer-linux-x64.tar.gz</a
+                >
+              </li>
+              <li>
+                Linux (Arm):
+                <a
+                  href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.tar.gz"
+                  >tizenshelf-installer-linux-arm64.tar.gz</a
+                >
+              </li>
+            </ul>
+            <p>
+              Check the file with <code>SHA256SUMS</code> on the
+              <a href="https://github.com/tizenshelf/tizenshelf/releases/latest">release page</a>.
+              <a href="safety.html">How your TV stays safe</a>
+            </p>
+          </div>
 
           <ol class="steps">
             <li>
@@ -491,7 +538,7 @@
               >Contributing</a
             >
           </li>
-          <li><a href="https://voidnpe.github.io/">voidnpe</a></li>
+          <li><a href="https://github.com/tizenshelf">TizenShelf on GitHub</a></li>
         </ul>
       </div>
       <p>

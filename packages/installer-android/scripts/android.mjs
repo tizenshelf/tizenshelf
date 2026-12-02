@@ -6,11 +6,19 @@
 // Run `npm run build` first. Needs JDK 17 or newer and an Android SDK (ANDROID_HOME) for --apk.
 // --release builds the unsigned release APK for apksigner instead of the debug one.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildWidget } from "../../store/scripts/build-widget.mjs";
-import { buildWeb } from "./bundle.mjs";
+import { androidVersion, buildWeb } from "./bundle.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -31,6 +39,15 @@ rmSync(path.join(root, "www"), { recursive: true, force: true });
 await buildWeb(path.join(root, "www"), widget.file);
 
 if (!existsSync(path.join(root, "android"))) run(npx, ["cap", "add", "android"], root);
+// The generated project says 1.0 (code 1): the APK carries the release's version instead.
+const version = androidVersion();
+const gradleFile = path.join(root, "android", "app", "build.gradle");
+writeFileSync(
+  gradleFile,
+  readFileSync(gradleFile, "utf8")
+    .replace(/versionCode \d+/, "versionCode " + version.code)
+    .replace(/versionName "[^"]*"/, 'versionName "' + version.name + '"')
+);
 const javaDir = path.join(
   root,
   "android",
@@ -49,21 +66,34 @@ for (const name of ["TcpSocketPlugin.java", "MainActivity.java"]) {
   copyFileSync(path.join(root, "android-src", name), path.join(javaDir, name));
 }
 // The generated manifest is hardened: no backups (the page keeps a certificate in local storage), no cleartext.
-const resDir = path.join(root, "android", "app", "src", "main", "res", "xml");
-mkdirSync(resDir, { recursive: true });
-for (const name of ["network_security_config.xml", "data_extraction_rules.xml"]) {
-  copyFileSync(path.join(root, "android-src", "res", "xml", name), path.join(resDir, name));
-}
+// The theme (window, splash and bars in the page's ground) and the icon replace the generated ones.
+cpSync(
+  path.join(root, "android-src", "res"),
+  path.join(root, "android", "app", "src", "main", "res"),
+  {
+    recursive: true
+  }
+);
 const manifest = path.join(root, "android", "app", "src", "main", "AndroidManifest.xml");
 let xml = readFileSync(manifest, "utf8");
 xml = xml
   .replace(
-    /\sandroid:(allowBackup|fullBackupContent|dataExtractionRules|networkSecurityConfig|usesCleartextTraffic)="[^"]*"/g,
+    /\sandroid:(allowBackup|fullBackupContent|dataExtractionRules|networkSecurityConfig|usesCleartextTraffic|enableOnBackInvokedCallback)="[^"]*"/g,
     ""
   )
   .replace(
     "<application",
     '<application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:networkSecurityConfig="@xml/network_security_config" android:usesCleartextTraffic="false"'
+  )
+  // Predictive back reaches MainActivity's callback; the keyboard resizes the page instead of covering
+  // the answer field; a change of text size keeps the running WebView like the other changes do.
+  .replace("<application", '<application android:enableOnBackInvokedCallback="true"')
+  .replace(/\sandroid:windowSoftInputMode="[^"]*"/g, "")
+  .replace("<activity", '<activity android:windowSoftInputMode="adjustResize"')
+  .replace('android:label="@string/title_activity_main"', 'android:label="@string/launcher_label"')
+  .replace(
+    /android:configChanges="(?![^"]*fontScale)([^"]*)"/,
+    'android:configChanges="$1|fontScale"'
   );
 writeFileSync(manifest, xml);
 run(npx, ["cap", "sync", "android"], root);

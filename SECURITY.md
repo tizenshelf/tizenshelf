@@ -37,8 +37,9 @@ offer the update themselves.
 
 ## Verify a release
 
-`SHA256SUMS` lists every file of a release. Build provenance, signed by the
-release workflow, covers every file:
+`SHA256SUMS` lists every download of a release, except the signature files
+`SHA256SUMS.sigstore.json` and `tizenshelf.intoto.jsonl`. Build provenance,
+signed by the release workflow, covers every file that it lists:
 
 ```sh
 sha256sum -c SHA256SUMS
@@ -106,9 +107,11 @@ Then the store applies the rules of TUF:
 ### What this trusts
 
 - **Whoever can change `main` of the catalog can sign.** The workflows sign
-  what `main` holds. So branch protection on `main` is the signing control:
-  every change goes through a reviewed pull request. The signing job is the
-  only job with `id-token: write`.
+  what `main` holds. Every change to `main` goes through a pull request, and
+  no one can force-push. One maintainer merges today, and the ruleset lets an
+  admin bypass the approval, so most changes have no second reviewer. The
+  signing job is the only job with `id-token: write`, and every signature it
+  makes is public in Rekor.
 - **Every signature is public.** Rekor shows each signature under the
   catalog's identity. Anyone can look for a signature that no workflow run
   explains.

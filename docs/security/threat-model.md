@@ -37,8 +37,9 @@ data that we can lose.
 
 1. **Upstream to catalog.** An app's code comes from its author. It enters
    the catalog only as an exact version, pinned by its hash. The scan checks
-   it first. Then a reviewer approves it, unless it is an update from the
-   update bot that passed every check.
+   it first. Then the maintainer merges it, unless it is an update from the
+   update bot that passed every check. Only apps with the Reviewed badge
+   had a person read the package.
 2. **Catalog to TV.** The catalog's own GitHub workflow signs the catalog
    metadata with Sigstore keyless signing. The TV checks it with the rules of
    TUF. Mirrors are not trusted.
@@ -59,7 +60,10 @@ data that we can lose.
   (`report.yml`, `merge.yml`) run from the default branch. They never check
   out or run pull request code. They read the result of the scan only as
   data. They ignore a result for an older head of the branch.
-- **Merging.** A reviewer approves each merge. The only exception is an
+- **Merging.** One maintainer merges every pull request today. The ruleset
+  asks for the code owner's approval, and an admin can bypass it, so most
+  merges have no second person. Every signature is public in Rekor. The
+  only merge without the maintainer is an
   update bot pull request that passes every check, while automatic merging is
   switched on. Such a pull request must:
   - come from the bot's own bump branch;

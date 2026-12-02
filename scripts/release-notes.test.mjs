@@ -33,6 +33,7 @@ test("the notes carry the install table and only this version's section", () => 
   const result = notes("v0.2.0", changelog);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /\| Android phone \| `tizenshelf-installer-android.apk` \|/);
+  assert.match(result.stdout, /\| Linux \(x64\) \| `tizenshelf-installer-linux-x64.tar.gz` \|/);
   assert.match(result.stdout, /sha256sum --check --ignore-missing SHA256SUMS/);
   assert.match(result.stdout, /## What's new\n\n### Store on the TV\n\n- Newer thing\./);
   assert.doesNotMatch(result.stdout, /Older thing/);

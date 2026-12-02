@@ -5,6 +5,39 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
+### Installers
+
+- The Android installer feels like an Android app: it opens in under a
+  second behind a matching splash, with no jump or flash, and the system
+  bars match the page.
+- Presses answer with an Android-style ripple; steps change with a short
+  fade. Searching, signing in and installing say what they wait for.
+- The system back gesture goes to the previous step and leaves the app on
+  the first one; nothing closes half way through a step.
+- A TizenShelf launcher icon, themed icons included, and the release
+  version in Android's app settings.
+- The page follows the phone's font size up to 200 %, keeps its step when
+  the phone turns, and uses two panes in landscape and on tablets.
+- The Android app says "this phone" where the desktop says "this
+  computer". "Check now" on the Developer Mode step works on Android.
+- The desktop installer gets a wider layout: a side rail that ends in a
+  drawing of the TV being set up, hover states and one keyboard focus ring.
+- The Apple silicon installer no longer waits for GitHub's busy Apple
+  silicon machines: it is built on an Intel Mac from the official arm64
+  Node, checked against nodejs.org's checksums.
+
+### Catalog and trust
+
+- The store has its own catalog entry, so installed stores can update
+  themselves from now on.
+- The pages say plainly which apps a person reviewed (TizenTube and Nuvio
+  today) and that the others are scanned, marked Community and hidden by
+  default.
+- The getting-started guide explains the Windows and macOS warnings for
+  installers that are not code-signed.
+
 ## [0.1.0] - 2026-12-02
 
 ### Name

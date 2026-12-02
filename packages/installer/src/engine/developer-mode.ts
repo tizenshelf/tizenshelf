@@ -3,17 +3,19 @@
 
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
-import type { Context, Problem, Row } from "./types";
+import { thisDevice, type Context, type Device, type Problem, type Row } from "./types";
 
 const PROBE_TIMEOUT_MS = 4000;
 
-/** What to tell the person when the TV's sdb port does not answer this computer. */
-export function explain(live: Tv | null, hostIp: string): Problem {
+/** What to tell the person when the TV's sdb port does not answer this device. */
+export function explain(live: Tv | null, hostIp: string, device: Device = "computer"): Problem {
   if (!live) {
     return {
       code: "TV_SILENT",
       message:
-        "The TV does not answer. Check that it is on and on the same network as this computer."
+        "The TV does not answer. Check that it is on and on the same network as " +
+        thisDevice(device) +
+        "."
     };
   }
   if (!live.developerMode) {
@@ -88,7 +90,7 @@ export async function checkDeveloperMode(ctx: Context): Promise<boolean> {
     ctx.set({ busy: null, duid, problem: null, rows: rows(duid, null) });
     return true;
   }
-  const problem = explain(await ctx.deps.probeTv(tv.ip), hostIp);
+  const problem = explain(await ctx.deps.probeTv(tv.ip), hostIp, ctx.state().device);
   ctx.set({ busy: null, duid: null, problem, rows: rows(null, problem) });
   return false;
 }

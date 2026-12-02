@@ -4,9 +4,50 @@ This page tells you what you need and how to do the first install. It also
 shows what the store asks on its first run. You do the first install one
 time only.
 
-> **Not released yet.** There is no installer to download. Until the first
-> release, build the installer from source: see
-> [Build from source](developers.md#build-from-source).
+> Download the installer for your system from the
+> [latest release](https://github.com/tizenshelf/tizenshelf/releases/latest). Take one file from the table below.
+
+## Download
+
+| Your device            | File                                      |
+| ---------------------- | ----------------------------------------- |
+| Android phone          | `tizenshelf-installer-android.apk`        |
+| Windows (most PCs)     | `tizenshelf-installer-windows-x64.exe`    |
+| Windows on Arm         | `tizenshelf-installer-windows-arm64.exe`  |
+| Mac with Apple silicon | `tizenshelf-installer-macos-arm64.tar.gz` |
+| Mac with Intel         | `tizenshelf-installer-macos-x64.tar.gz`   |
+| Linux (x64)            | `tizenshelf-installer-linux-x64.tar.gz`   |
+| Linux (Arm)            | `tizenshelf-installer-linux-arm64.tar.gz` |
+
+On a Mac or Linux, unpack the `.tar.gz` file and run the file inside it.
+
+### When the system warns you
+
+The installers are not signed with a paid code-signing certificate yet, so
+your system may warn you the first time. Check the file as shown below
+first, then:
+
+- **Windows** shows "Windows protected your PC". Choose **More info**, then
+  **Run anyway**.
+- **macOS** says the file "cannot be opened" or that Apple "could not verify"
+  it. Open **System Settings** > **Privacy & Security**, scroll down and
+  choose **Open Anyway** next to the installer's name. Or run
+  `xattr -d com.apple.quarantine tizenshelf-installer-macos-*` in Terminal,
+  in the folder of the file.
+- **Android** asks to allow installs from your browser or file app. Allow it
+  for this install, then turn it off again.
+
+To check the file, download `SHA256SUMS` from the same release and run this
+in the folder of both files:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+On macOS, use `shasum -a 256 --check --ignore-missing SHA256SUMS`. On
+Windows, run `certutil -hashfile <file> SHA256` and compare the result with
+the line in `SHA256SUMS`. [SECURITY.md](../SECURITY.md#verify-a-release) shows
+how to check the signature and the build provenance as well.
 
 ## What you need
 

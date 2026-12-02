@@ -4,9 +4,9 @@ TizenShelf is an open-source app store for Samsung TVs with Tizen. You set it
 up once from a computer or a phone. After that, the TV installs and updates
 apps by itself. Each app gets its own tile on the home screen.
 
-> **Not released yet.** There is no installer to download yet. The catalog is
-> live, with nine apps. These pages describe the code as it is today. They
-> mark the parts that are not connected yet.
+> The installer is in the [latest release](https://github.com/tizenshelf/tizenshelf/releases/latest). The
+> catalog is live, with nine apps. These pages mark the parts that are not
+> connected yet.
 
 ## Pages
 

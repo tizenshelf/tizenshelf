@@ -1,10 +1,81 @@
 // The few lines the page runs in the browser: show the current view, send clicks, copy text.
 // Written for TizenShelf (GPL-3.0).
 
+import { motion } from "./tokens";
+
+// The little of the DOM these two use; the package builds without the DOM types.
+interface Box {
+  getAttribute(name: string): string | null;
+  hasAttribute(name: string): boolean;
+  setAttribute(name: string, value: string): void;
+  className: string;
+  innerHTML: string;
+  offsetWidth: number;
+  style: { setProperty(name: string, value: string): void };
+  classList: { add(name: string): void; remove(...names: string[]): void };
+  closest(selector: string): Box | null;
+  getBoundingClientRect(): { left: number; top: number; width: number; height: number };
+}
+
+/**
+ * Puts a new view in place. A new step plays its entrance; a redraw during the entrance carries
+ * on where it was, and the loops keep their phase, so a refresh never makes anything jump.
+ * Shared with the phone app; written to run as it is in any browser the page supports.
+ */
+export function paint(app: Box, html: string, enterMs: number, loopMs: number): void {
+  const found = /data-step="([a-z-]+)"/.exec(html);
+  const step = found ? found[1] : "";
+  const now = Date.now();
+  // The first view came with the page and has been entering since the page started.
+  if (!app.hasAttribute("data-at")) {
+    app.setAttribute(
+      "data-at",
+      String(now - (typeof performance !== "undefined" ? performance.now() : 0))
+    );
+  }
+  if (app.getAttribute("data-step") !== step) {
+    app.setAttribute("data-step", step);
+    app.setAttribute("data-at", String(now));
+  }
+  const since = now - Number(app.getAttribute("data-at"));
+  app.className = since < enterMs ? "in" : "";
+  app.style.setProperty("--since", String(-since) + "ms");
+  app.style.setProperty("--phase", String(-(now % loopMs)) + "ms");
+  app.innerHTML = html;
+}
+
+/** A ripple that starts where the finger or the pointer went down and holds while it stays down. */
+export function press(event: { target: unknown; clientX: number; clientY: number }): void {
+  const start = event.target as Box | null;
+  const element = start?.closest("button.card,.btn,.chip,.link");
+  if (!element) return;
+  const box = element.getBoundingClientRect();
+  const x = event.clientX - box.left;
+  const y = event.clientY - box.top;
+  const reach =
+    2 *
+    Math.sqrt(Math.pow(Math.max(x, box.width - x), 2) + Math.pow(Math.max(y, box.height - y), 2));
+  element.style.setProperty("--rx", String(x) + "px");
+  element.style.setProperty("--ry", String(y) + "px");
+  element.style.setProperty("--rs", String(reach) + "px");
+  element.classList.remove("rip", "up");
+  // Reading the width restarts the animation of a quick second press.
+  if (element.offsetWidth >= 0) element.classList.add("rip");
+}
+
+/** The finger or the pointer came up (or the press became a scroll): the ripple fades. */
+export function release(root: { querySelectorAll(selector: string): ArrayLike<Box> }): void {
+  const held = root.querySelectorAll(".rip");
+  for (let index = 0; index < held.length; index++) held[index].classList.add("up");
+}
+
 export const CLIENT_SCRIPT = `(function () {
   var base = location.pathname.replace(/[^/]*$/, "");
   var app = document.getElementById("app");
   var last = "";
+  var paint = ${paint.toString()};
+  var press = ${press.toString()};
+  var release = ${release.toString()};
   function typing() {
     var field = document.querySelector("textarea");
     return !!field && (field.value !== "" || document.activeElement === field);
@@ -15,7 +86,7 @@ export const CLIENT_SCRIPT = `(function () {
       .then(function (html) {
         if (html === last || typing()) return;
         last = html;
-        app.innerHTML = html;
+        paint(app, html, ${String(motion.enterWindow)}, ${String(motion.loop)});
       })
       .catch(function () {});
   }
@@ -26,6 +97,10 @@ export const CLIENT_SCRIPT = `(function () {
       body: JSON.stringify(action)
     }).then(refresh, refresh);
   }
+  document.addEventListener("pointerdown", press);
+  ["pointerup", "pointercancel"].forEach(function (name) {
+    document.addEventListener(name, function () { release(document); });
+  });
   document.addEventListener("click", function (event) {
     var target = event.target.closest("[data-copy],[data-act]");
     if (!target) return;
@@ -33,6 +108,7 @@ export const CLIENT_SCRIPT = `(function () {
       var text = target.getAttribute("data-copy");
       if (navigator.clipboard) navigator.clipboard.writeText(text);
       target.textContent = "Copied";
+      target.classList.add("ok");
       return;
     }
     var action = JSON.parse(target.getAttribute("data-act"));
