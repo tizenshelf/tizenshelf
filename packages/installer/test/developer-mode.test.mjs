@@ -46,7 +46,7 @@ test("a TV that trusts another computer is named, not left to a timeout", async 
   await engine.act({ type: "check" });
   assert.equal(engine.state().step, "developer-mode");
   assert.equal(engine.state().problem.code, "HOST_IP_OTHER");
-  assert.match(engine.state().problem.message, /The TV trusts another computer: 192\.0\.2\.77/);
+  assert.match(engine.state().problem.message, /The TV trusts another address: 192\.0\.2\.77/);
   assert.match(engine.state().problem.message, /192\.0\.2\.18/);
   assert.equal(engine.state().rows[0].ok, false);
 });
@@ -56,7 +56,10 @@ test("each way the TV can refuse has its own words", async () => {
     [null, "TV_SILENT"],
     [{ ...TV, developerMode: false }, "DEVELOPER_MODE_OFF"],
     [{ ...TV, developerIp: "127.0.0.1" }, "HOST_IP_LOCAL"],
-    [{ ...TV, developerIp: "192.0.2.18" }, "TV_NOT_RESTARTED"]
+    [{ ...TV, developerIp: "192.0.2.18" }, "TV_NOT_RESTARTED"],
+    // Trusted, yet sdb fails: how it failed says why.
+    [{ ...TV, developerIp: "192.0.2.18" }, "TV_CLOSES", "SDB_CLOSED"],
+    [{ ...TV, developerIp: "192.0.2.18" }, "TV_NO_ANSWER", "SDB_TIMEOUT"]
   ];
   for (const [live, code, failure = "SDB_UNREACHABLE"] of cases) {
     const engine = await atDeveloperMode({
@@ -66,6 +69,20 @@ test("each way the TV can refuse has its own words", async () => {
     await engine.act({ type: "check" });
     assert.equal(engine.state().problem.code, code);
   }
+});
+
+test("the address of this device is read again at every check", async () => {
+  let address = "192.0.2.18";
+  const engine = await atDeveloperMode({
+    hostIpFor: () => address,
+    sdbShell: unreachable,
+    probeTv: () => Promise.resolve({ ...TV, developerIp: "192.0.2.18" })
+  });
+  address = "192.0.2.44";
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().hostIp, "192.0.2.44");
+  assert.equal(engine.state().problem.code, "HOST_IP_OTHER");
+  assert.match(engine.state().problem.message, /Change the Host PC IP to 192\.0\.2\.44/);
 });
 
 test("the check in the background is silent, tries once, waits longer and never overlaps", async () => {

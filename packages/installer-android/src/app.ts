@@ -60,7 +60,11 @@ async function generateKeyPair(): Promise<{ privateKeyPem: string; publicKeyDer:
 }
 
 async function start(): Promise<void> {
-  const interfaces = (await Tcp.interfaces()).list;
+  let interfaces = (await Tcp.interfaces()).list;
+  // A phone changes network: its addresses are read again before every scan and every check.
+  const refresh = async (): Promise<void> => {
+    interfaces = (await Tcp.interfaces()).list;
+  };
   // The store is only needed at the install step: it loads on the side, not before the first view.
   const widget = fetch("widget.bin")
     .then((answer) => answer.arrayBuffer())
@@ -68,19 +72,24 @@ async function start(): Promise<void> {
   const deps: Deps = {
     dir: "/tizenshelf-installer",
     device: "phone",
-    discover: () =>
-      discoverTvs({
+    discover: async () => {
+      await refresh();
+      return discoverTvs({
         // Every LAN prefix is scanned: the first interface may be the mobile network.
         interfaces: { all: interfaces },
         fetchText: httpGet,
         ssdp: () => Promise.resolve([])
-      }),
+      });
+    },
     probeTv: async (ip) => {
       const text = await httpGet("http://" + ip + ":8001/api/v2/", 2000);
       return text === null ? null : parseTv(ip, text);
     },
     hostIpFor: (tvIp) => hostIpFor(tvIp, { all: interfaces }),
-    sdbShell: (command, options) => sdbShell(command, options),
+    sdbShell: async (command, options) => {
+      await refresh();
+      return sdbShell(command, options);
+    },
     sdbPush: (data, remote, options) => sdbPush(data, remote, options),
     packageCommand: (command, options) => packageCommand(command, options),
     readWidget: () => widget,

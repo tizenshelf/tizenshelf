@@ -3,12 +3,21 @@
 
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
+import { noAddressMessage } from "./find";
 import { thisDevice, type Context, type Device, type Problem, type Row } from "./types";
 
 const PROBE_TIMEOUT_MS = 4000;
 
-/** What to tell the person when the TV's sdb port does not answer this device. */
-export function explain(live: Tv | null, hostIp: string, device: Device = "computer"): Problem {
+/**
+ * What to tell the person when the TV's sdb port does not answer this device: from the TV's REST
+ * answer and how the connection failed (`failure`, the core's error code).
+ */
+export function explain(
+  live: Tv | null,
+  hostIp: string,
+  device: Device = "computer",
+  failure: string | null = null
+): Problem {
   if (!live) {
     return {
       code: "TV_SILENT",
@@ -42,11 +51,36 @@ export function explain(live: Tv | null, hostIp: string, device: Device = "compu
     return {
       code: "HOST_IP_OTHER",
       message:
-        "The TV trusts another computer: " +
+        // Also what a phone sees after it changed network: the TV still has its old address.
+        "The TV trusts another address: " +
         live.developerIp +
+        ". The address of " +
+        thisDevice(device) +
+        " is " +
+        hostIp +
         ". Change the Host PC IP to " +
         hostIp +
         ", then restart the TV."
+    };
+  }
+  // The TV accepts the connection and closes it at once: it does not trust this address yet, or
+  // it still holds an earlier connection. A short press of the power button only puts it to sleep.
+  if (failure === "SDB_CLOSED") {
+    return {
+      code: "TV_CLOSES",
+      message:
+        "The TV trusts " +
+        thisDevice(device) +
+        " but does not let it connect yet. Hold the power button on the remote until the Samsung logo appears; a short press only puts the TV to sleep. Make sure no other app or computer is connected to the TV, such as another installer or Tizen Studio."
+    };
+  }
+  if (failure === "SDB_TIMEOUT") {
+    return {
+      code: "TV_NO_ANSWER",
+      message:
+        "The TV trusts " +
+        thisDevice(device) +
+        " but does not answer it. Check that both are on the same network and not on a guest network, then try again."
     };
   }
   return {
@@ -78,10 +112,11 @@ function rows(duid: string | null, problem: Problem | null): Row[] {
  * check (the repeat in the background) shows no busy line and tries once.
  */
 export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<boolean> {
-  const { tv, hostIp } = ctx.state();
-  if (!tv || !hostIp) return false;
+  const { tv } = ctx.state();
+  if (!tv) return false;
   if (!quiet) ctx.set({ busy: "Checking the TV" });
   let duid: string | null = null;
+  let failure: string | null = null;
   try {
     duid = parseDuid(
       await ctx.deps.sdbShell("0 getduid", {
@@ -90,14 +125,23 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
         ...(quiet ? { attempts: 1 } : {})
       })
     );
-  } catch {
-    duid = null;
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    failure = typeof code === "string" ? code : null;
+  }
+  // Asked at every check: a phone that changed network has another address than the one typed in.
+  const hostIp = ctx.deps.hostIpFor(tv.ip);
+  if (!hostIp) {
+    const problem = { code: "NO_HOST_IP", message: noAddressMessage(ctx.state().device) };
+    ctx.set({ busy: null, duid: null, problem, rows: rows(null, problem) });
+    return false;
   }
   if (duid) {
-    ctx.set({ busy: null, duid, problem: null, rows: rows(duid, null) });
+    ctx.set({ busy: null, hostIp, duid, problem: null, rows: rows(duid, null) });
     return true;
   }
-  const problem = explain(await ctx.deps.probeTv(tv.ip), hostIp, ctx.state().device);
-  ctx.set({ busy: null, duid: null, problem, rows: rows(null, problem) });
+  const live = await ctx.deps.probeTv(tv.ip);
+  const problem = explain(live, hostIp, ctx.state().device, failure);
+  ctx.set({ busy: null, hostIp, duid: null, problem, rows: rows(null, problem) });
   return false;
 }
