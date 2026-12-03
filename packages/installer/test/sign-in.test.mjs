@@ -29,18 +29,14 @@ test("without a saved certificate the Samsung sign-in is asked for, with what a 
   assert.match(engine.state().notices[0], /Nuvio, TizenBrew/);
 });
 
-test("a sign-in whose answer another app could catch is not offered; trying again starts a new one", async () => {
+test("a sign-in whose answer the phone cannot catch stays, with a warning and the paste field", async () => {
   const { engine } = await atSignIn();
   const first = engine.state().signInUrl;
   await engine.act({ type: "sign-in-blocked" });
   assert.equal(engine.state().step, "sign-in");
-  assert.equal(engine.state().signInUrl, null);
+  assert.equal(engine.state().signInUrl, first);
   assert.equal(engine.state().problem.code, "CALLBACK_PORT_BUSY");
-  assert.match(engine.state().problem.message, /another app/i);
-  await engine.act({ type: "check" });
-  assert.equal(engine.state().problem, null);
-  assert.match(engine.state().signInUrl, /callback#[0-9a-f]{32}$/);
-  assert.notEqual(engine.state().signInUrl, first);
+  assert.match(engine.state().problem.message, /another app.*paste/i);
 });
 
 test("Samsung's answer makes a certificate for this TV and keeps it for a resume", async () => {

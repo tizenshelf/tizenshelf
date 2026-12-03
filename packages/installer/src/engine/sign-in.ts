@@ -100,17 +100,18 @@ export function newCertificate(ctx: Context): void {
 }
 
 /**
- * The phone could not listen for Samsung's answer: another app holds the port and would get the
- * sign-in instead, so the sign-in is taken away until the person tries again.
+ * The phone could not listen for Samsung's answer, most likely because another app holds the port.
+ * The sign-in stays: refusing it would not keep the answer from that app once the person signs in
+ * elsewhere, and the answer can still be pasted. The person is told both.
  */
 export function signInBlocked(ctx: Context): void {
-  if (ctx.state().step !== "sign-in") return;
+  // A problem already shown (Samsung's refusal, say) says more than this one.
+  if (ctx.state().step !== "sign-in" || ctx.state().problem) return;
   ctx.set({
-    signInUrl: null,
     problem: {
       code: "CALLBACK_PORT_BUSY",
       message:
-        "Another app on this phone is using the port that Samsung's sign-in answers on, so it could catch your sign-in. Close other apps or restart the phone, then try again."
+        "This page cannot get Samsung's answer by itself: another app on this phone may use its port, and that app can see your sign-in. If you continue, paste Samsung's answer here after you sign in."
     }
   });
 }

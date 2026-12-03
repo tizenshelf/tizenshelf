@@ -212,10 +212,9 @@ async function start(): Promise<void> {
     const wanted = state.step === "sign-in" && nonce && !state.busy ? nonce : "";
     if (wanted === listening) return;
     listening = wanted;
-    // Another app on the port would get Samsung's answer: no sign-in is offered then.
+    // Without the listener the person pastes Samsung's answer; the same sign-in is not tried again.
     if (wanted) {
       Tcp.listenSignIn({ path: CALLBACK_PATH, port: CALLBACK_PORT }).catch(() => {
-        listening = "";
         void engine.act({ type: "sign-in-blocked" });
       });
     } else void Tcp.stopSignIn();

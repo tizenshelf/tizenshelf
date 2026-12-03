@@ -424,7 +424,8 @@ public class TcpSocketPlugin extends Plugin {
   public void listenSignIn(PluginCall call) {
     final String path = call.getString("path", "");
     final int port = call.getInt("port", 4794);
-    if (!path.matches("/signin/callback/[0-9a-f]{32}")) {
+    // Samsung sends the browser back to its registered address only (sign-in.ts CALLBACK_PATH).
+    if (!path.equals("/signin/callback")) {
       call.reject("bad path");
       return;
     }
@@ -491,7 +492,8 @@ public class TcpSocketPlugin extends Plugin {
           answer = "http://localhost:" + port + target;
         } else if (method.equals("GET")) {
           status = 200;
-          page = "<!doctype html><meta charset=utf-8><title>Samsung sign-in</title><p>Paste Samsung's whole answer into the installer.</p>";
+          page = "<!doctype html><meta charset=utf-8><title>Samsung sign-in</title><p>Paste Samsung's whole answer here, or into the installer.</p>"
+              + "<form method=post><textarea name=code rows=6 cols=40></textarea><p><button>Send</button></p></form>";
         } else if (method.equals("POST") && length > 0 && length <= 8192) {
           byte[] raw = new byte[length];
           int got = 0;
@@ -513,7 +515,11 @@ public class TcpSocketPlugin extends Plugin {
         }
         if (answer != null) {
           status = 200;
-          page = "<!doctype html><title>Signed in</title><p>Signed in. You can close this tab and go back to the TizenShelf installer.</p>";
+          // The browser stays in front: a link takes the person back to the app (an app in the
+          // background may not bring itself to the front).
+          page = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Signed in</title>"
+              + "<p>Signed in. <a href=\"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package="
+              + getContext().getPackageName() + ";end\">Go back to the TizenShelf installer</a>.</p>";
         }
       }
       byte[] payload = page.getBytes(StandardCharsets.UTF_8);
