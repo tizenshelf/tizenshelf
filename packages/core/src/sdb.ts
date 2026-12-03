@@ -21,6 +21,8 @@ export interface SdbOptions {
   /** Shortest and longest pause between attempts of a session sdbd reset; 250 ms and 3 s by default. */
   retryMinMs?: number;
   retryMaxMs?: number;
+  /** How many sessions a reset may cost before the call fails; 5 by default. */
+  attempts?: number;
   /** Called with each piece of output as it arrives (install progress). */
   onOutput?: (text: string) => void;
 }
@@ -248,7 +250,7 @@ function shellSession(command: string, options?: SdbOptions): Promise<SessionRes
         result.error?.code === "SDB_CLOSED" &&
         !result.accepted &&
         result.output === "" &&
-        attempt < RETRY_ATTEMPTS
+        attempt < (settings.attempts ?? RETRY_ATTEMPTS)
       ) {
         return new Promise<void>(function (resolve) {
           setTimeout(

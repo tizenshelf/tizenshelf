@@ -58,14 +58,48 @@ test("each way the TV can refuse has its own words", async () => {
     [{ ...TV, developerIp: "127.0.0.1" }, "HOST_IP_LOCAL"],
     [{ ...TV, developerIp: "192.0.2.18" }, "TV_NOT_RESTARTED"]
   ];
-  for (const [live, code] of cases) {
+  for (const [live, code, failure = "SDB_UNREACHABLE"] of cases) {
     const engine = await atDeveloperMode({
-      sdbShell: unreachable,
+      sdbShell: () => Promise.reject(Object.assign(new Error("no"), { code: failure })),
       probeTv: () => Promise.resolve(live)
     });
     await engine.act({ type: "check" });
     assert.equal(engine.state().problem.code, code);
   }
+});
+
+test("the check in the background is silent, tries once, waits longer and never overlaps", async () => {
+  const asked = [];
+  let running = 0;
+  let most = 0;
+  const engine = await atDeveloperMode({
+    pollMs: 20,
+    sdbShell: async (command, options) => {
+      asked.push({ at: Date.now(), attempts: options.attempts });
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      running--;
+      throw Object.assign(new Error("no"), { code: "SDB_CLOSED" });
+    }
+  });
+  const seen = [];
+  engine.subscribe((state) => seen.push(state));
+  while (asked.length < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+  // A check by hand runs at once, with the core's retries, after the one in the background.
+  await engine.act({ type: "check" });
+  const byHand = asked.length - 1;
+  assert.equal(asked[byHand].attempts, undefined);
+  while (asked.length < byHand + 5) await new Promise((resolve) => setTimeout(resolve, 5));
+  engine.stop();
+  assert.equal(most, 1);
+  assert.ok(asked.slice(0, byHand).every((call) => call.attempts === 1));
+  assert.ok(asked.slice(byHand + 1).every((call) => call.attempts === 1));
+  // The first answer shows; after it only the check by hand does: its busy line, then the same answer.
+  assert.equal(seen.filter((state) => state.busy).length, 1);
+  assert.equal(seen.length, 3);
+  // The TV keeps refusing: the waits grow, up to four times the shortest.
+  const gaps = asked.slice(byHand + 1).map((call, index) => call.at - asked[byHand + index].at);
+  assert.ok(gaps.at(-1) >= 80 + 15 - 5, "waits grew: " + gaps.join(","));
 });
 
 test("an answer that is not a TV id is not enough", async () => {

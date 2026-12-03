@@ -16,6 +16,9 @@ import {
   type Secret
 } from "./types";
 
+// The longest wait between background checks, as a multiple of the shortest.
+const POLL_BACKOFF = 4;
+
 export type Action =
   | { type: "scan" }
   | { type: "choose"; ip: string }
@@ -55,20 +58,44 @@ export function createEngine(deps: Deps): Engine {
   // Only a change of step, TV or address is written; progress ticks are not.
   let written = "";
 
-  // While the Developer Mode step is open the check repeats by itself.
-  let poller: ReturnType<typeof setInterval> | null = null;
+  // While the Developer Mode step is open the check repeats by itself, in the background: one try,
+  // no busy line, never while an action runs, and further apart while the TV keeps refusing.
+  let poller: ReturnType<typeof setTimeout> | null = null;
+  let pollMs = deps.pollMs;
+  let polling: Promise<void> | null = null;
+  let acting = 0;
+  let stopped = false;
   function keepPolling(): void {
-    const wanted = state.step === "developer-mode" && deps.pollMs > 0;
-    if (wanted && !poller) {
-      poller = setInterval(function () {
-        if (!state.busy) void engine.act({ type: "check" });
-      }, deps.pollMs);
-      // Node's timer must not hold the process open; a browser's timer is a number without unref.
-      if (typeof poller === "object" && "unref" in poller) poller.unref();
-    } else if (!wanted && poller) {
-      clearInterval(poller);
+    const wanted = !stopped && state.step === "developer-mode" && deps.pollMs > 0;
+    if (!wanted) {
+      if (poller) clearTimeout(poller);
       poller = null;
+      pollMs = deps.pollMs;
+      return;
     }
+    if (poller) return;
+    poller = setTimeout(function () {
+      if (acting) {
+        poller = null;
+        keepPolling();
+        return;
+      }
+      polling = checkDeveloperMode(context, true)
+        .then(function (passed) {
+          if (passed) startIdentity(context);
+          else pollMs = Math.min(pollMs * 2, deps.pollMs * POLL_BACKOFF);
+        })
+        .catch(function () {
+          pollMs = Math.min(pollMs * 2, deps.pollMs * POLL_BACKOFF);
+        })
+        .then(function () {
+          polling = null;
+          poller = null;
+          keepPolling();
+        });
+    }, pollMs);
+    // Node's timer must not hold the process open; a browser's timer is a number without unref.
+    if (typeof poller === "object" && "unref" in poller) poller.unref();
   }
 
   const secret: Secret = { identity: null };
@@ -77,6 +104,9 @@ export function createEngine(deps: Deps): Engine {
     secret,
     state: () => state,
     set: function (patch) {
+      // What changes nothing is not passed on: the page sees a state only when it differs.
+      const keys = Object.keys(patch) as (keyof InstallerState)[];
+      if (keys.every((key) => JSON.stringify(state[key]) === JSON.stringify(patch[key]))) return;
       state = { ...state, ...patch };
       const mark = [state.step, state.tv?.ip, state.hostIp, state.duid].join("|");
       if (mark !== written) {
@@ -98,8 +128,19 @@ export function createEngine(deps: Deps): Engine {
     },
     act: async function (action) {
       // One piece of work at a time: a second click while it runs does nothing.
-      if (state.busy) return;
+      if (state.busy || acting) return;
+      const step = state.step;
+      acting += 1;
       try {
+        // A check in the background ends first; a click made for a step that has gone does nothing.
+        if (polling) await polling;
+        if (state.step !== step) return;
+        if (action.type === "check" && poller) {
+          // Checked by hand: the repeat starts over from its shortest wait.
+          clearTimeout(poller);
+          poller = null;
+          pollMs = deps.pollMs;
+        }
         if (action.type === "scan") await scan(context);
         else if (action.type === "choose") choose(context, action.ip);
         else if (action.type === "check") {
@@ -121,11 +162,15 @@ export function createEngine(deps: Deps): Engine {
             message: error instanceof Error ? error.message : String(error)
           }
         });
+      } finally {
+        acting -= 1;
+        keepPolling();
       }
     },
     stop: function () {
+      stopped = true;
       listeners.clear();
-      if (poller) clearInterval(poller);
+      if (poller) clearTimeout(poller);
       poller = null;
     }
   };

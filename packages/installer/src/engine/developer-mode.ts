@@ -73,15 +73,22 @@ function rows(duid: string | null, problem: Problem | null): Row[] {
   ];
 }
 
-/** Asks the TV for its id over sdb; true when it answered and the next step may start. */
-export async function checkDeveloperMode(ctx: Context): Promise<boolean> {
+/**
+ * Asks the TV for its id over sdb; true when it answered and the next step may start. A `quiet`
+ * check (the repeat in the background) shows no busy line and tries once.
+ */
+export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<boolean> {
   const { tv, hostIp } = ctx.state();
   if (!tv || !hostIp) return false;
-  ctx.set({ busy: "Checking the TV" });
+  if (!quiet) ctx.set({ busy: "Checking the TV" });
   let duid: string | null = null;
   try {
     duid = parseDuid(
-      await ctx.deps.sdbShell("0 getduid", { host: tv.ip, timeoutMs: PROBE_TIMEOUT_MS })
+      await ctx.deps.sdbShell("0 getduid", {
+        host: tv.ip,
+        timeoutMs: PROBE_TIMEOUT_MS,
+        ...(quiet ? { attempts: 1 } : {})
+      })
     );
   } catch {
     duid = null;

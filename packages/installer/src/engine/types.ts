@@ -101,7 +101,10 @@ export interface Deps {
   /** This computer's address as the TV at `tvIp` sees it. */
   hostIpFor(tvIp: string): string | null;
   /** Runs one command on the TV's sdbd (the core's sdbShell). */
-  sdbShell(command: string, options: { host: string; timeoutMs: number }): Promise<string>;
+  sdbShell(
+    command: string,
+    options: { host: string; timeoutMs: number; attempts?: number }
+  ): Promise<string>;
   /** The store widget, unsigned, as bundled into the installer at build time. */
   readWidget(): Promise<Buffer>;
   /** Signs it with the certificate (the core's signCheckedWgt). */

@@ -232,7 +232,7 @@ function developerMode(state: InstallerState): string {
     "<li><span>Restart the TV: hold the power button until the Samsung logo appears.</span></li>" +
     "</ol>" +
     problem(state) +
-    '<div class="foot"><div class="wait" role="status"><i></i>Waiting for the TV. Checking every 3 seconds.<button class="btn right" data-act="' +
+    '<div class="foot"><div class="wait" role="status"><i></i>Waiting for the TV. Checking by itself.<button class="btn right" data-act="' +
     act({ type: "check" }) +
     '">Check now</button></div></div>'
   );

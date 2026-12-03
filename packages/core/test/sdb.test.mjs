@@ -339,6 +339,14 @@ test("a session sdbd resets is tried again up to five times, with a pause", asyn
   sdbd2.server.close();
   assert.equal(failed.error.code, "SDB_CLOSED");
   assert.equal(front2.seen.connections, 5);
+  // A caller that asks for one attempt gets the first reset as the answer.
+  const sdbd3 = await fakeSdbd({ chunks: ["ok\n"] });
+  const front3 = await resettingFront(sdbd3, 1);
+  const once = await run("0 getduid", { port: front3.port, attempts: 1 });
+  front3.close();
+  sdbd3.server.close();
+  assert.equal(once.error.code, "SDB_CLOSED");
+  assert.equal(front3.seen.connections, 1);
 });
 
 test("a session that already produced output or was accepted is never sent again", async () => {
