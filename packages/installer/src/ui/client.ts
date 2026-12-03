@@ -15,33 +15,91 @@ interface Box {
   classList: { add(name: string): void; remove(...names: string[]): void };
   closest(selector: string): Box | null;
   getBoundingClientRect(): { left: number; top: number; width: number; height: number };
+  ownerDocument: { createElement(name: string): Box & Tree };
+}
+
+/** The little of a DOM node `morph` uses. */
+export interface Tree {
+  nodeType: number;
+  nodeName: string;
+  nodeValue: string | null;
+  childNodes: ArrayLike<Tree>;
+  lastChild: Tree | null;
+  attributes?: ArrayLike<{ name: string; value: string }>;
+  getAttribute?(name: string): string | null;
+  setAttribute?(name: string, value: string): void;
+  removeAttribute?(name: string): void;
+  isEqualNode(other: Tree): boolean;
+  cloneNode(deep: boolean): Tree;
+  appendChild(node: Tree): unknown;
+  replaceChild(node: Tree, old: Tree): unknown;
+  removeChild(node: Tree): unknown;
 }
 
 /**
- * Puts a new view in place. A new step plays its entrance; a redraw during the entrance carries
- * on where it was, and the loops keep their phase, so a refresh never makes anything jump.
+ * Makes `into` look like `from` and touches only what differs: a node that is the same before and
+ * after stays in the page, so it does not flash, lose focus or restart its animation.
+ */
+export function morph(into: Tree, from: Tree): void {
+  const now = into.childNodes;
+  const next = from.childNodes;
+  for (let index = 0; index < next.length; index++) {
+    const old = now[index];
+    const node = next[index];
+    if (index >= now.length) into.appendChild(node.cloneNode(true));
+    else if (old.isEqualNode(node)) continue;
+    else if (old.nodeType === 3 && node.nodeType === 3) old.nodeValue = node.nodeValue;
+    else if (old.nodeType === 1 && old.nodeName === node.nodeName) {
+      const wanted = node.attributes ?? [];
+      const had = old.attributes ?? [];
+      for (let at = had.length - 1; at >= 0; at--) {
+        if (node.getAttribute?.(had[at].name) === null) old.removeAttribute?.(had[at].name);
+      }
+      for (let at = 0; at < wanted.length; at++) {
+        if (old.getAttribute?.(wanted[at].name) !== wanted[at].value) {
+          old.setAttribute?.(wanted[at].name, wanted[at].value);
+        }
+      }
+      morph(old, node);
+    } else into.replaceChild(node.cloneNode(true), old);
+  }
+  while (now.length > next.length && into.lastChild) into.removeChild(into.lastChild);
+}
+
+/**
+ * Puts a new view in place. A new step plays its entrance; any other redraw changes only what
+ * differs, so the entrance and the loops run on untouched and nothing jumps.
  * Shared with the phone app; written to run as it is in any browser the page supports.
  */
-export function paint(app: Box, html: string, enterMs: number, loopMs: number): void {
+export function paint(app: Box & Tree, html: string, enterMs: number): void {
   const found = /data-step="([a-z-]+)"/.exec(html);
   const step = found ? found[1] : "";
   const now = Date.now();
+  let start = false;
   // The first view came with the page and has been entering since the page started.
   if (!app.hasAttribute("data-at")) {
+    start = true;
     app.setAttribute(
       "data-at",
       String(now - (typeof performance !== "undefined" ? performance.now() : 0))
     );
   }
   if (app.getAttribute("data-step") !== step) {
+    start = true;
     app.setAttribute("data-step", step);
     app.setAttribute("data-at", String(now));
+    // A new step plays its entrance from the start, even if the last one had not finished.
+    app.className = "";
   }
-  const since = now - Number(app.getAttribute("data-at"));
-  app.className = since < enterMs ? "in" : "";
-  app.style.setProperty("--since", String(-since) + "ms");
-  app.style.setProperty("--phase", String(-(now % loopMs)) + "ms");
-  app.innerHTML = html;
+  if (start) {
+    const since = now - Number(app.getAttribute("data-at"));
+    // Reading the width makes the browser see the class go before it comes back.
+    app.className = app.offsetWidth >= 0 && since < enterMs ? "in" : "";
+    app.style.setProperty("--since", String(-since) + "ms");
+  }
+  const view = app.ownerDocument.createElement("div");
+  view.innerHTML = html;
+  morph(app, view);
 }
 
 /** A ripple that starts where the finger or the pointer went down and holds while it stays down. */
@@ -73,6 +131,7 @@ export const CLIENT_SCRIPT = `(function () {
   var base = location.pathname.replace(/[^/]*$/, "");
   var app = document.getElementById("app");
   var last = "";
+  var morph = ${morph.toString()};
   var paint = ${paint.toString()};
   var press = ${press.toString()};
   var release = ${release.toString()};
@@ -86,7 +145,7 @@ export const CLIENT_SCRIPT = `(function () {
       .then(function (html) {
         if (html === last || typing()) return;
         last = html;
-        paint(app, html, ${String(motion.enterWindow)}, ${String(motion.loop)});
+        paint(app, html, ${String(motion.enterWindow)});
       })
       .catch(function () {});
   }

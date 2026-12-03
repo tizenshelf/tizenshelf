@@ -340,3 +340,28 @@ test("this computer's address is the one on the TV's network", () => {
   assert.equal(hostIpFor("203.0.113.5", interfaces), null);
   assert.ok(os.networkInterfaces());
 });
+
+test("a redraw keeps the nodes that did not change and changes only the rest", () => {
+  const { morph } = require("../build/ui/client.js");
+  const { DOMParser } = require("@xmldom/xmldom");
+  const parse = (xml) => new DOMParser().parseFromString(xml, "text/xml").documentElement;
+  const page = parse(
+    '<div><h2>Step</h2><p class="a">old</p><div class="wait idle"><i/>.</div><b/></div>'
+  );
+  const [heading, text, wait] = Array.from(page.childNodes);
+  const spinner = wait.firstChild;
+  const next = parse(
+    '<div><h2>Step</h2><p class="b">new</p><div class="wait"><i/>Busy</div></div>'
+  );
+  morph(page, next);
+  assert.equal(page.toString(), next.toString());
+  assert.equal(page.childNodes[0], heading);
+  assert.equal(page.childNodes[1], text);
+  assert.equal(page.childNodes[2], wait);
+  assert.equal(wait.firstChild, spinner, "the spinner keeps turning");
+  morph(
+    page,
+    parse('<div><h2>Step</h2><p class="b">new</p><div class="wait"><i/>Busy</div><ol/></div>')
+  );
+  assert.equal(page.lastChild.nodeName, "ol");
+});

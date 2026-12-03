@@ -79,6 +79,7 @@ body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center
 .main{padding:${px(size.mainPadding)} ${px(size.mainInset)};min-width:0;display:flex;flex-direction:column;overflow:auto}
 .foot{margin-top:auto;padding-top:${px(size.blockBottom)}}
 .foot>.wait{margin-top:0}
+.idle{visibility:hidden}
 h2{margin:0;font-size:${px(size.headingFont)};font-weight:${font.weightBlack};letter-spacing:${font.trackingTight};line-height:${font.leadingTight};text-wrap:balance}
 .main>p{font-size:${px(size.bodyFont)};color:${color.textSoft};margin:${px(size.paragraphTop)} 0 ${px(size.blockBottom)};max-width:${String(size.paragraphWidthCh)}ch;line-height:${font.leading}}
 .card{display:flex;align-items:center;gap:${px(size.gap)};padding:${px(size.cardPadding)} ${px(size.cardPadX)};border-radius:${px(size.cardRadius)};background:${color.panel};margin-bottom:${px(size.gap)};font-size:${px(size.bodyFont)};color:${color.text};width:100%;border:0;font-family:inherit;text-align:left;flex:none}
@@ -99,7 +100,7 @@ kbd{font-family:inherit;font-weight:${font.weightBold};background:${color.chip};
 .chip{font:inherit;font-size:${px(size.smallFont)};font-weight:${font.weightStrong};color:${color.textMuted};background:${color.chip};border:0;border-radius:${px(size.chipRadius)};padding:${px(size.chipPadY)} ${px(size.chipPadX)};cursor:pointer;letter-spacing:0}
 .chip.ok{background:${color.ok};color:${color.onLight}}
 .wait{margin-top:${px(size.waitTop)};display:flex;align-items:center;gap:${px(size.gap)};flex-wrap:wrap;font-size:${px(size.noteFont)};color:${color.textMuted}}
-.wait i{flex:none;width:${px(size.spinner)};height:${px(size.spinner)};border-radius:50%;border:${px(size.outline)} solid ${color.line};border-top-color:${color.accent};animation:spin ${ms(motion.loop / 2)} linear infinite;animation-delay:var(--phase,0ms)}
+.wait i{flex:none;width:${px(size.spinner)};height:${px(size.spinner)};border-radius:50%;border:${px(size.outline)} solid ${color.line};border-top-color:${color.accent};animation:spin ${ms(motion.loop / 2)} linear infinite}
 .btn{height:${px(size.buttonHeight)};padding:0 ${px(size.buttonPadX)};border-radius:${px(size.buttonRadius)};font:inherit;font-size:${px(size.bodyFont)};font-weight:${font.weightBold};display:inline-flex;align-items:center;justify-content:center;background:${color.surface};color:${color.onLight};border:0;cursor:pointer;text-decoration:none}
 .btn.quiet{background:${color.chip};color:${color.text}}
 .btn:disabled{opacity:0.5;cursor:default}
@@ -114,7 +115,7 @@ progress{-webkit-appearance:none;appearance:none;display:block;width:100%;height
 progress::-webkit-progress-bar{background:transparent}
 progress::-webkit-progress-value{border-radius:${px(size.progressHeight)};background:${color.accent};transition:width ${ms(motion.state)} ${motion.standard}}
 progress::-moz-progress-bar{border-radius:${px(size.progressHeight)};background:${color.accent}}
-progress:not([value]){background:${color.line} linear-gradient(${color.accent},${color.accent}) no-repeat;background-size:40% 100%;animation:slide ${ms(motion.loop)} ${motion.standard} infinite;animation-delay:var(--phase,0ms)}
+progress:not([value]){background:${color.line} linear-gradient(${color.accent},${color.accent}) no-repeat;background-size:40% 100%;animation:slide ${ms(motion.loop)} ${motion.standard} infinite}
 progress:not([value])::-moz-progress-bar{background:transparent}
 .yay{width:${px(size.yay)};height:${px(size.yay)};border-radius:50%;margin-bottom:${px(size.blockBottom)};color:${color.ok};flex:none}
 .yay svg{width:100%;height:100%}

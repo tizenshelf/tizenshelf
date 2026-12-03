@@ -170,7 +170,8 @@ async function start(): Promise<void> {
     const html = renderView(engine.state(), { update: null });
     if (html === last) return;
     last = html;
-    paint(app, html, motion.enterWindow, motion.loop);
+    // The DOM types are wider than the few calls paint makes.
+    paint(app as unknown as Parameters<typeof paint>[0], html, motion.enterWindow);
   };
   document.addEventListener("pointerdown", press);
   // A long press on a control is a press, not a request for the link or text menu.

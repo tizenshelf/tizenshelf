@@ -134,8 +134,15 @@ function rows(state: InstallerState): string {
     .join("");
 }
 
-function wait(busy: string): string {
-  return '<div class="wait" role="status"><i></i>' + escapeHtml(busy) + "</div>";
+/** What runs now. The line keeps its place while nothing runs, so nothing below it moves. */
+function wait(busy: string | null): string {
+  return (
+    '<div class="wait' +
+    (busy ? "" : " idle") +
+    '" role="status"><i></i>' +
+    (busy ? escapeHtml(busy) : "\u00a0") +
+    "</div>"
+  );
 }
 
 function tvCard(state: InstallerState): string {
@@ -191,7 +198,7 @@ function find(state: InstallerState): string {
     problem(state) +
     list +
     foot(
-      (state.busy ? wait(state.busy) : "") +
+      wait(state.busy) +
         '<div class="row">' +
         button(
           state.tvs.length ? "Search again" : "Search for TVs",
@@ -239,9 +246,9 @@ function signIn(state: InstallerState): string {
       "<h2>Sign in to Samsung</h2>" +
       tvCard(state) +
       problem(state) +
-      '<div class="row"><button class="btn" data-act="' +
-      act({ type: "check" }) +
-      '">Try again</button></div>'
+      '<div class="row">' +
+      button("Try again", { type: "check" }, !!state.busy) +
+      "</div>"
     );
   }
   return (
@@ -257,7 +264,7 @@ function signIn(state: InstallerState): string {
     '<textarea id="answer" aria-label="Samsung\'s answer" placeholder="{&quot;access_token&quot;: ...} or http://localhost:4794/..."></textarea>' +
     problem(state) +
     foot(
-      (state.busy ? wait(state.busy) : "") +
+      wait(state.busy) +
         '<div class="row">' +
         (state.busy
           ? button("Continue", {}, true)
@@ -271,16 +278,17 @@ function signIn(state: InstallerState): string {
 
 function install(state: InstallerState): string {
   // Without a count the bar still moves, so a long signing or install never looks stuck.
-  const busy = state.busy
-    ? wait(state.busy) +
-      (state.progress
+  const busy =
+    wait(state.busy) +
+    (!state.busy
+      ? '<progress class="idle" value="0"></progress>'
+      : state.progress
         ? '<progress max="' +
           String(state.progress.total) +
           '" value="' +
           String(state.progress.sent) +
           '"></progress>'
-        : '<progress aria-label="' + escapeHtml(state.busy) + '"></progress>')
-    : "";
+        : '<progress aria-label="' + escapeHtml(state.busy) + '"></progress>');
   return (
     "<h2>Install TizenShelf</h2><p>TizenShelf is signed for your TV and installed. This takes about a minute.</p>" +
     tvCard(state) +
@@ -304,14 +312,14 @@ function handoff(state: InstallerState): string {
     tvCard(state) +
     problem(state) +
     foot(
-      state.busy
-        ? wait(state.busy)
-        : '<div class="row"><button class="btn" data-act="' +
-            act({ type: "handoff" }) +
-            '">Try again</button>' +
-            '<button class="link" data-act="' +
-            act({ type: "new-certificate" }) +
-            '">Make a new certificate instead</button></div>'
+      wait(state.busy) +
+        '<div class="row">' +
+        button("Try again", { type: "handoff" }, !!state.busy) +
+        button("Make a new certificate instead", { type: "new-certificate" }, !!state.busy).replace(
+          'class="btn',
+          'class="link'
+        ) +
+        "</div>"
     )
   );
 }
