@@ -30,7 +30,10 @@ export class Socket {
   private handlers = new Map<string, Handler[]>();
   private id = 0;
   private closed = false;
+  private ended = false;
   private queue: Buffer[] = [];
+  // Settles once every write sent so far has reached the plugin's socket (or failed).
+  private writes: Promise<unknown> = Promise.resolve();
 
   constructor(host: string, port: number) {
     listen();
@@ -45,6 +48,7 @@ export class Socket {
         this.emit("connect");
         for (const data of this.queue) this.send(data);
         this.queue = [];
+        if (this.ended) this.halfClose();
       },
       (failure: unknown) => {
         const error = failure as { code?: string; message?: string };
@@ -87,21 +91,33 @@ export class Socket {
 
   private send(data: Buffer): void {
     // A failed write is a broken connection: it is reported, not left to a later timeout.
-    Tcp.write({ id: this.id, data: data.toString("base64") }).catch((failure: unknown) => {
-      const error = failure as { code?: string; message?: string };
-      this.emit("error", Object.assign(new Error(error.message), { code: error.code }));
-    });
+    const sent = Tcp.write({ id: this.id, data: data.toString("base64") }).catch(
+      (failure: unknown) => {
+        const error = failure as { code?: string; message?: string };
+        this.emit("error", Object.assign(new Error(error.message), { code: error.code }));
+      }
+    );
+    this.writes = this.writes.then(() => sent);
   }
 
   write(data: Buffer): boolean {
-    if (this.closed) return false;
+    if (this.closed || this.ended) return false;
     if (this.id) this.send(data);
     else this.queue.push(data);
     return true;
   }
 
+  // Node's end(): what was written goes out first (sdbd must get the closing packet), then only our
+  // side closes; the peer's close arrives as "close", and destroy() still cuts it short.
   end(): void {
-    this.destroy();
+    if (this.closed || this.ended) return;
+    this.ended = true;
+    if (this.id) this.halfClose();
+  }
+
+  private halfClose(): void {
+    const id = this.id;
+    void this.writes.then(() => (this.closed ? undefined : Tcp.end({ id }))).catch(() => undefined);
   }
 
   destroy(): void {

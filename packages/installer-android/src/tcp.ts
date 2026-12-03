@@ -13,6 +13,8 @@ export interface NetworkInterfaceInfo {
 export interface TcpPlugin {
   connect(options: { host: string; port: number }): Promise<{ id: number }>;
   write(options: { id: number; data: string }): Promise<void>;
+  /** Sends what is queued, then closes this side only; "close" follows when the TV closes its side. */
+  end(options: { id: number }): Promise<void>;
   close(options: { id: number }): Promise<void>;
   /**
    * Serves `body` (base64) at /handoff/<serveId> to `tvIp` only and takes the acknowledgement of

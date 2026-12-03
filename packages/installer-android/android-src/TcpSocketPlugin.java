@@ -70,6 +70,17 @@ public class TcpSocketPlugin extends Plugin {
       } catch (Exception ignored) {
       }
     }
+
+    // What the page wrote still goes out first: sdbd must get the closing packet, not a reset it
+    // may still hold when the next connection comes.
+    void closeAfterWrites() {
+      closing = true;
+      try {
+        writer.execute(this::shutdown);
+      } catch (Exception alreadyClosed) {
+        shutdown();
+      }
+    }
   }
 
   private static byte[] decode(String text) {
@@ -156,7 +167,7 @@ public class TcpSocketPlugin extends Plugin {
         if (!conn.closing) emit("error", id, "message", String.valueOf(error.getMessage()));
       }
       sockets.remove(id);
-      conn.shutdown();
+      conn.closeAfterWrites();
       emit("close", id, null, null);
     });
   }
@@ -186,10 +197,31 @@ public class TcpSocketPlugin extends Plugin {
     }
   }
 
+  // Closes this side once the queued writes are out; the TV's close comes back as "close".
+  @PluginMethod
+  public void end(final PluginCall call) {
+    final Conn conn = sockets.get(call.getInt("id", 0));
+    if (conn == null) {
+      call.resolve();
+      return;
+    }
+    try {
+      conn.writer.execute(() -> {
+        try {
+          conn.socket.shutdownOutput();
+        } catch (Exception ignored) {
+        }
+        call.resolve();
+      });
+    } catch (Exception closed) {
+      call.resolve();
+    }
+  }
+
   @PluginMethod
   public void close(PluginCall call) {
     Conn conn = sockets.remove(call.getInt("id", 0));
-    if (conn != null) conn.shutdown();
+    if (conn != null) conn.closeAfterWrites();
     call.resolve();
   }
 

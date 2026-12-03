@@ -14,8 +14,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const fixtures = path.join(here, "..", "..", "core", "test", "fixtures");
 const core = require("@tizenshelf/core");
 
-// A fake sdbd: shell answers "TESTDUID123", sync accepts a push.
+// A fake sdbd: shell answers "TESTDUID123", sync accepts a push; counts the sessions the host closed
+// with CLSE before its socket went away.
 function fakeSdbd() {
+  const seen = { closed: 0 };
   const code = (name) => Buffer.from(name).readUInt32LE(0);
   const packet = (cmd, a0, a1, data = Buffer.alloc(0)) => {
     const header = Buffer.alloc(24);
@@ -56,10 +58,14 @@ function fakeSdbd() {
             ok.write("OKAY", 0, "ascii");
             socket.write(packet(code("WRTE"), 77, 1, ok));
           }
-        } else if (cmd === code("CLSE")) socket.end(packet(code("CLSE"), 77, 1));
+        } else if (cmd === code("CLSE")) {
+          seen.closed += 1;
+          socket.end(packet(code("CLSE"), 77, 1));
+        }
       }
     });
   });
+  server.seen = seen;
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
@@ -103,7 +109,16 @@ test("the core runs in a context without Node's modules and gives the same resul
       );
       return id;
     },
-    write: (id, data) => sockets.get(id).write(Buffer.from(data, "base64")),
+    // Like the plugin: a write reaches the socket later, on its own thread, and close drops what has
+    // not gone out yet; end waits for the writes.
+    write: (id, data) =>
+      new Promise((resolve) =>
+        setTimeout(() => {
+          if (!sockets.get(id).destroyed) sockets.get(id).write(Buffer.from(data, "base64"));
+          resolve();
+        }, 5)
+      ),
+    end: (id) => sockets.get(id).end(),
     close: (id) => sockets.get(id).destroy(),
     on: (event, handler) => (handlers[event] = handler)
   };
@@ -149,6 +164,8 @@ test("the core runs in a context without Node's modules and gives the same resul
   assert.equal(result.opened, "sealed in the page");
   assert.equal(result.duid, "TESTDUID123\n");
   assert.equal(result.pushed.at(-1), 300);
+  // Both sessions ended the way sdbd expects, not with a reset it may still be holding.
+  assert.equal(sdbd.seen.closed, 2);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
