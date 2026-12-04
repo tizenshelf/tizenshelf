@@ -6,7 +6,7 @@
 //
 //   npm run verify:screens -- [shots-dir] [--full] [--screens home,settings] [--only text]
 //       [--locales it,de] [--sizes 1920,1280] [--scale 100,130] [--shard 1/4] [--jobs 8] [--shots fail|all|none] [--no-perf]
-//       [--full-speed] [--profile tizen-9] [--fixtures dir] [--icons dir] [--key]
+//       [--full-speed] [--calibrate] [--profile tizen-9] [--fixtures dir] [--icons dir] [--key]
 //
 // Builds the page and serves it with a fake store service answering the states in
 // test/fixtures/screens/*.json. For each render it checks text (cut off, outside its box), sibling
@@ -818,6 +818,60 @@ await Promise.all(
 await browser.close();
 console.log("");
 
+// ---- the throttle, calibrated to this machine ----
+// The profile's CPU slowdown makes a TV of the machine the budgets were set on; a slower machine
+// (a shared CI runner) slowed down as much would be a slower TV than the profile's, and its key
+// latency would fail a page that is fine. So a fixed reference workload (script, style, layout)
+// runs first at full speed, and the slowdown is scaled so that the reference takes on this machine
+// what it takes on the TV-like target: REFERENCE_MS (the reference here, at full speed) times the
+// profile's slowdown. A faster machine is slowed more, a slower one less (never below 1x).
+// `--calibrate` prints this machine's reference time, to set REFERENCE_MS again.
+const REFERENCE_MS = 31;
+const REFERENCE_WORK = `(function () {
+  var t0 = performance.now(), root = document.createElement("div"), n = 0, i, el;
+  document.body.appendChild(root);
+  for (var round = 0; round < 4; round += 1) {
+    for (i = 0; i < 600; i += 1) {
+      el = document.createElement("div");
+      el.className = "r" + (i % 7);
+      el.style.cssText = "display:flex;padding:" + (i % 5) + "px;width:" + (100 + (i % 50)) + "px";
+      el.textContent = "Reference row " + i + " " + String(i * 7919).split("").reverse().join("");
+      root.appendChild(el);
+    }
+    n += root.offsetHeight;
+    for (i = 0; i < 20000; i += 1) n += JSON.stringify({ a: i, b: [i, i * 2] }).length;
+    root.textContent = "";
+  }
+  root.remove();
+  return n > 0 ? performance.now() - t0 : -1;
+})()`;
+async function calibrated(browser, performance, print) {
+  const context = await browser.newContext({ viewport: SIZES[1920] });
+  const page = await context.newPage();
+  await page.setContent("<!doctype html><body></body>");
+  await page.evaluate(REFERENCE_WORK); // warm up
+  const runs = [];
+  for (let i = 0; i < 5; i += 1) runs.push(await page.evaluate(REFERENCE_WORK));
+  await context.close();
+  const here = percentile(runs, 0.5);
+  const k = REFERENCE_MS / here;
+  const cpuSlowdown = Math.max(1, performance.cpuSlowdown * k);
+  const startupCpuSlowdown = Math.max(cpuSlowdown, (performance.startupCpuSlowdown ?? 0) * k);
+  const detail =
+    "reference " +
+    here.toFixed(1) +
+    " ms (set on " +
+    REFERENCE_MS +
+    " ms): CPU " +
+    cpuSlowdown.toFixed(1) +
+    "x, " +
+    startupCpuSlowdown.toFixed(1) +
+    "x while it starts";
+  if (print) console.log(detail);
+  record("perf", "throttle calibrated to this machine", true, detail);
+  return { ...performance, cpuSlowdown, startupCpuSlowdown };
+}
+
 // ---- budgets: the base render of each fixture's first state, on the profile's throttled CPU ----
 const percentile = (xs, p) =>
   xs.length ? xs.slice().sort((a, b) => a - b)[Math.ceil(xs.length * p) - 1] : 0;
@@ -825,8 +879,10 @@ const perfRenders = todo.filter(
   (r) => r.fx.perf && r.lang === "en" && r.size === 1920 && r.scale === 100
 );
 if (!flag("--no-perf") && perfRenders.length > 0) {
-  const performance = flag("--full-speed") ? null : profile.performance;
-  const slow = await startBrowser(performance);
+  const slow = await startBrowser(flag("--full-speed") ? null : profile.performance);
+  const performance = flag("--full-speed")
+    ? null
+    : await calibrated(slow, profile.performance, flag("--calibrate"));
   for (const r of perfRenders) {
     const context = await slow.newContext({
       viewport: SIZES[1920],
