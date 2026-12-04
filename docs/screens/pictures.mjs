@@ -1,28 +1,30 @@
-// Renders the README pictures from real renders: the store screens of the screen check and the
-// Android installer's recorded screenshot tests. Each picture is a small HTML composition (a TV or
-// a phone drawn plainly around the render) captured by the tv-harness's Chromium at 1600x900, then
-// written as JPEG.
+// Renders the pictures of the website, the docs and the README from real renders: the store
+// screens of the screen check and the Android installer's recorded screenshot tests. Each picture
+// is a small HTML composition (a TV or a phone drawn plainly around the render) captured by the
+// tv-harness's Chromium at 1600x900, then written as JPEG at 1600 and 800 pixels wide.
 //
-//   node docs/screens/readme.mjs <shots-dir> <out-dir>
+//   node docs/screens/pictures.mjs <shots-dir>
 //
-// <shots-dir> holds the showcase renders (see site/assets/screens/PROVENANCE.md). The JPEGs go to
-// <out-dir>; copy them to site/assets/readme/.
+// <shots-dir> holds the showcase renders (see site/assets/screens/PROVENANCE.md). The pictures
+// go to site/assets/screens/, the link preview to site/assets/og.jpg.
 // Written for TizenShelf (GPL-3.0).
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const [shots, out] = process.argv.slice(2).map((p) => path.resolve(p));
-if (!out) {
-  console.error("usage: node docs/screens/readme.mjs <shots-dir> <out-dir>");
+const [shots] = process.argv.slice(2).map((p) => path.resolve(p));
+if (!shots) {
+  console.error("usage: node docs/screens/pictures.mjs <shots-dir>");
   process.exit(2);
 }
+const out = path.join(repo, "site", "assets", "screens");
+const tmp = mkdtempSync(path.join(os.tmpdir(), "pictures-"));
 const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
 const { chromium } = createRequire(path.join(harness, "package.json"))("playwright-core");
-mkdirSync(out, { recursive: true });
 
 const W = 1600;
 const H = 900;
@@ -76,26 +78,40 @@ const pictures = {
     "--gy:50%"
   ),
   updates: oneTv(store("my-apps")),
-  app: oneTv(store("app"))
+  app: oneTv(store("app")),
+  home: oneTv(store("home")),
+  settings: oneTv(store("settings")),
+  "first-run": oneTv(store("first-run")),
+  phone: oneTv(store("search-phone"))
 };
 
+const jpeg = (args, file) =>
+  execFileSync("magick", [...args, "-strip", "-quality", "84", "-interlace", "JPEG", file]);
 const browser = await chromium.launch();
 const tab = await browser.newPage({ viewport: { width: W, height: H } });
 for (const [name, html] of Object.entries(pictures)) {
-  const file = path.join(out, name + ".html");
+  const file = path.join(tmp, name + ".html");
   writeFileSync(file, html);
   await tab.goto("file://" + file);
   await tab.waitForLoadState("load");
-  const png = path.join(out, name + ".png");
+  const png = path.join(tmp, name + ".png");
   await tab.screenshot({ path: png });
-  execFileSync("magick", [
-    png,
-    "-strip",
-    "-quality",
-    "84",
-    "-interlace",
-    "JPEG",
-    path.join(out, name + ".jpg")
-  ]);
+  jpeg([png], path.join(out, name + "-1600.jpg"));
+  jpeg([png, "-resize", "800x"], path.join(out, name + "-800.jpg"));
+  // The link previews: the hero, cut to 1200x630 for pages and 1280x640 for GitHub.
+  if (name === "hero") {
+    const cut = (w, h) => [
+      "-resize",
+      w + "x",
+      "-gravity",
+      "center",
+      "-crop",
+      w + "x" + h + "+0+0",
+      "+repage"
+    ];
+    jpeg([png, ...cut(1200, 630)], path.join(repo, "site", "assets", "og.jpg"));
+    jpeg([png, ...cut(1280, 640)], path.join(out, "social-preview.jpg"));
+  }
 }
 await browser.close();
+rmSync(tmp, { recursive: true });

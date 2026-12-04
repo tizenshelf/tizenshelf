@@ -49,7 +49,7 @@ For people who make apps or work on TizenShelf:
 5. Updates follow the update setting of each app. You can undo an update for
    seven days.
 
-![The TizenTube page in the store: the author and source, the pinned version, the line from source to your TV, and the sites the app may reach.](../site/assets/visuals/feature-trust-1600.webp)
+![The TizenTube page in the store on a TV: its version, size and review, what it can access, and the line from its source to your TV.](../site/assets/screens/app-1600.jpg)
 
 ## Who it is for
 

@@ -15,7 +15,7 @@ Open-source apps for Samsung TVs, installed and updated by the TV itself.
 
 </div>
 
-![The TizenShelf store on a TV, showing TizenTube on its home screen, next to a phone whose installer says TizenShelf is on your TV.](https://raw.githubusercontent.com/tizenshelf/tizenshelf/main/site/assets/readme/hero.jpg)
+![The TizenShelf store on a TV, showing TizenTube on its home screen, next to a phone whose installer says TizenShelf is on your TV.](https://raw.githubusercontent.com/tizenshelf/tizenshelf/main/site/assets/screens/hero-1600.jpg)
 
 TizenShelf is a free app store for Samsung TVs with Tizen. You set it up once
 from a computer or an Android phone. After that you browse, install and update
@@ -53,7 +53,7 @@ on a Tizen 9 TV; Tizen 3.0 to 6.5 are not tested on real TVs yet.
    TV. The installer sees the change and finishes. From now on, only the TV
    itself can install apps.
 
-![Three steps of the Android installer: turn on Developer Mode, installing TizenShelf, and pointing Developer Mode back at the TV.](https://raw.githubusercontent.com/tizenshelf/tizenshelf/main/site/assets/readme/install.jpg)
+![Three steps of the Android installer: turn on Developer Mode, installing TizenShelf, and pointing Developer Mode back at the TV.](https://raw.githubusercontent.com/tizenshelf/tizenshelf/main/site/assets/screens/install-1600.jpg)
 
 [Getting started](docs/getting-started.md) has every step, what to do when
 your system warns about an unsigned installer, and how to check the download
@@ -68,7 +68,7 @@ Open TizenShelf from the TV's home screen, choose an app and press
 update setting. Automatic updates run only inside your quiet hours, and never
 while an app from the store is running.
 
-![My apps on a TV: Nuvio with an update ready, and Twellie, updated at night, with Undo update, Update setting, Open and Remove.](https://raw.githubusercontent.com/tizenshelf/tizenshelf/main/site/assets/readme/updates.jpg)
+![My apps on a TV: Nuvio with an update ready, and Twellie, updated at night, with Undo update, Update setting, Open and Remove.](https://raw.githubusercontent.com/tizenshelf/tizenshelf/main/site/assets/screens/updates-1600.jpg)
 
 [Using the store](docs/using-the-store.md) explains each screen and setting.
 
@@ -81,7 +81,7 @@ the list of revoked versions. A person read every app with the Reviewed badge;
 the others are marked Community and stay hidden until you turn on
 **Show unreviewed apps**.
 
-![The TizenTube page in the store: its version, size and review, what it can access, and the line from its source to your TV.](https://raw.githubusercontent.com/tizenshelf/tizenshelf/main/site/assets/readme/app.jpg)
+![The TizenTube page in the store: its version, size and review, what it can access, and the line from its source to your TV.](https://raw.githubusercontent.com/tizenshelf/tizenshelf/main/site/assets/screens/app-1600.jpg)
 
 [How it stays safe](docs/security-model.md) explains each check, and
 [SECURITY.md](SECURITY.md) how to report a vulnerability.

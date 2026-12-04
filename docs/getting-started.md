@@ -100,7 +100,7 @@ The installer opens a page in your browser and shows five steps.
 Open TizenShelf from the home screen. The first run shows a small number of
 screens. It skips the screens that do not apply to your TV.
 
-![First run of TizenShelf: the welcome screen, with TizenBrew found on the TV.](../site/assets/screens/first-run-1600.webp)
+![First run of TizenShelf on a TV: the welcome screen, with the icons of the apps in the store and Continue.](../site/assets/screens/first-run-1600.jpg)
 
 1. **Welcome.** If TizenBrew is on the TV, the store tells you that it can
    bring your TizenBrew modules.
