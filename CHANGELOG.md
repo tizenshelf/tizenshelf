@@ -7,7 +7,30 @@ All notable changes to this project are written here. The format follows
 
 ## [0.5.2] - 2026-12-04
 
+Moving around the store's home screen takes the TV about half the drawing work it did, and the
+website and release pages are easier to read.
+
+### Store
+
+- Moving the focus on the home screen uses fewer than half the layers it did,
+  and a change of backdrop no longer redraws the whole screen.
+- A focused card's name brightens together with the lift of its art.
+
+### Catalog
+
+- A scan run whose browser does not start now ends and says why. It used to
+  hang until the job was cancelled.
+- A service that does not stop when asked is stopped after five seconds.
+
+### Website and documents
+
+- The website and the README show the store as it looks now.
+- A release's notes open with one download link per system.
+- The documents say "two days early" for early versions, as the store does.
+
 ## [0.5.1] - 2026-12-04
+
+Not published. Its changes are part of 0.5.2.
 
 ## [0.5.0] - 2026-12-04
 
