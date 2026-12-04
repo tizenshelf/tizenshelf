@@ -49,6 +49,7 @@ const ownFixtures = path.join(root, "test", "fixtures", "screens");
 const SERVICE_PORT = 2790;
 const TOKEN = "tok";
 const BUDGET = { interactiveMs: 1500, keyP95Ms: 100, heapMB: 60, presses: 50 };
+const KEY_ROUNDS = 3;
 const GRID = { left: 96, col: 122, gutter: 24 };
 const SAFE = { top: 54, bottom: 1026, left: 96, right: 1824 };
 const SIZES = { 1920: { width: 1920, height: 1080 }, 1280: { width: 1280, height: 720 } };
@@ -866,15 +867,23 @@ new MutationObserver(function (ms) {
         `window.__os.router.go(${JSON.stringify(r.fx.route)}, ${JSON.stringify(r.fx.params ?? {})})`
       );
       await page.waitForTimeout(1000);
+      // The key latency is the median of three rounds' p95: a busy shared runner slows a round now
+      // and then (one CI round of 203 ms where local rounds measure 59 to 86 ms), a slow page slows
+      // every round.
       const keys = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"];
-      for (let i = 0; i < BUDGET.presses; i += 1) {
-        await page.keyboard.press(keys[i % 4]);
-        await page.waitForTimeout(200);
+      const rounds = [];
+      for (let round = 0; round < KEY_ROUNDS; round += 1) {
+        await page.evaluate("window.__t.lat = []");
+        for (let i = 0; i < BUDGET.presses; i += 1) {
+          await page.keyboard.press(keys[i % 4]);
+          await page.waitForTimeout(200);
+        }
+        await page.waitForTimeout(500);
+        const lat = await page.evaluate("window.__t.lat");
+        // A state with nothing to move to has no latency to measure: report it, do not fail.
+        if (lat.length >= 5) rounds.push(percentile(lat, 0.95));
       }
-      await page.waitForTimeout(500);
-      const lat = await page.evaluate("window.__t.lat");
-      // A state with nothing to move to has no latency to measure: report it, do not fail.
-      const p95 = lat.length >= 5 ? percentile(lat, 0.95) : null;
+      const p95 = rounds.length === KEY_ROUNDS ? percentile(rounds, 0.5) : null;
       await cdp.send("HeapProfiler.collectGarbage").catch(() => {});
       const heap = (await page.evaluate("performance.memory.usedJSHeapSize")) / 1048576;
       const name = r.name + " (throttled)";
@@ -888,7 +897,9 @@ new MutationObserver(function (ms) {
         name,
         "key p95 < " + BUDGET.keyP95Ms + " ms",
         p95 === null || p95 < BUDGET.keyP95Ms,
-        p95 === null ? "not measured" : p95.toFixed(0) + " ms"
+        p95 === null
+          ? "not measured"
+          : p95.toFixed(0) + " ms (median of " + rounds.map((x) => x.toFixed(0)).join(", ") + ")"
       );
       record(
         name,
