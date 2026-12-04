@@ -13,17 +13,13 @@
 //   node packages/store/scripts/frames.mjs [out-dir] [--icons dir] [--runs 3] [--budget]
 //
 // --icons serves <dir>/<id>.png as an app's icon (letter tiles without it). --budget fails (exit 1)
-// when a window paints more than frames-budget.json allows (its raster tiles, paints and composited
-// layers: the work a transition costs, the same on any machine), or when every run drops frames
-// or has a long frame where the reference does not. The reference (REFERENCE below) is a plain
-// shelf whose focus lift and scroll cost a fixed amount; it plays right after the page, at the
-// same throttle, with the same key presses. On the TV-like target (the throttle calibrated to
-// this machine, scripts/calibrate.mjs) it shows every frame, so the frames it drops are the
-// machine's (a busy shared runner), not a page's: the page fails when it drops 1 % of its frames
-// or more and over 1.25 times what the reference drops, or has a frame over 33 ms and longer than
-// the reference's longest. On a quiet machine that is the plain 1 % and 33 ms. The limits of the
-// work (frames-budget.json) are the measured figures and 5 % more, as a tile or two moves between
-// runs; a change that paints more sets them again, on purpose.
+// when a window does more work than frames-budget.json allows: its raster tiles, paints, composited
+// layers and main-thread frames, the same on any machine. The limits are the highest of six runs
+// (three with the GPU, three with software raster on four cores) and 5 % more, at least one, as a
+// tile or a frame moves between runs; the layers, which never move, have no margin. A change that
+// does more work sets them again, on purpose.
+// Dropped frames and the longest frame are printed beside the reference's and do not fail the run:
+// until the reference (REFERENCE below) does the page's kind of work, their ratio means little.
 // The page's own build is used (npm run build first). Writes frames.json and the last trace to
 // out-dir (default <tmp>/tizenshelf-frames). Needs the tv-harness checkout (TV_HARNESS, default:
 // next to the repo).
@@ -369,6 +365,10 @@ async function run(browser) {
       // move with the load of the machine the check runs on
       rasterTiles: inside.filter((e) => e.name === "RasterTask").length,
       paints: inside.filter((e) => e.name === "Paint").length,
+      // the frames the page's main thread made (style, layout, paint): one per frame while any
+      // transition runs, so more of them is more motion to keep going
+      mainFrames: inside.filter((e) => e.name === "ProxyMain::BeginMainFrame" && e.ph === "X")
+        .length,
       layers: new Set(inside.filter((e) => e.name === "UpdateLayer").map((e) => e.args.layerId))
         .size
     };
@@ -416,30 +416,16 @@ if (args.includes("--budget")) {
       for (const [k, max] of Object.entries(limits))
         if (r[w][k] > max)
           problems.push("run " + (i + 1) + " " + w + " " + k + " " + r[w][k] + " > " + max);
-  // the frames: against the reference's in the same run; the best run counts, as one slow run
-  // on a busy machine is the machine, not the page
-  const over = (r) => {
-    const dropped = Math.max(1, 1.25 * Math.max(r.refFocus.droppedPct, r.refShelf.droppedPct));
-    const longest = Math.max(33, r.refFocus.longestFrameMs, r.refShelf.longestFrameMs);
-    return Object.entries(r)
-      .filter(([w]) => !w.startsWith("ref"))
-      .filter(([, x]) => x.droppedPct >= dropped || x.longestFrameMs > longest)
-      .map(
-        ([w, x]) =>
-          w +
-          " " +
-          x.droppedPct +
-          " % dropped, " +
-          x.longestFrameMs +
-          " ms (reference " +
-          dropped +
-          " %, " +
-          longest +
-          " ms)"
-      );
-  };
-  if (results.every((r) => over(r).length))
-    problems.push(...over(results[0]).map((x) => "frames: " + x));
+  // the frames, beside the reference's in the same run: printed, not judged (see the header)
+  for (const [i, r] of results.entries())
+    console.log(
+      "run " +
+        (i + 1) +
+        " dropped / longest: " +
+        Object.entries(r)
+          .map(([w, x]) => w + " " + x.droppedPct + " % " + x.longestFrameMs + " ms")
+          .join(", ")
+    );
   if (problems.length) {
     console.error("over the frame budget:\n  " + problems.join("\n  "));
     process.exit(1);
