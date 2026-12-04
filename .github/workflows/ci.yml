@@ -272,11 +272,21 @@ jobs:
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
       skip-android: ${{ needs.changes.outputs.android != 'true' }}
 
+  # Every store screen state the change can reach, in every language, size and text size
+  # (screens.yml): renders whose inputs passed before are skipped.
+  screens:
+    name: screens
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/screens.yml # zizmor: ignore[self-repository]
+
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled, and passes when a path filter skipped one.
   required:
     name: required
-    needs: [changes, docs, check, static, floors, installers]
+    needs: [changes, docs, check, static, floors, installers, screens]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
