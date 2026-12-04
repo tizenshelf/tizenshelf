@@ -7,6 +7,42 @@ All notable changes to this project are written here. The format follows
 
 ## [0.5.0] - 2026-12-04
 
+### Store
+
+- The store has a new look: a calm dark surface, large type, and app art that
+  stays whole. An app shows its screenshot, or its icon on a field in the
+  icon's own colours. Each screen shows one progress indicator.
+- Moving the focus, opening an app and scrolling redraw about half of what
+  they did.
+- A failure that happened while the store was closed is shown on the app's
+  page until you dismiss it.
+- A withdrawn version is named in My apps and on the app's page, with the
+  reason and what to do, also when the catalog no longer lists the app.
+- Setting the TV's clock back no longer keeps an undo window or a kept
+  package alive: the store keeps its own time.
+- A download ends when the server goes silent, sends more than the signed
+  size, or only trickles.
+- The phone page is translated into the store's 26 languages.
+
+### Installers
+
+- The Android installer is a native app. It uses the phone's own colours
+  where it has them and shows one progress indicator per screen.
+- Sending TizenShelf to the TV no longer breaks off with "The connection to
+  the TV broke" on TVs that hold the installer to its own packet size.
+- The installer finds an older TizenShelf on the TV and replaces it.
+- You can cancel while the installer looks for the TV, signs in or sends.
+- A last step points Developer mode back at the TV (Host PC IP 127.0.0.1),
+  which the store needs to install apps, and waits for the TV to restart.
+- Going back to the Developer mode step stays there until you choose to
+  check again.
+- The desktop installer has the same look and the same steps. The Windows
+  program has its name and icon.
+
+### Catalog
+
+- An app's icon must be at least 512 px.
+
 ## [0.4.0] - 2026-12-02
 
 ### Installers
