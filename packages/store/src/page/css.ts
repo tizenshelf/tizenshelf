@@ -147,7 +147,8 @@ export function mirrored(css: string): string {
   const out: string[] = [];
   for (const rule of css.split("}")) {
     const open = rule.indexOf("{");
-    if (open < 0 || rule.trim().startsWith("@")) continue;
+    // at-rules, and rules written for right-to-left already, have no twin
+    if (open < 0 || rule.trim().startsWith("@") || rule.includes("html[dir=rtl]")) continue;
     const own: Record<string, string> = {};
     for (const decl of rule.slice(open + 1).split(";")) {
       const colon = decl.indexOf(":");
@@ -156,7 +157,8 @@ export function mirrored(css: string): string {
     const decls: string[] = [];
     for (const name in own) {
       const value = own[name];
-      if (SIDES.test(name)) {
+      // a rule that sets both sides alike reads the same both ways
+      if (SIDES.test(name) && own[swap(name)] !== value) {
         decls.push(swap(name) + ":" + value);
         // the side the rule used to set is cleared, unless the rule sets both sides itself
         if (!(swap(name) in own)) {

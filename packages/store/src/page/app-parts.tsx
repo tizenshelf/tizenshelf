@@ -151,7 +151,6 @@ addCss(
   ".ap-rib{display:flex;margin-top:48px}" +
     ".ap-rib>div{flex:0 1 auto;min-width:0}" +
     ".ap-rib>div+div{margin-left:72px}" +
-    "html[dir=rtl] .ap-rib>div+div{margin-left:0;margin-right:72px}" +
     // labels at the secondary size: 20 px is too small to read from the sofa
     ".ap-rib>div>span{display:block;margin-bottom:4px;font-size:" +
     String(typeScale.secondary) +
@@ -175,9 +174,6 @@ addCss(
     "}" +
     ".ap-pan.wide{flex-grow:7}" +
     ".ap-pan+.ap-pan{margin-left:" +
-    String(GRID.gutter) +
-    "px}" +
-    "html[dir=rtl] .ap-pan+.ap-pan{margin-left:0;margin-right:" +
     String(GRID.gutter) +
     "px}" +
     // focused: a little lift, a shadow drawn once and a lighter fill, both fading in
@@ -219,8 +215,7 @@ addCss(
     "}" +
     ".ap-r .g.ok{background:rgba(110,214,140,.18);color:" +
     ev.passed +
-    "}" +
-    "html[dir=rtl] .ap-r .g{margin-right:0;margin-left:22px}"
+    "}"
 );
 
 /** Category, how it was checked, size, version and what it needs, in one ribbon of facts. */

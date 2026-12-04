@@ -114,7 +114,9 @@ test("the page bundle is ES5 and its stylesheet has nothing Chromium 47 lacks", 
   // the shell's own rules ship too, not only the screens'
   assert.match(css, /\.os-notice\{/);
   assert.match(css, /@keyframes os-sp-stock\{/);
-  assert.match(css, /@media \(prefers-reduced-motion:reduce\)/);
+  assert.match(css, /@media ?\(prefers-reduced-motion:reduce\)/);
+  // the stylesheet ships once, in page.css, not again inside page.js
+  assert.doesNotMatch(js, /os-notice\{/);
   assert.doesNotMatch(css, /var\(|display:\s*grid|backdrop-filter/);
   assert.doesNotMatch(
     readFileSync(path.join(dir, "index.html"), "utf8"),

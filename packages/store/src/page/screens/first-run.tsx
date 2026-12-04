@@ -388,7 +388,6 @@ addCss(
       ev.hair +
       "}",
     ".os-fr-icons>*+*{margin-left:36px}",
-    "html[dir=rtl] .os-fr-icons>*+*{margin-left:0;margin-right:36px}",
     ".os-fr-shelf>span{display:block;margin-top:18px;font-size:" +
       String(typeScale.secondary) +
       "px;font-weight:500;color:" +
@@ -397,14 +396,11 @@ addCss(
     // a list stays a list: rows read from the start edge
     // wider than the block (ten columns): a module's name and source need the room
     ".os-fr-mods{margin:40px -" + String((spanW(10) - BLOCK) / 2) + "px 0;text-align:left}",
-    "html[dir=rtl] .os-fr-mods{text-align:right}",
     ".os-fr-qh{display:flex;justify-content:center;margin-top:44px}",
     ".os-fr-qh>*+*{margin-left:72px}",
-    "html[dir=rtl] .os-fr-qh>*+*{margin-left:0;margin-right:72px}",
     ".os-fr-pol{margin-top:36px}",
     ".os-fr-pol .os-label{display:block;margin-bottom:14px}",
     ".os-fr-q{margin:40px auto 0;max-width:" + String(spanW(6)) + "px;text-align:left}",
-    "html[dir=rtl] .os-fr-q{text-align:right}",
     ".os-fr-q>div{display:flex;align-items:baseline;padding:18px 0;border-top:1px solid " +
       ev.hair +
       "}",
@@ -413,7 +409,6 @@ addCss(
       String(typeScale.secondary) +
       "px;color:" +
       ev.muted +
-      "}",
-    "html[dir=rtl] .os-fr-q span{margin-left:0;margin-right:24px}"
+      "}"
   ].join("\n") + "\n"
 );
