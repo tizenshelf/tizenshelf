@@ -189,7 +189,7 @@ while it runs. Close the app, then try again.
 - The TV's clock is set.
 - The version is offered to your TV yet. A version that merged without a
   person waits 24 or 72 hours. See
-  [Get new versions a day early](using-the-store.md#get-new-versions-a-day-early).
+  [Get new versions two days early](using-the-store.md#get-new-versions-two-days-early).
 
 **"It is too late to undo that."** An undo is possible for seven days after
 an update. After that, the store deletes the kept version.
