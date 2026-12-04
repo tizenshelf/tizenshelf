@@ -1,8 +1,10 @@
 // Layout, alignment and budget check of every store screen state, in every shipped language (plus a
 // pseudo language "xl" whose strings are 40 % longer than English), at 1920x1080 and 1280x720, at
-// text scales 100, 115 and 130 %, on the tv-harness's Chromium. Without --full (CI runs it on
-// release) the languages are en, it and one right-to-left language, at 1920x1080 only;
-// --screens, --locales (or --lang) and --sizes (or --size) pick the matrix by hand.
+// text scales 100, 115 and 130 %, on the tv-harness's Chromium. A render whose inputs passed before
+// is skipped (screen-keys.mjs: the verdict cache, --cache file[,more], default
+// node_modules/.cache/tizenshelf/screens.json); --full renders every one (the release sweep), and
+// --screens, --locales (or --lang) and --sizes (or --size) pick the matrix by hand. --no-build uses
+// build/ as it is.
 //
 //   npm run verify:screens -- [shots-dir] [--full] [--screens home,settings] [--only text]
 //       [--locales it,de] [--sizes 1920,1280] [--scale 100,130] [--shard 1/4] [--jobs 8] [--shots fail|all|none] [--no-perf]
@@ -29,6 +31,9 @@
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
 //   that answer 500), "service": "starting" | "impostor" | "port" (the start screen: /state never
 //   answers, /whoami fails its proof, or the service's port note says another program holds its port) } ] }
+//
+// Also: [--cache file[,more]] [--no-build] [--snapshot] (the report gets each render's DOM and
+// style digest: selection-check.mjs compares them).
 // Written for TizenShelf (GPL-3.0).
 import { execFileSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
@@ -42,6 +47,7 @@ import { deflateSync } from "node:zlib";
 import { build } from "esbuild";
 import { buildPage } from "./build-page.mjs";
 import { measure, scrollRegions } from "./verify-layout.mjs";
+import { cssRules, keyParts, loadCache, mergeCaches, renderKey, styleKey } from "./screen-keys.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repo = path.join(root, "..", "..");
@@ -97,7 +103,8 @@ const record = (render, check, ok, detail) =>
 
 // ---- build, static checks ----
 mkdirSync(outDir, { recursive: true });
-execFileSync("npm", ["run", "build", "--silent"], { cwd: repo, stdio: "inherit" });
+if (!flag("--no-build"))
+  execFileSync("npm", ["run", "build", "--silent"], { cwd: repo, stdio: "inherit" });
 const dist = path.join(outDir, "dist");
 await buildPage(dist);
 const css = readFileSync(path.join(dist, "page.css"), "utf8");
@@ -565,16 +572,11 @@ const only = option("--only");
 const screens = list("--screens");
 const picked = (s) => (!only || s.id.includes(only)) && (!screens || screens.includes(s.screen));
 const full = flag("--full");
-const langs =
-  list("--locales") ??
-  list("--lang") ??
-  (full
-    ? LANGUAGES.map((l) => l.code).concat([PSEUDO])
-    : ["en", "it", LANGUAGES.find((l) => l.rtl).code]);
-const sizes = list("--sizes") ?? list("--size") ?? (full ? Object.keys(SIZES).reverse() : ["1920"]);
+const langs = list("--locales") ?? list("--lang") ?? LANGUAGES.map((l) => l.code).concat([PSEUDO]);
+const sizes = list("--sizes") ?? list("--size") ?? Object.keys(SIZES).reverse();
 const scales = (list("--scale") ?? SCALES.map(String)).map(Number);
 const [shard, shards] = (option("--shard", "1/1") ?? "1/1").split("/").map(Number);
-const jobs = Number(option("--jobs", String(Math.max(2, Math.min(8, cpus().length >> 1)))));
+const jobs = Number(option("--jobs", String(Math.max(2, cpus().length))));
 const shots = option("--shots", "fail");
 const all = [];
 for (const size of sizes)
@@ -585,7 +587,49 @@ for (const size of sizes)
         if (fx.langs && !fx.langs.includes(lang)) continue;
         all.push({ fx, lang, size: Number(size), scale });
       }
-const todo = all.filter((_, i) => i % shards === shard - 1);
+const sharded = all.filter((_, i) => i % shards === shard - 1);
+
+// ---- the verdict cache: renders whose inputs passed before are skipped (screen-keys.mjs) ----
+const cacheFiles = (
+  option("--cache") ?? path.join(repo, "node_modules", ".cache", "tizenshelf", "screens.json")
+).split(",");
+const cache = mergeCaches(cacheFiles.map(loadCache));
+const rules = cssRules(css);
+const routeFiles = Object.fromEntries(
+  walk(path.join(root, "src", "page", "screens"), ".tsx").flatMap((f) =>
+    [...readFileSync(f, "utf8").matchAll(/registerScreen\(\{\s*name:\s*"([^"]+)"/g)].map((m) => [
+      m[1],
+      path.join(buildDir, path.relative(path.join(root, "src", "page"), f)).replace(/\.tsx$/, ".js")
+    ])
+  )
+);
+const parts = keyParts({
+  root,
+  buildDir,
+  dist,
+  routes: routeFiles,
+  harnessCommit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: harness, encoding: "utf8" }),
+  extraFiles: [
+    path.join(root, "..", "runtime", "assets", "mark.png"),
+    ...(iconDir ? walk(iconDir, "") : [])
+  ]
+});
+const langFile = (lang) => LANGUAGES.find((l) => l.code === lang)?.file ?? "en";
+const styleOf = new Map(); // one per state: its classes are the state's
+for (const r of all) {
+  r.key = renderKey(parts, {
+    route: r.fx.route,
+    fxJson: JSON.stringify(r.fx),
+    langFile: langFile(r.lang),
+    size: String(r.size),
+    scale: String(r.scale)
+  });
+  const seen = cache.classes[r.fx.id];
+  if (seen && !styleOf.has(r.fx.id)) styleOf.set(r.fx.id, styleKey(rules, new Set(seen)));
+  r.cached = !full && seen !== undefined && cache.verdicts[r.key] === styleOf.get(r.fx.id);
+}
+const todo = sharded.filter((r) => !r.cached);
+const skipped = sharded.length - todo.length;
 todo.forEach((r, i) => {
   r.id = String(i);
   r.name = r.fx.id + " " + r.lang + " " + r.size + " " + r.scale + "%";
@@ -613,12 +657,39 @@ window.tizen = {
   systeminfo: { getPropertyValue: function (p, ok) { ok({ language: ${JSON.stringify(lang)} }); } }
 };
 window.__mut = 0;
-new MutationObserver(function () { window.__mut += 1; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+window.__cls = {};
+var note = window.__note = function (el) { var c = el && el.getAttribute && el.getAttribute("class"); if (c) c.split(/\\s+/).forEach(function (k) { if (k) window.__cls[k] = 1; }); };
+new MutationObserver(function (ms) {
+  window.__mut += 1;
+  ms.forEach(function (m) {
+    note(m.target);
+    if (m.addedNodes) for (var i = 0; i < m.addedNodes.length; i += 1) {
+      var n = m.addedNodes[i];
+      if (n.nodeType === 1) { note(n); var all = n.getElementsByTagName("*"); for (var j = 0; j < all.length; j += 1) note(all[j]); }
+    }
+  });
+}).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
 window.__ready = 0;
 (function poll() {
   if (!window.__ready && document.querySelector(".os-frame") && !document.querySelector(".os-start")) window.__ready = performance.now();
   else if (!window.__ready) requestAnimationFrame(poll);
 })();`;
+
+// --snapshot: what a render shows, as text to compare (selection-check.mjs): each element with a
+// box, its classes, its own text (a clock's time left out), its box and the style properties a
+// change of style shows in; sorted, as layers that fade over each other swap places.
+const SNAPSHOT = `(function () {
+  var out = [], all = document.getElementsByTagName("*");
+  var props = ["color", "backgroundColor", "fontSize", "fontWeight", "outlineStyle", "display", "opacity", "transform"];
+  for (var i = 0; i < all.length; i += 1) {
+    var el = all[i], r = el.getBoundingClientRect(), cs = getComputedStyle(el), text = "";
+    if (!r.width || !r.height) continue;
+    for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) text += c.nodeValue;
+    out.push([el.tagName, el.getAttribute("class"), el.getAttribute("data-mut"), text.replace(/\\d\\d?:\\d\\d/g, "h:mm"),
+      r.left, r.top, r.width, r.height].join(",") + "|" + props.map(function (p) { return cs[p]; }).join("|"));
+  }
+  return out.sort().join("\\n");
+})()`;
 
 // At rest: no focus lift, no marquee, no transitions, so boxes are where the layout puts them.
 const REST_CSS =
@@ -675,7 +746,7 @@ async function show(page, r) {
   page.on("pageerror", onError);
   const route = JSON.stringify(r.fx.route) + ", " + JSON.stringify(r.fx.params ?? {});
   if (page.__scale === r.scale && !r.fx.service) {
-    await page.evaluate(`window.__os.swap(${JSON.stringify(r.id)}, ${route})`);
+    await page.evaluate(`window.__cls = {}; window.__os.swap(${JSON.stringify(r.id)}, ${route})`);
   } else {
     page.__scale = null;
     await page.goto(pageBase + "/s" + r.scale + "/index.html?r=" + r.id);
@@ -719,6 +790,11 @@ async function check(page, r) {
   const found = await page.evaluate(
     `(${measure.toString()})(${JSON.stringify({ grid: GRID, safe: SAFE })})`
   );
+  // at rest, as the layout checks saw it (selection-check.mjs)
+  if (flag("--snapshot")) {
+    r.snapshot = await page.evaluate(SNAPSHOT);
+    if (process.env.SNAPSHOT_FILES) writeFileSync(path.join(outDir, r.file + ".txt"), r.snapshot);
+  }
   await rest.evaluate((el) => el.remove());
   const base = r.size === 1920 && r.scale === 100 && (r.lang === "en" || r.lang === "it");
   const failed = Object.keys(found).some((k) => found[k].length > 0) || errors.length > 0;
@@ -746,6 +822,10 @@ async function check(page, r) {
     record(r.name, what + " reaches its end", now.atEnd, now.focusInside ? "" : "focus left it");
     record(r.name, what + " shows its hint", hinted, "no visible .os-more while content is below");
   }
+  // every class the render drew, at any moment: the stylesheet rules its verdict depends on
+  r.classes = await page.evaluate(
+    "(function () { var all = document.getElementsByTagName('*'); for (var i = 0; i < all.length; i += 1) window.__note(all[i]); return Object.keys(window.__cls); })()"
+  );
   stop();
   const bad = failed || results.slice(mark).some((x) => !x.ok);
   if (shots === "all" || (shots !== "none" && (bad || base))) {
@@ -974,8 +1054,46 @@ service.close();
 pageServer.close();
 
 // ---- summary: failures grouped by state and check, with the renders they happened in ----
-writeFileSync(path.join(outDir, "report.json"), JSON.stringify(results, null, 1));
 const failed = results.filter((r) => !r.ok);
+// The verdicts: a render with no failed check is cached under its key and the style rules its
+// state's classes (from this run and before) can match.
+const bad = new Set(failed.map((f) => f.render));
+for (const r of todo)
+  if (r.classes)
+    cache.classes[r.fx.id] = [...new Set([...(cache.classes[r.fx.id] ?? []), ...r.classes])].sort();
+for (const r of todo)
+  if (r.classes && !bad.has(r.name))
+    cache.verdicts[r.key] = styleKey(rules, new Set(cache.classes[r.fx.id]));
+// The verdicts this matrix uses move to the end, the oldest beyond three matrices' worth go: the
+// cache keeps a branch switched back to, and stays a few MB (trimmed only by a run of the whole
+// matrix, which knows its size).
+for (const r of all) {
+  const v = cache.verdicts[r.key];
+  if (v === undefined) continue;
+  delete cache.verdicts[r.key];
+  cache.verdicts[r.key] = v;
+}
+const keep = Object.keys(cache.verdicts);
+const whole = ["--screens", "--only", "--locales", "--lang", "--sizes", "--size", "--scale"].every(
+  (o) => !args.includes(o)
+);
+if (whole)
+  for (const k of keep.slice(0, Math.max(0, keep.length - 3 * all.length)))
+    delete cache.verdicts[k];
+mkdirSync(path.dirname(cacheFiles[0]), { recursive: true });
+writeFileSync(cacheFiles[0], JSON.stringify(cache));
+if (flag("--snapshot"))
+  for (const r of todo)
+    results.push({
+      render: r.name,
+      check: "snapshot",
+      ok: true,
+      detail: createHash("sha256")
+        .update(r.snapshot ?? "")
+        .digest("hex"),
+      key: r.key
+    });
+writeFileSync(path.join(outDir, "report.json"), JSON.stringify(results, null, 1));
 const groups = new Map();
 for (const f of failed) {
   const [state, ...rest] = f.render.split(" ");
@@ -1003,7 +1121,9 @@ for (const [k, g] of groups) {
 console.log(
   "\n" +
     todo.length +
-    " renders (" +
+    " renders, " +
+    skipped +
+    " skipped as passed before (" +
     states.filter(picked).length +
     " states x " +
     langs.length +
