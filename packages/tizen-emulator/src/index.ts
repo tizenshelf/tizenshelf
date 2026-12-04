@@ -112,6 +112,8 @@ const TYPES: Record<string, string> = {
 };
 
 const LOOPBACK = /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?)$/;
+// How long a service has to stop after SIGTERM before it is killed.
+const SERVICE_STOP_MS = 5000;
 
 interface WidgetInfo {
   appId: string;
@@ -553,15 +555,20 @@ export async function launchTv(options: LaunchOptions): Promise<TvSession> {
         clearInterval(timer);
         await sample();
         for (const child of children.values()) child.kill("SIGTERM");
+        // onStop() gets a few seconds; a service whose code never yields never sees SIGTERM.
         await Promise.all(
           [...children.values()].map(
             (child) =>
               new Promise<void>((done) => {
-                if (child.exitCode !== null || child.signalCode !== null) done();
-                else
-                  child.once("exit", () => {
-                    done();
-                  });
+                if (child.exitCode !== null || child.signalCode !== null) {
+                  done();
+                  return;
+                }
+                const kill = setTimeout(() => child.kill("SIGKILL"), SERVICE_STOP_MS);
+                child.once("exit", () => {
+                  clearTimeout(kill);
+                  done();
+                });
               })
           )
         );
