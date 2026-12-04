@@ -977,19 +977,40 @@ new MutationObserver(function (ms) {
       await page.evaluate(
         `window.__os.router.go(${JSON.stringify(r.fx.route)}, ${JSON.stringify(r.fx.params ?? {})})`
       );
-      await page.waitForTimeout(1000);
+      await calm(page, DRAWN);
       // The key latency is the median of three rounds' p95: a busy shared runner slows a round now
       // and then (one CI round of 203 ms where local rounds measure 59 to 86 ms), a slow page slows
-      // every round.
-      const keys = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"];
+      // every round. A press waits for the frame that shows its move (two frames after the focus
+      // changed, as a person sees it), or 200 ms when it moves nothing: so the presses go back and
+      // forth between two items, right and left, then down and up, where every press moves.
+      const pairs = [
+        ["ArrowRight", "ArrowLeft"],
+        ["ArrowDown", "ArrowUp"],
+        ["ArrowLeft", "ArrowRight"],
+        ["ArrowUp", "ArrowDown"]
+      ];
       const rounds = [];
+      let pair = 0;
+      let back = 0;
       for (let round = 0; round < KEY_ROUNDS; round += 1) {
         await page.evaluate("window.__t.lat = []");
         for (let i = 0; i < BUDGET.presses; i += 1) {
-          await page.keyboard.press(keys[i % 4]);
-          await page.waitForTimeout(200);
+          const shown = await page.evaluate("window.__t.lat.length");
+          await page.keyboard.press(pairs[pair][back]);
+          const moved = await page.evaluate(
+            `new Promise(function (done) {
+              var end = performance.now() + 200;
+              (function wait() {
+                if (window.__t.lat.length > ${shown}) return done(true);
+                if (performance.now() > end) { window.__t.start = 0; return done(false); }
+                requestAnimationFrame(wait);
+              })();
+            })`
+          );
+          // every axis in turn, ten presses each (a vertical move can scroll, a dearer one)
+          if (moved && (i + 1) % 10 !== 0) back = 1 - back;
+          else [pair, back] = [(pair + 1) % pairs.length, 0];
         }
-        await page.waitForTimeout(500);
         const lat = await page.evaluate("window.__t.lat");
         // A state with nothing to move to has no latency to measure: report it, do not fail.
         if (lat.length >= 5) rounds.push(percentile(lat, 0.95));
