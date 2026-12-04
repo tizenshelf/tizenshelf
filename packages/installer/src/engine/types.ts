@@ -76,6 +76,11 @@ export interface InstallerState {
    * person (Check now, another TV), or it would carry them forward again at once.
    */
   paused: boolean;
+  /**
+   * The last step's answer has held for three minutes: "unseen" (the TV silent, so the person may
+   * say it is done) or "not-set" (the TV still has this device's address).
+   */
+  lockLate: "unseen" | "not-set" | null;
 }
 
 /** What serves the sealed certificate to the TV; see docs/handoff.md. */
@@ -160,6 +165,8 @@ export interface Secret {
   /** The TV went away during the last step, and when it answered again (lock.ts). */
   lockAway?: boolean;
   lockBack?: number;
+  /** Since when the last step has had its present answer (lock.ts). */
+  lockSince?: number;
 }
 
 export interface Context {
@@ -184,6 +191,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     rows: [],
     problem: null,
     notices: [],
-    paused: false
+    paused: false,
+    lockLate: null
   };
 }

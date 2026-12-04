@@ -81,12 +81,30 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
   assert.match(lock, /data-art="set"[^]*>127\.0\.0\.1<\/text>/);
   assert.match(lock, /enter <b>127\.0\.0\.1<\/b> as the Host PC IP/);
   assert.match(lock, /&quot;check&quot;\}">Check now/);
-  // After three minutes the page offers to move on by hand, in place of the wave.
-  assert.match(
-    lock,
-    /class="btn sec if-still" data-act="\{&quot;type&quot;:&quot;locked&quot;\}">Done on the TV/
+  // Waiting while the engine sees the TV: the wave, and no way past the step.
+  assert.match(lock, /class="working"/);
+  assert.doesNotMatch(lock, /Done on the TV|has not answered/);
+  // Silent for three minutes, as the engine counts it: moving on by hand, in place of the wave.
+  const unseen = renderView(
+    at("lock", { problem: { code: "LOCK_SILENT", message: "x" }, lockLate: "unseen" }),
+    NO_UPDATE
   );
-  assert.match(lock, /class="working if-waiting"/);
+  assert.match(
+    unseen,
+    /class="btn sec" data-act="\{&quot;type&quot;:&quot;locked&quot;\}">Done on the TV/
+  );
+  assert.match(unseen, /has not answered for 3 minutes/);
+  assert.doesNotMatch(unseen, /class="working"/);
+  // Still this computer's address after three minutes: said, with no way past.
+  const late = renderView(
+    at("lock", {
+      problem: { code: "LOCK_NOT_SET", message: "The TV's Host PC IP is still 192.0.2.18. x" },
+      lockLate: "not-set"
+    }),
+    NO_UPDATE
+  );
+  assert.match(late, /class="att" role="status">The TV still has this computer(&#39;|')s address/);
+  assert.doesNotMatch(late, /Done on the TV/);
   assert.doesNotMatch(lock, /data-back/);
   const notSet = renderView(
     at("lock", {

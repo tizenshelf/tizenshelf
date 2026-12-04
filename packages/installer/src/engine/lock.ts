@@ -10,6 +10,8 @@ const PROBE_TIMEOUT_MS = 4000;
 /** How long a TV back from a restart may still answer as it did before: its start takes this long. */
 const RESTART_SETTLE_MS = 40_000;
 const SILENT = "The TV does not answer. That is normal while it restarts.";
+/** The same answer for this long is late in the step: the four steps take a person less. */
+const LATE_MS = 3 * 60 * 1000;
 
 // The TV's REST answer may give this address in either byte order; Nuvio's self-update, which reads the same
 // field on real TVs, accepts both.
@@ -33,7 +35,7 @@ export async function checkLocked(ctx: Context, quiet = false): Promise<void> {
     // Gone: a restart under way. Its first answers when back are still the restart.
     ctx.secret.lockAway = true;
     ctx.secret.lockBack = undefined;
-    ctx.set({ busy: null, problem: { code: "LOCK_SILENT", message: SILENT } });
+    show(ctx, null, { code: "LOCK_SILENT", message: SILENT });
     return;
   }
   const tvNow = { ...tv, developerMode: live.developerMode, developerIp: live.developerIp };
@@ -68,7 +70,7 @@ export async function checkLocked(ctx: Context, quiet = false): Promise<void> {
     // Refused or closed: the TV no longer takes this device, so it started with 127.0.0.1.
     if (code === "SDB_CLOSED" || code === "SDB_UNREACHABLE") {
       ctx.secret.lockAway = false;
-      ctx.set({ busy: null, tv: tvNow, problem: null, step: "done" });
+      ctx.set({ busy: null, tv: tvNow, problem: null, step: "done", lockLate: null });
       return;
     }
     report(ctx, tvNow, { code: "LOCK_SILENT", message: SILENT });
@@ -91,12 +93,30 @@ function report(ctx: Context, tv: Tv, problem: Problem): void {
     const now = ctx.deps.now().getTime();
     if (ctx.secret.lockBack === undefined) ctx.secret.lockBack = now;
     if (now - ctx.secret.lockBack < RESTART_SETTLE_MS) {
-      ctx.set({ busy: null, tv, problem: { code: "LOCK_SILENT", message: SILENT } });
+      show(ctx, tv, { code: "LOCK_SILENT", message: SILENT });
       return;
     }
     ctx.secret.lockAway = false;
   }
-  ctx.set({ busy: null, tv, problem });
+  show(ctx, tv, problem);
+}
+
+/**
+ * Shows the answer, and whether it is late: the same code for LATE_MS. Late silence is the TV out of
+ * sight (the person may say it is done); late LOCK_NOT_SET is the TV saying the steps are not done.
+ */
+function show(ctx: Context, tv: Tv | null, problem: Problem): void {
+  const now = ctx.deps.now().getTime();
+  const same = ctx.state().problem?.code === problem.code && ctx.secret.lockSince !== undefined;
+  if (!same) ctx.secret.lockSince = now;
+  const late = now - (ctx.secret.lockSince ?? now) >= LATE_MS;
+  const lockLate =
+    late && problem.code === "LOCK_SILENT"
+      ? "unseen"
+      : late && problem.code === "LOCK_NOT_SET"
+        ? "not-set"
+        : null;
+  ctx.set({ busy: null, ...(tv ? { tv } : {}), problem, lockLate });
 }
 
 /** The person says the TV is set and restarted, when this device could not see it. */
@@ -106,6 +126,7 @@ export function lockedByHand(ctx: Context): void {
     busy: null,
     problem: null,
     step: "done",
+    lockLate: null,
     notices: [...ctx.state().notices, UNSEEN_NOTICE]
   });
 }
