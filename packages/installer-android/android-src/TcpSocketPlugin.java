@@ -515,10 +515,10 @@ public class TcpSocketPlugin extends Plugin {
         }
         if (answer != null) {
           status = 200;
-          // The browser stays in front: a link takes the person back to the app (an app in the
-          // background may not bring itself to the front).
+          // The app comes back over the sign-in tab by itself; should Android keep it behind, a
+          // link takes the person back to it.
           page = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Signed in</title>"
-              + "<p>Signed in. <a href=\"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package="
+              + "<p>Samsung's answer reached the installer. If it did not come to the front by itself: <a href=\"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package="
               + getContext().getPackageName() + ";end\">Go back to the TizenShelf installer</a>.</p>";
         }
       }
@@ -531,6 +531,7 @@ public class TcpSocketPlugin extends Plugin {
       if (answer != null) {
         closeSignIn();
         emit("signin", 0, "data", answer);
+        MainActivity.bringToFront(getContext());
       }
     } catch (Exception ignored) {
     } finally {

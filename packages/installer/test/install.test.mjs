@@ -87,10 +87,28 @@ test("a broken connection while sending is a problem and a second try works", as
   });
   await engine.act({ type: "install" });
   assert.equal(engine.state().problem.code, "SDB_CLOSED");
-  assert.match(engine.state().problem.message, /Developer Mode/);
+  assert.match(engine.state().problem.message, /closed the connection.*Tizen Studio/);
   assert.equal(engine.state().busy, null);
   await engine.act({ type: "install" });
   assert.equal(engine.state().step, "handoff");
+});
+
+test("each way the connection breaks has its own words and next step", async () => {
+  for (const [code, pattern] of [
+    ["SDB_UNREACHABLE", /stopped answering this computer\. Make sure the TV is on/],
+    ["SDB_TIMEOUT", /took too long.*closer to the Wi-Fi router/],
+    ["SDB_CLOSED", /closed the connection/],
+    ["SDB_PUSH_FAILED", /could not install it: full/]
+  ]) {
+    const engine = await atInstall({
+      sdbPush: (data) =>
+        data.length ? Promise.reject(Object.assign(new Error("full"), { code })) : Promise.resolve()
+    });
+    await engine.act({ type: "install" });
+    assert.equal(engine.state().problem.code, code);
+    assert.match(engine.state().problem.message, pattern);
+    assert.doesNotMatch(engine.state().problem.message, /Developer Mode/);
+  }
 });
 
 test("install does nothing before there is a certificate", async () => {

@@ -2,9 +2,10 @@
 // Written for TizenShelf (GPL-3.0).
 
 import { checkDeveloperMode } from "./developer-mode";
-import { choose, noAddressMessage, scan } from "./find";
+import { choose, chooseAddress, noAddressMessage, scan } from "./find";
 import { handoff } from "./handoff";
-import { install } from "./install";
+import { cancel, install, replace } from "./install";
+import { checkLocked, lockedByHand } from "./lock";
 import { newCertificate, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
 import {
@@ -22,11 +23,15 @@ const POLL_BACKOFF = 4;
 export type Action =
   | { type: "scan" }
   | { type: "choose"; ip: string }
+  | { type: "address"; ip: string }
   | { type: "check" }
   | { type: "answer"; text: string }
   | { type: "sign-in-blocked" }
   | { type: "new-certificate" }
+  | { type: "cancel" }
+  | { type: "locked" }
   | { type: "install" }
+  | { type: "replace" }
   | { type: "handoff" }
   | { type: "back" };
 
@@ -34,7 +39,11 @@ export interface Engine {
   state(): InstallerState;
   /** Tells when the state changed; returns the way to stop listening. */
   subscribe(listener: (state: InstallerState) => void): () => void;
-  /** Runs an action and resolves when its work is over. Never rejects. */
+  /**
+   * Runs an action and resolves when its work is over. Never rejects. An action that arrives while
+   * other work runs is held and runs after it, if the step is still the one it was sent for; the
+   * same action as the one running is a second click and does nothing.
+   */
   act(action: Action): Promise<void>;
   stop(): void;
 }
@@ -48,12 +57,16 @@ export function createEngine(deps: Deps): Engine {
     // Whatever step it was at, the TV is asked again first: the address of this computer may have
     // changed, and the certificate and the TV's id are read again by the steps that follow.
     const hostIp = deps.hostIpFor(saved.tv.ip);
-    state = hostIp
-      ? { ...state, step: "developer-mode", tv: saved.tv, hostIp, duid: saved.duid ?? null }
-      : {
-          ...state,
-          problem: { code: "NO_HOST_IP", message: noAddressMessage(state.device) }
-        };
+    // The store is on the TV and has its certificate: only Developer Mode is left, and it needs no address here.
+    state =
+      saved.step === "lock"
+        ? { ...state, step: "lock", tv: saved.tv, hostIp, duid: saved.duid ?? null }
+        : hostIp
+          ? { ...state, step: "developer-mode", tv: saved.tv, hostIp, duid: saved.duid ?? null }
+          : {
+              ...state,
+              problem: { code: "NO_HOST_IP", message: noAddressMessage(state.device) }
+            };
   }
   // Only a change of step, TV or address is written; progress ticks are not.
   let written = "";
@@ -64,9 +77,14 @@ export function createEngine(deps: Deps): Engine {
   let pollMs = deps.pollMs;
   let polling: Promise<void> | null = null;
   let acting = 0;
+  let running: Action["type"] | null = null;
+  let held: { action: Action; step: InstallerState["step"] } | null = null;
   let stopped = false;
   function keepPolling(): void {
-    const wanted = !stopped && state.step === "developer-mode" && deps.pollMs > 0;
+    const wanted =
+      !stopped &&
+      (state.step === "lock" || (state.step === "developer-mode" && !state.paused)) &&
+      deps.pollMs > 0;
     if (!wanted) {
       if (poller) clearTimeout(poller);
       poller = null;
@@ -80,10 +98,16 @@ export function createEngine(deps: Deps): Engine {
         keepPolling();
         return;
       }
-      polling = checkDeveloperMode(context, true)
+      const check =
+        state.step === "lock"
+          ? checkLocked(context, true).then(() => state.step === "done")
+          : checkDeveloperMode(context, true).then(function (passed) {
+              if (passed) startIdentity(context);
+              return passed;
+            });
+      polling = check
         .then(function (passed) {
-          if (passed) startIdentity(context);
-          else pollMs = Math.min(pollMs * 2, deps.pollMs * POLL_BACKOFF);
+          if (!passed) pollMs = Math.min(pollMs * 2, deps.pollMs * POLL_BACKOFF);
         })
         .catch(function () {
           pollMs = Math.min(pollMs * 2, deps.pollMs * POLL_BACKOFF);
@@ -127,14 +151,26 @@ export function createEngine(deps: Deps): Engine {
       };
     },
     act: async function (action) {
-      // One piece of work at a time: a second click while it runs does nothing.
-      if (state.busy || acting) return;
+      // Not queued: it is for the work that runs now.
+      if (action.type === "cancel") {
+        cancel(context);
+        return;
+      }
+      // One piece of work at a time. What the screen asks for meanwhile is not lost: a screen that
+      // starts the install by itself as the step opens may ask while the check before it ends.
+      if (state.busy || acting) {
+        if (action.type !== running) held = { action, step: state.step };
+        return;
+      }
       const step = state.step;
       acting += 1;
+      running = action.type;
       try {
         // A check in the background ends first; a click made for a step that has gone does nothing.
         if (polling) await polling;
         if (state.step !== step) return;
+        // Anything the person does after a back is them going on: the background check may resume.
+        if (state.paused && action.type !== "back") context.set({ paused: false });
         if (action.type === "check" && poller) {
           // Checked by hand: the repeat starts over from its shortest wait.
           clearTimeout(poller);
@@ -143,15 +179,28 @@ export function createEngine(deps: Deps): Engine {
         }
         if (action.type === "scan") await scan(context);
         else if (action.type === "choose") choose(context, action.ip);
+        else if (action.type === "address") await chooseAddress(context, action.ip);
         else if (action.type === "check") {
-          if (await checkDeveloperMode(context)) startIdentity(context);
-        } else if (action.type === "answer") await submitAnswer(context, action.text);
+          if (state.step === "lock") await checkLocked(context);
+          else if (await checkDeveloperMode(context)) startIdentity(context);
+        } else if (action.type === "locked") lockedByHand(context);
+        else if (action.type === "answer") await submitAnswer(context, action.text);
         else if (action.type === "install") {
           if ((await install(context)) && state.step === "handoff") await handoff(context);
+        } else if (action.type === "replace") {
+          if ((await replace(context)) && state.step === "handoff") await handoff(context);
         } else if (action.type === "handoff") await handoff(context);
         else if (action.type === "back") {
           const step = previousStep(state.step);
-          if (step) context.set({ step, problem: null, signInUrl: null, notices: [] });
+          if (step) {
+            context.set({
+              step,
+              problem: null,
+              signInUrl: null,
+              notices: [],
+              paused: step === "developer-mode"
+            });
+          }
         } else if (action.type === "sign-in-blocked") signInBlocked(context);
         else newCertificate(context);
       } catch (error) {
@@ -164,7 +213,11 @@ export function createEngine(deps: Deps): Engine {
         });
       } finally {
         acting -= 1;
+        running = null;
         keepPolling();
+        const next = held;
+        held = null;
+        if (next?.step === state.step && !stopped) void engine.act(next.action);
       }
     },
     stop: function () {

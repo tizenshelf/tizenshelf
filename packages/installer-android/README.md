@@ -1,30 +1,39 @@
 # TizenShelf installer for Android
 
-The same installer as on a computer, in an Android app. The page and the
-engine of `packages/installer` run in a WebView.
+The same installer as on a computer, as an Android app. The screens are
+native: Jetpack Compose and Material 3, in `android-src/*.kt`. The engine is
+the one of `packages/installer`, unchanged, running in a WebView that is
+never shown.
 
+- `src/app.ts` starts the engine in the WebView. It sends the engine's state
+  as JSON to the screens on every change (`Engine.kt`), and runs the actions
+  the screens send back. `test/contract.test.mjs` checks the names on both
+  sides.
 - `src/shims` and a small Java plugin replace Node's `net`, `fs`, `os` and
   the HTTP calls. The plugin is `android-src/TcpSocketPlugin.java`.
-- The plugin gives the page raw TCP to the TV's debug bridge (sdbd), a
+- The plugin gives the engine raw TCP to the TV's debug bridge (sdbd), a
   one-shot server for the certificate handoff, plain HTTP calls without CORS,
   and the phone's network addresses.
 - The core's zlib comes from `browserify-zlib`.
 - The core's crypto comes from `src/shims/crypto.ts`. It gives only the calls
   that the engine makes: hashes, PBKDF2, AES, 3DES decryption and RSA-SHA512
   signatures. It builds on `@noble/hashes`, `@noble/ciphers` and `des.js`.
+- While the install writes to the TV, `InstallService.kt` runs as a
+  foreground service with a progress notification.
 
 The phone and the TV must be on the same Wi-Fi. In Developer Mode, set the
 TV's Host PC IP to the phone's address. The app shows the address.
 
-Samsung's sign-in sends the phone's browser back to `localhost:4794`. The
-plugin listens there, on 127.0.0.1 and ::1, only while the sign-in step
-waits. It takes the form post with the answer. If the port is taken, or the
-browser cannot reach it, you paste the answer. There is no "new installer"
-line on the phone.
+Samsung's sign-in opens in a Custom Tab and sends it back to
+`localhost:4794`. The plugin listens there, on 127.0.0.1 and ::1, only while
+the sign-in step waits. It takes the form post with the answer and brings
+the app back in front of the tab. If the port is taken, or the browser
+cannot reach it, you paste the answer. There is no "new installer" line on
+the phone.
 
 ## Building
 
-Needs Node 22, JDK 17 or newer and an Android SDK with platform 34
+Needs Node 22, JDK 21 and an Android SDK with platform 36
 (`ANDROID_HOME`).
 
 ```sh
@@ -35,16 +44,19 @@ npm run build:installer-android
 
 The last step:
 
-1. bundles the page (`www/`);
+1. bundles the engine's page (`www/`);
 2. creates the Capacitor project in `android/`, which the repository does not
    keep;
-3. copies the plugin into it;
+3. adds Kotlin and Compose to it, and copies the screens and the plugin;
 4. runs `gradlew assembleDebug`.
 
 The APK is `out/tizenshelf-installer-android-debug.apk`. It is a debug build,
 signed with the debug key, for trying the app. It is not a release.
 `node packages/installer-android/scripts/android.mjs` without `--apk` stops
 after preparing the project, for opening it in Android Studio.
+
+A debug build takes a state by hand, for looking at every screen without a
+TV: `adb shell am start -n io.github.tizenshelf.tizenshelf.installer/.MainActivity --es fake <base64 of the state JSON>`.
 
 `npm test` checks the bundle without a phone. The core runs in a context
 without Node modules. It must give the same signatures, certificate reads and

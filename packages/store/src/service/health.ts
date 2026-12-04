@@ -64,7 +64,7 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       function (output): HealthRow[] {
         duid = parseDuid(output);
         return [
-          { id: "developer-mode", ok: true, detail: "Developer Mode is on" },
+          { id: "developer-mode", ok: true, detail: "Developer mode is on" },
           duid
             ? { id: "install-service", ok: true, detail: "The TV's install service answers" }
             : {
@@ -81,17 +81,20 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
             {
               id: "developer-mode",
               ok: false,
-              detail: "Turn on Developer Mode with Host PC IP 127.0.0.1, then restart the TV"
+              // The installer's last step, in its words (packages/installer, lock.ts and the phone's screen).
+              detail:
+                "Point Developer mode back at the TV: leave it on and enter 127.0.0.1 as the Host PC IP. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds."
             },
-            { id: "install-service", ok: false, detail: "Needs Developer Mode first" }
+            { id: "install-service", ok: false, detail: "Needs Developer mode first" }
           ];
         }
         return [
-          { id: "developer-mode", ok: true, detail: "Developer Mode is on" },
+          { id: "developer-mode", ok: true, detail: "Developer mode is on" },
           {
             id: "install-service",
             ok: false,
-            detail: "The TV's install service did not answer in time; restart the TV"
+            detail:
+              "The TV's install service did not answer. If the Host PC IP in Developer mode is not 127.0.0.1, enter 127.0.0.1. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds."
           }
         ];
       }

@@ -1,7 +1,7 @@
-// Bundles the page of the Android app: the engine and the desktop page, with Node's modules replaced
-// by the shims in src/shims or by browser versions, so the same code runs in the WebView.
+// Bundles the headless page of the Android app: the engine, with Node's modules replaced by the
+// shims in src/shims or by browser versions, so the same code runs in the WebView.
 // Written for TizenShelf (GPL-3.0).
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,24 +75,15 @@ export function bundleOptions(entry, outfile) {
   };
 }
 
-/** Writes www/ (page, script, style, widget) for Capacitor to carry into the app. */
+/** Writes www/ (an empty page, the engine's script, the widget) for Capacitor to carry into the app. */
 export async function buildWeb(wwwDir, widgetFile) {
   mkdirSync(wwwDir, { recursive: true });
   await build(bundleOptions(path.join(root, "src", "app.ts"), path.join(wwwDir, "app.js")));
-  const installer = path.join(root, "..", "installer", "build");
-  const { renderPage } = require(path.join(installer, "ui", "page.js"));
-  const { initialState } = require(path.join(installer, "engine", "types.js"));
-  const { stylesheet } = require(path.join(installer, "ui", "style.js"));
-  const font = readFileSync(path.join(root, "..", "runtime", "fonts", "Overpass-latin.woff2"));
+  // Nothing is drawn: the native screens show the engine's state.
   writeFileSync(
     path.join(wwwDir, "index.html"),
-    renderPage(initialState("phone"), { update: null })
-      .replace("<head>", '<head><base href="./">')
-      .replace('<html lang="en">', '<html lang="en" class="app">')
-  );
-  writeFileSync(
-    path.join(wwwDir, "style.css"),
-    stylesheet("data:font/woff2;base64," + font.toString("base64"))
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>TizenShelf</title></head>' +
+      '<body><script src="app.js"></script></body></html>\n'
   );
   copyFileSync(widgetFile, path.join(wwwDir, "widget.bin"));
 }

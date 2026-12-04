@@ -1,9 +1,10 @@
-// Makes the Android project: the page for the WebView, the Capacitor project, the plugin; optionally the APK.
+// Makes the Android project: the engine's page for the hidden WebView, the Capacitor project, the
+// native screens (Kotlin, Compose) and the plugin; optionally the APK.
 // Written for TizenShelf (GPL-3.0).
 //
 //   node packages/installer-android/scripts/android.mjs [--apk [--release]]
 //
-// Run `npm run build` first. Needs JDK 17 or newer and an Android SDK (ANDROID_HOME) for --apk.
+// Run `npm run build` first. Needs JDK 21 and an Android SDK (ANDROID_HOME) for --apk.
 // --release builds the unsigned release APK for apksigner instead of the debug one.
 import { spawnSync } from "node:child_process";
 import {
@@ -11,6 +12,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync
@@ -42,12 +44,9 @@ if (!existsSync(path.join(root, "android"))) run(npx, ["cap", "add", "android"],
 // The generated project says 1.0 (code 1): the APK carries the release's version instead.
 const version = androidVersion();
 const gradleFile = path.join(root, "android", "app", "build.gradle");
-writeFileSync(
-  gradleFile,
-  readFileSync(gradleFile, "utf8")
-    .replace(/versionCode \d+/, "versionCode " + version.code)
-    .replace(/versionName "[^"]*"/, 'versionName "' + version.name + '"')
-);
+let appGradle = readFileSync(gradleFile, "utf8")
+  .replace(/versionCode \d+/, "versionCode " + version.code)
+  .replace(/versionName "[^"]*"/, 'versionName "' + version.name + '"');
 const javaDir = path.join(
   root,
   "android",
@@ -61,12 +60,65 @@ const javaDir = path.join(
   "tizenshelf",
   "installer"
 );
+rmSync(javaDir, { recursive: true, force: true });
 mkdirSync(javaDir, { recursive: true });
-for (const name of ["TcpSocketPlugin.java", "MainActivity.java"]) {
-  copyFileSync(path.join(root, "android-src", name), path.join(javaDir, name));
+for (const name of readdirSync(path.join(root, "android-src"))) {
+  if (/\.(java|kt)$/.test(name)) {
+    copyFileSync(path.join(root, "android-src", name), path.join(javaDir, name));
+  }
 }
+// The JVM screenshot tests (android-src/screenshots.gradle) sit beside the app's sources.
+const testDir = javaDir.replace(path.join("src", "main"), path.join("src", "test"));
+rmSync(testDir, { recursive: true, force: true });
+cpSync(path.join(root, "android-src", "test"), testDir, { recursive: true });
+// The screens are Compose: Kotlin and its Compose compiler join the generated Gradle project.
+const KOTLIN = "2.2.20";
+const ROBORAZZI = "1.81.0";
+const rootGradle = path.join(root, "android", "build.gradle");
+let rootText = readFileSync(rootGradle, "utf8");
+if (!rootText.includes("kotlin-gradle-plugin")) {
+  rootText = rootText.replace(
+    /(classpath 'com\.android\.tools\.build:gradle:[^']*')/,
+    "$1\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:" +
+      KOTLIN +
+      "'\n        classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:" +
+      KOTLIN +
+      "'\n        classpath 'io.github.takahirom.roborazzi:roborazzi-gradle-plugin:" +
+      ROBORAZZI +
+      "'"
+  );
+  if (!rootText.includes("kotlin-gradle-plugin")) {
+    throw new Error("The Capacitor template moved its classpath: update android.mjs");
+  }
+  writeFileSync(rootGradle, rootText);
+}
+const COMPOSE_LIBS = [
+  "platform('androidx.compose:compose-bom:2026.03.00')",
+  "'androidx.compose.material3:material3'",
+  "'androidx.compose.animation:animation'",
+  "'androidx.activity:activity-compose:1.11.0'",
+  "'androidx.browser:browser:1.9.0'"
+];
+if (!appGradle.includes("kotlin.plugin.compose")) {
+  appGradle = appGradle
+    .replace(
+      "apply plugin: 'com.android.application'",
+      "apply plugin: 'com.android.application'\napply plugin: 'org.jetbrains.kotlin.android'\napply plugin: 'org.jetbrains.kotlin.plugin.compose'"
+    )
+    .replace(/\nandroid \{\n/, "\nandroid {\n    buildFeatures {\n        compose true\n    }\n")
+    .replace(
+      /\ndependencies \{\n/,
+      "\ndependencies {\n" + COMPOSE_LIBS.map((lib) => "    implementation " + lib + "\n").join("")
+    );
+}
+if (!appGradle.includes("screenshots.gradle")) appGradle += "\napply from: 'screenshots.gradle'\n";
+writeFileSync(gradleFile, appGradle);
+copyFileSync(
+  path.join(root, "android-src", "screenshots.gradle"),
+  path.join(root, "android", "app", "screenshots.gradle")
+);
 // The generated manifest is hardened: no backups (the page keeps a certificate in local storage), no cleartext.
-// The theme (window, splash and bars in the page's ground) and the icon replace the generated ones.
+// The theme (window and splash in the screens' surface, light or dark) and the icon replace the generated ones.
 cpSync(
   path.join(root, "android-src", "res"),
   path.join(root, "android", "app", "src", "main", "res"),
@@ -85,8 +137,8 @@ xml = xml
     "<application",
     '<application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:networkSecurityConfig="@xml/network_security_config" android:usesCleartextTraffic="false"'
   )
-  // Predictive back reaches MainActivity's callback; the keyboard resizes the page instead of covering
-  // the answer field; a change of text size keeps the running WebView like the other changes do.
+  // Predictive back reaches the screens; the keyboard resizes them instead of covering the answer
+  // field; a change of text size keeps the running engine like the other changes do.
   .replace("<application", '<application android:enableOnBackInvokedCallback="true"')
   .replace(/\sandroid:windowSoftInputMode="[^"]*"/g, "")
   .replace("<activity", '<activity android:windowSoftInputMode="adjustResize"')
@@ -94,6 +146,24 @@ xml = xml
   .replace(
     /android:configChanges="(?![^"]*fontScale)([^"]*)"/,
     'android:configChanges="$1|fontScale"'
+  )
+  // The install runs in a foreground service with a progress notification, so Android does not
+  // stop it when the person leaves the app; it holds Wi-Fi awake while it writes to the TV.
+  .replace(
+    "</application>",
+    '<service android:name=".InstallService" android:exported="false" android:foregroundServiceType="dataSync" />\n    </application>'
+  )
+  .replace(
+    '<uses-permission android:name="android.permission.INTERNET" />',
+    [
+      "INTERNET",
+      "FOREGROUND_SERVICE",
+      "FOREGROUND_SERVICE_DATA_SYNC",
+      "POST_NOTIFICATIONS",
+      "WAKE_LOCK"
+    ]
+      .map((name) => '<uses-permission android:name="android.permission.' + name + '" />')
+      .join("\n    ")
   );
 writeFileSync(manifest, xml);
 

@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { atInstall, DONE, REFUSED, TV } from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+const { markInstalled } = require("../build/engine/store.js");
+
+const installCommands = (seen) => seen.filter((command) => command !== "0 getduid");
+
+test("a TizenShelf from another certificate is asked about before the wait, then removed and replaced", async () => {
+  const tv = { has: true };
+  const { engine, sdbd, pushed } = await atInstall(tv);
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
+  assert.match(engine.state().problem.message, /settings, its list of the apps it installed/);
+  assert.deepEqual(pushed, [], "nothing is signed or sent before the person agreed");
+  await engine.act({ type: "replace" });
+  sdbd.close();
+  assert.deepEqual(installCommands(sdbd.seen), [
+    "0 vd_applist",
+    "0 vd_appuninstall TizenShelf",
+    "0 vd_applist",
+    sdbd.seen.find((command) => command.startsWith("0 vd_appinstall TizenShelf "))
+  ]);
+  assert.equal(engine.state().step, "handoff");
+});
+
+test("a TV without TizenShelf installs at once", async () => {
+  const { engine, sdbd } = await atInstall({ has: false });
+  await engine.act({ type: "install" });
+  sdbd.close();
+  assert.equal(engine.state().step, "handoff");
+  assert.equal(installCommands(sdbd.seen)[0], "0 vd_applist");
+});
+
+test("the copy this certificate installed is not offered for removal", async () => {
+  const { engine, sdbd, deps } = await atInstall({ has: true });
+  markInstalled(deps.dir, TV.ip);
+  await engine.act({ type: "install" });
+  sdbd.close();
+  assert.equal(engine.state().step, "handoff");
+  assert.ok(!sdbd.seen.includes("0 vd_applist"));
+});
+
+test("a refusal the list did not foresee offers the same removal", async () => {
+  const tv = { has: false, install: REFUSED };
+  const { engine, sdbd } = await atInstall(tv);
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
+  tv.install = DONE;
+  await engine.act({ type: "replace" });
+  sdbd.close();
+  assert.ok(sdbd.seen.includes("0 vd_appuninstall TizenShelf"));
+  assert.equal(engine.state().step, "handoff");
+});
+
+test("a TV that says it removed it but still lists it is not taken at its word", async () => {
+  const { engine, sdbd } = await atInstall({ has: true, keeps: true });
+  await engine.act({ type: "install" });
+  await engine.act({ type: "replace" });
+  sdbd.close();
+  assert.equal(engine.state().step, "install");
+  assert.equal(engine.state().problem.code, "REMOVE_FAILED");
+  assert.match(engine.state().problem.message, /kept the old TizenShelf/);
+});
+
+test("removal is never run without the question first", async () => {
+  const { engine, sdbd } = await atInstall({ has: false });
+  await engine.act({ type: "replace" });
+  sdbd.close();
+  assert.ok(!sdbd.seen.some((command) => command.includes("vd_appuninstall")));
+  assert.equal(engine.state().step, "install");
+});

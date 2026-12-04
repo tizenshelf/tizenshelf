@@ -40,6 +40,7 @@ export function parseAction(text: string): Action | null {
     case "scan":
     case "check":
     case "install":
+    case "replace":
     case "handoff":
     case "new-certificate":
       return { type: body.type };

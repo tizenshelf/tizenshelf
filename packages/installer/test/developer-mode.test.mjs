@@ -56,6 +56,7 @@ test("each way the TV can refuse has its own words", async () => {
     [null, "TV_SILENT"],
     [{ ...TV, developerMode: false }, "DEVELOPER_MODE_OFF"],
     [{ ...TV, developerIp: "127.0.0.1" }, "HOST_IP_LOCAL"],
+    [{ ...TV, developerIp: "1.0.0.127" }, "HOST_IP_LOCAL"],
     [{ ...TV, developerIp: "192.0.2.18" }, "TV_NOT_RESTARTED"],
     // Trusted, yet sdb fails: how it failed says why.
     [{ ...TV, developerIp: "192.0.2.18" }, "TV_CLOSES", "SDB_CLOSED"],
@@ -68,6 +69,14 @@ test("each way the TV can refuse has its own words", async () => {
     });
     await engine.act({ type: "check" });
     assert.equal(engine.state().problem.code, code);
+    // Every restart is said the same way, in the store's words.
+    if (/restart/i.test(engine.state().problem.message)) {
+      assert.match(
+        engine.state().problem.message,
+        /hold the power button on the remote until the TV turns off and on again, about 5 seconds\./
+      );
+      assert.doesNotMatch(engine.state().problem.message, /Samsung logo/);
+    }
   }
 });
 

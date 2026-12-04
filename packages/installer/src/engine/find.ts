@@ -52,3 +52,29 @@ export function choose(ctx: Context, ip: string): boolean {
   ctx.set({ tv, hostIp, step: "developer-mode", problem: null, rows: [], notices: [] });
   return true;
 }
+
+/**
+ * A TV typed in by its address, for networks where the scan does not reach it: asked on its own
+ * port, then chosen like a TV the scan found.
+ */
+export async function chooseAddress(ctx: Context, ip: string): Promise<void> {
+  const address = ip.trim();
+  ctx.set({ busy: "Asking the TV at " + address, problem: null });
+  const tv = /^(\d{1,3}\.){3}\d{1,3}$/.test(address) ? await ctx.deps.probeTv(address) : null;
+  if (!tv) {
+    ctx.set({
+      busy: null,
+      problem: {
+        code: "NO_TV_AT_ADDRESS",
+        message:
+          "No Samsung TV answers at " +
+          address +
+          ". On the TV, the address is under Settings, General, Network, Network status, IP settings."
+      }
+    });
+    return;
+  }
+  const tvs = ctx.state().tvs.filter((known) => known.ip !== tv.ip);
+  ctx.set({ busy: null, tvs: tvs.concat([tv]) });
+  choose(ctx, tv.ip);
+}

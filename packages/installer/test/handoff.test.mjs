@@ -147,10 +147,10 @@ test("the real store takes what the installer leaves, with the real parser and a
   await installing;
   assert.deepEqual(result, { state: "ok" });
   assert.equal(store.loadIdentity().author.keyPem, IDENTITY_FILE.author.key);
-  assert.equal(setup.engine.state().step, "done");
+  assert.equal(setup.engine.state().step, "lock");
 });
 
-test("a store that already had a certificate says so, and the install is done", async () => {
+test("a store that already had a certificate says so, and only Developer Mode is left", async () => {
   const setup = await atHandoff();
   await run(setup, (d) =>
     call(d.url).then(() =>
@@ -160,7 +160,7 @@ test("a store that already had a certificate says so, and the install is done", 
       })
     )
   );
-  assert.equal(setup.engine.state().step, "done");
+  assert.equal(setup.engine.state().step, "lock");
 });
 
 test("an address outside the home-network ranges is refused before anything is served", async () => {
@@ -186,7 +186,7 @@ test("a push that fails while sdbd is busy is tried again", async () => {
     await call(d.url);
     return call(d.ack, goodAck(d));
   });
-  assert.equal(setup.engine.state().step, "done");
+  assert.equal(setup.engine.state().step, "lock");
 });
 
 test("a fetch finished just before the wait ends still gets its acknowledgement", async () => {
@@ -197,10 +197,10 @@ test("a fetch finished just before the wait ends still gets its acknowledgement"
     await new Promise((resolve) => setTimeout(resolve, 150));
     return call(d.ack, goodAck(d));
   });
-  assert.equal(setup.engine.state().step, "done");
+  assert.equal(setup.engine.state().step, "lock");
 });
 
-test("the store takes the certificate, proves it, and only then is the install done", async () => {
+test("the store takes the certificate, proves it, and only then is Developer Mode next", async () => {
   const setup = await atHandoff();
   const { descriptor, pointer, outcome } = await run(setup, async (d) => {
     const fetched = await call(d.url);
@@ -213,8 +213,11 @@ test("the store takes the certificate, proves it, and only then is the install d
   });
   assert.equal(outcome.ack.status, 204);
   assert.equal(outcome.identity.author.keyPem, IDENTITY_FILE.author.key);
-  assert.equal(setup.engine.state().step, "done");
-  assert.match(setup.engine.state().notices.join(" "), /127\.0\.0\.1/);
+  assert.equal(setup.engine.state().step, "lock");
+  assert.ok(
+    !setup.engine.state().notices.some((notice) => notice.includes("Host PC IP")),
+    "the step is the lock step, not a note"
+  );
   // The format the store side is told: hex names and key, pointer and descriptor.
   assert.match(pointer.file, /^[0-9a-f]{32}\.json$/);
   assert.equal(pointer.v, 1);

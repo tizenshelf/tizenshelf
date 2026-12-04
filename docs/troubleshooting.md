@@ -28,8 +28,9 @@ shows. Restart the TV.
 Mode points at another address. Enter the address that the
 installer shows, then restart the TV.
 
-**"Developer Mode looks right. Restart the TV."** The TV reads Developer Mode
-only when it starts. Hold the power button until the Samsung logo appears.
+**"Developer mode looks right."** The TV reads Developer mode only when it
+starts. Restart the TV: hold the power button on the remote until the TV turns
+off and on again, about 5 seconds.
 
 **"That is not Samsung's answer."** Sign in to Samsung. Then paste the whole
 address of the page that opens, or the whole text of that page.
@@ -45,6 +46,118 @@ Make a new certificate.
 
 **The handoff waits and then stops.** Your computer's firewall may block the
 TV. If the computer asks whether to allow incoming connections, allow them.
+
+## The Android installer
+
+The **?** button and **Get help** in the Android installer open the part of
+this section for the screen you are on.
+
+### Find your TV
+
+**"No TV found."** Check these points, then choose **Search again**:
+
+- The TV is on, not in standby. Wake it with its remote.
+- The phone is on the same Wi-Fi as the TV, not on a guest network.
+- No VPN is on on the phone.
+
+Some routers keep devices apart, so the phone cannot see the TV. Then choose
+**Enter address** and type the TV's address. The TV shows it in **Settings** >
+**General** > **Network** > **Network status** > **IP settings**.
+
+**"Connect this phone to Wi-Fi."** The phone has no address on a home network.
+Mobile data cannot reach the TV. Connect to the TV's Wi-Fi.
+
+### Turn on Developer Mode
+
+The TV installs an app from a phone only when Developer Mode names that
+phone's address as the Host PC IP. The TV reads this setting only when it
+starts.
+
+**The installer keeps waiting.** Most often the address on the TV has a typo,
+or the TV was not restarted. Restart the TV: hold the power button on the
+remote until the TV turns off and on again, about 5 seconds.
+
+**"Check the TV's address."** The TV has another address as Host PC IP. Open
+Developer Mode on the TV again, enter the address that the installer shows,
+then restart the TV.
+
+**"This phone has a new address."** The router gave the phone a new address,
+for example after it left the Wi-Fi for a moment. Enter the new address on the
+TV and restart the TV.
+
+**No number keys on the remote.** Press **123** to show the number pad on the
+screen.
+
+### Sign in to Samsung
+
+Samsung makes the certificate that the TV checks apps against. Your password
+goes only to Samsung.
+
+**"Samsung's answer did not arrive."** The browser did not hand Samsung's
+answer back to the installer. If you finished signing in, copy the address of
+the last page that the browser showed, choose **Paste answer** and paste it.
+If not, choose **Sign in again**.
+
+**"That is not Samsung's answer."** Paste the whole address of the page that
+opens after you sign in, not only a part of it.
+
+**Samsung refuses the sign-in.** Your progress is kept. Samsung's service may
+be busy: try again in a few minutes.
+
+### Installing TizenShelf
+
+**"The TV stopped answering this phone."** Make sure that the TV is on and that
+the phone is still on the same Wi-Fi, then choose **Try again**.
+
+**"The TV took too long to answer."** Keep the TV on and try again. If it
+happens again, bring the phone closer to the Wi-Fi router.
+
+**"The TV closed the connection."** Another program may be connected to the TV,
+such as Tizen Studio or another installer. Close it, then try again.
+
+**"The TV has no room for it."** Delete an app that you no longer use on the
+TV, then try again.
+
+**"TizenShelf is already on the TV."** A copy installed with another
+certificate is on the TV. The TV takes the new copy only once the old one is
+removed. **Remove and install** removes it first. This deletes the store's
+settings, its list of the apps it installed and the copies kept to undo
+updates. The apps themselves stay on the TV.
+
+**"The TV kept the old TizenShelf."** On the TV, open **Apps**, hold **OK** on
+TizenShelf and delete it. Then try again.
+
+**"The TV refused the certificate."** The certificate may have run out or
+belong to another TV. Make a new one: sign in to Samsung again.
+
+**"Someone else may have the certificate."** Another device on your network
+may have fetched the certificate before the store did. The installer throws it
+away. Make a new one: sign in to Samsung again.
+
+### Point Developer mode back at the TV
+
+The store installs and updates apps through the TV's own address,
+`127.0.0.1`. Until Developer Mode has it again as the Host PC IP and the TV
+has restarted, the store cannot install anything. The installer watches the
+TV and moves on by itself when both are done.
+
+**"The TV has … as Host PC IP."** Open Developer Mode on the TV again and
+change the Host PC IP to `127.0.0.1`. Leave Developer mode on.
+
+**"The TV has 127.0.0.1."** The TV reads the address only when it starts.
+Restart the TV: hold the power button on the remote until the TV turns off and
+on again, about 5 seconds.
+
+**"Developer mode is off."** Turn it back on with Host PC IP `127.0.0.1`.
+The store installs apps through it.
+
+**The installer does not see the restart.** If you did all four steps,
+choose **Done on the TV**. The store checks it too: on the TV, open
+**Settings** > **Health check**. The **Developer Mode** row says what to do
+if the address is still wrong.
+
+**You closed the installer before this step.** Open it again: it opens at
+this step.
 
 ## The store
 
@@ -135,7 +248,9 @@ TizenBrew Installer already made one, TizenShelf uses that.
 phone one time, for the first install.
 
 **Does Developer Mode stay pointed at my computer?** No. The last step points
-it back at the TV itself (`127.0.0.1`). Then only the TV can install apps.
+it back at the TV itself (`127.0.0.1`) and restarts the TV. The store installs
+and updates apps through that address, so it cannot install anything until
+then. After it, only the TV can install apps.
 
 **Can I keep TizenBrew?** Yes. Both run on the same TV. TizenBrew stays
 installed until you remove it. See [TizenBrew modules](tizenbrew.md).

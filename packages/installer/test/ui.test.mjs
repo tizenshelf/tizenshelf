@@ -32,11 +32,11 @@ test("every step renders its words and the metro line marks where the person is"
   assert.match(find, /<div class="n"><i><\/i><b>Find your TV/);
 
   const developer = renderView(at("developer-mode"), NO_UPDATE);
-  assert.match(developer, /Turn on Developer Mode/);
+  assert.match(developer, /Turn on Developer mode/);
   assert.match(developer, /192\.0\.2\.18/);
   assert.match(developer, /data-copy="192\.0\.2\.18"/);
   assert.match(developer, /<div class="d"><i><\/i><b>Find your TV/);
-  assert.match(developer, /<div class="n"><i><\/i><b>Developer Mode/);
+  assert.match(developer, /<div class="n"><i><\/i><b>Developer mode/);
 
   const signIn = renderView(
     at("sign-in", { signInUrl: "https://account.example/start?a=1&b=2" }),
@@ -66,6 +66,12 @@ test("every step renders its words and the metro line marks where the person is"
   );
   assert.match(done, /Certificate handed over/);
   assert.match(done, /<div class="vs all">/);
+
+  // Developer mode back to the TV is a step before done, not a note on it.
+  const lock = renderView(at("lock"), NO_UPDATE);
+  assert.match(lock, /enter <span class="ip">127\.0\.0\.1<\/span> as the Host PC IP/);
+  assert.match(lock, /data-act="\{&quot;type&quot;:&quot;check&quot;\}">Check now/);
+  assert.doesNotMatch(lock, /<div class="yay">/);
 });
 
 test("busy steps show that work is going on and the last step celebrates", () => {
@@ -308,7 +314,7 @@ test("the progress folder works when the temp folder has spaces and accents", as
     await engine.act({ type: "choose", ip: TV.ip });
     const ui = await startUiServer({ engine, token: "abc", fontUrl: null, update: () => null });
     try {
-      assert.match((await request(ui.url + "view")).text, /Turn on Developer Mode/);
+      assert.match((await request(ui.url + "view")).text, /Turn on Developer mode/);
     } finally {
       await ui.close();
     }
@@ -364,4 +370,14 @@ test("a redraw keeps the nodes that did not change and changes only the rest", (
     parse('<div><h2>Step</h2><p class="b">new</p><div class="wait"><i/>Busy</div><ol/></div>')
   );
   assert.equal(page.lastChild.nodeName, "ol");
+});
+
+test("a TizenShelf from another certificate is answered with one button that removes and installs", () => {
+  const asked = renderView(
+    at("install", { problem: { code: "INSTALL_REFUSED_AUTHOR", message: "x" } }),
+    NO_UPDATE
+  );
+  assert.match(asked, /Remove it and install/);
+  assert.doesNotMatch(asked, /&quot;install&quot;/);
+  assert.deepEqual(parseAction('{"type":"replace"}'), { type: "replace" });
 });

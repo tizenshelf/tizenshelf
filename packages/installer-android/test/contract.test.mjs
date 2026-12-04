@@ -1,0 +1,88 @@
+// The native screens (android-src/*.kt) read the engine's state as JSON and send it actions by
+// name. Nothing compiles the two together, so these names are checked here against the engine.
+// Written for TizenShelf (GPL-3.0).
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const require = createRequire(import.meta.url);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const packages = path.join(here, "..", "..");
+const { initialState } = require("@tizenshelf/installer/build/engine/types.js");
+
+const read = (file) => fs.readFileSync(file, "utf8");
+const sources = (dir) =>
+  fs
+    .readdirSync(dir)
+    .filter((name) => name.endsWith(".ts"))
+    .map((name) => read(path.join(dir, name)))
+    .join("\n");
+const kotlin = fs
+  .readdirSync(path.join(here, "..", "android-src"))
+  .filter((name) => name.endsWith(".kt"))
+  .map((name) => read(path.join(here, "..", "android-src", name)))
+  .join("\n");
+const engine = sources(path.join(packages, "installer", "src", "engine"));
+const core = sources(path.join(packages, "core", "src"));
+const all = (text, pattern) => [...text.matchAll(pattern)].map((match) => match[1]);
+
+test("every state field the screens read is in the engine's state", () => {
+  const types = read(path.join(packages, "installer", "src", "engine", "types.ts"));
+  const tv = read(path.join(packages, "core", "src", "tv-discovery.ts"));
+  const top = Object.keys(initialState("phone"));
+  const fields = all(kotlin, /(?:opt\w+|text)\("(\w+)"/g);
+  assert.ok(fields.includes("step") && fields.includes("problem"));
+  for (const field of fields) {
+    // Top-level fields by the engine's own initial state; nested ones (tv, progress, problem,
+    // identity) by their declarations.
+    const declared = new RegExp("\\b" + field + "\\??: ").test(types + tv);
+    assert.ok(top.includes(field) || declared, "the engine has no state field " + field);
+  }
+});
+
+test("every action the screens send is one the engine takes, with its fields", () => {
+  const block = /export type Action =([\s\S]*?);\n/.exec(engine)[1];
+  const actions = all(block, /type: "([\w-]+)"/g);
+  const sent = all(kotlin, /Engine\.act\("([\w-]+)"/g);
+  assert.ok(sent.length > 5);
+  for (const action of sent) assert.ok(actions.includes(action), "no engine action " + action);
+  for (const field of all(kotlin, /Engine\.act\("[\w-]+", "(\w+)" to/g)) {
+    assert.match(block, new RegExp("; " + field + ": string"), "no action field " + field);
+  }
+});
+
+test("every problem code and busy line the screens tell apart comes from the engine", () => {
+  const codes = all(kotlin, /(?<!Suppress\()"([A-Z][A-Z_]{3,})"/g);
+  assert.ok(codes.includes("HOST_IP_OTHER"));
+  for (const code of codes) {
+    const found = code.endsWith("_")
+      ? (engine + core).includes('"' + code)
+      : (engine + core).includes('"' + code + '"');
+    assert.ok(found, "the engine never gives " + code);
+  }
+  for (const line of all(kotlin, /busy == "([^"]+)"/g)) {
+    assert.ok(engine.includes('"' + line + '"'), "the engine never says " + line);
+  }
+});
+
+test("no build logs the bridge: plugin calls carry Samsung's token and the certificate", () => {
+  const config = JSON.parse(read(path.join(here, "..", "capacitor.config.json")));
+  assert.equal(config.loggingBehavior, "none");
+});
+
+test("every help link opens a part of the troubleshooting page that exists", () => {
+  const docs = read(path.join(packages, "..", "docs", "troubleshooting.md"));
+  // The site's anchors are GitHub's heading slugs (scripts/build-docs.mjs).
+  const slugs = all(docs, /^#{2,3} (.+)$/gm).map((heading) =>
+    heading
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+      .replace(/\s/g, "-")
+  );
+  const anchors = all(kotlin, /"#([a-z-]+)"/g);
+  assert.ok(anchors.length >= 4);
+  for (const anchor of anchors) assert.ok(slugs.includes(anchor), anchor);
+});

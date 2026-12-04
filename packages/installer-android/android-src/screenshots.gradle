@@ -1,0 +1,46 @@
+// The screens drawn on the JVM (Robolectric with native graphics, captured by Roborazzi) and
+// compared with the images in android-src/screenshots, so the look is checked without a phone.
+// Written for TizenShelf (GPL-3.0).
+//
+//   ./gradlew recordRoborazziDebug   draws the images again after a deliberate change
+//   ./gradlew verifyRoborazziDebug   fails when a screen no longer matches its image
+apply plugin: 'io.github.takahirom.roborazzi'
+
+// Robolectric's Android for each SDK the tests run on, fetched by Gradle so the hashes in
+// gradle/verification-metadata.xml check it (SDK 30 draws the installer's own colours, 35 the
+// phone's dynamic colour); Robolectric itself then stays offline. One
+// configuration each: in one, Gradle would keep only the newest version of the module.
+def robolectricJars = [
+    'org.robolectric:android-all-instrumented:11-robolectric-6757853-i7',
+    'org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7'
+].collect { configurations.detachedConfiguration(dependencies.create(it)) }
+
+def robolectricDir = layout.buildDirectory.dir('robolectric-sdk')
+def robolectricSync = tasks.register('robolectricSdk', Sync) {
+    from robolectricJars
+    into robolectricDir
+}
+
+android {
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                dependsOn robolectricSync
+                systemProperty 'robolectric.offline', 'true'
+                systemProperty 'robolectric.dependency.dir', robolectricDir.get().asFile.path
+                systemProperty 'screenshots.dir', file('../../android-src/screenshots').path
+                maxHeapSize = '2g'
+            }
+        }
+    }
+}
+
+dependencies {
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+    testImplementation 'io.github.takahirom.roborazzi:roborazzi:1.81.0'
+    testImplementation 'io.github.takahirom.roborazzi:roborazzi-compose:1.81.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation platform('androidx.compose:compose-bom:2026.03.00')
+    testImplementation 'androidx.compose.ui:ui-test-junit4'
+}

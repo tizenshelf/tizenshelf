@@ -40,7 +40,8 @@ export function save(root: string, state: InstallerState): void {
 /** What stays on disk after this long is a leftover, and goes. */
 // Short: the certificate and its key sit side by side here until the store has them.
 export const KEEP_MS = 6 * 60 * 60 * 1000;
-const SECRET_FILES = ["identity.json", "identity.key"];
+// "installed": the certificate kept here has installed TizenShelf on this TV. It goes with the certificate.
+const SECRET_FILES = ["identity.json", "identity.key", "installed"];
 
 /** Deletes the progress and the certificate files of any TV older than KEEP_MS, before anything is read. */
 export function cleanOld(root: string, now: number): void {
@@ -159,6 +160,7 @@ export function saveIdentity(root: string, ip: string, identity: SigningIdentity
     cipher.final()
   ]);
   const file = path.join(dir, "identity.json");
+  fs.rmSync(path.join(dir, "installed"), { force: true });
   fs.writeFileSync(
     file + ".part",
     JSON.stringify({
@@ -196,4 +198,19 @@ export function loadIdentity(root: string, ip: string): SigningIdentity | null {
 
 export function forgetIdentity(root: string, ip: string): void {
   for (const name of SECRET_FILES) fs.rmSync(path.join(tvDir(root, ip), name), { force: true });
+}
+
+/** Notes that the certificate kept for this TV has installed TizenShelf on it. */
+export function markInstalled(root: string, ip: string): void {
+  fs.writeFileSync(path.join(tvDir(root, ip), "installed"), "", { mode: 0o600 });
+}
+
+/** Whether the TizenShelf on this TV was installed with the certificate kept here. */
+export function installedHere(root: string, ip: string): boolean {
+  try {
+    fs.statSync(path.join(tvDir(root, ip), "installed"));
+    return true;
+  } catch {
+    return false;
+  }
 }

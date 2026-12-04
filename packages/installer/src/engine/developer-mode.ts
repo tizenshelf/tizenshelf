@@ -4,7 +4,8 @@
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { noAddressMessage } from "./find";
-import { thisDevice, type Context, type Device, type Problem, type Row } from "./types";
+import { OWN_ADDRESSES } from "./lock";
+import { RESTART, thisDevice, type Context, type Device, type Problem, type Row } from "./types";
 
 const PROBE_TIMEOUT_MS = 4000;
 
@@ -31,20 +32,20 @@ export function explain(
     return {
       code: "DEVELOPER_MODE_OFF",
       message:
-        "Developer Mode is off. Turn it on, enter " +
-        hostIp +
-        " as the Host PC IP, then restart the TV."
+        "Developer mode is off. Turn it on and enter " + hostIp + " as the Host PC IP. " + RESTART
     };
   }
-  if (live.developerIp === "127.0.0.1" || live.developerIp === "0.0.0.0") {
+  const own = live.developerIp ?? "";
+  if (own === "0.0.0.0" || OWN_ADDRESSES.includes(own)) {
     return {
       code: "HOST_IP_LOCAL",
       message:
         "The TV trusts only itself (" +
-        live.developerIp +
+        own +
         "). Change the Host PC IP to " +
         hostIp +
-        ", then restart the TV."
+        ". " +
+        RESTART
     };
   }
   if (live.developerIp && live.developerIp !== hostIp) {
@@ -60,18 +61,21 @@ export function explain(
         hostIp +
         ". Change the Host PC IP to " +
         hostIp +
-        ", then restart the TV."
+        ". " +
+        RESTART
     };
   }
   // The TV accepts the connection and closes it at once: it does not trust this address yet, or
-  // it still holds an earlier connection. A short press of the power button only puts it to sleep.
+  // it still holds an earlier connection.
   if (failure === "SDB_CLOSED") {
     return {
       code: "TV_CLOSES",
       message:
         "The TV trusts " +
         thisDevice(device) +
-        " but does not let it connect yet. Hold the power button on the remote until the Samsung logo appears; a short press only puts the TV to sleep. Make sure no other app or computer is connected to the TV, such as another installer or Tizen Studio."
+        " but does not let it connect yet. " +
+        RESTART +
+        " Make sure no other app or computer is connected to the TV, such as another installer or Tizen Studio."
     };
   }
   if (failure === "SDB_TIMEOUT") {
@@ -85,15 +89,14 @@ export function explain(
   }
   return {
     code: "TV_NOT_RESTARTED",
-    message:
-      "Developer Mode looks right. Restart the TV (hold the power button until the Samsung logo appears)."
+    message: "Developer mode looks right. " + RESTART
   };
 }
 
 function rows(duid: string | null, problem: Problem | null): Row[] {
   if (duid) {
     return [
-      { id: "developer-mode", ok: true, detail: "Developer Mode is on" },
+      { id: "developer-mode", ok: true, detail: "Developer mode is on" },
       { id: "install-service", ok: true, detail: "The TV's install service answers" }
     ];
   }
@@ -101,9 +104,9 @@ function rows(duid: string | null, problem: Problem | null): Row[] {
     {
       id: "developer-mode",
       ok: false,
-      detail: problem ? problem.message : "Turn on Developer Mode"
+      detail: problem ? problem.message : "Turn on Developer mode"
     },
-    { id: "install-service", ok: false, detail: "Needs Developer Mode first" }
+    { id: "install-service", ok: false, detail: "Needs Developer mode first" }
   ];
 }
 
@@ -144,4 +147,25 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
   const problem = explain(live, hostIp, ctx.state().device, failure);
   ctx.set({ busy: null, hostIp, duid: null, problem, rows: rows(null, problem) });
   return false;
+}
+
+/**
+ * Whether this device's address on the TV's network changed since Developer Mode was set (a phone
+ * that switched Wi-Fi, a new lease). The TV trusts only the address it was given, so the person is
+ * taken back to Developer Mode with the new one; the certificate in hand is kept.
+ */
+export function addressMoved(ctx: Context): boolean {
+  const { tv, hostIp } = ctx.state();
+  if (!tv) return false;
+  const now = ctx.deps.hostIpFor(tv.ip);
+  if (now === hostIp) return false;
+  ctx.set({
+    step: "developer-mode",
+    busy: null,
+    progress: null,
+    duid: null,
+    hostIp: now ?? hostIp,
+    problem: now ? null : { code: "NO_HOST_IP", message: noAddressMessage(ctx.state().device) }
+  });
+  return true;
 }

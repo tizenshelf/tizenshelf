@@ -2,15 +2,13 @@
   "appId": "io.github.tizenshelf.tizenshelf.installer",
   "appName": "TizenShelf Installer",
   "webDir": "www",
+  "loggingBehavior": "none",
   "server": {
     "androidScheme": "https"
   },
-  "backgroundColor": "#0a1530",
   "plugins": {
     "SystemBars": {
-      "style": "DARK",
-      "insetsHandling": "css",
-      "initialViewportFitValueHint": "cover"
+      "insetsHandling": "disable"
     }
   }
 }

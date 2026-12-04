@@ -8,6 +8,7 @@
 // one means someone else may have the certificate: it is dropped and a new one is needed.
 
 import * as crypto from "node:crypto";
+import { addressMoved } from "./developer-mode";
 import { privateLan } from "./lan";
 import { forgetIdentity, toPlain } from "./store";
 import { thisDevice, type Context, type Device, type HandoffServer } from "./types";
@@ -20,8 +21,8 @@ const LAUNCH_TIMEOUT_MS = 30000;
 const HEX_ID_BYTES = 16;
 const PUSH_ATTEMPTS = 4;
 
-export const DONE_NOTICE =
-  "Set the Host PC IP in Developer Mode back to 127.0.0.1 and restart the TV, so only the TV itself can install apps.";
+// The store installs and updates through the TV's own sdbd at 127.0.0.1, which answers only when the Host PC IP
+// is 127.0.0.1 (the store's health check says the same). Until then the store cannot install anything.
 export function addressMessage(device: Device): string {
   const here = thisDevice(device);
   return (
@@ -33,17 +34,12 @@ export function addressMessage(device: Device): string {
 }
 export const CONTESTED_MESSAGE = "Someone else may have taken the certificate. Create a new one.";
 
-/** Ends the installation: the notes for the person, and the certificate leaves the temp folder. */
+/** The store has its certificate: it leaves the temp folder, and Developer Mode goes back to the TV (lock.ts). */
 export function finish(ctx: Context): void {
   const tv = ctx.state().tv;
   if (tv) forgetIdentity(ctx.deps.dir, tv.ip);
   ctx.secret.identity = null;
-  ctx.set({
-    busy: null,
-    problem: null,
-    step: "done",
-    notices: [...ctx.state().notices, DONE_NOTICE]
-  });
+  ctx.set({ busy: null, problem: null, step: "lock" });
 }
 
 /** AES-256-GCM under a fresh key, no AAD, in the shape the store's identity store reads. */
@@ -80,6 +76,7 @@ export async function handoff(ctx: Context): Promise<void> {
   const { tv, hostIp, step } = ctx.state();
   const identity = ctx.secret.identity;
   if (step !== "handoff" || !tv || !hostIp || !identity) return;
+  if (addressMoved(ctx)) return;
   const host = tv.ip;
   const key = crypto.randomBytes(32);
   const serveId = crypto.randomBytes(HEX_ID_BYTES).toString("hex");

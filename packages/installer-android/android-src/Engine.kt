@@ -1,0 +1,156 @@
+// The installer's engine as the native screens see it: its state, read from the JSON the headless
+// page sends on every change (src/app.ts), and the actions sent back to it.
+// Written for TizenShelf (GPL-3.0).
+package io.github.tizenshelf.tizenshelf.installer
+
+import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class Tv(val ip: String, val name: String, val model: String)
+
+data class Problem(val code: String, val message: String)
+
+data class Progress(val sent: Long, val total: Long)
+
+/** The engine's InstallerState (packages/installer/src/engine/types.ts), the fields the screens use. */
+data class EngineState(
+    val step: String = "find",
+    val tv: Tv? = null,
+    val tvs: List<Tv> = emptyList(),
+    val hostIp: String? = null,
+    val duid: String? = null,
+    val busy: String? = null,
+    val hasIdentity: Boolean = false,
+    val identityValidUntil: String? = null,
+    val signInUrl: String? = null,
+    val progress: Progress? = null,
+    val problem: Problem? = null,
+    val notices: List<String> = emptyList(),
+    /** Back on Developer mode from a TV that answered: the engine checks only when asked. */
+    val paused: Boolean = false,
+) {
+    /** The install is writing to the TV: leaving now would leave it half done. */
+    val writing: Boolean
+        get() = busy != null && (step == "install" || step == "handoff")
+
+    companion object {
+        private fun JSONObject.text(name: String): String? =
+            if (isNull(name)) null else optString(name)
+
+        private fun tv(json: JSONObject?): Tv? =
+            json?.let { Tv(it.optString("ip"), it.optString("name"), it.optString("model")) }
+
+        fun parse(text: String): EngineState {
+            val json = JSONObject(text)
+            val tvs = json.optJSONArray("tvs") ?: JSONArray()
+            val identity = json.optJSONObject("identity")
+            val progress = json.optJSONObject("progress")
+            val problem = json.optJSONObject("problem")
+            val notices = json.optJSONArray("notices") ?: JSONArray()
+            return EngineState(
+                step = json.optString("step", "find"),
+                tv = tv(json.optJSONObject("tv")),
+                tvs = (0 until tvs.length()).mapNotNull { tv(tvs.optJSONObject(it)) },
+                hostIp = json.text("hostIp"),
+                duid = json.text("duid"),
+                busy = json.text("busy"),
+                hasIdentity = identity != null,
+                identityValidUntil = identity?.text("validUntil"),
+                signInUrl = json.text("signInUrl"),
+                progress = progress?.let { Progress(it.optLong("sent"), it.optLong("total")) },
+                problem = problem?.let { Problem(it.optString("code"), it.optString("message")) },
+                notices = (0 until notices.length()).map { notices.optString(it) },
+                paused = json.optBoolean("paused"),
+            )
+        }
+    }
+}
+
+/** The step a back press returns to in the engine (previousStep in types.ts), or null. */
+fun previousStep(step: String): String? = when (step) {
+    "developer-mode" -> "find"
+    "sign-in", "install" -> "developer-mode"
+    else -> null
+}
+
+/**
+ * The one link between the screens and the engine, for the whole process: the activity may go and
+ * come back (the engine's WebView stays with it), the install service reads it too.
+ */
+object Engine {
+    private val mutable = MutableStateFlow<EngineState?>(null)
+
+    /** Null until the page has sent its first state. */
+    val state: StateFlow<EngineState?> = mutable
+
+    /**
+     * The page that runs the engine now, and how to run JavaScript in it. Two activities can overlap
+     * (a launch that clears the task starts the new one before the old one is destroyed): only the
+     * newest page is talked to, and only the page that attached may detach.
+     */
+    private var page: Any? = null
+    private var evaluate: ((String) -> Unit)? = null
+
+    /** Actions sent before the page's engine is up; they run once it sends its first state. */
+    private var ready = false
+    private val waiting = ArrayList<String>()
+
+    /** Debug builds only: a state given by hand replaces the engine's, for screens without a TV. */
+    @Volatile var fake = false
+        private set
+
+    /** The last state a page sent before it was attached: its page may load faster than onCreate ends. */
+    private var early: Pair<Any, String>? = null
+
+    /** A new page starts a new engine: the last one's state is not shown for it. */
+    @Synchronized fun attach(page: Any, evaluate: (String) -> Unit) {
+        this.page = page
+        this.evaluate = evaluate
+        ready = false
+        waiting.clear()
+        if (!fake) mutable.value = null
+        early?.takeIf { it.first === page }?.let { receive(it.second, page) }
+        early = null
+    }
+
+    @Synchronized fun detach(page: Any) {
+        if (this.page !== page) return
+        this.page = null
+        evaluate = null
+        ready = false
+        waiting.clear()
+    }
+
+    @Synchronized fun receive(json: String, from: Any) {
+        if (from !== page) early = from to json
+        if (fake || from !== page) return
+        mutable.value = EngineState.parse(json)
+        if (!ready) {
+            ready = true
+            waiting.forEach { evaluate?.invoke(it) }
+            waiting.clear()
+        }
+    }
+
+    fun inject(json: String) {
+        fake = true
+        mutable.value = EngineState.parse(json)
+    }
+
+    @Synchronized fun act(type: String, vararg fields: Pair<String, String>) {
+        if (fake) {
+            Log.i("TizenShelf", "fake engine: $type")
+            val now = mutable.value ?: return
+            if (type == "back") previousStep(now.step)?.let { mutable.value = now.copy(step = it, problem = null) }
+            return
+        }
+        val action = JSONObject().put("type", type)
+        for ((key, value) in fields) action.put(key, value)
+        val script = "window.tizenshelfAct($action)"
+        val run = evaluate
+        if (ready && run != null) run(script) else waiting.add(script)
+    }
+}

@@ -1,7 +1,7 @@
 // The installer's page: the metro line on the left and the current step on the right.
 // Written for TizenShelf (GPL-3.0).
 
-import { thisDevice, type InstallerState, type StepId } from "../engine/types";
+import { RESTART, thisDevice, type InstallerState, type StepId } from "../engine/types";
 import { stylesheet } from "./style";
 import { CLIENT_SCRIPT } from "./client";
 import { color } from "./tokens";
@@ -47,9 +47,9 @@ function mark(): string {
 
 const STOPS: { title: string; steps: StepId[] }[] = [
   { title: "Find your TV", steps: ["find"] },
-  { title: "Developer Mode", steps: ["developer-mode"] },
+  { title: "Developer mode", steps: ["developer-mode"] },
   { title: "Samsung sign-in", steps: ["sign-in"] },
-  { title: "Install TizenShelf", steps: ["install", "handoff", "done"] }
+  { title: "Install TizenShelf", steps: ["install", "handoff", "lock", "done"] }
 ];
 
 function stopNote(index: number, state: InstallerState): string {
@@ -214,7 +214,7 @@ function find(state: InstallerState): string {
 function developerMode(state: InstallerState): string {
   const ip = state.hostIp ?? "";
   return (
-    "<h2>Turn on Developer Mode</h2><p>The TV only accepts apps from a " +
+    "<h2>Turn on Developer mode</h2><p>The TV only accepts apps from a " +
     state.device +
     " it trusts. You set this once; the last step tells you how to switch it back to the TV itself.</p>" +
     tvCard(state) +
@@ -229,7 +229,29 @@ function developerMode(state: InstallerState): string {
     ' <button class="chip" data-copy="' +
     escapeHtml(ip) +
     '">Copy</button></span></span></li>' +
-    "<li><span>Restart the TV: hold the power button until the Samsung logo appears.</span></li>" +
+    "<li><span>" +
+    RESTART +
+    "</span></li>" +
+    "</ol>" +
+    problem(state) +
+    '<div class="foot"><div class="wait" role="status"><i></i>Waiting for the TV. Checking by itself.<button class="btn right" data-act="' +
+    act({ type: "check" }) +
+    '">Check now</button></div></div>'
+  );
+}
+
+// Minimal: the engine's last step, until the restyled page draws it like the Developer Mode step.
+function lock(state: InstallerState): string {
+  return (
+    "<h2>Point Developer mode back at the TV</h2><p>TizenShelf installs and updates apps through the TV's own address. Until the TV uses it again, TizenShelf cannot install anything.</p>" +
+    tvCard(state) +
+    "<ol>" +
+    "<li><span>On the TV, open <b>Apps</b>.</span></li>" +
+    "<li><span>On the remote, press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd>.</span></li>" +
+    '<li><span>Leave <b>Developer mode</b> on and enter <span class="ip">127.0.0.1</span> as the Host PC IP.</span></li>' +
+    "<li><span>" +
+    RESTART +
+    "</span></li>" +
     "</ol>" +
     problem(state) +
     '<div class="foot"><div class="wait" role="status"><i></i>Waiting for the TV. Checking by itself.<button class="btn right" data-act="' +
@@ -298,7 +320,10 @@ function install(state: InstallerState): string {
     foot(
       busy +
         '<div class="row">' +
-        button("Install TizenShelf", { type: "install" }, !!state.busy) +
+        // A TizenShelf from another certificate: removing it is the way on, after a yes.
+        (state.problem?.code === "INSTALL_REFUSED_AUTHOR" || state.problem?.code === "REMOVE_FAILED"
+          ? button("Remove it and install", { type: "replace" }, !!state.busy)
+          : button("Install TizenShelf", { type: "install" }, !!state.busy)) +
         "</div>"
     )
   );
@@ -340,6 +365,7 @@ function main(state: InstallerState): string {
   if (state.step === "sign-in") return signIn(state);
   if (state.step === "install") return install(state);
   if (state.step === "handoff") return handoff(state);
+  if (state.step === "lock") return lock(state);
   return done(state);
 }
 

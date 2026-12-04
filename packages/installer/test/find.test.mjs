@@ -108,3 +108,25 @@ test("progress ticks are not written, and leftovers older than six hours go", as
   assert.equal(again.state().step, "find");
   assert.ok(before > 0);
 });
+
+test("a TV typed in by its address is asked, then chosen", async () => {
+  const asked = [];
+  const engine = createEngine(
+    fakeDeps({
+      pollMs: 0,
+      probeTv: (ip) => {
+        asked.push(ip);
+        return Promise.resolve(ip === TV.ip ? TV : null);
+      }
+    })
+  );
+  await engine.act({ type: "address", ip: "192.0.2.77" });
+  assert.equal(engine.state().problem.code, "NO_TV_AT_ADDRESS");
+  assert.equal(engine.state().step, "find");
+  await engine.act({ type: "address", ip: "not an address" });
+  assert.deepEqual(asked, ["192.0.2.77"]);
+  await engine.act({ type: "address", ip: " " + TV.ip + " " });
+  assert.equal(engine.state().step, "developer-mode");
+  assert.deepEqual(engine.state().tvs, [TV]);
+  engine.stop();
+});

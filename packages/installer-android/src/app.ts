@@ -1,4 +1,5 @@
-// The installer on a phone: the engine and the page of the desktop installer, running in the WebView.
+// The installer on a phone: the engine of the desktop installer, headless in a WebView nobody sees.
+// The native screens (MainActivity.kt) get its state on every change and send it actions.
 // Written for TizenShelf (GPL-3.0).
 
 import { registerPlugin } from "@capacitor/core";
@@ -9,10 +10,7 @@ import {
   CALLBACK_PORT,
   signInNonce
 } from "@tizenshelf/installer/build/engine/sign-in";
-import { previousStep, type Deps } from "@tizenshelf/installer/build/engine/types";
-import { renderView } from "@tizenshelf/installer/build/ui/page";
-import { paint, press, release } from "@tizenshelf/installer/build/ui/client";
-import { motion } from "@tizenshelf/installer/build/ui/tokens";
+import type { Deps } from "@tizenshelf/installer/build/engine/types";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
@@ -22,7 +20,8 @@ import authorCa from "../../core/ca/vd_tizen_dev_author_ca.cer";
 import distributorCa from "../../core/ca/vd_tizen_dev_partner2.crt";
 import { Tcp } from "./tcp";
 
-const Launch = registerPlugin<{ ready(): Promise<void> }>("Launch");
+/** The native screens: they take the engine's state as JSON (UiPlugin in MainActivity.kt). */
+const Ui = registerPlugin<{ state(options: { json: string }): Promise<void> }>("Ui");
 
 const HANDOFF_WAIT_MS = 3 * 60 * 1000;
 const HANDOFF_ACK_MS = 30 * 1000;
@@ -170,54 +169,20 @@ async function start(): Promise<void> {
     pollMs: POLL_MS
   };
   const engine = createEngine(deps);
-  const app = document.getElementById("app");
-  if (!app) return;
-  let last = "";
-  const draw = (): void => {
-    const field = document.querySelector("textarea");
-    if (field && (field.value !== "" || document.activeElement === field)) return;
-    const html = renderView(engine.state(), { update: null });
-    if (html === last) return;
-    last = html;
-    // The DOM types are wider than the few calls paint makes.
-    paint(app as unknown as Parameters<typeof paint>[0], html, motion.enterWindow);
+  // Back while work runs waits for it in the engine, and runs if the step is still the same.
+  // The addresses are read again before every action too: the install and the handoff compare them with the
+  // one the TV was given (a phone that switched Wi-Fi is sent back to Developer Mode). A stop is not delayed.
+  (window as unknown as { tizenshelfAct: (action: Action) => void }).tizenshelfAct = (action) => {
+    if (action.type === "cancel") void engine.act(action);
+    else void refresh().then(() => engine.act(action));
   };
-  document.addEventListener("pointerdown", press);
-  // A long press on a control is a press, not a request for the link or text menu.
-  document.addEventListener("contextmenu", (event) => {
-    if ((event.target as Element).closest(".btn,.chip,.link,button.card")) event.preventDefault();
-  });
-  for (const name of ["pointerup", "pointercancel"]) {
-    document.addEventListener(name, () => {
-      release(document);
-    });
-  }
-  document.addEventListener("click", (event) => {
-    const target = (event.target as Element).closest("[data-copy],[data-act]");
-    if (!target) return;
-    if (target.hasAttribute("data-copy")) {
-      void navigator.clipboard.writeText(target.getAttribute("data-copy") ?? "");
-      target.textContent = "Copied";
-      target.classList.add("ok");
-      return;
-    }
-    const action = JSON.parse(target.getAttribute("data-act") ?? "{}") as Record<string, unknown>;
-    if (target.hasAttribute("data-text")) {
-      const field = document.querySelector<HTMLTextAreaElement>(
-        target.getAttribute("data-text") ?? ""
-      );
-      action.text = field ? field.value : "";
-      if (field) field.value = "";
-    }
-    void engine.act(action as unknown as Action);
-  });
   // Samsung's redirect comes back to the phone itself: the plugin listens on localhost while the step waits.
   let listening = "";
   void Tcp.addListener("signin", (payload) => {
     if (payload.data) void engine.act({ type: "answer", text: payload.data });
   });
-  engine.subscribe(() => {
-    const state = engine.state();
+  engine.subscribe((state) => {
+    void Ui.state({ json: JSON.stringify(state) });
     const nonce = signInNonce(state.signInUrl);
     const wanted = state.step === "sign-in" && nonce && !state.busy ? nonce : "";
     if (wanted === listening) return;
@@ -229,24 +194,8 @@ async function start(): Promise<void> {
       });
     } else void Tcp.stopSignIn();
   });
-  // Android's back (MainActivity) asks here first: an earlier step, or nothing to go back to.
-  // While work runs, back is taken and ignored, so the app does not close in the middle of it.
-  (window as unknown as { tizenshelfBack: () => boolean }).tizenshelfBack = () => {
-    const state = engine.state();
-    if (state.busy) return true;
-    if (!previousStep(state.step)) return false;
-    void engine.act({ type: "back" });
-    return true;
-  };
-  engine.subscribe(draw);
-  setInterval(draw, 500);
-  draw();
-  // The splash (MainActivity) gives way once this view has reached the screen.
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      void Launch.ready();
-    })
-  );
+  // The first state, which may be a resumed step, lets the native splash go.
+  void Ui.state({ json: JSON.stringify(engine.state()) });
 }
 
 void start();

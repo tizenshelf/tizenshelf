@@ -9,11 +9,16 @@ import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 export type Device = "computer" | "phone";
 
 /** "this computer" or "this phone"; `start` capitalises it for the start of a sentence. */
+/** How to restart the TV, in the store's words: the Samsung logo does not show on every model. */
+export const RESTART =
+  "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.";
+
 export function thisDevice(device: Device, start = false): string {
   return (start ? "This " : "this ") + device;
 }
 
-export type StepId = "find" | "developer-mode" | "sign-in" | "install" | "handoff" | "done";
+export type StepId =
+  "find" | "developer-mode" | "sign-in" | "install" | "handoff" | "lock" | "done";
 
 export const STEPS: readonly StepId[] = [
   "find",
@@ -21,6 +26,7 @@ export const STEPS: readonly StepId[] = [
   "sign-in",
   "install",
   "handoff",
+  "lock",
   "done"
 ];
 
@@ -65,6 +71,11 @@ export interface InstallerState {
   problem: Problem | null;
   /** Things the person should read, in order. */
   notices: string[];
+  /**
+   * Back to Developer Mode from a TV that already answered: the background check waits for the
+   * person (Check now, another TV), or it would carry them forward again at once.
+   */
+  paused: boolean;
 }
 
 /** What serves the sealed certificate to the TV; see docs/handoff.md. */
@@ -144,6 +155,8 @@ export interface Deps {
 /** The certificate in hand; it never goes into the state the page can read. */
 export interface Secret {
   identity: SigningIdentity | null;
+  /** The person asked to stop the install (install.ts, cancel). */
+  cancel?: boolean;
 }
 
 export interface Context {
@@ -167,6 +180,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     progress: null,
     rows: [],
     problem: null,
-    notices: []
+    notices: [],
+    paused: false
   };
 }

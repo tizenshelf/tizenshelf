@@ -67,7 +67,7 @@ through the TV itself.
 
 ## The first install
 
-The installer opens a page in your browser and shows four steps.
+The installer opens a page in your browser and shows five steps.
 
 1. **Find your TV.** The installer looks for Samsung TVs on your network.
    Choose your TV from the list. If no TV answers, make sure that the TV is on
@@ -75,7 +75,8 @@ The installer opens a page in your browser and shows four steps.
 2. **Developer Mode.** On the TV, open **Apps**. On the remote, press `1` `2`
    `3` `4` `5`. Turn **Developer mode** on. Enter the address that the
    installer shows as the Host PC IP. Restart the TV: hold the power button
-   until the Samsung logo appears. The installer checks the TV every 3 seconds
+   on the remote until the TV turns off and on again, about 5 seconds. The
+   installer checks the TV every 3 seconds
    and continues when the TV trusts it.
 3. **Certificate.** The TV accepts only apps signed with a certificate made for
    that TV. Sign in to your Samsung account. Samsung makes a new certificate
@@ -88,14 +89,11 @@ The installer opens a page in your browser and shows four steps.
    store over your network. The
    [certificate handoff](handoff.md) page has the details.
 
-When the installer is done, close the door that step 2 opened:
-
-1. On the TV, open Developer Mode again.
-2. Set the Host PC IP to `127.0.0.1`.
-3. Restart the TV.
-
-Now only the TV itself can install apps. Keep Developer Mode on: the store
-installs apps through it.
+5. **Developer Mode back to the TV.** The store installs and updates apps
+   through the TV's own address. On the TV, open Developer Mode again, leave
+   it on, set the Host PC IP to `127.0.0.1` and restart the TV. The installer
+   checks the TV and finishes when it sees both. Now only the TV itself can
+   install apps.
 
 ## The first run
 

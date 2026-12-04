@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written for TizenShelf (GPL-3.0). -->
 <resources>
-    <color name="ic_launcher_background">#ffc72c</color>
+    <color name="tizenshelf_surface">#1a110d</color>
 </resources>
