@@ -42,17 +42,16 @@ jobs:
         name: mode
         env:
           RELEASE: ${{ github.head_ref == 'release-next' || contains(github.event.pull_request.labels.*.name, 'release') }}
+          EVENT: ${{ github.event_name }}
         run: |
           text='\.md$|^docs/|^site/[^/]*\.(html|txt)$'
+          echo 'shards=["1/4","2/4","3/4","4/4"]' >> "$GITHUB_OUTPUT"
           if [ "$RELEASE" = true ]; then
             echo "args=--full" >> "$GITHUB_OUTPUT"
-            echo 'shards=["1/4","2/4","3/4","4/4"]' >> "$GITHUB_OUTPUT"
-          elif git diff --name-only HEAD^1 HEAD | grep -Evq "$text"; then
+          elif [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -Evq "$text"; then
             echo "args=" >> "$GITHUB_OUTPUT"
-            echo 'shards=["1/1"]' >> "$GITHUB_OUTPUT"
           else
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo 'shards=["1/1"]' >> "$GITHUB_OUTPUT"
           fi
           cat "$GITHUB_OUTPUT"
 
@@ -119,11 +118,26 @@ jobs:
         working-directory: tv-harness
         run: bash ../scripts/retry.sh npx playwright-core install --with-deps chromium
       - if: steps.passed.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: verdicts
+          key: screens-verdicts-${{ github.run_id }}
+          restore-keys: screens-verdicts-
+      - if: steps.passed.outputs.cache-hit != 'true'
+        name: screens
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
           ARGS: ${{ needs.mode.outputs.args }}
           SHARD: ${{ matrix.shard }}
-        run: npm run verify:screens -- "$RUNNER_TEMP/screens" --shard "$SHARD" --jobs 4 ${ARGS:+"$ARGS"}
+          OUT: verdicts-out/screens-${{ strategy.job-index }}.json
+        run: npm run verify:screens -- "$RUNNER_TEMP/screens" --shard "$SHARD" --jobs 4 --cache "$OUT,verdicts/screens.json" ${ARGS:+"$ARGS"}
+      - if: always() && steps.passed.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verdicts-${{ strategy.job-index }}
+          path: verdicts-out
+          retention-days: 1
+          if-no-files-found: ignore
       # A release also has every transition's frames measured at 6x CPU throttling (focus, shelf,
       # Home to App and back, install to done, top bar); the best of three runs must stay in budget.
       - if: steps.passed.outputs.cache-hit != 'true' && needs.mode.outputs.args == '--full' && strategy.job-index == 0
@@ -153,3 +167,27 @@ jobs:
         with:
           path: screens-passed
           key: ${{ needs.screens.outputs.key }}
+
+  # The verdicts of every shard, merged, for the next run to skip what passed (screen-keys.mjs).
+  verdicts:
+    name: verdicts
+    needs: screens
+    if: ${{ !cancelled() && needs.screens.outputs.passed != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: packages/store/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: verdicts-*
+          path: in
+          merge-multiple: true
+      - name: verdicts
+        run: node packages/store/scripts/screen-keys.mjs merge verdicts/screens.json in/*.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: verdicts
+          key: screens-verdicts-${{ github.run_id }}-${{ github.run_attempt }}
