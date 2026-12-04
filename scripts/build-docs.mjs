@@ -144,8 +144,8 @@ function render(file, source) {
   return { title, description, outline, body };
 }
 
-const MARK =
-  '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#ffc72c" /><path d="M17 28v15a5 5 0 0 0 5 5h20a5 5 0 0 0 5-5V28" fill="none" stroke="#0a1830" stroke-width="6" stroke-linecap="round" /><rect x="25" y="14" width="14" height="14" rx="3.5" fill="#0a1830" /></svg>';
+// The mark is the site's own file: an <img> keeps the page free of inline styles and ids.
+const MARK = '<img src="../assets/mark.svg" width="32" height="32" alt="" />';
 
 function navList(pages, current) {
   return NAV.map(({ group }) => {
@@ -185,8 +185,8 @@ function template(page, pages) {
 <title>${escapeHtml(fullTitle)}</title>
 <meta name="description" content="${escapeHtml(page.description)}" />
 <meta name="color-scheme" content="dark light" />
-<meta name="theme-color" content="#0a1530" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#eef2f9" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d0c0b" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#faf8f6" media="(prefers-color-scheme: light)" />
 <link rel="canonical" href="${BASE}${isIndex ? "" : page.out}" />
 <link rel="icon" href="../assets/mark.svg" type="image/svg+xml" />
 <link rel="preload" href="../assets/fonts/Overpass-latin.woff2" as="font" type="font/woff2" crossorigin />
