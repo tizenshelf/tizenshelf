@@ -1,25 +1,30 @@
 name: screens
 
 # Every store screen state rendered and checked for layout (npm run verify:screens) on the
-# tv-harness's Chromium. A pull request checks en, it and one right-to-left language at 1920x1080;
-# the full sweep (every language, both sizes) runs for a release: the release pull request
-# (release-next, rebuilt after every push to main) and a pull request labelled `release`. The full
-# sweep is split over four runners, and each renders four screens at a time; the first of them
-# also runs the frame budget (packages/store/scripts/frames.mjs). A sweep that already
-# passed on the same key (verify:screens --key: the served page, the fixtures, the tools, the
-# tv-harness's commit and the language files) is skipped; the marker is written only once every
-# shard of a sweep passed, and the full and the pull request sweeps keep markers of their own.
+# tv-harness's Chromium, in every language, both sizes and every text size, split over four
+# runners. ci.yml calls it for every change that is not text alone, and its `required` job waits
+# for it. A render whose inputs (the page, its style, the fixture, the language, the size and the
+# checker) passed before is skipped: the verdicts are kept in the Actions cache (the newest
+# `screens-verdicts-` entry; the verdicts job saves the merge of every shard's). A release (the
+# release pull request, release-next, or a pull request labelled `release`) sweeps everything
+# with --full, and its first runner also runs the frame budget
+# (packages/store/scripts/frames.mjs). A sweep that already passed on the same key
+# (verify:screens --key) is skipped; the marker is written only once every shard of a sweep passed.
+
 on:
+  # Labelling a pull request `release` starts its full sweep; ci.yml runs every other sweep.
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [labeled]
+  workflow_call:
 
 permissions:
   contents: read
 
 # A new push to a pull request replaces its running check. Adding a label is a run of its own, so
-# labelling a pull request never cancels its check; only `release` does anything.
+# labelling a pull request never cancels its check; only `release` does anything. The group is
+# named, not github.workflow: called from ci.yml, that would be ci's own group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'labeled' && format('-{0}', github.event.label.name) || '' }}
+  group: screens-${{ github.ref }}${{ github.event.action == 'labeled' && format('-{0}', github.event.label.name) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
