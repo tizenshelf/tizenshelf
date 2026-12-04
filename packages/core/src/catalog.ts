@@ -448,9 +448,20 @@ function containsVersion(list: string[], version: string): boolean {
 }
 
 export function isRevoked(entry: CatalogEntry, version: string, list?: RevocationList): boolean {
-  if (entry.revoked !== undefined && containsVersion(entry.revoked.versions, version)) return true;
-  if (!list) return false;
-  return list.revoked.some(function (item) {
+  return revocationReason(entry, version, list) !== null;
+}
+
+/** Why a version is revoked, by the entry or by the signed revocation list; null when it is not. */
+export function revocationReason(
+  entry: Pick<CatalogEntry, "id" | "revoked">,
+  version: string,
+  list?: RevocationList
+): string | null {
+  if (entry.revoked !== undefined && containsVersion(entry.revoked.versions, version)) {
+    return entry.revoked.reason;
+  }
+  const found = (list ? list.revoked : []).filter(function (item) {
     return item.id === entry.id && containsVersion(item.versions, version);
   });
+  return found.length ? found[0].reason : null;
 }

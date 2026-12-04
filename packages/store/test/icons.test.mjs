@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -114,4 +114,15 @@ test("an icon two apps share is fetched once, a kept one is served without a fet
   assert.equal(cache.read(sha(shared)), null);
   assert.equal(await cache.sync([]), false);
   assert.deepEqual(readdirSync(dir), []);
+});
+
+test("a cache whose folder cannot be made keeps nothing, and does not stop the store", async () => {
+  // A file where the folder goes (or a full disk): readdir threw, and the store never started.
+  const dir = path.join(tempDir("os-icons-"), "icons");
+  writeFileSync(dir, "not a folder");
+  const data = png(512, 3);
+  const cache = createIconCache({ dir, fetch: async () => data });
+  const entry = withIcon("app-a", "https://e.invalid/a.png", data);
+  assert.equal(await cache.sync([entry]), false);
+  assert.deepEqual(cache.kept([entry]), {});
 });

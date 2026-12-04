@@ -18,6 +18,13 @@ export interface JobView {
   percent?: number;
 }
 
+/** The last job for an app that failed, until another job for that app is queued. */
+export interface JobFailure {
+  kind: Job["kind"];
+  reason: Job["reason"];
+  code: string;
+}
+
 export interface QueueDeps {
   run(job: Job, report: (event: StepEvent) => void): Promise<JobResult>;
 }
@@ -27,6 +34,11 @@ export interface Queue {
   list(): JobView[];
   /** The job queued or running for an app, if any. */
   active(entryId: string): Job | null;
+  /**
+   * Entry id to the last failed job, kept until another job for that app is queued: a page that
+   * was not listening when it failed (closed, reconnecting, the phone's install) still learns why.
+   */
+  failures(): Record<string, JobFailure>;
   onChange(listener: (event: JobEvent) => void): void;
 }
 
@@ -44,6 +56,14 @@ function noop(): void {
 export function createQueue(deps: QueueDeps): Queue {
   const waiting: Waiting[] = [];
   const listeners: ((event: JobEvent) => void)[] = [];
+  let failed: Record<string, JobFailure> = {};
+  const forget = function (entryId: string): void {
+    const rest: Record<string, JobFailure> = {};
+    Object.keys(failed).forEach(function (id) {
+      if (id !== entryId) rest[id] = failed[id];
+    });
+    failed = rest;
+  };
   let tail: Promise<void> = Promise.resolve();
   const tell = function (event: JobEvent): void {
     listeners.forEach(function (listener) {
@@ -62,13 +82,24 @@ export function createQueue(deps: QueueDeps): Queue {
       if (same.length) {
         // The same request joins the running one; a different one is refused, not dropped.
         if (same[0].job.kind === job.kind) return same[0].promise;
-        return Promise.resolve({
+        const refused = {
           entryId: job.entryId,
           kind: job.kind,
           ok: false,
           code: "JOB_RUNNING",
           message: "Another job for that app is already waiting or running"
-        });
+        };
+        // A person who asked (Update all) is told; the store's own jobs just try again later.
+        if (job.reason === "user") {
+          tell({
+            entryId: job.entryId,
+            kind: job.kind,
+            step: "failed",
+            code: refused.code,
+            message: refused.message
+          });
+        }
+        return Promise.resolve(refused);
       }
       const view: JobView = {
         entryId: job.entryId,
@@ -108,6 +139,13 @@ export function createQueue(deps: QueueDeps): Queue {
             .then(function (result) {
               const at = waiting.indexOf(item);
               if (at >= 0) waiting.splice(at, 1);
+              if (!result.ok) {
+                failed[job.entryId] = {
+                  kind: job.kind,
+                  reason: job.reason,
+                  code: result.code ?? "INSTALL_FAILED"
+                };
+              }
               tell(
                 result.ok
                   ? { ...stamp, step: "done" }
@@ -124,6 +162,7 @@ export function createQueue(deps: QueueDeps): Queue {
       });
       const item: Waiting = { job: job, promise: promise, start: start, view: view };
       waiting.push(item);
+      forget(job.entryId);
       tell({ entryId: job.entryId, kind: job.kind, step: "queued" });
       tail = tail
         .then(function () {
@@ -137,6 +176,13 @@ export function createQueue(deps: QueueDeps): Queue {
         return item.job.entryId === entryId;
       });
       return found.length ? found[0].job : null;
+    },
+    failures: function () {
+      const copy: Record<string, JobFailure> = {};
+      Object.keys(failed).forEach(function (id) {
+        copy[id] = { ...failed[id] };
+      });
+      return copy;
     },
     list: function () {
       return waiting.map(function (item) {

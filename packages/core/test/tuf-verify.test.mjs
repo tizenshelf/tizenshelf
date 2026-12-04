@@ -91,6 +91,7 @@ test("a catalog is refreshed and its target downloaded", async () => {
   assert.deepEqual(Object.keys(catalog.targets), ["demo.json"]);
   assert.deepEqual(catalog.state, { timestampVersion: 7, targetsVersion: 3 });
   assert.equal(catalog.expires, days(60));
+  assert.equal(catalog.timestampExpires, days(1));
   const data = await fetchTarget({
     mirrors: [A, B],
     fetch: fetchFrom({ [A]: site.files, [B]: site.files }),

@@ -86,6 +86,67 @@ test("a server that never finishes hits the time limit, and a closed port fails"
   await assert.rejects(httpFetch("http://127.0.0.1:1/gone", 1000), { code: "FETCH_FAILED" });
 });
 
+test("a slow but steady download outlives the idle limit; a stalled one is cut off at it", async () => {
+  // A download takes longer than the idle limit in all, but never goes quiet for that long: it
+  // arrives. The real catalog host is far away; the old single deadline cut every large app off.
+  const server = await serve((request, response) => {
+    if (request.url === "/stall") {
+      response.write("start");
+      return;
+    }
+    let pieces = 0;
+    const timer = setInterval(() => {
+      response.write(Buffer.alloc(1024, 1));
+      pieces += 1;
+      if (pieces === 8) {
+        clearInterval(timer);
+        response.end();
+      }
+    }, 40);
+  });
+  const data = await httpFetch(server.base + "/steady", 64 * 1024, {
+    idleMs: 150,
+    timeoutMs: 5000
+  });
+  assert.equal(data.length, 8 * 1024);
+  await assert.rejects(httpFetch(server.base + "/stall", 1000, { idleMs: 100, timeoutMs: 5000 }), {
+    code: "FETCH_TIMEOUT",
+    message: /Nothing arrived/
+  });
+  await server.close();
+});
+
+test("a trickle slower than the least speed is cut off; a slow link above it is not", async () => {
+  // A mirror sending a byte now and then never goes quiet for the idle limit, and held the
+  // one-at-a-time install queue until the size ceiling, for hours with a large app.
+  const server = await serve((request, response) => {
+    const piece = request.url === "/trickle" ? 1 : 1024;
+    let pieces = 0;
+    const timer = setInterval(() => {
+      response.write(Buffer.alloc(piece, 1));
+      pieces += 1;
+      if (pieces === 12) {
+        clearInterval(timer);
+        response.end();
+      }
+    }, 25);
+  });
+  const limits = { idleMs: 1000, timeoutMs: 5000, minBytesPerSecond: 2048, rateWindowMs: 100 };
+  try {
+    // 1 KB every 25 ms is 40 KB/s, above the least speed of 2 KB/s.
+    assert.equal((await httpFetch(server.base + "/steady", 64 * 1024, limits)).length, 12 * 1024);
+    await assert.rejects(httpFetch(server.base + "/trickle", 64 * 1024, limits), {
+      code: "FETCH_TIMEOUT",
+      message: /slower than 2048 bytes/
+    });
+    // A window of a minute by default: a short download is done long before it is judged.
+    const quick = await httpFetch(server.base + "/steady", 64 * 1024, { minBytesPerSecond: 1 });
+    assert.equal(quick.length, 12 * 1024);
+  } finally {
+    await server.close();
+  }
+});
+
 test("a redirect from https to http is refused before anything is sent in the clear", async (t) => {
   const plain = t.mock.method(http, "get", () => {
     throw new Error("an http request was made");

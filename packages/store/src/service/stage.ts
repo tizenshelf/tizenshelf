@@ -62,3 +62,29 @@ export function unstage(file: string): void {
     // Already gone.
   }
 }
+
+const STAGED_NAME = /^[0-9a-f]{32}\.wgt$/;
+
+/**
+ * Deletes staged packages older than `maxAgeMs`: an install cut short by the TV going off, or the
+ * service being stopped, leaves its package (up to 200 MB) in a folder nothing else cleans.
+ * Only plain files with a staging name are touched; a fresh one may be an install under way.
+ */
+export function sweepStaged(dir: string, nowMs: number, maxAgeMs: number): void {
+  let names: string[];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return;
+  }
+  names.forEach(function (name) {
+    if (!STAGED_NAME.test(name)) return;
+    const file = dir + "/" + name;
+    try {
+      const stat = fs.lstatSync(file);
+      if (stat.isFile() && nowMs - stat.mtime.getTime() > maxAgeMs) fs.unlinkSync(file);
+    } catch {
+      // Gone meanwhile.
+    }
+  });
+}

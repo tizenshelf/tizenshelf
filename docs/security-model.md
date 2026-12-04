@@ -131,6 +131,11 @@ The store never offers a revoked version again. Not as an install, not as an
 update, not as an undo. Code: `isRevoked` in
 `packages/core/src/catalog.ts`.
 
+The store does not remove a revoked version that is already installed: people
+look at it first. It says so instead. The health check names the app, its
+version and the catalog's reason, and asks to update or remove it. Code:
+`withdrawn` in `packages/store/src/service/catalog-sync.ts`.
+
 ## 7. Undo
 
 If an update breaks an app, **Undo update** in **My apps** installs the

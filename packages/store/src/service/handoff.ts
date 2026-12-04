@@ -172,7 +172,9 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
   const clock =
     deps.clock ??
     function (): number {
-      return new Date().getTime();
+      // Monotonic: a real clock set back must not stretch the two-minute window.
+      const time = process.hrtime();
+      return time[0] * 1000 + time[1] / 1e6;
     };
   const get = deps.get ?? defaultGet;
   const post = deps.post ?? defaultPost;

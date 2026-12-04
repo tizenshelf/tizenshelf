@@ -177,7 +177,8 @@ test("the store signs its update, builds the helper around the plan and starts i
   assert.deepEqual(JSON.parse(readFileSync(s.pendingFile, "utf8")), {
     planId: plan.planId,
     version: "1.2.3",
-    entryVersion: "v1.2.3"
+    entryVersion: "v1.2.3",
+    stagedPath: plan.stagedPath
   });
 });
 
@@ -493,4 +494,91 @@ test("a store without a log ignores a bad result quietly", () => {
   writeFileSync(resultFile, JSON.stringify({ planId: "a", version: "1.2.3", ok: true }));
   assert.equal(quiet.collectResult(), null);
   assert.equal(existsSync(resultFile), false);
+});
+
+test("after a failed update the store removes the helper app and the staged update", async () => {
+  // The helper keeps both on failure; Close only left it, and nothing removed the "Updater" tile.
+  const s = setup();
+  await s.run();
+  const pending = JSON.parse(readFileSync(s.pendingFile, "utf8"));
+  assert.ok(existsSync(pending.stagedPath));
+  writeFileSync(
+    s.resultFile,
+    JSON.stringify({ planId: pending.planId, version: "1.2.3", ok: false, code: "SDB_TIMEOUT" })
+  );
+  assert.equal(s.selfUpdate.collectResult().code, "SDB_TIMEOUT");
+  assert.equal(existsSync(pending.stagedPath), false);
+  const asked = [];
+  await s.selfUpdate.cleanup(async (appId) => {
+    asked.push(appId);
+    return true;
+  });
+  assert.deepEqual(asked, ["TizenShlfU.App"]);
+  assert.equal(s.commands.at(-1), "0 vd_appuninstall TizenShlfU");
+  // Not installed: nothing to remove.
+  const count = s.commands.length;
+  await s.selfUpdate.cleanup(async () => false);
+  assert.equal(s.commands.length, count);
+});
+
+test("a plan still under way is left alone; one abandoned for an hour is cleaned up", async () => {
+  const s = setup();
+  await s.run();
+  const pending = JSON.parse(readFileSync(s.pendingFile, "utf8"));
+  const count = s.commands.length;
+  await s.selfUpdate.cleanup(async () => true);
+  assert.equal(s.commands.length, count, "the helper may still be installing");
+  assert.ok(existsSync(pending.stagedPath));
+  // An hour later, still no result: the helper never ran or died.
+  writeFileSync(
+    s.pendingFile,
+    JSON.stringify({ ...pending, planId: String(NOW.getTime() - 61 * 60 * 1000) + "-00" })
+  );
+  await s.selfUpdate.cleanup(async () => true);
+  assert.equal(existsSync(pending.stagedPath), false);
+  assert.equal(existsSync(s.pendingFile), false);
+  assert.equal(s.commands.at(-1), "0 vd_appuninstall TizenShlfU");
+});
+
+test("a plan that names a file outside the staging folder, or no plan at all, deletes nothing of it", async () => {
+  const s = setup();
+  const outside = path.join(s.dir, "keep.wgt");
+  writeFileSync(outside, "x");
+  const odd = path.join(s.stageDir, "not-random.wgt");
+  mkdirSync(s.stageDir, { recursive: true });
+  writeFileSync(odd, "x");
+  for (const stagedPath of [outside, odd, 7]) {
+    writeFileSync(s.pendingFile, JSON.stringify({ planId: "old", stagedPath }));
+    await s.selfUpdate.cleanup(async () => false);
+  }
+  assert.ok(existsSync(outside) && existsSync(odd));
+});
+
+test("a helper is not removed when an update of the store started while the TV was asked", async () => {
+  const s = setup();
+  const count = s.commands.length;
+  await s.selfUpdate.cleanup(async () => {
+    writeFileSync(s.pendingFile, JSON.stringify({ planId: String(NOW.getTime()) + "-aa" }));
+    return true;
+  });
+  assert.equal(s.commands.length, count);
+});
+
+test("a result code that is not a plain code is read as no code", async () => {
+  // The code reaches the health check's text: it is held to the shape of the store's own codes.
+  for (const [code, read] of [
+    ["SDB_TIMEOUT", "SDB_TIMEOUT"],
+    ["<b>run me</b>", null],
+    ["X".repeat(41), null],
+    [7, null]
+  ]) {
+    const s = setup();
+    await s.run();
+    const pending = JSON.parse(readFileSync(s.pendingFile, "utf8"));
+    writeFileSync(
+      s.resultFile,
+      JSON.stringify({ planId: pending.planId, version: "1.2.3", ok: false, code })
+    );
+    assert.equal(s.selfUpdate.collectResult().code, read);
+  }
 });

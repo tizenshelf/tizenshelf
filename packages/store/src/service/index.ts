@@ -58,28 +58,37 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
   // The service sits in <widget>/service/; the widget's own files are one folder up.
   const widgetDir = path.join(__dirname, "..");
   const test = testConfig();
-  startStore({
-    dataDir: dataDir,
-    widgetDir: widgetDir,
-    fetch: createFetch(legacyCa(widgetDir)),
-    tizen: facade,
-    sdb: { packageCommand: packageCommand, sdbShell: sdbShell },
-    runtime: function () {
-      return runtimeFiles(path.join(widgetDir, "runtime"));
-    },
-    stageDir: STAGE_DIR,
-    noticeFile: NOTICE_FILE,
-    now: function () {
-      return new Date();
-    },
-    log: sink.log,
-    ...(test ? { mirrors: test.mirrors, root: test.root } : {}),
-    onLate: function (late) {
-      // The port was held by another program and has become free: the store starts then.
-      if (stopped) late.stop();
-      else store = late;
-    }
-  }).then(
+  let started: ReturnType<typeof startStore>;
+  try {
+    started = startStore({
+      dataDir: dataDir,
+      widgetDir: widgetDir,
+      fetch: createFetch(legacyCa(widgetDir)),
+      tizen: facade,
+      sdb: { packageCommand: packageCommand, sdbShell: sdbShell },
+      runtime: function () {
+        return runtimeFiles(path.join(widgetDir, "runtime"));
+      },
+      stageDir: STAGE_DIR,
+      noticeFile: NOTICE_FILE,
+      now: function () {
+        return new Date();
+      },
+      log: sink.log,
+      ...(test ? { mirrors: test.mirrors, root: test.root } : {}),
+      onLate: function (late) {
+        // The port was held by another program and has become free: the store starts then.
+        if (stopped) late.stop();
+        else store = late;
+      }
+    });
+  } catch (error) {
+    // A start that throws before it returns must not leave the service "starting" for good.
+    starting = false;
+    sink.log("service-start-failed", String(error));
+    return;
+  }
+  started.then(
     function (running) {
       starting = false;
       if (stopped) {

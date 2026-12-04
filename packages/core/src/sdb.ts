@@ -34,6 +34,8 @@ export interface PackageResult {
   output: string;
   /** Whether sdbd took the command, even if the answer was cut short. */
   accepted: boolean;
+  /** Set when the TV ended the answer without a result line: the command may still be running. */
+  noResult?: true;
 }
 
 interface SessionResult {
@@ -308,7 +310,8 @@ export function parsePackageOutput(output: string): PackageResult {
           code: "INSTALL_FAILED",
           line: "no result from the TV",
           output: text,
-          accepted: true
+          accepted: true,
+          noResult: true
         };
   }
   // Only the failure line decides: a package path elsewhere in the output

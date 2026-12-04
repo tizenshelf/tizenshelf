@@ -9,6 +9,18 @@ import { codedError } from "./errors";
 export interface HttpFetchOptions {
   /** The whole request, redirects included; default 30,000 ms. */
   timeoutMs?: number;
+  /**
+   * How long the server may stay silent: no answer yet, or no bytes since the last ones. Each
+   * piece of the body starts it again, so a slow but steady download is not cut off. None by default.
+   */
+  idleMs?: number;
+  /**
+   * The least speed of the body, in bytes per second over each `rateWindowMs` (default 60,000 ms):
+   * a server that sends a byte now and then stays under the idle limit, and is cut off by this.
+   * None by default.
+   */
+  minBytesPerSecond?: number;
+  rateWindowMs?: number;
   /** Trusted roots for https (see samsung-cert's `ca`). */
   ca?: string | string[];
   /** How many redirects to follow; default 3. 0 makes any redirect a failure. */
@@ -20,7 +32,8 @@ const MAX_REDIRECTS = 3;
 /**
  * Fetches `url` and resolves with its bytes, or null for a 404. Rejects with
  * TOO_LARGE as soon as more than `maxBytes` arrive (the request is aborted, the
- * rest is never read), FETCH_TIMEOUT when the time is up and FETCH_FAILED for
+ * rest is never read), FETCH_TIMEOUT when the time is up or the server stays
+ * silent for `idleMs`, and FETCH_FAILED for
  * any other status or a network error. Matches the `Fetch` of the catalog client.
  */
 export function httpFetch(
@@ -36,6 +49,8 @@ export function httpFetch(
       if (finished) return;
       finished = true;
       clearTimeout(timer);
+      if (idle) clearTimeout(idle);
+      if (rate) clearInterval(rate);
       if (error) {
         if (current) current.abort();
         reject(error);
@@ -48,6 +63,35 @@ export function httpFetch(
         codedError("FETCH_TIMEOUT", "The request took longer than " + String(timeoutMs) + " ms")
       );
     }, timeoutMs);
+    let idle: ReturnType<typeof setTimeout> | null = null;
+    let rate: ReturnType<typeof setInterval> | null = null;
+    // Counts the body's bytes in each window and fails one that brought fewer than the least.
+    let windowBytes = 0;
+    const watchRate = function (address: string): void {
+      if (options?.minBytesPerSecond === undefined) return;
+      const least = options.minBytesPerSecond;
+      const windowMs = options.rateWindowMs ?? 60000;
+      rate = setInterval(function () {
+        if (windowBytes < (least * windowMs) / 1000) {
+          finish(
+            codedError(
+              "FETCH_TIMEOUT",
+              address + " is slower than " + String(least) + " bytes a second"
+            )
+          );
+        }
+        windowBytes = 0;
+      }, windowMs);
+    };
+    const alive = function (): void {
+      if (options?.idleMs === undefined || finished) return;
+      if (idle) clearTimeout(idle);
+      idle = setTimeout(function () {
+        finish(
+          codedError("FETCH_TIMEOUT", "Nothing arrived for " + String(options.idleMs) + " ms")
+        );
+      }, options.idleMs);
+    };
     const get = function (address: string, redirects: number): void {
       const parsed = urlModule.parse(address);
       const secure = parsed.protocol === "https:";
@@ -61,7 +105,9 @@ export function httpFetch(
         path: parsed.path,
         ...(options?.ca ? { ca: options.ca } : {})
       };
+      alive();
       current = (secure ? https : http).get(settings, function (response) {
+        alive();
         const status = response.statusCode ?? 0;
         if (
           status >= 300 &&
@@ -91,8 +137,11 @@ export function httpFetch(
         }
         const chunks: Buffer[] = [];
         let received = 0;
+        watchRate(address);
         response.on("data", function (chunk: Buffer) {
+          alive();
           received += chunk.length;
+          windowBytes += chunk.length;
           if (received > maxBytes) {
             finish(
               codedError("TOO_LARGE", address + " is larger than " + String(maxBytes) + " bytes")

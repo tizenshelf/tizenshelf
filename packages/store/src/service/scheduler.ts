@@ -29,6 +29,8 @@ export interface Scheduler {
 }
 
 export const TICK_MS = 5 * 60 * 1000;
+// An update that failed is not tried again for this long (the next night), unless another comes.
+const RETRY_AFTER_MS = 12 * 60 * 60 * 1000;
 // A clock before this is not set yet (the TV before its first time sync): no updates then.
 const EARLIEST_PLAUSIBLE = Date.UTC(2026, 10, 1);
 
@@ -57,6 +59,9 @@ export function offeredUpdate(record: AppRecord, catalog: CatalogSync): CatalogE
 export function createScheduler(deps: SchedulerDeps): Scheduler {
   let ticking = false;
   let lastNotice = "";
+  // The version of each app whose update failed in the quiet hours, and when: a failure that lasts
+  // (a locked certificate, a package the TV refuses) must not download it again every tick.
+  const failed: Record<string, { version: string; at: number } | undefined> = {};
   const tick = function (now: Date): Promise<void> {
     if (ticking) return Promise.resolve();
     ticking = true;
@@ -81,10 +86,15 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     }
     const due = waiting
       .filter(function (item) {
-        return item.record.policy === "auto";
+        const last = failed[item.record.entryId];
+        const retry =
+          !last ||
+          !sameVersion(last.version, entryVersion(item.entry)) ||
+          now.getTime() - last.at >= RETRY_AFTER_MS;
+        return item.record.policy === "auto" && retry;
       })
       .map(function (item) {
-        return item.record;
+        return item;
       });
     const finish = function (): void {
       ticking = false;
@@ -121,14 +131,18 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       });
     };
     return due
-      .reduce(function (chain: Promise<boolean>, record) {
+      .reduce(function (chain: Promise<boolean>, item) {
         return chain.then(function (go) {
           if (!go) return false;
           return mayRun().then(function (allowed) {
             if (!allowed) return false;
+            const entryId = item.record.entryId;
             return deps
-              .enqueue({ kind: "update", entryId: record.entryId, reason: "quiet-hours" })
-              .then(function () {
+              .enqueue({ kind: "update", entryId: entryId, reason: "quiet-hours" })
+              .then(function (result) {
+                // Another job for the app was queued: that is no failure of this update.
+                if (result.ok || result.code === "JOB_RUNNING") failed[entryId] = undefined;
+                else failed[entryId] = { version: entryVersion(item.entry), at: now.getTime() };
                 return true;
               });
           });

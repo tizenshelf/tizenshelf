@@ -35,6 +35,7 @@ import { contains } from "./util";
 import { createDevApps } from "./dev-apps";
 import { writeNoticeFile } from "./notice-file";
 import { createQueue, type Queue } from "./queue";
+import { sweepStaged } from "./stage";
 import { createScheduler, offeredUpdate, TICK_MS, type Scheduler } from "./scheduler";
 import { createSelfUpdate, STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
 import { createSettings } from "./settings";
@@ -103,6 +104,8 @@ export interface StoreDeps {
   /** 0 turns the timers off (tests). */
   tickMs?: number;
   refreshMs?: number;
+  /** The waits before the next tries of a failed refresh (default 1, 5, 15 and 60 minutes). */
+  refreshRetryMs?: number[];
 }
 
 export interface RunningStore {
@@ -164,7 +167,10 @@ const START_DELAY_MS = 3000;
 const PHONE_IDLE_MS = 60 * 1000;
 const PORT_RETRY_MS = 30000;
 const REFRESH_MS = 6 * 60 * 60 * 1000;
+// A failed refresh (no network yet, a TV that has no time yet) is tried again soon, not in 6 hours.
+const REFRESH_RETRY_MS = [60 * 1000, 5 * 60 * 1000, 15 * 60 * 1000, 60 * 60 * 1000];
 const DAY_MS = 24 * 60 * 60 * 1000;
+const STAGED_MAX_AGE_MS = 60 * 60 * 1000;
 
 /** Whether widget version `a` (x.y.z, parts below 1000) is lower than `b`; unreadable is not. */
 function olderWidget(a: string, b: string): boolean {
@@ -209,6 +215,11 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     stateDir: dir + "/catalog",
     // The real clock: a time that was once ahead must not keep the signed metadata "expired" for good.
     now: deps.now,
+    storeNow: now,
+    // A store time a signed timestamp shows to be far ahead (a real clock once set forward) heals.
+    verified: function (timestampExpires) {
+      now.heal(timestampExpires);
+    },
     earlyGroup: function () {
       return settings.get().earlyGroup;
     },
@@ -306,8 +317,29 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   // Development apps load code from a computer: one installs only while someone opened For
   // developers on the TV in the last few minutes, never because a guest's phone paired once.
   let devOpenUntil = 0;
+  /** Why the catalog withdrew the version an app runs, or null (never for a development app). */
+  const withdrawn = function (record: AppRecord): string | null {
+    return record.dev === true || record.status !== "installed"
+      ? null
+      : catalog.withdrawn(record.entryId, record.version);
+  };
   const extraRows = function (): HealthRow[] {
     const rows: HealthRow[] = [];
+    const unsafe: string[] = [];
+    apps.list().forEach(function (record) {
+      const reason = withdrawn(record);
+      if (reason !== null) unsafe.push(record.entryId + " " + record.version + " (" + reason + ")");
+    });
+    if (unsafe.length) {
+      rows.push({
+        id: "withdrawn",
+        ok: false,
+        detail:
+          "The catalog withdrew the version this TV runs: " +
+          unsafe.join(", ") +
+          ". Update it, or remove it if no update is offered."
+      });
+    }
     if (tampered.size) {
       const names: string[] = [];
       tampered.forEach(function (_item, entryId) {
@@ -322,7 +354,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
           "; the store is putting it back"
       });
     }
-    (["handoff", "downgrade"] as const).forEach(function (id) {
+    (["handoff", "downgrade", "self-update"] as const).forEach(function (id) {
       const note = notes[id];
       if (note) rows.push(note);
     });
@@ -580,10 +612,14 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
           ...record,
           updateVersion: next ? entryVersion(next) : null,
           // Gone from the catalog and the community list (the saved copies, switch or not).
-          unlisted: !!view && record.dev !== true && !listed(record.entryId)
+          unlisted: !!view && record.dev !== true && !listed(record.entryId),
+          // The catalog withdrew the version installed: why, or null.
+          withdrawn: withdrawn(record)
         };
       }),
       queue: queue.list(),
+      // The last failure per app, until it is tried again: also for a page that was not listening.
+      failures: queue.failures(),
       devtools: devApps.devtools(),
       catalog: view
         ? {
@@ -673,7 +709,12 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     );
   };
 
-  return api.ready.then(function () {
+  // Undoes what a start did so far: a start that fails after it took the port must not leave the
+  // port answering for a store that never started, or every later start finds it "running".
+  let halt = function (): void {
+    api.close();
+  };
+  const ready = function (): Promise<RunningStore> {
     // This instance owns the port: now the token of this start.
     createToken(dir);
     // The status logs test builds leave in the shared folder are the store's to clear.
@@ -687,6 +728,15 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     const timers: ReturnType<typeof setInterval>[] = [];
     const later = function (fn: () => void, ms: number): void {
       timers.push(setTimeout(fn, ms));
+    };
+    halt = function () {
+      stopped = true;
+      timers.forEach(function (timer) {
+        clearInterval(timer);
+        clearTimeout(timer);
+      });
+      api.close();
+      if (phone) phone.close();
     };
 
     const checkTampered = function (): void {
@@ -736,8 +786,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
             address: deps.phone ? deps.phone.address : undefined,
             port: deps.phone ? deps.phone.port : undefined,
             widgetDir: deps.widgetDir,
+            // The store's clock: a real clock set back must not keep a pairing code alive.
             now: function () {
-              return deps.now().getTime();
+              return now().getTime();
             },
             state: function () {
               const full = state() as { catalog: { entries: { badge?: string }[] } | null };
@@ -809,6 +860,18 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     if (outcome) {
       deps.log("self-update-result", { ok: outcome.ok, code: outcome.code });
       mirror("self-update", { ok: outcome.ok, code: outcome.code });
+      if (!outcome.ok) {
+        notes["self-update"] = {
+          id: "self-update",
+          ok: false,
+          detail:
+            "The update of TizenShelf to " +
+            outcome.version +
+            " did not install (" +
+            (outcome.code ?? "INSTALL_FAILED") +
+            "). Update TizenShelf again."
+        };
+      }
     }
     const known = apps.get(STORE_ENTRY_ID);
     if (widget && !known) {
@@ -848,18 +911,47 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       apps.put({ ...known, version: version, widget: widget });
     }
 
-    installer.purgeKept();
-    timers.push(
-      setInterval(function () {
-        installer.purgeKept();
-      }, DAY_MS)
-    );
-    const refresh = function (): Promise<void> {
-      return catalog.refresh().then(catalogRefreshed, function (error: unknown) {
-        deps.log("catalog-refresh-failed", String((error as { code?: unknown }).code ?? error));
-      });
+    const tidy = function (): void {
+      installer.purgeKept();
+      // Staged packages an install or update left when it was cut short (the real clock: an hour).
+      sweepStaged(deps.stageDir, deps.now().getTime(), STAGED_MAX_AGE_MS);
     };
+    tidy();
+    timers.push(setInterval(tidy, DAY_MS));
     const refreshMs = deps.refreshMs ?? REFRESH_MS;
+    const retryMs = deps.refreshRetryMs ?? REFRESH_RETRY_MS;
+    let retries = 0;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    // After a refresh: a failed one (a stale view is the last good copy) is tried again shortly,
+    // waiting longer each time, until one succeeds; the 6-hour interval goes on meanwhile.
+    const settle = function (ok: boolean): void {
+      if (retry) clearTimeout(retry);
+      retry = null;
+      if (ok) {
+        retries = 0;
+        return;
+      }
+      if (stopped) return;
+      const wait = retryMs[Math.min(retries, retryMs.length - 1)];
+      retries += 1;
+      retry = setTimeout(function () {
+        retry = null;
+        void refresh();
+      }, wait);
+      timers.push(retry);
+    };
+    const refresh = function (): Promise<void> {
+      return catalog.refresh().then(
+        function (view) {
+          catalogRefreshed(view);
+          settle(!view.stale);
+        },
+        function (error: unknown) {
+          deps.log("catalog-refresh-failed", String((error as { code?: unknown }).code ?? error));
+          settle(false);
+        }
+      );
+    };
     if (refreshMs > 0) {
       firstRefresh = true;
       void refresh().then(function () {
@@ -898,6 +990,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
               // A failed or unacknowledged handoff always says why.
               String(result.message) + ": run the installer again if the store has no certificate"
           };
+        } else {
+          // A later handoff that worked answers the earlier failure.
+          delete notes.handoff;
         }
       });
     };
@@ -939,6 +1034,17 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         later(function () {
           void health();
           checkTampered();
+          // What a finished, failed or abandoned update of the store left: the helper app and
+          // the staged package (an update under way has a fresh plan, which keeps them).
+          selfUpdate
+            .cleanup(function (appId) {
+              return deps.tizen.appInfo(appId).then(function (info) {
+                return info !== null;
+              });
+            })
+            .then(undefined, function (error: unknown) {
+              deps.log("self-update-cleanup-failed", String(error));
+            });
         }, startDelay);
         if (checkMs > 0) timers.push(setInterval(check, checkMs));
         return {
@@ -951,17 +1057,19 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
           state: state,
           checkHandoff: lookForHandoff,
           stop: function () {
-            stopped = true;
             scheduler.stop();
             devApps.stop();
-            timers.forEach(function (timer) {
-              clearInterval(timer);
-              clearTimeout(timer);
-            });
-            api.close();
-            if (phone) phone.close();
+            halt();
           }
         };
+      });
+  };
+  return api.ready.then(function () {
+    return Promise.resolve()
+      .then(ready)
+      .then(undefined, function (error: unknown) {
+        halt();
+        throw error;
       });
   }, startFailed);
 }

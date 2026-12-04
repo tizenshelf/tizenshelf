@@ -249,6 +249,57 @@ test("once a film holds back an update, the rest of the night's updates are not 
   assert.equal(asked, 2);
 });
 
+test("an update that failed is not downloaded again every tick, only the next night or for a newer version", async () => {
+  const s = setup({ offer: ["auto-app"] });
+  const results = [];
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => [],
+    enqueue: async (job) => {
+      results.push(job.entryId);
+      return { entryId: job.entryId, kind: job.kind, ok: false, code: "NO_IDENTITY" };
+    },
+    writeNotice: () => {},
+    intervalMs: 0
+  });
+  await scheduler.tick(at(0, 0));
+  await scheduler.tick(at(0, 5));
+  await scheduler.tick(at(6, 55));
+  assert.deepEqual(results, ["auto-app"]);
+  // The next night it is tried once more.
+  await scheduler.tick(new Date(2026, 11, 2, 0, 0));
+  assert.deepEqual(results, ["auto-app", "auto-app"]);
+  // A newer version is tried at once.
+  s.catalog.publish(moduleArtifact("auto-app", "1.2.0"));
+  await scheduler.tick(new Date(2026, 11, 2, 0, 5));
+  assert.equal(results.length, 3);
+});
+
+test("a quiet-hours update that met another job of the app is tried again at the next tick", async () => {
+  const s = setup({ offer: ["auto-app"] });
+  let code = "JOB_RUNNING";
+  const tried = [];
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => [],
+    enqueue: async (job) => {
+      tried.push(code);
+      return { entryId: job.entryId, kind: job.kind, ok: false, code };
+    },
+    writeNotice: () => {},
+    intervalMs: 0
+  });
+  await scheduler.tick(at(0, 0));
+  code = "INSTALL_REFUSED_CERT";
+  await scheduler.tick(at(0, 5));
+  await scheduler.tick(at(0, 10));
+  assert.deepEqual(tried, ["JOB_RUNNING", "INSTALL_REFUSED_CERT"]);
+});
+
 test("the timer reads the TV's local clock", async () => {
   const s = setup();
   const queued = [];

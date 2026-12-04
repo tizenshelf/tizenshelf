@@ -4,6 +4,7 @@
 import {
   isRevoked,
   isRolledOut,
+  revocationReason,
   readRevocations,
   validateEntry,
   type CatalogEntry,
@@ -32,12 +33,22 @@ export const MIRRORS: [string, string] = [
   "https://tizenshelf.github.io/tizenshelf-catalog/",
   "https://cdn.jsdelivr.net/gh/tizenshelf/tizenshelf-catalog@gh-pages/"
 ];
-const FETCH_TIMEOUT_MS = 20000;
+// A download may go quiet this long; it may take as long in all as the slowest link we still
+// serve needs for its size (32 KB/s, a poor rural line), plus a minute for the connection.
+const FETCH_IDLE_MS = 20000;
+const FETCH_BASE_MS = 60000;
+const SLOWEST_BYTES_PER_S = 32 * 1024;
+// A download that brings less than this in a minute is cut off: a mirror sending a byte now and
+// then would otherwise hold the one-at-a-time install queue until the ceiling, for hours with a
+// large app. A slow real link (1 Mbit/s is 128 KB/s) is far above it.
+const LEAST_BYTES_PER_S = 8 * 1024;
+const RATE_WINDOW_MS = 60000;
 const REVOCATIONS_TARGET = "revocations.json";
 const FRESH_MS = 24 * 60 * 60 * 1000;
 // Installs and updates need a timestamp verified this recently, so a blocked network cannot
 // keep a TV installing versions revoked since (a stale catalog is only for display).
 const USABLE_MS = 2 * FRESH_MS;
+const CORRECTION_MS = 60 * 60 * 1000;
 
 export interface CatalogView {
   /** The entries this TV may be offered: rolled out to it and not revoked. */
@@ -62,6 +73,11 @@ export interface CatalogSync {
   knownEntry(id: string): CatalogEntry | null;
   /** Whether a version of an entry is revoked, by the entry or by the signed revocation list. */
   revoked(entry: CatalogEntry, version: string): boolean;
+  /**
+   * Why the catalog withdrew this version of an app (listed, in the community rows, or only named
+   * by the signed revocation list), or null: the person is told when the version they run is.
+   */
+  withdrawn(entryId: string, version: string): string | null;
   /** The signed metadata has not run out and verified within two days: installs, updates and undo need this. */
   usable(): boolean;
   /** The last successful refresh is less than a day old: undo needs this (revocations must be recent). */
@@ -75,7 +91,15 @@ export interface CatalogSyncDeps {
   fetch: Fetch;
   /** `<private>/catalog`. */
   stateDir: string;
+  /** The real clock: the signed metadata's expiry and rollouts. */
   now(): Date;
+  /**
+   * The store's clock (see clock.ts), for the age of the last refresh: a real clock set back
+   * must not make an old copy, without the revocations since, look recent. `now` when left out.
+   */
+  storeNow?: () => Date;
+  /** Told the expiry of each timestamp that verified: a signed bound on the time (see clock.ts). */
+  verified?(timestampExpires: number): void;
   earlyGroup(): boolean;
   /** Sigstore's trusted root (trusted_root.json); the bundled one when left out. */
   root?: object;
@@ -103,10 +127,31 @@ export function sameVersion(a: string, b: string): boolean {
   return a.replace(/^v/, "") === b.replace(/^v/, "");
 }
 
-/** The bounded fetch over https with the 20 second limit; `ca` adds trusted roots for old TVs. */
+/**
+ * The time limits of a download of at most `maxBytes`: an idle limit, a least speed over each
+ * minute and a ceiling by size.
+ */
+export function fetchLimits(maxBytes: number): {
+  idleMs: number;
+  timeoutMs: number;
+  minBytesPerSecond: number;
+  rateWindowMs: number;
+} {
+  return {
+    idleMs: FETCH_IDLE_MS,
+    timeoutMs: FETCH_BASE_MS + Math.ceil(maxBytes / SLOWEST_BYTES_PER_S) * 1000,
+    minBytesPerSecond: LEAST_BYTES_PER_S,
+    rateWindowMs: RATE_WINDOW_MS
+  };
+}
+
+/** The bounded fetch over https (see `fetchLimits`); `ca` adds trusted roots for old TVs. */
 export function createFetch(ca?: string | string[]): Fetch {
   return function (url, maxBytes) {
-    return httpFetch(url, maxBytes, { timeoutMs: FETCH_TIMEOUT_MS, ca: ca });
+    return httpFetch(url, maxBytes, {
+      ...fetchLimits(maxBytes),
+      ca: ca
+    });
   };
 }
 
@@ -156,6 +201,17 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
       isRolledOut(entry, deps.now(), deps.earlyGroup()) && !revoked(entry, entryVersion(entry))
     );
   };
+  const storeNow =
+    deps.storeNow ??
+    function (): Date {
+      return deps.now();
+    };
+  // Refreshed less than `limitMs` ago by the store's time; a copy stamped later than that time
+  // (by more than the hour it may be corrected back) cannot be judged and is not recent.
+  const recent = function (copy: Saved, limitMs: number): boolean {
+    const age = storeNow().getTime() - Date.parse(copy.fetchedAt);
+    return age > -CORRECTION_MS && age < limitMs;
+  };
   const viewOf = function (copy: Saved): CatalogView {
     return {
       entries: copy.entries.filter(offered),
@@ -189,6 +245,7 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
         writeJsonAtomic(trustFile, state);
       }
     }).then(function (catalog) {
+      deps.verified?.(Date.parse(catalog.timestampExpires));
       const names = Object.keys(catalog.targets);
       const reads = names
         .filter(function (name) {
@@ -218,9 +275,11 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
               // but only when the signed list still names those bytes: never an old entry under
               // a new signature. Otherwise that entry is left out until the mirrors have it.
               const id = name.replace(/\.json$/, "");
-              return saved?.hashes?.[name] === catalog.targets[name].hashes.sha256
-                ? known(id)
-                : null;
+              if (saved?.hashes?.[name] === catalog.targets[name].hashes.sha256) return known(id);
+              // A download that failed (a slow or broken link) says nothing about the entry: the
+              // refresh fails and the last good view stays, rather than one without the app.
+              if (code !== "NOT_FOUND") throw error;
+              return null;
             }
           );
         });
@@ -250,7 +309,7 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
           }),
           revocations: results[1],
           community: results[2],
-          fetchedAt: deps.now().toISOString(),
+          fetchedAt: storeNow().toISOString(),
           expires: catalog.expires,
           hashes: hashesOf(catalog.targets, names),
           rootDigest: rootDigest
@@ -299,20 +358,27 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
       return row.length ? row[0] : null;
     },
     usable: function () {
-      const now = deps.now().getTime();
       return (
         saved !== null &&
-        Date.parse(saved.expires) > now &&
-        now - Date.parse(saved.fetchedAt) < USABLE_MS
+        Date.parse(saved.expires) > deps.now().getTime() &&
+        recent(saved, USABLE_MS)
       );
     },
     fresh: function () {
-      return (
-        saved !== null && !failed && deps.now().getTime() - Date.parse(saved.fetchedAt) < FRESH_MS
-      );
+      return saved !== null && !failed && recent(saved, FRESH_MS);
     },
     knownEntry: known,
     revoked: revoked,
+    withdrawn: function (entryId, version) {
+      if (!saved) return null;
+      const listed =
+        known(entryId) ??
+        (saved.community ?? []).find(function (row) {
+          return row.id === entryId;
+        });
+      // An app the catalog no longer lists is still named by the signed revocation list.
+      return revocationReason(listed ?? { id: entryId }, version, saved.revocations);
+    },
     artifact: function (entry) {
       return deps.fetch(entry.artifact.url, entry.artifact.size + 1).then(function (data) {
         if (data === null) throw codedError("NOT_FOUND", entry.id + " has no download");

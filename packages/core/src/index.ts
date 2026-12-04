@@ -41,6 +41,7 @@ export type {
 export {
   isPublicPrivilege,
   isRevoked,
+  revocationReason,
   isRolledOut,
   PUBLIC_PRIVILEGES,
   readRevocations,

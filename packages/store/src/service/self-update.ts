@@ -27,6 +27,9 @@ import { readUntrusted, writeJsonAtomic, readJson } from "./state";
 export const STORE_ENTRY_ID = "tizenshelf";
 export const RESULT_FILE = "/home/owner/share/tizenshelf-updater/result.json";
 const PACKAGE_TIMEOUT_MS = 180000;
+// A plan with no result this long after it started was abandoned (the helper never ran or died).
+const ABANDONED_MS = 60 * 60 * 1000;
+const STAGED_NAME = /^[0-9a-f]{32}\.wgt$/;
 
 export interface SelfUpdateDeps {
   catalog: CatalogSync;
@@ -62,6 +65,19 @@ export interface SelfUpdate {
    * result of the update this store launched (any app can write that file, so it is data).
    */
   collectResult(): UpdateResult | null;
+  /**
+   * Once no update is under way: deletes what an abandoned plan staged, and removes the helper if
+   * it is still installed (a failed update leaves it, and a successful one may not have removed
+   * itself). `installed` tells whether the TV has an app.
+   */
+  cleanup(installed: (appId: string) => Promise<boolean>): Promise<void>;
+}
+
+interface Pending {
+  planId?: unknown;
+  version?: unknown;
+  entryVersion?: unknown;
+  stagedPath?: unknown;
 }
 
 function scriptLiteral(value: string): string {
@@ -71,6 +87,28 @@ function scriptLiteral(value: string): string {
 
 export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
   const resultFile = deps.resultFile ?? RESULT_FILE;
+  /** Deletes the staged update a plan names, if it is one this store stages. */
+  const unstagePlan = function (pending: Pending): void {
+    const staged = pending.stagedPath;
+    const prefix = deps.stageDir + "/";
+    if (
+      typeof staged === "string" &&
+      staged.startsWith(prefix) &&
+      STAGED_NAME.test(staged.slice(prefix.length))
+    ) {
+      unstage(staged);
+    }
+  };
+  const readPending = function (): Pending | null {
+    return readJson<Pending | null>(deps.pendingFile, null);
+  };
+  const forgetPending = function (): void {
+    try {
+      fs.unlinkSync(deps.pendingFile);
+    } catch {
+      // The next start finds it done.
+    }
+  };
   const helperFile = function (name: string): Buffer {
     return fs.readFileSync(deps.helperDir + "/" + name);
   };
@@ -183,7 +221,8 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
           writeJsonAtomic(deps.pendingFile, {
             planId: plan.planId,
             version: plan.version,
-            entryVersion: entryVersion(entry)
+            entryVersion: entryVersion(entry),
+            stagedPath: stagedUpdate
           });
           report({ step: "install", percent: 0 });
           return command("0 vd_appinstall " + HELPER_PACKAGE_ID + " " + helperPath)
@@ -228,11 +267,7 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
       } catch {
         // Not there.
       }
-      const pending = readJson<{
-        planId?: unknown;
-        version?: unknown;
-        entryVersion?: unknown;
-      } | null>(deps.pendingFile, null);
+      const pending = readPending();
       if (raw === null) return null;
       let parsed: Record<string, unknown>;
       try {
@@ -257,18 +292,35 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
         deps.log?.("self-update-result-ignored", "not the result of this store's update");
         return null;
       }
-      try {
-        fs.unlinkSync(deps.pendingFile);
-      } catch {
-        // The next start finds it done.
-      }
+      forgetPending();
+      // The helper is done with it either way: a failed update is tried again from the store.
+      unstagePlan(pending);
       return {
         ok: parsed.ok === true,
-        code: typeof parsed.code === "string" ? parsed.code : null,
+        // Shown in the health check: only a plain code like the store's own is kept.
+        code:
+          typeof parsed.code === "string" && /^[A-Z0-9_]{1,40}$/.test(parsed.code)
+            ? parsed.code
+            : null,
         version: parsed.version as string,
         planId: parsed.planId as string,
         entryVersion: pending.entryVersion
       };
+    },
+    cleanup: function (installed) {
+      const pending = readPending();
+      if (pending) {
+        const started = Number(String(pending.planId).split("-")[0]);
+        // A plan without a result may still be running: the helper is left alone for now.
+        if (deps.now().getTime() - started < ABANDONED_MS) return Promise.resolve();
+        unstagePlan(pending);
+        forgetPending();
+      }
+      return installed(HELPER_PACKAGE_ID + ".App").then(function (there) {
+        // An update that started meanwhile owns the helper.
+        if (!there || readPending()) return;
+        return command("0 vd_appuninstall " + HELPER_PACKAGE_ID);
+      });
     }
   };
 }

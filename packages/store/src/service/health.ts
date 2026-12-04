@@ -17,7 +17,9 @@ export interface HealthRow {
     | "tampered"
     | "port"
     | "handoff"
-    | "downgrade";
+    | "downgrade"
+    | "withdrawn"
+    | "self-update";
   ok: boolean;
   detail: string;
   fix?: "renew-certificate" | "refresh-catalog" | "remove-shared-copy";
@@ -38,6 +40,9 @@ export interface HealthDeps {
 export const MIN_FREE_BYTES = 100 * 1024 * 1024;
 export const CERTIFICATE_WARNING_DAYS = 14;
 const PROBE_TIMEOUT_MS = 3000;
+// A TV that is busy (just started, an install running) gets one more, longer try before the
+// check says its install service does not answer: that row makes the page say the TV refuses.
+const SLOW_PROBE_TIMEOUT_MS = 15000;
 
 function megabytes(bytes: number): string {
   return String(Math.floor(bytes / (1024 * 1024))) + " MB";
@@ -49,42 +54,48 @@ function day(iso: string): string {
 
 export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
   let duid: string | null = null;
-  const probe = deps.sdbShell("0 getduid", { timeoutMs: PROBE_TIMEOUT_MS }).then(
-    function (output): HealthRow[] {
-      duid = parseDuid(output);
-      return [
-        { id: "developer-mode", ok: true, detail: "Developer Mode is on" },
-        duid
-          ? { id: "install-service", ok: true, detail: "The TV's install service answers" }
-          : {
-              id: "install-service",
-              ok: false,
-              detail: "The TV answered, but not with its id; restart the TV and try again"
-            }
-      ];
-    },
-    function (error: unknown): HealthRow[] {
-      const code = (error as { code?: unknown }).code;
-      if (code === "SDB_UNREACHABLE") {
+  const probe = deps
+    .sdbShell("0 getduid", { timeoutMs: PROBE_TIMEOUT_MS })
+    .then(undefined, function (error: unknown) {
+      if ((error as { code?: unknown }).code !== "SDB_TIMEOUT") throw error;
+      return deps.sdbShell("0 getduid", { timeoutMs: SLOW_PROBE_TIMEOUT_MS });
+    })
+    .then(
+      function (output): HealthRow[] {
+        duid = parseDuid(output);
         return [
+          { id: "developer-mode", ok: true, detail: "Developer Mode is on" },
+          duid
+            ? { id: "install-service", ok: true, detail: "The TV's install service answers" }
+            : {
+                id: "install-service",
+                ok: false,
+                detail: "The TV answered, but not with its id; restart the TV and try again"
+              }
+        ];
+      },
+      function (error: unknown): HealthRow[] {
+        const code = (error as { code?: unknown }).code;
+        if (code === "SDB_UNREACHABLE") {
+          return [
+            {
+              id: "developer-mode",
+              ok: false,
+              detail: "Turn on Developer Mode with Host PC IP 127.0.0.1, then restart the TV"
+            },
+            { id: "install-service", ok: false, detail: "Needs Developer Mode first" }
+          ];
+        }
+        return [
+          { id: "developer-mode", ok: true, detail: "Developer Mode is on" },
           {
-            id: "developer-mode",
+            id: "install-service",
             ok: false,
-            detail: "Turn on Developer Mode with Host PC IP 127.0.0.1, then restart the TV"
-          },
-          { id: "install-service", ok: false, detail: "Needs Developer Mode first" }
+            detail: "The TV's install service did not answer in time; restart the TV"
+          }
         ];
       }
-      return [
-        { id: "developer-mode", ok: true, detail: "Developer Mode is on" },
-        {
-          id: "install-service",
-          ok: false,
-          detail: "The TV's install service did not answer in time; restart the TV"
-        }
-      ];
-    }
-  );
+    );
   const space = deps.freeSpace().then(
     function (bytes): HealthRow {
       return bytes >= MIN_FREE_BYTES

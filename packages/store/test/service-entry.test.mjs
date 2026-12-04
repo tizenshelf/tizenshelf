@@ -145,6 +145,34 @@ test("a failed lookup of the folder, or a failed start, leaves the service ready
   assert.equal(starts.length, 2);
 });
 
+test("a start that throws before it returns leaves the service ready to start again", async () => {
+  const dir = dataDir();
+  found = () => dir;
+  let throws = true;
+  const recorded = controller.startStore;
+  controller.startStore = (deps) => {
+    if (throws) throw Object.assign(new Error("no icons folder"), { code: "ENOTDIR" });
+    return recorded(deps);
+  };
+  try {
+    const service = load();
+    service.onStart();
+    await turn();
+    assert.ok(
+      events(dir).some(
+        ([event, detail]) => event === "service-start-failed" && /no icons folder/.test(detail)
+      )
+    );
+    // Before, the service stayed "starting" for good and ignored every later start.
+    throws = false;
+    service.onStart();
+    await turn();
+    assert.equal(starts.length, 1);
+  } finally {
+    controller.startStore = recorded;
+  }
+});
+
 test("a twin holding the port leaves this service idle; a store that frees the port later takes over", async () => {
   const dir = dataDir();
   found = () => dir;

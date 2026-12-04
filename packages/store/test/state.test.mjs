@@ -32,3 +32,26 @@ test("json state is written whole or not at all, and a damaged file reads as the
   writeFileSync(file, "{broken");
   assert.deepEqual(readJson(file, { b: 2 }), { b: 2 });
 });
+
+test("a state file is flushed to disk before it replaces the old one", () => {
+  const fs = require("node:fs");
+  const file = path.join(tempDir("os-state-"), "apps.json");
+  const calls = [];
+  const { fsyncSync, renameSync } = fs;
+  fs.fsyncSync = (fd) => {
+    calls.push("fsync");
+    return fsyncSync(fd);
+  };
+  fs.renameSync = (from, to) => {
+    calls.push("rename");
+    return renameSync(from, to);
+  };
+  try {
+    writeJsonAtomic(file, { a: 1 });
+  } finally {
+    fs.fsyncSync = fsyncSync;
+    fs.renameSync = renameSync;
+  }
+  assert.deepEqual(calls, ["fsync", "rename"]);
+  assert.deepEqual(readJson(file, null), { a: 1 });
+});

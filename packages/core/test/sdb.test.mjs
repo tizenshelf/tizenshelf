@@ -215,6 +215,16 @@ test("package command output is read like the installer reads it", () => {
     accepted: true
   });
   assert.equal(parsePackageOutput("install failed[118012]\n").code, "INSTALL_REFUSED_CERT");
+  // An answer the TV ended before any result line says so: the install may still be running.
+  assert.deepEqual(parsePackageOutput("installing[50]\n"), {
+    ok: false,
+    code: "INSTALL_FAILED",
+    line: "no result from the TV",
+    output: "installing[50]\n",
+    accepted: true,
+    noResult: true
+  });
+  assert.equal(parsePackageOutput("install failed[1]\n").noResult, undefined);
   // Wording of a Tizen 9 QN90C (2026) refusing an update from another author.
   assert.equal(
     parsePackageOutput(

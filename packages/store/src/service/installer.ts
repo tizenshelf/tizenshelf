@@ -278,8 +278,13 @@ export function createInstaller(deps: InstallerDeps): Installer {
     report({ step: "install", percent: 0 });
     let seen = "";
     let staged: string | null = null;
-    const uncertain = function (code: string | undefined, accepted: boolean): boolean {
-      return accepted && (code === "SDB_TIMEOUT" || code === "SDB_CLOSED");
+    // The TV took the package and gave no verdict: a timeout, a dropped link, or an answer it
+    // ended before the result line.
+    const uncertain = function (result: PackageResult): boolean {
+      return (
+        result.accepted &&
+        (result.code === "SDB_TIMEOUT" || result.code === "SDB_CLOSED" || result.noResult === true)
+      );
     };
     const finish = function (error: unknown): Promise<never> {
       if (staged !== null) unstage(staged);
@@ -314,7 +319,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
       })
       .then(function (result) {
         if (result.ok) return;
-        if (!uncertain(result.code ?? undefined, result.accepted)) {
+        if (!uncertain(result)) {
           throw codedError(
             result.code ?? "INSTALL_FAILED",
             result.line || "The TV refused the install"
@@ -324,8 +329,14 @@ export function createInstaller(deps: InstallerDeps): Installer {
         // and the staged file, and wait for the version to show up before anything else runs.
         return landed(input.packageId + ".App", input.counter, deps.settleTries ?? 120).then(
           function (done) {
-            // Only SDB_TIMEOUT or SDB_CLOSED get here (see uncertain).
-            if (!done) throw codedError(String(result.code), "The TV did not finish the install");
+            // Its own code, not the connection's: SDB_CLOSED alone means the TV refused the
+            // store's connection (the Host PC IP), and this TV took the package.
+            if (!done) {
+              throw codedError(
+                "INSTALL_UNCONFIRMED",
+                "The TV took the package but did not confirm the install"
+              );
+            }
           }
         );
       })
@@ -354,6 +365,16 @@ export function createInstaller(deps: InstallerDeps): Installer {
     if (input.mode === "undo" && before) record.skip = before.version;
     const current = currentFile(input.packageId);
     const kept = keptFile(input.packageId);
+    // The TV has the new version already: a copy that cannot be saved (a full disk) costs the
+    // repair of this version, never the install. It is written before anything is moved.
+    const fresh = current + ".new";
+    let saved = true;
+    try {
+      fs.writeFileSync(fresh, input.signed);
+    } catch {
+      unlinkQuietly(fresh);
+      saved = false;
+    }
     const previousSha = before ? before.sha256 : undefined;
     if (input.mode === "update" && before && previousSha !== undefined && fs.existsSync(current)) {
       unlinkQuietly(kept);
@@ -371,13 +392,19 @@ export function createInstaller(deps: InstallerDeps): Installer {
       // A first install, a reinstall and an undo leave nothing to undo to.
       unlinkQuietly(kept);
     }
-    fs.writeFileSync(current, input.signed);
+    if (saved) {
+      fs.renameSync(fresh, current);
+    } else {
+      unlinkQuietly(current);
+      delete record.sha256;
+    }
     deps.apps.put(record);
   };
 
   const build = function (
     entry: CatalogEntry,
     counter: number,
+    identity: SigningIdentity,
     report: (event: StepEvent) => void
   ): Promise<Buffer> {
     report({ step: "download", bytes: 0, total: entry.artifact.size });
@@ -386,7 +413,6 @@ export function createInstaller(deps: InstallerDeps): Installer {
       report({ step: "verify" });
       verifySha256(data, entry.artifact.sha256);
       report({ step: "pack" });
-      const identity = deps.identity();
       const unpack: Promise<Map<string, Buffer>> =
         entry.kind === "wgt" ? unzipWidget(data) : Promise.resolve(readTarGzChecked(data));
       const icon = entry.kind === "wgt" || !deps.icon ? Promise.resolve(null) : deps.icon(entry);
@@ -404,9 +430,6 @@ export function createInstaller(deps: InstallerDeps): Installer {
         })
         .then(function (packed) {
           report({ step: "sign" });
-          if (!identity) {
-            throw codedError("NO_IDENTITY", "The TV has no certificate to sign apps with yet");
-          }
           // The packed files are the store's own, in memory: signed as they are, not zipped,
           // checked and unzipped again first.
           return signFiles(packed, identity);
@@ -438,7 +461,12 @@ export function createInstaller(deps: InstallerDeps): Installer {
     const running = before ? deps.isRunning(packageId + ".App") : Promise.resolve(false);
     return running.then(function (busy) {
       if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first, then update it");
-      return build(entry, counter, report).then(function (signed) {
+      // Asked before the download: a locked or missing certificate costs no download.
+      const identity = deps.identity();
+      if (!identity) {
+        throw codedError("NO_IDENTITY", "The TV has no certificate to sign apps with yet");
+      }
+      return build(entry, counter, identity, report).then(function (signed) {
         return installSigned(
           {
             entryId: entry.id,

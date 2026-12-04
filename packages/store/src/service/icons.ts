@@ -32,7 +32,14 @@ export interface IconCache {
 export function createIconCache(deps: { dir: string; fetch: Fetch }): IconCache {
   makeFolders(deps.dir);
   const have: Record<string, boolean> = {};
-  fs.readdirSync(deps.dir).forEach(function (name) {
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(deps.dir);
+  } catch {
+    // No folder for them (a full disk, a file in its place): the letter tiles, and no store that
+    // fails to start for want of pictures. Keeping one fails like any failed download.
+  }
+  names.forEach(function (name) {
     if (SHA256.test(name)) have[name] = true;
   });
 

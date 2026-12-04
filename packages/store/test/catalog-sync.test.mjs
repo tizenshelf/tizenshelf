@@ -11,6 +11,7 @@ const core = require("@tizenshelf/core");
 const {
   createCatalogSync,
   createFetch,
+  fetchLimits,
   entryVersion
 } = require("../build/service/catalog-sync.js");
 const { readCommunity } = require("../build/service/community.js");
@@ -111,7 +112,14 @@ test("a refresh with nothing saved rejects, and a broken mirror answer is not tr
 test("revoked versions are hidden, whether the entry or the signed list says so", async () => {
   const site = await catalogSite(
     { "alpha-app": {}, "beta-app": {} },
-    { revocations: { revoked: [{ id: "alpha-app", versions: ["v0.9.0"], reason: "broken" }] } }
+    {
+      revocations: {
+        revoked: [
+          { id: "alpha-app", versions: ["v0.9.0"], reason: "broken" },
+          { id: "pulled-app", versions: ["v2.0.0"], reason: "malware" }
+        ]
+      }
+    }
   );
   const stateDir = path.join(tempDir(), "catalog");
   const catalog = sync(site, stateDir);
@@ -120,6 +128,12 @@ test("revoked versions are hidden, whether the entry or the signed list says so"
   assert.equal(entryVersion(alpha), "v1.0.0");
   assert.equal(catalog.revoked(alpha, "v0.9.0"), true);
   assert.equal(catalog.revoked(alpha, "v1.0.0"), false);
+  // An installed copy of a withdrawn version is named with its reason, so the person is told.
+  assert.equal(catalog.withdrawn("alpha-app", "v0.9.0"), "broken");
+  assert.equal(catalog.withdrawn("alpha-app", "v1.0.0"), null);
+  assert.equal(catalog.withdrawn("gone-app", "v0.9.0"), null);
+  // An app pulled from the catalog and revoked in the same signing is still named.
+  assert.equal(catalog.withdrawn("pulled-app", "v2.0.0"), "malware");
   // The saved catalog gains a revocation of the offered version: the entry disappears.
   const view = JSON.parse(readFileSync(path.join(stateDir, "view.json"), "utf8"));
   view.revocations.revoked.push({ id: "beta-app", versions: ["v1.0.0"], reason: "worse" });
@@ -135,6 +149,7 @@ test("revoked versions are hidden, whether the entry or the signed list says so"
   view.entries[0].revoked = { versions: ["v1.0.0"], reason: "pulled" };
   writeFileSync(path.join(stateDir, "view.json"), JSON.stringify(view));
   assert.deepEqual(sync(site, stateDir).current().entries, []);
+  assert.equal(sync(site, stateDir).withdrawn("alpha-app", "v1.0.0"), "pulled");
 });
 
 test("two refreshes at once share one download", async () => {
@@ -290,6 +305,34 @@ test("one target neither mirror serves keeps the last copy while its hash holds;
   assert.deepEqual(ids(await sync(gone, path.join(tempDir(), "catalog")).refresh()), ["alpha-app"]);
 });
 
+test("a changed entry whose download failed fails the refresh: the app is not shown as gone", async () => {
+  const stateDir = path.join(tempDir(), "catalog");
+  const site = await catalogSite({ "alpha-app": {}, "beta-app": {} });
+  const first = sync(site, stateDir);
+  await first.refresh();
+  // beta-app changes in the catalog, and the link drops while it downloads.
+  const viewFile = path.join(stateDir, "view.json");
+  const kept = JSON.parse(readFileSync(viewFile, "utf8"));
+  kept.hashes["beta-app.json"] = "0".repeat(64);
+  writeFileSync(viewFile, JSON.stringify(kept));
+  const slow = sync(
+    {
+      ...site,
+      fetch: async (url, max) => {
+        if (/targets\/.*beta-app/.test(url))
+          throw Object.assign(new Error("slow"), { code: "FETCH_TIMEOUT" });
+        return site.fetch(url, max);
+      }
+    },
+    stateDir
+  );
+  const view = await slow.refresh();
+  // Before, beta-app left the saved catalog: "No longer in the catalog" for six hours.
+  assert.deepEqual(view.entries.map((entry) => entry.id).sort(), ["alpha-app", "beta-app"]);
+  assert.equal(view.stale, true);
+  assert.equal(slow.knownEntry("beta-app").id, "beta-app");
+});
+
 test("an entry this store cannot read, or one signed under another app's name, hides only itself", async () => {
   const site = await catalogSite({ "alpha-app": {}, "beta-app": {}, "gamma-app": {} });
   const real = coreCatalog.validateEntry;
@@ -356,6 +399,7 @@ test("a revoked community version is neither listed nor installable", async () =
   const catalog = sync(site, path.join(tempDir(), "catalog"));
   assert.deepEqual((await catalog.refresh()).community, []);
   assert.equal(catalog.installable("comm-app", true), null);
+  assert.equal(catalog.withdrawn("comm-app", version), "bad");
 });
 
 test("a view saved by a store without community rows shows none, and nothing is revoked before any catalog", async () => {
@@ -363,6 +407,7 @@ test("a view saved by a store without community rows shows none, and nothing is 
   const stateDir = path.join(tempDir(), "catalog");
   const empty = sync(site, stateDir);
   assert.equal(empty.revoked({ id: "alpha-app" }, "1.0.0"), false);
+  assert.equal(empty.withdrawn("alpha-app", "1.0.0"), null);
   assert.equal(empty.installable("alpha-app", true), null);
   await empty.refresh();
   const file = path.join(stateDir, "view.json");
@@ -372,6 +417,7 @@ test("a view saved by a store without community rows shows none, and nothing is 
   const again = sync(site, stateDir);
   assert.deepEqual(again.current().community, []);
   assert.equal(again.installable("comm-app", true), null);
+  assert.equal(again.withdrawn("comm-app", "1.0.0"), null);
   assert.equal(again.installable("alpha-app", false).id, "alpha-app");
   // Listed but not rolled out to this TV yet: not installable.
   assert.equal(again.installable("fresh-app", false), null);
@@ -390,6 +436,18 @@ test("the store's fetch reads a mirror over the network up to the limit it is gi
   } finally {
     server.close();
   }
+});
+
+test("a large package has time to arrive over a slow link; a silent server is still cut off", () => {
+  // 50 MB at 1 MB/s takes 50 s: a single 20 s deadline failed it every time.
+  const big = fetchLimits(50 * 1024 * 1024);
+  assert.ok(big.timeoutMs >= 50 * 1000 * 4, "time for 50 MB at a quarter of 1 MB/s");
+  assert.equal(big.idleMs, 20000);
+  // Small metadata keeps a short ceiling.
+  assert.ok(fetchLimits(64 * 1024).timeoutMs <= 65000);
+  // A trickle is cut off within a minute; a 1 Mbit/s link (128 KB/s) is far above the least speed.
+  assert.deepEqual([big.minBytesPerSecond, big.rateWindowMs], [8 * 1024, 60000]);
+  assert.ok(big.minBytesPerSecond * 8 <= 128 * 1024);
 });
 
 test("community rows: only version 1 lists, damaged rows dropped, the scan's odd fields read as nothing", () => {
@@ -423,4 +481,24 @@ test("community rows: only version 1 lists, damaged rows dropped, the scan's odd
       ["odd-app", "community", { privileges: [], hosts: ["a.example"], findings: 0, rules: [] }]
     ]
   );
+});
+
+test("a real clock set back does not keep an old catalog fresh for installs and undo", async () => {
+  const site = await catalogSite({ "alpha-app": {} });
+  const stateDir = path.join(tempDir(), "catalog");
+  const real = NOW.getTime();
+  let store = NOW.getTime();
+  const catalog = sync(site, stateDir, {
+    now: () => new Date(real),
+    storeNow: () => new Date(store)
+  });
+  await catalog.refresh();
+  assert.deepEqual([catalog.usable(), catalog.fresh()], [true, true]);
+  // Three days on, with the real clock set back to the time of that refresh: the revocations
+  // of those three days are missing, and the store's time knows it.
+  store += 3 * 24 * 3600 * 1000;
+  assert.deepEqual([catalog.usable(), catalog.fresh()], [false, false]);
+  // A copy stamped ahead of the store's time (a time since healed) is not taken as fresh either.
+  store = NOW.getTime() - 2 * 3600 * 1000;
+  assert.deepEqual([catalog.usable(), catalog.fresh()], [false, false]);
 });

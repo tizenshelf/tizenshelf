@@ -162,6 +162,7 @@ export function fakeTv() {
     running: new Set(),
     failNext: null,
     cutShort: false,
+    closeBeforeResult: false,
     timeoutAfterInstall: false,
     stagedPaths: [],
     staged: [],
@@ -191,6 +192,17 @@ export function fakeTv() {
           if (tv.cutShort)
             return { ok: false, code: "SDB_CLOSED", line: "cut", output: "", accepted: true };
           tv.installed.set(packageId + ".App", { version });
+          // sdbd ended the shell before the result line, while the TV went on installing.
+          if (tv.closeBeforeResult) {
+            return {
+              ok: false,
+              code: "INSTALL_FAILED",
+              line: "no result from the TV",
+              output: "",
+              accepted: true,
+              noResult: true
+            };
+          }
           if (tv.timeoutAfterInstall) {
             return { ok: false, code: "SDB_TIMEOUT", line: "slow", output: "", accepted: true };
           }

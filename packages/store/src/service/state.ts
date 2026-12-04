@@ -29,6 +29,14 @@ export function writeFileAtomic(file: string, data: string | Buffer): void {
     // Nothing left over from an earlier write.
   }
   fs.writeFileSync(temporary, data, { mode: PRIVATE_MODE });
+  // On disk before the rename: else a power cut soon after the first write of a file (the
+  // certificate, the installed apps) can leave it empty, which reads as no file at all.
+  const fd = fs.openSync(temporary, "r");
+  try {
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
   fs.renameSync(temporary, file);
 }
 

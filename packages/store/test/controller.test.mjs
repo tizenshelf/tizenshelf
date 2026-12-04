@@ -8,6 +8,7 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync
 } from "node:fs";
 import http from "node:http";
@@ -754,6 +755,43 @@ test("the page starting the service looks for the handoff again after the first 
   }
 });
 
+test("a handoff that failed and then succeeds no longer shows its failure in the health check", async () => {
+  const dirs = {};
+  let tries = 0;
+  const s = await running({
+    identity: false,
+    prepare: (_data, dir) => {
+      dirs.stage = path.join(dir, "sdk_tools");
+      plantHandoff(dirs.stage);
+    },
+    handoffDeps: {
+      windowMs: 0,
+      get: async () => {
+        tries += 1;
+        // The installer's PC refused the first fetch (a firewall); the person ran it again.
+        if (tries === 1) throw Object.assign(new Error("refused"), { code: "ECONNREFUSED" });
+        return sealedIdentity();
+      },
+      post: async () => undefined
+    }
+  });
+  try {
+    await s.until(async () =>
+      (await s.call("GET", "/health")).body.some((item) => item.id === "handoff")
+    );
+    plantHandoff(dirs.stage);
+    s.store.checkHandoff();
+    await s.until(() => s.store.identity.status().present);
+    const rows = (await s.call("GET", "/health")).body;
+    assert.equal(
+      rows.find((item) => item.id === "handoff"),
+      undefined
+    );
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("a clock that was once far ahead does not expire the catalog for good", async () => {
   const s = await running({
     prepare: (dataDir) =>
@@ -766,6 +804,43 @@ test("a clock that was once far ahead does not expire the catalog for good", asy
     await s.store.catalog.refresh();
     assert.equal(s.store.catalog.usable(), true);
     assert.equal((await s.call("GET", "/state")).body.catalog.stale, false);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a store time once pushed a year ahead comes back with the next signed catalog", async () => {
+  const ahead = NOW.getTime() + 365 * 24 * 3600 * 1000;
+  const s = await running({
+    prepare: (dataDir) =>
+      writeFileSync(path.join(dataDir, "clock.json"), JSON.stringify({ at: ahead, wall: ahead }))
+  });
+  try {
+    await s.store.catalog.refresh();
+    const saved = JSON.parse(readFileSync(path.join(s.dataDir, "clock.json"), "utf8"));
+    assert.equal(saved.at, NOW.getTime());
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an install that failed while no page listened is still in the state, until it is tried again", async () => {
+  const url = moduleArtifact("demo-app", "1.0.0").entry.artifact.url;
+  const serve = { [url]: Buffer.from("not the package") };
+  const s = await running({ serve });
+  try {
+    await s.store.catalog.refresh();
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    // No event stream was open: the reason is in the state the page reads when it comes back.
+    const state = (await s.call("GET", "/state")).body;
+    assert.deepEqual(state.failures, {
+      "demo-app": { kind: "install", reason: "user", code: "LENGTH_MISMATCH" }
+    });
+    delete serve[url];
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    assert.deepEqual((await s.call("GET", "/state")).body.failures, {});
   } finally {
     s.store.stop();
   }
@@ -1619,6 +1694,221 @@ test("kept packages are dropped by the daily purge once they expire", async () =
     clock += 2 * 60 * 60 * 1000;
     daily.forEach((fn) => fn());
     assert.equal(previous(), undefined);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an installed version the catalog withdrew is named in the state and the health check", async () => {
+  const s = await running({
+    listing: { revoked: { versions: ["0.9.0"], reason: "Sends the TV's contacts away" } },
+    prepare: (dataDir, _dir, tv) => {
+      writeFileSync(
+        path.join(dataDir, "apps.json"),
+        JSON.stringify({ apps: { "demo-app": installed("demo-app", "0.9.0") } })
+      );
+      tv.installed.set(core.packageIdFor("demo-app") + ".App", {
+        version: core.widgetVersionFor(1)
+      });
+    }
+  });
+  try {
+    const before = (await s.call("GET", "/state")).body.apps;
+    assert.equal(before.find((app) => app.entryId === "demo-app").withdrawn, null);
+    await s.call("POST", "/catalog/refresh");
+    const apps = (await s.call("GET", "/state")).body.apps;
+    assert.equal(
+      apps.find((app) => app.entryId === "demo-app").withdrawn,
+      "Sends the TV's contacts away"
+    );
+    assert.equal(apps.find((app) => app.entryId === "tizenshelf").withdrawn, null);
+    const row = (await s.call("GET", "/health")).body.find((item) => item.id === "withdrawn");
+    assert.equal(row.ok, false);
+    assert.match(row.detail, /demo-app 0\.9\.0 \(Sends the TV's contacts away\)/);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a start that fails after it took the port frees it, so the next start can run", async () => {
+  // A port nobody holds: found by listening on any and closing it again.
+  const probe = http.createServer();
+  await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  const port = probe.address().port;
+  await new Promise((resolve) => probe.close(resolve));
+  // The token cannot be written (a folder in its place, as a full disk fails a write).
+  const failing = await running({
+    port,
+    prepare: (dataDir) => mkdirSync(path.join(dataDir, "token"))
+  }).then(
+    () => null,
+    (error) => error
+  );
+  assert.ok(failing, "the start fails");
+  // Before, the failed start's API kept the port and every later start saw a twin and gave up.
+  const s = await running({ port });
+  try {
+    assert.equal(s.store.api.port, port);
+    assert.equal((await s.call("GET", "/state")).status, 200);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a store whose icons folder cannot be made still starts", async () => {
+  const s = await running({
+    prepare: (dataDir) => writeFileSync(path.join(dataDir, "icons"), "not a folder")
+  });
+  try {
+    assert.equal((await s.call("GET", "/state")).status, 200);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a refresh that failed at start is tried again soon, not six hours later", async () => {
+  // No network yet (or a TV that has no time yet): every fetch fails until it comes.
+  let online = false;
+  const tries = [];
+  const serve = new Proxy(
+    {},
+    {
+      get: (_target, url) => {
+        if (typeof url === "string" && url.endsWith("timestamp.json")) tries.push(online);
+        if (!online) throw Object.assign(new Error("offline"), { code: "FETCH_FAILED" });
+        return undefined;
+      }
+    }
+  );
+  const s = await running({ serve, refreshMs: 60 * 60 * 1000, refreshRetryMs: [30, 60] });
+  try {
+    await s.until(() => tries.length >= 2);
+    assert.equal((await s.call("GET", "/state")).body.catalog, null);
+    online = true;
+    await s.until(async () => (await s.call("GET", "/state")).body.catalog !== null);
+    assert.equal((await s.call("GET", "/state")).body.catalog.stale, false);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a store whose saved catalog cannot be refreshed keeps trying, and stops once it can", async () => {
+  let online = true;
+  let rounds = 0;
+  const serve = new Proxy(
+    {},
+    {
+      get: (_target, url) => {
+        if (typeof url === "string" && url.endsWith("timestamp.json") && !online) rounds += 1;
+        if (!online) throw Object.assign(new Error("offline"), { code: "FETCH_FAILED" });
+        return undefined;
+      }
+    }
+  );
+  const s = await running({ serve, refreshMs: 200, refreshRetryMs: [10] });
+  try {
+    await s.until(async () => (await s.call("GET", "/state")).body.catalog !== null);
+    online = false;
+    // The refresh gives the last good copy, stale: it is tried again long before the next interval.
+    await s.until(() => rounds >= 6);
+    assert.equal((await s.call("GET", "/state")).body.catalog.stale, true);
+    online = true;
+    await s.until(async () => (await s.call("GET", "/state")).body.catalog.stale === false);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a refresh that fails after the store stopped is not tried again", async () => {
+  let fail;
+  const pending = new Promise((_resolve, reject) => (fail = reject));
+  let asked = 0;
+  const serve = new Proxy(
+    {},
+    {
+      get: (_target, url) => {
+        if (typeof url !== "string" || !url.endsWith("timestamp.json")) return undefined;
+        asked += 1;
+        return pending;
+      }
+    }
+  );
+  const s = await running({ serve, refreshMs: 60 * 60 * 1000, refreshRetryMs: [5] });
+  await s.until(() => asked >= 1);
+  s.store.stop();
+  const before = asked;
+  fail(Object.assign(new Error("offline"), { code: "FETCH_FAILED" }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(asked, before);
+});
+
+test("a failed update of the store is named in the health check, and its helper app is removed", async () => {
+  const planId = String(NOW.getTime()) + "-ab12";
+  const s = await running({
+    prepare: (dataDir, dir, tv) => {
+      writeFileSync(
+        path.join(dataDir, "self-update-pending.json"),
+        JSON.stringify({ planId, version: "0.0.2", entryVersion: "v0.0.2" })
+      );
+      writeFileSync(
+        path.join(dir, "result.json"),
+        JSON.stringify({ planId, version: "0.0.2", ok: false, code: "SDB_TIMEOUT" })
+      );
+      tv.installed.set("TizenShlfU.App", { version: "1.0.1" });
+    }
+  });
+  try {
+    await s.until(() => !s.tv.installed.has("TizenShlfU.App"));
+    assert.ok(s.tv.commands.includes("0 vd_appuninstall TizenShlfU"));
+    const row = (await s.call("GET", "/health")).body.find((item) => item.id === "self-update");
+    assert.equal(row.ok, false);
+    assert.match(row.detail, /0\.0\.2 did not install \(SDB_TIMEOUT\)/);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a store update without a code is named too, and a TV that cannot be asked about the helper is only logged", async () => {
+  const planId = String(NOW.getTime()) + "-ab12";
+  const s = await running({
+    prepare: (dataDir, dir, tv) => {
+      writeFileSync(
+        path.join(dataDir, "self-update-pending.json"),
+        JSON.stringify({ planId, version: "0.0.2", entryVersion: "v0.0.2" })
+      );
+      writeFileSync(
+        path.join(dir, "result.json"),
+        JSON.stringify({ planId, version: "0.0.2", ok: false })
+      );
+      const real = tv.appInfo;
+      tv.appInfo = async (appId) => {
+        if (appId === "TizenShlfU.App") throw new Error("the TV stumbled");
+        return real(appId);
+      };
+    }
+  });
+  try {
+    const row = (await s.call("GET", "/health")).body.find((item) => item.id === "self-update");
+    assert.match(row.detail, /\(INSTALL_FAILED\)/);
+    await s.until(() => s.logs.some(([event]) => event === "self-update-cleanup-failed"));
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a package a cut-short install left in the staging folder is deleted at start", async () => {
+  let left;
+  const s = await running({
+    prepare: (_dataDir, dir) => {
+      mkdirSync(path.join(dir, "sdk_tools"));
+      left = path.join(dir, "sdk_tools", "b".repeat(32) + ".wgt");
+      writeFileSync(left, "a package the TV never got");
+      const old = new Date(NOW.getTime() - 2 * 3600 * 1000);
+      utimesSync(left, old, old);
+    }
+  });
+  try {
+    assert.equal(existsSync(left), false);
   } finally {
     s.store.stop();
   }

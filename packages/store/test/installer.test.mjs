@@ -9,6 +9,7 @@ import fs, {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -21,7 +22,7 @@ const core = require("@tizenshelf/core");
 const { createAppsStore } = require("../build/service/apps.js");
 const { createInstaller, KEEP_DAYS, withVersion } = require("../build/service/installer.js");
 const { createQueue } = require("../build/service/queue.js");
-const { ensureRealDir, stageFile, unstage } = require("../build/service/stage.js");
+const { ensureRealDir, stageFile, sweepStaged, unstage } = require("../build/service/stage.js");
 
 const PACKAGE_ID = core.packageIdFor("demo-app");
 
@@ -189,6 +190,31 @@ test("a job that throws is a failed result, not a stuck queue", async () => {
   assert.deepEqual(events, ["queued", "failed", "queued", "done"]);
 });
 
+test("a failed job stays known after its event, until the app is tried again", async () => {
+  // The failure was only an event: a page that was closed or reconnecting never heard of it.
+  let fail = true;
+  const queue = createQueue({
+    run: (item) =>
+      Promise.resolve(
+        fail
+          ? { entryId: item.entryId, kind: item.kind, ok: false, code: "FETCH_TIMEOUT" }
+          : { entryId: item.entryId, kind: item.kind, ok: true }
+      )
+  });
+  await queue.enqueue({ kind: "update", entryId: "slow-app", reason: "quiet-hours" });
+  await queue.enqueue({ kind: "install", entryId: "odd-app", reason: "phone" });
+  assert.deepEqual(queue.failures(), {
+    "slow-app": { kind: "update", reason: "quiet-hours", code: "FETCH_TIMEOUT" },
+    "odd-app": { kind: "install", reason: "phone", code: "FETCH_TIMEOUT" }
+  });
+  // A copy: changing it changes nothing in the queue.
+  queue.failures()["slow-app"].code = "X";
+  assert.equal(queue.failures()["slow-app"].code, "FETCH_TIMEOUT");
+  fail = false;
+  await queue.enqueue({ kind: "update", entryId: "slow-app", reason: "user" });
+  assert.deepEqual(Object.keys(queue.failures()), ["odd-app"]);
+});
+
 test("a job that throws something odd, or fails without saying why, gets the generic code", async () => {
   const queue = createQueue({
     run: (item) => {
@@ -241,10 +267,34 @@ test("an update signs a new package, keeps the old one for a week and raises the
   );
 });
 
+test("an update the TV took is done even when the store cannot save its copy", async () => {
+  // A full disk failed the copy after the TV had installed: the job read as failed, the app stayed
+  // "installing" until the next check, and that check threw away the copy to undo to.
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  const first = s.apps.get("demo-app");
+  s.catalog.publish(moduleArtifact("demo-app", "1.1.0"));
+  mkdirSync(s.installer.currentFile(PACKAGE_ID) + ".new");
+  const result = await s.queue.enqueue(job("update"));
+  assert.equal(result.ok, true);
+  const record = s.apps.get("demo-app");
+  assert.deepEqual([record.status, record.version, record.counter], ["installed", "1.1.0", 2]);
+  assert.equal(record.sha256, undefined, "no copy, so nothing to repair from");
+  assert.equal(existsSync(s.installer.currentFile(PACKAGE_ID)), false);
+  // The version before is still there to undo to.
+  assert.equal(record.previous.sha256, first.sha256);
+  assert.equal(core.hash.sha256Hex(readFileSync(s.installer.keptFile(PACKAGE_ID))), first.sha256);
+});
+
 test("a failure while signing leaves the installed app as it was", async () => {
   const s = setup({ deps: { identity: () => null } });
   const fresh = await s.queue.enqueue(job("install"));
   assert.equal(fresh.code, "NO_IDENTITY");
+  // Asked before anything is downloaded: a locked certificate costs no download every night.
+  assert.deepEqual(
+    s.events.map((event) => event.step),
+    ["queued", "failed"]
+  );
   assert.equal(s.apps.get("demo-app"), null);
   assert.deepEqual(s.tv.commands, []);
 
@@ -436,6 +486,35 @@ test("a staged file another app links to before it is written is refused and rem
   assert.equal(readFileSync(planted, "utf8"), "", "nothing was written for the other app to read");
 });
 
+test("staged packages an install left behind are swept after an hour; nothing else is touched", () => {
+  const dir = path.join(tempDir(), "sdk_tools");
+  const now = Date.parse("2026-12-04T12:00:00Z");
+  const old = stageFile(dir, Buffer.from("cut short"));
+  const fresh = stageFile(dir, Buffer.from("under way"));
+  const other = path.join(dir, "someone-elses.wgt");
+  writeFileSync(other, "x");
+  const linked = path.join(dir, "a".repeat(32) + ".wgt");
+  symlinkSync(other, linked);
+  const twoHoursAgo = new Date(now - 2 * 3600 * 1000);
+  for (const file of [old, other]) utimesSync(file, twoHoursAgo, twoHoursAgo);
+  utimesSync(fresh, new Date(now - 60 * 1000), new Date(now - 60 * 1000));
+  sweepStaged(dir, now, 3600 * 1000);
+  assert.deepEqual(
+    [existsSync(old), existsSync(fresh), existsSync(other), lstatSync(linked).isSymbolicLink()],
+    [false, true, true, true]
+  );
+  // A folder that cannot be read or written, or none at all: nothing happens, nothing throws.
+  utimesSync(fresh, twoHoursAgo, twoHoursAgo);
+  chmodSync(dir, 0o555);
+  try {
+    sweepStaged(dir, now, 3600 * 1000);
+  } finally {
+    chmodSync(dir, 0o755);
+  }
+  assert.equal(existsSync(fresh), true);
+  sweepStaged(path.join(dir, "missing"), now, 3600 * 1000);
+});
+
 test("unstaging a file that is already gone is fine", () => {
   const file = stageFile(path.join(tempDir(), "stage"), Buffer.from("x"));
   unstage(file);
@@ -477,6 +556,26 @@ test("a timeout after the TV took the package waits for it to land, keeps the fi
   assert.equal(existsSync(s.tv.stagedPaths[0]), false);
 });
 
+test("a TV that closes the answer before its result line is waited for, not taken as a refusal", async () => {
+  // The record went and the install read as failed, then the app showed up unmanaged by the store.
+  const s = setup({ deps: { sleep: async () => undefined } });
+  s.tv.closeBeforeResult = true;
+  let asked = 0;
+  const real = s.tv.appInfo;
+  const result = await createInstaller({
+    catalog: s.catalog,
+    apps: s.apps,
+    ...s.deps,
+    appInfo: async (id) => {
+      asked += 1;
+      // Still installing at the first look.
+      return asked === 1 ? null : real(id);
+    }
+  }).run(job("install"), () => {});
+  assert.equal(result.ok, true);
+  assert.deepEqual([s.apps.get("demo-app").status, s.tv.commands.length], ["installed", 1]);
+});
+
 test("a timeout where the TV never finishes ends as a failure, and the record goes back", async () => {
   const s = setup();
   await s.queue.enqueue(job("install"));
@@ -497,9 +596,24 @@ test("an expired catalog installs and updates nothing", async () => {
 
 test("a request of another kind for a busy app is refused, not dropped", async () => {
   const s = setup();
+  const events = [];
+  s.queue.onChange((event) => events.push(event));
   const first = s.queue.enqueue(job("update", "quiet-hours"));
   const remove = await s.queue.enqueue(job("remove"));
   assert.equal(remove.code, "JOB_RUNNING");
+  // The person is told (Update all skipped such an app without a word); a job the store started
+  // on its own is not reported.
+  assert.deepEqual(events.slice(1), [
+    {
+      entryId: "demo-app",
+      kind: "remove",
+      step: "failed",
+      code: "JOB_RUNNING",
+      message: "Another job for that app is already waiting or running"
+    }
+  ]);
+  await s.queue.enqueue(job("remove", "repair"));
+  assert.equal(events.length, 2);
   assert.equal(s.queue.active("demo-app").kind, "update");
   assert.equal(s.queue.active("other-app"), null);
   await first;
@@ -846,9 +960,11 @@ test("an install the TV never confirms, and that it cannot be asked about, stays
     appInfo: () => Promise.reject(new Error("tizen is busy"))
   });
   const result = await installer.run(job("install"), () => {});
+  // Its own code: an SDB_CLOSED here made the page tell the person to point Developer Mode back
+  // at the TV, though the TV had taken the package.
   assert.deepEqual(
     [result.code, result.message],
-    ["SDB_CLOSED", "The TV did not finish the install"]
+    ["INSTALL_UNCONFIRMED", "The TV took the package but did not confirm the install"]
   );
   assert.equal(apps.get("demo-app").status, "installing", "the next reconcile asks again");
   assert.deepEqual(readdirSync(fixture.deps.stageDir), []);
@@ -861,7 +977,7 @@ test("an install the TV never confirms, and that it cannot be asked about, stays
     settleTries: 2,
     appInfo: async () => null
   });
-  assert.equal((await quiet.run(job("install"), () => {})).code, "SDB_CLOSED");
+  assert.equal((await quiet.run(job("install"), () => {})).code, "INSTALL_UNCONFIRMED");
 });
 
 test("a reconcile leaves a record alone that a job changed while the TV was asked", async () => {

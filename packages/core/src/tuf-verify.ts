@@ -84,6 +84,8 @@ export interface Catalog {
   state: TrustState;
   /** When the targets metadata expires. */
   expires: string;
+  /** When the timestamp that verified expires (it is signed to last a day): a bound on the time. */
+  timestampExpires: string;
   /**
    * True when both mirrors answered with different timestamps. Not a failure
    * (a CDN cache can lag behind): the newest timestamp that verified was used.
@@ -408,6 +410,7 @@ export function refreshCatalog(options: RefreshOptions): Promise<Catalog> {
       return {
         targets: readTargets(targets.signed),
         expires: str(targets.signed.expires, "targets expiry"),
+        timestampExpires: str(picked.choice.envelope.signed.expires, "timestamp expiry"),
         mirrorMismatch: picked.mismatch,
         state: epoch
           ? { epoch: epoch, timestampVersion: timestampVersion, targetsVersion: targetsVersion }

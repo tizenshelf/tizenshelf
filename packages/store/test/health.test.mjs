@@ -77,6 +77,23 @@ test("developer mode and the install service come from one probe of the TV", asy
   );
   assert.equal(slow["developer-mode"].ok, true);
   assert.equal(slow["install-service"].ok, false);
+  // A TV that is only slow (it just started) answers the second, longer try: no false alarm,
+  // which made the page tell the person to point Developer Mode back at the TV.
+  const timeouts = [];
+  const busy = byId(
+    await checkHealth(
+      deps({
+        sdbShell: async (_command, options) => {
+          timeouts.push(options.timeoutMs);
+          if (timeouts.length === 1)
+            throw Object.assign(new Error("slow"), { code: "SDB_TIMEOUT" });
+          return "0 getduid\nABCDEF123456XYZ\n";
+        }
+      })
+    )
+  );
+  assert.equal(busy["install-service"].ok, true);
+  assert.deepEqual(timeouts, [3000, 15000]);
   const odd = byId(await checkHealth(deps({ sdbShell: async () => "error: no such command\n" })));
   assert.equal(odd["developer-mode"].ok, true);
   assert.equal(odd["install-service"].ok, false);
