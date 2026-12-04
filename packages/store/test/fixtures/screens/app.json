@@ -177,6 +177,51 @@
           }
         }
       ]
+    },
+    {
+      "name": "withdrawn",
+      "params": { "id": "nuvio" },
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "nuvio",
+            "packageId": "sample.nuvio",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "1.2.0",
+            "withdrawn": "A build that sent viewing history to a server its author did not name"
+          }
+        ]
+      }
+    },
+    {
+      "name": "withdrawn-no-update",
+      "params": { "id": "jellyfin" },
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null,
+            "withdrawn": "A build that sent viewing history to a server its author did not name"
+          }
+        ]
+      }
+    },
+    {
+      "name": "failed-seeded",
+      "params": { "id": "long-app" },
+      "state": { "failures": { "long-app": { "kind": "install", "code": "INSTALL_UNCONFIRMED" } } }
     }
   ]
 }

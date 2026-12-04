@@ -106,6 +106,25 @@
     },
     { "name": "about", "params": { "pane": "about" } },
     { "name": "health-loading", "params": { "pane": "health" }, "pending": ["/health"] },
-    { "name": "health-failed", "params": { "pane": "health" }, "fail": ["/health"] }
+    { "name": "health-failed", "params": { "pane": "health" }, "fail": ["/health"] },
+    {
+      "name": "health-withdrawn",
+      "params": { "pane": "health" },
+      "state": { "health": { "ok": false, "problems": 2 } },
+      "health": [
+        { "id": "developer-mode", "ok": true, "detail": "On, pointing at this TV" },
+        { "id": "install-service", "ok": true, "detail": "Running" },
+        {
+          "id": "withdrawn",
+          "ok": false,
+          "detail": "The catalog withdrew the version this TV runs: nuvio 1.1.0 (A build that sent viewing history to a server its author did not name). Update it, or remove it if no update is offered."
+        },
+        {
+          "id": "self-update",
+          "ok": false,
+          "detail": "The update of TizenShelf to 1.4.0 did not install (INSTALL_FAILED). Update TizenShelf again."
+        }
+      ]
+    }
   ]
 }

@@ -23,7 +23,7 @@ import { router } from "./router";
 import { ScrollArea } from "./scroll";
 import type { StoreView } from "./state";
 import { DoneNote, jobOf, stepLabel, useJustDone } from "./app-progress";
-import { Problem } from "./install-problem";
+import { Problem, Withdrawn } from "./install-problem";
 import { FRAME, ev } from "./tokens";
 
 addStrings({
@@ -201,7 +201,24 @@ export function AppParts(props: {
                     <Icon name="dots" size={34} />
                   </Focusable>
                 </div>
-                {problem ? <Problem code={problem} /> : null}
+                {installed?.withdrawn ? (
+                  <Withdrawn reason={installed.withdrawn} canUpdate={action === "update"} />
+                ) : null}
+                {problem ? (
+                  <Problem code={problem}>
+                    {failed ? (
+                      <Button
+                        id="app-problem-ok"
+                        group="app-actions"
+                        kind="secondary"
+                        label={t("fail.dismiss")}
+                        onSelect={() => {
+                          props.store.dismiss(e.id);
+                        }}
+                      />
+                    ) : null}
+                  </Problem>
+                ) : null}
               </div>
             </div>
             <Ribbon entry={e} version={installed?.version} />

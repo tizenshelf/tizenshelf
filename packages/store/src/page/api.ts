@@ -54,6 +54,8 @@ export interface AppView {
   dev?: boolean;
   /** The tile name the store kept for a development app. */
   name?: string;
+  /** Why the catalog withdrew the version the TV runs, or null. */
+  withdrawn?: string | null;
 }
 /** A community row: a catalog entry nobody reviewed, with what the last scan of its file found. */
 export interface CommunityView extends CatalogEntry {
@@ -124,6 +126,8 @@ export interface StoreState {
   health: { ok: boolean; problems: number; tv?: boolean } | null;
   /** App ids with DevTools on and when each switches off (ISO). */
   devtools?: Record<string, string>;
+  /** Entry id to its last job's failure, kept until another job for it starts. */
+  failures?: Record<string, { kind: string; code: string }>;
 }
 /** A server-sent event: "queue" carries a job step, "catalog" and "notice" are small summaries. */
 export interface StoreEvent {

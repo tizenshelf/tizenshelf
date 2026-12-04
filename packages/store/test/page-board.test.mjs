@@ -246,3 +246,26 @@ test("a row's sentence: an install with its percent, an app the catalog dropped"
   );
   assert.match(open({ status: "current" }), /Up to date\. Asks you before each update\./);
 });
+
+test("a withdrawn version leads its row with the reason, and the open row says what to do", () => {
+  const why = "It sent data home";
+  const line = (row, open) =>
+    render(rowLine({ policy: "ask", withdrawn: why, ...row }, "02:00", open));
+  assert.match(
+    line({ status: "current" }),
+    /Withdrawn from the catalog<\/em>.*It sent data home<\/bdi><\/span>/
+  );
+  assert.match(
+    line({ status: "available", canUpdate: true }, true),
+    /<\/bdi><i class="os-sep"><\/i>Update it now, or remove it/
+  );
+  assert.match(
+    line({ status: "current", canUpdate: false }, true),
+    /No safe version is offered yet/
+  );
+  // an update already on its way is the remedy: its progress shows
+  assert.match(line({ status: "running", to: "2" }), /Updating to 2/);
+  assert.match(line({ status: "waiting" }), /Waiting in line/);
+  const rows = boardRows({ ...state, apps: [app("a", { withdrawn: why })] }, {});
+  assert.equal(rows[0].withdrawn, why);
+});

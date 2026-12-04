@@ -26,6 +26,8 @@ export interface BoardRow {
   /** The date the kept older package is deleted, while Undo update is possible. */
   undoUntil: string | null;
   canUpdate: boolean;
+  /** Why the catalog withdrew the version the TV runs, or null. */
+  withdrawn: string | null;
 }
 
 /** Two digits, without a branch on the value (ES5: no padStart). */
@@ -95,7 +97,8 @@ export function boardRows(
       status: status,
       percent: percent,
       undoUntil: app.previous ? app.previous.expires : null,
-      canUpdate: app.updateVersion !== null && !isRunning && !isQueued
+      canUpdate: app.updateVersion !== null && !isRunning && !isQueued,
+      withdrawn: app.withdrawn ?? null
     };
   });
   const kept = rows.filter((r) =>

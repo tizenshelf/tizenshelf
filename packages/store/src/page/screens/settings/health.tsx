@@ -27,6 +27,8 @@ addStrings({
   "settings.health.certificate": "Certificate",
   "settings.health.catalog": "Catalog",
   "settings.health.shared-copy": "Shared certificate copy",
+  "settings.health.withdrawn": "Withdrawn versions",
+  "settings.health.self-update": "Store update",
   "settings.health.fix.renew-certificate": "Renew",
   "settings.health.fix.refresh-catalog": "Refresh",
   "settings.health.again": "Check again",

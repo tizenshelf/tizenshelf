@@ -4,7 +4,7 @@
 // that pointing at the phone. Its words are the installer's last step (packages/installer).
 // Written for TizenShelf (GPL-3.0).
 
-import { h, type VNode } from "preact";
+import { h, type ComponentChildren, type VNode } from "preact";
 import { useState } from "preact/hooks";
 import type { HealthRow, StoreState } from "./api";
 import { addCss } from "./css";
@@ -39,7 +39,14 @@ addStrings({
     "TizenShelf has no certificate on this TV yet. Run the installer on your phone again.",
   "fail.CATALOG_EXPIRED":
     "The catalog is out of date. Connect the TV to the internet, then try again.",
-  "fail.BUSY_APP_RUNNING": "The app is open on the TV. Close it, then try again."
+  "fail.BUSY_APP_RUNNING": "The app is open on the TV. Close it, then try again.",
+  "fail.INSTALL_UNCONFIRMED":
+    "The TV took the app but did not confirm it. Check Apps on the TV, or try again.",
+  "fail.dismiss": "Dismiss",
+  "withdrawn.title": "This version was withdrawn",
+  "withdrawn.reason": "The catalog withdrew the version on your TV: {reason}",
+  "withdrawn.update": "Update it now, or remove it from the TV.",
+  "withdrawn.remove": "No safe version is offered yet. Remove it from the TV until one is."
 });
 
 /** Codes that share one sentence. */
@@ -116,7 +123,9 @@ addCss(
     ".os-prob li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:40px;height:40px;border-radius:20px;text-align:center;font-weight:700;background:" +
     ev.fill +
     "}" +
-    "html[dir=rtl] .os-prob li:before{left:auto;right:0}"
+    "html[dir=rtl] .os-prob li:before{left:auto;right:0}" +
+    ".os-prob p+p{margin-top:8px}" +
+    ".os-prob .os-acts{margin-top:24px}"
 );
 
 /** The four acts that point Developer Mode back at the TV. */
@@ -130,8 +139,29 @@ export function TvSteps(): VNode {
   );
 }
 
-/** A failure, once, under the actions: the TV's own block, or the code's sentence. */
-export function Problem(props: { code: string }): VNode {
+/** What to do about a withdrawn version: update when a newer one is offered, else remove. */
+export const withdrawnAdvice = (canUpdate: boolean): string =>
+  t(canUpdate ? "withdrawn.update" : "withdrawn.remove");
+
+/** The version the TV runs was withdrawn: a safety fact, said with its reason and what to do. */
+export function Withdrawn(props: { reason: string; canUpdate: boolean }): VNode {
+  return (
+    <div class="os-prob" role="alert">
+      <h3>
+        <Icon name="warn" size={34} />
+        {t("withdrawn.title")}
+      </h3>
+      <p>{t("withdrawn.reason", { reason: props.reason })}</p>
+      <p>{withdrawnAdvice(props.canUpdate)}</p>
+    </div>
+  );
+}
+
+/**
+ * A failure, once, under the actions: the TV's own block, or the code's sentence. `children` (a
+ * Dismiss button) go under the words.
+ */
+export function Problem(props: { code: string; children?: ComponentChildren }): VNode {
   const tv = refusedBy(props.code);
   return (
     <div class="os-prob" role="alert">
@@ -141,6 +171,7 @@ export function Problem(props: { code: string }): VNode {
       </h3>
       <p>{tv ? t("tv.body") : failText(props.code)}</p>
       {tv ? <TvSteps /> : null}
+      {props.children ? <div class="os-acts">{props.children}</div> : null}
     </div>
   );
 }

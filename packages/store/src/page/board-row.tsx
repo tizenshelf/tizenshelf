@@ -12,6 +12,7 @@ import { focus } from "./focus";
 import { Focusable } from "./focusable";
 import { Icon, type IconName } from "./icons";
 import { addStrings, t } from "./i18n";
+import { withdrawnAdvice } from "./install-problem";
 import { AppIcon, Label } from "./kit";
 import { RunLine } from "./loading";
 import { router } from "./router";
@@ -33,6 +34,7 @@ addStrings({
   "myApps.line.undo": "Undo until {date}.",
   "myApps.line.current": "Up to date.",
   "myApps.line.unlisted": "No longer in the catalog. It keeps working but gets no updates.",
+  "myApps.line.withdrawn": "Withdrawn from the catalog",
   "myApps.line.auto": "Updates on its own after {time}.",
   "myApps.line.ask": "Asks you before each update.",
   "myApps.line.manual": "You update it by hand.",
@@ -87,6 +89,16 @@ function Act(props: {
 export function rowLine(r: BoardRow, quietStart: string, open = false): VNode {
   const pct = r.percent === undefined ? null : String(Math.round(r.percent));
   const rule = open ? " " + t("myApps.line." + r.policy, { time: quietStart }) : "";
+  // a withdrawn version is a safety fact: it leads, with its reason, unless a job is already on it
+  if (r.withdrawn && r.status !== "running" && r.status !== "waiting")
+    return (
+      <span>
+        <em>{t("myApps.line.withdrawn")}</em>
+        <i class="os-sep" />
+        <bdi>{r.withdrawn}</bdi>
+        {open ? [<i key="s" class="os-sep" />, withdrawnAdvice(r.canUpdate)] : null}
+      </span>
+    );
   switch (r.status) {
     case "running":
       return (

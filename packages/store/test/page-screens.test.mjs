@@ -401,6 +401,13 @@ test("a TV that refuses the store's connection: Install explains first; a failed
   fail({ step: "failed", code: "SDB_CLOSED" });
   await has(t("tv.title"));
   assert.doesNotMatch(text(), new RegExp(t("fail.integrity")));
+  // the TV took the package but never confirmed it: not a Developer mode problem
+  fail({ step: "failed", code: "INSTALL_UNCONFIRMED" });
+  await has(t("fail.INSTALL_UNCONFIRMED"));
+  assert.doesNotMatch(text(), new RegExp(t("tv.title")));
+  // a failure can be dismissed
+  await press("app-problem-ok");
+  await until(() => !text().includes(t("fail.INSTALL_UNCONFIRMED")), "dismissed");
   fail({ step: "failed" });
   await has(t("notice.failed"));
   fail({ step: "queued" });
@@ -415,6 +422,18 @@ test("a TV that refuses the store's connection: Install explains first; a failed
       stale: false
     }
   });
+});
+
+test("the app page names a withdrawn version, its reason and what to do", async () => {
+  const before = { ...fake.state };
+  await refresh({
+    ...before,
+    apps: [app("mine", { packageId: "broken", withdrawn: "It sent data home" })]
+  });
+  await go("app", { id: "mine" });
+  await has(t("withdrawn.title"));
+  await has("It sent data home");
+  await refresh(before);
 });
 
 test("Back returns to the item that had focus, and on Home it leaves the app", async () => {

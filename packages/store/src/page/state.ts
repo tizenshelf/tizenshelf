@@ -39,8 +39,11 @@ export interface StoreView {
   api: Api | null;
   /** The error code of the last failed action, shown for a few seconds; "" when none. */
   notice?: string;
-  /** Entry id to the code its last job failed with, until another job for it starts. */
+  /** Entry id to the code its last job failed with, until another job for it starts or the
+   * person dismisses it. */
   failed?: Record<string, string>;
+  /** Hides a failure for good: it is not shown again when the page next connects. */
+  dismiss: (entryId: string) => void;
 }
 
 export interface Store {
@@ -54,8 +57,34 @@ export interface Store {
 
 const READS: (keyof Api)[] = ["state", "events", "health", "tizenbrew"];
 
+// Failures the person dismissed, by entry id to code. A failure stays in the service's state until
+// the app's next job, so without this one dismissed would come back every time the page connects.
+const SEEN = "tizenshelf.seenFailures";
+function seenFailures(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN) ?? "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+function keepSeen(seen: Record<string, string>): void {
+  try {
+    localStorage.setItem(SEEN, JSON.stringify(seen));
+  } catch {
+    // no storage (tests, a full disk): it shows again at the next connect
+  }
+}
+
 export function createStore(io: Io): Store {
-  let view: StoreView = { status: "starting", state: null, jobs: {}, api: null };
+  const dismiss = (entryId: string): void => {
+    const failed = { ...view.failed };
+    const seen = seenFailures();
+    seen[entryId] = failed[entryId];
+    keepSeen(seen);
+    delete failed[entryId];
+    set({ failed: failed });
+  };
+  let view: StoreView = { status: "starting", state: null, jobs: {}, api: null, dismiss: dismiss };
   const listeners: (() => void)[] = [];
   let unsubscribe: (() => void) | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -101,6 +130,12 @@ export function createStore(io: Io): Store {
       else jobs[data.entryId] = { kind: data.kind, step: data.step, percent: data.percent };
       if (data.step === "failed") failed[data.entryId] = data.code ?? "INSTALL_FAILED";
       else delete failed[data.entryId];
+      const seen = seenFailures();
+      if (data.entryId in seen) {
+        // a new try: its own failure, if any, is new
+        delete seen[data.entryId];
+        keepSeen(seen);
+      }
       set({ jobs: jobs, failed: failed });
     }
     refresh(api);
@@ -153,7 +188,20 @@ export function createStore(io: Io): Store {
             onEvent(api, event);
           });
           wireExtras(wrapped);
-          set({ status: "ready", state: state, api: wrapped });
+          // A failure while no page listened (closed, the phone's install, a night update) is
+          // shown once now, unless the person already dismissed it.
+          const failed: Record<string, string> = {};
+          const seen = seenFailures();
+          const failures = state?.failures ?? {};
+          Object.keys(failures).forEach((id) => {
+            if (seen[id] !== failures[id].code) failed[id] = failures[id].code;
+          });
+          set({
+            status: "ready",
+            state: state,
+            api: wrapped,
+            failed: { ...failed, ...view.failed }
+          });
           // The pairing code rotates without an event, and a failed first /state is retried here.
           poll = setInterval(() => {
             refresh(api);

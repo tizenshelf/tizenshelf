@@ -42,6 +42,62 @@ test("the store shows starting, then ready; events refresh and reconnect with ba
   store.stop();
 });
 
+test("a failure from while no page listened shows once, and a dismissed one stays dismissed", async () => {
+  const kept = {};
+  globalThis.localStorage = {
+    getItem: (k) => kept[k] ?? null,
+    setItem: (k, v) => {
+      kept[k] = v;
+    }
+  };
+  try {
+    const fake = fakeIo();
+    fake.state.failures = {
+      a: { kind: "install", code: "INSTALL_UNCONFIRMED" },
+      b: { kind: "update", code: "HASH_MISMATCH" }
+    };
+    const store = createStore(fake.io);
+    store.start();
+    await until(() => store.view().status === "ready", "the store is ready");
+    assert.deepEqual(store.view().failed, { a: "INSTALL_UNCONFIRMED", b: "HASH_MISMATCH" });
+    store.view().dismiss("a");
+    assert.deepEqual(store.view().failed, { b: "HASH_MISMATCH" });
+    store.stop();
+    // the next page: a stays dismissed; a new try at it forgets the dismissal
+    const again = createStore(fake.io);
+    again.start();
+    await until(() => again.view().status === "ready", "the store is ready again");
+    assert.deepEqual(again.view().failed, { b: "HASH_MISMATCH" });
+    fake
+      .events()
+      .handler({ type: "queue", data: { entryId: "a", kind: "install", step: "queued" } });
+    assert.deepEqual(JSON.parse(kept["tizenshelf.seenFailures"]), {});
+    fake
+      .events()
+      .handler({ type: "queue", data: { entryId: "c", kind: "install", step: "queued" } });
+    again.stop();
+    // storage that cannot be read shows everything again
+    kept["tizenshelf.seenFailures"] = "{";
+    const third = createStore(fake.io);
+    third.start();
+    await until(() => third.view().status === "ready", "the third store is ready");
+    assert.equal(third.view().failed.a, "INSTALL_UNCONFIRMED");
+    third.stop();
+    // an empty first state: nothing to show yet
+    const request = fake.io.request;
+    fake.io.request = async (method, path, ...rest) =>
+      path === "/state" ? { status: 200, body: null } : request(method, path, ...rest);
+    const fourth = createStore(fake.io);
+    fourth.start();
+    await until(() => fourth.view().status === "ready", "the fourth store is ready");
+    assert.deepEqual(fourth.view().failed, {});
+    fourth.stop();
+    fake.io.request = request;
+  } finally {
+    delete globalThis.localStorage;
+  }
+});
+
 test("the page proves the service before sending the token, and refuses an impostor", async () => {
   const good = fakeIo();
   await connect(good.io);

@@ -221,3 +221,14 @@ test("entry helpers: npm sources, unknown lines, no snapshot, clock times, a TV 
     setLanguage("en");
   }
 });
+
+test("a withdrawn version on the app page: the reason and what to do", async () => {
+  await import("../build/page/screens/index.js");
+  const { Withdrawn } = await import("../build/page/install-problem.js");
+  const { healthTitle } = await import("../build/page/screens/settings/health.js");
+  const html = (canUpdate) => render(h(Withdrawn, { reason: "It sent data home", canUpdate }));
+  assert.match(html(true), /This version was withdrawn.*It sent data home<\/p><p>Update it now/);
+  assert.match(html(false), /No safe version is offered yet/);
+  assert.equal(healthTitle("withdrawn"), "Withdrawn versions");
+  assert.equal(healthTitle("self-update"), "Store update");
+});
