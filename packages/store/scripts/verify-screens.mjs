@@ -45,6 +45,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deflateSync } from "node:zlib";
 import { build } from "esbuild";
+import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage } from "./build-page.mjs";
 import { measure, scrollRegions } from "./verify-layout.mjs";
 import { cssRules, keyParts, loadCache, mergeCaches, renderKey, styleKey } from "./screen-keys.mjs";
@@ -903,45 +904,19 @@ console.log("");
 // (a shared CI runner) slowed down as much would be a slower TV than the profile's, and its key
 // latency would fail a page that is fine. So a fixed reference workload (script, style, layout)
 // runs first at full speed, and the slowdown is scaled so that the reference takes on this machine
-// what it takes on the TV-like target: REFERENCE_MS (the reference here, at full speed) times the
+// what it takes on the TV-like target: BROWSER_REFERENCE_MS (the reference here, at full speed) times the
 // profile's slowdown. A faster machine is slowed more, a slower one less (never below 1x).
-// `--calibrate` prints this machine's reference time, to set REFERENCE_MS again.
-const REFERENCE_MS = 31;
-const REFERENCE_WORK = `(function () {
-  var t0 = performance.now(), root = document.createElement("div"), n = 0, i, el;
-  document.body.appendChild(root);
-  for (var round = 0; round < 4; round += 1) {
-    for (i = 0; i < 600; i += 1) {
-      el = document.createElement("div");
-      el.className = "r" + (i % 7);
-      el.style.cssText = "display:flex;padding:" + (i % 5) + "px;width:" + (100 + (i % 50)) + "px";
-      el.textContent = "Reference row " + i + " " + String(i * 7919).split("").reverse().join("");
-      root.appendChild(el);
-    }
-    n += root.offsetHeight;
-    for (i = 0; i < 20000; i += 1) n += JSON.stringify({ a: i, b: [i, i * 2] }).length;
-    root.textContent = "";
-  }
-  root.remove();
-  return n > 0 ? performance.now() - t0 : -1;
-})()`;
+// `--calibrate` prints this machine's reference time (scripts/calibrate.mjs).
 async function calibrated(browser, performance, print) {
-  const context = await browser.newContext({ viewport: SIZES[1920] });
-  const page = await context.newPage();
-  await page.setContent("<!doctype html><body></body>");
-  await page.evaluate(REFERENCE_WORK); // warm up
-  const runs = [];
-  for (let i = 0; i < 5; i += 1) runs.push(await page.evaluate(REFERENCE_WORK));
-  await context.close();
-  const here = percentile(runs, 0.5);
-  const k = REFERENCE_MS / here;
-  const cpuSlowdown = Math.max(1, performance.cpuSlowdown * k);
+  const here = await browserReference(browser);
+  const k = BROWSER_REFERENCE_MS / here;
+  const cpuSlowdown = throttle(performance.cpuSlowdown, here);
   const startupCpuSlowdown = Math.max(cpuSlowdown, (performance.startupCpuSlowdown ?? 0) * k);
   const detail =
     "reference " +
     here.toFixed(1) +
     " ms (set on " +
-    REFERENCE_MS +
+    BROWSER_REFERENCE_MS +
     " ms): CPU " +
     cpuSlowdown.toFixed(1) +
     "x, " +
