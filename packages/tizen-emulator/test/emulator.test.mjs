@@ -1,6 +1,7 @@
 // The emulator: a fixture widget renders, starts its service and is watched.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -191,3 +192,28 @@ test(
     }
   }
 );
+
+test("a browser that cannot start leaves nothing behind, so the process can end", { skip }, () => {
+  // The scan's dynamic run wrote its result and then never exited: the emulator's own server,
+  // started before the browser, stayed open when the browser failed to start.
+  const dir = fixture();
+  const work = mkdtempSync(join(tmpdir(), "emulator-tmp-"));
+  try {
+    const script = `import("${new URL("../dist/index.js", import.meta.url).href}").then((e) =>
+      e.launchTv({ widgetDir: ${JSON.stringify(dir)}, profile: "tizen-9", record: { network: true, cpu: true },
+        executablePath: "/bin/false" }).then(() => console.log("started"), () => console.log("refused")));`;
+    const started = Date.now();
+    const child = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+      encoding: "utf8",
+      timeout: 30000,
+      env: { ...process.env, TMPDIR: work }
+    });
+    assert.equal(child.signal, null, "still running after 30 s");
+    assert.equal(child.stdout.trim(), "refused");
+    assert.ok(Date.now() - started < 30000);
+    assert.deepEqual(readdirSync(work), [], "its work folder is gone too");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+  }
+});

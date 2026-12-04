@@ -350,209 +350,232 @@ export async function launchTv(options: LaunchOptions): Promise<TvSession> {
     return {};
   });
 
-  const browser: Browser = await chromium().launch({
-    headless: true,
-    executablePath: options.executablePath ?? findChromium() ?? undefined,
-    args: [
-      "--disable-gpu",
-      "--num-raster-threads=1",
-      "--disable-blink-features=AutomationControlled",
-      "--autoplay-policy=no-user-gesture-required",
-      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-      "--js-flags=--max-old-space-size=" + String(profile.performance.jsHeapMB)
-    ]
-  });
-  const context = await browser.newContext({
-    userAgent: profile.userAgent,
-    viewport: profile.viewport,
-    locale: profile.language
-  });
-  await context.addInitScript(
-    pageStubSource({
-      appId: widget.appId,
-      packageId: widget.packageId,
-      version: widget.version,
-      services: [...widget.services.keys()],
-      control: host.origin + "/__tv",
-      profile
-    }) +
-      "\n" +
-      clockSource(offsetMs)
-  );
-  if (options.siteMod) {
-    // A separate script, so the page stubs survive a module that throws.
-    await context.addInitScript(options.siteMod.script + "\n//# sourceURL=tizenshelf-module.js\n");
-  }
-  if (options.offline) {
-    await context.route(/^https?:\/\//, (route) => {
-      const url = new URL(route.request().url());
-      return LOOPBACK.test(url.hostname) ? route.continue() : route.abort("internetdisconnected");
-    });
-  }
-  const page = await context.newPage();
-  page.on("console", (message) => {
-    if (message.type() === "error") logLines.push("[page] " + message.text());
-  });
-  page.on("pageerror", (error) => logLines.push("[page] " + error.message));
-  page.on("crash", () => logLines.push("crash: the page crashed"));
-
-  const session: CDPSession = await context.newCDPSession(page);
-  const pending = new Map<string, RecordedRequest>();
-  // What the TV's Chromium says about itself, so userAgentData agrees with the user agent string.
-  await session.send("Emulation.setUserAgentOverride", {
-    userAgent: profile.userAgent,
-    platform: "Linux armv7l",
-    userAgentMetadata: {
-      brands: [
-        { brand: "Chromium", version: "120" },
-        { brand: "Not_A Brand", version: "24" }
-      ],
-      fullVersion: profile.chromium,
-      platform: "Linux",
-      platformVersion: "",
-      architecture: "arm",
-      model: "",
-      mobile: false
-    }
-  });
-  const byUrl = new Map<string, RecordedRequest>();
-  await session.send("Network.enable");
-  if (options.record.network) {
-    const own = host.origin + "/__tv/";
-    session.on("Network.requestWillBeSent", (event) => {
-      if (event.request.url.startsWith(own) || event.request.url.startsWith("data:")) return;
-      let parsed: URL;
-      try {
-        parsed = new URL(event.request.url);
-      } catch {
-        return;
-      }
-      const entry: RecordedRequest = {
-        url: event.request.url,
-        host: parsed.hostname,
-        port:
-          Number(parsed.port) ||
-          (parsed.protocol === "https:" || parsed.protocol === "wss:" ? 443 : 80),
-        method: event.request.method,
-        source: "page",
-        resourceType: event.type ?? "Other",
-        initiators: scriptUrls(event.initiator)
-      };
-      // The context's own event may have come first, without initiators: fill that one in.
-      const early = byUrl.get(event.request.url);
-      if (early?.initiators.length === 0 && early.mimeType === undefined) {
-        Object.assign(early, entry);
-        pending.set(event.requestId, early);
-        return;
-      }
-      pending.set(event.requestId, entry);
-      byUrl.set(event.request.url, entry);
-      recorded.push(entry);
-    });
-    // What the CDP session on the page does not see: WebSockets, and workers' own requests.
-    const add = (url: string, resourceType: string) => {
-      let parsed: URL;
-      try {
-        parsed = new URL(url);
-      } catch {
-        return;
-      }
-      if (url.startsWith(own) || byUrl.has(url) || !/^(https?|wss?):$/.test(parsed.protocol))
-        return;
-      const entry: RecordedRequest = {
-        url,
-        host: parsed.hostname,
-        port: Number(parsed.port) || (/^(https|wss):$/.test(parsed.protocol) ? 443 : 80),
-        method: "GET",
-        source: "page",
-        resourceType,
-        initiators: []
-      };
-      byUrl.set(url, entry);
-      recorded.push(entry);
-    };
-    page.on("websocket", (socket) => {
-      add(socket.url(), "WebSocket");
-    });
-    context.on("request", (request) => {
-      add(request.url(), request.resourceType());
-    });
-    session.on("Network.responseReceived", (event) => {
-      const entry = pending.get(event.requestId);
-      if (entry) entry.mimeType = event.response.mimeType;
-    });
-  }
-  // The TV's speed: slower code, a 92 Mbit/s line, and the TV's cores and heap above.
-  await session.send("Emulation.setCPUThrottlingRate", { rate: profile.performance.cpuSlowdown });
-  const bytesPerSecond = (profile.performance.networkMbps * 1e6) / 8;
-  await session.send("Network.emulateNetworkConditions", {
-    offline: false,
-    latency: 0,
-    downloadThroughput: bytesPerSecond,
-    uploadThroughput: bytesPerSecond
-  });
-  if (options.record.cpu) await session.send("Performance.enable");
-  const sample = async () => {
-    if (!options.record.cpu) return;
-    // The services' CPU is read from outside (the kernel's count for the process), never from their own word.
-    let total = 0;
-    for (const child of children.values()) total += processCpuMs(child.pid);
-    serviceCpuMs = Math.max(serviceCpuMs, total);
-    try {
-      const { metrics } = await session.send("Performance.getMetrics");
-      pageCpuMs = (metrics.find((metric) => metric.name === "TaskDuration")?.value ?? 0) * 1000;
-    } catch {
-      // The page is gone.
-    }
+  // Everything started so far is stopped again when the rest fails (a browser that cannot start,
+  // a page that does not load): an open server here kept the caller's process alive for good.
+  let launched: Browser | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const release = async (): Promise<void> => {
+    clearInterval(timer);
+    for (const child of children.values()) child.kill("SIGKILL");
+    await launched?.close().catch(() => undefined);
+    host.server.close();
+    host.server.closeAllConnections();
+    rmSync(work, { recursive: true, force: true });
   };
-  const timer = setInterval(() => void sample(), 250);
-
-  if (options.siteMod) {
-    for (const id of widget.services.keys()) startService(id);
-    // A site that is down or refuses is not a finding about the module.
-    await page
-      .goto(options.siteMod.url, { waitUntil: "load", timeout: 30000 })
-      .catch((error: unknown) => {
-        logLines.push("[page] could not open the site: " + String(error).slice(0, 200));
-      });
-  } else {
-    await page.goto(host.origin + "/" + widget.start.replace(/^\/+/, ""), {
-      waitUntil: "load",
-      timeout: 30000
+  const start = async (): Promise<TvSession> => {
+    const browser: Browser = await chromium().launch({
+      headless: true,
+      executablePath: options.executablePath ?? findChromium() ?? undefined,
+      args: [
+        "--disable-gpu",
+        "--num-raster-threads=1",
+        "--disable-blink-features=AutomationControlled",
+        "--autoplay-policy=no-user-gesture-required",
+        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        "--js-flags=--max-old-space-size=" + String(profile.performance.jsHeapMB)
+      ]
     });
-  }
-
-  const cpuMs = () => pageCpuMs + serviceCpuMs;
-  return {
-    page,
-    origin: host.origin,
-    requests: () => recorded.slice(),
-    cpuMs,
-    async sampleCpu() {
-      await sample();
-      return cpuMs();
-    },
-    logs: () => logLines.slice(),
-    async close() {
-      clearInterval(timer);
-      await sample();
-      for (const child of children.values()) child.kill("SIGTERM");
-      await Promise.all(
-        [...children.values()].map(
-          (child) =>
-            new Promise<void>((done) => {
-              if (child.exitCode !== null || child.signalCode !== null) done();
-              else
-                child.once("exit", () => {
-                  done();
-                });
-            })
-        )
+    launched = browser;
+    const context = await browser.newContext({
+      userAgent: profile.userAgent,
+      viewport: profile.viewport,
+      locale: profile.language
+    });
+    await context.addInitScript(
+      pageStubSource({
+        appId: widget.appId,
+        packageId: widget.packageId,
+        version: widget.version,
+        services: [...widget.services.keys()],
+        control: host.origin + "/__tv",
+        profile
+      }) +
+        "\n" +
+        clockSource(offsetMs)
+    );
+    if (options.siteMod) {
+      // A separate script, so the page stubs survive a module that throws.
+      await context.addInitScript(
+        options.siteMod.script + "\n//# sourceURL=tizenshelf-module.js\n"
       );
-      await browser.close().catch(() => undefined);
-      host.server.close();
-      host.server.closeAllConnections();
-      rmSync(work, { recursive: true, force: true });
     }
+    if (options.offline) {
+      await context.route(/^https?:\/\//, (route) => {
+        const url = new URL(route.request().url());
+        return LOOPBACK.test(url.hostname) ? route.continue() : route.abort("internetdisconnected");
+      });
+    }
+    const page = await context.newPage();
+    page.on("console", (message) => {
+      if (message.type() === "error") logLines.push("[page] " + message.text());
+    });
+    page.on("pageerror", (error) => logLines.push("[page] " + error.message));
+    page.on("crash", () => logLines.push("crash: the page crashed"));
+
+    const session: CDPSession = await context.newCDPSession(page);
+    const pending = new Map<string, RecordedRequest>();
+    // What the TV's Chromium says about itself, so userAgentData agrees with the user agent string.
+    await session.send("Emulation.setUserAgentOverride", {
+      userAgent: profile.userAgent,
+      platform: "Linux armv7l",
+      userAgentMetadata: {
+        brands: [
+          { brand: "Chromium", version: "120" },
+          { brand: "Not_A Brand", version: "24" }
+        ],
+        fullVersion: profile.chromium,
+        platform: "Linux",
+        platformVersion: "",
+        architecture: "arm",
+        model: "",
+        mobile: false
+      }
+    });
+    const byUrl = new Map<string, RecordedRequest>();
+    await session.send("Network.enable");
+    if (options.record.network) {
+      const own = host.origin + "/__tv/";
+      session.on("Network.requestWillBeSent", (event) => {
+        if (event.request.url.startsWith(own) || event.request.url.startsWith("data:")) return;
+        let parsed: URL;
+        try {
+          parsed = new URL(event.request.url);
+        } catch {
+          return;
+        }
+        const entry: RecordedRequest = {
+          url: event.request.url,
+          host: parsed.hostname,
+          port:
+            Number(parsed.port) ||
+            (parsed.protocol === "https:" || parsed.protocol === "wss:" ? 443 : 80),
+          method: event.request.method,
+          source: "page",
+          resourceType: event.type ?? "Other",
+          initiators: scriptUrls(event.initiator)
+        };
+        // The context's own event may have come first, without initiators: fill that one in.
+        const early = byUrl.get(event.request.url);
+        if (early?.initiators.length === 0 && early.mimeType === undefined) {
+          Object.assign(early, entry);
+          pending.set(event.requestId, early);
+          return;
+        }
+        pending.set(event.requestId, entry);
+        byUrl.set(event.request.url, entry);
+        recorded.push(entry);
+      });
+      // What the CDP session on the page does not see: WebSockets, and workers' own requests.
+      const add = (url: string, resourceType: string) => {
+        let parsed: URL;
+        try {
+          parsed = new URL(url);
+        } catch {
+          return;
+        }
+        if (url.startsWith(own) || byUrl.has(url) || !/^(https?|wss?):$/.test(parsed.protocol))
+          return;
+        const entry: RecordedRequest = {
+          url,
+          host: parsed.hostname,
+          port: Number(parsed.port) || (/^(https|wss):$/.test(parsed.protocol) ? 443 : 80),
+          method: "GET",
+          source: "page",
+          resourceType,
+          initiators: []
+        };
+        byUrl.set(url, entry);
+        recorded.push(entry);
+      };
+      page.on("websocket", (socket) => {
+        add(socket.url(), "WebSocket");
+      });
+      context.on("request", (request) => {
+        add(request.url(), request.resourceType());
+      });
+      session.on("Network.responseReceived", (event) => {
+        const entry = pending.get(event.requestId);
+        if (entry) entry.mimeType = event.response.mimeType;
+      });
+    }
+    // The TV's speed: slower code, a 92 Mbit/s line, and the TV's cores and heap above.
+    await session.send("Emulation.setCPUThrottlingRate", { rate: profile.performance.cpuSlowdown });
+    const bytesPerSecond = (profile.performance.networkMbps * 1e6) / 8;
+    await session.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 0,
+      downloadThroughput: bytesPerSecond,
+      uploadThroughput: bytesPerSecond
+    });
+    if (options.record.cpu) await session.send("Performance.enable");
+    const sample = async () => {
+      if (!options.record.cpu) return;
+      // The services' CPU is read from outside (the kernel's count for the process), never from their own word.
+      let total = 0;
+      for (const child of children.values()) total += processCpuMs(child.pid);
+      serviceCpuMs = Math.max(serviceCpuMs, total);
+      try {
+        const { metrics } = await session.send("Performance.getMetrics");
+        pageCpuMs = (metrics.find((metric) => metric.name === "TaskDuration")?.value ?? 0) * 1000;
+      } catch {
+        // The page is gone.
+      }
+    };
+    timer = setInterval(() => void sample(), 250);
+
+    if (options.siteMod) {
+      for (const id of widget.services.keys()) startService(id);
+      // A site that is down or refuses is not a finding about the module.
+      await page
+        .goto(options.siteMod.url, { waitUntil: "load", timeout: 30000 })
+        .catch((error: unknown) => {
+          logLines.push("[page] could not open the site: " + String(error).slice(0, 200));
+        });
+    } else {
+      await page.goto(host.origin + "/" + widget.start.replace(/^\/+/, ""), {
+        waitUntil: "load",
+        timeout: 30000
+      });
+    }
+
+    const cpuMs = () => pageCpuMs + serviceCpuMs;
+    return {
+      page,
+      origin: host.origin,
+      requests: () => recorded.slice(),
+      cpuMs,
+      async sampleCpu() {
+        await sample();
+        return cpuMs();
+      },
+      logs: () => logLines.slice(),
+      async close() {
+        clearInterval(timer);
+        await sample();
+        for (const child of children.values()) child.kill("SIGTERM");
+        await Promise.all(
+          [...children.values()].map(
+            (child) =>
+              new Promise<void>((done) => {
+                if (child.exitCode !== null || child.signalCode !== null) done();
+                else
+                  child.once("exit", () => {
+                    done();
+                  });
+              })
+          )
+        );
+        await browser.close().catch(() => undefined);
+        host.server.close();
+        host.server.closeAllConnections();
+        rmSync(work, { recursive: true, force: true });
+      }
+    };
   };
+  try {
+    return await start();
+  } catch (error) {
+    await release();
+    throw error;
+  }
 }
