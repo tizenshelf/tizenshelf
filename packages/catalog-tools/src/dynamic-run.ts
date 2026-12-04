@@ -14,6 +14,22 @@ import type { RecordedRequest } from "@tizenshelf/tizen-emulator";
 
 export type DynamicKind = "undeclared-host" | "remote-script" | "cpu-hog" | "sdbd" | "crash";
 
+/**
+ * The finding for a browser that did not start. Playwright's message opens with a generic line and
+ * the launch command, which fill any short cut; the cause is in the browser's own "[pid=…][err]"
+ * lines, so those come first (three at most), and the whole stays within the result's 400 characters.
+ */
+export function launchFailure(message: string): string {
+  const lines = message.split("\n");
+  const errors = lines.flatMap((line) => {
+    const match = /^\[pid=\d+\]\[err\] (.*)$/.exec(line.trim());
+    return match ? [match[1].slice(0, 200)] : [];
+  });
+  return (
+    "could not start: " + (errors.length > 0 ? errors.slice(0, 3).join(" | ") : lines[0])
+  ).slice(0, 400);
+}
+
 export interface DynamicFinding {
   kind: DynamicKind;
   offsetDays: number;
@@ -200,7 +216,7 @@ export async function dynamicRun(input: DynamicRunInput): Promise<DynamicResult>
         findings.push({
           kind: "crash",
           offsetDays,
-          detail: "could not start: " + (error as Error).message.slice(0, 200)
+          detail: launchFailure((error as Error).message)
         });
         perClock.push({ offsetDays, hosts: [], cpuMs: 0, loaded: false });
         continue;
