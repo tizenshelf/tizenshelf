@@ -1,8 +1,8 @@
 {
-  "focus": { "rasterTiles": 453, "paints": 113, "layers": 56, "mainFrames": 97 },
-  "shelf": { "rasterTiles": 333, "paints": 151, "layers": 95, "mainFrames": 156 },
+  "focus": { "rasterTiles": 272, "paints": 78, "layers": 27, "mainFrames": 97 },
+  "shelf": { "rasterTiles": 173, "paints": 113, "layers": 47, "mainFrames": 156 },
   "open": { "rasterTiles": 60, "paints": 16, "layers": 14, "mainFrames": 19 },
   "install": { "rasterTiles": 174, "paints": 25, "layers": 6, "mainFrames": 34 },
-  "back": { "rasterTiles": 112, "paints": 37, "layers": 22, "mainFrames": 34 },
+  "back": { "rasterTiles": 71, "paints": 38, "layers": 27, "mainFrames": 34 },
   "tab": { "rasterTiles": 156, "paints": 32, "layers": 16, "mainFrames": 30 }
 }

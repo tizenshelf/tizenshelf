@@ -94,6 +94,9 @@ addCss(
     String(ev.lift.card) +
     ")}" +
     ".hm-row .f .art:after{opacity:1}" +
+    // the shelf's few cards keep their moving parts in layers of their own, so a lift neither makes
+    // nor drops layers, and the row under them is not drawn again when one ends
+    ".hm-card .art{will-change:transform}.hm-card .art:after{will-change:opacity}" +
     // the name steps down from under the lifted art by a transform, not a margin
     ".hm-row .lab{margin:18px 0 0;font-size:26px;line-height:1.25;font-weight:600;opacity:.82;transition:" +
     move("transform", ev.ms.card) +
