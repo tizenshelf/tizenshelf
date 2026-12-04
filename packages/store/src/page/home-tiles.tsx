@@ -23,6 +23,16 @@ addStrings({
 
 const CARD = ev.card;
 const TILE = { w: 120, gap: 40 };
+
+/**
+ * The lifted art's shadow (ev.shadow.card, 0 22px 36px) as the art casts it: from a box 5 % in at
+ * the sides and 10 % down from the top, here drawn by the art's own box, shrunk by a negative
+ * spread and moved down by as much, so the edges below and beside the art fall where they did.
+ */
+function under(w: number): string {
+  const inset = Math.round(w * 0.05);
+  return "0 " + String(22 + inset) + "px 36px -" + String(inset) + "px rgba(0,0,0,.65)";
+}
 /** At most this many cards on the shelf; every app is in the row under it. */
 export const SHELF_MAX = 6;
 
@@ -67,23 +77,23 @@ addCss(
     ".hm-row .art .os-art,.hm-row .art:after{border-radius:" +
     String(ev.radius.card) +
     "px}" +
-    ".hm-tile .art .os-art,.hm-tile .art:after,.hm-tile .art:before{border-radius:27px!important}" +
-    ".hm-row .art:before{content:'';position:absolute;left:5%;right:5%;top:10%;bottom:0;z-index:-1;border-radius:" +
-    String(ev.radius.card) +
-    "px;box-shadow:" +
-    ev.shadow.card +
+    ".hm-tile .art .os-art,.hm-tile .art:after{border-radius:27px!important}" +
+    // the sheen and the shadow are one layer over the art, fading in together: the shadow is cast
+    // outside the art only, so it can sit on top
+    ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;background:" +
+    ev.sheen +
+    ";box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)," +
+    under(CARD.w) +
     ";opacity:0;transition:" +
     move("opacity", ev.ms.card) +
     "}" +
-    ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;background:" +
-    ev.sheen +
-    ";box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);opacity:0;transition:" +
-    move("opacity", ev.ms.card) +
+    ".hm-tile .art:after{box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)," +
+    under(TILE.w) +
     "}" +
     ".hm-row .f .art{transform:scale(" +
     String(ev.lift.card) +
     ")}" +
-    ".hm-row .f .art:before,.hm-row .f .art:after{opacity:1}" +
+    ".hm-row .f .art:after{opacity:1}" +
     // the name steps down from under the lifted art by a transform, not a margin
     ".hm-row .lab{margin:18px 0 0;font-size:26px;line-height:1.25;font-weight:600;opacity:.82;transition:" +
     move("transform", ev.ms.card) +
