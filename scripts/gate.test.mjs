@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { benchParts, CHECKS, CI_ONLY, plan } from "./gate.mjs";
+import { benchParts, CHECKS, CI_ONLY, plan, screenLanguages, STRESS_LANGUAGES } from "./gate.mjs";
 
 const flows = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".github", "workflows");
 
@@ -93,4 +93,20 @@ test("the bench runs the parts a change can move", () => {
     "install"
   ]);
   assert.deepEqual(benchParts(["packages/cli/src/a.ts", "README.md"]), []);
+});
+
+test("the screens run the stress languages and any whose strings changed, or all of them", () => {
+  assert.deepEqual(screenLanguages(["packages/store/src/page/app.tsx"]), STRESS_LANGUAGES);
+  assert.deepEqual(screenLanguages(["packages/store/src/page/lang/ar-sa.json"]), STRESS_LANGUAGES);
+  assert.deepEqual(screenLanguages(["packages/store/src/page/lang/pt-pt.json"]), [
+    ...STRESS_LANGUAGES,
+    "pt-PT"
+  ]);
+  assert.equal(screenLanguages([], true), null);
+  const screens = (all) =>
+    plan(["packages/store/src/page/app.tsx"], { since: "x", harness: "h", allLanguages: all })
+      .find((c) => c.name === "screens")
+      .cmds[0].join(" ");
+  assert.match(screens(false), /--locales en,xl,ar,el,fi,ca$/);
+  assert.doesNotMatch(screens(true), /--locales/);
 });

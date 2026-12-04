@@ -2,13 +2,14 @@
 // check CI's `required` job and the commits workflow run on them, in the order that keeps the
 // machine busy. The pre-push hook (.githooks/pre-push) runs it; `npm ci` installs the hook.
 //
-//   npm run gate -- [--base origin/main] [--list]
+//   npm run gate -- [--base origin/main] [--list] [--all-languages]
 //
 // 1. format, docs, secrets (gitleaks on the range), commits, workflows, audit; the build
 // 2. lint and the tests under c8 (check-changed.mjs), the fuzzers, the TV's Node 18.18.2 and
 //    4.4.3, the Android installer's screenshots
 // 3. the affected screens (verify-screens.mjs, whose verdict cache skips every render whose
-//    inputs passed before), alone: they use every core, and a starved render times out
+//    inputs passed before), alone: they use every core, and a starved render times out. Here in
+//    STRESS_LANGUAGES and any language whose strings changed; CI and --all-languages run all 29
 // 4. the bench, alone, since it times things
 // 5. when the screen selection itself changed: its mutation check (it rewrites build/)
 // CI-only steps (CI_ONLY) cannot run here; gate.test.mjs fails when a workflow gains a step this
@@ -16,7 +17,7 @@
 // Written for TizenShelf (GPL-3.0).
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -175,7 +176,29 @@ async function gitleaks() {
 }
 
 /** The commands of each check that runs for these files, in its phase. */
-export function plan(files, { since, harness }) {
+// The languages that break a layout first, at both widths and all three text sizes: English, the
+// pseudo-language (every string made longer), Arabic (right to left), and from the strings
+// themselves Greek (longest on average, 1.33 times English, and the longest of all in 84 of 332
+// keys), Finnish (the longest unbreakable words) and Catalan (1.26 times English); all three
+// were among the layout failures of 2026-12-04 (with lt, pt-PT, cs and nl).
+export const STRESS_LANGUAGES = ["en", "xl", "ar", "el", "fi", "ca"];
+
+/** The languages the gate renders: the stress set and any whose strings changed (all: null). */
+export function screenLanguages(files, all) {
+  if (all) return null;
+  const index = readFileSync(path.join(repo, "packages/store/src/page/lang/index.ts"), "utf8");
+  const codes = new Map(
+    [...index.matchAll(/code: "([^"]+)",\s*file: "([^"]+)"/g)].map((m) => [m[2], m[1]])
+  );
+  const changed = files
+    .map((f) => /^packages\/store\/src\/page\/lang\/(.+)\.json$/.exec(f)?.[1])
+    .filter((f) => codes.has(f))
+    .map((f) => codes.get(f));
+  return [...new Set([...STRESS_LANGUAGES, ...changed])];
+}
+
+export function plan(files, { since, harness, allLanguages }) {
+  const langs = screenLanguages(files, allLanguages);
   const node18 = ["volta", "run", "--node", "18.18.2", "node"];
   const range = since + "..HEAD";
   const cmds = {
@@ -203,7 +226,15 @@ export function plan(files, { since, harness }) {
       [bin("tsc"), "-p", "packages/installer-android", "--noEmit"]
     ],
     tests: [["node", "scripts/check-changed.mjs", "--built", "--base", since]],
-    screens: [["node", "packages/store/scripts/verify-screens.mjs", "SCRATCH", "--no-build"]],
+    screens: [
+      [
+        "node",
+        "packages/store/scripts/verify-screens.mjs",
+        "SCRATCH",
+        "--no-build",
+        ...(langs ? ["--locales", langs.join(",")] : [])
+      ]
+    ],
     selection: [["node", "packages/store/scripts/selection-check.mjs", "SCRATCH"]],
     fuzz: [["node", "--test", "fuzz/parsers.js"]],
     "tv-node": [
@@ -280,7 +311,7 @@ async function main(args) {
   const files = changedFiles(base);
   const since = git("merge-base", base, "HEAD");
   const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
-  const checks = plan(files, { since, harness });
+  const checks = plan(files, { since, harness, allLanguages: args.includes("--all-languages") });
   if (args.includes("--list")) {
     for (const c of checks) console.log(c.phase + " " + c.name);
     return;

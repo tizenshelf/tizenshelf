@@ -98,11 +98,16 @@ linters, the build and types, ESLint, the tests with coverage, the affected
 screens, the fuzzers, the Node 18.18.2 and 4.4.3 floors, the Android
 screenshots and the bench. `npm run gate -- --list` shows what it would run.
 
-The screens it renders are those your change can reach, in every language,
-size and text size. A render whose inputs passed before (the page and its
-style, the fixture, the language, the size and the checker) is skipped. The
-verdicts live in `node_modules/.cache/tizenshelf`. CI keeps its own in the
-Actions cache.
+The screens it renders are those your change can reach, at both widths and
+all three text sizes. On your machine they render in six languages: English,
+the long pseudo-language, Arabic (right to left), Greek, Finnish and Catalan.
+Those six break a layout first: they have the longest strings and words. A
+language whose strings you changed renders too. CI renders all 29
+languages, so a pull request is never judged on fewer. To run CI's set
+locally, use `npm run gate -- --all-languages`. A render whose inputs passed
+before (the page and its style, the fixture, the language, the size and the
+checker) is skipped. The verdicts live in `node_modules/.cache/tizenshelf`.
+CI keeps its own in the Actions cache.
 
 A few CI steps cannot run on your machine: the second reproducible build, the
 Sigstore signing, the installers for other systems and CodeQL.
