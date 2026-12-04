@@ -184,8 +184,9 @@ addCss(
     ".os-langs{display:flex;flex-wrap:wrap;margin:32px -24px 0 0}",
     ".os-btn.os-lang{width:" +
       String(spanW(2)) +
-      "px;min-width:0;margin:0 24px 24px 0;padding:0 24px;font-size:26px}",
-    // a long name (Português (Brasil)) takes two lines rather than an ellipsis
+      "px;min-width:0;height:auto;min-height:78px;margin:0 24px 24px 0;padding:8px 24px;font-size:26px}",
+    // a long name (Português (Brasil), Automàtic at a large text size) takes two lines rather than
+    // an ellipsis, and the button grows to hold them
     ".os-lang .os-mq{white-space:normal;line-height:1.1;text-align:center}",
     ".os-lang>svg{flex:none}",
     // "Automatic (TV language)" is longer than a language's own name: it takes two cells
