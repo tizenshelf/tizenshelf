@@ -13,7 +13,17 @@
 //   node packages/store/scripts/frames.mjs [out-dir] [--icons dir] [--runs 3] [--budget]
 //
 // --icons serves <dir>/<id>.png as an app's icon (letter tiles without it). --budget fails (exit 1)
-// when every run drops 1 % or more of its frames, or has a frame over 33 ms, in any window.
+// when a window paints more than frames-budget.json allows (its raster tiles, paints and composited
+// layers: the work a transition costs, the same on any machine), or when every run drops frames
+// or has a long frame where the reference does not. The reference (REFERENCE below) is a plain
+// shelf whose focus lift and scroll cost a fixed amount; it plays right after the page, at the
+// same throttle, with the same key presses. On the TV-like target (the throttle calibrated to
+// this machine, scripts/calibrate.mjs) it shows every frame, so the frames it drops are the
+// machine's (a busy shared runner), not a page's: the page fails when it drops 1 % of its frames
+// or more and over 1.25 times what the reference drops, or has a frame over 33 ms and longer than
+// the reference's longest. On a quiet machine that is the plain 1 % and 33 ms. The limits of the
+// work (frames-budget.json) are the measured figures and 5 % more, as a tile or two moves between
+// runs; a change that paints more sets them again, on purpose.
 // The page's own build is used (npm run build first). Writes frames.json and the last trace to
 // out-dir (default <tmp>/tizenshelf-frames). Needs the tv-harness checkout (TV_HARNESS, default:
 // next to the repo).
@@ -25,6 +35,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage } from "./build-page.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -213,6 +224,39 @@ const TIZEN =
   TOKEN +
   "\\n'); } }); } }, systeminfo: { getPropertyValue: function (p, ok) { ok({ language: 'en' }); } } };";
 
+// ---- the reference: a plain shelf of ten cards, the focused one lifted (scale and shadow, as the
+// store's), the row scrolled by a transform ----
+const REFERENCE = `<!doctype html><html><head><style>
+body { margin: 0; background: #101114; font: 600 26px sans-serif; color: #f5f5f7; overflow: hidden }
+.row { position: absolute; top: 420px; left: 96px; display: flex; gap: 32px; transition: transform 200ms ease-out }
+.card { width: 389px; height: 219px; border-radius: 16px; background: linear-gradient(135deg, #2a3350, #5a2a48);
+  display: flex; align-items: flex-end; padding: 18px; box-sizing: border-box; transition: transform 150ms ease-out, box-shadow 150ms ease-out }
+.card.f { transform: scale(1.08); box-shadow: 0 0 0 4px #f5f5f7, 0 18px 40px rgba(0, 0, 0, 0.5) }
+</style></head><body><div class="row"></div><script>
+var row = document.querySelector(".row"), at = 0, n = 0;
+// each press draws the row again, as a screen's render does: ten cards of thirty parts each, and
+// the data work around it (about what the store's own focus move costs, page.keyP95Ms)
+function draw() {
+  var html = "";
+  for (var i = 0; i < 10; i += 1) {
+    html += '<div class="card' + (i === at ? " f" : "") + '">';
+    for (var j = 0; j < 30; j += 1) html += "<i>" + (j ? "" : "Reference card " + (i + 1)) + "</i>";
+    html += "</div>";
+  }
+  row.innerHTML = html;
+  for (var k = 0; k < 10000; k += 1) n += JSON.stringify({ a: k, b: [k, at] }).length;
+  row.style.transform = "translateX(" + -Math.max(0, at - 3) * 421 + "px)";
+  return row.offsetWidth + n;
+}
+draw();
+document.addEventListener("keydown", function (e) {
+  var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+  if (!d) return;
+  at = Math.max(0, Math.min(9, at + d));
+  draw();
+});
+</script></body></html>`;
+
 // ---- one run ----
 async function run(browser) {
   STATE.apps = [];
@@ -223,7 +267,7 @@ async function run(browser) {
   await page.waitForSelector("#f-home-primary.f", { timeout: 20000 });
   await page.waitForTimeout(2500); // the shelf's art is drawn while nothing happens
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
   await page.waitForTimeout(500);
   const events = [];
   cdp.on("Tracing.dataCollected", (e) => events.push(...e.value));
@@ -274,6 +318,20 @@ async function run(browser) {
   await press("ArrowLeft", 300);
   await press("Enter", 1000);
   await mark("tab-end");
+  // the reference: the same presses on a plain shelf, at the same throttle
+  await page.setContent(REFERENCE);
+  await page.waitForTimeout(500);
+  await mark("ref-focus-start");
+  for (let i = 0; i < 3; i += 1) await press("ArrowRight", 300);
+  for (let i = 0; i < 3; i += 1) await press("ArrowLeft", 300);
+  await page.waitForTimeout(300);
+  await mark("ref-focus-end");
+  await mark("ref-shelf-start");
+  for (let i = 0; i < 5; i += 1) await press("ArrowRight", 110);
+  await page.waitForTimeout(400);
+  for (let i = 0; i < 5; i += 1) await press("ArrowLeft", 110);
+  await page.waitForTimeout(400);
+  await mark("ref-shelf-end");
   await cdp.send("Tracing.end");
   await ended;
   await page.close();
@@ -309,7 +367,10 @@ async function run(browser) {
       longestFrameMs: Math.round((worst + 1) * 16.7),
       // the tiles painted again: the work a transition costs, which unlike the frames does not
       // move with the load of the machine the check runs on
-      rasterTiles: inside.filter((e) => e.name === "RasterTask").length
+      rasterTiles: inside.filter((e) => e.name === "RasterTask").length,
+      paints: inside.filter((e) => e.name === "Paint").length,
+      layers: new Set(inside.filter((e) => e.name === "UpdateLayer").map((e) => e.args.layerId))
+        .size
     };
   };
   return {
@@ -319,13 +380,19 @@ async function run(browser) {
       open: window("open-start", "open-end", 1),
       install: window("install-start", "install-end", 1),
       back: window("back-start", "back-end", 1),
-      tab: window("tab-start", "tab-end", 3)
+      tab: window("tab-start", "tab-end", 3),
+      refFocus: window("ref-focus-start", "ref-focus-end", 6),
+      refShelf: window("ref-shelf-start", "ref-shelf-end", 10)
     },
     events
   };
 }
 
 const browser = await chromium.launch({ headless: true, args: ["--force-device-scale-factor=1"] });
+// 6x on the machine the budgets were set on; scaled to this one
+const reference = await browserReference(browser);
+const cpuRate = throttle(6, reference);
+console.log("CPU " + cpuRate.toFixed(1) + "x (reference " + reference.toFixed(1) + " ms)");
 const results = [];
 let last = [];
 for (let i = 0; i < runs; i += 1) {
@@ -341,10 +408,40 @@ writeFileSync(path.join(outDir, "frames.json"), JSON.stringify(results, null, 2)
 writeFileSync(path.join(outDir, "trace.json"), JSON.stringify(last));
 
 if (args.includes("--budget")) {
-  // the best run: one slow run on a busy machine is the machine, not the page
-  const over = (r) => Object.values(r).some((w) => w.droppedPct >= 1 || w.longestFrameMs > 33);
-  if (results.every(over)) {
-    console.error("over the frame budget in every run (1 % dropped, 33 ms)");
+  const budget = JSON.parse(readFileSync(path.join(root, "scripts", "frames-budget.json"), "utf8"));
+  const problems = [];
+  // the work: in every run, each window within its limits
+  for (const [i, r] of results.entries())
+    for (const [w, limits] of Object.entries(budget))
+      for (const [k, max] of Object.entries(limits))
+        if (r[w][k] > max)
+          problems.push("run " + (i + 1) + " " + w + " " + k + " " + r[w][k] + " > " + max);
+  // the frames: against the reference's in the same run; the best run counts, as one slow run
+  // on a busy machine is the machine, not the page
+  const over = (r) => {
+    const dropped = Math.max(1, 1.25 * Math.max(r.refFocus.droppedPct, r.refShelf.droppedPct));
+    const longest = Math.max(33, r.refFocus.longestFrameMs, r.refShelf.longestFrameMs);
+    return Object.entries(r)
+      .filter(([w]) => !w.startsWith("ref"))
+      .filter(([, x]) => x.droppedPct >= dropped || x.longestFrameMs > longest)
+      .map(
+        ([w, x]) =>
+          w +
+          " " +
+          x.droppedPct +
+          " % dropped, " +
+          x.longestFrameMs +
+          " ms (reference " +
+          dropped +
+          " %, " +
+          longest +
+          " ms)"
+      );
+  };
+  if (results.every((r) => over(r).length))
+    problems.push(...over(results[0]).map((x) => "frames: " + x));
+  if (problems.length) {
+    console.error("over the frame budget:\n  " + problems.join("\n  "));
     process.exit(1);
   }
 }
