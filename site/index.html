@@ -124,7 +124,7 @@
           </div>
           <div>
             <dt>Next</dt>
-            <dd>More reviewed apps, an Apple silicon installer, more TV models</dd>
+            <dd>More reviewed apps, more TV models</dd>
           </div>
           <div>
             <dt>Licence</dt>
@@ -291,8 +291,8 @@
             alt="Diagram. Opening an app: with TizenBrew, Home, then TizenBrew, then TizenTube; with TizenShelf, Home, then TizenTube. Adding an app: with TizenBrew, you type npm/@foxreis/tizentube; with TizenShelf, TizenTube, Reviewed, Install."
           />
           <p class="aside">
-            You do not have to choose. TizenShelf uses the certificate that TizenBrew Installer made
-            for your TV, and TizenBrew stays installed until you remove it.
+            You do not have to choose. TizenBrew and the apps it installed keep working, and
+            TizenBrew stays installed until you remove it.
           </p>
         </section>
 
@@ -380,12 +380,12 @@
             <li>
               <h3>Certificate and store</h3>
               <p>
-                The installer uses the certificate that TizenBrew Installer made, or you sign in to
-                Samsung to make one. Then it installs TizenShelf.
+                Sign in to Samsung. The installer makes a new certificate for your TV, then installs
+                TizenShelf.
               </p>
             </li>
             <li>
-              <h3>Close the door</h3>
+              <h3>Developer Mode back to the TV</h3>
               <p>
                 Set Host PC IP back to <code>127.0.0.1</code> and restart the TV. Now only the TV
                 itself can install apps.
@@ -448,8 +448,8 @@
             <details>
               <summary>Do I need a Samsung account?</summary>
               <p>
-                Only to make a certificate for your TV. If TizenBrew Installer already made one,
-                TizenShelf uses that.
+                Yes, once: the installer uses it to make a certificate for your TV. TizenShelf does
+                not use a certificate that TizenBrew Installer made.
               </p>
             </details>
             <details>

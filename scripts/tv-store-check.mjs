@@ -14,7 +14,7 @@
 //   3. Drives the store's API from the page through DevTools (Runtime.evaluate): reads the
 //      token from the store's private folder, starts the service, refreshes the catalog,
 //      installs TizenTube, then publishes a second version, updates, undoes and removes it.
-//   4. Plan 3 proof: starts the packed TizenTube normally (its runtime relaunches itself
+//   4. Site modifications: starts the packed TizenTube normally (its runtime relaunches itself
 //      with DevTools), reads that DevTools port from the test-status mirror (test builds publish it), reloads the
 //      YouTube page over CDP (Page.reload) and checks that TizenTube's globals are there again
 //      afterwards, which only happens if the runtime's own CDP session survived the reload.
@@ -453,7 +453,7 @@ async function main() {
     record: installed && [installed.status, installed.counter]
   });
 
-  // Plan 3 proof: start the packed app (its runtime opens DevTools by itself) and reload its page over CDP.
+  // Site modifications: start the packed app (its runtime opens DevTools by itself) and reload its page over CDP.
   await closeApp(APP_PACKAGE + ".App");
   await agent("launch", { appId: APP_PACKAGE + ".App" });
   const found = await findPage(APP_PACKAGE, (item) => /youtube\.com/.test(item.url));

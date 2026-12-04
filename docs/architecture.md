@@ -1,7 +1,7 @@
 # Architecture
 
-This page explains the packages of TizenShelf and how an install flows. It
-also lists the package ids that the store uses on the TV.
+The packages of TizenShelf, how an install flows, and the package ids that
+the store uses on the TV.
 
 TizenShelf is one strict TypeScript codebase in npm workspaces. The code that
 runs on the TV compiles to ES5. Its pages run on Chromium 47 and newer. Its

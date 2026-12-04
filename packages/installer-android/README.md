@@ -28,8 +28,8 @@ Samsung's sign-in opens in a Custom Tab and sends it back to
 `localhost:4794`. The plugin listens there, on 127.0.0.1 and ::1, only while
 the sign-in step waits. It takes the form post with the answer and brings
 the app back in front of the tab. If the port is taken, or the browser
-cannot reach it, you paste the answer. There is no "new installer" line on
-the phone.
+cannot reach it, you paste the answer. Unlike the desktop installer, the
+app does not check GitHub for a newer installer.
 
 ## Building
 

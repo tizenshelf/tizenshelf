@@ -1,7 +1,7 @@
 # How it stays safe
 
-This page explains how an app gets from its author to your TV. It also
-explains what stops a bad package on the way. Each step names the code that does it. The
+An app passes seven protections on its way from its author to your TV. Each
+section below names the code that does it. The
 [threat model](security/threat-model.md) has the attackers and the known
 limits.
 
@@ -21,22 +21,12 @@ Code: `validateEntry` in `packages/core/src/catalog.ts`, and
 ## 2. The scan
 
 Every pull request to the catalog starts the scan. The scan has no secrets
-and a read-only token. It:
-
-- downloads the package and checks the pinned size and hash;
-- reads every file for risky code: privileges, hosts, `eval`, remote
-  scripts, `child_process`, the shared folder, the debug bridge and its
-  protocol, connections to the TV itself, obfuscated code and native
-  binaries;
-- flags any privilege above the public level;
-- runs ClamAV, OSV-Scanner and YARA;
-- looks up the package on VirusTotal by its hash, when the catalog has a
-  VirusTotal key. It never uploads the package;
-- runs the app in the TV emulator with the clock at now, +30, +90 and +365
-  days. A request to a host that the entry does not declare is a finding;
-- rebuilds the app from source, if the entry has a build recipe;
-- asks GitHub and npm about the source itself. It never takes these facts
-  from the pull request.
+and a read-only token. It checks the pinned size and hash, reads every file
+for risky code, runs malware scanners and runs the app in the TV emulator.
+It also rebuilds the app from source when the entry has a build recipe, and
+asks GitHub and npm about the source itself.
+[How an app gets into the catalog](trust.md#how-an-app-gets-into-the-catalog)
+lists each check.
 
 Every week, the catalog scans every listed package again with ClamAV and
 YARA. After a match, each update of that app needs a reviewer, until a
@@ -52,17 +42,11 @@ has the full list.
 Only the apps with the Reviewed badge were read by a person: TizenTube and
 Nuvio today. The other apps are scanned and marked Community. The review card
 on each pull request shows the result of the scan. The badge on the app page
-tells you how far the review went:
+tells you how far the review went. [Badges](trust.md#badges) says what each
+badge means.
 
-| Badge         | What it means                                                                                   |
-| ------------- | ----------------------------------------------------------------------------------------------- |
-| **Verified**  | Rebuilt from source and identical, clean in the TV emulator, confirmed by its author, approved. |
-| **Reviewed**  | Scanned, and a reviewer looked at the package and its entry.                                    |
-| **Community** | Scanned. Nobody reviewed it. Hidden until you turn on unreviewed apps.                          |
-
-A Community app listed in the catalog gets new versions from the update bot,
-and the store installs them as the app's update setting says. A Community app
-that the daily search only found is never updated.
+A Community app gets new versions from the update bot, and the store
+installs them as the app's update setting says.
 
 An update from the update bot can merge without a reviewer only when every
 rule of the merge rule passes. Automatic merging is switched off today.
@@ -106,17 +90,14 @@ the catalog.
 Before each install the store also checks that:
 
 - the catalog was verified in the last 48 hours;
-
 - the package has its pinned size and hash;
 - the version is not revoked, and its rollout reached this TV;
 - `config.xml` lists only the privileges and hosts of the entry, and only
   public-level privileges. An entry that asks for a partner or platform
   privilege is refused.
 
-The store signs the app with your TV's own certificate. A new certificate
-stays in the store's private data. A certificate taken from TizenBrew
-Installer also has a copy in the TV's shared folder, which every app can read,
-until you remove it.
+The store signs the app with your TV's own certificate. The certificate
+stays in the store's private data.
 
 Code: `packages/core/src/sigstore.ts`, `tuf-verify.ts` and `config-xml.ts`,
 and `packages/store/src/service/catalog-sync.ts` and `installer.ts`.

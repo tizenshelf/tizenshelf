@@ -32,14 +32,18 @@ it names is not a vulnerability, unless you found a way to make it worse.
 
 ## Supported versions
 
-Only the latest release gets security fixes. The store and the installers
-offer the update themselves.
+Only the latest release gets security fixes. The store updates itself from
+the catalog, and the desktop installer says when a newer one is out. The
+Android installer does not check: download the latest release.
 
 ## Verify a release
 
 `SHA256SUMS` lists every download of a release, except the signature files
-`SHA256SUMS.sigstore.json` and `tizenshelf.intoto.jsonl`. Build provenance,
-signed by the release workflow, covers every file that it lists:
+`SHA256SUMS.sigstore.json` and the two provenance files,
+`tizenshelf.intoto.jsonl` and `tizenshelf-installer-macos-arm64.intoto.jsonl`.
+The Apple silicon installer is built in a later job, so it has its own
+provenance file. Together, the two cover every file that `SHA256SUMS`
+lists. Both are signed by the release workflow:
 
 ```sh
 sha256sum -c SHA256SUMS
@@ -163,7 +167,7 @@ cosign verify-blob --bundle bundle.sigstore.json \
 
 ## First install
 
-The installer can make a new certificate for a TV. It then gives the
+The installer makes a new certificate for the TV. It then gives the
 certificate to the store over the local network.
 [Certificate handoff](docs/handoff.md) has the details. In short, the
 installer:
@@ -196,11 +200,9 @@ possible leak after:
   the local network without encryption. Someone who records the traffic
   during the install holds both.
 
-A certificate that the installer takes from TizenBrew Installer never
-travels this way. But TizenBrew Installer keeps that certificate and its
-password in the TV's shared folder, where every app on the TV can read it. So
-the installer makes a new certificate by default and offers TizenBrew
-Installer's only as a choice. If you choose it, remove the shared copy in the
-store's health check once you no longer need TizenBrew Installer. The
+The installer never uses the certificate that TizenBrew Installer made.
+TizenBrew Installer keeps it, with its password, in the TV's shared folder,
+where every app on the TV can read it. The store's health check warns about
+that file and can remove it once you no longer need TizenBrew Installer. The
 [threat model](docs/security/threat-model.md#known-limits) also explains how
 one malicious app on the TV could take over the store.

@@ -1,14 +1,13 @@
 # TizenBrew modules
 
 TizenShelf reads the same module format as TizenBrew. It packs each module
-into an app of its own, with its own tile on the home screen. This page
-explains how that works and how to move from TizenBrew.
+into an app of its own, with its own tile on the home screen.
 
 ## TizenBrew and TizenShelf
 
-[TizenBrew](https://github.com/reisxd/TizenBrew) by reisxd opened Samsung TVs
-to homebrew. [TizenTube](https://github.com/reisxd/TizenTube) showed what a
-module can do. TizenShelf takes a different shape:
+[TizenBrew](https://github.com/reisxd/TizenBrew) by reisxd runs modules such
+as [TizenTube](https://github.com/reisxd/TizenTube) inside one app.
+TizenShelf installs each one as an app of its own:
 
 |                     | TizenBrew                                  | TizenShelf                                                                |
 | ------------------- | ------------------------------------------ | ------------------------------------------------------------------------- |
@@ -73,12 +72,11 @@ a way. This is why the catalog review also reads the module's code.
 
 You do not have to choose. TizenShelf and TizenBrew can stay on the same TV.
 
-- **The certificate.** If TizenBrew Installer made a certificate for your TV,
-  the installer and the store use that certificate. TizenBrew and its apps
-  keep working. TizenBrew stays installed until you remove it.
-- **A new certificate.** The installer can make a new certificate instead.
-  Then apps that are signed with the old one, such as TizenBrew, can update
-  only after you install them again.
+- **The certificate.** The installer always makes a new certificate for
+  TizenShelf. It does not use the one that TizenBrew Installer made.
+  TizenBrew and the apps it installed keep working, and TizenBrew stays
+  installed until you remove it. To have the store update one of those
+  apps, install it again through TizenShelf.
 - **Your modules.** The store reads TizenBrew's list of modules from the TV's
   shared folder. The first run shows the list (**Bring your TizenBrew
   modules**). Packing them as apps from that screen is not connected yet.

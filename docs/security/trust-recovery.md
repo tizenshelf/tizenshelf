@@ -55,9 +55,9 @@ update, still moves to the new epoch.
 
 - **Done (store):** the store and the catalog tools read epochs and verify
   recovery documents (`packages/core/src/tuf-verify.ts`, with tests).
-- **Owner step, not done:** the catalog repository has no `recovery.yml`
-  and no `recovery` environment yet. The owner creates the environment with
-  a required reviewer and no branch other than `main`. The workflow, and the
+- **Not done yet:** the catalog repository has no `recovery.yml` and no
+  `recovery` environment. The environment needs a required reviewer and no
+  branch other than `main`; the repository owner creates it. The workflow, and the
   catalog tools' support for writing an epoch into timestamps, follow once
   the environment exists.
 - **Not covered:** a store update path that does not depend on the catalog.

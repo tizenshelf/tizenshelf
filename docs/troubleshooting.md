@@ -1,7 +1,7 @@
 # Troubleshooting and questions
 
-This page lists common problems and what to do. Short answers to common
-questions are at the end.
+Each entry below starts with the message or the problem, in bold. Short answers to
+common questions are under [Questions](#questions).
 
 Start with the health check when the store does not install or update apps:
 **Settings** > **Health check**. Each row that is not fine says what to do.
@@ -24,7 +24,7 @@ different network. Connect it to the same router as the TV.
 `4` `5`. Turn **Developer mode** on. Enter the address that the installer
 shows. Restart the TV.
 
-**"The TV trusts only itself" or "The TV trusts another computer."** Developer
+**"The TV trusts only itself" or "The TV trusts another address."** Developer
 Mode points at another address. Enter the address that the
 installer shows, then restart the TV.
 
@@ -210,16 +210,19 @@ Run the installer again for this TV.
 installer again to make a new certificate. **Renew** in the store is not
 connected yet.
 
-**"No certificate on this TV."** Run the installer again, or let the store use
-the certificate that TizenBrew Installer made.
+**"No certificate on this TV."** Run the installer again.
 
 **TizenBrew Installer cannot install any more.** Check **Settings** >
-**Certificate**. If the shared copy is gone, this is expected: TizenBrew
-Installer, and apps that update themselves, sign with that copy.
+**Certificate**. If TizenBrew Installer's certificate file is gone, this is
+expected: TizenBrew Installer, and apps that update themselves, sign with
+that file.
 
-**The health check warns about the shared certificate copy.** Any app on the
-TV can read that copy and use it to replace your apps. Remove it with **Remove
-the copy** unless you still install with TizenBrew Installer.
+**The health check warns about the shared certificate copy.** TizenBrew
+Installer keeps its certificate and password in the TV's shared folder. Any
+app on the TV can read them and use them to replace the apps that TizenBrew
+Installer installed. Remove the file with **Remove the copy** unless you
+still install with TizenBrew Installer. The store's own certificate is a
+different one and is not in that folder.
 
 ## The phone page
 
@@ -241,8 +244,9 @@ its catalog are free software under the GPL-3.0.
 **Which TVs does it support?** Samsung TVs with Tizen 3.0 or newer. It runs on
 a Tizen 9 TV. Tizen 3.0 to 6.5 are not tested on real TVs yet.
 
-**Do I need a Samsung account?** Only to make a certificate for your TV. If
-TizenBrew Installer already made one, TizenShelf uses that.
+**Do I need a Samsung account?** Yes, once: the installer uses it to make a
+certificate for your TV. TizenShelf does not use a certificate that
+TizenBrew Installer made.
 
 **Do I need a computer for every install?** No. You need the computer or
 phone one time, for the first install.

@@ -1,8 +1,7 @@
 # Threat model
 
-This page says what TizenShelf protects, from whom, where the trust
-boundaries are, and what each part does about it. It also says plainly what
-it does not stop. How to report a problem is in
+What TizenShelf protects, from whom, where the trust boundaries are, what each
+part does about it, and what it does not stop. How to report a problem is in
 [SECURITY.md](../../SECURITY.md).
 
 ## What we protect
@@ -11,9 +10,7 @@ it does not stop. How to report a problem is in
   package that the signed catalog lists. Apps that you install yourself are
   yours to judge.
 - **The TV's certificate.** Whoever holds it can sign updates of every app
-  the store installed. A new certificate lives only in the store's private
-  data. A certificate taken from TizenBrew Installer also has a copy in the
-  TV's shared folder until you remove it (see Known limits).
+  the store installed. It lives only in the store's private data.
 - **What is on your network.** The phone page and the debug ports must not
   open a way into the TV or into your other devices.
 - **The catalog.** Only a reviewed change to the catalog repository can
@@ -178,9 +175,9 @@ data that we can lose.
   calls Samsung's certificate service over https. Like the Android app, it
   trusts the system's root store: no CA is pinned, so a pin cannot break when
   Samsung renews its server certificate.
-- **The certificate on the TV.** If TizenBrew Installer left a certificate,
-  the installer offers it but makes a new one by default. It says that any
-  app on the TV can read TizenBrew Installer's copy.
+- **The certificate on the TV.** The installer always makes a new
+  certificate. It never uses the one that TizenBrew Installer left in the
+  TV's shared folder, which any app on the TV can read.
 - **Staging.** The installer sends the store to the TV's shared folder under
   a random name. After the install it overwrites the file with nothing, so no
   app can keep a signed store to install again later.
@@ -229,10 +226,14 @@ the signed commit is on `main`. SECURITY.md shows how.
 
 ### Websites
 
-The project site is static files on GitHub Pages. It has no script, no
-third-party resources and no analytics. Its content security policy allows
-only its own files. The catalog site holds only signed metadata. The TV
-trusts it only after it checks the signature.
+The project site is static files on GitHub Pages, with no analytics. Its
+pages run no script, except the apps page. That page loads one script of
+the site's own, which reads the catalog from its two mirrors and checks each
+entry's hash. Its content security policy allows connections only to those
+mirrors, and pictures only from the site and from
+`raw.githubusercontent.com`. The other pages allow only the site's own
+files. The catalog site holds only signed metadata. The TV trusts it only
+after it checks the signature.
 
 ## Known limits
 
@@ -259,12 +260,12 @@ trusts it only after it checks the signature.
   community apps are never updated by themselves.
 
 - **TizenBrew Installer's certificate is readable by every app.** TizenBrew
-  Installer keeps the certificate and its password in the TV's shared folder
-  (`tizenbrewInstallerConfig.json`). If you chose that certificate, any app
-  can read it and sign updates of every app the store installed, without any
-  trick. The health check warns about this copy. Remove it with **Remove the
-  copy** once you no longer install with TizenBrew Installer, or make a new
-  certificate.
+  Installer keeps its certificate and password in the TV's shared folder
+  (`tizenbrewInstallerConfig.json`). Any app can read them and sign updates
+  of the apps that TizenBrew Installer installed. The store never uses that
+  certificate, so the apps it installed are not exposed this way. The health
+  check warns about the file. Remove it with **Remove the copy** once you no
+  longer install with TizenBrew Installer.
 - **The module service guard is not a sandbox.** Node's `vm` is not a
   security boundary. Code that tries to escape can reach the real `Function`
   through objects that the guard gives it. The scan flags the usual ways to

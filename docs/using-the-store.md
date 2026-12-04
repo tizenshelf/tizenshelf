@@ -1,8 +1,7 @@
 # Using the store
 
-This page tells you how to find, install, update, undo and remove apps. It
-also explains each part of Settings. The names in **bold** are the names on
-the TV screen.
+How to find, install, update, undo and remove apps, and what each part of
+Settings does. The names in **bold** are the names on the TV screen.
 
 > Some settings are not connected yet. They say "This is not available in
 > this version yet." This page marks them.
@@ -69,11 +68,8 @@ A new app starts with the setting that you chose for new apps. The default is
 To update an app now, choose **Update now** in **My apps**. The app must be
 closed.
 
-The store never updates two kinds of apps:
-
-- **Community** apps that the daily search only found, not listed in the
-  catalog (see [Badges](trust.md#badges)),
-- development apps (see [For developers](developers.md#tizenshelf-dev)).
+The store never updates development apps (see
+[For developers](developers.md#tizenshelf-dev)).
 
 ## Quiet hours
 
@@ -190,10 +186,11 @@ whether it signs apps.
 - **Lock with a PIN**: not connected yet.
 - **Renew**: not connected yet. To get a new certificate, run the installer
   again.
-- **A copy is kept for other apps**: TizenBrew Installer, and apps that update
-  themselves, sign with a copy of the certificate in the TV's shared folder.
-  Any app on the TV can read that folder. **Remove the copy** deletes it. Then
-  TizenBrew Installer and those apps cannot install or update.
+- **A copy is kept for other apps**: shown when TizenBrew Installer's
+  certificate file is in the TV's shared folder. TizenBrew Installer, and
+  apps that update themselves, sign with it. Any app on the TV can read that
+  folder. **Remove the copy** deletes the file. Then TizenBrew Installer and
+  those apps cannot install or update.
 
 The certificate stays on the TV, in the store's private data. Other apps
 cannot read it there. It leaves the TV only in a backup that you make.
@@ -215,7 +212,7 @@ The health check shows each thing that can stop an install. Choose
 | **Free space**              | The TV has 100 MB or more free.                                                                  |
 | **Certificate**             | There is a certificate, it is for this TV, it is not locked and it is valid for 14 days or more. |
 | **Catalog**                 | The store has a catalog, and the last refresh worked.                                            |
-| **Shared certificate copy** | A warning while TizenBrew Installer's copy of the certificate is on the TV. Any app can read it. |
+| **Shared certificate copy** | A warning while TizenBrew Installer's certificate file is on the TV. Any app can read it.        |
 
 Three more rows show only when there is a problem:
 
@@ -227,7 +224,7 @@ Three more rows show only when there is a problem:
 
 Some rows have a button. **Refresh** loads the catalog again. **Renew** on the
 certificate row is not connected yet. **Remove the copy** deletes TizenBrew
-Installer's shared copy once the store has its own certificate. Press it twice:
+Installer's certificate file once the store has its own certificate. Press it twice:
 after that, TizenBrew Installer and apps that update themselves cannot install
 or update any more.
 

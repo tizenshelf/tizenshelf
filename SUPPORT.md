@@ -10,5 +10,3 @@
   [report form of the catalog](https://github.com/tizenshelf/tizenshelf-catalog/issues/new/choose).
 - **A vulnerability?** Report it privately, as [SECURITY.md](SECURITY.md)
   says. Never in a public issue.
-
-We answer as soon as we can.

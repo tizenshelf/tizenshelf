@@ -1,8 +1,8 @@
 # For developers
 
-This page is for people who make TV apps or TizenBrew modules, and for people
-who work on TizenShelf itself. It explains the `tizenshelf` command, how to
-build from source and how to contribute.
+For people who make TV apps or TizenBrew modules, and for people who work on
+TizenShelf itself: the `tizenshelf` command, building from source and
+contributing.
 
 ## The `tizenshelf` command
 
@@ -169,7 +169,7 @@ on a broken link. The full check (`FULL=1 npm run check`, and CI) runs it too.
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](../CONTRIBUTING.md) for the
+Read [CONTRIBUTING.md](../CONTRIBUTING.md) for the
 commit rules and the Node 4.4.3 rules, and the
 [code of conduct](../CODE_OF_CONDUCT.md). Add a line to
 [CHANGELOG.md](../CHANGELOG.md) for a change that people will notice. To

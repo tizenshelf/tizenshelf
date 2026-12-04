@@ -1,8 +1,8 @@
 # Getting started
 
-This page tells you what you need and how to do the first install. It also
-shows what the store asks on its first run. You do the first install one
-time only.
+You install TizenShelf once, from a computer or an Android phone. After that,
+the TV installs and updates apps by itself. The store asks a few questions
+the first time you open it.
 
 > Download the installer for your system from the
 > [latest release](https://github.com/tizenshelf/tizenshelf/releases/latest). Take one file from the table below.
@@ -55,8 +55,8 @@ how to check the signature and the build provenance as well.
   3.0 to 6.5 are not tested on real TVs yet.
 - A computer with Windows, macOS or Linux, or an Android phone. It must be on
   the same network as the TV.
-- A Samsung account. The installer makes a new certificate for the TV with
-  it, unless you choose TizenBrew Installer's certificate (see step 3).
+- A Samsung account. The installer uses it to make a new certificate for the
+  TV.
 
 ## Why the first install needs a computer
 
@@ -78,12 +78,12 @@ The installer opens a page in your browser and shows five steps.
    on the remote until the TV turns off and on again, about 5 seconds. The
    installer checks the TV every 3 seconds
    and continues when the TV trusts it.
-3. **Certificate.** The TV accepts only apps signed with a certificate made for
+3. **Samsung sign-in.** The TV accepts only apps signed with a certificate made for
    that TV. Sign in to your Samsung account. Samsung makes a new certificate
    for TizenShelf. The installer always makes its own certificate and never
    uses the one that TizenBrew Installer made. Apps that TizenBrew installed
-   (for example TizenBrew itself) must then be installed again through
-   TizenShelf.
+   keep working. To have the store update one of them, install it again
+   through TizenShelf.
 4. **Install TizenShelf.** The installer signs the store and installs it. This
    takes about one minute. The installer then gives the certificate to the
    store over your network. The
@@ -107,13 +107,9 @@ screens. It skips the screens that do not apply to your TV.
 2. **Your modules.** Only when the store finds modules in TizenBrew. Read
    [TizenBrew modules](tizenbrew.md) first: packing them as apps from this
    screen is not connected yet.
-3. **Certificate.** Only when the store has no certificate and TizenBrew
-   Installer left one on the TV. Choose **Use it** or **Not now**. The store
-   also takes this certificate by itself shortly after it starts, so this
-   screen is often skipped.
-4. **Updates.** Choose the update setting for new apps (see
+3. **Updates.** Choose the update setting for new apps (see
    [Update settings](using-the-store.md#update-settings)) and your quiet hours.
-5. **Done.** Go to Home and choose your first app.
+4. **Done.** Go to Home and choose your first app.
 
 ## Next steps
 

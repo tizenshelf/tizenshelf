@@ -1,8 +1,9 @@
 # Catalog and trust
 
-This page explains where apps come from and how the catalog checks them. It
-also explains the catalog's signature, and what your TV checks before an
-install. [How it stays safe](security-model.md) is the short version.
+Where the apps come from, how the catalog checks them, how the catalog is
+signed and what your TV checks before an install.
+[How it stays safe](security-model.md) is the short version, with the code
+that does each step.
 
 The catalog is live at
 [tizenshelf.github.io/tizenshelf-catalog](https://tizenshelf.github.io/tizenshelf-catalog/).
@@ -49,8 +50,12 @@ without a matching rebuild and the author's confirmation file.
 **Community** apps are hidden until you turn on **Show unreviewed apps**. The
 store installs one only after a full warning. A Community app listed in the
 catalog gets new versions from the update bot, and the store installs them as
-the app's update setting says. A Community app that the daily search only
-found is never updated.
+the app's update setting says.
+
+The catalog tools can also publish a second list of Community apps, found
+by a search of GitHub and npm instead of an entry in `apps/`. The store
+would show those apps but never update them. That search does not run yet,
+so every app in the catalog today has an entry.
 
 ## What the app page shows
 
@@ -76,8 +81,12 @@ that its catalog entry lists.
    pinned size and hash. Then it:
    - reads every file of the package for risky code: privileges, hosts,
      `eval`, remote scripts, `child_process`, the shared folder, the debug
-     bridge, obfuscated code and native binaries,
+     bridge and its protocol, connections to the TV itself, obfuscated code
+     and native binaries,
+   - flags any privilege above the public level,
    - runs ClamAV, OSV-Scanner and YARA,
+   - looks up the package on VirusTotal by its hash, when the catalog has a
+     VirusTotal key. It never uploads the package,
    - runs the app in the TV emulator with the clock set to now, +30, +90 and
      +365 days. Every request to a host that the entry does not declare is a
      finding,

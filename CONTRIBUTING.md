@@ -1,9 +1,8 @@
 # Contributing to TizenShelf
 
-Thank you for being here. TizenShelf is built in the open, and it gets better
-with each person who helps. You do not need to write code to help. A
-translation, a test on your TV or a clear bug report helps as much as a pull
-request.
+This page explains how to help with TizenShelf: translations, app proposals,
+tests on your TV, bug reports and code. You do not need to write code to
+help.
 
 By taking part, you agree to the [code of conduct](CODE_OF_CONDUCT.md).
 
@@ -97,8 +96,6 @@ To run the full check yourself, use `FULL=1 npm run check`.
 - Its description says what was wrong and how you checked the fix.
 - It passes `npm run check:changed`.
 
-Small is good. We review small pull requests fast.
-
 ### Commits
 
 - Conventional Commits with a scope: `feat(core): ...`, `fix(store): ...`,
@@ -142,21 +139,11 @@ Each app is one JSON file in its `apps/` folder.
    `node packages/cli/dist/cli.js submit gh/you/your-app --category video`.
    Set `GITHUB_TOKEN` first.
 
-The scan then checks each version:
-
-- the pinned size and hash of the package;
-- every file, for risky code: privileges, hosts, `eval`, remote scripts,
-  `child_process`, the shared folder, the debug bridge, obfuscated code and
-  native binaries;
-- ClamAV, OSV-Scanner and YARA;
-- an emulator run at four clock settings, for hosts that the entry does not
-  declare;
-- a rebuild from source, if the entry has a build recipe;
-- the source on GitHub or npm, asked directly.
-
-A reviewer then reads the review card and the package, and approves the app.
-[For developers](docs/developers.md#tizenshelf-submit) explains each command.
-[How it stays safe](docs/security-model.md) explains each check.
+The catalog then scans the package and posts the result on the pull request.
+A reviewer reads the result and the package, and approves the app.
+[How an app gets into the catalog](docs/trust.md#how-an-app-gets-into-the-catalog)
+lists what the scan checks. [For developers](docs/developers.md#tizenshelf-submit)
+explains each command.
 
 ## Where to ask
 
