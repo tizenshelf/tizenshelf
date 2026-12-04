@@ -18,7 +18,7 @@ The rail on the left of the screen has four places:
 - **Settings**: updates and quiet hours, unreviewed apps, the certificate,
   language, the health check, tools for developers, and About.
 
-![Home: a featured app, an install in progress and an update that finished at night.](../site/assets/screens/home-1600.webp)
+![Home on a TV: TizenTube featured with Install and Details, the row For the evening, and the icons of every app below.](../site/assets/screens/home-1600.jpg)
 
 ## Find an app
 
@@ -130,7 +130,7 @@ removed the app from the TV's own menu, the store only removes it from
 
 ## Search from your phone
 
-![Search on the TV: a QR code for the phone and the pairing code.](../site/assets/screens/phone-1600.webp)
+![Search on the TV: a QR code for the phone and the pairing code.](../site/assets/screens/phone-1600.jpg)
 
 1. Open **Search** on the TV.
 2. Scan the QR code with your phone's camera. If your phone has no camera app
@@ -153,7 +153,7 @@ How the phone page is protected:
 
 ## Settings
 
-![Settings: updates and quiet hours.](../site/assets/screens/settings-1600.webp)
+![Settings: updates and quiet hours.](../site/assets/screens/settings-1600.jpg)
 
 ### Updates and quiet hours
 

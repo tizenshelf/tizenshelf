@@ -16,8 +16,6 @@ TizenShelf installs each one as an app of its own:
 | How apps are vetted | You choose what to trust                   | Pinned by hash, scanned, signed in public; Reviewed apps read by a person |
 | Status              | Released and in wide use                   | Released in December 2026                                                 |
 
-![Diagram. Opening an app: with TizenBrew, Home, then TizenBrew, then TizenTube; with TizenShelf, Home, then TizenTube.](../site/assets/visuals/compare-1600.webp)
-
 ## The module format
 
 A module is an npm package or a GitHub repository. TizenShelf reads these
