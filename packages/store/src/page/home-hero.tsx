@@ -31,7 +31,10 @@ addCss(
     // two lines at most, growing upwards; a long name is set smaller. The stylesheet alone decides:
     // nothing is measured while focus moves along the shelf
     ".hm-tx h2{margin:0 0 18px;font-size:104px;font-weight:700;letter-spacing:-.035em;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-wrap:break-word}" +
-    ".hm-tx h2.l{font-size:76px}" +
+    // a long name takes two lines: set smaller, with one line of summary under it, so the words
+    // stay under the top bar at the largest text size too
+    ".hm-tx h2.l{font-size:68px}" +
+    ".hm-tx h2.l+p{-webkit-line-clamp:1}" +
     // two lines at most (the app page has the rest), ending in an ellipsis
     ".hm-tx p{margin:0 0 16px;max-width:30em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:32px;line-height:1.3;color:" +
     ev.text2 +
