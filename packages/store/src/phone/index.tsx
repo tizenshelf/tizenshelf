@@ -32,7 +32,8 @@ export function App(): ReturnType<typeof h> {
     const result = await pair(code);
     setBusy(false);
     setPairError(result === "ok" ? null : result);
-    if (result === "ok") await refresh();
+    // after a refused code too: a code from the QR that fails leaves the page on its bones otherwise
+    await refresh();
   };
 
   useEffect(() => {

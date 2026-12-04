@@ -10,7 +10,7 @@ import { addCss } from "./css";
 import { focus } from "./focus";
 import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
-import { colors, radius, shadows, spanW } from "./tokens";
+import { ev, move, radius, shadows, spanW } from "./tokens";
 
 addStrings({ "app.screenshots": "Screenshots" });
 
@@ -28,7 +28,9 @@ addCss(
     "px;padding:" +
     String(RING) +
     "px}" +
-    ".os-shots-c{white-space:nowrap;transition:transform .18s}" +
+    ".os-shots-c{white-space:nowrap;transition:" +
+    move("transform", ev.ms.scroll) +
+    "}" +
     ".os-shot-t{display:inline-block;vertical-align:top;width:" +
     String(W) +
     "px;height:" +
@@ -37,15 +39,16 @@ addCss(
     String(GUTTER) +
     "px;border-radius:" +
     String(radius.l) +
-    "px;background:" +
-    colors.raised +
-    " center/cover no-repeat;box-shadow:" +
+    // the whole picture, letterboxed when its shape differs: never cropped
+    "px;background:#0d0c0b center/contain no-repeat;box-shadow:" +
     shadows.media +
-    ";transition:transform .18s}" +
-    ".os-shot-t.f{transform:scale(1.06);box-shadow:" +
-    shadows.focusRing +
-    "," +
-    shadows.focusTileLift +
+    ";transition:" +
+    move("transform", ev.ms.focus) +
+    "}" +
+    ".os-shot-t.f{transform:scale(" +
+    String(ev.lift.button) +
+    ");box-shadow:" +
+    ev.shadow.card +
     "}"
 );
 
@@ -54,21 +57,19 @@ export function pictureUrl(sha256: string): string {
   return BASE + "/icon/" + sha256;
 }
 
-/** `onShow(i)` when the i-th screenshot takes focus (the parent shows it large). */
-export function Screenshots(props: { shas: string[]; onShow: (i: number) => void }): VNode | null {
+/** The app's screenshots in a strip; the focused one stays among the three in view. */
+export function Screenshots(props: { shas: string[] }): VNode | null {
   const [first, setFirst] = useState(0);
-  const onShow = props.onShow;
   useEffect(
     () =>
       focus.onChange((id) => {
         const m = /^app-shot-(\d+)$/.exec(id ?? "");
         if (!m) return;
         const i = Number(m[1]);
-        onShow(i);
         // keep the focused one among the three in view
         setFirst((f) => (i < f ? i : i > f + 2 ? i - 2 : f));
       }),
-    [onShow]
+    []
   );
   if (props.shas.length === 0) return null;
   const shift = first * (W + GUTTER) * (isRtl() ? 1 : -1);

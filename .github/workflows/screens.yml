@@ -4,7 +4,8 @@ name: screens
 # tv-harness's Chromium. A pull request checks en, it and one right-to-left language at 1920x1080;
 # the full sweep (every language, both sizes) runs for a release: the release pull request
 # (release-next, rebuilt after every push to main) and a pull request labelled `release`. The full
-# sweep is split over four runners, and each renders four screens at a time. A sweep that already
+# sweep is split over four runners, and each renders four screens at a time; the first of them
+# also runs the frame budget (packages/store/scripts/frames.mjs). A sweep that already
 # passed on the same key (verify:screens --key: the served page, the fixtures, the tools, the
 # tv-harness's commit and the language files) is skipped; the marker is written only once every
 # shard of a sweep passed, and the full and the pull request sweeps keep markers of their own.
@@ -123,6 +124,12 @@ jobs:
           ARGS: ${{ needs.mode.outputs.args }}
           SHARD: ${{ matrix.shard }}
         run: npm run verify:screens -- "$RUNNER_TEMP/screens" --shard "$SHARD" --jobs 4 ${ARGS:+"$ARGS"}
+      # A release also has every transition's frames measured at 6x CPU throttling (focus, shelf,
+      # Home to App and back, install to done, top bar); the best of three runs must stay in budget.
+      - if: steps.passed.outputs.cache-hit != 'true' && needs.mode.outputs.args == '--full' && strategy.job-index == 0
+        env:
+          TV_HARNESS: ${{ github.workspace }}/tv-harness
+        run: node packages/store/scripts/frames.mjs "$RUNNER_TEMP/frames" --runs 3 --budget
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

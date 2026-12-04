@@ -1,4 +1,4 @@
-// Search: phone QR and code, the remote's keyboard, and browse by line.
+// Search: phone QR and code, the remote’s keyboard, and browse by category.
 // Written for TizenShelf (GPL-3.0).
 import { h, type VNode } from "preact";
 import { registerScreen, type Params } from "../router";

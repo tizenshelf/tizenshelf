@@ -14,7 +14,7 @@ const equals = (read, expected, what) =>
   until(() => isDeepStrictEqual(read(), expected), what + " is " + JSON.stringify(expected));
 
 test("first run lists modules with unreviewed ones unticked and warns about DevTools", async () => {
-  const { ModuleRow, Steps } = await import("../build/page/components/firstrun-parts.js");
+  const { ModuleRow, Progress } = await import("../build/page/components/firstrun-parts.js");
   const row = render(
     h(ModuleRow, {
       module: {
@@ -32,9 +32,8 @@ test("first run lists modules with unreviewed ones unticked and warns about DevT
   );
   assert.match(row, /Starts with DevTools open/);
   assert.match(row, /opens on start/);
-  const steps = render(h(Steps, { labels: ["A", "B", "C"], current: 1 }));
-  assert.match(steps, /os-st1 done/);
-  assert.match(steps, /os-st1 now/);
+  const bars = render(h(Progress, { count: 3, current: 1 }));
+  assert.match(bars, /<i class="d"><\/i><i class="n"><\/i><i><\/i>/);
 });
 
 test("first run walks its steps on the remote and tells the service each choice", async () => {
@@ -57,7 +56,14 @@ test("first run walks its steps on the remote and tells the service each choice"
   Object.assign(fake.state, {
     certificate: { present: false },
     settings: { quietStart: "02:00", quietEnd: "05:00" },
-    queue: [{ entryId: "tt", state: "running", percent: 40 }]
+    queue: [{ entryId: "tt", state: "running", percent: 40 }],
+    // the catalog's first apps stand on the welcome step's shelf
+    catalog: {
+      entries: [{ id: "tt", name: "TizenTube" }],
+      fetchedAt: "",
+      expires: "",
+      stale: false
+    }
   });
   const store = sharedStore(fake.io);
   globalThis.document = fakeDocument();
@@ -86,10 +92,10 @@ test("first run walks its steps on the remote and tells the service each choice"
     preact.render(preact.h(FirstRun), box);
     await settle();
     await sees(box, /Welcome to TizenShelf/);
-    await sees(box, /modules you already use in TizenBrew/);
-    for (const step of ["Your modules", "Updates", "Done"]) {
-      await sees(box, new RegExp(step));
-    }
+    // the progress bars sit on the title
+    await until(() => box.querySelectorAll(".os-prog").length === 1, "the progress bars");
+    await sees(box, /In the store now/, "the shelf's caption");
+    await until(() => box.querySelectorAll(".os-fr-shelf").length === 1, "the shelf of apps");
 
     await press("fr-next");
     await sees(box, /TizenShelf found 2 modules/);
@@ -109,7 +115,7 @@ test("first run walks its steps on the remote and tells the service each choice"
     await equals(() => posts().at(-1), ["/settings", { defaultPolicy: "auto" }], "the last post");
 
     await press("fr-next");
-    await sees(box, /TizenTube\s*Installing 40%/);
+    await sees(box, /TizenTube\s*Installing, 40 %/);
     await sees(box, /Other\s*Queued/);
     await press("fr-home");
     await equals(() => posts().at(-1), ["/settings", { firstRunDone: true }], "the last post");
@@ -164,7 +170,6 @@ test("first run without TizenBrew, without the optional actions, and the done li
     for (const tizenbrew of [undefined, () => Promise.reject(new Error("no access"))]) {
       extras.tizenbrew = tizenbrew;
       const box = await draw();
-      assert.doesNotMatch(box.textContent, new RegExp(t("firstrun.welcomeTb")));
       await press("fr-next");
       await sees(box, new RegExp(t("firstrun.updatesTitle")));
       preact.render(null, box);
@@ -208,6 +213,8 @@ test("first run without TizenBrew, without the optional actions, and the done li
 
     // packed: a running job with no percent yet, a queued one, one not in the queue yet
     extras.importModules = async () => undefined;
+    // one of them already failed: its row says so, not "Queued"
+    store.view().failed = { none: "SDB_CLOSED" };
     const done = await draw();
     await press("fr-next");
     await press("fr-pack");
@@ -217,9 +224,38 @@ test("first run without TizenBrew, without the optional actions, and the done li
     assert.match(rows, new RegExp("Runner" + t("firstrun.installing") + "Waiter"));
     assert.match(
       rows,
-      new RegExp("Waiter" + t("firstrun.queued") + "Nobody" + t("firstrun.queued"))
+      new RegExp("Waiter" + t("firstrun.queued") + "Nobody" + t("firstrun.notInstalled"))
     );
     preact.render(null, done);
+    await settle();
+
+    // the TV refuses the store's own connection: a step of its own after Welcome, until a check
+    // (Check again asks the service) finds the TV takes it again
+    const live = store.view();
+    live.state.health = { ok: false, problems: 2, tv: false };
+    const health = live.api.health;
+    let answer = () => Promise.reject(new Error("no answer"));
+    live.api.health = () => answer();
+    extras.tizenbrew = undefined;
+    const tv = await draw();
+    await press("fr-next");
+    await sees(tv, new RegExp(t("tv.title")));
+    assert.match(tv.textContent, /127\.0\.0\.1/);
+    await press("fr-tv-check"); // no answer: the step stays
+    const ready = live.api;
+    live.api = null; // nor before the store is ready
+    await press("fr-tv-check");
+    live.api = ready;
+    await sees(tv, new RegExp(t("tv.title")));
+    answer = async () => [
+      { id: "developer-mode", ok: true, detail: "" },
+      { id: "install-service", ok: true, detail: "" }
+    ];
+    await press("fr-tv-check");
+    await sees(tv, new RegExp(t("firstrun.updatesTitle")));
+    live.api.health = health;
+    delete live.state.health;
+    preact.render(null, tv);
     await settle();
   } finally {
     Object.assign(extras, saved);

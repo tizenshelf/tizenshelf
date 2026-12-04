@@ -127,7 +127,7 @@ async function press(vnodeRoot, ids) {
   return seen.map((p) => p.id);
 }
 
-test("search handlers: keys type, lines browse, Done and results open", async () => {
+test("search handlers: keys type, categories browse, Done and results open", async () => {
   await import("../build/page/screens/index.js");
   const { SearchView } = await import("../build/page/search-view.js");
   const { router } = await import("../build/page/router.js");
@@ -146,7 +146,7 @@ test("search handlers: keys type, lines browse, Done and results open", async ()
   router.go("home");
 });
 
-test("before the catalog arrives, every line says it has no apps and a query finds none", async () => {
+test("before the catalog arrives, every category says it has no apps and a query finds none", async () => {
   await import("../build/page/screens/index.js");
   const { SearchView } = await import("../build/page/search-view.js");
   const { t } = await import("../build/page/i18n.js");
@@ -154,5 +154,7 @@ test("before the catalog arrives, every line says it has no apps and a query fin
   const lines = render(h(SearchView, { state: empty, phone: null }));
   assert.ok(lines.split(t("search.noApps")).length > 3);
   const typed = render(h(SearchView, { state: empty, phone: null, start: { query: "pod" } }));
-  assert.ok(typed.includes(t("search.none", { q: "pod" })));
+  // nothing found: the categories, under a heading that says so
+  assert.ok(typed.includes(t("search.nothing", { q: "pod" })));
+  assert.ok(typed.includes(t("common.video")));
 });

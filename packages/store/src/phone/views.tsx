@@ -1,16 +1,15 @@
 // The phone page's screens: pairing, the catalog list, an app's page and the queue dock.
-// Strings go through t() like the TV page; colours and radii come from the shared tokens.
+// Strings go through t() like the TV page; the look is all in css.ts.
 // Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { hostGroups, textsOf } from "../page/entry-info";
+import { hostGroups, textsOf, versionText } from "../page/entry-info";
 import { addStrings, t } from "../page/i18n";
 import { Icon, type IconName } from "../page/icons";
-import { AppIcon, LineRoundel } from "../page/kit";
+import { AppIcon } from "../page/kit";
 import { Bone, RunLine, useShown } from "../page/loading";
-import { colors } from "../page/tokens";
 import { versionOf, type PhoneJob, type PhoneState } from "./net";
 
 addStrings({
@@ -98,7 +97,7 @@ export function InstallButton(props: {
   return (
     <button
       type="button"
-      class={(props.big ? "big" : "pb") + (idle ? "" : " q")}
+      class={props.big ? "big" : "pb"}
       disabled={!idle}
       onClick={(event) => {
         event.stopPropagation();
@@ -165,10 +164,7 @@ export function Header(): VNode {
       <Icon name="mark" size={36} class="os-mark" />
       <div>
         <b>{location.hostname}</b>
-        <span>
-          <i />
-          {t("phone.pairedWith")}
-        </span>
+        <span>{t("phone.pairedWith")}</span>
       </div>
     </div>
   );
@@ -222,30 +218,29 @@ export function ListView(props: {
       </label>
       <div class="cap">{t("phone.apps", { count: entries.length })}</div>
       {entries.length === 0 ? <div class="empty">{t("phone.noApps")}</div> : null}
-      {entries.map((entry) => (
-        <div
-          class="row"
-          key={entry.id}
-          role="button"
-          tabIndex={0}
-          onClick={() => {
-            props.onOpen(entry.id);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") props.onOpen(entry.id);
-          }}
-        >
-          <AppIcon id={entry.id} name={entry.name} size={52} />
-          <div>
-            <b>{entry.name}</b>
-            <small>
-              <LineRoundel category={entry.category} size={16} />
-              {t("common." + entry.badge)}
-            </small>
+      <div class="lst">
+        {entries.map((entry) => (
+          <div
+            class="row"
+            key={entry.id}
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              props.onOpen(entry.id);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") props.onOpen(entry.id);
+            }}
+          >
+            <AppIcon id={entry.id} name={entry.name} size={52} />
+            <div class="tx">
+              <b>{entry.name}</b>
+              <small>{t("common." + entry.badge)}</small>
+            </div>
+            <InstallButton entry={entry} state={props.state} onInstall={props.onInstall} />
           </div>
-          <InstallButton entry={entry} state={props.state} onInstall={props.onInstall} />
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
@@ -260,18 +255,14 @@ function Route(props: { entry: CatalogEntry }): VNode {
     ["phone.stopTv", false]
   ];
   return (
-    <div class="route">
+    <ul class="route">
       {stops.map(([key, passed]) => (
-        <div class={passed ? "" : "o"} key={key}>
-          <i
-            style={
-              !passed && key === "phone.stopReviewed" ? { borderColor: colors.overlay } : undefined
-            }
-          />
-          <b>{t(key)}</b>
-        </div>
+        <li class={passed ? "" : "o"} key={key}>
+          {passed ? <Icon name="check" size={20} /> : <i />}
+          {t(key)}
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -295,20 +286,16 @@ export function DetailView(props: {
         <AppIcon id={entry.id} name={entry.name} size={76} />
         <div>
           <h1>{entry.name}</h1>
-          <div class="by">
-            {t("phone.by", { author: entry.author.name }) + (repo ? " · github.com/" + repo : "")}
-          </div>
+          <div class="by">{t("phone.by", { author: entry.author.name })}</div>
+          {repo ? <div class="by">{"github.com/" + repo}</div> : null}
         </div>
       </div>
       <div class="meta">
-        <span
-          class="os-badge"
-          style={{ color: entry.badge === "verified" ? colors.ok : colors.text2 }}
-        >
+        <span class={"os-badge" + (entry.badge === "verified" ? " ok" : "")}>
           <Icon name={entry.badge === "verified" ? "shieldok" : "shield"} size={18} />
           {t("common." + entry.badge)}
         </span>
-        <span>{versionOf(entry)}</span>
+        <span>{versionText(versionOf(entry))}</span>
         <span>{t("phone.size", { size: megabytes })}</span>
       </div>
       <p>{textsOf(entry).summary}</p>
@@ -350,7 +337,7 @@ export function Dock(props: { state: PhoneState }): VNode | null {
     <div class="dock">
       <b>{t(job.state === "running" ? "phone.now" : "phone.queued")}</b>
       <div>
-        <div style={{ fontWeight: 700 }}>{entry?.name ?? job.entryId}</div>
+        <div style={{ fontWeight: 500 }}>{entry?.name ?? job.entryId}</div>
         {percent === undefined ? (
           <RunLine width="100%" class="pr" />
         ) : (
@@ -375,17 +362,19 @@ export function ListBones(): VNode {
           <Bone w="30%" h={12} />
         </div>
       </div>
-      <Bone w="100%" h={52} class="sk-in" />
-      {[62, 48, 70, 54, 40, 58].map((w) => (
-        <div class="sk-row" key={w}>
-          <Bone w={52} h={52} class="ic" />
-          <div>
-            <Bone w={String(w) + "%"} h={16} />
-            <Bone w="35%" h={12} />
+      <Bone w="100%" h={56} class="sk-in" />
+      <div class="lst">
+        {[62, 48, 70, 54, 40, 58].map((w) => (
+          <div class="sk-row" key={w}>
+            <Bone w={52} h={52} class="ic" />
+            <div>
+              <Bone w={String(w) + "%"} h={16} />
+              <Bone w="35%" h={12} />
+            </div>
+            <Bone w={92} h={40} class="bt" />
           </div>
-          <Bone w={92} h={44} class="bt" />
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

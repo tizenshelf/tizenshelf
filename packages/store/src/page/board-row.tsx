@@ -1,9 +1,10 @@
-// One board row and the actions it grows when focused. Every row uses one column template that sits
-// on the grid (time 1 column, app 3, version 3, update rule 2, status 3), so a focused row grows in
-// height only. Focus: Down from a row reaches its actions, Enter on the row opens the app page.
+// One My apps row: the icon, the name, one sentence that says where the app stands (and what
+// happens next), and the version or the progress at the end. A focused row grows its actions
+// under the sentence. Focus: Down from a row reaches its actions, Enter on the row opens the app
+// page.
 // Written for TizenShelf (GPL-3.0).
 
-import { dayText } from "./entry-info";
+import { dayText, versionText } from "./entry-info";
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { nextPolicy, type BoardRow } from "./board-model";
@@ -11,33 +12,38 @@ import { focus } from "./focus";
 import { Focusable } from "./focusable";
 import { Icon, type IconName } from "./icons";
 import { addStrings, t } from "./i18n";
-import { AppIcon, FitText, Label } from "./kit";
+import { AppIcon, Label } from "./kit";
 import { RunLine } from "./loading";
 import { router } from "./router";
 import { addCss } from "./css";
-import { GRID, colors, radius, shadows, spanW } from "./tokens";
-import type { Api, Policy } from "./api";
+import { ev, move, type as typeScale } from "./tokens";
+import type { Api } from "./api";
 
 addStrings({
-  "myApps.now": "Now",
-  "myApps.next": "Next",
-  "myApps.later": "Later",
+  "myApps.line.installing": "Installing",
+  "myApps.line.installingPct": "Installing, {n} %",
+  "myApps.line.updating": "Updating to {to}",
+  "myApps.line.updatingPct": "Updating to {to}, {n} %",
+  "myApps.line.next": "Next in line.",
+  "myApps.line.later": "Waiting in line.",
+  "myApps.line.ready": "Update ready",
+  "myApps.line.readyTo": "{from} to {to}.",
+  "myApps.line.updated": "Updated at {time}.",
+  "myApps.line.updatedAgo": "Updated.",
+  "myApps.line.undo": "Undo until {date}.",
+  "myApps.line.current": "Up to date.",
+  "myApps.line.unlisted": "No longer in the catalog. It keeps working but gets no updates.",
+  "myApps.line.auto": "Updates on its own after {time}.",
+  "myApps.line.ask": "Asks you before each update.",
+  "myApps.line.manual": "You update it by hand.",
   "myApps.policy.auto": "Automatic",
   "myApps.policy.ask": "Ask me",
   "myApps.policy.manual": "Manual",
-  "myApps.status.waiting": "Waiting",
-  "myApps.status.updated": "Updated",
-  "myApps.status.available": "Update available",
-  "myApps.status.current": "Up to date",
-  "myApps.status.unlisted": "No longer listed",
   "myApps.undo": "Undo update",
-  "myApps.undoHint": "Undo possible until {date}",
   "myApps.setting": "Update setting",
   "myApps.updateNow": "Update now",
   "myApps.confirmRemove": "Press again to remove"
 });
-
-const POLICY_ICON: Record<Policy, IconName> = { auto: "refresh", ask: "info", manual: "remote" };
 
 /** The id of the focused item, so a row can open while one of its own buttons has focus. */
 export function useCurrent(): string | null {
@@ -55,12 +61,6 @@ export function isOpen(current: string | null, id: string): boolean {
   return current === "row-" + id || current?.startsWith("act-" + id + ":") === true;
 }
 
-function shortDate(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  return dayText(iso);
-}
-
 function Act(props: {
   id: string;
   label: string;
@@ -73,7 +73,7 @@ function Act(props: {
       id={props.id}
       group="rows"
       onSelect={props.onSelect}
-      class={"os-btn bd-btn" + (props.primary ? " pri" : "")}
+      class={"os-btn ma-btn" + (props.primary ? " pri" : "")}
     >
       {props.icon ? <Icon name={props.icon} size={26} /> : null}
       <span>{props.label}</span>
@@ -81,9 +81,63 @@ function Act(props: {
   );
 }
 
+/** Where the app stands, in one sentence; `quietStart` is when automatic updates may begin. The
+ * update rule ("Asks you before each update.") is said only in the open row, over its Update
+ * setting button: on every row it was the same sentence over and over. */
+export function rowLine(r: BoardRow, quietStart: string, open = false): VNode {
+  const pct = r.percent === undefined ? null : String(Math.round(r.percent));
+  const rule = open ? " " + t("myApps.line." + r.policy, { time: quietStart }) : "";
+  switch (r.status) {
+    case "running":
+      return (
+        <span>
+          {r.to
+            ? pct === null
+              ? t("myApps.line.updating", { to: inLine(r.to) })
+              : t("myApps.line.updatingPct", { to: inLine(r.to), n: pct })
+            : pct === null
+              ? t("myApps.line.installing")
+              : t("myApps.line.installingPct", { n: pct })}
+        </span>
+      );
+    case "waiting":
+      return <span>{t(r.timeKind === "next" ? "myApps.line.next" : "myApps.line.later")}</span>;
+    case "available":
+      return (
+        <span>
+          <em>{t("myApps.line.ready")}</em>
+          <i class="os-sep" />
+          <bdi>{t("myApps.line.readyTo", { from: inLine(r.from), to: inLine(r.to) })}</bdi>
+          {rule}
+        </span>
+      );
+    case "updated": {
+      // a time or a date that cannot be read is left out, not shown as "Invalid Date"
+      const until =
+        r.undoUntil === null || isNaN(Date.parse(r.undoUntil)) ? "" : dayText(r.undoUntil);
+      return (
+        <span>
+          {r.time ? t("myApps.line.updated", { time: r.time }) : t("myApps.line.updatedAgo")}
+          {until ? " " + t("myApps.line.undo", { date: until }) : ""}
+        </span>
+      );
+    }
+    case "unlisted":
+      return <span>{t("myApps.line.unlisted")}</span>;
+    default:
+      return (
+        <span>
+          {t("myApps.line.current")}
+          {rule}
+        </span>
+      );
+  }
+}
+
 export function BoardRowView(props: {
   row: BoardRow;
   api: Api | null;
+  quietStart: string;
   initial: boolean;
   open: boolean;
   confirm: boolean;
@@ -92,55 +146,28 @@ export function BoardRowView(props: {
 }): VNode {
   const r = props.row;
   const act = (name: string): string => "act-" + r.id + ":" + name;
-  const time =
-    r.timeKind === "now"
-      ? t("myApps.now")
-      : r.timeKind === "next"
-        ? t("myApps.next")
-        : r.timeKind === "later"
-          ? t("myApps.later")
-          : r.timeKind === "time"
-            ? r.time
-            : "–";
-  const timeClass =
-    "bd-tm" +
-    (r.timeKind === "now"
-      ? " now"
-      : r.timeKind === "next" || r.timeKind === "later"
-        ? " nx"
-        : r.timeKind === "none"
-          ? " none"
-          : "");
   return (
     <Focusable
       id={"row-" + r.id}
       group="rows"
       initial={props.initial}
-      class={"os-row bd-row" + (props.open ? " x" : "")}
+      class={"ma-row" + (props.open ? " x" : "")}
       onSelect={() => {
         router.push("app", { id: r.id });
       }}
     >
-      <div class="bd-cells">
-        {/* rows keep their fixed height (the board scrolls by ROW): a long label shrinks, then wraps */}
-        <FitText tag="div" class={"bd-c0 " + timeClass} text={time} min={0.7} lines={2} />
-        <div class="bd-c1 bd-app">
-          <AppIcon id={r.id} name={r.name} size={52} />
-          <Label text={r.name} />
+      <div class="ma-main">
+        <AppIcon id={r.id} name={r.name} size={92} />
+        <div class="ma-t">
+          <Label text={r.name} isolate />
+          <div class="ma-l" data-trunc="1">
+            {rowLine(r, props.quietStart, props.open)}
+          </div>
         </div>
-        <div class="bd-c2 bd-ver os-ltr">
-          <Label text={versionText(r.from, r.to)} />
-        </div>
-        <div class="bd-c3 bd-pol">
-          <Icon name={POLICY_ICON[r.policy]} size={24} />
-          <Label text={t("myApps.policy." + r.policy)} />
-        </div>
-        <div class="bd-c4">
-          <Status row={r} />
-        </div>
+        <End row={r} />
       </div>
       {props.open ? (
-        <div class="bd-acts">
+        <div class="ma-acts">
           {r.undoUntil ? (
             <Act
               id={act("undo")}
@@ -157,6 +184,7 @@ export function BoardRowView(props: {
               id={act("update")}
               label={t("myApps.updateNow")}
               icon="down"
+              primary={!r.undoUntil}
               onSelect={() => {
                 if (props.api) void props.api.update(r.id);
               }}
@@ -184,9 +212,6 @@ export function BoardRowView(props: {
               else if (props.api) void props.api.remove(r.id);
             }}
           />
-          {r.undoUntil ? (
-            <span class="bd-hint">{t("myApps.undoHint", { date: shortDate(r.undoUntil) })}</span>
-          ) : null}
         </div>
       ) : null}
     </Focusable>
@@ -194,103 +219,98 @@ export function BoardRowView(props: {
 }
 
 /**
- * "1.1.0 → 1.2.0"; when both together would not fit the column (date-style versions such as
- * "2026-12-01-0438"), only "→ 1.2.0": the version coming is the one that matters.
+ * A version inside a sentence: a date reads in the sentence's own words, any other version is held
+ * left to right, so "1.2.0-beta.1" keeps its order in a right-to-left sentence.
  */
-export function versionText(from: string, to: string | null | undefined): string {
-  if (!to) return from;
-  return from.length + to.length > 16 ? "→ " + to : from + " → " + to;
+function inLine(version: string): string {
+  const text = versionText(version);
+  return text === version ? "\u202A" + version + "\u202C" : text;
 }
 
-function Status(props: { row: BoardRow }): VNode {
+/** The row's end: the progress while it installs, else the version it runs. */
+function End(props: { row: BoardRow }): VNode {
   const r = props.row;
   if (r.status === "running") {
     // a step that reports no percent (signing, installing) runs the line instead of a stuck bar
-    return (
-      <span class="bd-st now">
-        {r.percent === undefined ? (
-          <RunLine width={150} class="bd-bar" />
-        ) : (
-          <span class="bd-bar">
-            <b style={{ width: String(r.percent) + "%" }} />
-          </span>
-        )}
-        {r.percent === undefined ? "" : String(Math.round(r.percent)) + "%"}
+    return r.percent === undefined ? (
+      <RunLine width={180} class="ma-bar" />
+    ) : (
+      <span class="ma-bar">
+        <b style={{ transform: "scaleX(" + String(r.percent / 100) + ")" }} />
       </span>
     );
   }
-  if (r.status === "updated") {
-    return (
-      <span class="bd-st ok">
-        <Icon name="check" size={28} />
-        <Label text={t("myApps.status.updated")} />
-      </span>
-    );
-  }
+  if (r.status === "waiting") return <span class="ma-v" />;
   return (
-    <span class={"bd-st" + (r.status === "available" ? "" : " mu")}>
-      <Label text={t("myApps.status." + r.status)} />
+    <span class="ma-v">
+      {/* isolated: "1.2.0-beta" keeps its order in a right-to-left page, a date reads in the page's */}
+      <bdi>
+        <Label text={versionText(r.status === "updated" ? r.to : r.from)} />
+      </bdi>
     </span>
   );
 }
 
-const col = (n: number): number => n * 138.6667;
 addCss(
   [
-    ".bd-row{padding:0 32px;min-height:86px;border-top:2px solid " +
-      colors.overlay +
-      ";border-radius:0}",
-    ".bd-row.f,.bd-row.x{border-top-color:transparent;border-radius:" +
-      String(radius.m) +
-      "px;background:" +
-      colors.overlay +
+    // the row's plate reaches 28 px past the text on both sides. Focused, it is the one white
+    // plate on screen with dark text, as a focused button is; a full-width row does not scale
+    // (it would push its icon and its end off the lines the other rows keep), only its shadow
+    // layer fades in
+    ".ma-row{position:relative;margin:0 -28px;padding:13px 28px;border-radius:" +
+      String(ev.radius.row) +
+      "px}",
+    ".ma-row:before{content:'';position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
+      String(ev.radius.row) +
+      "px;box-shadow:" +
+      ev.shadow.row +
+      ";opacity:0;transition:" +
+      move("opacity", ev.ms.focus) +
       "}",
-    ".bd-row.x{padding:14px 32px 20px}",
-    ".bd-row.x .bd-cells{min-height:56px}",
-    ".bd-row.x.f{padding:14px 32px 20px}",
-    ".bd-cells{display:flex;align-items:center;min-height:84px}",
-    ".bd-c0{width:" + String(col(1)) + "px;flex:none;font-size:26px;font-weight:800}",
-    ".bd-c1{width:" + String(col(3)) + "px;flex:none}",
-    ".bd-c2{width:" + String(col(3)) + "px;flex:none}",
-    ".bd-c3{width:" + String(col(2)) + "px;flex:none}",
-    ".bd-c4{width:" + String(spanW(3)) + "px;flex:none}",
-    ".bd-tm{white-space:nowrap;overflow:hidden}",
-    ".bd-tm.now{color:" +
-      colors.focus +
-      ";letter-spacing:.06em;text-transform:uppercase;font-size:22px}",
-    ".bd-tm.nx{letter-spacing:.06em;text-transform:uppercase;font-size:22px}",
-    ".bd-tm.none{color:" + colors.faint + "}",
-    ".bd-app{display:flex;align-items:center;font-size:28px;font-weight:700;white-space:nowrap}",
-    ".bd-app>*+*{margin-left:18px}",
-    ".bd-app .os-appicon{flex:none;box-shadow:" + shadows.icon + "}",
-    ".bd-ver{font-size:26px;color:" + colors.text2 + ";white-space:nowrap}",
-    ".bd-cells>div{min-width:0}",
-    // a gutter before the next column, so a cut-short or scrolling label never touches it
-    ".bd-c1,.bd-c2,.bd-c3{padding-right:" + String(GRID.gutter) + "px}",
-    ".bd-pol{display:flex;align-items:center;font-size:24px;font-weight:600;color:" +
-      colors.muted +
+    ".ma-row.x{background:" + ev.panel + "}",
+    ".ma-row.f{background:" + ev.text + ";color:" + ev.ink + "}",
+    ".ma-row.f .ma-t>.os-mq,.ma-row.f .ma-l,.ma-row.f .ma-v,.ma-row.f .nm b,.ma-row.f .nm span,.ma-row.f .be,.ma-row.f .be em{color:" +
+      ev.ink +
       "}",
-    ".bd-pol>*+*{margin-left:10px}",
-    ".bd-st{display:flex;align-items:center;font-size:26px;font-weight:700}",
-    ".bd-st>*+*{margin-left:12px}",
-    ".bd-st.mu{color:" + colors.muted + "}",
-    ".bd-st.ok{color:" + colors.ok + "}",
-    ".bd-st.now{color:" + colors.focus + "}",
-    ".bd-bar{display:block;flex:none;margin-right:14px;width:150px;height:6px;border-radius:3px;background:" +
-      colors.overlay +
+    ".ma-row.f .ma-l em{color:#a35a00}",
+    ".ma-row.f .ma-bar{background:rgba(0,0,0,.12)}",
+    ".ma-row.f .ma-bar b{background:" + ev.ink + "}",
+    ".ma-row.f .ma-bar>i{background:" + ev.ink + "}",
+    ".ma-row.f .ma-btn{background:rgba(0,0,0,.08);color:" + ev.ink + "}",
+    ".ma-row.f:before{opacity:1}",
+    ".ma-main{position:relative;display:flex;align-items:center;height:92px}",
+    ".ma-main .os-appicon{flex:none}",
+    ".ma-t{flex:1;min-width:0;margin-left:32px}",
+    ".ma-t>.os-mq{font-size:" +
+      String(typeScale.head) +
+      "px;font-weight:600;color:" +
+      ev.text +
       "}",
-    ".bd-bar b{display:block;height:6px;border-radius:3px;background:" + colors.focus + "}",
-    // on a focused or open row (an overlay plate) the track steps down to the ground to stay seen
-    ".bd-row.f .bd-bar,.bd-row.x .bd-bar{background:" + colors.ground + "}",
-    ".bd-acts{display:flex;align-items:center;margin:14px 0 0 " + String(col(1)) + "px}",
-    ".bd-acts>*+*{margin-left:14px}",
-    ".bd-btn{height:60px;padding:0 26px;font-size:24px;border-radius:" +
-      String(radius.m) +
-      "px;background:" +
-      colors.raised +
+    ".ma-l{margin-top:4px;font-size:" +
+      String(typeScale.secondary) +
+      "px;color:" +
+      ev.muted +
+      ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".ma-l em{font-style:normal;color:" + ev.attention + "}",
+    ".ma-l .os-sep{margin:0 12px}",
+    ".ma-v{flex:none;max-width:320px;margin-left:32px;font-size:" +
+      String(typeScale.secondary) +
+      "px;color:" +
+      ev.muted +
       "}",
-    ".bd-btn.pri{background:" + colors.text + "}",
-    ".bd-btn.pri.f{background:" + colors.focus + "}",
-    ".bd-hint{margin-left:34px;font-size:22px;color:" + colors.text2 + "}"
+    ".ma-bar{display:block;flex:none;margin-left:32px;width:180px;height:6px;border-radius:3px;overflow:hidden;background:" +
+      ev.hair +
+      "}",
+    ".ma-bar b{display:block;height:6px;background:" +
+      ev.text +
+      ";transform-origin:0 0;transition:" +
+      move("transform", ev.ms.scroll) +
+      "}",
+    // the actions start under the name, past the icon
+    ".ma-acts{display:flex;align-items:center;margin:18px 0 6px 124px}",
+    ".ma-acts>*+*{margin-left:16px}",
+    ".ma-btn{height:64px;min-width:0;padding:0 30px;font-size:" +
+      String(typeScale.secondary) +
+      "px}"
   ].join("\n")
 );

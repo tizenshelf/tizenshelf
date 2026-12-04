@@ -39,6 +39,8 @@ export interface StoreView {
   api: Api | null;
   /** The error code of the last failed action, shown for a few seconds; "" when none. */
   notice?: string;
+  /** Entry id to the code its last job failed with, until another job for it starts. */
+  failed?: Record<string, string>;
 }
 
 export interface Store {
@@ -86,11 +88,20 @@ export function createStore(io: Io): Store {
   };
   const onEvent = (api: Api, event: StoreEvent): void => {
     if (event.type === "queue") {
-      const data = event.data as { entryId: string; kind: string; step: string; percent?: number };
+      const data = event.data as {
+        entryId: string;
+        kind: string;
+        step: string;
+        percent?: number;
+        code?: string;
+      };
       const jobs = { ...view.jobs };
+      const failed = { ...view.failed };
       if (data.step === "done" || data.step === "failed") delete jobs[data.entryId];
       else jobs[data.entryId] = { kind: data.kind, step: data.step, percent: data.percent };
-      set({ jobs: jobs });
+      if (data.step === "failed") failed[data.entryId] = data.code ?? "INSTALL_FAILED";
+      else delete failed[data.entryId];
+      set({ jobs: jobs, failed: failed });
     }
     refresh(api);
   };

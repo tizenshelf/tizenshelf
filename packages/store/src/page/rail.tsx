@@ -1,62 +1,142 @@
-// The 136 px icon rail: mark on top, Home / Search / My apps (update count) / Settings, phone status.
+// Navigation chrome: the top bar over every screen (mark, then Home / My apps with the update
+// count / Search / Settings); over a scene of its own (first run) only the mark. Its focus ids
+// are "rail-*".
 // Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { Focusable } from "./focusable";
 import { t } from "./i18n";
 import { Icon, type IconName } from "./icons";
-import { Mark } from "./mark";
 import { router, type RailItem } from "./router";
 import { At } from "./kit";
+import { Mark } from "./mark";
+import { addCss } from "./css";
+import type { Dir, Focus } from "./focus";
+import { ev, move } from "./tokens";
 
-const ITEMS: { id: RailItem; icon: IconName; key: string }[] = [
-  { id: "home", icon: "home", key: "rail.home" },
-  { id: "search", icon: "search", key: "rail.search" },
-  { id: "my-apps", icon: "apps", key: "rail.myApps" },
-  { id: "settings", icon: "gear", key: "rail.settings" }
+addCss(
+  ".os-bar{position:absolute;left:0;top:0;width:1920px;height:140px;transition:" +
+    move("opacity", ev.ms.card) +
+    "," +
+    move("transform", ev.ms.scroll) +
+    "}" +
+    // scrolled away with the content below it; back as soon as the page is at its top again (once
+    // faded out it is not there at all: visibility flips after the fade, it never animates)
+    ".os-bar.hide{opacity:0;transform:translateY(-36px);visibility:hidden;transition:" +
+    move("opacity", ev.ms.card) +
+    "," +
+    move("transform", ev.ms.scroll) +
+    ",visibility 0s linear " +
+    String(ev.ms.card) +
+    "ms}" +
+    ".os-brand{display:flex;align-items:center;font-size:28px;font-weight:700;letter-spacing:-.01em;color:" +
+    ev.text +
+    "}" +
+    ".os-brand svg{flex:none;margin-right:16px}" +
+    ".os-nav-at{text-align:center}" +
+    ".os-nav{display:inline-flex;padding:6px;border-radius:40px;background:" +
+    ev.bar +
+    ";box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}" +
+    ".os-tab{position:relative;display:flex;align-items:center;height:60px;padding:0 30px;border-radius:30px;font-size:26px;font-weight:600;white-space:nowrap;color:" +
+    ev.muted +
+    ";transform:scale(1);transition:" +
+    move("transform", ev.ms.focus) +
+    "}" +
+    ".os-tab.ic{padding:0 22px}" +
+    ".os-tab.on{background:" +
+    ev.sel +
+    ";color:" +
+    ev.text +
+    "}" +
+    ".os-tab.f{background:" +
+    ev.text +
+    ";color:" +
+    ev.ink +
+    ";transform:scale(" +
+    String(ev.lift.tab) +
+    ")}" +
+    ".os-tab em{margin-left:10px;font-style:normal;color:" +
+    ev.attention +
+    "}" +
+    ".os-tab.f em{color:" +
+    ev.ink +
+    "}"
+);
+
+const TABS: { id: RailItem; key: string; icon?: IconName }[] = [
+  { id: "home", key: "rail.home" },
+  { id: "my-apps", key: "rail.myApps" },
+  { id: "search", key: "rail.search", icon: "search" },
+  { id: "settings", key: "rail.settings", icon: "gear" }
 ];
 
-export function Rail(props: {
+/**
+ * The top bar: the mark, then Home / My apps (with its update count) / Search / Settings in one
+ * pill centred at the top. Focus ids stay "rail-*". `hidden` while the page is scrolled down.
+ */
+export function TopBar(props: {
   selected?: RailItem;
   updates: number;
-  phonePaired?: boolean;
+  brandOnly?: boolean;
 }): VNode {
   return (
-    <At x={0} y={0} w={136} h={1080} class="os-rail">
-      <At x={36} y={54}>
-        <Mark size={64} />
+    <div id="os-bar" class="os-bar" data-layer="1">
+      {/* the mark's middle on the pill's (48 + 72 / 2) */}
+      <At x={ev.safe.x} y={58} class="os-brand">
+        <Mark size={52} />
+        <span>TizenShelf</span>
       </At>
-      {ITEMS.map((item, i) => (
-        <At key={item.id} x={36} y={379 + i * 86}>
-          <Focusable
-            id={"rail-" + item.id}
-            group="rail"
-            remembered={props.selected === item.id}
-            class={"os-rail-item" + (props.selected === item.id ? " on" : "")}
-            onSelect={() => {
-              router.go(item.id);
-            }}
-          >
-            <span aria-label={t(item.key)} class="os-rail-ic">
-              <Icon name={item.icon} size={30} />
-            </span>
-            {/* icons alone are a guess from the couch: the focused item says where it leads */}
-            <span class="os-rail-tip" data-layer="1">
-              {t(item.key)}
-            </span>
-            {item.id === "my-apps" && props.updates > 0 ? (
-              <span class="os-rail-badge" data-layer="1">
-                <em>{props.updates}</em>
-              </span>
-            ) : null}
-          </Focusable>
+      {/* centred on the frame, clear of the mark */}
+      {props.brandOnly ? null : (
+        <At x={480} y={48} w={960} class="os-nav-at">
+          <div class="os-nav">
+            {TABS.map((tab) => (
+              <Focusable
+                key={tab.id}
+                id={"rail-" + tab.id}
+                group="rail"
+                remembered={props.selected === tab.id}
+                class={
+                  "os-tab" + (tab.icon ? " ic" : "") + (props.selected === tab.id ? " on" : "")
+                }
+                onSelect={() => {
+                  router.go(tab.id);
+                }}
+              >
+                {tab.icon ? (
+                  <span aria-label={t(tab.key)} class="os-rail-ic">
+                    <Icon name={tab.icon} size={30} />
+                  </span>
+                ) : (
+                  <span>{t(tab.key)}</span>
+                )}
+                {tab.id === "my-apps" && props.updates > 0 ? <em>{props.updates}</em> : null}
+              </Focusable>
+            ))}
+          </div>
         </At>
-      ))}
-      {props.phonePaired ? (
-        <At x={36} y={962} class="os-rail-phone">
-          <Icon name="phone" size={30} />
-        </At>
-      ) : null}
-    </At>
+      )}
+    </div>
   );
+}
+
+/** Hides the top bar while the page under it is scrolled (no re-render: a class on the bar). */
+export function setBarHidden(hidden: boolean): void {
+  const bar = typeof document === "undefined" ? null : document.getElementById("os-bar");
+  if (bar) bar.className = "os-bar" + (hidden ? " hide" : "");
+}
+
+let lastContent: string | null = null;
+/** Remembers the last item focused below the top bar; returns the remover. */
+export function trackContent(engine: Focus): () => void {
+  return engine.onChange((id) => {
+    if (id !== null && !id.startsWith("rail-")) lastContent = id;
+  });
+}
+/** Down from the top bar goes back to where focus was below it; true when it did. */
+export function barDown(engine: Focus, dir: Dir): boolean {
+  const here = engine.current();
+  if (dir !== "down" || !here?.startsWith("rail-")) return false;
+  if (typeof document === "undefined" || !document.getElementById("os-bar")) return false;
+  return lastContent !== null && engine.set(lastContent);
 }

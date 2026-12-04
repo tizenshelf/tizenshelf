@@ -1,4 +1,4 @@
-// My apps: the board of installed apps with live progress, update rules and Undo update.
+// My apps: the installed apps, what each is doing or waiting for, and their actions (board-view.tsx).
 // Written for TizenShelf (GPL-3.0).
 import { h, type VNode } from "preact";
 import { Board } from "../board-view";

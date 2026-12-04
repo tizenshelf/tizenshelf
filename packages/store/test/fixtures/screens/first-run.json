@@ -108,6 +108,20 @@
       "name": "done",
       "keys": ["Enter", "Enter"]
     },
-    { "name": "loading", "pending": ["/tizenbrew"] }
+    {
+      "name": "loading",
+      "pending": ["/tizenbrew"]
+    },
+    {
+      "name": "tv-refused",
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 2,
+          "tv": false
+        }
+      },
+      "keys": ["Enter"]
+    }
   ]
 }

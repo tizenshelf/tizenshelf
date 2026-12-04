@@ -40,8 +40,8 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
 
     // lang-it.js arrives and hands its strings over.
     globalThis.window.__osStrings("it", require("../build/page/lang/dicts.js").DICTS.it);
-    await until(() => /Cerca/.test(root.textContent), "the Italian screen");
-    assert.doesNotMatch(root.textContent, /Search/);
+    await until(() => /Le mie app/.test(root.textContent), "the Italian screen");
+    assert.doesNotMatch(root.textContent, /My apps/);
     // the remote's arrows reach the page (a scroll area gets the first look at them)
     let used = 0;
     doc.dispatch("keydown", { keyCode: 40, preventDefault: () => (used += 1) });

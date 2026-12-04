@@ -8,6 +8,31 @@
       }
     },
     {
+      "name": "installing",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "queue": [
+          {
+            "entryId": "tizentube",
+            "kind": "install",
+            "reason": "user",
+            "state": "running",
+            "step": "sign",
+            "percent": 62
+          }
+        ]
+      }
+    },
+    {
+      "name": "scrolled",
+      "params": {
+        "id": "tizentube"
+      },
+      "keys": ["ArrowDown", "ArrowDown"]
+    },
+    {
       "name": "installed",
       "params": {
         "id": "nuvio"
@@ -87,7 +112,7 @@
         "screenshots": {
           "tizentube": [
             "2222222222222222222222222222222222222222222222222222222222222222",
-            "3333333333333333333333333333333333333333333333333333333333333333",
+            "6666666666666666666666666666666666666666666666666666666666666666",
             "4444444444444444444444444444444444444444444444444444444444444444",
             "5555555555555555555555555555555555555555555555555555555555555555"
           ]
@@ -119,6 +144,38 @@
         "ArrowRight",
         "ArrowRight",
         "ArrowRight"
+      ]
+    },
+    {
+      "name": "tv-refused",
+      "params": {
+        "id": "sample-player"
+      },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 2,
+          "tv": false
+        }
+      },
+      "keys": ["Enter"]
+    },
+    {
+      "name": "install-failed",
+      "params": {
+        "id": "long-app"
+      },
+      "events": [
+        {
+          "type": "queue",
+          "data": {
+            "entryId": "long-app",
+            "kind": "install",
+            "step": "failed",
+            "code": "HASH_MISMATCH",
+            "message": "x"
+          }
+        }
       ]
     }
   ]

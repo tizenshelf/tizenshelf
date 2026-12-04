@@ -1,12 +1,13 @@
-// <Shell>: the rail plus the routed screen, or the animated "Starting TizenShelf..." splash while the
-// service is not answering or has no data to show yet (splash.tsx; never a blank or empty screen,
-// never a reload).
-// Screens are looked up in the registry (router.ts); a screen is rendered with the route's params
-// and sits in the content area (x 184..1824 on the grid; the Shell does not wrap it).
+// <Shell>: the routed screen with its chrome, or the animated "Starting TizenShelf..." splash while
+// the service is not answering or has no data to show yet (splash.tsx; never a blank or empty
+// screen, never a reload).
+// Screens are looked up in the registry (router.ts). Each sits on the backdrop under the top bar,
+// on the grid between the 96 px margins. Each screen comes in with the same short rise (.os-scr).
 // Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { flipBack } from "./flip";
 import { focus } from "./focus";
 import { addCss } from "./css";
 import { applyLanguage, stringsPending, t } from "./i18n";
@@ -14,7 +15,8 @@ import { Icon } from "./icons";
 import { colors, radius } from "./tokens";
 import { At, Button } from "./kit";
 import { Mark } from "./mark";
-import { Rail } from "./rail";
+import { TopBar } from "./rail";
+import { Backdrop, setBackdrop } from "./art";
 import { router, screenFor } from "./router";
 import { Splash } from "./splash";
 import { sharedStore, useStore, type Store } from "./state";
@@ -33,7 +35,7 @@ function Notice(props: { code: string }): VNode {
   const key = "notice." + props.code;
   const text = t(key) === key ? t("notice.failed") : t(key);
   return (
-    <At x={184} y={984} w={1200} h={72} class="os-notice">
+    <At x={96} y={984} w={1200} h={72} class="os-notice" layer>
       <Icon name="warn" size={30} />
       {text}
     </At>
@@ -88,16 +90,23 @@ export function Shell(props: { store?: Store }): VNode {
       // The screen's items register a frame after it draws: try until the item is there.
       let tries = 0;
       const restore = (): void => {
-        if (back && !focus.set(back) && (tries += 1) < 20) setTimeout(restore, 25);
+        if (!back) return;
+        if (focus.set(back)) flipBack();
+        else if ((tries += 1) < 20) setTimeout(restore, 25);
       };
       setTimeout(restore, 0);
     });
   }, []);
   const screen = screenFor(route.name);
+  // a screen without key art of its own has the plain ground behind it
+  const art = screen?.art === true;
+  useEffect(() => {
+    if (!art) setBackdrop(null);
+  }, [art]);
+  const routeKey = route.name + JSON.stringify(route.params);
   const updates = store.state
     ? store.state.apps.filter((app) => app.updateVersion !== null).length
     : 0;
-  const phonePaired = Boolean(store.state?.phone?.paired);
   return (
     <div class="os-frame">
       {store.status === "impostor" || store.status === "port" || store.status === "silent" ? (
@@ -115,9 +124,12 @@ export function Shell(props: { store?: Store }): VNode {
         <Splash />
       ) : (
         <div>
-          {screen ? screen.render(route.params) : null}
+          <Backdrop />
+          <div key={routeKey} class="os-scr ev">
+            {screen ? screen.render(route.params) : null}
+          </div>
           {store.notice ? <Notice code={store.notice} /> : null}
-          <Rail selected={screen?.rail} updates={updates} phonePaired={phonePaired} />
+          <TopBar selected={screen?.rail} updates={updates} brandOnly={screen?.scene} />
         </div>
       )}
     </div>

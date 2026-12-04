@@ -253,7 +253,7 @@ test("Home shows the featured app; its button installs, opens, updates or shows 
   await shows(/Summary of a/);
   await press("home-primary");
   await posted(["/install", { entryId: "a" }]);
-  await press("home-tile-b");
+  await press("home-card-b");
   await on("app", { id: "b" });
   await go("home");
   await press("home-details");
@@ -284,6 +284,39 @@ test("Home shows the featured app; its button installs, opens, updates or shows 
   await go("home");
   await press("home-primary");
   await on("my-apps");
+});
+
+test("Home: the hero follows focus along the shelf once it rests, the icon row lifts the page", async () => {
+  const picks = ["a", "b", "c"].map((id) => entry(id, "verified"));
+  const catalog = (entries) => ({ entries, fetchedAt: "", expires: "", stale: false });
+  await refresh({ catalog: catalog(picks), screenshots: { b: ["s0"] } });
+  await go("home");
+  await shows(/Summary of a/);
+  focus.set("home-card-b"); // over its kept screenshot
+  await shows(/Summary of b/);
+  // a held D-pad: only where focus rests shows
+  focus.set("home-card-a");
+  focus.set("home-card-c");
+  await shows(/Summary of c/);
+  assert.doesNotMatch(text(), /Summary of a/);
+  focus.set("home-all-a");
+  await until(
+    () => /\bdown\b/.test(root.querySelector(".hm").attributes.class),
+    "the page moved up"
+  );
+  focus.set("home-card-c"); // back to the app shown: nothing fades
+  await until(
+    () => !/\bdown\b/.test(root.querySelector(".hm").attributes.class),
+    "the page is back"
+  );
+  await press("home-all-b");
+  await on("app", { id: "b" });
+  await go("home");
+  // the shown app leaves the catalog: the featured one takes its place
+  await refresh({ catalog: catalog(picks.slice(0, 2)) });
+  await shows(/Summary of a/);
+  // resting Home warms the date formatter for the app page
+  await new Promise((resolve) => setTimeout(resolve, 1600));
 });
 
 test("an app the catalog no longer lists says so and leads Home or to My apps", async () => {
@@ -345,6 +378,43 @@ test("a failed action shows the generic notice when the page has no words for it
   await press("app-primary");
   await has(t("notice.failed"));
   failing.delete("/install");
+});
+
+test("a TV that refuses the store's connection: Install explains first; a failed job says why", async () => {
+  await refresh({
+    catalog: { entries: [entry("plain", "reviewed")], fetchedAt: "", expires: "", stale: false },
+    health: { ok: false, problems: 2, tv: false }
+  });
+  await go("app", { id: "plain" });
+  const before = posts().length;
+  await press("app-primary");
+  await has(t("tv.step3"));
+  assert.equal(posts().length, before, "the first Install only explains");
+  // a second one tries anyway: the check may be older than the TV's last restart
+  await press("app-primary");
+  await until(() => posts().length > before, "the install was asked for");
+  const fail = (data) =>
+    fake.events().handler({ type: "queue", data: { entryId: "plain", kind: "install", ...data } });
+  // the job fails: one sentence for its cause; the TV's own block when sdbd refused or closed
+  fail({ step: "failed", code: "HASH_MISMATCH" });
+  await has(t("fail.integrity"));
+  fail({ step: "failed", code: "SDB_CLOSED" });
+  await has(t("tv.title"));
+  assert.doesNotMatch(text(), new RegExp(t("fail.integrity")));
+  fail({ step: "failed" });
+  await has(t("notice.failed"));
+  fail({ step: "queued" });
+  await until(() => !text().includes(t("notice.failed")), "a new job clears the failure");
+  // the state the tests below start from
+  await refresh({
+    apps: [app("mine", { packageId: "broken" })],
+    catalog: {
+      entries: [entry("mine", "verified"), entry("plain", "reviewed")],
+      fetchedAt: "",
+      expires: "",
+      stale: false
+    }
+  });
 });
 
 test("Back returns to the item that had focus, and on Home it leaves the app", async () => {
@@ -413,34 +483,34 @@ test("Settings: the pane follows the list, OK enters it, each row shows its valu
   });
   focus.set("set-li-cert");
   await settle();
-  await has(t("settings.language.auto"));
+  await has(t("settings.language.tv"));
   await has(t("settings.hidden"));
   await has(t("settings.cert.none"));
 });
 
-test("My apps: Down from an open row goes to its first action, the window scrolls with focus", async () => {
+test("My apps: Down from an open row goes to its first action, the page scrolls with focus", async () => {
   const many = Array.from({ length: 10 }, (_, i) => entry("m" + i, "verified"));
   await refresh({
     apps: many.map((e, i) => app(e.id, i === 1 ? { updateVersion: "2.0.0", policy: "ask" } : {})),
     catalog: { entries: many, fetchedAt: "", expires: "", stale: false }
   });
   await go("my-apps");
-  await shows(/Showing 1 to 7 of 10/);
+  await shows(/Waiting for you/);
   await openRow("row-m1", "act-m1:update");
   await key(40);
   await focused("act-m1:update");
   await openRow("row-m0", "act-m0:setting");
   await key(40);
   await focused("act-m0:setting");
+  // (the fake DOM lays nothing out: the page's scroll is followed through its viewport's offset)
   focus.set("row-m9");
   await settle();
-  await shows(/Showing 5 to 10 of 10/);
-  focus.set("row-m0"); // second in the list: the window scrolls back up to it
+  focus.set("row-m0");
   await settle();
-  await shows(/Showing 2 to 8 of 10/);
+  assert.equal(focus.current(), "row-m0");
   await key(39); // only Down is taken over
-  await press("tab-installing");
-  await has(t("myApps.empty"));
+  // a filter with nothing in it is left out of the bar
+  assert.equal(doc.getElementById("f-tab-installing"), null);
 });
 
 test("Search: the remote's keyboard and a line close with Back, long result lists say how many more", async () => {
@@ -464,7 +534,7 @@ test("Search: the remote's keyboard and a line close with Back, long result list
   await on("search");
 });
 
-test("the app page: a queued app shows progress, an update updates, a report names the installed version", async () => {
+test("the app page: a queued app shows its step and stages, an update updates, a report names the installed version", async () => {
   await refresh({
     apps: [app("old", { version: "0.9.0", updateVersion: "1.0.0" })],
     queue: [{ entryId: "waiting", kind: "install", state: "queued" }],
@@ -476,14 +546,34 @@ test("the app page: a queued app shows progress, an update updates, a report nam
     }
   });
   await go("app", { id: "waiting" });
-  await has(t("common.seeProgress"));
+  await has(t("app.step.queued"));
   await press("app-primary");
   await on("my-apps");
   await go("app", { id: "old" });
   await press("app-primary");
   await posted(["/update", { entryId: "old" }]);
   await press("app-report-btn");
-  await has("0.9.0");
+  // the QR carries the installed version (reportUrl); the address is not printed under it
+  await has(t("app.reportNote"));
+  // a download with its percent, then the app in place: the note says it is ready
+  const catalog = {
+    entries: [entry("waiting", "verified")],
+    fetchedAt: "",
+    expires: "",
+    stale: false
+  };
+  const job = {
+    entryId: "waiting",
+    kind: "install",
+    state: "running",
+    step: "download",
+    percent: 40
+  };
+  await refresh({ apps: [], queue: [job], catalog });
+  await go("app", { id: "waiting" });
+  await has(t("app.step.downloadPct", { n: "40" }));
+  await refresh({ apps: [app("waiting")], queue: [], catalog });
+  await has(t("app.readyBody"));
 });
 
 test("My apps: Remove asks a second press, leaving the row forgets it; an undoable row offers Undo first", async () => {
@@ -543,25 +633,26 @@ test("Back to a screen whose item has gone lands on the screen's own first item"
   await focused("row-u");
 });
 
-test("the app page's screenshot strip shows the focused one large and keeps it in view, mirrored in Arabic", async () => {
+test("the app page's screenshot strip keeps the focused one in view, mirrored in Arabic", async () => {
   const shas = ["s0", "s1", "s2", "s3", "s4"];
   // how far the strip is moved, in px
   const shifts = () =>
     Number(/translateX\((-?[\d.]+)px\)/.exec(root.querySelector(".os-shots-c").style.transform)[1]);
+  // (the focused one shows large as the backdrop: a picture, checked on screen, not here)
   const art = () =>
     root
-      .querySelectorAll(".os-shot")
-      .map((el) => el.style.background)
+      .querySelectorAll(".os-shot-t")
+      .map((el) => el.style.backgroundImage)
       .join(" ");
   await refresh({
     catalog: { entries: [entry("pics", "verified")], fetchedAt: "", expires: "", stale: false },
     screenshots: { pics: shas }
   });
   await go("app", { id: "pics" });
-  await until(() => /\/s0\)/.test(art()), "the large shot is " + /\/s0\)/);
+  await until(() => /\/s0\).*\/s4\)/.test(art()), "the strip shows every shot");
+  await settle(); // (the strip is drawn a frame after the header; it listens a frame later)
   focus.set("app-shot-4");
   await settle();
-  await until(() => /\/s4\)/.test(art()), "the large shot is " + /\/s4\)/);
   const step = -shifts() / 2; // two along: 3 and 4 stay in view with 2
   assert.ok(step > 0);
   focus.set("app-shot-3");

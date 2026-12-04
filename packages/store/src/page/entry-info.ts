@@ -126,12 +126,48 @@ export function sizeText(bytes: number): string {
     ? (bytes / 1048576).toFixed(1) + " MB"
     : Math.max(1, Math.round(bytes / 1024)) + " KB";
 }
-export function dayText(iso: string): string {
+// A formatter in the page's language, else in the browser's own.
+const formatter = (lang: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => {
   try {
-    return new Date(iso).toLocaleDateString(language(), { day: "numeric", month: "short" });
+    return new Intl.DateTimeFormat(lang, options);
   } catch {
-    return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    return new Intl.DateTimeFormat(undefined, options);
   }
+};
+// One formatter per language: building one costs far more than using it (a TV feels it).
+let days: { lang: string; format: (d: Date) => string } | null = null;
+export function dayText(iso: string): string {
+  const lang = language();
+  if (days?.lang !== lang) {
+    const options = { day: "numeric", month: "short" } as const;
+    const f = formatter(lang, options);
+    days = { lang: lang, format: (d) => f.format(d) };
+  }
+  return days.format(new Date(iso));
+}
+// A version that is a build date ("2026-11-20-1200", "2026.11.20"): year, month, day, and a time.
+const DATED = /^v?(\d{4})[-.](\d{2})[-.](\d{2})(?:[-.T_ ]?(\d{2}):?(\d{2}))?$/;
+let years: { lang: string; day: Intl.DateTimeFormat; time: Intl.DateTimeFormat } | null = null;
+/**
+ * A version as a person reads it: a build date becomes the date it names ("Nov 20, 2026, 12:00"
+ * in English, in the page's own words elsewhere), anything else stays as the app's author wrote it.
+ */
+export function versionText(version: string): string {
+  const m = DATED.exec(version);
+  if (!m) return version;
+  const lang = language();
+  if (years?.lang !== lang) {
+    const day = { day: "numeric", month: "short", year: "numeric" } as const;
+    years = {
+      lang: lang,
+      day: formatter(lang, day),
+      time: formatter(lang, { ...day, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    };
+  }
+  const n = m.slice(1).map(Number);
+  return m[4]
+    ? years.time.format(new Date(n[0], n[1] - 1, n[2], n[3], n[4]))
+    : years.day.format(new Date(n[0], n[1] - 1, n[2]));
 }
 export function timeText(iso: string): string {
   const d = new Date(iso);

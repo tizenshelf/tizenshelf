@@ -1,4 +1,4 @@
-// Settings: certificate (status, facts, back up, lock, renew, shared-copy callout).
+// Settings: certificate (status, facts, back up, lock, renew, the shared copy as a warning row).
 // Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
@@ -8,12 +8,12 @@ import type { StoreState } from "../../api";
 import { Button } from "../../kit";
 import { extras } from "../../components/settings-extras";
 import {
-  Callout,
   Facts,
   Note,
   PaneHead,
   StateLine,
-  useAction
+  useAction,
+  Warning
 } from "../../components/settings-parts";
 import { addStrings, language, t } from "../../i18n";
 
@@ -55,7 +55,7 @@ export function longDate(iso: string, language: string): string {
 export function CertificatePane(props: { state: StoreState }): VNode {
   const c = props.state.certificate;
   const [message, run] = useAction();
-  // Remove takes a second press, and while it waits the callout says what removing stops.
+  // Remove takes a second press, and while it waits the warning says what removing stops.
   const [armed, setArmed] = useState(false);
   useEffect(
     () =>
@@ -87,12 +87,11 @@ export function CertificatePane(props: { state: StoreState }): VNode {
           {
             label: t("settings.cert.protected"),
             value: t(c.locked ? "settings.cert.yes" : "settings.cert.no")
-          },
-          {
-            label: t("settings.cert.signs"),
-            value: t(c.signsApps ? "settings.cert.yes" : "settings.cert.no")
           }
-        ]}
+        ].concat(
+          // the lead says the certificate signs apps; only a certificate that cannot gets a row
+          c.signsApps ? [] : [{ label: t("settings.cert.signs"), value: t("settings.cert.no") }]
+        )}
       />
       <div class="os-sacts">
         <Button
@@ -124,7 +123,7 @@ export function CertificatePane(props: { state: StoreState }): VNode {
         />
       </div>
       {c.sharedCopyPresent ? (
-        <Callout
+        <Warning
           tone="warn"
           title={t("settings.cert.sharedTitle")}
           body={t(armed ? "settings.cert.removeWarn" : "settings.cert.shared")}
@@ -142,7 +141,7 @@ export function CertificatePane(props: { state: StoreState }): VNode {
               }
             }}
           />
-        </Callout>
+        </Warning>
       ) : null}
       <Note text={message} />
     </div>

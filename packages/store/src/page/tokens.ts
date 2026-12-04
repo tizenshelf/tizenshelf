@@ -1,54 +1,97 @@
 // Design tokens of the store page: colours, radii, shadows, type scale and the 12-column grid.
-// Direction A, "Night line": a blue-black ground with raised navy surfaces.
+// `ev` is the "Evening" look (round 8): a warm dark room, art that supplies the colour, focus that
+// lifts. `colors` and the grid serve the screens not moved to it yet; their ground and text are
+// already the Evening ones, so every screen sits in the same room.
 // The page runs on Chromium 47 (no CSS custom properties): these values are substituted into
 // page.css at build time (see css.ts) and read directly by components for inline styles.
 // Written for TizenShelf (GPL-3.0).
 
 export const colors = {
-  ground: "#0a1530",
-  raised: "#1d2d51",
-  overlay: "#2c406d",
-  text: "#f2f5fb",
-  text2: "#cdd7ea",
-  muted: "#a3b3d0",
-  faint: "#7487a8",
-  focus: "#ffc72c",
-  ok: "#5fdc9f",
-  warn: "#ff9a3c",
+  ground: "#0d0c0b",
+  raised: "#1f1d1b",
+  overlay: "#2f2c29",
+  text: "#f5f5f7",
+  text2: "#dddce0",
+  muted: "#a3a2a5",
+  faint: "#7c7a79",
+  /** The mark's terracotta: the phone page's focus and progress, first run's current step. */
+  focus: "#ff8a4c",
+  ok: "#82e09f",
+  warn: "#ffbd6b",
   err: "#ff6b79",
   warnPlate: "#3a2a1a",
   errPlate: "#43222f",
-  onPlate: "#0a1530",
+  onPlate: "#151413",
   markShelf: "#0a1830"
 };
 
-/** The category lines: filled roundel colour per category id (letter in `onPlate`). */
-export const lines: Record<string, { letter: string; color: string }> = {
-  video: { letter: "V", color: "#3faff3" },
-  audio: { letter: "A", color: "#da83be" },
-  photos: { letter: "P", color: "#649029" },
-  tools: { letter: "T", color: "#497cfd" },
-  games: { letter: "G", color: "#a569bf" },
-  developers: { letter: "D", color: "#dfe5ec" }
+/** The Evening look. Chromium 47 has no custom properties: css.ts and components read these. */
+export const ev = {
+  ground: "#0d0c0b",
+  text: "#f5f5f7",
+  /** Body text over art. */
+  text2: "rgba(245,245,247,.92)",
+  /** Secondary text: the same white at 62 %. */
+  muted: "rgba(245,245,247,.62)",
+  passed: "#82e09f",
+  attention: "#ffbd6b",
+  /** Text on the focused plate, the one white fill on screen. */
+  ink: "#151413",
+  /** Light fills over art: panels, buttons at rest, the selected tab, focused rows. */
+  panel: "rgba(255,255,255,.075)",
+  fill: "rgba(255,255,255,.17)",
+  sel: "rgba(255,255,255,.16)",
+  row: "rgba(255,255,255,.13)",
+  hair: "rgba(255,255,255,.12)",
+  bar: "rgba(40,36,34,.55)",
+  radius: { button: 16, card: 22, row: 26, panel: 30, icon: 0.225 },
+  /** Focus scale per kind of item. */
+  lift: { card: 1.1, button: 1.07, row: 1.025, tab: 1.06, panel: 1.015 },
+  /** Focus shadows: drawn once on a layer whose opacity changes, never animated themselves. */
+  shadow: {
+    card: "0 22px 36px rgba(0,0,0,.65)",
+    button: "0 18px 40px rgba(0,0,0,.5)",
+    row: "0 24px 50px rgba(0,0,0,.45)",
+    icon: "0 26px 60px rgba(0,0,0,.5),0 4px 10px rgba(0,0,0,.3)"
+  },
+  sheen:
+    "linear-gradient(168deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.06) 32%,rgba(255,255,255,0) 50%)",
+  /** Curves and durations; nothing else moves. */
+  ease: "cubic-bezier(.2,.9,.25,1)",
+  fadeEase: "cubic-bezier(.4,0,.2,1)",
+  ms: { focus: 240, card: 260, scroll: 420, fade: 520, text: 200, enter: 360 },
+  safe: { x: 96, top: 48, bottom: 1026 },
+  card: { w: 420, h: 236, gap: 52 },
+  family: '"Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif'
+};
+
+/** "transform 240ms cubic-bezier(...)": a transition of `prop` on one of the Evening timings. */
+export function move(prop: string, ms: number, ease?: string): string {
+  return prop + " " + String(ms) + "ms " + (ease ?? ev.ease);
+}
+
+/** A colour per category: the ambient field behind an app's own icon (art.tsx, via artColor). */
+export const lines: Record<string, { color: string }> = {
+  video: { color: "#3faff3" },
+  audio: { color: "#da83be" },
+  photos: { color: "#649029" },
+  tools: { color: "#497cfd" },
+  games: { color: "#a569bf" },
+  developers: { color: "#dfe5ec" }
 };
 
 export const radius = { s: 12, m: 20, l: 28, strip: 24, icon: "22%", pill: "50%" };
 
-const SH = "rgba(0,4,16,.55)";
-const RIM = "rgba(190,210,255,.10)";
-/** Elevation steps. `focusRing` is the ring drawn as box-shadows (outlines ignore border-radius on Chromium 47). */
+const SH = "rgba(0,0,0,.5)";
+const RIM = "rgba(255,255,255,.07)";
+/** Elevation steps of the screens' surfaces. */
 export const shadows = {
   sh: SH,
   rim: RIM,
   control: "inset 0 1px 0 " + RIM + ",0 6px 16px " + SH,
   panel: "inset 0 1px 0 " + RIM + ",0 2px 6px " + SH + ",0 18px 44px " + SH,
   icon: "inset 0 1px 0 rgba(255,255,255,.22),0 8px 22px " + SH,
-  media: "inset 0 0 0 1px " + RIM + ",0 4px 10px " + SH + ",0 26px 60px " + SH,
-  focusRing: "0 0 0 6px " + colors.ground + ",0 0 0 11px " + colors.focus,
-  focusLift: "0 22px 48px " + SH + ",0 6px 14px " + SH,
-  focusTileLift: "0 26px 50px " + SH,
-  /** Full-width rows: ring inset by 5 px (no gap, no lift) so it stays inside the safe area. */
-  focusRingInset: "inset 0 0 0 5px " + colors.focus
+  media: "inset 0 0 0 1px " + RIM + ",0 4px 10px " + SH + ",0 26px 60px " + SH
 };
 
 export const type = {
@@ -63,18 +106,21 @@ export const type = {
   hero: 128
 };
 
-export const FRAME = { w: 1920, h: 1080, safeY: 54, rail: 136 };
+export const FRAME = { w: 1920, h: 1080, safeY: 54 };
 
-// ---- 12-column grid: x from 184 to 1824, column 114.67, gutter 24 ----
-export const GRID = { left: 184, right: 1824, columns: 12, col: 114.6667, gutter: 24 };
-const PITCH = GRID.col + GRID.gutter; // 138.6667
+/** The first row of a screen under the top bar (the bar's pill ends at 120). */
+export const TOP = 156;
 
-/** Left edge of column `n` (0-based; `colX(12)` is 1850.67, one gutter past the last column's right edge). */
+// ---- 12-column grid between the 96 px margins: x from 96 to 1824, column 122, gutter 24 ----
+export const GRID = { left: 96, right: 1824, columns: 12, col: 122, gutter: 24 };
+const PITCH = GRID.col + GRID.gutter; // 146
+
+/** Left edge of column `n` (0-based; `colX(12)` is 1848, one gutter past the last column's right edge). */
 export function colX(n: number): number {
   return GRID.left + n * PITCH;
 }
 
-/** Width of a block spanning `k` columns, including the gutters between them. `spanW(12)` is 1640. */
+/** Width of a block spanning `k` columns, including the gutters between them. `spanW(12)` is 1728. */
 export function spanW(k: number): number {
   return k * GRID.col + (k - 1) * GRID.gutter;
 }

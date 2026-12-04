@@ -1,4 +1,4 @@
-// The Drop-in logo mark (yellow tile, navy open shelf, square landing in it).
+// The logo mark: a warm tile with the open shelf and the square landing on it (icons.tsx).
 // Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";

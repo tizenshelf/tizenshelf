@@ -1,4 +1,5 @@
 // Settings: the list on the left, the pane of the highlighted entry on the right (round 4).
+// The list is words only: no glyph per row.
 // The pane follows focus, so moving down the list shows each pane; Right enters it.
 // Written for TizenShelf (GPL-3.0).
 
@@ -6,7 +7,6 @@ import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { StoreState } from "../../api";
 import { addCss } from "../../css";
-import { Glyph } from "../../components/settings-parts";
 import { focus } from "../../focus";
 import { Focusable } from "../../focusable";
 import { addStrings, t } from "../../i18n";
@@ -15,7 +15,7 @@ import { At, Label, Panel } from "../../kit";
 import { ScrollArea } from "../../scroll";
 import { registerScreen } from "../../router";
 import { useStore } from "../../state";
-import { FRAME, colors, colX, radius, shadows, spanW, type as typeScale } from "../../tokens";
+import { FRAME, TOP, colors, colX, ev, spanW, type as typeScale } from "../../tokens";
 import { AboutPane } from "./about";
 import { CertificatePane } from "./certificate";
 import { DeveloperPane } from "./developer";
@@ -72,25 +72,6 @@ function Value(props: { id: PaneId; state: StoreState }): VNode | null {
   return null;
 }
 
-function Glyphs(props: { id: PaneId }): VNode {
-  switch (props.id) {
-    case "updates":
-      return <Icon name="moon" size={30} />;
-    case "cert":
-      return <Icon name="shield" size={30} />;
-    case "health":
-      return <Icon name="check" size={30} />;
-    case "language":
-      return <Icon name="globe" size={30} />;
-    case "unreviewed":
-      return <Glyph name="eye" />;
-    case "dev":
-      return <Glyph name="code" />;
-    default:
-      return <Icon name="info" size={30} />;
-  }
-}
-
 export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
   const store = useStore();
   const [pane, setPane] = useState<PaneId>(props.pane ?? "updates");
@@ -105,10 +86,15 @@ export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
   if (!state) return null;
   return (
     <div>
-      <At x={colX(0)} y={84} grid>
+      <At x={colX(0)} y={TOP} grid>
         <h1 class="os-st">{t("settings.title")}</h1>
       </At>
-      <Panel x={colX(0) - 24} y={200} w={spanW(3) + 48} corner="l" style={{ padding: "12px 0" }}>
+      <Panel
+        x={colX(0) - 24}
+        y={BODY}
+        w={spanW(3) + 48}
+        style={{ padding: "12px 0", borderRadius: ev.radius.panel }}
+      >
         {PANES.map((id) => (
           <Focusable
             key={id}
@@ -120,7 +106,6 @@ export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
               focus.restore("set-pane");
             }}
           >
-            <Glyphs id={id} />
             <div class="os-li-t">
               <Label text={t(TITLES[id])} />
               <Value id={id} state={state} />
@@ -128,20 +113,25 @@ export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
           </Focusable>
         ))}
       </Panel>
-      <At x={colX(4)} y={200} w={spanW(8)} grid>
-        <ScrollArea key={pane} max={FRAME.h - FRAME.safeY - 200} bleed={40}>
-          {pane === "updates" ? <UpdatesPane state={state} api={store.api} /> : null}
-          {pane === "cert" ? <CertificatePane state={state} /> : null}
-          {pane === "health" ? <HealthPane api={store.api} /> : null}
-          {pane === "language" ? <LanguagePane state={state} api={store.api} /> : null}
-          {pane === "unreviewed" ? <UnreviewedPane state={state} api={store.api} /> : null}
-          {pane === "dev" ? <DeveloperPane state={state} api={store.api} /> : null}
-          {pane === "about" ? <AboutPane /> : null}
+      <At x={colX(4)} y={BODY} w={spanW(8)} grid>
+        <ScrollArea key={pane} max={FRAME.h - FRAME.safeY - BODY} bleed={40}>
+          <div class="os-pane">
+            {pane === "updates" ? <UpdatesPane state={state} api={store.api} /> : null}
+            {pane === "cert" ? <CertificatePane state={state} /> : null}
+            {pane === "health" ? <HealthPane api={store.api} /> : null}
+            {pane === "language" ? <LanguagePane state={state} api={store.api} /> : null}
+            {pane === "unreviewed" ? <UnreviewedPane state={state} api={store.api} /> : null}
+            {pane === "dev" ? <DeveloperPane state={state} api={store.api} /> : null}
+            {pane === "about" ? <AboutPane /> : null}
+          </div>
         </ScrollArea>
       </At>
     </div>
   );
 }
+
+/** Where the list and the pane start, under the title. */
+const BODY = TOP + 104;
 
 registerScreen({
   name: "settings",
@@ -152,71 +142,102 @@ registerScreen({
   }
 });
 
-const c = colors;
+const muted = ev.muted;
 addCss(
   [
+    // the screen title's one recipe (My apps and Search set theirs the same way)
     ".os-st{margin:0;font-size:" +
       String(typeScale.title) +
-      "px;font-weight:900;letter-spacing:-.03em}",
-    // a row is one line (label left, value right) and grows to two when both do not fit: the value
-    // then wraps under the label, still on the right; each ends in an ellipsis if it is longer still
-    ".os-li{display:flex;align-items:center;min-height:80px;padding:12px 24px;border-radius:" +
-      String(radius.m) +
-      "px;font-size:29px;font-weight:700;color:" +
-      c.muted +
+      "px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}",
+    // a row is one line: the label, then the value at the end; the label gives way first
+    ".os-li{display:flex;align-items:center;height:80px;padding:0 24px;border-radius:" +
+      String(ev.radius.row) +
+      "px;font-size:" +
+      String(typeScale.body) +
+      "px;font-weight:600;color:" +
+      muted +
       "}",
-    ".os-li>*+*{margin-left:20px}",
-    ".os-li-t{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center}",
-    ".os-li-t>.os-mq{flex:0 1 auto;max-width:100%}",
-    ".os-li.on{color:" + c.text + ";background:" + c.overlay + "}",
-    ".os-li em{display:flex;align-items:center;min-width:0;max-width:100%;margin-left:auto;padding-left:20px;font-style:normal;font-size:22px;font-weight:700;color:" +
-      c.muted +
+    ".os-li-t{flex:1;min-width:0;display:flex;align-items:center}",
+    ".os-li-t>.os-mq{flex:1;min-width:0}",
+    ".os-li.on{color:" + ev.text + ";background:" + ev.sel + "}",
+    // focus outranks the selected pane's fill: the white plate, as everywhere
+    ".os-li.f{color:" + ev.ink + ";background:" + ev.text + "}",
+    ".os-li em{display:flex;flex:none;align-items:center;max-width:50%;padding-left:20px;font-style:normal;font-size:" +
+      String(typeScale.secondary) +
+      "px;font-weight:600;color:" +
+      muted +
       "}",
-    ".os-li em svg{margin-right:8px}",
-    ".os-li em.warn{color:" + c.warn + "}",
+    ".os-li em>.os-mq{min-width:0}",
+    ".os-li em svg{flex:none;margin-right:8px}",
+    ".os-li em.warn{color:" + ev.attention + "}",
+    ".os-pane .os-label{font-size:" + String(typeScale.secondary) + "px;color:" + muted + "}",
     ".os-gap{margin-top:40px}",
-    // a pane with nothing to press is focused as a whole (About): the row ring, inset
+    // a pane with nothing to press is focused as a whole (About): the row's light fill, inset
     ".os-pane-f{margin:-16px -28px 0;padding:16px 28px 24px;border-radius:" +
-      String(radius.l) +
+      String(ev.radius.panel) +
       "px}",
-    ".os-pane-f.f{box-shadow:" + shadows.focusRingInset + "}",
-    ".os-gap>.os-label{display:block;margin-bottom:14px}",
+    ".os-pane-f.f{background:" + ev.panel + "}",
+    ".os-gap>.os-label{display:block;margin-bottom:16px}",
     ".os-gap .os-step+.os-step{margin-top:16px}",
-    ".os-langs{display:flex;flex-wrap:wrap;margin-top:30px}",
-    ".os-lang{width:250px;margin:0 17px 14px 0;height:64px;padding:0 24px;justify-content:space-between;font-size:26px}",
+    // four languages a row, two grid columns each: 268 px and the 24 px gutter (the row's last
+    // gutter hangs past the pane's edge)
+    ".os-langs{display:flex;flex-wrap:wrap;margin:32px -24px 0 0}",
+    ".os-btn.os-lang{width:" +
+      String(spanW(2)) +
+      "px;min-width:0;margin:0 24px 24px 0;padding:0 24px;font-size:26px}",
+    // a long name (Português (Brasil)) takes two lines rather than an ellipsis
+    ".os-lang .os-mq{white-space:normal;line-height:1.1;text-align:center}",
+    ".os-lang>svg{flex:none}",
     // "Automatic (TV language)" is longer than a language's own name: it takes two cells
-    ".os-lang.auto{width:517px}",
-    ".os-sum{margin-top:12px;font-size:26px;color:" + c.muted + "}",
+    ".os-btn.os-lang.auto{width:" + String(spanW(4)) + "px}",
+    ".os-sum{margin-top:12px;font-size:" + String(typeScale.secondary) + "px;color:" + muted + "}",
     // the summary line while a check runs (the run line, then "Checking…") or after it failed
     ".os-sum.run,.os-sum.err{display:flex;align-items:center;min-height:34px}",
     ".os-sum>*+*{margin-left:18px}",
-    ".os-sum.err{color:" + c.err + "}",
-    ".os-hc{margin:30px -28px 0}",
-    ".os-hr{display:flex;align-items:center;min-height:84px;padding:0 28px;border-top:2px solid " +
-      c.overlay +
+    ".os-sum.err{color:" + colors.err + "}",
+    // the checks: icon, the name over its detail, the fix at the row's end; ruled, no plates
+    ".os-hc{margin-top:24px}",
+    ".os-hr{display:flex;align-items:center;min-height:84px;padding:14px 0;border-top:2px solid " +
+      ev.hair +
       "}",
     ".os-hr:first-child{border-top:0}",
-    // one column template for every row, wide enough for the longest check name; a word longer
-    // still breaks rather than run into the detail
-    ".os-hr>b{flex:none;width:380px;margin-left:20px;font-size:28px;word-wrap:break-word}",
-    ".os-hr .d{flex:1;font-size:25px;color:" + c.text2 + "}",
-    ".os-hr .ok{color:" + c.ok + ";display:flex}",
-    ".os-hr .warn{color:" + c.warn + ";display:flex}",
-    ".os-hr.w{background:" +
-      c.warnPlate +
-      ";border-radius:" +
-      String(radius.m) +
-      "px;border-top-color:transparent;min-height:104px}",
-    ".os-hr.w+.os-hr{border-top-color:transparent}",
-    ".os-kv{display:flex;align-items:center;margin-top:34px}",
-    ".os-kv b{margin-left:24px;font-size:30px}",
-    ".os-h3{margin:44px 0 0;font-size:34px;font-weight:800}",
-    ".os-credits{margin-top:10px}",
-    ".os-credits>div{display:flex;align-items:baseline;padding:14px 0;border-top:2px solid " +
-      c.overlay +
+    ".os-hr>.tx{flex:1;min-width:0;margin:0 24px}",
+    ".os-hr b{display:block;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    // the detail is the service's sentence: two lines at most (the Certificate pane explains more)
+    ".os-hr .d{display:block;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px;font-size:" +
+      String(typeScale.secondary) +
+      "px;line-height:1.35;color:" +
+      ev.text2 +
       "}",
-    ".os-credits b{width:330px;font-size:28px}",
-    ".os-credits span{width:230px;font-size:24px;color:" + c.muted + "}",
-    ".os-credits em{font-style:normal;font-size:24px;color:" + c.text2 + "}"
+    ".os-hr>.os-btn{flex:none}",
+    ".os-hr .ok{color:" + ev.passed + ";display:flex;flex:none}",
+    ".os-hr .warn{color:" + ev.attention + ";display:flex;flex:none}",
+    ".os-hr.w b{color:" + ev.attention + "}",
+    // a command to type on a computer: its own line, never wrapped
+    ".os-cmd{display:block;margin-top:12px;font-size:" +
+      String(typeScale.body) +
+      "px;font-weight:600;white-space:nowrap}",
+    ".os-gap-s{margin-top:16px}",
+    ".os-gap-s>.os-label{display:block}",
+    ".os-kv{display:flex;align-items:center;margin-top:24px}",
+    ".os-kv b{margin-left:24px;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".os-dev{margin-top:16px;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".os-dev+.os-acts{margin-top:24px}",
+    ".os-h3{margin:48px 0 0;font-size:" + String(typeScale.body) + "px;font-weight:700}",
+    ".os-credits{margin-top:12px}",
+    ".os-credits>div{display:flex;align-items:baseline;padding:14px 0;border-top:2px solid " +
+      ev.hair +
+      "}",
+    ".os-credits b{width:330px;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".os-credits span{width:230px;font-size:" +
+      String(typeScale.secondary) +
+      "px;color:" +
+      muted +
+      "}",
+    ".os-credits em{font-style:normal;font-size:" +
+      String(typeScale.secondary) +
+      "px;color:" +
+      ev.text2 +
+      "}"
   ].join("\n") + "\n"
 );

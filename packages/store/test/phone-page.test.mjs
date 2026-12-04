@@ -44,8 +44,10 @@ test("the phone page builds for modern browsers and is served by the phone serve
   assert.match(html, /name="viewport"/);
   assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)[^>]*>/i);
   const css = readFileSync(path.join(stage, "phone", "phone.css"), "utf8");
-  assert.match(css, /#0a1530/); // the ground token
-  assert.match(css, /#ffc72c/);
+  assert.match(css, /#fff8f5/); // the light surface
+  assert.match(css, /#9a4521/); // the terracotta primary
+  assert.match(css, /@media \(prefers-color-scheme:dark\)\{[^}]*#1a110d/); // the dark scheme
+  assert.doesNotMatch(css, /var\(--|display:grid|[{;]gap:|backdrop-filter/);
   const js = readFileSync(path.join(stage, "phone", "phone.js"), "utf8");
   assert.doesNotMatch(js, /tizenshelf\.local/);
   const { startPhoneServer } = require("../build/service/phone-server.js");
@@ -81,7 +83,7 @@ test("every phone string key used in the views is defined", async () => {
   for (const key of used) assert.notEqual(t(key), key, key);
 });
 
-test("the list shows icon, line, badge and an install button per state", async () => {
+test("the list shows icon, badge and an install button per state", async () => {
   const { ListView } = await import("../build/phone/views.js");
   const props = (s) => ({ state: s, query: "", onQuery() {}, onOpen() {}, onInstall() {} });
   const idle = render(h(ListView, props(state())));
@@ -109,7 +111,7 @@ test("the list shows icon, line, badge and an install button per state", async (
   assert.match(render(h(ListView, { ...props(state()), query: "VIDEO" })), /Demo App/);
 });
 
-test("the app page has the metro line and the access list with the DevTools warning", async () => {
+test("the app page has the checks and the access list with the DevTools warning", async () => {
   const { DetailView } = await import("../build/phone/views.js");
   const out = render(
     h(DetailView, { entry: entry(), state: state(), onBack() {}, onInstall() {} })
@@ -243,7 +245,7 @@ test("the phone's views at their edges: npm and verified apps, no catalog, the d
       onInstall: none
     })
   );
-  assert.match(community, /<div class="o"><i style="border-color/, "the review stop is open");
+  assert.match(community, /<li class="o"><i><\/i>Reviewed/, "the review stop is open");
   assert.match(
     render(
       h(ListView, {

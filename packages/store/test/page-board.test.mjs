@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { boardCounts, boardRows, nextPolicy } from "../build/page/board-model.js";
+import { rowLine } from "../build/page/board-row.js";
 
 const require = createRequire(import.meta.url);
 const { h } = require("preact");
-const { render } = require("preact-render-to-string");
+const { render: renderHtml } = require("preact-render-to-string");
+// versions inside a sentence are held left to right by marks the eye does not see
+const render = (node) => renderHtml(node).replace(/[\u202A\u202C]/g, "");
 
 const entry = (id, name, category, summary) => ({ id, name, category, summary });
 const app = (entryId, o) => ({
@@ -78,13 +81,36 @@ test("filters and counts", () => {
   assert.equal(nextPolicy("manual"), "auto");
 });
 
-test("the board renders with its quiet-hours line and versions", async () => {
+test("My apps groups the apps and says in one line where each stands", async () => {
   await import("../build/page/screens/index.js");
   const { Board } = await import("../build/page/board-view.js");
   const board = render(h(Board, { state, jobs: {}, api: null }));
   assert.match(board, /My apps/);
-  assert.match(board, /Automatic updates run in quiet hours, 23:30 to 07:00/);
-  assert.match(board, /1\.8\.2.*1\.9\.0/);
+  assert.match(board, /Waiting for you.*Installed/);
+  // the update rule is said only in the open row
+  assert.match(board, /Update ready.*1\.0\.0 to 1\.1\.0\./);
+  assert.match(board, /Up to date\./);
+  // a version that is a build date reads as the date inside the sentence too
+  const dated = {
+    ...state,
+    apps: [app("d", { version: "2026-11-20", updateVersion: "2026-12-01" })]
+  };
+  assert.match(
+    render(h(Board, { state: dated, jobs: {}, api: null })),
+    /Nov 20, 2026 to Dec 1, 2026/
+  );
+  assert.doesNotMatch(board, /Asks you before each update|Updates on its own/);
+  const empty = (filter) =>
+    render(h(Board, { state: { ...state, apps: [] }, jobs: {}, api: null, filter }));
+  assert.match(empty("all"), /No apps yet/);
+  assert.match(empty("installing"), /Nothing is installing/);
+  // no apps: no filter bar; a filter with nothing in it is left out unless it is the chosen one
+  assert.doesNotMatch(empty("all"), /tab-all/);
+  const one = { ...state, apps: [state.apps[4]], queue: [] };
+  const bar = (filter) => render(h(Board, { state: one, jobs: {}, api: null, filter }));
+  assert.match(bar("all"), /tab-all/);
+  assert.doesNotMatch(bar("all"), /tab-updates|tab-installing/);
+  assert.match(bar("installing"), /tab-installing/);
 });
 
 // Drives the handlers: renders once while recording every vnode, then calls each item's onSelect.
@@ -146,13 +172,6 @@ test("the board's actions call the service", async () => {
   router.go("home");
 });
 
-test("the version column shows both versions, or only the coming one when both would not fit", async () => {
-  const { versionText } = await import("../build/page/board-row.js");
-  assert.equal(versionText("1.1.0", ""), "1.1.0");
-  assert.equal(versionText("1.1.0", "1.2.0"), "1.1.0 → 1.2.0");
-  assert.equal(versionText("2026-11-20-1200", "2026-12-01-0438"), "→ 2026-12-01-0438");
-});
-
 test("rows: a staged next version, clock times, a job with no percent yet, an unreadable date", async () => {
   const { BoardRowView } = await import("../build/page/board-row.js");
   const at = (hh, mm) => new Date(2026, 11, 1, hh, mm).toISOString();
@@ -184,6 +203,7 @@ test("rows: a staged next version, clock times, a job with no percent yet, an un
       h(BoardRowView, {
         row: byId.a,
         api: null,
+        quietStart: "02:00",
         initial: false,
         open: false,
         confirm: false,
@@ -192,6 +212,7 @@ test("rows: a staged next version, clock times, a job with no percent yet, an un
       h(BoardRowView, {
         row: byId.c,
         api: null,
+        quietStart: "02:00",
         initial: false,
         open: true,
         confirm: false,
@@ -199,9 +220,9 @@ test("rows: a staged next version, clock times, a job with no percent yet, an un
       })
     ])
   );
-  assert.match(html, /class="os-run bd-bar"/, "a running job with no percent yet runs the line");
-  assert.doesNotMatch(html, /\d%</);
-  assert.match(html, /Undo possible until <\/span>/, "an unreadable date is left out");
+  assert.match(html, /class="os-run ma-bar"/, "a running job with no percent yet runs the line");
+  assert.match(html, /Updating to 2\.1\.0</);
+  assert.match(html, /Updated at 09:05\.</, "an unreadable date is left out");
 });
 
 test("a board opened on a tab shows only that tab's rows", async () => {
@@ -210,4 +231,18 @@ test("a board opened on a tab shows only that tab's rows", async () => {
   const html = render(h(Board, { state, jobs: {}, api: null, filter: "updates" }));
   assert.match(html, /Delta/);
   assert.doesNotMatch(html, /Epsilon/);
+});
+
+test("a row's sentence: an install with its percent, an app the catalog dropped", () => {
+  const line = (row) => render(rowLine({ policy: "auto", ...row }, "02:00"));
+  assert.match(line({ status: "running", percent: 40.4 }), /Installing, 40 %/);
+  assert.match(line({ status: "running" }), />Installing</);
+  assert.match(line({ status: "updated", time: "", undoUntil: null }), /Updated\./);
+  assert.match(line({ status: "unlisted" }), /No longer in the catalog/);
+  const open = (row) => render(rowLine({ policy: "ask", ...row }, "23:30", true));
+  assert.match(
+    open({ status: "available", from: "1", to: "2" }),
+    /1 to 2\.<\/bdi> Asks you before each update\./
+  );
+  assert.match(open({ status: "current" }), /Up to date\. Asks you before each update\./);
 });

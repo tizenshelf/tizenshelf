@@ -296,4 +296,8 @@ test("the icon and screenshots are downloaded and checked like the artifact", as
   // A screenshot pinned as the icon is too wide for one.
   const wrong = { ...described, icon: pin("https://e.invalid/s.png", shot) };
   await assert.rejects(checkMedia(wrong, get), { code: "IMAGE_INVALID" });
+  // an icon under 512 px would be enlarged on the TV: the catalog refuses it
+  files["https://e.invalid/small.png"] = picture(117, 117);
+  const small = { ...described, icon: pin("https://e.invalid/small.png", picture(117, 117)) };
+  await assert.rejects(checkMedia(small, get), { code: "IMAGE_TOO_SMALL" });
 });

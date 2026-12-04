@@ -45,6 +45,36 @@ export function fakeIo(options = {}) {
   return { io, log, state, events: () => onEvent, opens: () => openCount };
 }
 
+/**
+ * A canvas's 2D context that draws nothing: every call is taken, gradients take colour stops, and
+ * the pixels read back are a flat mid grey. `calls` lists the method names, in order.
+ */
+export function fakeContext() {
+  const calls = [];
+  const target = {
+    calls,
+    createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+    getImageData: (x, y, w, h) => ({ data: new Array(w * h * 4).fill(128) })
+  };
+  return new Proxy(target, {
+    get(obj, name) {
+      if (name in obj) {
+        if (typeof obj[name] === "function") calls.push(name);
+        return obj[name];
+      }
+      if (typeof name !== "string") return undefined;
+      return () => {
+        calls.push(name);
+      };
+    },
+    set(obj, name, value) {
+      obj[name] = value;
+      return true;
+    }
+  });
+}
+
 // A document just big enough for preact to render into, so effects run as on the TV. No layout:
 // every box is 0 x 0 at 0,0 unless `onElement` gives an element its own sizes.
 export function fakeDocument(onElement = () => {}) {
@@ -164,10 +194,17 @@ export function fakeDocument(onElement = () => {}) {
     createElement: (name) => doc.createElementNS(html, name),
     createElementNS(ns, name) {
       const el = new Element(doc, name, ns);
+      if (name === "canvas") {
+        el.getContext = () => fakeContext();
+        el.toDataURL = (type) => "data:" + (type ?? "image/png") + ";base64,AA==";
+      }
       onElement(el);
       return el;
     },
     createTextNode: (data) => new Text(doc, data),
+    // the page's own icon lookups use selector lists this document does not read: nothing found
+    querySelector: (selector) =>
+      /[ ,]/.test(selector) ? null : doc.documentElement.querySelector(selector),
     getElementById(id) {
       const find = (node) => {
         if (node.attributes?.id === id) return node;

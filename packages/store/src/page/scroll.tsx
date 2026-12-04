@@ -17,7 +17,8 @@ import { addCss } from "./css";
 import type { Dir, Focus } from "./focus";
 import { t } from "./i18n";
 import { Icon } from "./icons";
-import { colors } from "./tokens";
+import { colors, ev, move } from "./tokens";
+import { setBarHidden } from "./rail";
 
 /** Room the hint row takes under the viewport. */
 const HINT = 44;
@@ -25,6 +26,12 @@ const HINT = 44;
 const STEP = 0.7;
 /** Room kept above and below an item scrolled into view (its focus ring and lift). */
 const MARGIN = 24;
+/** The fold: an area with more below fades out over its last this many px. */
+const FOLD = 64;
+/** Room kept under an item scrolled into view from below: clear of the fold's fade. */
+const BELOW = FOLD + 8;
+/** A page area: the whole screen scrolls, and the top bar steps away once it has. */
+const PAGE = '[data-page="1"]';
 
 addCss(
   ".os-sa-v{position:relative;overflow:hidden}" +
@@ -32,11 +39,19 @@ addCss(
     ".os-sa-c{position:relative;padding:1px 0}" +
     ".os-more{display:none;align-items:center;justify-content:center;height:" +
     String(HINT) +
-    "px;font-size:22px;font-weight:700;color:" +
+    "px;font-size:24px;font-weight:700;color:" +
     colors.muted +
     "}" +
     ".os-more>*+*{margin-left:8px}" +
-    ".os-sa.long>.os-more{display:flex}"
+    ".os-sa.long>.os-more{display:flex}" +
+    // an area with more below fades out over its last 64 px, so the fold never cuts a line of
+    // text through its letters
+    ".os-sa.long>.os-sa-v{-webkit-mask-image:linear-gradient(to top,transparent,#000 " +
+    String(FOLD) +
+    "px)}" +
+    ".os-sa-v.pg>.os-sa-c{transition:" +
+    move("transform", ev.ms.scroll) +
+    "}"
 );
 
 // "1": an area of this module; a box that scrolls by its own means (My apps' board) says "own".
@@ -68,6 +83,8 @@ function place(v: HTMLElement, off: number): void {
   content.style.transform = at ? "translateY(" + String(-at) + "px)" : "";
   const hint = v.nextSibling as HTMLElement;
   hint.style.visibility = at < room ? "visible" : "hidden";
+  // a whole page scrolls its top bar away with it
+  if (v.matches(PAGE)) setBarHidden(at > 0);
 }
 
 /** Measures the content: the area turns "long" (hint row under a shorter viewport) or not. */
@@ -88,16 +105,24 @@ function sync(area: HTMLElement, max: number): void {
 /**
  * `max` is the most room it takes, hint row included. `bleed` px of room around the content stay
  * visible (focus rings and lifts of items at its edges); the content itself does not move.
+ * `page`: the area is a whole Evening screen; it eases when it moves and hides the top bar while
+ * scrolled, and an item that fits in its first screenful brings it back to the top.
  */
 export function ScrollArea(props: {
   max: number;
   bleed?: number;
+  page?: boolean;
   children?: ComponentChildren;
 }): VNode {
   const ref = useRef<HTMLDivElement>(null);
   const max = props.max;
+  // A page is measured once it has been drawn: measuring a page just built lays all of it out
+  // inside the key press that opened it (the frame's own layout then comes on top).
   useLayoutEffect(() => {
-    if (ref.current) sync(ref.current, max);
+    if (ref.current && !props.page) sync(ref.current, max);
+  });
+  useEffect(() => {
+    if (ref.current && props.page) sync(ref.current, max);
   });
   // Content that changes on its own (a pane whose rows arrive later) is measured again.
   useEffect(() => {
@@ -115,7 +140,12 @@ export function ScrollArea(props: {
   const b = props.bleed ?? 0;
   return (
     <div ref={ref} class="os-sa">
-      <div class="os-sa-v" data-scroll="1" data-bleed={String(b)}>
+      <div
+        class={"os-sa-v" + (props.page ? " pg" : "")}
+        data-scroll="1"
+        data-bleed={String(b)}
+        data-page={props.page ? "1" : undefined}
+      >
         <div class="os-sa-c">{props.children}</div>
       </div>
       <div class="os-more" data-layer="1">
@@ -157,8 +187,9 @@ function reveal(el: HTMLElement): void {
   const top = (el.getBoundingClientRect().top - content.getBoundingClientRect().top) / k;
   const bottom = top + el.offsetHeight;
   const off = offsetOf(v);
-  if (top - MARGIN < off) place(v, top - MARGIN);
-  else if (bottom + MARGIN > off + v.clientHeight) place(v, bottom + MARGIN - v.clientHeight);
+  if (v.matches(PAGE) && bottom + MARGIN <= v.clientHeight) place(v, 0);
+  else if (top - MARGIN < off) place(v, top - MARGIN);
+  else if (bottom + BELOW > off + v.clientHeight) place(v, bottom + BELOW - v.clientHeight);
 }
 
 /** Keeps the focused item in view; returns the remover. */

@@ -1,4 +1,4 @@
-// Search as plain data: which catalog entries match a query, and the browse-by-line summary.
+// Search as plain data: which catalog entries match a query, and the apps of each category.
 // Written for TizenShelf (GPL-3.0).
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";

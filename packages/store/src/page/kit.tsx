@@ -6,11 +6,9 @@
 //   FitText     a one-line heading that steps its size down to fit, then wraps, then ends in "...".
 //   Button      primary (white plate, yellow when focused) or secondary (overlay plate), focus ring + lift.
 //   Panel       a raised surface: step 1 control (overlay), 2 panel (raised), 3 media (ground).
-//   LineRoundel the category letter in its line colour.
-//   MetaLine    the 24 px muted line under a name: roundel+category, trust badge, author, versions.
+//   MetaLine    the 24 px muted line under a name: category, trust badge, author, versions.
 //   Badge       the trust ladder: Verified green, Reviewed white, Community muted.
 //   AppIcon     the app's own icon once the store keeps it; a gradient + glyph or letter until then.
-//   Ambient     the ambient field behind a hero, from the app's own art colour.
 //   Empty       a screen with nothing to show: what happened, what to do, and buttons to do it.
 // Written for TizenShelf (GPL-3.0).
 
@@ -19,7 +17,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { Focusable } from "./focusable";
 import { Icon, type IconName } from "./icons";
 import { isRtl, t } from "./i18n";
-import { FRAME, colX, colors, lines, mirrorX, radius, shadows, spanW } from "./tokens";
+import { TOP, colors, ev, mirrorX, radius, shadows } from "./tokens";
 
 type Style = Record<string, string | number>;
 
@@ -33,6 +31,8 @@ export interface AtProps {
   children?: ComponentChildren;
   /** Marks the box for the alignment check: its left (right in RTL) edge must be on a grid line. */
   grid?: boolean;
+  /** Chrome that floats over the screen (rail, top bar, notice): the layout check lets it overlap. */
+  layer?: boolean;
 }
 /** An absolutely placed box. `x` is the left edge in left-to-right coordinates; right-to-left mirrors it. */
 export function At(props: AtProps): VNode {
@@ -50,6 +50,7 @@ export function At(props: AtProps): VNode {
       class={props.class}
       style={{ ...style, ...props.style }}
       data-grid={props.grid ? "1" : undefined}
+      data-layer={props.layer ? "1" : undefined}
     >
       {props.children}
     </div>
@@ -167,10 +168,12 @@ export function Panel(props: PanelProps): VNode {
         : props.corner === "strip"
           ? radius.strip
           : radius.l;
+  // Evening surfaces: light fills over the ground and the art, no drop shadows (depth comes from
+  // the art behind and the one lifted plate in focus)
   const style: Style = {
-    background: step === 1 ? colors.overlay : step === 2 ? colors.raised : colors.ground,
+    background: step === 1 ? ev.fill : step === 2 ? ev.panel : colors.ground,
     borderRadius: r,
-    boxShadow: step === 1 ? shadows.control : step === 2 ? shadows.panel : shadows.media,
+    boxShadow: step === 3 ? shadows.media : "none",
     ...props.style
   };
   if (props.x === undefined || props.y === undefined) {
@@ -195,26 +198,6 @@ export function Panel(props: PanelProps): VNode {
   );
 }
 
-/** The filled category roundel; the letter is the primary code, the colour the second. */
-export function LineRoundel(props: { category: string; size?: number }): VNode {
-  const line = lines[props.category] ?? { letter: "?", color: colors.muted };
-  const size = props.size ?? 36;
-  return (
-    <span
-      class="os-line"
-      style={{
-        width: size,
-        height: size,
-        background: line.color,
-        fontSize: Math.round(size * 0.56),
-        lineHeight: String(size) + "px"
-      }}
-    >
-      {line.letter}
-    </span>
-  );
-}
-
 const BADGES: Record<string, { icon: IconName; key: string; color: string }> = {
   verified: { icon: "shieldok", key: "common.verified", color: colors.ok },
   reviewed: { icon: "shield", key: "common.reviewed", color: colors.text },
@@ -231,7 +214,7 @@ export function Badge(props: { badge: string }): VNode {
 }
 
 /**
- * The meta line: category roundel + name, trust badge, then plain text items (author, version).
+ * The meta line: category name, trust badge, then plain text items (author, version).
  * No dots between items: the 30 px gap separates them. Pass `category` and `badge` as catalog ids.
  */
 export function MetaLine(props: {
@@ -241,12 +224,7 @@ export function MetaLine(props: {
 }): VNode {
   return (
     <div class="os-meta">
-      {props.category ? (
-        <span>
-          <LineRoundel category={props.category} />
-          <span>{t("common." + props.category)}</span>
-        </span>
-      ) : null}
+      {props.category ? <span>{t("common." + props.category)}</span> : null}
       {props.badge ? <Badge badge={props.badge} /> : null}
       {(props.items ?? []).map((item, i) => (
         // the last items (author, kind) give way first: an ellipsis (the app page has them in full)
@@ -278,6 +256,14 @@ let iconSources: Record<string, string> = {};
 /** Where each app's kept icon is served; an app left out shows its letter tile. */
 export function setIconSources(map: Record<string, string>): void {
   iconSources = map;
+}
+/** The address of the app's kept icon, if the store keeps one. */
+export function iconSource(id: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(iconSources, id) ? iconSources[id] : undefined;
+}
+/** The two colours of the app's letter tile. */
+export function letterGradient(id: string): string[] {
+  return ICON_GRADIENTS[hash(id) % ICON_GRADIENTS.length];
 }
 
 /**
@@ -315,33 +301,10 @@ export function AppIcon(props: {
   );
 }
 
-/** The ambient field: `color` is the featured app's art colour as "r,g,b". Home variant or app-page variant. */
-export function Ambient(props: { color: string; variant?: "home" | "app" }): VNode {
-  const a1 = "rgba(" + props.color + ",.30)";
-  const a2 = "rgba(240,150,90,.14)";
-  const bg =
-    props.variant === "app"
-      ? "radial-gradient(ellipse 820px 620px at 300px 160px," +
-        a1 +
-        ",transparent 72%),radial-gradient(ellipse 760px 520px at 1500px 260px," +
-        a2 +
-        ",transparent 72%)"
-      : "radial-gradient(ellipse 900px 640px at 1420px 300px," +
-        a1 +
-        ",transparent 72%),radial-gradient(ellipse 760px 420px at 1760px 40px," +
-        a2 +
-        ",transparent 70%),radial-gradient(ellipse 620px 420px at 700px 120px," +
-        a2 +
-        ",transparent 75%)";
-  return (
-    <div class="os-amb" style={{ background: bg, width: FRAME.w, height: 760 }}>
-      <div class="os-amb-fade" />
-    </div>
-  );
-}
-
 /**
  * Never a blank screen: says why there is nothing, and gives focus a button that leads somewhere.
+ * Set as the start screens are (centred on the frame, the same sizes and gaps), so a screen with
+ * nothing to show and a start that cannot finish read as one kind of screen.
  * `status` goes under the buttons (what a pressed button is doing), so they never move.
  */
 export function Empty(props: {
@@ -351,7 +314,7 @@ export function Empty(props: {
   status?: ComponentChildren;
 }): VNode {
   return (
-    <At x={colX(0)} y={200} w={spanW(8)} grid class="os-empty">
+    <At x={0} y={TOP} w={1920} h={1080 - 2 * TOP} class="os-empty">
       <h1>{props.title}</h1>
       <p>{props.lead}</p>
       <div class="os-acts">{props.children}</div>

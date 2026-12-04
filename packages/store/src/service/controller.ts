@@ -605,7 +605,11 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
             }),
             problems: lastHealth.filter(function (row) {
               return !row.ok;
-            }).length
+            }).length,
+            // the TV takes the store's own connection (both rows that probe it are fine)
+            tv: !lastHealth.some(function (row) {
+              return (row.id === "developer-mode" || row.id === "install-service") && !row.ok;
+            })
           }
         : null
     };

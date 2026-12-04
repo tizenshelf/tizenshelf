@@ -49,7 +49,7 @@ const ownFixtures = path.join(root, "test", "fixtures", "screens");
 const SERVICE_PORT = 2790;
 const TOKEN = "tok";
 const BUDGET = { interactiveMs: 1500, keyP95Ms: 100, heapMB: 60, presses: 50 };
-const GRID = { left: 184, col: 114.6667, gutter: 24 };
+const GRID = { left: 96, col: 122, gutter: 24 };
 const SAFE = { top: 54, bottom: 1026, left: 96, right: 1824 };
 const SIZES = { 1920: { width: 1920, height: 1080 }, 1280: { width: 1280, height: 720 } };
 const SCALES = [100, 115, 130];
@@ -259,8 +259,10 @@ const entry = (id, name, category, badge, extra = {}) => ({
 // The store's mark stands in for a kept app icon, so the screens show both an icon and letter tiles.
 const ICON_SHA = "1".repeat(64);
 const ICON_PNG = readFileSync(path.join(root, "..", "runtime", "assets", "mark.png"));
-// Screenshots: 1280x720 PNGs drawn here, a gradient with a bar and tiles in a hue of their own, served
-// as kept pictures under the hashes "2...", "3...", "4...", "5...".
+// Screenshots: PNGs drawn here, a gradient with a bar and tiles in a hue of their own, served as kept
+// pictures under the hashes "2...", "3...", "4...", "5..." (1920x1080, a TV's screen) and "6..."
+// (1920x1440, a photo of a TV: another shape, so the art must letterbox it whole). The bar carries
+// one-pixel lines like a line of text, so a picture scaled or re-encoded too small shows as soft.
 const crc32 = (buf) => {
   let c = -1;
   for (const byte of buf) {
@@ -277,14 +279,15 @@ const chunk = (type, data) => {
   crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
   return Buffer.concat([head, data, crc]);
 };
-const screenshotPng = (rgb) => {
-  const [w, hgt] = [1280, 720];
+const screenshotPng = (rgb, hgt = 1080) => {
+  const w = 1920;
   const rows = Buffer.alloc((w * 3 + 1) * hgt);
   for (let y = 0; y < hgt; y += 1) {
     for (let x = 0; x < w; x += 1) {
-      const bar = y < 90;
-      const tile = y > 300 && y < 560 && x % 300 > 60 && x % 300 < 280;
-      const k = bar ? 0.35 : tile ? 0.9 : 0.25 + (0.35 * (hgt - y)) / hgt;
+      const bar = y < 135;
+      const text = y > 40 && y < 95 && x > 60 && x < 900 && (x % 6 === 0 || y % 9 === 0);
+      const tile = y > 450 && y < 840 && x % 450 > 90 && x % 450 < 420;
+      const k = text ? 1 : bar ? 0.35 : tile ? 0.9 : 0.25 + (0.35 * (hgt - y)) / hgt;
       const at = y * (w * 3 + 1) + 1 + x * 3;
       rgb.forEach((v, i) => (rows[at + i] = Math.round(v * k)));
     }
@@ -305,8 +308,9 @@ const SHOTS = new Map(
     [224, 54, 44],
     [63, 175, 243],
     [95, 220, 159],
-    [255, 199, 44]
-  ].map((rgb, i) => [String(i + 2).repeat(64), screenshotPng(rgb)])
+    [255, 199, 44],
+    [170, 120, 230]
+  ].map((rgb, i) => [String(i + 2).repeat(64), screenshotPng(rgb, i === 4 ? 1440 : 1080)])
 );
 const ENTRIES = [
   entry("tizentube", "TizenTube", "video", "verified", {
@@ -475,12 +479,13 @@ const service = createServer((req, res) => {
     res.end(JSON.stringify(body));
   };
   if (url.pathname === "/icon/" + ICON_SHA) {
-    res.writeHead(200, { "Content-Type": "image/png" });
+    // with CORS like the service's own icons: the page reads its colours for the key art
+    res.writeHead(200, { ...cors, "Content-Type": "image/png" });
     return res.end(ICON_PNG);
   }
   const shot = SHOTS.get(url.pathname.slice("/icon/".length));
   if (shot) {
-    res.writeHead(200, { "Content-Type": "image/png" });
+    res.writeHead(200, { ...cors, "Content-Type": "image/png" });
     return res.end(shot);
   }
   const icon = /^\/icon\/([0-9a-f]{64})$/.exec(url.pathname);
@@ -636,15 +641,22 @@ const calm = (page, condition, { from = null, ms = 2000 } = {}) =>
       })();
     })`
   );
-// The focused item carries its "f" class: the page has drawn the focus.
+// The focused item carries its "f" class: the page has drawn the focus. A scene with nothing to
+// focus while it loads (first run has no top bar to fall back on) is drawn once its bones show.
 const DRAWN =
   "(function () { var id = window.__os.focus.current(), el = id === null ? null : document.getElementById('f-' + id);" +
+  " if (id === null && document.querySelector('[id^=\"f-\"]') === null) return document.querySelector('.os-ld') !== null;" +
   " return el !== null && /\\bf\\b/.test(el.className); })()";
+// A whole-page scroll area glides to where it scrolled: measured before it lands, its end is not in
+// view yet.
+const LANDED =
+  "(function () { var c = document.querySelector('.os-sa-v.pg > .os-sa-c');" +
+  " return c === null || c.getAnimations().length === 0; })()";
 /** Presses `key`, then waits until the page changed and is calm again; false when nothing did. */
 async function press(page, key) {
   const from = await page.evaluate("window.__mut");
   await page.keyboard.press(key);
-  return calm(page, DRAWN, { from, ms: 1000 });
+  return calm(page, DRAWN + " && " + LANDED, { from, ms: 1500 });
 }
 
 const settle = (page) =>

@@ -1,107 +1,229 @@
-// The picks row: eight 180 px icon tiles with their line roundel, from the highest trust step the
-// catalog has apps on ("Verified picks", else "Reviewed apps").
+// Home's two rows: the shelf of large art cards ("For the evening": the trusted apps, the featured
+// one first) and the row of every app's icon ("All apps"), which peeks at the bottom of the screen
+// until focus moves down to it. A row moves along by a transform on its strip, never by scrolling,
+// so a held D-pad only ever retargets one transition.
 // Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import { ArtCanvas } from "./art";
 import { addCss } from "./css";
 import { Focusable } from "./focusable";
-import { addStrings, t } from "./i18n";
+import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
-import { AppIcon, At, Label, LineRoundel } from "./kit";
+import { Label } from "./kit";
+import { flipLeave } from "./flip";
 import { router } from "./router";
-import { colX, colors, spanW } from "./tokens";
+import { ev, move } from "./tokens";
 
 addStrings({
-  "home.verifiedPicks": "Verified picks",
-  "home.verifiedHow": "Rebuilt from source and reviewed by a person",
-  "home.reviewedPicks": "Reviewed apps",
-  "home.reviewedHow": "Checked before they were listed"
+  "home.shelf": "For the evening",
+  "home.all": "All apps"
 });
 
+const CARD = ev.card;
+const TILE = { w: 120, gap: 40 };
+/** At most this many cards on the shelf; every app is in the row under it. */
+export const SHELF_MAX = 6;
+
 addCss(
-  ".os-rowh{display:flex;align-items:baseline;justify-content:space-between}" +
-    ".os-rowh h3{margin:0;display:flex;align-items:center;font-size:36px;font-weight:800;letter-spacing:-.015em}" +
-    ".os-rowh h3>*+*{margin-left:14px}" +
-    ".os-rowh h3 svg{color:" +
-    colors.ok +
+  ".hm-row h4{margin:0 0 22px;padding:0 " +
+    String(ev.safe.x) +
+    "px;font-size:30px;line-height:36px;font-weight:600;letter-spacing:-.01em;color:" +
+    ev.text2 +
     "}" +
-    ".os-rowh.rv h3 svg{color:" +
-    colors.text +
+    // the strip is clipped at the frame's sides only: room above and below for the lift and shadow
+    ".hm-clip{overflow:hidden;margin:-20px 0 -110px;padding:20px 0 110px}" +
+    ".hm-strip{display:flex;padding:0 " +
+    String(ev.safe.x) +
+    "px;will-change:transform;transition:" +
+    move("transform", ev.ms.scroll) +
     "}" +
-    ".os-rowh>span{font-size:24px;color:" +
-    colors.muted +
+    ".hm-card,.hm-tile{flex:none;position:relative}" +
+    ".hm-card{width:" +
+    String(CARD.w) +
+    "px;margin-right:" +
+    String(CARD.gap) +
+    "px}" +
+    ".hm-tile{width:" +
+    String(TILE.w) +
+    "px;margin-right:" +
+    String(TILE.gap) +
+    "px}" +
+    // the art lifts: scale, a shadow drawn once that fades in under it, and a sheen over it
+    ".hm-row .art{position:relative;transform:scale(1);transform-origin:50% 60%;transition:" +
+    move("transform", ev.ms.card) +
     "}" +
-    ".os-tiles{display:flex;justify-content:space-between}" +
-    ".os-tile{width:180px}" +
-    ".os-tile .nm{display:flex;align-items:center;margin-top:16px;font-size:22px;line-height:1.2;font-weight:600;color:" +
-    colors.muted +
-    // The name steps down from under the scaled icon by a transform, not a margin: a margin
-    // would lay the page out again on every frame of the move.
-    ";transition:transform .18s}" +
-    ".os-tile .nm>*+*{margin-left:8px}" +
-    ".os-tile .nm>*:first-child{flex:none}" +
-    ".os-tile.f .nm{transform:translateY(8px);font-weight:800;color:" +
-    colors.text +
+    ".hm-card .art{width:" +
+    String(CARD.w) +
+    "px;height:" +
+    String(CARD.h) +
+    "px}" +
+    ".hm-tile .art{width:" +
+    String(TILE.w) +
+    "px;height:" +
+    String(TILE.w) +
+    "px}" +
+    ".hm-row .art .os-art,.hm-row .art:after{border-radius:" +
+    String(ev.radius.card) +
+    "px}" +
+    ".hm-tile .art .os-art,.hm-tile .art:after,.hm-tile .art:before{border-radius:27px!important}" +
+    ".hm-row .art:before{content:'';position:absolute;left:5%;right:5%;top:10%;bottom:0;z-index:-1;border-radius:" +
+    String(ev.radius.card) +
+    "px;box-shadow:" +
+    ev.shadow.card +
+    ";opacity:0;transition:" +
+    move("opacity", ev.ms.card) +
+    "}" +
+    ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;background:" +
+    ev.sheen +
+    ";box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);opacity:0;transition:" +
+    move("opacity", ev.ms.card) +
+    "}" +
+    ".hm-row .f .art{transform:scale(" +
+    String(ev.lift.card) +
+    ")}" +
+    ".hm-row .f .art:before,.hm-row .f .art:after{opacity:1}" +
+    // the name steps down from under the lifted art by a transform, not a margin
+    ".hm-row .lab{margin:18px 0 0;font-size:26px;line-height:1.25;font-weight:600;opacity:.82;transition:" +
+    move("transform", ev.ms.card) +
+    "," +
+    move("opacity", ev.ms.text) +
+    "}" +
+    ".hm-row .f .lab{transform:translateY(16px);opacity:1}" +
+    // a tile's name may use the gap after it too, short of the next name by 16 px, and wraps to
+    // a second line, so "Sample Player" is not cut to "Sample P…" under a 120 px tile
+    ".hm-tile .lab{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;width:" +
+    String(TILE.w + TILE.gap - 16) +
+    "px;margin:14px 0 0;font-size:24px;line-height:1.25}" +
+    // the community tile: a plain plate with the shield
+    ".hm-cm{display:flex;align-items:center;justify-content:center;width:120px;height:120px;border-radius:27px;background:" +
+    ev.fill +
+    ";color:" +
+    ev.text +
     "}"
 );
 
-/**
- * The Verified apps; with none, the Reviewed ones (a young catalog has no rebuilt apps yet), so the
- * row is never empty while the catalog has trusted apps.
- */
-export function picksOf(entries: CatalogEntry[]): {
-  tier: "verified" | "reviewed";
-  entries: CatalogEntry[];
-} {
-  const verified = entries.filter((e) => e.badge === "verified");
-  if (verified.length > 0) return { tier: "verified", entries: verified };
-  return { tier: "reviewed", entries: entries.filter((e) => e.badge === "reviewed") };
+/** The shelf: the featured app, then the other trusted apps (every app while none is trusted). */
+export function shelfOf(all: CatalogEntry[], first: CatalogEntry): CatalogEntry[] {
+  const trusted = all.filter((e) => e.badge !== "community");
+  const pool = trusted.length > 0 ? trusted : all;
+  return [first].concat(pool.filter((e) => e.id !== first.id)).slice(0, SHELF_MAX);
 }
 
-/** `narrow` leaves the last three columns to the Community card (6 tiles instead of 8). */
-export function VerifiedRow(props: {
+/**
+ * How far a row's strip moves for item `col` of `n` (item `width`, `pitch` apart): focus stays in
+ * slot `slot` from the start while the row has more to show, and the last item ends at the safe
+ * area's edge.
+ */
+export function stripOffset(
+  col: number,
+  n: number,
+  pitch: number,
+  width: number,
+  slot: number
+): number {
+  const most = Math.max(0, ev.safe.x + (n - 1) * pitch + width - (1920 - ev.safe.x));
+  return Math.min(Math.max(0, (col - slot) * pitch), most);
+}
+
+function shift(px: number): Record<string, string> {
+  return { transform: "translateX(" + String(isRtl() ? px : -px) + "px)" };
+}
+
+export function Shelf(props: {
   entries: CatalogEntry[];
-  tier?: "verified" | "reviewed";
-  y: number;
-  narrow?: boolean;
-}): VNode | null {
-  if (props.entries.length === 0) return null;
-  const tier = props.tier ?? "verified";
+  col: number;
+  shots: Record<string, string[] | undefined>;
+}): VNode {
+  const n = props.entries.length;
   return (
-    <div>
-      <At
-        x={colX(0)}
-        y={props.y}
-        w={spanW(props.narrow ? 9 : 12)}
-        grid
-        class={"os-rowh" + (tier === "reviewed" ? " rv" : "")}
-      >
-        <h3>
-          <Icon name={tier === "reviewed" ? "shield" : "shieldok"} size={34} />
-          <span>{t("home." + tier + "Picks")}</span>
-        </h3>
-        <span>{t("home." + tier + "How")}</span>
-      </At>
-      <At x={colX(0)} y={props.y + 62} w={spanW(props.narrow ? 9 : 12)} grid class="os-tiles">
-        {props.entries.slice(0, props.narrow ? 6 : 8).map((entry) => (
-          <Focusable
-            key={entry.id}
-            id={"home-tile-" + entry.id}
-            group="home-tiles"
-            class="os-tile"
-            onSelect={() => {
-              router.push("app", { id: entry.id });
-            }}
-          >
-            <AppIcon id={entry.id} name={entry.name} size={180} />
-            <div class="nm">
-              <LineRoundel category={entry.category} size={22} />
-              <Label text={entry.name} />
-            </div>
-          </Focusable>
-        ))}
-      </At>
+    <div class="hm-row">
+      <h4>{t("home.shelf")}</h4>
+      <div class="hm-clip">
+        <div
+          class="hm-strip"
+          style={shift(stripOffset(props.col, n, CARD.w + CARD.gap, CARD.w, 2))}
+        >
+          {props.entries.map((e) => (
+            <Focusable
+              key={e.id}
+              id={"home-card-" + e.id}
+              group="home-cards"
+              class="hm-card"
+              onSelect={() => {
+                flipLeave(e.id);
+                router.push("app", { id: e.id });
+              }}
+            >
+              <div class="art">
+                <ArtCanvas entry={e} kind="card" shot={props.shots[e.id]?.[0]} />
+              </div>
+              <div class="lab">
+                <Label text={e.name} isolate />
+              </div>
+            </Focusable>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Every app's icon; with unreviewed apps shown, the Community tile ends the row. */
+export function AllApps(props: {
+  entries: CatalogEntry[];
+  col: number;
+  community: number;
+  onCommunity: () => void;
+}): VNode {
+  const n = props.entries.length + (props.community > 0 ? 1 : 0);
+  return (
+    <div class="hm-row">
+      <h4>{t("home.all")}</h4>
+      <div class="hm-clip">
+        <div
+          class="hm-strip"
+          style={shift(stripOffset(props.col, n, TILE.w + TILE.gap, TILE.w, 8))}
+        >
+          {props.entries.map((e) => (
+            <Focusable
+              key={e.id}
+              id={"home-all-" + e.id}
+              group="home-all"
+              class="hm-tile"
+              onSelect={() => {
+                flipLeave(e.id);
+                router.push("app", { id: e.id });
+              }}
+            >
+              <div class="art">
+                <ArtCanvas entry={e} kind="tile" />
+              </div>
+              <div class="lab" data-trunc="1">
+                <bdi>{e.name}</bdi>
+              </div>
+            </Focusable>
+          ))}
+          {props.community > 0 ? (
+            <Focusable
+              id="home-community"
+              group="home-all"
+              class="hm-tile"
+              onSelect={props.onCommunity}
+            >
+              <div class="art">
+                <div class="hm-cm">
+                  <Icon name="shield" size={48} />
+                </div>
+              </div>
+              <div class="lab">
+                <Label text={t("common.community") + " · " + String(props.community)} />
+              </div>
+            </Focusable>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 // Building blocks of the Settings panes and first run that the shared kit does not have yet
-// (kit candidates: Toggle, Segmented, Stepper, Callout, FactRow, StateLine, Glyph).
+// (kit candidates: Toggle, Segmented, Stepper, Warning, Facts, StateLine).
 // Written for TizenShelf (GPL-3.0).
 
 import { h, type ComponentChildren, type VNode } from "preact";
@@ -9,26 +9,9 @@ import { addCss } from "../css";
 import { addStrings, t } from "../i18n";
 import { Icon } from "../icons";
 import { Label } from "../kit";
-import { colors, radius } from "../tokens";
+import { colors, ev, type as typeScale } from "../tokens";
 
 addStrings({ "settings.unavailable": "This is not available in this version yet." });
-
-/** Line icons the sprite lacks, drawn with the same stroke as the sprite. */
-const GLYPHS: Record<string, string> = {
-  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
-  code: '<path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5"/>'
-};
-export function Glyph(props: { name: "eye" | "code" }): VNode {
-  return (
-    <svg
-      class="os-ic"
-      width={30}
-      height={30}
-      viewBox="0 0 24 24"
-      dangerouslySetInnerHTML={{ __html: GLYPHS[props.name] }}
-    />
-  );
-}
 
 /** Runs an optional action; `message` shows the failure or "not available". */
 export function useAction(): [string, (fn: (() => Promise<unknown>) | undefined) => Promise<void>] {
@@ -79,7 +62,10 @@ export function Toggle(props: {
   );
 }
 
-/** Three-way (or n-way) choice as buttons; the chosen one is the white plate. */
+/**
+ * Three-way (or n-way) choice, drawn as the nav's tabs: the chosen one has the selected fill and
+ * full white text, the others muted text; focus is the white plate.
+ */
 export function Segmented(props: {
   idPrefix: string;
   options: { value: string; label: string }[];
@@ -87,13 +73,13 @@ export function Segmented(props: {
   onPick: (value: string) => void;
 }): VNode {
   return (
-    <div class="os-seg">
+    <div class="os-nav os-seg">
       {props.options.map((o) => (
         <Focusable
           key={o.value}
           id={props.idPrefix + o.value}
           group="set-pane"
-          class={"os-btn" + (o.value === props.value ? " pri" : "")}
+          class={"os-tab" + (o.value === props.value ? " on" : "")}
           onSelect={() => {
             props.onPick(o.value);
           }}
@@ -132,15 +118,18 @@ export function Stepper(props: {
   );
 }
 
-/** A notice on a plate: icon, headline, body, optional button on the right. */
-export function Callout(props: {
+/**
+ * A problem as a row, not a box: the icon and the title in the attention (or error) colour, the
+ * detail under the title, an optional button at the row's end.
+ */
+export function Warning(props: {
   tone: "warn" | "err";
   title: string;
   body: string;
   children?: ComponentChildren;
 }): VNode {
   return (
-    <div class={"os-callout " + props.tone}>
+    <div class={"os-warn " + props.tone}>
       <Icon name={props.tone === "err" ? "cross" : "warn"} size={36} />
       <div class="tx">
         <b>{props.title}</b>
@@ -186,60 +175,72 @@ export function Note(props: { text: string }): VNode | null {
   return props.text ? <div class="os-note">{props.text}</div> : null;
 }
 
-const c = colors;
+// ev has no error colour yet: the one error tone is the legacy one
+const muted = ev.muted;
 addCss(
   [
-    ".os-ph{margin:0;font-size:48px;font-weight:800;letter-spacing:-.02em;line-height:1.1}",
-    ".os-lead{margin:14px 0 0;max-width:900px;font-size:28px;line-height:1.4;color:" +
-      c.text2 +
+    // a pane's own heading: the head step under the screen's title
+    ".os-ph{margin:0;font-size:" +
+      String(typeScale.head) +
+      "px;font-weight:700;letter-spacing:-.01em;line-height:1.2}",
+    ".os-lead{margin:12px 0 0;max-width:960px;font-size:" +
+      String(typeScale.body) +
+      "px;line-height:1.4;color:" +
+      ev.text2 +
       "}",
-    ".os-note{margin-top:20px;font-size:24px;color:" + c.muted + "}",
-    ".os-tog{display:flex;align-items:center;min-height:104px;padding:12px 28px;margin:0 -28px;border-radius:" +
-      String(radius.m) +
+    ".os-note{margin-top:20px;font-size:" + String(typeScale.secondary) + "px;color:" + muted + "}",
+    // the plate reaches 28 px past the text on the sides and 16 px above and below; a toggle that
+    // opens a group hangs its plate into the gap above, so its text sits where the gap ends
+    ".os-tog{display:flex;align-items:center;padding:16px 28px;margin:0 -28px;border-radius:" +
+      String(ev.radius.row) +
       "px}",
+    ".os-gap>.os-tog:first-child{margin-top:-16px}",
     ".os-tog-t{flex:1;min-width:0}",
-    ".os-tog-t b{display:block;font-size:30px;font-weight:700}",
-    ".os-tog-t span{display:block;font-size:24px;color:" +
-      c.text2 +
+    ".os-tog-t b{display:block;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".os-tog-t span{display:block;font-size:" +
+      String(typeScale.secondary) +
+      "px;color:" +
+      muted +
       ";line-height:1.35;margin-top:4px}",
     ".os-sw{display:block;flex:none;margin-left:32px;width:88px;height:48px;border-radius:24px;background:" +
-      c.overlay +
-      ";box-shadow:inset 0 0 0 3px " +
-      c.muted +
+      ev.fill +
       ";position:relative}",
     ".os-sw i{position:absolute;left:8px;top:8px;width:32px;height:32px;border-radius:50%;background:" +
-      c.muted +
+      muted +
       "}",
-    ".os-sw.on{background:" + c.text + ";box-shadow:none}",
-    ".os-sw.on i{left:48px;background:" + c.onPlate + "}",
-    ".os-seg{display:flex}",
-    ".os-seg>.os-btn{flex:0 1 auto}",
-    ".os-seg>*+*{margin-left:18px}",
-    ".os-step{display:flex;align-items:center;font-size:30px}",
-    ".os-step .os-label{min-width:130px;padding-right:16px;font-size:26px;white-space:nowrap}",
-    ".os-step b{width:150px;text-align:center;font-size:40px;font-weight:800}",
-    ".os-btn.os-sq{padding:0;width:76px;justify-content:center;font-size:40px}",
-    ".os-callout{display:flex;align-items:center;padding:24px 28px;margin:44px -28px 0;border-radius:" +
-      String(radius.l) +
-      "px;background:" +
-      c.warnPlate +
-      ";color:" +
-      c.warn +
-      "}",
-    ".os-callout.err{background:" + c.errPlate + ";color:" + c.err + "}",
-    // a fact, not a problem: the raised step with a muted icon
-    ".os-callout>.tx{flex:1;min-width:0;margin:0 24px}",
-    ".os-callout>.tx b{display:block;font-size:28px;color:" + c.text + "}",
-    ".os-callout>.tx span{display:block;font-size:24px;color:" + c.text2 + ";line-height:1.4}",
-    ".os-stline{display:flex;align-items:center;margin-top:40px;font-size:40px;font-weight:800}",
+    ".os-sw.on{background:" + ev.text + "}",
+    ".os-sw.on i{left:48px;background:" + ev.ink + "}",
+    // on the focused plate the switch keeps its state readable: off a dark track, on the ink
+    ".os-tog.f .os-sw{background:rgba(0,0,0,.12)}",
+    ".os-tog.f .os-sw.on{background:" + ev.ink + "}",
+    ".os-tog.f .os-sw.on i{background:" + ev.text + "}",
+    ".os-seg .os-tab{min-width:0}",
+    ".os-step{display:flex;align-items:center}",
+    ".os-step .os-label{min-width:130px;padding-right:16px;white-space:nowrap}",
+    ".os-step b{width:150px;text-align:center;font-size:40px;font-weight:700}",
+    ".os-btn.os-sq{min-width:0;padding:0;width:78px;justify-content:center;font-size:40px}",
+    ".os-warn{display:flex;align-items:center;margin-top:44px;color:" + ev.attention + "}",
+    ".os-warn.err{color:" + colors.err + "}",
+    ".os-warn>svg{flex:none;align-self:flex-start}",
+    ".os-warn>.tx{flex:1;min-width:0;margin:0 24px}",
+    ".os-warn>.tx b{display:block;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".os-warn>.tx span{display:block;margin-top:4px;font-size:" +
+      String(typeScale.secondary) +
+      "px;color:" +
+      ev.text2 +
+      ";line-height:1.4}",
+    ".os-warn>.os-btn{flex:none}",
+    ".os-stline{display:flex;align-items:center;margin-top:40px;font-size:40px;font-weight:700}",
     ".os-stline>*+*{margin-left:18px}",
-    ".os-stline.ok{color:" + c.ok + "}",
-    ".os-stline.warn{color:" + c.warn + "}",
-    ".os-sfacts{display:flex;margin-top:34px;border-top:2px solid " + c.overlay + "}",
+    ".os-stline.ok{color:" + ev.passed + "}",
+    ".os-stline.warn{color:" + ev.attention + "}",
+    ".os-sfacts{display:flex;margin-top:34px;border-top:2px solid " + ev.hair + "}",
     ".os-sfacts>div{flex:1;padding:16px 16px 0 0}",
     ".os-sfacts .os-label{display:block}",
-    ".os-sfacts b{display:block;font-size:30px;font-weight:700;margin-top:2px}",
+    ".os-sfacts b{display:block;font-size:" +
+      String(typeScale.body) +
+      "px;font-weight:600;margin-top:4px}",
     ".os-sacts{display:flex;align-items:center;margin-top:44px}",
-    ".os-sacts>*+*{margin-left:18px}"
+    ".os-sacts>*+*{margin-left:24px}"
   ].join("\n") + "\n"
 );

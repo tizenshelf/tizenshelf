@@ -3,7 +3,7 @@
 
 import { h, type VNode } from "preact";
 import { qrModules } from "./qr";
-import { colors, radius } from "./tokens";
+import { ev } from "./tokens";
 
 /** The SVG path of the dark modules of `text`, and the module count per side. */
 export function qrPath(text: string): { d: string; n: number } {
@@ -29,12 +29,12 @@ export function Qr(props: { text: string; size: number }): VNode {
       height={props.size}
       viewBox={"0 0 " + String(box) + " " + String(box)}
       shape-rendering="crispEdges"
-      style={{ display: "block", borderRadius: radius.m, background: colors.text }}
+      style={{ display: "block", borderRadius: ev.radius.card, background: ev.text }}
     >
       <path
         transform={"translate(" + String(pad) + " " + String(pad) + ")"}
         d={q.d}
-        fill={colors.onPlate}
+        fill={ev.ink}
       />
     </svg>
   );

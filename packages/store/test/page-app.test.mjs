@@ -44,13 +44,13 @@ test("app page: route line follows the badge, access list is plain words, debug-
   assert.match(html, /Reviewed/);
   assert.match(html, /DevTools relaunch/);
   assert.match(html, /2\.4 MB/);
-  const community = entry("x", "community");
-  assert.match(
-    render(
-      h(AppParts, { entry: community, state: state([community]), store: view(state([community])) })
-    ),
-    /Not reviewed by TizenShelf/
+  // a community app's "author" is where it comes from, not a person the catalog confirmed
+  const community = entry("x", "community", { author: { name: "o/x", confirmed: false } });
+  const page = render(
+    h(AppParts, { entry: community, state: state([community]), store: view(state([community])) })
   );
+  assert.match(page, /Not reviewed by TizenShelf/);
+  assert.doesNotMatch(page, /<div class="dev"[^>]*><bdi>/);
   assert.equal(accessFor("http://tizen.org/privilege/internet").title, "The internet");
   assert.equal(accessFor("http://tizen.org/privilege/odd.thing").title, "odd.thing");
   assert.equal(
@@ -108,9 +108,16 @@ test("hosts are grouped, one per line: declared, seen in the test run, the websi
       ["Reached in TizenShelf's test run", ["a.test"]]
     ]
   );
-  const { AccessList } = await import("../build/page/app-parts.js");
-  const list = render(h(AccessList, { entry: mod, x: 0, y: 0, w: 700, max: 400 }));
-  assert.match(list, /<ul data-trunc="1"><li>‪api\.github\.com‬<\/li><li>/);
+  const { ReachPanel } = await import("../build/page/app-parts.js");
+  const panel = render(h(ReachPanel, { entry: mod }));
+  assert.match(panel, /‪api\.github\.com, sponsor\.ajay\.app‬/);
+});
+
+test("what it can reach: the DevTools warning first, any site with no list", async () => {
+  const { ReachPanel } = await import("../build/page/app-parts.js");
+  const open = entry("open", "reviewed", { hosts: ["*"], debugStart: true, privileges: [] });
+  const panel = render(h(ReachPanel, { entry: open }));
+  assert.match(panel, /class="g w"[\s\S]*Any site<small>/);
 });
 
 test("the app page shows the app's description, licence and links in the page's language", async () => {
@@ -154,7 +161,7 @@ test("an app icon shows the kept picture once the state names it, the letter unt
   }
 });
 
-test("kept screenshots fill the media panel and make a strip; none leaves the icon", async () => {
+test("kept screenshots make a strip; none leaves it out", async () => {
   const { AppParts } = await import("../build/page/app-view.js");
   const e = entry("tube", "verified");
   const plain = render(h(AppParts, { entry: e, state: state([e]), store: view(null) }));
@@ -163,8 +170,6 @@ test("kept screenshots fill the media panel and make a strip; none leaves the ic
   const html = render(h(AppParts, { entry: e, state: s, store: view(s) }));
   assert.match(html, /Screenshots/);
   assert.equal(html.match(/class="os-shot-t"/g).length, 2);
-  // the panel shows the first one until the strip has focus
-  assert.match(html, /os-shot"[^>]*url\(http:\/\/127\.0\.0\.1:2790\/icon\/a{64}\)/);
 });
 
 test("About shows the description alone, or the facts alone, or nothing", async () => {
@@ -196,17 +201,23 @@ test("entry helpers: npm sources, unknown lines, no snapshot, clock times, a TV 
   const at = (hh, mm) => new Date(2026, 11, 1, hh, mm).toISOString();
   assert.equal(info.timeText(at(9, 5)), "09:05");
   assert.equal(info.timeText(at(21, 45)), "21:45");
-  const own = Date.prototype.toLocaleDateString;
+  const { setLanguage } = await import("../build/page/i18n.js");
+  const own = Intl.DateTimeFormat;
   const asked = [];
-  Date.prototype.toLocaleDateString = function (locale, opts) {
+  Intl.DateTimeFormat = function (locale, opts) {
     asked.push(locale);
     if (locale !== undefined) throw new RangeError("Incorrect locale information provided");
-    return own.call(this, "en", opts);
+    return new own("en", opts);
   };
   try {
+    setLanguage("it");
     assert.equal(info.dayText("2026-12-08T10:00:00Z"), "Dec 8");
-    assert.deepEqual(asked, ["en", undefined], "the browser's own language is the fallback");
+    assert.deepEqual(asked, ["it", undefined], "the browser's own language is the fallback");
+    // one formatter per language: the next date reuses it
+    assert.equal(info.dayText("2026-12-09T10:00:00Z"), "Dec 9");
+    assert.equal(asked.length, 2);
   } finally {
-    Date.prototype.toLocaleDateString = own;
+    Intl.DateTimeFormat = own;
+    setLanguage("en");
   }
 });

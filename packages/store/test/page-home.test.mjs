@@ -42,95 +42,95 @@ test("featured picks the first trusted app that is not installed", async () => {
   assert.equal(featured(state([])), null);
 });
 
-test("home: strip shows Now and Next with live percent, or all up to date, or nothing", async () => {
-  const { StatusStrip } = await import("../build/page/home-strip.js");
-  const entries = [entry("a", "verified"), entry("b", "verified")];
-  const busy = state(entries, {
-    queue: [
-      { entryId: "a", state: "running", percent: 10 },
-      { entryId: "b", state: "queued" }
-    ]
-  });
-  const html = render(h(StatusStrip, { state: busy, jobs: { a: { percent: 64 } }, y: 618 }));
-  assert.match(html, /Now/);
-  assert.match(html, /Next/);
-  assert.match(html, /width:64%/);
-  assert.match(html, /Quiet from 23:30/);
-  const calm = state(entries, { apps: [{ entryId: "a", installedAt: "2026-12-01T20:58:00" }] });
-  assert.match(
-    render(h(StatusStrip, { state: calm, jobs: {}, y: 618 })),
-    /All apps are up to date/
-  );
-  assert.equal(render(h(StatusStrip, { state: state(entries), jobs: {}, y: 618 })), "");
+test("the shelf: the featured app first, then the trusted ones, six at most", async () => {
+  const { shelfOf, SHELF_MAX } = await import("../build/page/home-tiles.js");
+  const all = [
+    entry("c1", "community"),
+    ...["a", "b", "c", "d", "e", "f", "g"].map((id) => entry(id, "reviewed"))
+  ];
+  const ids = (list) => list.map((e) => e.id);
+  assert.deepEqual(ids(shelfOf(all, all[3])), ["c", "a", "b", "d", "e", "f"]);
+  assert.equal(SHELF_MAX, 6);
+  // while nothing is trusted, every app may be on it
+  const loose = [entry("x", "community"), entry("y", "community")];
+  assert.deepEqual(ids(shelfOf(loose, loose[1])), ["y", "x"]);
 });
 
-test("home: hero and verified row render the entries", async () => {
-  const { Hero } = await import("../build/page/home-hero.js");
-  const { VerifiedRow } = await import("../build/page/home-tiles.js");
-  const e = entry("tube", "reviewed");
-  const hero = render(h(Hero, { entry: e, state: state([e]), store: view(state([e])) }));
-  assert.match(hero, /TUBE/);
-  assert.match(hero, />Install</);
-  assert.match(hero, />Details</);
-  const picks = Array.from({ length: 10 }, (_, i) => entry("p" + i, "verified"));
-  const row = render(h(VerifiedRow, { entries: picks, y: 734 }));
-  assert.equal(row.split('class="os-tile"').length - 1, 8); // eight tiles at most
-  assert.equal(render(h(VerifiedRow, { entries: [], y: 734 })), "");
+test("a row's strip keeps focus in its slot, and the last item ends at the safe area", async () => {
+  const { stripOffset } = await import("../build/page/home-tiles.js");
+  // six cards 472 apart, 420 wide: the row is 2780 px, 1052 more than the safe area shows
+  assert.equal(stripOffset(0, 6, 472, 420, 2), 0);
+  assert.equal(stripOffset(2, 6, 472, 420, 2), 0);
+  assert.equal(stripOffset(3, 6, 472, 420, 2), 472);
+  assert.equal(stripOffset(5, 6, 472, 420, 2), 1052);
+  // a short row never moves
+  assert.equal(stripOffset(1, 2, 472, 420, 0), 0);
 });
 
-test("the picks row shows Verified apps, or the Reviewed ones while none is Verified", async () => {
-  const { picksOf } = await import("../build/page/home-tiles.js");
-  const mixed = [entry("a", "reviewed"), entry("b", "verified"), entry("c", "community")];
-  assert.deepEqual(
-    [picksOf(mixed).tier, picksOf(mixed).entries.map((e) => e.id)],
-    ["verified", ["b"]]
-  );
-  const young = [entry("a", "reviewed"), entry("c", "community"), entry("d", "reviewed")];
-  assert.deepEqual(
-    [picksOf(young).tier, picksOf(young).entries.map((e) => e.id)],
-    ["reviewed", ["a", "d"]]
-  );
+test("the shelf and the icon row: one card or tile per app, moved by a transform, mirrored in Arabic", async () => {
+  const { Shelf, AllApps } = await import("../build/page/home-tiles.js");
+  const { setLanguage } = await import("../build/page/i18n.js");
+  const list = ["a", "b", "c", "d", "e", "f"].map((id) => entry(id, "verified"));
+  const shelf = render(h(Shelf, { entries: list, col: 5, shots: { a: ["abc"] } }));
+  assert.equal(shelf.match(/id="f-home-card-/g).length, 6);
+  assert.match(shelf, /For the evening/);
+  assert.match(shelf, /translateX\(-1052px\)/);
+  const row = (community) =>
+    render(h(AllApps, { entries: list, col: 0, community, onCommunity: () => undefined }));
+  assert.equal(row(0).match(/id="f-home-all-/g).length, 6);
+  assert.doesNotMatch(row(0), /home-community/);
+  assert.match(row(3), /id="f-home-community"[\s\S]*Community · 3/);
+  setLanguage("ar");
+  try {
+    assert.match(render(h(Shelf, { entries: list, col: 5, shots: {} })), /translateX\(1052px\)/);
+  } finally {
+    setLanguage("en");
+  }
 });
 
-test("home strip: an app the catalog lost shows its id, live percent wins, an update says Updated", async () => {
-  const { StatusStrip } = await import("../build/page/home-strip.js");
-  const lost = state([], {
-    queue: [
-      { entryId: "lost", state: "running" },
-      { entryId: "gone", state: "queued" }
-    ],
-    apps: [{ entryId: "old", installedAt: "2026-12-01T20:58:00Z", previous: { version: "1" } }],
-    settings: {}
-  });
-  const html = render(h(StatusStrip, { state: lost, jobs: {}, y: 618 }));
-  assert.match(html, />lost</);
-  assert.match(html, />gone</);
-  assert.match(html, /class="os-run"/, "no percent yet: the line runs");
-  assert.doesNotMatch(html, /\d%</, "and no percent is shown");
-  assert.match(html, /Updated/);
-  assert.doesNotMatch(html, /Quiet from/, "no quiet hours set, no moon");
-  const live = render(h(StatusStrip, { state: lost, jobs: { lost: { percent: 12 } }, y: 618 }));
-  assert.match(live, /width:12%/);
-});
-
-test("home: the Reviewed row says so, the hero shows a kept screenshot, Install waits for the service", async () => {
-  const { VerifiedRow } = await import("../build/page/home-tiles.js");
-  const { Hero } = await import("../build/page/home-hero.js");
+test("home: the hero shows the app's name, summary and how it was checked; Install waits for the service", async () => {
+  const { Hero, MetaWords } = await import("../build/page/home-hero.js");
   const { options } = require("preact");
-  const reviewed = render(
-    h(VerifiedRow, { entries: [entry("r", "reviewed")], tier: "reviewed", y: 734 })
-  );
-  assert.match(reviewed, /os-rowh rv/);
   const e = entry("tube", "verified");
-  const s = state([e], { screenshots: { tube: ["abc123"] } });
+  const s = state([e]);
   const seen = [];
   const before = options.vnode;
   options.vnode = (v) => {
     if (v.props && v.props.id === "home-primary") seen.push(v.props);
     if (before) before(v);
   };
-  const hero = render(h(Hero, { entry: e, state: s, store: view(s) }));
+  const hero = render(h(Hero, { entry: e, state: s, store: view(s), out: true }));
   options.vnode = before;
-  assert.match(hero, /abc123/);
+  assert.match(hero, /TUBE/);
+  assert.match(hero, /Summary of tube/);
+  assert.match(hero, /hm-tx out/);
+  assert.match(hero, /class="ok"[^>]*>.*Verified/);
+  assert.match(hero, /Ann/);
   seen[0].onSelect(); // no service yet (api null): nothing happens, nothing throws
+  const reviewed = render(h(MetaWords, { entry: entry("r", "reviewed"), author: false }));
+  assert.match(reviewed, /Reviewed/);
+  assert.doesNotMatch(reviewed, /Ann/);
+  const unconfirmed = entry("c", "community", { author: { name: "o/c", confirmed: false } });
+  const words = render(h(MetaWords, { entry: unconfirmed }));
+  assert.match(words, /Community/);
+  assert.doesNotMatch(words, /o\/c/);
+  // a long name is set smaller
+  const long = entry("a-very-long-app-name", "verified");
+  assert.match(
+    render(h(Hero, { entry: long, state: s, store: view(s), out: false })),
+    /<h2 class="l"/
+  );
+});
+
+test("Home draws nothing before the first state arrives", async () => {
+  const { fakeIo } = await import("./page-fake.mjs");
+  const { sharedStore } = require("../build/page/state.js");
+  const { screenFor } = require("../build/page/router.js");
+  require("../build/page/screens/home.js");
+  const store = sharedStore(fakeIo().io);
+  try {
+    assert.equal(render(screenFor("home").render({})), "");
+  } finally {
+    store.stop();
+  }
 });

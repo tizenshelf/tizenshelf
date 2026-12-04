@@ -197,7 +197,7 @@ test("panes on screen: live reload, DevTools names, a health check with no servi
     preact.render(null, box);
 
     // no language saved at all: the TV's language, as "auto"
-    assert.equal(languageName(""), t("settings.language.auto"));
+    assert.equal(languageName(""), t("settings.language.tv"));
     assert.equal(languageName("sv_SE"), "English", "a language the page lacks is shown in English");
     box = await show(
       preact.h(LanguagePane, {
@@ -216,7 +216,7 @@ test("panes on screen: live reload, DevTools names, a health check with no servi
         api: null
       })
     );
-    assert.match(box.querySelector('[id="f-set-pol-auto"]').getAttribute("class"), /pri/);
+    assert.match(box.querySelector('[id="f-set-pol-auto"]').getAttribute("class"), /\bon\b/);
     await press("set-pol-manual");
     await sees(t("settings.unavailable"));
     const picked = [];

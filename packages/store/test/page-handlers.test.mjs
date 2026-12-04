@@ -97,12 +97,14 @@ test("the app page: install a community app asks first, report opens the QR view
 });
 
 test("home and search open the community list", async () => {
-  const { CommunityCard, CommunityLine } = await import("../build/page/community.js");
+  const { CommunityLine } = await import("../build/page/community.js");
+  const { AllApps } = await import("../build/page/home-tiles.js");
   const { router } = await import("../build/page/router.js");
   const picked = [];
-  await press(h(CommunityCard, { count: 1, y: 0, onOpen: () => picked.push("card") }), [
-    "home-community"
-  ]);
+  await press(
+    h(AllApps, { entries: [], col: 0, community: 1, onCommunity: () => picked.push("card") }),
+    ["home-community"]
+  );
   await press(h(CommunityLine, { count: 1, onPick: () => picked.push("line") }), [
     "line-community"
   ]);
@@ -284,6 +286,8 @@ test("the browser io gives no token, no start and a network error when the TV sa
     open() {}
     setRequestHeader() {}
     send() {
+      // what the browser does once xhr.timeout has passed (the page must have set one)
+      if (this.silent) return this.timeout > 0 ? this.ontimeout() : undefined;
       if (this.down) return this.onerror();
       this.status = 403;
       this.responseText = "";
@@ -318,6 +322,9 @@ test("the browser io gives no token, no start and a network error when the TV sa
     assert.deepEqual(await io.request("GET", "/state", "", null), { status: 403, body: null });
     XHR.prototype.down = true;
     await assert.rejects(io.request("GET", "/state", "", null), /network/);
+    // a program that takes the connection and never answers: the request gives up, with a bound
+    XHR.prototype.silent = true;
+    await assert.rejects(io.request("GET", "/whoami", "", null), /timeout/);
     // Node 18 (the TV's service runtime) has no global crypto; its webcrypto is the same API.
     globalThis.window = { crypto: globalThis.crypto || (await import("node:crypto")).webcrypto };
     const nonce = io.nonce();

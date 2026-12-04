@@ -24,8 +24,7 @@ addStrings({
   "settings.updates.until": "Until",
   "settings.updates.policy": "For new apps",
   "settings.updates.early": "Get new versions two days early",
-  "settings.updates.earlyHint":
-    "TizenShelf offers you each version 48 hours before everyone else. Fewer people have tried it."
+  "settings.updates.earlyRisk": "Fewer people have tried them."
 });
 
 const STEP_MIN = 30;
@@ -91,7 +90,7 @@ export function UpdatesPane(props: { state: StoreState; api: Api | null }): VNod
         <Toggle
           id="set-early"
           label={t("settings.updates.early")}
-          hint={t("settings.updates.earlyHint")}
+          hint={t("settings.updates.earlyRisk")}
           on={s.earlyGroup}
           onSelect={() => {
             set({ earlyGroup: !s.earlyGroup });

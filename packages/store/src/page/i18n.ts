@@ -284,7 +284,6 @@ addStrings({
   // the hint under a scroll region while more of it is below
   "common.moreBelow": "More below",
   // the primary button while an install or update runs: it opens My apps, where the progress is
-  "common.seeProgress": "See progress",
   "common.remove": "Remove",
   "common.undo": "Undo",
   "common.back": "Back",
@@ -301,16 +300,15 @@ addStrings({
   "rail.search": "Search",
   "rail.myApps": "My apps",
   "rail.settings": "Settings",
-  "rail.phone": "Phone paired",
   "start.title": "Starting TizenShelf…",
   "start.body": "The store is waking up. This takes a moment.",
-  "start.impostor.title": "Another program is using TizenShelf's port",
+  "start.impostor.title": "Another app is in TizenShelf's way",
   "start.impostor.body":
-    "TizenShelf did not trust the answer, so it sent nothing. Restart the TV, or remove the other app.",
+    "An app on this TV answered in TizenShelf's place. Restart the TV, or remove the app you installed last.",
   // another app (often an old copy of the store) holds the port the store's service listens on
-  "start.port.title": "Another app is using TizenShelf's connection",
+  "start.port.title": "Another app is in TizenShelf's way",
   "start.port.body":
-    "TizenShelf cannot connect while the other app holds it. Restart the TV, or remove the old app, then try again.",
+    "TizenShelf cannot start while another app on this TV holds its place. Restart the TV, or remove the app you installed last, then try again.",
   // nothing answered for 30 s
   "start.silent.title": "TizenShelf is not answering",
   "start.silent.body":

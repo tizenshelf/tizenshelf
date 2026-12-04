@@ -5,7 +5,7 @@
 // Written for TizenShelf (GPL-3.0).
 
 /* eslint-disable @typescript-eslint/restrict-plus-operands -- px sizes join into CSS text */
-import { colors, radius, shadows, type } from "./tokens";
+import { colors, ev, move, type } from "./tokens";
 
 const c = colors;
 const extra: string[] = [];
@@ -29,52 +29,76 @@ const base = [
     "px;line-height:1.3;font-variant-numeric:tabular-nums}",
   ".os-ic{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}",
   ".os-mark{stroke:none}",
-  // right-to-left: numbers, versions and times keep their direction inside a mirrored row; arrows flip
-  ".os-ltr{direction:ltr;unicode-bidi:embed}",
+  // right-to-left: arrows flip
   "html[dir=rtl] .os-flip{transform:scaleX(-1)}",
   ".os-mu{color:" + c.muted + "}",
-  ".os-label{font-size:22px;font-weight:600;color:" + c.muted + "}",
+  ".os-label{font-size:" + String(type.secondary) + "px;font-weight:600;color:" + c.muted + "}",
   ".os-caps{font-size:" +
     type.caps +
     "px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:" +
     c.muted +
     "}",
-  ".os-stub{position:absolute;left:184px;top:200px;font-size:64px;color:" + c.muted + "}",
-  // focus: ring (stacked shadows) plus lift; only transform animates
-  ".os-btn,.os-rail-item,.os-tile,.os-row{transition:transform .18s}",
-  ".os-btn.f,.os-rail-item.f{transform:scale(1.05);box-shadow:" +
-    shadows.focusRing +
-    "," +
-    shadows.focusLift +
-    "}",
-  ".os-tile.f{transform:scale(1.06)}",
-  ".os-tile.f .os-appicon{box-shadow:" + shadows.focusRing + "," + shadows.focusTileLift + "}",
-  ".os-row.f{box-shadow:" + shadows.focusRingInset + ";background:" + c.overlay + "}",
-  // buttons
-  ".os-btn{display:inline-flex;align-items:center;height:76px;padding:0 36px;border-radius:" +
-    radius.m +
-    "px;font-size:28px;font-weight:700;white-space:nowrap;background:" +
-    c.overlay +
+  ".os-stub{position:absolute;left:96px;top:200px;font-size:64px;color:" + c.muted + "}",
+  // focus: a lift on the Evening focus timing; only transform animates
+  ".os-tile,.os-row{transition:" + move("transform", ev.ms.focus) + "}",
+  // Evening focus: a tile lifts with its shadow; a row takes the light fill (no rings anywhere)
+  ".os-tile.f{transform:scale(" + String(ev.lift.button) + ")}",
+  ".os-tile.f .os-appicon{box-shadow:" + ev.shadow.card + "}",
+  // a focused row is the one white plate on screen, like a focused button or tab
+  ".os-row.f{background:" + ev.text + ";color:" + ev.ink + "}",
+  ".os-row.f *{color:" + ev.ink + "}",
+  // buttons (Evening): a light fill at rest; focused, the one white plate on screen, lifted. The
+  // plate and the text swap at once; only the scale and the shadow layer's opacity move.
+  // 78 px high, 30 px type, at least 220 px wide; a component's own size (a square, a row's
+  // action) is one class after this, so it wins by order
+  ".os-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;height:78px;min-width:220px;max-width:100%;padding:0 48px;border-radius:" +
+    ev.radius.button +
+    "px;font-size:30px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;background:" +
+    ev.fill +
     ";color:" +
-    c.text +
-    ";box-shadow:" +
-    shadows.control +
+    ev.text +
+    ";transform:scale(1);transition:" +
+    move("transform", ev.ms.focus) +
     "}",
+  ".os-btn:before{content:'';position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
+    ev.radius.button +
+    "px;box-shadow:" +
+    ev.shadow.button +
+    ";opacity:0;transition:" +
+    move("opacity", ev.ms.focus) +
+    "}",
+  ".os-btn.f{background:" +
+    ev.text +
+    ";color:" +
+    ev.ink +
+    ";transform:scale(" +
+    ev.lift.button +
+    ")}",
+  ".os-btn.f:before{opacity:1}",
   ".os-btn>*+*{margin-left:14px}",
-  // a button shrinks to its row's width; its label then ends in an ellipsis (a marquee when focused)
-  ".os-btn{min-width:0;max-width:100%}",
+  // Overpass's ascender is taller than its descender, so a line centred in a box sits about
+  // .1 em high (3 px on a 30 px label). The words of buttons and tabs come down by that much;
+  // icons beside them are drawn on the centre already and stay.
+  ".os-btn>.os-mq,.os-tab>span:not(.os-rail-ic),.os-tab>em,.os-tab>b{position:relative;top:.1em}",
+  // a button no wider than its row: its label then ends in an ellipsis (a marquee when focused)
   // the primary action keeps its whole label; the buttons beside it give way
   ".os-btn.pri{flex-shrink:0}",
   // one-line labels (kit Label): ellipsis at rest, the inner span slides while focused (focusable.tsx)
   ".os-mq{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}",
   ".os-mq.run{text-overflow:clip}",
   ".os-mq.run>span{display:inline-block}",
-  ".os-btn.pri{background:" + c.text + ";color:" + c.onPlate + "}",
-  ".os-btn.pri.f{background:" + c.focus + "}",
-  // roundel, badge, meta
-  ".os-line{display:inline-block;flex:none;border-radius:50%;font-weight:800;color:" +
-    c.onPlate +
-    ";text-align:center}",
+  // a screen comes in: it rises a little. Only by transform: a fading full screen is drawn off
+  // screen every frame (measured: a third of the frames lost under 6x throttling)
+  "@keyframes os-in{from{transform:translateY(28px)}to{transform:none}}",
+  // (a box of its own the size of the frame: while it moves, it is what its boxes are placed in)
+  ".os-scr{position:absolute;left:0;top:0;width:1920px;height:1080px;animation:os-in " +
+    ev.ms.enter +
+    "ms " +
+    ev.ease +
+    " backwards}",
+  // reduced motion: things change in place; only the backdrop still crossfades
+  "@media (prefers-reduced-motion:reduce){.os-scr{animation:none}.os-btn,.ev *,.os-bar *{transition-duration:0s!important}}",
+  // badge, meta
   ".os-badge{display:inline-flex;align-items:center}",
   ".os-badge>*+*{margin-left:12px}",
   ".os-meta{display:flex;align-items:center;font-size:24px;font-weight:600;color:" +
@@ -85,75 +109,29 @@ const base = [
   ".os-meta>span>*+*{margin-left:12px}",
   ".os-meta>*+*{margin-left:30px}",
   ".os-appicon{display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-weight:900}",
-  // ambient field
-  ".os-amb{position:absolute;left:0;top:0;pointer-events:none}",
-  ".os-amb-fade{position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(180deg,transparent 55%," +
-    c.ground +
-    " 100%)}",
-  // rail
-  ".os-rail{z-index:3;background:linear-gradient(90deg," +
-    c.ground +
-    " 0," +
-    c.ground +
-    " 55%,transparent)}",
-  ".os-rail-item{position:relative;width:64px;height:64px;border-radius:" +
-    radius.m +
-    "px;display:flex;align-items:center;justify-content:center;color:" +
-    c.muted +
-    "}",
-  ".os-rail-item.on{background:" +
-    c.text +
-    ";color:" +
-    c.onPlate +
-    ";box-shadow:0 8px 20px " +
-    shadows.sh +
-    "}",
-  // the selected item's own shadow must not hide the focus ring when it is also focused
-  ".os-rail-item.on.f{box-shadow:" + shadows.focusRing + "," + shadows.focusLift + "}",
-  ".os-rail-badge{position:absolute;top:-6px;right:-8px}" +
-    ".os-rail-item em{display:block;min-width:28px;height:28px;padding:0 7px;border-radius:14px;background:" +
-    c.text +
-    ";color:" +
-    c.onPlate +
-    ";font:800 18px/28px " +
-    type.family +
-    ";font-style:normal;text-align:center;box-shadow:0 0 0 3px " +
-    c.ground +
-    "}",
+  // the letter comes down by Overpass's .1 em of extra ascent, onto the tile's centre
+  ".os-appicon>span{position:relative;top:.1em}",
   ".os-rail-ic{display:flex}",
-  ".os-rail-tip{display:none;position:absolute;left:84px;top:8px;height:48px;padding:0 20px;border-radius:" +
-    radius.s +
-    "px;background:" +
-    c.raised +
-    ";color:" +
-    c.text +
-    ";font-size:24px;font-weight:700;line-height:48px;white-space:nowrap;box-shadow:" +
-    shadows.panel +
-    "}",
-  ".os-rail-item.f .os-rail-tip{display:block}",
-  ".os-rail-phone{width:64px;height:64px;display:flex;align-items:center;justify-content:center;color:" +
-    c.ok +
-    "}",
-  // empty states (kit Empty): the first-run step layout
-  ".os-empty h1{margin:0;font-size:" +
-    type.title +
-    "px;font-weight:900;letter-spacing:-.03em;line-height:1.1}",
-  ".os-empty p{margin:20px 0 0;max-width:1100px;font-size:" +
-    type.body +
-    "px;line-height:1.4;color:" +
-    c.text2 +
-    "}",
-  ".os-empty .os-acts{display:flex;margin-top:56px}.os-empty .os-acts>*+*{margin-left:22px}",
-  ".os-empty-st{display:flex;align-items:center;margin-top:40px;font-size:26px;color:" +
-    c.muted +
+  // empty states (kit Empty): set as a start screen, without the mark (below)
+  ".os-empty-st{display:flex;align-items:center;justify-content:center;margin-top:40px;font-size:" +
+    type.secondary +
+    "px;color:" +
+    ev.muted +
     "}.os-empty-st>*+*{margin-left:18px}",
   // start screen
   // centred in the content span, so a long title wraps inside the safe area
-  ".os-start{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 184px;text-align:center}",
-  ".os-start h1{margin:36px 0 8px;font-size:" + type.title + "px;font-weight:900;line-height:1.1}",
-  ".os-start p{margin:0;max-width:1100px;font-size:32px;line-height:1.4;color:" + c.text2 + "}",
+  ".os-start,.os-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 96px;text-align:center}",
+  ".os-start h1,.os-empty h1{margin:44px 0 16px;font-size:" +
+    type.title +
+    "px;font-weight:700;letter-spacing:-.03em;line-height:1.1}",
+  ".os-start p,.os-empty p{margin:0;max-width:1100px;font-size:" +
+    type.body +
+    "px;line-height:1.4;color:" +
+    ev.muted +
+    "}",
   // a start that cannot finish: its one action sits under the sentence, as in the empty states
-  ".os-start .os-acts{display:flex;margin-top:56px}"
+  ".os-start .os-acts,.os-empty .os-acts{display:flex;margin-top:56px}",
+  ".os-empty h1{margin-top:0}"
 ];
 
 const SIDES = /^(margin|padding)-(left|right)$|^(left|right)$/;

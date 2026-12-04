@@ -17,29 +17,29 @@ const { render } = require("preact-render-to-string");
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, a + " vs " + b);
 
 test("the grid matches direction.md", () => {
-  near(colX(0), 184);
-  near(colX(1), 322.67);
-  near(colX(4), 738.67);
+  near(colX(0), 96);
+  near(colX(1), 242);
+  near(colX(4), 680);
   near(colX(11) + spanW(1), 1824);
-  near(spanW(12), 1640);
-  near(spanW(6), 808); // Home hero copy and the app page's left column
-  near(spanW(5), 669.33); // app page right column
-  assert.deepEqual(hang(184, 1640, 28), { x: 156, w: 1696 });
-  assert.equal(mirrorX(184, 100), 1636);
+  near(spanW(12), 1728);
+  near(spanW(6), 852);
+  near(spanW(5), 706);
+  assert.deepEqual(hang(96, 1728, 28), { x: 68, w: 1784 });
+  assert.equal(mirrorX(96, 100), 1724);
 });
 
-test("the shell renders the start state, then the routed screen with the rail", async () => {
+test("the shell renders the start state, then the routed screen under the top bar", async () => {
   const { Shell } = await import("../build/page/shell.js");
   const fake = fakeIo();
   const store = createStore(fake.io);
   const starting = render(h(Shell, { store }));
   assert.match(starting, /Starting TizenShelf/);
   assert.match(starting, /os-splash/);
-  assert.doesNotMatch(starting, /os-rail/);
+  assert.doesNotMatch(starting, /id="os-bar"/);
   store.start();
   await until(() => store.view().status === "ready", "the store is ready");
   const ready = render(h(Shell, { store }));
-  assert.match(ready, /os-rail/);
+  assert.match(ready, /id="os-bar"/);
   assert.match(
     ready,
     /<svg[^>]*viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"\/><path d="M19\.4 15/
@@ -62,8 +62,8 @@ test("the shell keeps the splash until the first real data can render", async ()
   assert.match(shown(null), /os-splash/);
   const loading = shown({ ...store.view().state, catalog: null, catalogLoading: true });
   assert.match(loading, /os-splash/);
-  assert.doesNotMatch(loading, /os-rail/);
-  assert.match(shown({ ...store.view().state, catalogLoading: false }), /os-rail/);
+  assert.doesNotMatch(loading, /id="os-bar"/);
+  assert.match(shown({ ...store.view().state, catalogLoading: false }), /id="os-bar"/);
   store.stop();
 });
 
@@ -73,9 +73,9 @@ test("a start that cannot finish says why and offers one retry on OK", async () 
   const store = createStore(fakeIo().io);
   let retried = 0;
   for (const [status, title] of [
-    ["port", /Another app is using TizenShelf's connection/],
+    ["port", /holds its place/],
     ["silent", /TizenShelf is not answering/],
-    ["impostor", /Another program is using TizenShelf's port/]
+    ["impostor", /answered in TizenShelf's place/]
   ]) {
     const shown = {
       ...store,
@@ -92,7 +92,7 @@ test("a start that cannot finish says why and offers one retry on OK", async () 
     options.vnode = before;
     assert.match(html, title);
     assert.match(html, /Try again/);
-    assert.doesNotMatch(html, /os-splash|os-rail/);
+    assert.doesNotMatch(html, /os-splash|id="os-bar"/);
     // The one focusable item (the Button and its Focusable carry the same id).
     assert.deepEqual([...new Set(seen.map((p) => p.id))], ["start-retry"]);
     seen.pop().onSelect();
@@ -110,7 +110,7 @@ test("the page bundle is ES5 and its stylesheet has nothing Chromium 47 lacks", 
   // Runtime APIs and markup Chromium 47 lacks (globalThis 71, <use href> 50).
   assert.doesNotMatch(js, /\bglobalThis\b/);
   assert.doesNotMatch(js, /<use\b/);
-  assert.match(css, /#ffc72c/);
+  assert.match(css, /#ff8a4c/);
   // the shell's own rules ship too, not only the screens'
   assert.match(css, /\.os-notice\{/);
   assert.match(css, /@keyframes os-sp-stock\{/);
@@ -125,7 +125,7 @@ test("the page bundle is ES5 and its stylesheet has nothing Chromium 47 lacks", 
 test("the screen kit renders on the grid, mirrors in right-to-left and translates", async () => {
   const kit = await import("../build/page/kit.js");
   const i18n = await import("../build/page/i18n.js");
-  const { Rail } = await import("../build/page/rail.js");
+  const { TopBar } = await import("../build/page/rail.js");
   const { focus } = await import("../build/page/focus.js");
   const tokens = await import("../build/page/tokens.js");
   const at = (props) => render(h(kit.At, props, "x"));
@@ -144,19 +144,75 @@ test("the screen kit renders on the grid, mirrors in right-to-left and translate
       h(kit.Button, { id: "c", label: "Details", kind: "secondary" }),
       h(kit.Panel, { x: tokens.colX(0), y: 0, w: 100, h: 50, step: 1, corner: "m" }, "p"),
       h(kit.Panel, { step: 3, corner: "strip" }, "q"),
-      h(kit.LineRoundel, { category: "video" }),
       h(kit.MetaLine, { category: "tools", badge: "verified", items: ["by someone", "1.2.3"] }),
       h(kit.AppIcon, { id: "tizentube", name: "TizenTube", size: 180 }),
       h(kit.AppIcon, { id: "x", name: "X", size: 64, glyph: "gear" }),
-      h(kit.Ambient, { color: "224,54,44" }),
-      h(kit.Ambient, { color: "224,54,44", variant: "app" }),
-      h(Rail, { selected: "home", updates: 3, phonePaired: true })
+      h(TopBar, { selected: "home", updates: 3 })
     ])
   );
   assert.match(html, /class="os-btn pri"/);
   assert.match(html, /<em>3<\/em>/);
   assert.match(html, />T</);
   assert.equal(focus.current(), null); // server rendering registers nothing
+});
+
+test("the top bar: tabs that go to their screens, the update count, steps away and back", async () => {
+  const { TopBar, barDown, setBarHidden, trackContent } = await import("../build/page/rail.js");
+  const { createFocus } = await import("../build/page/focus.js");
+  const { router } = await import("../build/page/router.js");
+  const { options } = require("preact");
+  const selects = {};
+  const before = options.vnode;
+  options.vnode = (v) => {
+    if (v.props && typeof v.props.id === "string" && v.props.onSelect)
+      selects[v.props.id] = v.props.onSelect;
+    if (before) before(v);
+  };
+  const bar = render(h(TopBar, { selected: "my-apps", updates: 2 }));
+  const lone = render(h(TopBar, { selected: "home", updates: 0 }));
+  options.vnode = before;
+  assert.match(bar, /id="os-bar"/);
+  assert.match(bar, /<em>2<\/em>/);
+  assert.doesNotMatch(lone, /<em>/);
+  // a scene of its own (first run): the mark only, nothing to navigate to
+  const scene = render(h(TopBar, { updates: 2, brandOnly: true }));
+  assert.match(scene, /TizenShelf/);
+  assert.doesNotMatch(scene, /rail-home|<em>/);
+  const went = [];
+  const go = router.go;
+  router.go = (name) => went.push(name);
+  try {
+    selects["rail-search"]();
+    assert.deepEqual(went, ["search"]);
+  } finally {
+    router.go = go;
+  }
+  // no document (server rendering): nothing to hide, nothing to go back to
+  setBarHidden(true);
+  const f = createFocus();
+  f.register("rail-home", { x: 0, y: 0, w: 10, h: 10 }, { initial: true });
+  f.register("card", { x: 0, y: 500, w: 10, h: 10 });
+  const stop = trackContent(f);
+  f.set("card");
+  f.set("rail-home");
+  assert.equal(barDown(f, "down"), false);
+  const el = { className: "os-bar" };
+  globalThis.document = { getElementById: (id) => (id === "os-bar" ? el : null) };
+  try {
+    setBarHidden(true);
+    assert.equal(el.className, "os-bar hide");
+    assert.equal(barDown(f, "up"), false);
+    assert.equal(barDown(f, "down"), true);
+    assert.equal(f.current(), "card");
+    assert.equal(barDown(f, "down"), false, "only from the bar");
+    globalThis.document = { getElementById: () => null };
+    f.set("rail-home");
+    assert.equal(barDown(f, "down"), false, "a screen without the bar");
+    f.clear(); // a screen change: nothing focused, nothing to remember
+  } finally {
+    delete globalThis.document;
+    stop();
+  }
 });
 
 test("FitText lands on the largest step that fits, then wraps what never fits", async () => {
@@ -212,14 +268,13 @@ test("the shell says so when another program answers in the service's place", as
   };
   const html = render(h(Shell, { store }));
   assert.ok(html.includes(i18n.t("start.impostor.title")));
-  assert.doesNotMatch(html, /os-rail/);
+  assert.doesNotMatch(html, /id="os-bar"/);
 });
 
-test("the kit's defaults: unknown line and badge, flowing meta, a small panel, sizes, a given icon", async () => {
+test("the kit's defaults: unknown badge, flowing meta, a small panel, sizes, a given icon", async () => {
   const kit = await import("../build/page/kit.js");
   const { Icon } = await import("../build/page/icons.js");
   const { Mark } = await import("../build/page/mark.js");
-  assert.match(render(h(kit.LineRoundel, { category: "no-such-line" })), />\?</);
   const unknown = render(h(kit.Badge, { badge: "no-such-badge" }));
   assert.equal(unknown, render(h(kit.Badge, { badge: "community" })));
   assert.equal(render(h(kit.MetaLine, {})), '<div class="os-meta"></div>');

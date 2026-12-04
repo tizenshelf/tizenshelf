@@ -21,8 +21,12 @@ export interface Screen {
   name: string;
   /** Where Back goes when the history is empty. Omit on Home. */
   parent?: string;
-  /** Which rail item shows as selected. */
+  /** Which top bar tab shows as selected. */
   rail?: RailItem;
+  /** It sets the backdrop itself (setBackdrop); any other screen has the plain evening ground. */
+  art?: boolean;
+  /** A scene of its own (first run): the top bar shows the brand only, nothing to navigate to. */
+  scene?: boolean;
   render(params: Params): VNode;
 }
 
@@ -37,7 +41,7 @@ export function screenFor(name: string): Screen | null {
 
 export interface Router {
   current(): Route;
-  /** Top-level jump (rail items): history becomes just this route. */
+  /** Top-level jump (top bar tabs): history becomes just this route. */
   go(name: string, params?: Params): void;
   push(name: string, params?: Params): void;
   /** Handles the Back key: returns false when there is nowhere up (exit the app). */

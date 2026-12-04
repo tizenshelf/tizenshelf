@@ -5,7 +5,8 @@
 // tile below, not a diagonal neighbour). Groups remember their last focused item: moving into a
 // group other than the current one lands on its remembered item (the row you left). When the
 // focused item unregisters (list emptied, row moved) focus lands on the nearest remaining item,
-// preferring its own group, never on nothing while anything is registered.
+// preferring its own group, never on nothing while anything is registered. Left or Right at the end
+// of a row (an item with others of its group beside it) stays put.
 // Written for TizenShelf (GPL-3.0).
 
 export type Dir = "up" | "down" | "left" | "right";
@@ -132,6 +133,21 @@ export function createFocus(): Focus {
     });
     const target = best as Item | null;
     if (!target) return null;
+    // The end of a row: Left or Right past a row's last item stays, rather than jumping on a
+    // diagonal to another row (Left from a shelf's first card is not the hero's button above it).
+    const vertical = dir === "up" || dir === "down";
+    if (
+      !vertical &&
+      bestScore >= 1e6 &&
+      list().some(
+        (item) =>
+          item.id !== here &&
+          item.options.group !== undefined &&
+          item.options.group === from.options.group &&
+          overlap(from.rect, item.rect, false) > 0
+      )
+    )
+      return null;
     const group = target.options.group;
     if (group !== undefined && group !== from.options.group) {
       const remembered = Object.prototype.hasOwnProperty.call(memory, group)

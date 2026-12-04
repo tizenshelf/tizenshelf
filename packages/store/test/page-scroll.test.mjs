@@ -5,9 +5,9 @@ import { createFocus } from "../build/page/focus.js";
 import { followFocus, scrollFirst } from "../build/page/scroll.js";
 
 // A scroll area as the page builds it: a 400 px viewport over 1000 px of content, a hint row next
-// to it, and two items inside (at 20 and 900 px of the content). Only what scroll.js reads.
-function area() {
-  const attrs = { "data-scroll": "1", "data-off": "0" };
+// to it, and items inside (at 20, 500, 700 and 900 px of the content). Only what scroll.js reads.
+function area(page = false) {
+  const attrs = { "data-scroll": "1", "data-off": "0", "data-page": page ? "1" : null };
   const hint = { style: {} };
   const content = {
     offsetHeight: 1000,
@@ -20,6 +20,7 @@ function area() {
     firstElementChild: content,
     nextSibling: hint,
     getAttribute: (name) => attrs[name] ?? null,
+    matches: (selector) => selector === '[data-page="1"]' && attrs["data-page"] === "1",
     setAttribute: (name, value) => {
       attrs[name] = value;
     },
@@ -35,7 +36,13 @@ function area() {
     querySelector: () => null,
     getBoundingClientRect: () => ({ top: 100 + top - Number(attrs["data-off"]) })
   });
-  return { v, hint, content, attrs, items: { "f-a": item(20), "f-b": item(900) } };
+  return {
+    v,
+    hint,
+    content,
+    attrs,
+    items: { "f-a": item(20), "f-b": item(900), "f-b2": item(700), "f-c": item(500) }
+  };
 }
 
 test("Up and Down scroll an area before focus leaves it, and focus brings an item into view", () => {
@@ -67,17 +74,45 @@ test("Up and Down scroll an area before focus leaves it, and focus brings an ite
     assert.equal(a.attrs["data-off"], "0");
     assert.equal(scrollFirst(f, "up"), false);
     // an item inside lies below: the key moves focus there, and the area follows it into view
-    f.register("b", { x: 0, y: 900, w: 100, h: 60 });
+    f.register("b2", { x: 0, y: 700, w: 100, h: 60 });
+    f.register("c", { x: 200, y: 500, w: 100, h: 60 });
     assert.equal(scrollFirst(f, "down"), false);
     const stop = followFocus(f);
-    f.move("down");
-    assert.equal(f.current(), "b");
-    assert.equal(a.attrs["data-off"], String(900 + 60 + 24 - 400));
+    f.set("b2");
+    // from below, an item stops 72 px above the edge: clear of the fold's 64 px fade
+    assert.equal(a.attrs["data-off"], String(700 + 60 + 72 - 400));
+    // an item already in view leaves the area where it is
+    f.set("c");
+    assert.equal(a.attrs["data-off"], String(700 + 60 + 72 - 400));
     f.set("a");
     assert.equal(a.attrs["data-off"], "0");
     stop();
     // with nothing focused there is nothing to scroll
     assert.equal(scrollFirst(createFocus(), "down"), false);
+  } finally {
+    delete globalThis.document;
+    delete globalThis.getComputedStyle;
+  }
+});
+
+test("a whole-page area takes the top bar with it, and an item in its first screenful brings it back to the top", () => {
+  const a = area(true);
+  const bar = { className: "os-bar" };
+  globalThis.document = { getElementById: (id) => (id === "os-bar" ? bar : (a.items[id] ?? null)) };
+  globalThis.getComputedStyle = () => ({ paddingTop: "0", paddingBottom: "0" });
+  try {
+    const f = createFocus();
+    f.register("a", { x: 0, y: 20, w: 100, h: 60 }, { initial: true });
+    f.register("b", { x: 0, y: 900, w: 100, h: 60 });
+    const stop = followFocus(f);
+    f.set("b");
+    assert.equal(bar.className, "os-bar hide");
+    // "a" is 20 px down: not just into view, the page goes back to its top
+    a.items["f-a"].getBoundingClientRect = () => ({ top: 100 + 300 - Number(a.attrs["data-off"]) });
+    f.set("a");
+    assert.equal(a.attrs["data-off"], "0");
+    assert.equal(bar.className, "os-bar");
+    stop();
   } finally {
     delete globalThis.document;
     delete globalThis.getComputedStyle;

@@ -26,6 +26,10 @@ const SLOW_POLL_MS = 2000;
 const GIVE_UP_MS = 30000;
 // The service rewrites its port note on every retry (30 s); an older note is from an earlier run.
 const PORT_NOTE_MS = 90000;
+/** A request with no answer by then fails: a program that holds the port and never answers (it
+ * takes the connection and says nothing) would otherwise keep the page waiting on the first
+ * /whoami forever, with nothing on screen to say why. */
+const REQUEST_MS = 8000;
 
 export type ConnectStatus = "starting" | "impostor" | "port" | "silent";
 
@@ -116,7 +120,8 @@ export interface StoreState {
   screenshots?: Record<string, string[]>;
   settings: SettingsView;
   certificate: CertificateView;
-  health: { ok: boolean; problems: number } | null;
+  /** `tv` false: the TV refuses the store's own connection (Developer Mode points elsewhere). */
+  health: { ok: boolean; problems: number; tv?: boolean } | null;
   /** App ids with DevTools on and when each switches off (ISO). */
   devtools?: Record<string, string>;
 }
@@ -506,6 +511,10 @@ export function browserIo(): Io {
         };
         xhr.onerror = () => {
           reject(new Error("network"));
+        };
+        xhr.timeout = REQUEST_MS;
+        xhr.ontimeout = () => {
+          reject(new Error("timeout"));
         };
         xhr.send(body ? JSON.stringify(body) : null);
       }),

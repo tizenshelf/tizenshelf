@@ -1,4 +1,5 @@
-// App page: identity, description, actions, facts, the route line, media, access list (round 3).
+// App page (Evening): identity, summary, actions, the fact ribbon, access and checks, screenshots,
+// the app's own words (app-view.tsx).
 // Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
@@ -8,6 +9,8 @@ import { addStrings, t } from "../i18n";
 import { Button, Empty } from "../kit";
 import { sharedStore, useStore } from "../state";
 import { entryById } from "../entry-info";
+import { setBackdrop } from "../art";
+import { useEffect } from "preact/hooks";
 
 addStrings({
   "app.goneTitle": "This app is no longer listed",
@@ -18,6 +21,9 @@ addStrings({
 function AppPage(props: { params: Params }): VNode | null {
   const store = useStore(sharedStore());
   const entry = entryById(store.state, props.params.id);
+  useEffect(() => {
+    if (!entry) setBackdrop(null);
+  }, [entry === null]);
   if (!store.state) return null;
   if (!entry) {
     return (
@@ -41,13 +47,14 @@ function AppPage(props: { params: Params }): VNode | null {
       </Empty>
     );
   }
-  return <AppParts entry={entry} state={store.state} store={store} />;
+  return <AppParts entry={entry} state={store.state} store={store} staged />;
 }
 
 registerScreen({
   name: "app",
   parent: "home",
   rail: "home",
+  art: true,
   render: function (params) {
     return <AppPage params={params} />;
   }

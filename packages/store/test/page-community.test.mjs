@@ -57,11 +57,6 @@ test("search lists the community only when the service sent it, every row not re
   assert.doesNotMatch(typed, /CLEAN-APP/);
 });
 
-test("home shows the community card, and fewer verified tiles, only with community rows", async () => {
-  const { CommunityCard } = await import("../build/page/community.js");
-  assert.match(render(h(CommunityCard, { count: 4, y: 796, onOpen() {} })), /Not reviewed · 4/);
-});
-
 test("a community app asks first: the warning and the access list, then install", async () => {
   const { AppParts } = await import("../build/page/app-view.js");
   const { CommunityConfirm } = await import("../build/page/app-extra.js");

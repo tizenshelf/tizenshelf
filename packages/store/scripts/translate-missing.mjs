@@ -21,6 +21,8 @@ export const PARTIAL = ["tlh_KL"];
 
 export function englishStrings() {
   require(path.join(root, "build", "page", "screens", "index.js"));
+  // the phone page shares the page's languages: its strings are in the same files
+  require(path.join(root, "build", "phone", "views.js"));
   const { sourceStrings } = require(path.join(root, "build", "page", "i18n.js"));
   const out = {};
   for (const key of Object.keys(sourceStrings()).sort()) out[key] = sourceStrings()[key];

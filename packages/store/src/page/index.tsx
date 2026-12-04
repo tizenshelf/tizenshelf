@@ -9,15 +9,17 @@ import { installKeys } from "./keys";
 import { router } from "./router";
 import { followFocus, scrollFirst } from "./scroll";
 import { Shell } from "./shell";
+import { barDown, trackContent } from "./rail";
 
 const root = document.getElementById("root");
 if (root) {
   installKeys({
     focus: focus,
     router: router,
-    scroll: (dir) => scrollFirst(focus, dir)
+    scroll: (dir) => barDown(focus, dir) || scrollFirst(focus, dir)
   });
   followFocus(focus);
+  trackContent(focus);
   // A window other than 1920x1080 (1280x720 on some TVs) shows the whole frame, scaled to fit.
   const fit = (): void => {
     const k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);

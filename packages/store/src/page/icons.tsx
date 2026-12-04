@@ -32,9 +32,12 @@ const P: Record<string, string> = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   chevron: '<path d="m9 5 7 7-7 7"/>',
   more: '<path d="m5 9 7 7 7-7"/>',
+  // more actions, as tvOS's round "…" button
+  dots: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.4v.4"/>',
-  mark: '<rect width="64" height="64" rx="16" fill="#ffc72c" stroke="none"/><path d="M17 28v15a5 5 0 0 0 5 5h20a5 5 0 0 0 5-5V28" fill="none" stroke="#0a1830" stroke-width="6" stroke-linecap="round"/><rect x="25" y="14" width="14" height="14" rx="3.5" fill="#0a1830" stroke="none"/>'
+  // the warm mark: a tile from apricot to terracotta, the white shelf and the square on it
+  mark: '<defs><linearGradient id="os-mk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc58a"/><stop offset=".55" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e5532e"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#os-mk)" stroke="none"/><path d="M16 30v10a7 7 0 0 0 7 7h18a7 7 0 0 0 7-7V30" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/><rect x="24.5" y="15" width="15" height="15" rx="4" fill="#fff" stroke="none"/>'
 };
 export type IconName =
   | "home"
@@ -60,6 +63,7 @@ export type IconName =
   | "clock"
   | "chevron"
   | "more"
+  | "dots"
   | "key"
   | "info";
 

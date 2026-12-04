@@ -1,33 +1,56 @@
-// The Home hero: featured app (meta line, name at 128 px, one line, Install and Details) and the
-// media panel on the right (the app's icon on its colour until the catalog carries screenshots).
+// The Home hero: the shown app's name, its one-line summary and a meta line (category, how it was
+// checked, author) over its key art (the backdrop), with Install (or Open, Update, See progress)
+// and Details under it. The shown app follows focus along the shelf; its words fade out while
+// focus moves and back in once it rests.
 // Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
-import { actionFor, artColor, installedApp, textsOf } from "./entry-info";
+import { actionFor, installedApp, textsOf } from "./entry-info";
 import { addCss } from "./css";
-import { addStrings, t } from "./i18n";
-import { AppIcon, At, Button, FitText, MetaLine, Panel } from "./kit";
+import { t } from "./i18n";
+import { Icon } from "./icons";
+import { At, Button } from "./kit";
 import { router } from "./router";
-import { Ambient } from "./kit";
-import { pictureUrl } from "./app-shots";
-import { colX, colors, spanW, type as typeScale } from "./tokens";
+import { ev, move } from "./tokens";
 import type { StoreView } from "./state";
+import { jobOf, stepLabel } from "./app-progress";
 
-addStrings({ "home.by": "by {author}" });
+/** Names longer than this many characters are set smaller (104 px fits about 16 in 1000 px). */
+const LONG_NAME = 16;
+
+/** Where the hero's words end and its buttons start. */
+export const HERO = { textBottom: 446, buttons: 474 };
 
 addCss(
-  ".os-hero h2{margin:0;font-size:" +
-    String(typeScale.hero) +
-    "px;font-weight:900;letter-spacing:-.04em;line-height:1.3;text-shadow:0 6px 30px rgba(0,4,16,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  ".hm-tx{will-change:opacity;transition:" +
+    move("opacity", ev.ms.text, ev.fadeEase) +
+    "}" +
+    ".hm-tx.out{opacity:0}" +
+    // two lines at most, growing upwards; a long name is set smaller. The stylesheet alone decides:
+    // nothing is measured while focus moves along the shelf
+    ".hm-tx h2{margin:0 0 18px;font-size:104px;font-weight:700;letter-spacing:-.035em;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-wrap:break-word}" +
+    ".hm-tx h2.l{font-size:76px}" +
     // two lines at most (the app page has the rest), ending in an ellipsis
-    ".os-hero p{margin:0;max-width:760px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:32px;line-height:1.35;color:" +
-    colors.text2 +
+    ".hm-tx p{margin:0 0 16px;max-width:30em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:32px;line-height:1.3;color:" +
+    ev.text2 +
     "}" +
     ".os-acts{display:flex}.os-acts>*+*{margin-left:22px}" +
-    ".os-hero .os-acts{margin-top:30px}" +
-    ".os-shot{display:flex;align-items:center;justify-content:center;overflow:hidden}"
+    ".ev .os-acts>*+*{margin-left:24px}" +
+    // the meta line: words with small dots between them, no badges
+    ".hm-meta{display:flex;align-items:center;font-size:24px;font-weight:600;white-space:nowrap;color:" +
+    ev.muted +
+    "}" +
+    ".hm-meta>span{display:flex;align-items:center;flex:none}" +
+    ".hm-meta>.x{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}" +
+    ".hm-meta svg{margin-right:8px}" +
+    ".hm-meta i{flex:none;width:5px;height:5px;margin:0 14px;border-radius:50%;background:" +
+    ev.muted +
+    "}" +
+    ".hm-meta .ok{color:" +
+    ev.passed +
+    "}"
 );
 
 /** The featured app: the first verified or reviewed app not installed yet, else the first entry. */
@@ -39,55 +62,52 @@ export function featured(state: StoreState): CatalogEntry | null {
   return trusted.length > 0 ? trusted[0] : all.length > 0 ? all[0] : null;
 }
 
-export function ArtPanel(props: {
-  entry: CatalogEntry;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  /** A kept screenshot's hash: it fills the panel instead of the icon on the art colour. */
-  shot?: string;
-}): VNode {
-  const rgb = artColor(props.entry);
-  if (props.shot) {
-    return (
-      <Panel
-        x={props.x}
-        y={props.y}
-        w={props.w}
-        h={props.h}
-        step={3}
-        grid
-        class="os-shot"
-        style={{
-          background: colors.raised + " url(" + pictureUrl(props.shot) + ") center/cover no-repeat"
-        }}
-      />
+/** "Video · Reviewed · reisxd": what it is, how it was checked, who made it. */
+export function MetaWords(props: { entry: CatalogEntry; author?: boolean }): VNode {
+  const e = props.entry;
+  const checked =
+    e.badge === "verified" ? (
+      <span class="ok">
+        <Icon name="shieldok" size={26} />
+        {t("common.verified")}
+      </span>
+    ) : e.badge === "reviewed" ? (
+      <span>
+        <Icon name="shield" size={26} />
+        {t("common.reviewed")}
+      </span>
+    ) : (
+      <span>{t("common.community")}</span>
     );
-  }
   return (
-    <Panel
-      x={props.x}
-      y={props.y}
-      w={props.w}
-      h={props.h}
-      step={3}
-      grid
-      class="os-shot"
-      style={{
-        background: "linear-gradient(155deg,rgba(" + rgb + ",.55)," + colors.raised + " 75%)",
-        overflow: "hidden"
-      }}
-    >
-      <AppIcon id={props.entry.id} name={props.entry.name} size={Math.round(props.h * 0.5)} />
-    </Panel>
+    <div class="hm-meta">
+      <span>{t("common." + e.category)}</span>
+      <i />
+      {checked}
+      {props.author === false || !e.author.confirmed
+        ? null
+        : [
+            <i key="d" />,
+            // the author gives way first: an ellipsis (the app page has it in full)
+            <span key="a" class="x" data-trunc="1">
+              <bdi>{e.author.name}</bdi>
+            </span>
+          ]}
+    </div>
   );
 }
 
-export function Hero(props: { entry: CatalogEntry; state: StoreState; store: StoreView }): VNode {
+export function Hero(props: {
+  entry: CatalogEntry;
+  state: StoreState;
+  store: StoreView;
+  /** The words are fading out while focus moves along the shelf. */
+  out?: boolean;
+}): VNode {
   const entry = props.entry;
   const action = actionFor(props.state, entry.id);
   const api = props.store.api;
+  const job = jobOf(props.store, entry.id);
   const primary = (): void => {
     if (api && action === "open") void api.open(entry.id);
     else if (action === "busy") router.push("my-apps");
@@ -95,45 +115,40 @@ export function Hero(props: { entry: CatalogEntry; state: StoreState; store: Sto
     else if (api && action === "update") void api.update(entry.id);
   };
   return (
-    <div class="os-hero">
-      <Ambient color={artColor(entry)} variant="home" />
-      <ArtPanel
-        entry={entry}
-        x={colX(6)}
-        y={84}
-        w={spanW(6)}
-        h={454}
-        shot={props.state.screenshots?.[entry.id]?.[0]}
-      />
-      <At x={colX(0)} y={150} w={spanW(6)} grid class="os-hero">
-        <MetaLine
-          category={entry.category}
-          badge={entry.badge}
-          items={[t("home.by", { author: entry.author.name })]}
-        />
-        <FitText tag="h2" text={entry.name} min={0.6} lines={1} />
+    <div class="hm-hero">
+      {/* the words grow upwards from just above the buttons, so a long name never meets them */}
+      <At
+        x={ev.safe.x}
+        y={0}
+        w={1000}
+        class={"hm-tx" + (props.out ? " out" : "")}
+        style={{ top: "auto", bottom: 1080 - HERO.textBottom }}
+      >
+        <h2 class={entry.name.length > LONG_NAME ? "l" : undefined} data-trunc="1">
+          <bdi>{entry.name}</bdi>
+        </h2>
         <p data-trunc="1">
           <bdi>{textsOf(entry).summary}</bdi>
         </p>
-        <div class="os-acts">
-          <Button
-            id="home-primary"
-            group="home-actions"
-            initial
-            icon={action === "open" ? "play" : action === "busy" ? "apps" : "down"}
-            label={t(action === "busy" ? "common.seeProgress" : "common." + action)}
-            onSelect={primary}
-          />
-          <Button
-            id="home-details"
-            group="home-actions"
-            kind="secondary"
-            label={t("common.details")}
-            onSelect={() => {
-              router.push("app", { id: entry.id });
-            }}
-          />
-        </div>
+        <MetaWords entry={entry} />
+      </At>
+      <At x={ev.safe.x} y={HERO.buttons} w={1728} class="os-acts">
+        <Button
+          id="home-primary"
+          group="home-actions"
+          initial
+          label={action === "busy" ? stepLabel(job) : t("common." + action)}
+          onSelect={primary}
+        />
+        <Button
+          id="home-details"
+          group="home-actions"
+          kind="secondary"
+          label={t("common.details")}
+          onSelect={() => {
+            router.push("app", { id: entry.id });
+          }}
+        />
       </At>
     </div>
   );

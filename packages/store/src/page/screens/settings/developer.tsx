@@ -6,9 +6,9 @@ import { useEffect, useState } from "preact/hooks";
 import type { Api, StoreState } from "../../api";
 import { timeText } from "../../entry-info";
 import { phoneOf } from "../../search-view";
-import { Button } from "../../kit";
+import { Button, Label } from "../../kit";
 import { extras } from "../../components/settings-extras";
-import { Callout, Note, PaneHead, Toggle, useAction } from "../../components/settings-parts";
+import { Note, PaneHead, Toggle, useAction, Warning } from "../../components/settings-parts";
 import { addStrings, t } from "../../i18n";
 
 addStrings({
@@ -30,7 +30,6 @@ addStrings({
   "settings.dev.pcHint": "On your computer, in the module's folder, run:",
   "settings.dev.pcNone": "The phone page is not running, so a computer cannot pair.",
   "settings.dev.apps": "Development apps",
-  "settings.dev.tag": "DEV",
   "settings.dev.removeAll": "Remove all development apps",
   "settings.dev.noApps": "No development apps.",
   "settings.dev.offAt": "Off at {time}"
@@ -102,9 +101,9 @@ export function DeveloperPane(props: { state: StoreState; api?: Api | null }): V
       </div>
       <h3 class="os-h3">{t("settings.dev.pcTitle")}</h3>
       {phone ? (
-        <div class="os-kv">
+        <div class="os-gap-s">
           <span class="os-label">{t("settings.dev.pcHint")}</span>
-          <b>
+          <b class="os-cmd">
             {"tizenshelf dev . --tv " +
               phone.url.replace(/^http:\/\//, "").replace(/\/$/, "") +
               " --code " +
@@ -117,9 +116,8 @@ export function DeveloperPane(props: { state: StoreState; api?: Api | null }): V
       <h3 class="os-h3">{t("settings.dev.apps")}</h3>
       {devApps.length === 0 ? <Note text={t("settings.dev.noApps")} /> : null}
       {devApps.map((a) => (
-        <div class="os-kv" key={a.entryId}>
-          <span class="os-label">{t("settings.dev.tag")}</span>
-          <b>{a.name ?? a.entryId}</b>
+        <div class="os-dev" key={a.entryId}>
+          <Label text={a.name ?? a.entryId} />
         </div>
       ))}
       {devApps.length > 0 ? (
@@ -161,7 +159,7 @@ export function DeveloperPane(props: { state: StoreState; api?: Api | null }): V
           }}
         />
       ))}
-      <Callout tone="warn" title={t("settings.dev.warnTitle")} body={t("settings.dev.warn")} />
+      <Warning tone="warn" title={t("settings.dev.warnTitle")} body={t("settings.dev.warn")} />
       <Note text={message} />
     </div>
   );

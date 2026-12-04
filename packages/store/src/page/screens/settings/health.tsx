@@ -6,7 +6,7 @@ import { useMemo, useState } from "preact/hooks";
 import type { Api, HealthRow } from "../../api";
 import { Button } from "../../kit";
 import { extras } from "../../components/settings-extras";
-import { Callout, Note, PaneHead, useAction } from "../../components/settings-parts";
+import { Note, PaneHead, useAction, Warning } from "../../components/settings-parts";
 import { addStrings, t } from "../../i18n";
 import { two } from "../../board-model";
 import { Icon } from "../../icons";
@@ -74,10 +74,12 @@ function Pending(props: { slow: boolean }): VNode {
         {CHECKS.map((id, i) => (
           <div key={id} class="os-hr">
             <Bone w={36} h={36} round />
-            <b>{healthTitle(id)}</b>
-            <span class="d">
-              <Bone w={DETAIL_W[i]} h={22} />
-            </span>
+            <div class="tx">
+              <b>{healthTitle(id)}</b>
+              <span class="d">
+                <Bone w={DETAIL_W[i]} h={22} />
+              </span>
+            </div>
           </div>
         ))}
       </div>
@@ -119,7 +121,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
       <PaneHead title={t("settings.health")} />
       <Loading busy={rows === undefined && !load.failed} skeleton={<Pending slow={load.slow} />}>
         {rows === undefined ? (
-          <Callout
+          <Warning
             tone="err"
             title={t("settings.health.failed")}
             body={t("settings.health.failedLead")}
@@ -144,8 +146,12 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                   <span class={r.ok ? "ok" : "warn"}>
                     <Icon name={r.ok ? "check" : "warn"} size={36} />
                   </span>
-                  <b>{healthTitle(r.id)}</b>
-                  <span class="d">{r.detail}</span>
+                  <div class="tx">
+                    <b>{healthTitle(r.id)}</b>
+                    <span class="d" data-trunc="1">
+                      {r.detail}
+                    </span>
+                  </div>
                   {r.fix ? (
                     <Button
                       id={"set-fix-" + r.id}

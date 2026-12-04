@@ -1,0 +1,33 @@
+// Install progress: which job a screen shows, and the button's words for it.
+// Written for TizenShelf (GPL-3.0).
+import assert from "node:assert/strict";
+import test from "node:test";
+import { jobOf, stepLabel } from "../build/page/app-progress.js";
+
+test("the live step wins over the last state, a queued job waits in line", () => {
+  const queue = [
+    { entryId: "a", kind: "install", reason: "user", state: "running", step: "sign" },
+    { entryId: "b", kind: "update", reason: "user", state: "queued" },
+    { entryId: "d", kind: "install", reason: "user", state: "running" }
+  ];
+  const view = {
+    status: "ready",
+    api: null,
+    state: { queue },
+    jobs: { a: { kind: "install", step: "install" } }
+  };
+  assert.equal(jobOf(view, "a").step, "install");
+  assert.equal(jobOf(view, "b").step, "queued");
+  assert.equal(jobOf(view, "c"), undefined);
+  assert.equal(jobOf(view, "d").step, "install"); // running, its step not known yet
+});
+
+test("the button names the step, with the percent while it downloads", () => {
+  assert.equal(
+    stepLabel({ kind: "install", step: "download", percent: 41.6 }),
+    "Downloading, 42 %"
+  );
+  assert.equal(stepLabel({ kind: "install", step: "sign" }), "Signing for this TV");
+  assert.equal(stepLabel({ kind: "install", step: "something-new" }), "Installing");
+  assert.equal(stepLabel(undefined), "Waiting in line");
+});

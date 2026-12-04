@@ -1,5 +1,5 @@
 // Search: a QR and a short code for typing on the phone (results appear here), or the remote's
-// own keyboard, and browse by line. The address shown is the TV's IP, not a name that may not
+// own keyboard, and browse by category. The address shown is the TV's IP, not a name that may not
 // resolve. Left column: spanW(6) from the grid's left; right column from column 6.
 // Written for TizenShelf (GPL-3.0).
 
@@ -19,13 +19,13 @@ import { communityOf } from "./entry-info";
 import { inLine, searchEntries } from "./search-model";
 import { Qr } from "./search-qr";
 import { Hits, Lines } from "./search-results";
-import { GRID, colors, colX, hang, radius, spanW } from "./tokens";
+import { GRID, TOP, colX, ev, hang, spanW, type as typeScale } from "./tokens";
 
 addStrings({
   "search.title": "Search from your phone",
   "search.titleRemote": "Search",
   "search.titleKeys": "Search with the remote",
-  "search.lead": "Scan with your phone’s camera and type there. Results show up here on the TV.",
+  "search.scan": "Scan, then type on your phone.",
   "search.noCamera": "No camera? Open",
   "search.enter": "and enter this code:",
   "search.codeNote": "The code changes each time. Pairing ends when you close TizenShelf.",
@@ -86,18 +86,22 @@ export function SearchView(props: {
     router.push("app", { id: id });
   };
   const phone = props.phone;
-  const remoteY = phone ? 790 : 230;
+  const remoteY = phone ? 790 : TOP + 134;
   const field = hang(colX(0), KB_W, 24);
+  const browse = (
+    <Lines
+      entries={entries}
+      onPick={(l) => {
+        setLine(l);
+      }}
+    />
+  );
+  // hits come from a query or a category; a query that finds nothing offers the categories
   const right =
     hits === null ? (
       <div>
-        <h3 class="sr-h">{t("search.browse")}</h3>
-        <Lines
-          entries={entries}
-          onPick={(l) => {
-            setLine(l);
-          }}
-        />
+        <h3 class="sr-h">{t("search.categories")}</h3>
+        {browse}
         {community.length > 0 ? (
           <CommunityLine
             count={community.length}
@@ -107,18 +111,22 @@ export function SearchView(props: {
           />
         ) : null}
       </div>
+    ) : hits.length === 0 && query !== "" ? (
+      <div>
+        <h3 class="sr-h">{t("search.nothing", { q: query })}</h3>
+        {browse}
+      </div>
     ) : (
       <div>
         <h3 class="sr-h">
-          {/* hits come from a query or a line */}
           {query !== "" ? t("search.results", { q: query }) : t("common." + String(line))}
         </h3>
-        <Hits hits={hits} query={query} onOpen={open} />
+        <Hits hits={hits} onOpen={open} />
       </div>
     );
   return (
     <div>
-      <At x={colX(0)} y={96} w={spanW(6)} grid>
+      <At x={colX(0)} y={TOP} w={spanW(6)} grid>
         <FitText
           tag="div"
           class="sr-title"
@@ -129,11 +137,18 @@ export function SearchView(props: {
       </At>
       {kb ? (
         <div>
-          <Panel x={field.x} y={196} w={field.w} h={88} corner="m" class="sr-field">
+          <Panel
+            x={field.x}
+            y={TOP + 100}
+            w={field.w}
+            h={88}
+            class="sr-field"
+            style={{ borderRadius: ev.radius.card }}
+          >
             {query !== "" ? <span>{query}</span> : <em>{t("search.placeholder")}</em>}
             <i />
           </Panel>
-          <At x={colX(0) - 24} y={316}>
+          <At x={colX(0) - 24} y={TOP + 220}>
             <Keyboard
               value={query}
               onChange={setQuery}
@@ -148,8 +163,8 @@ export function SearchView(props: {
           {phone ? (
             <div>
               {/* the lead, then the QR and the typed alternative side by side, in one flow */}
-              <At x={colX(0)} y={196} w={spanW(6)} grid>
-                <div class="sr-lead">{t("search.lead")}</div>
+              <At x={colX(0)} y={TOP + 100} w={spanW(6)} grid>
+                <div class="sr-lead">{t("search.scan")}</div>
                 <div class="sr-pair">
                   <Qr text={phone.url + "#" + phone.code} size={Math.round(spanW(3))} />
                   <div class="sr-alt">
@@ -167,7 +182,7 @@ export function SearchView(props: {
               </At>
             </div>
           ) : props.dev ? (
-            <At x={colX(0)} y={336} class="sr-soon" grid>
+            <At x={colX(0)} y={TOP + 240} class="sr-soon" grid>
               <Icon name="phone" size={34} />
               <span>{t("search.soon")}</span>
             </At>
@@ -188,7 +203,7 @@ export function SearchView(props: {
           </At>
         </div>
       )}
-      <At x={colX(6)} y={96} w={spanW(6)} class="sr-right">
+      <At x={colX(6)} y={TOP} w={spanW(6)} class="sr-right">
         {right}
       </At>
     </div>
@@ -197,28 +212,50 @@ export function SearchView(props: {
 
 addCss(
   [
-    ".sr-title{font-size:72px;font-weight:800;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    ".sr-lead{font-size:30px;color:" + colors.text2 + ";line-height:1.3}",
-    ".sr-pair{display:flex;align-items:flex-start;margin-top:24px}",
+    // the screen title's one recipe (My apps and Settings set theirs the same way)
+    ".sr-title{font-size:" +
+      String(typeScale.title) +
+      "px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".sr-lead{font-size:" + String(typeScale.body) + "px;color:" + ev.text2 + ";line-height:1.3}",
+    ".sr-pair{display:flex;align-items:flex-start;margin-top:32px}",
     ".sr-pair>*{flex:none}",
     ".sr-alt{flex:1;min-width:0;margin-left:" + String(GRID.gutter) + "px}",
-    ".sr-alt p{margin:0;font-size:26px;color:" + colors.text2 + ";line-height:1.35}",
-    ".sr-addr{font-size:34px;font-weight:800;margin:4px 0 22px;color:" + colors.text + "}",
+    ".sr-alt p{margin:0;font-size:" +
+      String(typeScale.body) +
+      "px;color:" +
+      ev.text2 +
+      ";line-height:1.35}",
+    ".sr-addr{font-size:" +
+      String(typeScale.head) +
+      "px;font-weight:700;margin:4px 0 22px;color:" +
+      ev.text +
+      "}",
     ".sr-code{display:flex;margin:12px 0 0}",
     ".sr-code>*+*{margin-left:12px}",
-    ".sr-code b{width:76px;height:96px;border-radius:" +
-      String(radius.m) +
+    // six characters in the 414 px beside the QR
+    ".sr-code b{width:58px;height:88px;border-radius:" +
+      String(ev.radius.button) +
       "px;background:" +
-      colors.raised +
-      ";box-shadow:inset 0 1px 0 rgba(190,210,255,.10),0 6px 16px rgba(0,4,16,.55);display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:800}",
-    ".sr-note{font-size:22px;color:" + colors.muted + ";margin-top:22px;line-height:1.4}",
-    ".sr-soon{display:flex;align-items:center;font-size:28px;color:" + colors.muted + "}",
+      ev.fill +
+      ";display:flex;align-items:center;justify-content:center;font-size:48px;font-weight:700}",
+    ".sr-note{font-size:" +
+      String(typeScale.secondary) +
+      "px;color:" +
+      ev.muted +
+      ";margin-top:22px;line-height:1.4}",
+    ".sr-soon{display:flex;align-items:center;font-size:" +
+      String(typeScale.body) +
+      "px;color:" +
+      ev.muted +
+      "}",
     ".sr-soon>*+*{margin-left:14px}",
-    ".sr-h{margin:0 0 14px;font-size:32px;font-weight:800;white-space:nowrap}",
+    ".sr-h{margin:0 0 16px;font-size:" +
+      String(typeScale.body) +
+      "px;font-weight:600;color:" +
+      ev.muted +
+      ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     ".sr-field{display:flex;align-items:center;padding:0 24px;font-size:40px;font-weight:700;overflow:hidden}",
-    ".sr-field em{font-style:normal;color:" + colors.muted + ";font-weight:600}",
-    ".sr-field i{display:block;width:4px;height:48px;margin-left:6px;background:" +
-      colors.focus +
-      "}"
+    ".sr-field em{font-style:normal;color:" + ev.muted + ";font-weight:600}",
+    ".sr-field i{display:block;width:4px;height:48px;margin-left:6px;background:" + ev.text + "}"
   ].join("\n")
 );

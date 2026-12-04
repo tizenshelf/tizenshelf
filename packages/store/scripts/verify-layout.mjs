@@ -135,8 +135,9 @@ export function measure(cfg) {
   all.forEach(function (el) {
     var b = box(el.getBoundingClientRect());
     var own = ownText(el);
+    // (key art is a decorative image, alt="", that may run to the frame's edge, as a background)
     var media =
-      el.tagName === "IMG" ||
+      (el.tagName === "IMG" && el.getAttribute("alt") !== "") ||
       el.tagName.toLowerCase() === "svg" ||
       el.classList.contains("os-appicon");
     // What of the box shows through the boxes above it that hide overflow (null: none of it).

@@ -11,7 +11,7 @@ addStrings({
   "settings.about.lead": "A store for apps on your Samsung TV, made by the community.",
   "settings.about.version": "Version",
   "settings.about.licence": "Licence",
-  "settings.about.licenceText": "GNU General Public License, version 3 only. The source is open.",
+  "settings.about.gpl": "GNU General Public License, version 3 only",
   "settings.about.credits": "Credits",
   "settings.about.by": "by {name}"
 });
@@ -36,7 +36,7 @@ export function AboutPane(): VNode {
         </div>
         <div style={{ flex: 2 }}>
           <span class="os-label">{t("settings.about.licence")}</span>
-          <b>{t("settings.about.licenceText")}</b>
+          <b>{t("settings.about.gpl")}</b>
         </div>
       </div>
       <h3 class="os-h3">{t("settings.about.credits")}</h3>

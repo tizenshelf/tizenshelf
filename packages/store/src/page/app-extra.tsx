@@ -3,14 +3,13 @@
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { AccessList } from "./app-parts";
+import { ReachPanel } from "./app-parts";
 import { ScrollArea } from "./scroll";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
-import { Icon } from "./icons";
 import { AppIcon, At, Button } from "./kit";
 import { Qr } from "./search-qr";
-import { FRAME, colors, colX, hang, spanW } from "./tokens";
+import { FRAME, colX, ev, spanW, type } from "./tokens";
 
 addStrings({
   "app.report": "Report this app",
@@ -30,25 +29,31 @@ export function reportUrl(id: string, version: string): string {
 
 addCss(
   [
-    ".ax-t{font-size:64px;font-weight:800;letter-spacing:-.03em;line-height:1.05}",
-    ".ax-p{font-size:30px;line-height:1.4;color:" + colors.text2 + "}",
-    ".ax-n{font-size:24px;line-height:1.4;color:" + colors.muted + "}",
-    ".ax-u{font-size:22px;word-wrap:break-word;color:" + colors.muted + "}",
-    ".ax-w{display:flex;align-items:center;color:" + colors.warn + "}",
-    ".ax-w>*+*{margin-left:16px}",
-    // one flowing column that keeps the approved rows (title at y 230, warning at 400, buttons at
-    // 640; report: lead at 230, note at 470, button at 640) and grows when a translation is longer
-    ".ax-cw{margin-top:38px;min-height:146px}",
-    ".ax-cp{margin-top:24px;min-height:216px}",
-    ".ax-rt{min-height:110px}",
-    ".ax-rp{margin-top:24px;min-height:216px}",
-    ".ax-rn{margin-top:24px;min-height:146px}",
-    ".ax-a{margin-top:24px}"
+    // the screen title of My apps and Settings, then one flowing column: 24 px under the title,
+    // 40 px before the buttons
+    ".ax-t{font-size:" +
+      String(type.title) +
+      "px;font-weight:700;letter-spacing:-.03em;line-height:1.1}",
+    ".ax-p{margin-top:24px;font-size:" +
+      String(type.body) +
+      "px;line-height:1.4;color:" +
+      ev.text2 +
+      "}",
+    ".ax-n{margin-top:24px;font-size:" +
+      String(type.secondary) +
+      "px;line-height:1.4;color:" +
+      ev.muted +
+      "}",
+    ".ax-cw{margin-top:40px}",
+    ".ax-a{margin-top:40px}",
+    // what the app can reach, under the choice: the app page's own panel, in the same column
+    ".ax-acc{margin-top:56px}"
   ].join("\n")
 );
 
-/** The left column's room, from y 96 to the safe area's bottom. */
-const COLUMN = FRAME.h - FRAME.safeY - 96;
+/** Both views start under the top bar; the left column runs to the safe area's bottom. */
+const TOP = 156;
+const COLUMN = FRAME.h - FRAME.safeY - TOP;
 
 /** The full warning and the access list a community app shows before it installs. */
 export function CommunityConfirm(props: {
@@ -56,17 +61,13 @@ export function CommunityConfirm(props: {
   onInstall: () => void;
   onCancel: () => void;
 }): VNode {
-  const acc = hang(colX(7), spanW(5), 28);
   return (
     <div>
-      <At x={colX(0)} y={96} w={spanW(6)} grid>
+      <At x={colX(0)} y={TOP} w={spanW(8)} grid>
         <ScrollArea max={COLUMN} bleed={40}>
-          <div class="ax-w">
-            <Icon name="warn" size={56} />
-            <AppIcon id={props.entry.id} name={props.entry.name} size={96} />
-          </div>
+          <AppIcon id={props.entry.id} name={props.entry.name} size={144} />
           <div class="ax-t ax-cw">{t("community.warnTitle")}</div>
-          <div class="ax-p ax-cp">{t("community.warn")}</div>
+          <div class="ax-p">{t("community.warn")}</div>
           <div class="os-acts ax-a">
             <Button
               id="app-confirm-cancel"
@@ -84,9 +85,11 @@ export function CommunityConfirm(props: {
               onSelect={props.onInstall}
             />
           </div>
+          <div class="ax-acc">
+            <ReachPanel entry={props.entry} />
+          </div>
         </ScrollArea>
       </At>
-      <AccessList entry={props.entry} x={acc.x} y={96} w={acc.w} max={FRAME.h - FRAME.safeY - 96} />
     </div>
   );
 }
@@ -100,11 +103,11 @@ export function ReportView(props: {
   const url = reportUrl(props.entry.id, props.version);
   return (
     <div>
-      <At x={colX(0)} y={96} w={spanW(6)} grid>
+      <At x={colX(0)} y={TOP} w={spanW(6)} grid>
         <ScrollArea max={COLUMN} bleed={40}>
-          <div class="ax-t ax-rt">{t("app.report")}</div>
-          <div class="ax-p ax-rp">{t("app.reportLead")}</div>
-          <div class="ax-n ax-rn">{t("app.reportNote")}</div>
+          <div class="ax-t">{t("app.report")}</div>
+          <div class="ax-p">{t("app.reportLead")}</div>
+          <div class="ax-n">{t("app.reportNote")}</div>
           <div class="os-acts ax-a">
             <Button
               id="app-report-close"
@@ -117,11 +120,8 @@ export function ReportView(props: {
           </div>
         </ScrollArea>
       </At>
-      <At x={colX(7)} y={96} grid>
+      <At x={colX(7)} y={TOP} grid>
         <Qr text={url} size={Math.round(spanW(4))} />
-      </At>
-      <At x={colX(7)} y={96 + Math.round(spanW(4)) + 24} w={spanW(5)} grid class="ax-u">
-        {url}
       </At>
     </div>
   );

@@ -14,6 +14,11 @@ import {
 } from "@tizenshelf/core";
 
 const MAX_ARTIFACT_BYTES = 200 * 1024 * 1024;
+/**
+ * The smallest icon the catalog takes: the store shows an icon at up to 389 px (Home's lit hero
+ * icon; the app page's is 264), so a source under 512 px would be enlarged on screen and look soft.
+ */
+export const ICON_MIN_PX = 512;
 
 export type FetchBytes = (url: string, maxBytes: number, timeoutMs?: number) => Promise<Buffer>;
 
@@ -94,6 +99,12 @@ export async function checkMedia(
   const lines: string[] = [];
   for (const { pin, kind } of pictures) {
     const info = checkImage(await get(pin.url, pin.size + 1), pin, kind);
+    if (kind === "icon" && Math.min(info.width, info.height) < ICON_MIN_PX) {
+      throw errors.codedError(
+        "IMAGE_TOO_SMALL",
+        `The icon is ${String(info.width)}x${String(info.height)}; the store shows icons at up to 389 px, so each side must be at least ${String(ICON_MIN_PX)} pixels`
+      );
+    }
     lines.push(`${kind} ${info.format} ${String(info.width)}x${String(info.height)} ${pin.url}`);
   }
   return lines;

@@ -210,3 +210,17 @@ test("installKeys outside Tizen: keys still work, Back on Home does not throw, t
     if (saved.document === undefined) delete globalThis.document;
   }
 });
+
+test("Left or Right past a row's end stays; a lone item still reaches a diagonal neighbour", () => {
+  const f = createFocus();
+  f.register("hero", rect(0, 0), { group: "hero" });
+  f.register("card-a", rect(200, 300), { group: "cards", initial: true });
+  f.register("card-b", rect(400, 300), { group: "cards" });
+  assert.equal(f.move("left"), null);
+  assert.equal(f.current(), "card-a");
+  // an item with no row of its own (a list item beside a pane) may go on the diagonal
+  f.register("pane", rect(600, 0), { group: "pane" });
+  f.register("list", rect(400, 600), { group: "list" });
+  f.set("list");
+  assert.equal(f.move("right"), "pane");
+});

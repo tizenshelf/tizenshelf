@@ -4,8 +4,8 @@
 //   useShown(busy)  when an indicator may show: never in the first 200 ms (a fast answer is not a
 //                   flash), then for at least 600 ms (no blink), then 240 ms of crossfade
 //   Loading         the skeleton while shown, then the content fading in over it
-//   RunLine         the indicator when the layout is not known: the splash's shelf line with a
-//                   yellow car running along it (yellow is progress)
+//   RunLine         the indicator when the layout is not known: a hairline track with a light
+//                   segment running along it
 //   Bone            a skeleton block, one surface step above what it sits on
 //
 // While the skeleton waits out its first 200 ms it is laid out but invisible, so the content and
@@ -18,7 +18,7 @@
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { addCss } from "./css";
-import { colors, radius } from "./tokens";
+import { ev } from "./tokens";
 
 /** Before an indicator shows. */
 export const WAIT_MS = 200;
@@ -34,15 +34,15 @@ export const loadingCss = [
   // the track lays out left to right in every language (no left/right for the page's mirroring to
   // swap); right to left, the whole track flips so the car runs from the right
   ".os-run{position:relative;display:block;flex:none;overflow:hidden;direction:ltr;height:6px;border-radius:3px;background:" +
-    colors.overlay +
+    ev.hair +
     "}",
   ".os-run>i{position:absolute;display:block;top:0;width:30%;height:100%;border-radius:3px;background:" +
-    colors.focus +
+    ev.text +
     ";animation:os-run 1.5s cubic-bezier(.45,0,.55,1) infinite}",
   "html[dir=rtl] .os-run{transform:scaleX(-1)}",
-  ".os-bone{display:block;border-radius:" + radius.s + "px;background:" + colors.raised + "}",
-  // on a raised panel, the next step up
-  ".os-bone.o{background:" + colors.overlay + "}",
+  ".os-bone{display:block;border-radius:" + ev.radius.button + "px;background:" + ev.panel + "}",
+  // on a panel, the next step up
+  ".os-bone.o{background:" + ev.fill + "}",
   ".os-bone.r{border-radius:50%}",
   ".os-ld-x{position:relative}",
   ".os-ld{animation:os-ld-in " + WAIT_MS + "ms ease-out both}",

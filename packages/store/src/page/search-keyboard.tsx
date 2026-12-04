@@ -8,7 +8,7 @@ import { h, type VNode } from "preact";
 import { addCss } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
-import { colors, radius } from "./tokens";
+import { ev } from "./tokens";
 
 addStrings({
   "search.space": "Space",
@@ -106,21 +106,21 @@ export function Keyboard(props: {
 addCss(
   [
     ".sk-board{padding:24px;border-radius:" +
-      String(radius.l) +
+      String(ev.radius.panel) +
       "px;background:" +
-      colors.raised +
-      ";box-shadow:inset 0 1px 0 rgba(190,210,255,.10),0 2px 6px rgba(0,4,16,.55),0 18px 44px rgba(0,4,16,.55)}",
+      ev.panel +
+      "}",
     ".sk-row{display:flex}",
     ".sk-row+.sk-row{margin-top:" + String(GAP) + "px}",
     ".sk-row>*+*{margin-left:" + String(GAP) + "px}",
     ".sk{flex:none;height:72px;display:flex;align-items:center;justify-content:center;border-radius:" +
-      String(radius.s) +
+      String(ev.radius.button) +
       "px;background:" +
-      colors.overlay +
-      ";font-size:32px;font-weight:700;color:" +
-      colors.text +
+      ev.fill +
+      ";font-size:32px;font-weight:600;color:" +
+      ev.text +
       "}",
     ".sk.act{font-size:24px}",
-    ".sk.f{background:" + colors.focus + ";color:" + colors.onPlate + "}"
+    ".sk.f{background:" + ev.text + ";color:" + ev.ink + "}"
   ].join("\n")
 );
