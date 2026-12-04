@@ -157,6 +157,9 @@ export interface Secret {
   identity: SigningIdentity | null;
   /** The person asked to stop the install (install.ts, cancel). */
   cancel?: boolean;
+  /** The TV went away during the last step, and when it answered again (lock.ts). */
+  lockAway?: boolean;
+  lockBack?: number;
 }
 
 export interface Context {

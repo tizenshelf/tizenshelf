@@ -94,3 +94,31 @@ test("moving on by hand says the TV was not seen to take the address", async () 
   assert.equal(engine.state().step, "done");
   assert.deepEqual(engine.state().notices, [UNSEEN_NOTICE]);
 });
+
+test("a TV that went away during the step is restarting until it has been back a while", async () => {
+  // Coming back, the TV answers on its REST port before it reports the new Host PC IP and before
+  // its sdbd refuses this device: those first answers are the restart, not the step left undone.
+  let live = null;
+  let clock = Date.parse("2026-12-01T10:00:00Z");
+  const engine = atLock(
+    { live: null },
+    { probeTv: () => Promise.resolve(live), now: () => new Date(clock) }
+  );
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().problem.code, "LOCK_SILENT");
+  const silent = engine.state().problem.message;
+
+  live = { ...TV, developerIp: HERE };
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().problem.code, "LOCK_SILENT");
+  assert.equal(engine.state().problem.message, silent);
+  clock += 20_000;
+  live = { ...TV, developerIp: "127.0.0.1" };
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().problem.code, "LOCK_SILENT", "still starting: this device gets in");
+
+  // Back for longer than a start takes: what the TV says now is what it is.
+  clock += 30_000;
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().problem.code, "LOCK_NOT_RESTARTED");
+});
