@@ -4,7 +4,9 @@
 //   npm run bench -- [--runs 3] [--only page,service,module,install,size] [--json out.json]
 //                    [--service-node path/to/node] [--widget other/out/widget] [--no-budgets]
 //
-// Every timing is the median of --runs runs (3 by default), on this machine:
+// Every timing is the median of --runs runs (5 by default), judged as on the machine the budgets
+// were set on (scripts/calibrate.mjs): Chromium's CPU slowdown is scaled by its reference time
+// here, and a Node timing by the Node reference's (calibration.* in the output):
 //   size     the bytes the TV loads: the store page's script (raw and gzip), its stylesheet, the
 //            store service, an app's runtime service and page shim.
 //   service  the store service's cold start: process start to the first /state (with a catalog of
@@ -22,9 +24,9 @@
 //   install  each step of a TizenTube-sized install (download over the loopback, verify, pack, sign,
 //            stage for the TV's installer, which is a fake that answers at once), and the push of
 //            the signed package over sdb (a fake sdbd with a 1 ms round trip) as a laptop sends it.
-// The budgets are in scripts/bench-budgets.json; --no-budgets only reports. The machine's speed
-// moves the timings, so their budgets leave room; sizes are exact.
+// The budgets are in scripts/bench-budgets.json; --no-budgets only reports. Sizes are exact.
 import { spawn } from "node:child_process";
+import { browserReference, NODE_REFERENCE_MS, nodeReference, throttle } from "./calibrate.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
@@ -50,7 +52,7 @@ const { chromium } = createRequire(pkg("tizen-emulator", "package.json"))("playw
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const option = (name, fallback) => (flag(name) ? args[args.indexOf(name) + 1] : fallback);
-const RUNS = Number(option("--runs", "3"));
+const RUNS = Number(option("--runs", "5"));
 const only = option("--only", "size,service,page,module,install").split(",");
 const serviceNode = option("--service-node", process.execPath).split(" ");
 // Another build's store widget (an earlier commit's, to compare); this repo's by default.
@@ -60,9 +62,15 @@ const results = {};
 const median = (xs) => xs.slice().sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)];
 const percentile = (xs, p) => xs.slice().sort((a, b) => a - b)[Math.ceil(xs.length * p) - 1];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Node's timings (the services, the install), as the reference machine would take them
+const NODE_HERE = nodeReference();
+const NODE_TIMED = /^(service\.|install\.|module\.(attachOverhead|serviceStart))/;
 const put = (name, value, unit) => {
-  results[name] = { value: Math.round(value * 10) / 10, unit };
+  const scaled =
+    unit === "ms" && NODE_TIMED.test(name) ? (value * NODE_REFERENCE_MS) / NODE_HERE : value;
+  results[name] = { value: Math.round(scaled * 10) / 10, unit };
 };
+put("calibration.nodeMs", NODE_HERE, "ref");
 async function repeat(fn) {
   const runs = [];
   for (let i = 0; i < RUNS; i += 1) runs.push(await fn(i));
@@ -226,6 +234,7 @@ async function benchService() {
 const profile = emulator.loadProfile("tizen-9");
 // The tv-harness's Tizen 9 figures, measured against a QN90C: the page's main thread 7 times slower,
 // 22 times for the first 3.5 s after each load (a TV compiles a fresh bundle relatively slower).
+// Both set on the reference machine: scaled to this one once the browser runs (calibrate.mjs).
 const CPU = { steady: 7, startup: 22, startupMs: 3500 };
 
 /** A page server for `files(name)`, with the bench's own routes for the page's Tizen stub. */
@@ -788,6 +797,10 @@ try {
     if (!emulator.findChromium())
       throw new Error("no Chromium: npx playwright-core install chromium");
     const browser = await launchBrowser();
+    const here = await browserReference(browser);
+    put("calibration.browserMs", here, "ref");
+    CPU.steady = throttle(CPU.steady, here);
+    CPU.startup = throttle(CPU.startup, here);
     try {
       if (only.includes("page")) await benchPage(browser);
       if (only.includes("module")) await benchModuleOpen(browser);

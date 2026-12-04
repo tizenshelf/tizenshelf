@@ -152,11 +152,12 @@ export function keyParts({ root, buildDir, dist, routes, harnessCommit, extraFil
     CHECKER,
     dynamic.length ? "dynamic " + Date.now() : "",
     hashFiles([...frameSet].map((f) => f)),
-    hashFiles(
-      ["verify-screens.mjs", "verify-layout.mjs", "screen-keys.mjs"].map((n) =>
+    hashFiles([
+      ...["verify-screens.mjs", "verify-layout.mjs", "screen-keys.mjs"].map((n) =>
         path.join(scripts, n)
-      )
-    ),
+      ),
+      path.join(root, "..", "..", "scripts", "calibrate.mjs")
+    ]),
     hashFiles(
       readdirSync(dist)
         .filter((n) => !/^(page\.js|page\.css|lang-.*\.js)$/.test(n))
