@@ -1,0 +1,3 @@
+# Findings gitleaks reports that are not secrets: test constants in the v0.1.0 commit.
+d2a7a2068805dce3c97524c450cddb2ae69bb02f:packages/store/test/helper.test.mjs:generic-api-key:26
+d2a7a2068805dce3c97524c450cddb2ae69bb02f:packages/store/test/page-service.test.mjs:generic-api-key:263
