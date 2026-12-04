@@ -97,11 +97,12 @@ addCss(
     // the shelf's few cards keep their moving parts in layers of their own, so a lift neither makes
     // nor drops layers, and the row under them is not drawn again when one ends
     ".hm-card .art{will-change:transform}.hm-card .art:after{will-change:opacity}" +
-    // the name steps down from under the lifted art by a transform, not a margin
+    // the name steps down from under the lifted art by a transform, not a margin, and brightens in
+    // the same time: one end for the whole lift, so the page wakes once to finish it, not twice
     ".hm-row .lab{margin:18px 0 0;font-size:26px;line-height:1.25;font-weight:600;opacity:.82;transition:" +
     move("transform", ev.ms.card) +
     "," +
-    move("opacity", ev.ms.text) +
+    move("opacity", ev.ms.card) +
     "}" +
     ".hm-row .f .lab{transform:translateY(16px);opacity:1}" +
     // a tile's name may use the gap after it too, short of the next name by 16 px, and wraps to
