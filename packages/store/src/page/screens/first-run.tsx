@@ -379,7 +379,7 @@ addCss(
       "px;line-height:1.45;color:" +
       ev.text2 +
       "}",
-    ".os-fr-b .os-sacts{justify-content:center;margin-top:48px}",
+    ".os-fr-b .os-sacts{justify-content:center;margin-top:24px}",
     // the shelf: the focal point, icons on a hairline with their name for the row under it
     ".os-fr-shelf{margin:0 -" +
       String((SHELF * SHELF_ICON + (SHELF - 1) * 36 - BLOCK) / 2) +

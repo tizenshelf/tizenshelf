@@ -240,7 +240,9 @@ addCss(
     ".os-sfacts b{display:block;font-size:" +
       String(typeScale.body) +
       "px;font-weight:600;margin-top:4px}",
-    ".os-sacts{display:flex;align-items:center;margin-top:44px}",
-    ".os-sacts>*+*{margin-left:24px}"
+    // a row of actions wraps when its labels are long (Greek, at a large text size) instead of
+    // cutting them or running past the safe area; 24 px between buttons both ways
+    ".os-sacts{display:flex;flex-wrap:wrap;align-items:center;margin:20px -12px 0}",
+    ".os-sacts>*{flex:none;max-width:calc(100% - 24px);margin:24px 12px 0}"
   ].join("\n") + "\n"
 );
