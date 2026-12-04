@@ -37,7 +37,8 @@ function sync(id, value, body = Buffer.alloc(0)) {
   return Buffer.concat([head, body]);
 }
 
-// A fake sdbd that speaks the sync service. `maxData` is what it announces;
+// A fake sdbd that speaks the sync service. `maxData` is what it announces; like a TV, it
+// closes the connection on a packet longer than the host announced.
 // `ackDelay` slows every acknowledgement; `stallAfter` stops acknowledging after n packets.
 function fakeSdbd({
   maxData = 4096,
@@ -51,6 +52,7 @@ function fakeSdbd({
     let pending = Buffer.alloc(0);
     let stream = Buffer.alloc(0);
     let writes = 0;
+    let hostMax = 4096;
     socket.on("error", () => {});
     const reply = (data) => socket.write(packet(WRTE, 77, 1, data));
     const handleSync = () => {
@@ -100,9 +102,15 @@ function fakeSdbd({
         const length = pending.readUInt32LE(12);
         if (pending.length < 24 + length) return;
         const cmd = pending.readUInt32LE(0);
+        const arg1 = pending.readUInt32LE(8);
         const body = pending.subarray(24, 24 + length);
         pending = pending.subarray(24 + length);
+        if (length > hostMax) {
+          socket.destroy();
+          return;
+        }
         if (cmd === CNXN) {
+          hostMax = arg1 || 4096;
           socket.write(packet(CNXN, 0x01000000, maxData, Buffer.from("device::\0")));
         } else if (cmd === OPEN) {
           seen.service = body.toString("utf8");
@@ -360,6 +368,16 @@ test("a TV that never opens the file service times out", async () => {
     { code: "SDB_TIMEOUT", message: /open the file service/, opened: false }
   );
   silent.close();
+});
+
+test("no packet is longer than the host announced, whatever the TV allows", async () => {
+  // A Tizen 9 TV announces 262044 bytes.
+  const sdbd = await fakeSdbd({ maxData: 262044 });
+  const data = Buffer.alloc(200000, 5);
+  await sdbPush(data, PUSH_PATH, { port: sdbd.port });
+  sdbd.server.close();
+  assert.deepEqual(sdbd.seen.chunks, [65528, 65528, 65528, 3416]);
+  assert.ok(sdbd.seen.data.equals(data));
 });
 
 test("a TV that announces no maximum gets packets of the protocol's 4096 bytes", async () => {

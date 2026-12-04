@@ -51,7 +51,7 @@ export async function install(ctx: Context): Promise<boolean> {
       host,
       timeoutMs: PUSH_TIMEOUT_MS,
       onProgress: function (sent, total) {
-        // A chunk is about 4 KiB: the page is told four times a second, and at the end.
+        // The page is told four times a second, and at the end.
         const now = Date.now();
         if (sent < total && now - lastTick < PROGRESS_EVERY_MS) return;
         lastTick = now;

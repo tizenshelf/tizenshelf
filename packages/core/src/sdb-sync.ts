@@ -15,8 +15,11 @@ const DEFAULT_PORT = 26101;
 // Per packet, not per file: a slow TV may take long over a 20 MB widget.
 const DEFAULT_TIMEOUT_MS = 30000;
 const ADB_VERSION = 0x01000000;
-const ADB_MAX_DATA = 4096;
-const MAX_NEGOTIATED = 64 * 1024;
+// The most one packet carries when a side announces nothing.
+const DEFAULT_MAX_DATA = 4096;
+// What this side announces. sdbd holds the host to it: a TV that announced 256 KiB itself
+// still closes the connection on a packet longer than the host's own figure.
+const ADB_MAX_DATA = 64 * 1024;
 const LOCAL_ID = 1;
 const SYNC_HEADER = 8;
 const RETRY_ATTEMPTS = 3;
@@ -98,7 +101,7 @@ function openChannel(settings: SdbOptions): Promise<Channel> {
     });
     let pending: Buffer = buffers.alloc(0);
     let remoteId = 0;
-    let maxData = ADB_MAX_DATA;
+    let maxData = DEFAULT_MAX_DATA;
     let failure: CodedError | null = null;
     let closing = false;
     const inbox: Buffer[] = [];
@@ -238,7 +241,7 @@ function openChannel(settings: SdbOptions): Promise<Channel> {
         const arg1 = pending.readUInt32LE(8);
         const body = pending.slice(24, 24 + length);
         pending = pending.slice(24 + length);
-        if (type === CNXN) maxData = Math.min(arg1 || ADB_MAX_DATA, MAX_NEGOTIATED);
+        if (type === CNXN) maxData = Math.min(arg1 || DEFAULT_MAX_DATA, ADB_MAX_DATA);
         onPacket(type, arg0, body);
       }
     });
