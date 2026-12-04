@@ -146,7 +146,7 @@
     <string name="lock_hint_off">Developer mode is off. Turn it back on: TizenShelf installs apps through it.</string>
     <string name="lock_hint_not_set">The TV has %1$s as Host PC IP. Change it to 127.0.0.1.</string>
     <string name="lock_hint_restart">The TV has 127.0.0.1. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.</string>
-    <string name="lock_still_waiting">This phone has not seen the TV restart. If you did all four steps, choose Done on the TV. TizenShelf on the TV checks it too, in Settings, Health check.</string>
+    <string name="lock_still_waiting">The TV has not answered for 3 minutes, so this phone cannot see whether it took 127.0.0.1. If you did all four steps, choose Done on the TV. TizenShelf on the TV checks it too, in Settings, Health check.</string>
     <string name="lock_by_hand">Done on the TV</string>
     <string name="lock_notification_title">One step left on the TV</string>
     <string name="lock_notification">Set the Host PC IP back to 127.0.0.1 and restart the TV, so TizenShelf can install apps.</string>

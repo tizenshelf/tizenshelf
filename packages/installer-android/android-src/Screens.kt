@@ -163,6 +163,19 @@ private const val LOCAL_IP = "127.0.0.1"
 
 private const val STILL_WAITING_MS = 3 * 60 * 1000L
 
+/** What the last step adds once the TV has given the same answer for STILL_WAITING_MS. */
+enum class LockLate { UNSEEN, NOT_SET }
+
+/**
+ * Silent: the phone cannot see the outcome, so the person may say it is done. Still the old address:
+ * the TV says the steps are not done, and the step says that instead. Other answers have their hint.
+ */
+fun lockLate(code: String?): LockLate? = when (code) {
+    "LOCK_SILENT" -> LockLate.UNSEEN
+    "LOCK_NOT_SET" -> LockLate.NOT_SET
+    else -> null
+}
+
 /** Back from the sign-in tab, Samsung's answer brings the app forward within this; after it, it is not coming. */
 private const val RETURN_WAIT_MS = 3000L
 
@@ -268,7 +281,9 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
         view.keepScreenOn = remoteInHand
         onDispose { view.keepScreenOn = false }
     }
-    LaunchedEffect(waiting) {
+    // On the last step the wait counts only while the TV gives the same answer: a new one starts it over.
+    LaunchedEffect(waiting, if (page == Page.LOCK) state.problem?.code else null) {
+        if (page == Page.LOCK) memory.stillWaiting = false
         if (waiting) {
             delay(STILL_WAITING_MS)
             memory.stillWaiting = true
@@ -1291,10 +1306,12 @@ private fun DonePage(state: EngineState, leave: () -> Unit) {
 private fun LockPage(state: EngineState, memory: Memory, open: (String) -> Unit) {
     val code = state.problem?.code
     val checking = state.busy != null
+    val late = if (memory.stillWaiting) lockLate(code) else null
+    val unseen = late == LockLate.UNSEEN
     StepFrame(
         actions = {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                if (memory.stillWaiting) {
+                if (unseen) {
                     // Only when the TV could not be seen: the person says so, and the store checks it too.
                     Secondary(stringResource(R.string.lock_by_hand), { Engine.act("locked") })
                     Spacer(Modifier.weight(1f))
@@ -1318,7 +1335,9 @@ private fun LockPage(state: EngineState, memory: Memory, open: (String) -> Unit)
             attention = when (code) {
                 "LOCK_OFF" -> stringResource(R.string.lock_hint_off)
                 // Still this phone's address is what waiting looks like: a line only for another one.
-                "LOCK_NOT_SET" -> tvAddress(state)?.takeIf { it != state.hostIp }?.let { stringResource(R.string.lock_hint_not_set, it) }
+                // ...until it has been a while: then the TV still having it is worth saying.
+                "LOCK_NOT_SET" -> tvAddress(state)?.takeIf { it != state.hostIp || late == LockLate.NOT_SET }
+                    ?.let { stringResource(R.string.lock_hint_not_set, it) }
                 else -> null
             },
         )
@@ -1331,7 +1350,7 @@ private fun LockPage(state: EngineState, memory: Memory, open: (String) -> Unit)
                 else -> null
             },
         )
-        AnimatedVisibility(memory.stillWaiting, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        AnimatedVisibility(unseen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Mini(stringResource(R.string.lock_still_waiting), live = true)
         }
     }
