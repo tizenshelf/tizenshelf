@@ -729,7 +729,11 @@ const LANDED =
 async function press(page, key) {
   const from = await page.evaluate("window.__mut");
   await page.keyboard.press(key);
-  return calm(page, DRAWN + " && " + LANDED, { from, ms: 1500 });
+  if (await calm(page, DRAWN + " && " + LANDED, { from, ms: 1500 })) return true;
+  // Not calm yet. A key that changed nothing is done; one that did may be still drawing on a busy
+  // machine (sixteen renders at once), so it gets longer to land, not a verdict of "stuck".
+  if ((await page.evaluate("window.__mut")) === from) return false;
+  return calm(page, DRAWN + " && " + LANDED, { ms: 3000 });
 }
 
 const settle = (page) =>
