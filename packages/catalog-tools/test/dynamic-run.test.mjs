@@ -5,13 +5,43 @@ import test from "node:test";
 import { entry } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
-const { dynamicRun, judgeRequests, validateDynamicResult } = require("../dist/index.js");
+const {
+  dynamicRun,
+  judgeRequests,
+  launchFailure,
+  validateDynamicResult
+} = require("../dist/index.js");
 const { findChromium } = require("@tizenshelf/tizen-emulator");
 const skip = findChromium()
   ? false
   : "no Chromium installed (npx playwright-core install chromium)";
 
 const DAY = 86400 * 1000;
+
+test("a browser that does not start is reported by its own error lines, within the size limit", () => {
+  const launch = "<launching> /x/chrome " + "--flag ".repeat(200);
+  const message = [
+    "browserType.launch: Target page, context or browser has been closed",
+    "Browser logs:",
+    "",
+    launch,
+    "<launched> pid=93",
+    "[pid=93][err] chrome_crashpad_handler: --database is required",
+    "[pid=93][err] Try 'chrome_crashpad_handler --help' for more information.",
+    "[pid=93][err] " + "x".repeat(500),
+    "[pid=93][err] a fourth line",
+    "Call log:",
+    "  - [pid=93][err] chrome_crashpad_handler: --database is required"
+  ].join("\n");
+  const detail = launchFailure(message);
+  assert.ok(
+    detail.startsWith("could not start: chrome_crashpad_handler: --database is required | Try")
+  );
+  assert.ok(!detail.includes("a fourth line") && !detail.includes("<launching>"));
+  assert.ok(detail.length <= 400);
+  // Without the browser's own lines the first line of the message is all there is.
+  assert.equal(launchFailure("spawn ENOENT\nmore"), "could not start: spawn ENOENT");
+});
 const CONFIG = `<?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://example.test/fixture" version="1.0.0">
   <tizen:application id="Fixture001.App" package="Fixture001" required_version="2.3"/>
