@@ -94,10 +94,12 @@ function sync(area: HTMLElement, max: number): void {
   const b = Number(v.getAttribute("data-bleed"));
   const long = content.offsetHeight > max;
   area.className = "os-sa" + (long ? " long" : "");
-  // the bleed around the content; none at the bottom while the hint row shows under it
+  // the bleed around the content. While the hint row shows under it the viewport does not reach
+  // past its bottom, but keeps the bleed inside: scrolled to the end, the last item's lift clears
+  // the edge instead of being cut by it.
   const px = String(b) + "px";
   v.style.margin = "-" + px + " -" + px + " " + (long ? "0" : "-" + px);
-  v.style.padding = px + " " + px + " " + (long ? "0" : px);
+  v.style.padding = px;
   v.style.maxHeight = String(long ? max - HINT + b : max + 2 * b) + "px";
   place(v, offsetOf(v));
 }
