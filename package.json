@@ -20,7 +20,9 @@
     "docs": "node scripts/build-docs.mjs",
     "check": "node scripts/check-changed.mjs --guard && npm run format:check && npm run docs && npm run lint && npm run typecheck && npm test && npm run coverage && npm run test:legacy",
     "check:changed": "node scripts/check-changed.mjs",
+    "gate": "node scripts/gate.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
+    "prepare": "npm run --silent hooks:install || true",
     "lint": "tsc -p packages/core && tsc -p packages/runtime && npm run build && eslint .",
     "coverage:build": "npm run build && tsc -p packages/core --sourceMap && tsc -p packages/catalog-tools --sourceMap && tsc -p packages/runtime --sourceMap && tsc -p packages/store --sourceMap",
     "coverage": "npm run coverage:build && c8 npm run test:run"
