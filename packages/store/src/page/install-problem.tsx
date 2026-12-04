@@ -123,7 +123,6 @@ addCss(
     ".os-prob li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:40px;height:40px;border-radius:20px;text-align:center;font-weight:700;background:" +
     ev.fill +
     "}" +
-    "html[dir=rtl] .os-prob li:before{left:auto;right:0}" +
     ".os-prob p+p{margin-top:8px}" +
     ".os-prob .os-acts{margin-top:24px}"
 );

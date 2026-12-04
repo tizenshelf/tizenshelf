@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "acorn";
-import { build } from "esbuild";
+import { build, transformSync } from "esbuild";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -43,6 +43,29 @@ function writeLanguages(outDir) {
   return names;
 }
 
+/**
+ * Keeps the stylesheet out of page.js: page.css carries it (built below from the same addCss calls),
+ * so in the bundle css.js is a no-op and every top-level `addCss(...)` statement is dropped.
+ */
+const cssOutOfScript = {
+  name: "css-out-of-script",
+  setup(b) {
+    b.onLoad({ filter: /[\\/]build[\\/]page[\\/].*\.js$/ }, (args) => {
+      if (/[\\/]build[\\/]page[\\/]css\.js$/.test(args.path))
+        return { contents: "exports.addCss = function () {};", loader: "js" };
+      let text = readFileSync(args.path, "utf8");
+      if (!text.includes("addCss")) return undefined;
+      const calls = parse(text, { ecmaVersion: 5, sourceType: "script" }).body.filter((node) => {
+        const callee = node.type === "ExpressionStatement" ? node.expression.callee : undefined;
+        const fn = callee?.type === "SequenceExpression" ? callee.expressions[1] : callee;
+        return fn?.type === "MemberExpression" && fn.property.name === "addCss";
+      });
+      for (const node of calls.reverse()) text = text.slice(0, node.start) + text.slice(node.end);
+      return { contents: text, loader: "js" };
+    });
+  }
+};
+
 /** Writes boot.js, page.js, page.css, overpass.woff2, index.html and lang-*.js into `outDir`; returns the file names. */
 export async function buildPage(outDir) {
   mkdirSync(outDir, { recursive: true });
@@ -57,6 +80,7 @@ export async function buildPage(outDir) {
     mainFields: ["main"],
     // The dictionaries stay out of page.js (i18n.ts loads lang-<file>.js instead).
     define: { TIZENSHELF_PAGE: "true" },
+    plugins: [cssOutOfScript],
     logLevel: "warning",
     legalComments: "none",
     minify: true
@@ -80,7 +104,8 @@ export async function buildPage(outDir) {
   // Every module that adds CSS at load: the screens, and the shell (notice, splash) that wraps them.
   require(path.join(root, "build", "page", "screens", "index.js"));
   require(path.join(root, "build", "page", "shell.js"));
-  const css = pageCss();
+  // minified for the oldest engine the store runs on: no colour or syntax Chromium 47 lacks
+  const css = transformSync(pageCss(), { loader: "css", minify: true, target: "chrome47" }).code;
   for (const pattern of FORBIDDEN_CSS) {
     if (pattern.test(css)) throw new Error("page.css uses something Chromium 47 lacks: " + pattern);
   }

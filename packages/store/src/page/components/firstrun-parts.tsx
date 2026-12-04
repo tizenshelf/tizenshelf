@@ -82,7 +82,6 @@ addCss(
     ".os-prog{display:flex;flex:none}",
     ".os-prog i{display:block;width:40px;height:6px;border-radius:3px;background:" + ev.hair + "}",
     ".os-prog i+i{margin-left:10px}",
-    "html[dir=rtl] .os-prog i+i{margin-left:0;margin-right:10px}",
     ".os-prog i.d{background:" + ev.muted + "}",
     ".os-prog i.n{background:" + ev.text + "}",
     ".os-box{display:flex;flex:none;width:40px;height:40px;border-radius:12px;box-shadow:inset 0 0 0 3px " +
@@ -97,7 +96,6 @@ addCss(
     // the name and its source, then what it becomes
     ".os-mr{display:flex;align-items:center}",
     ".os-mr>*+*{margin-left:28px}",
-    "html[dir=rtl] .os-mr>*+*{margin-left:0;margin-right:28px}",
     ".os-mr .nm{flex:1;min-width:0}",
     ".os-mr .nm b{display:block;font-size:" +
       String(typeScale.head) +
@@ -116,7 +114,6 @@ addCss(
       ";line-height:1.35}",
     ".os-mr .be em{display:flex;align-items:center;font-style:normal;color:" + ev.muted + "}",
     ".os-mr .be em svg{margin-right:8px;flex:none}",
-    "html[dir=rtl] .os-mr .be em svg{margin-right:0;margin-left:8px}",
     ".os-mr .be em.warn{color:" + ev.attention + "}"
   ].join("\n") + "\n"
 );
