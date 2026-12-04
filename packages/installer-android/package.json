@@ -5,12 +5,12 @@
   "description": "The TizenShelf installer as an Android app: the same page and engine in a WebView, with raw TCP to the TV's sdbd through a small plugin.",
   "license": "GPL-3.0-only",
   "dependencies": {
-    "@capacitor/android": "8.6.2",
-    "@capacitor/core": "8.6.2",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
     "@tizenshelf/installer": "0.0.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.6.2",
+    "@capacitor/cli": "8.6.3",
     "@noble/ciphers": "2.4.0",
     "@noble/hashes": "2.4.0",
     "assert": "2.1.0",
