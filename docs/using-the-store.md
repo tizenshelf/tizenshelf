@@ -90,9 +90,9 @@ of these are true:
 The store checks these rules again before each update. TizenShelf does not
 turn the TV on to install updates.
 
-### Get new versions a day early
+### Get new versions two days early
 
-Turn on **Get new versions a day early** to get some versions sooner. This
+Turn on **Get new versions two days early** to get some versions sooner. This
 applies only to versions that the catalog merged without a reviewer (see
 [Review](trust.md#how-an-app-gets-into-the-catalog)):
 
@@ -159,8 +159,8 @@ How the phone page is protected:
 
 - **From** and **Until**: your [quiet hours](#quiet-hours).
 - **For new apps**: the [update setting](#update-settings) that a new app gets.
-- **Get new versions a day early**: see
-  [above](#get-new-versions-a-day-early).
+- **Get new versions two days early**: see
+  [above](#get-new-versions-two-days-early).
 
 ### Unreviewed apps
 
