@@ -1,6 +1,6 @@
 /*
- * TizenShelf docs: the reading pages, in the store's colours.
- * Base first (font, colours, header, cards, buttons, footer; classes start with vn-),
+ * TizenShelf docs: the reading pages, in the store's Evening colours.
+ * Base first (font, colours, header and brand; classes start with vn-),
  * then the reading pages on top. The font sits next to this file in fonts/.
  */
 
@@ -12,25 +12,19 @@
 }
 
 :root {
-  --ground: #0a1530;
-  --raised: #1d2d51;
-  --overlay: #2c406d;
-  --text: #f2f5fb;
-  --text-2: #cdd7ea;
-  --muted: #a3b3d0;
-  --focus: #ffc72c;
-  --on-plate: #0a1530;
+  --ground: #0d0c0b;
+  --raised: #1a1817;
+  --overlay: #2b2826;
+  --text: #f5f5f7;
+  --text-2: #d6d5d8;
+  --muted: #9d9c9f;
+  --focus: #ff8a4c;
+  --on-plate: #0d0c0b;
   --ring-c: var(--focus);
   --link-line: var(--focus);
-  --sh: rgba(0, 4, 16, 0.55);
-  --rim: rgba(190, 210, 255, 0.1);
+  --sh: rgba(0, 0, 0, 0.5);
+  --rim: rgba(255, 255, 255, 0.06);
   --field: 1;
-
-  /* Project lines: one colour per project, used as a roundel fill and an ambient field. */
-  --line-shelf: #ffc72c;
-  --line-catalog: #5fdc9f;
-  --line-nuvio: #a569bf;
-  --line-harness: #60beff;
 
   --r-s: 12px;
   --r-m: 20px;
@@ -46,15 +40,15 @@
 
 @media (prefers-color-scheme: light) {
   :root {
-    --ground: #eef2f9;
+    --ground: #faf8f6;
     --raised: #ffffff;
-    --overlay: #dbe3f1;
-    --text: #0a1530;
-    --text-2: #26385e;
-    --muted: #4a5c80;
-    --ring-c: #0a1530;
-    --link-line: #c99700;
-    --sh: rgba(16, 36, 84, 0.14);
+    --overlay: #e4dfda;
+    --text: #0d0c0b;
+    --text-2: #3a3633;
+    --muted: #6a645f;
+    --ring-c: #0d0c0b;
+    --link-line: #b2491f;
+    --sh: rgba(40, 24, 12, 0.14);
     --rim: rgba(255, 255, 255, 0.9);
     --field: 0.5;
     color-scheme: light;
@@ -181,12 +175,8 @@ img {
   text-decoration: none;
 }
 
-.vn-brand img,
-.vn-brand svg {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  box-shadow: 0 6px 16px var(--sh);
+.vn-brand img {
+  border-radius: 8px;
 }
 
 .vn-top ul {
@@ -236,227 +226,26 @@ img {
   }
 }
 
-/* Roundel: a filled circle in the project's line colour with a ground-colour letter. */
-.vn-roundel {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 1.5em;
-  height: 1.5em;
-  border-radius: 50%;
-  background: var(--c, var(--focus));
-  color: var(--on-plate);
-  font-size: 0.8em;
-  font-weight: 900;
-  line-height: 1;
-  padding-top: 0.12em;
-}
-
-/* Buttons */
-.vn-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 10px 22px 8px;
-  border-radius: var(--r-m);
-  background: var(--overlay);
-  color: var(--text);
-  font-weight: 800;
-  text-decoration: none;
-  box-shadow: var(--control);
-}
-
-.vn-btn.primary {
-  background: var(--focus);
-  color: var(--on-plate);
-}
-
-.vn-btn:hover {
-  box-shadow: var(--lift);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .vn-btn {
-    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .vn-btn:hover {
-    transform: translateY(-2px);
-  }
-}
-
-.vn-btn:focus-visible {
-  border-radius: var(--r-m);
-}
-
-/* Card: a raised panel; its picture sits on the ground colour, then the text. */
-.vn-card {
-  display: grid;
-  align-content: start;
-  background: var(--raised);
-  border-radius: var(--r-l);
-  box-shadow: var(--panel);
-  overflow: hidden;
-}
-
-.vn-card-pic {
-  display: block;
-  background: var(--ground);
-}
-
-.vn-card-pic img {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .vn-card-pic img {
-    transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .vn-card-pic:hover img {
-    transform: scale(1.02);
-  }
-}
-
-.vn-card-pic:focus-visible {
-  border-radius: 0;
-  box-shadow: inset 0 0 0 4px var(--ring-c);
-}
-
-.vn-card-body {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-  padding: 28px 28px 32px;
-}
-
-.vn-card h3 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: clamp(26px, 2.6vw, 34px);
-  font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
-}
-
-.vn-card-body > p {
-  max-width: 62ch;
-}
-
-/* Facts: short label and value pairs, no dots between them. */
-.vn-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  margin: 0;
-}
-
-.vn-facts div {
-  display: grid;
-}
-
-.vn-facts dt {
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.vn-facts dd {
-  margin: 0;
-  color: var(--text);
-  font-weight: 700;
-}
-
-.vn-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding-top: 4px;
-}
-
-/* Footer: the mark and links on one row, the small print below. Same build as TizenShelf's. */
-.vn-foot {
-  margin-top: 144px;
-  padding-block: 32px 48px;
-  border-top: 2px solid var(--overlay);
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.vn-foot-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 32px;
-}
-
-.vn-foot .vn-brand {
-  font-size: 20px;
-}
-
-.vn-foot .vn-brand svg,
-.vn-foot .vn-brand img {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-}
-
-.vn-foot ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.vn-foot ul a {
-  color: var(--text-2);
-  font-size: 16px;
-}
-
-.vn-foot p {
-  max-width: 80ch;
-  margin-top: 20px;
-}
-
-@media (max-width: 760px) {
-  .vn-foot {
-    margin-top: 112px;
-  }
-}
-
 /* ---- reading pages ---- */
 
 :root {
   --notice: #3a2a1a;
-  --warn-ink: #ff9a3c;
+  --warn-ink: #ffbd6b;
   --now: var(--focus);
-  --code-bg: #060e22;
-  --code-ink: #cdd7ea;
+  --code-bg: #151312;
+  --code-ink: #d6d5d8;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
     --notice: #fdebd3;
-    --warn-ink: #a04f00;
-    --now: #8a5c00;
+    --warn-ink: #8f5300;
+    --now: #a3401a;
   }
 }
 
 html {
   scroll-padding-top: 24px;
-}
-
-.vn-brand svg {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  box-shadow: 0 6px 16px var(--sh);
 }
 
 /* Header and footer: the same metrics as the site's style.css, so every page matches. */
@@ -520,7 +309,7 @@ html {
   font-size: 20px;
 }
 
-.foot .vn-brand svg {
+.foot .vn-brand img {
   width: 32px;
   height: 32px;
   border-radius: 8px;
@@ -593,70 +382,29 @@ html {
   display: block;
   margin-bottom: 10px;
   color: var(--text);
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.line ol {
-  position: relative;
-  padding-left: 30px;
-}
-
-.line ol::before {
-  content: "";
-  position: absolute;
-  left: 8px;
-  top: 14px;
-  bottom: 14px;
-  width: 4px;
-  border-radius: 2px;
-  background: var(--overlay);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .line ol a {
-  position: relative;
   display: block;
-  padding: 7px 12px 5px;
+  margin-left: -12px;
+  padding: 6px 12px 4px;
   border-radius: var(--r-s);
   color: var(--muted);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
   line-height: 1.35;
   text-decoration: none;
-}
-
-.line ol a::before {
-  content: "";
-  position: absolute;
-  left: -28px;
-  top: 50%;
-  width: 16px;
-  height: 16px;
-  margin-top: -8px;
-  border-radius: 50%;
-  background: var(--ground);
-  box-shadow: inset 0 0 0 3px var(--overlay);
 }
 
 .line ol a:hover {
   color: var(--text);
 }
 
-.line ol a:hover::before {
-  box-shadow: inset 0 0 0 3px var(--muted);
-}
-
 .line ol a[aria-current="page"] {
   background: var(--raised);
-  box-shadow: var(--control);
   color: var(--text);
-}
-
-.line ol a[aria-current="page"]::before {
-  background: var(--focus);
-  box-shadow:
-    inset 0 0 0 3px var(--focus),
-    0 0 0 4px var(--ground);
 }
 
 .line ol a:focus-visible {
@@ -823,7 +571,7 @@ kbd {
   color: var(--code-ink);
   font-size: 15px;
   line-height: 1.75;
-  scrollbar-color: #2c406d var(--code-bg);
+  scrollbar-color: #2b2826 var(--code-bg);
 }
 
 .doc pre code {
