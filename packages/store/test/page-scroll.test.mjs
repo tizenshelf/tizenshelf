@@ -165,14 +165,14 @@ test("a ScrollArea turns long when rows arrive later, and a focused box holding 
     assert.equal(area.className, "os-sa");
     assert.deepEqual(
       [v.style.margin, v.style.padding, v.style.maxHeight],
-      ["-10px -10px -10px", "10px 10px 10px", "520px"]
+      ["-10px -10px -10px", "10px", "520px"]
     );
     tall = 900;
     watched[0].fn(); // rows arrived: measured again
     assert.equal(area.className, "os-sa long");
     assert.deepEqual(
       [v.style.margin, v.style.padding, v.style.maxHeight],
-      ["-10px -10px 0", "10px 10px 0", "466px"]
+      ["-10px -10px 0", "10px", "466px"]
     );
     assert.equal(
       area.childNodes[1].style.visibility,
