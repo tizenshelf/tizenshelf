@@ -228,6 +228,15 @@ test("first run without TizenBrew, without the optional actions, and the done li
     );
     preact.render(null, done);
     await settle();
+    // no failure recorded at all: the same row says Queued
+    delete store.view().failed;
+    const clean = await draw();
+    await press("fr-next");
+    await press("fr-pack");
+    await press("fr-next");
+    await sees(clean, new RegExp("Nobody" + t("firstrun.queued")));
+    preact.render(null, clean);
+    await settle();
 
     // the TV refuses the store's own connection: a step of its own after Welcome, until a check
     // (Check again asks the service) finds the TV takes it again

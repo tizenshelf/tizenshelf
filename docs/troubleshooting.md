@@ -151,7 +151,7 @@ on again, about 5 seconds.
 **"Developer mode is off."** Turn it back on with Host PC IP `127.0.0.1`.
 The store installs apps through it.
 
-**The installer does not see the restart.** If you did all four steps,
+**The installer does not see the restart.** If you did all of this,
 choose **Done on the TV**. The store checks it too: on the TV, open
 **Settings** > **Health check**. The **Developer Mode** row says what to do
 if the address is still wrong.
