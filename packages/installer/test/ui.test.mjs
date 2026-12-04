@@ -12,8 +12,8 @@ const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
 const { initialState } = require("../build/engine/types.js");
 const { renderPage, renderView, escapeHtml } = require("../build/ui/page.js");
-const { parseAction, startUiServer, watchSignIn } = require("../build/ui/server.js");
-const { privateTempDir, hostIpFor } = require("../build/wire.js");
+const { parseAction, startUiServer, watchSignIn, whenFinished } = require("../build/ui/server.js");
+const { privateTempDir, hostIpFor, findRunning, markRunning } = require("../build/wire.js");
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const NO_UPDATE = { update: null };
@@ -26,73 +26,209 @@ const at = (step, patch = {}) => ({
   ...patch
 });
 
-test("every step renders its words and the metro line marks where the person is", () => {
+test("every step renders its words and its drawing of the TV", () => {
   const find = renderView(initialState(), NO_UPDATE);
-  assert.match(find, /Find your TV/);
-  assert.match(find, /<div class="n"><i><\/i><b>Find your TV/);
+  assert.match(find, /<h1 class="hl" tabindex="-1">Find your TV<\/h1>/);
+  assert.match(find, /data-art="found"/);
+  // Nothing found yet and nothing running: the page starts the search by itself.
+  assert.match(find, /data-autoscan/);
 
   const developer = renderView(at("developer-mode"), NO_UPDATE);
   assert.match(developer, /Turn on Developer mode/);
-  assert.match(developer, /192\.0\.2\.18/);
+  assert.match(developer, /<p class="ip">192\.0\.2\.18<\/p>/);
   assert.match(developer, /data-copy="192\.0\.2\.18"/);
-  assert.match(developer, /<div class="d"><i><\/i><b>Find your TV/);
-  assert.match(developer, /<div class="n"><i><\/i><b>Developer mode/);
+  assert.match(developer, /<kbd>1<\/kbd>/);
+  assert.match(developer, /data-art="developer"/);
+  assert.match(developer, /data-back/);
 
+  // The TV answered: the sign-in opens on the tick, and the page shows the rest after Continue.
   const signIn = renderView(
     at("sign-in", { signInUrl: "https://account.example/start?a=1&b=2" }),
     NO_UPDATE
   );
+  assert.match(signIn, /Your TV trusts this computer/);
+  assert.match(signIn, /class="words sign-in on-ready"/);
+  assert.match(signIn, /class="words sign-in on-work"/);
+  assert.match(signIn, /data-art="trusted"/);
   assert.match(signIn, /href="https:\/\/account\.example\/start\?a=1&amp;b=2"/);
   assert.match(signIn, /<textarea id="answer"/);
-  assert.doesNotMatch(signIn, /TizenBrew's certificate/);
   const blocked = renderView(at("sign-in", { signInUrl: null }), NO_UPDATE);
-  assert.doesNotMatch(blocked, /Open Samsung sign-in/);
+  assert.doesNotMatch(blocked, /data-signin/);
   assert.match(blocked, /data-act="\{&quot;type&quot;:&quot;check&quot;\}">Try again/);
 
-  const install = renderView(at("install", { identity: { validUntil: null } }), NO_UPDATE);
-  assert.match(install, /Install TizenShelf<\/button>/);
-  assert.match(install, /Makes your certificate/);
-
-  const working = renderView(
-    at("install", { busy: "Sending TizenShelf to the TV", progress: { sent: 5, total: 20 } }),
+  const install = renderView(
+    at("install", { identity: { validUntil: "2027-03-01T00:00:00Z" } }),
     NO_UPDATE
   );
-  assert.match(working, /<progress max="20" value="5">/);
-  assert.doesNotMatch(working, /data-act="\{&quot;type&quot;:&quot;install/);
+  assert.match(install, /valid until <span class="nw">2027-03-01/);
+  assert.match(install, /data-ack data-act="\{&quot;type&quot;:&quot;install&quot;\}">Continue/);
 
   const done = renderView(
-    at("done", { identity: { validUntil: null }, notices: ["Set it back."] }),
+    at("done", { identity: { validUntil: null }, notices: ["New certificate.", "Set it back."] }),
     NO_UPDATE
   );
-  assert.match(done, /Certificate handed over/);
-  assert.match(done, /<div class="vs all">/);
-
-  // Developer mode back to the TV is a step before done, not a note on it.
-  const lock = renderView(at("lock"), NO_UPDATE);
-  assert.match(lock, /enter <span class="ip">127\.0\.0\.1<\/span> as the Host PC IP/);
-  assert.match(lock, /data-act="\{&quot;type&quot;:&quot;check&quot;\}">Check now/);
-  assert.doesNotMatch(lock, /<div class="yay">/);
+  assert.match(done, /TizenShelf is on your TV/);
+  assert.match(done, /<p class="mini">New certificate\.<\/p>/);
+  // The plain last screen: where the app is and the engine's own notices, nothing to act on.
+  assert.match(done, /<p class="mini">Set it back\.<\/p>/);
+  assert.match(done, /data-art="done"/);
+  assert.doesNotMatch(done, /<button/);
 });
 
-test("busy steps show that work is going on and the last step celebrates", () => {
+test("Developer Mode back to the TV is drawn like the Developer Mode step, with the TV's own address", () => {
+  const lock = renderView(at("lock"), NO_UPDATE);
+  assert.match(lock, /Point Developer mode back at the TV/);
+  assert.match(lock, /data-art="set"[^]*>127\.0\.0\.1<\/text>/);
+  assert.match(lock, /enter <b>127\.0\.0\.1<\/b> as the Host PC IP/);
+  assert.match(lock, /&quot;check&quot;\}">Check now/);
+  // After three minutes the page offers to move on by hand, in place of the wave.
+  assert.match(
+    lock,
+    /class="btn sec if-still" data-act="\{&quot;type&quot;:&quot;locked&quot;\}">Done on the TV/
+  );
+  assert.match(lock, /class="working if-waiting"/);
+  assert.doesNotMatch(lock, /data-back/);
+  const notSet = renderView(
+    at("lock", {
+      problem: { code: "LOCK_NOT_SET", message: "The TV's Host PC IP is still 192.0.2.50. x" }
+    }),
+    NO_UPDATE
+  );
+  assert.match(notSet, /class="att" role="status">The TV has 192\.0\.2\.50 as Host PC IP/);
+  const restart = renderView(
+    at("lock", { problem: { code: "LOCK_NOT_RESTARTED", message: "x" } }),
+    NO_UPDATE
+  );
+  assert.match(restart, /data-art="restart"/);
+  assert.match(restart, /The TV has 127\.0\.0\.1\. Restart the TV: hold the power button/);
+  assert.deepEqual(parseAction('{"type":"locked"}'), { type: "locked" });
+});
+
+test("the install stops while nothing is on the TV, and says so", () => {
+  const sending = renderView(
+    at("install", { busy: "Sending TizenShelf to the TV", progress: { sent: 1, total: 4 } }),
+    NO_UPDATE
+  );
+  assert.match(sending, /&quot;cancel&quot;\}">Stop/);
+  const installing = renderView(at("install", { busy: "Installing on the TV" }), NO_UPDATE);
+  assert.doesNotMatch(installing, /&quot;cancel&quot;/, "the TV does not stop once it installs");
+  const stopped = renderView(
+    at("install", { problem: { code: "INSTALL_CANCELLED", message: "x" } }),
+    NO_UPDATE
+  );
+  assert.match(
+    stopped,
+    /<h1 class="hl" tabindex="-1">Stopped<\/h1><p class="body">Nothing was installed\. The TV is as it was\./
+  );
+  assert.doesNotMatch(stopped, /role="alert"/, "the person's choice, not a failure");
+  assert.match(stopped, /data-art="trusted"/);
+  assert.match(stopped, /&quot;install&quot;\}">Install again/);
+  assert.deepEqual(parseAction('{"type":"cancel"}'), { type: "cancel" });
+});
+
+test("the wave is the one progress, determinate only while bytes are counted", () => {
   const searching = renderView(
     { ...initialState(), busy: "Looking for Samsung TVs on your network" },
     NO_UPDATE
   );
-  assert.match(searching, /<div class="main" data-step="find">/);
-  assert.match(searching, /role="status"><i><\/i>Looking for Samsung TVs/);
+  assert.match(searching, /<main class="stage" data-step="find">/);
+  assert.match(searching, /class="wave busy" role="progressbar"/);
+  assert.match(searching, /role="status"><span>Looking for Samsung TVs/);
   // The action stays in place while the search runs, so nothing on the page jumps.
-  assert.match(searching, /<button class="btn" disabled>Search for TVs<\/button>/);
+  assert.match(searching, /class="btn sec" disabled>Enter address/);
 
   const signing = renderView(at("install", { busy: "Signing TizenShelf for your TV" }), NO_UPDATE);
-  assert.match(signing, /<progress aria-label="Signing TizenShelf for your TV"><\/progress>/);
+  assert.equal(signing.match(/role="progressbar"/g).length, 1);
+  assert.match(signing, /class="wave busy"/);
+  assert.match(signing, /<li class="now"><i><\/i>Signing with your certificate/);
+  assert.doesNotMatch(signing, /on-ready/, "work under way is not interrupted by the tick");
 
-  assert.match(renderView(at("done"), NO_UPDATE), /<div class="yay">/);
+  const sending = renderView(
+    at("install", { busy: "Sending TizenShelf to the TV", progress: { sent: 5e6, total: 1e7 } }),
+    NO_UPDATE
+  );
+  assert.match(sending, /aria-valuenow="50" data-p="0\.500"/);
+  assert.match(sending, /5\.0 MB of 10\.0 MB/);
+  assert.match(sending, /<li class="done"><svg[^]*?Signed with your certificate/);
+  assert.doesNotMatch(sending, /data-act="\{&quot;type&quot;:&quot;install/);
+
   const phone = renderView(at("developer-mode", { device: "phone" }), NO_UPDATE);
-  assert.match(phone, /enter this phone's address/);
+  assert.match(phone, /This phone&#39;s address/);
   assert.doesNotMatch(phone, /computer/);
-  assert.match(renderView(at("find"), NO_UPDATE), /installs from this computer/);
   assert.match(renderPage(initialState(), NO_UPDATE), /<div id="app" data-step="find">/);
+});
+
+test("a failure is stated once, then what to do, with the action that does it", () => {
+  const timeout = renderView(
+    at("install", { problem: { code: "SDB_TIMEOUT", message: "x" } }),
+    NO_UPDATE
+  );
+  assert.match(timeout, /<h1 class="hl" tabindex="-1">The TV took too long to answer<\/h1>/);
+  assert.match(timeout, /role="alert"[^]*bring this computer closer to the Wi-Fi router/);
+  assert.match(timeout, /data-art="install-failed"/);
+  assert.match(timeout, /&quot;install&quot;\}">Try again/);
+  assert.match(timeout, /data-back/, "a failed install may go back to Developer Mode");
+  const unreachable = renderView(
+    at("install", { problem: { code: "SDB_UNREACHABLE", message: "x" } }),
+    NO_UPDATE
+  );
+  assert.match(unreachable, /The TV stopped answering this computer/);
+  const contested = renderView(
+    at("handoff", { problem: { code: "HANDOFF_CONTESTED", message: "x" } }),
+    NO_UPDATE
+  );
+  assert.match(contested, /&quot;new-certificate&quot;\}">New certificate/);
+  // A code the page does not know keeps the engine's own words.
+  const other = renderView(
+    at("install", { problem: { code: "INSTALL_FAILED", message: "The TV could not install it." } }),
+    NO_UPDATE
+  );
+  assert.match(other, /TizenShelf is not on the TV yet[^]*The TV could not install it\./);
+  const wrong = renderView(
+    at("developer-mode", {
+      problem: { code: "HOST_IP_OTHER", message: "The TV trusts another address: 192.0.2.50. x" }
+    }),
+    NO_UPDATE
+  );
+  assert.match(wrong, /The TV has 192\.0\.2\.50 as Host PC IP/);
+  assert.match(wrong, /data-art="address-wrong"/);
+  const restart = renderView(
+    at("developer-mode", { problem: { code: "TV_NOT_RESTARTED", message: "x" } }),
+    NO_UPDATE
+  );
+  assert.match(restart, /class="att" role="status">The TV has the right address/);
+  assert.match(restart, /data-art="restart"/);
+});
+
+test("a TV the search does not reach can be typed in by its address", () => {
+  const none = renderView(
+    { ...initialState(), hostIp: "192.0.2.18", problem: { code: "NO_TV", message: "x" } },
+    NO_UPDATE
+  );
+  assert.match(none, /No TV found/);
+  assert.match(none, /most likely starts with 192\.0\.2\./);
+  assert.match(none, /data-open="address">Enter address/);
+  assert.match(none, /<form class="sheet" data-form="address"/);
+  const wrong = renderView(
+    {
+      ...initialState(),
+      problem: { code: "NO_TV_AT_ADDRESS", message: "No Samsung TV answers at 192.0.2.77." }
+    },
+    NO_UPDATE
+  );
+  assert.match(wrong, /aria-invalid="true"[^]*help bad">No Samsung TV answers at 192\.0\.2\.77/);
+  assert.deepEqual(parseAction('{"type":"address","ip":"192.0.2.77"}'), {
+    type: "address",
+    ip: "192.0.2.77"
+  });
+  assert.deepEqual(parseAction('{"type":"back"}'), { type: "back" });
+  const many = renderView(
+    { ...initialState(), tvs: [TV, { ...TV, ip: "192.0.2.31", name: "Bedroom" }] },
+    NO_UPDATE
+  );
+  assert.match(many, /Which TV\?/);
+  assert.match(many, /<input type="radio" name="tv" value="192\.0\.2\.31">/);
+  assert.match(many, /data-choose>Next/);
 });
 
 test("what comes from the TV or the network is escaped", () => {
@@ -108,7 +244,7 @@ test("what comes from the TV or the network is escaped", () => {
 });
 
 test("every colour and size comes from the tokens module", () => {
-  for (const name of ["style.ts", "page.ts", "client.ts", "server.ts"]) {
+  for (const name of ["style.ts", "page.ts", "art.ts", "client.ts", "server.ts"]) {
     const source = fs.readFileSync(path.join(here, "..", "src", "ui", name), "utf8");
     assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b/, name + " has a colour of its own");
     assert.doesNotMatch(source, /\brgba?\(/, name + " has a colour of its own");
@@ -163,7 +299,7 @@ test("the server answers only its own page, host and origin, and passes actions 
     state: () => initialState(),
     act: (action) => (acted.push(action), Promise.resolve())
   };
-  const ui = await startUiServer({ engine, token: "t0k3n", fontUrl: null, update: () => null });
+  const ui = await startUiServer({ engine, token: "t0k3n", update: () => null });
   try {
     const port = new URL(ui.url).port;
     const page = await request(ui.url);
@@ -312,7 +448,7 @@ test("the progress folder works when the temp folder has spaces and accents", as
     const engine = createEngine(deps);
     await engine.act({ type: "scan" });
     await engine.act({ type: "choose", ip: TV.ip });
-    const ui = await startUiServer({ engine, token: "abc", fontUrl: null, update: () => null });
+    const ui = await startUiServer({ engine, token: "abc", update: () => null });
     try {
       assert.match((await request(ui.url + "view")).text, /Turn on Developer mode/);
     } finally {
@@ -377,7 +513,126 @@ test("a TizenShelf from another certificate is answered with one button that rem
     at("install", { problem: { code: "INSTALL_REFUSED_AUTHOR", message: "x" } }),
     NO_UPDATE
   );
-  assert.match(asked, /Remove it and install/);
+  assert.match(asked, /Remove and install/);
+  assert.match(asked, /What removing it deletes on the TV/);
+  assert.doesNotMatch(asked, /role="alert"/, "a question, not a failure");
   assert.doesNotMatch(asked, /&quot;install&quot;/);
   assert.deepEqual(parseAction('{"type":"replace"}'), { type: "replace" });
+});
+
+test("a sign-in port another program holds is said, so the answer is pasted instead", async () => {
+  const net = await import("node:net");
+  const holder = net.createServer();
+  await new Promise((resolve) => holder.listen(0, "127.0.0.1", resolve));
+  const taken = holder.address().port;
+  const acted = [];
+  const state = {
+    step: "sign-in",
+    busy: null,
+    signInUrl: "https://account.example/#" + "cd".repeat(16)
+  };
+  const engine = {
+    state: () => state,
+    subscribe: () => () => undefined,
+    act: (action) => (acted.push(action), Promise.resolve())
+  };
+  const watch = watchSignIn(engine, taken);
+  try {
+    await until(() => acted.length > 0, "the busy port is told to the engine");
+    assert.deepEqual(acted, [{ type: "sign-in-blocked" }]);
+    assert.equal(watch.port(), null);
+  } finally {
+    await watch.close();
+    holder.close();
+  }
+});
+
+test("a second start finds the installer already running and opens its page instead", async () => {
+  const dir = tempDir();
+  assert.equal(await findRunning(dir), null, "nothing ran here yet");
+  const engine = createEngine(fakeDeps({ dir }));
+  const ui = await startUiServer({ engine, token: "first", update: () => null });
+  const unmark = markRunning(dir, ui.url);
+  try {
+    assert.equal(await findRunning(dir), ui.url);
+  } finally {
+    await ui.close();
+    engine.stop();
+  }
+  // Ended without its cleanup (killed, the computer restarted): the page no longer answers.
+  assert.equal(await findRunning(dir), null);
+  unmark();
+  assert.equal(fs.existsSync(path.join(dir, "running.json")), false);
+  // Another program on a stale address is not taken for the installer.
+  fs.writeFileSync(
+    path.join(dir, "running.json"),
+    JSON.stringify({ url: "http://127.0.0.1:9/x/" })
+  );
+  assert.equal(await findRunning(dir), null);
+  fs.writeFileSync(path.join(dir, "running.json"), "not json");
+  assert.equal(await findRunning(dir), null);
+});
+
+test("with a VPN or a second network also covering the TV's address, the closest network is the one", () => {
+  const vpn = { family: "IPv4", internal: false, address: "192.0.66.2", netmask: "255.255.0.0" };
+  const everything = {
+    family: "IPv4",
+    internal: false,
+    address: "198.51.100.7",
+    netmask: "0.0.0.0"
+  };
+  const wifi = { family: "IPv4", internal: false, address: "192.0.2.18", netmask: "255.255.255.0" };
+  // The order the system lists them in does not decide.
+  assert.equal(
+    hostIpFor("192.0.2.9", { tun0: [everything], utun3: [vpn], wlan0: [wifi] }),
+    "192.0.2.18"
+  );
+  assert.equal(hostIpFor("192.0.2.9", { wlan0: [wifi], tun0: [vpn] }), "192.0.2.18");
+});
+
+test("while the TV fetches its certificate, a system that asks first is told to allow it", () => {
+  const waiting = at("handoff", {
+    busy: "Waiting for TizenShelf on the TV to take its certificate"
+  });
+  assert.match(renderView(waiting, { update: null, firewall: true }), /allow them: the TV fetches/);
+  assert.doesNotMatch(renderView(waiting, NO_UPDATE), /allow them/);
+});
+
+test("the installer ends after Done once its page is gone, or after a grace, and never before Done", async () => {
+  const listeners = new Set();
+  let state = { ...initialState(), step: "lock", tv: TV };
+  const engine = {
+    state: () => state,
+    subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
+    act: () => Promise.resolve()
+  };
+  const move = (step) => {
+    state = { ...state, step };
+    listeners.forEach((fn) => fn(state));
+  };
+  const ui = await startUiServer({ engine, token: "end", update: () => null });
+  // An open page, asking as the page does.
+  const asking = setInterval(() => void fetch(ui.url + "view").catch(() => undefined), 20);
+  try {
+    let ended = false;
+    void whenFinished(engine, ui, { goneMs: 60, graceMs: 400 }).then(() => (ended = true));
+    // The lock step waits as long as it takes, page or no page.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.equal(ended, false);
+    move("done");
+    // A page still asking keeps it open until the grace runs out.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(ended, false);
+    await until(() => ended, "the grace ends it");
+    clearInterval(asking);
+    // With no page at all, Done ends it once the page has been gone a moment.
+    const quiet = { ended: false };
+    void whenFinished(engine, ui, { goneMs: 60, graceMs: 60000 }).then(() => (quiet.ended = true));
+    await until(() => quiet.ended, "no page ends it");
+  } finally {
+    clearInterval(asking);
+    await ui.close();
+  }
+  // The page says the work is over and the window can go.
+  assert.match(renderView(at("done"), NO_UPDATE), /You can close this window/);
 });

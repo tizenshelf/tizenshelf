@@ -1,4 +1,5 @@
-// The few lines the page runs in the browser: show the current view, send clicks, copy text.
+// The few lines the page runs in the browser: show the current view, send what the person does,
+// and keep what only the page knows: the open sheet, the step acknowledged, the time waited.
 // Written for TizenShelf (GPL-3.0).
 
 import { motion } from "./tokens";
@@ -12,9 +13,6 @@ interface Box {
   innerHTML: string;
   offsetWidth: number;
   style: { setProperty(name: string, value: string): void };
-  classList: { add(name: string): void; remove(...names: string[]): void };
-  closest(selector: string): Box | null;
-  getBoundingClientRect(): { left: number; top: number; width: number; height: number };
   ownerDocument: { createElement(name: string): Box & Tree };
 }
 
@@ -69,7 +67,6 @@ export function morph(into: Tree, from: Tree): void {
 /**
  * Puts a new view in place. A new step plays its entrance; any other redraw changes only what
  * differs, so the entrance and the loops run on untouched and nothing jumps.
- * Shared with the phone app; written to run as it is in any browser the page supports.
  */
 export function paint(app: Box & Tree, html: string, enterMs: number): void {
   const found = /data-step="([a-z-]+)"/.exec(html);
@@ -102,52 +99,89 @@ export function paint(app: Box & Tree, html: string, enterMs: number): void {
   morph(app, view);
 }
 
-/** A ripple that starts where the finger or the pointer went down and holds while it stays down. */
-export function press(event: { target: unknown; clientX: number; clientY: number }): void {
-  const start = event.target as Box | null;
-  const element = start?.closest("button.card,.btn,.chip,.link");
-  if (!element) return;
-  const box = element.getBoundingClientRect();
-  const x = event.clientX - box.left;
-  const y = event.clientY - box.top;
-  const reach =
-    2 *
-    Math.sqrt(Math.pow(Math.max(x, box.width - x), 2) + Math.pow(Math.max(y, box.height - y), 2));
-  element.style.setProperty("--rx", String(x) + "px");
-  element.style.setProperty("--ry", String(y) + "px");
-  element.style.setProperty("--rs", String(reach) + "px");
-  element.classList.remove("rip", "up");
-  // Reading the width restarts the animation of a quick second press.
-  if (element.offsetWidth >= 0) element.classList.add("rip");
-}
-
-/** The finger or the pointer came up (or the press became a scroll): the ripple fades. */
-export function release(root: { querySelectorAll(selector: string): ArrayLike<Box> }): void {
-  const held = root.querySelectorAll(".rip");
-  for (let index = 0; index < held.length; index++) held[index].classList.add("up");
-}
-
 export const CLIENT_SCRIPT = `(function () {
   var base = location.pathname.replace(/[^/]*$/, "");
   var app = document.getElementById("app");
   var last = "";
+  var step = app.getAttribute("data-step");
+  var arts = [];
+  var scanned = false;
+  var started = false;
+  var misses = 0;
+  var still = 0;
   var morph = ${morph.toString()};
   var paint = ${paint.toString()};
-  var press = ${press.toString()};
-  var release = ${release.toString()};
-  function typing() {
-    var field = document.querySelector("textarea");
-    return !!field && (field.value !== "" || document.activeElement === field);
+  function visible(selector) {
+    var all = app.querySelectorAll(selector);
+    for (var i = 0; i < all.length; i++) if (all[i].getClientRects().length) return all[i];
+    return null;
+  }
+  function heading() {
+    var h = visible(".hl");
+    if (h) h.focus({ preventScroll: true });
+  }
+  // A new part of the same step (the TV answered, then the sign-in) enters as a new step does.
+  function enter() {
+    app.className = "";
+    app.style.setProperty("--since", "0ms");
+    if (app.offsetWidth >= 0) app.className = "in";
+  }
+  // What the server's markup cannot carry: the wave's share, the drawing's change, the step's start.
+  function settle(first) {
+    var waves = app.querySelectorAll(".wave[data-p]");
+    for (var i = 0; i < waves.length; i++) waves[i].style.setProperty("--p", waves[i].getAttribute("data-p"));
+    var screens = app.querySelectorAll(".scr");
+    for (var j = 0; j < screens.length; j++) {
+      var art = screens[j].getAttribute("data-art");
+      if (arts[j] !== undefined && arts[j] !== art && screens[j].getClientRects().length) {
+        screens[j].classList.remove("swap");
+        if (screens[j].getBoundingClientRect().width >= 0) screens[j].classList.add("swap");
+      }
+      arts[j] = art;
+    }
+    var now = app.getAttribute("data-step");
+    if (now !== step || first) {
+      step = now;
+      started = false;
+      if (!first) {
+        ["data-open", "data-noanswer", "data-tab", "data-still"].forEach(function (name) { app.removeAttribute(name); });
+        if (now === "find" || now === "developer-mode") app.removeAttribute("data-ack");
+      }
+      clearTimeout(still);
+      // Three minutes without an answer: the page says what usually went wrong, or how to move on.
+      if (now === "developer-mode" || now === "lock") still = setTimeout(function () { app.setAttribute("data-still", ""); }, 180000);
+      if (!first) heading();
+    }
+    if (!scanned && app.querySelector("[data-autoscan]")) {
+      scanned = true;
+      send({ type: "scan" });
+    }
+    // Signed in after Continue: the certificate is in hand and the install starts by itself.
+    var start = app.querySelector(".on-ready [data-ack][data-act]");
+    if (!started && start && app.hasAttribute("data-ack")) {
+      started = true;
+      send(JSON.parse(start.getAttribute("data-act")));
+    }
   }
   function refresh() {
     fetch(base + "view", { cache: "no-store" })
-      .then(function (r) { return r.text(); })
+      .then(function (r) {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.text();
+      })
       .then(function (html) {
-        if (html === last || typing()) return;
+        misses = 0;
+        app.removeAttribute("data-offline");
+        if (html === last) return;
         last = html;
         paint(app, html, ${String(motion.enterWindow)});
+        settle(false);
       })
-      .catch(function () {});
+      .catch(function () {
+        // Three misses in a row: the installer is not running any more, and the page says so.
+        misses += 1;
+        if (misses >= 3) app.setAttribute("data-offline", "");
+      });
   }
   function send(action) {
     return fetch(base + "act", {
@@ -156,28 +190,82 @@ export const CLIENT_SCRIPT = `(function () {
       body: JSON.stringify(action)
     }).then(refresh, refresh);
   }
-  document.addEventListener("pointerdown", press);
-  ["pointerup", "pointercancel"].forEach(function (name) {
-    document.addEventListener(name, function () { release(document); });
-  });
+  function close() {
+    var open = app.getAttribute("data-open");
+    if (!open) return;
+    app.removeAttribute("data-open");
+    var opener = visible('[data-open="' + open + '"]');
+    if (opener) opener.focus();
+  }
   document.addEventListener("click", function (event) {
-    var target = event.target.closest("[data-copy],[data-act]");
-    if (!target) return;
+    var target = event.target.closest("[data-copy],[data-open],[data-close],[data-back],[data-ack],[data-choose],[data-signin],[data-act]");
+    if (!target || target.disabled) return;
     if (target.hasAttribute("data-copy")) {
-      var text = target.getAttribute("data-copy");
-      if (navigator.clipboard) navigator.clipboard.writeText(text);
-      target.textContent = "Copied";
-      target.classList.add("ok");
+      if (navigator.clipboard) navigator.clipboard.writeText(target.getAttribute("data-copy"));
+      target.classList.add("copied");
+      var said = target.parentNode.querySelector(".sr");
+      if (said) said.textContent = "Copied";
       return;
     }
-    var action = JSON.parse(target.getAttribute("data-act"));
-    if (target.hasAttribute("data-text")) {
-      var field = document.querySelector(target.getAttribute("data-text"));
-      action.text = field ? field.value : "";
-      if (field) field.value = "";
+    if (target.hasAttribute("data-open")) {
+      var name = target.getAttribute("data-open");
+      app.setAttribute("data-open", name);
+      var field = visible('[data-form="' + name + '"] input, [data-form="' + name + '"] textarea');
+      if (field) field.focus();
+      return;
     }
-    send(action);
+    if (target.hasAttribute("data-close")) return close();
+    if (target.hasAttribute("data-back")) {
+      // Back from the sign-in goes to "Your TV trusts this computer"; anywhere else, a step back.
+      if (step === "sign-in" && app.hasAttribute("data-ack")) {
+        app.removeAttribute("data-ack");
+        app.removeAttribute("data-open");
+        enter();
+        heading();
+      } else send({ type: "back" });
+      return;
+    }
+    if (target.hasAttribute("data-signin")) {
+      app.setAttribute("data-tab", "");
+      app.removeAttribute("data-noanswer");
+      return;
+    }
+    if (target.hasAttribute("data-ack")) {
+      app.setAttribute("data-ack", "");
+      enter();
+      heading();
+    }
+    if (target.hasAttribute("data-choose")) {
+      var chosen = app.querySelector('input[name="tv"]:checked');
+      if (chosen) send({ type: "choose", ip: chosen.value });
+      return;
+    }
+    if (target.hasAttribute("data-act")) send(JSON.parse(target.getAttribute("data-act")));
   });
+  document.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var form = event.target;
+    var kind = form.getAttribute("data-form");
+    var input = form.querySelector("input, textarea");
+    var value = input ? input.value.trim() : "";
+    if (!value) return input && input.focus();
+    if (kind === "address") send({ type: "address", ip: value });
+    else if (kind === "paste") send({ type: "answer", text: value });
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") close();
+  });
+  // Back from Samsung's tab: an answer that has not come within a few seconds is not coming by itself.
+  window.addEventListener("focus", function () {
+    if (!app.hasAttribute("data-tab")) return;
+    setTimeout(function () {
+      if (!app.hasAttribute("data-tab")) return;
+      app.removeAttribute("data-tab");
+      if (step === "sign-in" && app.querySelector("[data-idle]")) app.setAttribute("data-noanswer", "");
+    }, 3000);
+  });
+  if (!(window.CSS && CSS.registerProperty)) document.documentElement.classList.add("plain");
   setInterval(refresh, 1000);
+  settle(true);
   refresh();
 })();`;

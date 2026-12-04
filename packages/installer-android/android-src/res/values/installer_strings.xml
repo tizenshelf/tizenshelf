@@ -42,7 +42,7 @@
     <string name="find_none_wifi">This phone is on the same Wi-Fi as the TV, not on a guest network.</string>
     <string name="find_none_wifi_at">The TV is on the same Wi-Fi as this phone, not on a guest network. Its address then most likely starts with %1$s</string>
     <string name="find_none_standby">The TV is on, not in standby. Wake it with its remote.</string>
-    <string name="find_none_vpn">This phone has no VPN on.</string>
+    <string name="find_none_vpn">VPN is off on this phone.</string>
     <string name="find_none_router">Some routers keep devices apart. Then enter the TV\'s address.</string>
     <string name="address_title">Enter the TV\'s address</string>
     <string name="address_where">On the TV: Settings, General, Network, Network status, IP settings.</string>

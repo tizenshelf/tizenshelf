@@ -6,9 +6,9 @@ import { spawn } from "node:child_process";
 import * as path from "node:path";
 import { loadAssets } from "./assets";
 import { createEngine } from "./engine/index";
-import { startUiServer, watchSignIn } from "./ui/server";
+import { startUiServer, watchSignIn, whenFinished } from "./ui/server";
 import { checkForUpdate, type Latest } from "./update-check";
-import { privateTempDir, productionDeps } from "./wire";
+import { findRunning, markRunning, privateTempDir, productionDeps } from "./wire";
 
 function openInBrowser(url: string): void {
   const command =
@@ -31,6 +31,16 @@ export async function main(argv: string[]): Promise<number> {
   const selfCheck = argv.includes("--self-check");
   const assets = loadAssets();
   const dir = privateTempDir();
+  const running = selfCheck ? null : await findRunning(dir);
+  if (running) {
+    process.stdout.write(
+      "TizenShelf Installer is already running. Its page is open in your browser.\nIf it is not, open " +
+        running +
+        "\n"
+    );
+    if (!argv.includes("--no-browser")) openInBrowser(running);
+    return 0;
+  }
   const engine = createEngine(productionDeps(dir, assets));
   let latest: Latest | null = null;
   // The self-check touches no network: no update look either.
@@ -45,7 +55,6 @@ export async function main(argv: string[]): Promise<number> {
   const ui = await startUiServer({
     engine,
     token: crypto.randomBytes(16).toString("hex"),
-    fontUrl: assets.fontUrl,
     update: () => latest
   });
   if (selfCheck) {
@@ -54,7 +63,6 @@ export async function main(argv: string[]): Promise<number> {
     const ok =
       page.includes("TizenShelf Installer") &&
       assets.widget.length > 0 &&
-      assets.fontUrl !== null &&
       assets.authorCa.length > 0 &&
       assets.distributorCa.length > 0;
     await ui.close();
@@ -63,14 +71,20 @@ export async function main(argv: string[]): Promise<number> {
     return ok ? 0 : 1;
   }
   const callback = watchSignIn(engine);
+  const unmark = markRunning(dir, ui.url);
   process.stdout.write(
     "TizenShelf Installer is open in your browser.\nIf it is not, open " + ui.url + "\n"
   );
   if (!argv.includes("--no-browser")) openInBrowser(ui.url);
-  await new Promise<void>(function (resolve) {
-    process.once("SIGINT", resolve);
-    process.once("SIGTERM", resolve);
-  });
+  // Ended by the person (Ctrl-C, the window closed) or by itself once TizenShelf is on the TV.
+  await Promise.race([
+    new Promise<void>(function (resolve) {
+      process.once("SIGINT", resolve);
+      process.once("SIGTERM", resolve);
+    }),
+    whenFinished(engine, ui)
+  ]);
+  unmark();
   await ui.close();
   await callback.close();
   engine.stop();

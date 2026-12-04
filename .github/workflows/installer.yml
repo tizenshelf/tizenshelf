@@ -63,6 +63,30 @@ jobs:
       - run: node scripts/build-sea.mjs out
         env:
           TIZENSHELF_SEA_ARCH: ${{ matrix.target == 'macos-arm64' && 'arm64' || '' }}
+      # The Windows file carries TizenShelf's name and icon instead of Node.js's (build-sea.mjs,
+      # brandWindows), read back as Windows reads them, with the program still in it.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($file in Get-Item out\tizenshelf-installer-*.exe) {
+            $info = $file.VersionInfo
+            $info | Format-List FileDescription, ProductName, CompanyName, FileVersion, OriginalFilename
+            if ($info.FileDescription -ne 'TizenShelf Installer' -or $info.ProductName -ne 'TizenShelf Installer') { exit 1 }
+            node scripts/build-sea.mjs --check-brand $file.FullName
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            # A release signature goes on after the branding: a copy signed with a throwaway
+            # certificate must still start and find what it carries.
+            $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=TizenShelf test' -CertStoreLocation Cert:\CurrentUser\My
+            $signed = Join-Path $env:RUNNER_TEMP $file.Name
+            Copy-Item $file.FullName $signed
+            Set-AuthenticodeSignature -FilePath $signed -Certificate $cert -HashAlgorithm SHA256 | Format-List Status, StatusMessage
+            # Untrusted, as a throwaway certificate is, but there.
+            if (-not (Get-AuthenticodeSignature $signed).SignerCertificate) { exit 1 }
+            & $signed --self-check
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            Remove-Item $signed
+            Remove-Item $cert.PSPath
+          }
       # The file starts, finds what it carries and serves its page, without a browser or a TV. An
       # Intel Mac cannot start the Apple silicon file: macos-x64 checks the same program.
       - if: matrix.target != 'macos-arm64'

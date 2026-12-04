@@ -1,4 +1,4 @@
-// What the installer carries: the store widget, Samsung's CA certificates and the font.
+// What the installer carries: the store widget and Samsung's CA certificates.
 // Written for TizenShelf (GPL-3.0).
 
 // Built as a single executable the files are assets of the executable; run from
@@ -12,11 +12,9 @@ export interface Assets {
   widget: Buffer;
   authorCa: string;
   distributorCa: string;
-  /** The Overpass font as a data address, or null. */
-  fontUrl: string | null;
 }
 
-export const ASSET_NAMES = ["widget", "author-ca", "distributor-ca", "font"] as const;
+export const ASSET_NAMES = ["widget", "author-ca", "distributor-ca"] as const;
 
 function seaAsset(name: string): Buffer | null {
   try {
@@ -46,18 +44,9 @@ export function loadAssets(env: NodeJS.ProcessEnv = process.env): Assets {
     fromSea("distributor-ca") ??
     fs.readFileSync(repoFile(["core", "ca", "vd_tizen_dev_partner2.crt"]))
   ).toString("utf8");
-  let font = fromSea("font");
-  if (!font) {
-    try {
-      font = fs.readFileSync(repoFile(["runtime", "fonts", "Overpass-latin.woff2"]));
-    } catch {
-      font = null;
-    }
-  }
   return {
     widget,
     authorCa,
-    distributorCa,
-    fontUrl: font ? "data:font/woff2;base64," + font.toString("base64") : null
+    distributorCa
   };
 }

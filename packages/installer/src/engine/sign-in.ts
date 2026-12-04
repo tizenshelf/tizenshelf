@@ -6,7 +6,7 @@ import { certificateNotAfter } from "@tizenshelf/core/dist/device";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { parseAccessInfo } from "@tizenshelf/core/dist/samsung-cert";
 import { forgetIdentity, fromPlain, loadIdentity, saveIdentity } from "./store";
-import type { Context } from "./types";
+import { thisDevice, type Context } from "./types";
 
 export const CALLBACK_PORT = 4794;
 const SAMSUNG_SIGN_IN =
@@ -111,7 +111,9 @@ export function signInBlocked(ctx: Context): void {
     problem: {
       code: "CALLBACK_PORT_BUSY",
       message:
-        "This page cannot get Samsung's answer by itself: another app on this phone may use its port, and that app can see your sign-in. If you continue, paste Samsung's answer here after you sign in."
+        "This page cannot get Samsung's answer by itself: another app on " +
+        thisDevice(ctx.state().device) +
+        " may use its port, and that app can see your sign-in. If you continue, paste Samsung's answer here after you sign in."
     }
   });
 }

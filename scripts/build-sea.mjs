@@ -1,5 +1,5 @@
 // Builds the installer as one file for this operating system: a Node single executable application
-// that carries the program, the signed-at-run-time store widget, Samsung's CA certificates and the font.
+// that carries the program, the signed-at-run-time store widget and Samsung's CA certificates.
 // Written for TizenShelf (GPL-3.0).
 //
 //   node scripts/build-sea.mjs [outDir]
@@ -19,6 +19,7 @@ import { buildWidget } from "../packages/store/scripts/build-widget.mjs";
 
 const require = createRequire(import.meta.url);
 const { inject } = require("postject");
+const ResEdit = require("resedit");
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FUSE = "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2";
 
@@ -63,6 +64,68 @@ function run(command, args) {
   }
 }
 
+const NAME = "TizenShelf Installer";
+
+/**
+ * Gives a Windows node.exe the installer's name and icon in place of Node.js's, which the firewall
+ * prompt, Task Manager and the file's properties show. Done after the injection: postject moves
+ * the resource section to the end of the file, so rewriting it here moves no other section, and
+ * the program's resource is carried over byte for byte (the release check reads it back). Done
+ * first instead, postject finds the relocations moved and complains. The result is unsigned
+ * either way (node.exe's signature does not survive the injection); a release signature goes on
+ * last, after this.
+ */
+export function brandWindows(file, version = "0.0.0") {
+  const exe = ResEdit.NtExecutable.from(readFileSync(file), { ignoreCert: true });
+  const res = ResEdit.NtExecutableResource.from(exe);
+  const [group] = ResEdit.Resource.IconGroupEntry.fromEntries(res.entries);
+  const icon = ResEdit.Data.IconFile.from(
+    readFileSync(path.join(root, "packages", "installer", "assets", "installer.ico"))
+  );
+  ResEdit.Resource.IconGroupEntry.replaceIconsForResource(
+    res.entries,
+    group.id,
+    group.lang,
+    icon.icons.map((item) => item.data)
+  );
+  const [info] = ResEdit.Resource.VersionInfo.fromEntries(res.entries);
+  const numbers = version.split(".").map(Number);
+  for (const language of info.getAllLanguagesForStringValues()) {
+    for (const key of Object.keys(info.getStringValues(language))) {
+      info.removeStringValue(language, key);
+    }
+    info.setStringValues(language, {
+      FileDescription: NAME,
+      ProductName: NAME,
+      CompanyName: "TizenShelf",
+      LegalCopyright: "GPL-3.0-only",
+      InternalName: "tizenshelf-installer",
+      OriginalFilename: path.basename(file),
+      FileVersion: version,
+      ProductVersion: version
+    });
+  }
+  info.setFileVersion(numbers[0], numbers[1], numbers[2], 0);
+  info.setProductVersion(numbers[0], numbers[1], numbers[2], 0);
+  info.outputToResourceEntries(res.entries);
+  res.outputResource(exe);
+  writeFileSync(file, Buffer.from(exe.generate()));
+}
+
+/** The name, description and icon count a Windows executable carries, as Windows reads them. */
+export function windowsBrand(file) {
+  const exe = ResEdit.NtExecutable.from(readFileSync(file), { ignoreCert: true });
+  const res = ResEdit.NtExecutableResource.from(exe);
+  const [info] = ResEdit.Resource.VersionInfo.fromEntries(res.entries);
+  const [language] = info.getAllLanguagesForStringValues();
+  const [group] = ResEdit.Resource.IconGroupEntry.fromEntries(res.entries);
+  return {
+    ...info.getStringValues(language),
+    icons: group.icons.length,
+    blob: res.entries.some((entry) => entry.id === "NODE_SEA_BLOB")
+  };
+}
+
 /** Builds the single file into `outDir` and returns its path. */
 export async function buildSea(outDir, env = process.env) {
   if (Number(process.versions.node.split(".")[0]) < 22) {
@@ -103,8 +166,7 @@ export async function buildSea(outDir, env = process.env) {
       assets: {
         widget: widget.file,
         "author-ca": path.join(root, "packages", "core", "ca", "vd_tizen_dev_author_ca.cer"),
-        "distributor-ca": path.join(root, "packages", "core", "ca", "vd_tizen_dev_partner2.crt"),
-        font: path.join(root, "packages", "runtime", "fonts", "Overpass-latin.woff2")
+        "distributor-ca": path.join(root, "packages", "core", "ca", "vd_tizen_dev_partner2.crt")
       }
     })
   );
@@ -121,11 +183,21 @@ export async function buildSea(outDir, env = process.env) {
     ...(process.platform === "darwin" ? { machoSegmentName: "NODE_SEA" } : {})
   });
   if (process.platform === "darwin") run("codesign", ["--sign", "-", target]);
+  if (process.platform === "win32") {
+    brandWindows(target, (env.TIZENSHELF_VERSION || "0.0.0").replace(/^v/, ""));
+  }
   rmSync(work, { recursive: true, force: true });
   return target;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv[2] === "--check-brand") {
+    // The release check: the name, the mark in every size and the program, all still there.
+    const brand = windowsBrand(process.argv[3]);
+    console.log(JSON.stringify(brand));
+    const ok = brand.ProductName === NAME && brand.icons === 8 && brand.blob;
+    process.exit(ok ? 0 : 1);
+  }
   const outDir = path.resolve(process.argv[2] ?? path.join(root, "packages", "installer", "out"));
   const file = await buildSea(outDir);
   console.log("installer built: " + file);

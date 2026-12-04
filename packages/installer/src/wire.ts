@@ -88,4 +88,36 @@ export function privateTempDir(): string {
   return dir;
 }
 
+/**
+ * The page of an installer already running for this user, or null. A second start (a double
+ * click again, the tab closed and the installer opened anew) opens that page instead of a second
+ * engine, which would fight the first one for the TV's single sdb connection and the sign-in port.
+ */
+export async function findRunning(dir: string): Promise<string | null> {
+  let url: unknown;
+  try {
+    url = (JSON.parse(fs.readFileSync(path.join(dir, RUNNING), "utf8")) as { url?: unknown }).url;
+  } catch {
+    return null;
+  }
+  if (typeof url !== "string" || !url.startsWith("http://127.0.0.1:")) return null;
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
+    return response.ok && (await response.text()).includes("TizenShelf Installer") ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Notes this installer's page for the next start; the returned function takes the note away. */
+export function markRunning(dir: string, url: string): () => void {
+  const file = path.join(dir, RUNNING);
+  fs.writeFileSync(file, JSON.stringify({ url }), { mode: 0o600 });
+  return function () {
+    fs.rmSync(file, { force: true });
+  };
+}
+
+const RUNNING = "running.json";
+
 export { hostIpFor };

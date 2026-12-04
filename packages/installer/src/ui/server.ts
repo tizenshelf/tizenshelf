@@ -9,6 +9,8 @@ import { CLIENT_SCRIPT, renderPage, renderView, stylesheet, type ViewExtras } fr
 export interface UiServer {
   /** The address to open in the browser. */
   url: string;
+  /** When a page last asked this server for anything (ms since the epoch). */
+  seen(): number;
   close(): Promise<void>;
 }
 
@@ -16,14 +18,13 @@ export interface UiOptions {
   engine: Engine;
   /** The random part of every address; only the opened page knows it. */
   token: string;
-  /** The Overpass font as a data address, or null. */
-  fontUrl: string | null;
   update(): ViewExtras["update"];
   port?: number;
 }
 
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_ANSWER_CHARS = 8192;
+const MAX_ADDRESS_CHARS = 64;
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 /** The action in a request body, or null when it is not one the page can send. */
@@ -43,10 +44,18 @@ export function parseAction(text: string): Action | null {
     case "replace":
     case "handoff":
     case "new-certificate":
+    case "back":
+    case "cancel":
+    case "locked":
       return { type: body.type };
     case "choose":
       return typeof body.ip === "string" && IPV4.test(body.ip)
         ? { type: "choose", ip: body.ip }
+        : null;
+    case "address":
+      // Typed by the person: the engine checks its form before it asks anything.
+      return typeof body.ip === "string" && body.ip.length <= MAX_ADDRESS_CHARS
+        ? { type: "address", ip: body.ip }
         : null;
     case "answer":
       return typeof body.text === "string" && body.text.length <= MAX_ANSWER_CHARS
@@ -72,11 +81,15 @@ function send(response: http.ServerResponse, status: number, type: string, body:
 export function startUiServer(options: UiOptions): Promise<UiServer> {
   const prefix = "/" + options.token + "/";
   let port = 0;
+  let seen = Date.now();
   // The listener is on the loopback; a page of another site could still reach it, by name
   // (DNS rebinding) or by a form post, so the Host and the Origin must be this server's own.
   const ownHosts = (): string[] => ["127.0.0.1:" + String(port), "localhost:" + String(port)];
   const server = http.createServer(function (request, response) {
-    const extras = (): ViewExtras => ({ update: options.update() });
+    const extras = (): ViewExtras => ({
+      update: options.update(),
+      firewall: process.platform === "win32" || process.platform === "darwin"
+    });
     if (!ownHosts().includes(request.headers.host ?? "")) {
       send(response, 403, "text/plain", "forbidden");
       return;
@@ -86,13 +99,14 @@ export function startUiServer(options: UiOptions): Promise<UiServer> {
       send(response, 404, "text/plain", "not found");
       return;
     }
+    seen = Date.now();
     const route = url.slice(prefix.length).split("?")[0];
     if (request.method === "GET") {
       const state = options.engine.state();
       if (route === "") send(response, 200, "text/html", renderPage(state, extras()));
       else if (route === "view") send(response, 200, "text/html", renderView(state, extras()));
       else if (route === "state") send(response, 200, "application/json", JSON.stringify(state));
-      else if (route === "style.css") send(response, 200, "text/css", stylesheet(options.fontUrl));
+      else if (route === "style.css") send(response, 200, "text/css", stylesheet());
       else if (route === "app.js") send(response, 200, "text/javascript", CLIENT_SCRIPT);
       else send(response, 404, "text/plain", "not found");
       return;
@@ -136,6 +150,7 @@ export function startUiServer(options: UiOptions): Promise<UiServer> {
       port = typeof address === "object" && address ? address.port : 0;
       resolve({
         url: "http://127.0.0.1:" + String(port) + prefix,
+        seen: () => seen,
         close: function () {
           return new Promise<void>(function (done) {
             server.close(function () {
@@ -166,6 +181,7 @@ export function watchSignIn(
 ): { close(): Promise<void>; port(): number | null } {
   let servers: http.Server[] = [];
   let path = "";
+  let blocked: string | null = null;
   // The port the listeners are on: with 0 (the tests), the one the first listener was given.
   let bound = port;
   const stop = (): Promise<void> => {
@@ -254,6 +270,14 @@ export function watchSignIn(
     };
     bound = port;
     const first = listen("127.0.0.1", port);
+    // Another program has the port (a second installer, say): Samsung's answer would go to it, so
+    // the page says so and the answer is pasted instead.
+    // Nothing listens for it then, on either address, until the next sign-in.
+    first.once("error", function () {
+      blocked = signInNonce(engine.state().signInUrl);
+      void stop();
+      void engine.act({ type: "sign-in-blocked" });
+    });
     if (port) listen("::1", port);
     else
       first.once("listening", function () {
@@ -265,7 +289,8 @@ export function watchSignIn(
   const follow = function (): void {
     const state = engine.state();
     const nonce = signInNonce(state.signInUrl);
-    if (state.step === "sign-in" && nonce && !servers.length && !state.busy) start();
+    if (state.step === "sign-in" && nonce && nonce !== blocked && !servers.length && !state.busy)
+      start();
     else if (state.step !== "sign-in" && servers.length) void stop();
   };
   const unsubscribe = engine.subscribe(follow);
@@ -279,4 +304,34 @@ export function watchSignIn(
       return bound && servers.some((one) => one.listening) ? bound : null;
     }
   };
+}
+
+/**
+ * Resolves when the installer's work is over: Done reached, and its page gone (no page has asked
+ * for a moment; an open page asks every second) or, with a page left open, a short grace after
+ * Done. Never before Done: the lock step waits for the TV as long as it takes.
+ */
+export function whenFinished(
+  engine: Engine,
+  ui: UiServer,
+  timing = { goneMs: 5000, graceMs: 30000 }
+): Promise<void> {
+  return new Promise<void>(function (resolve) {
+    let since: number | null = null;
+    const timer = setInterval(
+      function () {
+        if (engine.state().step !== "done") {
+          since = null;
+          return;
+        }
+        const now = Date.now();
+        since ??= now;
+        if (now - ui.seen() >= timing.goneMs || now - since >= timing.graceMs) {
+          clearInterval(timer);
+          resolve();
+        }
+      },
+      Math.min(250, timing.goneMs / 2)
+    );
+  });
 }

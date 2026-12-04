@@ -37,6 +37,8 @@ test("a sign-in whose answer the phone cannot catch stays, with a warning and th
   assert.equal(engine.state().signInUrl, first);
   assert.equal(engine.state().problem.code, "CALLBACK_PORT_BUSY");
   assert.match(engine.state().problem.message, /another app.*paste/i);
+  // The default device is a computer: the words name it, not a phone.
+  assert.match(engine.state().problem.message, /another app on this computer/);
 });
 
 test("Samsung's answer makes a certificate for this TV and keeps it for a resume", async () => {
