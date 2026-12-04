@@ -55,10 +55,11 @@ addCss(
     "}" +
     ".os-art.on{opacity:1}.os-art.now{transition:none}" +
     ".os-bd{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden}" +
-    ".os-bd-l{position:absolute;left:0;top:0;width:1920px;height:1080px}" +
+    // each slot is a layer of its own, shown or hidden whole: a swap only changes which one shows,
+    // so neither the page under it nor the slot going away is drawn again
+    ".os-bd-l{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0;will-change:opacity}" +
+    ".os-bd-l.on{opacity:1}" +
     ".os-bd-l .os-art{position:absolute;left:0;top:0}" +
-    // a layer's pictures show once drawn and while the layer is the current one
-    ".os-bd-l .os-art.on{opacity:0}.os-bd-l.on .os-art.on{opacity:1}" +
     ".os-bd-l .bg{width:1920px!important;height:1080px!important}" +
     // the hero's icon, where the drawn art has it (the picture includes its shadow)
     ".os-bd-l .lit{left:" +
