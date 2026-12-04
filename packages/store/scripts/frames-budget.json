@@ -1,0 +1,8 @@
+{
+  "focus": { "rasterTiles": 560, "paints": 127, "layers": 68 },
+  "shelf": { "rasterTiles": 490, "paints": 179, "layers": 108 },
+  "open": { "rasterTiles": 102, "paints": 11, "layers": 12 },
+  "install": { "rasterTiles": 174, "paints": 25, "layers": 5 },
+  "back": { "rasterTiles": 153, "paints": 24, "layers": 21 },
+  "tab": { "rasterTiles": 156, "paints": 23, "layers": 15 }
+}
