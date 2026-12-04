@@ -809,14 +809,17 @@ function lock(state: InstallerState): Page {
   const code = state.problem?.code ?? null;
   const checking = !!state.busy;
   const restart = code === "LOCK_NOT_RESTARTED" || code === "LOCK_SILENT";
-  // Still this computer's address is what waiting looks like: a line only for another one.
+  // Still this device's address is what waiting looks like, until that is late: then it is said.
   const other = code === "LOCK_NOT_SET" ? tvAddress(state) : null;
   const address =
     code === "LOCK_OFF"
       ? "Developer mode is off. Turn it back on: TizenShelf installs apps through it."
-      : other && other !== state.hostIp
-        ? "The TV has " + other + " as Host PC IP. Change it to 127.0.0.1."
-        : null;
+      : state.lockLate === "not-set"
+        ? "The TV still has " + thisDevice(state.device) + "'s address. Change it to 127.0.0.1."
+        : other && other !== state.hostIp
+          ? "The TV has " + other + " as Host PC IP. Change it to 127.0.0.1."
+          : null;
+  const unseen = state.lockLate === "unseen";
   const power =
     code === "LOCK_NOT_RESTARTED"
       ? "The TV has 127.0.0.1. " + RESTART
@@ -850,17 +853,20 @@ function lock(state: InstallerState): Page {
       ) +
       step(RESTART, "", power) +
       "</ol>" +
-      // Shown by the page after three minutes without seeing the TV restart.
-      mini(
-        thisDevice(state.device, true) +
-          " has not seen the TV restart. If you did all four steps, choose Done on the TV. TizenShelf on the TV checks it too, in Settings, Health check.",
-        " if-still"
-      ) +
+      // Only when the engine has not seen the TV for three minutes: the person says it is done.
+      (unseen
+        ? mini(
+            "The TV has not answered for 3 minutes, so " +
+              thisDevice(state.device) +
+              " cannot see whether it took 127.0.0.1. If you did all four steps, choose Done on the TV. TizenShelf on the TV checks it too, in Settings, Health check."
+          )
+        : "") +
       "</div>" +
       '<div class="acts">' +
-      working(waiting, waiting).replace('class="working"', 'class="working if-waiting"') +
-      button("sec if-still", "Done on the TV", { "data-act": act({ type: "locked" }) }) +
-      '<span class="fill if-still"></span>' +
+      (unseen
+        ? button("sec", "Done on the TV", { "data-act": act({ type: "locked" }) }) +
+          '<span class="fill"></span>'
+        : working(waiting, waiting)) +
       button("ton", "Check now", { "data-act": act({ type: "check" }) }, checking) +
       "</div>"
   };

@@ -122,3 +122,29 @@ test("a TV that went away during the step is restarting until it has been back a
   await engine.act({ type: "check" });
   assert.equal(engine.state().problem.code, "LOCK_NOT_RESTARTED");
 });
+
+test("late in the step is the same answer for three minutes, and only silence offers Done on the TV", async () => {
+  let live = { ...TV, developerIp: HERE };
+  let clock = Date.parse("2026-12-01T10:00:00Z");
+  const engine = atLock(
+    { live },
+    { probeTv: () => Promise.resolve(live), now: () => new Date(clock) }
+  );
+  const check = async (minutes) => {
+    clock += minutes * 60_000;
+    await engine.act({ type: "check" });
+    return engine.state().lockLate;
+  };
+  // The person is still entering the address: the TV says so, and no time makes it "unseen".
+  assert.equal(await check(0), null);
+  assert.equal(await check(2), null);
+  assert.equal(await check(1.5), "not-set");
+  // A new answer starts the count again.
+  live = null;
+  assert.equal(await check(0), null);
+  assert.equal(await check(2.5), null);
+  assert.equal(await check(1), "unseen");
+  assert.equal(engine.state().problem.code, "LOCK_SILENT");
+  await engine.act({ type: "locked" });
+  assert.equal(engine.state().lockLate, null);
+});

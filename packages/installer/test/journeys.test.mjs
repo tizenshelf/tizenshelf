@@ -271,6 +271,8 @@ test("each failure says what happened, and its button tries again", { skip }, as
   tv.handoff = "ack";
   await press(page, "Try again");
   await heading(page, "Point Developer mode back at the TV");
+  // The TV is seen with this computer's address: waiting, and no way past the step.
+  assert.equal(await page.isVisible("text=Done on the TV"), false);
   // The TV trusts another computer now: said on the lock step, which goes on by itself once done.
   tv.trusts = "192.0.2.77";
   await press(page, "Check now");

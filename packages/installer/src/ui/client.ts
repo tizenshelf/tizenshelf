@@ -149,7 +149,8 @@ export const CLIENT_SCRIPT = `(function () {
       }
       clearTimeout(still);
       // Three minutes without an answer: the page says what usually went wrong, or how to move on.
-      if (now === "developer-mode" || now === "lock") still = setTimeout(function () { app.setAttribute("data-still", ""); }, 180000);
+      // The lock step needs none: the engine says when its answer is late (lockLate).
+      if (now === "developer-mode") still = setTimeout(function () { app.setAttribute("data-still", ""); }, 180000);
       if (!first) heading();
     }
     if (!scanned && app.querySelector("[data-autoscan]")) {
