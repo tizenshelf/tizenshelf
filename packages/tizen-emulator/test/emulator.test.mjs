@@ -217,3 +217,30 @@ test("a browser that cannot start leaves nothing behind, so the process can end"
     rmSync(work, { recursive: true, force: true });
   }
 });
+
+test("a service that never stops is killed when the TV closes", { skip }, async () => {
+  // Its code never yields, so it never sees SIGTERM: close() waited for it for good.
+  const dir = fixture();
+  writeFileSync(
+    join(dir, "service", "service.js"),
+    `module.exports.onStart = function () { console.log("spinning"); setTimeout(function () { for (;;) {} }, 10); };`
+  );
+  const tv = await emulator.launchTv({
+    widgetDir: dir,
+    profile: "tizen-9",
+    record: { network: true, cpu: true },
+    offline: true
+  });
+  try {
+    await waitFor(() => tv.logs().some((line) => line.includes("spinning")));
+    await new Promise((done) => setTimeout(done, 300));
+    const started = Date.now();
+    await Promise.race([
+      tv.close(),
+      new Promise((_done, fail) => setTimeout(() => fail(new Error("close() hung")), 20000))
+    ]);
+    assert.ok(Date.now() - started < 20000);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
