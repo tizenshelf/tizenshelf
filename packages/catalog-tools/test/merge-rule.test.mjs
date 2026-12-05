@@ -671,6 +671,9 @@ test("the review card: icon, name, version change, a line of checks and links", 
     /\[upstream diff\]\(https:\/\/github\.com\/[^)]+\/compare\/v1\.0\.0\.\.\.v1\.1\.0\)/
   );
   assert.match(report, /\[homepage\]\(https:\/\/example\.invalid\/\)/);
+  // what the entry still lacks for its badge is a hint on the card, never a reason to wait
+  assert.match(report, /- A reviewed app should have art\.hero/);
+  assert.equal(decideMerge(given).reasons.join().includes("art"), false);
   // An address that could close the tag or the link is left out, not escaped.
   const odd = input({
     entry: { ...bumped, icon: { ...icon, url: 'https://x.invalid/a"onerror=b' } }

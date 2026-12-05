@@ -133,6 +133,30 @@ function glance(input: ReportInput): string {
  * The top of the catalog's review comment: which app, which version, how it looks, one line of
  * checks and where to read more. Goes before renderReport's text.
  */
+/**
+ * What a reviewer should ask for but need not wait on: the pictures of the entry's badge (prepared
+ * art is expected for a reviewed app, not yet required) and a website GitHub names that the
+ * entry's links leave out.
+ */
+export function entryHints(entry: CatalogEntry, resolved?: ResolvedFacts | null): string[] {
+  const shots = (entry.screenshots ?? []).length;
+  const hints: string[] = [];
+  if (entry.badge === "community") {
+    if (!shots) hints.push("A listed app should have at least one screenshot.");
+  } else {
+    if (!entry.art?.hero) {
+      hints.push("A reviewed app should have art.hero: a 1920x1080 JPEG for the home screen.");
+    }
+    if (shots < 3) {
+      hints.push(`A reviewed app should have three screenshots or more; it has ${String(shots)}.`);
+    }
+  }
+  if (resolved?.homepage && !entry.links?.homepage) {
+    hints.push(`GitHub names the website ${q(resolved.homepage)}; links.homepage is missing.`);
+  }
+  return hints;
+}
+
 export function renderCard(input: ReportInput): string {
   const { entry, previous } = input;
   const lines: string[] = [];
@@ -154,6 +178,8 @@ export function renderCard(input: ReportInput): string {
     ...link("source", entry.links?.source)
   ];
   if (links.length) lines.push(links.join(" · "), "");
+  const hints = entryHints(input.entry, input.resolved);
+  if (hints.length) lines.push(...hints.map((hint) => `- ${hint}`), "");
   return lines.join("\n") + "\n";
 }
 
