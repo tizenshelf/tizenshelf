@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Key art built from each app's icon, and the backdrop behind the Evening screens.
 //
-// An app's art is its own first kept screenshot when the catalog has one: the whole picture, only
-// scaled to fit (a picture of another shape is letterboxed on a dark field), never cropped,
-// blurred or tinted, since some are licensed without derivatives. Without one nothing is invented:
-// the icon stands on a calm field of two tones taken from the icon itself, lit softly from behind,
-// as tvOS shows an app without artwork. The dark that keeps Home's words legible is a layer of its
-// own over the picture (the scrim), not drawn into it. Each picture is drawn once per app and kind on a canvas and
+// An app's art is the picture the catalog prepared for the store (art.hero, art.card), else its
+// own first kept screenshot: scaled to fill the frame and centred, so a picture of another shape
+// loses its edges rather than showing bars; never blurred or tinted, since some are licensed
+// without derivatives. Without one nothing is invented: the icon stands on a calm field of two
+// tones taken from the icon itself, lit softly from behind, as tvOS shows an app without artwork.
+// The dark that keeps Home's words legible is a layer of its own over the picture (the scrim), not
+// drawn into it. Each picture is drawn once per app and kind on a canvas and
 // kept; a <ArtCanvas> copies the kept canvas into its own once when it mounts. Nothing is drawn
 // per frame and no CSS blur runs: the soft backdrop of the app page is the hero picture scaled
 // down and up again.
 //
 //   hero  960x540, shown full screen behind Home, scaled up, under the scrim (a smooth field);
 //         with a screenshot it is drawn at the full 1920x1080, so the picture is never enlarged
-//   lit   520x560, the hero's icon at its own size: turned a little, lit, with its shadow
+//   lit   430x460, the hero's icon at its own size (300 px), lit, with its shadow
 //   card  420x236, a shelf card
 //   soft  240x135, the app page's backdrop, blurred by the scaling (the field, never a picture)
 //   tile  120x120, the icon (or the letter tile) of the All apps row
@@ -39,14 +40,14 @@ import { ev, move } from "./tokens";
 export type ArtKind = "hero" | "lit" | "card" | "soft" | "tile";
 const SIZE: Record<ArtKind, [number, number]> = {
   hero: [960, 540],
-  lit: [520, 560],
+  lit: [430, 460],
   card: [420, 236],
   soft: [240, 135],
   tile: [120, 120]
 };
 
 /** Where the hero's icon sits on the frame, and where it starts inside its own picture. */
-const LIT = { x: 1103, y: 165, pad: 65, top: 50, size: 389 };
+const LIT = { x: 1148, y: 210, pad: 65, top: 50, size: 300 };
 
 addCss(
   ".os-art-w{display:block}" +
@@ -69,9 +70,11 @@ addCss(
     "px}" +
     // right to left the drawn field turns round with the words; a screenshot never does
     "html[dir=rtl] .os-bd-l .bg.own{transform:scaleX(-1)}" +
-    // the scrim: dark at the start edge and at the bottom, where Home's words are; it fades with
-    // its layer, as the pictures do
-    ".os-bd-s{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0;will-change:opacity;background:linear-gradient(to right,rgba(0,0,0,.74),rgba(0,0,0,.36) 38%,rgba(0,0,0,0) 60%),linear-gradient(to top,rgba(0,0,0,.6),rgba(0,0,0,0) 45%);transition:" +
+    // the scrim: dark over the start 60 %, where the words are, and into the ground over the
+    // bottom 30 %, where the rows are; it fades with its layer, as the pictures do
+    ".os-bd-s{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0;will-change:opacity;background:linear-gradient(to right,rgba(0,0,0,.85),rgba(0,0,0,0) 60%),linear-gradient(to top," +
+    ev.ground +
+    ",rgba(13,12,11,0) 30%);transition:" +
     move("opacity", ev.ms.fade, ev.fadeEase) +
     "}" +
     ".os-bd-s.on{opacity:1}" +
@@ -318,9 +321,9 @@ function icon(
   c.restore();
 }
 
-/** The whole picture, scaled to fit and centred (never cropped). */
-function contain(c: CanvasRenderingContext2D, img: HTMLImageElement, w: number, hh: number): void {
-  const k = Math.min(w / img.width, hh / img.height);
+/** The picture scaled to fill w x h and centred: a picture of another shape loses its edges. */
+function cover(c: CanvasRenderingContext2D, img: HTMLImageElement, w: number, hh: number): void {
+  const k = Math.max(w / img.width, hh / img.height);
   const dw = img.width * k;
   const dh = img.height * k;
   c.drawImage(fitted(img, dw, dh), (w - dw) / 2, (hh - dh) / 2, dw, dh);
@@ -382,10 +385,9 @@ function draw(
     return out;
   }
   if (kind === "lit") {
-    // turned a little away and lit from the top left: a fixed 2D approximation of the tilt
+    // facing the viewer, lit from the top left, with its shadow
     const s = LIT.size;
     c.translate(LIT.pad, LIT.top);
-    c.transform(0.96, -0.035, 0.03, 1, 0, 8);
     c.save();
     c.shadowColor = "rgba(0,0,0,.5)";
     c.shadowBlur = 60;
@@ -404,10 +406,7 @@ function draw(
   const own = src.icon ? artColor(e) : rgbOf(letterGradient(e.id)[0]);
   const p = palettes[e.id] ?? (palettes[e.id] = paletteOf(pixelsOf(src.icon), own));
   if (shot) {
-    // letterboxed on the field's dark tone, the picture itself left as it is
-    c.fillStyle = p.bg[0];
-    c.fillRect(0, 0, w, hh);
-    contain(c, shot, w, hh);
+    cover(c, shot, w, hh);
     return out;
   }
   const cx = w * (hero ? 0.78 : 0.5);

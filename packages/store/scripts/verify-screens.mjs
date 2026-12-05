@@ -292,8 +292,9 @@ const entry = (id, name, category, badge, extra = {}) => ({
 // both an icon and letter tiles: a teal to blue field with a light ring.
 const ICON_SHA = "1".repeat(64);
 // Screenshots: PNGs drawn here, a gradient with a bar and tiles in a hue of their own, served as kept
-// pictures under the hashes "2...", "3...", "4...", "5..." (1920x1080, a TV's screen) and "6..."
-// (1920x1440, a photo of a TV: another shape, so the art must letterbox it whole). The bar carries
+// pictures under the hashes "2...", "3...", "4...", "5..." (1920x1080, a TV's screen), "6..."
+// (1920x1440, a photo of a TV, 4:3) and "7..." (1920x822, a film frame, 21:9): the art must fill
+// the frame with both, with no edge showing. The bar carries
 // one-pixel lines like a line of text, so a picture scaled or re-encoded too small shows as soft.
 const crc32 = (buf) => {
   let c = -1;
@@ -367,8 +368,12 @@ const SHOTS = new Map(
     [63, 175, 243],
     [95, 220, 159],
     [255, 199, 44],
-    [170, 120, 230]
-  ].map((rgb, i) => [String(i + 2).repeat(64), screenshotPng(rgb, i === 4 ? 1440 : 1080)])
+    [170, 120, 230],
+    [240, 130, 70]
+  ].map((rgb, i) => [
+    String(i + 2).repeat(64),
+    screenshotPng(rgb, [1080, 1080, 1080, 1080, 1440, 822][i])
+  ])
 );
 const ENTRIES = [
   entry("tizentube", "TizenTube", "video", "verified", {
