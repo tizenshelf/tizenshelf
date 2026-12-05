@@ -31,6 +31,8 @@ jobs:
           persist-credentials: false
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
+          # GitHub's API answers a 5xx now and then: up to three more tries.
+          retries: 3
           script: |
             const steps = await require('./scripts/alarm.cjs').sweep({ github, context });
             core.info(steps.length ? JSON.stringify(steps, null, 2) : 'Nothing to change.');

@@ -32,6 +32,8 @@ jobs:
         env:
           RUN_ID: ${{ github.event.workflow_run.id }}
         with:
+          # GitHub's API answers a 5xx now and then: up to three more tries.
+          retries: 3
           script: |
             const run_id = Number(process.env.RUN_ID);
             const { owner, repo } = context.repo;
