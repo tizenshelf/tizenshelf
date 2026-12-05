@@ -5,6 +5,7 @@
 /* global document -- the functions page.waitForFunction runs are run in the page. */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { availableParallelism } from "node:os";
 import { after, describe, test as nodeTest } from "node:test";
 import { fakeDeps, identityFile, TV } from "./helpers.mjs";
 
@@ -105,7 +106,7 @@ let browser = null;
 after(async () => (await browser)?.close());
 
 // Each journey waits on the steps of a fake TV; one after the other they took 79 s. They share
-// only the browser, so they are collected here and run four at a time at the end of the file.
+// only the browser, so they are collected here and run side by side at the end of the file.
 const tests = [];
 const test = (...args) => tests.push(args);
 
@@ -363,6 +364,6 @@ test("the page says so when the installer stops under it", { skip }, async (t) =
   await page.waitForSelector(".offline", { state: "visible", timeout: 6000 });
 });
 
-describe("journeys", { concurrency: 4 }, () => {
+describe("journeys", { concurrency: Math.max(4, availableParallelism() / 2) }, () => {
   for (const args of tests) nodeTest(...args);
 });
