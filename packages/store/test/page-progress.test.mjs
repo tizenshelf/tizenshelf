@@ -23,11 +23,17 @@ test("the live step wins over the last state, a queued job waits in line", () =>
 });
 
 test("the button names the step, with the percent while it downloads", () => {
-  assert.equal(
-    stepLabel({ kind: "install", step: "download", percent: 41.6 }),
-    "Downloading, 42 %"
-  );
+  assert.equal(stepLabel({ kind: "install", step: "download", percent: 41.6 }), "Downloading 42 %");
   assert.equal(stepLabel({ kind: "install", step: "sign" }), "Signing for this TV");
   assert.equal(stepLabel({ kind: "install", step: "something-new" }), "Installing");
   assert.equal(stepLabel(undefined), "Waiting in line");
+});
+
+test("the bar fills with the download, then each step", async () => {
+  const { jobShare } = await import("../build/page/app-progress.js");
+  assert.equal(jobShare(undefined), 0);
+  assert.equal(jobShare({ kind: "install", step: "download", percent: 50 }), 0.3);
+  assert.ok(
+    jobShare({ kind: "install", step: "sign" }) < jobShare({ kind: "install", step: "install" })
+  );
 });

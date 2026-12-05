@@ -383,7 +383,8 @@ test("a TV that refuses the store's connection: Install explains first; a failed
   await press("app-primary");
   await has(t("tv.step3"));
   assert.equal(posts().length, before, "the first Install only explains");
-  // a second one tries anyway: the check may be older than the TV's last restart
+  // the button is now Check again: once the TV takes the connection, the install runs
+  replies["/health"] = [{ id: "developer-mode", ok: true, code: "dev-on" }];
   await press("app-primary");
   await until(() => posts().length > before, "the install was asked for");
   const fail = (data) =>
@@ -398,9 +399,12 @@ test("a TV that refuses the store's connection: Install explains first; a failed
   fail({ step: "failed", code: "INSTALL_UNCONFIRMED" });
   await has(t("fail.INSTALL_UNCONFIRMED"));
   assert.doesNotMatch(text(), new RegExp(t("tv.title")));
-  // a failure can be dismissed
-  await press("app-problem-ok");
+  // the main button is the recovery while a failure shows; Back puts the failure away
+  await focused("app-primary");
+  await has(t("start.retry"));
+  await key(10009);
   await until(() => !text().includes(t("fail.INSTALL_UNCONFIRMED")), "dismissed");
+  await on("app");
   fail({ step: "failed" });
   await has(t("notice.failed"));
   fail({ step: "queued" });
@@ -645,11 +649,10 @@ test("the app page's screenshot strip keeps the focused one in view, mirrored in
   const shas = ["s0", "s1", "s2", "s3", "s4"];
   // how far the strip is moved, in px
   const shifts = () =>
-    Number(/translateX\((-?[\d.]+)px\)/.exec(root.querySelector(".os-shots-c").style.transform)[1]);
-  // (the focused one shows large as the backdrop: a picture, checked on screen, not here)
+    Number(/translateX\((-?[\d.]+)px\)/.exec(root.querySelector(".ap-shots-c").style.transform)[1]);
   const art = () =>
     root
-      .querySelectorAll(".os-shot-t")
+      .querySelectorAll(".ap-pic")
       .map((el) => el.style.backgroundImage)
       .join(" ");
   await refresh({

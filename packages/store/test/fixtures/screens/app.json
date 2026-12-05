@@ -95,7 +95,7 @@
       "params": {
         "id": "tizentube"
       },
-      "keys": ["ArrowRight", "ArrowRight", "Enter"]
+      "keys": ["ArrowEnd", "Enter"]
     },
     {
       "name": "gone",
@@ -134,17 +134,7 @@
           ]
         }
       },
-      "keys": [
-        "ArrowDown",
-        "ArrowDown",
-        "ArrowDown",
-        "ArrowDown",
-        "ArrowDown",
-        "ArrowDown",
-        "ArrowRight",
-        "ArrowRight",
-        "ArrowRight"
-      ]
+      "keys": ["ArrowDown", "ArrowEnd", "ArrowEnd", "ArrowEnd"]
     },
     {
       "name": "tv-refused",
@@ -180,7 +170,9 @@
     },
     {
       "name": "withdrawn",
-      "params": { "id": "nuvio" },
+      "params": {
+        "id": "nuvio"
+      },
       "state": {
         "queue": [],
         "apps": [
@@ -200,7 +192,9 @@
     },
     {
       "name": "withdrawn-no-update",
-      "params": { "id": "jellyfin" },
+      "params": {
+        "id": "jellyfin"
+      },
       "state": {
         "queue": [],
         "apps": [
@@ -220,8 +214,149 @@
     },
     {
       "name": "failed-seeded",
-      "params": { "id": "long-app" },
-      "state": { "failures": { "long-app": { "kind": "install", "code": "INSTALL_UNCONFIRMED" } } }
+      "params": {
+        "id": "long-app"
+      },
+      "state": {
+        "failures": {
+          "long-app": {
+            "kind": "install",
+            "code": "INSTALL_UNCONFIRMED"
+          }
+        }
+      }
+    },
+    {
+      "name": "needs-update",
+      "params": {
+        "id": "jellyfin"
+      },
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "1.2.0"
+          }
+        ]
+      },
+      "entries": [
+        {
+          "id": "jellyfin",
+          "requires": ["own-server", "account"],
+          "changes": "Plays HDR10 films with the right colours.\nSubtitles no longer drift after a long pause.\nThe home screen loads faster on 2020 TVs.",
+          "released": "2026-12-01",
+          "listed": "2026-10-02",
+          "languages": ["en", "de", "fr", "it", "ja", "pt-BR"],
+          "license": "GPL-2.0-only",
+          "links": {
+            "homepage": "https://jellyfin.org",
+            "source": "https://github.com/jellyfin/jellyfin-tizen",
+            "support": "https://forum.jellyfin.org"
+          },
+          "minTizen": "4.0"
+        }
+      ],
+      "keys": ["ArrowDown"]
+    },
+    {
+      "name": "unconfirmed",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "queue": []
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "author": {
+            "name": "reisxd",
+            "confirmed": false,
+            "url": "https://github.com/reisxd"
+          },
+          "released": "2026-11-24",
+          "minTizen": "5.5"
+        }
+      ]
+    },
+    {
+      "name": "long-text",
+      "params": {
+        "id": "sample-tools"
+      },
+      "entries": [
+        {
+          "id": "sample-tools",
+          "description": "Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the r"
+        }
+      ],
+      "keys": ["ArrowDown"]
+    },
+    {
+      "name": "long-text-open",
+      "params": {
+        "id": "sample-tools"
+      },
+      "entries": [
+        {
+          "id": "sample-tools",
+          "description": "Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. Sample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the remote. Each helper opens in a second and closes with Back. \n\nSample Tools keeps a few small helpers in one place: a clock for the corner of the screen, a timer for the kitchen and a checklist you tick off with the r"
+        }
+      ],
+      "keys": ["ArrowDown", "Enter"]
+    },
+    {
+      "name": "full-screen",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "queue": [],
+        "screenshots": {
+          "tizentube": [
+            "2222222222222222222222222222222222222222222222222222222222222222",
+            "6666666666666666666666666666666666666666666666666666666666666666",
+            "4444444444444444444444444444444444444444444444444444444444444444",
+            "5555555555555555555555555555555555555555555555555555555555555555",
+            "3333333333333333333333333333333333333333333333333333333333333333"
+          ]
+        }
+      },
+      "keys": ["ArrowDown", "ArrowEnd", "Enter"]
+    },
+    {
+      "name": "phone",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "queue": []
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "author": {
+            "name": "reisxd",
+            "confirmed": false,
+            "url": "https://github.com/reisxd"
+          }
+        }
+      ],
+      "keys": ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowStart", "Enter"]
+    },
+    {
+      "name": "remove",
+      "params": {
+        "id": "jellyfin"
+      },
+      "keys": ["ArrowEnd", "Enter"]
     }
   ]
 }

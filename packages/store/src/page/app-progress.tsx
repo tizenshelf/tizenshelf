@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // An install or update while it runs, and the moment it is done. The page is never left: the
-// primary button is the one place that shows progress, in words, with the download's real percent
-// ("Downloading, 40 %"); once the app is in place a note in the top right corner says so for six
-// seconds (then fades by its own animation) while the button turns into Open.
+// primary button shows the step in words with the download's real percent ("Downloading 40 %")
+// and a bar along its bottom edge; the three stages sit under the buttons. Once the app is in
+// place a note in the top right corner says so for six seconds (then fades by its own
+// animation) while the button turns into Open.
 
 import { h, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
+import { Icon } from "./icons";
 import { AppIcon, At } from "./kit";
 import type { LiveJob, StoreView } from "./state";
-import { ev, type as typeScale } from "./tokens";
+import { ev, move, type as typeScale } from "./tokens";
 
 addStrings({
   "app.step.queued": "Waiting in line",
   "app.step.download": "Downloading",
-  "app.step.downloadPct": "Downloading, {n} %",
+  "app.step.downloadPct": "Downloading {n} %",
+  "app.stage.got": "Downloaded and checked",
   "app.step.verify": "Checking the file",
   "app.step.pack": "Packing for this TV",
   "app.step.sign": "Signing for this TV",
@@ -45,6 +48,38 @@ export function stepLabel(job: LiveJob | undefined): string {
     return t("app.step.downloadPct", { n: String(Math.round(job.percent)) });
   const key = "app.step." + job.step;
   return t(key) === key ? t("app.step.install") : t(key);
+}
+
+/** How far the job is, 0 to 1, for the bar on the button: the download's percent, then the steps. */
+export function jobShare(job: LiveJob | undefined): number {
+  if (!job || job.step === "queued") return 0;
+  if (job.step === "download") return ((job.percent ?? 0) / 100) * 0.6;
+  return job.step === "install" ? 0.9 : job.step === "sign" || job.step === "pack" ? 0.75 : 0.6;
+}
+
+/**
+ * The three stages under the buttons: getting the file, signing it for this TV, installing. A stage
+ * done has a tick, the current one is white, the next ones wait at 62 %.
+ */
+export function Stages(props: { job: LiveJob | undefined }): VNode {
+  const step = props.job?.step ?? "queued";
+  const now = step === "install" ? 2 : step === "sign" || step === "pack" ? 1 : 0;
+  const first =
+    now > 0
+      ? t("app.stage.got")
+      : step === "queued"
+        ? t("app.step.queued")
+        : t("app.step." + (step === "verify" ? "verify" : "download"));
+  return (
+    <div class="ap-stages">
+      {[first, t("app.step.sign"), t("app.step.install")].map((label, i) => (
+        <span key={String(i)} class={i < now ? "d" : i === now ? "n" : ""}>
+          {i < now ? <Icon name="check" size={26} /> : null}
+          {label}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 /** True once `busy` turned false with the app `installed` (the job just finished); the note it
@@ -100,6 +135,26 @@ addCss(
       "px;color:" +
       ev.muted +
       "}",
+    ".ap-stages{display:flex;flex-wrap:wrap;margin-top:20px;font-size:" +
+      String(typeScale.secondary) +
+      "px;font-weight:500;color:" +
+      ev.muted +
+      "}",
+    ".ap-stages>span{display:inline-flex;align-items:center;margin-right:32px}",
+    "html[dir=rtl] .ap-stages>span{margin:0 0 0 32px}",
+    ".ap-stages>span>svg{margin-right:8px}",
+    "html[dir=rtl] .ap-stages>span>svg{margin:0 0 0 8px}",
+    ".ap-stages .d,.ap-stages .n{color:" + ev.text + "}",
+    // the bar along the primary button's bottom edge: it only scales
+    ".ap-bar{position:absolute;left:20px;right:20px;bottom:8px;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}",
+    ".ap-bar>i{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:2px;background:" +
+      ev.text +
+      ";transform-origin:0 0;transition:" +
+      move("transform", ev.ms.card) +
+      "}",
+    "html[dir=rtl] .ap-bar>i{transform-origin:100% 0}",
+    ".os-btn.f .ap-bar{background:rgba(21,20,19,.18)}",
+    ".os-btn.f .ap-bar>i{background:" + ev.ink + "}",
     "@keyframes ap-note-in{0%{opacity:0;transform:translateY(-16px)}100%{opacity:1;transform:none}}",
     "@media (prefers-reduced-motion:reduce){.ap-note{animation:ap-note-out 1ms linear " +
       String(NOTE_MS) +

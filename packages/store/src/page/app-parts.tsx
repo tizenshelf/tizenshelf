@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Parts of the app page: the fact ribbon, the two panels ("What it can access" and "From source to
-// your TV", short rows in plain words), the app's own words (About) and the access list the
-// community warning shows.
+// Parts of the app page: the fact ribbon under the buttons, and the sections of its second screen
+// (what a person needs, what is new, the app's own words, what it can reach and how it was checked).
+// A section is plain: a title and rows ruled by hairlines, never a filled panel.
 
-import { h, type VNode } from "preact";
+import { h, type ComponentChildren, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import { tvYear } from "@tizenshelf/core/dist/labels";
 import {
   dayText,
   hostGroups,
@@ -12,28 +13,28 @@ import {
   sourceOf,
   textsOf,
   versionOf,
-  versionText
+  versionWords
 } from "./entry-info";
 import { addCss } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon, type IconName } from "./icons";
+import { LANGUAGES } from "./lang";
 import { accessFor, type Access } from "./privileges";
-import { GRID, colors, ev, move, type as typeScale } from "./tokens";
+import { ev, type as typeScale } from "./tokens";
 
 addStrings({
   "app.category": "Category",
   "app.checked": "Checked",
   "app.version": "Version",
+  "app.updated": "Updated",
   "app.size": "Size",
-  "app.released": "Released",
-  "app.runsOn": "Runs on",
+  "app.worksOn": "Works on",
+  "app.tvYear": "{year} TVs and newer",
   "app.tizenUp": "Tizen {v}+",
-  "app.route": "From source to your TV",
-  "app.source": "Source",
-  "app.pinned": "Pinned",
-  "app.pinnedDetail": "File matches the catalog",
-  "app.reviewedStop": "Reviewed",
+  "app.route": "How it was checked",
+  "app.pinned": "One exact file",
+  "app.pinnedDetail": "If the file changes, it will not install.",
   "app.communityStop": "Community",
   "app.communityDetail": "Not reviewed by TizenShelf",
   "app.approvedHuman": "Approved by a person, {date}",
@@ -41,79 +42,331 @@ addStrings({
   "app.yourTv": "Your TV",
   "app.signed": "Signed when you install",
   "app.installedOn": "Installed {date}",
-  "app.access": "What it can access",
+  "app.access": "What it can reach",
   "app.nothing": "Nothing special",
   "app.nothingDetail": "It asks for no access beyond showing its own screen.",
   "app.devtools": "Starts with its debugger open",
   "app.devtoolsDetail": "Anyone on your home network could look inside it while it runs.",
+  "app.needs": "You need",
+  "app.req.own-server": "Your own media server",
+  "app.req.gaming-pc": "A gaming PC at home",
+  "app.req.account": "An account with the service",
+  "app.req.subscription": "A paid subscription",
+  "app.req.gamepad": "A gamepad",
+  "app.req.keyboard": "A keyboard",
+  "app.newIn": "New in {v}",
   "app.about": "About",
+  "app.readMore": "Read more",
   "app.license": "Licence",
-  "app.homepage": "Website",
-  "app.sourceCode": "Source code"
+  "app.languages": "Languages",
+  "app.listedSince": "Listed since"
 });
 
+/** A section's title: 62 % white while the section waits, full white once focus is on it. */
 addCss(
-  ".os-about{margin-top:44px}" +
-    ".os-about h4{margin:0 0 14px;font-size:26px;font-weight:700}" +
-    ".os-about p{margin:0 0 22px;max-width:30em;font-size:26px;line-height:1.45;color:" +
-    colors.text2 +
-    ";white-space:pre-line}" +
-    ".os-about dl{display:flex;flex-wrap:wrap;margin:0}" +
-    ".os-about dl>div{min-width:0;padding:0 40px 14px 0}" +
-    ".os-about dt{font-size:" +
-    String(typeScale.secondary) +
-    "px;color:" +
-    colors.muted +
+  // as wide as its text column: the focus engine weighs how far a target's centre is to the side
+  ".ap-sec{display:block;max-width:1100px;margin-top:72px}" +
+    ".ap-sec h3{margin:0 0 8px;font-size:" +
+    String(typeScale.head) +
+    "px;font-weight:700;letter-spacing:-.01em;line-height:1.2;color:" +
+    ev.muted +
     "}" +
-    ".os-about dl>div,.os-about dd{max-width:100%}" +
-    ".os-about dd{margin:2px 0 0;font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
+    ".ap-sec.f h3{color:" +
+    ev.text +
+    "}" +
+    // rows: a 40 px glyph, a first line and a second line, ruled by hairlines
+    ".ap-r{display:flex;align-items:flex-start;padding:18px 0;border-top:1px solid " +
+    ev.sep +
+    ";font-size:" +
+    String(typeScale.body) +
+    "px;line-height:1.3;color:" +
+    ev.text +
+    "}" +
+    ".ap-r:first-of-type{border-top:0}" +
+    ".ap-r>div{flex:1 1 auto;min-width:0;word-wrap:break-word}" +
+    ".ap-r small{display:block;margin-top:4px;font-size:" +
+    String(typeScale.secondary) +
+    "px;line-height:1.35;color:" +
+    ev.muted +
+    "}" +
+    // version and place: side by side, the place on a line of its own when it is long
+    ".ap-r .src{display:flex;flex-wrap:wrap;align-items:center}" +
+    ".ap-r .src>bdi{min-width:0;max-width:100%;word-wrap:break-word}" +
+    ".ap-r .g{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;margin:2px 24px 0 0;color:" +
+    ev.muted +
+    "}" +
+    "html[dir=rtl] .ap-r .g{margin:2px 0 0 24px}" +
+    ".ap-r .g.w{color:" +
+    ev.attention +
+    "}" +
+    ".ap-r .g.ok{color:" +
+    ev.passed +
+    "}" +
+    // the two lists side by side, each half of the grid
+    ".ap-two{display:flex;align-items:flex-start}" +
+    ".ap-two>.ap-sec{flex:1 1 0;min-width:0;max-width:none}" +
+    ".ap-two>.ap-sec+.ap-sec{margin-left:48px}" +
+    "html[dir=rtl] .ap-two>.ap-sec+.ap-sec{margin:72px 48px 0 0}" +
+    // the app's own words: 32 px in an 1100 px column, eight lines until it is opened
+    ".ap-desc{max-width:1100px;margin:8px 0 0;font-size:" +
+    String(typeScale.body) +
+    "px;line-height:1.45;color:" +
+    ev.text2 +
+    ";white-space:pre-line;word-wrap:break-word}" +
+    ".ap-more-w{display:inline-block;margin-top:12px;font-size:" +
+    String(typeScale.body) +
+    "px;font-weight:600}" +
+    ".ap-new{max-width:1100px;margin:8px 0 0;font-size:" +
+    String(typeScale.body) +
+    "px;line-height:1.45;color:" +
+    ev.text2 +
+    ";white-space:pre-line;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;word-wrap:break-word}" +
+    ".ap-needs{display:flex;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:" +
+    String(typeScale.body) +
+    "px;line-height:1.5}" +
+    ".ap-needs>span{display:inline-flex;align-items:center}"
 );
 
-// An address as people read it: no scheme, no trailing slash. The TV has no browser to open it.
-function linkText(url: string): string {
-  return url.replace(/^https:\/\//, "").replace(/\/$/, "");
-}
-
-/** The app's own words and where it comes from: description, licence, website, source code. */
-export function About(props: { entry: CatalogEntry }): VNode | null {
-  const e = props.entry;
-  const description = textsOf(e).description;
-  const facts: [string, string][] = [];
-  if (e.license) facts.push([t("app.license"), e.license]);
-  if (e.links?.homepage) facts.push([t("app.homepage"), linkText(e.links.homepage)]);
-  if (e.links?.source) facts.push([t("app.sourceCode"), linkText(e.links.source)]);
-  if (!description && facts.length === 0) return null;
+/** A row of a list: glyph, first line, second line. */
+export function Row(props: {
+  icon: IconName;
+  tone?: "w" | "ok";
+  title: string;
+  detail?: VNode | string;
+  children?: ComponentChildren;
+}): VNode {
   return (
-    <div class="os-about">
-      <h4>{t("app.about")}</h4>
-      {/* catalog text is often English inside a right-to-left page: isolated, it keeps its order */}
-      {description ? (
-        <p>
-          <bdi>{description}</bdi>
-        </p>
-      ) : null}
-      {facts.length ? (
-        <dl>
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd data-trunc="1">{"\u202A" + value + "\u202C"}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
+    <div class="ap-r">
+      <span class={"g" + (props.tone ? " " + props.tone : "")}>
+        <Icon name={props.icon} size={32} />
+      </span>
+      <div>
+        {props.title}
+        {props.detail ? <small>{props.detail}</small> : null}
+        {props.children}
+      </div>
     </div>
   );
 }
 
-interface Row extends Access {
+// ---- the fact ribbon ----
+// Columns across the grid that share the spare room, hairlines between them; a label over a value that ends in an
+// ellipsis when it does not fit.
+addCss(
+  // at a large text size the facts wrap to a second line rather than cut their labels
+  ".ap-rib{display:flex;flex-wrap:wrap;margin-top:36px}" +
+    ".ap-rib>div{flex:1 1 auto;max-width:100%;margin-top:12px;padding:0 32px;border-left:1px solid " +
+    ev.sep +
+    "}" +
+    ".ap-rib>div:first-child{padding-left:0;border-left:0}" +
+    "html[dir=rtl] .ap-rib>div{border-left:0;border-right:1px solid " +
+    ev.sep +
+    "}" +
+    "html[dir=rtl] .ap-rib>div:first-child{padding:0 0 0 32px;border-right:0}" +
+    ".ap-rib>div>span{display:block;margin-bottom:6px;font-size:" +
+    String(typeScale.secondary) +
+    "px;font-weight:500;white-space:nowrap;color:" +
+    ev.muted +
+    "}" +
+    ".ap-rib b{display:flex;align-items:center;font-size:" +
+    String(typeScale.body) +
+    "px;font-weight:600;white-space:nowrap}" +
+    ".ap-rib b>bdi,.ap-rib b>span{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
+    ".ap-rib b svg{flex:none;margin-right:10px;color:" +
+    ev.passed +
+    "}" +
+    "html[dir=rtl] .ap-rib b svg{margin:0 0 0 10px}" +
+    ".ap-rib.small{margin-top:20px}" +
+    // the app's own facts: each as wide as its words, the language list shortened when needed
+    ".ap-rib.small>div{flex:none;max-width:100%}" +
+    ".ap-rib.small>div.fill{flex:0 1 auto;min-width:0}"
+);
+
+/** Label, value, and whether the value is the one to shorten when the facts do not fit. */
+type Fact = [string, VNode | VNode[] | string, boolean?];
+function Facts(props: { facts: Fact[]; small?: boolean }): VNode {
+  return (
+    <div class={"ap-rib" + (props.small ? " small" : "")}>
+      {props.facts.map(([label, value, shrink]) => (
+        <div key={label} class={shrink ? "fill" : undefined}>
+          <span>{label}</span>
+          {/* bare text in the flex value cannot shrink to its ellipsis: a span can */}
+          <b data-trunc="1">{typeof value === "string" ? <span>{value}</span> : value}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The model years an app runs on, from the Tizen version it needs. */
+export function worksOn(minTizen: string): string {
+  const year = tvYear(minTizen);
+  return year === null
+    ? t("app.tizenUp", { v: minTizen })
+    : t("app.tvYear", { year: String(year) });
+}
+
+/** Category, how it was checked, version, when it was released, size and the TVs it runs on. */
+export function Ribbon(props: { entry: CatalogEntry; version?: string }): VNode {
+  const e = props.entry;
+  // the shield sits beside the word, as a flex item of the cell's value (never above it)
+  const checked =
+    e.badge === "community"
+      ? [<span key="w">{t("common.community")}</span>]
+      : [
+          <Icon key="i" name={e.badge === "verified" ? "shieldok" : "shield"} size={30} />,
+          <span key="w">{t(e.badge === "verified" ? "common.verified" : "common.reviewed")}</span>
+        ];
+  const facts: Fact[] = [
+    [t("app.category"), t("common." + e.category)],
+    [t("app.checked"), checked],
+    [t("app.version"), <bdi key="v">{versionWords(props.version ?? versionOf(e))}</bdi>]
+  ];
+  if (e.released) facts.push([t("app.updated"), dayText(e.released + "T12:00:00")]);
+  facts.push([t("app.size"), sizeText(e.artifact.size)], [t("app.worksOn"), worksOn(e.minTizen)]);
+  return <Facts facts={facts} />;
+}
+
+// ---- the second screen ----
+
+/** A scroll stop: a section with a title; OK does `onSelect` when it has one. */
+function Section(props: {
+  id: string;
+  group?: string;
+  title: string;
+  onSelect?: () => void;
+  children?: ComponentChildren;
+}): VNode {
+  return (
+    // a group of its own: Down from above lands on the section below, not on one it remembers
+    <Focusable
+      id={props.id}
+      group={props.group ?? props.id}
+      class="ap-sec"
+      onSelect={props.onSelect}
+    >
+      <h3>{props.title}</h3>
+      {props.children}
+    </Focusable>
+  );
+}
+
+/** "You need": what a person must have besides the TV, only when the entry says. */
+export function Needs(props: { entry: CatalogEntry }): VNode | null {
+  const list = props.entry.requires ?? [];
+  if (list.length === 0) return null;
+  return (
+    <Section id="app-needs" title={t("app.needs")}>
+      <div class="ap-needs">
+        {list.map((need, i) => (
+          <span key={need}>
+            {i > 0 ? <i class="os-sep" /> : null}
+            {t("app.req." + need)}
+          </span>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+const WEEK_MS = 7 * 86400000;
+/**
+ * "New in 1.5.5": what the listed version changes, while an update to it is waiting or in the
+ * week after its release.
+ */
+export function NewIn(props: {
+  entry: CatalogEntry;
+  updateReady: boolean;
+  now: number;
+}): VNode | null {
+  const e = props.entry;
+  if (!e.changes) return null;
+  const recent = e.released !== undefined && props.now - Date.parse(e.released) < WEEK_MS;
+  if (!props.updateReady && !recent) return null;
+  return (
+    <Section id="app-new" title={t("app.newIn", { v: versionWords(versionOf(e)) })}>
+      <p class="ap-new">
+        <bdi>{e.changes}</bdi>
+      </p>
+    </Section>
+  );
+}
+
+/** About 60 characters fill a line of the 1100 px column at 32 px; eight lines show at first. */
+const LINE = 60;
+const LINES = 8;
+/**
+ * The description cut to about eight lines, at a word, with an ellipsis; null when it fits. Cut
+ * here rather than by the stylesheet, so nothing past the cut is laid out under it.
+ */
+export function cutText(text: string): string | null {
+  let left = LINES;
+  const kept: string[] = [];
+  for (const part of text.split("\n")) {
+    const lines = Math.max(1, Math.ceil(part.length / LINE));
+    if (lines <= left) {
+      kept.push(part);
+      left -= lines;
+      continue;
+    }
+    const room = part.slice(0, left * LINE);
+    const at = room.lastIndexOf(" ");
+    if (left > 0) kept.push(at > 0 ? room.slice(0, at) : room);
+    return kept.join("\n").replace(/[\s.,;:]+$/, "") + "\u2026";
+  }
+  return null;
+}
+
+/** A language tag as its own name, when the store has the language; else the tag. */
+function languageName(tag: string): string {
+  const base = tag.toLowerCase().split("-")[0];
+  const known =
+    LANGUAGES.find((l) => l.code.toLowerCase() === tag.toLowerCase()) ??
+    LANGUAGES.find((l) => l.code === base);
+  return known ? known.name : tag;
+}
+
+/** The app's own words, then its licence, its languages and when it was listed. */
+export function About(props: {
+  entry: CatalogEntry;
+  open: boolean;
+  onOpen: () => void;
+}): VNode | null {
+  const e = props.entry;
+  const description = textsOf(e).description;
+  const facts: Fact[] = [];
+  if (e.license) facts.push([t("app.license"), <bdi key="l">{e.license}</bdi>]);
+  if (e.languages?.length)
+    facts.push([t("app.languages"), e.languages.map(languageName).join(", "), true]);
+  if (e.listed) facts.push([t("app.listedSince"), dayText(e.listed + "T12:00:00")]);
+  if (!description && facts.length === 0) return null;
+  const cut = props.open ? null : cutText(description);
+  return (
+    <Section
+      id="app-about"
+      title={t("app.about")}
+      onSelect={cut === null ? undefined : props.onOpen}
+    >
+      {/* catalog text is often English inside a right-to-left page: isolated, it keeps its order */}
+      {description ? (
+        <p class="ap-desc">
+          <bdi>{cut ?? description}</bdi>
+        </p>
+      ) : null}
+      {cut !== null ? <span class="ap-more-w">{t("app.readMore")}</span> : null}
+      {facts.length ? <Facts facts={facts} small /> : null}
+    </Section>
+  );
+}
+
+interface AccessRow extends Access {
   warn?: boolean;
-  /** Hosts listed one per line under the row. */
+  /** Hosts listed under the row. */
   hosts?: string[];
 }
-/** Rows of the access list: the DevTools warning first, then the hosts, then each privilege. */
-export function accessRows(e: CatalogEntry): Row[] {
-  const rows: Row[] = [];
+/** Rows of the access list: the debugger warning first, then the hosts, then each privilege. */
+export function accessRows(e: CatalogEntry): AccessRow[] {
+  const rows: AccessRow[] = [];
   if (e.debugStart) {
     rows.push({
       icon: "warn",
@@ -141,140 +394,12 @@ export function accessRows(e: CatalogEntry): Row[] {
   return rows;
 }
 
-// ---- the Evening app page: the facts and the two panels ----
-// The facts are a line of their own under the header: each as wide as its words, no columns or
-// rules (five short values, not a table). The two panels are told apart by what they hold: what it
-// can reach is a list and takes the wider side; the route from its source to this TV is three
-// short rows, each a tick and a sentence.
-
-addCss(
-  ".ap-rib{display:flex;margin-top:48px}" +
-    ".ap-rib>div{flex:0 1 auto;min-width:0}" +
-    ".ap-rib>div+div{margin-left:72px}" +
-    // labels at the secondary size: 20 px is too small to read from the sofa
-    ".ap-rib>div>span{display:block;margin-bottom:4px;font-size:" +
-    String(typeScale.secondary) +
-    "px;font-weight:500;color:" +
-    ev.muted +
-    "}" +
-    ".ap-rib b{display:flex;align-items:center;font-size:" +
-    String(typeScale.body) +
-    "px;font-weight:600;white-space:nowrap}" +
-    ".ap-rib b>bdi,.ap-rib b>span{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
-    ".ap-rib b svg{flex:none;margin-right:10px;color:" +
-    ev.passed +
-    "}" +
-    ".ap-pans{display:flex;align-items:flex-start;margin-top:40px}" +
-    ".ap-pan{position:relative;flex:5 1 0;min-width:0;padding:26px 34px 14px;border-radius:" +
-    String(ev.radius.panel) +
-    "px;z-index:0}" +
-    ".ap-pan.wide{flex-grow:7}" +
-    ".ap-pan+.ap-pan{margin-left:" +
-    String(GRID.gutter) +
-    "px}" +
-    // focused: a little lift, a shadow drawn once and a lighter fill, both fading in
-    ".ap-pan:before,.ap-pan:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:" +
-    String(ev.radius.panel) +
-    "px;transition:" +
-    move("transform", ev.ms.focus) +
-    "," +
-    move("opacity", ev.ms.focus) +
-    "}" +
-    // the fill and its shadow lift behind the text, which stays where it is (as a button's)
-    ".ap-pan:before{box-shadow:" +
-    ev.shadow.row +
-    ";opacity:0}" +
-    ".ap-pan:after{background:" +
-    ev.panel +
-    "}" +
-    ".ap-pan.f:before,.ap-pan.f:after{transform:scale(" +
-    String(ev.lift.panel) +
-    ")}" +
-    ".ap-pan.f:before{opacity:1}" +
-    ".ap-pan.f:after{background:" +
-    ev.row +
-    "}" +
-    ".ap-pan h5{margin:0 0 14px;font-size:" +
-    String(typeScale.body) +
-    "px;font-weight:700;letter-spacing:-.01em}" +
-    ".ap-r{position:relative;display:flex;align-items:flex-start;padding:9px 0;font-size:" +
-    String(typeScale.secondary) +
-    "px;line-height:1.35;color:" +
-    ev.text2 +
-    "}" +
-    ".ap-r>div{min-width:0;word-wrap:break-word}" +
-    // version and place: side by side, the place on a line of its own when it is long
-    ".ap-r .src{display:flex;flex-wrap:wrap;align-items:center}" +
-    ".ap-r .src>bdi{min-width:0;max-width:100%;word-wrap:break-word}" +
-    ".ap-r small{display:block;margin-top:2px;font-size:" +
-    String(typeScale.secondary) +
-    "px;color:" +
-    ev.muted +
-    "}" +
-    ".ap-r .g{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin-right:22px;border-radius:50%;background:rgba(255,255,255,.12)}" +
-    ".ap-r .g.w{background:rgba(255,176,77,.2);color:" +
-    ev.attention +
-    "}" +
-    ".ap-r .g.ok{background:rgba(110,214,140,.18);color:" +
-    ev.passed +
-    "}"
-);
-
-/** Category, how it was checked, size, version and what it needs, in one ribbon of facts. */
-export function Ribbon(props: { entry: CatalogEntry; version?: string }): VNode {
-  const e = props.entry;
-  const cell = (label: string, value: VNode | VNode[] | string): VNode => (
-    <div>
-      <span>{label}</span>
-      {/* bare text in the flex value cannot shrink to its ellipsis: a span can */}
-      <b data-trunc="1">{typeof value === "string" ? <span>{value}</span> : value}</b>
-    </div>
-  );
-  // the shield sits beside the word, as a flex item of the cell's value (never above it)
-  const checked =
-    e.badge === "community"
-      ? [<span key="w">{t("common.community")}</span>]
-      : [
-          <Icon key="i" name={e.badge === "verified" ? "shieldok" : "shield"} size={30} />,
-          <span key="w">{t(e.badge === "verified" ? "common.verified" : "common.reviewed")}</span>
-        ];
+/** What the app can reach, as ruled rows. */
+export function ReachList(props: { entry: CatalogEntry }): VNode {
   return (
-    <div class="ap-rib">
-      {cell(t("app.category"), t("common." + e.category))}
-      {cell(t("app.checked"), checked)}
-      {cell(t("app.size"), sizeText(e.artifact.size))}
-      {cell(t("app.version"), <bdi>{"‪" + versionText(props.version ?? versionOf(e)) + "‬"}</bdi>)}
-      {cell(t("app.runsOn"), t("app.tizenUp", { v: e.minTizen }))}
-    </div>
-  );
-}
-
-function PanelRow(props: {
-  icon: IconName;
-  tone?: "w" | "ok";
-  title: string;
-  detail: VNode | string;
-}): VNode {
-  return (
-    <div class="ap-r">
-      <span class={"g" + (props.tone ? " " + props.tone : "")}>
-        <Icon name={props.icon} size={24} />
-      </span>
-      <div>
-        {props.title}
-        <small>{props.detail}</small>
-      </div>
-    </div>
-  );
-}
-
-/** What the app can reach: the DevTools warning, the sites (all of them, in one line), each privilege. */
-export function ReachPanel(props: { entry: CatalogEntry }): VNode {
-  return (
-    <Focusable id="app-access" group="app-side" class="ap-pan wide">
-      <h5>{t("app.access")}</h5>
+    <Section id="app-access" group="app-lists" title={t("app.access")}>
       {accessRows(props.entry).map((row, i) => (
-        <PanelRow
+        <Row
           key={i}
           icon={row.icon}
           tone={row.warn ? "w" : undefined}
@@ -282,34 +407,33 @@ export function ReachPanel(props: { entry: CatalogEntry }): VNode {
           detail={row.hosts?.length ? "‪" + row.hosts.join(", ") + "‬" : row.detail}
         />
       ))}
-    </Focusable>
+    </Section>
   );
 }
 
-/** How it got here: who approved which version from where, the pinned file, the TV's own step. */
-export function ChecksPanel(props: { entry: CatalogEntry; installedAt?: string }): VNode {
+/** How it got here: who approved which version from where, the one file, the TV's own step. */
+export function ChecksList(props: { entry: CatalogEntry; installedAt?: string }): VNode {
   const e = props.entry;
   const src = sourceOf(e);
   const from = (
     <span class="src">
-      <bdi>{versionText(src.tag.replace(/^v(?=\d)/, ""))}</bdi>
+      <bdi>{versionWords(src.tag)}</bdi>
       <i class="os-sep" />
       <bdi>{src.place}</bdi>
     </span>
   );
   const date = dayText(e.rollout.mergedAt);
   return (
-    <Focusable id="app-checks" group="app-side" class="ap-pan">
-      <h5>{t("app.route")}</h5>
+    <Section id="app-checks" group="app-lists" title={t("app.route")}>
       {e.badge === "community" ? (
-        <PanelRow
+        <Row
           icon="warn"
           tone="w"
           title={t("app.communityStop")}
           detail={t("app.communityDetail")}
         />
       ) : (
-        <PanelRow
+        <Row
           icon="check"
           tone="ok"
           title={t(e.rollout.approvedBy === "human" ? "app.approvedHuman" : "app.approvedAuto", {
@@ -318,17 +442,17 @@ export function ChecksPanel(props: { entry: CatalogEntry; installedAt?: string }
           detail={from}
         />
       )}
-      <PanelRow icon="check" tone="ok" title={t("app.pinned")} detail={t("app.pinnedDetail")} />
+      <Row icon="check" tone="ok" title={t("app.pinned")} detail={t("app.pinnedDetail")} />
       {props.installedAt ? (
-        <PanelRow
+        <Row
           icon="check"
           tone="ok"
           title={t("app.yourTv")}
           detail={t("app.installedOn", { date: dayText(props.installedAt) })}
         />
       ) : (
-        <PanelRow icon="lock" title={t("app.yourTv")} detail={t("app.signed")} />
+        <Row icon="lock" title={t("app.yourTv")} detail={t("app.signed")} />
       )}
-    </Focusable>
+    </Section>
   );
 }

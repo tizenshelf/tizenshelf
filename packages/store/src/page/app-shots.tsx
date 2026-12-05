@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The app page's screenshots: a strip of three on the grid, moved by Left and Right; the focused one
-// fills the media panel. Only pictures the service keeps (checked against the catalog's pins) are
-// listed, so nothing here loads an address the catalog named.
+// The app page's screenshots: a strip right under the facts, three and a peek of the fourth, moved
+// by Left and Right; OK shows one full screen. Only pictures the service keeps (checked against
+// the catalog's pins) are listed, so nothing here loads an address the catalog named.
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -9,47 +9,52 @@ import { BASE } from "./api";
 import { addCss } from "./css";
 import { focus } from "./focus";
 import { Focusable } from "./focusable";
-import { addStrings, isRtl, t } from "./i18n";
-import { ev, move, radius, shadows, spanW } from "./tokens";
+import { isRtl } from "./i18n";
+import { At } from "./kit";
+import { setBarHidden } from "./rail";
+import { router } from "./router";
+import { ev, move } from "./tokens";
 
-addStrings({ "app.screenshots": "Screenshots" });
-
-const W = Math.floor(spanW(2));
-const H = Math.round((W * 9) / 16);
-const GUTTER = spanW(2) - W + 24;
-/** Room around the strip for a thumbnail's focus ring and lift. */
-const RING = 22;
+const W = 560;
+const H = 315;
+const GAP = 24;
 
 addCss(
-  ".os-shots{margin-top:44px}" +
-    ".os-shots h4{margin:0 0 6px;font-size:26px;font-weight:700}" +
-    ".os-shots-v{overflow:hidden;margin:0 -" +
-    String(RING) +
-    "px;padding:" +
-    String(RING) +
-    "px}" +
-    ".os-shots-c{white-space:nowrap;transition:" +
+  ".ap-shots{margin-top:40px;white-space:nowrap}" +
+    ".ap-shots-c{transition:" +
     move("transform", ev.ms.scroll) +
     "}" +
-    ".os-shot-t{display:inline-block;vertical-align:top;width:" +
+    ".ap-shot{position:relative;display:inline-block;vertical-align:top;width:" +
     String(W) +
     "px;height:" +
     String(H) +
     "px;margin-right:" +
-    String(GUTTER) +
-    "px;border-radius:" +
-    String(radius.l) +
-    // the whole picture, letterboxed when its shape differs: never cropped
-    "px;background:#0d0c0b center/contain no-repeat;box-shadow:" +
-    shadows.media +
-    ";transition:" +
+    String(GAP) +
+    "px;z-index:0}" +
+    "html[dir=rtl] .ap-shot{margin:0 0 0 " +
+    String(GAP) +
+    "px}" +
+    // the whole picture, letterboxed when its shape differs: never cropped. The picture and its
+    // shadow lift together; the shadow is drawn once and only fades in.
+    ".ap-shot>i{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
+    String(ev.radius.card) +
+    "px;background:#0d0c0b center/contain no-repeat;transition:" +
     move("transform", ev.ms.focus) +
     "}" +
-    ".os-shot-t.f{transform:scale(" +
-    String(ev.lift.button) +
-    ");box-shadow:" +
+    ".ap-shot:before{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:" +
+    String(ev.radius.card) +
+    "px;box-shadow:" +
     ev.shadow.card +
-    "}"
+    ";opacity:0;transition:" +
+    move("transform", ev.ms.focus) +
+    "," +
+    move("opacity", ev.ms.focus) +
+    "}" +
+    ".ap-shot.f>i,.ap-shot.f:before{transform:scale(" +
+    String(ev.lift.button) +
+    ")}" +
+    ".ap-shot.f:before{opacity:1}" +
+    ".ap-full{background:#000 center/contain no-repeat}"
 );
 
 /** Where the service serves a kept picture. */
@@ -58,7 +63,10 @@ export function pictureUrl(sha256: string): string {
 }
 
 /** The app's screenshots in a strip; the focused one stays among the three in view. */
-export function Screenshots(props: { shas: string[] }): VNode | null {
+export function Screenshots(props: {
+  shas: string[];
+  onOpen: (index: number) => void;
+}): VNode | null {
   const [first, setFirst] = useState(0);
   useEffect(
     () =>
@@ -66,29 +74,70 @@ export function Screenshots(props: { shas: string[] }): VNode | null {
         const m = /^app-shot-(\d+)$/.exec(id ?? "");
         if (!m) return;
         const i = Number(m[1]);
-        // keep the focused one among the three in view
         setFirst((f) => (i < f ? i : i > f + 2 ? i - 2 : f));
       }),
     []
   );
   if (props.shas.length === 0) return null;
-  const shift = first * (W + GUTTER) * (isRtl() ? 1 : -1);
+  const shift = first * (W + GAP) * (isRtl() ? 1 : -1);
   return (
-    <div class="os-shots">
-      <h4>{t("app.screenshots")}</h4>
-      <div class="os-shots-v">
-        <div class="os-shots-c" style={{ transform: "translateX(" + String(shift) + "px)" }}>
-          {props.shas.map((sha, i) => (
-            <Focusable
-              key={String(i)}
-              id={"app-shot-" + String(i)}
-              group="app-shots"
-              class="os-shot-t"
-              style={{ backgroundImage: "url(" + pictureUrl(sha) + ")" }}
-            />
-          ))}
-        </div>
+    <div class="ap-shots">
+      <div class="ap-shots-c" style={{ transform: "translateX(" + String(shift) + "px)" }}>
+        {props.shas.map((sha, i) => (
+          <Focusable
+            key={String(i)}
+            id={"app-shot-" + String(i)}
+            group="app-shots"
+            class="ap-shot"
+            onSelect={() => {
+              props.onOpen(i);
+            }}
+          >
+            <i class="ap-pic" style={{ backgroundImage: "url(" + pictureUrl(sha) + ")" }} />
+          </Focusable>
+        ))}
       </div>
     </div>
+  );
+}
+
+/** One screenshot on the whole screen: Left and Right go through them, Back closes. */
+export function FullShot(props: { shas: string[]; index: number; onClose: () => void }): VNode {
+  const [at, setAt] = useState(props.index);
+  useEffect(() => {
+    setBarHidden(true);
+    const stop = router.pushBack(() => (props.onClose(), true));
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.keyCode !== 37 && e.keyCode !== 39) return;
+      // along the reading direction: Right is the next one in English, the one before in Arabic
+      const step = (e.keyCode === 39) !== isRtl() ? 1 : -1;
+      setAt((i) => Math.max(0, Math.min(props.shas.length - 1, i + step)));
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      stop();
+      setBarHidden(false);
+    };
+  }, []);
+  return (
+    <At x={0} y={0} w={1920} h={1080} layer>
+      <Focusable
+        id="app-shot-full"
+        group="app-full"
+        initial
+        class="ap-full"
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: 1920,
+          height: 1080,
+          backgroundImage: "url(" + pictureUrl(props.shas[at]) + ")"
+        }}
+      />
+    </At>
   );
 }
