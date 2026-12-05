@@ -45,10 +45,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          # Downloads up to 2026-12-05 were the project's own checks: every installer of a release
+          # had the same count. They are left out.
+          OWN_CHECKS: 62
         run: |
           gh api --paginate "repos/$REPO/releases" \
             --jq '.[].assets[] | select(.name | test("^tizenshelf-installer-.*\\.(apk|exe|tar\\.gz)$")) | .download_count' |
-            awk '{ sum += $1 } END { printf "{\"schemaVersion\":1,\"label\":\"installer downloads\",\"message\":\"%d\",\"color\":\"informational\"}\n", sum }' \
+            awk -v own="$OWN_CHECKS" '{ sum += $1 } END { sum = sum > own ? sum - own : 0; printf "{\"schemaVersion\":1,\"label\":\"installer downloads\",\"message\":\"%d\",\"color\":\"informational\"}\n", sum }' \
             > site/downloads.json
           cat site/downloads.json
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
