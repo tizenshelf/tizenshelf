@@ -18,6 +18,8 @@ export interface ResolvedFacts {
   tarballUrl?: string;
   integrity?: string;
   maintainers?: string[];
+  /** GitHub: the website the repository names, when it names one. */
+  homepage?: string;
 }
 
 /** The newest upstream version of an entry's source, as GitHub or npm describe it. */
@@ -92,13 +94,15 @@ function text(value: unknown, what: string): string {
   return value;
 }
 
-async function ownerIdOf(get: JsonGet, repo: string): Promise<number> {
-  const owner = record(
-    record(await get(`https://api.github.com/repos/${repo}`), "the repository").owner,
-    "the owner"
-  );
+async function repoFacts(
+  get: JsonGet,
+  repo: string
+): Promise<{ ownerId: number; homepage?: string }> {
+  const repository = record(await get(`https://api.github.com/repos/${repo}`), "the repository");
+  const owner = record(repository.owner, "the owner");
   if (typeof owner.id !== "number") throw new Error("the owner id is missing");
-  return owner.id;
+  const homepage = repository.homepage;
+  return { ownerId: owner.id, ...(typeof homepage === "string" && homepage ? { homepage } : {}) };
 }
 
 /** The live resolver: api.github.com, `git ls-remote` and registry.npmjs.org, all read-only. */
@@ -126,9 +130,9 @@ export function liveResolver(deps?: { get?: JsonGet; lsRemote?: LsRemote }): Sou
           )
         };
       }
-      const ownerId = await ownerIdOf(get, source.repo);
+      const repo = await repoFacts(get, source.repo);
       if (source.type === "github-tag") {
-        return { ownerId, commit: lsRemote(source.repo, source.tag) };
+        return { ...repo, commit: lsRemote(source.repo, source.tag) };
       }
       const release = record(
         await get(
@@ -144,7 +148,7 @@ export function liveResolver(deps?: { get?: JsonGet; lsRemote?: LsRemote }): Sou
       const digest =
         typeof asset.digest === "string" ? /^sha256:([0-9a-f]{64})$/.exec(asset.digest) : null;
       return {
-        ownerId,
+        ...repo,
         assetUrl: text(asset.browser_download_url, "browser_download_url"),
         ...(digest ? { assetSha256: digest[1] } : {}),
         ...(typeof asset.size === "number" ? { assetSize: asset.size } : {})
@@ -175,7 +179,7 @@ export function liveResolver(deps?: { get?: JsonGet; lsRemote?: LsRemote }): Sou
           integrity: text(dist.integrity, "dist.integrity")
         };
       }
-      const ownerId = await ownerIdOf(get, source.repo);
+      const { ownerId } = await repoFacts(get, source.repo);
       if (source.type === "github-tag") {
         const tags = await get(`https://api.github.com/repos/${source.repo}/tags?per_page=1`);
         const first = record(

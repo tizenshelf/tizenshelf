@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { validateEntry, type CatalogEntry } from "@tizenshelf/core";
 import {
   decideMerge,
+  entryHints,
   liveResolver,
   renderReport,
   scanPackage,
@@ -25,6 +26,8 @@ export interface CheckResult {
   scan: ScanResult;
   decision: MergeDecision;
   report: string;
+  /** What a reviewer should ask for, from the entry and its source; empty for a drafted entry. */
+  hints: string[];
   /** No scan finding. */
   clean: boolean;
 }
@@ -59,7 +62,8 @@ export async function runCheck(options: {
     humanApprovedBefore: previous?.badge === "reviewed" || previous?.badge === "verified"
   });
   const report = renderReport({ entry, previous, scan, external, decision, resolved });
-  return { entry, scan, decision, report, clean: scan.findings.length === 0 };
+  const hints = options.entry ? entryHints(entry, resolved) : [];
+  return { entry, scan, decision, report, hints, clean: scan.findings.length === 0 };
 }
 
 function readEntry(path: string): CatalogEntry {
@@ -93,11 +97,12 @@ export async function checkCommand(
         privileges: result.scan.privileges,
         hosts: result.scan.hosts,
         decision: result.decision,
+        hints: result.hints,
         report: result.report
       })
     );
   } else {
-    out(result.report + "\n" + NOTE);
+    out([result.report, ...result.hints, NOTE].join("\n"));
   }
   return result.clean ? 0 : 1;
 }
