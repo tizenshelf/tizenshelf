@@ -279,6 +279,13 @@ async function run(browser) {
     await page.waitForTimeout(gap);
   };
   const focused = () => page.evaluate('document.querySelector(".f")?.id ?? ""');
+  // Enter acts on whatever has focus: it is only pressed on the control the run means
+  const enter = async (expect, gap) => {
+    const now = await focused();
+    if (!now.startsWith(expect))
+      throw new Error("Enter not pressed: focus is on " + now + ", not " + expect);
+    await press("Enter", gap);
+  };
   // single presses along the shelf
   await press("ArrowDown", 500);
   await mark("focus-start");
@@ -296,11 +303,10 @@ async function run(browser) {
   await press("ArrowUp", 600);
   await mark("shelf-end");
   await mark("open-start");
-  await press("Enter", 1200);
+  await enter("f-home-card-", 1200);
   await mark("open-end");
-  if ((await focused()) !== "f-app-primary") throw new Error("open: focus on " + (await focused()));
   await mark("install-start");
-  await press("Enter", 300 + STEPS.length * 300 + 900);
+  await enter("f-app-primary", 300 + STEPS.length * 300 + 900);
   await mark("install-end");
   await mark("back-start");
   await press("Escape", 1200);
@@ -310,9 +316,9 @@ async function run(browser) {
   if ((await focused()) !== "f-rail-home") throw new Error("tab: focus on " + (await focused()));
   await press("ArrowRight", 400);
   await mark("tab-start");
-  await press("Enter", 1000);
+  await enter("f-rail-my-apps", 1000);
   await press("ArrowLeft", 300);
-  await press("Enter", 1000);
+  await enter("f-rail-home", 1000);
   await mark("tab-end");
   // the reference: the same presses on a plain shelf, at the same throttle
   await page.setContent(REFERENCE);
