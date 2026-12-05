@@ -10,7 +10,9 @@ const {
   isRevoked,
   readRevocations,
   installedPart,
-  PRESENTATION_FIELDS
+  PRESENTATION_FIELDS,
+  tvYear,
+  versionLabel
 } = require("../dist/index.js");
 
 const base = {
@@ -468,4 +470,21 @@ test("a store page's new facts are presentation only", () => {
   const confirmed = { ...after, author: { ...after.author, confirmed: false } };
   assert.notDeepEqual(installedPart(confirmed), installedPart(before));
   assert.equal(base.author.url, undefined);
+});
+
+test("versions read the same everywhere", () => {
+  assert.equal(versionLabel("v1.0.1"), "1.0.1");
+  assert.equal(versionLabel("1.5.5"), "1.5.5");
+  assert.equal(versionLabel("2026-12-04-1941"), "Build of 4 Dec 2026");
+  assert.equal(versionLabel("2026-13-04"), "2026-13-04");
+  assert.equal(versionLabel("vnext"), "vnext");
+});
+
+test("a minimum Tizen version reads as a TV model year", () => {
+  assert.equal(tvYear("5.5"), 2020);
+  assert.equal(tvYear("3.0"), 2017);
+  assert.equal(tvYear("2.3"), 2017);
+  assert.equal(tvYear("6.1"), 2022);
+  assert.equal(tvYear("9.0"), 2025);
+  assert.equal(tvYear("10.0"), null);
 });
