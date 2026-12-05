@@ -29,7 +29,9 @@ for (const { path: dir } of solution.references) {
   if (!existsSync(path.join(repo, dir, outDir)))
     rmSync(path.join(repo, dir, tsBuildInfoFile), { force: true });
 }
-run(path.join(repo, "node_modules", ".bin", "tsc"), [
+// Through node, not node_modules/.bin: on Windows that entry is a .cmd file execFile cannot start.
+run(process.execPath, [
+  path.join(repo, "node_modules", "typescript", "bin", "tsc"),
   "-b",
   "tsconfig.build.json",
   ...(maps ? ["--sourceMap"] : [])
