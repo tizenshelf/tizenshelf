@@ -40,7 +40,7 @@ documentation address) and the pairing code. The installer's TV address
 | `updates-*.jpg`      | My apps, focus on an app updated within the last seven days             |
 | `phone-*.jpg`        | Search, the Video line                                                  |
 | `settings-*.jpg`     | Settings, updates and quiet hours                                       |
-| `first-run-*.jpg`    | First run, welcome                                                      |
+| `first-run-*.jpg`    | First run, its question about when apps may update                      |
 
 ## App icons
 

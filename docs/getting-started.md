@@ -101,18 +101,17 @@ Both show the same five steps.
 
 ## The first run
 
-Open TizenShelf from the home screen. The first run shows a small number of
-screens. It skips the screens that do not apply to your TV.
+Open TizenShelf from the home screen. The first run asks one question: when
+apps may update.
 
-![First run of TizenShelf on a TV: the welcome screen, with the icons of the apps in the store and Continue.](../site/assets/screens/first-run-1600.jpg)
+![First run of TizenShelf on a TV: the question when apps may update, with the quiet hours, the setting for new apps and Continue.](../site/assets/screens/first-run-1600.jpg)
 
-1. **Welcome.** If TizenBrew is on the TV, the store tells you that it can
-   bring your TizenBrew modules.
-2. **Your modules.** Only when the store finds modules in TizenBrew. It lists
-   them; [TizenBrew modules](tizenbrew.md) explains how to move each one.
-3. **Updates.** Choose the update setting for new apps (see
-   [Update settings](using-the-store.md#update-settings)) and your quiet hours.
-4. **Done.** Go to Home and choose your first app.
+1. **Updates.** Choose your quiet hours and the update setting for new apps
+   (see [Update settings](using-the-store.md#update-settings)), then Continue.
+2. **Developer mode.** Only when the TV does not let the store install. The
+   screen shows how to point Developer mode back at the TV.
+
+Then Home opens.
 
 ## Next steps
 
