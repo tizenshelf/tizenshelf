@@ -182,6 +182,11 @@ test("the phone's calls map replies to results", async () => {
     throw new Error("offline");
   };
   assert.equal(await net.install("demo-app"), "NETWORK");
+  // a refusal reads as words, never as its code
+  const { failedText } = await import("../build/phone/views.js");
+  assert.equal(failedText("JOB_RUNNING"), "That app is already on its way to the TV.");
+  assert.equal(failedText("BAD_CODE"), failedText("NOT_PAIRED"));
+  assert.equal(failedText("INTERNAL"), "The TV could not add that app. Try again on the TV.");
   assert.equal(await net.pair("ABCD"), "error");
   assert.equal(await net.loadState(), null);
   assert.equal(net.versionOf(entry()), "1.9.0");

@@ -46,6 +46,11 @@ test("everything fine: six rows, all ok, in a fixed order", async () => {
     JSON.stringify(rows)
   );
   assert.ok(rows.every((row) => row.fix === undefined));
+  // the page words each row from its code; the English detail stays for the log
+  assert.deepEqual(
+    rows.map((row) => row.code),
+    ["dev-on", "service-ok", "space-ok", "cert-valid", "catalog-ok", "shared-none"]
+  );
 });
 
 test("developer mode and the install service come from one probe of the TV", async () => {
@@ -126,6 +131,7 @@ test("the certificate row says what is wrong and offers renewal", async () => {
   const soon = await row({ validUntil: "2026-12-10T00:00:00.000Z" });
   assert.deepEqual([soon.ok, soon.fix], [false, "renew-certificate"]);
   assert.match(soon.detail, /2026-12-10/);
+  assert.deepEqual([soon.code, soon.args], ["cert-ends", { date: "2026-12-10" }]);
   const other = await row({ deviceIds: ["SOMEOTHERTV"] });
   assert.deepEqual([other.ok, other.fix], [false, "renew-certificate"]);
   assert.match(other.detail, /another TV/);

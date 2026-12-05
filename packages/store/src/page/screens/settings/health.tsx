@@ -7,7 +7,8 @@ import type { Api, HealthRow } from "../../api";
 import { Button } from "../../kit";
 import { extras } from "../../components/settings-extras";
 import { Note, PaneHead, useAction, Warning } from "../../components/settings-parts";
-import { addStrings, t } from "../../i18n";
+import { addStrings, language, t } from "../../i18n";
+import { longDate } from "./certificate";
 import { two } from "../../board-model";
 import { Icon } from "../../icons";
 import { Bone, Loading, RunLine, useLoad, useShown } from "../../loading";
@@ -30,9 +31,60 @@ addStrings({
   "settings.health.withdrawn": "Withdrawn versions",
   "settings.health.self-update": "Store update",
   "settings.health.fix.refresh-catalog": "Refresh",
+  "settings.health.fix.update-store": "Update",
+  "health.dev-on": "Developer mode is on.",
+  "health.service-ok": "The TV's install service answers.",
+  "health.no-id": "The TV answered, but not with its ID. Restart the TV and try again.",
+  "health.dev-off": "Developer mode does not point at this TV.",
+  "health.needs-dev": "Needs Developer mode first.",
+  "health.no-answer": "The TV's install service did not answer.",
+  "health.space-ok": "{mb} MB free.",
+  "health.space-low": "Only {mb} MB free. Remove an app to make room.",
+  "health.space-unknown": "The TV did not say how much space is left.",
+  "health.cert-none": "No certificate yet.",
+  "health.cert-locked": "The certificate is locked with a PIN.",
+  "health.cert-expired": "The certificate has expired.",
+  "health.cert-other": "The certificate is for another TV.",
+  "health.cert-ends": "The certificate ends on {date}.",
+  "health.cert-valid": "Valid until {date}.",
+  "health.catalog-none": "The catalog has not loaded yet.",
+  "health.catalog-stale": "The catalog could not be refreshed. This is the copy from {date}.",
+  "health.catalog-ok": "Updated on {date}.",
+  "health.shared-none": "No shared copy.",
+  "health.withdrawn":
+    "The catalog withdrew a version this TV runs: {apps}. Update it in My apps, or remove it if no update is offered.",
+  "health.tampered":
+    "An older copy was installed outside the store: {apps}. The store is putting it back.",
+  "health.self-update": "The update of TizenShelf to {version} did not install.",
+  "health.downgrade":
+    "TizenShelf {found} is older than {expected}, which already ran on this TV: something installed an older copy.",
+  "health.handoff":
+    "The installer could not hand over the certificate. Run the installer again if the store has none.",
   "settings.health.again": "Check again",
   "settings.health.toFix": "{n} to fix"
 });
+
+/** A row's words in the page's language; a row whose code it does not know keeps the service's. */
+function words(row: HealthRow): string {
+  if (!row.code) return row.detail;
+  // the shared copy reads as on the certificate pane
+  const key = row.code === "shared" ? "settings.cert.shared" : "health." + row.code;
+  const args: Record<string, string> = { ...(row.args ?? {}) };
+  if (args.date) args.date = longDate(args.date + "T12:00:00", language());
+  const text = t(key, args);
+  if (text === key) return row.detail;
+  // Developer mode and the install service: the same steps as the TV's own screen
+  if (row.code === "dev-off" || row.code === "no-answer")
+    return text + " " + t("tv.step3") + " " + t("tv.step4");
+  return text;
+}
+
+export function healthText(row: HealthRow): string {
+  // a certificate is renewed by the installer, not here: the row says so instead of a button
+  return row.fix === "renew-certificate"
+    ? words(row) + " " + t("settings.cert.renewHow")
+    : words(row);
+}
 
 export function healthTitle(id: string): string {
   const key = "settings.health." + id;
@@ -106,6 +158,8 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
   const fix = (row: HealthRow): void => {
     if (row.fix === "refresh-catalog" && api) {
       void run(() => api.refreshCatalog().then(load.reload));
+    } else if (row.fix === "update-store" && api) {
+      void run(() => api.update("tizenshelf").then(load.reload));
     } else if (row.fix === "remove-shared-copy") {
       if (!armed) setArmed(true);
       else {
@@ -149,12 +203,9 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                   <div class="tx">
                     <b>{healthTitle(r.id)}</b>
                     <span class="d" data-trunc="1">
-                      {r.fix === "renew-certificate"
-                        ? r.detail + " " + t("settings.cert.renewHow")
-                        : r.detail}
+                      {healthText(r)}
                     </span>
                   </div>
-                  {/* a certificate is renewed by the installer: the row says so, no button */}
                   {r.fix && r.fix !== "renew-certificate" ? (
                     <Button
                       id={"set-fix-" + r.id}

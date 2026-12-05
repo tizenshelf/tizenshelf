@@ -68,14 +68,36 @@ test("the settings panes render their content from /state", async () => {
       api: null,
       rows: [
         { id: "free-space", ok: true, detail: "3.1 GB free" },
-        { id: "certificate", ok: false, detail: "Expired.", fix: "renew-certificate" }
+        {
+          id: "certificate",
+          ok: false,
+          detail: "Expired",
+          code: "cert-ends",
+          args: { date: "2028-03-14" },
+          fix: "renew-certificate"
+        },
+        {
+          id: "self-update",
+          ok: false,
+          detail: "x",
+          code: "self-update",
+          args: { version: "1.4.0" },
+          fix: "update-store"
+        },
+        { id: "brand-new", ok: false, detail: "Said by the service", code: "brand-new" }
       ]
     })
   );
-  assert.match(health, /1 of 2 fine/);
-  // a certificate is renewed by the installer, so there is no button: the row says so
-  assert.match(health, /Expired\. To renew, run the installer/);
-  assert.doesNotMatch(health, /set-fix-certificate/);
+  assert.match(health, /1 of 4 fine/);
+  // the page words the row; a certificate is renewed by the installer, so there is no button
+  assert.match(health, /The certificate ends on March 14, 2028\. To renew, run the installer/);
+  assert.doesNotMatch(health, /set-fix-certificate|[A-Z]{3,}_[A-Z]/);
+  assert.match(
+    health,
+    /The update of TizenShelf to 1\.4\.0 did not install\..*set-fix-self-update.*Update/
+  );
+  // a code this page has no words for keeps the service's
+  assert.match(health, /Said by the service/);
   const own = { entryId: "tizenshelf", version: "v0.5.2", widget: "0.5.2" };
   const release = render(h(AboutPane, { state: { apps: [own], release: true } }));
   assert.match(release, /<b>0\.5\.2<\/b>/);

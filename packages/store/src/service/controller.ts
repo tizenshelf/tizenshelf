@@ -328,12 +328,20 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       ? null
       : catalog.withdrawn(record.entryId, record.version);
   };
+  /** An app as a person knows it: its catalog name, else the id. */
+  const nameOf = function (entryId: string): string {
+    const entry = catalog.knownEntry(entryId);
+    return entry ? entry.name : entryId;
+  };
   const extraRows = function (): HealthRow[] {
     const rows: HealthRow[] = [];
     const unsafe: string[] = [];
+    const named: string[] = [];
     apps.list().forEach(function (record) {
       const reason = withdrawn(record);
-      if (reason !== null) unsafe.push(record.entryId + " " + record.version + " (" + reason + ")");
+      if (reason === null) return;
+      unsafe.push(record.entryId + " " + record.version + " (" + reason + ")");
+      named.push(nameOf(record.entryId) + " " + record.version);
     });
     if (unsafe.length) {
       rows.push({
@@ -342,13 +350,17 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         detail:
           "The catalog withdrew the version this TV runs: " +
           unsafe.join(", ") +
-          ". Update it, or remove it if no update is offered."
+          ". Update it, or remove it if no update is offered.",
+        code: "withdrawn",
+        args: { apps: named.join(", ") }
       });
     }
     if (tampered.size) {
       const names: string[] = [];
+      const named: string[] = [];
       tampered.forEach(function (_item, entryId) {
         names.push(entryId);
+        named.push(nameOf(entryId));
       });
       rows.push({
         id: "tampered",
@@ -356,7 +368,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         detail:
           "Changed outside the store (an older copy was installed): " +
           names.join(", ") +
-          "; the store is putting it back"
+          "; the store is putting it back",
+        code: "tampered",
+        args: { apps: named.join(", ") }
       });
     }
     (["handoff", "downgrade", "self-update"] as const).forEach(function (id) {
@@ -879,7 +893,10 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
             outcome.version +
             " did not install (" +
             (outcome.code ?? "INSTALL_FAILED") +
-            "). Update TizenShelf again."
+            "). Update TizenShelf again.",
+          code: "self-update",
+          args: { version: outcome.version },
+          fix: "update-store"
         };
       }
     }
@@ -910,7 +927,10 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
           widget +
           " is older than " +
           known.widget +
-          ", which already ran on this TV: something installed an older copy. Update TizenShelf."
+          ", which already ran on this TV: something installed an older copy. Update TizenShelf.",
+        code: "downgrade",
+        args: { found: widget, expected: known.widget },
+        fix: "update-store"
       };
     } else if (widget && known && known.widget !== widget) {
       const entry = catalog.knownEntry(STORE_ENTRY_ID);
@@ -998,7 +1018,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
             ok: false,
             detail:
               // A failed or unacknowledged handoff always says why.
-              String(result.message) + ": run the installer again if the store has no certificate"
+              String(result.message) + ": run the installer again if the store has no certificate",
+            code: "handoff"
           };
         } else {
           // A later handoff that worked answers the earlier failure.

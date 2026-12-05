@@ -42,9 +42,22 @@ addStrings({
   "phone.backupTitle": "Certificate backup is ready",
   "phone.backupBody": "Save it somewhere safe. This link works once.",
   "phone.backupGet": "Download backup",
-  "phone.failed": "The TV could not queue that: {code}",
+  "phone.failed": "The TV could not add that app. Try again on the TV.",
+  "phone.failed.JOB_RUNNING": "That app is already on its way to the TV.",
+  "phone.failed.UNKNOWN_ENTRY": "The TV's catalog does not offer that app right now.",
+  "phone.failed.NOT_PAIRED": "This phone is no longer paired. Scan the code on the TV again.",
+  "phone.failed.TOO_MANY": "Too many tries. Wait a minute, then try again.",
+  "phone.failed.NETWORK": "The TV did not answer. Check that it is on and on this network.",
   "phone.back": "Back"
 });
+
+/** Why the TV did not queue an install, in words: a code the page has none for says it failed. */
+export function failedText(code: string): string {
+  const same: Record<string, string> = { NOT_AVAILABLE: "UNKNOWN_ENTRY", BAD_CODE: "NOT_PAIRED" };
+  const key = "phone.failed." + (same[code] ?? code);
+  const text = t(key);
+  return text === key ? t("phone.failed") : text;
+}
 
 const KNOWN_ACCESS: Record<string, { icon: IconName; key: string }> = {
   "tv.inputdevice": { icon: "remote", key: "phone.accessRemote" },
