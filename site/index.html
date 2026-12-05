@@ -2,10 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <!-- Pages cannot send headers: this site's own files, plus one read of the catalog's counts. -->
+    <!-- Pages cannot send headers: this site's own files, plus reads from the catalog and its icons. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://tizenshelf.github.io; manifest-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://raw.githubusercontent.com; font-src 'self'; connect-src https://tizenshelf.github.io https://cdn.jsdelivr.net; manifest-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests"
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -30,7 +30,7 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="The TizenShelf store on a TV, showing TizenTube on its home screen, next to a phone whose installer says TizenShelf is on your TV."
+      content="The TizenShelf store on a Samsung TV, showing its apps. A phone beside it shows the installer's last step."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://tizenshelf.github.io/tizenshelf/assets/og.jpg" />
@@ -43,6 +43,7 @@
       crossorigin
     />
     <link rel="stylesheet" href="style.css" />
+    <script src="catalog.js" defer></script>
     <script src="home.js" defer></script>
   </head>
   <body>
@@ -66,58 +67,66 @@
     <main id="main">
       <div class="wrap">
         <div class="hero">
-          <h1>Open-source apps for your Samsung TV.</h1>
+          <h1>Open-source apps for your Samsung TV</h1>
           <p class="lede">
             Set TizenShelf up once from a computer or an Android phone. After that you browse,
             install and update apps with the remote.
           </p>
           <div class="actions">
-            <a class="btn primary" href="#install">Download the installer</a>
+            <a id="get" class="btn primary" href="#download">Download the installer</a>
             <a class="btn" href="apps.html">See every app</a>
           </div>
-          <p class="note">Free and open source. No account, no telemetry.</p>
+          <p id="get-note" class="note"></p>
+          <p class="note">Free and open source. No telemetry.</p>
         </div>
 
         <figure class="shot hero-shot">
-          <img
-            src="assets/screens/hero-1600.jpg"
-            srcset="assets/screens/hero-800.jpg 800w, assets/screens/hero-1600.jpg 1600w"
-            sizes="(max-width: 1260px) calc(100vw - 32px), 1180px"
-            width="1600"
-            height="900"
-            alt="The TizenShelf store on a TV, showing TizenTube on its home screen, next to a phone whose installer says TizenShelf is on your TV."
-            fetchpriority="high"
-          />
+          <picture>
+            <source
+              media="(max-width: 719px)"
+              srcset="assets/screens/hero-800.jpg"
+              width="800"
+              height="1000"
+            />
+            <img
+              src="assets/screens/hero-1600.jpg"
+              width="1600"
+              height="900"
+              alt="The TizenShelf store on a Samsung TV, showing its apps. A phone beside it shows the installer's last step."
+              fetchpriority="high"
+            />
+          </picture>
         </figure>
 
-        <ul class="benefits">
-          <li>
-            <h2>Every app is a real TV app.</h2>
-            <p>It gets its own tile on the home screen and opens without the store.</p>
-          </li>
-          <li>
-            <h2>Updates wait for your quiet hours.</h2>
+        <section id="catalog" class="catalog" aria-labelledby="catalog-h">
+          <div class="head">
+            <h2 id="catalog-h">What is in the catalog</h2>
             <p>
-              Each app has its own update setting, and Undo update brings back the previous version
-              for seven days.
+              <span id="counts"
+                >Every app is pinned and scanned, and a person reads the ones marked Reviewed.</span
+              >
+              The others are marked Community, and the TV hides them until you turn on
+              <b>Show unreviewed apps</b>.
             </p>
-          </li>
-          <li>
-            <h2>Every version is checked in public.</h2>
-            <p>
-              The catalog pins each version by its hash, scans it and signs the list. Your TV checks
-              all of it before an install.
-            </p>
-          </li>
-        </ul>
+          </div>
+          <ul id="shelf" class="shelf">
+            <li class="all">
+              <a href="apps.html"
+                ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg
+                >All apps</a
+              >
+            </li>
+          </ul>
+        </section>
 
         <section id="install" aria-labelledby="install-h">
           <div class="head">
-            <h2 id="install-h">Install once. Then the TV does the rest.</h2>
+            <h2 id="install-h">Install from a phone or computer</h2>
             <p>
-              You need a Samsung TV with Tizen 3.0 or newer, a Samsung account, and a computer or
-              Android phone on the same network as the TV. TizenShelf is tested on a Tizen 9 TV;
-              Tizen 3.0 to 6.5 are not tested on real TVs yet.
+              You need a Samsung TV with Tizen 3.0 or newer, a computer or Android phone on the same
+              network as the TV, and a free Samsung account: the installer uses it once, to make the
+              certificate your TV needs before it accepts apps from you. TizenShelf is tested on a
+              Tizen 9 TV; Tizen 3.0 to 6.5 are not tested on real TVs yet.
             </p>
           </div>
 
@@ -251,11 +260,11 @@
             </ol>
           </div>
 
-          <figure class="shot">
+          <figure class="shot install-shot">
             <img
               src="assets/screens/install-1600.jpg"
               srcset="assets/screens/install-800.jpg 800w, assets/screens/install-1600.jpg 1600w"
-              sizes="(max-width: 1260px) calc(100vw - 32px), 1180px"
+              sizes="(max-width: 719px) 1200px, (max-width: 1260px) calc(100vw - 32px), 1180px"
               width="1600"
               height="900"
               loading="lazy"
@@ -271,19 +280,20 @@
 
         <section id="use" class="split" aria-labelledby="use-h">
           <div class="head">
-            <h2 id="use-h">Your apps, on your schedule.</h2>
+            <h2 id="use-h">Updates at night, or when you say</h2>
             <p>
               Open TizenShelf from the TV's home screen, choose an app and press <b>Install</b>. My
               apps lists what the store installed, with each app's update setting. Automatic updates
               run only inside your quiet hours, and never while an app from the store is running.
+              <b>Undo update</b> brings back the previous version for seven days.
             </p>
             <p><a href="docs/using-the-store.html">Using the store</a></p>
           </div>
-          <figure class="shot">
+          <figure class="shot tv-shot">
             <img
               src="assets/screens/updates-1600.jpg"
               srcset="assets/screens/updates-800.jpg 800w, assets/screens/updates-1600.jpg 1600w"
-              sizes="(max-width: 1100px) calc(100vw - 32px), 680px"
+              sizes="(max-width: 719px) 1600px, (max-width: 1100px) calc(100vw - 32px), 680px"
               width="1600"
               height="900"
               loading="lazy"
@@ -292,9 +302,9 @@
           </figure>
         </section>
 
-        <section id="safety" class="split" aria-labelledby="safety-h">
+        <section id="safety" class="split flip" aria-labelledby="safety-h">
           <div class="head">
-            <h2 id="safety-h">Checked before it reaches your TV, and again on it.</h2>
+            <h2 id="safety-h">How apps are checked</h2>
             <p>
               Each app page shows who made the app, where its source is, the one version the catalog
               pins, and every site the app may reach. Before it installs anything, the TV checks the
@@ -303,11 +313,11 @@
             </p>
             <p><a href="safety.html">How your TV stays safe</a></p>
           </div>
-          <figure class="shot">
+          <figure class="shot tv-shot">
             <img
               src="assets/screens/app-1600.jpg"
               srcset="assets/screens/app-800.jpg 800w, assets/screens/app-1600.jpg 1600w"
-              sizes="(max-width: 1100px) calc(100vw - 32px), 680px"
+              sizes="(max-width: 719px) 1600px, (max-width: 1100px) calc(100vw - 32px), 680px"
               width="1600"
               height="900"
               loading="lazy"
@@ -316,27 +326,9 @@
           </figure>
         </section>
 
-        <section id="catalog" aria-labelledby="catalog-h">
-          <div class="head">
-            <h2 id="catalog-h">A small catalog, read by people.</h2>
-            <p>
-              <span id="counts">A person reviewed every app with the Reviewed badge.</span>
-              The others are scanned, marked Community and stay hidden until you turn on
-              <b>Show unreviewed apps</b>.
-            </p>
-            <p>
-              <a href="apps.html">Browse the apps</a> or
-              <a
-                href="https://github.com/tizenshelf/tizenshelf/blob/main/CONTRIBUTING.md#propose-an-app-to-the-catalog"
-                >propose yours</a
-              >.
-            </p>
-          </div>
-        </section>
-
-        <section id="tizenbrew" aria-labelledby="tb-h">
-          <div class="head">
-            <h2 id="tb-h">Coming from TizenBrew? Keep it.</h2>
+        <section class="pair" aria-label="TizenBrew and developers">
+          <div id="tizenbrew">
+            <h2>If you use TizenBrew</h2>
             <p>
               <a href="https://github.com/reisxd/TizenBrew">TizenBrew</a> by reisxd opened Samsung
               TVs to homebrew. TizenShelf reads the same module format and installs each module from
@@ -345,33 +337,20 @@
             </p>
             <p><a href="docs/tizenbrew.html">TizenBrew modules</a></p>
           </div>
-        </section>
-
-        <section id="developers" class="split" aria-labelledby="dev-h">
-          <div class="head">
-            <h2 id="dev-h">Bring your app or module.</h2>
+          <div id="developers">
+            <h2>Add your app</h2>
             <p>
               Your TizenBrew module works as it is. The <code>tizenshelf</code> command runs the
-              catalog's checks on your computer, so you see the result before a person reviews it.
+              catalog's checks on your computer, so you see the result before a person reviews it,
+              and opens the pull request for you.
             </p>
             <p><a href="docs/developers.html">For developers</a></p>
           </div>
-          <pre
-            class="term"
-            aria-label="Example tizenshelf commands"
-          ><code><i># the catalog's scan and merge rule</i>
-<b>$</b> tizenshelf check gh/you/your-app
-
-<i># a TV app file from a module</i>
-<b>$</b> tizenshelf pack npm/your-module --out your-module.wgt
-
-<i># a pull request to the catalog, with the report</i>
-<b>$</b> tizenshelf submit npm/your-module --category video</code></pre>
         </section>
 
         <section id="faq" aria-labelledby="faq-h">
           <div class="head">
-            <h2 id="faq-h">Questions.</h2>
+            <h2 id="faq-h">Questions</h2>
           </div>
           <div class="faq">
             <details>
@@ -391,8 +370,8 @@
             <details>
               <summary>Do I need a Samsung account?</summary>
               <p>
-                Yes, once: the installer uses it to make a certificate for your TV. TizenShelf does
-                not use a certificate that TizenBrew Installer made.
+                Yes, a free one, once: the installer uses it to make a certificate for your TV.
+                TizenShelf does not use a certificate that TizenBrew Installer made.
               </p>
             </details>
             <details>
@@ -420,8 +399,8 @@
             <details>
               <summary>Does it track me?</summary>
               <p>
-                No. The store has no telemetry and no account, and this site has no cookies and no
-                tracking.
+                No. The store sends no telemetry and has no sign-in of its own, and this site has no
+                cookies and no tracking.
               </p>
             </details>
           </div>
@@ -433,7 +412,7 @@
         </section>
 
         <section id="credits" class="credits" aria-labelledby="credits-h">
-          <h2 id="credits-h">Built on the work of others.</h2>
+          <h2 id="credits-h">Built on the work of others</h2>
           <ul>
             <li>
               <a href="https://github.com/reisxd/TizenBrew">TizenBrew</a> and
