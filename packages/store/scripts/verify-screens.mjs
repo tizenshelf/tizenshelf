@@ -57,6 +57,21 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repo = path.join(root, "..", "..");
 const ownFixtures = path.join(root, "test", "fixtures", "screens");
 const TOKEN = "tok";
+// Every render's day and time, so the fixtures' dates (a catalog fetched on 1 December) read the
+// same on any machine, on any day and in any time zone: UTC, and a clock that runs on from here.
+const CLOCK = `(function () {
+  var D = Date, off = ${Date.parse("2026-12-01T18:00:00Z")} - D.now();
+  function F() {
+    if (!(this instanceof F)) return new D(D.now() + off).toString();
+    if (arguments.length === 0) return new D(D.now() + off);
+    return new (Function.prototype.bind.apply(D, [null].concat([].slice.call(arguments))))();
+  }
+  F.prototype = D.prototype;
+  F.now = function () { return D.now() + off; };
+  F.parse = D.parse;
+  F.UTC = D.UTC;
+  Date = F;
+})();`;
 const BUDGET = { interactiveMs: 1500, keyP95Ms: 100, heapMB: 60, presses: 50 };
 const KEY_ROUNDS = 3;
 const GRID = { left: 96, col: 122, gutter: 24 };
@@ -978,8 +993,10 @@ await Promise.all(
         context = await browser.newContext({
           viewport: SIZES[r.size],
           userAgent: profile.userAgent,
-          deviceScaleFactor: 1
+          deviceScaleFactor: 1,
+          timezoneId: "UTC"
         });
+        await context.addInitScript(CLOCK);
         await routeService(context, servicePort);
         await context.addInitScript(initScript(r.lang));
         page = await context.newPage();
@@ -1057,8 +1074,10 @@ if (!flag("--no-perf") && perfRenders.length > 0) {
     const context = await slow.newContext({
       viewport: SIZES[1920],
       userAgent: profile.userAgent,
-      deviceScaleFactor: 1
+      deviceScaleFactor: 1,
+      timezoneId: "UTC"
     });
+    await context.addInitScript(CLOCK);
     await routeService(context, servicePort);
     await context.addInitScript(
       initScript("en") +
