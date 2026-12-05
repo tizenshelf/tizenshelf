@@ -8,7 +8,7 @@
 //   Button      primary (white plate, yellow when focused) or secondary (overlay plate), focus ring + lift.
 //   Panel       a raised surface: step 1 control (overlay), 2 panel (raised), 3 media (ground).
 //   MetaLine    the 24 px muted line under a name: category, trust badge, author, versions.
-//   Badge       the trust ladder: Verified green, Reviewed white, Community muted.
+//   Badge       the trust ladder: Verified and Reviewed white, Community muted.
 //   AppIcon     the app's own icon once the store keeps it; a gradient + glyph or letter until then.
 //   Empty       a screen with nothing to show: what happened, what to do, and buttons to do it.
 
