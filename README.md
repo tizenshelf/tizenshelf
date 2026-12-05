@@ -8,7 +8,7 @@ Open-source apps for Samsung TVs, installed and updated by the TV itself.
 
 [![Latest release](https://img.shields.io/github/v/release/tizenshelf/tizenshelf?label=release)](https://github.com/tizenshelf/tizenshelf/releases/latest)
 [![Release date](https://img.shields.io/github/release-date/tizenshelf/tizenshelf?label=released)](https://github.com/tizenshelf/tizenshelf/releases/latest)
-[![Installer downloads](https://img.shields.io/github/downloads/tizenshelf/tizenshelf/total?label=downloads)](https://github.com/tizenshelf/tizenshelf/releases)
+[![Installer downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Ftizenshelf.github.io%2Ftizenshelf%2Fdownloads.json)](https://github.com/tizenshelf/tizenshelf/releases)
 [![CI on main](https://img.shields.io/github/actions/workflow/status/tizenshelf/tizenshelf/ci.yml?branch=main&label=CI)](https://github.com/tizenshelf/tizenshelf/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/tizenshelf/tizenshelf?label=OpenSSF)](https://securityscorecards.dev/viewer/?uri=github.com/tizenshelf/tizenshelf)
 [![Licence](https://img.shields.io/github/license/tizenshelf/tizenshelf?label=licence)](LICENSE)
