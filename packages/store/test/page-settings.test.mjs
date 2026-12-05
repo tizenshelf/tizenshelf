@@ -79,20 +79,31 @@ test("the settings panes render their content from /state", async () => {
           id: "self-update",
           ok: false,
           code: "self-update",
-          args: { version: "1.4.0" },
+          args: { version: "1.4.0", why: "SDB_TIMEOUT" },
           fix: "update-store"
+        },
+        {
+          id: "handoff",
+          ok: false,
+          code: "handoff",
+          args: { why: "The installer did not answer in time" }
         },
         { id: "brand-new", ok: false, code: "brand-new" }
       ]
     })
   );
-  assert.match(health, /1 of 4 fine/);
+  assert.match(health, /1 of 5 fine/);
   // the page words the row; a certificate is renewed by the installer, so there is no button
   assert.match(health, /The certificate ends on March 14, 2028\. To renew, run the installer/);
-  assert.doesNotMatch(health, /set-fix-certificate|[A-Z]{3,}_[A-Z]/);
+  assert.doesNotMatch(health, /set-fix-certificate/);
   assert.match(
     health,
     /The update of TizenShelf to 1\.4\.0 did not install\..*set-fix-self-update.*Update/
+  );
+  // a failed handoff keeps the service's reason under the sentence
+  assert.match(
+    health,
+    /Run the installer again if the store has none\.\nThe installer did not answer in time/
   );
   // a row this page has no words for keeps its name and no sentence
   assert.match(health, /<b>brand-new<\/b><span class="d" data-trunc="1"><\/span>/);

@@ -75,7 +75,8 @@ function words(row: HealthRow): string {
   // Developer mode and the install service: the same steps as the TV's own screen
   if (row.code === "dev-off" || row.code === "no-answer")
     return text + " " + t("tv.step3") + " " + t("tv.step4");
-  return text;
+  // why the handoff failed, as the service said it, on a line of its own
+  return row.code === "handoff" && args.why ? text + "\n" + args.why : text;
 }
 
 export function healthText(row: HealthRow): string {

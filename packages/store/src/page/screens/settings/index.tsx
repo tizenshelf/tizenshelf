@@ -201,7 +201,7 @@ addCss(
     ".os-hr>.tx{flex:1;min-width:0;margin:0 24px}",
     ".os-hr b{display:block;font-size:" + String(typeScale.body) + "px;font-weight:600}",
     // the row's words: two lines at most (the Certificate pane explains more)
-    ".os-hr .d{display:block;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px;font-size:" +
+    ".os-hr .d{display:block;display:-webkit-box;white-space:pre-line;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px;font-size:" +
       String(typeScale.secondary) +
       "px;line-height:1.35;color:" +
       ev.text2 +
