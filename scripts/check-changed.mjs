@@ -1,6 +1,7 @@
 // The quick local check: only what changed since the base (default origin/main, or --base <ref>),
 // committed or not. Prettier and ESLint on the changed files; the build (which type-checks every
-// package) and the tests of the touched packages, under c8 at 100 % for the changed source files.
+// package) and the tests of the touched packages, under c8 at the floors of .c8rc.json, for the
+// changed source files.
 // --all runs the full `npm run check` instead; CI always runs the full one.
 //
 //   npm run check:changed -- [--base origin/main] [--all]
