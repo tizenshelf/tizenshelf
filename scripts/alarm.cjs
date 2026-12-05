@@ -3,9 +3,9 @@
 // schedule that stopped firing fails nothing at all; so this looks at every workflow's recent runs
 // from the outside. Each workflow has one issue, "Unattended run failing: <name>" (label
 // ci-failure): opened when its latest run that counts failed (for a schedule, its latest two) or
-// its schedule has not succeeded within twice its period, reminded at most every 12 hours while that lasts, and closed with a
-// comment once the workflow succeeds again. The same file runs in tizenshelf and
-// tizenshelf-catalog; keep the two copies equal.
+// its schedule has not succeeded within twice its period, reminded at most every 12 hours while
+// that lasts, and closed with a comment once the workflow succeeds again. The same file runs in
+// tizenshelf and tizenshelf-catalog; keep the two copies equal.
 "use strict";
 
 const HOUR = 3600 * 1000;
