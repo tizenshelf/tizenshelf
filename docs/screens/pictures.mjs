@@ -7,8 +7,9 @@
 //
 //   node docs/screens/pictures.mjs [--check] [--refresh-catalog]
 //
-// The pictures go to site/assets/screens/, the link preview to site/assets/og.jpg. --check writes
-// nothing and exits 1 when a committed picture differs from what the current renders give.
+// It builds the repository first (npm run build). The pictures go to site/assets/screens/, the
+// link preview to site/assets/og.jpg. --check writes nothing and exits 1 when a committed picture
+// differs from what the current renders give.
 // --refresh-catalog first copies the catalog's published, signed entries into showcase.json.
 //
 // The same renders give the same bytes: fonts from the repository, icons pinned by their sha256,
@@ -42,6 +43,9 @@ const tmp = mkdtempSync(path.join(os.tmpdir(), "pictures-"));
 process.on("exit", () => rmSync(tmp, { recursive: true, force: true }));
 
 if (flag("--refresh-catalog")) await refreshCatalog();
+// What is rendered is built here first: a build left from another branch or an older checkout
+// would otherwise draw the pictures from code that is not the one committed
+execFileSync("npm", ["run", "build"], { cwd: repo, stdio: ["ignore", "ignore", "inherit"] });
 const showcase = JSON.parse(readFileSync(fixture, "utf8"));
 const icons = await fetchIcons(showcase.state.catalog.entries);
 const shots = render(icons);
