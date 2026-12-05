@@ -68,8 +68,9 @@ addCss(
     ";transform:scale(" +
     String(ev.lift.tab) +
     ")}" +
+    // the update count: a number, not an alert
     ".os-tab em{margin-left:10px;font-style:normal;color:" +
-    ev.attention +
+    ev.muted +
     "}" +
     ".os-tab.f em{color:" +
     ev.ink +

@@ -14,13 +14,13 @@ export const colors = {
   text2: "#dddce0",
   muted: "#a3a2a5",
   faint: "#7c7a79",
-  /** The mark's terracotta: the phone page's focus and progress, first run's current step. */
+  /** The mark's terracotta: the mark and the phone page only. */
   focus: "#ff8a4c",
-  ok: "#82e09f",
+  // Success is white text with a tick; the one alert hue (amber) carries warnings and failures.
+  ok: "#f5f5f7",
   warn: "#ffbd6b",
-  err: "#ff6b79",
+  err: "#ffbd6b",
   warnPlate: "#3a2a1a",
-  errPlate: "#43222f",
   onPlate: "#151413",
   markShelf: "#0a1830"
 };
@@ -33,7 +33,7 @@ export const ev = {
   text2: "rgba(245,245,247,.92)",
   /** Secondary text: the same white at 62 %. */
   muted: "rgba(245,245,247,.62)",
-  passed: "#82e09f",
+  passed: "#f5f5f7",
   attention: "#ffbd6b",
   /** Text on the focused plate, the one white fill on screen. */
   ink: "#151413",
