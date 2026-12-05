@@ -66,6 +66,11 @@ export const CHECKS = {
     when: (f) => f.some((x) => /^packages\/store\/scripts\/(screen-keys|selection-check)/.test(x))
   },
   fuzz: { ci: ["fuzz"], phase: 2, when: (f) => code(f) },
+  compat: {
+    ci: ["catalog compatibility"],
+    phase: 2,
+    when: (f) => pkgs(f, /^(core|catalog-tools)$/) || f.includes("scripts/catalog-compat.mjs")
+  },
   "tv-node": { ci: ["tv-node"], phase: 2, when: (f) => pkgs(f, /^(core|runtime|store)$/) },
   legacy: { ci: ["legacy"], phase: 2, when: (f) => code(f) },
   android: {
@@ -234,6 +239,7 @@ export function plan(files, { since, harness, allLanguages }) {
     ],
     selection: [["node", "packages/store/scripts/selection-check.mjs", "SCRATCH"]],
     fuzz: [["node", "--test", "fuzz/parsers.js"]],
+    compat: [["node", "scripts/catalog-compat.mjs"]],
     "tv-node": [
       [
         ...node18,
