@@ -42,7 +42,7 @@ test("app page: route line follows the badge, access list is plain words, debug-
   );
   assert.match(html, /From source to your TV/);
   assert.match(html, /Reviewed/);
-  assert.match(html, /DevTools relaunch/);
+  assert.match(html, /Starts with its debugger open/);
   assert.match(html, /2\.4 MB/);
   // a community app's "author" is where it comes from, not a person the catalog confirmed
   const community = entry("x", "community", { author: { name: "o/x", confirmed: false } });
