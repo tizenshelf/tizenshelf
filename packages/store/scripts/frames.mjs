@@ -33,6 +33,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage } from "./build-page.mjs";
+import { listenFree, routeService } from "./service-route.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repo = path.join(root, "..", "..");
@@ -194,7 +195,7 @@ const service = createServer((req, res) => {
   }
   res.writeHead(404, cors).end();
 });
-await new Promise((ok) => service.listen(2790, "127.0.0.1", ok));
+const servicePort = await listenFree(service);
 const TYPES = {
   ".js": "text/javascript",
   ".css": "text/css",
@@ -258,6 +259,7 @@ async function run(browser) {
   STATE.apps = [];
   STATE.queue = [];
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await routeService(page, servicePort);
   await page.addInitScript(TIZEN);
   await page.goto(base + "/index.html");
   await page.waitForSelector("#f-home-primary.f", { timeout: 20000 });

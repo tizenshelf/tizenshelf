@@ -357,8 +357,12 @@ async function main(args) {
     return;
   }
   if (!files.length) return console.log("nothing changed since " + base);
-  // the screens refuse a shots folder inside the repo
-  const scratch = path.join(tmpdir(), "tizenshelf-gate");
+  // the screens refuse a shots folder inside the repo; one folder per checkout, so the gates of
+  // two worktrees never write into each other's
+  const scratch = path.join(
+    tmpdir(),
+    "tizenshelf-gate-" + createHash("sha256").update(repo).digest("hex").slice(0, 8)
+  );
   const leaks = await gitleaks();
   const started = Date.now();
   let failed = false;

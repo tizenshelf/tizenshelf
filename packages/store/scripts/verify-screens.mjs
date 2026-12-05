@@ -49,13 +49,13 @@ import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scrip
 import { buildPage } from "./build-page.mjs";
 import { buildWidget } from "./build-widget.mjs";
 import { labelAt, measure, scrollRegions } from "./verify-layout.mjs";
+import { listenFree, routeService } from "./service-route.mjs";
 import { cssRules, keyParts, loadCache, mergeCaches, renderKey, styleKey } from "./screen-keys.mjs";
 
 const core = createRequire(import.meta.url)("@tizenshelf/core");
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repo = path.join(root, "..", "..");
 const ownFixtures = path.join(root, "test", "fixtures", "screens");
-const SERVICE_PORT = 2790;
 const TOKEN = "tok";
 const BUDGET = { interactiveMs: 1500, keyP95Ms: 100, heapMB: 60, presses: 50 };
 const KEY_ROUNDS = 3;
@@ -546,10 +546,7 @@ const service = createServer((req, res) => {
   }
   res.writeHead(404, cors).end();
 });
-await new Promise((resolve, reject) => {
-  service.once("error", reject);
-  service.listen(SERVICE_PORT, "127.0.0.1", resolve);
-});
+const servicePort = await listenFree(service);
 const cssByScale = new Map(SCALES.map((s) => [String(s), scaledCss(s)]));
 const pageServer = createServer((req, res) => {
   // /s<scale>/<file>: page.css with that text scale, every other file as built
@@ -965,6 +962,7 @@ await Promise.all(
           userAgent: profile.userAgent,
           deviceScaleFactor: 1
         });
+        await routeService(context, servicePort);
         await context.addInitScript(initScript(r.lang));
         page = await context.newPage();
         await watchPolicy(page);
@@ -1043,6 +1041,7 @@ if (!flag("--no-perf") && perfRenders.length > 0) {
       userAgent: profile.userAgent,
       deviceScaleFactor: 1
     });
+    await routeService(context, servicePort);
     await context.addInitScript(
       initScript("en") +
         `
