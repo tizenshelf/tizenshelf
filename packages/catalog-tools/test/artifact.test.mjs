@@ -302,5 +302,5 @@ test("the icon and screenshots are downloaded and checked like the artifact", as
   await assert.rejects(checkMedia(small, get), { code: "IMAGE_TOO_SMALL" });
   // prepared art is checked too: a PNG is not the JPEG it must be
   const art = { ...described, art: { hero: pin("https://e.invalid/s.png", shot) } };
-  await assert.rejects(checkMedia(art, get), /Art must be a JPEG/);
+  await assert.rejects(checkMedia(art, get), /hero art must be a 1920x1080 JPEG/);
 });

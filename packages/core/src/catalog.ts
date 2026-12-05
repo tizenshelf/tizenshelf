@@ -191,60 +191,6 @@ const EARLY_GROUP_HOURS = 24;
 /** Hours after its merge an auto-merged version reaches every TV. */
 export const EVERYONE_HOURS = 72;
 
-/**
- * How the store shows an app, and nothing else. A commit that changes only these fields changes no
- * app on any TV and approves nothing: the version keeps the rollout of the commit that brought it.
- * Every other field decides what is installed or is something the review judged (the source and
- * its pins, the artifact's hash, privileges, hosts, the badge, the author, the rebuild recipe).
- */
-export const PRESENTATION_FIELDS = [
-  "name",
-  "summary",
-  "category",
-  "icon",
-  "screenshots",
-  "description",
-  "localized",
-  "license",
-  "links",
-  "art",
-  "tags",
-  "released",
-  "listed",
-  "changes",
-  "requires",
-  "languages",
-  // A link beside the author's name; the name and `confirmed` stay with the review.
-  "author.url"
-];
-/** The catalog's own bookkeeping on an entry (the publish's stamp, a revocation): never an approval. */
-export const BOOKKEEPING_FIELDS = ["rollout", "revoked", "staged"];
-/** The parts of a source that pin its version: all an update the bot opens may change there. */
-export const VERSION_PINS = ["tag", "version", "commit", "asset"];
-
-/** What an entry decides about the app on a TV: every field but presentation and bookkeeping. */
-export function installedPart(entry: object): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  const skip = new Set(PRESENTATION_FIELDS.concat(BOOKKEEPING_FIELDS));
-  Object.keys(entry).forEach(function (key) {
-    if (!skip.has(key)) {
-      out[key] = (entry as Record<string, unknown>)[key];
-    }
-  });
-  PRESENTATION_FIELDS.forEach(function (field) {
-    const [parent, child] = field.split(".");
-    const inner = out[parent];
-    if (child && typeof inner === "object" && inner !== null) {
-      const copy: Record<string, unknown> = {};
-      Object.keys(inner).forEach(function (key) {
-        if (key !== child) copy[key] = (inner as Record<string, unknown>)[key];
-      });
-      out[parent] = copy;
-    }
-  });
-  return out;
-}
-
 type Obj = Record<string, unknown>;
 
 function invalid(path: string, problem: string): Error {
@@ -376,8 +322,6 @@ function readDescription(entry: Obj, result: CatalogEntry): void {
   if (entry.links !== undefined) {
     const links = object(entry.links, "links");
     result.links = {};
-    if (links.homepage !== undefined)
-      result.links.homepage = text(links.homepage, "links.homepage", HTTPS_URL);
     ["homepage", "source", "support", "privacy"].forEach(function (name) {
       if (links[name] !== undefined) {
         (result.links as Record<string, string>)[name] = text(
@@ -390,9 +334,10 @@ function readDescription(entry: Obj, result: CatalogEntry): void {
   }
   if (entry.art !== undefined) {
     const art = object(entry.art, "art");
-    result.art = {};
-    if (art.hero !== undefined) result.art.hero = imagePin(art.hero, "art.hero", ART_MAX_BYTES);
-    if (art.card !== undefined) result.art.card = imagePin(art.card, "art.card", ART_MAX_BYTES);
+    const read: Record<string, ImagePin> = (result.art = {});
+    ["hero", "card"].forEach(function (name) {
+      if (art[name] !== undefined) read[name] = imagePin(art[name], "art." + name, ART_MAX_BYTES);
+    });
   }
   if (entry.tags !== undefined) {
     result.tags = uniqueList(entry.tags, "tags", TAG_WORD);
@@ -402,9 +347,8 @@ function readDescription(entry: Obj, result: CatalogEntry): void {
   if (entry.listed !== undefined) result.listed = day(entry.listed, "listed");
   if (entry.changes !== undefined) result.changes = limited(entry.changes, "changes", MAX_CHANGES);
   if (entry.requires !== undefined) {
-    result.requires = uniqueList(entry.requires, "requires").map(function (name, index) {
-      return oneOf(name, "requires[" + String(index) + "]", REQUIREMENTS) as Requirement;
-    });
+    const known = new RegExp("^(" + REQUIREMENTS.join("|") + ")$");
+    result.requires = uniqueList(entry.requires, "requires", known) as Requirement[];
   }
   if (entry.languages !== undefined)
     result.languages = uniqueList(entry.languages, "languages", LANGUAGE);
@@ -635,49 +579,4 @@ export function revocationReason(
     return item.id === entry.id && containsVersion(item.versions, version);
   });
   return found.length ? found[0].reason : null;
-}
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/**
- * A version as people read it: "v1.0.1" is "1.0.1", and a build stamped with its date, such as
- * "2026-12-04-1941", is "Build of 4 Dec 2026".
- */
-export function versionLabel(version: string): string {
-  const stamp = /^v?(\d{4})-(\d{2})-(\d{2})(?:[-T._]\w*)?$/.exec(version);
-  const month = stamp ? Number(stamp[2]) : 0;
-  if (stamp && month >= 1 && month <= 12) {
-    return "Build of " + String(Number(stamp[3])) + " " + MONTHS[month - 1] + " " + stamp[1];
-  }
-  return version.replace(/^v(?=\d)/, "");
-}
-
-/** The model year of the first Samsung TVs that came with each Tizen version. */
-export const TIZEN_TV_YEARS: [string, number][] = [
-  ["3.0", 2017],
-  ["4.0", 2018],
-  ["5.0", 2019],
-  ["5.5", 2020],
-  ["6.0", 2021],
-  ["6.5", 2022],
-  ["7.0", 2023],
-  ["8.0", 2024],
-  ["9.0", 2025]
-];
-
-function tizenNumber(version: string): number {
-  const parts = version.split(".");
-  return Number(parts[0]) * 100 + Number(parts[1] || 0);
-}
-
-/**
- * The oldest TV model year an app with this `minTizen` runs on, for "2020 TVs and newer". The
- * store itself needs Tizen 3.0, so anything older reads as 2017; null past the table's end.
- */
-export function tvYear(minTizen: string): number | null {
-  const wanted = tizenNumber(minTizen);
-  for (let i = 0; i < TIZEN_TV_YEARS.length; i += 1) {
-    if (tizenNumber(TIZEN_TV_YEARS[i][0]) >= wanted) return TIZEN_TV_YEARS[i][1];
-  }
-  return null;
 }
