@@ -73,7 +73,7 @@ test("the step parser reads names, commands and actions", () => {
 
 test("the plan follows the changed files", () => {
   const names = (files) => plan(files, { since: "x", harness: "h" }).map((c) => c.name);
-  assert.deepEqual(names(["README.md"]), ["format", "docs", "gitleaks", "commits"]);
+  assert.deepEqual(names(["README.md"]), ["format", "docs", "gitleaks", "markers", "commits"]);
   const store = names(["packages/store/src/page/app.tsx"]);
   for (const n of ["build", "tests", "screens", "tv-node", "bench"])
     assert.ok(store.includes(n), n);
