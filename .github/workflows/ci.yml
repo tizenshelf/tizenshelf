@@ -86,7 +86,17 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: bash scripts/retry.sh npm ci --ignore-scripts
-      # The emulator tests and the benchmark need a browser. Its download is cached per
+      # Prettier's and ESLint's caches, by content: a file unchanged since the last run is not
+      # checked again. ESLint's folder is named by the types its files see (scripts/lint.mjs), so a
+      # changed export starts it afresh. Nothing this job makes is released.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules/.cache/prettier
+            node_modules/.cache/eslint
+          key: lint-${{ runner.os }}-node${{ matrix.node }}-${{ github.sha }}
+          restore-keys: lint-${{ runner.os }}-node${{ matrix.node }}-
+      # The emulator tests need a browser. Its download is cached per
       # playwright-core version (which pins the browser build); the system packages come from apt.
       - if: matrix.node == 22
         id: playwright
@@ -124,12 +134,37 @@ jobs:
           name: coverage
           path: coverage/lcov.info
           retention-days: 7
-      # How long the store, a packed app and an install take at the TV's speed, against the budgets
-      # in scripts/bench-budgets.json: a change that makes the TV slower fails here.
-      - if: matrix.node == 22
-        name: bench
+
+  # How long the store, a packed app and an install take at the TV's speed, against the budgets
+  # in scripts/bench-budgets.json: a change that makes the TV slower fails here. A job of its own,
+  # so its minute runs beside the tests instead of after them.
+  bench:
+    name: bench
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: bash scripts/retry.sh npm ci --ignore-scripts
+      - id: playwright
+        run: echo "version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - run: bash scripts/retry.sh npx playwright-core install --with-deps chromium
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm run build
+      - name: bench
         run: npm run bench -- --json bench.json
-      - if: always() && matrix.node == 22
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench
@@ -293,7 +328,7 @@ jobs:
   # or was cancelled, and passes when a path filter skipped one.
   required:
     name: required
-    needs: [changes, docs, check, static, floors, installers, screens]
+    needs: [changes, docs, check, bench, static, floors, installers, screens]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
