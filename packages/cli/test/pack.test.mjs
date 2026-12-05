@@ -96,9 +96,9 @@ test("a module without a start page, and a missing --out, fail with a reason", a
   );
   const out = path.join(tempDir(), "x.bin");
   const bad = await run(["pack", dir, "--out", out]);
-  assert.equal(bad.code, 1);
+  assert.equal(bad.code, 2);
   assert.match(bad.errors, /nope\.html/);
   const none = await run(["pack", dir]);
-  assert.equal(none.code, 1);
+  assert.equal(none.code, 2);
   assert.match(none.errors, /--out/);
 });

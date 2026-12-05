@@ -6,6 +6,7 @@ import { checkCommand, type Deps } from "./commands/check.js";
 import { devCommand, type DevDeps } from "./commands/dev.js";
 import { packCommand } from "./commands/pack.js";
 import { submitCommand, type SubmitDeps } from "./commands/submit.js";
+import { CliError } from "./flags.js";
 
 const USAGE = `Usage: tizenshelf <command> [options]
 
@@ -43,8 +44,10 @@ export async function main(
     if (command === "dev") return await devCommand(rest, out, deps);
     return await submitCommand(rest, out, deps);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    return 1;
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("tizenshelf: " + message + (/[.!?]$/.test(message) ? "" : "."));
+    if (error instanceof CliError && error.hint) console.error(error.hint);
+    return 2;
   }
 }
 

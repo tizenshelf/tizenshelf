@@ -253,7 +253,7 @@ test("the command pairs over real http, watches with fs.watch and stops on reque
     assert.match(out.join("\n"), /serving .* at http:\/\/127\.0\.0\.1:\d+/);
     await assert.rejects(
       devCommand([moduleDir()], () => {}, {}),
-      /Give --tv/
+      /dev needs --tv ADDRESS/
     );
   } finally {
     tv.close();

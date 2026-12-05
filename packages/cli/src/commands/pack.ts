@@ -6,7 +6,7 @@ import { buffers, packModule, readPkcs12, repackWgt, signCheckedWgt, zip } from 
 import { scanPackage } from "@tizenshelf/catalog-tools";
 import { runtimeFiles } from "@tizenshelf/runtime";
 import { draftEntry } from "../draft.js";
-import { parseArgs, target } from "../flags.js";
+import { parseArgs, target, UsageError } from "../flags.js";
 import { loadPackage, type LoadDeps } from "../load.js";
 
 type SigningIdentity = Parameters<typeof signCheckedWgt>[1];
@@ -35,7 +35,7 @@ export async function packCommand(
 ): Promise<number> {
   const parsed = parseArgs(args);
   const outPath = parsed.flags.get("out");
-  if (!outPath) throw new Error("Give --out FILE");
+  if (!outPath) throw new UsageError("pack needs --out FILE, the app file to write");
   const files = await loadPackage(target(parsed, "pack"), deps);
   // A local build for one's own TV may reach every host its code names, as it did before review.
   const entry = { ...draftEntry(files, parsed.flags.get("id")), hosts: scanPackage(files).hosts };
