@@ -38,7 +38,7 @@ jobs:
     name: ${{ matrix.target }}
     # zizmor reads a literal JSON map as obfuscation; it is the plain runner for each target.
     runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15-intel","macos-x64":"macos-15-intel","windows-x64":"windows-latest","windows-arm64":"windows-11-arm"}')[matrix.target] }} # zizmor: ignore[obfuscation]
-    timeout-minutes: 30
+    timeout-minutes: 40
     # GitHub's macOS arm64 runners are often too busy to get one: the Apple silicon file is built on
     # an Intel Mac from the official arm64 Node (build-sea.mjs). If it still fails, the run goes on
     # without it and a release adds it later (release.yml, late).

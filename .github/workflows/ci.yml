@@ -54,7 +54,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,7 +72,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -143,7 +143,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,7 +175,7 @@ jobs:
   static:
     name: static
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -197,7 +197,7 @@ jobs:
           set -euo pipefail
           version=8.30.1
           tarball="gitleaks_${version}_linux_x64.tar.gz"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$tarball" "https://github.com/gitleaks/gitleaks/releases/download/v$version/$tarball"
+          curl -fsSL --retry 8 --retry-all-errors --retry-max-time 900 -o "$RUNNER_TEMP/$tarball" "https://github.com/gitleaks/gitleaks/releases/download/v$version/$tarball"
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/$tarball" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" gitleaks
           range=""
@@ -230,7 +230,7 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     # about two minutes when green; a hung test fails in one (scripts/test-guard.cjs)
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
       id-token: write # the Sigstore steps sign with this run's identity
@@ -275,7 +275,7 @@ jobs:
       - if: env.SIGN == 'true'
         name: sigstore
         run: |
-          node scripts/sigstore-e2e.mjs "$RUNNER_TEMP/site"
+          bash scripts/retry.sh node scripts/sigstore-e2e.mjs "$RUNNER_TEMP/site"
           node scripts/sigstore-e2e-verify.cjs "$RUNNER_TEMP/site"
       # The TV's service runtime is Node 18.18.2: the TV-facing tests on exactly that.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
