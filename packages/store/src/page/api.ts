@@ -94,8 +94,11 @@ export interface CertificateView {
 export interface HealthRow {
   id: string;
   ok: boolean;
+  /** English, for an older service; the page words `code` with `args`. */
   detail: string;
-  fix?: "renew-certificate" | "refresh-catalog" | "remove-shared-copy";
+  code?: string;
+  args?: Record<string, string>;
+  fix?: "renew-certificate" | "refresh-catalog" | "remove-shared-copy" | "update-store";
 }
 /** The /state snapshot. */
 export interface PhoneLink {

@@ -5,11 +5,20 @@
 import { h, render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { iconAddresses } from "../page/entry-info";
-import { isRtl, setLanguage, t } from "../page/i18n";
+import { isRtl, setLanguage } from "../page/i18n";
 import { setIconSources } from "../page/kit";
 import { install, loadState, pair, type PairResult, type PhoneState } from "./net";
 import { Loading } from "../page/loading";
-import { Backup, DetailView, Dock, Header, ListBones, ListView, PairView } from "./views";
+import {
+  Backup,
+  DetailView,
+  Dock,
+  failedText,
+  Header,
+  ListBones,
+  ListView,
+  PairView
+} from "./views";
 
 export function App(): ReturnType<typeof h> {
   const [state, setState] = useState<PhoneState | "unpaired" | "loading" | "unreachable">(
@@ -72,7 +81,7 @@ export function App(): ReturnType<typeof h> {
     }
     const onInstall = (id: string): void => {
       void install(id).then(async (code) => {
-        setNotice(code === "" ? "" : t("phone.failed", { code: code }));
+        setNotice(code === "" ? "" : failedText(code));
         await refresh();
       });
     };

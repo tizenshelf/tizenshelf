@@ -41,20 +41,36 @@
       "params": { "pane": "health" },
       "state": { "health": { "ok": false, "problems": 1 } },
       "health": [
-        { "id": "developer-mode", "ok": true, "detail": "On, pointing at this TV" },
-        { "id": "install-service", "ok": true, "detail": "Running" },
-        { "id": "free-space", "ok": true, "detail": "1.2 GB free" },
+        { "id": "developer-mode", "ok": true, "detail": "Developer mode is on", "code": "dev-on" },
+        { "id": "install-service", "ok": true, "detail": "Answers", "code": "service-ok" },
+        {
+          "id": "free-space",
+          "ok": true,
+          "detail": "1228 MB free",
+          "code": "space-ok",
+          "args": { "mb": "1228" }
+        },
         {
           "id": "certificate",
           "ok": false,
-          "detail": "Expires in 3 days, renew it before then",
+          "detail": "The certificate ends on 2026-12-08",
+          "code": "cert-ends",
+          "args": { "date": "2026-12-08" },
           "fix": "renew-certificate"
         },
-        { "id": "catalog", "ok": true, "detail": "Fetched today", "fix": "refresh-catalog" },
+        {
+          "id": "catalog",
+          "ok": true,
+          "detail": "Updated 2026-12-05",
+          "code": "catalog-ok",
+          "args": { "date": "2026-12-05" },
+          "fix": "refresh-catalog"
+        },
         {
           "id": "shared-copy",
           "ok": false,
-          "detail": "Any app on this TV can read this copy of the certificate and use it to replace your apps. Remove it unless you still install with TizenBrew Installer.",
+          "detail": "Any app on this TV can read this copy of the certificate.",
+          "code": "shared",
           "fix": "remove-shared-copy"
         }
       ]
@@ -137,17 +153,22 @@
       "params": { "pane": "health" },
       "state": { "health": { "ok": false, "problems": 2 } },
       "health": [
-        { "id": "developer-mode", "ok": true, "detail": "On, pointing at this TV" },
-        { "id": "install-service", "ok": true, "detail": "Running" },
+        { "id": "developer-mode", "ok": true, "detail": "Developer mode is on", "code": "dev-on" },
+        { "id": "install-service", "ok": true, "detail": "Answers", "code": "service-ok" },
         {
           "id": "withdrawn",
           "ok": false,
-          "detail": "The catalog withdrew the version this TV runs: nuvio 1.1.0 (A build that sent viewing history to a server its author did not name). Update it, or remove it if no update is offered."
+          "detail": "The catalog withdrew the version this TV runs: nuvio 1.1.0",
+          "code": "withdrawn",
+          "args": { "apps": "Nuvio 1.1.0" }
         },
         {
           "id": "self-update",
           "ok": false,
-          "detail": "The update of TizenShelf to 1.4.0 did not install (INSTALL_FAILED). Update TizenShelf again."
+          "detail": "The update of TizenShelf to 1.4.0 did not install (INSTALL_FAILED).",
+          "code": "self-update",
+          "args": { "version": "1.4.0" },
+          "fix": "update-store"
         }
       ]
     }
