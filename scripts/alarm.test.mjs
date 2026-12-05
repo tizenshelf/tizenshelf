@@ -245,3 +245,9 @@ test("the sweep reads every workflow and the timestamp, then acts on the issues"
     ["ci-failure"]
   ]);
 });
+
+test("an alarm whose workflow no longer exists is closed", () => {
+  const gone = { number: 7, title: "Gone", updated_at: new Date(0).toISOString() };
+  const steps = plan(new Map([["A", { failing: false }]]), [gone], Date.now());
+  assert.deepEqual(steps, [{ kind: "close", number: 7, body: "Its workflow is gone; closing." }]);
+});
