@@ -167,6 +167,9 @@ const START_DELAY_MS = 3000;
 const PHONE_IDLE_MS = 60 * 1000;
 const PORT_RETRY_MS = 30000;
 const REFRESH_MS = 6 * 60 * 60 * 1000;
+// The service outlives the page: a page opened later than this after the last download asks again,
+// so a reopened store never shows a catalog hours old as the current one.
+const OPEN_REFRESH_MS = 15 * 60 * 1000;
 // A failed refresh (no network yet, a TV that has no time yet) is tried again soon, not in 6 hours.
 const REFRESH_RETRY_MS = [60 * 1000, 5 * 60 * 1000, 15 * 60 * 1000, 60 * 60 * 1000];
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -838,6 +841,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     pageOpened = function () {
       if (idle) clearTimeout(idle);
       idle = null;
+      const view = catalog.current();
+      const age = view ? now().getTime() - Date.parse(view.fetchedAt) : 0;
+      if (refreshMs > 0 && age >= OPEN_REFRESH_MS) void refresh();
       if (!phone && !stopped) {
         phone = openPhone();
         emit({ type: "catalog", data: { phone: true } });
