@@ -253,7 +253,8 @@ jobs:
     permissions:
       pull-requests: write # take the label off
     steps:
-      - env:
+      - name: Read the tv-pass label
+        env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ACTION: ${{ github.event.action }}
