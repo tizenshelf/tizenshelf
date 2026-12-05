@@ -319,6 +319,9 @@ async function run(browser) {
   await press("ArrowRight", 400);
   await mark("tab-start");
   await enter("f-rail-my-apps", 1000);
+  // My apps puts focus on its first row: back up to the top bar, then along it
+  for (let i = 0; i < 4 && !(await focused()).startsWith("f-rail-"); i += 1)
+    await press("ArrowUp", 300);
   await press("ArrowLeft", 300);
   await enter("f-rail-home", 1000);
   await mark("tab-end");
