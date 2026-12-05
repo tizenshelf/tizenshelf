@@ -48,11 +48,12 @@ jobs:
           # Downloads up to 2026-12-05 were the project's own checks: every installer of a release
           # had the same count. They are left out.
           OWN_CHECKS: 62
+          ASSETS: '.[].assets[] | select(.name | test("^tizenshelf-installer-.*\\.(apk|exe|tar\\.gz)$")) | .download_count'
         run: |
-          gh api --paginate "repos/$REPO/releases" \
-            --jq '.[].assets[] | select(.name | test("^tizenshelf-installer-.*\\.(apk|exe|tar\\.gz)$")) | .download_count' |
-            awk -v own="$OWN_CHECKS" '{ sum += $1 } END { sum = sum > own ? sum - own : 0; printf "{\"schemaVersion\":1,\"label\":\"installer downloads\",\"message\":\"%d\",\"color\":\"informational\"}\n", sum }' \
-            > site/downloads.json
+          # Retried as a whole, so a failed try's output never reaches the file.
+          bash scripts/retry.sh bash -c 'gh api --paginate "repos/$REPO/releases" --jq "$ASSETS" > "$RUNNER_TEMP/counts"'
+          awk -v own="$OWN_CHECKS" '{ sum += $1 } END { sum = sum > own ? sum - own : 0; printf "{\"schemaVersion\":1,\"label\":\"installer downloads\",\"message\":\"%d\",\"color\":\"informational\"}\n", sum }' \
+            "$RUNNER_TEMP/counts" > site/downloads.json
           cat site/downloads.json
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

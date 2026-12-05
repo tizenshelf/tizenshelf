@@ -233,7 +233,7 @@ jobs:
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v2.5.3
-      - run: cosign sign-blob --yes --new-bundle-format --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+      - run: bash scripts/retry.sh cosign sign-blob --yes --new-bundle-format --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
       # The notes: how to get the store, then this version's section of CHANGELOG.md, written for
       # people rather than generated from commit subjects.
       - id: notes
@@ -247,12 +247,12 @@ jobs:
         run: |
           # A re-run of this job replaces the files of the release it already made.
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
+            bash scripts/retry.sh gh release upload "$TAG" dist/* --clobber
             exit 0
           fi
           prerelease=()
           case "$TAG" in *-*) prerelease=(--prerelease) ;; esac
-          gh release create "$TAG" dist/* --verify-tag --title "TizenShelf $TAG" \
+          bash scripts/retry.sh gh release create "$TAG" dist/* --verify-tag --title "TizenShelf $TAG" \
             --notes-file "$NOTES" "${prerelease[@]}"
 
   # The macOS arm64 installer, once its runner got to it: added to the published release with its
@@ -298,9 +298,9 @@ jobs:
           BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
         run: |
           jq -c . "$BUNDLE" > dist/tizenshelf-installer-macos-arm64.intoto.jsonl
-          gh release download "$TAG" --repo "$REPO" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+          bash scripts/retry.sh gh release download "$TAG" --repo "$REPO" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
           (cd dist && sha256sum -- tizenshelf-installer-*.tar.gz) >> "$RUNNER_TEMP/SHA256SUMS"
           sort -u -k2 "$RUNNER_TEMP/SHA256SUMS" -o dist/SHA256SUMS
           # The list changed, so its signature is made again.
-          cosign sign-blob --yes --new-bundle-format --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
-          gh release upload "$TAG" --repo "$REPO" --clobber dist/*
+          bash scripts/retry.sh cosign sign-blob --yes --new-bundle-format --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+          bash scripts/retry.sh gh release upload "$TAG" --repo "$REPO" --clobber dist/*
