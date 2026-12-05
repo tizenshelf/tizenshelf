@@ -1913,3 +1913,39 @@ test("a package a cut-short install left in the staging folder is deleted at sta
     s.store.stop();
   }
 });
+
+test("a page opened a while after the last download makes the long-running service download again", async () => {
+  let clock = new Date(NOW);
+  const tries = [];
+  const serve = new Proxy(
+    {},
+    {
+      get: (_target, url) => {
+        if (typeof url === "string" && url.endsWith("timestamp.json")) tries.push(clock);
+        return undefined;
+      }
+    }
+  );
+  const s = await running({ serve, refreshMs: 6 * 60 * 60 * 1000, now: () => clock });
+  const open = async () => {
+    const request = http.get({
+      host: "127.0.0.1",
+      port: s.store.api.port,
+      path: "/events?token=" + s.token()
+    });
+    request.on("error", () => {});
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    request.destroy();
+  };
+  try {
+    await s.until(async () => (await s.call("GET", "/state")).body.catalog !== null);
+    const first = tries.length;
+    await open();
+    assert.equal(tries.length, first, "a page opened right after a download asks for nothing");
+    clock = new Date(NOW.getTime() + 20 * 60 * 1000);
+    await open();
+    await s.until(() => tries.length > first);
+  } finally {
+    s.store.stop();
+  }
+});
