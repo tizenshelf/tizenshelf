@@ -168,6 +168,18 @@ Then the store applies the rules of TUF (The Update Framework):
   cannot freeze the catalog.
 - Installs and updates need a catalog verified in the last 48 hours.
 
+To check a catalog file as the TV does, take the canonical JSON of its
+`signed` part (`jq -cjS` writes it) and verify it against its bundle:
+
+```sh
+curl -sO https://tizenshelf.github.io/tizenshelf-catalog/timestamp.json
+jq -cjS .signed timestamp.json > signed.json
+jq .bundle timestamp.json > bundle.sigstore.json
+cosign verify-blob --bundle bundle.sigstore.json \
+  --certificate-identity-regexp '^https://github.com/tizenshelf/tizenshelf-catalog/\.github/workflows/(publish|timestamp)\.yml@refs/heads/main$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com signed.json
+```
+
 ## What your TV checks
 
 | When                     | Check                                                                                   |
@@ -186,14 +198,57 @@ so.
 ## What these checks cannot stop
 
 - **Whoever can change `main` of the catalog can sign.** Branch protection on
-  `main` is the signing control.
+  `main` is the signing control. One maintainer merges today, and an admin
+  can bypass the approval, so most changes have no second reviewer.
 - **Sigstore and GitHub are trusted.** A compromised Fulcio, or GitHub, could
   sign. That signature would be public in Rekor. The store does not check
   Fulcio's certificate transparency timestamps.
 - **Sigstore's keys change.** A new Fulcio CA or Rekor key reaches the TV in a
   store update. A store that did not update stops refreshing the catalog.
+- **Rekor v1 only.** The store does not accept bundles from the newer Rekor
+  v2 log yet. The workflows pin a cosign that writes Rekor v1 entries.
 - **A review is not a proof.** A reviewer and the scan can miss bad code. The
   service guard of a packed module is a fence, not a boundary.
 
-[SECURITY.md](../SECURITY.md) has the full policy, the limits of the first
-install and how to check a catalog signature yourself.
+## Check a release yourself
+
+`SHA256SUMS` lists every download of a release except the signature and
+provenance files. The release workflow signs it with Sigstore, and GitHub
+keeps the build provenance: `tizenshelf.intoto.jsonl` covers every file except
+the Apple silicon installer, which is built in a later job and has
+`tizenshelf-installer-macos-arm64.intoto.jsonl`. ClamAV scans every file
+before the upload.
+
+In the folder of the downloads:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+gh attestation verify tizenshelf-store-unsigned.wgt --repo tizenshelf/tizenshelf
+```
+
+These checks prove that the release workflow ran for a `v` tag. A tag can
+carry its own copy of the workflow, so also check that the signature was made
+for the tag's commit and that the commit is on `main`:
+
+```sh
+git fetch origin main --tags
+sha=$(git rev-parse 'vX.Y.Z^{commit}')
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json --new-bundle-format \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/tizenshelf/tizenshelf/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-github-workflow-sha "$sha"
+git merge-base --is-ancestor "$sha" origin/main && echo "the release commit is on main"
+```
+
+The store builds byte for byte the same from the tag, so you can also rebuild
+it and compare its hash with the line for `tizenshelf-store-unsigned.wgt` in
+`SHA256SUMS`:
+
+```sh
+git checkout vX.Y.Z && npm ci
+TIZENSHELF_VERSION=vX.Y.Z TIZENSHELF_RELEASE=1 npm run build
+sha256sum packages/store/out/tizenshelf-unsigned.bin
+```
+
+The [threat model](security/threat-model.md) lists every known limit, and
+[SECURITY.md](../SECURITY.md) says how to report a vulnerability.

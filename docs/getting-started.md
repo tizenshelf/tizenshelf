@@ -47,8 +47,8 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 On a Mac, use `shasum -a 256 --check --ignore-missing SHA256SUMS`. On
 Windows, run `certutil -hashfile <file> SHA256` and compare the result with
-the line in `SHA256SUMS`. [SECURITY.md](../SECURITY.md#verify-a-release) shows
-how to check the signature and the build provenance as well.
+the line in `SHA256SUMS`. [Check a release yourself](trust.md#check-a-release-yourself)
+shows how to check the signature and the build provenance as well.
 
 ## What you need
 
@@ -108,9 +108,8 @@ screens. It skips the screens that do not apply to your TV.
 
 1. **Welcome.** If TizenBrew is on the TV, the store tells you that it can
    bring your TizenBrew modules.
-2. **Your modules.** Only when the store finds modules in TizenBrew. Read
-   [TizenBrew modules](tizenbrew.md) first: packing them as apps from this
-   screen is not connected yet.
+2. **Your modules.** Only when the store finds modules in TizenBrew. It lists
+   them; [TizenBrew modules](tizenbrew.md) explains how to move each one.
 3. **Updates.** Choose the update setting for new apps (see
    [Update settings](using-the-store.md#update-settings)) and your quiet hours.
 4. **Done.** Go to Home and choose your first app.
