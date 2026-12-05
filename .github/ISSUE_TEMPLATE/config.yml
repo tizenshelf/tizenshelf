@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Questions and answers
-    url: https://github.com/tizenshelf/tizenshelf/blob/main/docs/troubleshooting.md#questions
-    about: Short answers to common questions, and what to do when something does not work.
+  - name: Ask a question
+    url: https://github.com/tizenshelf/tizenshelf/discussions/categories/q-a
+    about: Questions go to Discussions. Common ones are answered in docs/troubleshooting.md.
   - name: Report an app in the catalog
     url: https://github.com/tizenshelf/tizenshelf-catalog/issues/new/choose
     about: An app does something it should not, or a version is broken.
