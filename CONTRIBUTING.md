@@ -1,15 +1,16 @@
 # Contributing to TizenShelf
 
-This page explains how to help with TizenShelf: translations, app proposals,
-tests on your TV, bug reports and code. You do not need to write code to
-help.
+You do not need to write code to help. Translations, app proposals and
+reports from your TV model are as welcome as pull requests.
 
 By taking part, you agree to the [code of conduct](CODE_OF_CONDUCT.md).
+Questions go where [SUPPORT.md](SUPPORT.md) says, and vulnerabilities are
+reported privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Ways to help without code
 
-- **Translate the store.** The store has 28 languages. Each language except
-  English needs a review by a native speaker. Fix a string or review a
+- **Translate the store.** Each language except English needs a review by a
+  native speaker. Fix a string or review a
   language: [docs/TRANSLATING.md](docs/TRANSLATING.md).
 - **Propose an app.** Add an app to the catalog. See
   [Propose an app to the catalog](#propose-an-app-to-the-catalog).
@@ -107,8 +108,8 @@ The screens it renders are those your change can reach, at both widths and
 all three text sizes. On your machine they render in six languages: English,
 the long pseudo-language, Arabic (right to left), Greek, Finnish and Catalan.
 Those six break a layout first: they have the longest strings and words. A
-language whose strings you changed renders too. CI renders all 29
-languages, so a pull request is never judged on fewer. To run CI's set
+language whose strings you changed renders too. CI renders every
+language, so a pull request is never judged on fewer. To run CI's set
 locally, use `npm run gate -- --all-languages`. A render whose inputs passed
 before (the page and its style, the fixture, the language, the size and the
 checker) is skipped. The verdicts live in `node_modules/.cache/tizenshelf`.
@@ -137,7 +138,10 @@ know.
   and what the change does not touch.
 - One concern per commit. Each commit passes the checks alone.
 - A change that people will notice gets a line under "Unreleased" in
-  [CHANGELOG.md](CHANGELOG.md).
+  [CHANGELOG.md](CHANGELOG.md), in one of three lists: `### New`, `### Fixed`
+  or `### Known problems`. The line starts with what a person sees, not with
+  the code: "Home scrolls smoothly on older TVs". These lists are the release
+  notes.
 - A change to a parser of untrusted input (zip, tar, XML, catalog JSON) also
   runs `npm run fuzz`.
 
@@ -185,19 +189,6 @@ A reviewer reads the result and the package, and approves the app.
 [How an app gets into the catalog](docs/trust.md#how-an-app-gets-into-the-catalog)
 lists what the scan checks. [For developers](docs/developers.md#tizenshelf-submit)
 explains each command.
-
-## Where to ask
-
-- Questions about TizenShelf: the [FAQ](docs/troubleshooting.md#questions),
-  then an [issue](https://github.com/tizenshelf/tizenshelf/issues). See
-  [SUPPORT.md](SUPPORT.md).
-- Questions about a change: ask in its issue or pull request.
-
-## Report a vulnerability
-
-Never report a vulnerability in a public issue. Report it privately in a
-[security advisory](https://github.com/tizenshelf/tizenshelf/security/advisories/new).
-[SECURITY.md](SECURITY.md) has the policy.
 
 ## Releases
 
