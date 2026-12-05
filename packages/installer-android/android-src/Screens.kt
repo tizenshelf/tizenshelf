@@ -24,6 +24,8 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -49,7 +51,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -93,6 +97,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -114,6 +120,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -157,10 +164,13 @@ private fun helpFor(page: Page): String = HELP_URL + when (page) {
     Page.INSTALL -> "#installing-tizenshelf"
     Page.LOCK, Page.DONE -> "#point-developer-mode-back-at-the-tv"
 }
-/** After this long on Developer Mode without an answer, the screen says what usually went wrong. */
 /** The Host PC IP the store needs: the TV itself. */
 private const val LOCAL_IP = "127.0.0.1"
 
+/** The wait checks by itself: a button to check appears only once it has run this long. */
+private const val LATE_MS = 30 * 1000L
+
+/** After this long on Developer Mode without an answer, the screen says what usually went wrong. */
 private const val STILL_WAITING_MS = 3 * 60 * 1000L
 
 /** What the last step adds once the TV has given the same answer for STILL_WAITING_MS. */
@@ -189,6 +199,8 @@ class Memory {
     var addressOpen by mutableStateOf(false)
     var pasteOpen by mutableStateOf(false)
     var stillWaiting by mutableStateOf(false)
+    /** No answer for LATE_MS: the wait line asks the likeliest question and Check again shows. */
+    var late by mutableStateOf(false)
     /** The sign-in tab is out; and, once back, whether Samsung's answer failed to come with the person. */
     var tabOpen by mutableStateOf(false)
     var noAnswer by mutableStateOf(false)
@@ -265,6 +277,7 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
         if ((page == Page.DEVELOPER || page == Page.LOCK) && lastPage != page) {
             memory.firstHostIp = state.hostIp
             memory.stillWaiting = false
+            memory.late = false
         }
         lastPage = page
     }
@@ -283,9 +296,14 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     }
     // On the last step the wait counts only while the TV gives the same answer: a new one starts it over.
     LaunchedEffect(waiting, if (page == Page.LOCK) state.problem?.code else null) {
-        if (page == Page.LOCK) memory.stillWaiting = false
+        if (page == Page.LOCK) {
+            memory.stillWaiting = false
+            memory.late = false
+        }
         if (waiting) {
-            delay(STILL_WAITING_MS)
+            delay(LATE_MS)
+            memory.late = true
+            delay(STILL_WAITING_MS - LATE_MS)
             memory.stillWaiting = true
         }
     }
@@ -522,6 +540,21 @@ private fun tvAddress(state: EngineState): String? = when (state.problem?.code) 
     else -> Regex("another address: ([0-9.]+)\\.").find(state.problem?.message.orEmpty())?.groupValues?.get(1)
 }
 
+/** The step's place in the flow, for the app bar; Done has none. */
+private fun stepNumber(page: Page): Int? = when (page) {
+    Page.FIND -> 1
+    Page.DEVELOPER, Page.READY -> 2
+    Page.SIGN_IN -> 3
+    Page.INSTALL -> 4
+    Page.LOCK -> 5
+    Page.DONE -> null
+}
+
+private const val STEPS = 5
+
+/** A step's words call this when they do not fit under the full drawing. */
+private val LocalOverflow = staticCompositionLocalOf<() -> Unit> { {} }
+
 private class TopBar(val icon: ImageVector?, val label: Int, val onClick: () -> Unit, val help: Boolean)
 
 private fun topFor(page: Page, state: EngineState, back: (() -> Unit)?, leave: () -> Unit): TopBar = when (page) {
@@ -557,26 +590,44 @@ private fun Stack(
     ) {
         val wide = maxWidth >= 600.dp && maxWidth > maxHeight
         // Large text needs the room more than the drawing does: the drawing gives a third of it back.
-        val artHeight = minOf(292.dp, maxHeight * if (LocalDensity.current.fontScale > 1.5f) 0.24f else 0.36f)
+        val fullArt = minOf(292.dp, maxHeight * if (LocalDensity.current.fontScale > 1.5f) 0.24f else 0.36f)
+        // Words that do not fit under the full drawing get the room of a smaller one, so the last
+        // act is not cut by the actions; past that, they scroll.
+        var tight by remember(page, maxWidth, maxHeight) { mutableStateOf(false) }
+        val artHeight by animateDpAsState(if (tight) minOf(160.dp, fullArt) else fullArt, tween(300, easing = Emphasized), label = "art")
         val art = @Composable { modifier: Modifier -> TvArt(spec.art, spec.address, spec.description, modifier) }
+        val words = @Composable { shown: Page ->
+            CompositionLocalProvider(LocalOverflow provides { if (shown == page && !wide) tight = true }) {
+                PageBody(shown, state, memory, open, leave, onAck)
+            }
+        }
         val body = @Composable {
             if (animated) {
                 AnimatedContent(
                     targetState = page,
                     transitionSpec = { sharedAxis(targetState.ordinal > initialState.ordinal, axis) using SizeTransform(clip = false) },
                     label = "steps",
-                ) { PageBody(it, state, memory, open, leave, onAck) }
+                ) { words(it) }
             } else {
-                PageBody(page, state, memory, open, leave, onAck)
+                words(page)
             }
         }
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().height(56.dp)) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     AnimatedContent(top.icon to top.label, transitionSpec = { fadeIn(tween(150, 50)) togetherWith fadeOut(tween(100)) }, label = "nav") { (icon, label) ->
                         if (icon != null) IconButton(onClick = top.onClick) { Icon(icon, stringResource(label)) } else Spacer(Modifier.size(48.dp))
                     }
-                    Spacer(Modifier.weight(1f))
+                    val number = stepNumber(page)
+                    AnimatedContent(number, Modifier.weight(1f).padding(start = 8.dp), transitionSpec = { fadeIn(tween(150, 50)) togetherWith fadeOut(tween(100)) }, label = "step") { shown ->
+                        if (shown != null) {
+                            Text(
+                                stringResource(R.string.step_of, shown.toString(), STEPS.toString()),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     androidx.compose.animation.AnimatedVisibility(top.help, enter = fadeIn(), exit = fadeOut()) {
                         IconButton(onClick = { open(helpFor(page)) }) { Icon(Icons.help, stringResource(R.string.nav_help)) }
                     }
@@ -612,22 +663,42 @@ private fun PageBody(page: Page, state: EngineState, memory: Memory, open: (Stri
 
 /** The words of a step, scrolling for large text, and its actions under the thumb. */
 @Composable
-private fun StepFrame(actions: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun StepFrame(actions: @Composable FlowRowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    val overflow by rememberUpdatedState(LocalOverflow.current)
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.maxValue }.first { it > 0 }
+        overflow()
+    }
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("words"), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 24.dp).animateContentSize(tween(300, easing = Emphasized)), content = content)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(16.dp).testTag("end"))
         }
+        // More words under the actions: a hairline says so, as Material's bottom bars do.
+        val edge by animateFloatAsState(if (scroll.canScrollForward) 1f else 0f, label = "edge")
+        HorizontalDivider(Modifier.graphicsLayer { alpha = edge }, color = MaterialTheme.colorScheme.outlineVariant)
         ActionBar(actions)
     }
 }
 
 @Composable
-private fun ActionBar(actions: @Composable RowScope.() -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 14.dp).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+private fun ActionBar(actions: @Composable FlowRowScope.() -> Unit) {
+    ActionRow(
+        Modifier.fillMaxWidth().testTag("actions").windowInsetsPadding(WindowInsets.navigationBars).padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 14.dp).heightIn(min = 48.dp),
+        actions,
+    )
+}
+
+/** Actions side by side; with large text, the main one goes under the others rather than wrap. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ActionRow(modifier: Modifier = Modifier, actions: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
         content = actions,
     )
 }
@@ -736,25 +807,50 @@ private fun Act(number: Int, text: AnnotatedString, attention: String? = null, i
     }
 }
 
-/** "[1][2]..." in a string: each bracket a key cap, as on the remote. */
+/** A possible cause and what to do about it: a plain line, not a numbered act. */
+@Composable
+private fun Cause(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
+}
+
+/** A text button in the flow of the words, its label in line with the text above it. */
+@Composable
+private fun InlineAction(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick, enabled = enabled, modifier = Modifier.offset(x = (-12).dp).heightIn(min = 48.dp)) {
+        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp))
+    }
+}
+
+/**
+ * "[1][2]..." in a string: each bracket a key cap, as on the remote. Caps that follow each other are
+ * one piece of the line, so a row of keys never breaks between two of them.
+ */
 @Composable
 private fun keys(text: String): Pair<AnnotatedString, Map<String, InlineTextContent>> {
-    val caps = Regex("\\[([^\\]]+)\\]").findAll(text).map { it.groupValues[1] }.distinct().toList()
+    val cap = Regex("\\[([^\\]]+)\\]")
+    val matches = Regex("(\\[[^\\]]+\\])+").findAll(text).toList()
+    val runs = matches.map { run -> cap.findAll(run.value).map { it.groupValues[1] }.toList() }
     val string = buildAnnotatedString {
         var at = 0
-        for (match in Regex("\\[([^\\]]+)\\]").findAll(text)) {
+        matches.forEachIndexed { index, match ->
             append(text.substring(at, match.range.first))
-            appendInlineContent("key:" + match.groupValues[1], match.groupValues[1])
+            appendInlineContent("keys:" + runs[index].joinToString(","), runs[index].joinToString(" "))
             at = match.range.last + 1
         }
         append(text.substring(at))
     }
     val container = MaterialTheme.colorScheme.surfaceContainerHighest
-    val inline = caps.associate { cap ->
-        "key:$cap" to InlineTextContent(Placeholder((0.6 + 0.62 * cap.length).em, 1.45.em, PlaceholderVerticalAlign.TextCenter)) {
-            // The sentence already says the key (the inline content's alternate text): the cap is drawn only.
-            Box(Modifier.padding(horizontal = 1.dp).fillMaxSize().background(container, RoundedCornerShape(6.dp)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-                Text(cap, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    val inline = runs.distinct().associate { caps ->
+        val widths = caps.map { 0.6f + 0.62f * it.length }
+        "keys:" + caps.joinToString(",") to InlineTextContent(Placeholder(widths.sum().em, 1.45.em, PlaceholderVerticalAlign.TextCenter)) {
+            // The sentence already says the keys (the inline content's alternate text): the caps are drawn only.
+            Row(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+                caps.forEachIndexed { index, key ->
+                    Box(
+                        Modifier.weight(widths[index]).fillMaxHeight().padding(horizontal = 1.dp).background(container, RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(key, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                }
             }
         }
     }
@@ -813,15 +909,17 @@ private fun FindPage(state: EngineState, memory: Memory) {
     val chosen = memory.chosenIp?.takeIf { ip -> state.tvs.any { it.ip == ip } } ?: state.tvs.firstOrNull()?.ip
     StepFrame(
         actions = {
-            Secondary(stringResource(R.string.find_enter_address), { memory.addressOpen = true }, enabled = state.busy == null)
+            // With no TV found, the address is the last line of the causes, not an action here.
+            if (!none) Secondary(stringResource(R.string.find_enter_address), { memory.addressOpen = true }, enabled = state.busy == null)
             Spacer(Modifier.weight(1f))
             AnimatedContent(none || noWifi, label = "find action") { retry ->
                 if (retry && noWifi) {
                     Primary(stringResource(R.string.wifi_settings), { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
                 } else if (retry) {
                     Primary(stringResource(R.string.find_search_again), { Engine.act("scan") }, enabled = state.busy == null)
-                } else {
-                    Primary(stringResource(R.string.find_next), { chosen?.let { Engine.act("choose", "ip" to it) } }, enabled = chosen != null && state.busy == null)
+                } else if (chosen != null) {
+                    // Next only once there is a TV to go on with.
+                    Primary(stringResource(R.string.find_next), { Engine.act("choose", "ip" to chosen) }, enabled = state.busy == null)
                 }
             }
         },
@@ -839,16 +937,18 @@ private fun FindPage(state: EngineState, memory: Memory) {
                 when (variant) {
                     2 -> {
                         Headline(stringResource(R.string.wifi_title))
-                        Body(state.problem?.message.orEmpty())
+                        Body(stringResource(R.string.wifi_body))
                     }
                     1 -> {
                         Headline(stringResource(R.string.find_none_title))
-                        // What is known without the network's name: the start every address on it shares.
+                        // Causes, not acts: plain lines, likeliest first, each with what to do. What is known
+                        // without the network's name is the start every address on it shares.
                         val prefix = state.hostIp?.substringBeforeLast('.', "")?.takeIf { it.isNotEmpty() }
-                        Act(1, AnnotatedString(if (prefix != null) stringResource(R.string.find_none_wifi_at, "$prefix.") else stringResource(R.string.find_none_wifi)))
-                        Act(2, AnnotatedString(stringResource(R.string.find_none_standby)))
-                        Act(3, AnnotatedString(stringResource(R.string.find_none_vpn)))
-                        Act(4, AnnotatedString(stringResource(R.string.find_none_router)))
+                        Cause(if (prefix != null) stringResource(R.string.find_none_wifi_at, "$prefix.") else stringResource(R.string.find_none_wifi))
+                        Cause(stringResource(R.string.find_none_standby))
+                        Cause(stringResource(R.string.find_none_vpn))
+                        Cause(stringResource(R.string.find_none_router))
+                        InlineAction(stringResource(R.string.address_title), enabled = state.busy == null) { memory.addressOpen = true }
                     }
                     else -> {
                         // One TV is the answer; choosing only when there is a choice.
@@ -861,20 +961,19 @@ private fun FindPage(state: EngineState, memory: Memory) {
                                 },
                             ),
                         )
-                        AnimatedVisibility(searching, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                            Working(state.busy.orEmpty(), Modifier.padding(top = 4.dp, bottom = 16.dp))
-                        }
                         when (state.tvs.size) {
                             0 -> Body(stringResource(R.string.find_body))
                             1 -> OneTv(state.tvs.first())
                             else -> TvList(state.tvs, chosen) { memory.chosenIp = it }
                         }
+                        // The search says it runs, under what it has found so far.
+                        AnimatedVisibility(searching, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                            Working(stringResource(R.string.find_looking), Modifier.padding(top = 4.dp, bottom = 16.dp))
+                        }
                         val other = state.problem?.takeIf { it.code != "NO_TV" && it.code != "NO_TV_AT_ADDRESS" }
                         if (other != null) ErrorCard(stringResource(R.string.problem_generic_title), other.message)
                         if (state.tvs.isNotEmpty() && !searching) {
-                            TextButton({ Engine.act("scan") }, enabled = state.busy == null, modifier = Modifier.offset(x = (-12).dp).heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.find_search_again), style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp))
-                            }
+                            InlineAction(stringResource(R.string.find_search_again), enabled = state.busy == null) { Engine.act("scan") }
                         }
                     }
                 }
@@ -961,7 +1060,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
     StepFrame(
         actions = {
             AnimatedContent(problem, transitionSpec = { fadeIn(tween(220, 90)) togetherWith fadeOut(tween(90)) }, label = "dev actions", modifier = Modifier.weight(1f)) { isProblem ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                ActionRow(Modifier.fillMaxWidth()) {
                     if (isProblem) {
                         if (code == "NO_HOST_IP") {
                             Secondary(stringResource(R.string.wifi_settings), { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
@@ -975,11 +1074,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                         Spacer(Modifier.weight(1f))
                         Primary(stringResource(R.string.dev_check_now), { Engine.act("check") })
                     } else {
-                        // The words give way to the button when the text is large.
-                        Working(stringResource(if (checking) R.string.dev_checking else R.string.dev_waiting), Modifier.weight(1f).padding(end = 16.dp))
-                        FilledTonalButton({ Engine.act("check") }, enabled = !checking, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 24.dp)) {
-                            Text(stringResource(R.string.dev_check_now), style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp))
-                        }
+                        WaitLine(checking, memory.late)
                     }
                 }
             }
@@ -1030,11 +1125,11 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                     }
                     "TV_NO_ANSWER" -> {
                         Headline(stringResource(R.string.problem_network_title))
-                        ErrorCard(null, state.problem?.message.orEmpty())
+                        ErrorCard(null, stringResource(R.string.problem_network_body))
                     }
                     "NO_HOST_IP" -> {
                         Headline(stringResource(R.string.wifi_title))
-                        Body(state.problem?.message.orEmpty())
+                        Body(stringResource(R.string.wifi_body))
                     }
                     else -> {
                         Headline(stringResource(R.string.problem_generic_title))
@@ -1043,6 +1138,28 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                 }
             }
         }
+    }
+}
+
+/**
+ * The wait for the TV, which checks by itself: only its line at first; once it has run a while,
+ * the line asks the likeliest question and a quiet Check again appears.
+ */
+@Composable
+private fun FlowRowScope.WaitLine(checking: Boolean, late: Boolean) {
+    Working(
+        stringResource(
+            when {
+                checking -> R.string.dev_checking
+                late -> R.string.dev_late
+                else -> R.string.dev_waiting
+            },
+        ),
+        // Room for the question beside Check again, or Check again goes under it.
+        Modifier.weight(1f).widthIn(min = 200.dp),
+    )
+    AnimatedVisibility(late, enter = fadeIn(), exit = fadeOut()) {
+        Secondary(stringResource(R.string.check_again), { Engine.act("check") }, enabled = !checking)
     }
 }
 
@@ -1082,7 +1199,7 @@ private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Uni
     StepFrame(
         actions = {
             AnimatedContent(asking, transitionSpec = { fadeIn(tween(220, 90)) togetherWith fadeOut(tween(90)) }, label = "sign-in actions", modifier = Modifier.weight(1f)) { busy ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                ActionRow(Modifier.fillMaxWidth()) {
                     if (busy) {
                         Spacer(Modifier.height(48.dp))
                     } else if (noAnswer) {
@@ -1111,10 +1228,10 @@ private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Uni
         when {
             noAnswer -> Note(stringResource(R.string.sign_in_no_answer_title), stringResource(R.string.sign_in_no_answer_body))
             code == null -> Body(stringResource(R.string.sign_in_body))
-            code == "CALLBACK_PORT_BUSY" -> Note(stringResource(R.string.sign_in_port_title), state.problem?.message.orEmpty())
+            code == "CALLBACK_PORT_BUSY" -> Note(stringResource(R.string.sign_in_port_title), stringResource(R.string.sign_in_port_body))
             code == "BAD_ANSWER" -> ErrorCard(stringResource(R.string.paste_title), state.problem?.message.orEmpty())
-            // The engine's words name what Samsung did; the line under them says what is kept.
-            else -> ErrorCard(state.problem?.message.orEmpty(), stringResource(R.string.sign_in_refused_body))
+            // What Samsung did, without its status codes; the line under it says what is kept.
+            else -> ErrorCard(stringResource(R.string.sign_in_refused_title), stringResource(R.string.sign_in_refused_body))
         }
         for (notice in state.notices) Mini(notice)
     }
@@ -1137,7 +1254,7 @@ private fun PasteSheet(state: EngineState, memory: Memory) {
             Text(stringResource(R.string.paste_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 16.dp))
             val wrong = state.problem?.takeIf { it.code == "BAD_ANSWER" }
             val portBusy = state.problem?.takeIf { it.code == "CALLBACK_PORT_BUSY" }
-            if (portBusy != null) Note(stringResource(R.string.sign_in_port_title), portBusy.message)
+            if (portBusy != null) Note(stringResource(R.string.sign_in_port_title), stringResource(R.string.sign_in_port_body))
             OutlinedTextField(
                 text,
                 { text = it },
@@ -1217,7 +1334,8 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                         "HANDOFF_CONTESTED" -> R.string.fail_contested_title to R.string.fail_contested_body
                         "REMOVE_FAILED" -> R.string.fail_remove_title to R.string.fail_remove_body
                         "INSTALL_CANCELLED" -> R.string.fail_cancelled_title to R.string.fail_cancelled_body
-                        "HANDOFF_TIMEOUT", "HANDOFF_FAILED", "HANDOFF_ADDRESS" -> R.string.fail_handoff_title to null
+                        "HANDOFF_FAILED" -> R.string.fail_handoff_title to R.string.fail_handoff_body
+                        "HANDOFF_TIMEOUT", "HANDOFF_ADDRESS" -> R.string.fail_handoff_title to null
                         else -> R.string.fail_generic_title to null
                     }
                     Headline(stringResource(title))
@@ -1244,7 +1362,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                         amount = progress?.let { stringResource(R.string.install_sent, Formatter.formatShortFileSize(context, it.sent), Formatter.formatShortFileSize(context, it.total)) },
                     )
                     Phase(0, phase, stringResource(if (phase > 0) R.string.install_phase_signed else R.string.install_phase_signing))
-                    Phase(1, phase, stringResource(R.string.install_phase_send))
+                    Phase(1, phase, stringResource(if (phase > 1) R.string.install_phase_sent else R.string.install_phase_send))
                     Phase(2, phase, stringResource(R.string.install_phase_install))
                     Spacer(Modifier.height(14.dp))
                     Mini(stringResource(R.string.install_leave))
@@ -1310,16 +1428,14 @@ private fun LockPage(state: EngineState, memory: Memory, open: (String) -> Unit)
     val unseen = late == LockLate.UNSEEN
     StepFrame(
         actions = {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            ActionRow(Modifier.weight(1f)) {
                 if (unseen) {
                     // Only when the TV could not be seen: the person says so, and the store checks it too.
                     Secondary(stringResource(R.string.lock_by_hand), { Engine.act("locked") })
                     Spacer(Modifier.weight(1f))
+                    Secondary(stringResource(R.string.check_again), { Engine.act("check") }, enabled = !checking)
                 } else {
-                    Working(stringResource(if (checking) R.string.dev_checking else R.string.dev_waiting), Modifier.weight(1f).padding(end = 16.dp))
-                }
-                FilledTonalButton({ Engine.act("check") }, enabled = !checking, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 24.dp)) {
-                    Text(stringResource(R.string.dev_check_now), style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp))
+                    WaitLine(checking, memory.late)
                 }
             }
         },

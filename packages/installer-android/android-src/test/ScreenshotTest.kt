@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Every screen state, drawn on the JVM in light and dark, at text size 1.0 and 2.0. The fallback
-// class runs on Android 11 (the installer's own colours), the dynamic one on Android 15.
+// class runs on Android 11 (the installer's own colours), the dynamic one on Android 15; a small
+// phone at text size 1.3 draws the longest steps again.
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.content.ComponentName
@@ -11,12 +12,18 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -29,6 +36,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+private const val SIGN_IN = "https://account.samsung.com/accounts/TDC/signInGate"
 
 private val TV = JSONObject().put("ip", "192.0.2.31").put("name", "Living room").put("model", "QE55QN90C")
 
@@ -44,29 +53,53 @@ private fun JSONObject.problem(code: String, message: String = ""): JSONObject =
 
 private fun JSONObject.signed(): JSONObject = atTv().put("duid", "D").put("identity", JSONObject())
 
+/** A state as the engine sends it; [tap] is what the person presses first, [waitMs] how long passes. */
+class Shot(val json: String, val tap: String? = null, val waitMs: Long = 0)
+
 /** The states the screens draw differently; the same list the phone sweep fakes. */
-val STATES: Map<String, String> = linkedMapOf(
-    "find-one" to state("find") { put("tvs", JSONArray().put(TV)) },
-    "find-none" to state("find") { problem("NO_TV", "No Samsung TV answered.") },
-    "dev" to state("developer-mode") { atTv() },
-    "dev-paused" to state("developer-mode") { atTv().put("paused", true) },
-    "dev-restart" to state("developer-mode") { atTv().problem("TV_NOT_RESTARTED") },
-    "dev-problem" to state("developer-mode") { atTv().problem("HOST_IP_OTHER") },
-    "ready" to state("sign-in") { atTv().put("duid", "D") },
-    "sending" to state("install") {
-        signed().put("busy", "Sending TizenShelf to the TV")
-            .put("progress", JSONObject().put("sent", 7340032).put("total", 16777216))
-    },
-    "installing" to state("install") { signed().put("busy", "Installing on the TV") },
-    "cancelled" to state("install") { signed().problem("INSTALL_CANCELLED") },
-    "other-cert" to state("install") { signed().problem("INSTALL_REFUSED_AUTHOR") },
-    "lock" to state("lock") {
-        signed().problem("LOCK_NOT_SET", "The TV's Host PC IP is still 192.0.2.24. Set it to 127.0.0.1.")
-    },
-    "lock-restart" to state("lock") { signed().problem("LOCK_NOT_RESTARTED") },
-    "lock-off" to state("lock") { signed().problem("LOCK_OFF") },
-    "done" to state("done") { atTv().put("duid", "D") },
+val STATES: Map<String, Shot> = linkedMapOf(
+    "find-searching" to Shot(state("find") { put("busy", "Looking for Samsung TVs on your network") }),
+    "find-one" to Shot(state("find") { put("tvs", JSONArray().put(TV)) }),
+    "find-none" to Shot(state("find") { problem("NO_TV", "No Samsung TV answered.") }),
+    "find-wrong-network" to Shot(state("find") { put("hostIp", "192.0.2.24").problem("NO_TV", "No Samsung TV answered.") }),
+    "find-no-wifi" to Shot(state("find") { problem("NO_HOST_IP", "No address on the network.") }),
+    "dev" to Shot(state("developer-mode") { atTv() }),
+    "dev-late" to Shot(state("developer-mode") { atTv() }, waitMs = 31_000),
+    "dev-paused" to Shot(state("developer-mode") { atTv().put("paused", true) }),
+    "dev-restart" to Shot(state("developer-mode") { atTv().problem("TV_NOT_RESTARTED") }),
+    "dev-problem" to Shot(state("developer-mode") { atTv().problem("HOST_IP_OTHER") }),
+    "ready" to Shot(state("sign-in") { atTv().put("duid", "D") }),
+    "signin" to Shot(state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN) }, tap = "Continue"),
+    "signin-refused" to Shot(
+        state("sign-in") {
+            atTv().put("duid", "D").put("signInUrl", SIGN_IN)
+                .problem("CERT_REQUEST_FAILED", "Samsung did not give a certificate: HTTP 503")
+        },
+        tap = "Continue",
+    ),
+    "sending" to Shot(
+        state("install") {
+            signed().put("busy", "Sending TizenShelf to the TV")
+                .put("progress", JSONObject().put("sent", 7340032).put("total", 16777216))
+        },
+    ),
+    "installing" to Shot(state("install") { signed().put("busy", "Installing on the TV") }),
+    "install-tv-lost" to Shot(state("install") { signed().problem("SDB_UNREACHABLE") }),
+    "install-no-space" to Shot(state("install") { signed().problem("INSTALL_STAGING_FAILED") }),
+    "cancelled" to Shot(state("install") { signed().problem("INSTALL_CANCELLED") }),
+    "other-cert" to Shot(state("install") { signed().problem("INSTALL_REFUSED_AUTHOR") }),
+    "lock" to Shot(
+        state("lock") {
+            signed().problem("LOCK_NOT_SET", "The TV's Host PC IP is still 192.0.2.24. Set it to 127.0.0.1.")
+        },
+    ),
+    "lock-restart" to Shot(state("lock") { signed().problem("LOCK_NOT_RESTARTED") }),
+    "lock-off" to Shot(state("lock") { signed().problem("LOCK_OFF") }),
+    "done" to Shot(state("done") { atTv().put("duid", "D") }),
 )
+
+/** The steps with the most words: their last line must never sit under the actions. */
+private val LONGEST = listOf("dev", "dev-problem", "lock")
 
 /** Robolectric knows only the manifest's activities: the compose rule's empty one joins them. */
 private object EmptyActivity : TestRule {
@@ -84,8 +117,11 @@ abstract class ScreenshotTest(private val colour: String) {
 
     @get:Rule val rules: RuleChain = RuleChain.outerRule(EmptyActivity).around(compose)
 
-    /** Every state at text size 1.0 and 2.0; each capture starts a new composition, as the app does. */
-    private fun everyState(theme: String) {
+    /**
+     * The [names] states at each text size; each capture starts a new composition, as the app does.
+     * The longest steps must fit above the actions at text size 1.0, and stay reachable otherwise.
+     */
+    protected fun capture(theme: String, sizes: List<Float>, names: Collection<String> = STATES.keys, prefix: String = "") {
         val dir = System.getProperty("screenshots.dir") ?: error("screenshots.dir is not set")
         var shot by mutableStateOf(0)
         var scale by mutableStateOf(1f)
@@ -97,21 +133,38 @@ abstract class ScreenshotTest(private val colour: String) {
                 }
             }
         }
-        for (size in listOf(1f, 2f)) {
-            for ((name, json) in STATES) {
+        for (size in sizes) {
+            for (name in names) {
+                val it = STATES.getValue(name)
                 compose.runOnUiThread {
-                    Engine.inject(json)
+                    Engine.inject(it.json)
                     scale = size
                     shot++
                 }
-                compose.onRoot().captureRoboImage("$dir/$name-$colour-$theme-${size}x.png")
+                if (it.tap != null) compose.onNodeWithText(it.tap).performClick()
+                if (it.waitMs > 0) {
+                    // The wait starts once the step is on screen.
+                    compose.waitForIdle()
+                    compose.mainClock.advanceTimeBy(it.waitMs)
+                }
+                compose.onRoot().captureRoboImage("$dir/$prefix$name-$colour-$theme-${size}x.png")
+                if (name in LONGEST) lastActClear(name, mustFit = size == 1f)
             }
         }
     }
 
-    @Test fun light() = everyState("light")
+    /** The words end above the actions: at once when [mustFit], else once scrolled to the end. */
+    private fun lastActClear(name: String, mustFit: Boolean) {
+        val bar = compose.onNodeWithTag("actions").getBoundsInRoot().top
+        val end = compose.onNodeWithTag("end")
+        if (!mustFit) end.performScrollTo()
+        val bottom = end.getBoundsInRoot().top
+        assertTrue("$name: the words end at $bottom, under the actions at $bar", bottom <= bar)
+    }
 
-    @Test @Config(qualifiers = "+night") fun dark() = everyState("dark")
+    @Test open fun light() = capture("light", listOf(1f, 2f))
+
+    @Test @Config(qualifiers = "+night") open fun dark() = capture("dark", listOf(1f, 2f))
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -123,3 +176,13 @@ class FallbackColourScreenshotTest : ScreenshotTest("fallback")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w393dp-h852dp-mdpi")
 class DynamicColourScreenshotTest : ScreenshotTest("dynamic")
+
+/** A small phone with larger text: the longest steps scroll, and nothing hides under the actions. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [30], qualifiers = "w360dp-h640dp-mdpi")
+class SmallPhoneScreenshotTest : ScreenshotTest("fallback") {
+    @Test override fun light() = capture("light", listOf(1.3f), LONGEST, prefix = "small-")
+
+    @Test @Config(qualifiers = "+night") override fun dark() = capture("dark", listOf(1.3f), LONGEST, prefix = "small-")
+}
