@@ -1,0 +1,31 @@
+// Wherever the build lists Maven Central (plugins, each project's buildscript and dependencies,
+// the generated Capacitor projects included), Google's mirror of Maven Central goes in just
+// before it. Maven Central refuses GitHub's shared runners with 429 often enough to fail a build,
+// and Gradle moves to the next repository only after a 404, never after a refusal: so the mirror
+// is asked first and Maven Central answers only what the mirror does not have. The repositories
+// listed before Maven Central (google()) stay before the mirror: an artifact both publish under
+// one name, with different files, comes from the same place as before. Nothing is trusted for
+// coming from the mirror: gradle/verification-metadata.xml checks every file by its sha256.
+// scripts/android.mjs applies this from settings.gradle on every run.
+// Written for TizenShelf (GPL-3.0).
+def mirrorBeforeCentral = { RepositoryHandler repositories ->
+    repositories.whenObjectAdded { repository ->
+        if (!(repository instanceof MavenArtifactRepository)) return
+        if (repository.url.host != 'repo.maven.apache.org') return
+        if (repositories.findByName('MavenCentralMirror') != null) return
+        def mirror = repositories.maven {
+            name = 'MavenCentralMirror'
+            url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+        }
+        repositories.remove(mirror)
+        repositories.add(repositories.indexOf(repository), mirror)
+    }
+}
+
+mirrorBeforeCentral(settings.pluginManagement.repositories)
+// As each project is made, before any script runs: the root's allprojects block adds to the
+// other projects' lists, so they are watched from their first entry.
+gradle.allprojects { project ->
+    mirrorBeforeCentral(project.buildscript.repositories)
+    mirrorBeforeCentral(project.repositories)
+}

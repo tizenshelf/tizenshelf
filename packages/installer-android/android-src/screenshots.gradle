@@ -10,25 +10,6 @@ apply plugin: 'io.github.takahirom.roborazzi'
 // gradle/verification-metadata.xml check it (SDK 30 draws the installer's own colours, 35 the
 // phone's dynamic colour); Robolectric itself then stays offline. One
 // configuration each: in one, Gradle would keep only the newest version of the module.
-//
-// Those two jars (127 and 207 MB) come from Google's mirror of Maven Central, and only from there:
-// Maven Central refused them to the runner on all three tries of a job, and Gradle does not try
-// the next repository after a refusal, only after a 404. The mirror serves the same files (the
-// sha256 in verification-metadata.xml checks them either way); nothing else is taken from it.
-repositories {
-    exclusiveContent {
-        forRepository {
-            maven {
-                name = 'MavenCentralGoogleMirror'
-                url = 'https://maven-central.storage-download.googleapis.com/maven2/'
-            }
-        }
-        filter {
-            includeModule('org.robolectric', 'android-all-instrumented')
-        }
-    }
-}
-
 def robolectricJars = [
     'org.robolectric:android-all-instrumented:11-robolectric-6757853-i7',
     'org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7'

@@ -129,12 +129,13 @@ jobs:
           java-version: 21
       - run: bash scripts/retry.sh npm ci --ignore-scripts
       - run: npm run build
-      # Gradle fetches its distribution and the Android dependencies.
+      # Gradle fetches its distribution and the Android dependencies, Maven Central's from Google's
+      # mirror first (android-src/gradle/mirror.gradle): Maven Central refuses shared runners with
+      # 429. Every file is checked against gradle/verification-metadata.xml.
       - run: bash scripts/retry.sh npm run build:installer-android
-      # The test-time downloads on their own, retried: the Robolectric SDK jar (about 170 MB from
-      # Maven Central, pinned in gradle/verification-metadata.xml), which Maven Central refuses a
-      # busy shared runner with 429, and the unit tests' classpath. The check below then finds them
-      # in Gradle's cache and is never retried itself.
+      # The test-time downloads on their own, retried: Robolectric's Android jars (330 MB) and the
+      # unit tests' classpath. The check below then finds them in Gradle's cache and is never
+      # retried itself.
       - run: bash ../../../scripts/retry.sh ./gradlew robolectricSdk compileDebugUnitTestSources
         working-directory: packages/installer-android/android
       # Every screen state, drawn on the JVM, against the images in android-src/screenshots.
