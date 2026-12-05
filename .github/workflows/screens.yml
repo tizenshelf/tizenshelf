@@ -128,6 +128,9 @@ jobs:
           path: verdicts
           key: screens-verdicts-${{ github.run_id }}
           restore-keys: screens-verdicts-
+      # The sweep reads the policy from the config.xml the store ships, through the built core.
+      - if: steps.passed.outputs.cache-hit != 'true'
+        run: npm run build
       - if: steps.passed.outputs.cache-hit != 'true'
         name: screens
         env:
