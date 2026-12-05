@@ -34,7 +34,7 @@ test("the built widget names the store's app, service and privileges", async () 
   assert.match(xml, /<tizen:service id="TizenShelf\.Svc"/);
   assert.match(xml, /<tizen:content src="service\/service\.js"\/>/);
   // Kept icons and screenshots are served by the service: the page may load images from it.
-  assert.match(xml, /img-src &apos;self&apos; data: http:\/\/127\.0\.0\.1:2790 /);
+  assert.match(xml, /img-src &apos;self&apos; data: blob: http:\/\/127\.0\.0\.1:2790 /);
   assert.doesNotMatch(path.basename(file), /\.(wgt|zip)$/);
 });
 
