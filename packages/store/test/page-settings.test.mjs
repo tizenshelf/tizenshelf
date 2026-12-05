@@ -114,13 +114,13 @@ test("the settings panes render their content from /state", async () => {
   // a store not built from a release tag says so, so nobody takes it for one
   const test = render(h(AboutPane, { state: { apps: [{ ...own, widget: "0.0.1" }] } }));
   assert.match(test, /<b>0\.0\.1<\/b><em class="os-about-test">Test build, not a release<\/em>/);
-  // the catalog's time, where to read more and where to report, each with its QR
+  // the catalog's signed version and time, where to read more and where to report, each with its QR
   const day = new Date();
   day.setHours(18, 50);
   const fetched = render(
-    h(AboutPane, { state: { apps: [own], catalog: { fetchedAt: day.toISOString() } } })
+    h(AboutPane, { state: { apps: [own], catalog: { fetchedAt: day.toISOString(), version: 37 } } })
   );
-  assert.match(fetched, /Updated today at 18:50/);
+  assert.match(fetched, /Version 37\. Updated today at 18:50/);
   assert.match(
     fetched,
     /tizenshelf\.github\.io\/tizenshelf<.*github\.com\/tizenshelf\/tizenshelf\/issues\/new</

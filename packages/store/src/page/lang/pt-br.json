@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Atualizado em {date} às {time}",
   "settings.about.catalogNone": "Ainda não carregado",
   "settings.about.catalogToday": "Atualizado hoje às {time}",
+  "settings.about.catalogVersion": "Versão {n}.",
   "settings.about.credits": "Créditos",
   "settings.about.gpl": "GPL-3.0, software livre",
   "settings.about.lead": "Uma loja de apps para a sua TV Samsung, feita pela comunidade.",

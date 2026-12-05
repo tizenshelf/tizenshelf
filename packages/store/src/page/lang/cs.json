@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Aktualizováno {date} v {time}",
   "settings.about.catalogNone": "Zatím nenačteno",
   "settings.about.catalogToday": "Aktualizováno dnes v {time}",
+  "settings.about.catalogVersion": "Verze {n}.",
   "settings.about.credits": "Poděkování",
   "settings.about.gpl": "GPL-3.0, svobodný software",
   "settings.about.lead": "Obchod s aplikacemi pro televizi Samsung, vytvořený komunitou.",

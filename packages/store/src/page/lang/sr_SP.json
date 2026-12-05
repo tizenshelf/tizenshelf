@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Ажурирано {date} у {time}",
   "settings.about.catalogNone": "Још није учитано",
   "settings.about.catalogToday": "Ажурирано данас у {time}",
+  "settings.about.catalogVersion": "Верзија {n}.",
   "settings.about.credits": "Заслуге",
   "settings.about.gpl": "GPL-3.0, слободни софтвер",
   "settings.about.lead": "Продавница апликација за ваш Samsung ТВ, коју је направила заједница.",

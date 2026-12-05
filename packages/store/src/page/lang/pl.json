@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Zaktualizowano {date} o {time}",
   "settings.about.catalogNone": "Jeszcze nie wczytano",
   "settings.about.catalogToday": "Zaktualizowano dziś o {time}",
+  "settings.about.catalogVersion": "Wersja {n}.",
   "settings.about.credits": "Autorzy",
   "settings.about.gpl": "GPL-3.0, wolne oprogramowanie",
   "settings.about.lead": "Sklep z aplikacjami na Twój telewizor Samsung, tworzony przez społeczność.",

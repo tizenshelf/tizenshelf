@@ -51,6 +51,8 @@ test("a refresh keeps the signed entries that are rolled out to this tv", async 
   );
   assert.equal(plain.stale, false);
   assert.equal(plain.fetchedAt, NOW.toISOString());
+  // the signed targets version, for About
+  assert.equal(typeof plain.version, "number");
   const early = await sync(site, path.join(tempDir(), "catalog"), {
     earlyGroup: () => true
   }).refresh();

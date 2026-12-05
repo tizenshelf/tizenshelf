@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Actualitzat el {date} a les {time}",
   "settings.about.catalogNone": "Encara no s'ha carregat",
   "settings.about.catalogToday": "Actualitzat avui a les {time}",
+  "settings.about.catalogVersion": "Versió {n}.",
   "settings.about.credits": "Crèdits",
   "settings.about.gpl": "GPL-3.0, programari lliure",
   "settings.about.lead": "Una botiga d'aplicacions per al teu televisor Samsung, feta per la comunitat.",

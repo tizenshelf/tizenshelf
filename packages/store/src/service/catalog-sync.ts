@@ -55,6 +55,8 @@ export interface CatalogView {
   /** The entries this TV may be offered: rolled out to it and not revoked. */
   entries: CatalogEntry[];
   fetchedAt: string;
+  /** The signed targets version the entries came from (missing in a copy kept before it was). */
+  version?: number;
   /** When the signed targets metadata runs out. */
   expires: string;
   /** The last refresh failed (or the copy has expired): what is shown is the last good one. */
@@ -111,6 +113,7 @@ interface Saved {
   revocations: RevocationList;
   community?: CommunityRow[];
   fetchedAt: string;
+  version?: number;
   expires: string;
   /** The signed SHA-256 of each entry target the kept entries came from. */
   hashes?: Record<string, string>;
@@ -221,6 +224,7 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     return {
       entries: copy.entries.map(resolved).filter(offered),
       fetchedAt: copy.fetchedAt,
+      version: copy.version,
       expires: copy.expires,
       stale: failed || Date.parse(copy.expires) <= deps.now().getTime(),
       community: (copy.community ?? []).filter(function (row) {
@@ -315,6 +319,7 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
           revocations: results[1],
           community: results[2],
           fetchedAt: storeNow().toISOString(),
+          version: catalog.state.targetsVersion,
           expires: catalog.expires,
           hashes: hashesOf(catalog.targets, names),
           rootDigest: rootDigest

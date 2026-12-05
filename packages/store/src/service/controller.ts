@@ -630,6 +630,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         ? {
             entries: view.entries,
             fetchedAt: view.fetchedAt,
+            version: view.version,
             expires: view.expires,
             stale: view.stale,
             community: settings.get().unreviewed ? view.community : []

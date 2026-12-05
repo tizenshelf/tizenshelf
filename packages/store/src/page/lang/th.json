@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "อัปเดตเมื่อ {date} เวลา {time}",
   "settings.about.catalogNone": "ยังไม่ได้โหลด",
   "settings.about.catalogToday": "อัปเดตวันนี้ เวลา {time}",
+  "settings.about.catalogVersion": "เวอร์ชัน {n}.",
   "settings.about.credits": "เครดิต",
   "settings.about.gpl": "GPL-3.0 ซอฟต์แวร์เสรี",
   "settings.about.lead": "ร้านค้าแอปสำหรับทีวี Samsung ของคุณ สร้างโดยชุมชน",

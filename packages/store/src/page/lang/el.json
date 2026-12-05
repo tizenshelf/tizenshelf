@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Ενημερώθηκε στις {date}, {time}",
   "settings.about.catalogNone": "Δεν έχει φορτωθεί ακόμη",
   "settings.about.catalogToday": "Ενημερώθηκε σήμερα στις {time}",
+  "settings.about.catalogVersion": "Έκδοση {n}.",
   "settings.about.credits": "Συντελεστές",
   "settings.about.gpl": "GPL-3.0, ελεύθερο λογισμικό",
   "settings.about.lead": "Ένα κατάστημα εφαρμογών για την τηλεόραση Samsung, φτιαγμένο από την κοινότητα.",

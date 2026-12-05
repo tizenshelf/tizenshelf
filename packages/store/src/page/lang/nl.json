@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Bijgewerkt op {date} om {time}",
   "settings.about.catalogNone": "Nog niet geladen",
   "settings.about.catalogToday": "Vandaag bijgewerkt om {time}",
+  "settings.about.catalogVersion": "Versie {n}.",
   "settings.about.credits": "Dankwoord",
   "settings.about.gpl": "GPL-3.0, vrije software",
   "settings.about.lead": "Een winkel voor apps op je Samsung-tv, gemaakt door de community.",

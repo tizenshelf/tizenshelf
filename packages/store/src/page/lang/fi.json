@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Päivitetty {date} klo {time}",
   "settings.about.catalogNone": "Ei vielä ladattu",
   "settings.about.catalogToday": "Päivitetty tänään klo {time}",
+  "settings.about.catalogVersion": "Versio {n}.",
   "settings.about.credits": "Tekijät",
   "settings.about.gpl": "GPL-3.0, vapaa ohjelmisto",
   "settings.about.lead": "Sovelluskauppa Samsung-televisiollesi, yhteisön tekemä.",

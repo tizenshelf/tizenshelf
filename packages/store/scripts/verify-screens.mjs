@@ -443,6 +443,7 @@ const baseState = {
   catalog: {
     entries: ENTRIES,
     fetchedAt: "2026-12-01T00:00:00Z",
+    version: 37,
     expires: "2027-01-01T00:00:00Z",
     stale: false
   },
