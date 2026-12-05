@@ -141,7 +141,11 @@ const pictures = {
     )
   },
   "social-preview": { size: [1280, 640], html: social(1280, 640) },
-  og: { size: [1200, 630], html: social(1200, 630), file: path.join(repo, "site/assets/og.jpg") },
+  og: {
+    size: [1200, 630],
+    html: social(1200, 630),
+    file: path.join(repo, "site/assets/og.jpg")
+  },
   // The site's own h1 stands beside these: no name in them.
   "hero-1600": {
     size: [1600, 900],
@@ -300,6 +304,8 @@ function render(iconDir) {
   execFileSync(
     process.execPath,
     [
+      "--import",
+      pathToFileURL(path.join(here, "capture.mjs")).href,
       path.join(repo, "packages/store/scripts/verify-screens.mjs"),
       out,
       ...[
