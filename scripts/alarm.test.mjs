@@ -41,11 +41,23 @@ test("schedules read as their period", () => {
 test("the latest run that counts decides", () => {
   assert.equal(verdict([run(1, "success"), run(2, "failure")], 24, NOW).failing, false);
   for (const conclusion of ["failure", "timed_out", "startup_failure"]) {
-    const state = verdict([run(1, conclusion), run(2, "success")], 24, NOW);
+    const state = verdict([run(1, conclusion, "push"), run(2, "success")], 24, NOW);
     assert.equal(state.failing, true);
     assert.match(state.reason, new RegExp(conclusion));
     assert.equal(state.url, "https://example.test/runs/1");
   }
+  // A schedule: one failure that the run before did not share waits for the next run; two in a
+  // row, or a run that could not start, are an alarm at once.
+  assert.equal(verdict([run(1, "failure"), run(2, "success")], 24, NOW).failing, false);
+  assert.equal(verdict([run(1, "failure")], 24, NOW, at(3)).failing, false);
+  const twice = verdict(
+    [run(1, "failure"), run(1.5, "success", "push"), run(2, "timed_out")],
+    24,
+    NOW
+  );
+  assert.equal(twice.failing, true);
+  assert.equal(twice.url, "https://example.test/runs/1");
+  assert.equal(verdict([run(1, "startup_failure"), run(2, "success")], 24, NOW).failing, true);
   // Running, skipped and failing pull request runs say nothing about the unattended runs.
   const running = { ...run(0, null), status: "in_progress" };
   assert.equal(
