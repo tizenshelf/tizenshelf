@@ -104,6 +104,24 @@
       }
     },
     {
+      "name": "art",
+      "params": {
+        "id": "tizentube"
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "art": {
+            "hero": {
+              "url": "https://example.com/tizentube-hero.jpg",
+              "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "size": 200000
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "screenshots",
       "params": {
         "id": "tizentube"

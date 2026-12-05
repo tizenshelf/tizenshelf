@@ -144,9 +144,11 @@ export function AppParts(props: {
   const [shot, setShot] = useState(0);
   const [aboutOpen, setAboutOpen] = useState(false);
   const shots = props.state.screenshots?.[e.id] ?? [];
+  // the art prepared for the store, softened so the page reads over it; else the icon's field
+  const heroArt = e.art?.hero?.sha256;
   useEffect(() => {
-    setBackdrop(e, "soft");
-  }, [e.id]);
+    setBackdrop(e, "soft", heroArt);
+  }, [e.id, heroArt]);
   // a view opened from an item gives focus back to that item when it closes
   const [from, setFrom] = useState<string | null>(null);
   const open = (next: View): void => {
