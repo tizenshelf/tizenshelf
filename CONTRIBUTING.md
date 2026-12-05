@@ -130,8 +130,9 @@ know.
 
 - Conventional Commits with a scope: `feat(core): ...`, `fix(store): ...`,
   `docs(repo): ...`, `ci(repo): ...`.
-- The subject is lower case and imperative: `fix(store): keep the label
-inside its row`.
+- The subject is lower case and imperative, at most 50 characters after the
+  scope, with no comma: `fix(store): keep the label inside its row`. The
+  why goes in the body. commitlint fails a header longer than 60.
 - The body is plain prose, about 72 columns. It says what was missing, why,
   and what the change does not touch.
 - One concern per commit. Each commit passes the checks alone.
@@ -139,6 +140,16 @@ inside its row`.
   [CHANGELOG.md](CHANGELOG.md).
 - A change to a parser of untrusted input (zip, tar, XML, catalog JSON) also
   runs `npm run fuzz`.
+
+### Tests and comments
+
+- A test name says one thing in at most 60 characters:
+  `describe("update all")` with `it("queues the store last")`. Rename a
+  longer name when you touch its file; there is no sweep.
+- A comment states a reason the code cannot show. It does not retell what
+  the code does. Delete a header that retells its file when you touch it.
+- No notes that point at private plans or tracking: the `markers` check
+  fails on them, and on the project's old name.
 
 ### Code on the TV
 
