@@ -30,11 +30,15 @@ jobs:
   # A release is cut only from reviewed main: the tagged commit must be on main, and a release
   # commit must carry exactly this tag's version. This stops a tag pushed on another branch with
   # the real workflow; a tag whose own commit changes this file is caught by the verify step in
-  # SECURITY.md, which checks the signed commit against main.
+  # SECURITY.md, which checks the signed commit against main. The tagged commit must also have a
+  # ci run on main that finished green, so a tag pushed by hand cannot skip the checks either.
   on-main:
     name: on-main
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # the ci runs of the tagged commit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,6 +58,9 @@ jobs:
             echo "::error::$TAG is on the release commit of another version: $subject"
             exit 1
           fi
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-green.sh "$GITHUB_SHA"
 
   installers:
     name: installers
