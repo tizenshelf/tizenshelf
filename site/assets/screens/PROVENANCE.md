@@ -18,7 +18,8 @@ against `icon.sha256`. The Android installer's screens are the recorded screensh
 `node docs/screens/pictures.mjs` renders those states itself, downloads the icons
 (checked against their sha256) and sets each render in a plainly drawn TV or phone. It writes
 the pictures here as JPEG, the TV and installer pictures at 1600 and 800 pixels wide, with
-`../og.jpg`. Nothing inside a TV or a phone is drawn by the script.
+`../og.jpg`. Nothing inside a TV or a phone is drawn by the script. CI's `pictures` job runs it
+with `--check` and fails when a committed picture no longer matches the renders.
 
 The apps, names, authors, summaries, badges, versions, sizes, hosts and icons
 are the catalog's real entries. What happens on the TV is staged: which apps

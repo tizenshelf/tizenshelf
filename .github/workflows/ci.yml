@@ -28,6 +28,7 @@ jobs:
       code: ${{ steps.paths.outputs.code }}
       installer: ${{ steps.paths.outputs.installer }}
       android: ${{ steps.paths.outputs.android }}
+      pictures: ${{ steps.paths.outputs.pictures }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +47,8 @@ jobs:
           both='^(packages/(core|runtime|installer|store/scripts)/|scripts/retry\.sh$|package(-lock)?\.json$|\.github/workflows/(ci|installer)\.yml$)'
           if changed "$both|^(packages/cli/|scripts/build-sea\.mjs$)"; then echo "installer=true" >> "$GITHUB_OUTPUT"; fi
           if changed "$both|^packages/installer-android/"; then echo "android=true" >> "$GITHUB_OUTPUT"; fi
+          shown='^(docs/screens/|packages/store/src/page/|packages/store/scripts/verify-screens\.mjs$|packages/installer-android/android-src/screenshots/|site/assets/(screens/|og\.jpg$)|\.github/workflows/ci\.yml$)'
+          if changed "$shown"; then echo "pictures=true" >> "$GITHUB_OUTPUT"; fi
           cat "$GITHUB_OUTPUT"
 
   # A text-only pull request: the formatting of its files and the site's links.
@@ -327,11 +330,54 @@ jobs:
       contents: read
     uses: ./.github/workflows/screens.yml # zizmor: ignore[self-repository]
 
+  # The pictures of the site and the READMEs are made from the showcase renders and the installer's
+  # screenshots (docs/screens/pictures.mjs): a change to what they show fails here until they are
+  # made again with `node docs/screens/pictures.mjs` and committed.
+  pictures:
+    name: pictures
+    needs: changes
+    if: needs.changes.outputs.pictures == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tizenshelf/tv-harness
+          path: tv-harness
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tv-harness/package-lock.json
+      - run: |
+          bash scripts/retry.sh npm ci --ignore-scripts
+          (cd tv-harness && bash ../scripts/retry.sh npm ci --ignore-scripts --omit=dev)
+      - id: playwright
+        working-directory: tv-harness
+        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - working-directory: tv-harness
+        run: bash ../scripts/retry.sh npx playwright-core install --with-deps chromium
+      - run: npm run build
+      - name: pictures
+        env:
+          TV_HARNESS: ${{ github.workspace }}/tv-harness
+        run: node docs/screens/pictures.mjs --check
+
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled, and passes when a path filter skipped one.
   required:
     name: required
-    needs: [changes, docs, check, bench, static, floors, installers, screens]
+    needs: [changes, docs, check, bench, static, floors, installers, screens, pictures]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
