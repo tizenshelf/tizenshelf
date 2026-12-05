@@ -33,11 +33,15 @@ export function plainChanges(notes: string): string | undefined {
     const close = text.indexOf("-->", open + 4);
     text = text.slice(0, open) + (close === -1 ? "" : text.slice(close + 3));
   }
+  // Tags go until none is left: cutting one can join the halves of another.
+  for (let before = ""; before !== text;) {
+    before = text;
+    text = text.replace(/<[^<>]*>/g, "");
+  }
   const plain = text
+    .replace(/[<>]/g, "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^<>]*>/g, "")
-    .replace(/[<>]/g, "")
     .replace(/^[ \t]*#+[ \t]*/gm, "")
     .replace(/^[ \t]*[-*+][ \t]+/gm, "- ")
     .replace(/[*_`]{1,3}([^*_`\n]+)[*_`]{1,3}/g, "$1")
