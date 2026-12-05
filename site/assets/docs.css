@@ -22,6 +22,8 @@
   --on-plate: #0d0c0b;
   --ring-c: var(--focus);
   --link-line: var(--focus);
+  --link: #ffb08a;
+  --hair: rgba(255, 255, 255, 0.12);
   --sh: rgba(0, 0, 0, 0.5);
   --rim: rgba(255, 255, 255, 0.06);
   --field: 1;
@@ -48,6 +50,8 @@
     --muted: #6a645f;
     --ring-c: #0d0c0b;
     --link-line: #b2491f;
+    --link: #a3401a;
+    --hair: rgba(21, 20, 19, 0.12);
     --sh: rgba(40, 24, 12, 0.14);
     --rim: rgba(255, 255, 255, 0.9);
     --field: 0.5;
@@ -614,7 +618,8 @@ kbd {
   margin-bottom: 16px;
 }
 
-/* Tables: a raised panel that scrolls sideways on its own on a narrow screen. */
+/* Tables: a raised panel. On a phone each row becomes a short list, each cell under its column's
+   name (data-label, written by the build), so nothing scrolls sideways. */
 .table {
   margin: 24px 0 36px;
   overflow-x: auto;
@@ -654,8 +659,59 @@ kbd {
 
 .table code {
   background: var(--overlay);
-  white-space: nowrap;
-  overflow-wrap: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .table {
+    overflow-x: visible;
+  }
+
+  .table table {
+    min-width: 0;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tr,
+  .table td {
+    display: block;
+  }
+
+  .table tbody tr {
+    padding: 14px 18px;
+  }
+
+  .table tbody tr + tr {
+    border-top: 1px solid var(--overlay);
+  }
+
+  .table tbody tr + tr td {
+    border-top: 0;
+  }
+
+  .table td {
+    padding: 2px 0;
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .table td:first-child {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .table td:first-child::before {
+    display: none;
+  }
 }
 
 .doc img {
@@ -794,4 +850,111 @@ kbd {
   background: none;
   color: inherit;
   font-size: 0.9em;
+}
+
+/* ---- downloads: one row per system, a big link per choice (scripts/downloads.html) ---- */
+
+.dl > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hair);
+}
+
+.dl > ul > li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.dl-icon {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dl-name {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.dl-get {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dl-get a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  min-height: 44px;
+  padding: 10px 18px 8px;
+  border-radius: 999px;
+  background: var(--overlay);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dl-get a:hover {
+  background: var(--text);
+  color: var(--ground);
+}
+
+.dl-get a:focus-visible {
+  border-radius: 999px;
+}
+
+.dl-files {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.dl-files summary {
+  display: inline-block;
+  min-height: 44px;
+  padding-block: 10px;
+  color: var(--link);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dl-files p,
+.dl-files ul {
+  margin: 4px 0 0;
+}
+
+.dl-files ul {
+  padding-left: 18px;
+}
+
+.dl-files li {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .dl > ul > li {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .dl-get {
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+
+  .dl-get a {
+    flex: 1 1 0;
+  }
 }

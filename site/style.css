@@ -1287,3 +1287,110 @@ button.btn {
   margin-top: 2px;
   color: var(--warn-ink);
 }
+
+/* ---- downloads: one row per system, a big link per choice (scripts/downloads.html) ---- */
+
+.dl > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hair);
+}
+
+.dl > ul > li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.dl-icon {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dl-name {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.dl-get {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dl-get a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  min-height: 44px;
+  padding: 10px 18px 8px;
+  border-radius: 999px;
+  background: var(--overlay);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dl-get a:hover {
+  background: var(--text);
+  color: var(--ground);
+}
+
+.dl-get a:focus-visible {
+  border-radius: 999px;
+}
+
+.dl-files {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.dl-files summary {
+  display: inline-block;
+  min-height: 44px;
+  padding-block: 10px;
+  color: var(--link);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dl-files p,
+.dl-files ul {
+  margin: 4px 0 0;
+}
+
+.dl-files ul {
+  padding-left: 18px;
+}
+
+.dl-files li {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .dl > ul > li {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .dl-get {
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+
+  .dl-get a {
+    flex: 1 1 0;
+  }
+}

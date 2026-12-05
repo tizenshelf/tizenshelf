@@ -4,22 +4,23 @@ You install TizenShelf once, from a computer or an Android phone. After that,
 the TV installs and updates apps by itself. The store asks a few questions
 the first time you open it.
 
-> Download the installer for your system from the
-> [latest release](https://github.com/tizenshelf/tizenshelf/releases/latest). Take one file from the table below.
-
 ## Download
 
-| Your device            | File                                      |
-| ---------------------- | ----------------------------------------- |
-| Android phone          | `tizenshelf-installer-android.apk`        |
-| Windows (most PCs)     | `tizenshelf-installer-windows-x64.exe`    |
-| Windows on Arm         | `tizenshelf-installer-windows-arm64.exe`  |
-| Mac with Apple silicon | `tizenshelf-installer-macos-arm64.tar.gz` |
-| Mac with Intel         | `tizenshelf-installer-macos-x64.tar.gz`   |
-| Linux (x64)            | `tizenshelf-installer-linux-x64.tar.gz`   |
-| Linux (Arm)            | `tizenshelf-installer-linux-arm64.tar.gz` |
+Take the installer for the phone or computer you will use. It is free.
 
-On a Mac or Linux, unpack the `.tar.gz` file and run the file inside it.
+<!-- downloads -->
+
+- **Android phone**: [Download](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk)
+- **Windows**: [Most PCs](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.exe) or
+  [Arm](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.exe)
+- **Mac**: [Apple silicon](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.tar.gz) or
+  [Intel](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.tar.gz)
+- **Linux**: [Most PCs](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.tar.gz) or
+  [Arm](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.tar.gz)
+
+<!-- /downloads -->
+
+On a Mac or Linux, unpack the file and run the program inside it.
 
 ### When the system warns you
 
@@ -67,7 +68,10 @@ through the TV itself.
 
 ## The first install
 
-The installer opens a page in your browser and shows five steps.
+On a computer, the installer opens a page in your browser. On an Android phone, it is an app.
+Both show the same five steps.
+
+![Three steps of the Android installer: turn on Developer Mode, installing TizenShelf, and pointing Developer Mode back at the TV.](../site/assets/screens/install-1600.jpg)
 
 1. **Find your TV.** The installer looks for Samsung TVs on your network.
    Choose your TV from the list. If no TV answers, make sure that the TV is on
