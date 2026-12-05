@@ -125,12 +125,15 @@ export function SearchView(props: {
       </div>
     ) : hits.length === 0 && query !== "" ? (
       <div>
-        <h3 class="sr-h">{t("search.nothing", { q: query })}</h3>
+        <h3 class="sr-h" data-trunc="1">
+          {t("search.nothing", { q: query })}
+        </h3>
         {browse}
       </div>
     ) : (
       <div>
-        <h3 class="sr-h">
+        {/* the person's own words: a long query ends in an ellipsis, the hits show it whole */}
+        <h3 class="sr-h" data-trunc="1">
           {query !== "" ? t("search.results", { q: query }) : t("common." + String(line))}
         </h3>
         <Hits hits={hits} onOpen={open} />
