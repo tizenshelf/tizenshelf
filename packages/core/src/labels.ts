@@ -5,16 +5,27 @@
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /**
- * A version as people read it: "v1.0.1" is "1.0.1", and a build stamped with its date, such as
- * "2026-12-04-1941", is "Build of 4 Dec 2026".
+ * What a version is, for a surface to say in its own language: a build stamped with its date,
+ * such as "2026-12-04-1941", is `{ kind: "build", date: "2026-12-04" }`; any other version is
+ * `{ kind: "version", value }` with a leading "v" dropped ("v1.0.1" is "1.0.1").
  */
-export function versionLabel(version: string): string {
+export type VersionParts = { kind: "build"; date: string } | { kind: "version"; value: string };
+
+export function versionParts(version: string): VersionParts {
   const stamp = /^v?(\d{4})-(\d{2})-(\d{2})(?:[-T._]\w*)?$/.exec(version);
   const month = stamp ? Number(stamp[2]) : 0;
   if (stamp && month >= 1 && month <= 12) {
-    return "Build of " + String(Number(stamp[3])) + " " + MONTHS[month - 1] + " " + stamp[1];
+    return { kind: "build", date: stamp[1] + "-" + stamp[2] + "-" + stamp[3] };
   }
-  return version.replace(/^v(?=\d)/, "");
+  return { kind: "version", value: version.replace(/^v(?=\d)/, "") };
+}
+
+/** The parts in English: "1.0.1", or "Build of 4 Dec 2026" (the site and the catalog page). */
+export function versionLabel(version: string): string {
+  const parts = versionParts(version);
+  if (parts.kind === "version") return parts.value;
+  const day = parts.date.split("-");
+  return "Build of " + String(Number(day[2])) + " " + MONTHS[Number(day[1]) - 1] + " " + day[0];
 }
 
 /** The model year of the first Samsung TVs that came with each Tizen version. */

@@ -53,7 +53,8 @@ export {
   REQUIREMENTS,
   validateEntry
 } from "./catalog";
-export { TIZEN_TV_YEARS, tvYear, versionLabel } from "./labels";
+export { TIZEN_TV_YEARS, tvYear, versionLabel, versionParts } from "./labels";
+export type { VersionParts } from "./labels";
 export { BOOKKEEPING_FIELDS, installedPart, PRESENTATION_FIELDS, VERSION_PINS } from "./approval";
 export { httpFetch } from "./fetch";
 export { checkImage, imageInfo, imageType } from "./image";
