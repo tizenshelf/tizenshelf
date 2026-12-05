@@ -94,13 +94,14 @@ export const shadows = {
   media: "inset 0 0 0 1px " + RIM + ",0 4px 10px " + SH + ",0 26px 60px " + SH
 };
 
+// Four steps a screen; `hero` is Home's alone. Steps closer than 8 px do not read as levels at 3 m.
 export const type = {
   // Overpass is Latin only; the TV's own fonts cover the other scripts (Arabic, Hebrew, CJK, ...).
   family: '"Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif',
   caps: 20,
   secondary: 24,
-  body: 28,
-  head: 34,
+  body: 32,
+  head: 44,
   title: 68,
   appName: 104,
   hero: 128

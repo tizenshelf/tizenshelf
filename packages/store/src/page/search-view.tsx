@@ -235,8 +235,9 @@ addCss(
     ".sr-pair{display:flex;align-items:flex-start;margin-top:32px}",
     ".sr-pair>*{flex:none}",
     ".sr-alt{flex:1;min-width:0;margin-left:" + String(GRID.gutter) + "px}",
+    // a secondary line: at body size the address, the code and its note no longer fit
     ".sr-alt p{margin:0;font-size:" +
-      String(typeScale.body) +
+      String(typeScale.secondary) +
       "px;color:" +
       ev.text2 +
       ";line-height:1.35}",

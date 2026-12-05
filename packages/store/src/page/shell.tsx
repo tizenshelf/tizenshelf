@@ -12,7 +12,7 @@ import { focus } from "./focus";
 import { addCss } from "./css";
 import { applyLanguage, stringsPending, t } from "./i18n";
 import { Icon } from "./icons";
-import { colors, radius } from "./tokens";
+import { colors, radius, type } from "./tokens";
 import { At, Button } from "./kit";
 import { Mark } from "./mark";
 import { TopBar } from "./rail";
@@ -28,7 +28,9 @@ addCss(
     colors.warnPlate +
     ";color:" +
     colors.warn +
-    ";font-size:28px;font-weight:700}.os-notice svg{margin-right:16px}" +
+    ";font-size:" +
+    String(type.body) +
+    "px;font-weight:700}.os-notice svg{margin-right:16px}" +
     // the service restarting is no failure: a quiet plate, no warning colour
     ".os-notice.os-away{background:" +
     colors.raised +
