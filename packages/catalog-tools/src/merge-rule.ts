@@ -8,6 +8,7 @@
 import {
   canonicalJson,
   isPublicPrivilege,
+  VERSION_PINS,
   isRevoked,
   type CatalogEntry,
   type RevocationList
@@ -225,9 +226,8 @@ export function identityChecks(
 
 // Every field but the version pins must be what the approved entry had.
 function pinFreeView(entry: CatalogEntry): Record<string, unknown> {
-  const pins = ["tag", "version", "commit", "asset"];
   const source = Object.fromEntries(
-    Object.entries(entry.source).filter(([key]) => !pins.includes(key))
+    Object.entries(entry.source).filter(([key]) => !VERSION_PINS.includes(key))
   );
   const rest = Object.fromEntries(
     Object.entries(entry).filter(([key]) => !["artifact", "revoked", "source"].includes(key))

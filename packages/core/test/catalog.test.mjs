@@ -8,7 +8,8 @@ const {
   validateEntry,
   isRolledOut,
   isRevoked,
-  readRevocations
+  readRevocations,
+  installedPart
 } = require("../dist/index.js");
 
 const base = {
@@ -383,4 +384,29 @@ test("a staged version is a whole entry of the same id; the tv takes it once it 
   const revoked = (e, version) => version === "v2.0.0";
   assert.equal(tag(currentVersion(entry, at(72), false, revoked)), "v1.0.0");
   assert.equal(tag(currentVersion(validateEntry(base), at(72), false)), "v1.0.0");
+});
+
+test("an entry's installed part leaves out how it is shown and the catalog's bookkeeping", () => {
+  const shown = {
+    ...base,
+    description: "Words.",
+    screenshots: [],
+    rollout: base.rollout,
+    revoked: { versions: [], reason: "" },
+    staged: base
+  };
+  const part = installedPart(shown);
+  for (const key of [
+    "name",
+    "summary",
+    "category",
+    "description",
+    "screenshots",
+    "rollout",
+    "revoked",
+    "staged"
+  ])
+    assert.equal(key in part, false, key);
+  for (const key of ["id", "source", "artifact", "privileges", "hosts", "badge", "author"])
+    assert.ok(key in part, key);
 });

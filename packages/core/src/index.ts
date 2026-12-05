@@ -39,8 +39,12 @@ export type {
   Source
 } from "./catalog";
 export {
+  BOOKKEEPING_FIELDS,
   currentVersion,
   EVERYONE_HOURS,
+  installedPart,
+  PRESENTATION_FIELDS,
+  VERSION_PINS,
   isPublicPrivilege,
   isRevoked,
   revocationReason,
