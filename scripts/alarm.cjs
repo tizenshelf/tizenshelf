@@ -1,16 +1,16 @@
 // The alarm for runs nobody watches (alarm.yml runs it every hour). A failure inside a run cannot
 // report itself when the run never starts (startup_failure) or is cut off at its time limit, and a
 // schedule that stopped firing fails nothing at all; so this looks at every workflow's recent runs
-// from the outside. Each workflow has one issue, "Unattended run failing: <name>" (label
-// ci-failure): opened when its latest run that counts failed (for a schedule, its latest two) or
-// its schedule has not succeeded within twice its period, reminded at most every 12 hours while
-// that lasts, and closed with a comment once the workflow succeeds again. The same file runs in
-// tizenshelf and tizenshelf-catalog; keep the two copies equal.
+// from the outside. A workflow fails when its latest run that counts failed (for a schedule, its
+// latest two) or its schedule has not succeeded within twice its period. One issue per repository,
+// "Automation status" (label ci-failure), lists what fails: opened when something fails, told when
+// the list grows, reminded at most every 12 hours while it lasts, and closed once nothing fails.
+// The same file runs in tizenshelf and tizenshelf-catalog; keep the two copies equal.
 "use strict";
 
 const HOUR = 3600 * 1000;
 const LABEL = "ci-failure";
-const PREFIX = "Unattended run failing: ";
+const TITLE = "Automation status";
 const REMIND_HOURS = 12;
 // Runs nobody is waiting on. A failing pull request run is seen by its author; only its
 // startup_failure (a broken workflow file) counts, and a pull request workflow's success.
@@ -118,33 +118,59 @@ function timestampVerdict(timestamp, now, marginHours) {
   };
 }
 
-/** What to do with the issues: `states` maps a title to a verdict; `issues` are the open alarms. */
+/** The names an issue body lists, one "- **name**: reason" line each. */
+const listed = (body) => [...(body || "").matchAll(/^- \*\*(.+?)\*\*:/gm)].map((match) => match[1]);
+
+/** The failing entries as body lines. */
+const lines = (failing) =>
+  failing
+    .map(([name, state]) => `- **${name}**: ${state.reason}${state.url ? ` ${state.url}` : ""}`)
+    .join("\n");
+
+/**
+ * What to do with the issues: `states` maps a name to a verdict; `issues` are the open ones with
+ * the label. Any other open issue with the label (an older alarm) is closed. The body is rewritten
+ * only when the list of names changes, so an unchanged list is reminded every 12 hours.
+ */
 function plan(states, issues, now) {
   const steps = [];
-  for (const [title, state] of states) {
-    const issue = issues.find((open) => open.title === title);
-    const link = state.url ? `\n\n${state.url}` : "";
-    if (state.failing && !issue) {
-      steps.push({
-        kind: "create",
-        title,
-        body: `${state.reason}${link}\n\nThis issue closes itself once it succeeds again.`
-      });
-    } else if (state.failing && now - time(issue.updated_at) >= REMIND_HOURS * HOUR) {
-      steps.push({
-        kind: "comment",
-        number: issue.number,
-        body: `Still failing. ${state.reason}${link}`
-      });
-    } else if (!state.failing && issue) {
-      steps.push({ kind: "close", number: issue.number, body: "It succeeds again; closing." });
+  const issue = issues.find((open) => open.title === TITLE);
+  for (const other of issues) {
+    if (other !== issue) {
+      steps.push({ kind: "close", number: other.number, body: `Replaced by "${TITLE}"; closing.` });
     }
   }
-  // An alarm for a workflow that no longer exists can never succeed again.
-  for (const issue of issues) {
-    if (!states.has(issue.title)) {
-      steps.push({ kind: "close", number: issue.number, body: "Its workflow is gone; closing." });
-    }
+  const failing = [...states].filter(([, state]) => state.failing);
+  const names = failing.map(([name]) => name);
+  const body = `Failing now:\n\n${lines(failing)}\n\nThis issue closes itself once nothing fails.`;
+  if (!issue) {
+    if (failing.length) steps.push({ kind: "create", title: TITLE, body });
+    return steps;
+  }
+  if (!failing.length) {
+    steps.push({ kind: "close", number: issue.number, body: "Nothing fails now; closing." });
+    return steps;
+  }
+  const before = listed(issue.body);
+  const added = names.filter((name) => !before.includes(name));
+  if (added.length || before.length !== names.length) {
+    steps.push({ kind: "edit", number: issue.number, body });
+  }
+  if (added.length) {
+    steps.push({
+      kind: "comment",
+      number: issue.number,
+      body: `Now failing:\n\n${lines(failing.filter(([name]) => added.includes(name)))}`
+    });
+  } else if (
+    before.length === names.length &&
+    now - time(issue.updated_at) >= REMIND_HOURS * HOUR
+  ) {
+    steps.push({
+      kind: "comment",
+      number: issue.number,
+      body: `Still failing:\n\n${lines(failing)}`
+    });
   }
   return steps;
 }
@@ -189,7 +215,7 @@ async function sweep({
         .workflow_runs;
       if (last && !runs.some((run) => run.id === last.id)) runs.push(last);
     }
-    states.set(PREFIX + workflow.name, verdict(runs, period, now, workflow.created_at));
+    states.set(workflow.name, verdict(runs, period, now, workflow.created_at));
   }
   if (env.TIMESTAMP_URL) {
     let timestamp = null;
@@ -199,7 +225,7 @@ async function sweep({
       // unreadable counts as expired below
     }
     states.set(
-      PREFIX + "timestamp expiry",
+      "timestamp expiry",
       timestampVerdict(timestamp, now, Number(env.TIMESTAMP_MARGIN_HOURS))
     );
   }
@@ -212,6 +238,7 @@ async function sweep({
   });
   const steps = plan(states, issues, now);
   for (const step of steps) {
+    const issue = { owner, repo, issue_number: step.number };
     if (step.kind === "create") {
       await github.rest.issues.create({
         owner,
@@ -220,20 +247,11 @@ async function sweep({
         body: step.body,
         labels: [LABEL]
       });
+    } else if (step.kind === "edit") {
+      await github.rest.issues.update({ ...issue, body: step.body });
     } else {
-      await github.rest.issues.createComment({
-        owner,
-        repo,
-        issue_number: step.number,
-        body: step.body
-      });
-      if (step.kind === "close")
-        await github.rest.issues.update({
-          owner,
-          repo,
-          issue_number: step.number,
-          state: "closed"
-        });
+      await github.rest.issues.createComment({ ...issue, body: step.body });
+      if (step.kind === "close") await github.rest.issues.update({ ...issue, state: "closed" });
     }
   }
   return steps;
