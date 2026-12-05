@@ -617,16 +617,6 @@
       "state": {
         "apps": [],
         "queue": []
-      },
-      "tizenbrew": {
-        "modules": [
-          {
-            "id": "tizentube",
-            "name": "TizenTube",
-            "source": "npm/@foxreis/tizentube",
-            "autolaunch": true
-          }
-        ]
       }
     }
   ]

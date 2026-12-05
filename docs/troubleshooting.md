@@ -207,8 +207,7 @@ version. The store does not install a revoked version.
 Run the installer again for this TV.
 
 **"The certificate ends on …" or "The certificate has expired."** Run the
-installer again to make a new certificate. **Renew** in the store is not
-connected yet.
+installer again to make a new certificate.
 
 **"No certificate on this TV."** Run the installer again.
 
