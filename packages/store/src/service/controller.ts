@@ -17,7 +17,7 @@ import {
   type RunningApi,
   type StoreEvent
 } from "./api";
-import { createAppsStore, type AppRecord } from "./apps";
+import { appIdOf, createAppsStore, type AppRecord } from "./apps";
 import {
   createCatalogSync,
   entryVersion,
@@ -424,7 +424,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     return deps.tizen.runningApps().then(function (running) {
       if (
         running.some(function (id) {
-          return id === record.packageId + ".App";
+          return id === appIdOf(record);
         })
       ) {
         throw codedError("BUSY_APP_RUNNING", "Close the app first");
@@ -523,7 +523,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       const entry = catalog.knownEntry(record.entryId);
       if (entry?.kind === "tizenbrew-mods" && entry.debugStart)
         return deps.tizen.command(record.packageId + ".Svc", "relaunch-debug");
-      return deps.tizen.launch(record.packageId + ".App");
+      return deps.tizen.launch(appIdOf(record));
     },
     certBackup: function (): Promise<{ passphrase: string }> {
       if (!phone) return refuse(codedError("NOT_AVAILABLE", "The phone page is off"));

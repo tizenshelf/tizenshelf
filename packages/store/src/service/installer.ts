@@ -15,7 +15,8 @@ import { readTarGzChecked } from "@tizenshelf/core/dist/tar";
 import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/dist/zip";
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import { stageFile, unstage } from "./stage";
-import type { AppRecord, AppsStore } from "./apps";
+import { appIdOf, type AppRecord, type AppsStore } from "./apps";
+import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
 import { entryVersion, type CatalogSync } from "./catalog-sync";
 import { withPackageKind } from "./community";
 
@@ -180,6 +181,15 @@ function lowerOrUnknown(found: string, expected: string): boolean {
   return false;
 }
 
+/** The application id in a signed package's config.xml; undefined without one. */
+function appIdIn(signed: Buffer): string | undefined {
+  // the package was read whole when it was signed: it reads again
+  const config = readZip(signed).find(function (entry) {
+    return entry.name === "config.xml";
+  });
+  return config ? readConfigXml(inflateEntry(config).toString("utf8")).appId : undefined;
+}
+
 export function createInstaller(deps: InstallerDeps): Installer {
   const currentFile = function (packageId: string): string {
     return deps.packagesDir + "/current/" + packageId + ".wgt";
@@ -195,7 +205,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
    * app", changes nothing: the next reconcile asks again.
    */
   const reconcileOne = function (snapshot: AppRecord): Promise<void> {
-    return deps.appInfo(snapshot.packageId + ".App").then(function (info) {
+    return deps.appInfo(appIdOf(snapshot)).then(function (info) {
       const record = deps.apps.get(snapshot.entryId);
       const next = record?.next;
       if (record?.status !== "installing" || next?.counter !== snapshot.next?.counter) {
@@ -269,6 +279,8 @@ export function createInstaller(deps: InstallerDeps): Installer {
       installedAt: before ? before.installedAt : deps.now().toISOString(),
       next: { version: input.version, counter: input.counter }
     };
+    const appId = appIdIn(input.signed) ?? before?.appId;
+    if (appId !== undefined) started.appId = appId;
     if (before) {
       if (before.sha256 !== undefined) started.sha256 = before.sha256;
       if (before.previous) started.previous = before.previous;
@@ -327,7 +339,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
         }
         // The TV took the package and went quiet: it may still be installing. Keep the record
         // and the staged file, and wait for the version to show up before anything else runs.
-        return landed(input.packageId + ".App", input.counter, deps.settleTries ?? 120).then(
+        return landed(appIdOf(started), input.counter, deps.settleTries ?? 120).then(
           function (done) {
             // Its own code, not the connection's: SDB_CLOSED alone means the TV refused the
             // store's connection (the Host PC IP), and this TV took the package.
@@ -361,6 +373,8 @@ export function createInstaller(deps: InstallerDeps): Installer {
       installedAt: deps.now().toISOString(),
       sha256: digest
     };
+    const appId = appIdIn(input.signed) ?? before?.appId;
+    if (appId !== undefined) record.appId = appId;
     // An undone version is not offered again (and not re-applied in quiet hours) until another comes.
     if (input.mode === "undo" && before) record.skip = before.version;
     const current = currentFile(input.packageId);
@@ -458,7 +472,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
     }
     const packageId = packageIdFor(entry.id);
     const counter = (before ? before.counter : 0) + 1;
-    const running = before ? deps.isRunning(packageId + ".App") : Promise.resolve(false);
+    const running = before ? deps.isRunning(appIdOf(before)) : Promise.resolve(false);
     return running.then(function (busy) {
       if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first, then update it");
       // Asked before the download: a locked or missing certificate costs no download.
@@ -487,7 +501,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
   const remove = function (job: Job): Promise<void> {
     const before = deps.apps.get(job.entryId);
     if (!before) return Promise.reject(codedError("NOT_INSTALLED", "That app is not installed"));
-    return deps.isRunning(before.packageId + ".App").then(function (busy) {
+    return deps.isRunning(appIdOf(before)).then(function (busy) {
       if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first, then remove it");
       const forget = function (): void {
         deps.apps.remove(job.entryId);
@@ -495,7 +509,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
         unlinkQuietly(keptFile(before.packageId));
       };
       // Already uninstalled from the TV's own menu: nothing to uninstall, only the record to drop.
-      return deps.appInfo(before.packageId + ".App").then(function (info) {
+      return deps.appInfo(appIdOf(before)).then(function (info) {
         if (info === null) {
           forget();
           return undefined;
@@ -521,7 +535,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
     if (record?.status !== "installed" || sha === undefined) {
       return Promise.reject(codedError("NOT_INSTALLED", "There is nothing recorded to reinstall"));
     }
-    return deps.isRunning(record.packageId + ".App").then(function (busy) {
+    return deps.isRunning(appIdOf(record)).then(function (busy) {
       if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first");
       const identity = deps.identity();
       if (!identity)
@@ -605,7 +619,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
       return checks
         .reduce(function (chain: Promise<void>, record) {
           return chain.then(function () {
-            return deps.appInfo(record.packageId + ".App").then(
+            return deps.appInfo(appIdOf(record)).then(
               function (info) {
                 const expected = widgetVersionFor(record.counter);
                 if (info === null) {

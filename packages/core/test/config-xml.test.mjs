@@ -29,7 +29,8 @@ test("builds a config that reads back", () => {
     packageId: "TsCoreTst1",
     appName: "TizenShelf core test",
     version: "1.2.3",
-    privileges: ["http://tizen.org/privilege/internet"]
+    privileges: ["http://tizen.org/privilege/internet"],
+    appId: "TsCoreTst1.App"
   });
 });
 
