@@ -32,12 +32,3 @@ jobs:
           languages: actions, javascript-typescript
           config-file: ./.github/codeql/codeql-config.yml
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-
-  notify:
-    name: notify
-    needs: analyze
-    if: failure() && github.event_name == 'schedule'
-    permissions:
-      issues: write # open or update the failure issue
-    # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
-    uses: ./.github/workflows/ci-failure.yml # zizmor: ignore[self-repository]

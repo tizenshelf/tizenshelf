@@ -184,12 +184,3 @@ jobs:
         run: |
           number=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty')
           [ -z "$number" ] || gh api -X PATCH "repos/$REPO/pulls/$number" -f state=closed --silent
-
-  notify:
-    name: notify
-    needs: release-pr
-    if: failure()
-    permissions:
-      issues: write # open or update the failure issue
-    # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
-    uses: ./.github/workflows/ci-failure.yml # zizmor: ignore[self-repository]
