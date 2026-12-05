@@ -1,117 +1,365 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Renders the pictures of the website, the docs and the README from real renders: the store
-// screens of the screen check and the Android installer's recorded screenshot tests. Each picture
-// is a small HTML composition (a TV or a phone drawn plainly around the render) captured by the
-// tv-harness's Chromium at 1600x900, then written as JPEG at 1600 and 800 pixels wide.
+// screens of showcase.json, rendered by the screen checker, and the Android installer's recorded
+// screenshot tests. Each picture is an HTML composition (a TV and a phone drawn plainly around
+// the renders) captured and written as JPEG by the tv-harness's Chromium, so the same Chromium
+// draws, scales and encodes on every machine.
 //
-//   node docs/screens/pictures.mjs <shots-dir>
+//   node docs/screens/pictures.mjs [--check] [--refresh-catalog]
 //
-// <shots-dir> holds the showcase renders (see site/assets/screens/PROVENANCE.md). The pictures
-// go to site/assets/screens/, the link preview to site/assets/og.jpg.
+// The pictures go to site/assets/screens/, the link preview to site/assets/og.jpg. --check writes
+// nothing and exits 1 when a committed picture differs from what the current renders give.
+// --refresh-catalog first copies the catalog's published, signed entries into showcase.json.
+//
+// The same renders give the same bytes: fonts from the repository, icons pinned by their sha256,
+// Chromium's own JPEG encoder at a fixed quality, no metadata. Renders of two runs differ by a
+// few pixels (the store dithers its art), so --check compares pixels, not bytes. The home-all
+// state ends on a key the store ignores: the screen checker then waits out Home's fade.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from "node:fs";
 import os from "node:os";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const [shots] = process.argv.slice(2).map((p) => path.resolve(p));
-if (!shots) {
-  console.error("usage: node docs/screens/pictures.mjs <shots-dir>");
-  process.exit(2);
-}
-const out = path.join(repo, "site", "assets", "screens");
-const tmp = mkdtempSync(path.join(os.tmpdir(), "pictures-"));
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.join(here, "..", "..");
+const require = createRequire(import.meta.url);
+const flag = (name) => process.argv.includes(name);
+const fixture = path.join(here, "showcase.json");
 const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
 const { chromium } = createRequire(path.join(harness, "package.json"))("playwright-core");
+const tmp = mkdtempSync(path.join(os.tmpdir(), "pictures-"));
+process.on("exit", () => rmSync(tmp, { recursive: true, force: true }));
 
-const W = 1600;
-const H = 900;
-const store = (name) => "file://" + path.join(shots, "showcase-" + name + "_en_1920_100.png");
-const android = (name) =>
-  "file://" +
-  path.join(
-    repo,
-    "packages/installer-android/android-src/screenshots",
-    name + "-fallback-dark-2.0x.png"
+if (flag("--refresh-catalog")) await refreshCatalog();
+const showcase = JSON.parse(readFileSync(fixture, "utf8"));
+const icons = await fetchIcons(showcase.state.catalog.entries);
+const shots = render(icons);
+const { ev } = require(path.join(repo, "packages/store/build/page/tokens.js"));
+
+const url = (file) => pathToFileURL(file).href;
+const store = (name) => url(path.join(shots, "showcase-" + name + "_en_1920_100.png"));
+const android = (name, scale) =>
+  url(
+    path.join(
+      repo,
+      "packages/installer-android/android-src/screenshots",
+      name + "-fallback-dark-" + scale + "x.png"
+    )
   );
+const font = url(path.join(repo, "packages/runtime/fonts/Overpass-latin.woff2"));
+const mark = url(path.join(repo, "site/assets/mark.svg"));
 
-// A warm, dark room: the light of the screen falls on the wall behind it.
+// Evening's flat ground; the only light is the TV's own, a blurred copy of its screen.
 const css = `
+@font-face{font-family:Overpass;src:url(${font}) format("woff2");font-weight:400 900}
 *{box-sizing:border-box;margin:0}
-body{width:${W}px;height:${H}px;overflow:hidden;position:relative;background:#110d0b}
-.room{position:absolute;inset:0;background:
- radial-gradient(ellipse 55% 60% at var(--gx,50%) var(--gy,42%),rgba(214,124,82,.20),transparent 70%),
- radial-gradient(ellipse 40% 45% at 12% 96%,rgba(70,120,160,.10),transparent 70%),
- linear-gradient(#15100d,#0c0908)}
-.tv{position:absolute;padding:9px;border-radius:14px;background:#050404;
- box-shadow:inset 0 0 0 1px rgba(255,236,220,.10),0 6px 14px rgba(0,0,0,.45),0 36px 80px rgba(0,0,0,.55)}
-.tv img{display:block;width:100%;border-radius:3px}
-.tv::after{content:"";position:absolute;left:50%;bottom:-14px;width:26%;height:7px;transform:translateX(-50%);
- border-radius:0 0 8px 8px;background:#1c1714}
-.phone{position:absolute;padding:9px;border-radius:46px;background:#050404;
- box-shadow:inset 0 0 0 1.5px rgba(255,236,220,.14),0 8px 18px rgba(0,0,0,.5),0 40px 80px rgba(0,0,0,.55)}
-.phone img{display:block;width:100%;border-radius:37px}
+body{position:relative;overflow:hidden;background:${ev.ground};font-family:Overpass}
+.glow{position:absolute;filter:blur(120px);opacity:.1}
+.tv{position:absolute;padding:10px;border-radius:12px;background:#050404;
+ box-shadow:0 0 0 1px rgba(255,255,255,.06),0 24px 60px rgba(0,0,0,.5)}
+.tv>img{display:block;width:100%;border-radius:2px;box-shadow:0 0 0 2px #2b2825}
+.neck{position:absolute;height:22px;width:44px;background:#141210}
+.foot{position:absolute;height:8px;width:220px;border-radius:4px;background:#1d1a17;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.floor{position:absolute;height:40px;border-radius:50%;background:rgba(0,0,0,.08);filter:blur(10px)}
+.phone{position:absolute;padding:4px;background:#050404;
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 18px 40px rgba(0,0,0,.55)}
+.phone>img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 `;
-const page = (body, vars = "") =>
-  `<!doctype html><meta charset=utf-8><style>:root{${vars}}${css}</style><body><div class=room></div>${body}</body>`;
-const tvAt = (src, x, y, w) =>
-  `<div class=tv style="left:${x}px;top:${y}px;width:${w}px"><img src="${src}"></div>`;
-const phoneAt = (src, x, y, w) =>
-  `<div class=phone style="left:${x}px;top:${y}px;width:${w}px"><img src="${src}"></div>`;
 
-// One TV centred on the wall.
-const oneTv = (src) => page(tvAt(src, (W - 1340) / 2, 66, 1340));
+/** A TV with its screen `w` wide at (x, y), standing on its foot; s scales the fixed parts. */
+function tv(src, x, y, w, s = 1) {
+  const h = Math.round((w * 9) / 16);
+  const b = Math.round(10 * s);
+  const bottom = y + h + b;
+  const mid = x + w / 2;
+  const foot = 220 * s;
+  return (
+    `<img class=glow src="${src}" style="left:${x}px;top:${y + 40 * s}px;width:${w}px;height:${h}px">` +
+    `<div class=neck style="left:${mid - 22 * s}px;top:${bottom}px;width:${44 * s}px;height:${22 * s}px"></div>` +
+    `<div class=foot style="left:${mid - foot / 2}px;top:${bottom + 22 * s}px;width:${foot}px;height:${8 * s}px"></div>` +
+    `<div class=floor style="left:${mid - foot * 0.7}px;top:${bottom + 30 * s}px;width:${foot * 1.4}px;height:${40 * s}px"></div>` +
+    `<div class=tv style="left:${x - b}px;top:${y - b}px;width:${w + 2 * b}px;padding:${b}px">` +
+    `<img id=screen src="${src}" style="height:${h}px"></div>`
+  );
+}
 
-const pictures = {
-  // The store's Home on a TV, and the phone that set it up, done.
-  hero: page(
-    tvAt(store("home"), 96, 92, 1180) + phoneAt(android("done"), 1200, 262, 262),
-    "--gx:44%"
-  ),
-  // Three steps of the Android installer: Developer Mode, the install, Developer Mode back.
-  install: page(
-    [android("dev"), android("installing"), android("lock")]
-      .map((src, i) => phoneAt(src, 251 + i * 400, 118, 298))
-      .join(""),
-    "--gy:50%"
-  ),
-  updates: oneTv(store("my-apps")),
-  app: oneTv(store("app")),
-  home: oneTv(store("home")),
-  settings: oneTv(store("settings")),
-  "first-run": oneTv(store("first-run")),
-  phone: oneTv(store("search-phone"))
+/** A phone of outer size w x h at (x, y). */
+const phone = (src, x, y, w, h, r = 28) =>
+  `<div class=phone style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${r}px">` +
+  `<img src="${src}" style="border-radius:${r - 4}px"></div>`;
+
+/** The mark, the name and the line under it, placed by their baselines; the line wraps once. */
+const lockup = (x, markTop, markSize, name, nameBase, line, lineBase) =>
+  `<img src="${mark}" style="position:absolute;left:${x}px;top:${markTop}px;width:${markSize}px">` +
+  `<svg style="position:absolute;left:0;top:0;overflow:visible" width=1 height=1>` +
+  `<text id=wordmark x=${x - name * 0.06} y=${nameBase} font-size=${name} font-weight=800 letter-spacing=${-name * 0.03} fill="${ev.text}">TizenShelf</text>` +
+  `<text x=${x} y=${lineBase} font-size=${line} font-weight=500 fill="${ev.muted}">Open-source apps<tspan x=${x} dy=${line * 1.25}>for your Samsung TV</tspan></text></svg>`;
+
+const page = (w, h, body) =>
+  `<!doctype html><meta charset=utf-8><style>${css}body{width:${w}px;height:${h}px}</style><body>${body}</body>`;
+
+// The social card, laid out at 1280x640; og.jpg is the same card at 1200x630.
+const social = (w, h) => {
+  const s = Math.min(w / 1280, h / 640);
+  return page(
+    w,
+    h,
+    `<div style="position:absolute;width:1280px;height:640px;left:${(w - 1280 * s) / 2}px;top:${(h - 640 * s) / 2}px;transform:scale(${s});transform-origin:0 0">` +
+      lockup(80, 200, 76, 92, 368, 28, 420) +
+      tv(store("home-all"), 610, 112, 600, 0.72) +
+      phone(android("done", "1.0"), 1086, 271, 150, 325, 24) +
+      `</div>`
+  );
 };
 
-const jpeg = (args, file) =>
-  execFileSync("magick", [...args, "-strip", "-quality", "84", "-interlace", "JPEG", file]);
+const oneTv = (name) => ({
+  size: [1600, 900],
+  html: page(1600, 900, tv(store(name), 140, 76, 1320))
+});
+/** name: { size: [w, h], html, small: also written at half size as name-800.jpg }. */
+const pictures = {
+  "lockup-1600": {
+    size: [1600, 900],
+    html: page(
+      1600,
+      900,
+      lockup(96, 292, 88, 104, 486, 34, 548) +
+        tv(store("home-all"), 700, 196, 830) +
+        phone(android("done", "1.0"), 1396, 430, 180, 390)
+    )
+  },
+  "social-preview": { size: [1280, 640], html: social(1280, 640) },
+  og: { size: [1200, 630], html: social(1200, 630), file: path.join(repo, "site/assets/og.jpg") },
+  // The site's own h1 stands beside these: no name in them.
+  "hero-1600": {
+    size: [1600, 900],
+    html: page(
+      1600,
+      900,
+      tv(store("home-all"), 290, 96, 1020) + phone(android("done", "1.0"), 1144, 364, 220, 476, 34)
+    )
+  },
+  // The phone overlaps only the TV's empty bottom edge, below the row of apps.
+  "hero-800": {
+    size: [800, 1000],
+    html: page(
+      800,
+      1000,
+      tv(store("home-all"), 42, 50, 716, 0.86) +
+        phone(android("done", "1.0"), 512, 416, 250, 544, 38)
+    )
+  },
+  // Three steps of the Android installer: Developer Mode, the install, Developer Mode back.
+  install: {
+    size: [1600, 900],
+    small: true,
+    html: page(
+      1600,
+      900,
+      ["dev", "installing", "lock"]
+        .map((n, i) => phone(android(n, "2.0"), 251 + i * 400, 118, 298, 646, 46))
+        .join("")
+    )
+  },
+  updates: { ...oneTv("my-apps"), small: true },
+  app: { ...oneTv("app"), small: true },
+  home: { ...oneTv("home"), small: true },
+  settings: { ...oneTv("settings"), small: true },
+  "first-run": { ...oneTv("first-run"), small: true },
+  // Search with the video line open: the other lines are empty until the catalog grows.
+  phone: { ...oneTv("search-video"), small: true }
+};
+
 const browser = await chromium.launch();
-const tab = await browser.newPage({ viewport: { width: W, height: H } });
-for (const [name, html] of Object.entries(pictures)) {
-  const file = path.join(tmp, name + ".html");
-  writeFileSync(file, html);
-  await tab.goto("file://" + file);
-  await tab.waitForLoadState("load");
-  const png = path.join(tmp, name + ".png");
-  await tab.screenshot({ path: png });
-  jpeg([png], path.join(out, name + "-1600.jpg"));
-  jpeg([png, "-resize", "800x"], path.join(out, name + "-800.jpg"));
-  // The link previews: the hero, cut to 1200x630 for pages and 1280x640 for GitHub.
-  if (name === "hero") {
-    const cut = (w, h) => [
-      "-resize",
-      w + "x",
-      "-gravity",
-      "center",
-      "-crop",
-      w + "x" + h + "+0+0",
-      "+repage"
+const written = [];
+try {
+  for (const [name, p] of Object.entries(pictures)) {
+    const outputs = [
+      [
+        p.file ?? path.join(repo, "site/assets/screens", name + (p.small ? "-1600" : "") + ".jpg"),
+        1
+      ]
     ];
-    jpeg([png, ...cut(1200, 630)], path.join(repo, "site", "assets", "og.jpg"));
-    jpeg([png, ...cut(1280, 640)], path.join(out, "social-preview.jpg"));
+    if (p.small) outputs.push([path.join(repo, "site/assets/screens", name + "-800.jpg"), 0.5]);
+    for (const [file, scale] of outputs) {
+      const tab = await browser.newPage({
+        viewport: { width: p.size[0], height: p.size[1] },
+        deviceScaleFactor: scale
+      });
+      const html = path.join(tmp, name + ".html");
+      writeFileSync(html, p.html);
+      await tab.goto(url(html));
+      await tab.evaluate(() => document.fonts.ready);
+      const jpg = await tab.screenshot({ type: "jpeg", quality: 88 });
+      await tab.close();
+      if (flag("--check")) written.push([file, jpg]);
+      else writeFileSync(file, jpg);
+    }
+  }
+  if (flag("--check")) await check(browser, written);
+} finally {
+  await browser.close();
+}
+
+/**
+ * Committed pictures against fresh ones, as pixels: a JPEG encoder or a font rasteriser that
+ * differs in the last bit between machines moves a few levels, a changed screen moves many.
+ */
+async function check(browser, fresh) {
+  const tab = await browser.newPage();
+  const data = (buf) => "data:image/jpeg;base64," + buf.toString("base64");
+  let failed = 0;
+  for (const [file, buf] of fresh) {
+    const rel = path.relative(repo, file);
+    if (!existsSync(file)) {
+      console.error(`${rel}: missing`);
+      failed += 1;
+      continue;
+    }
+    const old = readFileSync(file);
+    if (old.equals(buf)) continue;
+    const diff = await tab.evaluate(
+      async ([a, b]) => {
+        const load = (src) =>
+          new Promise((ok, no) =>
+            Object.assign(new Image(), { onload: (e) => ok(e.target), onerror: no, src })
+          );
+        const pixels = (img) => {
+          const c = Object.assign(document.createElement("canvas"), {
+            width: img.width,
+            height: img.height
+          });
+          c.getContext("2d").drawImage(img, 0, 0);
+          return c.getContext("2d").getImageData(0, 0, img.width, img.height).data;
+        };
+        const [x, y] = await Promise.all([load(a), load(b)]);
+        if (x.width !== y.width || x.height !== y.height) return 255;
+        const p = pixels(x);
+        const q = pixels(y);
+        // the worst 8x8 block: its mean difference, the largest of the three channels per pixel
+        let worst = 0;
+        for (let by = 0; by + 8 <= x.height; by += 8)
+          for (let bx = 0; bx + 8 <= x.width; bx += 8) {
+            let sum = 0;
+            for (let j = 0; j < 8; j += 1)
+              for (let k = 0, i = ((by + j) * x.width + bx) * 4; k < 8; k += 1, i += 4)
+                sum += Math.max(
+                  Math.abs(p[i] - q[i]),
+                  Math.abs(p[i + 1] - q[i + 1]),
+                  Math.abs(p[i + 2] - q[i + 2])
+                );
+            worst = Math.max(worst, sum / 64);
+          }
+        return worst;
+      },
+      [data(old), data(buf)]
+    );
+    // measured: two runs on one machine differ by at most 22 levels (a screen's dither and text a
+    // fraction of a pixel apart); one app renamed Moonlight to Moonlite moves a block 36 to 117
+    const stale = diff > 32;
+    console.log(`${rel}: worst block ${diff.toFixed(1)} levels${stale ? ": stale" : ""}`);
+    if (stale) failed += 1;
+  }
+  if (failed > 0) {
+    console.error("pictures are stale: run node docs/screens/pictures.mjs and commit the result");
+    process.exitCode = 1;
   }
 }
-await browser.close();
-rmSync(tmp, { recursive: true });
+
+/** Each app's icon, downloaded once and checked against the sha256 its entry pins. */
+async function fetchIcons(entries) {
+  const dir = path.join(repo, "node_modules/.cache/tizenshelf/icons");
+  mkdirSync(dir, { recursive: true });
+  for (const { id, icon } of entries) {
+    const file = path.join(dir, icon.sha256);
+    if (existsSync(file)) continue;
+    const res = await fetch(icon.url);
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (createHash("sha256").update(buf).digest("hex") !== icon.sha256)
+      throw new Error(`${id}: icon does not match its sha256 (${icon.url})`);
+    writeFileSync(file, buf);
+  }
+  return dir;
+}
+
+/** The showcase states, rendered by the screen checker; returns the folder of PNGs. */
+function render(iconDir) {
+  const out = path.join(tmp, "shots");
+  execFileSync(
+    process.execPath,
+    [
+      path.join(repo, "packages/store/scripts/verify-screens.mjs"),
+      out,
+      ...[
+        "--fixtures",
+        here,
+        "--icons",
+        iconDir,
+        "--lang",
+        "en",
+        "--size",
+        "1920",
+        "--scale",
+        "100"
+      ],
+      ...["--shots", "all", "--no-perf", "--cache", path.join(tmp, "verdicts.json")]
+    ],
+    { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, TV_HARNESS: harness } }
+  );
+  const missing = showcase.states.filter(
+    (s) => !readdirSync(out).includes(`showcase-${s.name}_en_1920_100.png`)
+  );
+  if (missing.length) throw new Error("not rendered: " + missing.map((s) => s.name).join(", "));
+  return out;
+}
+
+/** The catalog's entries as the store gets them: signed, from the published mirrors. */
+async function refreshCatalog() {
+  const core = require("@tizenshelf/core");
+  const trust = {
+    sigstore: require("../../packages/store/src/service/trusted-root.json"),
+    signers: core.CATALOG_SIGNERS
+  };
+  const mirrors = [
+    "https://tizenshelf.github.io/tizenshelf-catalog/",
+    "https://cdn.jsdelivr.net/gh/tizenshelf/tizenshelf-catalog@gh-pages/"
+  ];
+  const get = async (u, max) => {
+    const res = await fetch(u);
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    return buf.length > max ? null : buf;
+  };
+  const state = { timestampVersion: 0, targetsVersion: 0 };
+  const catalog = await core.refreshCatalog({ mirrors, fetch: get, trust, state, now: new Date() });
+  const names = Object.keys(catalog.targets).filter(
+    (n) => /^[a-z0-9-]+\.json$/.test(n) && n !== "revocations.json" && n !== "community.json"
+  );
+  const entries = [];
+  for (const name of names.sort()) {
+    const buf = await core.fetchTarget({ mirrors, fetch: get, catalog, path: name });
+    entries.push(core.validateEntry(JSON.parse(buf.toString("utf8"))));
+  }
+  const fx = JSON.parse(readFileSync(fixture, "utf8"));
+  // keep the order the screens were composed with; new apps go last
+  const at = (e) => fx.state.catalog.entries.findIndex((o) => o.id === e.id) >>> 0;
+  fx.state.catalog.entries = entries.sort((a, b) => at(a) - at(b));
+  writeFileSync(fixture, JSON.stringify(fx, null, 2) + "\n");
+  execFileSync(process.execPath, [
+    require.resolve("prettier/bin/prettier.cjs"),
+    "--write",
+    fixture
+  ]);
+}

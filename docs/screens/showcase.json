@@ -561,6 +561,12 @@
       "langs": ["en"]
     },
     {
+      "name": "home-all",
+      "route": "home",
+      "keys": ["ArrowDown", "ArrowDown", "Shift"],
+      "langs": ["en"]
+    },
+    {
       "name": "app",
       "route": "app",
       "params": {
