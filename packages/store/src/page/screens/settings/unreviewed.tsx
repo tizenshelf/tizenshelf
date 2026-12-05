@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Settings: show apps nobody has reviewed.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import type { Api, StoreState } from "../../api";

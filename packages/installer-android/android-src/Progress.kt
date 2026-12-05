@@ -1,9 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The installer's one progress indicator. Material 3 Expressive's wavy line (4 dp stroke, 3 dp
 // amplitude, 40 dp waves when the share is known, 20 dp when not, a 4 dp gap to the track and a
 // stop dot at its end), drawn here because Material 3 1.4 does not ship it; with its own turn:
 // the wave lives only at the head, behind it the line settles flat and dims, like a signal that
 // has arrived. Determinate only where the number is real.
-// Written for TizenShelf (GPL-3.0).
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.provider.Settings

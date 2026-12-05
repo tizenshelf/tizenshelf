@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Downloads a catalog entry's artifact, checks it against the pinned size and hash, and unpacks it.
-// Written for TizenShelf (GPL-3.0).
 
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";

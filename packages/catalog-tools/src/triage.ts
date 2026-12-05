@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Report triage: which listed apps are under review, and holding their updates back.
-// Written for TizenShelf (GPL-3.0).
 
 import { readdirSync, writeFileSync } from "node:fs";
 import { httpJson, type JsonGet } from "./resolve.js";

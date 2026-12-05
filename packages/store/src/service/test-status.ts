@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Test builds only: one status line per event in the shared folder, so a laptop can follow what the service does.
-// Written for TizenShelf (GPL-3.0).
 
 // The service's private folder cannot be read from the dev agent (EACCES across
 // packages). A test build (TIZENSHELF_TEST_BUILD=1) therefore mirrors a minimal

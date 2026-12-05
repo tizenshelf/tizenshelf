@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Packs a development app: a boot page and the dev loader, with the module's files on a PC.
-// Written for TizenShelf (GPL-3.0).
 
 // A dev app carries no module files. Its start page loads tizenshelf/dev-loader.js, which opens
 // the module's page from the developer's computer, so a change there needs no reinstall. The

@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Renders docs/*.md into site/docs/*.html for the website, then checks every link and anchor
 // of the site. Exits 1 on a broken link, a page missing from the navigation, or a script or
 // inline style in a docs page (the pages must work without scripts and under a strict CSP).
 // Usage: node scripts/build-docs.mjs
-// Written for TizenShelf (GPL-3.0).
 
 import {
   existsSync,

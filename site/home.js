@@ -1,4 +1,5 @@
-// The home page's two small extras. The page works without them. Written for TizenShelf (GPL-3.0).
+// SPDX-License-Identifier: GPL-3.0-only
+// The home page's two small extras. The page works without them.
 "use strict";
 
 // The catalog line: the number of apps and of reviewed apps, read from the published catalog.

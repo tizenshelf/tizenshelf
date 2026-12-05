@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Writes and reads the config.xml of a Tizen TV widget.
-// Written for TizenShelf (GPL-3.0).
 
 // The shape follows the first widget installed on a real TV. readConfigXml reads through the
 // strict parseXml, like the packer and the catalog's scanner, so all three

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The screen kit: the small set of components every screen uses so they look and behave alike.
 //
 //   At          absolute box on the 1920x1080 frame; mirrors in right-to-left. Put x on grid lines
@@ -10,7 +11,6 @@
 //   Badge       the trust ladder: Verified green, Reviewed white, Community muted.
 //   AppIcon     the app's own icon once the store keeps it; a gradient + glyph or letter until then.
 //   Empty       a screen with nothing to show: what happened, what to do, and buttons to do it.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";

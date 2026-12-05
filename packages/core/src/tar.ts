@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Reads .tar.gz packages: npm and GitHub tarballs, ustar plus GNU and PAX long names.
-// Written for TizenShelf (GPL-3.0).
 
 // Only regular files are read; directories are skipped, and a link or a device refuses the package. Every
 // path loses its first segment (npm nests everything in package/, GitHub in

@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Signs a built widget with the author and distributor certificates of a TizenBrew Installer
 // config (tizenbrewInstallerConfig.json), the same file `tizenshelf pack --sign` reads.
-// Written for TizenShelf (GPL-3.0).
 //
 //   node scripts/sign-wgt.mjs CONFIG.json IN OUT
 //

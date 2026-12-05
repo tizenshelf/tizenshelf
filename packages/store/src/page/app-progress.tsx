@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // An install or update while it runs, and the moment it is done. The page is never left: the
 // primary button is the one place that shows progress, in words, with the download's real percent
 // ("Downloading, 40 %"); once the app is in place a note in the top right corner says so for six
 // seconds (then fades by its own animation) while the button turns into Open.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";

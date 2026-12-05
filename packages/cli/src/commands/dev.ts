@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // tizenshelf dev: serves a module folder to a TV and reloads it when a file changes.
-// Written for TizenShelf (GPL-3.0).
 
 // The TV runs a development app (installed by the store from the request this command sends) whose
 // page loads the module from here. The server adds a small reload client to every page; files

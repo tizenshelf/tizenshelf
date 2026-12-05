@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Renders the pictures of the website, the docs and the README from real renders: the store
 // screens of the screen check and the Android installer's recorded screenshot tests. Each picture
 // is a small HTML composition (a TV or a phone drawn plainly around the render) captured by the
@@ -7,7 +8,6 @@
 //
 // <shots-dir> holds the showcase renders (see site/assets/screens/PROVENANCE.md). The pictures
 // go to site/assets/screens/, the link preview to site/assets/og.jpg.
-// Written for TizenShelf (GPL-3.0).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The spatial focus engine: pure logic over rectangles, no DOM.
 //
 // Items register an id and a rect (screen px). `move(dir)` picks the nearest item in that direction,
@@ -7,7 +8,6 @@
 // focused item unregisters (list emptied, row moved) focus lands on the nearest remaining item,
 // preferring its own group, never on nothing while anything is registered. Left or Right at the end
 // of a row (an item with others of its group beside it) stays put.
-// Written for TizenShelf (GPL-3.0).
 
 export type Dir = "up" | "down" | "left" | "right";
 export interface Rect {

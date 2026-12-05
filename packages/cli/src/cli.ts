@@ -1,6 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-only
 // The tizenshelf command: check, pack and submit.
-// Written for TizenShelf (GPL-3.0).
 
 import { checkCommand, type Deps } from "./commands/check.js";
 import { devCommand, type DevDeps } from "./commands/dev.js";

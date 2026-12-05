@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The service every packed app runs: the entry point Tizen calls (onStart, onRequest, onStop, onExit).
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "fs";
 import * as http from "http";

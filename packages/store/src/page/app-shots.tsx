@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The app page's screenshots: a strip of three on the grid, moved by Left and Right; the focused one
 // fills the media panel. Only pictures the service keeps (checked against the catalog's pins) are
 // listed, so nothing here loads an address the catalog named.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";

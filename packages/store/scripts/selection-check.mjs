@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Proves the screens check's selection safe by mutation: for a sample of the page's modules (one per
 // screen, the shared kit, a module whose style reaches other screens) and a language file, it
 // changes the built file so that what it draws changes (every element it creates gets an attribute,
@@ -8,7 +9,6 @@
 // left out. About four minutes; the gate runs it when the selection's code changed (scripts/gate.mjs).
 //
 //   node packages/store/scripts/selection-check.mjs [work-dir]
-// Written for TizenShelf (GPL-3.0).
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

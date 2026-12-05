@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The installer on a phone: the engine of the desktop installer, headless in a WebView nobody sees.
 // The native screens (MainActivity.kt) get its state on every change and send it actions.
-// Written for TizenShelf (GPL-3.0).
 
 import { registerPlugin } from "@capacitor/core";
 import { createEngine, type Action } from "@tizenshelf/installer/build/engine/index";

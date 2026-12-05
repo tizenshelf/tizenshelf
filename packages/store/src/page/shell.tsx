@@ -1,9 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // <Shell>: the routed screen with its chrome, or the animated "Starting TizenShelf..." splash while
 // the service is not answering or has no data to show yet (splash.tsx; never a blank or empty
 // screen, never a reload).
 // Screens are looked up in the registry (router.ts). Each sits on the backdrop under the top bar,
 // on the grid between the 96 px margins. Each screen comes in with the same short rise (.os-scr).
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";

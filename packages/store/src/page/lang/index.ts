@@ -1,10 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The languages of the page: the 28 locales of TizenBrew's UI, one dictionary file each (file names
 // as in TizenBrew's src/lang). English is the source language and lives in the screens' own
 // addStrings() calls; lang/en.json is the exported copy for translators
 // (scripts/translate-missing.mjs keeps it in step). The dictionaries are not imported here: the TV
 // page loads only the one it shows (see i18n.ts).
 // "plural" names the CLDR plural rules the language uses (see i18n.ts).
-// Written for TizenShelf (GPL-3.0).
 
 export type PluralRule = "none" | "one" | "fr" | "ru" | "south-slavic" | "cs" | "pl" | "lt" | "ar";
 export interface Language {

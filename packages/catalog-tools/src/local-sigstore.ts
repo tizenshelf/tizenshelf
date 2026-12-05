@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A stand-in for Fulcio and Rekor with throw-away keys: bundles of the real shape, for tests and laptop checks.
-// Written for TizenShelf (GPL-3.0).
 
 // A store build trusts it only when its trusted root replaces Sigstore's
 // (a test build); nothing it signs verifies against the real one.

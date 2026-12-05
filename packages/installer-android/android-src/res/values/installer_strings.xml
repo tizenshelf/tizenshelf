@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Written for TizenShelf (GPL-3.0). The installer's words. Markup in &lt;b> is bold; [x] is a key on the remote. -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The installer's words. Markup in &lt;b> is bold; [x] is a key on the remote. -->
 <resources>
     <string name="app_short_name">TizenShelf</string>
     <string name="nav_close">Close</string>

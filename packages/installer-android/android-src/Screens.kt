@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The installer's screens: one per step, drawn from the engine's state, with Material's shared-axis
 // motion between steps and predictive back between them.
-// Written for TizenShelf (GPL-3.0).
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.Manifest

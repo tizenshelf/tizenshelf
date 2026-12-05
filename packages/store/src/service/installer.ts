@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The install pipeline: download, verify, pack, sign, install, with the previous package kept for undo.
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "fs";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";

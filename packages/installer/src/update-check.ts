@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // "A new installer is available": one unauthenticated look at the GitHub releases, at most once a day.
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "node:fs";
 import * as https from "node:https";

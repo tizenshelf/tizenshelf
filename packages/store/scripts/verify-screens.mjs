@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Layout, alignment and budget check of every store screen state, in every shipped language (plus a
 // pseudo language "xl" whose strings are 40 % longer than English), at 1920x1080 and 1280x720, at
 // text scales 100, 115 and 130 %, on the tv-harness's Chromium. A render whose inputs passed before
@@ -34,7 +35,6 @@
 //
 // Also: [--cache file[,more]] [--no-build] [--snapshot] (the report gets each render's DOM and
 // style digest: selection-check.mjs compares them).
-// Written for TizenShelf (GPL-3.0).
 import { execFileSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
 import { createServer } from "node:http";

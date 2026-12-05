@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The installer's engine as the native screens see it: its state, read from the JSON the headless
 // page sends on every change (src/app.ts), and the actions sent back to it.
-// Written for TizenShelf (GPL-3.0).
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.util.Log

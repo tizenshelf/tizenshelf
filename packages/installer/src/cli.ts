@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The entry of the single executable and of `node build/cli.js`.
-// Written for TizenShelf (GPL-3.0).
 
 import { main } from "./main";
 

@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The one large drawing of each step: the TV in the state the person should see on it. Drawn in
 // the design's 380 x 240 units; the TV body stays put while what is on its screen crossfades.
-// Written for TizenShelf (GPL-3.0).
 package io.github.tizenshelf.tizenshelf.installer
 
 import androidx.compose.animation.Crossfade

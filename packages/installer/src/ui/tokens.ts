@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Every colour, size and font of the installer's page. A new palette changes this file and nothing else.
-// Written for TizenShelf (GPL-3.0).
 
 /**
  * The "Evening" scheme the phone installer draws with (installer-android/android-src/Theme.kt):

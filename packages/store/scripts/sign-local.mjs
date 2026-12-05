@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Laptop only: signs an unsigned widget with the TizenBrew Installer identity in ~/share.
 // The output must be outside the repository.
-// Written for TizenShelf (GPL-3.0).
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";

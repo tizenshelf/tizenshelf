@@ -1,9 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Preloaded into every test file's process by test-tmp.mjs. A server, socket, timer or child that a
 // test leaves open keeps its process alive, and Node 18 (the TV's floor) then waits for it forever.
 // A file whose tests report nothing for a minute (TEST_GUARD_MS; the slowest test here takes about
 // 15 s) fails instead, naming what is open (Node 18 lists timers too; newer Nodes only servers,
 // sockets and children). The tests report through stdout, so any write there is progress.
-// Written for TizenShelf (GPL-3.0).
 "use strict";
 
 const LIMIT_MS = Number(process.env.TEST_GUARD_MS) || 60000;

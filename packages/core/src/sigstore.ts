@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Verifies a Sigstore bundle offline: Fulcio certificate, signer identity, Rekor promise and inclusion proof.
-// Written for TizenShelf (GPL-3.0).
 
 // No sigstore-js here: this runs on Node 4.4.3 in ES5. It takes a bundle with
 // one message signature, one Fulcio leaf certificate and one Rekor v1

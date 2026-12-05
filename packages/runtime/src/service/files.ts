@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Safe file access for the service: private folders for the app's own state, and a few small reads and writes in the shared folder.
-// Written for TizenShelf (GPL-3.0).
 
 import * as constants from "constants";
 import * as fs from "fs";

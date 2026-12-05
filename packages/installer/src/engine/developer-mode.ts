@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Step 2: wait until the TV trusts this computer, and say in plain words why not when it does not.
-// Written for TizenShelf (GPL-3.0).
 
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";

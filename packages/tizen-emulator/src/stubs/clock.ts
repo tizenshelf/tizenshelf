@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A clock that runs ahead by a number of days, for a page and for a service.
-// Written for TizenShelf (GPL-3.0).
 
 // Not Emulation.setVirtualTimePolicy: that stalls real network. Date and
 // performance.timeOrigin move; timers and performance.now() keep real time, so

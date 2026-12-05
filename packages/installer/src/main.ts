@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The installer program: starts the engine and the page, opens the browser.
-// Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "node:crypto";
 import { spawn } from "node:child_process";

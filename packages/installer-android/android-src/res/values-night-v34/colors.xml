@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Written for TizenShelf (GPL-3.0). -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Dynamic colour: the window, splash and sign-in tab take the wallpaper's surface, as the screens do. -->
 <resources>
     <color name="tizenshelf_surface">@android:color/system_surface_dark</color>

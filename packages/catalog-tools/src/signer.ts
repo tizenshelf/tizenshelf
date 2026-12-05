@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Signs catalog metadata with Sigstore keyless signing through cosign: no key to keep anywhere.
-// Written for TizenShelf (GPL-3.0).
 
 import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

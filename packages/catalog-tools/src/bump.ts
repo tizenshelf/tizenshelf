@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The update bot's work: find the newest upstream version of an entry and write the entry for it.
-// Written for TizenShelf (GPL-3.0).
 
 // The bot never copies a field from anywhere but GitHub or npm: the source
 // facts, the address, and the size and hash it measures itself on the file it

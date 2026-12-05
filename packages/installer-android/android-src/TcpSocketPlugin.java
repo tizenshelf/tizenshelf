@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Raw TCP for the installer page: sockets to the TV's sdbd, a one-shot server for the certificate handoff,
 // the two HTTP calls the installer needs (the TV's REST answer, Samsung's certificate request) and the
 // phone's network addresses. The page may only reach what the installer needs: private-network addresses
 // on the TV's ports, and Samsung's certificate service over https.
-// Written for TizenShelf (GPL-3.0).
 package io.github.tizenshelf.tizenshelf.installer;
 
 import android.util.Base64;

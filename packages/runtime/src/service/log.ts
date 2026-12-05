@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The app's runtime log, kept in the app's own private folder, never in the shared one.
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "fs";
 import * as path from "path";

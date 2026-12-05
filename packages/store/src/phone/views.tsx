@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The phone page's screens: pairing, the catalog list, an app's page and the queue dock.
 // Strings go through t() like the TV page; the look is all in css.ts.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useState } from "preact/hooks";

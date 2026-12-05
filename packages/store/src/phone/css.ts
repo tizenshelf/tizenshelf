@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // phone.css: the Evening look for phones, the same Material 3 tonal scheme as the Android installer
 // (terracotta seed from the mark). Light by default, the dark scheme when the phone asks for it.
 // Colours are substituted here at build time: no custom properties, grid or flex gap.
-// Written for TizenShelf (GPL-3.0).
 
 import { loadingCss } from "../page/loading";
 

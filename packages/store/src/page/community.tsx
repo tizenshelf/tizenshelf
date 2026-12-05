@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The Community section: apps nobody reviewed, shown only while Settings > Unreviewed apps is on.
 // Every row says "Not reviewed" and what the last scan of its file found.
-// Written for TizenShelf (GPL-3.0).
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { h, type VNode } from "preact";

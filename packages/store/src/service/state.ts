@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Small JSON state files in the private data folder, written atomically.
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "fs";
 import * as path from "path";

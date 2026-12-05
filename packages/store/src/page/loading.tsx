@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Loading states: one way for every screen to wait on the service.
 //
 //   useLoad(fetch)  runs a read on mount and on reload(): its value, whether it failed, is busy, is slow
@@ -12,7 +13,6 @@
 // the buttons below it stay where they will be. Skeletons hold no focusable item: focus stays on
 // what it was on (the pane's own buttons), and nothing moves under it when the content arrives.
 // Only opacity and transform move; with reduced motion asked for, the car stops and pulses in place.
-// Written for TizenShelf (GPL-3.0).
 
 /* eslint-disable @typescript-eslint/restrict-plus-operands -- px sizes join into CSS text */
 import { h, type ComponentChildren, type VNode } from "preact";

@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Actions the Settings panes and first run need that the store service has no route for yet.
 // Every member is optional: a pane whose action is missing says "not available in this version"
 // instead of failing. When the service grows the route, set the member once at page start
 // (`extras.backup = () => ...`); no pane changes. See the Plan 4b settings report for the route list.
-// Written for TizenShelf (GPL-3.0).
 
 import type { Api, Policy } from "../api";
 import { t } from "../i18n";

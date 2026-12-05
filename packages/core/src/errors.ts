@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The error type every core function rejects or throws: an Error with a stable `code`.
-// Written for TizenShelf (GPL-3.0).
 
 export interface CodedError extends Error {
   code: string;

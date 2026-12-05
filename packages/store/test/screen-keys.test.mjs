@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The screens check's render keys: which style rules a state can see, the module closure, the cache.
-// Written for TizenShelf (GPL-3.0).
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

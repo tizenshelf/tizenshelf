@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A small, strict XML reader for widget config files: elements, attributes and text.
-// Written for TizenShelf (GPL-3.0).
 
 // Every reader of a config.xml (the store's readConfigXml, the packer that
 // rewrites a catalog widget and the catalog's scanner) goes through parseXml,

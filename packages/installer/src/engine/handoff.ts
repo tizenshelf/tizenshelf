@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Step 5: hand the new certificate to the store on the TV, once, over the local network, with proof.
-// Written for TizenShelf (GPL-3.0).
 
 // docs/handoff.md has the exchange. In short: the store is installed first; then the installer serves the sealed
 // certificate on this computer, leaves a pointer and a descriptor in the TV's share folder (owner-only mode),

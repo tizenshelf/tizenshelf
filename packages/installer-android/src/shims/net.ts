@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Node's net.connect for the page: the same calls the core makes, carried by the TCP plugin.
-// Written for TizenShelf (GPL-3.0).
 
 import { Tcp } from "../tcp";
 

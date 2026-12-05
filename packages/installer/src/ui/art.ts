@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The one large drawing of each step: the TV in the state the person should see on it, as the
 // phone installer draws it (installer-android/android-src/Art.kt), with this computer in place
 // of the phone. Drawn in 380 x 240 units; the TV body stays put while its screen changes.
-// Written for TizenShelf (GPL-3.0).
 
 import { escapeHtml } from "./page";
 import { tv } from "./tokens";

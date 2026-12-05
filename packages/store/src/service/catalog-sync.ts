@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Keeps the signed catalog in the private data folder: refresh it, show the last good copy when a refresh fails.
-// Written for TizenShelf (GPL-3.0).
 
 import {
   currentVersion,

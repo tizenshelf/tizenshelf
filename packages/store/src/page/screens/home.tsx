@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Home (Evening): the shown app over its key art, the "For the evening" shelf, and every app's
 // icon peeking at the bottom (its heading and names show once focus moves down to it). Moving along the shelf crossfades the backdrop and the hero's words
 // to the focused app once focus rests; Down to the icon row moves the whole page up (one transform)
 // and the top bar away. Coming back (Back from an app page) finds the same app, card and row.
-// Written for TizenShelf (GPL-3.0).
 
 import { Component, h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";

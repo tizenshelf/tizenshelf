@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Stable package ids and always-rising widget versions for packed apps.
-// Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "crypto";
 import { codedError } from "./errors";

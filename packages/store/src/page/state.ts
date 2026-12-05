@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The store state the screens read: `useStore()`.
 //
 //   const { status, state, api, jobs } = useStore();
@@ -9,7 +10,6 @@
 // snapshot, refreshed on every event (debounced 150 ms); `jobs` maps entryId to the live queue
 // step ({ step, percent }) from "queue" events so progress bars move without a refetch; `api` runs
 // actions (install, update, undo...), each followed by a refresh.
-// Written for TizenShelf (GPL-3.0).
 
 import { useEffect, useState } from "preact/hooks";
 import { wireExtras } from "./components/settings-extras";

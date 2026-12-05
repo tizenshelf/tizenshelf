@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Every released store must keep reading the catalog the tools write today: a store that cannot
 // read it cannot fetch the update that would fix it. This publishes a catalog with this commit's
 // catalog tools (every category, kind, source type and optional field, and an update staged over
@@ -5,7 +6,6 @@
 // built from the tag) over it: the signed metadata, every entry, and which apps it lists.
 //
 //   node scripts/catalog-compat.mjs     needs the release tags (a full clone: fetch-depth 0)
-// Written for TizenShelf (GPL-3.0).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";

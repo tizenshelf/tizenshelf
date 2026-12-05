@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A DevTools session that injects a site modification's script and opens the site.
-// Written for TizenShelf (GPL-3.0).
 
 import type { WebSocketClient } from "@tizenshelf/core/dist/websocket";
 import type { Logger } from "./log";

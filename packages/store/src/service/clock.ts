@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A clock that cannot be set back: the undo window and the kept packages' expiry must not stretch.
-// Written for TizenShelf (GPL-3.0).
 
 import { readJson, writeJsonAtomic } from "./state";
 

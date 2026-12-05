@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The build: every package compiled once by `tsc -b tsconfig.build.json` (project references, so
 // each package after the ones it imports), keeping tsc's incremental state in
 // node_modules/.cache/tsbuild so an unchanged package is not compiled again; then the runtime's
@@ -10,7 +11,6 @@
 // map is written and any left from a --maps build is removed, so the shipped files are the same
 // whichever build ran before. The widget and the runtime bundle come out the same either way:
 // esbuild drops the map comments of what it joins.
-// Written for TizenShelf (GPL-3.0).
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";

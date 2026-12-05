@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // One job at a time; a second request for an app that is already queued or running joins the first.
-// Written for TizenShelf (GPL-3.0).
 
 import type { Job, JobResult, StepEvent } from "./installer";
 

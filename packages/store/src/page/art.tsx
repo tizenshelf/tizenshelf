@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Key art built from each app's icon, and the backdrop behind the Evening screens.
 //
 // An app's art is its own first kept screenshot when the catalog has one: the whole picture, only
@@ -25,7 +26,6 @@
 // drawn off screen first). The pictures are image elements, which Chromium composites as they
 // are, and they live in two fixed slots under one scrim: moving along the shelf changes what the
 // layers show, never which layers there are, so nothing else on the screen is painted again.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";

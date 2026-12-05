@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Pushes and pulls files over sdbd's sync service (the ADB file transfer wire format).
-// Written for TizenShelf (GPL-3.0).
 
 // The same connection as `sdbShell`, but the service is "sync:": after OPEN the
 // host sends sync messages (4-byte id, 4-byte little-endian length) inside

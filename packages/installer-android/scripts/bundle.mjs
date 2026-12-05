@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Bundles the headless page of the Android app: the engine, with Node's modules replaced by the
 // shims in src/shims or by browser versions, so the same code runs in the WebView.
-// Written for TizenShelf (GPL-3.0).
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";

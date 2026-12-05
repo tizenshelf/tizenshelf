@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Test builds only: tells a laptop which DevTools port a packed app opened.
-// Written for TizenShelf (GPL-3.0).
 
 // The app's private folder cannot be read from the dev agent, and the TV's sdb shell will not
 // list sockets. A test build (the store builds the runtime with TIZENSHELF_TEST_BUILD set when it

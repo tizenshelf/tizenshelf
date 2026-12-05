@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Reads the format and size of a catalog picture (PNG or JPEG) and checks it against its pin.
-// Written for TizenShelf (GPL-3.0).
 
 import { ICON_MAX_BYTES, SCREENSHOT_MAX_BYTES, type ImagePin } from "./catalog";
 import { codedError } from "./errors";

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Written for TizenShelf (GPL-3.0). -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The window and the splash are the screens' own surface, light or dark, so nothing flashes between them. -->
 <resources>
     <color name="tizenshelf_surface">#fff8f5</color>

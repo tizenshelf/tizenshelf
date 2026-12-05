@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The installer's one activity: native screens (Screens.kt) over the engine, which runs headless in
 // Capacitor's WebView underneath them and is never shown.
-// Written for TizenShelf (GPL-3.0).
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.content.ActivityNotFoundException

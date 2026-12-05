@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Builds the store widget: the service bundled for Node 4 and ES5, the page files,
 // config.xml, and the unsigned archive packages/store/out/tizenshelf-unsigned.bin.
-// Written for TizenShelf (GPL-3.0).
 import {
   copyFileSync,
   mkdirSync,

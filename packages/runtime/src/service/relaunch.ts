@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Relaunches the app with DevTools through the TV's own sdbd, then drives it (spike V4, tightened).
-// Written for TizenShelf (GPL-3.0).
 
 import type { SdbOptions } from "@tizenshelf/core/dist/sdb";
 import type { WebSocketClient } from "@tizenshelf/core/dist/websocket";

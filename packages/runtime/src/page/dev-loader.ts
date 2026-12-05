@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The dev loader: the page of a development app. It asks the developer's computer for the module's
 // start page and opens it, so the module's files never live on the TV. Only apps packed by
 // `tizenshelf dev` carry this file; store and catalog apps use shim.js.
-// Written for TizenShelf (GPL-3.0).
 
 // The dev server answers /__tizenshelf/hello (and so learns the TV reached it), then serves the
 // module with a reload client added to every page. When the computer cannot be reached the page

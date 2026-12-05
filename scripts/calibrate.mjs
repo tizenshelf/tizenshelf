@@ -1,10 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The machine calibration every timing check shares (bench.mjs, the screens check, frames.mjs): a
 // fixed reference workload, timed here, against what it took on the machine the budgets were set
 // on. A timing is then judged as if it ran there: a shared CI runner that runs the reference two
 // times slower gets its Chromium throttled two times less, and its Node timings halved.
 //
 //   node scripts/calibrate.mjs     prints this machine's reference times (to set the constants)
-// Written for TizenShelf (GPL-3.0).
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 

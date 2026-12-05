@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Every dictionary in one module, for where the strings are required at once (the tests, the
 // phone page). The TV page never bundles this: it loads one lang-<file>.js (see i18n.ts).
-// Written for TizenShelf (GPL-3.0).
 
 import * as d_it from "./it.json";
 import * as d_ar_sa from "./ar-sa.json";

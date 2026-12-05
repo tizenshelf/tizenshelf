@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The catalog entry a package would get, as far as the package itself says.
-// Written for TizenShelf (GPL-3.0).
 
 import { configXml, readModuleManifest, validateEntry, type CatalogEntry } from "@tizenshelf/core";
 import { scanPackage } from "@tizenshelf/catalog-tools";

@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The auto-merge rule: when may an update of an approved app merge without a person?
-// Written for TizenShelf (GPL-3.0).
 
 // The rule only says whether a change may merge without a person. The merge
 // itself is the trusted report job's, behind a repository switch and a check

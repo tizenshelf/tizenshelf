@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The addresses the certificate handoff may be served from: the same rule as the store's (docs/handoff.md).
-// Written for TizenShelf (GPL-3.0).
 
 /** 10/8, 172.16/12 or 192.168/16 and nothing else (no link-local, no shared 100.64/10 space). */
 export function privateLan(host: string): boolean {

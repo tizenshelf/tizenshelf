@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The Home hero: the shown app's name, its one-line summary and a meta line (category, how it was
 // checked, author) over its key art (the backdrop), with Install (or Open, Update, See progress)
 // and Details under it. The shown app follows focus along the shelf; its words fade out while
 // focus moves and back in once it rests.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";

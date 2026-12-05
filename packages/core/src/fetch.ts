@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A bounded HTTP(S) GET for the catalog client: stops reading at the byte limit and at a time limit.
-// Written for TizenShelf (GPL-3.0).
 
 import * as http from "http";
 import * as https from "https";

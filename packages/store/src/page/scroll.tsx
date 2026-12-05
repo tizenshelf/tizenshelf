@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Scroll regions for content longer than its room (the access list, a long Settings pane), moved
 // by the remote:
 //
@@ -9,7 +10,6 @@
 // that way (`scrollFirst`, called by the key handler before focus moves); focus landing on an item
 // the area hides scrolls the item into view (`followFocus`). The content moves by a transform, so
 // layout offsets, and with them the focus engine's rects, stay where the layout put them.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";

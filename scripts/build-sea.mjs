@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Builds the installer as one file for this operating system: a Node single executable application
 // that carries the program, the signed-at-run-time store widget and Samsung's CA certificates.
-// Written for TizenShelf (GPL-3.0).
 //
 //   node scripts/build-sea.mjs [outDir]
 //

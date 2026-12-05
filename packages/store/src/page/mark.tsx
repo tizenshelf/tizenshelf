@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The logo mark: a warm tile with the open shelf and the square landing on it (icons.tsx).
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { Icon } from "./icons";

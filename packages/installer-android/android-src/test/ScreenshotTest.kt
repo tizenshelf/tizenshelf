@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Every screen state, drawn on the JVM in light and dark, at text size 1.0 and 2.0. The fallback
 // class runs on Android 11 (the installer's own colours), the dynamic one on Android 15.
-// Written for TizenShelf (GPL-3.0).
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.content.ComponentName

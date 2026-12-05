@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The page's connection to the store service (Plan 4a routes) on http://127.0.0.1:2790.
 //
 // `connect()` never rejects and never reloads the page: it reads the token the service writes to
@@ -8,7 +9,6 @@
 // each of its retries), and "silent" once nothing has answered for 30 s; it keeps trying after
 // either, and its `retry` starts the wait (and the service) over.
 // The `Io` seam holds every browser/Tizen call so tests run against a fake service.
-// Written for TizenShelf (GPL-3.0).
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { BASE, SERVICE_ID } from "./address";

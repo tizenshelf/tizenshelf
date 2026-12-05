@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The phone page's entry: pairs with the TV (code from the QR's #fragment or typed), then shows the
 // catalog and the queue. State is the phone server's trimmed /state plus its queue events.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, render } from "preact";
 import { useEffect, useState } from "preact/hooks";

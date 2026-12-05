@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The on-screen keyboard for Search: digits, QWERTY, space, delete, clear and done. Each key is a
 // focus item, so the D-pad walks it like a grid; `onChange` fires on every key so results update
 // as you type. Direction A: raised plate hanging 24 px outside the grid (776 px of keys), overlay keys, the focused
 // key takes the focus colour (the ring would overlap its neighbours at a 10 px gap).
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { addCss } from "./css";

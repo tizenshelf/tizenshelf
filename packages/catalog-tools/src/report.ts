@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The pull request comment: what the scan and the rule found, in a fixed order.
-// Written for TizenShelf (GPL-3.0).
 
 import type { CatalogEntry, Source } from "@tizenshelf/core";
 import {

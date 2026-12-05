@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Fuzzes the parsers that read untrusted input: zip, tar.gz, XML, catalog JSON and
 // Sigstore bundles (with the X.509 certificates in them).
 // Each must take any input and either return or throw a coded error, never crash
 // with a TypeError or RangeError, and never stall on one input.
-// Written for TizenShelf (GPL-3.0).
 //
 //   npm run fuzz                      300 inputs per parser
 //   FUZZ_RUNS=50000 npm run fuzz      what CI runs

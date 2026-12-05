@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The installer's state and the things it needs from the outside, so every step can be tested with fakes.
-// Written for TizenShelf (GPL-3.0).
 
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import type { IdentityFile, IdentityRequest } from "@tizenshelf/core/dist/samsung-cert";

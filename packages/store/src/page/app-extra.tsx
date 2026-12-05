@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Two full views of the app page: the warning before a community app installs, and the report QR.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";

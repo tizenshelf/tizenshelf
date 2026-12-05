@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The engine's outside world, made of the core: the network, sdb, Samsung and this computer's addresses.
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "node:fs";
 import * as http from "node:http";

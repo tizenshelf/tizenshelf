@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The app page body (Evening): icon and name, who made it, the summary and the actions; the fact
 // ribbon; what it can access and how it got here; then screenshots and the app's own words. It is
 // one page that scrolls under the top bar, over the app's art blurred into a backdrop.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";

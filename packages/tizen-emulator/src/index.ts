@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Runs a Tizen TV app on a laptop the way a Tizen 9 TV runs it, in the open.
-// Written for TizenShelf (GPL-3.0).
 
 // A page in Chromium with the TV's user agent, API surface and speed, and its
 // web services in Node processes. Everything the app asks the network for is

@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The entry points Tizen calls on the store's service: onStart, onRequest, onStop, onExit.
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "fs";
 import * as path from "path";

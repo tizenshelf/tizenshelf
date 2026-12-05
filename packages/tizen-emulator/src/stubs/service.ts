@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The script that runs one Tizen web service in its own Node process.
-// Written for TizenShelf (GPL-3.0).
 
 // Like the TV's service host: require the service file, call onStart(), call
 // onStop() on SIGTERM. On top of that it shifts the clock (also inside every vm

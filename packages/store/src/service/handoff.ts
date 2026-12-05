@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Takes the certificate the installer hands over at the first start: pointer, descriptor, one fetch, one acknowledgement.
-// Written for TizenShelf (GPL-3.0).
 
 // The installer leaves two small files in the shared staging folder:
 //   tizenshelf-handoff.json   {"v":1,"file":"<32 hex>.json"}                 (the pointer)

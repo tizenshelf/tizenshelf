@@ -1,9 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-only
 "use strict";
 
 // Reads the catalog scripts/sigstore-e2e.mjs signed the way the TV does, against the trusted root
 // the store ships; it must verify for this workflow and be refused for the catalog's own. ES5 only:
 // it runs on Node 4.4.3 too.
-// Written for TizenShelf (GPL-3.0).
 var fs = require("fs");
 var path = require("path");
 var core = require(path.join(__dirname, "..", "packages", "core", "dist", "index.js"));

@@ -1,4 +1,5 @@
-// What the last step adds once the same answer has held for a while. Written for TizenShelf (GPL-3.0).
+// SPDX-License-Identifier: GPL-3.0-only
+// What the last step adds once the same answer has held for a while.
 package io.github.tizenshelf.tizenshelf.installer
 
 import org.junit.Assert.assertEquals

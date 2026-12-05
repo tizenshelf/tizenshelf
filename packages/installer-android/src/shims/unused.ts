@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A module the page never calls but some imported file names (http servers, UDP, TLS).
-// Written for TizenShelf (GPL-3.0).
 
 const unused = new Proxy(
   {},

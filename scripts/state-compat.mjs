@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A store that updates itself keeps the private data its older version wrote: the installed apps
 // (apps.json), the saved catalog and its trust (catalog/), and the kept icons and screenshots
 // (icons/). This builds the store of each release tag (its own core, runtime and store), lets it
@@ -6,7 +7,6 @@
 // catalog shown before any download, every kept picture still served.
 //
 //   node scripts/state-compat.mjs     needs the release tags (a full clone: fetch-depth 0)
-// Written for TizenShelf (GPL-3.0).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

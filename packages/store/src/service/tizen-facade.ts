@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The three questions the store asks the TV through the Tizen web API.
-// Written for TizenShelf (GPL-3.0).
 
 import type { TizenFacade } from "./controller";
 

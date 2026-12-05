@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Lists the keys each language file lacks, against the English strings the screens register.
 //   node scripts/translate-missing.mjs            a summary: file, count, then "key = English" lines
 //   node scripts/translate-missing.mjs --json     { file: { key: english } } for the files that lack keys
@@ -6,7 +7,6 @@
 //                                                 with the English replaced by the translation) into the files
 // Run `npm run build` first: the English strings are read from the built page.
 // Exits 1 when anything is missing (unless --write-en or --apply).
-// Written for TizenShelf (GPL-3.0).
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";

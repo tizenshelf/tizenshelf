@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The installer's page: the same steps, words and drawings as the phone installer
 // (installer-android/android-src/Screens.kt), laid out for a desktop browser window: the TV
 // drawing on the left, the step's words and its actions on the right.
-// Written for TizenShelf (GPL-3.0).
 
 import { RESTART, thisDevice, type InstallerState } from "../engine/types";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";

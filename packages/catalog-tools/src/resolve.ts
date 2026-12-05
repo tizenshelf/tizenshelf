@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The facts an entry's source has on GitHub and npm, read by the tools themselves, never from the pull request.
-// Written for TizenShelf (GPL-3.0).
 
 import { execFileSync } from "node:child_process";
 import type { CatalogEntry } from "@tizenshelf/core";

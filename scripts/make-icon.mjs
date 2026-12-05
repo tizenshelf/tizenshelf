@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Draws the installer's Windows icon from its mark: node scripts/make-icon.mjs
 // The mark (packages/installer/assets/mark.svg) is rendered by the emulator's Chromium at each size
 // Windows asks for, and the PNGs are packed into one .ico (PNG entries, read since Windows Vista).
-// Written for TizenShelf (GPL-3.0).
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";

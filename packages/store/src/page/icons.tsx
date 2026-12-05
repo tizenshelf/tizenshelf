@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The <Icon> set, each drawn inline. Drawn line icons, one stroke weight (2.2 on a
 // 24 grid); colour comes from `currentColor`.
 //   <Icon name="shield" size={28} />
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 

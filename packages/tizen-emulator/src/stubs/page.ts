@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The part of the Tizen web API a TV app's page sees: tizen.* and webapis.productinfo.
-// Written for TizenShelf (GPL-3.0).
 
 // Runs before the app's own scripts. Anything it does not know answers the way
 // the TV does for something unsupported (an error callback), not with silence.

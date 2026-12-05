@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // SHA-256 helpers for checking downloads against pinned hashes.
-// Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "crypto";
 import { codedError } from "./errors";

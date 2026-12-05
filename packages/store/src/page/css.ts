@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // page.css, generated from the tokens (Chromium 47 has no custom properties, so values are
 // substituted here). The build fails on `var(`, `display: grid`, `gap:` and `backdrop-filter`.
 // Class names are "os-*"; screens add their own rules in their own `css` export collected below
 // via `addCss(text)` (call it at module load, using the same tokens).
-// Written for TizenShelf (GPL-3.0).
 
 /* eslint-disable @typescript-eslint/restrict-plus-operands -- px sizes join into CSS text */
 import { colors, ev, move, type } from "./tokens";

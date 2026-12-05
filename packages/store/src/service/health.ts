@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The checks behind "everything that can stop an install", the same rows the installer shows.
-// Written for TizenShelf (GPL-3.0).
 
 import { contains } from "./util";
 import { parseDuid } from "@tizenshelf/core/dist/device";

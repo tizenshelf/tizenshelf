@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A static scan of a package's files: what it asks for, who it talks to, and what looks risky.
-// Written for TizenShelf (GPL-3.0).
 
 // Every file is read: text in any encoding a BOM announces, text with stray
 // NUL bytes, JSON and docs included. A file that is neither text nor a known

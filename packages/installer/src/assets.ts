@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // What the installer carries: the store widget and Samsung's CA certificates.
-// Written for TizenShelf (GPL-3.0).
 
 // Built as a single executable the files are assets of the executable; run from
 // the repository (tests, development) they are read from the packages' folders.

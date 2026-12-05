@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // First run: Welcome, the TV's Developer Mode (only while the TV refuses the store's own connection,
 // which is likeliest on the very first open), Your modules (from TizenBrew's config, when it has any),
 // Updates, Done. It
@@ -5,7 +6,6 @@
 // step one centred block (the progress bars, the title, the lead, the step's content, then one
 // primary action in focus), standing in the middle of the frame. Welcome, and Done with nothing
 // packed, have the store's first apps on a lit shelf above the block as their focal point.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";

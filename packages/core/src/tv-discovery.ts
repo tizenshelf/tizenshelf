@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Finds Samsung TVs on the local network: a probe of the TV's REST port on every address of the /24, plus SSDP.
-// Written for TizenShelf (GPL-3.0).
 
 // For the installer on a computer (Node 22 and newer); never shipped to the TV.
 // A Samsung TV answers GET http://<ip>:8001/api/v2/ with JSON whose `device`

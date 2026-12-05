@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Signs a throwaway catalog with Sigstore keyless signing from a GitHub workflow, through cosign,
 // as the catalog's publish workflow does, and writes the policy that names this workflow next to it.
-// Written for TizenShelf (GPL-3.0).
 //
 //   node scripts/sigstore-e2e.mjs SITE_DIR      (in a workflow with id-token: write and cosign)
 //

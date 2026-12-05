@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The engine bundle as the APK ships it (src/app.ts through scripts/bundle.mjs), run where only a
 // WebView's globals exist, driven as the native screens drive it: find the TV, install, done. Only the
 // native side is replaced: Capacitor's plugins answer from this test, and the TV is a fake sdbd that
 // takes shell commands and file pushes, with a store that takes the certificate when it is started.
-// Written for TizenShelf (GPL-3.0).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import net from "node:net";
