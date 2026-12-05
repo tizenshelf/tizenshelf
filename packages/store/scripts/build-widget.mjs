@@ -60,6 +60,14 @@ export async function buildWidget(options = {}) {
   if (env.TIZENSHELF_RELEASE === "1" && env.TIZENSHELF_TEST_BUILD === "1") {
     throw new Error("A release build cannot be a test build: unset TIZENSHELF_TEST_BUILD");
   }
+  // Without the tag the store would call itself 0.0.1: it never matches its catalog entry, so the
+  // TV shows it unlisted, nameless and never updated.
+  if (
+    env.TIZENSHELF_RELEASE === "1" &&
+    !/^v\d+\.\d+\.\d+(?:[-+].*)?$/.test(env.TIZENSHELF_VERSION ?? "")
+  ) {
+    throw new Error("A release build needs TIZENSHELF_VERSION set to its tag, such as v0.5.2");
+  }
   const testConfigFile = env.TIZENSHELF_TEST_CONFIG;
   if (testConfigFile && env.TIZENSHELF_TEST_BUILD !== "1") {
     throw new Error("TIZENSHELF_TEST_CONFIG only goes into a test build (TIZENSHELF_TEST_BUILD=1)");

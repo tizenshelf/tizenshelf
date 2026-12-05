@@ -137,3 +137,21 @@ test("the widget carries the release's version, not a constant", async () => {
     widgetVersion({ TIZENSHELF_VERSION: own })
   );
 });
+
+test("a release build of the store finds itself in the catalog by its version", async () => {
+  const { sameVersion } = require("../build/service/catalog-sync.js");
+  const outDir = tempDir("os-store-release-");
+  // Every installer path builds the store here with its job's env: the .wgt (release.yml), the
+  // Android APK (android.mjs) and the desktop installers (build-sea.mjs).
+  const env = { TIZENSHELF_RELEASE: "1", TIZENSHELF_VERSION: "v0.5.2" };
+  const { file } = await buildWidget({ outDir, env });
+  const own = core.configXml.readConfigXml(entryText(readFileSync(file), "config.xml")).version;
+  assert.ok(sameVersion("v0.5.2", own), own);
+  assert.ok(!sameVersion("v0.5.1", own), own);
+  // A release build that lost its tag would call itself 0.0.1 and never match: it is refused.
+  for (const version of [undefined, "", "main", "0.0.0"])
+    await assert.rejects(
+      buildWidget({ outDir, env: { TIZENSHELF_RELEASE: "1", TIZENSHELF_VERSION: version } }),
+      /TIZENSHELF_VERSION/
+    );
+});
