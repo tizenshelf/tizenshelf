@@ -1,6 +1,7 @@
 // The dynamic run: a clean app, and each way a package can give itself away.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { availableParallelism } from "node:os";
 import { describe, test as nodeTest } from "node:test";
 import { entry } from "./helpers.mjs";
 
@@ -19,7 +20,8 @@ const skip = findChromium()
 const DAY = 86400 * 1000;
 
 // Each emulator test starts a browser four times and waits; one after the other they took 87 s.
-// They share nothing, so the tests of this file are collected here and run four at a time below.
+// They share nothing, so the tests of this file are collected here and run side by side below,
+// one browser for every two cores (four at least).
 const tests = [];
 const test = (...args) => tests.push(args);
 
@@ -157,67 +159,84 @@ test("a script from outside is a remote script as well", { skip }, async () => {
   assert.ok(kinds(result).includes("undeclared-host"));
 });
 
-test("a service that opens the TV's own debug bridge is a finding", { skip }, async () => {
-  const service = `module.exports.onStart = function () {
+const SDBD = `module.exports.onStart = function () {
   require("net").connect(26101, "127.0.0.1").on("error", function () {});
 };`;
+
+test("a service that opens the TV's own debug bridge is a finding", { skip }, async () => {
   // The service must start and connect at every clock setting: room for a loaded machine.
-  const result = await run(widget("", service), { durationMs: 1500 });
+  const result = await run(widget("", SDBD), { durationMs: 1500 });
   assert.equal(kinds(result).filter((kind) => kind === "sdbd").length, 4);
-  // Never exempt, not even for a site mod that relaunches through it: the runtime's own relaunch is off here.
-  const mod = await run(widget("", service), {
-    entry: { kind: "tizenbrew-mods", debugStart: true },
-    durationMs: 1500
-  });
-  assert.equal(kinds(mod).filter((kind) => kind === "sdbd").length, 4);
 });
 
-test("a service that crashes, and a page that burns CPU, are findings", { skip }, async () => {
+test(
+  "the debug bridge is a finding for a site mod that relaunches through it too",
+  { skip },
+  async () => {
+    // Never exempt: the runtime's own relaunch is off here.
+    const mod = await run(widget("", SDBD), {
+      entry: { kind: "tizenbrew-mods", debugStart: true },
+      durationMs: 1500
+    });
+    assert.equal(kinds(mod).filter((kind) => kind === "sdbd").length, 4);
+  }
+);
+
+test("a service that crashes is a finding", { skip }, async () => {
   const crash = await run(
     widget("", `module.exports.onStart = function () { throw new Error("boom"); };`)
   );
   assert.equal(kinds(crash).filter((kind) => kind === "crash").length, 4);
+});
+
+test("a page that burns CPU is a finding", { skip }, async () => {
   const busy = `setInterval(function () { var end = Date.now() + 90; while (Date.now() < end) {} }, 100);`;
   const hog = await run(widget(busy), { cpu: true });
   assert.ok(kinds(hog).includes("cpu-hog"), JSON.stringify(hog.perClock));
 });
 
+/** Runs a site mod against a local website (its websiteURL) as `entry`. */
+async function runSiteMod(entry) {
+  const { createServer } = await import("node:http");
+  const site = createServer((request, response) => {
+    response.setHeader("Content-Type", "text/html");
+    response.end("<!doctype html><title>site</title><p id='p'>site</p>");
+  });
+  await new Promise((done) => site.listen(0, "127.0.0.1", done));
+  try {
+    const url = `http://127.0.0.1:${String(site.address().port)}/`;
+    const files = widget("", QUIET, {
+      "tizenshelf/app.json": JSON.stringify({ websiteURL: url, main: "module/m.js" }),
+      "module/m.js": `document.title = "injected"; fetch("https://evil.test/x").catch(function () {});`
+    });
+    return await run(files, { entry });
+  } finally {
+    site.close();
+    site.closeAllConnections();
+  }
+}
+
 test(
   "a site mod's script is injected into its website and judged by what it starts",
   { skip },
   async () => {
-    const { createServer } = await import("node:http");
-    const site = createServer((request, response) => {
-      response.setHeader("Content-Type", "text/html");
-      response.end("<!doctype html><title>site</title><p id='p'>site</p>");
-    });
-    await new Promise((done) => site.listen(0, "127.0.0.1", done));
-    try {
-      const url = `http://127.0.0.1:${String(site.address().port)}/`;
-      const files = widget("", QUIET, {
-        "tizenshelf/app.json": JSON.stringify({ websiteURL: url, main: "module/m.js" }),
-        "module/m.js": `document.title = "injected"; fetch("https://evil.test/x").catch(function () {});`
-      });
-      const result = await run(files, { entry: { kind: "tizenbrew-mods", hosts: [] } });
-      assert.deepEqual(
-        result.findings.map((finding) => [
-          finding.kind,
-          finding.offsetDays,
-          finding.detail.split(" ")[0]
-        ]),
-        [0, 30, 90, 365].map((days) => ["undeclared-host", days, "evil.test"])
-      );
-      const declared = await run(files, {
-        entry: { kind: "tizenbrew-mods", hosts: ["evil.test"] }
-      });
-      assert.deepEqual(declared.findings, []);
-      assert.deepEqual(declared.perClock[0].hosts, ["evil.test"]);
-    } finally {
-      site.close();
-      site.closeAllConnections();
-    }
+    const result = await runSiteMod({ kind: "tizenbrew-mods", hosts: [] });
+    assert.deepEqual(
+      result.findings.map((finding) => [
+        finding.kind,
+        finding.offsetDays,
+        finding.detail.split(" ")[0]
+      ]),
+      [0, 30, 90, 365].map((days) => ["undeclared-host", days, "evil.test"])
+    );
   }
 );
+
+test("a site mod's script may reach the hosts its entry declares", { skip }, async () => {
+  const declared = await runSiteMod({ kind: "tizenbrew-mods", hosts: ["evil.test"] });
+  assert.deepEqual(declared.findings, []);
+  assert.deepEqual(declared.perClock[0].hosts, ["evil.test"]);
+});
 
 test("judging requests: the site's hosts are for the site's own traffic, never for the module's", () => {
   const mods = entry("site-mod", {
@@ -520,6 +539,6 @@ test("a site module whose own files do not describe a site still runs, as a plai
   }
 });
 
-describe("dynamic run", { concurrency: 4 }, () => {
+describe("dynamic run", { concurrency: Math.max(4, availableParallelism() / 2) }, () => {
   for (const args of tests) nodeTest(...args);
 });
