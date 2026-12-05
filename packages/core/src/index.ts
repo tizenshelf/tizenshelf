@@ -35,10 +35,12 @@ export type {
   Category,
   ImagePin,
   Kind,
+  Requirement,
   RevocationList,
   Source
 } from "./catalog";
 export {
+  ART_MAX_BYTES,
   BOOKKEEPING_FIELDS,
   currentVersion,
   EVERYONE_HOURS,
@@ -49,8 +51,10 @@ export {
   isRevoked,
   revocationReason,
   isRolledOut,
+  MAX_CHANGES,
   PUBLIC_PRIVILEGES,
   readRevocations,
+  REQUIREMENTS,
   validateEntry
 } from "./catalog";
 export { httpFetch } from "./fetch";
