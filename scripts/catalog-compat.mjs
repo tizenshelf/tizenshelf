@@ -85,7 +85,23 @@ export function fixture() {
       description: "A longer text.\n\nIn two paragraphs.",
       localized: { it: { summary: "Una voce." }, "pt-BR": { description: "Texto." } },
       license: "GPL-3.0-only",
-      links: { homepage: "https://example.invalid/", source: "https://example.invalid/src" },
+      links: {
+        homepage: "https://example.invalid/",
+        source: "https://example.invalid/src",
+        support: "https://example.invalid/help",
+        privacy: "https://example.invalid/privacy"
+      },
+      author: { name: "Example", confirmed: false, url: "https://example.invalid/me" },
+      art: {
+        hero: { url: "https://example.invalid/hero.jpg", sha256: "e".repeat(64), size: 300000 },
+        card: { url: "https://example.invalid/card.jpg", sha256: "f".repeat(64), size: 90000 }
+      },
+      tags: ["iptv", "live-tv"],
+      released: "2026-11-30",
+      listed: "2026-11-01",
+      changes: "Fixes the guide.",
+      requires: ["own-server", "account", "subscription", "gaming-pc", "gamepad", "keyboard"],
+      languages: ["en", "pt-BR"],
       observedHosts: ["api.example.invalid"],
       background: ["app-control", "preview", "prelaunch", "service-start"],
       revoked: { versions: ["v0.9.0"], reason: "broken" }

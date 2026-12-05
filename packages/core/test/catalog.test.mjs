@@ -9,7 +9,8 @@ const {
   isRolledOut,
   isRevoked,
   readRevocations,
-  installedPart
+  installedPart,
+  PRESENTATION_FIELDS
 } = require("../dist/index.js");
 
 const base = {
@@ -409,4 +410,62 @@ test("an entry's installed part leaves out how it is shown and the catalog's boo
     assert.equal(key in part, false, key);
   for (const key of ["id", "source", "artifact", "privileges", "hosts", "badge", "author"])
     assert.ok(key in part, key);
+});
+
+test("the facts a store page shows are read and checked", () => {
+  const art = { url: "https://example.invalid/hero.jpg", sha256: "e".repeat(64), size: 300000 };
+  const page = {
+    ...base,
+    author: { ...base.author, url: "https://example.invalid/me" },
+    links: { support: "https://example.invalid/help", privacy: "https://example.invalid/p" },
+    art: { hero: art, card: { ...art, size: 90000 } },
+    tags: ["iptv", "live-tv"],
+    released: "2026-12-04",
+    listed: "2026-11-20",
+    changes: "Fixes the guide on 2019 TVs.",
+    requires: ["own-server", "account"],
+    languages: ["en", "pt-BR"]
+  };
+  const read = validateEntry(page);
+  for (const field of Object.keys(page)) assert.deepEqual(read[field], page[field], field);
+  const wrong = [
+    ["art", { hero: { ...art, size: 400 * 1024 + 1 } }, /^art\.hero\.size:/],
+    ["art", { card: { ...art, url: "http://x.invalid/c.jpg" } }, /^art\.card\.url:/],
+    ["tags", ["IPTV"], /^tags\[0\]:/],
+    ["tags", ["two words"], /^tags\[0\]:/],
+    ["tags", ["a", "a"], /^tags: lists a twice/],
+    ["tags", "abcdefghi".split(""), /^tags: has more than 8/],
+    ["released", "4 Dec 2026", /^released:/],
+    ["listed", "2026-12-04T10:00:00Z", /^listed:/],
+    ["changes", "x".repeat(601), /^changes:/],
+    ["requires", ["a server"], /^requires\[0\]:/],
+    ["languages", ["English"], /^languages\[0\]:/],
+    ["links", { privacy: "javascript:alert(1)" }, /^links\.privacy:/],
+    ["author", { ...base.author, url: "ftp://x.invalid" }, /^author\.url:/]
+  ];
+  for (const [field, value, message] of wrong) {
+    assert.throws(() => validateEntry({ ...base, [field]: value }), { message }, field);
+  }
+});
+
+test("a store page's new facts are presentation only", () => {
+  for (const key of ["art", "tags", "released", "listed", "changes", "requires", "languages"])
+    assert.ok(PRESENTATION_FIELDS.includes(key), key);
+  const before = { ...base, author: { ...base.author } };
+  const after = {
+    ...base,
+    author: { ...base.author, url: "https://example.invalid/me" },
+    art: {},
+    tags: ["x"],
+    released: "2026-12-04",
+    listed: "2026-12-04",
+    changes: "x",
+    requires: ["gamepad"],
+    languages: ["en"]
+  };
+  assert.deepEqual(installedPart(after), installedPart(before));
+  // whether the author confirmed the listing is still the review's
+  const confirmed = { ...after, author: { ...after.author, confirmed: false } };
+  assert.notDeepEqual(installedPart(confirmed), installedPart(before));
+  assert.equal(base.author.url, undefined);
 });

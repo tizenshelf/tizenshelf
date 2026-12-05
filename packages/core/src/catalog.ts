@@ -26,6 +26,21 @@ export interface LocalizedText {
   description?: string;
 }
 
+/**
+ * What a person needs besides the TV, from a fixed list: a server of their own, a gaming PC to
+ * stream from, an account, a paid subscription, a gamepad, a keyboard.
+ */
+export type Requirement =
+  "own-server" | "gaming-pc" | "account" | "subscription" | "gamepad" | "keyboard";
+export const REQUIREMENTS: Requirement[] = [
+  "own-server",
+  "gaming-pc",
+  "account",
+  "subscription",
+  "gamepad",
+  "keyboard"
+];
+
 export interface CatalogEntry {
   /** Lowercase slug, 3 to 40 characters, unique in the catalog. */
   id: string;
@@ -35,7 +50,11 @@ export interface CatalogEntry {
   kind: Kind;
   source: Source;
   artifact: { url: string; sha256: string; size: number };
-  author: { name: string; github?: string; confirmed: boolean };
+  /**
+   * Who made the app. `confirmed` is true once the author has said on the entry's pull request
+   * that the listing is theirs; until then the store says the catalog lists it.
+   */
+  author: { name: string; github?: string; confirmed: boolean; url?: string };
   badge: Badge;
   privileges: string[];
   hosts: string[];
@@ -49,7 +68,7 @@ export interface CatalogEntry {
   /** How to rebuild the artifact from its source tag; needed for the verified badge. */
   build?: { image: string; steps: string[]; output: string };
   revoked?: { versions: string[]; reason: string };
-  /** The app's own icon: a PNG of at most ICON_MAX_BYTES, 64 to 2048 pixels a side. */
+  /** The app's own icon: a PNG of at most ICON_MAX_BYTES, 512 to 2048 pixels a side. */
   icon?: ImagePin;
   /** Pictures of the app at work, each a PNG or JPEG of at most SCREENSHOT_MAX_BYTES. */
   screenshots?: ImagePin[];
@@ -59,7 +78,24 @@ export interface CatalogEntry {
   localized?: Record<string, LocalizedText>;
   /** An SPDX licence expression, such as "GPL-3.0-only" or "MIT". */
   license?: string;
-  links?: { homepage?: string; source?: string };
+  links?: { homepage?: string; source?: string; support?: string; privacy?: string };
+  /**
+   * Pictures prepared for the store, each a JPEG of at most ART_MAX_BYTES: `hero` 1920x1080 with
+   * nothing written in its left 45 %, `card` 840x472.
+   */
+  art?: { hero?: ImagePin; card?: ImagePin };
+  /** Up to MAX_TAGS lower-case words that search matches, such as "iptv" or "emulator". */
+  tags?: string[];
+  /** The day the listed version was released upstream, as YYYY-MM-DD. */
+  released?: string;
+  /** The day the entry first merged into the catalog, as YYYY-MM-DD. */
+  listed?: string;
+  /** What the listed version changes, in plain text of at most MAX_CHANGES characters. */
+  changes?: string;
+  /** What a person needs besides the TV. */
+  requires?: Requirement[];
+  /** The languages the app itself offers, as language tags. */
+  languages?: string[];
   /** The hosts the catalog's dynamic run saw the app reach, at every clock setting together. */
   observedHosts?: string[];
   /**
@@ -87,7 +123,12 @@ export const BACKGROUND_FEATURES: BackgroundFeature[] = [
 export const ICON_MAX_BYTES = 256 * 1024;
 export const SCREENSHOT_MAX_BYTES = 1024 * 1024;
 export const MAX_SCREENSHOTS = 8;
+export const ART_MAX_BYTES = 400 * 1024;
+export const MAX_TAGS = 8;
+export const MAX_CHANGES = 600;
 const MAX_DESCRIPTION = 4000;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const TAG_WORD = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAX_SUMMARY = 400;
 const HTTPS_URL = /^https:\/\/[^\s"<>]+$/;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
@@ -165,7 +206,16 @@ export const PRESENTATION_FIELDS = [
   "description",
   "localized",
   "license",
-  "links"
+  "links",
+  "art",
+  "tags",
+  "released",
+  "listed",
+  "changes",
+  "requires",
+  "languages",
+  // A link beside the author's name; the name and `confirmed` stay with the review.
+  "author.url"
 ];
 /** The catalog's own bookkeeping on an entry (the publish's stamp, a revocation): never an approval. */
 export const BOOKKEEPING_FIELDS = ["rollout", "revoked", "staged"];
@@ -179,6 +229,17 @@ export function installedPart(entry: object): Record<string, unknown> {
   Object.keys(entry).forEach(function (key) {
     if (!skip.has(key)) {
       out[key] = (entry as Record<string, unknown>)[key];
+    }
+  });
+  PRESENTATION_FIELDS.forEach(function (field) {
+    const [parent, child] = field.split(".");
+    const inner = out[parent];
+    if (child && typeof inner === "object" && inner !== null) {
+      const copy: Record<string, unknown> = {};
+      Object.keys(inner).forEach(function (key) {
+        if (key !== child) copy[key] = (inner as Record<string, unknown>)[key];
+      });
+      out[parent] = copy;
     }
   });
   return out;
@@ -317,11 +378,54 @@ function readDescription(entry: Obj, result: CatalogEntry): void {
     result.links = {};
     if (links.homepage !== undefined)
       result.links.homepage = text(links.homepage, "links.homepage", HTTPS_URL);
-    if (links.source !== undefined)
-      result.links.source = text(links.source, "links.source", HTTPS_URL);
+    ["homepage", "source", "support", "privacy"].forEach(function (name) {
+      if (links[name] !== undefined) {
+        (result.links as Record<string, string>)[name] = text(
+          links[name],
+          "links." + name,
+          HTTPS_URL
+        );
+      }
+    });
   }
+  if (entry.art !== undefined) {
+    const art = object(entry.art, "art");
+    result.art = {};
+    if (art.hero !== undefined) result.art.hero = imagePin(art.hero, "art.hero", ART_MAX_BYTES);
+    if (art.card !== undefined) result.art.card = imagePin(art.card, "art.card", ART_MAX_BYTES);
+  }
+  if (entry.tags !== undefined) {
+    result.tags = uniqueList(entry.tags, "tags", TAG_WORD);
+    if (result.tags.length > MAX_TAGS) throw invalid("tags", "has more than " + String(MAX_TAGS));
+  }
+  if (entry.released !== undefined) result.released = day(entry.released, "released");
+  if (entry.listed !== undefined) result.listed = day(entry.listed, "listed");
+  if (entry.changes !== undefined) result.changes = limited(entry.changes, "changes", MAX_CHANGES);
+  if (entry.requires !== undefined) {
+    result.requires = uniqueList(entry.requires, "requires").map(function (name, index) {
+      return oneOf(name, "requires[" + String(index) + "]", REQUIREMENTS) as Requirement;
+    });
+  }
+  if (entry.languages !== undefined)
+    result.languages = uniqueList(entry.languages, "languages", LANGUAGE);
   if (entry.observedHosts !== undefined)
     result.observedHosts = hostList(entry.observedHosts, "observedHosts");
+}
+
+function uniqueList(value: unknown, path: string, pattern?: RegExp): string[] {
+  const list = strings(value, path);
+  list.forEach(function (item, index) {
+    const where = path + "[" + String(index) + "]";
+    if (pattern && !pattern.test(item)) throw invalid(where, "has the wrong format");
+    if (list.indexOf(item) !== index) throw invalid(path, "lists " + item + " twice");
+  });
+  return list;
+}
+
+function day(value: unknown, path: string): string {
+  const stamp = text(value, path, DAY);
+  if (isNaN(Date.parse(stamp))) throw invalid(path, "is not a real day");
+  return stamp;
 }
 
 function date(value: unknown, path: string): string {
@@ -398,6 +502,7 @@ export function validateEntry(value: unknown): CatalogEntry {
     }
   };
   if (author.github !== undefined) result.author.github = text(author.github, "author.github");
+  if (author.url !== undefined) result.author.url = text(author.url, "author.url", HTTPS_URL);
   if (entry.background !== undefined) result.background = background(entry.background);
   if (entry.siteHosts !== undefined) {
     if (result.kind !== "tizenbrew-mods")
