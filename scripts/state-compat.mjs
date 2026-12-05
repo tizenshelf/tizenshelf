@@ -98,13 +98,18 @@ function buildStore(tag, dir) {
   const modules = path.join(dir, "node_modules");
   mkdirSync(path.join(modules, "@tizenshelf"), { recursive: true });
   for (const name of readdirSync(path.join(repo, "node_modules"))) {
-    if (name !== "@tizenshelf" && name !== ".bin")
+    // not the dot folders: .cache holds this checkout's build state, which would tell the
+    // compiler that the tag's packages are already built
+    if (name !== "@tizenshelf" && !name.startsWith("."))
       symlinkSync(path.join(repo, "node_modules", name), path.join(modules, name));
   }
   for (const p of packages)
     symlinkSync(path.join(dir, "packages", p), path.join(modules, "@tizenshelf", p));
-  const tsc = path.join(repo, "node_modules/.bin/tsc");
-  for (const p of packages) execFileSync(tsc, ["-p", path.join(dir, "packages", p)]);
+  // Build mode, so a tag whose packages reference each other builds them in order; started
+  // through node, since Windows has no .bin/tsc to run.
+  const tsc = path.join(repo, "node_modules/typescript/bin/tsc");
+  for (const p of packages)
+    execFileSync(process.execPath, [tsc, "-b", path.join(dir, "packages", p)], { stdio: "pipe" });
   return path.join(dir, "packages/store/build/service");
 }
 
