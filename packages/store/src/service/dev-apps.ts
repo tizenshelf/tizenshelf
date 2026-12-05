@@ -9,7 +9,7 @@ import { DEV_URL, devPackageIdFor, packDevModule } from "@tizenshelf/core/dist/d
 import type { RuntimeFiles } from "@tizenshelf/core/dist/packer";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { signFiles } from "@tizenshelf/core/dist/sign";
-import type { AppsStore } from "./apps";
+import { appIdOf, type AppsStore } from "./apps";
 import { type Installer, type Job, type JobResult, type StepEvent } from "./installer";
 
 export const DEVTOOLS_MS = 60 * 60 * 1000;
@@ -207,7 +207,7 @@ export function createDevApps(deps: DevAppsDeps): DevApps {
         clear(entryId);
         return Promise.resolve();
       }
-      const appId = record.packageId + ".App";
+      const appId = appIdOf(record);
       return deps.isRunning(appId).then(function (busy) {
         if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first");
         return deps.sdbShell("0 debug " + appId, { timeoutMs: DEBUG_TIMEOUT_MS }).then(function () {

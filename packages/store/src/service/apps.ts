@@ -17,6 +17,11 @@ export interface PreviousVersion {
 export interface AppRecord {
   entryId: string;
   packageId: string;
+  /**
+   * The application id in the installed package. A repacked app keeps its own name after the
+   * store's package id ("Abc123defg.NuvioTV"), so it is not always the package id plus ".App".
+   */
+  appId?: string;
   /** The module's version as the catalog names it ("" while a first install runs). */
   version: string;
   /** The install counter of the widget on the TV (0 while a first install runs). */
@@ -44,6 +49,11 @@ export interface AppsStore {
   get(entryId: string): AppRecord | null;
   put(record: AppRecord): void;
   remove(entryId: string): void;
+}
+
+/** The id the TV knows the app by: the one recorded at install, else the store's usual one. */
+export function appIdOf(record: Pick<AppRecord, "packageId" | "appId">): string {
+  return record.appId ?? record.packageId + ".App";
 }
 
 export function createAppsStore(file: string): AppsStore {

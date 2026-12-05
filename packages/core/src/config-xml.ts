@@ -36,7 +36,10 @@ export interface WidgetConfig {
 export type ReadConfig = Pick<
   WidgetConfig,
   "packageId" | "appName" | "version" | "privileges" | "csp"
->;
+> & {
+  /** The tizen:application id: what the TV launches and reports, such as "Abc123defg.NuvioTV". */
+  appId?: string;
+};
 
 const ENTITIES: Record<string, string> = {
   "&": "&amp;",
@@ -179,5 +182,7 @@ export function readConfigXml(xml: string): ReadConfig {
     privileges: privileges
   };
   if (csp) read.csp = csp.text.trim();
+  const appId = attributeOf(applications[0], "id");
+  if (appId) read.appId = appId;
   return read;
 }

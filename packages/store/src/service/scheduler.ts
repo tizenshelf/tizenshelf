@@ -3,7 +3,7 @@
 // Written for TizenShelf (GPL-3.0).
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import type { AppRecord, AppsStore } from "./apps";
+import { appIdOf, type AppRecord, type AppsStore } from "./apps";
 import { entryVersion, sameVersion, type CatalogSync } from "./catalog-sync";
 import type { Job, JobResult } from "./installer";
 import type { NoticeApp } from "./notice-file";
@@ -115,7 +115,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       if (!inQuietHours(current, rules.quietStart, rules.quietEnd)) return Promise.resolve(false);
       return deps.runningApps().then(function (running) {
         const own = deps.apps.list().map(function (record) {
-          return record.packageId + ".App";
+          return appIdOf(record);
         });
         // A busy app blocks every update: a store app (they are all packed) or a listed video app.
         return !running.some(function (appId) {

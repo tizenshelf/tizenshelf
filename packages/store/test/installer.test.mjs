@@ -790,7 +790,7 @@ test("a copy the catalog has withdrawn is not repaired back", async () => {
 });
 
 // A catalog entry for an app its author packed as a .wgt, published as a GitHub release asset.
-function wgtArtifact(id, version = "1.0.0") {
+function wgtArtifact(id, version = "1.0.0", appName = "App") {
   const config = core.configXml.buildConfigXml({
     packageId: "AuthorPkg1",
     appName: "Packed",
@@ -803,7 +803,10 @@ function wgtArtifact(id, version = "1.0.0") {
     allowNavigation: []
   });
   const data = core.zip.writeZip([
-    { name: "config.xml", data: Buffer.from(config) },
+    {
+      name: "config.xml",
+      data: Buffer.from(config.replace("AuthorPkg1.App", "AuthorPkg1." + appName))
+    },
     { name: "index.html", data: Buffer.from("<html><body>packed</body></html>") },
     { name: "icon.png", data: Buffer.from([1, 2, 3]) }
   ]);
@@ -860,6 +863,32 @@ test("an app packed as a .wgt is installed under the store's package id with the
   assert.match(read("index.html"), /tizenshelf\/shim\.js/);
   assert.deepEqual(icons, []);
   assert.equal(apps.get("packed-app").version, "v1.0.0");
+});
+
+test("an app whose own id is not .App is recorded by the id the tv knows, and kept", async () => {
+  const fixture = installerDeps({ deps: { sleep: async () => {} } });
+  const catalog = fakeCatalog(wgtArtifact("tv-app", "1.0.0", "NuvioTV"));
+  const apps = createAppsStore(path.join(fixture.dir, "apps.json"));
+  const installer = createInstaller({ catalog, apps, ...fixture.deps, icon: async () => null });
+  const result = await installer.run(
+    { kind: "install", entryId: "tv-app", reason: "user" },
+    () => {}
+  );
+  assert.equal(result.ok, true);
+  const appId = core.packageIdFor("tv-app") + ".NuvioTV";
+  assert.equal(apps.get("tv-app").appId, appId);
+  assert.ok(fixture.tv.installed.has(appId));
+  // the check for apps removed outside the store asks the TV for that id: the record stays,
+  // so the store still lists the app and can remove it (on the TV it asked for ".App" and dropped it)
+  assert.deepEqual(await installer.findTampered(), []);
+  assert.equal(apps.get("tv-app").status, "installed");
+  await installer.run({ kind: "remove", entryId: "tv-app", reason: "user" }, () => {});
+  assert.equal(apps.get("tv-app"), null);
+  assert.ok(
+    fixture.tv.commands.some((c) =>
+      c.startsWith("0 vd_appuninstall " + core.packageIdFor("tv-app"))
+    )
+  );
 });
 
 test("a package without config.xml, or without a widget version, cannot be re-versioned", async () => {

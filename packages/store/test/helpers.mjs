@@ -186,12 +186,13 @@ export function fakeTv() {
           const config = core.zip
             .readZip(readFileSync(staged))
             .find((e) => e.name === "config.xml");
-          const version = /<widget[^>]* version="([^"]+)"/.exec(
-            core.zip.inflateEntry(config).toString("utf8")
-          )[1];
+          const xml = core.zip.inflateEntry(config).toString("utf8");
+          const version = /<widget[^>]* version="([^"]+)"/.exec(xml)[1];
+          // the TV knows the app by the application id in its config.xml
+          const appId = /<tizen:application[^>]* id="([^"]+)"/.exec(xml)?.[1] ?? packageId + ".App";
           if (tv.cutShort)
             return { ok: false, code: "SDB_CLOSED", line: "cut", output: "", accepted: true };
-          tv.installed.set(packageId + ".App", { version });
+          tv.installed.set(appId, { version });
           // sdbd ended the shell before the result line, while the TV went on installing.
           if (tv.closeBeforeResult) {
             return {
