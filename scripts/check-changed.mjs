@@ -79,7 +79,7 @@ function main(args) {
   }
   if (p.pkgs.includes("installer-android"))
     run(bin("tsc"), ["-p", "packages/installer-android", "--noEmit"]);
-  if (p.eslint.length) run(bin("eslint"), ["--no-warn-ignored", ...p.eslint]);
+  if (p.eslint.length) run("node", ["scripts/lint.mjs", "--no-warn-ignored", ...p.eslint]);
   const tests = [...new Set(p.tests)].flatMap((t) =>
     !existsSync(path.join(repo, t))
       ? []

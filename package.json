@@ -24,7 +24,7 @@
     "gate": "node scripts/gate.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "prepare": "npm run --silent hooks:install || true",
-    "lint": "npm run build:test && eslint .",
+    "lint": "npm run build:test && node scripts/lint.mjs",
     "coverage:build": "npm run build:test",
     "coverage": "npm run build:test && c8 npm run test:run"
   },
