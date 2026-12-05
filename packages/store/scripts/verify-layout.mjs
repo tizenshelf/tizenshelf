@@ -7,7 +7,8 @@
 //            hides overflow, unless it is a deliberate truncation: an ellipsis on a marquee label
 //            (.os-mq, read in full when focused) or a box marked data-trunc (a summary whose full
 //            text is on another screen)
-//   overlap  sibling boxes that both carry text overlapping each other
+//   overlap  sibling boxes that both carry text overlapping each other, and two pictures (app
+//            icons, images) that do not overlap but stand less than 8 px apart
 //   panel    text or a surface (a box with a fill or a shadow) reaching past the surface it sits on
 //            (a box marked data-layer, like a count badge or a notice, may hang over it)
 //   safe     text and icons outside the safe area, the frame outside the window
@@ -265,6 +266,36 @@ export function measure(cfg) {
       }
     }
   });
+
+  // ---- overlap: two pictures (app icons, images) side by side or one over the other keep 8 px
+  // apart; icons with no gap read as one block, and a focus plate cuts through their corners ----
+  var pics = Array.prototype.filter
+    .call(frame.querySelectorAll(".os-appicon,img"), function (el) {
+      // (the backdrop's pictures lie under everything)
+      return shown(el) && !el.closest(".os-bd");
+    })
+    .map(function (el) {
+      return { el: el, b: box(el.getBoundingClientRect()) };
+    });
+  for (var p = 0; p < pics.length; p += 1) {
+    for (var q = p + 1; q < pics.length; q += 1) {
+      var a = pics[p].b;
+      var c = pics[q].b;
+      var gap = Math.max(
+        Math.max(a.l, c.l) - Math.min(a.r, c.r),
+        Math.max(a.t, c.t) - Math.min(a.b, c.b)
+      );
+      if (gap >= 0 && gap < 8)
+        out.overlap.push(
+          label(pics[p].el) +
+            " and " +
+            label(pics[q].el) +
+            " " +
+            String(Math.round(gap)) +
+            " px apart"
+        );
+    }
+  }
   return out;
 }
 
