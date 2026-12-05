@@ -218,6 +218,6 @@ test("the bump command rewrites the entries that moved and reports each", async 
 
 test("release notes keep no markup, whatever the project wrote", () => {
   const notes = "a <!-- x --> b <scr<script>ipt>alert(1)</script> c <!-- open";
-  assert.equal(plainChanges(notes), "a  b scriptalert(1) c");
+  assert.equal(plainChanges(notes), "a  b alert(1) c");
   assert.ok(!/[<>]/.test(plainChanges("<".repeat(5000) + "!--".repeat(5000) + ">ok")));
 });
