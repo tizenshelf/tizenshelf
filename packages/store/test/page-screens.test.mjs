@@ -23,11 +23,9 @@ const keyListeners = [];
 const launched = [];
 let exits = 0;
 globalThis.document = doc;
-let listening = 0;
 globalThis.window = {
   addEventListener: (type, fn) => {
     keyListeners.push(fn);
-    listening += 1;
   },
   removeEventListener: (type, fn) => keyListeners.splice(keyListeners.indexOf(fn), 1),
   tizen: {
@@ -186,12 +184,6 @@ const focused = (id) => until(() => focus.current() === id, id + " has focus");
 async function reach(item, from) {
   await until(() => focus.set(item) || (focus.set(from) && false), item + " is on screen");
   focus.set(from);
-}
-/** Opens a My apps row as `reach` does and waits until the board takes over Down for it. */
-async function openRow(row, action) {
-  await reach(action, row);
-  const before = listening;
-  await until(() => listening > before, "Down is taken over for " + row);
 }
 
 test("the page starts, asks Tizen for the colour keys and draws Home", async () => {
@@ -507,7 +499,7 @@ test("Settings: the pane follows the list, OK enters it, each row shows its valu
   await has(t("settings.cert.none"));
 });
 
-test("My apps: Down from an open row goes to its first action, the page scrolls with focus", async () => {
+test("My apps: Up from the first row reaches the filter, the page scrolls with focus", async () => {
   const many = Array.from({ length: 10 }, (_, i) => entry("m" + i, "verified"));
   await refresh({
     apps: many.map((e, i) => app(e.id, i === 1 ? { updateVersion: "2.0.0", policy: "ask" } : {})),
@@ -515,20 +507,17 @@ test("My apps: Down from an open row goes to its first action, the page scrolls 
   });
   await go("my-apps");
   await shows(/Waiting for you/);
-  await openRow("row-m1", "act-m1:update");
-  await key(40);
-  await focused("act-m1:update");
-  await openRow("row-m0", "act-m0:setting");
-  await key(40);
-  await focused("act-m0:setting");
+  // the app waiting for you leads; Up from it (or its More) goes to the filter, not the top bar
+  await reach("act-m1:more", "row-m1");
+  await key(38);
+  await focused("tab-all");
   // (the fake DOM lays nothing out: the page's scroll is followed through its viewport's offset)
   focus.set("row-m9");
   await settle();
   focus.set("row-m0");
   await settle();
   assert.equal(focus.current(), "row-m0");
-  await key(39); // only Down is taken over
-  // a filter with nothing in it is left out of the bar
+  // a filter with nothing in it is left out
   assert.equal(doc.getElementById("f-tab-installing"), null);
 });
 
@@ -595,7 +584,7 @@ test("the app page: a queued app shows its step and stages, an update updates, a
   await has(t("app.readyBody"));
 });
 
-test("My apps: Remove asks a second press, leaving the row forgets it; an undoable row offers Undo first", async () => {
+test("My apps: More opens the sheet, Remove asks there, Back puts focus on More", async () => {
   await refresh({
     apps: [
       app("u", {
@@ -612,31 +601,30 @@ test("My apps: Remove asks a second press, leaving the row forgets it; an undoab
     }
   });
   await go("my-apps");
-  await openRow("row-u", "act-u:undo");
-  await key(40);
-  await focused("act-u:undo");
-  focus.set("row-r");
-  await settle();
-  await press("act-r:remove");
-  await has(t("myApps.confirmRemove"));
-  focus.set("row-u"); // leaving the row disarms Remove
-  await settle();
-  focus.set("row-r");
-  await settle();
-  await until(
-    () => !text().includes(t("myApps.confirmRemove")),
-    t("myApps.confirmRemove") + " is gone"
-  );
-  await press("act-r:remove");
-  await press("act-r:remove");
+  await reach("act-u:more", "row-u");
+  await press("act-u:more");
+  await focused("sheet-open");
+  await has(t("myApps.undo"));
+  // the D-pad stays in the sheet
+  await key(37);
+  assert.ok(focus.current().startsWith("sheet-"));
+  await key(10009);
+  await focused("act-u:more");
+  await on("my-apps");
+  await reach("act-r:more", "row-r");
+  await press("act-r:more");
+  await press("sheet-remove");
+  await focused("sheet-keep");
+  await has(t("myApps.removeAsk", { name: "R" }));
+  await press("sheet-remove");
   await posted(["/remove", { entryId: "r" }]);
 });
 
 test("Back to a screen whose item has gone lands on the screen's own first item", async () => {
   await go("my-apps");
-  focus.set("row-r");
-  await settle();
-  await press("row-r");
+  await reach("act-r:more", "row-r");
+  await press("act-r:more");
+  await press("sheet-page");
   await on("app", { id: "r" });
   await refresh({
     apps: [app("u")],

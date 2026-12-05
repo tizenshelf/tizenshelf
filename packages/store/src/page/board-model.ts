@@ -125,8 +125,3 @@ export function boardCounts(
     installing: boardRows(state, jobs, "installing").length
   };
 }
-
-const NEXT: Record<Policy, Policy> = { auto: "ask", ask: "manual", manual: "auto" };
-export function nextPolicy(p: Policy): Policy {
-  return NEXT[p];
-}

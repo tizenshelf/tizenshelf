@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { boardCounts, boardRows, nextPolicy } from "../build/page/board-model.js";
-import { rowLine } from "../build/page/board-row.js";
+import { boardCounts, boardRows } from "../build/page/board-model.js";
+import { primaryOf, rowLine } from "../build/page/board-row.js";
 
 const require = createRequire(import.meta.url);
 const { h } = require("preact");
@@ -78,7 +78,6 @@ test("filters and counts", () => {
     boardRows(state, {}, "installing").map((r) => r.id),
     ["a", "b"]
   );
-  assert.equal(nextPolicy("manual"), "auto");
 });
 
 test("My apps groups the apps and says in one line where each stands", async () => {
@@ -86,10 +85,9 @@ test("My apps groups the apps and says in one line where each stands", async () 
   const { Board } = await import("../build/page/board-view.js");
   const board = render(h(Board, { state, jobs: {}, api: null }));
   assert.match(board, /My apps/);
-  assert.match(board, /Waiting for you.*Installed/);
-  // the update rule is said only in the open row
-  assert.match(board, /Update ready.*1\.0\.0 to 1\.1\.0\./);
-  assert.match(board, /Up to date\./);
+  assert.match(board, /In progress.*Alpha.*Beta.*Waiting for you.*Delta.*Installed.*Gamma/);
+  assert.match(board, /Update ready: 1\.0\.0 to 1\.1\.0\./);
+  assert.match(board, /Version 1\.0\.0\. Up to date\./);
   // a version that is a build date reads as the date inside the sentence too
   const dated = {
     ...state,
@@ -97,20 +95,19 @@ test("My apps groups the apps and says in one line where each stands", async () 
   };
   assert.match(
     render(h(Board, { state: dated, jobs: {}, api: null })),
-    /Nov 20, 2026 to Dec 1, 2026/
+    /Update ready: Build of Nov 20(, 2026)? to Build of Dec 1(, 2026)?\./
   );
-  assert.doesNotMatch(board, /Asks you before each update|Updates on its own/);
   const empty = (filter) =>
     render(h(Board, { state: { ...state, apps: [] }, jobs: {}, api: null, filter }));
-  assert.match(empty("all"), /No apps yet/);
-  assert.match(empty("installing"), /Nothing is installing/);
-  // no apps: no filter bar; a filter with nothing in it is left out unless it is the chosen one
+  // no apps: a message and a way to find some, no filter
+  assert.match(empty("all"), /Apps you install from TizenShelf appear here\..*Browse apps/);
   assert.doesNotMatch(empty("all"), /tab-all/);
+  // a filter with nothing in it is left out unless it is the chosen one
   const one = { ...state, apps: [state.apps[4]], queue: [] };
   const bar = (filter) => render(h(Board, { state: one, jobs: {}, api: null, filter }));
   assert.match(bar("all"), /tab-all/);
   assert.doesNotMatch(bar("all"), /tab-updates|tab-installing/);
-  assert.match(bar("installing"), /tab-installing/);
+  assert.match(bar("installing"), /tab-installing.*Nothing is installing/);
 });
 
 // Drives the handlers: renders once while recording every vnode, then calls each item's onSelect.
@@ -132,43 +129,78 @@ async function press(vnodeRoot, ids) {
   return seen.map((p) => p.id);
 }
 
-test("the board's actions call the service", async () => {
-  await import("../build/page/screens/index.js");
-  const { Board } = await import("../build/page/board-view.js");
-  const { focus } = await import("../build/page/focus.js");
-  const { router } = await import("../build/page/router.js");
+const service = () => {
   const calls = [];
-  const api = {};
+  const api = { calls };
   for (const m of ["undo", "update", "remove", "setPolicy", "open"])
     api[m] = (...a) => {
       calls.push([m, ...a]);
       return Promise.resolve();
     };
-  focus.clear();
-  focus.register("row-c", { x: 0, y: 0, w: 10, h: 10 });
-  focus.set("row-c");
-  let ids = await press(h(Board, { state, jobs: {}, api }), [
-    "act-c:undo",
-    "act-c:setting",
-    "act-c:open",
-    "act-c:remove",
-    "row-c",
-    "tab-updates"
-  ]);
-  assert.deepEqual(calls, [
-    ["undo", "c"],
-    ["setPolicy", "c", "ask"],
-    ["open", "c"]
-  ]);
-  assert.ok(ids.includes("act-c:undo") && !ids.includes("act-c:update"));
-  assert.deepEqual(router.current(), { name: "app", params: { id: "c" } });
+  return api;
+};
+
+test("OK on a row presses its one action, and the focused row offers More", async () => {
+  await import("../build/page/screens/index.js");
+  const { Board } = await import("../build/page/board-view.js");
+  const { focus } = await import("../build/page/focus.js");
+  const api = service();
   focus.clear();
   focus.register("row-d", { x: 0, y: 0, w: 10, h: 10 });
   focus.set("row-d");
-  ids = await press(h(Board, { state, jobs: {}, api }), ["act-d:update"]);
-  assert.deepEqual(calls.pop(), ["update", "d"]);
-  assert.ok(!ids.includes("act-d:undo"));
+  const ids = await press(h(Board, { state, jobs: {}, api }), ["row-d", "row-e"]);
+  assert.deepEqual(api.calls, [
+    ["update", "d"],
+    ["open", "e"]
+  ]);
+  assert.ok(ids.includes("act-d:more") && !ids.includes("act-e:more"));
+  // in progress, a row has no white button: OK opens More
+  const rows = boardRows(state, {});
+  assert.deepEqual(
+    rows.map((r) => primaryOf(r)),
+    [null, null, "open", "update", "open"]
+  );
+  assert.equal(primaryOf({ ...rows[4], withdrawn: "x" }), "remove");
   focus.clear();
+});
+
+test("the sheet calls the service, and Remove asks before it removes", async () => {
+  await import("../build/page/screens/index.js");
+  const { Sheet } = await import("../build/page/board-view.js");
+  const { router } = await import("../build/page/router.js");
+  const api = service();
+  const row = boardRows(state, {}).find((r) => r.id === "c");
+  const asked = [];
+  let closed = 0;
+  const sheet = (ask) =>
+    h(Sheet, {
+      row,
+      ask,
+      api,
+      onAsk: (a) => asked.push(a),
+      onClose: () => (closed += 1)
+    });
+  const html = render(sheet(false));
+  assert.match(html, /Undo update.*Until Dec 8/);
+  await press(sheet(false), [
+    "sheet-open",
+    "sheet-policy-ask",
+    "sheet-undo",
+    "sheet-remove",
+    "sheet-page"
+  ]);
+  assert.deepEqual(api.calls, [
+    ["open", "c"],
+    ["setPolicy", "c", "ask"],
+    ["undo", "c"]
+  ]);
+  assert.deepEqual(asked, [true]);
+  assert.deepEqual(router.current(), { name: "app", params: { id: "c" } });
+  assert.match(render(sheet(true)), /Remove Gamma from this TV\?.*Keep/);
+  await press(sheet(true), ["sheet-keep", "sheet-remove"]);
+  assert.deepEqual(asked, [true, false]);
+  assert.deepEqual(api.calls.pop(), ["remove", "c"]);
+  assert.equal(closed, 3);
   router.go("home");
 });
 
@@ -198,34 +230,16 @@ test("rows: a staged next version, clock times, a job with no percent yet, an un
   const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
   assert.equal(byId.a.to, "2.1.0", "the staged version is the one coming");
   assert.deepEqual([byId.c.time, byId.d.time, byId.e.time], ["09:05", "14:30", ""]);
-  const html = render(
-    h("div", null, [
-      h(BoardRowView, {
-        row: byId.a,
-        api: null,
-        quietStart: "02:00",
-        initial: false,
-        open: false,
-        confirm: false,
-        onConfirm() {}
-      }),
-      h(BoardRowView, {
-        row: byId.c,
-        api: null,
-        quietStart: "02:00",
-        initial: false,
-        open: true,
-        confirm: false,
-        onConfirm() {}
-      })
-    ])
-  );
+  const view = (row, open) =>
+    h(BoardRowView, { row, initial: false, open, focused: open, onPrimary() {}, onMore() {} });
+  const html = render(h("div", null, [view(byId.a, false), view(byId.c, true)]));
   assert.match(html, /class="os-run ma-bar"/, "a running job with no percent yet runs the line");
   assert.match(html, /Updating to 2\.1\.0</);
   assert.match(html, /Updated at 09:05\.</, "an unreadable date is left out");
+  assert.match(html, /os-btn ma-btn f.*Open.*More/, "the focused row's button is white");
 });
 
-test("a board opened on a tab shows only that tab's rows", async () => {
+test("a board opened on a filter shows only its rows", async () => {
   await import("../build/page/screens/index.js");
   const { Board } = await import("../build/page/board-view.js");
   const html = render(h(Board, { state, jobs: {}, api: null, filter: "updates" }));
@@ -234,38 +248,25 @@ test("a board opened on a tab shows only that tab's rows", async () => {
 });
 
 test("a row's sentence: an install with its percent, an app the catalog dropped", () => {
-  const line = (row) => render(rowLine({ policy: "auto", ...row }, "02:00"));
-  assert.match(line({ status: "running", percent: 40.4 }), /Installing, 40 %/);
-  assert.match(line({ status: "running" }), />Installing</);
-  assert.match(line({ status: "updated", time: "", undoUntil: null }), /Updated\./);
+  const line = (row) => rowLine({ policy: "auto", withdrawn: null, ...row }).replace(/[‪‬]/g, "");
+  assert.equal(line({ status: "running", percent: 40.4 }), "Installing, 40 %");
+  assert.equal(line({ status: "running" }), "Installing");
+  assert.equal(line({ status: "updated", time: "", undoUntil: null }), "Updated.");
   assert.match(line({ status: "unlisted" }), /No longer in the catalog/);
-  const open = (row) => render(rowLine({ policy: "ask", ...row }, "23:30", true));
+  assert.equal(line({ status: "current", from: "v2.0" }), "Version 2.0. Up to date.");
   assert.match(
-    open({ status: "available", from: "1", to: "2" }),
-    /1 to 2\.<\/bdi> Asks you before each update\./
+    line({ status: "current", from: "2026-11-20" }),
+    /^Build of Nov 20(, 2026)?\. Up to date\.$/
   );
-  assert.match(open({ status: "current" }), /Up to date\. Asks you before each update\./);
 });
 
-test("a withdrawn version leads its row with the reason, and the open row says what to do", () => {
+test("a withdrawn version says so with the catalog's reason as a sentence", () => {
   const why = "It sent data home";
-  const line = (row, open) =>
-    render(rowLine({ policy: "ask", withdrawn: why, ...row }, "02:00", open));
-  assert.match(
-    line({ status: "current" }),
-    /Withdrawn from the catalog<\/em>.*It sent data home<\/bdi><\/span>/
-  );
-  assert.match(
-    line({ status: "available", canUpdate: true }, true),
-    /<\/bdi><i class="os-sep"><\/i>Update it now, or remove it/
-  );
-  assert.match(
-    line({ status: "current", canUpdate: false }, true),
-    /No safe version is offered yet/
-  );
+  const line = (row) => rowLine({ policy: "ask", withdrawn: why, ...row });
+  assert.equal(line({ status: "current" }), "Withdrawn from the catalog. It sent data home.");
   // an update already on its way is the remedy: its progress shows
-  assert.match(line({ status: "running", to: "2" }), /Updating to 2/);
-  assert.match(line({ status: "waiting" }), /Waiting in line/);
+  assert.match(line({ status: "running", to: "2" }), /Updating to/);
+  assert.equal(line({ status: "waiting" }), "Waiting in line.");
   const rows = boardRows({ ...state, apps: [app("a", { withdrawn: why })] }, {});
   assert.equal(rows[0].withdrawn, why);
 });
