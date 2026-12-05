@@ -128,8 +128,8 @@ test("Settings > Health check: named rows while it runs, then the rows; errors a
     focus.select();
     assert.equal(calls, 1);
     reply.resolve([
-      { id: "free-space", ok: true, detail: "3.1 GB free" },
-      { id: "catalog", ok: false, detail: "Old", fix: "refresh-catalog" }
+      { id: "free-space", ok: true, code: "space-ok", args: { mb: "3174" } },
+      { id: "catalog", ok: false, code: "catalog-none", fix: "refresh-catalog" }
     ]);
     await sees("1 of 2 fine");
     await until(() => !box.querySelectorAll(".os-ld").length, "the skeleton gone");
@@ -138,17 +138,17 @@ test("Settings > Health check: named rows while it runs, then the rows; errors a
     reply = deferred();
     focus.select();
     await sees(t("settings.health.checking"));
-    assert.ok(seen("3.1 GB free"), "the last rows stay");
+    assert.ok(seen("3174 MB"), "the last rows stay");
     reply.reject(new Error("down"));
     await sees("The check did not finish. These results are from");
-    assert.ok(seen("3.1 GB free"));
+    assert.ok(seen("3174 MB"));
 
     // the catalog's fix refreshes it, then checks again
     reply = deferred();
     await until(() => focus.set("set-fix-catalog"), "Refresh is on screen");
     focus.select();
     await until(() => refreshed.length === 1 && calls === 3, "refreshed, then checked");
-    reply.resolve([{ id: "catalog", ok: true, detail: "Fresh" }]);
+    reply.resolve([{ id: "catalog", ok: true, code: "catalog-ok", args: { date: "2026-12-05" } }]);
     await sees("1 of 1 fine");
     preact.render(null, box);
 
@@ -175,17 +175,22 @@ test("Settings > Health check: named rows while it runs, then the rows; errors a
       preact.render(h(HealthPane, { api: first }), box);
       await until(() => asked === 1, "the first service asked");
       preact.render(h(HealthPane, { api: { health: () => fresh.promise } }), box);
-      fresh.resolve([{ id: "certificate", ok: true, detail: "NEW" }]);
-      await sees("NEW");
-      if (end === "resolve") old.resolve([{ id: "certificate", ok: true, detail: "OLD" }]);
+      fresh.resolve([
+        { id: "certificate", ok: true, code: "cert-valid", args: { date: "2031-01-01" } }
+      ]);
+      await sees("2031");
+      if (end === "resolve")
+        old.resolve([
+          { id: "certificate", ok: true, code: "cert-valid", args: { date: "2029-01-01" } }
+        ]);
       else old.reject(new Error("late"));
       // the pane's own handlers ran before this one (they were added first)
       await old.promise.then(
         () => undefined,
         () => undefined
       );
-      await sees("NEW");
-      assert.equal(seen("OLD") || seen(t("settings.health.failed")), false);
+      await sees("2031");
+      assert.equal(seen("2029") || seen(t("settings.health.failed")), false);
       preact.render(null, box);
     }
   } finally {

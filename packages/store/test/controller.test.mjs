@@ -1223,8 +1223,7 @@ test("a store older than one this TV already ran is a health fault, and its upda
   try {
     const row = (await s.call("GET", "/health")).body.find((item) => item.id === "downgrade");
     assert.equal(row.ok, false);
-    assert.match(row.detail, /99\.0\.0/);
-    assert.match(row.detail, /older/);
+    assert.equal(row.args.expected, "99.0.0");
     const own = (await s.call("GET", "/state")).body.apps.find(
       (app) => app.entryId === "tizenshelf"
     );
@@ -1445,7 +1444,7 @@ test("an app found changed outside the store stays flagged in health while the T
     tv.installed.set(core.packageIdFor("demo-app") + ".App", { version: "0.0.1" });
     await s.until(async () =>
       (await s.call("GET", "/health")).body.some(
-        (row) => row.id === "tampered" && /demo-app/.test(row.detail)
+        (row) => row.id === "tampered" && row.args.apps !== ""
       )
     );
     // The store's records cannot be written: the check says so and the service goes on.
@@ -1724,7 +1723,7 @@ test("an installed version the catalog withdrew is named in the state and the he
     assert.equal(apps.find((app) => app.entryId === "tizenshelf").withdrawn, null);
     const row = (await s.call("GET", "/health")).body.find((item) => item.id === "withdrawn");
     assert.equal(row.ok, false);
-    assert.match(row.detail, /demo-app 0\.9\.0 \(Sends the TV's contacts away\)/);
+    assert.match(row.args.apps, / 0\.9\.0$/);
   } finally {
     s.store.stop();
   }
@@ -1862,7 +1861,7 @@ test("a failed update of the store is named in the health check, and its helper 
     assert.ok(s.tv.commands.includes("0 vd_appuninstall TizenShlfU"));
     const row = (await s.call("GET", "/health")).body.find((item) => item.id === "self-update");
     assert.equal(row.ok, false);
-    assert.match(row.detail, /0\.0\.2 did not install \(SDB_TIMEOUT\)/);
+    assert.deepEqual(row.args, { version: "0.0.2", why: "SDB_TIMEOUT" });
   } finally {
     s.store.stop();
   }
@@ -1889,7 +1888,7 @@ test("a store update without a code is named too, and a TV that cannot be asked 
   });
   try {
     const row = (await s.call("GET", "/health")).body.find((item) => item.id === "self-update");
-    assert.match(row.detail, /\(INSTALL_FAILED\)/);
+    assert.equal(row.args.why, "INSTALL_FAILED");
     await s.until(() => s.logs.some(([event]) => event === "self-update-cleanup-failed"));
   } finally {
     s.store.stop();

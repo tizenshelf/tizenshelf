@@ -335,40 +335,26 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   };
   const extraRows = function (): HealthRow[] {
     const rows: HealthRow[] = [];
-    const unsafe: string[] = [];
     const named: string[] = [];
     apps.list().forEach(function (record) {
-      const reason = withdrawn(record);
-      if (reason === null) return;
-      unsafe.push(record.entryId + " " + record.version + " (" + reason + ")");
-      named.push(nameOf(record.entryId) + " " + record.version);
+      if (withdrawn(record) !== null) named.push(nameOf(record.entryId) + " " + record.version);
     });
-    if (unsafe.length) {
+    if (named.length) {
       rows.push({
         id: "withdrawn",
         ok: false,
-        detail:
-          "The catalog withdrew the version this TV runs: " +
-          unsafe.join(", ") +
-          ". Update it, or remove it if no update is offered.",
         code: "withdrawn",
         args: { apps: named.join(", ") }
       });
     }
     if (tampered.size) {
-      const names: string[] = [];
       const named: string[] = [];
       tampered.forEach(function (_item, entryId) {
-        names.push(entryId);
         named.push(nameOf(entryId));
       });
       rows.push({
         id: "tampered",
         ok: false,
-        detail:
-          "Changed outside the store (an older copy was installed): " +
-          names.join(", ") +
-          "; the store is putting it back",
         code: "tampered",
         args: { apps: named.join(", ") }
       });
@@ -888,14 +874,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         notes["self-update"] = {
           id: "self-update",
           ok: false,
-          detail:
-            "The update of TizenShelf to " +
-            outcome.version +
-            " did not install (" +
-            (outcome.code ?? "INSTALL_FAILED") +
-            "). Update TizenShelf again.",
           code: "self-update",
-          args: { version: outcome.version },
+          args: { version: outcome.version, why: outcome.code ?? "INSTALL_FAILED" },
           fix: "update-store"
         };
       }
@@ -922,12 +902,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       notes.downgrade = {
         id: "downgrade",
         ok: false,
-        detail:
-          "TizenShelf " +
-          widget +
-          " is older than " +
-          known.widget +
-          ", which already ran on this TV: something installed an older copy. Update TizenShelf.",
         code: "downgrade",
         args: { found: widget, expected: known.widget },
         fix: "update-store"
@@ -1016,10 +990,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
           notes.handoff = {
             id: "handoff",
             ok: false,
-            detail:
-              // A failed or unacknowledged handoff always says why.
-              String(result.message) + ": run the installer again if the store has no certificate",
-            code: "handoff"
+            code: "handoff",
+            // a failed or unacknowledged handoff always says why
+            args: { why: String(result.message) }
           };
         } else {
           // A later handoff that worked answers the earlier failure.

@@ -46,7 +46,7 @@ function fakeActions(calls) {
     setPolicy: record("setPolicy"),
     setSettings: record("setSettings"),
     refreshCatalog: record("refreshCatalog"),
-    health: () => Promise.resolve([{ id: "catalog", ok: true, detail: "fresh" }])
+    health: () => Promise.resolve([{ id: "catalog", ok: true, code: "catalog-ok" }])
   };
 }
 

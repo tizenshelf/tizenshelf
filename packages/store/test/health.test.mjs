@@ -46,7 +46,8 @@ test("everything fine: six rows, all ok, in a fixed order", async () => {
     JSON.stringify(rows)
   );
   assert.ok(rows.every((row) => row.fix === undefined));
-  // the page words each row from its code; the English detail stays for the log
+  // the page words each row from its code: the service carries no sentences
+  assert.ok(rows.every((row) => row.detail === undefined));
   assert.deepEqual(
     rows.map((row) => row.code),
     ["dev-on", "service-ok", "space-ok", "cert-valid", "catalog-ok", "shared-none"]
@@ -70,7 +71,7 @@ test("developer mode and the install service come from one probe of the TV", asy
     )
   );
   assert.equal(off["developer-mode"].ok, false);
-  assert.match(off["developer-mode"].detail, /127\.0\.0\.1/);
+  assert.equal(off["developer-mode"].code, "dev-off");
   assert.equal(off["install-service"].ok, false);
   const slow = byId(
     await checkHealth(
@@ -107,7 +108,7 @@ test("developer mode and the install service come from one probe of the TV", asy
 test("free space is a row of its own", async () => {
   const low = byId(await checkHealth(deps({ freeSpace: async () => 20 * 1024 * 1024 })));
   assert.equal(low["free-space"].ok, false);
-  assert.match(low["free-space"].detail, /20 MB/);
+  assert.deepEqual(low["free-space"].args, { mb: "20" });
   const exact = byId(await checkHealth(deps({ freeSpace: async () => MIN_FREE_BYTES })));
   assert.equal(exact["free-space"].ok, true);
   const unknown = byId(
@@ -120,21 +121,20 @@ test("the certificate row says what is wrong and offers renewal", async () => {
   const row = async (change) =>
     byId(await checkHealth(deps({ identity: () => ({ ...goodIdentity, ...change }) }))).certificate;
   assert.equal((await row({})).ok, true);
-  assert.match((await row({})).detail, /2028-01-01/);
+  assert.deepEqual((await row({})).args, { date: "2028-01-01" });
   const none = await row({ present: false, validUntil: null, signsApps: false });
   assert.deepEqual([none.ok, none.fix], [false, "renew-certificate"]);
   const locked = await row({ locked: true, signsApps: false, validUntil: null });
   assert.deepEqual([locked.ok, locked.fix], [false, undefined]);
-  assert.match(locked.detail, /PIN/);
+  assert.equal(locked.code, "cert-locked");
   const expired = await row({ validUntil: "2026-11-30T00:00:00.000Z" });
   assert.deepEqual([expired.ok, expired.fix], [false, "renew-certificate"]);
   const soon = await row({ validUntil: "2026-12-10T00:00:00.000Z" });
   assert.deepEqual([soon.ok, soon.fix], [false, "renew-certificate"]);
-  assert.match(soon.detail, /2026-12-10/);
   assert.deepEqual([soon.code, soon.args], ["cert-ends", { date: "2026-12-10" }]);
   const other = await row({ deviceIds: ["SOMEOTHERTV"] });
   assert.deepEqual([other.ok, other.fix], [false, "renew-certificate"]);
-  assert.match(other.detail, /another TV/);
+  assert.equal(other.code, "cert-other");
   // A certificate that names no device (or a TV that gave no id) is not judged on it.
   assert.equal((await row({ deviceIds: [] })).ok, true);
 });
@@ -147,7 +147,7 @@ test("the catalog row follows the last good copy", async () => {
   assert.deepEqual([none.ok, none.fix], [false, "refresh-catalog"]);
   const stale = await row({ ...goodView, stale: true });
   assert.deepEqual([stale.ok, stale.fix], [false, "refresh-catalog"]);
-  assert.match(stale.detail, /2026-12-01/);
+  assert.deepEqual(stale.args, { date: "2026-12-01" });
 });
 
 test("a shared copy of the certificate is a warning, removable once the store has its own", async () => {
@@ -159,8 +159,7 @@ test("a shared copy of the certificate is a warning, removable once the store ha
   // Every app on the TV can read it and sign with it.
   const present = await row({ sharedCopyPresent: true });
   assert.deepEqual([present.ok, present.fix], [false, "remove-shared-copy"]);
-  assert.match(present.detail, /Any app on this TV/);
-  assert.match(present.detail, /TizenBrew Installer/);
+  assert.equal(present.code, "shared");
   // Before the store took it, removing it would leave the store without a certificate.
   const untaken = await row({ sharedCopyPresent: true, present: false });
   assert.deepEqual([untaken.ok, untaken.fix], [false, undefined]);
@@ -168,9 +167,9 @@ test("a shared copy of the certificate is a warning, removable once the store ha
 
 test("rows the service saw itself are added after the six", async () => {
   const extra = [
-    { id: "tampered", ok: false, detail: "Demo was reinstalled outside the store", fix: undefined },
-    { id: "port", ok: false, detail: "Another app holds the store's port" },
-    { id: "handoff", ok: false, detail: "The certificate handoff failed" }
+    { id: "tampered", ok: false, code: "tampered", args: { apps: "Demo" } },
+    { id: "port", ok: false, code: "port" },
+    { id: "handoff", ok: false, code: "handoff", args: { why: "IDENTITY_NOT_OURS" } }
   ];
   const rows = await checkHealth(deps({ extra: () => extra }));
   assert.deepEqual(
@@ -187,8 +186,4 @@ test("rows the service saw itself are added after the six", async () => {
       "handoff"
     ]
   );
-  const shared = await checkHealth(
-    deps({ identity: () => ({ ...goodIdentity, sharedCopyPresent: true }) })
-  );
-  assert.match(shared[5].detail, /TizenBrew Installer/);
 });

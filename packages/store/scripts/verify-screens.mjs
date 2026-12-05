@@ -452,11 +452,17 @@ const baseState = {
   health: { ok: true, problems: 0 }
 };
 const HEALTH = [
-  { id: "developer-mode", ok: true, detail: "On, pointing at this TV" },
-  { id: "install-service", ok: true, detail: "Running" },
-  { id: "free-space", ok: true, detail: "1.2 GB free" },
-  { id: "certificate", ok: true, detail: "Valid until 1 June 2027" },
-  { id: "catalog", ok: true, detail: "Fetched today", fix: "refresh-catalog" }
+  { id: "developer-mode", ok: true, code: "dev-on" },
+  { id: "install-service", ok: true, code: "service-ok" },
+  { id: "free-space", ok: true, code: "space-ok", args: { mb: "1228" } },
+  { id: "certificate", ok: true, code: "cert-valid", args: { date: "2027-06-01" } },
+  {
+    id: "catalog",
+    ok: true,
+    code: "catalog-ok",
+    args: { date: "2026-12-01" },
+    fix: "refresh-catalog"
+  }
 ];
 const snapshot = (render) => {
   const fx = render.fx;
