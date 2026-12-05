@@ -13,7 +13,7 @@ import { addCss } from "./css";
 import { applyLanguage, stringsPending, t } from "./i18n";
 import { Icon } from "./icons";
 import { colors, radius, type } from "./tokens";
-import { At, Button } from "./kit";
+import { At, Button, Empty } from "./kit";
 import { Mark } from "./mark";
 import { TopBar } from "./rail";
 import { Backdrop, setBackdrop } from "./art";
@@ -54,14 +54,12 @@ function Notice(props: { code: string }): VNode {
 export type StartProblem = "impostor" | "port" | "silent";
 
 export function StartScreen(props: { problem?: StartProblem; onRetry?: () => void }): VNode {
-  const key = props.problem ? "start." + props.problem : "start";
-  return (
-    <At x={0} y={0} w={1920} h={1080} class="os-start">
-      <Mark size={128} />
-      <h1>{t(key + ".title")}</h1>
-      <p>{t(key + ".body")}</p>
-      {props.problem ? (
-        <div class="os-acts">
+  if (props.problem) {
+    const key = "start." + props.problem;
+    return (
+      <div>
+        <TopBar brandOnly updates={0} />
+        <Empty title={t(key + ".title")} lead={t(key + ".body")}>
           <Button
             id="start-retry"
             initial
@@ -69,8 +67,15 @@ export function StartScreen(props: { problem?: StartProblem; onRetry?: () => voi
             label={t("start.retry")}
             onSelect={props.onRetry}
           />
-        </div>
-      ) : null}
+        </Empty>
+      </div>
+    );
+  }
+  return (
+    <At x={0} y={0} w={1920} h={1080} class="os-start">
+      <Mark size={128} />
+      <h1>{t("start.title")}</h1>
+      <p>{t("start.body")}</p>
     </At>
   );
 }

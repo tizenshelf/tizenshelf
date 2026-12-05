@@ -113,7 +113,7 @@ test("a start that cannot finish says why and offers one retry on OK", async () 
     options.vnode = before;
     assert.match(html, title);
     assert.match(html, /Try again/);
-    assert.doesNotMatch(html, /os-splash|id="os-bar"/);
+    assert.doesNotMatch(html, /os-splash|rail-home/);
     // The one focusable item (the Button and its Focusable carry the same id).
     assert.deepEqual([...new Set(seen.map((p) => p.id))], ["start-retry"]);
     seen.pop().onSelect();
@@ -291,7 +291,8 @@ test("the shell says so when another program answers in the service's place", as
   };
   const html = render(h(Shell, { store }));
   assert.ok(html.includes(i18n.t("start.impostor.title")));
-  assert.doesNotMatch(html, /id="os-bar"/);
+  // the brand only: nothing to go to while the store cannot start
+  assert.doesNotMatch(html, /rail-home/);
 });
 
 test("the kit's defaults: unknown badge, flowing meta, a small panel, sizes, a given icon", async () => {

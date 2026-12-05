@@ -10,14 +10,14 @@
 //   MetaLine    the 24 px muted line under a name: category, trust badge, author, versions.
 //   Badge       the trust ladder: Verified and Reviewed white, Community muted.
 //   AppIcon     the app's own icon once the store keeps it; a gradient + glyph or letter until then.
-//   Empty       a screen with nothing to show: what happened, what to do, and buttons to do it.
+//   Empty       a full-screen message: what happened, what to do, and buttons to do it.
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { Focusable } from "./focusable";
 import { Icon, type IconName } from "./icons";
 import { isRtl, t } from "./i18n";
-import { TOP, colors, ev, mirrorX, radius, shadows } from "./tokens";
+import { GRID, TOP, colors, ev, mirrorX, radius, shadows, spanW } from "./tokens";
 
 type Style = Record<string, string | number>;
 
@@ -303,9 +303,8 @@ export function AppIcon(props: {
 
 /**
  * Never a blank screen: says why there is nothing, and gives focus a button that leads somewhere.
- * Set as the start screens are (centred on the frame, the same sizes and gaps), so a screen with
- * nothing to show and a start that cannot finish read as one kind of screen.
- * `status` goes under the buttons (what a pressed button is doing), so they never move.
+ * Set left on the grid where a screen's title sits. `status` goes under the buttons (what a
+ * pressed button is doing), so they never move.
  */
 export function Empty(props: {
   title: string;
@@ -314,7 +313,7 @@ export function Empty(props: {
   status?: ComponentChildren;
 }): VNode {
   return (
-    <At x={0} y={TOP} w={1920} h={1080 - 2 * TOP} class="os-empty">
+    <At x={GRID.left} y={TOP} w={spanW(12)} class="os-empty" grid>
       <h1>{props.title}</h1>
       <p>{props.lead}</p>
       <div class="os-acts">{props.children}</div>
