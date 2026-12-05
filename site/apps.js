@@ -295,14 +295,15 @@ function render() {
 
 /** An address ending in #<app id> opens that app's row, with unreviewed apps shown if needed. */
 function openFromAddress() {
-  const id = decodeURIComponent(location.hash.slice(1));
-  const app = id && catalog.apps.find((a) => a.id === id);
+  // The address is the visitor's text: it only picks one of the catalog's own ids.
+  const wanted = location.hash.slice(1);
+  const app = wanted && catalog.apps.find((a) => encodeURIComponent(a.id) === wanted);
   if (!app) return;
   if (app.badge === "community" && !$("unreviewed").checked) {
     $("unreviewed").checked = true;
     render();
   }
-  const row = $(id);
+  const row = document.getElementById(app.id);
   row.querySelector("details").open = true;
   row.scrollIntoView();
 }
