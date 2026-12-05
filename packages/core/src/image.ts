@@ -79,20 +79,8 @@ export function checkImage(data: Buffer, pin: ImagePin, kind: ImageKind): ImageI
   if (kind === "icon" && info.format !== "png") throw bad("An icon must be a PNG");
   const exact = limits.exact;
   if (exact) {
-    if (info.format !== "jpeg") throw bad("Art must be a JPEG");
-    if (info.width !== exact[0] || info.height !== exact[1]) {
-      throw bad(
-        "The " +
-          kind +
-          " art is " +
-          String(info.width) +
-          "x" +
-          String(info.height) +
-          "; it must be " +
-          String(exact[0]) +
-          "x" +
-          String(exact[1])
-      );
+    if (info.format !== "jpeg" || info.width !== exact[0] || info.height !== exact[1]) {
+      throw bad("The " + kind + " art must be a " + exact.join("x") + " JPEG");
     }
     return info;
   }

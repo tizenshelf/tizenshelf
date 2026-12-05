@@ -81,7 +81,7 @@ test("art is a JPEG of exactly its size", () => {
   assert.equal(checkImage(hero, pin(hero), "hero").width, 1920);
   const card = jpeg(840, 472);
   assert.equal(checkImage(card, pin(card), "card").height, 472);
-  assert.throws(() => checkImage(card, pin(card), "hero"), /840x472; it must be 1920x1080/);
+  assert.throws(() => checkImage(card, pin(card), "hero"), /hero art must be a 1920x1080 JPEG/);
   const flat = png(1920, 1080);
-  assert.throws(() => checkImage(flat, pin(flat), "hero"), /must be a JPEG/);
+  assert.throws(() => checkImage(flat, pin(flat), "hero"), /must be a 1920x1080 JPEG/);
 });

@@ -41,12 +41,8 @@ export type {
 } from "./catalog";
 export {
   ART_MAX_BYTES,
-  BOOKKEEPING_FIELDS,
   currentVersion,
   EVERYONE_HOURS,
-  installedPart,
-  PRESENTATION_FIELDS,
-  VERSION_PINS,
   isPublicPrivilege,
   isRevoked,
   revocationReason,
@@ -55,11 +51,10 @@ export {
   PUBLIC_PRIVILEGES,
   readRevocations,
   REQUIREMENTS,
-  TIZEN_TV_YEARS,
-  tvYear,
-  validateEntry,
-  versionLabel
+  validateEntry
 } from "./catalog";
+export { TIZEN_TV_YEARS, tvYear, versionLabel } from "./labels";
+export { BOOKKEEPING_FIELDS, installedPart, PRESENTATION_FIELDS, VERSION_PINS } from "./approval";
 export { httpFetch } from "./fetch";
 export { checkImage, imageInfo, imageType } from "./image";
 export { packModule, repackWgt } from "./packer";
