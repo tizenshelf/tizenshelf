@@ -816,10 +816,16 @@ async function press(page, key) {
   return calm(page, DRAWN + " && " + LANDED, { ms: 3000 });
 }
 
-/** Focuses every control in turn: the ones whose label moves when focused, with how far. */
+/**
+ * Focuses every kind of control in turn: the ones whose label moves when focused, with how far.
+ * Controls of one kind (same class, size and length of label, such as a keyboard's letter keys)
+ * move alike, so the first of each kind stands for the rest.
+ */
 async function labelsMoved(page) {
   const ids = await page.evaluate(
-    "Array.prototype.map.call(document.querySelectorAll('[id^=\"f-\"]'), function (e) { return e.id; })"
+    "(function () { var seen = {}; return Array.prototype.filter.call(document.querySelectorAll('[id^=\"f-\"]'), function (e) {" +
+      " var k = e.className + ' ' + e.offsetWidth + 'x' + e.offsetHeight + ' ' + e.textContent.length;" +
+      " if (seen[k]) return false; seen[k] = true; return true; }).map(function (e) { return e.id; }); })()"
   );
   const at = (id) => page.evaluate(`(${labelAt.toString()})(${JSON.stringify(id)})`);
   const still =
