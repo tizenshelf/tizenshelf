@@ -163,7 +163,7 @@ export function BoardRowView(props: {
       id={"row-" + r.id}
       group="rows"
       initial={props.initial}
-      class={"ma-row" + (props.open ? " x" : "")}
+      class={"os-row ma-row" + (props.open ? " x" : "")}
       onSelect={() => {
         router.push("app", { id: r.id });
       }}
@@ -265,32 +265,14 @@ function End(props: { row: BoardRow }): VNode {
 
 addCss(
   [
-    // the row's plate reaches 28 px past the text on both sides. Focused, it is the one white
-    // plate on screen with dark text, as a focused button is; a full-width row does not scale
-    // (it would push its icon and its end off the lines the other rows keep), only its shadow
-    // layer fades in
+    // the row's plate reaches 28 px past the text on both sides; a full-width row does not scale
+    // (it would push its icon and its end off the lines the other rows keep)
     ".ma-row{position:relative;margin:0 -28px;padding:13px 28px;border-radius:" +
       String(ev.radius.row) +
       "px}",
-    ".ma-row:before{content:'';position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
-      String(ev.radius.row) +
-      "px;box-shadow:" +
-      ev.shadow.row +
-      ";opacity:0;transition:" +
-      move("opacity", ev.ms.focus) +
-      "}",
     ".ma-row.x{background:" + ev.panel + "}",
-    ".ma-row.f{background:" + ev.text + ";color:" + ev.ink + "}",
-    ".ma-row.f .ma-t>.os-mq,.ma-row.f .ma-l,.ma-row.f .ma-v,.ma-row.f .nm b,.ma-row.f .nm span,.ma-row.f .be,.ma-row.f .be em{color:" +
-      ev.ink +
-      "}",
-    ".ma-row.f .ma-l em{color:#a35a00}",
-    ".ma-row.f .ma-bar{background:rgba(0,0,0,.12)}",
-    ".ma-row.f .ma-bar b{background:" + ev.ink + "}",
-    ".ma-row.f .ma-bar>i{background:" + ev.ink + "}",
-    ".ma-row.f .ma-btn{color:" + ev.ink + "}",
-    ".ma-row.f .ma-btn:after{background:rgba(0,0,0,.08)}",
-    ".ma-row.f:before{opacity:1}",
+    ".ma-row.f{background:" + ev.plate + "}",
+    ".ma-row.f .ma-l,.ma-row.f .ma-v{color:" + ev.mutedLit + "}",
     ".ma-main{position:relative;display:flex;align-items:center;height:92px}",
     ".ma-main .os-appicon{flex:none}",
     ".ma-t{flex:1;min-width:0;margin-left:32px}",

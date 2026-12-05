@@ -12,6 +12,7 @@
 //            (a box marked data-layer, like a count badge or a notice, may hang over it)
 //   safe     text and icons outside the safe area, the frame outside the window
 //   grid     [data-grid] boxes whose start edge is not on a grid line
+//   white    a white fill wider than 400 px on anything but a button: a slab, not focus
 // Panel and safe-area checks look at the part of a box that shows (boxes that hide overflow cut the
 // rest). Content hidden inside a scroll region ([data-scroll]) is not "cut off": verify-screens.mjs
 // scrolls each region with the D-pad (scrollRegions lists them) and fails when the end cannot be
@@ -19,7 +20,7 @@
 // while content is below.
 
 export function measure(cfg) {
-  var out = { text: [], overlap: [], panel: [], safe: [], grid: [] };
+  var out = { text: [], overlap: [], panel: [], safe: [], grid: [], white: [] };
   var frame = document.querySelector(".os-frame");
   if (!frame) return out;
   var fr = frame.getBoundingClientRect();
@@ -132,8 +133,21 @@ export function measure(cfg) {
   var hasText = function (el) {
     return (el.textContent || "").trim() !== "";
   };
+  function white(color) {
+    var m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(color);
+    return m !== null && +m[1] >= 230 && +m[2] >= 230 && +m[3] >= 230 && (m[4] ? +m[4] : 1) >= 0.9;
+  }
   all.forEach(function (el) {
     var b = box(el.getBoundingClientRect());
+    if (
+      b.r - b.l > 400 &&
+      !el.classList.contains("os-btn") &&
+      !(el instanceof SVGElement) &&
+      [null, ":before", ":after"].some(function (pseudo) {
+        return white(getComputedStyle(el, pseudo).backgroundColor);
+      })
+    )
+      out.white.push(label(el) + " " + where(b));
     var own = ownText(el);
     // (key art is a decorative image, alt="", that may run to the frame's edge, as a background)
     var media =
@@ -296,8 +310,12 @@ export function labelAt(id) {
   var el = document.getElementById(id);
   if (!el || !el.offsetHeight) return null;
   var walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+  // a letter tile's letter is part of the icon, which lifts with it; the words come after it
+  var skip = function (n) {
+    return !n.nodeValue.trim() || n.parentNode.closest(".os-appicon") !== null;
+  };
   var node = walk.nextNode();
-  while (node && !node.nodeValue.trim()) node = walk.nextNode();
+  while (node && skip(node)) node = walk.nextNode();
   if (!node) return null;
   var range = document.createRange();
   range.selectNodeContents(node);

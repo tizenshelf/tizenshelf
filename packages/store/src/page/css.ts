@@ -39,13 +39,16 @@ const base = [
     c.muted +
     "}",
   ".os-stub{position:absolute;left:96px;top:200px;font-size:64px;color:" + c.muted + "}",
-  // focus: a lift on the Evening focus timing; only transform animates
-  ".os-row{transition:" + move("transform", ev.ms.focus) + "}",
-  // Evening focus: a row takes the light fill (no rings anywhere)
-  // a focused row is the one white plate on screen, like a focused button or tab
-  ".os-row.f{background:" + ev.text + ";color:" + ev.ink + "}",
-  ".os-row.f *{color:" + ev.ink + "}",
-  // buttons (Evening): a light fill at rest; focused, the one white plate on screen, lifted. The
+  // Focus, one recipe per kind. A row (a list line, a setting) takes a translucent plate, its
+  // icon lifts and its text brightens; only buttons and keys turn white, so the one white thing
+  // on screen is always small. Only the icon's transform animates.
+  ".os-row.f{background:" + ev.plate + ";color:" + ev.text + "}",
+  // the icon grows from its start edge, which stays on the margin
+  ".os-row .os-appicon{transform-origin:0 50%;transition:" + move("transform", ev.ms.focus) + "}",
+  "html[dir=rtl] .os-row .os-appicon{transform-origin:100% 50%}",
+  ".os-row.f .os-appicon{transform:scale(" + String(ev.lift.icon) + ")}",
+  ".os-row.f .os-mu,.os-row.f .os-label{color:" + ev.mutedLit + "}",
+  // buttons: a light fill at rest; focused, the one white plate on screen, lifted. The
   // plate and the text swap at once; only the scale and the shadow layer's opacity move. The
   // plate (:after) and its shadow (:before) lift, behind the words: the words never move or
   // scale, so a label stays exactly where it was (a scaled label is drawn again at its new size

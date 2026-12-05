@@ -31,8 +31,9 @@ export const ev = {
   text: "#f5f5f7",
   /** Body text over art. */
   text2: "rgba(245,245,247,.92)",
-  /** Secondary text: the same white at 62 %. */
+  /** Secondary text: the same white at 62 %; 80 % in a focused row. */
   muted: "rgba(245,245,247,.62)",
+  mutedLit: "rgba(245,245,247,.8)",
   passed: "#f5f5f7",
   attention: "#ffbd6b",
   /** Text on the focused plate, the one white fill on screen. */
@@ -42,11 +43,13 @@ export const ev = {
   fill: "rgba(255,255,255,.17)",
   sel: "rgba(255,255,255,.16)",
   row: "rgba(255,255,255,.13)",
+  /** A focused row: a plate, never a white slab (only buttons and keys turn white). */
+  plate: "rgba(255,255,255,.12)",
   hair: "rgba(255,255,255,.12)",
   bar: "rgba(40,36,34,.55)",
   radius: { button: 16, card: 22, row: 26, panel: 30, icon: 0.225 },
   /** Focus scale per kind of item. */
-  lift: { card: 1.1, button: 1.07, row: 1.025, tab: 1.06, panel: 1.015 },
+  lift: { card: 1.1, button: 1.06, row: 1.025, icon: 1.08, tab: 1.06, panel: 1.015 },
   /** Focus shadows: drawn once on a layer whose opacity changes, never animated themselves. */
   shadow: {
     card: "0 22px 36px rgba(0,0,0,.65)",
