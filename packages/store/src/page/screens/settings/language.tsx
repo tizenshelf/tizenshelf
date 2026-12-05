@@ -27,33 +27,37 @@ export function languageName(code: string): string {
   return name;
 }
 
+/** The shipped languages by their own names, in the order of those names. */
+function byName(): { code: string; name: string }[] {
+  return LANGUAGES.slice().sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function LanguagePane(props: { state: StoreState; api: Api | null }): VNode {
   const saved = props.state.settings.language;
   const current = !saved || saved === "auto" ? "auto" : pickLanguage(saved);
-  const rows = [{ code: "auto", name: t("settings.language.auto") }].concat(LANGUAGES);
+  const row = (l: { code: string; name: string }): VNode => (
+    <Focusable
+      key={l.code}
+      id={"set-lang-" + l.code}
+      group="set-pane"
+      initial={l.code === current}
+      remembered={l.code === current}
+      class={"os-row os-lang" + (l.code === "auto" ? " auto" : "")}
+      onSelect={() => {
+        applyLanguage(l.code);
+        if (props.api) void props.api.setSettings({ language: l.code });
+      }}
+    >
+      <Label text={l.name} />
+      {l.code === current ? <Icon name="check" size={26} /> : null}
+    </Focusable>
+  );
   return (
     <div>
       <PaneHead title={t("settings.language")} lead={t("settings.language.lead")} />
       <div class="os-langs">
-        {rows.map((l) => (
-          <Focusable
-            key={l.code}
-            id={"set-lang-" + l.code}
-            group="set-pane"
-            class={
-              "os-btn os-lang" +
-              (l.code === "auto" ? " auto" : "") +
-              (l.code === current ? " pri" : "")
-            }
-            onSelect={() => {
-              applyLanguage(l.code);
-              if (props.api) void props.api.setSettings({ language: l.code });
-            }}
-          >
-            <Label text={l.name} />
-            {l.code === current ? <Icon name="check" size={26} /> : null}
-          </Focusable>
-        ))}
+        {row({ code: "auto", name: t("settings.language.auto") })}
+        {byName().map(row)}
       </div>
     </div>
   );

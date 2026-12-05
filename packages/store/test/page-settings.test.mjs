@@ -52,6 +52,9 @@ test("the settings panes render their content from /state", async () => {
   assert.match(cert, /Valid until/);
   assert.match(cert, /ID ending 7F2A/);
   assert.match(cert, /A copy is kept for other apps/);
+  // nothing that is not finished: no PIN lock, no renew button; the last line says how to renew
+  assert.doesNotMatch(cert, /set-cert-lock|set-cert-renew|Locked with a PIN/);
+  assert.match(cert, /To renew, run the installer on your phone or computer again\.<\/p><\/div>$/);
   assert.doesNotMatch(
     render(
       h(CertificatePane, {
@@ -65,12 +68,14 @@ test("the settings panes render their content from /state", async () => {
       api: null,
       rows: [
         { id: "free-space", ok: true, detail: "3.1 GB free" },
-        { id: "shared-copy", ok: false, detail: "Readable", fix: "renew-certificate" }
+        { id: "certificate", ok: false, detail: "Expired.", fix: "renew-certificate" }
       ]
     })
   );
   assert.match(health, /1 of 2 fine/);
-  assert.match(health, /Renew/);
+  // a certificate is renewed by the installer, so there is no button: the row says so
+  assert.match(health, /Expired\. To renew, run the installer/);
+  assert.doesNotMatch(health, /set-fix-certificate/);
   const own = { entryId: "tizenshelf", version: "v0.5.2", widget: "0.5.2" };
   const release = render(h(AboutPane, { state: { apps: [own], release: true } }));
   assert.match(release, /<b>0\.5\.2<\/b>/);
@@ -78,6 +83,19 @@ test("the settings panes render their content from /state", async () => {
   // a store not built from a release tag says so, so nobody takes it for one
   const test = render(h(AboutPane, { state: { apps: [{ ...own, widget: "0.0.1" }] } }));
   assert.match(test, /<b>0\.0\.1<\/b><em class="os-about-test">Test build, not a release<\/em>/);
+  // the catalog's time, where to read more and where to report, each with its QR
+  const day = new Date();
+  day.setHours(18, 50);
+  const fetched = render(
+    h(AboutPane, { state: { apps: [own], catalog: { fetchedAt: day.toISOString() } } })
+  );
+  assert.match(fetched, /Updated today at 18:50/);
+  assert.match(
+    fetched,
+    /tizenshelf\.github\.io\/tizenshelf<.*github\.com\/tizenshelf\/tizenshelf\/issues\/new</
+  );
+  assert.equal((fetched.match(/<svg/g) ?? []).length, 2);
+  assert.match(fetched, /GPL-3\.0, free software/);
   const about = render(h(AboutPane, { state: null }));
   for (const credit of [
     "TizenBrew Installer",
@@ -108,7 +126,7 @@ test("the certificate's date is in the page's language, also while the setting i
   }
 });
 
-test("panes on screen: live reload, DevTools names, a health check with no service, optional actions and their failures", async () => {
+test("panes on screen: a health check with no service, actions and their failures", async () => {
   const { createRequire } = await import("node:module");
   const require = createRequire(import.meta.url);
   const preact = require("preact");
@@ -149,19 +167,17 @@ test("panes on screen: live reload, DevTools names, a health check with no servi
       catalog: { entries: [{ id: "listed", name: "Listed App" }] }
     });
     const app = (entryId, extra) => ({ entryId, status: "installed", ...extra });
-    extras.liveReload = async () => "watching my-mod";
+    // For developers with no development app has nothing to press: it takes focus as a whole
     box = await show(
       preact.h(DeveloperPane, {
-        state: dev([app("listed"), app("named", { name: "Own Name" }), app("bare", { dev: true })]),
+        state: dev([app("listed"), app("bare", { dev: true })]),
         api: null
       })
     );
-    await sees(/watching my-mod/);
-    await sees(/Listed App.*Own Name.*bare/s);
+    await sees(/bare/);
     preact.render(null, box);
-    extras.liveReload = () => Promise.reject(new Error("no watcher"));
-    box = await show(preact.h(DeveloperPane, { state: dev([]), api: null }));
-    await sees(t("settings.dev.reloadOff"));
+    box = await show(preact.h(DeveloperPane, { state: dev([app("listed")]), api: null }));
+    await press("set-dev");
     preact.render(null, box);
 
     // no service: the checks never load and Check again does nothing; a passing check with a fix is secondary
@@ -212,11 +228,11 @@ test("panes on screen: live reload, DevTools names, a health check with no servi
         api: null
       })
     );
-    assert.match(box.querySelector('[id="f-set-lang-auto"]').getAttribute("class"), /pri/);
+    // the current one has the tick and takes focus
+    await until(() => focus.current() === "set-lang-auto", "Automatic has focus");
     preact.render(null, box);
 
-    // the saved default policy is shown; this version cannot change it
-    delete extras.setDefaultPolicy;
+    // the saved default policy is shown
     box = await show(
       preact.h(UpdatesPane, {
         state: { ...state, settings: { ...state.settings, defaultPolicy: "auto" } },
@@ -224,8 +240,6 @@ test("panes on screen: live reload, DevTools names, a health check with no servi
       })
     );
     assert.match(box.querySelector('[id="f-set-pol-auto"]').getAttribute("class"), /\bon\b/);
-    await press("set-pol-manual");
-    await sees(t("settings.unavailable"));
     const picked = [];
     extras.setDefaultPolicy = async (policy) => {
       picked.push(policy);
@@ -240,15 +254,12 @@ test("panes on screen: live reload, DevTools names, a health check with no servi
     extras.backup = async () => "Download it on your phone, passphrase: correct horse";
     await press("set-cert-backup");
     await sees(/passphrase: correct horse/);
-    extras.lock = () => Promise.reject(new Error("The PIN was refused"));
-    await press("set-cert-lock");
-    await sees(/The PIN was refused/);
-    extras.renew = () => Promise.reject("offline");
-    await press("set-cert-renew");
+    extras.backup = () => Promise.reject("offline");
+    await press("set-cert-backup");
     await sees(/offline/);
-    extras.lock = async () => undefined;
-    await press("set-cert-lock");
-    await lost(/offline|refused/);
+    extras.backup = async () => undefined;
+    await press("set-cert-backup");
+    await lost(/offline/);
     preact.render(null, box);
   } finally {
     for (const key of Object.keys(extras)) delete extras[key];

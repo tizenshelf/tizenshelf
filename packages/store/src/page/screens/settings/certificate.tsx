@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Settings: certificate (status, facts, back up, lock, renew, the shared copy as a warning row).
+// Settings: certificate (status, facts, back up, the shared copy as a warning row, how to renew).
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -30,8 +30,7 @@ addStrings({
   "settings.cert.yes": "Yes",
   "settings.cert.no": "No",
   "settings.cert.backup": "Back up to your phone",
-  "settings.cert.lock": "Lock with a PIN",
-  "settings.cert.renew": "Renew",
+  "settings.cert.renewHow": "To renew, run the installer on your phone or computer again.",
   "settings.cert.backupReady":
     "On your phone, open the address in Search and download the backup. Keep this passphrase with it: {pass}",
   "settings.cert.sharedTitle": "A copy is kept for other apps",
@@ -83,15 +82,16 @@ export function CertificatePane(props: { state: StoreState }): VNode {
           {
             label: t("settings.cert.madeFor"),
             value: id ? t("settings.cert.thisTv", { id: id }) : "-"
-          },
-          {
-            label: t("settings.cert.protected"),
-            value: t(c.locked ? "settings.cert.yes" : "settings.cert.no")
           }
-        ].concat(
+        ]
+          // a PIN is set from the installer, never here: the row shows only when there is one
+          .concat(
+            c.locked ? [{ label: t("settings.cert.protected"), value: t("settings.cert.yes") }] : []
+          )
           // the lead says the certificate signs apps; only a certificate that cannot gets a row
-          c.signsApps ? [] : [{ label: t("settings.cert.signs"), value: t("settings.cert.no") }]
-        )}
+          .concat(
+            c.signsApps ? [] : [{ label: t("settings.cert.signs"), value: t("settings.cert.no") }]
+          )}
       />
       <div class="os-sacts">
         <Button
@@ -101,24 +101,6 @@ export function CertificatePane(props: { state: StoreState }): VNode {
           label={t("settings.cert.backup")}
           onSelect={() => {
             void run(extras.backup);
-          }}
-        />
-        <Button
-          id="set-cert-lock"
-          group="set-pane"
-          kind="secondary"
-          label={t("settings.cert.lock")}
-          onSelect={() => {
-            void run(extras.lock);
-          }}
-        />
-        <Button
-          id="set-cert-renew"
-          group="set-pane"
-          kind="secondary"
-          label={t("settings.cert.renew")}
-          onSelect={() => {
-            void run(extras.renew);
           }}
         />
       </div>
@@ -144,6 +126,7 @@ export function CertificatePane(props: { state: StoreState }): VNode {
         </Warning>
       ) : null}
       <Note text={message} />
+      <p class="os-lead">{t("settings.cert.renewHow")}</p>
     </div>
   );
 }

@@ -30,7 +30,7 @@ addStrings({
   "fail.INSTALL_REFUSED_AUTHOR":
     "The TV already has this app signed with another certificate. Delete it on the TV (Apps, hold OK on it), then install it here.",
   "fail.INSTALL_REFUSED_CERT":
-    "The TV refused TizenShelf's certificate. Renew it in Settings, Certificate, then try again.",
+    "The TV refused TizenShelf's certificate. Run the installer on your phone or computer again.",
   "fail.INSTALL_REFUSED_PLATFORM":
     "This TV's software does not accept the app. Update the TV and try again.",
   "fail.INSTALL_STAGING_FAILED":

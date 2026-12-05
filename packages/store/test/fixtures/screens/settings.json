@@ -60,6 +60,12 @@
       ]
     },
     { "name": "language", "params": { "pane": "language" }, "saved": "auto" },
+    {
+      "name": "language-focus",
+      "params": { "pane": "language" },
+      "saved": "auto",
+      "keys": ["ArrowRight"]
+    },
     { "name": "unreviewed", "params": { "pane": "unreviewed" } },
     {
       "name": "dev",
@@ -104,7 +110,26 @@
         "devtools": { "nuvio": "2026-12-01T21:30:00" }
       }
     },
-    { "name": "about", "params": { "pane": "about" } },
+    { "name": "dev-empty", "params": { "pane": "dev" }, "state": { "apps": [] } },
+    {
+      "name": "about",
+      "params": { "pane": "about" },
+      "state": {
+        "apps": [
+          {
+            "entryId": "tizenshelf",
+            "packageId": "TizenShelf.Store",
+            "version": "0.0.1",
+            "widget": "0.0.1",
+            "counter": 0,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-12-01T20:58:00",
+            "updateVersion": null
+          }
+        ]
+      }
+    },
     { "name": "health-loading", "params": { "pane": "health" }, "pending": ["/health"] },
     { "name": "health-failed", "params": { "pane": "health" }, "fail": ["/health"] },
     {

@@ -228,8 +228,9 @@ test("Home with no catalog offers a retry and the health checks", async () => {
   await shows(/Never downloaded/);
   await press("set-fix-catalog");
   await posted(["/catalog/refresh", undefined]);
-  await press("set-fix-certificate");
-  await has(t("settings.unavailable"));
+  // a certificate is renewed from the installer: the row says so, there is no button
+  await has(t("settings.cert.renewHow"));
+  assert.equal(doc.getElementById("f-set-fix-certificate"), null);
 });
 
 test("Home shows the featured app; its button installs, opens, updates or shows progress", async () => {
@@ -474,7 +475,7 @@ test("Settings: the pane follows the list, OK enters it, each row shows its valu
   await focused("set-cert-backup");
   await press("set-cert-remove");
   await has(t("settings.cert.removeWarn"));
-  focus.set("set-cert-lock"); // leaving the button disarms it
+  focus.set("set-cert-backup"); // leaving the button disarms it
   await settle();
   await until(
     () => !text().includes(t("settings.cert.removeWarn")),
@@ -680,9 +681,8 @@ test("the app page's screenshot strip keeps the focused one in view, mirrored in
 });
 
 test("the first-run route draws first run", async () => {
-  replies["/tizenbrew"] = null; // no TizenBrew on this TV
   await go("first-run");
-  await has(t("firstrun.welcomeTitle"));
+  await has(t("firstrun.updatesTitle"));
   await go("home");
 });
 
