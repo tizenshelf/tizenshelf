@@ -153,16 +153,18 @@ export function Row(props: {
 // Columns across the grid that share the spare room, hairlines between them; a label over a value that ends in an
 // ellipsis when it does not fit.
 addCss(
-  // at a large text size the facts wrap to a second line rather than cut their labels
-  ".ap-rib{display:flex;flex-wrap:wrap;margin-top:36px}" +
-    ".ap-rib>div{flex:1 1 auto;max-width:100%;margin-top:12px;padding:0 32px;border-left:1px solid " +
+  // at a large text size the facts wrap to a second line rather than cut their labels. Each fact
+  // has its hairline at its start; the ribbon starts one hairline and its padding early inside a
+  // box that hides what lies there, so every line starts on the grid with no hairline before it
+  ".ap-ribw{overflow:hidden;margin-top:24px}" +
+    ".ap-rib{display:flex;flex-wrap:wrap;margin-left:-33px}" +
+    "html[dir=rtl] .ap-rib{margin:0 -33px 0 0}" +
+    ".ap-rib>div{flex:1 1 auto;max-width:100%;margin-top:24px;padding:0 32px;border-left:1px solid " +
     ev.sep +
     "}" +
-    ".ap-rib>div:first-child{padding-left:0;border-left:0}" +
     "html[dir=rtl] .ap-rib>div{border-left:0;border-right:1px solid " +
     ev.sep +
     "}" +
-    "html[dir=rtl] .ap-rib>div:first-child{padding:0 0 0 32px;border-right:0}" +
     ".ap-rib>div>span{display:block;margin-bottom:6px;font-size:" +
     String(typeScale.secondary) +
     "px;font-weight:500;white-space:nowrap;color:" +
@@ -176,7 +178,7 @@ addCss(
     ev.passed +
     "}" +
     "html[dir=rtl] .ap-rib b svg{margin:0 0 0 10px}" +
-    ".ap-rib.small{margin-top:20px}" +
+    ".ap-ribw.small{margin-top:8px}" +
     // the app's own facts: each as wide as its words, the language list shortened when needed
     ".ap-rib.small>div{flex:none;max-width:100%}" +
     ".ap-rib.small>div.fill{flex:0 1 auto;min-width:0}"
@@ -186,14 +188,16 @@ addCss(
 type Fact = [string, VNode | VNode[] | string, boolean?];
 function Facts(props: { facts: Fact[]; small?: boolean }): VNode {
   return (
-    <div class={"ap-rib" + (props.small ? " small" : "")}>
-      {props.facts.map(([label, value, shrink]) => (
-        <div key={label} class={shrink ? "fill" : undefined}>
-          <span>{label}</span>
-          {/* bare text in the flex value cannot shrink to its ellipsis: a span can */}
-          <b data-trunc="1">{typeof value === "string" ? <span>{value}</span> : value}</b>
-        </div>
-      ))}
+    <div class={"ap-ribw" + (props.small ? " small" : "")}>
+      <div class={"ap-rib" + (props.small ? " small" : "")}>
+        {props.facts.map(([label, value, shrink]) => (
+          <div key={label} class={shrink ? "fill" : undefined}>
+            <span>{label}</span>
+            {/* bare text in the flex value cannot shrink to its ellipsis: a span can */}
+            <b data-trunc="1">{typeof value === "string" ? <span>{value}</span> : value}</b>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
