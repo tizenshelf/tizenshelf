@@ -109,12 +109,14 @@ jobs:
       - run: npm run coverage
       # Every released store must read what the catalog tools write now: a store that cannot read
       # the catalog cannot fetch its own fix. Each release tag's catalog reader, over a catalog
-      # these tools publish (scripts/catalog-compat.mjs).
+      # these tools publish (scripts/catalog-compat.mjs). And the state each released store left
+      # on the TV must read in this one, as after a self-update (scripts/state-compat.mjs).
       - if: matrix.node == 22
-        name: catalog compatibility
+        name: release compatibility
         run: |
           git fetch --no-tags --depth=1 origin "+refs/tags/v*:refs/tags/v*"
           node scripts/catalog-compat.mjs
+          node scripts/state-compat.mjs
       - run: npm audit --omit=dev --audit-level=moderate
       - if: matrix.node == 22
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
