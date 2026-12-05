@@ -27,6 +27,7 @@
       crossorigin
     />
     <link rel="stylesheet" href="style.css" />
+    <script src="catalog.js" defer></script>
     <script src="apps.js" defer></script>
   </head>
   <body>
@@ -67,16 +68,17 @@
 
     <main id="main" class="wrap">
       <div class="apps-head">
-        <h1>Apps in the catalog.</h1>
+        <h1>Apps in the catalog</h1>
         <div class="apps-intro">
           <p>
-            Every app here was pinned and scanned, and a person reviewed the ones marked Reviewed.
-            <a href="safety.html">How your TV stays safe</a>.
+            The same signed list your TV reads. Every app was pinned and scanned; a person read the
+            ones marked Reviewed. <a href="safety.html">How apps are checked</a>
           </p>
           <p class="apps-trust">
-            This page reads the live catalog and checks each entry against its SHA-256. To propose
-            an app, run <code>tizenshelf submit</code> or open a pull request on
-            <a href="https://github.com/tizenshelf/tizenshelf-catalog">the catalog</a>.
+            Missing an app?
+            <a href="https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/entries.md"
+              >Propose it</a
+            >
           </p>
         </div>
       </div>

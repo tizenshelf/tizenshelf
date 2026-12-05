@@ -1,18 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The Apps page: reads the live catalog in the browser and lists its apps. Every entry file is
-// checked against the sha256 the catalog's targets list gives it; one that differs is left out.
-// The Sigstore signatures are checked by the TV, not here.
+// The Apps page: the signed catalog (catalog.js), one row per app, the facts under each row.
+/* global TizenShelfCatalog */
 "use strict";
 
-const MIRRORS = [
-  "https://tizenshelf.github.io/tizenshelf-catalog/",
-  "https://cdn.jsdelivr.net/gh/tizenshelf/tizenshelf-catalog@gh-pages/"
-];
+const { versionLabel, tvYear, versionOf } = TizenShelfCatalog;
 
 const BADGES = {
-  verified: { label: "Verified", icon: "i-shield", rank: 0 },
-  reviewed: { label: "Reviewed", icon: "i-shield-o", rank: 1 },
-  community: { label: "Not reviewed", icon: "i-eye", rank: 2 }
+  verified: { label: "Verified", icon: "i-shield" },
+  reviewed: { label: "Reviewed", icon: "i-shield-o" },
+  community: { label: "Community", icon: "i-eye" }
 };
 
 const KINDS = {
@@ -20,6 +16,15 @@ const KINDS = {
   "tizenbrew-app": "TizenBrew app",
   "tizenbrew-mods": "Site modification",
   "tizenbrew-service": "TizenBrew service"
+};
+
+const NEEDS = {
+  "own-server": "Your own media server",
+  "gaming-pc": "A computer to stream games from",
+  account: "An account with the service",
+  subscription: "A paid subscription",
+  gamepad: "A gamepad",
+  keyboard: "A keyboard"
 };
 
 // The store's plain words for the common privileges; anything else shows by name.
@@ -53,6 +58,7 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC"
 });
+const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
 
 const $ = (id) => document.getElementById(id);
 
@@ -85,73 +91,31 @@ function safeUrl(url) {
   }
 }
 
-async function fetchBytes(path) {
-  let last;
-  for (const base of MIRRORS) {
-    try {
-      const res = await fetch(base + path, { cache: "no-cache" });
-      if (res.ok) return await res.arrayBuffer();
-      last = new Error(path + ": HTTP " + res.status);
-    } catch (err) {
-      last = err;
-    }
-  }
-  throw last;
-}
-
-async function sha256(buf) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", buf));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-const json = (buf) => JSON.parse(new TextDecoder().decode(buf));
-
-/** The catalog's apps whose files match their sha256, and how many did not. */
-async function loadCatalog() {
-  const timestamp = json(await fetchBytes("timestamp.json")).signed;
-  const meta = timestamp.meta["targets.json"];
-  const targetsBuf = await fetchBytes(meta.version + ".targets.json");
-  if ((await sha256(targetsBuf)) !== meta.hashes.sha256) {
-    throw new Error("the targets file does not match the timestamp");
-  }
-  const targets = json(targetsBuf).signed.targets;
-  const names = Object.keys(targets).filter((name) => name !== "revocations.json");
-  const results = await Promise.all(
-    names.map(async (name) => {
-      const hash = targets[name].hashes.sha256;
-      try {
-        const buf = await fetchBytes("targets/" + hash + "." + name);
-        return (await sha256(buf)) === hash ? json(buf) : null;
-      } catch {
-        return null;
-      }
-    })
-  );
-  const apps = results.filter((app) => app && BADGES[app.badge]);
-  apps.sort(
-    (a, b) => BADGES[a.badge].rank - BADGES[b.badge].rank || a.name.localeCompare(b.name, "en")
-  );
-  return { apps, dropped: names.length - apps.length, version: meta.version };
-}
-
-function sourceOf(src) {
+function sourceUrl(src) {
   if (src.type === "npm") {
-    return {
-      version: src.version,
-      label: src.package + "@" + src.version,
-      url: "https://www.npmjs.com/package/" + src.package + "/v/" + encodeURIComponent(src.version)
-    };
+    return "https://www.npmjs.com/package/" + src.package + "/v/" + encodeURIComponent(src.version);
   }
   const path = src.type === "github-release" ? "/releases/tag/" : "/tree/";
-  return {
-    version: src.tag,
-    label: src.repo + " at " + src.tag,
-    url: "https://github.com/" + src.repo + path + encodeURIComponent(src.tag)
-  };
+  return "https://github.com/" + src.repo + path + encodeURIComponent(src.tag);
 }
 
-function size(bytes) {
-  return bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : Math.ceil(bytes / 1e3) + " kB";
+const day = (iso) => dateFmt.format(new Date(iso));
+const size = (bytes) =>
+  bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : Math.ceil(bytes / 1e3) + " kB";
+const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
+const list = (items) =>
+  h(
+    "ul",
+    { class: "plain" },
+    items.map((item) => h("li", null, item))
+  );
+
+function language(tag) {
+  try {
+    return languageNames.of(tag) || tag;
+  } catch {
+    return tag;
+  }
 }
 
 function copyButton(text) {
@@ -172,49 +136,47 @@ function fact(term, ...value) {
   return h("div", null, h("dt", null, term), h("dd", null, ...value));
 }
 
-function appCard(app) {
+/** Who the row credits: the author, and TizenShelf as the lister until the author confirms. */
+function byline(author) {
+  const home = safeUrl(author.url) || (author.github && "https://github.com/" + author.github);
+  const name = home ? h("a", { href: home }, author.name) : author.name;
+  return author.confirmed ? ["By ", name] : ["By ", name, ", listed by TizenShelf"];
+}
+
+/** How the app was checked, in words that cannot be read as more than happened. */
+function checked(app) {
+  if (app.badge === "community") return "Scanned automatically. Nobody has read its code.";
+  return "Read by a person on " + day(app.rollout.mergedAt);
+}
+
+function appRow(app) {
   const badge = BADGES[app.badge];
-  const src = sourceOf(app.source);
-  const approved =
-    app.rollout.approvedBy === "human"
-      ? "Listing approved by a person on " + dateFmt.format(new Date(app.rollout.mergedAt))
-      : "Listing checked automatically";
+  const version = versionLabel(versionOf(app));
   const iconUrl = app.icon && safeUrl(app.icon.url);
-  const tile = h("span", { class: "app-icon" }, app.name.charAt(0));
+  const tile = h("span", { class: "app-icon", "aria-hidden": "true" }, app.name.charAt(0));
   if (iconUrl) {
     const img = h("img", { src: iconUrl, alt: "", width: 64, height: 64, loading: "lazy" });
     img.addEventListener("error", () => img.remove());
     tile.append(img);
   }
 
-  const author = app.author.github
-    ? h("a", { href: "https://github.com/" + app.author.github }, app.author.name)
-    : app.author.name;
-  const hosts = app.hosts.includes("*")
-    ? "Any site"
-    : h(
-        "ul",
-        { class: "plain" },
-        app.hosts.map((host) => h("li", null, host))
-      );
-  const privileges = app.privileges.length
-    ? h(
-        "ul",
-        { class: "plain" },
-        app.privileges.map((uri) => {
-          const name = uri.replace(/^.*\/privilege\//, "");
-          return h("li", { title: uri }, PRIVILEGES[name] || name);
-        })
-      )
-    : "Nothing beyond its own screen";
-  const links = Object.entries(app.links || {})
-    .filter(([key, url]) => key !== "source" && safeUrl(url))
-    .map(([, url]) => h("a", { href: url }, new URL(url).host));
+  const links = app.links || {};
+  const named = [
+    ["Website", links.homepage],
+    ["Source code", links.source || sourceUrl(app.source)],
+    ["Support", links.support],
+    ["Privacy policy", links.privacy]
+  ].filter(([, url]) => safeUrl(url));
+  const year = tvYear(app.minTizen);
   const sha = app.artifact.sha256;
+  const privileges = app.privileges.map((uri) => {
+    const name = uri.replace(/^.*\/privilege\//, "");
+    return PRIVILEGES[name] || name;
+  });
 
   return h(
     "li",
-    { class: "app " + app.badge },
+    { class: "app " + app.badge, id: app.id },
     h(
       "details",
       null,
@@ -225,23 +187,23 @@ function appCard(app) {
         h(
           "span",
           { class: "app-main" },
-          h(
-            "span",
-            { class: "app-name" },
-            h("strong", null, app.name),
-            h("span", { class: "app-version" }, src.version)
-          ),
+          h("span", { class: "app-name" }, h("strong", null, app.name)),
+          h("span", { class: "app-by" }, byline(app.author)),
           h("span", { class: "app-summary" }, app.summary),
           h(
             "span",
             { class: "app-meta" },
-            [app.category.charAt(0).toUpperCase() + app.category.slice(1), KINDS[app.kind]]
-              .filter(Boolean)
-              .join(" · ")
-          ),
-          h("span", { class: "app-meta" }, approved)
+            h("span", null, capital(app.category)),
+            h("span", null, KINDS[app.kind] || app.kind),
+            h("span", { "data-version": versionOf(app) }, version)
+          )
         ),
-        h("span", { class: "badge " + app.badge }, icon(badge.icon), badge.label)
+        h(
+          "span",
+          { class: "app-check" },
+          h("span", { class: "badge " + app.badge }, icon(badge.icon), badge.label),
+          h("span", { class: "app-checked" }, checked(app))
+        )
       ),
       h(
         "div",
@@ -256,19 +218,39 @@ function appCard(app) {
         h(
           "dl",
           { class: "app-facts" },
-          fact("Source", h("a", { href: src.url }, src.label)),
-          fact("Package", size(app.artifact.size)),
           fact(
-            "sha256",
+            "Version",
+            version,
+            app.released ? h("span", { class: "quiet" }, ", released " + day(app.released)) : null
+          ),
+          fact("Runs on", year ? year + " TVs and newer" : "Tizen " + app.minTizen + " and newer"),
+          app.changes ? fact("What is new", app.changes) : null,
+          app.requires && app.requires.length
+            ? fact("You also need", list(app.requires.map((r) => NEEDS[r] || r)))
+            : null,
+          fact(
+            "It can use",
+            privileges.length ? list(privileges) : "Nothing beyond its own screen"
+          ),
+          fact("Sites it talks to", app.hosts.includes("*") ? "Any site" : list(app.hosts)),
+          app.languages && app.languages.length
+            ? fact("Languages", app.languages.map(language).join(", "))
+            : null,
+          fact("Licence", app.license || "Not stated"),
+          fact("Download", size(app.artifact.size)),
+          fact(
+            "SHA-256",
             h("code", { title: sha }, sha.slice(0, 12) + "…" + sha.slice(-4)),
-            " ",
             copyButton(sha)
           ),
-          fact("It can use", privileges),
-          fact("Sites it talks to", hosts),
-          fact("Licence", app.license || "Not stated"),
-          fact("Author", author),
-          links.length ? fact("Links", ...links.flatMap((a, i) => (i ? [", ", a] : [a]))) : null
+          fact(
+            "Links",
+            h(
+              "ul",
+              { class: "links" },
+              named.map(([label, url]) => h("li", null, h("a", { href: url }, label)))
+            )
+          )
         )
       )
     )
@@ -279,27 +261,24 @@ let catalog = null;
 
 function render() {
   const showAll = $("unreviewed").checked;
-  const list = $("apps");
   const shown = catalog.apps.filter((app) => showAll || app.badge !== "community");
   const hidden = catalog.apps.length - shown.length;
-  list.replaceChildren(...shown.map(appCard));
-  list.removeAttribute("aria-busy");
+  $("apps").replaceChildren(...shown.map(appRow));
+  $("apps").removeAttribute("aria-busy");
 
-  const reviewed = catalog.apps.length - catalog.apps.filter((a) => a.badge === "community").length;
-  $("count").textContent =
+  const count = $("count");
+  TizenShelfCatalog.mark(count, catalog);
+  count.textContent =
     catalog.apps.length === 0
       ? "The catalog has no apps yet."
-      : reviewed +
-        (reviewed === 1 ? " reviewed app, " : " reviewed apps, ") +
-        (catalog.apps.length - reviewed) +
-        " not reviewed. Catalog version " +
+      : TizenShelfCatalog.countLine(catalog) +
+        ". Catalog version " +
         catalog.version +
         "." +
         (catalog.dropped
           ? " " +
-            catalog.dropped +
-            (catalog.dropped === 1 ? " entry" : " entries") +
-            " did not match the catalog's sha256 and " +
+            (catalog.dropped === 1 ? "1 entry" : catalog.dropped + " entries") +
+            " did not match the catalog's SHA-256 and " +
             (catalog.dropped === 1 ? "is" : "are") +
             " not shown."
           : "");
@@ -308,11 +287,24 @@ function render() {
   empty.hidden = shown.length > 0;
   empty.textContent =
     catalog.apps.length === 0
-      ? "No apps in the catalog yet. Propose the first one."
+      ? "No apps in the catalog yet."
       : "No reviewed apps yet. Turn on Show unreviewed apps to see " +
-        hidden +
-        (hidden === 1 ? " app." : " apps.");
-  $("filters").hidden = catalog.apps.length === reviewed;
+        (hidden === 1 ? "1 app." : hidden + " apps.");
+  $("filters").hidden = catalog.apps.length === catalog.reviewed;
+}
+
+/** An address ending in #<app id> opens that app's row, with unreviewed apps shown if needed. */
+function openFromAddress() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const app = id && catalog.apps.find((a) => a.id === id);
+  if (!app) return;
+  if (app.badge === "community" && !$("unreviewed").checked) {
+    $("unreviewed").checked = true;
+    render();
+  }
+  const row = $(id);
+  row.querySelector("details").open = true;
+  row.scrollIntoView();
 }
 
 async function load() {
@@ -323,17 +315,20 @@ async function load() {
   );
   $("count").textContent = "Reading the catalog…";
   try {
-    catalog = await loadCatalog();
-    render();
+    catalog = await TizenShelfCatalog.load();
   } catch {
     $("apps").replaceChildren();
     $("apps").removeAttribute("aria-busy");
     $("count").textContent = "";
     $("filters").hidden = true;
     $("error").hidden = false;
+    return;
   }
+  render();
+  openFromAddress();
 }
 
 $("unreviewed").addEventListener("change", () => catalog && render());
 $("retry").addEventListener("click", load);
+addEventListener("hashchange", () => catalog && openFromAddress());
 load();
