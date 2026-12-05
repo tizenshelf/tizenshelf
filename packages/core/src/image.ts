@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Reads the format and size of a catalog picture (PNG or JPEG) and checks it against its pin.
 
-import { ICON_MAX_BYTES, SCREENSHOT_MAX_BYTES, type ImagePin } from "./catalog";
+import { ART_MAX_BYTES, ICON_MAX_BYTES, SCREENSHOT_MAX_BYTES, type ImagePin } from "./catalog";
 import { codedError } from "./errors";
 import { verifySha256 } from "./hash";
 
@@ -12,9 +12,14 @@ export interface ImageInfo {
 }
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const LIMITS = {
+export type ImageKind = "icon" | "screenshot" | "hero" | "card";
+
+const LIMITS: Record<ImageKind, { bytes: number; min: number; max: number; exact?: number[] }> = {
   icon: { bytes: ICON_MAX_BYTES, min: 64, max: 2048 },
-  screenshot: { bytes: SCREENSHOT_MAX_BYTES, min: 320, max: 3840 }
+  screenshot: { bytes: SCREENSHOT_MAX_BYTES, min: 320, max: 3840 },
+  // Prepared art is drawn at its own size, so it must be exactly that size.
+  hero: { bytes: ART_MAX_BYTES, min: 1080, max: 1920, exact: [1920, 1080] },
+  card: { bytes: ART_MAX_BYTES, min: 472, max: 840, exact: [840, 472] }
 };
 
 function bad(message: string): Error {
@@ -63,7 +68,7 @@ export function imageInfo(data: Buffer): ImageInfo {
  * Checks downloaded picture bytes against the entry's pin (size, then SHA-256) and the limits of
  * its kind, the way an artifact is checked. Returns what the picture is.
  */
-export function checkImage(data: Buffer, pin: ImagePin, kind: "icon" | "screenshot"): ImageInfo {
+export function checkImage(data: Buffer, pin: ImagePin, kind: ImageKind): ImageInfo {
   const limits = LIMITS[kind];
   if (data.length !== pin.size || data.length > limits.bytes) {
     throw codedError("LENGTH_MISMATCH", "The picture is not its pinned size");
@@ -72,6 +77,25 @@ export function checkImage(data: Buffer, pin: ImagePin, kind: "icon" | "screensh
   const info = imageInfo(data);
   // The TV's home screen takes a PNG tile icon; the store packs the same file into the app.
   if (kind === "icon" && info.format !== "png") throw bad("An icon must be a PNG");
+  const exact = limits.exact;
+  if (exact) {
+    if (info.format !== "jpeg") throw bad("Art must be a JPEG");
+    if (info.width !== exact[0] || info.height !== exact[1]) {
+      throw bad(
+        "The " +
+          kind +
+          " art is " +
+          String(info.width) +
+          "x" +
+          String(info.height) +
+          "; it must be " +
+          String(exact[0]) +
+          "x" +
+          String(exact[1])
+      );
+    }
+    return info;
+  }
   const sides = [info.width, info.height];
   if (
     sides.some(function (side) {
