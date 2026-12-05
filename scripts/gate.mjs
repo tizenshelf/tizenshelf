@@ -2,7 +2,7 @@
 // check CI's `required` job and the commits workflow run on them, in the order that keeps the
 // machine busy. The pre-push hook (.githooks/pre-push) runs it; `npm ci` installs the hook.
 //
-//   npm run gate -- [--base origin/main] [--list] [--all-languages]
+//   npm run gate -- [--base origin/main] [--list] [--all-languages] [--bench]
 //
 // 1. format, docs, secrets (gitleaks on the range), commits, workflows, audit; the build
 // 2. lint and the tests under c8 (check-changed.mjs), the fuzzers, the TV's Node 18.18.2 and
@@ -10,7 +10,7 @@
 // 3. the affected screens (verify-screens.mjs, whose verdict cache skips every render whose
 //    inputs passed before), alone: they use every core, and a starved render times out. Here in
 //    STRESS_LANGUAGES and any language whose strings changed; CI and --all-languages run all 29
-// 4. the bench, alone, since it times things
+// 4. the bench, alone, since it times things; its Chromium parts (page, module) only with --bench
 // 5. when the screen selection itself changed: its mutation check (it rewrites build/)
 // CI-only steps (CI_ONLY) cannot run here; gate.test.mjs fails when a workflow gains a step this
 // file does not know. --list prints what would run and why.
@@ -321,7 +321,20 @@ async function main(args) {
   const files = changedFiles(base);
   const since = git("merge-base", base, "HEAD");
   const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
-  const checks = plan(files, { since, harness, allLanguages: args.includes("--all-languages") });
+  const planned = plan(files, { since, harness, allLanguages: args.includes("--all-languages") });
+  // The bench's page and module parts time Chromium for a minute; here they wait for --bench
+  // (CI runs every part). The size, service and install budgets take seconds and stay.
+  const slow = args.includes("--bench") ? [] : ["page", "module"];
+  const parts = benchParts(files).filter((p) => !slow.includes(p));
+  const checks = planned
+    .filter((c) => c.name !== "bench" || parts.length)
+    .map((c) =>
+      c.name === "bench"
+        ? { ...c, cmds: [["node", "scripts/bench.mjs", "--only", parts.join(",")]] }
+        : c
+    );
+  const unchanged = Object.keys(CHECKS).filter((name) => !planned.some((c) => c.name === name));
+  const waiting = benchParts(files).filter((p) => slow.includes(p));
   if (args.includes("--list")) {
     for (const c of checks) console.log(c.phase + " " + c.name);
     return;
@@ -349,6 +362,12 @@ async function main(args) {
     );
     if (failed) break;
   }
+  if (unchanged.length) console.log("skipped, nothing they check changed: " + unchanged.join(", "));
+  if (waiting.length) console.log("skipped, --bench runs them: bench " + waiting.join(", "));
+  console.log(
+    "CI runs every check on the pull request, with all languages, and the steps only CI can" +
+      " run: the second reproducible build, Sigstore, the other systems' installers, CodeQL"
+  );
   console.log(
     (failed ? "gate failed" : "gate passed") +
       " in " +
