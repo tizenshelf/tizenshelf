@@ -958,3 +958,12 @@ kbd {
     flex: 1 1 0;
   }
 }
+
+/* Tap targets: the header's, footer's and overview's links are at least 44 px tall. */
+.vn-top nav a,
+.vn-brand,
+.foot ul a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
