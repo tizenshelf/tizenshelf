@@ -234,8 +234,8 @@ jobs:
         with:
           cosign-release: v2.5.3
       - run: bash scripts/retry.sh cosign sign-blob --yes --new-bundle-format --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
-      # The notes: how to get the store, then this version's section of CHANGELOG.md, written for
-      # people rather than generated from commit subjects.
+      # The notes: this version's New, Fixed and Known problems from CHANGELOG.md, written for
+      # people rather than generated from commit subjects, then how to install.
       - id: notes
         env:
           TAG: ${{ github.ref_name }}
