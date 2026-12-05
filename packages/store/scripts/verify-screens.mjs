@@ -288,9 +288,9 @@ const entry = (id, name, category, badge, extra = {}) => ({
   rollout: { approvedBy: "human", mergedAt: "2026-11-28T10:00:00Z" },
   ...extra
 });
-// The store's mark stands in for a kept app icon, so the screens show both an icon and letter tiles.
+// A kept app icon drawn here (never the store's own mark, which no app has), so the screens show
+// both an icon and letter tiles: a teal to blue field with a light ring.
 const ICON_SHA = "1".repeat(64);
-const ICON_PNG = readFileSync(path.join(root, "..", "runtime", "assets", "mark.png"));
 // Screenshots: PNGs drawn here, a gradient with a bar and tiles in a hue of their own, served as kept
 // pictures under the hashes "2...", "3...", "4...", "5..." (1920x1080, a TV's screen) and "6..."
 // (1920x1440, a photo of a TV: another shape, so the art must letterbox it whole). The bar carries
@@ -335,6 +335,32 @@ const screenshotPng = (rgb, hgt = 1080) => {
     chunk("IEND", Buffer.alloc(0))
   ]);
 };
+const ICON_PNG = (() => {
+  const n = 256;
+  const rows = Buffer.alloc((n * 3 + 1) * n);
+  for (let y = 0; y < n; y += 1) {
+    for (let x = 0; x < n; x += 1) {
+      const t = (x + y) / (2 * n);
+      const r = Math.hypot(x - n / 2, y - n / 2);
+      const ring = r > 62 && r < 86;
+      const at = y * (n * 3 + 1) + 1 + x * 3;
+      const rgb = ring
+        ? [236, 250, 246]
+        : [Math.round(20 + 30 * t), Math.round(170 - 90 * t), Math.round(160 + 70 * t)];
+      rgb.forEach((v, i) => (rows[at + i] = v));
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(n, 0);
+  ihdr.writeUInt32BE(n, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0))
+  ]);
+})();
 const SHOTS = new Map(
   [
     [224, 54, 44],
