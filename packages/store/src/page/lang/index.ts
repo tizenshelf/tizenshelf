@@ -79,13 +79,6 @@ export const LANGUAGES: Language[] = [
     plural: "south-slavic"
   },
   { code: "th", file: "th", name: "ไทย", rtl: false, plural: "none" },
-  {
-    code: "tlh",
-    file: "tlh_KL",
-    name: "tlhIngan Hol",
-    rtl: false,
-    plural: "one"
-  },
   { code: "tr", file: "tr", name: "Türkçe", rtl: false, plural: "one" },
   { code: "vi", file: "vi", name: "Tiếng Việt", rtl: false, plural: "none" },
   { code: "zh", file: "zh", name: "中文（繁體）", rtl: false, plural: "none" }

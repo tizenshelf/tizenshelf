@@ -16,9 +16,6 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dir = path.join(root, "src", "page", "lang");
 const require = createRequire(import.meta.url);
 
-/** Languages that ship partly translated on purpose: the English text shows where they lack a key. */
-export const PARTIAL = ["tlh_KL"];
-
 export function englishStrings() {
   require(path.join(root, "build", "page", "screens", "index.js"));
   // the phone page shares the page's languages: its strings are in the same files
@@ -33,11 +30,10 @@ export function languageFiles() {
   return readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "en.json");
 }
 
-/** { file: { key: english } } for every file that lacks keys (partial languages are skipped). */
+/** { file: { key: english } } for every file that lacks keys. */
 export function missing(english = englishStrings()) {
   const out = {};
   for (const file of languageFiles()) {
-    if (PARTIAL.includes(path.basename(file, ".json"))) continue;
     const have = JSON.parse(readFileSync(path.join(dir, file), "utf8"));
     const lacks = Object.keys(english).filter((key) => !(key in have));
     if (lacks.length) {
