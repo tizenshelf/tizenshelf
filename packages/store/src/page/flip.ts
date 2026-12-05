@@ -24,9 +24,7 @@ function iconIn(box: Element): Rect {
 
 /** The box that shows the icon: in the focused item, else the app page's. */
 function iconBox(): Element | null {
-  return document.querySelector(
-    ".f .os-appicon, .hm-tile.f .art, .hm-card.f .art, .ap-hd .os-appicon"
-  );
+  return document.querySelector(".f .os-appicon, .hm-card.f .art, .ap-hd .os-appicon");
 }
 
 /** Notes where `id`'s icon is now, for the screen about to arrive. */

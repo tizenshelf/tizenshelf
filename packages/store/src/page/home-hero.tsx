@@ -11,7 +11,7 @@ import { actionFor, installedApp, textsOf } from "./entry-info";
 import { addCss } from "./css";
 import { t } from "./i18n";
 import { Icon } from "./icons";
-import { At, Button } from "./kit";
+import { AppIcon, At, Button } from "./kit";
 import { router } from "./router";
 import { ev, move } from "./tokens";
 import type { StoreView } from "./state";
@@ -19,6 +19,8 @@ import { jobOf, stepLabel } from "./app-progress";
 
 /** Names longer than this many characters are set smaller (104 px fits about 16 in 1000 px). */
 const LONG_NAME = 16;
+/** The same beside the icon, in the 872 px left of it. */
+const LONG_NAME_ICON = 13;
 
 /** Where the hero's words end and its buttons start. */
 export const HERO = { textBottom: 446, buttons: 474 };
@@ -30,6 +32,10 @@ addCss(
     ".hm-tx.out{opacity:0}" +
     // two lines at most, growing upwards; a long name is set smaller. The stylesheet alone decides:
     // nothing is measured while focus moves along the shelf
+    // with key art the icon stands beside the name (without, the art is the icon)
+    ".hm-ttl{display:flex;align-items:center;margin:0 0 18px}" +
+    ".hm-ttl>.os-appicon{flex:none;margin-right:32px}" +
+    ".hm-tx .hm-ttl>h2{flex:1;min-width:0;margin:0}" +
     ".hm-tx h2{margin:0 0 18px;font-size:104px;font-weight:700;letter-spacing:-.035em;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-wrap:break-word}" +
     // a long name takes two lines: set smaller, with one line of summary under it, so the words
     // stay under the top bar at the largest text size too
@@ -56,13 +62,21 @@ addCss(
     "}"
 );
 
-/** The featured app: the first verified or reviewed app not installed yet, else the first entry. */
+/**
+ * The featured app: a reviewed app with key art (art prepared for the store, or a screenshot),
+ * one not installed yet first; without any, the first reviewed app not installed, else the first
+ * reviewed app, else the first entry. An icon alone is never shown first while art exists.
+ */
 export function featured(state: StoreState): CatalogEntry | null {
   const all = state.catalog ? state.catalog.entries : [];
   const trusted = all.filter((e) => e.badge !== "community");
-  const fresh = trusted.find((e) => !installedApp(state, e.id));
-  if (fresh) return fresh;
-  return trusted.length > 0 ? trusted[0] : all.length > 0 ? all[0] : null;
+  const fresh = trusted.filter((e) => !installedApp(state, e.id));
+  const art = (e: CatalogEntry): boolean =>
+    !!e.art?.hero || (state.screenshots?.[e.id] ?? []).length > 0;
+  const pick = [fresh.filter(art), trusted.filter(art), fresh, trusted, all].filter(
+    (list) => list.length > 0
+  );
+  return pick.length > 0 ? pick[0][0] : null;
 }
 
 /** "Video · Reviewed · reisxd": what it is, how it was checked, who made it. */
@@ -106,6 +120,8 @@ export function Hero(props: {
   store: StoreView;
   /** The words are fading out while focus moves along the shelf. */
   out?: boolean;
+  /** The backdrop is the app's key art, not its icon: the icon stands beside the name. */
+  art?: boolean;
 }): VNode {
   const entry = props.entry;
   const action = actionFor(props.state, entry.id);
@@ -117,6 +133,14 @@ export function Hero(props: {
     else if (api && action === "install") void api.install(entry.id);
     else if (api && action === "update") void api.update(entry.id);
   };
+  const title = (
+    <h2
+      class={entry.name.length > (props.art ? LONG_NAME_ICON : LONG_NAME) ? "l" : undefined}
+      data-trunc="1"
+    >
+      <bdi>{entry.name}</bdi>
+    </h2>
+  );
   return (
     <div class="hm-hero">
       {/* the words grow upwards from just above the buttons, so a long name never meets them */}
@@ -127,9 +151,14 @@ export function Hero(props: {
         class={"hm-tx" + (props.out ? " out" : "")}
         style={{ top: "auto", bottom: 1080 - HERO.textBottom }}
       >
-        <h2 class={entry.name.length > LONG_NAME ? "l" : undefined} data-trunc="1">
-          <bdi>{entry.name}</bdi>
-        </h2>
+        {props.art ? (
+          <div class="hm-ttl">
+            <AppIcon id={entry.id} name={entry.name} size={96} />
+            {title}
+          </div>
+        ) : (
+          title
+        )}
         <p data-trunc="1">
           <bdi>{textsOf(entry).summary}</bdi>
         </p>

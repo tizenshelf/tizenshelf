@@ -32,7 +32,7 @@ const state = (entries, extra = {}) => ({
 });
 const view = (s) => ({ status: "ready", state: s, jobs: {}, api: null });
 
-test("featured picks the first trusted app that is not installed", async () => {
+test("featured picks a reviewed app with key art, one not installed first", async () => {
   const { featured } = await import("../build/page/home-hero.js");
   const s = state([entry("a", "community"), entry("b", "reviewed"), entry("c", "verified")], {
     apps: [{ entryId: "b" }]
@@ -40,20 +40,37 @@ test("featured picks the first trusted app that is not installed", async () => {
   assert.equal(featured(s).id, "c");
   assert.equal(featured(state([entry("a", "community")])).id, "a");
   assert.equal(featured(state([])), null);
+  // an icon alone is not shown first while an app with a screenshot or prepared art exists
+  const shots = state([entry("c", "verified"), entry("d", "reviewed")], {
+    apps: [{ entryId: "d" }],
+    screenshots: { d: ["abc"] }
+  });
+  assert.equal(featured(shots).id, "d");
+  const art = { hero: { url: "u", sha256: "f".repeat(64), size: 1 } };
+  assert.equal(featured(state([entry("c", "verified"), entry("e", "reviewed", { art })])).id, "e");
 });
 
-test("the shelf: the featured app first, then the trusted ones, six at most", async () => {
+test("the shelf: reviewed apps, filled to four with the newest others; none under three apps", async () => {
   const { shelfOf, SHELF_MAX } = await import("../build/page/home-tiles.js");
+  const ids = (list) => list.map((e) => e.id);
   const all = [
     entry("c1", "community"),
     ...["a", "b", "c", "d", "e", "f", "g"].map((id) => entry(id, "reviewed"))
   ];
-  const ids = (list) => list.map((e) => e.id);
   assert.deepEqual(ids(shelfOf(all, all[3])), ["c", "a", "b", "d", "e", "f"]);
   assert.equal(SHELF_MAX, 6);
-  // while nothing is trusted, every app may be on it
-  const loose = [entry("x", "community"), entry("y", "community")];
-  assert.deepEqual(ids(shelfOf(loose, loose[1])), ["y", "x"]);
+  const on = (day) => ({
+    rollout: { approvedBy: "human", mergedAt: "2026-11-" + day + "T10:00:00Z" }
+  });
+  const few = [
+    entry("r", "reviewed"),
+    entry("old", "community", on("01")),
+    entry("new", "community", on("20")),
+    entry("mid", "community", on("10")),
+    entry("x", "community", on("05"))
+  ];
+  assert.deepEqual(ids(shelfOf(few, few[0])), ["r", "new", "mid", "x"]);
+  assert.deepEqual(shelfOf(few.slice(0, 2), few[0]), []);
 });
 
 test("a row's strip keeps focus in its slot, and the last item ends at the safe area", async () => {
@@ -67,25 +84,43 @@ test("a row's strip keeps focus in its slot, and the last item ends at the safe 
   assert.equal(stripOffset(1, 2, 472, 420, 0), 0);
 });
 
-test("the shelf and the icon row: one card or tile per app, moved by a transform, mirrored in Arabic", async () => {
+test("the shelf and All apps: one card per app with its category, the shelf mirrored in Arabic", async () => {
   const { Shelf, AllApps } = await import("../build/page/home-tiles.js");
   const { setLanguage } = await import("../build/page/i18n.js");
   const list = ["a", "b", "c", "d", "e", "f"].map((id) => entry(id, "verified"));
   const shelf = render(h(Shelf, { entries: list, col: 5, shots: { a: ["abc"] } }));
   assert.equal(shelf.match(/id="f-home-card-/g).length, 6);
-  assert.match(shelf, /For the evening/);
+  assert.match(shelf, /<h4>Reviewed<\/h4>/);
+  assert.match(shelf, /os-mq cat"><span>Video</);
   assert.match(shelf, /translateX\(-1052px\)/);
-  const row = (community) =>
-    render(h(AllApps, { entries: list, col: 0, community, onCommunity: () => undefined }));
-  assert.equal(row(0).match(/id="f-home-all-/g).length, 6);
-  assert.doesNotMatch(row(0), /home-community/);
-  assert.match(row(3), /id="f-home-community"[\s\S]*Community · 3/);
+  const mixed = render(
+    h(Shelf, { entries: [list[0], entry("z", "community")], col: 0, shots: {} })
+  );
+  assert.match(mixed, /Reviewed, then the newest/);
+  assert.match(mixed, /os-mq cat"><span>Community</);
+  const grid = (community) =>
+    render(
+      h(AllApps, { entries: list, shots: {}, community, row: 0, onCommunity: () => undefined })
+    );
+  assert.equal(grid(0).match(/id="f-home-all-/g).length, 6);
+  assert.match(grid(0), /class="hm-grid"/);
+  assert.doesNotMatch(grid(0), /home-community/);
+  assert.match(grid(3), /id="f-home-community"[\s\S]*Community · 3/);
   setLanguage("ar");
   try {
     assert.match(render(h(Shelf, { entries: list, col: 5, shots: {} })), /translateX\(1052px\)/);
   } finally {
     setLanguage("en");
   }
+});
+
+test("All apps moves the page a row at a time, its title where the hero's top was", async () => {
+  const { pageShift } = await import("../build/page/screens/home.js");
+  assert.equal(pageShift(-1, 1000), 0);
+  assert.equal(pageShift(0, 1000), 868);
+  assert.equal(pageShift(7, 1000), 868);
+  assert.equal(pageShift(8, 1000), 1200);
+  assert.equal(pageShift(0, 590), 458);
 });
 
 test("home: the hero shows the app's name, summary and how it was checked; Install waits for the service", async () => {
