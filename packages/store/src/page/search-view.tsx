@@ -34,6 +34,18 @@ addStrings({
   "search.placeholder": "Type an app name"
 });
 
+/**
+ * The address to type, without the scheme: the TV's address, then the page's random path on a
+ * line of its own (a long IPv4 address and the path together are wider than the column beside
+ * the QR). A line that still does not fit breaks anywhere, never past its box.
+ */
+export function addressLines(url: string): VNode[] {
+  const bare = url.replace(/^https?:\/\//, "");
+  const cut = bare.indexOf("/");
+  const lines = cut < 0 ? [bare] : [bare.slice(0, cut), bare.slice(cut)];
+  return lines.map((line) => <span key={line}>{line}</span>);
+}
+
 /** What the service tells the page about its phone page (Plan 5); null until then. */
 export interface PhoneLink {
   /** The phone page's address with its random path (the QR adds #code). */
@@ -169,7 +181,7 @@ export function SearchView(props: {
                   <Qr text={phone.url + "#" + phone.code} size={Math.round(spanW(3))} />
                   <div class="sr-alt">
                     <p>{t("search.noCamera")}</p>
-                    <div class="sr-addr">{phone.url.replace(/^https?:\/\//, "")}</div>
+                    <div class="sr-addr">{addressLines(phone.url)}</div>
                     <p>{t("search.enter")}</p>
                     <div class="sr-code">
                       {phone.code.split("").map((c, i) => (
@@ -225,11 +237,13 @@ addCss(
       "px;color:" +
       ev.text2 +
       ";line-height:1.35}",
+    // body size: the address is two lines, and the code and its note must still fit under it
     ".sr-addr{font-size:" +
-      String(typeScale.head) +
-      "px;font-weight:700;margin:4px 0 22px;color:" +
+      String(typeScale.body) +
+      "px;font-weight:700;margin:4px 0 22px;word-break:break-all;color:" +
       ev.text +
       "}",
+    ".sr-addr span{display:block}",
     ".sr-code{display:flex;margin:12px 0 0}",
     ".sr-code>*+*{margin-left:12px}",
     // six characters in the 414 px beside the QR

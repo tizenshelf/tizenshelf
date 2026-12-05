@@ -90,7 +90,14 @@ test("search renders on the grid", async () => {
     code: "K7F2"
   };
   const search = render(h(SearchView, { state, phone }));
-  assert.match(search, /192\.0\.2\.14:2792\/p\/0123456789abcdef\//);
+  // an address without a path is one line
+  const { addressLines } = await import("../build/page/search-view.js");
+  assert.equal(
+    render(h("div", null, addressLines("http://192.0.2.14:2792"))),
+    "<div><span>192.0.2.14:2792</span></div>"
+  );
+  // the TV's address, then the path on a line of its own
+  assert.match(search, /<span>192\.0\.2\.14:2792<\/span><span>\/p\/0123456789abcdef\/<\/span>/);
   assert.doesNotMatch(search, /http:\/\/192/);
   assert.doesNotMatch(search, /tizenshelf\.local/);
   assert.match(search, /<path[^>]*d="M0 0h1v1h-1z/);
