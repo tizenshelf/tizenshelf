@@ -9,6 +9,9 @@ on:
       - "scripts/build-docs.mjs"
       - "package-lock.json"
       - ".github/workflows/pages.yml"
+  # Once a day, so the count of installer downloads on the site stays current.
+  schedule:
+    - cron: "23 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -36,6 +39,18 @@ jobs:
       - run: bash scripts/retry.sh npm ci --ignore-scripts
       # Renders docs/*.md into site/docs and fails on a broken link or anchor.
       - run: npm run docs
+      # The README's badge reads this file. Only the installers count: the checksum, signature and
+      # store files are fetched by scans and by TVs that update, not by a person who installs.
+      - name: Count installer downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api --paginate "repos/$REPO/releases" \
+            --jq '.[].assets[] | select(.name | test("^tizenshelf-installer-.*\\.(apk|exe|tar\\.gz)$")) | .download_count' |
+            awk '{ sum += $1 } END { printf "{\"schemaVersion\":1,\"label\":\"installer downloads\",\"message\":\"%d\",\"color\":\"informational\"}\n", sum }' \
+            > site/downloads.json
+          cat site/downloads.json
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
