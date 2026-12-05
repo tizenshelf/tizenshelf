@@ -76,6 +76,7 @@ export const CHECKS = {
     ci: [
       "npm run build",
       "bash scripts/retry.sh npm run build:installer-android",
+      "bash ../../../scripts/retry.sh ./gradlew robolectricSdk compileDebugUnitTestSources",
       "./gradlew verifyRoborazziDebug"
     ],
     phase: 2,

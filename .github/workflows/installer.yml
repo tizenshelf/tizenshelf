@@ -131,6 +131,12 @@ jobs:
       - run: npm run build
       # Gradle fetches its distribution and the Android dependencies.
       - run: bash scripts/retry.sh npm run build:installer-android
+      # The test-time downloads on their own, retried: the Robolectric SDK jar (about 170 MB from
+      # Maven Central, pinned in gradle/verification-metadata.xml), which Maven Central refuses a
+      # busy shared runner with 429, and the unit tests' classpath. The check below then finds them
+      # in Gradle's cache and is never retried itself.
+      - run: bash ../../../scripts/retry.sh ./gradlew robolectricSdk compileDebugUnitTestSources
+        working-directory: packages/installer-android/android
       # Every screen state, drawn on the JVM, against the images in android-src/screenshots.
       - run: ./gradlew verifyRoborazziDebug
         working-directory: packages/installer-android/android
