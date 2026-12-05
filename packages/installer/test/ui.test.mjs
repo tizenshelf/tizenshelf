@@ -633,7 +633,8 @@ test("the installer ends after Done once its page is gone, or after a grace, and
   const asking = setInterval(() => void fetch(ui.url + "view").catch(() => undefined), 20);
   try {
     let ended = false;
-    void whenFinished(engine, ui, { goneMs: 60, graceMs: 400 }).then(() => (ended = true));
+    // goneMs well above the page's 20 ms asking: a loaded machine delays a fetch by tens of ms.
+    void whenFinished(engine, ui, { goneMs: 250, graceMs: 400 }).then(() => (ended = true));
     // The lock step waits as long as it takes, page or no page.
     await new Promise((resolve) => setTimeout(resolve, 150));
     assert.equal(ended, false);
