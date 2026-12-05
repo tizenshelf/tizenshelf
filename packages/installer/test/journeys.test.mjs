@@ -61,7 +61,7 @@ function fakeTv(pollMs) {
       if (remote.endsWith(".wgt")) {
         const total = 4 * 1024 * 1024;
         for (let sent = 0; sent <= total; sent += total / 8) {
-          await pause(150);
+          await pause(300);
           if (tv.push === "lost" && sent > total / 2) await fail("SDB_UNREACHABLE");
           options.onProgress(sent, total);
         }
