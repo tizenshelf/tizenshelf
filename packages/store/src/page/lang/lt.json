@@ -159,6 +159,7 @@
   "myApps.updateNow": "Atnaujinti dabar",
   "myApps.waiting": "Laukia jūsų",
   "notice.UNDO_EXPIRED": "Atšaukti jau per vėlu.",
+  "notice.away": "Atnaujinama, netrukus grįšime.",
   "notice.failed": "Nepavyko. Pabandykite dar kartą po akimirkos.",
   "phone.accessDebug": "Pasileidžia su atvertais DevTools jūsų tinkle",
   "phone.accessFiles": "Failai televizoriuje",

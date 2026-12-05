@@ -159,6 +159,7 @@
   "myApps.updateNow": "Обновить сейчас",
   "myApps.waiting": "Ждут вас",
   "notice.UNDO_EXPIRED": "Отменить уже поздно.",
+  "notice.away": "Идёт обновление, скоро вернёмся.",
   "notice.failed": "Не получилось. Попробуйте ещё раз чуть позже.",
   "phone.accessDebug": "Запускается с открытыми DevTools в вашей сети",
   "phone.accessFiles": "Файлы на телевизоре",

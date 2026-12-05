@@ -159,6 +159,7 @@
   "myApps.updateNow": "Aktualizuj teraz",
   "myApps.waiting": "Czeka na Ciebie",
   "notice.UNDO_EXPIRED": "Na cofnięcie jest już za późno.",
+  "notice.away": "Aktualizacja, za chwilę wracamy.",
   "notice.failed": "To się nie udało. Spróbuj ponownie za chwilę.",
   "phone.accessDebug": "Uruchamia się z otwartymi DevTools w Twojej sieci",
   "phone.accessFiles": "Pliki na telewizorze",

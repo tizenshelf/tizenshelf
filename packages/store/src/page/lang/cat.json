@@ -159,6 +159,7 @@
   "myApps.updateNow": "Actualitza ara",
   "myApps.waiting": "Esperant-te",
   "notice.UNDO_EXPIRED": "Ja és massa tard per desfer-ho.",
+  "notice.away": "S'està actualitzant, tornem en un moment.",
   "notice.failed": "No ha funcionat. Torna-ho a provar d'aquí a un moment.",
   "phone.accessDebug": "S'inicia amb DevTools obert a la teva xarxa",
   "phone.accessFiles": "Fitxers del televisor",

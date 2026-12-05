@@ -159,6 +159,7 @@
   "myApps.updateNow": "Aktualizovat hned",
   "myApps.waiting": "Čeká na vás",
   "notice.UNDO_EXPIRED": "Na vrácení je už pozdě.",
+  "notice.away": "Probíhá aktualizace, za chvíli jsme zpět.",
   "notice.failed": "To se nepovedlo. Zkuste to za chvíli znovu.",
   "phone.accessDebug": "Spouští se s otevřenými DevTools ve vaší síti",
   "phone.accessFiles": "Soubory v televizi",

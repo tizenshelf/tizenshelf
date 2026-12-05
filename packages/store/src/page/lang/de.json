@@ -159,6 +159,7 @@
   "myApps.updateNow": "Jetzt aktualisieren",
   "myApps.waiting": "Wartet auf dich",
   "notice.UNDO_EXPIRED": "Zum Rückgängigmachen ist es zu spät.",
+  "notice.away": "Wird aktualisiert, gleich wieder da.",
   "notice.failed": "Das hat nicht geklappt. Versuche es gleich noch einmal.",
   "phone.accessDebug": "Startet mit offenen DevTools in deinem Netzwerk",
   "phone.accessFiles": "Dateien auf dem Fernseher",

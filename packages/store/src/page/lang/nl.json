@@ -159,6 +159,7 @@
   "myApps.updateNow": "Nu bijwerken",
   "myApps.waiting": "Wacht op jou",
   "notice.UNDO_EXPIRED": "Het is te laat om dat ongedaan te maken.",
+  "notice.away": "Bezig met bijwerken, zo terug.",
   "notice.failed": "Dat lukte niet. Probeer het zo nog eens.",
   "phone.accessDebug": "Start met DevTools open op je netwerk",
   "phone.accessFiles": "Bestanden op de tv",

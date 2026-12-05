@@ -159,6 +159,7 @@
   "myApps.updateNow": "Update now",
   "myApps.waiting": "Waiting for you",
   "notice.UNDO_EXPIRED": "It is too late to undo that.",
+  "notice.away": "Updating, back in a moment.",
   "notice.failed": "That did not work. Try again in a moment.",
   "phone.accessDebug": "Starts with DevTools open on your network",
   "phone.accessFiles": "Files on the TV",

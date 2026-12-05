@@ -28,7 +28,13 @@ addCss(
     colors.warnPlate +
     ";color:" +
     colors.warn +
-    ";font-size:28px;font-weight:700}.os-notice svg{margin-right:16px}"
+    ";font-size:28px;font-weight:700}.os-notice svg{margin-right:16px}" +
+    // the service restarting is no failure: a quiet plate, no warning colour
+    ".os-notice.os-away{background:" +
+    colors.raised +
+    ";color:" +
+    colors.text2 +
+    ";font-weight:600}"
 );
 
 function Notice(props: { code: string }): VNode {
@@ -128,7 +134,13 @@ export function Shell(props: { store?: Store }): VNode {
           <div key={routeKey} class="os-scr ev">
             {screen ? screen.render(route.params) : null}
           </div>
-          {store.notice ? <Notice code={store.notice} /> : null}
+          {store.away ? (
+            <At x={96} y={984} w={1200} h={72} class="os-notice os-away" layer>
+              {t("notice.away")}
+            </At>
+          ) : store.notice ? (
+            <Notice code={store.notice} />
+          ) : null}
           <TopBar
             selected={screen?.rail}
             updates={updates}

@@ -159,6 +159,7 @@
   "myApps.updateNow": "Frissítés most",
   "myApps.waiting": "Rád vár",
   "notice.UNDO_EXPIRED": "Már késő visszavonni.",
+  "notice.away": "Frissítés, egy pillanat és visszatérünk.",
   "notice.failed": "Nem sikerült. Próbáld újra egy pillanat múlva.",
   "phone.accessDebug": "Nyitott DevToolsszal indul a hálózatodon",
   "phone.accessFiles": "Fájlok a tévén",

@@ -159,6 +159,7 @@
   "myApps.updateNow": "حدّث الآن",
   "myApps.waiting": "بانتظارك",
   "notice.UNDO_EXPIRED": "فات الأوان للتراجع عن ذلك.",
+  "notice.away": "جارٍ التحديث، سنعود بعد لحظة.",
   "notice.failed": "لم تنجح العملية. حاول مرة أخرى بعد قليل.",
   "phone.accessDebug": "يبدأ وأدوات DevTools مفتوحة على شبكتك",
   "phone.accessFiles": "ملفات على التلفاز",
