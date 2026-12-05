@@ -253,7 +253,7 @@ test("Home shows the featured app; its button installs, opens, updates or shows 
   await on("app", { id: "a" });
   await go("home");
   await press("home-community");
-  await on("search", { line: "community" });
+  await on("search");
 
   // Every trusted app is installed: the first one is featured, and the store service opens it.
   await refresh({
@@ -437,10 +437,10 @@ test("Back returns to the item that had focus, and on Home it leaves the app", a
   await go("home");
   await go("search", { q: "plain" });
   await shows(/PLAIN/);
-  await go("search", { line: "video" });
+  await go("search", { filter: "video" });
   await shows(/PLAIN/);
   await go("search");
-  await has(t("search.soon"));
+  await has(t("search.placeholder"));
   await go("home");
   await press("home-details");
   await on("app");
@@ -526,25 +526,23 @@ test("My apps: Up from the first row reaches the filter, the page scrolls with f
   assert.equal(doc.getElementById("f-tab-installing"), null);
 });
 
-test("Search: the remote's keyboard and a line close with Back, long result lists say how many more", async () => {
+test("Search: keys first, every app listed, Back returns to the key last used", async () => {
   const many = Array.from({ length: 9 }, (_, i) => entry("v" + i, "verified"));
   await refresh({ catalog: { entries: many, fetchedAt: "", expires: "", stale: false } });
   await go("home");
   await press("rail-search");
   await on("search");
-  await press("remote");
-  await until(() => focus.current().startsWith("kb-"), "the keyboard takes focus");
+  await focused("kb-q");
+  // nothing is capped: all nine are rows
+  for (const e of many) assert.ok(doc.getElementById("f-hit-" + e.id), e.id + " listed");
+  await press("kb-v");
+  await until(() => router.current().params.q === "v", "the key typed");
+  focus.set("hit-v8");
   await key(10009);
-  await focused("remote");
+  await focused("kb-v");
   await on("search");
-  await press("line-video");
-  await has(t("search.more", { n: 3 }));
   await key(10009);
-  await until(
-    () => !text().includes(t("search.more", { n: 3 })),
-    t("search.more", { n: 3 }) + " is gone"
-  );
-  await on("search");
+  await on("home");
 });
 
 test("the app page: a queued app shows its step and stages, an update updates, a report names the installed version", async () => {

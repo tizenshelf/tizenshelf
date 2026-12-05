@@ -1,23 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Search: phone QR and code, the remote’s keyboard, and browse by category.
+// Search: the remote's keyboard and the phone's code beside every app the query leaves.
 import { h, type VNode } from "preact";
 import { registerScreen, type Params } from "../router";
 import { phoneOf, SearchView } from "../search-view";
 import { useStore } from "../state";
 
-// A dev build is any page opened with ?dev (there is no build flag for it).
-const dev = typeof location !== "undefined" && /[?&]dev(&|$)/.test(location.search);
-
 function Search(props: { params: Params }): VNode | null {
   const store = useStore();
   if (!store.state) return null;
-  const { line, q } = props.params;
+  const { q, filter, at } = props.params;
   return (
     <SearchView
       state={store.state}
       phone={phoneOf(store.state)}
-      dev={dev}
-      start={line || q ? { line: line, query: q } : undefined}
+      start={{ query: q, filter: filter, at: at }}
     />
   );
 }

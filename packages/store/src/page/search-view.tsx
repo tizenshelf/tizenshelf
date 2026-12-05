@@ -1,225 +1,199 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Search: a QR and a short code for typing on the phone (results appear here), or the remote's
-// own keyboard, and browse by category. The address shown is the TV's IP, not a name that may not
-// resolve. Left column: spanW(6) from the grid's left; right column from column 6.
+// Search: the query, the remote's keyboard under it and the phone's code below; on the other side
+// every app the query and the chosen category leave. With an empty query the list is the whole
+// catalog, so Search is also where to browse it. No title: the top bar marks the place.
 
 import { h, type VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
-import type { StoreState } from "./api";
-import { CommunityLine } from "./community";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { PhoneLink, StoreState } from "./api";
 import { addCss } from "./css";
+import { communityOf } from "./entry-info";
 import { focus } from "./focus";
-import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
-import { Icon } from "./icons";
-import { At, FitText, Label, Panel } from "./kit";
+import { At } from "./kit";
 import { router } from "./router";
 import { Keyboard, KB_W } from "./search-keyboard";
-import { communityOf } from "./entry-info";
-import { inLine, searchEntries } from "./search-model";
+import { filtersOf, searchEntries } from "./search-model";
 import { Qr } from "./search-qr";
-import { Hits, Lines } from "./search-results";
-import { GRID, TOP, colX, ev, hang, spanW, type as typeScale } from "./tokens";
+import { Chips, LIST_TOP, NoMatch, Results } from "./search-results";
+import { ev, type as typeScale } from "./tokens";
 
 addStrings({
-  "search.title": "Search from your phone",
-  "search.titleRemote": "Search",
-  "search.titleKeys": "Search with the remote",
-  "search.scan": "Scan, then type on your phone.",
-  "search.noCamera": "No camera? Open",
-  "search.enter": "and enter this code:",
-  "search.codeNote": "The code changes each time. Pairing ends when you close TizenShelf.",
-  "search.remote": "Type with the remote",
-  "search.soon": "Phone page coming soon",
-  "search.placeholder": "Type an app name"
+  "search.placeholder": "Search apps",
+  "search.phoneTitle": "Browse on your phone",
+  "search.phoneHow": "Scan the code, or open",
+  "search.code": "Code",
+  "search.phoneOn": "Phone connected",
+  "search.phoneOnHint": "Apps you install there appear in My apps."
 });
 
-/**
- * The address to type, without the scheme: the TV's address, then the page's random path on a
- * line of its own (a long IPv4 address and the path together are wider than the column beside
- * the QR). A line that still does not fit breaks anywhere, never past its box.
- */
-export function addressLines(url: string): VNode[] {
-  const bare = url.replace(/^https?:\/\//, "");
-  const cut = bare.indexOf("/");
-  const lines = cut < 0 ? [bare] : [bare.slice(0, cut), bare.slice(cut)];
-  return lines.map((line) => <span key={line}>{line}</span>);
-}
+/** Where the right side starts and how wide it is. */
+const RIGHT = { x: 972, w: 852 };
 
 /** What the service tells the page about its phone page; null when it offers none. */
-export interface PhoneLink {
-  /** The phone page's address with its random path (the QR adds #code). */
-  url: string;
-  /** Four characters. */
-  code: string;
-}
 export function phoneOf(state: StoreState): PhoneLink | null {
-  const link = state.phone;
-  if (!link) return null;
-  // The service sends the URL and the code; the page shows the URL without its scheme.
-  return { url: link.url, code: link.code };
+  return state.phone ?? null;
+}
+
+/** The address to type, without the scheme; a path of "/" says nothing and is left out. */
+export function addressOf(url: string): string {
+  return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+}
+
+/** "482 913": six digits in two groups of three, as people read a code aloud. */
+export function codeText(code: string): string {
+  return code.length === 6 ? code.slice(0, 3) + " " + code.slice(3) : code;
+}
+
+/**
+ * The query as typed; when it is longer than its line, its end, the part being typed, after an
+ * ellipsis. Measured, since the line holds more "i" than "m".
+ */
+function Query(props: { text: string }): VNode {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState({ text: "", n: 0 });
+  const n = cut.text === props.text ? cut.n : props.text.length;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || n <= 1 || !(el.scrollWidth > el.clientWidth)) return;
+    // first guess from the share that fits, then a character at a time
+    setCut({
+      text: props.text,
+      n: Math.max(1, Math.min(n - 1, Math.floor((n * el.clientWidth) / el.scrollWidth)))
+    });
+  });
+  return (
+    <span ref={ref} dir="ltr">
+      {n < props.text.length ? "…" + props.text.slice(-n) : props.text}
+    </span>
+  );
+}
+
+/** The phone block: the QR, then how to open the page and its code, or that a phone is in. */
+function PhoneBlock(props: { phone: PhoneLink }): VNode {
+  const p = props.phone;
+  const address = addressOf(p.url);
+  return (
+    <div class="sr-ph">
+      <Qr text={p.url + "#" + p.code} size={200} />
+      {p.paired > 0 ? (
+        <div class="sr-ph-t">
+          <b>{t("search.phoneOn")}</b>
+          <p>{t("search.phoneOnHint")}</p>
+        </div>
+      ) : (
+        <div class="sr-ph-t">
+          <b>{t("search.phoneTitle")}</b>
+          <p>{t("search.phoneHow")}</p>
+          {/* a long address steps down a size, then breaks after a dot or a slash */}
+          <div class={"sr-addr" + (address.length > 22 ? " long" : "")} dir="ltr">
+            {address.replace(/([./])/g, "$1​")}
+          </div>
+          <div class="sr-code">
+            {t("search.code")}
+            <b dir="ltr">{codeText(p.code)}</b>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function SearchView(props: {
   state: StoreState;
   phone: PhoneLink | null;
-  /** Dev builds say the phone page is coming; release builds just leave it out. */
-  dev?: boolean;
-  /** Fixtures and tests. */
-  start?: { query?: string; keyboard?: boolean; line?: string };
+  /** The query, the filter and the row to start on: kept on the route for the way back. */
+  start?: { query?: string; filter?: string; at?: string };
 }): VNode {
   const s = props.start ?? {};
   const [query, setQuery] = useState(s.query ?? "");
-  const [kb, setKb] = useState(s.keyboard === true);
-  const [line, setLine] = useState<string | null>(s.line ?? null);
-  const entries = props.state.catalog ? props.state.catalog.entries : [];
-  const community = communityOf(props.state);
-  const hits =
-    query !== ""
-      ? searchEntries(entries.concat(community), query)
-      : line === "community"
-        ? community
-        : line
-          ? inLine(entries, line)
-          : null;
+  const [filter, setFilter] = useState(s.filter ?? "all");
+  const all = (props.state.catalog ? props.state.catalog.entries : []).concat(
+    communityOf(props.state)
+  );
+  const found = searchEntries(all, query);
+  const counts = filtersOf(found);
+  const filters = filtersOf(all).map((f) => ({
+    id: f.id,
+    n: counts.reduce((n, c) => (c.id === f.id ? c.n : n), 0)
+  }));
+  const chosen = filters.some((f) => f.id === filter) ? filter : "all";
+  const hits = chosen === "all" ? found : found.filter((e) => e.category === chosen);
+  // the query and the filter stay on the route: back from an app page they are as they were
+  // this route's own params, taken once: a render while the router moves on must not write
+  // into the next screen's
+  const [params] = useState(() => router.current().params);
+  params.q = query;
+  params.filter = chosen;
   useEffect(() => {
-    if (!kb && line === null) return;
-    return router.pushBack(() => {
-      if (kb) setKb(false);
-      else setLine(null);
-      return true;
-    });
-  }, [kb, line]);
+    if (!s.at || !focus.set("hit-" + s.at)) focus.restore("kb");
+  }, []);
+  // a chip applies as soon as it has focus
+  useEffect(
+    () =>
+      focus.onChange((id) => {
+        const m = /^chip-(.+)$/.exec(id ?? "");
+        if (m) setFilter(m[1]);
+      }),
+    []
+  );
+  // Back on the chips or the list returns to the key last used; on the keyboard it leaves
+  useEffect(
+    () =>
+      router.pushBack(() => {
+        if ((focus.current() ?? "kb-").startsWith("kb-")) return false;
+        focus.restore("kb");
+        return true;
+      }),
+    []
+  );
+  // the remote's number keys type wherever focus is
   useEffect(() => {
-    if (kb) focus.set("kb-q");
-    else focus.set("remote");
-  }, [kb]);
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.keyCode < 48 || e.keyCode > 57) return;
+      setQuery((q) => q + String(e.keyCode - 48));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
   const open = (id: string): void => {
+    params.at = id;
     router.push("app", { id: id });
   };
-  const phone = props.phone;
-  const remoteY = phone ? 790 : TOP + 134;
-  const field = hang(colX(0), KB_W, 24);
-  const browse = (
-    <Lines
-      entries={entries}
-      onPick={(l) => {
-        setLine(l);
-      }}
-    />
-  );
-  // hits come from a query or a category; a query that finds nothing offers the categories
-  const right =
-    hits === null ? (
-      <div>
-        <h3 class="sr-h">{t("search.categories")}</h3>
-        {browse}
-        {community.length > 0 ? (
-          <CommunityLine
-            count={community.length}
-            onPick={() => {
-              setLine("community");
-            }}
-          />
-        ) : null}
-      </div>
-    ) : hits.length === 0 && query !== "" ? (
-      <div>
-        <h3 class="sr-h" data-trunc="1">
-          {t("search.nothing", { q: query })}
-        </h3>
-        {browse}
-      </div>
-    ) : (
-      <div>
-        {/* the person's own words: a long query ends in an ellipsis, the hits show it whole */}
-        <h3 class="sr-h" data-trunc="1">
-          {query !== "" ? t("search.results", { q: query }) : t("common." + String(line))}
-        </h3>
-        <Hits hits={hits} onOpen={open} />
-      </div>
-    );
   return (
     <div>
-      <At x={colX(0)} y={TOP} w={spanW(6)} grid>
-        <FitText
-          tag="div"
-          class="sr-title"
-          text={kb ? t("search.titleKeys") : phone ? t("search.title") : t("search.titleRemote")}
-          min={0.6}
-          lines={1}
-        />
+      <At x={ev.safe.x} y={132} w={KB_W} h={84} class="sr-q">
+        {query !== "" ? <Query text={query} /> : <em>{t("search.placeholder")}</em>}
+        <i />
       </At>
-      {kb ? (
-        <div>
-          <Panel
-            x={field.x}
-            y={TOP + 100}
-            w={field.w}
-            h={88}
-            class="sr-field"
-            style={{ borderRadius: ev.radius.card }}
-          >
-            {query !== "" ? <span>{query}</span> : <em>{t("search.placeholder")}</em>}
-            <i />
-          </Panel>
-          <At x={colX(0) - 24} y={TOP + 220}>
-            <Keyboard
-              value={query}
-              onChange={setQuery}
-              onDone={() => {
-                setKb(false);
-              }}
-            />
-          </At>
-        </div>
-      ) : (
-        <div>
-          {phone ? (
-            <div>
-              {/* the lead, then the QR and the typed alternative side by side, in one flow */}
-              <At x={colX(0)} y={TOP + 100} w={spanW(6)} grid>
-                <div class="sr-lead">{t("search.scan")}</div>
-                <div class="sr-pair">
-                  <Qr text={phone.url + "#" + phone.code} size={Math.round(spanW(3))} />
-                  <div class="sr-alt">
-                    <p>{t("search.noCamera")}</p>
-                    <div class="sr-addr">{addressLines(phone.url)}</div>
-                    <p>{t("search.enter")}</p>
-                    <div class="sr-code">
-                      {phone.code.split("").map((c, i) => (
-                        <b key={i}>{c}</b>
-                      ))}
-                    </div>
-                    <div class="sr-note">{t("search.codeNote")}</div>
-                  </div>
-                </div>
-              </At>
-            </div>
-          ) : props.dev ? (
-            <At x={colX(0)} y={TOP + 240} class="sr-soon" grid>
-              <Icon name="phone" size={34} />
-              <span>{t("search.soon")}</span>
-            </At>
-          ) : null}
-          <At x={colX(0)} y={remoteY} w={spanW(6)}>
-            <Focusable
-              id="remote"
-              group="left"
-              initial
-              class="os-btn pri"
-              onSelect={() => {
-                setKb(true);
-              }}
-            >
-              <Icon name="remote" size={30} />
-              <Label text={t("search.remote")} />
-            </Focusable>
-          </At>
-        </div>
-      )}
-      <At x={colX(6)} y={TOP} w={spanW(6)} class="sr-right">
-        {right}
+      <At x={ev.safe.x} y={248} w={KB_W}>
+        <Keyboard value={query} onChange={setQuery} />
+      </At>
+      {props.phone ? (
+        <At x={ev.safe.x} y={632} w={KB_W}>
+          <PhoneBlock phone={props.phone} />
+        </At>
+      ) : null}
+      <At x={RIGHT.x} y={132} w={RIGHT.w}>
+        <Chips filters={filters} all={found.length} chosen={chosen} />
+      </At>
+      <At x={RIGHT.x} y={LIST_TOP} w={RIGHT.w}>
+        {hits.length > 0 ? (
+          <Results state={props.state} hits={hits} query={query} onOpen={open} />
+        ) : (
+          <NoMatch
+            query={query}
+            filter={chosen}
+            elsewhere={found.length}
+            onShow={() => {
+              if (found.length === 0) setQuery("");
+              setFilter("all");
+              focus.restore("kb");
+            }}
+          />
+        )}
       </At>
     </div>
   );
@@ -227,53 +201,33 @@ export function SearchView(props: {
 
 addCss(
   [
-    // the screen title's one recipe (My apps and Settings set theirs the same way)
-    ".sr-title{font-size:" +
-      String(typeScale.title) +
-      "px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    ".sr-lead{font-size:" + String(typeScale.body) + "px;color:" + ev.text2 + ";line-height:1.3}",
-    ".sr-pair{display:flex;align-items:flex-start;margin-top:32px}",
-    ".sr-pair>*{flex:none}",
-    ".sr-alt{flex:1;min-width:0;margin-left:" + String(GRID.gutter) + "px}",
-    // a secondary line: at body size the address, the code and its note no longer fit
-    ".sr-alt p{margin:0;font-size:" +
+    // the query: a display, not a stop; a rule under it and a caret that blinks by opacity
+    ".sr-q{display:flex;align-items:center;font-size:48px;font-weight:600;white-space:nowrap;overflow:hidden;box-shadow:inset 0 -2px 0 rgba(255,255,255,.24)}",
+    ".sr-q span{flex:0 1 auto;min-width:0;overflow:hidden}",
+    // the placeholder a size down, so a long one fits the line at the largest text size
+    ".sr-q em{font-size:36px;font-style:normal;color:rgba(255,255,255,.38)}",
+    ".sr-q i{flex:none;width:3px;height:52px;margin:0 4px;background:" + ev.text + "}",
+    ".sr-ph{display:flex;align-items:flex-start}",
+    ".sr-ph>svg{flex:none}",
+    ".sr-ph-t{flex:1;min-width:0;margin-left:32px}",
+    ".sr-ph-t>b{display:block;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".sr-ph-t>p{margin:8px 0 0;font-size:" +
+      String(typeScale.secondary) +
+      "px;line-height:1.35;color:" +
+      ev.muted +
+      "}",
+    ".sr-addr{margin-top:6px;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".sr-addr.long{font-size:" + String(typeScale.secondary) + "px}",
+    "html[dir=rtl] .sr-addr{text-align:right}",
+    ".sr-code{display:flex;align-items:baseline;margin-top:16px;font-size:" +
       String(typeScale.secondary) +
       "px;color:" +
-      ev.text2 +
-      ";line-height:1.35}",
-    // body size: the address is two lines, and the code and its note must still fit under it
-    ".sr-addr{font-size:" +
-      String(typeScale.body) +
-      "px;font-weight:700;margin:4px 0 22px;word-break:break-all;color:" +
+      ev.muted +
+      "}",
+    ".sr-code b{margin-left:12px;font-size:" +
+      String(typeScale.head) +
+      "px;font-weight:700;letter-spacing:.04em;color:" +
       ev.text +
-      "}",
-    ".sr-addr span{display:block}",
-    ".sr-code{display:flex;margin:12px 0 0}",
-    ".sr-code>*+*{margin-left:12px}",
-    // six characters in the 414 px beside the QR
-    ".sr-code b{width:58px;height:88px;border-radius:" +
-      String(ev.radius.button) +
-      "px;background:" +
-      ev.fill +
-      ";display:flex;align-items:center;justify-content:center;font-size:48px;font-weight:700}",
-    ".sr-note{font-size:" +
-      String(typeScale.secondary) +
-      "px;color:" +
-      ev.muted +
-      ";margin-top:22px;line-height:1.4}",
-    ".sr-soon{display:flex;align-items:center;font-size:" +
-      String(typeScale.body) +
-      "px;color:" +
-      ev.muted +
-      "}",
-    ".sr-soon>*+*{margin-left:14px}",
-    ".sr-h{margin:0 0 16px;font-size:" +
-      String(typeScale.body) +
-      "px;font-weight:600;color:" +
-      ev.muted +
-      ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    ".sr-field{display:flex;align-items:center;padding:0 24px;font-size:40px;font-weight:700;overflow:hidden}",
-    ".sr-field em{font-style:normal;color:" + ev.muted + ";font-weight:600}",
-    ".sr-field i{display:block;width:4px;height:48px;margin-left:6px;background:" + ev.text + "}"
+      "}"
   ].join("\n")
 );

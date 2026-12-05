@@ -209,7 +209,7 @@ function Home(): VNode | null {
             col={allCol}
             community={community}
             onCommunity={() => {
-              router.push("search", { line: "community" });
+              router.push("search");
             }}
           />
         </At>

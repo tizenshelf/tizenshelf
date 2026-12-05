@@ -96,8 +96,7 @@ test("the app page: install a community app asks first, report opens the QR view
   assert.deepEqual(done, ["c", "i", "x"]);
 });
 
-test("home and search open the community list", async () => {
-  const { CommunityLine } = await import("../build/page/community.js");
+test("home's community tile opens search", async () => {
   const { AllApps } = await import("../build/page/home-tiles.js");
   const { router } = await import("../build/page/router.js");
   const picked = [];
@@ -105,12 +104,7 @@ test("home and search open the community list", async () => {
     h(AllApps, { entries: [], col: 0, community: 1, onCommunity: () => picked.push("card") }),
     ["home-community"]
   );
-  await press(h(CommunityLine, { count: 1, onPick: () => picked.push("line") }), [
-    "line-community"
-  ]);
-  assert.deepEqual(picked, ["card", "line"]);
-  const { SearchView } = await import("../build/page/search-view.js");
-  await press(h(SearchView, { state: base(), phone: null }), ["line-community"]);
+  assert.deepEqual(picked, ["card"]);
   router.go("home");
 });
 

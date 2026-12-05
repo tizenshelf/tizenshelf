@@ -25,15 +25,26 @@
       }
     },
     {
-      "name": "line",
-      "params": {
-        "line": "video"
+      "name": "phone-connected",
+      "state": {
+        "phone": {
+          "url": "http://192.0.2.10:2791/",
+          "code": "482913",
+          "paired": 1
+        }
       }
     },
     {
-      "name": "results",
+      "name": "letter-scrolled",
       "params": {
-        "q": "tube"
+        "q": "s",
+        "at": "sample-tools"
+      }
+    },
+    {
+      "name": "one-match",
+      "params": {
+        "q": "jelly"
       }
     },
     {
@@ -48,9 +59,35 @@
       ]
     },
     {
+      "name": "filter-games",
+      "params": {
+        "filter": "games"
+      }
+    },
+    {
+      "name": "chip-focus",
+      "keys": ["ArrowUp", "ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowEnd"],
+      "params": {
+        "at": "jellyfin"
+      }
+    },
+    {
+      "name": "row-focus",
+      "params": {
+        "at": "jellyfin"
+      }
+    },
+    {
       "name": "none",
       "params": {
         "q": "zzzz"
+      }
+    },
+    {
+      "name": "none-in-filter",
+      "params": {
+        "q": "jelly",
+        "filter": "games"
       }
     }
   ]
