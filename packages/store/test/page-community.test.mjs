@@ -42,19 +42,17 @@ const state = (community) => ({
 });
 const store = (s) => ({ status: "ready", state: s, jobs: {}, api: null });
 
-test("search lists the community only when the service sent it, every row not reviewed with its scan", async () => {
+test("search lists community apps only when sent, each not reviewed with its scan", async () => {
   const { SearchView } = await import("../build/page/search-view.js");
   const off = render(h(SearchView, { state: state([]), phone: null }));
   assert.doesNotMatch(off, /Not reviewed/);
   const on = state([row("clean-app", 0), row("noisy-app", 3)]);
-  const browse = render(h(SearchView, { state: on, phone: null }));
-  assert.match(browse, /line-community/);
-  const list = render(h(SearchView, { state: on, phone: null, start: { line: "community" } }));
+  const list = render(h(SearchView, { state: on, phone: null }));
   assert.match(list, /Not reviewed · Scan: nothing found/);
   assert.match(list, /Not reviewed · Scan findings: 3/);
   const typed = render(h(SearchView, { state: on, phone: null, start: { query: "noisy" } }));
-  assert.match(typed, /NOISY-APP/);
-  assert.doesNotMatch(typed, /CLEAN-APP/);
+  assert.match(typed, /hit-noisy-app/);
+  assert.doesNotMatch(typed, /hit-clean-app/);
 });
 
 test("a community app asks first: the warning and the access list, then install", async () => {

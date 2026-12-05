@@ -1,108 +1,263 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Search's right column: the categories (browse, or nothing found) or a list of apps (a category
-// chosen or a query typed). Rows hang 28 px outside the grid so their text sits on the column's
-// grid line, as My apps' rows do.
+// Search's right side: the category filters as chips with their counts, then every app the query
+// and the filter leave, in rows that scroll. With nothing found it says so and offers the way back
+// to every app.
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { h, type VNode } from "preact";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { StoreState } from "./api";
 import { addCss } from "./css";
-import { Focusable } from "./focusable";
-import { addStrings, t } from "./i18n";
-import { textsOf } from "./entry-info";
 import { communityNote } from "./community";
-import { AppIcon, Label } from "./kit";
-import { inLine, LINES } from "./search-model";
-import { ev, spanW, type as typeScale } from "./tokens";
+import { actionFor, textsOf } from "./entry-info";
+import { Focusable } from "./focusable";
+import { focus } from "./focus";
+import { addStrings, isRtl, t } from "./i18n";
+import { Icon } from "./icons";
+import { AppIcon } from "./kit";
+import { ScrollArea } from "./scroll";
+import { matchIn } from "./search-model";
+import { ev, move, type as typeScale } from "./tokens";
 
 addStrings({
-  "search.categories": "Categories",
-  "search.results": "Results for “{q}”",
-  "search.nothing": "Nothing for “{q}”",
-  "search.noApps": "No apps yet",
-  "search.more": "{n} more, keep typing to narrow"
+  "search.all": "All",
+  "search.none": "No apps match “{q}”",
+  "search.noneHint": "Check the spelling, or see every app.",
+  "search.showAll": "Show all apps",
+  "search.noneIn": "Nothing in {category} matches “{q}”",
+  "search.elsewhere": "{n} apps in other categories match.",
+  "search.elsewhere1": "1 app in another category matches."
 });
 
-export const MAX_ROWS = 6;
+/** A row: a 96 px icon with 14 px above and below. */
+export const ROW_H = 124;
+/** The list starts at y 224 and shows six whole rows, "More below" under them. */
+export const LIST_TOP = 224;
+const ROWS = 6;
+const HINT = 44;
 
-/** One row per category: its name, and a note when it has no apps yet. */
-export function Lines(props: { entries: CatalogEntry[]; onPick: (line: string) => void }): VNode {
+/** Room kept between a chip slid into view and the strip's edge. */
+const CHIP_PAD = 48;
+
+/**
+ * The filter chips: All, then each category with apps; one the query empties dims. The strip
+ * slides by a transform to keep the focused chip in view and fades at an edge with more beyond.
+ */
+export function Chips(props: {
+  filters: { id: string; n: number }[];
+  all: number;
+  chosen: string;
+}): VNode {
+  const clip = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ shift: 0, more: false });
+  const show = (id: string): void => {
+    const c = clip.current;
+    const strip = c?.firstElementChild as HTMLElement | null | undefined;
+    const el = document.getElementById("f-" + id);
+    const last = strip?.lastElementChild as HTMLElement | null | undefined;
+    if (!c || !strip || !last || el?.parentElement !== strip) return;
+    // layout offsets from the strip's start edge: a transform in flight does not move them
+    const w = c.clientWidth;
+    const from = (e: HTMLElement): number =>
+      isRtl() ? strip.offsetWidth - e.offsetLeft - e.offsetWidth : e.offsetLeft;
+    const end = from(last) + last.offsetWidth;
+    const at = from(el);
+    setView((v) => {
+      let shift = v.shift;
+      if (at + el.offsetWidth + CHIP_PAD > shift + w) shift = at + el.offsetWidth + CHIP_PAD - w;
+      if (at - CHIP_PAD < shift) shift = Math.max(0, at - CHIP_PAD);
+      shift = Math.max(0, Math.min(shift, end - w));
+      const more = end - shift > w + 1;
+      return shift === v.shift && more === v.more ? v : { shift: shift, more: more };
+    });
+  };
+  useLayoutEffect(() => {
+    show("chip-" + props.chosen);
+    return focus.onChange((id) => {
+      if (id?.startsWith("chip-")) show(id);
+    });
+  }, []);
+  const chip = (id: string, name: string, n: number): VNode =>
+    n === 0 ? (
+      <span key={id} class="os-tab sr-chip off">
+        <span>{name}</span>
+        <em>{String(n)}</em>
+      </span>
+    ) : (
+      <Focusable
+        key={id}
+        id={"chip-" + id}
+        group="chips"
+        remembered={props.chosen === id}
+        class={"os-tab sr-chip" + (props.chosen === id ? " on" : "")}
+      >
+        <span>{name}</span>
+        <em>{String(n)}</em>
+      </Focusable>
+    );
   return (
-    <div>
-      {LINES.map((line) => {
-        const empty = inLine(props.entries, line).length === 0;
-        return (
-          <Focusable
-            key={line}
-            id={"line-" + line}
-            group="lines"
-            class="os-row sr-row sr-cat"
-            onSelect={() => {
-              props.onPick(line);
-            }}
-          >
-            <Label class="nm" text={t("common." + line)} />
-            {empty ? <span class="sm">{t("search.noApps")}</span> : null}
-          </Focusable>
-        );
-      })}
+    // data-scroll: a chip slid out of view is not cut off, the strip brings it back
+    <div class={"sr-chipv" + (view.more ? " more" : "")} ref={clip} data-scroll="x">
+      <div
+        class="sr-chips"
+        style={{ transform: "translateX(" + String(isRtl() ? view.shift : -view.shift) + "px)" }}
+      >
+        {chip("all", t("search.all"), props.all)}
+        {props.filters.map((f) => chip(f.id, t("common." + f.id), f.n))}
+      </div>
     </div>
   );
 }
 
-export function Hits(props: { hits: CatalogEntry[]; onOpen: (id: string) => void }): VNode {
+/**
+ * The name with the part the query matched at full white, the rest a step down. A name too long
+ * for the row ends in an ellipsis and runs through once while its row has focus.
+ */
+function Name(props: { name: string; query: string }): VNode {
+  const m = matchIn(props.name, props.query);
   return (
-    <div>
-      {props.hits.slice(0, MAX_ROWS).map((e) => (
+    <b class={"nm os-mq" + (m ? " hl" : "")} dir="auto">
+      <span>
+        {m
+          ? [
+              props.name.slice(0, m[0]),
+              <i key="m">{props.name.slice(m[0], m[1])}</i>,
+              props.name.slice(m[1])
+            ]
+          : props.name}
+      </span>
+    </b>
+  );
+}
+
+/** What the row says at its end: an update, installed, or how the app was checked. */
+function StateOf(props: { state: StoreState; entry: CatalogEntry }): VNode {
+  const action = actionFor(props.state, props.entry.id);
+  if (action === "update") return <span class="st up">{t("common.update")}</span>;
+  if (action === "open") return <span class="st">{t("myApps.installed")}</span>;
+  const b = props.entry.badge;
+  return (
+    <span class="st">
+      {b === "community" ? null : <Icon name="check" size={24} />}
+      <span>{t("common." + b)}</span>
+    </span>
+  );
+}
+
+export function Results(props: {
+  state: StoreState;
+  hits: CatalogEntry[];
+  query: string;
+  onOpen: (id: string) => void;
+}): VNode {
+  return (
+    <ScrollArea max={ROWS * ROW_H + HINT} bleed={14}>
+      {props.hits.map((e) => (
         <Focusable
           key={e.id}
           id={"hit-" + e.id}
           group="hits"
-          class="os-row sr-row"
+          class="sr-row"
           onSelect={() => {
             props.onOpen(e.id);
           }}
         >
-          <AppIcon id={e.id} name={e.name} size={92} />
+          <AppIcon id={e.id} name={e.name} size={96} />
           <div class="sr-tx">
-            <Label class="nm" text={e.name} />
-            <Label class="sm" text={communityNote(e) ?? textsOf(e).summary} isolate />
+            <Name name={e.name} query={props.query} />
+            {/* an English summary in a right-to-left page still ends in its ellipsis */}
+            <span class="sm" data-trunc="1" dir="auto">
+              {communityNote(e) ?? textsOf(e).summary}
+            </span>
           </div>
+          <StateOf state={props.state} entry={e} />
         </Focusable>
       ))}
-      {props.hits.length > MAX_ROWS ? (
-        <p class="sr-more">{t("search.more", { n: props.hits.length - MAX_ROWS })}</p>
-      ) : null}
+    </ScrollArea>
+  );
+}
+
+/** Nothing found: in every app, or only in the chosen filter while other apps match. */
+export function NoMatch(props: {
+  query: string;
+  filter: string;
+  elsewhere: number;
+  onShow: () => void;
+}): VNode {
+  const inFilter = props.filter !== "all" && props.elsewhere > 0;
+  return (
+    <div class="sr-none">
+      <h3>
+        {inFilter
+          ? t("search.noneIn", { category: t("common." + props.filter), q: props.query })
+          : t("search.none", { q: props.query })}
+      </h3>
+      <p>
+        {!inFilter
+          ? t("search.noneHint")
+          : props.elsewhere === 1
+            ? t("search.elsewhere1")
+            : t("search.elsewhere", { n: props.elsewhere })}
+      </p>
+      <Focusable id="search-show" group="hits" class="os-btn" onSelect={props.onShow}>
+        <span>{t("search.showAll")}</span>
+      </Focusable>
     </div>
   );
 }
 
 addCss(
   [
-    // the My apps row: 92 px inside, 13 px above and below, the plate 28 px past the text
-    ".sr-row{display:flex;align-items:center;height:92px;padding:13px 28px;margin:0 -28px;border-radius:" +
-      String(ev.radius.row) +
-      "px}",
-    ".sr-row>*+*{margin-left:32px}",
-    ".sr-row .os-appicon{flex:none}",
-    // a category: its name in a column of its own, the note beside it
-    ".sr-cat{height:80px}",
-    ".sr-tx{flex:1;min-width:0}",
-    ".sr-row .nm,.sr-tx>b{display:block;font-size:" +
-      String(typeScale.head) +
-      "px;font-weight:600;color:" +
+    // the strip has room above and below for the lifted fill; it is clipped at its sides only
+    ".sr-chipv{overflow:hidden;margin:-8px 0;padding:8px 0}",
+    ".sr-chipv.more{-webkit-mask-image:linear-gradient(to left,transparent,#000 96px)}",
+    "html[dir=rtl] .sr-chipv.more{-webkit-mask-image:linear-gradient(to right,transparent,#000 96px)}",
+    // as wide as its chips, so a chip past the edge is still inside it
+    ".sr-chips{position:relative;display:flex;width:-webkit-max-content;width:max-content;transition:" +
+      move("transform", ev.ms.scroll) +
+      "}",
+    // a chip is a tab (rail.tsx) a size down, its name lit at rest
+    ".sr-chip{flex:none;padding:0 26px;margin-right:12px;font-size:" +
+      String(typeScale.secondary) +
+      "px;color:" +
       ev.text +
       "}",
-    ".sr-cat .nm{flex:none;width:" + String(spanW(2)) + "px}",
-    ".sr-row .sm,.sr-tx>span{display:block;margin-top:4px;font-size:" +
+    ".sr-chip.off{opacity:.38}",
+    // a row: the plate runs 14 px past it on both sides
+    ".sr-row{display:flex;align-items:center;height:" +
+      String(ROW_H) +
+      "px;padding:0 14px;margin:0 -14px;border-radius:" +
+      String(ev.radius.row) +
+      "px}",
+    ".sr-row.f{background:" + ev.plate + "}",
+    ".sr-row .os-appicon{flex:none}",
+    ".sr-tx{flex:1;min-width:0;margin:0 24px}",
+    ".sr-tx .nm{display:block;font-size:" +
+      String(typeScale.head) +
+      "px;line-height:1.2;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:" +
+      ev.text +
+      "}",
+    ".sr-tx .nm.hl{color:" + ev.mutedLit + "}",
+    ".sr-tx .nm i{font-style:normal;color:" + ev.text + "}",
+    ".sr-tx .sm{display:block;max-width:520px;margin-top:4px;font-size:" +
       String(typeScale.secondary) +
-      "px;color:" +
+      "px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:" +
       ev.muted +
       "}",
-    ".sr-cat .sm{margin:0}",
-    ".sr-more{margin:16px 0 0;font-size:" +
+    "html[dir=rtl] .sr-tx>*{text-align:right}",
+    ".sr-row .st{display:flex;flex:none;align-items:center;font-size:" +
       String(typeScale.secondary) +
-      "px;color:" +
+      "px;font-weight:600;color:" +
       ev.muted +
-      "}"
+      "}",
+    ".sr-row .st svg{margin-right:8px}",
+    ".sr-row .st.up{color:" + ev.attention + "}",
+    ".sr-none h3{margin:24px 0 0;font-size:" +
+      String(typeScale.head) +
+      "px;line-height:1.2;font-weight:600;color:" +
+      ev.text +
+      "}",
+    ".sr-none p{margin:12px 0 0;font-size:" + String(typeScale.body) + "px;color:" + ev.muted + "}",
+    ".sr-none .os-btn{margin-top:40px}"
   ].join("\n")
 );

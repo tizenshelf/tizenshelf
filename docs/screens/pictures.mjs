@@ -188,7 +188,7 @@ const pictures = {
   home: { ...oneTv("home"), small: true },
   settings: { ...oneTv("settings"), small: true },
   "first-run": { ...oneTv("first-run"), small: true },
-  // Search with the video line open: the other lines are empty until the catalog grows.
+  // Search with the video filter on.
   phone: { ...oneTv("search-video"), small: true }
 };
 

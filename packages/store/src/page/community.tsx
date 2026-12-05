@@ -3,13 +3,8 @@
 // Every row says "Not reviewed" and what the last scan of its file found.
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { h, type VNode } from "preact";
 import type { CommunityView } from "./api";
-import { addCss } from "./css";
-import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
-import { Icon } from "./icons";
-import { colors } from "./tokens";
 
 addStrings({
   "community.notReviewed": "Not reviewed",
@@ -37,26 +32,3 @@ export function communityNote(entry: CatalogEntry): string | null {
       : t("community.scanFindings", { n: row.scan.findings });
   return t("community.notReviewed") + " · " + scan;
 }
-
-/** Search's row that opens the whole list. */
-export function CommunityLine(props: { count: number; onPick: () => void }): VNode {
-  return (
-    <Focusable id="line-community" group="lines" class="os-row sr-row" onSelect={props.onPick}>
-      <span class="cm-ic">
-        <Icon name="shield" size={30} />
-      </span>
-      <div class="sr-tx">
-        <b>{t("common.community")}</b>
-        <span>{t("community.notReviewed") + " · " + String(props.count)}</span>
-      </div>
-    </Focusable>
-  );
-}
-
-addCss(
-  ".cm-ic{display:flex;align-items:center;justify-content:center;flex:none;width:56px;height:56px;border-radius:50%;background:" +
-    colors.overlay +
-    ";color:" +
-    colors.muted +
-    "}"
-);
