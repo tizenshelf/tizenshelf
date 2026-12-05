@@ -2,6 +2,7 @@
 // Small read helpers over catalog entries and the store snapshot, shared by Home and the app page.
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import { versionParts } from "@tizenshelf/core/dist/labels";
 import type { AppView, CommunityView, StoreState } from "./api";
 import { lines } from "./tokens";
 import { addStrings, language, t } from "./i18n";
@@ -17,7 +18,8 @@ addStrings({
   "app.hostsSeen": "Reached in TizenShelf's test run",
   "app.hostsSite": "The website's own servers",
   "app.hostsUnchecked": "Sites not checked",
-  "app.hostsUncheckedDetail": "Nobody has reviewed which sites it talks to."
+  "app.hostsUncheckedDetail": "Nobody has reviewed which sites it talks to.",
+  "myApps.build": "Build of {date}"
 });
 
 export interface HostGroup {
@@ -169,6 +171,16 @@ export function versionText(version: string): string {
     ? years.time.format(new Date(n[0], n[1] - 1, n[2], n[3], n[4]))
     : years.day.format(new Date(n[0], n[1] - 1, n[2]));
 }
+/**
+ * A version inside a sentence: a build date reads as "Build of Nov 20" in the page's words; any
+ * other version is held left to right, so "1.2.0-beta.1" keeps its order in a right-to-left one.
+ */
+export function versionWords(version: string): string {
+  const v = versionParts(version);
+  if (v.kind === "build") return t("myApps.build", { date: dayText(v.date + "T12:00:00") });
+  return "\u202a" + v.value + "\u202c";
+}
+
 export function timeText(iso: string): string {
   const d = new Date(iso);
   return two(d.getHours()) + ":" + two(d.getMinutes());

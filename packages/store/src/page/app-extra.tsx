@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Two full views of the app page: the warning before a community app installs, and the report QR.
+// Full views of the app page: the warning before a community app installs, the question before a
+// removal, the report QR and the app's addresses as QR codes for a phone.
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { ReachPanel } from "./app-parts";
+import { ReachList } from "./app-parts";
 import { ScrollArea } from "./scroll";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
@@ -13,6 +14,13 @@ import { FRAME, colX, ev, spanW, type } from "./tokens";
 
 addStrings({
   "app.report": "Report this app",
+  "app.phone": "Open on your phone",
+  "app.phoneLead": "Scan a code with your phone's camera.",
+  "app.homepage": "Website",
+  "app.sourceCode": "Source code",
+  "app.support": "Support",
+  "app.privacy": "Privacy",
+  "app.authorPage": "Developer",
   "app.reportLead":
     "Scan with your phone's camera to open a report form with this app and version already filled in. You need a GitHub account.",
   "app.reportNote": "A report never removes an app by itself: people look at it first.",
@@ -26,6 +34,9 @@ export const REPORT_FORM =
 export function reportUrl(id: string, version: string): string {
   return REPORT_FORM + "&app=" + encodeURIComponent(id) + "&version=" + encodeURIComponent(version);
 }
+
+/** The side of a QR code: five fit across the grid. */
+const QR = 296;
 
 addCss(
   [
@@ -47,7 +58,19 @@ addCss(
     ".ax-cw{margin-top:40px}",
     ".ax-a{margin-top:40px}",
     // what the app can reach, under the choice: the app page's own panel, in the same column
-    ".ax-acc{margin-top:56px}"
+    ".ax-acc{margin-top:16px}",
+    // the codes side by side, each with its name and address under it
+    ".ax-qrs{display:flex;margin-top:56px}",
+    ".ax-qr{flex:0 0 auto;width:" + String(QR) + "px;margin-right:48px}",
+    "html[dir=rtl] .ax-qr{margin:0 0 0 48px}",
+    ".ax-qr b{display:block;margin-top:20px;word-wrap:break-word;font-size:" +
+      String(type.body) +
+      "px;font-weight:600}",
+    ".ax-qr em{display:block;margin-top:4px;font-style:normal;font-size:" +
+      String(type.secondary) +
+      "px;line-height:1.35;word-wrap:break-word;color:" +
+      ev.muted +
+      "}"
   ].join("\n")
 );
 
@@ -86,7 +109,7 @@ export function CommunityConfirm(props: {
             />
           </div>
           <div class="ax-acc">
-            <ReachPanel entry={props.entry} />
+            <ReachList entry={props.entry} />
           </div>
         </ScrollArea>
       </At>
@@ -122,6 +145,92 @@ export function ReportView(props: {
       </At>
       <At x={colX(7)} y={TOP} grid>
         <Qr text={url} size={Math.round(spanW(4))} />
+      </At>
+    </div>
+  );
+}
+
+/** The app's addresses: Website (unless it is the source), source code, support, privacy, its maker's page. */
+export function linksOf(e: CatalogEntry): [string, string][] {
+  const l = e.links ?? {};
+  const out: [string, string][] = [];
+  if (l.homepage && l.homepage !== l.source) out.push([t("app.homepage"), l.homepage]);
+  if (l.source) out.push([t("app.sourceCode"), l.source]);
+  if (l.support) out.push([t("app.support"), l.support]);
+  if (l.privacy) out.push([t("app.privacy"), l.privacy]);
+  if (e.author.url) out.push([t("app.authorPage"), e.author.url]);
+  return out;
+}
+
+// An address as people read it: no scheme, no trailing slash.
+function linkText(url: string): string {
+  // a long address breaks after a slash, not inside a word
+  return url
+    .replace(/^https:\/\//, "")
+    .replace(/\/$/, "")
+    .replace(/\//g, "/\u200b");
+}
+
+/** The app's addresses as QR codes: the TV has no browser, a phone does. */
+export function PhoneView(props: { entry: CatalogEntry; onClose: () => void }): VNode {
+  return (
+    <div>
+      <At x={colX(0)} y={TOP} w={spanW(12)} grid>
+        <div class="ax-t">{t("app.phone")}</div>
+        <div class="ax-p">{t("app.phoneLead")}</div>
+        <div class="ax-qrs">
+          {linksOf(props.entry).map(([title, url]) => (
+            <div key={title} class="ax-qr">
+              <Qr text={url} size={QR} />
+              <b>{title}</b>
+              <em>{"\u202a" + linkText(url) + "\u202c"}</em>
+            </div>
+          ))}
+        </div>
+        <div class="os-acts ax-a">
+          <Button
+            id="app-phone-close"
+            group="app-phone"
+            initial
+            kind="secondary"
+            label={t("app.close")}
+            onSelect={props.onClose}
+          />
+        </div>
+      </At>
+    </div>
+  );
+}
+
+/** The question before an app leaves the TV: Keep is where focus starts. */
+export function RemoveConfirm(props: {
+  entry: CatalogEntry;
+  onRemove: () => void;
+  onCancel: () => void;
+}): VNode {
+  return (
+    <div>
+      <At x={colX(0)} y={TOP} w={spanW(8)} grid>
+        <AppIcon id={props.entry.id} name={props.entry.name} size={144} />
+        <div class="ax-t ax-cw">
+          <bdi>{t("myApps.removeAsk", { name: props.entry.name })}</bdi>
+        </div>
+        <div class="os-acts ax-a">
+          <Button
+            id="app-remove-keep"
+            group="app-remove"
+            initial
+            kind="secondary"
+            label={t("myApps.keep")}
+            onSelect={props.onCancel}
+          />
+          <Button
+            id="app-remove-yes"
+            group="app-remove"
+            label={t("common.remove")}
+            onSelect={props.onRemove}
+          />
+        </div>
       </At>
     </div>
   );

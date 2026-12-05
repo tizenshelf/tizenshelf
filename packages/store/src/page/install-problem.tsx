@@ -4,12 +4,11 @@
 // connections only from the Host PC IP the TV read when it last started, and the installer leaves
 // that pointing at the phone. Its words are the installer's last step (packages/installer).
 
-import { h, type ComponentChildren, type VNode } from "preact";
+import { h, type VNode } from "preact";
 import { useState } from "preact/hooks";
 import type { HealthRow, StoreState } from "./api";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
-import { Icon } from "./icons";
 import { ev, type as typeScale } from "./tokens";
 
 addStrings({
@@ -42,9 +41,7 @@ addStrings({
   "fail.BUSY_APP_RUNNING": "The app is open on the TV. Close it, then try again.",
   "fail.INSTALL_UNCONFIRMED":
     "The TV took the app but did not confirm it. Check Apps on the TV, or try again.",
-  "fail.dismiss": "Dismiss",
   "withdrawn.title": "This version was withdrawn",
-  "withdrawn.reason": "The catalog withdrew the version on your TV: {reason}",
   "withdrawn.update": "Update it now, or remove it from the TV.",
   "withdrawn.remove": "No safe version is offered yet. Remove it from the TV until one is."
 });
@@ -141,36 +138,3 @@ export function TvSteps(): VNode {
 /** What to do about a withdrawn version: update when a newer one is offered, else remove. */
 export const withdrawnAdvice = (canUpdate: boolean): string =>
   t(canUpdate ? "withdrawn.update" : "withdrawn.remove");
-
-/** The version the TV runs was withdrawn: a safety fact, said with its reason and what to do. */
-export function Withdrawn(props: { reason: string; canUpdate: boolean }): VNode {
-  return (
-    <div class="os-prob" role="alert">
-      <h3>
-        <Icon name="warn" size={34} />
-        {t("withdrawn.title")}
-      </h3>
-      <p>{t("withdrawn.reason", { reason: props.reason })}</p>
-      <p>{withdrawnAdvice(props.canUpdate)}</p>
-    </div>
-  );
-}
-
-/**
- * A failure, once, under the actions: the TV's own block, or the code's sentence. `children` (a
- * Dismiss button) go under the words.
- */
-export function Problem(props: { code: string; children?: ComponentChildren }): VNode {
-  const tv = refusedBy(props.code);
-  return (
-    <div class="os-prob" role="alert">
-      <h3>
-        <Icon name="warn" size={34} />
-        {tv ? t("tv.title") : t("fail.title")}
-      </h3>
-      <p>{tv ? t("tv.body") : failText(props.code)}</p>
-      {tv ? <TvSteps /> : null}
-      {props.children ? <div class="os-acts">{props.children}</div> : null}
-    </div>
-  );
-}

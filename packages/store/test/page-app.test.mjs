@@ -40,17 +40,18 @@ test("app page: route line follows the badge, access list is plain words, debug-
   const html = render(
     h(AppParts, { entry: reviewed, state: state([reviewed]), store: view(state([reviewed])) })
   );
-  assert.match(html, /From source to your TV/);
+  assert.match(html, /How it was checked/);
   assert.match(html, /Reviewed/);
   assert.match(html, /Starts with its debugger open/);
   assert.match(html, /2\.4 MB/);
-  // a community app's "author" is where it comes from, not a person the catalog confirmed
+  // an author nobody confirmed is named as the catalog has it, with who listed the app
   const community = entry("x", "community", { author: { name: "o/x", confirmed: false } });
   const page = render(
     h(AppParts, { entry: community, state: state([community]), store: view(state([community])) })
   );
   assert.match(page, /Not reviewed by TizenShelf/);
-  assert.doesNotMatch(page, /<div class="dev"[^>]*><bdi>/);
+  assert.match(page, /Made by o\/x<\/bdi><i class="os-sep"><\/i>Listed by TizenShelf/);
+  assert.doesNotMatch(page, /<svg[^>]*>[^<]*<path d="m5 12\.5[^"]*"\/><\/svg><span><bdi>Made by/);
   assert.equal(accessFor("http://tizen.org/privilege/internet").title, "The internet");
   assert.equal(accessFor("http://tizen.org/privilege/odd.thing").title, "odd.thing");
   assert.equal(
@@ -59,20 +60,40 @@ test("app page: route line follows the badge, access list is plain words, debug-
   );
 });
 
-test("each entry kind has its own label", async () => {
+test("only a site mod says what it is; no kind names TizenBrew", async () => {
   const { AppParts } = await import("../build/page/app-view.js");
-  const labels = {
-    wgt: "App, packed by its author",
-    "tizenbrew-app": "App for TizenBrew",
-    "tizenbrew-mods": "Mod for TizenBrew",
-    "tizenbrew-service": "Background service for TizenBrew"
-  };
-  for (const kind of Object.keys(labels)) {
+  for (const kind of ["wgt", "tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"]) {
     const e = entry("k", "reviewed", { kind });
     const html = render(h(AppParts, { entry: e, state: state([e]), store: view(state([e])) }));
-    assert.match(html, new RegExp(labels[kind]), kind);
-    assert.doesNotMatch(html, /Site mod/, kind);
+    assert.equal(/Changes a website/.test(html), kind === "tizenbrew-mods", kind);
+    assert.doesNotMatch(html, /TizenBrew/, kind);
   }
+});
+
+test("the ribbon says when it was released and which TVs it works on", async () => {
+  const { Ribbon, worksOn } = await import("../build/page/app-parts.js");
+  const html = render(h(Ribbon, { entry: entry("r", "verified", { released: "2026-12-04" }) }));
+  assert.match(html, /Updated<\/span><b data-trunc="1"><span>Dec 4<\/span>/);
+  assert.match(html, /2017 TVs and newer/);
+  assert.equal(worksOn("5.5"), "2020 TVs and newer");
+  assert.equal(worksOn("12.0"), "Tizen 12.0+");
+  assert.doesNotMatch(render(h(Ribbon, { entry: entry("o", "verified") })), /Updated/);
+});
+
+test("you need and new in show only when the entry says so", async () => {
+  const { Needs, NewIn } = await import("../build/page/app-parts.js");
+  const e = entry("j", "verified", {
+    requires: ["own-server", "gamepad"],
+    changes: "Plays HDR.",
+    released: "2026-12-01"
+  });
+  assert.match(render(h(Needs, { entry: e })), /Your own media server.*A gamepad/);
+  assert.equal(render(h(Needs, { entry: entry("n", "verified") })), "");
+  const day = Date.parse("2026-12-03T12:00:00Z");
+  assert.match(render(h(NewIn, { entry: e, updateReady: false, now: day })), /New in.*Plays HDR\./);
+  const later = day + 30 * 86400000;
+  assert.equal(render(h(NewIn, { entry: e, updateReady: false, now: later })), "");
+  assert.match(render(h(NewIn, { entry: e, updateReady: true, now: later })), /Plays HDR\./);
 });
 
 test("hosts are grouped, one per line: declared, seen in the test run, the website's own", async () => {
@@ -108,24 +129,26 @@ test("hosts are grouped, one per line: declared, seen in the test run, the websi
       ["Reached in TizenShelf's test run", ["a.test"]]
     ]
   );
-  const { ReachPanel } = await import("../build/page/app-parts.js");
-  const panel = render(h(ReachPanel, { entry: mod }));
-  assert.match(panel, /‪api\.github\.com, sponsor\.ajay\.app‬/);
+  const { ReachList } = await import("../build/page/app-parts.js");
+  const panel = render(h(ReachList, { entry: mod }));
+  assert.match(panel, /\u202aapi\.github\.com, sponsor\.ajay\.app\u202c/);
 });
 
-test("what it can reach: the DevTools warning first, any site with no list", async () => {
-  const { ReachPanel } = await import("../build/page/app-parts.js");
+test("what it can reach: the debugger warning first, any site with no list", async () => {
+  const { ReachList } = await import("../build/page/app-parts.js");
   const open = entry("open", "reviewed", { hosts: ["*"], debugStart: true, privileges: [] });
-  const panel = render(h(ReachPanel, { entry: open }));
+  const panel = render(h(ReachList, { entry: open }));
   assert.match(panel, /class="g w"[\s\S]*Any site<small>/);
 });
 
-test("the app page shows the app's description, licence and links in the page's language", async () => {
+test("the app page shows the app's description, facts and phone links in its language", async () => {
   const { AppParts } = await import("../build/page/app-view.js");
   const { setLanguage } = await import("../build/page/i18n.js");
   const described = entry("doc", "reviewed", {
     description: "Line one.\n\nLine two.",
     license: "GPL-3.0-only",
+    languages: ["en", "it", "xx"],
+    listed: "2026-10-02",
     links: { homepage: "https://doc.example/", source: "https://github.com/a/doc" },
     localized: { it: { summary: "Riassunto", description: "Descrizione." } }
   });
@@ -134,8 +157,18 @@ test("the app page shows the app's description, licence and links in the page's 
   assert.match(html, />About</);
   assert.match(html, /Line one\.\n\nLine two\./);
   assert.match(html, /GPL-3\.0-only/);
-  assert.match(html, /‪doc\.example‬/);
-  assert.match(html, /‪github\.com\/a\/doc‬/);
+  assert.match(html, /English, Italiano, xx/);
+  assert.match(html, /Listed since.*Oct 2/);
+  assert.match(html, /Open on your phone/);
+  const { linksOf } = await import("../build/page/app-extra.js");
+  assert.deepEqual(linksOf(described), [
+    ["Website", "https://doc.example/"],
+    ["Source code", "https://github.com/a/doc"]
+  ]);
+  // a website that is the source code is listed once
+  const same = { ...described, links: { homepage: "https://g/x", source: "https://g/x" } };
+  assert.deepEqual(linksOf(same), [["Source code", "https://g/x"]]);
+  assert.doesNotMatch(page(entry("bare", "reviewed")), /Open on your phone/);
   assert.doesNotMatch(page(entry("bare", "reviewed")), />About</);
   setLanguage("it");
   try {
@@ -165,24 +198,32 @@ test("kept screenshots make a strip; none leaves it out", async () => {
   const { AppParts } = await import("../build/page/app-view.js");
   const e = entry("tube", "verified");
   const plain = render(h(AppParts, { entry: e, state: state([e]), store: view(null) }));
-  assert.doesNotMatch(plain, /Screenshots/);
+  assert.doesNotMatch(plain, /ap-shots/);
   const s = state([e], { screenshots: { tube: ["a".repeat(64), "b".repeat(64)] } });
   const html = render(h(AppParts, { entry: e, state: s, store: view(s) }));
-  assert.match(html, /Screenshots/);
-  assert.equal(html.match(/class="os-shot-t"/g).length, 2);
+  assert.equal(html.match(/class="ap-shot"/g).length, 2);
 });
 
-test("About shows the description alone, or the facts alone, or nothing", async () => {
-  const { About } = await import("../build/page/app-parts.js");
-  const described = render(
-    h(About, { entry: entry("d", "verified", { description: "Long text" }) })
-  );
+test("About: the description, its facts, or nothing; a long one is cut", async () => {
+  const { About, cutText } = await import("../build/page/app-parts.js");
+  const about = (e, open = false) => render(h(About, { entry: e, open, onOpen: () => {} }));
+  const described = about(entry("d", "verified", { description: "Long text" }));
   assert.match(described, /Long text/);
-  assert.doesNotMatch(described, /<dl>/);
-  const facts = render(h(About, { entry: entry("f", "verified", { license: "MIT" }) }));
-  assert.match(facts, /<dl>.*MIT/);
-  assert.doesNotMatch(facts, /<p>/);
-  assert.equal(render(h(About, { entry: entry("n", "verified") })), "");
+  assert.doesNotMatch(described, /ap-rib|Read more/);
+  const facts = about(entry("f", "verified", { license: "MIT" }));
+  assert.match(facts, /ap-rib small.*MIT/);
+  assert.doesNotMatch(facts, /<p/);
+  assert.equal(about(entry("n", "verified")), "");
+  const long = Array.from(
+    { length: 12 },
+    () => "A line of sixty letters or so, written to fill the column."
+  ).join("\n");
+  assert.match(about(entry("l", "verified", { description: long })), /Read more/);
+  assert.doesNotMatch(about(entry("l", "verified", { description: long }), true), /Read more/);
+  assert.equal(cutText("short"), null);
+  assert.equal(cutText(long).split("\n").length, 8);
+  assert.match(cutText(long), /column\u2026$/);
+  assert.match(cutText("word ".repeat(200)), /^(word ){95,}word\u2026$/);
 });
 
 test("entry helpers: npm sources, unknown lines, no snapshot, clock times, a TV that will not say the date", async () => {
@@ -224,11 +265,23 @@ test("entry helpers: npm sources, unknown lines, no snapshot, clock times, a TV 
 
 test("a withdrawn version on the app page: the reason and what to do", async () => {
   await import("../build/page/screens/index.js");
-  const { Withdrawn } = await import("../build/page/install-problem.js");
+  const { AppParts } = await import("../build/page/app-view.js");
   const { healthTitle } = await import("../build/page/screens/settings/health.js");
-  const html = (canUpdate) => render(h(Withdrawn, { reason: "It sent data home", canUpdate }));
-  assert.match(html(true), /This version was withdrawn.*It sent data home<\/p><p>Update it now/);
-  assert.match(html(false), /No safe version is offered yet/);
+  const e = entry("w", "verified");
+  const html = (updateVersion) => {
+    const app = {
+      entryId: "w",
+      version: "1.0.0",
+      status: "installed",
+      updateVersion,
+      withdrawn: "It sent data home"
+    };
+    const s = state([e], { apps: [app] });
+    return render(h(AppParts, { entry: e, state: s, store: view(s) }));
+  };
+  // two sentences: the fact, then the reason ended with a full stop and what to do
+  assert.match(html("1.1.0"), /This version was withdrawn.*It sent data home\. Update it now/);
+  assert.match(html(null), /No safe version is offered yet/);
   assert.equal(healthTitle("withdrawn"), "Withdrawn versions");
   assert.equal(healthTitle("self-update"), "Store update");
 });

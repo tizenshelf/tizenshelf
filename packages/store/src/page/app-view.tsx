@@ -1,40 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The app page body (Evening): icon and name, who made it, the summary and the actions; the fact
-// ribbon; what it can access and how it got here; then screenshots and the app's own words. It is
-// one page that scrolls under the top bar, over the app's art blurred into a backdrop.
+// The app page body (Evening). The first screen: icon, name, who made it and the summary; the
+// buttons; the fact ribbon; the screenshots. The title of the next section peeks at the bottom,
+// the one sign that there is more. The second screen is sections, each a stop for Down: what a
+// person needs, what is new, the app's own words, what it can reach beside how it was checked,
+// and its addresses for a phone. Everything scrolls under the top bar, over the app's art.
 
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
-import { CommunityConfirm, ReportView } from "./app-extra";
-import { About, ChecksPanel, ReachPanel, Ribbon } from "./app-parts";
+import { CommunityConfirm, PhoneView, RemoveConfirm, ReportView, linksOf } from "./app-extra";
+import { About, ChecksList, NewIn, Needs, ReachList, Ribbon, Row } from "./app-parts";
 import { setBackdrop } from "./art";
-import { Screenshots } from "./app-shots";
+import { FullShot, Screenshots } from "./app-shots";
 import { asCommunity } from "./community";
 import { actionFor, installedApp, textsOf, versionOf } from "./entry-info";
 import { addCss } from "./css";
 import { flipArrive, flipLeave } from "./flip";
+import { focus } from "./focus";
 import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
-import { AppIcon, At, Button } from "./kit";
+import { AppIcon, At, Button, Label } from "./kit";
+import { setBarHidden } from "./rail";
 import { router } from "./router";
 import { ScrollArea } from "./scroll";
 import type { StoreView } from "./state";
-import { DoneNote, jobOf, stepLabel, useJustDone } from "./app-progress";
-import { Problem, Withdrawn } from "./install-problem";
-import { FRAME, ev } from "./tokens";
+import { DoneNote, Stages, jobOf, jobShare, stepLabel, useJustDone } from "./app-progress";
+import { TvSteps, failText, refusedBy, tvFromRows, withdrawnAdvice } from "./install-problem";
+import { FRAME, ev, type as typeScale } from "./tokens";
 
 addStrings({
-  "app.kind.wgt": "App, packed by its author",
-  "app.kind.tizenbrew-app": "App for TizenBrew",
-  "app.kind.tizenbrew-mods": "Mod for TizenBrew",
-  "app.kind.tizenbrew-service": "Background service for TizenBrew"
+  "app.kind.tizenbrew-mods": "Changes a website",
+  "app.madeBy": "Made by {name}",
+  "app.listedBy": "Listed by TizenShelf"
 });
 
 /** The page scrolls inside the safe area: it starts there, the header 156 px down the frame. */
 const PAGE_TOP = FRAME.safeY;
+const ICON = 160;
 
 addCss(
   ".ap{padding:" +
@@ -43,33 +47,73 @@ addCss(
     String(ev.safe.x) +
     "px 24px}" +
     ".ap-hd{display:flex;align-items:flex-start}" +
-    ".ap-hd>.os-appicon{flex:none;margin:4px 64px 0 0;box-shadow:" +
+    ".ap-hd>.os-appicon{flex:none;margin:6px 32px 0 0;box-shadow:" +
     ev.shadow.icon +
     "!important}" +
-    "html[dir=rtl] .ap-hd>.os-appicon{margin:4px 0 0 64px}" +
+    "html[dir=rtl] .ap-hd>.os-appicon{margin:6px 0 0 32px}" +
     ".ap-tx{flex:1 1 auto;min-width:0;max-width:1100px}" +
     // two lines at most, by the stylesheet alone: no measuring while the page opens
-    ".ap-tx h2{margin:0 0 12px;font-size:84px;font-weight:700;letter-spacing:-.03em;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-wrap:break-word}" +
-    ".ap-tx .dev{margin:0 0 22px;font-size:28px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:" +
+    ".ap-tx h2{margin:0;font-size:" +
+    String(typeScale.title) +
+    "px;font-weight:700;letter-spacing:-.03em;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-wrap:break-word}" +
+    ".ap-tx .dev{display:flex;align-items:center;margin:8px 0 0;font-size:" +
+    String(typeScale.body) +
+    "px;font-weight:500;white-space:nowrap;overflow:hidden;color:" +
     ev.muted +
     "}" +
-    // two lines at most; the description under the panels has the rest
-    ".ap-tx .tag{margin:0;font-size:32px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:" +
+    ".ap-tx .dev>span{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
+    ".ap-tx .dev>svg{flex:none;margin-right:8px;color:" +
+    ev.passed +
+    "}" +
+    "html[dir=rtl] .ap-tx .dev>svg{margin:0 0 0 8px}" +
+    ".ap-tx .tag{max-width:900px;margin:12px 0 0;font-size:" +
+    String(typeScale.body) +
+    "px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:" +
     ev.text2 +
     "}" +
-    ".ap-tx .os-acts{margin-top:32px}" +
-    // the one rarer action: a round "more" button after Install, as tvOS keeps its own
-    ".ap-more{width:78px;min-width:0;padding:0}" +
-    // the screenshots and the app's own words, under the panels, in the same voice
-    ".ap .os-shots,.ap .os-about{margin-top:56px}" +
-    ".ap .os-shots h4,.ap .os-about h4{font-size:28px;font-weight:700}" +
-    ".ap .os-about dt{color:" +
-    ev.muted +
-    "}" +
-    ".ap .os-about p{color:" +
+    // the buttons, 16 px apart, under the header
+    ".ap-acts{display:flex;margin-top:32px}" +
+    ".ap-acts>.os-btn+.os-btn{margin-left:16px}" +
+    "html[dir=rtl] .ap-acts>.os-btn+.os-btn{margin:0 16px 0 0}" +
+    // the primary keeps one width while its words change through the steps
+    ".ap-acts>.ap-pri{min-width:440px}" +
+    // a problem or a withdrawn version: a row of its own, an amber glyph, never a box
+    ".ap-warn{max-width:1300px;margin-top:24px}" +
+    ".ap-warn .ap-r{border-top:0;padding-bottom:0}" +
+    ".ap-warn ol{margin:12px 0 0;padding:0;list-style:none;counter-reset:s}" +
+    ".ap-warn li{position:relative;margin-top:8px;padding-left:48px;font-size:" +
+    String(typeScale.secondary) +
+    "px;line-height:36px;color:" +
     ev.text2 +
-    "}"
+    "}" +
+    "html[dir=rtl] .ap-warn li{padding:0 48px 0 0}" +
+    ".ap-warn li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:36px;text-align:center;font-weight:700}" +
+    "html[dir=rtl] .ap-warn li:before{left:auto;right:0}" +
+    ".ap-end{margin-top:72px}"
 );
+
+/** Who made it: a confirmed author by name with a tick, else whom the catalog says and who listed it. */
+function Maker(props: { entry: CatalogEntry }): VNode {
+  const e = props.entry;
+  const kind = e.kind === "tizenbrew-mods" ? t("app.kind.tizenbrew-mods") : null;
+  return (
+    <div class="dev" data-trunc="1">
+      {e.author.confirmed ? <Icon name="check" size={30} /> : null}
+      <span>
+        <bdi>{e.author.confirmed ? e.author.name : t("app.madeBy", { name: e.author.name })}</bdi>
+        {e.author.confirmed ? null : [<i key="s" class="os-sep" />, t("app.listedBy")]}
+        {kind ? [<i key="k" class="os-sep" />, kind] : null}
+      </span>
+    </div>
+  );
+}
+
+/** A reason from the catalog, ended as a sentence. */
+function sentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : text + ".";
+}
+
+type View = "main" | "confirm" | "report" | "phone" | "remove" | "shot";
 
 export function AppParts(props: {
   entry: CatalogEntry;
@@ -90,20 +134,32 @@ export function AppParts(props: {
   useEffect(() => {
     setRest(true);
   }, []);
-  // "confirm" is the community warning before an install, "report" the QR of the report form.
-  const [view, setView] = useState<"main" | "confirm" | "report">("main");
-  // the backdrop is the app's soft field (a screenshot is never blurred: they show whole, in the
-  // strip), so the text over it stays legible
+  const [view, setView] = useState<View>("main");
+  const [shot, setShot] = useState(0);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const shots = props.state.screenshots?.[e.id] ?? [];
   useEffect(() => {
     setBackdrop(e, "soft");
   }, [e.id]);
+  // a view opened from an item gives focus back to that item when it closes
+  const [from, setFrom] = useState<string | null>(null);
+  const open = (next: View): void => {
+    setFrom(focus.current());
+    // the page under it may have scrolled the top bar away; the view starts at the top
+    setBarHidden(false);
+    setView(next);
+  };
+  const back = (): void => {
+    setView("main");
+  };
   useEffect(() => {
-    if (view === "main") return;
-    return router.pushBack(() => {
-      setView("main");
-      return true;
-    });
+    if (view !== "main" || from === null) return;
+    focus.set(from);
+    setFrom(null);
+  }, [view]);
+  useEffect(() => {
+    if (view === "main" || view === "shot") return;
+    return router.pushBack(() => (back(), true));
   }, [view]);
   const installed = installedApp(props.state, e.id);
   const action = actionFor(props.state, e.id);
@@ -111,35 +167,59 @@ export function AppParts(props: {
   const busy = action === "busy";
   const justDone = useJustDone(busy, installed !== null);
   const api = props.store.api;
-  // the TV refuses the store's connection: the first Install says why instead of failing; a
-  // second one tries anyway (the check may be older than the TV's last restart)
+  // the TV refuses the store's connection: the first Install says why instead of failing
   const [explain, setExplain] = useState(false);
   const failed = props.store.failed?.[e.id];
   const problem = busy ? undefined : (failed ?? (explain ? "SDB_UNREACHABLE" : undefined));
+  // Back puts a problem away; the primary button is its recovery
+  useEffect(() => {
+    if (!problem || view !== "main") return;
+    return router.pushBack(() => {
+      if (failed) props.store.dismiss(e.id);
+      setExplain(false);
+      return true;
+    });
+  }, [problem, view]);
+  const run = (): void => {
+    if (!api) return;
+    if (action === "update") void api.update(e.id);
+    else if (asCommunity(e)) open("confirm");
+    else void api.install(e.id);
+  };
   const primary = (): void => {
-    if (
-      (action === "install" || action === "update") &&
-      props.state.health?.tv === false &&
-      !explain
-    ) {
+    if (problem && refusedBy(problem)) {
+      // checked again: once the TV takes the store's connection, the install runs
+      if (!api) return;
+      api.health().then(
+        (rows) => {
+          if (!tvFromRows(rows)) return;
+          if (failed) props.store.dismiss(e.id);
+          setExplain(false);
+          run();
+        },
+        () => undefined
+      );
+      return;
+    }
+    if (problem) {
+      if (failed) props.store.dismiss(e.id);
+      run();
+      return;
+    }
+    if ((action === "install" || action === "update") && props.state.health?.tv === false) {
       setExplain(true);
       return;
     }
-    // The service opens it (a DevTools site mod through its own service, in one launch).
+    // The service opens it (a debugger-start mod through its own service, in one launch).
     if (api && action === "open") void api.open(e.id);
     else if (action === "busy") router.push("my-apps");
-    else if (api && action === "install") {
-      if (asCommunity(e)) setView("confirm");
-      else void api.install(e.id);
-    } else if (api && action === "update") void api.update(e.id);
+    else run();
   };
   if (view === "confirm") {
     return (
       <CommunityConfirm
         entry={e}
-        onCancel={() => {
-          setView("main");
-        }}
+        onCancel={back}
         onInstall={() => {
           setView("main");
           if (api) void api.install(e.id);
@@ -149,87 +229,160 @@ export function AppParts(props: {
   }
   if (view === "report") {
     return (
-      <ReportView
+      <ReportView entry={e} version={installed ? installed.version : versionOf(e)} onClose={back} />
+    );
+  }
+  if (view === "phone") return <PhoneView entry={e} onClose={back} />;
+  if (view === "remove") {
+    return (
+      <RemoveConfirm
         entry={e}
-        version={installed ? installed.version : versionOf(e)}
-        onClose={() => {
+        onCancel={back}
+        onRemove={() => {
           setView("main");
+          if (api) void api.remove(e.id);
         }}
       />
     );
   }
+  if (view === "shot") return <FullShot shas={shots} index={shot} onClose={back} />;
+  const label = busy
+    ? stepLabel(job)
+    : problem
+      ? t(refusedBy(problem) ? "settings.health.again" : "start.retry")
+      : t("common." + action);
+  const links = linksOf(e).length > 0;
   return (
     <div>
       {justDone ? <DoneNote entry={e} /> : null}
       <At x={0} y={PAGE_TOP} w={1920}>
-        {/* one page: Down past the panels scrolls it, and the top bar goes with it */}
-        <ScrollArea max={ev.safe.bottom - PAGE_TOP} page>
+        <ScrollArea max={ev.safe.bottom - PAGE_TOP} page hint=".ap-sec h3">
           <div class="ap">
             <div class="ap-hd">
-              <AppIcon id={e.id} name={e.name} size={264} />
+              <AppIcon id={e.id} name={e.name} size={ICON} />
               <div class="ap-tx">
                 <h2 data-trunc="1">
                   <bdi>{e.name}</bdi>
                 </h2>
-                {/* who made it (when the catalog confirmed it: a community app's "author" is only
-                  where it comes from, shown under Checks) and what it is */}
-                <div class="dev" data-trunc="1">
-                  {e.author.confirmed
-                    ? [<bdi key="a">{e.author.name}</bdi>, <i key="s" class="os-sep" />]
-                    : null}
-                  {t("app.kind." + e.kind)}
-                </div>
+                <Maker entry={e} />
                 <div class="tag" data-trunc="1">
                   <bdi>{textsOf(e).summary}</bdi>
                 </div>
-                <div class="os-acts">
-                  <Button
-                    id="app-primary"
-                    group="app-actions"
-                    initial
-                    label={busy ? stepLabel(job) : t("common." + action)}
-                    onSelect={primary}
-                  />
-                  <Focusable
-                    id="app-report-btn"
-                    group="app-actions"
-                    class="os-btn ap-more"
-                    onSelect={() => {
-                      setView("report");
-                    }}
-                  >
-                    <Icon name="dots" size={34} />
-                  </Focusable>
-                </div>
-                {installed?.withdrawn ? (
-                  <Withdrawn reason={installed.withdrawn} canUpdate={action === "update"} />
-                ) : null}
-                {problem ? (
-                  <Problem code={problem}>
-                    {failed ? (
-                      <Button
-                        id="app-problem-ok"
-                        group="app-actions"
-                        kind="secondary"
-                        label={t("fail.dismiss")}
-                        onSelect={() => {
-                          props.store.dismiss(e.id);
-                        }}
-                      />
-                    ) : null}
-                  </Problem>
-                ) : null}
               </div>
             </div>
+            <div class="ap-acts">
+              <Focusable
+                id="app-primary"
+                group="app-actions"
+                initial
+                class="os-btn pri ap-pri"
+                onSelect={primary}
+              >
+                <Label text={label} />
+                {busy ? (
+                  <span class="ap-bar">
+                    <i style={{ transform: "scaleX(" + String(jobShare(job)) + ")" }} />
+                  </span>
+                ) : null}
+              </Focusable>
+              {installed && !busy ? (
+                <Button
+                  id="app-remove"
+                  group="app-actions"
+                  kind="secondary"
+                  label={t("common.remove")}
+                  onSelect={() => {
+                    open("remove");
+                  }}
+                />
+              ) : null}
+              <Button
+                id="app-report-btn"
+                group="app-actions"
+                kind="secondary"
+                label={t("settings.about.report")}
+                onSelect={() => {
+                  open("report");
+                }}
+              />
+            </div>
+            {busy ? <Stages job={job} /> : null}
+            {problem ? (
+              <div class="ap-warn" role="alert">
+                {refusedBy(problem) ? (
+                  <Row icon="warn" tone="w" title={t("tv.title")} detail={t("tv.body")}>
+                    <TvSteps />
+                  </Row>
+                ) : (
+                  <Row icon="warn" tone="w" title={t("fail.title")} detail={failText(problem)} />
+                )}
+              </div>
+            ) : installed?.withdrawn ? (
+              <div class="ap-warn" role="alert">
+                <Row
+                  icon="warn"
+                  tone="w"
+                  title={t("withdrawn.title")}
+                  detail={
+                    <bdi>
+                      {sentence(installed.withdrawn) + " " + withdrawnAdvice(action === "update")}
+                    </bdi>
+                  }
+                />
+              </div>
+            ) : null}
             <Ribbon entry={e} version={installed?.version} />
             {rest
               ? [
-                  <div key="p" class="ap-pans">
-                    <ReachPanel entry={e} />
-                    <ChecksPanel entry={e} installedAt={installed?.installedAt} />
+                  <Screenshots
+                    key="s"
+                    shas={shots}
+                    onOpen={(i) => {
+                      setShot(i);
+                      open("shot");
+                    }}
+                  />,
+                  <Needs key="n" entry={e} />,
+                  <NewIn
+                    key="w"
+                    entry={e}
+                    updateReady={installed?.updateVersion != null}
+                    now={Date.now()}
+                  />,
+                  <About
+                    key="a"
+                    entry={e}
+                    open={aboutOpen}
+                    onOpen={() => {
+                      setAboutOpen(true);
+                    }}
+                  />,
+                  <div key="l" class="ap-two">
+                    <ReachList entry={e} />
+                    <ChecksList entry={e} installedAt={installed?.installedAt} />
                   </div>,
-                  <Screenshots key="s" shas={shots} />,
-                  <About key="a" entry={e} />
+                  <div key="e" class="ap-acts ap-end">
+                    {links ? (
+                      <Button
+                        id="app-phone"
+                        group="app-end"
+                        kind="secondary"
+                        label={t("app.phone")}
+                        onSelect={() => {
+                          open("phone");
+                        }}
+                      />
+                    ) : null}
+                    <Button
+                      id="app-report-end"
+                      group="app-end"
+                      kind="secondary"
+                      label={t("settings.about.report")}
+                      onSelect={() => {
+                        open("report");
+                      }}
+                    />
+                  </div>
                 ]
               : null}
           </div>
