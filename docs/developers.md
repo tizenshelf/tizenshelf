@@ -89,8 +89,6 @@ Limits:
   of your computer when it makes the app.
 - **Remove all development apps** in **Settings** > **For developers** removes
   them all.
-- **Add a module**, **Live reload** and **DevTools per app** in that pane are
-  not connected yet.
 
 ### `tizenshelf submit`
 
@@ -180,4 +178,5 @@ translate the store, read [Translating](TRANSLATING.md).
 Report a vulnerability privately, in a
 [security advisory](https://github.com/tizenshelf/tizenshelf/security/advisories/new).
 Never report it in a public issue. [SECURITY.md](../SECURITY.md) has the
-policy, how to check a release and the limits of the first install.
+policy, and [Catalog and trust](trust.md#check-a-release-yourself) shows how
+to check a release.
