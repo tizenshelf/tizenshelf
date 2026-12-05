@@ -73,7 +73,7 @@ const testDir = javaDir.replace(path.join("src", "main"), path.join("src", "test
 rmSync(testDir, { recursive: true, force: true });
 cpSync(path.join(root, "android-src", "test"), testDir, { recursive: true });
 // The screens are Compose: Kotlin and its Compose compiler join the generated Gradle project.
-const KOTLIN = "2.2.20";
+const KOTLIN = "2.4.21";
 const ROBORAZZI = "1.81.0";
 const rootGradle = path.join(root, "android", "build.gradle");
 let rootText = readFileSync(rootGradle, "utf8");
@@ -175,8 +175,9 @@ writeFileSync(manifest, xml);
 
 // The build trusts only what it can check: Gradle by its published checksum, every dependency
 // by the hashes in android-src/gradle/verification-metadata.xml (regenerate them with
-// `./gradlew --write-verification-metadata sha256 assembleDebug assembleRelease` after a
-// Capacitor update), and no Google services plugin, which the app does not use.
+// `./gradlew --write-verification-metadata sha256 assembleDebug assembleRelease robolectricSdk
+// compileDebugUnitTestSources verifyRoborazziDebug` after a Capacitor, Kotlin or floor change),
+// and no Google services plugin, which the app does not use.
 const GRADLE = {
   url: "https\\://services.gradle.org/distributions/gradle-8.14.3-all.zip",
   sha256: "ed1a8d686605fd7c23bdf62c7fc7add1c5b23b2bbc3721e661934ef4a4911d7c"
@@ -192,16 +193,20 @@ copyFileSync(
   path.join(root, "android-src", "gradle", "verification-metadata.xml"),
   path.join(root, "android", "gradle", "verification-metadata.xml")
 );
-// Every dependency from Google's mirror of Maven Central first (android-src/gradle/mirror.gradle),
-// applied by the settings so no project of the build, generated or not, can leave it out.
-copyFileSync(
-  path.join(root, "android-src", "gradle", "mirror.gradle"),
-  path.join(root, "android", "gradle", "mirror.gradle")
-);
+// Every dependency from Google's mirror of Maven Central first (android-src/gradle/mirror.gradle)
+// and no build tool below its fixed version (android-src/gradle/fixed-versions.gradle), applied by
+// the settings so no project of the build, generated or not, can leave them out.
 const settingsFile = path.join(root, "android", "settings.gradle");
-const settings = readFileSync(settingsFile, "utf8");
-const applyMirror = "apply from: 'gradle/mirror.gradle'\n";
-if (!settings.startsWith(applyMirror)) writeFileSync(settingsFile, applyMirror + settings);
+let settings = readFileSync(settingsFile, "utf8");
+for (const script of ["fixed-versions.gradle", "mirror.gradle"]) {
+  copyFileSync(
+    path.join(root, "android-src", "gradle", script),
+    path.join(root, "android", "gradle", script)
+  );
+  const apply = "apply from: 'gradle/" + script + "'\n";
+  if (!settings.includes(apply)) settings = apply + settings;
+}
+writeFileSync(settingsFile, settings);
 const buildFile = path.join(root, "android", "build.gradle");
 writeFileSync(
   buildFile,
