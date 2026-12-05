@@ -20,7 +20,7 @@ jobs:
   sign:
     name: sign
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
       id-token: write # sign with this run's Sigstore identity
@@ -43,7 +43,7 @@ jobs:
           mkdir -p "$out"
           cp packages/core/test/fixtures/sigstore/payload.txt "$out/payload.txt"
           cosign sign-blob --yes --new-bundle-format --bundle "$out/payload.txt.sigstore.json" "$out/payload.txt"
-          node scripts/sigstore-e2e.mjs "$out/site"
+          bash scripts/retry.sh node scripts/sigstore-e2e.mjs "$out/site"
           node scripts/sigstore-e2e-verify.cjs "$out/site"
           rm -rf "$out/e2e-entries"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

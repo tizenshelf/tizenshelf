@@ -66,7 +66,7 @@ jobs:
     if: needs.mode.outputs.skip != 'true'
     name: screens ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     outputs:
       key: ${{ steps.key.outputs.key }}
       passed: ${{ steps.passed.outputs.cache-hit }}

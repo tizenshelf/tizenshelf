@@ -75,7 +75,7 @@ jobs:
     name: store
     needs: on-main
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     # The signing secrets live in this environment, which only v* tags may use.
     environment: release
     steps:
@@ -120,7 +120,7 @@ jobs:
     name: android
     needs: on-main
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -168,7 +168,7 @@ jobs:
       - name: Build tools 36.1, checked by hash
         run: |
           zip="$RUNNER_TEMP/build-tools.zip"
-          curl -fsSL --retry 5 -o "$zip" https://dl.google.com/android/repository/build-tools_r36.1_linux.zip
+          curl -fsSL --retry 8 --retry-all-errors --retry-max-time 900 -o "$zip" https://dl.google.com/android/repository/build-tools_r36.1_linux.zip
           echo "a7b5889e4a79fcf3b0976bef40d401f4240fb1eed891d9d91169da1111e11d78  $zip" | sha256sum -c -
           unzip -q "$zip" -d "$RUNNER_TEMP/build-tools"
       - env:
