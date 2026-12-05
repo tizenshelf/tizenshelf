@@ -201,10 +201,15 @@ img {
   text-decoration: none;
 }
 
-.vn-top nav a:hover,
+.vn-top nav a:hover {
+  color: var(--text);
+}
+
+/* The current page: its word underlined, as on the site's other pages. */
 .vn-top nav a[aria-current="page"] {
   color: var(--text);
-  background: var(--raised);
+  text-decoration: underline 2px var(--link-line);
+  text-underline-offset: 8px;
 }
 
 /* Phones: the name on one line, the links on the next, never wrapped. */
@@ -266,12 +271,6 @@ html {
   padding: 8px 12px 6px;
   border-radius: var(--r-s);
   font-size: 17px;
-}
-
-.vn-top nav a:hover,
-.vn-top nav a[aria-current="page"] {
-  color: var(--text);
-  background: var(--raised);
 }
 
 @media (max-width: 760px) {
@@ -444,8 +443,8 @@ html {
   width: 9px;
   height: 9px;
   margin-top: -5px;
-  border-right: 3px solid currentColor;
-  border-bottom: 3px solid currentColor;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
   transform: rotate(45deg);
 }
 
@@ -722,13 +721,9 @@ kbd {
   box-shadow: var(--panel);
 }
 
-/* On this page */
+/* On this page: a plain list, only on long pages (scripts/build-docs.mjs) */
 .outline {
   margin: 32px 0 8px;
-  padding: 22px 26px 18px;
-  border-radius: var(--r-l);
-  background: var(--raised);
-  box-shadow: var(--panel);
 }
 
 .outline h2 {
