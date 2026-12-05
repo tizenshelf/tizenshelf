@@ -226,7 +226,8 @@ export function Ribbon(props: { entry: CatalogEntry; version?: string }): VNode 
   const cell = (label: string, value: VNode | VNode[] | string): VNode => (
     <div>
       <span>{label}</span>
-      <b data-trunc="1">{value}</b>
+      {/* bare text in the flex value cannot shrink to its ellipsis: a span can */}
+      <b data-trunc="1">{typeof value === "string" ? <span>{value}</span> : value}</b>
     </div>
   );
   // the shield sits beside the word, as a flex item of the cell's value (never above it)
