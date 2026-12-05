@@ -20,6 +20,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildWidget } from "../../store/scripts/build-widget.mjs";
+import { androidStringsXml } from "../../core/dist/installer-strings.js";
 import { androidVersion, buildWeb } from "./bundle.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -125,6 +126,11 @@ cpSync(
   {
     recursive: true
   }
+);
+// The words are the ones the computer's installer shows too, from one table in the core.
+writeFileSync(
+  path.join(root, "android", "app", "src", "main", "res", "values", "installer_strings.xml"),
+  androidStringsXml()
 );
 const manifest = path.join(root, "android", "app", "src", "main", "AndroidManifest.xml");
 let xml = readFileSync(manifest, "utf8");
