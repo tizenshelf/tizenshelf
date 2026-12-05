@@ -27,6 +27,9 @@ export interface LatestRelease {
   /** The digest GitHub lists for a release file, or npm's integrity string, when there is one. */
   sha256?: string;
   integrity?: string;
+  /** GitHub release: the day it was published (YYYY-MM-DD) and its notes. */
+  released?: string;
+  notes?: string;
 }
 
 export interface SourceResolver {
@@ -213,7 +216,11 @@ export function liveResolver(deps?: { get?: JsonGet; lsRemote?: LsRemote }): Sou
           asset: text(asset.name, "the asset name")
         },
         artifactUrl: text(asset.browser_download_url, "browser_download_url"),
-        ...(digest ? { sha256: digest[1] } : {})
+        ...(digest ? { sha256: digest[1] } : {}),
+        ...(typeof release.published_at === "string"
+          ? { released: release.published_at.slice(0, 10) }
+          : {}),
+        ...(typeof release.body === "string" ? { notes: release.body } : {})
       };
     }
   };
