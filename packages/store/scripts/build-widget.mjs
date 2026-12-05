@@ -31,10 +31,11 @@ export const PRIVILEGES = [
   "http://tizen.org/privilege/filesystem.write",
   "http://developer.samsung.com/privilege/productinfo"
 ];
-// The page talks to the service on the loopback only; kept icons and screenshots come from it too.
+// The page talks to the service on the loopback only; kept icons and screenshots come from it too,
+// and the key art it draws itself is shown from blob: addresses.
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-  "img-src 'self' data: http://127.0.0.1:2790 http://localhost:2790; font-src 'self'; " +
+  "img-src 'self' data: blob: http://127.0.0.1:2790 http://localhost:2790; font-src 'self'; " +
   "connect-src http://127.0.0.1:2790 http://localhost:2790";
 
 /**
