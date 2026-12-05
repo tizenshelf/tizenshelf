@@ -46,6 +46,8 @@ export const ev = {
   /** A focused row: a plate, never a white slab (only buttons and keys turn white). */
   plate: "rgba(255,255,255,.12)",
   hair: "rgba(255,255,255,.12)",
+  /** The hairline between facts set side by side. */
+  sep: "rgba(255,255,255,.16)",
   bar: "rgba(40,36,34,.55)",
   radius: { button: 16, card: 22, row: 26, panel: 30, icon: 0.225 },
   /** Focus scale per kind of item. */

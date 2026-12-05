@@ -203,8 +203,6 @@ addCss(
     ev.text2 +
     "}" +
     ".ap-r>div{min-width:0;word-wrap:break-word}" +
-    // a dot between two words (a drawn one: the font's own sits too close to the second)
-    ".os-sep{display:inline-block;width:5px;height:5px;margin:0 12px;border-radius:50%;vertical-align:middle;background:currentColor;opacity:.8}" +
     // version and place: side by side, the place on a line of its own when it is long
     ".ap-r .src{display:flex;flex-wrap:wrap;align-items:center}" +
     ".ap-r .src>bdi{min-width:0;max-width:100%;word-wrap:break-word}" +
