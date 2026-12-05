@@ -13,4 +13,4 @@ body:
     id: idea
     attributes:
       label: Idea
-      description: How it could work. Note anything that would affect Node 4.4.3 support.
+      description: How it could work.
