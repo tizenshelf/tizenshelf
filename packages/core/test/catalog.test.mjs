@@ -12,7 +12,8 @@ const {
   installedPart,
   PRESENTATION_FIELDS,
   tvYear,
-  versionLabel
+  versionLabel,
+  versionParts
 } = require("../dist/index.js");
 
 const base = {
@@ -478,6 +479,9 @@ test("versions read the same everywhere", () => {
   assert.equal(versionLabel("2026-12-04-1941"), "Build of 4 Dec 2026");
   assert.equal(versionLabel("2026-13-04"), "2026-13-04");
   assert.equal(versionLabel("vnext"), "vnext");
+  // each surface words the parts in its own language
+  assert.deepEqual(versionParts("2026-12-04-1941"), { kind: "build", date: "2026-12-04" });
+  assert.deepEqual(versionParts("v1.0.1"), { kind: "version", value: "1.0.1" });
 });
 
 test("a minimum Tizen version reads as a TV model year", () => {
