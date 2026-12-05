@@ -5,7 +5,7 @@
 //
 //   npm run gate -- [--base origin/main] [--list] [--all-languages] [--bench]
 //
-// 1. format, docs, secrets (gitleaks on the range), commits, workflows, audit; the build
+// 1. format, docs, secrets (gitleaks on the range), markers, commits, workflows, audit; the build
 // 2. lint and the tests under c8 (check-changed.mjs), the fuzzers, the TV's Node 18.18.2 and
 //    4.4.3, the Android installer's screenshots
 // 3. the affected screens (verify-screens.mjs, whose verdict cache skips every render whose
@@ -35,6 +35,7 @@ export const CHECKS = {
   format: { ci: ["npm run format:check"], phase: 1 },
   docs: { ci: ["npm run docs"], phase: 1, when: (f) => f.some((x) => TEXT.test(x)) },
   gitleaks: { ci: ["gitleaks"], phase: 1 },
+  markers: { ci: ["markers"], phase: 1 },
   commits: {
     ci: ['npx commitlint --from "$BASE" --to "$HEAD"'],
     phase: 1
@@ -221,6 +222,7 @@ export function plan(files, { since, harness, allLanguages }) {
         "."
       ]
     ],
+    markers: [["bash", "scripts/check-markers.sh"]],
     commits: [
       [bin("commitlint"), "--from", since, "--to", "HEAD"],
       ["bash", "scripts/check-authors.sh", since, "HEAD"]

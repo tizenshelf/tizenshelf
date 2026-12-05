@@ -171,7 +171,8 @@ jobs:
           path: bench.json
           if-no-files-found: ignore
 
-  # What needs no Node: secrets in the history and the workflows' own lint.
+  # What needs no Node: secrets in the history, private notes and the old name, and the workflows'
+  # own lint.
   static:
     name: static
     runs-on: ubuntu-latest
@@ -208,6 +209,8 @@ jobs:
           else
             "$RUNNER_TEMP/gitleaks" git --redact --exit-code 1 .
           fi
+      - name: markers
+        run: bash scripts/check-markers.sh
       # Go checks the module against its checksum database, so the version pins the binary.
       - name: actionlint
         run: |
