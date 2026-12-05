@@ -67,6 +67,13 @@ export interface CatalogEntry {
    * app-control hooks, Smart Hub preview, prelaunch, and a service that starts with the TV.
    */
   background?: BackgroundFeature[];
+  /**
+   * A newer version on its way out: the catalog keeps the version everyone is offered at the top,
+   * so a store that knows nothing of staging (every store up to 0.5.2) still lists the app, and
+   * puts an auto-merged update here until it reaches everyone. A whole entry of its own, without
+   * a `staged` of its own; see currentVersion.
+   */
+  staged?: CatalogEntry;
 }
 
 export type BackgroundFeature = "app-control" | "preview" | "prelaunch" | "service-start";
@@ -140,7 +147,8 @@ export function isPublicPrivilege(name: string): boolean {
 }
 const HOURS = 3600 * 1000;
 const EARLY_GROUP_HOURS = 24;
-const EVERYONE_HOURS = 72;
+/** Hours after its merge an auto-merged version reaches every TV. */
+export const EVERYONE_HOURS = 72;
 
 type Obj = Record<string, unknown>;
 
@@ -386,7 +394,31 @@ export function validateEntry(value: unknown): CatalogEntry {
     };
   }
   readDescription(entry, result);
+  if (entry.staged !== undefined) {
+    const staged = validateEntry(entry.staged);
+    if (staged.id !== result.id) throw invalid("staged.id", "is not the entry's id");
+    if (staged.staged !== undefined) throw invalid("staged.staged", "is not allowed");
+    result.staged = staged;
+  }
   return result;
+}
+
+/**
+ * The version of an entry this TV is offered: the staged one once it has reached this TV (and is
+ * not revoked by the entry), else the one at the top. The result never carries `staged`.
+ */
+export function currentVersion(
+  entry: CatalogEntry,
+  now: Date,
+  earlyGroup: boolean,
+  revoked?: (entry: CatalogEntry, version: string) => boolean
+): CatalogEntry {
+  const staged = entry.staged;
+  const top = { ...entry };
+  delete top.staged;
+  if (!staged || !isRolledOut(staged, now, earlyGroup)) return top;
+  const version = staged.source.type === "npm" ? staged.source.version : staged.source.tag;
+  return revoked?.(staged, version) ? top : staged;
 }
 
 /**

@@ -39,6 +39,8 @@ export type {
   Source
 } from "./catalog";
 export {
+  currentVersion,
+  EVERYONE_HOURS,
   isPublicPrivilege,
   isRevoked,
   revocationReason,

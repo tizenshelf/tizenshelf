@@ -41,6 +41,17 @@ async function refresh(site, state) {
   });
 }
 
+/** One target of the site as the TV reads it, as text. */
+async function target(site, name) {
+  const data = await core.fetchTarget({
+    mirrors: ["https://m.example/", "https://m.example/"],
+    fetch: fetchFromDir(site),
+    catalog: await refresh(site),
+    path: name
+  });
+  return data.toString("utf8");
+}
+
 test("publish writes the metadata and content-addressed entry files", async () => {
   const { dir, site, signers } = await newSite();
   const entries = writeEntries(path.join(dir, "apps"), ["alpha-app", "beta-app"]);
@@ -365,6 +376,74 @@ test("stampRollout reads the merge time and the bot from git history", async () 
     () => tools.stampRollout({ repoDir: repo, entriesDir: "apps", bot: "catalog-bot" }),
     /no commit/
   );
+  rmSync(path.join(repo, "apps", "new-app.json"));
+  // The bot updates the human-approved app: until that reaches every TV, the earlier version
+  // stays listed and the update is staged.
+  const before = readFileSync(path.join(repo, "apps", "human-app.json"), "utf8");
+  const updated = {
+    ...JSON.parse(before),
+    source: { ...JSON.parse(before).source, tag: "v2.0.0" }
+  };
+  writeFileSync(path.join(repo, "apps", "human-app.json"), JSON.stringify(updated));
+  commit(
+    "catalog-bot",
+    "1+catalog-bot@users.noreply.github.com",
+    "2026-12-01T00:00:00Z",
+    "apps/human-app.json"
+  );
+  const staged = tools.stampRollout({
+    repoDir: repo,
+    entriesDir: "apps",
+    bot: "catalog-bot",
+    now: NOW
+  });
+  assert.deepEqual(staged["human-app"], {
+    approvedBy: "auto",
+    mergedAt: "2026-12-01T00:00:00Z",
+    settled: {
+      entry: JSON.parse(before),
+      rollout: { approvedBy: "human", mergedAt: "2026-11-01T10:00:00Z" }
+    }
+  });
+  // three days on, the update has reached everyone: nothing is staged
+  const out = tools.stampRollout({
+    repoDir: repo,
+    entriesDir: "apps",
+    bot: "catalog-bot",
+    now: new Date("2026-12-04T00:00:00Z")
+  });
+  assert.equal(out["human-app"].settled, undefined);
+  // publish lists the earlier version at the top, the update as its staged version
+  const { dir, site, signers } = await newSite();
+  await tools.publish({
+    entriesDir: path.join(repo, "apps"),
+    siteDir: site,
+    now: NOW,
+    ...signers,
+    rollout: staged
+  });
+  const listed = core.validateEntry(JSON.parse(await target(site, "human-app.json")));
+  assert.equal(listed.source.tag, "v1.0.0");
+  assert.deepEqual(listed.rollout, { approvedBy: "human", mergedAt: "2026-11-01T10:00:00Z" });
+  assert.equal(listed.staged.source.tag, "v2.0.0");
+  assert.equal(listed.staged.rollout.approvedBy, "auto");
+  // a revoked earlier version is not listed again: the update stands alone, held back
+  const revocations = path.join(dir, "revocations.json");
+  writeFileSync(
+    revocations,
+    JSON.stringify({ revoked: [{ id: "human-app", versions: ["v1.0.0"], reason: "broken" }] })
+  );
+  await tools.publish({
+    entriesDir: path.join(repo, "apps"),
+    siteDir: site,
+    now: NOW,
+    ...signers,
+    rollout: staged,
+    revocationsPath: revocations
+  });
+  const alone = core.validateEntry(JSON.parse(await target(site, "human-app.json")));
+  assert.equal(alone.source.tag, "v2.0.0");
+  assert.equal(alone.staged, undefined);
 });
 
 test("revocations.json is published as a signed target, the client reads it, and a revoked version cannot be listed", async () => {
