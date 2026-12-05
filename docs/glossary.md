@@ -5,7 +5,7 @@ terms. The names in **bold** are the names on the TV screen.
 
 | Term                | Meaning                                                                                                        | Do not write                       |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| TizenShelf          | The project: the store, the installer, the catalog tools and the `tizenshelf` command.                         | Openshelf (the old name)           |
+| TizenShelf          | The project: the store, the installer, the catalog tools and the `tizenshelf` command.                         | Tizen Shelf, Tizenshelf            |
 | store               | The TizenShelf app on the TV.                                                                                  | client, launcher                   |
 | installer           | The program that does the first install, on a computer or an Android phone.                                    | setup tool                         |
 | catalog             | The signed list of apps in [tizenshelf/tizenshelf-catalog](https://github.com/tizenshelf/tizenshelf-catalog).  | catalogue, index, registry         |

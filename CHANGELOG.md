@@ -152,7 +152,7 @@ Not published. Its changes are part of 0.5.2.
 
 ### Name
 
-- The project is now TizenShelf, formerly Openshelf: a name of its own,
+- The project is now named TizenShelf: a name of its own,
   easier to find. Packages, commands, app ids and links changed with it.
 
 ### Store on the TV

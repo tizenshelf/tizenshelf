@@ -4,7 +4,7 @@
     "apps": [
       {
         "entryId": "nuvio",
-        "packageId": "OpnShlfnuv.App",
+        "packageId": "TznShlfnuv.App",
         "version": "1.5.2",
         "counter": 3,
         "status": "installed",
@@ -14,7 +14,7 @@
       },
       {
         "entryId": "twellie",
-        "packageId": "OpnShlftwe.App",
+        "packageId": "TznShlftwe.App",
         "version": "4.0.3",
         "counter": 3,
         "status": "installed",
@@ -30,7 +30,7 @@
       },
       {
         "entryId": "jellyfin",
-        "packageId": "OpnShlfjel.App",
+        "packageId": "TznShlfjel.App",
         "version": "2026-12-01-0438",
         "counter": 3,
         "status": "installed",
@@ -40,7 +40,7 @@
       },
       {
         "entryId": "moonlight",
-        "packageId": "OpnShlfmoo.App",
+        "packageId": "TznShlfmoo.App",
         "version": "v1.20.0",
         "counter": 3,
         "status": "installed",
@@ -50,7 +50,7 @@
       },
       {
         "entryId": "fake-08",
-        "packageId": "OpnShlffak.App",
+        "packageId": "TznShlffak.App",
         "version": "v1.0.1",
         "counter": 3,
         "status": "installed",
