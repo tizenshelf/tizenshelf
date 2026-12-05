@@ -77,8 +77,8 @@ You do not have to choose. TizenShelf and TizenBrew can stay on the same TV.
   apps, install it again through TizenShelf.
 - **Your modules.** The store reads TizenBrew's list of modules from the TV's
   shared folder. The first run shows the list (**Bring your TizenBrew
-  modules**). Packing them as apps from that screen is not connected yet.
-- **Today**, open each module's app in the store (for example TizenTube) and
+  modules**).
+- **To move a module**, open its app in the store (for example TizenTube) and
   choose **Install**. The packed app is a separate app from the module in
   TizenBrew, with its own data. Open it from its tile.
 
