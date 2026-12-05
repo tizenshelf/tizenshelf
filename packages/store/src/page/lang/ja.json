@@ -236,6 +236,7 @@
   "settings.about.gpl": "GNU General Public License バージョン3のみ",
   "settings.about.lead": "コミュニティが作った、Samsungテレビ向けのアプリストア。",
   "settings.about.licence": "ライセンス",
+  "settings.about.test": "テスト版です（正式リリースではありません）",
   "settings.about.version": "バージョン",
   "settings.cert": "証明書",
   "settings.cert.backup": "スマートフォンにバックアップ",

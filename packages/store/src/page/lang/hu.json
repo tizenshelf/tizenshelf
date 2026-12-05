@@ -236,6 +236,7 @@
   "settings.about.gpl": "GNU General Public License, kizárólag a 3",
   "settings.about.lead": "Alkalmazásbolt a Samsung tévédre, a közösség készítette.",
   "settings.about.licence": "Licenc",
+  "settings.about.test": "Tesztverzió, nem kiadás",
   "settings.about.version": "Verzió",
   "settings.cert": "Tanúsítvány",
   "settings.cert.backup": "Mentés a telefonra",

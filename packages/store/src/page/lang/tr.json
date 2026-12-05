@@ -236,6 +236,7 @@
   "settings.about.gpl": "GNU Genel Kamu Lisansı, yalnızca 3",
   "settings.about.lead": "Samsung TV'niz için topluluk tarafından yapılmış bir uygulama mağazası.",
   "settings.about.licence": "Lisans",
+  "settings.about.test": "Test sürümü, resmi sürüm değil",
   "settings.about.version": "Sürüm",
   "settings.cert": "Sertifika",
   "settings.cert.backup": "Telefona yedekle",

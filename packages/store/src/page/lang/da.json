@@ -236,6 +236,7 @@
   "settings.about.gpl": "GNU General Public License, kun version 3",
   "settings.about.lead": "En butik til apps på dit Samsung-tv, lavet af fællesskabet.",
   "settings.about.licence": "Licens",
+  "settings.about.test": "Testversion, ikke en udgivelse",
   "settings.about.version": "Version",
   "settings.cert": "Certifikat",
   "settings.cert.backup": "Sikkerhedskopier til din telefon",

@@ -236,6 +236,7 @@
   "settings.about.gpl": "GNU opšta javna licenca, samo verzija 3",
   "settings.about.lead": "Prodavnica aplikacija za vaš Samsung TV, koju pravi zajednica.",
   "settings.about.licence": "Licenca",
+  "settings.about.test": "Тестна верзија, није издање",
   "settings.about.version": "Verzija",
   "settings.cert": "Sertifikat",
   "settings.cert.backup": "Rezervna kopija na telefon",

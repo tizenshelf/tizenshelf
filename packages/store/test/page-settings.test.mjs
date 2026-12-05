@@ -71,7 +71,14 @@ test("the settings panes render their content from /state", async () => {
   );
   assert.match(health, /1 of 2 fine/);
   assert.match(health, /Renew/);
-  const about = render(h(AboutPane, {}));
+  const own = { entryId: "tizenshelf", version: "v0.5.2", widget: "0.5.2" };
+  const release = render(h(AboutPane, { state: { apps: [own], release: true } }));
+  assert.match(release, /<b>0\.5\.2<\/b>/);
+  assert.doesNotMatch(release, /Test build/);
+  // a store not built from a release tag says so, so nobody takes it for one
+  const test = render(h(AboutPane, { state: { apps: [{ ...own, widget: "0.0.1" }] } }));
+  assert.match(test, /<b>0\.0\.1<\/b><em class="os-about-test">Test build, not a release<\/em>/);
+  const about = render(h(AboutPane, { state: null }));
   for (const credit of [
     "TizenBrew Installer",
     "TizenTube",

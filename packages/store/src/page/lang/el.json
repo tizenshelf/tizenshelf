@@ -236,6 +236,7 @@
   "settings.about.gpl": "GNU General Public License, μόνο έκδοση 3",
   "settings.about.lead": "Ένα κατάστημα εφαρμογών για την τηλεόραση Samsung, φτιαγμένο από την κοινότητα.",
   "settings.about.licence": "Άδεια",
+  "settings.about.test": "Δοκιμαστική έκδοση, όχι κανονική κυκλοφορία",
   "settings.about.version": "Έκδοση",
   "settings.cert": "Πιστοποιητικό",
   "settings.cert.backup": "Αντίγραφο ασφαλείας στο τηλέφωνο",

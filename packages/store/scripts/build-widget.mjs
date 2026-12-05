@@ -87,6 +87,7 @@ export async function buildWidget(options = {}) {
     legalComments: "none",
     define: {
       TIZENSHELF_TEST_BUILD: env.TIZENSHELF_TEST_BUILD === "1" ? "true" : "false",
+      TIZENSHELF_RELEASE_BUILD: env.TIZENSHELF_RELEASE === "1" ? "true" : "false",
       // The mirrors and trusted root of a throwaway catalog, for a laptop check on a TV.
       TIZENSHELF_TEST_CONFIG: testConfigFile
         ? JSON.stringify(JSON.stringify(JSON.parse(readFileSync(testConfigFile, "utf8"))))

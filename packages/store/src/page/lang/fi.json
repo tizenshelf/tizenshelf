@@ -236,6 +236,7 @@
   "settings.about.gpl": "GNU General Public License, vain versio 3",
   "settings.about.lead": "Sovelluskauppa Samsung-televisiollesi, yhteisön tekemä.",
   "settings.about.licence": "Lisenssi",
+  "settings.about.test": "Testiversio, ei julkaisu",
   "settings.about.version": "Versio",
   "settings.cert": "Varmenne",
   "settings.cert.backup": "Varmuuskopioi puhelimeen",

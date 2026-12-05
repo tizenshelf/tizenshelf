@@ -236,6 +236,7 @@
   "settings.about.gpl": "GNU General Public License, pouze verze 3",
   "settings.about.lead": "Obchod s aplikacemi pro televizi Samsung, vytvořený komunitou.",
   "settings.about.licence": "Licence",
+  "settings.about.test": "Testovací sestavení, ne vydaná verze",
   "settings.about.version": "Verze",
   "settings.cert": "Certifikát",
   "settings.cert.backup": "Zálohovat do telefonu",
