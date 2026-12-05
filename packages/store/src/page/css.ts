@@ -40,41 +40,36 @@ const base = [
     "}",
   ".os-stub{position:absolute;left:96px;top:200px;font-size:64px;color:" + c.muted + "}",
   // focus: a lift on the Evening focus timing; only transform animates
-  ".os-tile,.os-row{transition:" + move("transform", ev.ms.focus) + "}",
-  // Evening focus: a tile lifts with its shadow; a row takes the light fill (no rings anywhere)
-  ".os-tile.f{transform:scale(" + String(ev.lift.button) + ")}",
-  ".os-tile.f .os-appicon{box-shadow:" + ev.shadow.card + "}",
+  ".os-row{transition:" + move("transform", ev.ms.focus) + "}",
+  // Evening focus: a row takes the light fill (no rings anywhere)
   // a focused row is the one white plate on screen, like a focused button or tab
   ".os-row.f{background:" + ev.text + ";color:" + ev.ink + "}",
   ".os-row.f *{color:" + ev.ink + "}",
   // buttons (Evening): a light fill at rest; focused, the one white plate on screen, lifted. The
-  // plate and the text swap at once; only the scale and the shadow layer's opacity move.
+  // plate and the text swap at once; only the scale and the shadow layer's opacity move. The
+  // plate (:after) and its shadow (:before) lift, behind the words: the words never move or
+  // scale, so a label stays exactly where it was (a scaled label is drawn again at its new size
+  // when the lift ends, and its line lands a pixel off on the TV).
   // 78 px high, 30 px type, at least 220 px wide; a component's own size (a square, a row's
   // action) is one class after this, so it wins by order
-  ".os-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;height:78px;min-width:220px;max-width:100%;padding:0 48px;border-radius:" +
+  ".os-btn{position:relative;z-index:0;display:inline-flex;align-items:center;justify-content:center;height:78px;min-width:220px;max-width:100%;padding:0 48px;border-radius:" +
     ev.radius.button +
-    "px;font-size:30px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;background:" +
-    ev.fill +
-    ";color:" +
+    "px;font-size:30px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;color:" +
     ev.text +
-    ";transform:scale(1);transition:" +
-    move("transform", ev.ms.focus) +
     "}",
-  ".os-btn:before{content:'';position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
+  ".os-btn:before,.os-btn:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:" +
     ev.radius.button +
-    "px;box-shadow:" +
-    ev.shadow.button +
-    ";opacity:0;transition:" +
+    "px;transition:" +
+    move("transform", ev.ms.focus) +
+    "," +
     move("opacity", ev.ms.focus) +
     "}",
-  ".os-btn.f{background:" +
-    ev.text +
-    ";color:" +
-    ev.ink +
-    ";transform:scale(" +
-    ev.lift.button +
-    ")}",
+  ".os-btn:before{box-shadow:" + ev.shadow.button + ";opacity:0}",
+  ".os-btn:after{background:" + ev.fill + "}",
+  ".os-btn.f{color:" + ev.ink + "}",
+  ".os-btn.f:before,.os-btn.f:after{transform:scale(" + String(ev.lift.button) + ")}",
   ".os-btn.f:before{opacity:1}",
+  ".os-btn.f:after{background:" + ev.text + "}",
   ".os-btn>*+*{margin-left:14px}",
   // Overpass's ascender is taller than its descender, so a line centred in a box sits about
   // .1 em high (3 px on a 30 px label). The words of buttons and tabs come down by that much;

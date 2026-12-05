@@ -287,3 +287,22 @@ export function scrollRegions() {
   });
   return out;
 }
+
+// Where a control's first line of text is in the control, and how tall: a label must not move or
+// grow when its control takes the focus (the plate behind it lifts, the words stay). Measured from
+// the control's box, so a row that scrolls into view is no move; a control that is itself
+// transformed moves its words, so its transform is given too.
+export function labelAt(id) {
+  var el = document.getElementById(id);
+  if (!el || !el.offsetHeight) return null;
+  var walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+  var node = walk.nextNode();
+  while (node && !node.nodeValue.trim()) node = walk.nextNode();
+  if (!node) return null;
+  var range = document.createRange();
+  range.selectNodeContents(node);
+  var t = range.getBoundingClientRect();
+  var b = el.getBoundingClientRect();
+  var lift = getComputedStyle(el).transform;
+  return t.height ? { y: t.top - b.top, h: t.height, lift: lift === "none" ? "" : lift } : null;
+}

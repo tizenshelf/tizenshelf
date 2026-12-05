@@ -48,19 +48,23 @@ addCss(
     ";box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}" +
     ".os-tab{position:relative;display:flex;align-items:center;height:60px;padding:0 30px;border-radius:30px;font-size:26px;font-weight:600;white-space:nowrap;color:" +
     ev.muted +
-    ";transform:scale(1);transition:" +
+    ";z-index:0}" +
+    // the pill behind the words lifts; the words stay where they are (as a button's, css.ts)
+    ".os-tab:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:30px;transition:" +
     move("transform", ev.ms.focus) +
     "}" +
     ".os-tab.ic{padding:0 22px}" +
-    ".os-tab.on{background:" +
-    ev.sel +
-    ";color:" +
+    ".os-tab.on{color:" +
     ev.text +
     "}" +
-    ".os-tab.f{background:" +
-    ev.text +
-    ";color:" +
+    ".os-tab.on:after{background:" +
+    ev.sel +
+    "}" +
+    ".os-tab.f{color:" +
     ev.ink +
+    "}" +
+    ".os-tab.f:after{background:" +
+    ev.text +
     ";transform:scale(" +
     String(ev.lift.tab) +
     ")}" +
