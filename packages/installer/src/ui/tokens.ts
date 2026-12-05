@@ -22,7 +22,6 @@ export interface Scheme {
   error: string;
   ok: string;
   /** The drawing's light, floor shadow and paper (the sign-in letter, the computer's screen). */
-  glow: string;
   floor: string;
   paper: string;
   tvBody: string;
@@ -43,7 +42,6 @@ export const light: Scheme = {
   outlineVariant: "#d8c2b8",
   error: "#ba1a1a",
   ok: "#2e6a3e",
-  glow: "rgba(255, 181, 150, 0.3)",
   floor: "rgba(60, 30, 10, 0.14)",
   paper: "#ffffff",
   tvBody: "#1c1b1a"
@@ -64,7 +62,6 @@ export const dark: Scheme = {
   outlineVariant: "#53443c",
   error: "#ffb4ab",
   ok: "#98d5a3",
-  glow: "rgba(255, 181, 150, 0.16)",
   floor: "rgba(0, 0, 0, 0.5)",
   paper: "#2f2420",
   tvBody: "#0b0a0a"

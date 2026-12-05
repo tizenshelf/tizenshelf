@@ -215,8 +215,8 @@ test("back and forth between the steps", { skip }, async (t) => {
   await heading(page, "Is this your TV?");
   await press(page, "Next");
   await heading(page, "Turn on Developer mode");
+  // The step checks by itself: no button to press.
   tv.trusts = HERE;
-  await press(page, "Check now");
   await heading(page, /^Your TV trusts/);
   await press(page, "Continue");
   await heading(page, "Sign in to Samsung");
@@ -281,7 +281,6 @@ test("each failure says what happened, and its button tries again", { skip }, as
   assert.equal(await page.isVisible("text=Done on the TV"), false);
   // The TV trusts another computer now: said on the lock step, which goes on by itself once done.
   tv.trusts = "192.0.2.77";
-  await press(page, "Check now");
   await page.waitForSelector("#app .att", { timeout: 4000 });
   tv.trusts = "127.0.0.1";
   tv.restarted = true;

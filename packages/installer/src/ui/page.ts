@@ -3,8 +3,9 @@
 // (installer-android/android-src/Screens.kt), laid out for a desktop browser window: the TV
 // drawing on the left, the step's words and its actions on the right.
 
-import { RESTART, thisDevice, type InstallerState } from "../engine/types";
+import type { InstallerState } from "../engine/types";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
+import { installerText, type InstallerString } from "@tizenshelf/core/dist/installer-strings";
 import { tvBody, tvScreen, type Art } from "./art";
 import { stylesheet } from "./style";
 import { CLIENT_SCRIPT } from "./client";
@@ -47,6 +48,16 @@ const ERROR =
   "M12 17q.4 0 .7-.3t.3-.7-.3-.7-.7-.3-.7.3-.3.7.3.7.7.3zm-1-4h2V7h-2zm1 9a10 10 0 1 1 0-20 10 10 0 0 1 0 20z";
 const EXTERNAL =
   "M5 21q-.8 0-1.4-.6T3 19V5q0-.8.6-1.4T5 3h7v2H5v14h14v-7h2v7q0 .8-.6 1.4T19 21zm4.7-5.3-1.4-1.4L17.6 5H14V3h7v7h-2V6.4z";
+
+/** A string of the installers' one table, for the device the page runs on, as plain text. */
+function say(state: InstallerState, key: InstallerString, ...values: string[]): string {
+  return installerText(key, state.device, ...values);
+}
+
+/** The same as markup: the table's own <b> stays, everything else is escaped. */
+function sayHtml(state: InstallerState, key: InstallerString, ...values: string[]): string {
+  return escapeHtml(say(state, key, ...values)).replace(/&lt;(\/?b)&gt;/g, "<$1>");
+}
 
 function act(action: Record<string, unknown>): string {
   return escapeHtml(JSON.stringify(action));
@@ -126,17 +137,22 @@ function secondary(label: string, action: Record<string, unknown>, disabled = fa
   return button("sec", label, { "data-act": act(action) }, disabled);
 }
 
-function help(): string {
+function help(state: InstallerState): string {
   return (
     '<a class="btn sec" href="' +
     HELP_URL +
-    '" target="_blank" rel="noopener noreferrer">Get help</a>'
+    '" target="_blank" rel="noopener noreferrer">' +
+    escapeHtml(say(state, "get_help")) +
+    "</a>"
   );
 }
 
-/** The step's actions: the quiet ones first, the main one last, at the end of the line. */
+/**
+ * The step's actions, under the words they confirm: the main one first, at the text's left edge,
+ * then the quiet ones.
+ */
 function actions(quiet: string, main: string, extra = ""): string {
-  return '<div class="acts' + extra + '">' + quiet + '<span class="fill"></span>' + main + "</div>";
+  return '<div class="acts' + extra + '">' + main + quiet + "</div>";
 }
 
 /**
@@ -172,14 +188,14 @@ function working(text: string, spoken: string, share: number | null = null, amou
   );
 }
 
-/** "[1][2]" in a line: each bracket a key cap, as on the remote. */
+/**
+ * "[1][2]" in a line: each bracket a key cap, as on the remote. Caps that follow each other stay on
+ * one line, with the word or stop that ends them.
+ */
 function keys(text: string): string {
-  return (
-    escapeHtml(text)
-      .replace(/\[([^\]]+)\]/g, "<kbd>$1</kbd>")
-      // A key cap at the end of a line never stands alone on the next one.
-      .replace(/(\S+ <kbd>[^<]*<\/kbd>\.?)$/, '<span class="nw">$1</span>')
-  );
+  return escapeHtml(text).replace(/(\[[^\]]+\])+\.?/g, function (run) {
+    return '<span class="nw">' + run.replace(/\[([^\]]+)\]/g, "<kbd>$1</kbd>") + "</span>";
+  });
 }
 
 /** A numbered act; `attention` is a line under it when the TV says this act is the one left. */
@@ -195,8 +211,8 @@ function step(html: string, extra = "", attention: string | null = null): string
 }
 
 /** This computer's address, large, with the clipboard one click away. */
-function addressBox(device: string, address: string): string {
-  const label = "This " + device + "'s address";
+function addressBox(state: InstallerState, address: string): string {
+  const label = say(state, "dev_address_label");
   return (
     '<div class="addr"><div><p class="lbl">' +
     escapeHtml(label) +
@@ -204,7 +220,9 @@ function addressBox(device: string, address: string): string {
     escapeHtml(address) +
     '</p></div><button type="button" class="icon" data-copy="' +
     escapeHtml(address) +
-    '" aria-label="Copy address">' +
+    '" aria-label="' +
+    escapeHtml(say(state, "copy_address")) +
+    '">' +
     icon(COPY, " c0") +
     icon(CHECK, " c1") +
     '</button><span class="sr" role="status"></span></div>'
@@ -234,12 +252,12 @@ function tvAddress(state: InstallerState): string | null {
   return found ? found[1] : null;
 }
 
-function tvName(tv: Tv): string {
+function tvName(state: InstallerState, tv: Tv): string {
   return (
     '<span class="tvn">' +
     escapeHtml(tv.name) +
-    '</span><span class="tvm">Samsung ' +
-    escapeHtml(tv.model) +
+    '</span><span class="tvm">' +
+    escapeHtml(say(state, "tv_model", tv.model)) +
     "</span>"
   );
 }
@@ -249,8 +267,12 @@ function addressSheet(state: InstallerState): string {
   const asking = !!state.busy && state.busy.startsWith("Asking the TV at");
   const wrong = state.problem?.code === "NO_TV_AT_ADDRESS" ? state.problem.message : null;
   return (
-    '<form class="sheet" data-form="address" novalidate><h2 class="st">Enter the TV\'s address</h2>' +
-    '<label for="tv-ip">TV address</label>' +
+    '<form class="sheet" data-form="address" novalidate><h2 class="st">' +
+    escapeHtml(say(state, "address_title")) +
+    "</h2>" +
+    '<label for="tv-ip">' +
+    escapeHtml(say(state, "address_label")) +
+    "</label>" +
     '<input id="tv-ip" name="ip" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="tv-ip-help"' +
     (wrong ? ' aria-invalid="true"' : "") +
     (asking ? " readonly" : "") +
@@ -258,16 +280,23 @@ function addressSheet(state: InstallerState): string {
     '<p id="tv-ip-help" class="help' +
     (wrong ? " bad" : "") +
     '">' +
-    escapeHtml(wrong ?? "On the TV: Settings, General, Network, Network status, IP settings.") +
+    escapeHtml(wrong ?? say(state, "address_where")) +
     "</p>" +
     actions(
-      button("sec", "Cancel", { "data-close": "" }),
+      button("sec", say(state, "cancel"), { "data-close": "" }),
       asking
         ? wave(null, state.busy ?? "")
-        : '<button type="submit" class="btn pri">Connect</button>'
+        : '<button type="submit" class="btn pri">' +
+            escapeHtml(say(state, "address_go")) +
+            "</button>"
     ) +
     "</form>"
   );
+}
+
+/** A possible cause and what to do about it: a plain line, not a numbered act. */
+function cause(text: string): string {
+  return '<p class="cause">' + escapeHtml(text) + "</p>";
 }
 
 function find(state: InstallerState): Page {
@@ -275,50 +304,41 @@ function find(state: InstallerState): Page {
   const busy = !!state.busy;
   const searching = busy && !state.busy?.startsWith("Asking the TV at");
   const none = state.tvs.length === 0 && (code === "NO_TV" || code === "NO_TV_AT_ADDRESS");
-  const here = thisDevice(state.device);
-  const enter = button("sec", "Enter address", { "data-open": "address" }, busy);
+  const enter = button("sec", say(state, "find_enter_address"), { "data-open": "address" }, busy);
+  const again = (kind: string): string =>
+    button(kind, say(state, "find_search_again"), { "data-act": act({ type: "scan" }) }, busy);
   let content: string;
   let main: string;
   if (code === "NO_HOST_IP") {
-    content =
-      headline("Connect " + here + " to the TV's network") +
-      // The heading says what to do; the line under it, only what is wrong.
-      body(escapeHtml(thisDevice(state.device, true) + " has no address on the TV's network."));
-    main = actions("", primary("Search again", { type: "scan" }, busy));
+    // The heading says what to do; the line under it, only what is wrong.
+    content = headline(say(state, "wifi_title")) + body(sayHtml(state, "wifi_body"));
+    main = actions("", again("pri"));
   } else if (none) {
-    // What is known without the network's name: the start every address on it shares.
+    // Causes, likeliest first, each with what to do. What is known without the network's name:
+    // the start every address on it shares.
     const prefix = state.hostIp ? state.hostIp.replace(/\.\d+$/, ".") : null;
     content =
-      headline("No TV found") +
-      '<ol class="steps">' +
-      step(
-        escapeHtml(
-          prefix
-            ? "The TV is on the same network as " +
-                here +
-                ", not on a guest network. Its address then most likely starts with " +
-                prefix
-            : thisDevice(state.device, true) +
-                " is on the same network as the TV, not on a guest network."
-        )
-      ) +
-      step("The TV is on, not in standby. Wake it with its remote.") +
-      step("VPN is off on " + here + ".") +
-      step("Some routers keep devices apart. Then enter the TV's address.") +
-      "</ol>";
-    main = actions(enter, primary("Search again", { type: "scan" }, busy));
+      headline(say(state, "find_none_title")) +
+      cause(prefix ? say(state, "find_none_wifi_at", prefix) : say(state, "find_none_wifi")) +
+      cause(say(state, "find_none_standby")) +
+      cause(say(state, "find_none_vpn")) +
+      cause(say(state, "find_none_router")) +
+      button("sec inline", say(state, "address_title"), { "data-open": "address" }, busy);
+    main = actions("", again("pri"));
   } else {
     const count = state.tvs.length;
-    content =
-      headline(count === 0 ? "Find your TV" : count === 1 ? "Is this your TV?" : "Which TV?") +
-      (searching ? working(state.busy ?? "", state.busy ?? "") : "");
+    content = headline(
+      say(state, count === 0 ? "find_title" : count === 1 ? "find_one_title" : "find_many_title")
+    );
     if (count === 0) {
-      content += body("Turn the TV on. It needs to be on the same network as " + here + ".");
+      content += body(sayHtml(state, "find_body"));
     } else if (count === 1) {
-      content += '<div class="list one">' + tvName(state.tvs[0]) + "</div>";
+      content += '<div class="list one">' + tvName(state, state.tvs[0]) + "</div>";
     } else {
       content +=
-        '<fieldset class="list"><legend class="sr">Your TVs</legend>' +
+        '<fieldset class="list"><legend class="sr">' +
+        escapeHtml(say(state, "find_tvs")) +
+        "</legend>" +
         state.tvs
           .map(
             (tv, index) =>
@@ -327,28 +347,32 @@ function find(state: InstallerState): Page {
               '"' +
               (index === 0 ? " checked" : "") +
               "><span>" +
-              tvName(tv) +
+              tvName(state, tv) +
               "</span></label>"
           )
           .join("") +
         "</fieldset>";
     }
+    // The search says it runs, under what it has found so far.
+    if (searching) {
+      const looking = say(state, "find_looking");
+      content += working(looking, looking);
+    }
     const other = code && code !== "NO_TV" && code !== "NO_TV_AT_ADDRESS" ? state.problem : null;
     if (other) content += failure(other.message);
+    // Next only once there is a TV to go on with.
     const next =
-      count === 1
-        ? primary("Next", { type: "choose", ip: state.tvs[0].ip }, busy)
-        : button("pri", "Next", { "data-choose": "" }, busy || count === 0);
-    // Not this TV: both ways to another sit together, before Next.
-    const again =
-      count > 0 && !searching
-        ? button("sec", "Search again", { "data-act": act({ type: "scan" }) }, busy)
-        : "";
-    main = actions(enter + again, next);
+      count === 0
+        ? ""
+        : count === 1
+          ? primary(say(state, "find_next"), { type: "choose", ip: state.tvs[0].ip }, busy)
+          : button("pri", say(state, "find_next"), { "data-choose": "" }, busy);
+    // Not this TV: both ways to another sit together, after Next.
+    main = actions(enter + (count > 0 && !searching ? again("sec") : ""), next);
   }
   return {
     art: none || code === "NO_HOST_IP" ? "no-tv" : "found",
-    description: "A TV, and " + here + " looking for it",
+    description: say(state, "art_find"),
     // The content changes with what was found; the sheet and the actions keep their places.
     words:
       '<div class="content"' +
@@ -369,9 +393,29 @@ const DEVELOPER_PROBLEMS = [
   "FAILED"
 ];
 
+/**
+ * The wait for the TV, which checks by itself: only its line at first. Once it has run a while
+ * (the page sets data-late), the line asks the likeliest question and Check again appears.
+ */
+function waitLine(state: InstallerState, checking: boolean): string {
+  if (checking) {
+    const text = say(state, "dev_checking");
+    return working(text, text) + button("sec if-late", say(state, "check_again"), {}, true);
+  }
+  return (
+    '<div class="working">' +
+    wave(null, say(state, "dev_waiting")) +
+    '<p role="status"><span class="if-early">' +
+    escapeHtml(say(state, "dev_waiting")) +
+    '</span><span class="if-late">' +
+    escapeHtml(say(state, "dev_late")) +
+    "</span></p></div>" +
+    button("sec if-late", say(state, "check_again"), { "data-act": act({ type: "check" }) })
+  );
+}
+
 function developerMode(state: InstallerState): Page {
   const code = state.problem?.code ?? null;
-  const here = thisDevice(state.device);
   const hostIp = state.hostIp ?? "";
   const checking = !!state.busy;
   const wrong = code === "HOST_IP_OTHER" || code === "HOST_IP_LOCAL";
@@ -384,20 +428,12 @@ function developerMode(state: InstallerState): Page {
         ? "set"
         : "developer";
   const description = wrong
-    ? "The TV's Developer mode screen with a wrong address"
+    ? say(state, "art_address_wrong")
     : restart
-      ? "The TV's Developer mode screen, on, with " +
-        here +
-        "'s address " +
-        hostIp +
-        "; the TV needs a restart"
+      ? say(state, "art_restart", hostIp)
       : code === "TV_NO_ANSWER"
-        ? "The TV's Developer mode screen, on, with " + here + "'s address " + hostIp
-        : "The TV's Developer mode screen, still off; " +
-          here +
-          "'s address " +
-          hostIp +
-          " goes in Host PC IP";
+        ? say(state, "art_set", hostIp)
+        : say(state, "art_developer", hostIp);
   const page = { art, address: wrong ? (tvAddress(state) ?? "") : hostIp, description };
   if (code && DEVELOPER_PROBLEMS.includes(code)) {
     let content: string;
@@ -405,40 +441,22 @@ function developerMode(state: InstallerState): Page {
       // Name the TV's wrong number only when the engine read it.
       const has = tvAddress(state);
       content =
-        headline("Check the TV's address") +
+        headline(say(state, "problem_address_title")) +
         body(
-          escapeHtml(
-            has
-              ? "The TV has " +
-                  has +
-                  " as Host PC IP. Change it to " +
-                  here +
-                  "'s address. " +
-                  RESTART
-              : "The TV did not accept " +
-                  here +
-                  ". Set the Host PC IP to exactly " +
-                  here +
-                  "'s address. " +
-                  RESTART
-          )
+          has
+            ? sayHtml(state, "problem_address_has", has)
+            : sayHtml(state, "problem_address_unknown")
         ) +
-        addressBox(state.device, hostIp);
+        addressBox(state, hostIp);
     } else if (code === "TV_NO_ANSWER") {
       // The heading says it; the line under it, where to look.
       content =
-        headline("The TV does not answer " + here) +
-        failure(
-          "The TV trusts " +
-            here +
-            ", so the network is in the way. Check that both are on the same network, not on a guest network, then try again."
-        );
+        headline(say(state, "problem_network_title")) + failure(say(state, "problem_network_body"));
     } else if (code === "NO_HOST_IP") {
-      content =
-        headline("Connect " + here + " to the TV's network") +
-        body(escapeHtml(thisDevice(state.device, true) + " has no address on the TV's network."));
+      content = headline(say(state, "wifi_title")) + body(sayHtml(state, "wifi_body"));
     } else {
-      content = headline("That did not work") + failure(state.problem?.message ?? "");
+      content =
+        headline(say(state, "problem_generic_title")) + failure(state.problem?.message ?? "");
     }
     return {
       ...page,
@@ -447,83 +465,65 @@ function developerMode(state: InstallerState): Page {
         content +
         "</div>" +
         actions(
-          code === "NO_HOST_IP" ? "" : help(),
-          primary("Try again", { type: "check" }, checking)
+          code === "NO_HOST_IP" ? "" : help(state),
+          primary(say(state, "try_again"), { type: "check" }, checking)
         )
     };
   }
   const attention =
     code === "TV_NOT_RESTARTED" || code === "TV_CLOSES"
-      ? "The TV has the right address. " + RESTART
+      ? say(state, "dev_hint_restart")
       : code === "TV_SILENT"
-        ? "The TV does not answer. That is normal while it restarts."
+        ? say(state, "dev_hint_silent")
         : null;
   return {
     ...page,
     words:
       '<div class="content">' +
-      headline("Turn on Developer mode") +
+      headline(say(state, "dev_title")) +
       '<ol class="steps">' +
-      step("On the TV, open <b>Apps</b>.") +
-      step(
-        keys(
-          "On the remote, press [1][2][3][4][5]. No number keys? Press [123] to show them on the screen."
-        )
-      ) +
-      step(
-        "Turn <b>Developer mode</b> on. As the Host PC IP, enter:",
-        addressBox(state.device, hostIp)
-      ) +
-      step(RESTART, "", attention) +
+      step(sayHtml(state, "dev_step_apps")) +
+      step(keys(say(state, "dev_step_keys"))) +
+      step(sayHtml(state, "dev_step_switch"), addressBox(state, hostIp)) +
+      step(sayHtml(state, "dev_step_restart"), "", attention) +
       "</ol>" +
       // Shown by the page after three minutes without an answer.
-      mini(
-        "Still no answer. Most often the address on the TV has a typo, or the power button was not held for about 5 seconds.",
-        " if-still"
-      ) +
+      mini(say(state, "dev_still_waiting"), " if-still") +
       "</div>" +
       // Back here from a TV that answered: nothing is checked until the person asks.
       (state.paused && !checking
-        ? actions("", primary("Check now", { type: "check" }))
-        : '<div class="acts">' +
-          working(
-            checking ? "Checking the TV" : "Waiting for your TV",
-            checking ? "Checking the TV" : "Waiting for your TV"
-          ) +
-          button("ton", "Check now", { "data-act": act({ type: "check" }) }, checking) +
-          "</div>")
+        ? actions("", primary(say(state, "dev_check_now"), { type: "check" }))
+        : '<div class="acts wait">' + waitLine(state, checking) + "</div>")
   };
 }
 
 /** The TV answered: the remote can go down. Shown before the sign-in or the install. */
 function ready(state: InstallerState): Page {
-  const here = thisDevice(state.device);
   const installNext = state.step === "install";
   const until = state.identity?.validUntil?.slice(0, 10) ?? null;
   return {
     art: "trusted",
-    description: "The TV shows a tick: connected to " + here,
+    description: say(state, "art_trusted"),
     words:
       '<div class="content">' +
-      headline("Your TV trusts " + here) +
-      body("You can put the remote down. The rest happens on " + here + ".") +
+      headline(say(state, "ready_title")) +
+      body(sayHtml(state, "ready_body")) +
       (installNext
         ? body(
-            escapeHtml(
-              thisDevice(state.device, true) +
-                " already has a certificate for this TV" +
-                (until ? ", valid until " : "")
-            ) +
-              (until ? '<span class="nw">' + escapeHtml(until) + "</span>" : "") +
-              ". TizenShelf is installed with it."
+            until
+              ? sayHtml(state, "ready_cert_until", until).replace(
+                  escapeHtml(until),
+                  '<span class="nw">' + escapeHtml(until) + "</span>"
+                )
+              : sayHtml(state, "ready_cert")
           )
         : "") +
       "</div>" +
       actions(
-        installNext ? secondary("New certificate", { type: "new-certificate" }) : "",
+        installNext ? secondary(say(state, "new_certificate"), { type: "new-certificate" }) : "",
         button(
           "pri",
-          "Continue",
+          say(state, "continue_"),
           installNext
             ? { "data-ack": "", "data-act": act({ type: "install" }) }
             : { "data-ack": "" }
@@ -539,25 +539,36 @@ function pasteSheet(state: InstallerState, open: boolean): string {
   return (
     '<form class="sheet' +
     (open ? " open" : "") +
-    '" data-form="paste" novalidate><h2 class="st">Paste Samsung\'s answer</h2>' +
-    body(
-      "After you sign in, Samsung's page has an address. Copy the whole address, then paste it here."
-    ) +
-    '<label for="answer">Samsung\'s answer</label>' +
+    '" data-form="paste" novalidate><h2 class="st">' +
+    escapeHtml(say(state, "paste_title")) +
+    "</h2>" +
+    body(sayHtml(state, "paste_body")) +
+    '<label for="answer">' +
+    escapeHtml(say(state, "paste_field")) +
+    "</label>" +
     '<textarea id="answer" name="answer" rows="3" spellcheck="false"' +
     (wrong ? ' aria-invalid="true" aria-describedby="answer-help"' : "") +
     (asking ? " readonly" : "") +
     "></textarea>" +
     (wrong ? '<p id="answer-help" class="help bad">' + escapeHtml(wrong) + "</p>" : "") +
     actions(
-      open ? "" : button("sec", "Cancel", { "data-close": "" }),
-      asking ? wave(null, state.busy ?? "") : '<button type="submit" class="btn pri">Send</button>'
+      open ? "" : button("sec", say(state, "cancel"), { "data-close": "" }),
+      asking
+        ? wave(null, state.busy ?? "")
+        : '<button type="submit" class="btn pri">' +
+            escapeHtml(say(state, "paste_send")) +
+            "</button>"
     ) +
     "</form>"
   );
 }
 
-function signInLink(label: string, url: string | null, kind: string): string {
+function signInLink(
+  state: InstallerState,
+  label: string,
+  url: string | null,
+  kind: string
+): string {
   if (!url) return button(kind, label, {}, true);
   return (
     '<a class="btn ' +
@@ -567,69 +578,64 @@ function signInLink(label: string, url: string | null, kind: string): string {
     '" target="_blank" rel="noopener noreferrer" data-signin>' +
     escapeHtml(label) +
     icon(EXTERNAL, " trail") +
-    '<span class="sr"> (opens Samsung\'s page)</span></a>'
+    '<span class="sr"> (' +
+    escapeHtml(say(state, "sign_in_opens")) +
+    ")</span></a>"
   );
 }
 
 function signIn(state: InstallerState): Page {
   const asking = !!state.busy;
   const code = state.problem?.code ?? null;
-  const here = thisDevice(state.device);
   const url = state.signInUrl;
   // The answer cannot come by itself, or did not fit: the paste field stays open.
   const pasteOpen = code === "CALLBACK_PORT_BUSY" || code === "BAD_ANSWER";
-  let content = headline("Sign in to Samsung");
+  let content = headline(say(state, "sign_in_title"));
   if (asking) content += working(state.busy ?? "", state.busy ?? "");
   if (code === null) {
     content +=
-      body(
-        "Samsung makes the certificate your TV checks apps against. Your password goes only to Samsung; the certificate stays on " +
-          here +
-          " and your TV.",
-        " if-answer"
-      ) +
+      body(sayHtml(state, "sign_in_body"), " if-answer") +
       note(
-        "Samsung's answer did not arrive",
-        "If you finished signing in, copy the address of the last page the browser showed and paste it here. If not, sign in again.",
+        say(state, "sign_in_no_answer_title"),
+        say(state, "sign_in_no_answer_body"),
         " if-noanswer"
       );
   } else if (code === "CALLBACK_PORT_BUSY") {
     // The note's title already says to paste; its line says only why.
-    content += note(
-      "Paste Samsung's answer after you sign in",
-      "This page cannot get Samsung's answer by itself: another app on " +
-        here +
-        " may use its port, and that app can see your sign-in."
-    );
+    content += note(say(state, "sign_in_port_title"), say(state, "sign_in_port_body"));
   } else if (code !== "BAD_ANSWER") {
-    // The engine's words name what Samsung did; the line under them says what is kept.
-    content += failure(
-      "Your progress is kept. Samsung's service may be busy: try again in a few minutes.",
-      state.problem?.message ?? ""
-    );
+    // What Samsung did, without its status codes; the line under it says what is kept.
+    content += failure(say(state, "sign_in_refused_body"), say(state, "sign_in_refused_title"));
   }
   for (const notice of state.notices) content += mini(notice);
   const refused = code !== null && code !== "CALLBACK_PORT_BUSY" && code !== "BAD_ANSWER";
   let main: string;
   if (asking) main = actions("", "");
-  else if (!url) main = actions("", primary("Try again", { type: "check" }));
+  else if (!url) main = actions("", primary(say(state, "try_again"), { type: "check" }));
   else {
     main =
       actions(
-        pasteOpen ? "" : button("sec", "Paste instead", { "data-open": "paste" }),
+        pasteOpen
+          ? ""
+          : button("sec", say(state, "sign_in_paste_instead"), { "data-open": "paste" }),
         // With the paste field open, Send is the one main button.
-        signInLink(refused ? "Try again" : "Sign in", url, pasteOpen ? "ton" : "pri"),
+        signInLink(
+          state,
+          say(state, refused ? "try_again" : "sign_in_go"),
+          url,
+          pasteOpen ? "ton" : "pri"
+        ),
         " if-answer"
       ) +
       actions(
-        signInLink("Sign in again", url, "sec"),
-        button("pri", "Paste answer", { "data-open": "paste" }),
+        signInLink(state, say(state, "sign_in_again"), url, "sec"),
+        button("pri", say(state, "sign_in_paste"), { "data-open": "paste" }),
         " if-noanswer"
       );
   }
   return {
     art: "sign-in",
-    description: "A certificate from Samsung for your TV",
+    description: say(state, "art_sign_in"),
     words:
       '<div class="content"' +
       (!asking && code === null ? " data-idle" : "") +
@@ -652,49 +658,20 @@ function installPhase(state: InstallerState): number {
   return -1;
 }
 
-const FAILURES: Partial<Record<string, [string, string | null]>> = {
-  SDB_TIMEOUT: [
-    "The TV took too long to answer",
-    "Keep the TV on and try again. If it happens again, bring DEVICE closer to the Wi-Fi router."
-  ],
-  SDB_CLOSED: [
-    "The TV closed the connection",
-    "If another app or computer is connected to the TV, such as Tizen Studio or another installer, close it, then try again."
-  ],
-  SDB_UNREACHABLE: [
-    "The TV stopped answering DEVICE",
-    "Make sure the TV is on and DEVICE is still on the same network, then try again."
-  ],
-  INSTALL_STAGING_FAILED: [
-    "The TV has no room for it",
-    "Delete an app you no longer use on the TV, then try again."
-  ],
-  INSTALL_REFUSED_AUTHOR: [
-    "TizenShelf is already on the TV",
-    "It was installed with another certificate, and the TV takes the new one only once that copy is removed."
-  ],
-  REMOVE_FAILED: [
-    "The TV kept the old TizenShelf",
-    "Delete it on the TV (Apps, hold OK on TizenShelf), then try again."
-  ],
-  INSTALL_REFUSED_CERT: [
-    "The TV refused the certificate",
-    "It may have run out or belong to another TV. Make a new one: that means signing in to Samsung again."
-  ],
-  INSTALL_REFUSED_PLATFORM: [
-    "The TV's software is too old",
-    "Update the TV's software, then try again."
-  ],
-  HANDOFF_CONTESTED: [
-    "Someone else may have the certificate",
-    "Another device on your network may have fetched the certificate meant for your TV, so it is no longer safe to use. Make a new one: that means signing in to Samsung again."
-  ],
-  HANDOFF_TIMEOUT: ["TizenShelf on the TV did not take its certificate", null],
-  HANDOFF_FAILED: [
-    "TizenShelf on the TV did not take its certificate",
-    "The connection broke off while it was handed over. Keep the TV on, then try again."
-  ],
-  HANDOFF_ADDRESS: ["TizenShelf on the TV did not take its certificate", null]
+/** A known failure: its statement and, when the engine's words are not enough, the remedy. */
+const FAILURES: Partial<Record<string, [InstallerString, InstallerString | null]>> = {
+  SDB_TIMEOUT: ["fail_timeout_title", "fail_timeout_body"],
+  SDB_CLOSED: ["fail_closed_title", "fail_closed_body"],
+  SDB_UNREACHABLE: ["fail_unreachable_title", "fail_unreachable_body"],
+  INSTALL_STAGING_FAILED: ["fail_space_title", "fail_space_body"],
+  INSTALL_REFUSED_AUTHOR: ["fail_other_cert_title", "fail_other_cert_body"],
+  REMOVE_FAILED: ["fail_remove_title", "fail_remove_body"],
+  INSTALL_REFUSED_CERT: ["fail_cert_title", "fail_cert_body"],
+  INSTALL_REFUSED_PLATFORM: ["fail_platform_title", "fail_platform_body"],
+  HANDOFF_CONTESTED: ["fail_contested_title", "fail_contested_body"],
+  HANDOFF_TIMEOUT: ["fail_handoff_title", null],
+  HANDOFF_FAILED: ["fail_handoff_title", "fail_handoff_body"],
+  HANDOFF_ADDRESS: ["fail_handoff_title", null]
 };
 
 /** The busy lines during which the install can still stop with nothing on the TV. */
@@ -711,68 +688,67 @@ function install(state: InstallerState, extras: ViewExtras): Page {
     // The person's own choice, not a failure: the TV as it was, still trusting this computer.
     return {
       art: "trusted",
-      description: "The TV shows a tick: connected to " + thisDevice(state.device),
+      description: say(state, "art_trusted"),
       words:
         '<div class="content">' +
-        headline("Stopped") +
-        body("Nothing was installed. The TV is as it was.") +
+        headline(say(state, "fail_cancelled_title")) +
+        body(sayHtml(state, "fail_cancelled_body")) +
         "</div>" +
-        actions(help(), primary("Install again", { type: "install" }))
+        actions(help(state), primary(say(state, "install_again"), { type: "install" }))
     };
   }
   const page = {
     // The question about the other TizenShelf is not a failure: no alert on the drawing.
     art: (failed && code !== "INSTALL_REFUSED_AUTHOR" ? "install-failed" : "installing") as Art,
-    description: "The TV, with TizenShelf being installed"
+    description: say(state, "art_installing_desc")
   };
   if (failed) {
     const known = FAILURES[code];
-    const here = thisDevice(state.device);
-    const title = known ? known[0].replace("DEVICE", here) : "TizenShelf is not on the TV yet";
+    const title = say(state, known ? known[0] : "fail_generic_title");
     // The engine's own words for what it did not foresee, and then the one thing to do.
     const remedy = known?.[1]
-      ? known[1].replace("DEVICE", here)
-      : (state.problem?.message ?? "") + (known ? "" : " Restart the TV, then try again.");
+      ? say(state, known[1])
+      : (state.problem?.message ?? "") + (known ? "" : " " + say(state, "fail_generic_body"));
     const content =
       code === "INSTALL_REFUSED_AUTHOR"
         ? // A question, not a failure: what happens, then what it costs.
           body(escapeHtml(remedy)) +
-          note(
-            "What removing it deletes on the TV",
-            "TizenShelf's settings, its list of the apps it installed and the copies kept to undo updates. The apps themselves stay on the TV."
-          )
+          note(say(state, "replace_lost_title"), say(state, "replace_lost_body"))
         : failure(remedy);
     const main =
       code === "INSTALL_REFUSED_CERT" || code === "HANDOFF_CONTESTED"
-        ? primary("New certificate", { type: "new-certificate" })
+        ? primary(say(state, "new_certificate"), { type: "new-certificate" })
         : code === "INSTALL_REFUSED_AUTHOR"
-          ? primary("Remove and install", { type: "replace" })
+          ? primary(say(state, "replace_action"), { type: "replace" })
           : code === "REMOVE_FAILED"
-            ? primary("Try again", { type: "replace" })
-            : primary("Try again", { type: state.step === "handoff" ? "handoff" : "install" });
+            ? primary(say(state, "try_again"), { type: "replace" })
+            : primary(say(state, "try_again"), {
+                type: state.step === "handoff" ? "handoff" : "install"
+              });
     return {
       ...page,
-      words: '<div class="content">' + headline(title) + content + "</div>" + actions(help(), main)
+      words:
+        '<div class="content">' + headline(title) + content + "</div>" + actions(help(state), main)
     };
   }
   const progress = state.progress && state.progress.total > 0 ? state.progress : null;
   const phase = installPhase(state);
   const phases = [
-    phase > 0 ? "Signed with your certificate" : "Signing with your certificate",
-    "Sending to the TV",
-    "Installing and handing over the certificate"
+    say(state, phase > 0 ? "install_phase_signed" : "install_phase_signing"),
+    say(state, phase > 1 ? "install_phase_sent" : "install_phase_send"),
+    say(state, "install_phase_install")
   ];
   return {
     ...page,
     words:
       '<div class="content">' +
-      headline("Installing TizenShelf") +
+      headline(say(state, "install_title")) +
       // Only the sending has a number; signing and installing show as going on, never as a share.
       working(
         phase < 0 ? (state.busy ?? "") : "",
-        state.busy ?? "Installing TizenShelf",
+        state.busy ?? say(state, "install_title"),
         progress ? progress.sent / progress.total : null,
-        progress ? size(progress.sent) + " of " + size(progress.total) : ""
+        progress ? say(state, "install_sent", size(progress.sent), size(progress.total)) : ""
       ) +
       '<ol class="phases">' +
       phases
@@ -787,19 +763,15 @@ function install(state: InstallerState, extras: ViewExtras): Page {
         )
         .join("") +
       "</ol>" +
-      mini("Keep the TV on. This takes about a minute.") +
+      mini(say(state, "install_keep_on")) +
       // The TV fetches the certificate from this computer: the first time, the system may ask.
       (extras.firewall && state.step === "handoff" && state.busy
-        ? mini(
-            "If " +
-              thisDevice(state.device) +
-              " asks whether to allow incoming connections, allow them: the TV fetches its certificate from here."
-          )
+        ? mini(say(state, "install_firewall"))
         : "") +
       "</div>" +
       // Until the TV installs, stopping leaves it as it was (install.ts, cancel).
       (state.step === "install" && state.busy && STOPPABLE.includes(state.busy)
-        ? actions("", secondary("Stop", { type: "cancel" }))
+        ? actions("", secondary(say(state, "install_stop"), { type: "cancel" }))
         : "")
   };
 }
@@ -813,62 +785,47 @@ function lock(state: InstallerState): Page {
   const other = code === "LOCK_NOT_SET" ? tvAddress(state) : null;
   const address =
     code === "LOCK_OFF"
-      ? "Developer mode is off. Turn it back on: TizenShelf installs apps through it."
+      ? say(state, "lock_hint_off")
       : state.lockLate === "not-set"
-        ? "The TV still has " + thisDevice(state.device) + "'s address. Change it to 127.0.0.1."
+        ? say(state, "lock_hint_still_here")
         : other && other !== state.hostIp
-          ? "The TV has " + other + " as Host PC IP. Change it to 127.0.0.1."
+          ? say(state, "lock_hint_not_set", other)
           : null;
   const unseen = state.lockLate === "unseen";
   const power =
     code === "LOCK_NOT_RESTARTED"
-      ? "The TV has 127.0.0.1. " + RESTART
+      ? say(state, "lock_hint_restart")
       : code === "LOCK_SILENT"
-        ? "The TV does not answer. That is normal while it restarts."
+        ? say(state, "dev_hint_silent")
         : null;
-  const waiting = checking ? "Checking the TV" : "Waiting for your TV";
   return {
     art: restart ? "restart" : "set",
     address: "127.0.0.1",
-    description:
-      "The TV's Developer mode screen, on, with Host PC IP 127.0.0.1" +
-      (restart ? "; the TV needs a restart" : ""),
+    description: say(state, restart ? "art_lock_restart" : "art_lock"),
     words:
       '<div class="content">' +
-      headline("Point Developer mode back at the TV") +
-      body(
-        "TizenShelf installs and updates apps through the TV's own address. Until the TV uses it again, TizenShelf cannot install anything."
-      ) +
+      headline(say(state, "lock_title")) +
+      body(sayHtml(state, "lock_body")) +
       '<ol class="steps">' +
-      step("On the TV, open <b>Apps</b>.") +
-      step(
-        keys(
-          "On the remote, press [1][2][3][4][5]. No number keys? Press [123] to show them on the screen."
-        )
-      ) +
-      step(
-        "Leave <b>Developer mode</b> on and enter <b>127.0.0.1</b> as the Host PC IP.",
-        "",
-        address
-      ) +
-      step(RESTART, "", power) +
+      step(sayHtml(state, "dev_step_apps")) +
+      step(keys(say(state, "dev_step_keys"))) +
+      step(sayHtml(state, "lock_step_address"), "", address) +
+      step(sayHtml(state, "dev_step_restart"), "", power) +
       "</ol>" +
       // Only when the engine has not seen the TV for three minutes: the person says it is done.
-      (unseen
-        ? mini(
-            "The TV has not answered for 3 minutes, so " +
-              thisDevice(state.device) +
-              " cannot see whether it took 127.0.0.1. If you did all four steps, choose Done on the TV. TizenShelf on the TV checks it too, in Settings, Health check."
-          )
-        : "") +
+      (unseen ? mini(say(state, "lock_still_waiting")) : "") +
       "</div>" +
-      '<div class="acts">' +
       (unseen
-        ? button("sec", "Done on the TV", { "data-act": act({ type: "locked" }) }) +
-          '<span class="fill"></span>'
-        : working(waiting, waiting)) +
-      button("ton", "Check now", { "data-act": act({ type: "check" }) }, checking) +
-      "</div>"
+        ? actions(
+            button(
+              "sec",
+              say(state, "check_again"),
+              { "data-act": act({ type: "check" }) },
+              checking
+            ),
+            button("sec", say(state, "lock_by_hand"), { "data-act": act({ type: "locked" }) })
+          )
+        : '<div class="acts wait">' + waitLine(state, checking) + "</div>")
   };
 }
 
@@ -876,16 +833,14 @@ function lock(state: InstallerState): Page {
 function done(state: InstallerState): Page {
   return {
     art: "done",
-    description: "TizenShelf among the apps on the TV",
+    description: say(state, "art_done"),
     words:
       '<div class="content">' +
-      headline("TizenShelf is on your TV") +
-      body(
-        "Open it from <b>Apps</b> on the TV. From now on you install and update everything there, with the remote."
-      ) +
+      headline(say(state, "done_title")) +
+      body(sayHtml(state, "done_body")) +
       state.notices.map((text) => mini(text)).join("") +
       // The installer ends by itself a moment after this (server.ts, whenFinished).
-      mini("The installer has finished. You can close this window.") +
+      mini(say(state, "done_finished")) +
       "</div>"
   };
 }
@@ -905,31 +860,70 @@ function readyFirst(state: InstallerState): boolean {
   return state.step === "install" && !state.busy && !state.problem && !state.progress;
 }
 
+/** The step's place in the flow, as the Android app's bar shows it; Done has none. */
+function stepNumber(state: InstallerState): number | null {
+  if (state.step === "find") return 1;
+  if (state.step === "developer-mode") return 2;
+  if (state.step === "sign-in") return 3;
+  if (state.step === "install" || state.step === "handoff") return 4;
+  if (state.step === "lock") return 5;
+  return null;
+}
+
+function position(state: InstallerState, number: number, extra = ""): string {
+  return (
+    '<span class="pos' +
+    extra +
+    '">' +
+    escapeHtml(say(state, "step_of", String(number), "5")) +
+    "</span>"
+  );
+}
+
 function bar(state: InstallerState, extras: ViewExtras, first: boolean): string {
   const back =
     state.step === "developer-mode" ||
     state.step === "sign-in" ||
     (state.step === "install" && !state.busy && (!!state.problem || first));
   const left = back
-    ? '<button type="button" class="btn back" data-back>' + icon(BACK) + "Back</button>"
+    ? '<button type="button" class="btn back" data-back>' +
+      icon(BACK) +
+      escapeHtml(say(state, "nav_back")) +
+      "</button>"
     : '<span class="brand"><svg viewBox="0 0 64 64" aria-hidden="true">' +
       '<rect width="64" height="64" rx="15" fill="url(#mark)"/><path d="M16 30v10a7 7 0 0 0 7 7h18a7 7 0 0 0 7-7V30" class="mk"/><rect x="24.5" y="15" width="15" height="15" rx="4" class="mb"/>' +
       "</svg>TizenShelf</span>";
+  const number = stepNumber(state);
+  // Before Continue, the TV's answer still belongs to Developer Mode.
+  const place =
+    number === null
+      ? ""
+      : first
+        ? position(state, 2, " on-ready") + position(state, number, " on-work")
+        : position(state, number);
   const update = extras.update
     ? '<a class="btn sec" href="' +
       escapeHtml(extras.update.url) +
-      '" target="_blank" rel="noopener noreferrer">Installer ' +
-      escapeHtml(extras.update.version) +
-      " is out</a>"
+      '" target="_blank" rel="noopener noreferrer">' +
+      escapeHtml(say(state, "update_out", extras.update.version)) +
+      "</a>"
     : "";
   const helpLink =
     state.step === "done"
       ? ""
       : '<a class="btn sec" href="' +
         HELP_URL +
-        '" target="_blank" rel="noopener noreferrer">Help</a>';
+        '" target="_blank" rel="noopener noreferrer">' +
+        escapeHtml(say(state, "nav_help")) +
+        "</a>";
   return (
-    '<header class="bar">' + left + '<span class="fill"></span>' + update + helpLink + "</header>"
+    '<header class="bar">' +
+    left +
+    place +
+    '<span class="fill"></span>' +
+    update +
+    helpLink +
+    "</header>"
   );
 }
 
@@ -978,7 +972,9 @@ export function renderPage(state: InstallerState, extras: ViewExtras): string {
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="color-scheme" content="light dark">' +
-    "<title>TizenShelf Installer</title>" +
+    "<title>" +
+    escapeHtml(say(state, "page_title")) +
+    "</title>" +
     '<link rel="stylesheet" href="style.css"></head><body>' +
     '<div id="app" data-step="' +
     state.step +
@@ -986,7 +982,9 @@ export function renderPage(state: InstallerState, extras: ViewExtras): string {
     renderView(state, extras) +
     "</div>" +
     // Outside the redraw: shown by the page when the installer stops answering.
-    '<p class="offline" role="alert">TizenShelf Installer has closed. Open it again to carry on.</p>' +
+    '<p class="offline" role="alert">' +
+    escapeHtml(say(state, "offline")) +
+    "</p>" +
     '<script src="app.js"></script></body></html>'
   );
 }
