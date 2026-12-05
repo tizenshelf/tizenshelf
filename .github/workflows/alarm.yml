@@ -1,0 +1,36 @@
+name: alarm
+
+# Every hour, scripts/alarm.cjs looks at every workflow's recent runs from the outside and keeps one
+# issue per workflow (label ci-failure): open while its latest unattended run failed, timed out,
+# was cut off at its time limit or could not start, or while a schedule has not succeeded within
+# twice its period; closed once it succeeds again. A failed sweep is reported by the next one, as
+# any other workflow. tizenshelf-catalog runs the same script, and also watches its timestamp.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: alarm
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # the script and the workflow files' schedules
+      actions: read # every workflow's runs
+      issues: write # open, remind and close the alarm issues
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const steps = await require('./scripts/alarm.cjs').sweep({ github, context });
+            core.info(steps.length ? JSON.stringify(steps, null, 2) : 'Nothing to change.');

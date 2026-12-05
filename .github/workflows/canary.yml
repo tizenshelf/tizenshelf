@@ -18,11 +18,3 @@ jobs:
       id-token: write # the Sigstore steps sign with the run's identity
     # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
-
-  notify:
-    name: notify
-    needs: ci
-    if: failure()
-    permissions:
-      issues: write # open or update the failure issue
-    uses: ./.github/workflows/ci-failure.yml # zizmor: ignore[self-repository]
