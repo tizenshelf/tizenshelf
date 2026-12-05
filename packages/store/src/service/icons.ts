@@ -4,7 +4,7 @@
 
 import * as fs from "fs";
 import type { CatalogEntry, ImagePin } from "@tizenshelf/core/dist/catalog";
-import { checkImage } from "@tizenshelf/core/dist/image";
+import { checkImage, type ImageKind } from "@tizenshelf/core/dist/image";
 import type { Fetch } from "@tizenshelf/core/dist/tuf-verify";
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import { writeFileAtomic } from "./state";
@@ -52,7 +52,7 @@ export function createIconCache(deps: { dir: string; fetch: Fetch }): IconCache 
     }
   };
 
-  const fetchIcon = function (pin: ImagePin, kind?: "screenshot"): Promise<Buffer> {
+  const fetchIcon = function (pin: ImagePin, kind?: ImageKind): Promise<Buffer> {
     return deps.fetch(pin.url, pin.size + 1).then(function (data) {
       if (data === null) throw new Error("no picture at " + pin.url);
       checkImage(data, pin, kind ?? "icon");
@@ -65,8 +65,8 @@ export function createIconCache(deps: { dir: string; fetch: Fetch }): IconCache 
   return {
     sync: function (entries) {
       const wanted: Record<string, boolean> = {};
-      const missing: { pin: ImagePin; kind?: "screenshot" }[] = [];
-      const want = function (pin: ImagePin, kind?: "screenshot"): void {
+      const missing: { pin: ImagePin; kind?: ImageKind }[] = [];
+      const want = function (pin: ImagePin, kind?: ImageKind): void {
         if (wanted[pin.sha256]) return;
         wanted[pin.sha256] = true;
         if (!have[pin.sha256]) missing.push({ pin: pin, kind: kind });
@@ -80,6 +80,9 @@ export function createIconCache(deps: { dir: string; fetch: Fetch }): IconCache 
         (entry.screenshots ?? []).forEach(function (pin) {
           want(pin, "screenshot");
         });
+        // the art prepared for the store: Home's backdrop and cards, the app page's backdrop
+        if (entry.art?.hero) want(entry.art.hero, "hero");
+        if (entry.art?.card) want(entry.art.card, "card");
       });
       Object.keys(have).forEach(function (sha256) {
         if (wanted[sha256] || !have[sha256]) return;
