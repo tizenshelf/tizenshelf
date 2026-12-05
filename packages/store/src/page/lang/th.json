@@ -236,6 +236,7 @@
   "settings.about.gpl": "GNU General Public License เวอร์ชัน 3 เท่านั้น",
   "settings.about.lead": "ร้านค้าแอปสำหรับทีวี Samsung ของคุณ สร้างโดยชุมชน",
   "settings.about.licence": "สัญญาอนุญาต",
+  "settings.about.test": "รุ่นทดสอบ ไม่ใช่รุ่นเผยแพร่",
   "settings.about.version": "เวอร์ชัน",
   "settings.cert": "ใบรับรอง",
   "settings.cert.backup": "สำรองไปที่โทรศัพท์",

@@ -39,6 +39,8 @@ export interface AppView {
   entryId: string;
   packageId: string;
   version: string;
+  /** The store's own record only: the version in its config.xml, as the TV knows it. */
+  widget?: string;
   counter: number;
   status: "installed" | "installing";
   policy: Policy;
@@ -121,6 +123,8 @@ export interface StoreState {
   /** Entry id to the SHA-256 of each kept screenshot, in the entry's order. */
   screenshots?: Record<string, string[]>;
   settings: SettingsView;
+  /** True for a store built from a release tag; a test build is not one. */
+  release?: boolean;
   certificate: CertificateView;
   /** `tv` false: the TV refuses the store's own connection (Developer Mode points elsewhere). */
   health: { ok: boolean; problems: number; tv?: boolean } | null;

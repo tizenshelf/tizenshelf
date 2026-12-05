@@ -148,6 +148,9 @@ test("a release build of the store finds itself in the catalog by its version", 
   const own = core.configXml.readConfigXml(entryText(readFileSync(file), "config.xml")).version;
   assert.ok(sameVersion("v0.5.2", own), own);
   assert.ok(!sameVersion("v0.5.1", own), own);
+  // and it tells the page it is a release (Settings marks any other build as a test build)
+  const service = entryText(readFileSync(file), "service/service.js");
+  assert.doesNotMatch(service, /TIZENSHELF_RELEASE_BUILD/);
   // A release build that lost its tag would call itself 0.0.1 and never match: it is refused.
   for (const version of [undefined, "", "main", "0.0.0"])
     await assert.rejects(

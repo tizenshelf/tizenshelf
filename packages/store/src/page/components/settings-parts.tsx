@@ -237,6 +237,9 @@ addCss(
     ".os-sfacts{display:flex;margin-top:34px;border-top:2px solid " + ev.hair + "}",
     ".os-sfacts>div{flex:1;padding:16px 16px 0 0}",
     ".os-sfacts .os-label{display:block}",
+    ".os-about-test{display:block;margin-top:4px;font-style:normal;font-weight:600;color:" +
+      ev.attention +
+      "}",
     ".os-sfacts b{display:block;font-size:" +
       String(typeScale.body) +
       "px;font-weight:600;margin-top:4px}",

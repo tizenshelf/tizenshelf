@@ -5,6 +5,7 @@ import { h, type VNode } from "preact";
 import { PaneHead } from "../../components/settings-parts";
 import { Focusable } from "../../focusable";
 import { addStrings, t } from "../../i18n";
+import type { StoreState } from "../../api";
 
 addStrings({
   "settings.about": "About TizenShelf",
@@ -13,10 +14,10 @@ addStrings({
   "settings.about.licence": "Licence",
   "settings.about.gpl": "GNU General Public License, version 3 only",
   "settings.about.credits": "Credits",
-  "settings.about.by": "by {name}"
+  "settings.about.by": "by {name}",
+  "settings.about.test": "Test build, not a release"
 });
 
-export const VERSION = "0.0.0"; // ponytail: filled by the release build when versions exist
 const CREDITS = [
   { name: "TizenBrew", by: "reisxd", url: "github.com/reisxd/TizenBrew" },
   { name: "TizenBrew Installer", by: "reisxd", url: "github.com/reisxd/TizenBrew-Installer" },
@@ -25,14 +26,18 @@ const CREDITS = [
 ];
 
 /** The pane has nothing to press: it takes focus as a whole, so Right enters it and Down scrolls it. */
-export function AboutPane(): VNode {
+export function AboutPane(props: { state: StoreState | null }): VNode {
+  // The store's own version, from its config.xml as the service read it at start.
+  const own = props.state?.apps.find((app) => app.entryId === "tizenshelf");
+  const test = props.state !== null && props.state.release !== true;
   return (
     <Focusable id="set-about" group="set-pane" class="os-pane-f">
       <PaneHead title={t("settings.about")} lead={t("settings.about.lead")} />
       <div class="os-sfacts">
         <div>
           <span class="os-label">{t("settings.about.version")}</span>
-          <b>{VERSION}</b>
+          <b>{own?.widget ?? own?.version ?? "?"}</b>
+          {test ? <em class="os-about-test">{t("settings.about.test")}</em> : null}
         </div>
         <div style={{ flex: 2 }}>
           <span class="os-label">{t("settings.about.licence")}</span>

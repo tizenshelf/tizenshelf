@@ -236,6 +236,7 @@
   "settings.about.gpl": "僅限 GNU General Public License 第 3 版",
   "settings.about.lead": "專為您的 Samsung 電視打造、由社群製作的應用程式商店。",
   "settings.about.licence": "授權",
+  "settings.about.test": "测试版本，非正式发布",
   "settings.about.version": "版本",
   "settings.cert": "憑證",
   "settings.cert.backup": "備份到手機",

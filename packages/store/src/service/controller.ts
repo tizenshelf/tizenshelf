@@ -166,6 +166,8 @@ const CHECK_MS = 10 * 60 * 1000;
 const START_DELAY_MS = 3000;
 const PHONE_IDLE_MS = 60 * 1000;
 const PORT_RETRY_MS = 30000;
+declare const TIZENSHELF_RELEASE_BUILD: boolean | undefined;
+
 const REFRESH_MS = 6 * 60 * 60 * 1000;
 // The service outlives the page: a page opened later than this after the last download asks again,
 // so a reopened store never shows a catalog hours old as the current one.
@@ -636,6 +638,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       icons: icons.kept(shown()),
       screenshots: icons.screenshots(shown()),
       settings: settings.get(),
+      // Built from a release tag: anything else is a test build, and Settings says so.
+      release: typeof TIZENSHELF_RELEASE_BUILD !== "undefined" && TIZENSHELF_RELEASE_BUILD,
       certificate: identity.status(),
       health: lastHealth
         ? {

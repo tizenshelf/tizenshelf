@@ -236,6 +236,7 @@
   "settings.about.gpl": "GNU General Public License, только версия 3",
   "settings.about.lead": "Магазин приложений для вашего телевизора Samsung, созданный сообществом.",
   "settings.about.licence": "Лицензия",
+  "settings.about.test": "Тестовая сборка, не выпуск",
   "settings.about.version": "Версия",
   "settings.cert": "Сертификат",
   "settings.cert.backup": "Резервная копия на телефон",
