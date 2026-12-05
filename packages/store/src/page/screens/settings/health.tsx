@@ -29,7 +29,6 @@ addStrings({
   "settings.health.shared-copy": "Shared certificate copy",
   "settings.health.withdrawn": "Withdrawn versions",
   "settings.health.self-update": "Store update",
-  "settings.health.fix.renew-certificate": "Renew",
   "settings.health.fix.refresh-catalog": "Refresh",
   "settings.health.again": "Check again",
   "settings.health.toFix": "{n} to fix"
@@ -107,8 +106,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
   const fix = (row: HealthRow): void => {
     if (row.fix === "refresh-catalog" && api) {
       void run(() => api.refreshCatalog().then(load.reload));
-    } else if (row.fix === "renew-certificate") void run(extras.renew);
-    else if (row.fix === "remove-shared-copy") {
+    } else if (row.fix === "remove-shared-copy") {
       if (!armed) setArmed(true);
       else {
         setArmed(false);
@@ -151,10 +149,13 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                   <div class="tx">
                     <b>{healthTitle(r.id)}</b>
                     <span class="d" data-trunc="1">
-                      {r.detail}
+                      {r.fix === "renew-certificate"
+                        ? r.detail + " " + t("settings.cert.renewHow")
+                        : r.detail}
                     </span>
                   </div>
-                  {r.fix ? (
+                  {/* a certificate is renewed by the installer: the row says so, no button */}
+                  {r.fix && r.fix !== "renew-certificate" ? (
                     <Button
                       id={"set-fix-" + r.id}
                       group="set-pane"

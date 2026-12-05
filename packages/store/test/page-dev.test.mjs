@@ -26,7 +26,7 @@ const state = (extra = {}) => ({
   ...extra
 });
 
-test("For developers shows the pairing command, the DEV apps, remove all and the DevTools hour", async () => {
+test("For developers: the pairing command, DEV apps, remove all", async () => {
   const { DeveloperPane } = await import("../build/page/screens/settings/developer.js");
   const calls = [];
   const api = { devRemoveAll: async () => calls.push("all"), setDevtools: async () => {} };
@@ -35,15 +35,8 @@ test("For developers shows the pairing command, the DEV apps, remove all and the
   assert.match(html, /tizenshelf dev \. --tv 192\.0\.2\.7:2792\/p\/0123456789abcdef --code K7F2/);
   assert.match(html, /My Mod/);
   assert.match(html, /Remove all development apps/);
-  assert.match(html, /set-dt-dev-my-mod/);
-  const on = render(
-    h(DeveloperPane, {
-      state: state({ phone, devtools: { "dev-my-mod": "2026-12-01T22:00:00Z" } }),
-      api
-    })
-  );
-  assert.match(on, /Off at \d\d:\d\d/);
-  assert.match(on, /Anyone on your Wi-Fi/);
+  // nothing that is not finished: no module sources, live reload or DevTools switches
+  assert.doesNotMatch(html, /set-dt-|set-dev-npm|Live reload|DevTools/);
   const none = render(h(DeveloperPane, { state: state({ apps: [], phone: null }), api }));
   assert.doesNotMatch(none, /Remove all development apps/);
   assert.match(none, /phone page is not running/);

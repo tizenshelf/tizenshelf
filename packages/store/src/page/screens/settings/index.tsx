@@ -174,18 +174,19 @@ addCss(
     ".os-pane-f.f{background:" + ev.panel + "}",
     ".os-gap>.os-label{display:block;margin-bottom:16px}",
     ".os-gap .os-step+.os-step{margin-top:16px}",
-    // four languages a row, two grid columns each: 268 px and the 24 px gutter (the row's last
-    // gutter hangs past the pane's edge)
-    ".os-langs{display:flex;flex-wrap:wrap;margin:32px -24px 0 0}",
-    ".os-btn.os-lang{width:" +
-      String(spanW(2)) +
-      "px;min-width:0;height:auto;min-height:78px;margin:0 24px 24px 0;padding:8px 24px;font-size:26px}",
-    // a long name (Português (Brasil), Automàtic at a large text size) takes two lines rather than
-    // an ellipsis, and the button grows to hold them
-    ".os-lang .os-mq{white-space:normal;line-height:1.1;text-align:center}",
-    ".os-lang>svg{flex:none}",
-    // "Automatic (TV language)" is longer than a language's own name: it takes two cells
-    ".os-btn.os-lang.auto{width:" + String(spanW(4)) + "px}",
+    // three columns of plain rows; a row's plate hangs 24 px past its text, so the columns sit
+    // 24 px apart at rest and their plates meet; Automatic takes a line of its own
+    ".os-langs{display:flex;flex-wrap:wrap;margin:24px -24px 0}",
+    ".os-row.os-lang{display:flex;align-items:center;width:" +
+      String(Math.floor((spanW(8) + 48) / 3)) +
+      "px;height:56px;padding:0 24px;border-radius:" +
+      String(ev.radius.button) +
+      "px;font-size:" +
+      String(typeScale.body) +
+      "px;font-weight:500}",
+    ".os-lang>.os-mq{flex:1;min-width:0}",
+    ".os-lang>svg{flex:none;margin-left:12px}",
+    ".os-row.os-lang.auto{width:" + String(spanW(8) + 48) + "px;margin-bottom:8px}",
     ".os-sum{margin-top:12px;font-size:" + String(typeScale.secondary) + "px;color:" + muted + "}",
     // the summary line while a check runs (the run line, then "Checking…") or after it failed
     ".os-sum.run,.os-sum.err{display:flex;align-items:center;min-height:34px}",

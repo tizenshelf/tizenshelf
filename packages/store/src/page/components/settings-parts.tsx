@@ -6,21 +6,15 @@ import { h, type ComponentChildren, type VNode } from "preact";
 import { useState } from "preact/hooks";
 import { Focusable } from "../focusable";
 import { addCss } from "../css";
-import { addStrings, t } from "../i18n";
 import { Icon } from "../icons";
 import { Label } from "../kit";
 import { colors, ev, type as typeScale } from "../tokens";
 
-addStrings({ "settings.unavailable": "This is not available in this version yet." });
-
-/** Runs an optional action; `message` shows the failure or "not available". */
+/** Runs an action (none before the service answers); `message` shows its failure or its answer. */
 export function useAction(): [string, (fn: (() => Promise<unknown>) | undefined) => Promise<void>] {
   const [message, setMessage] = useState("");
   const run = (fn: (() => Promise<unknown>) | undefined): Promise<void> => {
-    if (!fn) {
-      setMessage(t("settings.unavailable"));
-      return Promise.resolve();
-    }
+    if (!fn) return Promise.resolve();
     setMessage("");
     return fn().then(
       (done) => {

@@ -114,7 +114,7 @@ test("home and search open the community list", async () => {
   router.go("home");
 });
 
-test("For developers: remove all, DevTools and the add buttons call the store", async () => {
+test("For developers: remove all calls the store", async () => {
   const { DeveloperPane } = await import("../build/page/screens/settings/developer.js");
   const a = api();
   const state = base({
@@ -133,24 +133,11 @@ test("For developers: remove all, DevTools and the add buttons call the store", 
       }
     ]
   });
-  await press(h(DeveloperPane, { state, api: a }), [
-    "set-dev-removeall",
-    "set-dt-dev-x",
-    "set-dev-npm",
-    "set-dev-gh",
-    "set-dev-url"
-  ]);
-  assert.deepEqual(a.calls, [["devRemoveAll"], ["setDevtools", "dev-x", true]]);
-  const { extras } = await import("../build/page/components/settings-extras.js");
-  extras.liveReload = async () => "watching x";
-  extras.addModule = async () => {};
-  await press(h(DeveloperPane, { state, api: null }), [
-    "set-dev-npm",
-    "set-dev-removeall",
-    "set-dt-dev-x"
-  ]);
-  delete extras.liveReload;
-  delete extras.addModule;
+  await press(h(DeveloperPane, { state, api: a }), ["set-dev-removeall"]);
+  assert.deepEqual(a.calls, [["devRemoveAll"]]);
+  // before the service answers, nothing is called
+  await press(h(DeveloperPane, { state, api: null }), ["set-dev-removeall"]);
+  assert.deepEqual(a.calls, [["devRemoveAll"]]);
 });
 
 test("every store api call goes to its route", async () => {
@@ -412,34 +399,13 @@ test("the certificate, TizenBrew and open calls go to their routes", async () =>
   );
 });
 
-test("the wired extras: the backup's passphrase line, TizenBrew's modules as unreviewed apps, or none", async () => {
+test("the wired extras: the backup's passphrase line", async () => {
   const { extras, wireExtras } = await import("../build/page/components/settings-extras.js");
   const { t } = await import("../build/page/i18n.js");
   const saved = { ...extras };
-  let found = {
-    modules: [{ id: "tt", name: "TizenTube", source: "npm/tt", autolaunch: true }]
-  };
-  wireExtras({
-    armBackup: async () => "correct horse",
-    tizenbrew: async () => found
-  });
+  wireExtras({ armBackup: async () => "correct horse" });
   try {
     assert.equal(await extras.backup(), t("settings.cert.backupReady", { pass: "correct horse" }));
-    assert.deepEqual(await extras.tizenbrew(), {
-      modules: [
-        {
-          id: "tt",
-          name: "TizenTube",
-          source: "npm/tt",
-          autolaunch: true,
-          kind: "app",
-          reviewed: false,
-          devtools: false
-        }
-      ]
-    });
-    found = null; // TizenBrew is not installed
-    assert.equal(await extras.tizenbrew(), null);
   } finally {
     for (const key of Object.keys(extras)) delete extras[key];
     Object.assign(extras, saved);
