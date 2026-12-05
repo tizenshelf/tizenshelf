@@ -131,35 +131,51 @@ test("the timestamp alarms below its margin", () => {
   assert.match(timestampVerdict(null, NOW, 10).reason, /no readable expiry/);
 });
 
-test("one issue per workflow: opened, reminded every 12 hours, closed on success", () => {
-  const failing = { failing: true, reason: "Broke.", url: "https://example.test/runs/9" };
-  const open = (number, title, hoursAgo) => ({ number, title, updated_at: at(hoursAgo) });
-  const steps = plan(
-    new Map([
-      ["A", failing],
-      ["B", failing],
-      ["C", failing],
-      ["D", { failing: false }],
-      ["E", { failing: false }],
-      ["F", { failing: true, reason: "Stale.", url: null }]
-    ]),
-    [open(1, "B", 2), open(2, "C", 13), open(3, "D", 50)],
-    NOW
-  );
-  assert.deepEqual(steps, [
-    {
-      kind: "create",
-      title: "A",
-      body: "Broke.\n\nhttps://example.test/runs/9\n\nThis issue closes itself once it succeeds again."
-    },
-    { kind: "comment", number: 2, body: "Still failing. Broke.\n\nhttps://example.test/runs/9" },
-    { kind: "close", number: 3, body: "It succeeds again; closing." },
-    {
-      kind: "create",
-      title: "F",
-      body: "Stale.\n\nThis issue closes itself once it succeeds again."
-    }
+test("one issue lists what fails", () => {
+  const broke = { failing: true, reason: "Broke.", url: "https://example.test/runs/9" };
+  const stale = { failing: true, reason: "Stale.", url: null };
+  const ok = { failing: false };
+  const body = (...list) =>
+    `Failing now:\n\n${list.join("\n")}\n\nThis issue closes itself once nothing fails.`;
+  const a = "- **A**: Broke. https://example.test/runs/9";
+  const b = "- **B**: Stale.";
+  const issue = (hoursAgo, text) => ({
+    number: 1,
+    title: "Automation status",
+    body: text,
+    updated_at: at(hoursAgo)
+  });
+  const states = (...entries) => new Map(entries);
+  // Opened when something fails; nothing when nothing does.
+  assert.deepEqual(plan(states(["A", broke], ["B", stale], ["C", ok]), [], NOW), [
+    { kind: "create", title: "Automation status", body: body(a, b) }
   ]);
+  assert.deepEqual(plan(states(["C", ok]), [], NOW), []);
+  // The same list: quiet, then reminded after 12 hours.
+  assert.deepEqual(plan(states(["A", broke]), [issue(2, body(a))], NOW), []);
+  assert.deepEqual(plan(states(["A", broke]), [issue(13, body(a))], NOW), [
+    { kind: "comment", number: 1, body: `Still failing:\n\n${a}` }
+  ]);
+  // A longer list is told at once; a shorter one is rewritten quietly.
+  assert.deepEqual(plan(states(["A", broke], ["B", stale]), [issue(2, body(a))], NOW), [
+    { kind: "edit", number: 1, body: body(a, b) },
+    { kind: "comment", number: 1, body: `Now failing:\n\n${b}` }
+  ]);
+  assert.deepEqual(plan(states(["A", broke]), [issue(20, body(a, b))], NOW), [
+    { kind: "edit", number: 1, body: body(a) }
+  ]);
+  // Closed once nothing fails; an older alarm issue is closed for good.
+  assert.deepEqual(
+    plan(
+      states(["A", ok]),
+      [{ number: 3, title: "Unattended run failing: A" }, issue(2, body(a))],
+      NOW
+    ),
+    [
+      { kind: "close", number: 3, body: 'Replaced by "Automation status"; closing.' },
+      { kind: "close", number: 1, body: "Nothing fails now; closing." }
+    ]
+  );
 });
 
 test("the sweep reads every workflow and the timestamp, then acts on the issues", async () => {
@@ -193,7 +209,10 @@ test("the sweep reads every workflow and the timestamp, then acts on the issues"
     paginate: async (method) =>
       method === "workflows"
         ? workflows
-        : [{ number: 1, title: "Unattended run failing: release-pr", updated_at: at(20) }],
+        : [
+            { number: 1, title: "Unattended run failing: release-pr", updated_at: at(20) },
+            { number: 2, title: "Automation status", body: "- **scan**: x", updated_at: at(1) }
+          ],
     rest: {
       actions: {
         listRepoWorkflows: "workflows",
@@ -205,7 +224,7 @@ test("the sweep reads every workflow and the timestamp, then acts on the issues"
         listForRepo: "issues",
         create: async (args) => calls.push(["create", args.title, args.labels]),
         createComment: async (args) => calls.push(["comment", args.issue_number]),
-        update: async (args) => calls.push(["update", args.issue_number, args.state])
+        update: async (args) => calls.push(["update", args.issue_number, args.state ?? args.body])
       }
     }
   };
@@ -233,12 +252,21 @@ test("the sweep reads every workflow and the timestamp, then acts on the issues"
     now: NOW,
     fetchJson: async () => ({ signed: { expires: at(-5) } })
   });
-  assert.deepEqual(calls, [
+  const listed = [
+    "Failing now:",
+    "",
+    "- **timestamp**: The latest push run ended failure. https://example.test/runs/30",
+    "- **timestamp expiry**: The live timestamp.json expires in 5.0 hours (alarm below 10).",
+    "",
+    "This issue closes itself once nothing fails."
+  ].join("\n");
+  assert.deepEqual(calls.slice(0, 4), [
     ["comment", 1],
     ["update", 1, "closed"],
-    ["create", "Unattended run failing: timestamp", ["ci-failure"]],
-    ["create", "Unattended run failing: timestamp expiry", ["ci-failure"]]
+    ["update", 2, listed],
+    ["comment", 2]
   ]);
+  assert.equal(calls.length, 4);
   // An unreadable timestamp is an alarm too.
   calls.length = 0;
   await sweep({
@@ -251,15 +279,16 @@ test("the sweep reads every workflow and the timestamp, then acts on the issues"
       throw new Error("offline");
     }
   });
-  assert.deepEqual(calls.at(-1), [
-    "create",
-    "Unattended run failing: timestamp expiry",
-    ["ci-failure"]
-  ]);
+  assert.match(calls[2][2], /timestamp expiry\*\*: The live timestamp.json has no readable expiry/);
 });
 
-test("an alarm whose workflow no longer exists is closed", () => {
-  const gone = { number: 7, title: "Gone", updated_at: new Date(0).toISOString() };
+test("a workflow that no longer exists drops out of the list", () => {
+  const gone = {
+    number: 7,
+    title: "Automation status",
+    body: "- **Gone**: Broke.",
+    updated_at: new Date(0).toISOString()
+  };
   const steps = plan(new Map([["A", { failing: false }]]), [gone], Date.now());
-  assert.deepEqual(steps, [{ kind: "close", number: 7, body: "Its workflow is gone; closing." }]);
+  assert.deepEqual(steps, [{ kind: "close", number: 7, body: "Nothing fails now; closing." }]);
 });
