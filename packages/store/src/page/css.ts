@@ -50,11 +50,13 @@ const base = [
   // plate (:after) and its shadow (:before) lift, behind the words: the words never move or
   // scale, so a label stays exactly where it was (a scaled label is drawn again at its new size
   // when the lift ends, and its line lands a pixel off on the TV).
-  // 78 px high, 30 px type, at least 220 px wide; a component's own size (a square, a row's
+  // 78 px high, body type, at least 220 px wide; a component's own size (a square, a row's
   // action) is one class after this, so it wins by order
   ".os-btn{position:relative;z-index:0;display:inline-flex;align-items:center;justify-content:center;height:78px;min-width:220px;max-width:100%;padding:0 48px;border-radius:" +
     ev.radius.button +
-    "px;font-size:30px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;color:" +
+    "px;font-size:" +
+    type.body +
+    "px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;color:" +
     ev.text +
     "}",
   ".os-btn:before,.os-btn:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:" +
