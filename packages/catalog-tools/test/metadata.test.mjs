@@ -325,6 +325,97 @@ test("the rollout stamp is written by publish, never taken from the entry", asyn
   );
 });
 
+// A catalog repository with one entry, and commits by a person or the bot at a given time.
+async function rolloutRepo() {
+  const { execFileSync } = await import("node:child_process");
+  const repo = tempDir();
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" };
+  execFileSync("git", ["-C", repo, "init", "-q", "-b", "main"], { env });
+  writeEntries(path.join(repo, "apps"), ["some-app"]);
+  const file = path.join(repo, "apps", "some-app.json");
+  const commit = (who, date, change) => {
+    if (change) writeFileSync(file, JSON.stringify(change(JSON.parse(readFileSync(file, "utf8")))));
+    const [name, email] =
+      who === "bot"
+        ? ["catalog-bot", "1+catalog-bot@users.noreply.github.com"]
+        : ["A Person", "person@example.invalid"];
+    execFileSync("git", ["-C", repo, "add", "apps"], { env });
+    execFileSync("git", ["-C", repo, "commit", "-q", "-m", "x", "--date", date], {
+      env: {
+        ...env,
+        GIT_AUTHOR_NAME: name,
+        GIT_AUTHOR_EMAIL: email,
+        GIT_COMMITTER_NAME: name,
+        GIT_COMMITTER_EMAIL: email,
+        GIT_COMMITTER_DATE: date
+      }
+    });
+  };
+  const stamp = (now) =>
+    tools.stampRollout({ repoDir: repo, entriesDir: "apps", bot: "catalog-bot", now })["some-app"];
+  return { commit, stamp };
+}
+const bump = (tag) => (e) => ({ ...e, source: { ...e.source, tag } });
+const pictures = (e) => ({
+  ...e,
+  description: "Better words.",
+  screenshots: [{ url: "https://example.invalid/home.png", sha256: "b".repeat(64), size: 9 }]
+});
+
+test("a picture fixed on an auto-merged version keeps it auto, on its own clock", async () => {
+  const { commit, stamp } = await rolloutRepo();
+  commit("person", "2026-11-01T10:00:00Z");
+  commit("bot", "2026-12-01T00:00:00Z", bump("v2.0.0"));
+  commit("person", "2026-12-01T06:00:00Z", pictures);
+  const staged = stamp(NOW);
+  // still the bot's version, from the bot's merge: no TV gets it sooner
+  assert.equal(staged.approvedBy, "auto");
+  assert.equal(staged.mergedAt, "2026-12-01T00:00:00Z");
+  // the version everyone has is the person's, shown with today's pictures and words
+  assert.deepEqual(staged.settled.rollout, {
+    approvedBy: "human",
+    mergedAt: "2026-11-01T10:00:00Z"
+  });
+  assert.equal(staged.settled.entry.source.tag, "v1.0.0");
+  assert.equal(staged.settled.entry.description, "Better words.");
+  assert.equal(staged.settled.entry.screenshots[0].sha256, "b".repeat(64));
+  // a picture taken away is gone from the earlier version too
+  commit("person", "2026-12-01T07:00:00Z", (e) => {
+    delete e.screenshots;
+    return e;
+  });
+  assert.equal(stamp(NOW).settled.entry.screenshots, undefined);
+  assert.equal(stamp(NOW).mergedAt, "2026-12-01T00:00:00Z");
+  // three days after the bot's merge it has reached everyone, picture fixes or not
+  assert.equal(stamp(new Date("2026-12-04T00:00:00Z")).settled, undefined);
+});
+
+test("a person's version bump or permission change is a new approval; the bot's picture change is not", async () => {
+  const { commit, stamp } = await rolloutRepo();
+  commit("person", "2026-11-01T10:00:00Z");
+  commit("bot", "2026-11-02T00:00:00Z", pictures);
+  assert.deepEqual(stamp(NOW), { approvedBy: "human", mergedAt: "2026-11-01T10:00:00Z" });
+  commit("person", "2026-11-03T00:00:00Z", bump("v3.0.0"));
+  assert.deepEqual(stamp(NOW), { approvedBy: "human", mergedAt: "2026-11-03T00:00:00Z" });
+  commit("bot", "2026-11-04T00:00:00Z", bump("v4.0.0"));
+  commit("person", "2026-11-05T00:00:00Z", (e) => ({ ...e, hosts: ["example.org"] }));
+  assert.deepEqual(stamp(NOW), { approvedBy: "human", mergedAt: "2026-11-05T00:00:00Z" });
+  // the split itself: what the store shows, the catalog's bookkeeping, and the rest
+  const one = entry("some-app");
+  assert.deepEqual(Object.keys(core.installedPart(pictures({ ...one, staged: one }))).sort(), [
+    "artifact",
+    "author",
+    "badge",
+    "debugStart",
+    "hosts",
+    "id",
+    "kind",
+    "minTizen",
+    "privileges",
+    "source"
+  ]);
+});
+
 test("stampRollout reads the merge time and the bot from git history", async () => {
   const { execFileSync } = await import("node:child_process");
   const repo = tempDir();

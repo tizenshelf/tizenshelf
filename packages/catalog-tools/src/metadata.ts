@@ -10,7 +10,9 @@ import {
   type CatalogTrust,
   canonicalJson,
   EVERYONE_HOURS,
+  installedPart,
   isRevoked,
+  PRESENTATION_FIELDS,
   readRevocations,
   refreshCatalog,
   validateEntry,
@@ -393,9 +395,13 @@ export async function resign(options: {
 }
 
 /**
- * Where each entry's rollout comes from: the last commit that touched
- * `<entriesDir>/<id>.json`. Its committer time is `mergedAt`; `approvedBy` is
- * "auto" only when that commit's author is the update bot, otherwise "human".
+ * Where each entry's rollout comes from: the commit that brought its current version, read from git.
+ * That is the oldest commit of the newest run of commits that left what the entry installs
+ * unchanged (installedPart: everything but presentation and bookkeeping). Its committer time is
+ * `mergedAt`; `approvedBy` is "auto" only when that commit's author is the update bot, otherwise
+ * "human". A later commit that changes only how the app is shown (a picture, the description)
+ * approves nothing, so it neither turns an auto-merged version into a human one nor restarts its
+ * clock; one that changes what is installed is a new version with its own approval.
  * A pull request cannot choose either, because nothing in its own JSON is used.
  */
 export function stampRollout(options: {
@@ -417,12 +423,24 @@ export function stampRollout(options: {
       ["-C", options.repoDir, "log", "--format=%H%x1f%cI%x1f%an%x1f%ae", "--", file],
       { encoding: "utf8" }
     ).trim();
-    // Newest first: each commit that touched the entry, with the rollout it gives.
+    // Newest first: each commit that touched the entry, what it left the entry installing, and
+    // the rollout its own merge would give.
     const commits = (out ? out.split("\n") : []).map((line) => {
       const [hash, committed, author, email] = line.split("\x1f");
       const byBot = author.toLowerCase() === bot || email.toLowerCase().split("@")[0].endsWith(bot);
+      const text = execFileSync("git", ["-C", options.repoDir, "show", `${hash}:${file}`], {
+        encoding: "utf8"
+      });
+      let installs: string;
+      try {
+        installs = canonicalJson(installedPart(JSON.parse(text) as object));
+      } catch {
+        installs = text; // not an entry at all: a version of its own
+      }
       return {
         hash,
+        text,
+        installs,
         rollout: {
           approvedBy: byBot ? ("auto" as const) : ("human" as const),
           mergedAt: new Date(committed).toISOString().replace(/\.\d+Z$/, "Z")
@@ -430,21 +448,26 @@ export function stampRollout(options: {
       };
     });
     if (!commits.length) throw new Error(`${name} has no commit to take its rollout from`);
+    // Oldest first: a commit that installs what the one before it did keeps that one's rollout.
+    for (let i = commits.length - 2; i >= 0; i -= 1) {
+      if (commits[i].installs === commits[i + 1].installs)
+        commits[i].rollout = commits[i + 1].rollout;
+    }
     stamps[id] = { ...commits[0].rollout };
     const out72 = (c: (typeof commits)[number]): boolean =>
       c.rollout.approvedBy === "human" ||
       now - Date.parse(c.rollout.mergedAt) >= EVERYONE_HOURS * 3600 * 1000;
     const settled = commits.findIndex(out72);
     if (settled > 0) {
-      const text = execFileSync(
-        "git",
-        ["-C", options.repoDir, "show", `${commits[settled].hash}:${file}`],
-        { encoding: "utf8" }
-      );
-      stamps[id].settled = {
-        entry: JSON.parse(text) as unknown,
-        rollout: commits[settled].rollout
+      // the version everyone has, shown as the entry shows its app today
+      const earlier = JSON.parse(commits[settled].text) as Record<string, unknown>;
+      const now = JSON.parse(commits[0].text) as Record<string, unknown>;
+      const shown = (key: string): boolean => PRESENTATION_FIELDS.includes(key);
+      const before = {
+        ...Object.fromEntries(Object.entries(earlier).filter(([key]) => !shown(key))),
+        ...Object.fromEntries(Object.entries(now).filter(([key]) => shown(key)))
       };
+      stamps[id].settled = { entry: before, rollout: commits[settled].rollout };
     }
   }
   return stamps;
