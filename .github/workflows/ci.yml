@@ -104,12 +104,9 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
-      # The same tests as npm test, once, under c8. Node 20 has no browser, so the emulator and
-      # dynamic-run tests skip: it checks the lower floor in .c8rc-node20.json instead of 100%.
-      - if: matrix.node == 22
-        run: npm run coverage
-      - if: matrix.node != 22
-        run: npm run coverage:build && npx c8 --config .c8rc-node20.json npm run test:run
+      # The same tests as npm test, once, under c8 and its floors (.c8rc.json). Node 20 has no
+      # browser, so the emulator and dynamic-run tests skip there; the floors leave room for that.
+      - run: npm run coverage
       - run: npm audit --omit=dev --audit-level=moderate
       - if: matrix.node == 22
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

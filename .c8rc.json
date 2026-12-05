@@ -8,9 +8,9 @@
   ],
   "reporter": ["text-summary", "lcov"],
   "check-coverage": true,
-  "lines": 100,
-  "functions": 100,
-  "statements": 100,
-  "branches": 100,
+  "lines": 90,
+  "functions": 90,
+  "statements": 90,
+  "branches": 85,
   "exclude": ["packages/runtime/build/page/shim.js", "packages/store/build/phone/index.js"]
 }

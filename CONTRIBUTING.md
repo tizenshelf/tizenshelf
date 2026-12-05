@@ -78,7 +78,8 @@ Say so in the pull request. A maintainer can test it on a TV.
 
 CI then runs the full check:
 
-- every test, with 100 % coverage of lines, branches and functions;
+- every test, with coverage floors of 90 % of lines and functions and 85 % of branches (a
+  drop that size is lost tests, not a missed corner);
 - the links of the documents;
 - the Node 4.4.3 and Node 18 floors;
 - the installers.

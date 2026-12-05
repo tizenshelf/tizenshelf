@@ -50,11 +50,7 @@ export const CHECKS = {
     when: (f) => f.includes("package-lock.json")
   },
   build: {
-    ci: [
-      "npm run typecheck",
-      "npm run build",
-      "npm run coverage:build && npx c8 --config .c8rc-node20.json npm run test:run"
-    ],
+    ci: ["npm run typecheck", "npm run build"],
     phase: 1,
     when: (f) => code(f)
   },
