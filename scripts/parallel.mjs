@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Runs shell commands side by side, each one's output kept and shown when it ends, and fails when
 // any of them failed. npm run check uses it for the checks that do not wait on each other.
 //
 //   node scripts/parallel.mjs "command one" "command two" ...
-// Written for TizenShelf (GPL-3.0).
 import { spawn } from "node:child_process";
 
 const results = await Promise.all(

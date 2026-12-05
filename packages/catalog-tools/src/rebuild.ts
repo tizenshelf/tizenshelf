@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Rebuilds a package from its source tag and compares it with the published file.
-// Written for TizenShelf (GPL-3.0).
 
 // "Verified" means the published bytes are what the source makes. Signature
 // files and zip metadata (timestamps, order, compression) are not part of the

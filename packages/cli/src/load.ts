@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Reads a package from a folder, a .wgt or .tgz file, or a TizenBrew module name (npm/ or gh/).
-// Written for TizenShelf (GPL-3.0).
 
 import { lstatSync, readFileSync } from "node:fs";
 import {

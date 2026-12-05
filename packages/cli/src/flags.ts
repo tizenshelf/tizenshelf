@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Command line options: `--name value`, plus the few switches that take no value.
-// Written for TizenShelf (GPL-3.0).
 
 const SWITCHES = new Set(["json", "dry-run"]);
 

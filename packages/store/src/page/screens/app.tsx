@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // App page (Evening): identity, summary, actions, the fact ribbon, access and checks, screenshots,
 // the app's own words (app-view.tsx).
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { AppParts } from "../app-view";

@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // What the engine asks of the operating system: a temp folder name.
-// Written for TizenShelf (GPL-3.0).
 
 export function tmpdir(): string {
   return "/tmp";

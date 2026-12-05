@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Builds the file list of a signed-ready widget from a TizenBrew module or a catalog widget.
-// Written for TizenShelf (GPL-3.0).
 
 // packModule turns a module (app, site modification or service) into an app with
 // its own tile: a boot page, the page shim, the service runtime and the module's

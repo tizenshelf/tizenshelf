@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // First-run building blocks: the progress bars and a module row with a tick box.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 // the row look (ma-row) and the install line ("Installing, n %") are My apps' own

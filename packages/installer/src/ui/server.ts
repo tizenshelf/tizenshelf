@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The page's local server: 127.0.0.1 on a random port, every address behind a random token.
-// Written for TizenShelf (GPL-3.0).
 
 import * as http from "node:http";
 import type { Action, Engine } from "../engine/index";

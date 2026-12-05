@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Settings: about (version, credits with addresses as text, licence).
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { PaneHead } from "../../components/settings-parts";

@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Step 1: find the TV on the local network and choose one.
-// Written for TizenShelf (GPL-3.0).
 
 import { thisDevice, type Context, type Device } from "./types";
 

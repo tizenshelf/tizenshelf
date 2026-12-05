@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Settings: certificate (status, facts, back up, lock, renew, the shared copy as a warning row).
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";

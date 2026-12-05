@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Test builds only: the catalog mirrors and trusted root a laptop check puts into the bundle.
-// Written for TizenShelf (GPL-3.0).
 
 // A TV check serves a throwaway catalog from the laptop and needs the store to
 // trust it. The build script defines TIZENSHELF_TEST_CONFIG from a file, and only

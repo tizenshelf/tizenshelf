@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The phone page's calls to the store's phone server (relative URLs: the page lives under /p/<path>/).
-// Written for TizenShelf (GPL-3.0).
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 

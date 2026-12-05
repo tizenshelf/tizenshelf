@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The page's first script, before page.js: on a cold start the service takes seconds to come up,
 // so it is asked to start now, while the browser is still reading page.js, not once page.js has
 // run and found it silent. A service that answers (anything at all) is left alone; page.js then
 // proves who answered (api.ts). Nothing here may stop the page: every failure is ignored.
-// Written for TizenShelf (GPL-3.0).
 
 import { BASE, SERVICE_ID } from "./address";
 

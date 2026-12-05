@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The TV's signing certificate: kept in the store's private folder, optionally behind a PIN.
-// Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "crypto";
 import * as fs from "fs";

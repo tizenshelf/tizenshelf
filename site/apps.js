@@ -1,6 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The Apps page: reads the live catalog in the browser and lists its apps. Every entry file is
 // checked against the sha256 the catalog's targets list gives it; one that differs is left out.
-// The Sigstore signatures are checked by the TV, not here. Written for TizenShelf (GPL-3.0).
+// The Sigstore signatures are checked by the TV, not here.
 "use strict";
 
 const MIRRORS = [

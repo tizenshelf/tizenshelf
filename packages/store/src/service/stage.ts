@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Staging a package where the TV's installer can read it: a folder every app of this user can write.
-// Written for TizenShelf (GPL-3.0).
 
 // vd_appinstall needs a path in the shared folder, so the file is staged under a random
 // name, created exclusively (an existing file or link is refused), checked after writing,

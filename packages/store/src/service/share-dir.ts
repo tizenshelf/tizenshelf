@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Our folder inside /home/owner/share, which every app of this user can write.
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "fs";
 import * as path from "path";

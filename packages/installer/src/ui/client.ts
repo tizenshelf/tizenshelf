@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The few lines the page runs in the browser: show the current view, send what the person does,
 // and keep what only the page knows: the open sheet, the step acknowledged, the time waited.
-// Written for TizenShelf (GPL-3.0).
 
 import { motion } from "./tokens";
 

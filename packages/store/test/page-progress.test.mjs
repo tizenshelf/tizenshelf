@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Install progress: which job a screen shows, and the button's words for it.
-// Written for TizenShelf (GPL-3.0).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { jobOf, stepLabel } from "../build/page/app-progress.js";

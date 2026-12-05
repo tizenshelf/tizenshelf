@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The daily look at every listed app's upstream: did its owner, maintainers, tag or release file change?
-// Written for TizenShelf (GPL-3.0).
 
 // The entry pins facts at the time a person approved the app. GitHub and npm
 // can say today that they are no longer true (a repository moved to a new

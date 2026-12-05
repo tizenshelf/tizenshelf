@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Parts of the app page: the fact ribbon, the two panels ("What it can access" and "From source to
 // your TV", short rows in plain words), the app's own words (About) and the access list the
 // community warning shows.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";

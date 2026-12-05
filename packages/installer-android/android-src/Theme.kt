@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The installer's Material 3 theme: the colours of the phone's wallpaper on Android 12 and later,
 // otherwise the terracotta scheme of the design (seed #e5602e); light or dark with the system; and
 // its few icons.
-// Written for TizenShelf (GPL-3.0).
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.os.Build

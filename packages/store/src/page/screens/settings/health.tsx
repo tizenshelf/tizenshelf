@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Settings: health check rows with a fix button where the service offers one.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useMemo, useState } from "preact/hooks";

@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The last step: Developer Mode back to 127.0.0.1 and a restart, seen from this device.
-// Written for TizenShelf (GPL-3.0).
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";

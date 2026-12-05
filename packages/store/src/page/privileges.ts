@@ -1,5 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Tizen privileges in plain words: an icon plus "priv.<name>.title" and ".detail" strings.
-// Unknown privileges show by name. Written for TizenShelf (GPL-3.0).
+// Unknown privileges show by name.
 
 import { addStrings, t } from "./i18n";
 import type { IconName } from "./icons";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The gate: for the files changed since the base (default origin/main, or --base <ref>), every
 // check CI's `required` job and the commits workflow run on them, in the order that keeps the
 // machine busy. The pre-push hook (.githooks/pre-push) runs it; `npm ci` installs the hook.
@@ -14,7 +15,6 @@
 // 5. when the screen selection itself changed: its mutation check (it rewrites build/)
 // CI-only steps (CI_ONLY) cannot run here; gate.test.mjs fails when a workflow gains a step this
 // file does not know. --list prints what would run and why.
-// Written for TizenShelf (GPL-3.0).
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";

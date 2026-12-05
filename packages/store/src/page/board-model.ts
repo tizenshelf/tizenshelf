@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The My apps board as plain data: which rows, in which order, with which time, versions and status.
 // Pure functions over the /state snapshot and the live queue steps, so they are tested without a DOM.
-// Written for TizenShelf (GPL-3.0).
 
 import type { AppView, Policy, StoreState } from "./api";
 import type { LiveJob } from "./state";

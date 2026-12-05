@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Capacitor's plugin lookup for the end-to-end test: each plugin is an object the test provides.
-// Written for TizenShelf (GPL-3.0).
 export interface PluginListenerHandle {
   remove(): Promise<void>;
 }

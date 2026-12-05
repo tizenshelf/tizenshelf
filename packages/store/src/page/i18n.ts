@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Strings. Every user-visible string goes through t(key, params).
 //
 // English is the source: each screen owns its strings in its own file and registers them at load,
@@ -19,7 +20,6 @@
 // file. Until it is there, t() shows English and stringsPending() holds the first screen back;
 // onStrings() hears when it arrives, to draw again. Anywhere else (the tests, the phone page) the
 // dictionaries are required as they are, at once.
-// Written for TizenShelf (GPL-3.0).
 
 import { LANGUAGES, type Language } from "./lang";
 

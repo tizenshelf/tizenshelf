@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // What the update notice needs to decide, apart from the DOM.
-// Written for TizenShelf (GPL-3.0).
 
 export interface PendingNotice {
   version: string;

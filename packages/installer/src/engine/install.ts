@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Step 4: sign the store with the certificate, send it to the TV and install it.
-// Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "node:crypto";
 import { SDK_TOOLS } from "./handoff";

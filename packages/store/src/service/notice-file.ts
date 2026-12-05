@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The update notice the packed apps read: /home/owner/share/tizenshelf/updates.json, written by the store only.
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "fs";
 import * as path from "path";

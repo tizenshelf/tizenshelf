@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The phone page's server: a second listener on the TV's LAN address, only while the store runs.
 // A random path per start, a 4-character code shown on the TV pairs one phone, the phone gets a
 // session cookie. Reachable from the phone: browse, install (queued as "phone"), queue events and
 // the one-shot certificate backup. Undo, remove and settings have no route here at all.
-// Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "crypto";
 import * as fs from "fs";

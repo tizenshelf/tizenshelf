@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // What the installer remembers of each TV in the OS temp folder, so a reopened page resumes where the install was.
-// Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";

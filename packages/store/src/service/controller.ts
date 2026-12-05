@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Puts the store service together: state files, catalog, queue, scheduler, certificate, health and the local API.
-// Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "crypto";
 import * as fs from "fs";

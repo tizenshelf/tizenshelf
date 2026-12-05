@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // What happens when the person stops the install, when the phone changes address after Developer Mode,
 // and when the app is killed while the TV installs. Each against the fake sdbd.
-// Written for TizenShelf (GPL-3.0).
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";

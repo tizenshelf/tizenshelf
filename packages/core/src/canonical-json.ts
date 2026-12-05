@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Canonical JSON as TUF signs it (OLPC canonical JSON, as securesystemslib writes it).
-// Written for TizenShelf (GPL-3.0).
 
 // Keys sorted by code point, no whitespace, only backslash and double quote
 // escaped inside strings (everything else, even a newline, goes out raw as

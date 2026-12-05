@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Routes and the Screen registration pattern.
 //
 // A screen module registers itself at load:
@@ -7,7 +8,6 @@
 // `router.push("app", { id: "tizentube" })` (deeper). Back goes to the previous route, or to the
 // screen's `parent`; on a screen with neither (Home) it returns false and the keys exit the app.
 // An overlay (on-screen keyboard, dialog) takes Back first with `router.pushBack(handler)`.
-// Written for TizenShelf (GPL-3.0).
 
 import type { VNode } from "preact";
 

@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The guard around a module service's require(): what a module may do on the TV, and what it may not.
-// Written for TizenShelf (GPL-3.0).
 
 // A packed app's own service may run a module's Node code. The guard is an
 // allow-list: only the core modules a module needs are reachable at all, each

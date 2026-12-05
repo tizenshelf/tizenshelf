@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Settings: language. Automatic first, then every shipped language by its own name.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import type { Api, StoreState } from "../../api";

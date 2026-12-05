@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Wherever the build lists Maven Central (plugins, each project's buildscript and dependencies,
 // the generated Capacitor projects included), Google's mirror of Maven Central goes in just
 // before it. Maven Central refuses GitHub's shared runners with 429 often enough to fail a build,
@@ -7,7 +8,6 @@
 // one name, with different files, comes from the same place as before. Nothing is trusted for
 // coming from the mirror: gradle/verification-metadata.xml checks every file by its sha256.
 // scripts/android.mjs applies this from settings.gradle on every run.
-// Written for TizenShelf (GPL-3.0).
 def mirrorBeforeCentral = { RepositoryHandler repositories ->
     repositories.whenObjectAdded { repository ->
         if (!(repository instanceof MavenArtifactRepository)) return

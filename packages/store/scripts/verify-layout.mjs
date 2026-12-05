@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The in-page layout checks of verify-screens.mjs. `measure` and `scrollRegions` run inside the page
 // (passed as source text), so they use nothing from outside their own body. All boxes are converted
 // to frame pixels (the 1920x1080 design frame), whatever the window size.
@@ -16,7 +17,6 @@
 // scrolls each region with the D-pad (scrollRegions lists them) and fails when the end cannot be
 // reached or no hint (.os-more next to the region, or the box its data-hint selector names) shows
 // while content is below.
-// Written for TizenShelf (GPL-3.0).
 
 export function measure(cfg) {
   var out = { text: [], overlap: [], panel: [], safe: [], grid: [] };

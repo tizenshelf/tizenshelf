@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Building blocks of the Settings panes and first run that the shared kit does not have yet
 // (kit candidates: Toggle, Segmented, Stepper, Warning, Facts, StateLine).
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useState } from "preact/hooks";

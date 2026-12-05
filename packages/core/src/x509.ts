@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Reads the parts of an X.509 certificate that Sigstore verification needs, and checks ECDSA signatures.
-// Written for TizenShelf (GPL-3.0).
 
 // Node 4.4.3 has no X509Certificate, so this walks the DER itself: only what
 // a Fulcio certificate holds (ECDSA keys and signatures, a SAN URI, Fulcio's

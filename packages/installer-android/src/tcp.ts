@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The native side of the app, as the page sees it (TcpSocketPlugin.java).
-// Written for TizenShelf (GPL-3.0).
 
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 

@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Updates the store itself: the install runs from a small helper app, because the store cannot outlive the install of its own package.
-// Written for TizenShelf (GPL-3.0).
 
 // The store signs the new package, stages it where the TV's installer can read
 // it, builds the helper package with the plan inside it (which package, which

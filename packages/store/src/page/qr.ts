@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A QR code of a short text: byte mode (each character's low byte), error correction level M, the
 // smallest version (1-40) that holds it and the mask with the fewest penalty points. The modules
 // match qrcode-generator's `qrcode(0, "M")` (test/page-qr.test.mjs compares them), in a fraction of
 // its size: the page needs no other mode, level or renderer.
-// Written for TizenShelf (GPL-3.0).
 
 /** Level M per version: blocks of the first group, their data codewords, blocks of the second group (one more data codeword each), EC codewords per block. */
 const BLOCKS = [

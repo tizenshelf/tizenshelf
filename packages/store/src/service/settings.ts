@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // settings.json: quiet hours, the unreviewed switch, language, early group, autolaunch.
-// Written for TizenShelf (GPL-3.0).
 
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { readJson, writeJsonAtomic } from "./state";

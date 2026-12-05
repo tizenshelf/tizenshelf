@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A minimal RFC 6455 WebSocket client, enough to talk to Chrome DevTools on the TV itself.
-// Written for TizenShelf (GPL-3.0).
 
 // ws:// only (DevTools listens on 127.0.0.1). Text messages in single or
 // fragmented frames, ping answered with pong, the close handshake, client

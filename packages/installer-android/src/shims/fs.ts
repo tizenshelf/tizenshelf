@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The few file calls the engine makes to keep its progress, on a small file system kept in localStorage.
-// Written for TizenShelf (GPL-3.0).
 
 const KEY = "tizenshelf-installer-files";
 type Files = Record<string, { data: string; time: number }>;

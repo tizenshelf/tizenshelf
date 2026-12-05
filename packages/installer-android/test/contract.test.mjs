@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The native screens (android-src/*.kt) read the engine's state as JSON and send it actions by
 // name. Nothing compiles the two together, so these names are checked here against the engine.
-// Written for TizenShelf (GPL-3.0).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

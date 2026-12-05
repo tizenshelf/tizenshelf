@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Which of this computer's addresses the TV can reach (pure, so a phone can use it too).
-// Written for TizenShelf (GPL-3.0).
 
 export interface Interface {
   family: string;

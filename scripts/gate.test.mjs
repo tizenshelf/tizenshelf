@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The gate and CI cannot drift apart: every step of a workflow a pull request runs is either a
 // check the gate runs (gate.mjs CHECKS) or a step it names as setup or CI-only (CI_ONLY).
-// Written for TizenShelf (GPL-3.0).
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

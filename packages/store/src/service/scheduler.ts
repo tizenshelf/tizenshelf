@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Quiet-hours updates: every five minutes, update the apps set to "auto" if the TV is in its quiet hours
 // and nothing that must not be interrupted is running.
-// Written for TizenShelf (GPL-3.0).
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { appIdOf, type AppRecord, type AppsStore } from "./apps";

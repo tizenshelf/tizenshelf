@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // ESLint with its cache: a file whose content did not change since a run that passed is not
 // linted again. The typed rules also read what a file imports, so the cache folder is keyed by
 // everything a file can see of the others: the declarations the build wrote (each package's
@@ -6,7 +7,6 @@
 // from an empty cache. Run after the build (npm run build:test).
 //
 //   node scripts/lint.mjs [eslint arguments, default .]
-// Written for TizenShelf (GPL-3.0).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, rmSync } from "node:fs";

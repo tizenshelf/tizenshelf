@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Search's right column: the categories (browse, or nothing found) or a list of apps (a category
 // chosen or a query typed). Rows hang 28 px outside the grid so their text sits on the column's
 // grid line, as My apps' rows do.
-// Written for TizenShelf (GPL-3.0).
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { h, type VNode } from "preact";

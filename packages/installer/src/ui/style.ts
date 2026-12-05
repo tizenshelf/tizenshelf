@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The page's stylesheet, written once from the tokens.
-// Written for TizenShelf (GPL-3.0).
 
 import { dark, font, light, motion, size, tv, type Scheme } from "./tokens";
 

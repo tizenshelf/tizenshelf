@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Small read helpers over catalog entries and the store snapshot, shared by Home and the app page.
-// Written for TizenShelf (GPL-3.0).
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { AppView, CommunityView, StoreState } from "./api";

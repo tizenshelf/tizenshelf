@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Bundles the store page (tsc has lowered src/page to ES5 in build/page) into dist: boot.js (starts
 // the service first thing) and page.js as external IIFEs, page.css from the tokens, the font and the mark, and each language's strings as
 // lang-<file>.js, which the page loads for the language it shows (i18n.ts). The build fails when a
 // script is not ES5 or the stylesheet uses what Chromium 47 lacks.
-// Written for TizenShelf (GPL-3.0).
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";

@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // apps.json: what the store has installed, kept in the private data folder.
-// Written for TizenShelf (GPL-3.0).
 
 import type { Policy } from "./api";
 import { readJson, writeJsonAtomic } from "./state";

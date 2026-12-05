@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The store's local API: loopback only, one token, JSON in and out, Server-Sent Events for progress.
-// Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "crypto";
 import * as http from "http";

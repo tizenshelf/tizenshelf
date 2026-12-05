@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The installer's step machine: find, developer-mode, sign-in, install, handoff, done.
-// Written for TizenShelf (GPL-3.0).
 
 import { checkDeveloperMode } from "./developer-mode";
 import { choose, chooseAddress, noAddressMessage, scan } from "./find";

@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Search: a QR and a short code for typing on the phone (results appear here), or the remote's
 // own keyboard, and browse by category. The address shown is the TV's IP, not a name that may not
 // resolve. Left column: spanW(6) from the grid's left; right column from column 6.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";

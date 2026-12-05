@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // tizenshelf pack: turns a module folder or a widget into a TV app file.
-// Written for TizenShelf (GPL-3.0).
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { buffers, packModule, readPkcs12, repackWgt, signCheckedWgt, zip } from "@tizenshelf/core";

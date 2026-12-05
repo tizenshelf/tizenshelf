@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Why an install cannot run or did not finish, in words that say what to do. The commonest cause
 // gets its own block: the store installs through the TV's own sdbd at 127.0.0.1, which takes
 // connections only from the Host PC IP the TV read when it last started, and the installer leaves
 // that pointing at the phone. Its words are the installer's last step (packages/installer).
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useState } from "preact/hooks";

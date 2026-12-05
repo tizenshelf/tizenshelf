@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // <Splash>: what the TV shows while the store service starts (a cold start takes 5-8 s). The mark
 // assembles (tile, then the shelf, then the square settling in, on the store's one arrival curve),
 // the "Starting" text fades in, and a shelf below keeps being stocked with app tiles in the mark's
@@ -5,7 +6,6 @@
 // shows for the first 200 ms, so a warm start (the store answers at once) is not a flash. The
 // resting style is the finished picture: with animations off the screen is complete. With reduced
 // motion asked for, the same steps fade in place.
-// Written for TizenShelf (GPL-3.0).
 
 /* eslint-disable @typescript-eslint/restrict-plus-operands -- px sizes join into CSS text */
 import { h, type VNode } from "preact";

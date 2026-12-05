@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Runs a TizenBrew module's service the way TizenBrew does, inside the guard.
-// Written for TizenShelf (GPL-3.0).
 
 // The module runs in a fresh vm context that holds only what is listed here:
 // the language's own built-ins, console, timers (tracked, so stop() can end

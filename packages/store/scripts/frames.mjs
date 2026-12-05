@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Frame-time check of the store page's transitions, in the tv-harness's headless Chromium with the
 // CPU throttled 6x, measured from a CDP trace with the harness's frame accounting
 // (PipelineReporter). Prints, per window, the frames, the dropped share and the longest frame (the
@@ -23,7 +24,6 @@
 // The page's own build is used (npm run build first). Writes frames.json and the last trace to
 // out-dir (default <tmp>/tizenshelf-frames). Needs the tv-harness checkout (TV_HARNESS, default:
 // next to the repo).
-// Written for TizenShelf (GPL-3.0).
 import { createHash, createHmac } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";

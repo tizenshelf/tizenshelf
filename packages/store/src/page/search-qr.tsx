@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The phone QR: modules drawn as one SVG path on a light plate (qr.ts).
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { qrModules } from "./qr";

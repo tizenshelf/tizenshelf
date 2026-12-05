@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Home's two rows: the shelf of large art cards ("For the evening": the trusted apps, the featured
 // one first) and the row of every app's icon ("All apps"), which peeks at the bottom of the screen
 // until focus moves down to it. A row moves along by a transform on its strip, never by scrolling,
 // so a held D-pad only ever retargets one transition.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";

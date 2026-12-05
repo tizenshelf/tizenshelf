@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Keeps the installer runnable while it is not on screen: during Samsung's sign-in in the browser,
 // so the callback on localhost is answered (a cached app is frozen, and the browser then times out),
 // and while the install writes to the TV, with a progress notification, a wake lock and a Wi-Fi lock.
 // It ends itself when neither is going on.
-// Written for TizenShelf (GPL-3.0).
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.app.Notification

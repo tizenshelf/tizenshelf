@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The page shim every packed app loads: starts the service, registers keys, runs the start screen and shows update notices.
-// Written for TizenShelf (GPL-3.0).
 
 // It is an external script (an inline one did not run on a debug launch) that
 // reads its settings from data- attributes of its own script tag. Modes:

@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // My apps: the title with the filter tabs, then the apps in two groups, "Waiting for you"
 // (installing, queued, an update ready) and "Installed". The whole screen scrolls with focus, as
 // the app page does (the top bar steps away while it is scrolled).
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";

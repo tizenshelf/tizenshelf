@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // TizenBrew module names (npm/, gh/, url/) and the package.json manifests of modules.
-// Written for TizenShelf (GPL-3.0).
 
 import { codedError } from "./errors";
 

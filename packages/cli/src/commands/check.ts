@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // tizenshelf check: the catalog's own checks, run on a package before it is proposed.
-// Written for TizenShelf (GPL-3.0).
 
 import { readFileSync } from "node:fs";
 import { validateEntry, type CatalogEntry } from "@tizenshelf/core";

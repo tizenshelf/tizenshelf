@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Runs a package in the Tizen emulator at four clock settings and says what it did on the network.
-// Written for TizenShelf (GPL-3.0).
 
 // A time bomb waits for a date; an emulator sniffer waits for something that
 // is not a TV. So the same package runs with the clock at now, +30, +90 and

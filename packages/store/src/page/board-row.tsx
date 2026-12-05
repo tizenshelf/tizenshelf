@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // One My apps row: the icon, the name, one sentence that says where the app stands (and what
 // happens next), and the version or the progress at the end. A focused row grows its actions
 // under the sentence. Focus: Down from a row reaches its actions, Enter on the row opens the app
 // page.
-// Written for TizenShelf (GPL-3.0).
 
 import { dayText, versionText } from "./entry-info";
 import { h, type VNode } from "preact";

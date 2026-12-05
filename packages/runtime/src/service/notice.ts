@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The update notice, read by the service (the pages have no right to read the shared folder).
-// Written for TizenShelf (GPL-3.0).
 
 import * as path from "path";
 import { pendingNotice } from "../page/notice";

@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The part of Node's crypto that the engine calls in the page, built on @noble (audited) and des.js:
 // hashes, PBKDF2, random bytes, AES-GCM, AES-CBC and 3DES-CBC (signing keys in PKCS#12 files),
 // and RSA-SHA512 signatures (widget signatures and the certificate request). Anything else throws.
-// Written for TizenShelf (GPL-3.0).
 
 import { cbc, gcm } from "@noble/ciphers/aes.js";
 import { sha1 } from "@noble/hashes/legacy.js";

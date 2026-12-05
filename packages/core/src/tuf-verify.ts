@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // A TUF-style client for the TizenShelf catalog: timestamp, targets, then files by hash, all signed with Sigstore.
-// Written for TizenShelf (GPL-3.0).
 
 // It keeps TUF's client workflow (spec 5.4 to 5.6) with consistent targets
 // and two mirrors, and drops what Sigstore keyless signing replaces: no root

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // What one screens render depends on, as a key: a render whose key is in the verdict cache passed
 // on exactly these inputs before, so verify-screens.mjs skips it. A key hashes
 //   - the frame: every page module the shell loads for any screen (the require graph of the built
@@ -12,7 +13,6 @@
 // The classes come from the cache: a state with none recorded has no key and is always rendered.
 // Anything the graph cannot read (a require that is not a plain string) makes every key new.
 //   node screen-keys.mjs merge out.json in.json...   one cache from several (screens.yml)
-// Written for TizenShelf (GPL-3.0).
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";

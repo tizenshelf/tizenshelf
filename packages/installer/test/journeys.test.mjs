@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Whole journeys through the page as a person makes them: the real engine and the real page server,
 // a headless browser clicking, and a fake TV behind the engine's deps whose answers each journey sets.
 // Skipped where no Chromium is installed (Node 20 in CI).
-// Written for TizenShelf (GPL-3.0).
 /* global document -- the functions page.waitForFunction runs are run in the page. */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";

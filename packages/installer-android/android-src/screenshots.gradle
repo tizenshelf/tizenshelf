@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The screens drawn on the JVM (Robolectric with native graphics, captured by Roborazzi) and
 // compared with the images in android-src/screenshots, so the look is checked without a phone.
-// Written for TizenShelf (GPL-3.0).
 //
 //   ./gradlew recordRoborazziDebug   draws the images again after a deliberate change
 //   ./gradlew verifyRoborazziDebug   fails when a screen no longer matches its image

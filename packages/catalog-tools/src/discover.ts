@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Community discovery: find apps nobody listed, scan them, and write community.json.
-// Written for TizenShelf (GPL-3.0).
 
 // GitHub topics and npm keywords only propose names. Every fact in the list is
 // read again from GitHub or npm, and the scan runs on the downloaded file, so

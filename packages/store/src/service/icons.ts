@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The app icons and screenshots the catalog pins, downloaded once, checked like a package and kept
 // by their hash.
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "fs";
 import type { CatalogEntry, ImagePin } from "@tizenshelf/core/dist/catalog";

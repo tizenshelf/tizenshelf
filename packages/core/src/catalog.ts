@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The catalog entry schema, checked by hand so it runs on Node 4.4.3 with no dependency.
-// Written for TizenShelf (GPL-3.0).
 
 import { codedError } from "./errors";
 import { NPM_NAME, NPM_VERSION } from "./module-source";

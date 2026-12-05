@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The quick local check: only what changed since the base (default origin/main, or --base <ref>),
 // committed or not. Prettier and ESLint on the changed files; the build (which type-checks every
 // package) and the tests of the touched packages, under c8 at the floors of .c8rc.json, for the
@@ -7,7 +8,6 @@
 //   npm run check:changed -- [--base origin/main] [--all]
 //
 // `--guard` is what `npm run check` calls first: it stops a local full check unless FULL=1 or CI.
-// Written for TizenShelf (GPL-3.0).
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";

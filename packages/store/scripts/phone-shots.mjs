@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Screenshots of the phone page in each state of test/fixtures/phone/states.json, served by a fake
 // phone server, in the tv-harness's Chromium at a phone's size. Each state answers GET state with
 // its status (401: not paired, 500: the TV cannot be reached) or with the catalog and its apps and
@@ -8,7 +9,6 @@
 //
 // Writes <state>_<locale>.png to out-dir (default <tmp>/tizenshelf-phone), never inside the repo.
 // Needs the tv-harness checkout (TV_HARNESS, default: next to the repo's parent folder).
-// Written for TizenShelf (GPL-3.0).
 import { mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";

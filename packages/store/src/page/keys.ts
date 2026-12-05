@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The remote: key codes to actions, and the handler that drives focus and routes.
 // Back (10009 on Tizen, Escape on a laptop) goes one level up and exits on Home without asking.
 // Colour keys (red 403, green 404, yellow 405, blue 406) are reported to `onColor` for Settings
 // shortcuts; media keys are swallowed so a stray Play never reaches the platform.
-// Written for TizenShelf (GPL-3.0).
 
 import type { Dir, Focus } from "./focus";
 import type { Router } from "./router";

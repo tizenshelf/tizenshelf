@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Undo the last update: the kept signed package goes back, re-versioned so the TV sees an upgrade.
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "fs";
 import { codedError } from "@tizenshelf/core/dist/errors";

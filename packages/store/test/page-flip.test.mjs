@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The icon carried between Home and the app page, against a stub document: which box is measured,
 // where the arriving one starts, and when nothing moves.
-// Written for TizenShelf (GPL-3.0).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { flipArrive, flipBack, flipLeave } from "../build/page/flip.js";

@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Development apps: modules a developer runs from a PC with `tizenshelf dev`, installed under an
 // id of their own (TsDev...), never updated by the store, and removable all at once.
 // DevTools per app: opted into one app at a time, open to the whole network, off after an hour
 // or when the store starts again (the switch lives in memory only).
-// Written for TizenShelf (GPL-3.0).
 
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { DEV_URL, devPackageIdFor, packDevModule } from "@tizenshelf/core/dist/dev-pack";

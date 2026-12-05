@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Step 3: the certificate. The one this installer saved for the TV, or a new one from Samsung's sign-in.
-// Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "node:crypto";
 import { certificateNotAfter } from "@tizenshelf/core/dist/device";

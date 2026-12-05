@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Builds and writes the signed metadata of the catalog: targets and timestamp, each with a Sigstore bundle.
-// Written for TizenShelf (GPL-3.0).
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";

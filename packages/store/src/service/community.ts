@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The community list: apps nobody reviewed, found and scanned by the catalog's daily job.
-// Written for TizenShelf (GPL-3.0).
 
 // community.json is a signed target like the entries, but its rows only carry what the scan
 // saw. Each row becomes a catalog entry with the community badge, so the page and the installer

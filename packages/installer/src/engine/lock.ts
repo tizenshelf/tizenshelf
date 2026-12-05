@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Step 6: Developer Mode back to the TV itself. The store installs and updates through the TV's own sdbd at
 // 127.0.0.1, which takes connections only from the Host PC IP the TV read when it last started. Until the
 // Host PC IP is 127.0.0.1 again and the TV restarted, the store cannot install anything.
-// Written for TizenShelf (GPL-3.0).
 
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { RESTART, thisDevice, type Context, type Problem } from "./types";

@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Bundles the phone page (src/phone, served to phones by the store service) into `outDir`:
 // phone.js as one IIFE for current browsers (ES2017, no ES5 lowering), phone.css from the tokens,
 // the font and index.html. Phones run modern browsers; the TV page keeps its ES5 build.
-// Written for TizenShelf (GPL-3.0).
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";

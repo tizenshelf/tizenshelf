@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The app's icon carries over between Home and the app page: the screen being left notes where the
 // icon was, the screen arriving moves its own icon from there into place (transform only, one
 // small layer, so it fits the frame budget next to the screen's own rise). A note older than a
 // second, or for another app, is dropped.
-// Written for TizenShelf (GPL-3.0).
 
 import { ev } from "./tokens";
 

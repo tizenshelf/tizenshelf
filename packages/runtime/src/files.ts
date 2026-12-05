@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The bundled runtime as the packer wants it.
-// Written for TizenShelf (GPL-3.0).
 
 import * as fs from "fs";
 import * as path from "path";

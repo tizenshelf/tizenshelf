@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Serves the sealed certificate to the TV's address and waits for the store's acknowledgement.
-// Written for TizenShelf (GPL-3.0).
 
 import * as crypto from "node:crypto";
 import * as http from "node:http";

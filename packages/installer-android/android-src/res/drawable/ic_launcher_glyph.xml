@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Written for TizenShelf (GPL-3.0). The Evening mark's shelf and box, white, inside the adaptive icon's safe zone. -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The Evening mark's shelf and box, white, inside the adaptive icon's safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">

@@ -1,6 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Makes the Android project: the engine's page for the hidden WebView, the Capacitor project, the
 // native screens (Kotlin, Compose) and the plugin; optionally the APK.
-// Written for TizenShelf (GPL-3.0).
 //
 //   node packages/installer-android/scripts/android.mjs [--apk [--release]]
 //

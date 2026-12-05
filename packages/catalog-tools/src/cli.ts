@@ -1,6 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-only
 // The tizenshelf-catalog command: publish and re-sign the catalog, and the review tools.
-// Written for TizenShelf (GPL-3.0).
 
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

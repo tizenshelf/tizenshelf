@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // tizenshelf submit: fork the catalog, add the app's entry on a branch and open a pull request.
-// Written for TizenShelf (GPL-3.0).
 
 import { Buffer } from "node:buffer";
 import {

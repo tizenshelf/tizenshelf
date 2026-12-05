@@ -1,5 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // The store page's entry: styles are in page.css, this mounts the Shell and the remote.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, render } from "preact";
 import "./screens";

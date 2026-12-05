@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // <Focusable>: a box that registers with the focus engine and shows the focus state.
 //
 //   <Focusable id="home-install" group="home-actions" initial onSelect={install} class="os-btn pri">...</Focusable>
@@ -8,7 +9,6 @@
 // unregisters it, and focus then moves to the nearest item (focus.ts). While focused, every
 // marquee label inside it (<Label>, class "os-mq") whose text does not fit scrolls to its end and
 // back, so a label cut short with an ellipsis at rest can still be read in full.
-// Written for TizenShelf (GPL-3.0).
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
