@@ -97,6 +97,39 @@ test("screenshots are kept like icons, in the entry's order, checked as screensh
   assert.deepEqual(readdirSync(dir), []);
 });
 
+function jpeg(width, height) {
+  const app0 = Buffer.from([0xff, 0xe0, 0x00, 0x04, 0x00, 0x00]);
+  const sof = Buffer.from([
+    0xff, 0xc2, 0x00, 0x11, 0x08, 0, 0, 0, 0, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0
+  ]);
+  sof.writeUInt16BE(height, 5);
+  sof.writeUInt16BE(width, 7);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), app0, sof]);
+}
+
+test("prepared art is kept when it is the exact JPEG its kind asks for", async () => {
+  const dir = path.join(tempDir("os-art-"), "icons");
+  const hero = jpeg(1920, 1080);
+  const card = jpeg(840, 472);
+  const wrong = png(1920, 6); // a picture, but not the prepared kind: refused
+  const served = {
+    "https://e.invalid/h.jpg": hero,
+    "https://e.invalid/c.jpg": card,
+    "https://e.invalid/w.png": wrong
+  };
+  const cache = createIconCache({ dir, fetch: async (url) => served[url] ?? null });
+  const pin = (url, data) => ({ url, sha256: sha(data), size: data.length });
+  const good = {
+    id: "a",
+    art: { hero: pin("https://e.invalid/h.jpg", hero), card: pin("https://e.invalid/c.jpg", card) }
+  };
+  const bad = { id: "b", art: { hero: pin("https://e.invalid/w.png", wrong) } };
+  await cache.sync([good, bad]);
+  assert.ok(cache.read(sha(hero)).equals(hero));
+  assert.ok(cache.read(sha(card)).equals(card));
+  assert.equal(cache.read(sha(wrong)), null);
+});
+
 test("an icon two apps share is fetched once, a kept one is served without a fetch, and files removed behind the cache's back are handled", async () => {
   const dir = path.join(tempDir("os-icons-"), "icons");
   const shared = png(256, 4);
