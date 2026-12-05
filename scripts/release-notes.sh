@@ -37,14 +37,14 @@ dl="https://github.com/tizenshelf/tizenshelf/releases/download/$tag"
 cat <<NOTES
 ## Download
 
-- **Android phone**: [tizenshelf-installer-android.apk]($dl/tizenshelf-installer-android.apk)
-- **Windows**: [x64, most PCs]($dl/tizenshelf-installer-windows-x64.exe) or [Arm]($dl/tizenshelf-installer-windows-arm64.exe)
+- **Android phone**: [Download]($dl/tizenshelf-installer-android.apk)
+- **Windows**: [Most PCs]($dl/tizenshelf-installer-windows-x64.exe) or [Arm]($dl/tizenshelf-installer-windows-arm64.exe)
 - **Mac**: [Apple silicon]($dl/tizenshelf-installer-macos-arm64.tar.gz) or [Intel]($dl/tizenshelf-installer-macos-x64.tar.gz)
-- **Linux**: [x64]($dl/tizenshelf-installer-linux-x64.tar.gz) or [Arm]($dl/tizenshelf-installer-linux-arm64.tar.gz)
+- **Linux**: [Most PCs]($dl/tizenshelf-installer-linux-x64.tar.gz) or [Arm]($dl/tizenshelf-installer-linux-arm64.tar.gz)
 
-On a Mac or Linux, unpack the file and run the program inside it. The installer takes you through
-the four steps; [Getting started](https://tizenshelf.github.io/tizenshelf/docs/getting-started.html)
-has each one, and what to do when your system warns about the download.
+On a Mac or Linux, unpack the file and run the program inside it. The installer guides you through
+each step; [Getting started](https://tizenshelf.github.io/tizenshelf/docs/getting-started.html)
+explains them, and what to do when your system warns about the download.
 
 Already have TizenShelf? It updates itself on the TV.
 

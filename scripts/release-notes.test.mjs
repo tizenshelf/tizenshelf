@@ -47,6 +47,11 @@ test("the notes open with a link per system, then what is new, then the checks f
   ]) {
     assert.ok(out.includes("](" + download + file + ")"), file);
   }
+  // Plain names a person picks from, the same as on the website; the file names stay in the links.
+  assert.match(out, /- \*\*Android phone\*\*: \[Download\]\(/);
+  assert.match(out, /- \*\*Windows\*\*: \[Most PCs\]\(.*\) or \[Arm\]\(/);
+  assert.match(out, /- \*\*Mac\*\*: \[Apple silicon\]\(.*\) or \[Intel\]\(/);
+  assert.match(out, /- \*\*Linux\*\*: \[Most PCs\]\(.*\) or \[Arm\]\(/);
   assert.match(out, /Already have TizenShelf\? It updates itself on the TV\./);
   assert.match(out, /## What is new\n\n#### Store on the TV\n\n- Newer thing\./);
   assert.doesNotMatch(out, /Older thing/);
