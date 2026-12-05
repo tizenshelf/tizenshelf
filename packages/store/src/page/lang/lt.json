@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "Versija",
   "app.yourTv": "Jūsų televizorius",
+  "bar.stale": "Katalogas neatnaujintas nuo {day}",
   "common.audio": "Garsas",
   "common.back": "Atgal",
   "common.community": "Bendruomenė",

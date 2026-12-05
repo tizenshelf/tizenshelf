@@ -67,6 +67,27 @@ test("the shell keeps the splash until the first real data can render", async ()
   store.stop();
 });
 
+test("a catalog the store could not update says so in the top bar, with its date", async () => {
+  const { Shell } = await import("../build/page/shell.js");
+  const fake = fakeIo();
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  const view = store.view();
+  const shown = (catalog) =>
+    render(
+      h(Shell, {
+        store: { ...store, view: () => ({ ...view, state: { ...view.state, catalog } }) }
+      })
+    );
+  const catalog = { ...view.state.catalog, fetchedAt: "2026-12-05T08:00:00Z" };
+  assert.doesNotMatch(shown({ ...catalog, stale: false }), /os-stale/);
+  const stale = shown({ ...catalog, stale: true });
+  assert.match(stale, /class="os-stale[^"]*"/);
+  assert.match(stale, /<span>Catalog not updated since Dec 5<\/span>/);
+  store.stop();
+});
+
 test("a start that cannot finish says why and offers one retry on OK", async () => {
   const { Shell } = await import("../build/page/shell.js");
   const { options } = require("preact");

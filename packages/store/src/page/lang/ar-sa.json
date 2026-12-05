@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "الإصدار",
   "app.yourTv": "تلفازك",
+  "bar.stale": "لم يتم تحديث الكتالوج منذ {day}",
   "common.audio": "صوت",
   "common.back": "رجوع",
   "common.community": "المجتمع",

@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "Wersja",
   "app.yourTv": "Twój telewizor",
+  "bar.stale": "Katalog nieaktualizowany od {day}",
   "common.audio": "Audio",
   "common.back": "Wstecz",
   "common.community": "Społeczność",

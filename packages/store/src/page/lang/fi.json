@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "Versio",
   "app.yourTv": "Televisiosi",
+  "bar.stale": "Luetteloa ei ole päivitetty {day} jälkeen",
   "common.audio": "Ääni",
   "common.back": "Takaisin",
   "common.community": "Yhteisö",

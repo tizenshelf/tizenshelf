@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "Verze",
   "app.yourTv": "Vaše televize",
+  "bar.stale": "Katalog není aktualizován od {day}",
   "common.audio": "Zvuk",
   "common.back": "Zpět",
   "common.community": "Komunitní",

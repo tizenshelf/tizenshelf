@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "เวอร์ชัน",
   "app.yourTv": "ทีวีของคุณ",
+  "bar.stale": "แคตตาล็อกไม่ได้อัปเดตตั้งแต่ {day}",
   "common.audio": "เสียง",
   "common.back": "ย้อนกลับ",
   "common.community": "ชุมชน",

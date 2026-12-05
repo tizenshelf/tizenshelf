@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "Έκδοση",
   "app.yourTv": "Η τηλεόρασή σας",
+  "bar.stale": "Ο κατάλογος δεν ενημερώθηκε από {day}",
   "common.audio": "Ήχος",
   "common.back": "Πίσω",
   "common.community": "Κοινότητα",
