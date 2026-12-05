@@ -149,7 +149,7 @@ export function FirstRun(): VNode | null {
   if (found === undefined) return <Loading busy skeleton={BONES} />;
   const mods = found ? found.modules : [];
   const ids: StepId[] = ["welcome"];
-  // ponytail: the step appears when the service's first health check lands, even mid-way
+  // The TV step can appear mid-way: it shows once the service's first health check lands.
   if (tvRefuses) ids.push("tv");
   if (mods.length > 0) ids.push("modules");
   ids.push("updates", "done");

@@ -5,7 +5,7 @@ import { registerScreen, type Params } from "../router";
 import { phoneOf, SearchView } from "../search-view";
 import { useStore } from "../state";
 
-// ponytail: a dev build is any page opened with ?dev; swap for a build flag when Plan 5 ships.
+// A dev build is any page opened with ?dev (there is no build flag for it).
 const dev = typeof location !== "undefined" && /[?&]dev(&|$)/.test(location.search);
 
 function Search(props: { params: Params }): VNode | null {

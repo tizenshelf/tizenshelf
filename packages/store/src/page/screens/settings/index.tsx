@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Settings: the list on the left, the pane of the highlighted entry on the right (round 4).
+// Settings: the list on the left, the pane of the highlighted entry on the right.
 // The list is words only: no glyph per row.
 // The pane follows focus, so moving down the list shows each pane; Right enters it.
 

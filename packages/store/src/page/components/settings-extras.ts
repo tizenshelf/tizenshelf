@@ -2,7 +2,7 @@
 // Actions the Settings panes and first run need that the store service has no route for yet.
 // Every member is optional: a pane whose action is missing says "not available in this version"
 // instead of failing. When the service grows the route, set the member once at page start
-// (`extras.backup = () => ...`); no pane changes. See the Plan 4b settings report for the route list.
+// (`extras.backup = () => ...`); no pane changes.
 
 import type { Api, Policy } from "../api";
 import { t } from "../i18n";
@@ -49,7 +49,7 @@ export const extras: Extras = {};
 /**
  * Connects the members the service has a route for. Not connected, so panes say "not available":
  * `lock` (the page has no PIN entry; the routes exist), `renew` (needs the Samsung account sign-in),
- * `addModule`, `importModules`, `liveReload`, `setDevtools` (runtime work, Plan 6).
+ * `addModule`, `importModules`, `liveReload`, `setDevtools` (runtime work).
  */
 export function wireExtras(api: Api): void {
   extras.backup = () =>

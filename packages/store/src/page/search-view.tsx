@@ -46,7 +46,7 @@ export function addressLines(url: string): VNode[] {
   return lines.map((line) => <span key={line}>{line}</span>);
 }
 
-/** What the service tells the page about its phone page (Plan 5); null until then. */
+/** What the service tells the page about its phone page; null when it offers none. */
 export interface PhoneLink {
   /** The phone page's address with its random path (the QR adds #code). */
   url: string;

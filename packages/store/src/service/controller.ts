@@ -130,7 +130,7 @@ const MODULE_SOURCE =
 /**
  * TizenBrew's config is read as untrusted input (any app can write the shared folder): `modules`
  * is a list of "npm/<name>" or "gh/<owner>/<repo>"; `autoLaunchModules` names the ones it starts.
- * ponytail: shape taken from TizenBrew's docs, not checked against a real TV's file.
+ * The shape is taken from TizenBrew's docs, not checked against a real TV's file.
  */
 function readTizenbrew(file: string): unknown {
   const raw = readUntrusted(file, 256 * 1024);
