@@ -1,26 +1,79 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: GPL-3.0-only
-// The tizenshelf command: check, pack and submit.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { checkCommand, type Deps } from "./commands/check.js";
 import { devCommand, type DevDeps } from "./commands/dev.js";
 import { packCommand } from "./commands/pack.js";
 import { submitCommand, type SubmitDeps } from "./commands/submit.js";
-import { CliError } from "./flags.js";
+import { CliError, UsageError } from "./flags.js";
 
 const USAGE = `Usage: tizenshelf <command> [options]
 
-  check  <dir|file|npm/name|gh/owner/repo> [--entry ENTRY.json] [--previous ENTRY.json] [--json]
-         scans the package and applies the catalog's merge rule; exit 1 when the scan has findings
-  pack   <dir|file|npm/name|gh/owner/repo> --out FILE [--id ID] [--sign tizenbrewInstallerConfig.json]
-         makes a TV app file (unsigned unless --sign)
-  dev    <dir> --tv ADDRESS --code CODE [--id ID] [--port N] [--host IP]
-         serves the module to the TV and reloads it on every save (address and code: Settings >
-         For developers on the TV)
-  submit <npm/name|gh/owner/repo> [--asset FILE.wgt] [--id ID] [--summary TEXT] [--category NAME]
-         [--author NAME] [--min-tizen X.Y] [--catalog OWNER/REPO] [--dry-run]
-         forks the catalog with GITHUB_TOKEN and opens a pull request with the check report
-`;
+  check   Scan an app as the catalog does.
+  pack    Make a TV app file from a module or a widget.
+  dev     Serve a module to the TV and reload it on every save.
+  submit  Propose an app to the catalog in a pull request.
+
+Run tizenshelf <command> --help for its options.`;
+
+const SOURCE = "APP is a folder, a .wgt or .tgz file, npm/NAME or gh/OWNER/REPO.";
+
+const HELP: Record<string, string> = {
+  check: `Usage: tizenshelf check APP [options]
+
+Scans the app as the catalog does and applies the catalog's merge rule.
+Exits with 1 when the scan finds something. ${SOURCE}
+
+  --entry FILE     the app's catalog entry, checked against GitHub or npm
+  --previous FILE  the entry in the catalog now, to compare with
+  --json           print the result as one line of JSON`,
+  pack: `Usage: tizenshelf pack APP --out FILE [options]
+
+Makes a TV app file, unsigned unless --sign is given. ${SOURCE}
+
+  --out FILE   the app file to write
+  --id ID      the app's id, when the package does not give one
+  --sign FILE  sign with a TizenBrew Installer configuration
+               (tizenbrewInstallerConfig.json)`,
+  dev: `Usage: tizenshelf dev FOLDER --tv ADDRESS --code CODE [options]
+
+Serves the module in FOLDER to the TV and reloads it on every save. The TV
+shows its address and code in Settings > For developers.
+
+  --tv ADDRESS  the TV's address
+  --code CODE   the code the TV shows
+  --id ID       the app's id, when the package does not give one
+  --port N      the port to serve on
+  --host IP     this computer's address, when it has more than one`,
+  submit: `Usage: tizenshelf submit APP [options]
+
+Forks the catalog with your GITHUB_TOKEN and opens a pull request for the
+app's newest version, with the check report. APP is npm/NAME or
+gh/OWNER/REPO.
+
+  --asset FILE          the release file to list, such as app.wgt
+  --id ID               the app's id
+  --summary TEXT        one sentence about the app
+  --category NAME       video, audio, photos, tools, games or developers
+  --author NAME         the author's name
+  --min-tizen X.Y       the lowest Tizen version it runs on
+  --catalog OWNER/REPO  the catalog to propose it to
+  --dry-run             print the entry and the report, open nothing`
+};
+
+/** The newest release in the changelog: the CLI runs from a clone, not from a package. */
+function version(): string {
+  try {
+    const log = readFileSync(join(__dirname, "..", "..", "..", "CHANGELOG.md"), "utf8");
+    return /^## \[(\d+\.\d+\.\d+)\]/m.exec(log)?.[1] ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+const wantsHelp = (args: string[]) => args.includes("--help") || args.includes("-h");
 
 export type CliDeps = Deps & SubmitDeps & DevDeps & { stop?: Promise<void> };
 
@@ -30,13 +83,21 @@ export async function main(
   deps: CliDeps = {}
 ): Promise<number> {
   const [command, ...rest] = args as [string | undefined, ...string[]];
-  if (command === undefined || command === "help") {
-    out(USAGE);
+  if (command === "--version" || command === "-v") {
+    out(`tizenshelf ${version()}`);
     return 0;
   }
-  if (command !== "check" && command !== "pack" && command !== "submit" && command !== "dev") {
-    out(USAGE);
+  if (command === undefined || command === "help" || wantsHelp([command])) {
+    out(rest.length > 0 && Object.hasOwn(HELP, rest[0]) ? HELP[rest[0]] : USAGE);
+    return 0;
+  }
+  if (!Object.hasOwn(HELP, command)) {
+    console.error(`tizenshelf: unknown command '${command}'. Run tizenshelf --help.`);
     return 2;
+  }
+  if (wantsHelp(rest)) {
+    out(HELP[command]);
+    return 0;
   }
   try {
     if (command === "check") return await checkCommand(rest, out, deps);
@@ -46,7 +107,13 @@ export async function main(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error("tizenshelf: " + message + (/[.!?]$/.test(message) ? "" : "."));
-    if (error instanceof CliError && error.hint) console.error(error.hint);
+    const hint =
+      error instanceof UsageError
+        ? `Run tizenshelf ${command} --help.`
+        : error instanceof CliError
+          ? error.hint
+          : undefined;
+    if (hint) console.error(hint);
     return 2;
   }
 }
