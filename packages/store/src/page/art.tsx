@@ -16,7 +16,8 @@
 //         with a screenshot it is drawn at the full 1920x1080, so the picture is never enlarged
 //   lit   430x460, the hero's icon at its own size (300 px), lit, with its shadow
 //   card  420x236, a shelf card
-//   soft  240x135, the app page's backdrop, blurred by the scaling (the field, never a picture)
+//   soft  240x135, the app page's backdrop, blurred by the scaling: the field, or the art prepared
+//         for the store (never a screenshot)
 //   tile  120x120, the icon (or the letter tile) of the All apps row
 // These are the sizes shown at rest. A card or tile is drawn at its focused size (ev.lift.card
 // larger) and shown a little smaller, so the lift never enlarges a bitmap; a big picture is drawn
@@ -456,9 +457,9 @@ const cache: Record<string, Art> = {};
 const keyOf = (id: string, kind: ArtKind, shot?: string): string =>
   id + ":" + kind + (shot ? ":" + shot : "");
 
-/** Hero and card art differ with a screenshot; soft art (a blur) and tiles never take one. */
+/** Hero, card and soft art differ with a picture; tiles never take one. */
 const shotKey = (kind: ArtKind, shot?: string): string | undefined =>
-  kind === "hero" || kind === "card" ? shot : undefined;
+  kind === "hero" || kind === "card" || kind === "soft" ? shot : undefined;
 
 /**
  * The picture's encoded copy behind a short blob: address. (A data: address is a string of a
@@ -696,7 +697,7 @@ export function Backdrop(): VNode {
               entry={l.entry}
               kind={l.kind}
               shot={l.shot}
-              class={l.shot && l.kind === "hero" ? "bg" : "bg own"}
+              class={l.shot ? "bg" : "bg own"}
             />
           ) : null}
           {l?.kind === "hero" && !l.shot ? (
