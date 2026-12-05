@@ -74,3 +74,22 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # The deployed home and Apps pages and the catalog's page must show the same catalog version,
+  # app count and reviewed count. Runs after every deploy, so also once a day.
+  agree:
+    name: pages agree
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: bash scripts/retry.sh npm ci --ignore-scripts
+      - run: bash scripts/retry.sh npx playwright-core install --with-deps chromium
+      - run: node scripts/site-agree.mjs --wait 12
