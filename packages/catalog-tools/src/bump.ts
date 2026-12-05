@@ -26,11 +26,18 @@ function version(entry: CatalogEntry): string {
 
 /** Release notes as plain text of at most MAX_CHANGES characters, or undefined when empty. */
 export function plainChanges(notes: string): string | undefined {
-  const plain = notes
-    .replace(/<!--[\s\S]*?-->/g, "")
+  // Notes are another project's text: bounded before any pattern runs, comments cut by position,
+  // and no angle bracket survives, so nothing in the result can be read as markup.
+  let text = notes.slice(0, 20000);
+  for (let open = text.indexOf("<!--"); open !== -1; open = text.indexOf("<!--")) {
+    const close = text.indexOf("-->", open + 4);
+    text = text.slice(0, open) + (close === -1 ? "" : text.slice(close + 3));
+  }
+  const plain = text
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<[^<>]*>/g, "")
+    .replace(/[<>]/g, "")
     .replace(/^[ \t]*#+[ \t]*/gm, "")
     .replace(/^[ \t]*[-*+][ \t]+/gm, "- ")
     .replace(/[*_`]{1,3}([^*_`\n]+)[*_`]{1,3}/g, "$1")
