@@ -34,11 +34,16 @@ const doc = fakeDocument((el) => {
     set: (value) => {
       src = value;
       setTimeout(() => {
-        const fails = /bad/.test(value) || (/plain/.test(value) && el.crossOrigin === "anonymous");
+        // only the test's own addresses fail: a blob: address is a random UUID, which can
+        // contain "bad" as well (hex digits), and the page's own drawn pictures always load
+        const fails =
+          !value.startsWith("blob:") &&
+          (/bad/.test(value) || (/plain/.test(value) && el.crossOrigin === "anonymous"));
         // the "a" icon is a big picture, drawn small through halvings
         if (/\/a\.png/.test(value)) el.width = el.height = 1024;
-        if (fails) el.onerror();
-        else el.onload();
+        // as a real picture: an event with no handler set is not an error
+        if (fails) el.onerror?.();
+        else el.onload?.();
       }, 1);
     }
   });
@@ -188,4 +193,17 @@ test("the backdrop crossfades between two fixed slots, the next picture in the h
   preact.render(h(art.Backdrop, null), root);
   assert.deepEqual(cls(".os-bd-l"), ["os-bd-l on", "os-bd-l"]);
   preact.render(null, root);
+});
+
+test("the fake picture loads a blob: address even when its UUID spells bad", async () => {
+  const img = doc.createElement("img");
+  const loaded = new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = () => reject(new Error("failed"));
+  });
+  img.src = "blob:nodedata:0bad0000-0000-4000-8000-000000000000";
+  await loaded;
+  const quiet = doc.createElement("img");
+  quiet.src = "http://x/bad.png"; // no handler: nothing is called, nothing throws
+  await new Promise((resolve) => setTimeout(resolve, 5));
 });
