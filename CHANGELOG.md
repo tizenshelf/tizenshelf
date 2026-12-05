@@ -5,6 +5,8 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-05
+
 ## [0.5.2] - 2026-12-04
 
 Moving around the store's home screen takes the TV about half the drawing work it did, and the
