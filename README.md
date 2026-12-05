@@ -35,15 +35,17 @@ You need a Samsung TV with Tizen 3.0 or newer, a Samsung account, and a
 computer or Android phone on the same network as the TV. TizenShelf is tested
 on a Tizen 9 TV; Tizen 3.0 to 6.5 are not tested on real TVs yet.
 
-1. Download the installer for your system:
-   [Android](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk),
-   [Windows](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.exe)
-   ([Arm](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.exe)),
-   [Mac with Apple silicon](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.tar.gz)
-   or [with Intel](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.tar.gz),
-   [Linux](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.tar.gz)
-   ([Arm](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.tar.gz)).
+1. Download the installer for the phone or computer you will use:
+   - **Android phone**: [Download](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk)
+   - **Windows**: [Most PCs](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.exe) or
+     [Arm](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.exe)
+   - **Mac**: [Apple silicon](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.tar.gz) or
+     [Intel](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.tar.gz)
+   - **Linux**: [Most PCs](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.tar.gz) or
+     [Arm](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.tar.gz)
+
    On a Mac or Linux, unpack the file and run the program inside it.
+
 2. Open the installer and choose your TV. On the TV, turn on Developer Mode,
    enter the address the installer shows as the Host PC IP, and restart the
    TV.
