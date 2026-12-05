@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "版本",
   "app.yourTv": "您的電視",
+  "bar.stale": "目录自 {day} 起未更新",
   "common.audio": "音訊",
   "common.back": "返回",
   "common.community": "社群",

@@ -4,15 +4,20 @@
 // Written for TizenShelf (GPL-3.0).
 
 import { h, type VNode } from "preact";
+import { dayText } from "./entry-info";
 import { Focusable } from "./focusable";
-import { t } from "./i18n";
+import { addStrings, t } from "./i18n";
 import { Icon, type IconName } from "./icons";
 import { router, type RailItem } from "./router";
 import { At } from "./kit";
 import { Mark } from "./mark";
 import { addCss } from "./css";
 import type { Dir, Focus } from "./focus";
-import { ev, move } from "./tokens";
+import { colors, ev, move } from "./tokens";
+
+addStrings({
+  "bar.stale": "Catalog not updated since {day}"
+});
 
 addCss(
   ".os-bar{position:absolute;left:0;top:0;width:1920px;height:140px;transition:" +
@@ -33,6 +38,10 @@ addCss(
     ev.text +
     "}" +
     ".os-brand svg{flex:none;margin-right:16px}" +
+    // the catalog the store could not update: said where it stays in sight, never shown as current
+    ".os-stale{display:flex;align-items:center;justify-content:flex-end;min-height:72px;font-size:22px;line-height:1.25;font-weight:600;text-align:right;color:" +
+    colors.warn +
+    "}.os-stale svg{flex:none;margin-right:12px}" +
     ".os-nav-at{text-align:center}" +
     ".os-nav{display:inline-flex;padding:6px;border-radius:40px;background:" +
     ev.bar +
@@ -78,6 +87,8 @@ export function TopBar(props: {
   selected?: RailItem;
   updates: number;
   brandOnly?: boolean;
+  /** The catalog's download time, when the last download failed or it expired. */
+  staleSince?: string;
 }): VNode {
   return (
     <div id="os-bar" class="os-bar" data-layer="1">
@@ -86,6 +97,12 @@ export function TopBar(props: {
         <Mark size={52} />
         <span>TizenShelf</span>
       </At>
+      {props.staleSince ? (
+        <At x={1440} y={48} w={1920 - 1440 - ev.safe.x} class="os-stale">
+          <Icon name="warn" size={28} />
+          <span>{t("bar.stale", { day: dayText(props.staleSince) })}</span>
+        </At>
+      ) : null}
       {/* centred on the frame, clear of the mark */}
       {props.brandOnly ? null : (
         <At x={480} y={48} w={960} class="os-nav-at">

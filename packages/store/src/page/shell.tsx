@@ -129,7 +129,12 @@ export function Shell(props: { store?: Store }): VNode {
             {screen ? screen.render(route.params) : null}
           </div>
           {store.notice ? <Notice code={store.notice} /> : null}
-          <TopBar selected={screen?.rail} updates={updates} brandOnly={screen?.scene} />
+          <TopBar
+            selected={screen?.rail}
+            updates={updates}
+            brandOnly={screen?.scene}
+            staleSince={store.state.catalog?.stale ? store.state.catalog.fetchedAt : undefined}
+          />
         </div>
       )}
     </div>

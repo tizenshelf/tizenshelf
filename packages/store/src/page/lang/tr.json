@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "Sürüm",
   "app.yourTv": "TV'niz",
+  "bar.stale": "Katalog {day} tarihinden beri güncellenmedi",
   "common.audio": "Ses",
   "common.back": "Geri",
   "common.community": "Topluluk",

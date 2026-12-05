@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "Версия",
   "app.yourTv": "Ваш телевизор",
+  "bar.stale": "Каталог не обновлялся с {day}",
   "common.audio": "Аудио",
   "common.back": "Назад",
   "common.community": "От сообщества",

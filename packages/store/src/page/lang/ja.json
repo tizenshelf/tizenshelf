@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}以上",
   "app.version": "バージョン",
   "app.yourTv": "お使いのテレビ",
+  "bar.stale": "カタログは{day}から更新されていません",
   "common.audio": "オーディオ",
   "common.back": "戻る",
   "common.community": "コミュニティ",

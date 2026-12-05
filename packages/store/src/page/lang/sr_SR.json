@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "Verzija",
   "app.yourTv": "Vaš TV",
+  "bar.stale": "Каталог није ажуриран од {day}",
   "common.audio": "Audio",
   "common.back": "Nazad",
   "common.community": "Zajednica",

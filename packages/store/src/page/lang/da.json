@@ -55,6 +55,7 @@
   "app.tizenUp": "Tizen {v}+",
   "app.version": "Version",
   "app.yourTv": "Dit tv",
+  "bar.stale": "Kataloget er ikke opdateret siden {day}",
   "common.audio": "Lyd",
   "common.back": "Tilbage",
   "common.community": "Fællesskab",
