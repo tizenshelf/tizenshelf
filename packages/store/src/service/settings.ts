@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-// "auto" follows the TV; otherwise a code of the page's languages: "it", "pt-BR", "sr-Latn", "tlh".
+// "auto" follows the TV; otherwise a code of the page's languages: "it", "pt-BR", "sr-Latn".
 const LANGUAGE = /^(auto|[a-z]{2,3}(-[A-Za-z]{2,4})?)$/;
 const PREFIX = /^[A-Za-z0-9._-]{1,60}$/;
 

@@ -25,7 +25,6 @@ import * as d_ru from "./ru.json";
 import * as d_sr_SP from "./sr_SP.json";
 import * as d_sr_SR from "./sr_SR.json";
 import * as d_th from "./th.json";
-import * as d_tlh_KL from "./tlh_KL.json";
 import * as d_tr from "./tr.json";
 import * as d_vi from "./vi.json";
 import * as d_zh from "./zh.json";
@@ -54,7 +53,6 @@ export const DICTS: Record<string, Record<string, string>> = {
   sr_SP: d_sr_SP,
   sr_SR: d_sr_SR,
   th: d_th,
-  tlh_KL: d_tlh_KL,
   tr: d_tr,
   vi: d_vi,
   zh: d_zh

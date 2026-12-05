@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { englishStrings, languageFiles, missing, PARTIAL } from "../scripts/translate-missing.mjs";
+import { englishStrings, languageFiles, missing } from "../scripts/translate-missing.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pageDir = path.join(here, "..", "src", "page");
@@ -16,11 +16,11 @@ const { render } = require("preact-render-to-string");
 const read = (file) => JSON.parse(readFileSync(path.join(langDir, file), "utf8"));
 const names = (text) => [...text.matchAll(/\{\s*(\w+)\s*[,}]/g)].map((m) => m[1]).sort();
 
-test("there is one language file per TizenBrew locale, English included", () => {
+test("one language file per TizenBrew locale but Klingon", () => {
   const files = readdirSync(langDir).filter((f) => f.endsWith(".json"));
-  assert.equal(files.length, 28);
+  assert.equal(files.length, 27);
   const tizenbrew = [
-    ..."ar-sa bs_BA cat cs da de el en es fi fr hr_HR hu it ja lt nl pl pt-br pt-pt ru sr_SP sr_SR th tlh_KL tr vi zh".split(
+    ..."ar-sa bs_BA cat cs da de el en es fi fr hr_HR hu it ja lt nl pl pt-br pt-pt ru sr_SP sr_SR th tr vi zh".split(
       " "
     )
   ].map((n) => n + ".json");
@@ -47,9 +47,8 @@ test("every language has every English key, no extras, and the same placeholders
       );
       if (/plural/.test(english[key])) assert.match(dict[key], /other\s*\{/, file + " " + key);
     }
-    if (!PARTIAL.includes(path.basename(file, ".json"))) {
-      assert.equal(Object.keys(dict).length, Object.keys(english).length, file);
-    }
+    // a language is listed only when it is complete
+    assert.equal(Object.keys(dict).length, Object.keys(english).length, file);
   }
 });
 
@@ -202,7 +201,7 @@ test("language choice: tags, saved setting, the TV's locale, document direction"
       "zh",
       "ca",
       "hr",
-      "tlh",
+      "en",
       "en",
       "en"
     ]
