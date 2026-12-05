@@ -186,6 +186,16 @@ copyFileSync(
   path.join(root, "android-src", "gradle", "verification-metadata.xml"),
   path.join(root, "android", "gradle", "verification-metadata.xml")
 );
+// Every dependency from Google's mirror of Maven Central first (android-src/gradle/mirror.gradle),
+// applied by the settings so no project of the build, generated or not, can leave it out.
+copyFileSync(
+  path.join(root, "android-src", "gradle", "mirror.gradle"),
+  path.join(root, "android", "gradle", "mirror.gradle")
+);
+const settingsFile = path.join(root, "android", "settings.gradle");
+const settings = readFileSync(settingsFile, "utf8");
+const applyMirror = "apply from: 'gradle/mirror.gradle'\n";
+if (!settings.startsWith(applyMirror)) writeFileSync(settingsFile, applyMirror + settings);
 const buildFile = path.join(root, "android", "build.gradle");
 writeFileSync(
   buildFile,
