@@ -1,5 +1,8 @@
 {
   "screen": "my-apps",
+  "state": {
+    "icons": {}
+  },
   "states": [
     {
       "name": "default"
@@ -171,6 +174,113 @@
             "policy": "ask",
             "installedAt": "2026-11-30T20:58:00",
             "updateVersion": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "more",
+      "keys": ["ArrowEnd"]
+    },
+    {
+      "name": "sheet",
+      "keys": ["ArrowEnd", "Enter"]
+    },
+    {
+      "name": "sheet-setting",
+      "keys": ["ArrowEnd", "Enter", "ArrowDown", "ArrowDown", "ArrowDown"]
+    },
+    {
+      "name": "sheet-remove",
+      "keys": [
+        "ArrowEnd",
+        "Enter",
+        "ArrowDown",
+        "ArrowDown",
+        "ArrowDown",
+        "ArrowDown",
+        "ArrowDown",
+        "Enter"
+      ]
+    },
+    {
+      "name": "sheet-undo",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "10.9.6",
+            "counter": 3,
+            "status": "installed",
+            "policy": "auto",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null,
+            "previous": {
+              "version": "10.9.4",
+              "counter": 2,
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "expires": "2026-12-08T00:00:00Z"
+            }
+          }
+        ]
+      },
+      "keys": ["ArrowEnd", "Enter"]
+    },
+    {
+      "name": "filter",
+      "keys": ["ArrowUp"]
+    },
+    {
+      "name": "progress",
+      "state": {
+        "queue": [
+          {
+            "entryId": "nuvio",
+            "kind": "update",
+            "reason": "user",
+            "state": "running",
+            "step": "download",
+            "percent": 40
+          },
+          {
+            "entryId": "sample-tools",
+            "kind": "update",
+            "reason": "user",
+            "state": "queued"
+          }
+        ],
+        "apps": [
+          {
+            "entryId": "nuvio",
+            "packageId": "sample.nuvio",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "1.2.0"
+          },
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "1.2.0"
+          },
+          {
+            "entryId": "sample-tools",
+            "packageId": "sample.sample-tools",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "1.3.0"
           }
         ]
       }

@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// My apps: the title with the filter tabs, then the apps in two groups, "Waiting for you"
-// (installing, queued, an update ready) and "Installed". The whole screen scrolls with focus, as
-// the app page does (the top bar steps away while it is scrolled).
+// My apps: the title, the filter words under it, then the apps in three groups, "In progress",
+// "Waiting for you" and "Installed". More on a row opens a sheet from the right with the rest of
+// the app's actions. The whole screen scrolls with focus, as the app page does.
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import type { Api, StoreState } from "./api";
+import type { Api, Policy, StoreState } from "./api";
 import { boardRows, boardCounts, type BoardRow, type Filter } from "./board-model";
-import { BoardRowView, isOpen, useCurrent } from "./board-row";
+import { BoardRowView, inProgress, isOpen, useCurrent, type Primary } from "./board-row";
 import { addCss } from "./css";
+import { dayText } from "./entry-info";
 import { focus } from "./focus";
 import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
-import { At, Label } from "./kit";
+import { Icon } from "./icons";
+import { AppIcon, At, Button, Empty, Label } from "./kit";
+import { router } from "./router";
 import { ScrollArea } from "./scroll";
 import { FRAME, TOP, colX, ev, spanW, type as typeScale } from "./tokens";
 import type { LiveJob } from "./state";
@@ -21,16 +24,42 @@ addStrings({
   "myApps.title": "My apps",
   "myApps.tab.all": "All",
   "myApps.tab.updates": "Updates",
-  "myApps.tab.installing": "Installing",
+  "myApps.progress": "In progress",
   "myApps.waiting": "Waiting for you",
   "myApps.installed": "Installed",
-  "myApps.empty": "No apps yet. Find one on Home or with Search.",
+  "myApps.empty": "Apps you install from TizenShelf appear here.",
+  "myApps.browse": "Browse apps",
   "myApps.empty.updates": "No updates. An updated app shows here while its update can be undone.",
-  "myApps.empty.installing": "Nothing is installing."
+  "myApps.empty.installing": "Nothing is installing.",
+  "myApps.appPage": "App page",
+  "myApps.setting": "Update setting",
+  "myApps.sheet.auto": "Automatic, at night",
+  "myApps.sheet.manual": "Only when I choose",
+  "myApps.undo": "Undo update",
+  "myApps.undoUntil": "Until {date}",
+  "myApps.removeAsk": "Remove {name} from this TV?",
+  "myApps.keep": "Keep"
 });
 
-const TABS: Filter[] = ["all", "updates", "installing"];
-const WAITING = ["running", "waiting", "available"];
+const FILTERS: Filter[] = ["all", "updates", "installing"];
+const FILTER_LABEL: Record<Filter, string> = {
+  all: "myApps.tab.all",
+  updates: "myApps.tab.updates",
+  installing: "myApps.progress"
+};
+
+/** The group a row sits in: on its way, waiting for a person, or simply installed. */
+function groupOf(r: BoardRow): "progress" | "waiting" | "installed" {
+  if (inProgress(r)) return "progress";
+  if (r.withdrawn !== null) return "waiting";
+  return r.status === "available" && r.policy !== "auto" ? "waiting" : "installed";
+}
+
+interface SheetState {
+  id: string;
+  /** Remove asks once, in the sheet. */
+  ask: boolean;
+}
 
 export function Board(props: {
   state: StoreState;
@@ -40,87 +69,286 @@ export function Board(props: {
   filter?: Filter;
 }): VNode {
   const [filter, setFilter] = useState<Filter>(props.filter ?? "all");
-  const [confirm, setConfirm] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<SheetState | null>(null);
   const current = useCurrent();
   const rows = boardRows(props.state, props.jobs, filter);
   const counts = boardCounts(props.state, props.jobs);
-  const active = rows.find((r) => isOpen(current, r.id));
+  const api = props.api;
+  const sheetRow = sheet ? boardRows(props.state, props.jobs).find((r) => r.id === sheet.id) : null;
+  // the app went away while its sheet was open (removed): the sheet goes with it
   useEffect(() => {
-    if (confirm !== null && !isOpen(current, confirm)) setConfirm(null);
-  }, [current]);
-  // Down from an open row goes to its first action (the engine would pick the one nearest the row's middle).
+    if (sheet && !sheetRow) setSheet(null);
+  }, [sheet, sheetRow]);
+  const groups: [string, BoardRow[]][] = [
+    ["myApps.progress", rows.filter((r) => groupOf(r) === "progress")],
+    ["myApps.waiting", rows.filter((r) => groupOf(r) === "waiting")],
+    ["myApps.installed", rows.filter((r) => groupOf(r) === "installed")]
+  ];
+  // focus starts on the first row on screen
+  const first = groups.map((g) => g[1]).find((list) => list.length > 0)?.[0];
+  // Up from the first row goes to the filter, not past it to the top bar
   useEffect(() => {
-    if (!active || current !== "row-" + active.id) return;
-    const first = active.undoUntil ? "undo" : active.canUpdate ? "update" : "setting";
+    if (!first) return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.keyCode !== 40) return;
+      if (e.keyCode !== 38 || !isOpen(focus.current(), first.id)) return;
+      if (focus.restore("tabs") === null) return;
       e.stopPropagation();
       e.preventDefault();
-      focus.set("act-" + active.id + ":" + first);
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [current, active?.id]);
+  }, [first?.id]);
+  if (counts.all === 0)
+    return (
+      <Empty title={t("myApps.title")} lead={t("myApps.empty")}>
+        <Button
+          id="ma-browse"
+          initial
+          label={t("myApps.browse")}
+          onSelect={() => {
+            router.go("home");
+          }}
+        />
+      </Empty>
+    );
+  const primary = (r: BoardRow, what: Primary): void => {
+    if (what === "remove") setSheet({ id: r.id, ask: true });
+    else if (api && what === "update") void api.update(r.id);
+    else if (api && what === "open") void api.open(r.id);
+  };
   const row = (r: BoardRow): VNode => (
     <BoardRowView
       key={r.id}
       row={r}
-      api={props.api}
-      quietStart={props.state.settings.quietStart}
-      initial={r === rows[0]}
-      open={r === active}
-      confirm={confirm === r.id}
-      onConfirm={() => {
-        setConfirm(r.id);
+      initial={r === first}
+      open={isOpen(current, r.id) || sheet?.id === r.id}
+      focused={current === "row-" + r.id}
+      onPrimary={(what) => {
+        primary(r, what);
+      }}
+      onMore={() => {
+        setSheet({ id: r.id, ask: false });
       }}
     />
   );
-  const waiting = rows.filter((r) => WAITING.includes(r.status));
-  const installed = rows.filter((r) => !WAITING.includes(r.status));
   return (
-    <At x={0} y={FRAME.safeY} w={1920}>
-      <ScrollArea max={ev.safe.bottom - FRAME.safeY} page>
-        <div class="ma">
-          <div class="ma-top">
+    <div>
+      <At x={0} y={FRAME.safeY} w={1920}>
+        <ScrollArea max={ev.safe.bottom - FRAME.safeY} page>
+          <div class="ma">
             <h1 class="ma-h" data-trunc="1">
               {t("myApps.title")}
             </h1>
-            {/* a filter with nothing in it is left out (the chosen one stays); with no apps at
-                all, the bar is */}
-            {counts.all > 0 ? (
-              <div class="os-nav ma-seg">
-                {TABS.filter((tab) => counts[tab] > 0 || tab === filter).map((tab, i) => (
-                  <Focusable
-                    key={tab}
-                    id={"tab-" + tab}
-                    group="tabs"
-                    initial={rows.length === 0 && i === 0}
-                    class={"os-tab" + (filter === tab ? " on" : "")}
-                    onSelect={() => {
-                      setFilter(tab);
-                    }}
-                  >
-                    <Label text={t("myApps.tab." + tab)} />
-                    <b>{counts[tab]}</b>
-                  </Focusable>
-                ))}
-              </div>
-            ) : null}
+            {/* a filter with nothing in it is left out (the chosen one stays) */}
+            <div class="ma-fs">
+              {FILTERS.filter((f) => counts[f] > 0 || f === filter).map((f, i) => (
+                <Focusable
+                  key={f}
+                  id={"tab-" + f}
+                  group="tabs"
+                  remembered={f === filter}
+                  initial={rows.length === 0 && i === 0}
+                  class={"os-btn ma-f" + (filter === f ? " on" : "")}
+                  onSelect={() => {
+                    setFilter(f);
+                  }}
+                >
+                  <span class="os-mq">
+                    <span>
+                      {t(FILTER_LABEL[f])}
+                      {f === "installing" ? null : <b>{" " + String(counts[f])}</b>}
+                    </span>
+                  </span>
+                </Focusable>
+              ))}
+            </div>
+            {rows.length === 0 ? <p class="ma-empty">{t("myApps.empty." + filter)}</p> : null}
+            {groups.map(([key, list]) =>
+              list.length > 0
+                ? [
+                    <h2 key={key} class="ma-g">
+                      {t(key)}
+                    </h2>,
+                    list.map(row)
+                  ]
+                : null
+            )}
           </div>
-          {rows.length === 0 ? (
-            <p class="ma-empty">
-              {t(filter === "all" ? "myApps.empty" : "myApps.empty." + filter)}
-            </p>
-          ) : null}
-          {waiting.length > 0 ? <h2 class="ma-g">{t("myApps.waiting")}</h2> : null}
-          {waiting.map(row)}
-          {installed.length > 0 ? <h2 class="ma-g">{t("myApps.installed")}</h2> : null}
-          {installed.map(row)}
+        </ScrollArea>
+      </At>
+      {sheet && sheetRow ? (
+        <Sheet
+          row={sheetRow}
+          ask={sheet.ask}
+          api={api}
+          onAsk={(ask) => {
+            setSheet({ id: sheetRow.id, ask: ask });
+          }}
+          onClose={() => {
+            setSheet(null);
+            if (!focus.set("act-" + sheetRow.id + ":more")) focus.set("row-" + sheetRow.id);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const POLICIES: { id: Policy; key: string }[] = [
+  { id: "auto", key: "myApps.sheet.auto" },
+  { id: "ask", key: "myApps.policy.ask" },
+  { id: "manual", key: "myApps.sheet.manual" }
+];
+
+/** One line of the sheet: a plain row with the focus plate; `end` sits at its right. */
+function SheetRow(props: {
+  id: string;
+  label: string;
+  onSelect: () => void;
+  tick?: boolean;
+  end?: string;
+  sub?: boolean;
+  /** Takes focus as it appears. */
+  initial?: boolean;
+}): VNode {
+  return (
+    <Focusable
+      id={"sheet-" + props.id}
+      group="sheet"
+      initial={props.initial}
+      class={"os-row ma-sr" + (props.sub ? " sub" : "")}
+      onSelect={props.onSelect}
+    >
+      <Label text={props.label} />
+      {props.end ? <em>{props.end}</em> : null}
+      {props.tick ? <Icon name="check" size={30} /> : null}
+    </Focusable>
+  );
+}
+
+/**
+ * The rest of a row's actions, over the right third. Focus stays inside it; Back closes it and
+ * puts focus back on More.
+ */
+export function Sheet(props: {
+  row: BoardRow;
+  ask: boolean;
+  api: Api | null;
+  onAsk: (ask: boolean) => void;
+  onClose: () => void;
+}): VNode {
+  const r = props.row;
+  const api = props.api;
+  const close = props.onClose;
+  useEffect(() => router.pushBack(() => (close(), true)), [close]);
+  // the D-pad stays in the sheet: a move that would leave it is dropped
+  useEffect(() => {
+    const keys: Partial<Record<number, "left" | "up" | "right" | "down">> = {
+      37: "left",
+      38: "up",
+      39: "right",
+      40: "down"
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      const dir = keys[e.keyCode];
+      if (!dir) return;
+      const next = focus.peek(dir);
+      if (next?.startsWith("sheet-")) return;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, []);
+  const undo =
+    r.undoUntil !== null && !isNaN(Date.parse(r.undoUntil))
+      ? t("myApps.undoUntil", { date: dayText(r.undoUntil) })
+      : null;
+  return (
+    <div>
+      <At x={0} y={0} w={1920} h={1080} class="ma-dim" layer />
+      <At x={1248} y={0} w={672} h={1080} class="ma-sheet" layer>
+        <div class="ma-sh">
+          <AppIcon id={r.id} name={r.name} size={80} />
+          <Label text={r.name} isolate />
         </div>
-      </ScrollArea>
-    </At>
+        {props.ask ? (
+          <div key="ask" class="ma-ask">
+            <p>{t("myApps.removeAsk", { name: r.name })}</p>
+            <SheetRow
+              id="remove"
+              label={t("common.remove")}
+              onSelect={() => {
+                if (api) void api.remove(r.id);
+                close();
+              }}
+            />
+            <SheetRow
+              id="keep"
+              initial
+              label={t("myApps.keep")}
+              onSelect={() => {
+                props.onAsk(false);
+              }}
+            />
+          </div>
+        ) : (
+          <div key="main">
+            <SheetRow
+              id="open"
+              initial
+              label={t("common.open")}
+              onSelect={() => {
+                if (api) void api.open(r.id);
+                close();
+              }}
+            />
+            <SheetRow
+              id="page"
+              label={t("myApps.appPage")}
+              onSelect={() => {
+                router.push("app", { id: r.id });
+              }}
+            />
+            <h3 class="ma-sl">{t("myApps.setting")}</h3>
+            {POLICIES.map((p) => (
+              <SheetRow
+                key={p.id}
+                id={"policy-" + p.id}
+                sub
+                label={t(p.key)}
+                tick={r.policy === p.id}
+                onSelect={() => {
+                  if (api && r.policy !== p.id) void api.setPolicy(r.id, p.id);
+                }}
+              />
+            ))}
+            {r.undoUntil !== null ? (
+              <SheetRow
+                id="undo"
+                label={t("myApps.undo")}
+                end={undo ?? undefined}
+                onSelect={() => {
+                  if (api) void api.undo(r.id);
+                  close();
+                }}
+              />
+            ) : null}
+            <SheetRow
+              id="remove"
+              label={t("common.remove")}
+              onSelect={() => {
+                props.onAsk(true);
+              }}
+            />
+          </div>
+        )}
+      </At>
+    </div>
   );
 }
 
@@ -133,27 +361,72 @@ addCss(
       "px;padding:" +
       String(TOP - FRAME.safeY) +
       "px 0 24px}",
-    // the title and the tabs share a line: the tabs at the end, the title gives way first
-    ".ma-top{display:flex;align-items:center;margin-bottom:28px}",
-    ".ma-h{flex:1;min-width:0;margin:0;font-size:" +
+    ".ma-h{margin:0;font-size:" +
       String(typeScale.title) +
       "px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    ".ma-seg{flex:none;max-width:" + String(spanW(7)) + "px;margin-left:24px}",
-    ".ma-seg .os-tab{min-width:0}",
-    ".ma-seg .os-tab b{flex:none;margin-left:12px;font-weight:600;color:" + ev.muted + "}",
-    ".ma-seg .os-tab.on b{color:" + ev.text + "}",
-    ".ma-seg .os-tab.f b{color:" + ev.ink + "}",
-    ".ma-g{margin:22px 0 8px;font-size:" +
-      String(typeScale.body) +
+    // the filter: plain words under the title, the chosen one white and underlined; focused, a
+    // word takes the button's white plate. The words start on the margin, their plates hang past it
+    ".ma-fs{display:flex;margin:20px 0 24px -24px}",
+    ".ma-fs>*+*{margin-left:8px}",
+    ".os-btn.ma-f{height:64px;min-width:0;padding:0 24px;color:" + ev.muted + "}",
+    ".os-btn.ma-f:after{background:none}",
+    ".os-btn.ma-f.on{color:" + ev.text + "}",
+    ".os-btn.ma-f.f{color:" + ev.ink + "}",
+    ".os-btn.ma-f.f:after{background:" + ev.text + "}",
+    ".ma-f b{font-weight:600;opacity:.62}",
+    ".ma-f .os-mq>span{position:relative}",
+    // the chosen word's 2 px underline, under the text, not under the plate
+    ".ma-f.on .os-mq>span:after{content:'';position:absolute;left:0;right:0;bottom:-6px;height:2px;background:currentColor}",
+    ".ma-f .os-mq{overflow:visible}",
+    ".ma-g{margin:24px 0 8px;font-size:" +
+      String(typeScale.secondary) +
       "px;font-weight:600;color:" +
       ev.muted +
       "}",
-    ".ma-g:first-of-type{margin-top:0}",
-    // nothing in the list: the sentence centred where the list would be, as the empty screens are
-    ".ma-empty{margin:280px auto 0;max-width:1100px;text-align:center;font-size:" +
+    ".ma-fs+.ma-g{margin-top:0}",
+    ".ma-empty{margin:24px 0 0;max-width:1100px;font-size:" +
       String(typeScale.body) +
       "px;line-height:1.4;color:" +
       ev.muted +
-      "}"
+      "}",
+    // the sheet: over a 40 % dim, it slides in from the right edge; only transform and opacity move
+    "@keyframes ma-in{from{transform:translateX(672px)}to{transform:none}}",
+    "@keyframes ma-in-r{from{transform:translateX(-672px)}to{transform:none}}",
+    "@keyframes ma-dim{from{opacity:0}to{opacity:1}}",
+    ".ma-dim{z-index:5;background:rgba(0,0,0,.4);animation:ma-dim 250ms " +
+      ev.fadeEase +
+      " backwards}",
+    ".ma-sheet{z-index:6;padding-top:120px;padding-left:64px;padding-right:96px;background:#1d1b19;animation:ma-in 250ms " +
+      ev.ease +
+      " backwards}",
+    ".ma-sh{display:flex;align-items:center;margin-bottom:32px}",
+    ".ma-sh .os-appicon{flex:none}",
+    ".ma-sh>.os-mq{flex:1;min-width:0;margin-left:24px;font-size:" +
+      String(typeScale.head) +
+      "px;font-weight:700}",
+    // 84 px lines whose plates hang 24 px past the text
+    ".ma-sr{display:flex;align-items:center;height:84px;margin:0 -24px;padding:0 24px;border-radius:" +
+      String(ev.radius.button) +
+      "px;font-size:" +
+      String(typeScale.body) +
+      "px;font-weight:600}",
+    ".ma-sr>.os-mq{flex:1;min-width:0}",
+    ".ma-sr.sub{font-weight:500}",
+    ".ma-sr em{flex:none;margin-left:16px;font-style:normal;font-size:" +
+      String(typeScale.secondary) +
+      "px;color:" +
+      ev.muted +
+      "}",
+    ".ma-sr svg{margin-left:16px}",
+    ".ma-sl{margin:24px 0 4px;font-size:" +
+      String(typeScale.secondary) +
+      "px;font-weight:600;color:" +
+      ev.muted +
+      "}",
+    ".ma-ask p{margin:0 0 24px;font-size:" +
+      String(typeScale.head) +
+      "px;font-weight:700;line-height:1.2}",
+    "html[dir=rtl] .ma-sheet{animation-name:ma-in-r}",
+    "@media (prefers-reduced-motion:reduce){.ma-dim,.ma-sheet{animation:none}}"
   ].join("\n")
 );

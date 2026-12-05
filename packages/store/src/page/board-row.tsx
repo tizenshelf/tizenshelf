@@ -1,24 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// One My apps row: the icon, the name, one sentence that says where the app stands (and what
-// happens next), and the version or the progress at the end. A focused row grows its actions
-// under the sentence. Focus: Down from a row reaches its actions, Enter on the row opens the app
-// page.
+// One My apps row: the icon, the name and one sentence that says where the app stands. A focused
+// row shows its one action as a white button at its end (OK presses it) and "More" beside it.
 
-import { dayText, versionText } from "./entry-info";
+import { dayText } from "./entry-info";
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { nextPolicy, type BoardRow } from "./board-model";
+import type { BoardRow } from "./board-model";
 import { focus } from "./focus";
 import { Focusable } from "./focusable";
-import { Icon, type IconName } from "./icons";
 import { addStrings, t } from "./i18n";
-import { withdrawnAdvice } from "./install-problem";
 import { AppIcon, Label } from "./kit";
 import { RunLine } from "./loading";
-import { router } from "./router";
 import { addCss } from "./css";
 import { ev, move, type as typeScale } from "./tokens";
-import type { Api } from "./api";
 
 addStrings({
   "myApps.line.installing": "Installing",
@@ -27,27 +21,22 @@ addStrings({
   "myApps.line.updatingPct": "Updating to {to}, {n} %",
   "myApps.line.next": "Next in line.",
   "myApps.line.later": "Waiting in line.",
-  "myApps.line.ready": "Update ready",
-  "myApps.line.readyTo": "{from} to {to}.",
+  "myApps.line.update": "Update ready: {from} to {to}.",
   "myApps.line.updated": "Updated at {time}.",
   "myApps.line.updatedAgo": "Updated.",
   "myApps.line.undo": "Undo until {date}.",
-  "myApps.line.current": "Up to date.",
+  "myApps.line.current": "Version {v}. Up to date.",
+  "myApps.line.currentBuild": "{v}. Up to date.",
   "myApps.line.unlisted": "No longer in the catalog. It keeps working but gets no updates.",
-  "myApps.line.withdrawn": "Withdrawn from the catalog",
-  "myApps.line.auto": "Updates on its own after {time}.",
-  "myApps.line.ask": "Asks you before each update.",
-  "myApps.line.manual": "You update it by hand.",
+  "myApps.line.pulled": "Withdrawn from the catalog. {reason}",
+  "myApps.build": "Build of {date}",
   "myApps.policy.auto": "Automatic",
   "myApps.policy.ask": "Ask me",
   "myApps.policy.manual": "Manual",
-  "myApps.undo": "Undo update",
-  "myApps.setting": "Update setting",
-  "myApps.updateNow": "Update now",
-  "myApps.confirmRemove": "Press again to remove"
+  "myApps.more": "More"
 });
 
-/** The id of the focused item, so a row can open while one of its own buttons has focus. */
+/** The id of the focused item, so a row stays open while its More button has focus. */
 export function useCurrent(): string | null {
   const [current, setCurrent] = useState(focus.current());
   useEffect(() => {
@@ -63,101 +52,96 @@ export function isOpen(current: string | null, id: string): boolean {
   return current === "row-" + id || current?.startsWith("act-" + id + ":") === true;
 }
 
-function Act(props: {
-  id: string;
-  label: string;
-  icon?: IconName;
-  primary?: boolean;
-  onSelect: () => void;
-}): VNode {
-  return (
-    <Focusable
-      id={props.id}
-      group="rows"
-      onSelect={props.onSelect}
-      class={"os-btn ma-btn" + (props.primary ? " pri" : "")}
-    >
-      {props.icon ? <Icon name={props.icon} size={26} /> : null}
-      <span>{props.label}</span>
-    </Focusable>
-  );
+/** Still on its way: queued or running. */
+export function inProgress(r: BoardRow): boolean {
+  return r.status === "running" || r.status === "waiting";
 }
 
-/** Where the app stands, in one sentence; `quietStart` is when automatic updates may begin. The
- * update rule ("Asks you before each update.") is said only in the open row, over its Update
- * setting button: on every row it was the same sentence over and over. */
-export function rowLine(r: BoardRow, quietStart: string, open = false): VNode {
+/** The withdrawn version a job is not already replacing. */
+function pulled(r: BoardRow): boolean {
+  return r.withdrawn !== null && !inProgress(r);
+}
+
+/** What OK on the row does: its white button. In progress, there is none (OK opens More). */
+export type Primary = "update" | "open" | "remove" | null;
+export function primaryOf(r: BoardRow): Primary {
+  if (inProgress(r)) return null;
+  if (pulled(r)) return r.canUpdate ? "update" : "remove";
+  return r.canUpdate ? "update" : "open";
+}
+
+const BUILD = /^v?(\d{4})[-.](\d{2})[-.](\d{2})/;
+/**
+ * A version inside a sentence: a build date reads as "Build of Nov 20" in the page's words; any
+ * other version is held left to right, so "1.2.0-beta.1" keeps its order in a right-to-left one.
+ */
+export function versionWords(version: string): string {
+  const m = BUILD.exec(version);
+  if (m) return t("myApps.build", { date: dayText(m[1] + "-" + m[2] + "-" + m[3] + "T12:00:00") });
+  return "‪" + version.replace(/^v(?=\d)/, "") + "‬";
+}
+
+/** A reason from the catalog, ended as a sentence. */
+function sentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : text + ".";
+}
+
+/** Where the app stands, in one sentence. */
+export function rowLine(r: BoardRow): string {
   const pct = r.percent === undefined ? null : String(Math.round(r.percent));
-  const rule = open ? " " + t("myApps.line." + r.policy, { time: quietStart }) : "";
-  // a withdrawn version is a safety fact: it leads, with its reason, unless a job is already on it
-  if (r.withdrawn && r.status !== "running" && r.status !== "waiting")
-    return (
-      <span>
-        <em>{t("myApps.line.withdrawn")}</em>
-        <i class="os-sep" />
-        <bdi>{r.withdrawn}</bdi>
-        {open ? [<i key="s" class="os-sep" />, withdrawnAdvice(r.canUpdate)] : null}
-      </span>
-    );
+  if (pulled(r)) return t("myApps.line.pulled", { reason: sentence(r.withdrawn ?? "") });
   switch (r.status) {
     case "running":
-      return (
-        <span>
-          {r.to
-            ? pct === null
-              ? t("myApps.line.updating", { to: inLine(r.to) })
-              : t("myApps.line.updatingPct", { to: inLine(r.to), n: pct })
-            : pct === null
-              ? t("myApps.line.installing")
-              : t("myApps.line.installingPct", { n: pct })}
-        </span>
-      );
+      return r.to
+        ? pct === null
+          ? t("myApps.line.updating", { to: versionWords(r.to) })
+          : t("myApps.line.updatingPct", { to: versionWords(r.to), n: pct })
+        : pct === null
+          ? t("myApps.line.installing")
+          : t("myApps.line.installingPct", { n: pct });
     case "waiting":
-      return <span>{t(r.timeKind === "next" ? "myApps.line.next" : "myApps.line.later")}</span>;
+      return t(r.timeKind === "next" ? "myApps.line.next" : "myApps.line.later");
     case "available":
-      return (
-        <span>
-          <em>{t("myApps.line.ready")}</em>
-          <i class="os-sep" />
-          <bdi>{t("myApps.line.readyTo", { from: inLine(r.from), to: inLine(r.to) })}</bdi>
-          {rule}
-        </span>
-      );
+      return t("myApps.line.update", { from: versionWords(r.from), to: versionWords(r.to) });
     case "updated": {
       // a time or a date that cannot be read is left out, not shown as "Invalid Date"
       const until =
         r.undoUntil === null || isNaN(Date.parse(r.undoUntil)) ? "" : dayText(r.undoUntil);
       return (
-        <span>
-          {r.time ? t("myApps.line.updated", { time: r.time }) : t("myApps.line.updatedAgo")}
-          {until ? " " + t("myApps.line.undo", { date: until }) : ""}
-        </span>
+        (r.time ? t("myApps.line.updated", { time: r.time }) : t("myApps.line.updatedAgo")) +
+        (until ? " " + t("myApps.line.undo", { date: until }) : "")
       );
     }
     case "unlisted":
-      return <span>{t("myApps.line.unlisted")}</span>;
+      return t("myApps.line.unlisted");
     default:
-      return (
-        <span>
-          {t("myApps.line.current")}
-          {rule}
-        </span>
-      );
+      return t(BUILD.test(r.from) ? "myApps.line.currentBuild" : "myApps.line.current", {
+        v: versionWords(r.from)
+      });
   }
 }
 
+const PRIMARY_LABEL: Record<string, string> = {
+  update: "common.update",
+  open: "common.open",
+  remove: "common.remove"
+};
+
 export function BoardRowView(props: {
   row: BoardRow;
-  api: Api | null;
-  quietStart: string;
   initial: boolean;
   open: boolean;
-  confirm: boolean;
-  /** The first press on Remove: the row asks for a second. */
-  onConfirm: () => void;
+  /** The row itself has focus (not its More button). */
+  focused: boolean;
+  /** OK on the row: its white button, or More when it has none. */
+  onPrimary: (what: Primary) => void;
+  onMore: () => void;
 }): VNode {
   const r = props.row;
-  const act = (name: string): string => "act-" + r.id + ":" + name;
+  const primary = primaryOf(r);
+  const more = "act-" + r.id + ":more";
+  // the white button is the row's while the row has focus; on More, More is
+  const rowFocused = props.focused;
   return (
     <Focusable
       id={"row-" + r.id}
@@ -165,133 +149,73 @@ export function BoardRowView(props: {
       initial={props.initial}
       class={"os-row ma-row" + (props.open ? " x" : "")}
       onSelect={() => {
-        router.push("app", { id: r.id });
+        if (primary) props.onPrimary(primary);
+        else props.onMore();
       }}
     >
-      <div class="ma-main">
-        <AppIcon id={r.id} name={r.name} size={92} />
-        <div class="ma-t">
-          <Label text={r.name} isolate />
-          <div class="ma-l" data-trunc="1">
-            {rowLine(r, props.quietStart, props.open)}
-          </div>
+      <AppIcon id={r.id} name={r.name} size={80} />
+      <div class="ma-t">
+        <Label text={r.name} isolate />
+        <div class={"ma-l" + (pulled(r) ? " warn" : "")} data-trunc="1">
+          <bdi>{rowLine(r)}</bdi>
         </div>
-        <End row={r} />
       </div>
+      {r.status === "running" ? <Progress row={r} /> : null}
       {props.open ? (
         <div class="ma-acts">
-          {r.undoUntil ? (
-            <Act
-              id={act("undo")}
-              label={t("myApps.undo")}
-              icon="undo"
-              primary
-              onSelect={() => {
-                if (props.api) void props.api.undo(r.id);
-              }}
-            />
+          {primary ? (
+            <span class={"os-btn ma-btn" + (rowFocused ? " f" : "")}>
+              <Label text={t(PRIMARY_LABEL[primary])} />
+            </span>
           ) : null}
-          {r.canUpdate ? (
-            <Act
-              id={act("update")}
-              label={t("myApps.updateNow")}
-              icon="down"
-              primary={!r.undoUntil}
-              onSelect={() => {
-                if (props.api) void props.api.update(r.id);
-              }}
-            />
-          ) : null}
-          <Act
-            id={act("setting")}
-            label={t("myApps.setting")}
-            onSelect={() => {
-              if (props.api) void props.api.setPolicy(r.id, nextPolicy(r.policy));
-            }}
-          />
-          <Act
-            id={act("open")}
-            label={t("common.open")}
-            onSelect={() => {
-              if (props.api) void props.api.open(r.id);
-            }}
-          />
-          <Act
-            id={act("remove")}
-            label={props.confirm ? t("myApps.confirmRemove") : t("common.remove")}
-            onSelect={() => {
-              if (!props.confirm) props.onConfirm();
-              else if (props.api) void props.api.remove(r.id);
-            }}
-          />
+          <Focusable
+            id={more}
+            group="rows"
+            class={"os-btn ma-btn" + (!primary && rowFocused ? " f" : "")}
+            onSelect={props.onMore}
+          >
+            <Label text={t("myApps.more")} />
+          </Focusable>
         </div>
       ) : null}
     </Focusable>
   );
 }
 
-/**
- * A version inside a sentence: a date reads in the sentence's own words, any other version is held
- * left to right, so "1.2.0-beta.1" keeps its order in a right-to-left sentence.
- */
-function inLine(version: string): string {
-  const text = versionText(version);
-  return text === version ? "\u202A" + version + "\u202C" : text;
-}
-
-/** The row's end: the progress while it installs, else the version it runs. */
-function End(props: { row: BoardRow }): VNode {
+/** The bar while it installs; a step that reports no percent runs the line instead of a stuck bar. */
+function Progress(props: { row: BoardRow }): VNode {
   const r = props.row;
-  if (r.status === "running") {
-    // a step that reports no percent (signing, installing) runs the line instead of a stuck bar
-    return r.percent === undefined ? (
-      <RunLine width={180} class="ma-bar" />
-    ) : (
-      <span class="ma-bar">
-        <b style={{ transform: "scaleX(" + String(r.percent / 100) + ")" }} />
-      </span>
-    );
-  }
-  if (r.status === "waiting") return <span class="ma-v" />;
-  return (
-    <span class="ma-v">
-      {/* isolated: "1.2.0-beta" keeps its order in a right-to-left page, a date reads in the page's */}
-      <bdi>
-        <Label text={versionText(r.status === "updated" ? r.to : r.from)} />
-      </bdi>
+  return r.percent === undefined ? (
+    <RunLine width={180} class="ma-bar" />
+  ) : (
+    <span class="ma-bar">
+      <b style={{ transform: "scaleX(" + String(r.percent / 100) + ")" }} />
     </span>
   );
 }
 
 addCss(
   [
-    // the row's plate reaches 28 px past the text on both sides; a full-width row does not scale
-    // (it would push its icon and its end off the lines the other rows keep)
-    ".ma-row{position:relative;margin:0 -28px;padding:13px 28px;border-radius:" +
+    // 112 px a row; the plate reaches 28 px past the text on both sides. A full-width row does not
+    // scale (it would push its icon and its end off the lines the other rows keep)
+    ".ma-row{position:relative;display:flex;align-items:center;min-height:112px;margin:0 -28px;padding:0 28px;border-radius:" +
       String(ev.radius.row) +
       "px}",
-    ".ma-row.x{background:" + ev.panel + "}",
-    ".ma-row.f{background:" + ev.plate + "}",
-    ".ma-row.f .ma-l,.ma-row.f .ma-v{color:" + ev.mutedLit + "}",
-    ".ma-main{position:relative;display:flex;align-items:center;height:92px}",
-    ".ma-main .os-appicon{flex:none}",
+    ".ma-row.x,.ma-row.f{background:" + ev.plate + "}",
+    ".ma-row .os-appicon{flex:none}",
     ".ma-t{flex:1;min-width:0;margin-left:32px}",
     ".ma-t>.os-mq{font-size:" +
       String(typeScale.head) +
-      "px;font-weight:600;color:" +
+      "px;line-height:1.15;font-weight:600;color:" +
       ev.text +
       "}",
-    ".ma-l{margin-top:4px;font-size:" +
+    ".ma-l{margin-top:2px;font-size:" +
       String(typeScale.secondary) +
       "px;color:" +
       ev.muted +
       ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    ".ma-l em{font-style:normal;color:" + ev.attention + "}",
-    ".ma-v{flex:none;max-width:320px;margin-left:32px;font-size:" +
-      String(typeScale.secondary) +
-      "px;color:" +
-      ev.muted +
-      "}",
+    ".ma-row.x .ma-l{color:" + ev.mutedLit + "}",
+    ".ma-l.warn,.ma-row.x .ma-l.warn{color:" + ev.attention + "}",
     ".ma-bar{display:block;flex:none;margin-left:32px;width:180px;height:6px;border-radius:3px;overflow:hidden;background:" +
       ev.hair +
       "}",
@@ -300,11 +224,8 @@ addCss(
       ";transform-origin:0 0;transition:" +
       move("transform", ev.ms.scroll) +
       "}",
-    // the actions start under the name, past the icon
-    ".ma-acts{display:flex;align-items:center;margin:18px 0 6px 124px}",
+    ".ma-acts{display:flex;flex:none;align-items:center;margin-left:32px}",
     ".ma-acts>*+*{margin-left:16px}",
-    ".ma-btn{height:64px;min-width:0;padding:0 30px;font-size:" +
-      String(typeScale.secondary) +
-      "px}"
+    ".ma-btn{height:72px;min-width:0;padding:0 36px}"
   ].join("\n")
 );
