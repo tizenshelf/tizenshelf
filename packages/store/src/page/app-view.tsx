@@ -56,16 +56,27 @@ addCss(
     ".ap-tx h2{margin:0;font-size:" +
     String(typeScale.title) +
     "px;font-weight:700;letter-spacing:-.03em;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-wrap:break-word}" +
-    ".ap-tx .dev{display:flex;align-items:center;margin:8px 0 0;font-size:" +
+    // who made it, who listed it and what kind of app: each part whole, a part that does not fit
+    // starts a line of its own. The hairline before each part lies outside the box for the first
+    // part of a line
+    ".ap-tx .dev{overflow:hidden;margin:8px 0 0;font-size:" +
     String(typeScale.body) +
-    "px;font-weight:500;white-space:nowrap;overflow:hidden;color:" +
+    "px;font-weight:500;color:" +
     ev.muted +
     "}" +
-    ".ap-tx .dev>span{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
-    ".ap-tx .dev>svg{flex:none;margin-right:8px;color:" +
+    ".ap-tx .dev>div{display:flex;flex-wrap:wrap;margin-left:-48px}" +
+    "html[dir=rtl] .ap-tx .dev>div{margin:0 -48px 0 0}" +
+    ".ap-tx .dev .it{position:relative;display:flex;align-items:center;max-width:calc(100% - 48px);margin-left:24px;padding-left:24px;white-space:nowrap}" +
+    "html[dir=rtl] .ap-tx .dev .it{margin:0 24px 0 0;padding:0 24px 0 0}" +
+    ".ap-tx .dev .it:before{content:'';position:absolute;left:0;top:50%;width:1px;height:20px;margin-top:-10px;background:" +
+    ev.sep +
+    "}" +
+    "html[dir=rtl] .ap-tx .dev .it:before{left:auto;right:0}" +
+    ".ap-tx .dev bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
+    ".ap-tx .dev svg{flex:none;margin-right:8px;color:" +
     ev.passed +
     "}" +
-    "html[dir=rtl] .ap-tx .dev>svg{margin:0 0 0 8px}" +
+    "html[dir=rtl] .ap-tx .dev svg{margin:0 0 0 8px}" +
     ".ap-tx .tag{max-width:900px;margin:12px 0 0;font-size:" +
     String(typeScale.body) +
     "px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:" +
@@ -97,13 +108,15 @@ function Maker(props: { entry: CatalogEntry }): VNode {
   const e = props.entry;
   const kind = e.kind === "tizenbrew-mods" ? t("app.kind.tizenbrew-mods") : null;
   return (
-    <div class="dev" data-trunc="1">
-      {e.author.confirmed ? <Icon name="check" size={30} /> : null}
-      <span>
-        <bdi>{e.author.confirmed ? e.author.name : t("app.madeBy", { name: e.author.name })}</bdi>
-        {e.author.confirmed ? null : [<i key="s" class="os-sep" />, t("app.listedBy")]}
-        {kind ? [<i key="k" class="os-sep" />, kind] : null}
-      </span>
+    <div class="dev">
+      <div>
+        <span class="it" data-trunc="1">
+          {e.author.confirmed ? <Icon name="check" size={30} /> : null}
+          <bdi>{e.author.confirmed ? e.author.name : t("app.madeBy", { name: e.author.name })}</bdi>
+        </span>
+        {e.author.confirmed ? null : <span class="it">{t("app.listedBy")}</span>}
+        {kind ? <span class="it">{kind}</span> : null}
+      </div>
     </div>
   );
 }

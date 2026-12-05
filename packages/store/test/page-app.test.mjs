@@ -50,7 +50,7 @@ test("app page: route line follows the badge, access list is plain words, debug-
     h(AppParts, { entry: community, state: state([community]), store: view(state([community])) })
   );
   assert.match(page, /Not reviewed by TizenShelf/);
-  assert.match(page, /Made by o\/x<\/bdi><i class="os-sep"><\/i>Listed by TizenShelf/);
+  assert.match(page, /Made by o\/x<\/bdi><\/span><span class="it">Listed by TizenShelf/);
   assert.doesNotMatch(page, /<svg[^>]*>[^<]*<path d="m5 12\.5[^"]*"\/><\/svg><span><bdi>Made by/);
   assert.equal(accessFor("http://tizen.org/privilege/internet").title, "The internet");
   assert.equal(accessFor("http://tizen.org/privilege/odd.thing").title, "odd.thing");
