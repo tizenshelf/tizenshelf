@@ -353,7 +353,14 @@ test("stampRollout reads the merge time and the bot from git history", async () 
         date
       ],
       {
-        env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_CONFIG_GLOBAL: "/dev/null" }
+        // The author env of whoever runs the tests would win over user.name: set it here.
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: name,
+          GIT_AUTHOR_EMAIL: email,
+          GIT_COMMITTER_DATE: date,
+          GIT_CONFIG_GLOBAL: "/dev/null"
+        }
       }
     );
   };
