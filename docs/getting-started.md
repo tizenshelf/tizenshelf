@@ -30,7 +30,7 @@ first, then:
 
 - **Windows** shows "Windows protected your PC". Choose **More info**, then
   **Run anyway**.
-- **macOS** says the file "cannot be opened" or that Apple "could not verify"
+- **Mac** says the file "cannot be opened" or that Apple "could not verify"
   it. Open **System Settings** > **Privacy & Security**, scroll down and
   choose **Open Anyway** next to the installer's name. Or run
   `xattr -d com.apple.quarantine tizenshelf-installer-macos-*` in Terminal,
@@ -45,7 +45,7 @@ in the folder of both files:
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-On macOS, use `shasum -a 256 --check --ignore-missing SHA256SUMS`. On
+On a Mac, use `shasum -a 256 --check --ignore-missing SHA256SUMS`. On
 Windows, run `certutil -hashfile <file> SHA256` and compare the result with
 the line in `SHA256SUMS`. [SECURITY.md](../SECURITY.md#verify-a-release) shows
 how to check the signature and the build provenance as well.
@@ -54,7 +54,7 @@ how to check the signature and the build provenance as well.
 
 - A Samsung TV with Tizen 3.0 or newer. TizenShelf runs on a Tizen 9 TV. Tizen
   3.0 to 6.5 are not tested on real TVs yet.
-- A computer with Windows, macOS or Linux, or an Android phone. It must be on
+- A Windows, Mac or Linux computer, or an Android phone. It must be on
   the same network as the TV.
 - A Samsung account. The installer uses it to make a new certificate for the
   TV.
