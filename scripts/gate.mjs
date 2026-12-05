@@ -125,6 +125,15 @@ export const CI_ONLY = {
     '# A first push or a force push has no usable "before" commit.'
   ],
   "a second checkout in another folder and time zone": ["reproducible"],
+  "the release bot's identity, main's history and the pull request's labels": [
+    "actions/create-github-app-token",
+    "orhun/git-cliff-action",
+    "Decide what to do",
+    "Open or update the release pull request",
+    "Close a release pull request with nothing left to release",
+    "Tag a green release commit",
+    "Read the tv-pass label"
+  ],
   "this run's OIDC identity": ["sigstore/cosign-installer", "sigstore", "sigstore on 4.4.3"],
   "Windows, macOS and Linux runners": [
     "node scripts/build-sea.mjs out",
