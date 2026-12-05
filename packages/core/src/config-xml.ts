@@ -33,7 +33,10 @@ export interface WidgetConfig {
   requiredVersion?: string;
 }
 
-export type ReadConfig = Pick<WidgetConfig, "packageId" | "appName" | "version" | "privileges">;
+export type ReadConfig = Pick<
+  WidgetConfig,
+  "packageId" | "appName" | "version" | "privileges" | "csp"
+>;
 
 const ENTITIES: Record<string, string> = {
   "&": "&amp;",
@@ -166,10 +169,15 @@ export function readConfigXml(xml: string): ReadConfig {
     const privilege = element.local === "privilege" ? attributeOf(element, "name") : undefined;
     if (privilege) privileges.push(privilege);
   });
-  return {
+  const csp = elements.find(function (element) {
+    return element.local === "content-security-policy";
+  });
+  const read: ReadConfig = {
     packageId: packageId,
     appName: name.text.trim(),
     version: version,
     privileges: privileges
   };
+  if (csp) read.csp = csp.text.trim();
+  return read;
 }

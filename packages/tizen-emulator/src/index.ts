@@ -84,6 +84,8 @@ export interface TvSession {
   /** Reads the page's CPU time now and returns `cpuMs()`; the number alone only moves every 250 ms. */
   sampleCpu(): Promise<number>;
   logs(): string[];
+  /** What the page's content security policy refused, as the TV would (config.xml's policy). */
+  violations(): string[];
   close(): Promise<void>;
 }
 
@@ -121,7 +123,11 @@ interface WidgetInfo {
   version: string;
   start: string;
   services: Map<string, string>;
+  /** The tizen:content-security-policy the TV puts on the app's pages, if it has one. */
+  csp?: string;
 }
+
+const ENTITIES: Record<string, string> = { amp: "&", apos: "'", quot: '"', lt: "<", gt: ">" };
 
 function attribute(tag: string, name: string): string | undefined {
   return new RegExp("\\s" + name + '="([^"]*)"').exec(tag)?.[1];
@@ -143,7 +149,11 @@ export function readWidget(widgetDir: string): WidgetInfo {
     packageId: attribute(application, "package") ?? "unknown",
     version: /<widget\b[^>]*\sversion="([^"]*)"/.exec(xml)?.[1] ?? "0.0.0",
     start: /<content\b[^>]*\ssrc="([^"]*)"/.exec(xml)?.[1] ?? "index.html",
-    services
+    services,
+    csp: /<tizen:content-security-policy>([^<]*)<\/tizen:content-security-policy>/
+      .exec(xml)?.[1]
+      .replace(/&(amp|apos|quot|lt|gt);/g, (_, name: string) => ENTITIES[name])
+      .trim()
   };
 }
 
@@ -174,9 +184,29 @@ interface Host {
   origin: string;
 }
 
+/**
+ * The policy as the TV applies it to the app's pages. The page stubs reach the emulator's control
+ * path from the page (the TV's own APIs need no network): only that path is added to connect-src.
+ */
+export function pagePolicy(csp: string, control: string): string {
+  const parts = csp
+    .split(";")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const at = parts.findIndex((part) => /^connect-src\s/.test(part));
+  if (at >= 0) parts[at] += " " + control;
+  else {
+    // no connect-src: connections fall back to default-src, so the control path joins a copy of it
+    const fallback = parts.find((part) => /^default-src\s/.test(part));
+    if (fallback) parts.push(fallback.replace(/^default-src/, "connect-src") + " " + control);
+  }
+  return parts.join("; ");
+}
+
 function startHost(
   widgetDir: string,
-  onControl: (action: string, body: Record<string, unknown>) => Record<string, unknown>
+  onControl: (action: string, body: Record<string, unknown>) => Record<string, unknown>,
+  csp?: string
 ): Promise<Host> {
   const root = resolve(widgetDir);
   const server = createServer((request, response) => {
@@ -207,6 +237,14 @@ function startHost(
       return;
     }
     response.setHeader("Content-Type", TYPES[extname(file)] ?? "application/octet-stream");
+    if (csp && extname(file) === ".html") {
+      const address = server.address();
+      const port = address && typeof address === "object" ? address.port : 0;
+      response.setHeader(
+        "Content-Security-Policy",
+        pagePolicy(csp, "http://127.0.0.1:" + String(port) + "/__tv/")
+      );
+    }
     try {
       response.end(readFileSync(file));
     } catch {
@@ -331,26 +369,30 @@ export async function launchTv(options: LaunchOptions): Promise<TvSession> {
     return true;
   };
 
-  const host = await startHost(options.widgetDir, (action, body) => {
-    if (action === "service-start") return { ok: startService(text(body.id)) };
-    if (action === "fs") {
-      const file = dataPath(text(body.path));
-      if (!file) return {};
-      const op = body.op;
-      if (op === "read") return existsSync(file) ? { text: readFileSync(file, "utf8") } : {};
-      if (op === "write") {
-        mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, text(body.text));
+  const host = await startHost(
+    options.widgetDir,
+    (action, body) => {
+      if (action === "service-start") return { ok: startService(text(body.id)) };
+      if (action === "fs") {
+        const file = dataPath(text(body.path));
+        if (!file) return {};
+        const op = body.op;
+        if (op === "read") return existsSync(file) ? { text: readFileSync(file, "utf8") } : {};
+        if (op === "write") {
+          mkdirSync(dirname(file), { recursive: true });
+          writeFileSync(file, text(body.text));
+          return {};
+        }
+        if (op === "stat") {
+          if (!existsSync(file)) return {};
+          return { kind: file.endsWith(sep) || !/\.[^/]+$/.test(file) ? "dir" : "file" };
+        }
         return {};
       }
-      if (op === "stat") {
-        if (!existsSync(file)) return {};
-        return { kind: file.endsWith(sep) || !/\.[^/]+$/.test(file) ? "dir" : "file" };
-      }
       return {};
-    }
-    return {};
-  });
+    },
+    widget.csp
+  );
 
   // Everything started so far is stopped again when the rest fails (a browser that cannot start,
   // a page that does not load): an open server here kept the caller's process alive for good.
@@ -408,8 +450,10 @@ export async function launchTv(options: LaunchOptions): Promise<TvSession> {
       });
     }
     const page = await context.newPage();
+    const violations: string[] = [];
     page.on("console", (message) => {
-      if (message.type() === "error") logLines.push("[page] " + message.text());
+      if (message.type() !== "error") return;
+      logLines.push("[page] " + message.text());
     });
     page.on("pageerror", (error) => logLines.push("[page] " + error.message));
     page.on("crash", () => logLines.push("crash: the page crashed"));
@@ -435,6 +479,11 @@ export async function launchTv(options: LaunchOptions): Promise<TvSession> {
     });
     const byUrl = new Map<string, RecordedRequest>();
     await session.send("Network.enable");
+    // The browser reports what the policy refused in its log, not on the page's console.
+    session.on("Log.entryAdded", (event) => {
+      if (event.entry.text.includes("Content Security Policy")) violations.push(event.entry.text);
+    });
+    await session.send("Log.enable");
     if (options.record.network) {
       const own = host.origin + "/__tv/";
       session.on("Network.requestWillBeSent", (event) => {
@@ -551,6 +600,7 @@ export async function launchTv(options: LaunchOptions): Promise<TvSession> {
         return cpuMs();
       },
       logs: () => logLines.slice(),
+      violations: () => violations.slice(),
       async close() {
         clearInterval(timer);
         await sample();

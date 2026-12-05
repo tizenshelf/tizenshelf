@@ -244,3 +244,63 @@ test("a service that never stops is killed when the TV closes", { skip }, async 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test(
+  "the page runs under config.xml's content security policy, as on the TV",
+  { skip },
+  async () => {
+    const dir = fixture();
+    const policy = (img) =>
+      CONFIG.replace(
+        "</widget>",
+        `  <tizen:content-security-policy>default-src &apos;self&apos;; img-src ${img}</tizen:content-security-policy>\n</widget>`
+      );
+    // the store's key art: a picture the page draws and shows from a blob: address
+    writeFileSync(
+      join(dir, "app.js"),
+      APP +
+        'var img = document.createElement("img");' +
+        'img.onload = function () { window.art = "shown"; };' +
+        'img.onerror = function () { window.art = "refused"; };' +
+        'img.src = URL.createObjectURL(new Blob(["<svg xmlns=\\"http://www.w3.org/2000/svg\\"/>"], { type: "image/svg+xml" }));'
+    );
+    const run = async (img) => {
+      writeFileSync(join(dir, "config.xml"), policy(img));
+      const tv = await emulator.launchTv({
+        widgetDir: dir,
+        profile: "tizen-9",
+        record: { network: false, cpu: false },
+        offline: true
+      });
+      try {
+        await tv.page.waitForFunction("window.art !== undefined && window.kept !== undefined");
+        // the page stubs (tizen.filesystem here) still reach the emulator under the policy
+        assert.equal(await tv.page.evaluate("window.kept"), "kept");
+        const art = await tv.page.evaluate("window.art");
+        if (art === "refused")
+          await waitFor(() => tv.violations().some((v) => v.includes("blob:")));
+        // (the fixture's own fetch to another host is refused under both policies)
+        return { art, violations: tv.violations().filter((v) => !v.includes("page-host.test")) };
+      } finally {
+        await tv.close();
+      }
+    };
+    try {
+      const refused = await run("&apos;self&apos; data:");
+      assert.equal(refused.art, "refused");
+      assert.match(refused.violations.join("\n"), /image 'blob:.*img-src/);
+      const allowed = await run("&apos;self&apos; data: blob:");
+      assert.deepEqual(allowed, { art: "shown", violations: [] });
+      assert.equal(
+        emulator.pagePolicy("default-src 'self'; connect-src http://a", "http://h/__tv/"),
+        "default-src 'self'; connect-src http://a http://h/__tv/"
+      );
+      assert.equal(
+        emulator.pagePolicy("default-src 'self'", "http://h/__tv/"),
+        "default-src 'self'; connect-src 'self' http://h/__tv/"
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+);
