@@ -28,7 +28,7 @@
 //   "state": {overrides}, "saved": "auto" (saved language; default the render's),
 //   "entries": [{id, ...overrides}] (first in the catalog; an id of a sample, e.g. "long-app", moves it),
 //   "health": [GET /health rows], "tizenbrew": {GET /tizenbrew}, "events": [{type,data}],
-//   "keys": ["ArrowDown"], "perf": true,
+//   "keys": ["ArrowDown"] ("ArrowEnd" and "ArrowStart" go along the reading direction), "perf": true,
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
 //   that answer 500), "service": "starting" | "impostor" | "port" (the start screen: /state never
 //   answers, /whoami fails its proof, or the service's port note says another program holds its port) } ] }
@@ -848,7 +848,12 @@ async function show(page, r) {
   const idle = "!document.querySelector('.os-ld')";
   if (r.fx.keys) {
     await calm(page, DRAWN + " && " + idle, { ms: 15000 });
-    for (const key of r.fx.keys) await press(page, key);
+    const rtl = await page.evaluate("document.documentElement.dir === 'rtl'");
+    const along = {
+      ArrowEnd: rtl ? "ArrowLeft" : "ArrowRight",
+      ArrowStart: rtl ? "ArrowRight" : "ArrowLeft"
+    };
+    for (const key of r.fx.keys) await press(page, along[key] ?? key);
   }
   // A loading state is checked once its indicator shows; every other state once nothing loads.
   const loaded = r.fx.pending ? "!!document.querySelector('.os-ld:not(.wait)')" : idle;
