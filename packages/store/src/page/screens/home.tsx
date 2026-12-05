@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Home (Evening): the shown app over its key art, the "For the evening" shelf, and every app's
-// icon peeking at the bottom (its heading and names show once focus moves down to it). Moving along the shelf crossfades the backdrop and the hero's words
-// to the focused app once focus rests; Down to the icon row moves the whole page up (one transform)
-// and the top bar away. Coming back (Back from an app page) finds the same app, card and row.
+// Home (Evening): the shown app over its key art, the Reviewed shelf, and every app's card peeking
+// at the bottom (its heading and names show once focus moves down to it). Moving along the shelf
+// crossfades the backdrop and the hero's words to the focused app once focus rests; Down to All
+// apps moves the whole page up (one transform) until its title stands where the hero's top was,
+// and the top bar away; each row further down moves it up a row more. Coming back (Back from an
+// app page) finds the same app, card and row.
 
 import { Component, h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -11,7 +13,7 @@ import { addCss } from "../css";
 import { communityOf, dayText, entries } from "../entry-info";
 import { focus } from "../focus";
 import { Hero, featured } from "../home-hero";
-import { AllApps, Shelf, shelfOf } from "../home-tiles";
+import { AllApps, GRID, Shelf, shelfOf } from "../home-tiles";
 import { addStrings, t } from "../i18n";
 import { Button, Empty, At } from "../kit";
 import { RunLine, useShown } from "../loading";
@@ -27,28 +29,31 @@ addStrings({
   "home.refreshing": "Downloading the catalog…"
 });
 
-/** Rows' tops, and how far the page moves up while the icon row has focus. */
-const ROWS = { shelf: 604, all: 984, down: 240 };
+/** Rows' tops, and where All apps' title stands while it has focus. */
+const ROWS = { shelf: 590, all: 1000, title: 132 };
+
+/** How far the page moves up for All apps' card `at` (-1: focus is above it), its top at `top`. */
+export function pageShift(at: number, top: number): number {
+  if (at < 0) return 0;
+  const row = Math.floor(at / GRID.cols);
+  return top - ROWS.title + Math.max(0, row - 1) * GRID.pitch;
+}
 
 addCss(
   ".hm{position:absolute;left:0;top:0;width:1920px;height:1080px;transition:" +
     move("transform", ev.ms.scroll) +
     "}" +
-    ".hm.down{transform:translateY(-" +
-    String(ROWS.down) +
-    "px)}" +
-    ".hm-hero{transition:" +
+    ".hm-hero,.hm-sh{transition:" +
     move("opacity", ev.ms.card) +
     "}" +
-    // (gone once faded: visibility flips after the fade and never animates)
-    ".hm.down .hm-hero{opacity:0;visibility:hidden;transition:" +
+    // the hero and the shelf go while All apps has the screen (gone once faded: visibility flips
+    // after the fade and never animates)
+    ".hm.down .hm-hero,.hm.down .hm-sh{opacity:0;visibility:hidden;transition:" +
     move("opacity", ev.ms.card) +
     ",visibility 0s linear " +
     String(ev.ms.card) +
     "ms}" +
-    // the shelf's names make room for the icon row's heading while it has focus
-    ".hm.down .hm-sh .lab{opacity:0}" +
-    // the icon row peeks: its names (and the community shield) show once it has focus
+    // All apps peeks: its title, names (and the community shield) show once it has focus
     ".hm-all h4,.hm-all .lab,.hm-all .hm-cm svg{visibility:hidden}" +
     ".hm.down .hm-all h4,.hm.down .hm-all .lab,.hm.down .hm-all .hm-cm svg{visibility:visible}"
 );
@@ -81,6 +86,8 @@ function Home(): VNode | null {
   const [col, setCol] = useState(Math.min(memo.col, Math.max(0, ids.length - 1)));
   const [allCol, setAllCol] = useState(memo.allCol);
   const [down, setDown] = useState(false);
+  const allTop = shelf.length > 0 ? ROWS.all : ROWS.shelf;
+  const allRow = down ? Math.floor(allCol / GRID.cols) : -1;
   memo.app = app;
   const key = ids.join(",");
   const allKey = all.map((e) => e.id).join(",");
@@ -125,10 +132,12 @@ function Home(): VNode | null {
   const hero = shelf.find((e) => e.id === app) ?? first;
   const shots = state?.screenshots ?? {};
   const list = hero ? (shots[hero.id] as string[] | undefined) : undefined;
-  const shot = list ? list[0] : undefined;
+  // the art prepared for the store, else the first screenshot
+  const shot = hero?.art?.hero?.sha256 ?? (list ? list[0] : undefined);
   useEffect(() => {
-    // with the icon row focused the art steps back: its soft copy, without the lit icon
-    setBackdrop(hero, down ? "soft" : "hero", shot);
+    // with All apps focused the art steps back: its soft copy, without the lit icon
+    // (softened only from art prepared for the store, never from a screenshot)
+    setBackdrop(hero, down ? "soft" : "hero", down ? hero?.art?.hero?.sha256 : shot);
   }, [hero?.id, shot, down]);
   // the other shelf apps' key art, drawn while nothing else happens
   useEffect(() => {
@@ -194,20 +203,38 @@ function Home(): VNode | null {
     );
   }
   return (
-    <div class={"hm" + (down ? " down" : "")}>
-      <Hero entry={hero} state={state} store={store} out={out} />
+    <div
+      class={"hm" + (down ? " down" : "")}
+      style={
+        down ? { transform: "translateY(-" + String(pageShift(allCol, allTop)) + "px)" } : undefined
+      }
+    >
+      <Hero entry={hero} state={state} store={store} out={out} art={!!shot} />
       {/* the rows draw again only when what they show changes, not when the hero does */}
-      <Same k={key + "|" + String(col) + "|" + shelf.map((e) => String(shots[e.id])).join(",")}>
-        <At x={0} y={ROWS.shelf} w={1920} class="hm-sh">
-          <Shelf entries={shelf} col={col} shots={shots} />
-        </At>
-      </Same>
-      <Same k={allKey + "|" + String(allCol) + "|" + String(community)}>
-        <At x={0} y={ROWS.all} w={1920} class="hm-all">
+      {shelf.length > 0 ? (
+        <Same k={key + "|" + String(col) + "|" + shelf.map((e) => String(shots[e.id])).join(",")}>
+          <At x={0} y={ROWS.shelf} w={1920} class="hm-sh">
+            <Shelf entries={shelf} col={col} shots={shots} />
+          </At>
+        </Same>
+      ) : null}
+      <Same
+        k={
+          allKey +
+          "|" +
+          String(community) +
+          "|" +
+          String(allRow) +
+          "|" +
+          all.map((e) => String(shots[e.id])).join(",")
+        }
+      >
+        <At x={0} y={allTop} w={1920} class="hm-all">
           <AllApps
             entries={all}
-            col={allCol}
+            shots={shots}
             community={community}
+            row={allRow}
             onCommunity={() => {
               router.push("search");
             }}

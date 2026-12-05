@@ -101,7 +101,13 @@ test("home's community tile opens search", async () => {
   const { router } = await import("../build/page/router.js");
   const picked = [];
   await press(
-    h(AllApps, { entries: [], col: 0, community: 1, onCommunity: () => picked.push("card") }),
+    h(AllApps, {
+      entries: [],
+      shots: {},
+      community: 1,
+      row: -1,
+      onCommunity: () => picked.push("card")
+    }),
     ["home-community"]
   );
   assert.deepEqual(picked, ["card"]);
