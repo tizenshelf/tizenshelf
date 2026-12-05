@@ -2,8 +2,8 @@
 // report itself when the run never starts (startup_failure) or is cut off at its time limit, and a
 // schedule that stopped firing fails nothing at all; so this looks at every workflow's recent runs
 // from the outside. Each workflow has one issue, "Unattended run failing: <name>" (label
-// ci-failure): opened when its latest run that counts failed or its schedule has not succeeded
-// within twice its period, reminded at most every 12 hours while that lasts, and closed with a
+// ci-failure): opened when its latest run that counts failed (for a schedule, its latest two) or
+// its schedule has not succeeded within twice its period, reminded at most every 12 hours while that lasts, and closed with a
 // comment once the workflow succeeds again. The same file runs in tizenshelf and
 // tizenshelf-catalog; keep the two copies equal.
 "use strict";
@@ -44,6 +44,20 @@ function superseded(run, runs) {
   );
 }
 
+/** Whether the scheduled run before `run` (newest first) also ended without success. */
+function failedBefore(run, runs) {
+  const before = runs
+    .slice(runs.indexOf(run) + 1)
+    .find(
+      (other) =>
+        other.event === "schedule" &&
+        other.status === "completed" &&
+        !NOT_A_RESULT.has(other.conclusion) &&
+        !(other.conclusion === "cancelled" && superseded(other, runs))
+    );
+  return before !== undefined && before.conclusion !== "success";
+}
+
 /**
  * The state of one workflow from its runs (newest first): { failing: false } or
  * { failing: true, reason, url }. A cancelled run counts as failing unless a newer run replaced
@@ -62,6 +76,11 @@ function verdict(runs, periodHours, now, since = 0) {
     if (!counts) continue;
     if (run.conclusion === "success") break;
     if (run.conclusion === "cancelled" && superseded(run, runs)) continue;
+    // One failed scheduled run is not yet an alarm: an outside service that refused it once is
+    // cleared by the next run. Two in a row are (and a schedule with no success for twice its
+    // period, below). A run that could not start does not clear itself: at once.
+    const once = run.event === "schedule" && run.conclusion !== "startup_failure";
+    if (once && !failedBefore(run, runs)) continue;
     const why =
       run.conclusion === "cancelled" ? "cancelled (likely its time limit)" : run.conclusion;
     return {
