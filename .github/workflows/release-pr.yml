@@ -4,6 +4,8 @@ name: release-pr
 # performance work that no tag carries yet. The version comes from those Conventional Commits
 # (cliff.toml, [bump]); the pull request moves the changelog's Unreleased lines under it and
 # carries the release notes as its description.
+# The pull request merges only with the label `tv-pass`: the owner sets it after running that
+# build on a real TV, and every new commit on the branch takes it off again (job tv-pass).
 # A merged release commit is tagged only after ci finished green on exactly that commit (job tag);
 # the tag starts release.yml, whose signing jobs wait for the owner's "Approve and deploy" in the
 # `release` environment. A release commit whose ci run failed stays untagged until a re-run of
@@ -20,6 +22,8 @@ on:
     workflows: [ci]
     types: [completed]
     branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
   workflow_dispatch:
     inputs:
       version:
@@ -152,7 +156,11 @@ jobs:
             head -c 60000 "$NOTES"
             echo
             echo "---"
-            echo "Approving this pull request merges it once the checks pass. The commit is tagged \`$VERSION\`"
+            echo "This pull request merges only with the label \`tv-pass\`. The owner sets it after installing"
+            echo "this build on a real TV and checking it there. Any new commit on this branch takes the label"
+            echo "off, so the pass always covers what ships."
+            echo
+            echo "Once approved and labelled, it merges when the checks pass. The commit is tagged \`$VERSION\`"
             echo "only after ci finishes green on it; the release workflow then builds everything and waits"
             echo "for **Approve and deploy** in the \`release\` environment before it signs and publishes."
           } > "$RUNNER_TEMP/body.md"
@@ -228,3 +236,39 @@ jobs:
           GH_TOKEN=$APP_TOKEN gh api "repos/$REPO/git/refs" -f ref="refs/tags/$version" -f sha="$SHA" --silent
           echo "ci is green on $SHA: tagged it $version. release.yml takes it from here." >> "$GITHUB_STEP_SUMMARY"
 
+  # The release pull request's TV check: it passes only while the pull request carries the label
+  # tv-pass, which the owner sets after running this build on a real TV. New commits on the branch
+  # (the bot moves it whenever main changes) take the label off and fail the check, so a pass is
+  # always for what ships. Other pull requests skip it.
+  tv-pass:
+    name: tv-pass
+    if: github.event_name == 'pull_request' && github.head_ref == 'release-next'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Runs of different events never replace each other: a dropped "synchronize" run would leave
+    # an old pass standing.
+    concurrency:
+      group: tv-pass-${{ github.event.pull_request.head.sha }}-${{ github.event.action }}
+      cancel-in-progress: false
+    permissions:
+      pull-requests: write # take the label off
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ACTION: ${{ github.event.action }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'tv-pass') }}
+        run: |
+          if [ "$ACTION" = synchronize ]; then
+            if [ "$LABELLED" = true ]; then
+              gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/tv-pass" --silent
+            fi
+            echo "::error::New commits arrived, so the TV pass no longer covers this release. Check this build on a real TV, then set the label tv-pass again."
+            exit 1
+          fi
+          if [ "$LABELLED" != true ]; then
+            echo "::error::No TV pass yet. Check this build on a real TV, then set the label tv-pass."
+            exit 1
+          fi
+          echo "Checked on a real TV: the label tv-pass is set."
