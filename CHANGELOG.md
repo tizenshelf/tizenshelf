@@ -5,6 +5,11 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+### Command line
+
+- A failure says what failed and what to do next, and exits with 2.
+- Each command has its own short help, and `--version` prints the version.
+
 ### Catalog
 
 - An entry can carry prepared art, search words, the upstream release day,
