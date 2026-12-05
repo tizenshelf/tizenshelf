@@ -64,15 +64,14 @@ addStrings({
   "settings.health.toFix": "{n} to fix"
 });
 
-/** A row's words in the page's language; a row whose code it does not know keeps the service's. */
+/** A row's words in the page's language; nothing for a code this page does not know. */
 function words(row: HealthRow): string {
-  if (!row.code) return row.detail;
   // the shared copy reads as on the certificate pane
   const key = row.code === "shared" ? "settings.cert.shared" : "health." + row.code;
   const args: Record<string, string> = { ...(row.args ?? {}) };
   if (args.date) args.date = longDate(args.date + "T12:00:00", language());
   const text = t(key, args);
-  if (text === key) return row.detail;
+  if (text === key) return "";
   // Developer mode and the install service: the same steps as the TV's own screen
   if (row.code === "dev-off" || row.code === "no-answer")
     return text + " " + t("tv.step3") + " " + t("tv.step4");

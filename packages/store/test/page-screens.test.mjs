@@ -204,9 +204,9 @@ test("the page starts, asks Tizen for the colour keys and draws Home", async () 
 
 test("Home with no catalog offers a retry and the health checks", async () => {
   replies["/health"] = [
-    { id: "catalog", ok: false, detail: "Never downloaded", fix: "refresh-catalog" },
-    { id: "certificate", ok: false, detail: "Expired", fix: "renew-certificate" },
-    { id: "brand-new-check", ok: true, detail: "Fine" }
+    { id: "catalog", ok: false, code: "catalog-none", fix: "refresh-catalog" },
+    { id: "certificate", ok: false, code: "cert-expired", fix: "renew-certificate" },
+    { id: "brand-new-check", ok: true, code: "brand-new-check" }
   ];
   // a slow download: the line says so under the buttons, a second press does not ask again
   let answer;
@@ -225,7 +225,7 @@ test("Home with no catalog offers a retry and the health checks", async () => {
   await settle();
   // the health pane: a check the page has no name for shows its id
   await shows(/1 of 3|brand-new-check/);
-  await shows(/Never downloaded/);
+  await has(t("health.catalog-none"));
   await press("set-fix-catalog");
   await posted(["/catalog/refresh", undefined]);
   // a certificate is renewed from the installer: the row says so, there is no button

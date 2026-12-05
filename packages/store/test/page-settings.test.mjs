@@ -67,11 +67,10 @@ test("the settings panes render their content from /state", async () => {
     h(HealthPane, {
       api: null,
       rows: [
-        { id: "free-space", ok: true, detail: "3.1 GB free" },
+        { id: "free-space", ok: true, code: "space-ok", args: { mb: "3174" } },
         {
           id: "certificate",
           ok: false,
-          detail: "Expired",
           code: "cert-ends",
           args: { date: "2028-03-14" },
           fix: "renew-certificate"
@@ -79,12 +78,11 @@ test("the settings panes render their content from /state", async () => {
         {
           id: "self-update",
           ok: false,
-          detail: "x",
           code: "self-update",
           args: { version: "1.4.0" },
           fix: "update-store"
         },
-        { id: "brand-new", ok: false, detail: "Said by the service", code: "brand-new" }
+        { id: "brand-new", ok: false, code: "brand-new" }
       ]
     })
   );
@@ -96,8 +94,8 @@ test("the settings panes render their content from /state", async () => {
     health,
     /The update of TizenShelf to 1\.4\.0 did not install\..*set-fix-self-update.*Update/
   );
-  // a code this page has no words for keeps the service's
-  assert.match(health, /Said by the service/);
+  // a row this page has no words for keeps its name and no sentence
+  assert.match(health, /<b>brand-new<\/b><span class="d" data-trunc="1"><\/span>/);
   const own = { entryId: "tizenshelf", version: "v0.5.2", widget: "0.5.2" };
   const release = render(h(AboutPane, { state: { apps: [own], release: true } }));
   assert.match(release, /<b>0\.5\.2<\/b>/);
@@ -210,7 +208,7 @@ test("panes on screen: a health check with no service, actions and their failure
     box = await show(
       preact.h(HealthPane, {
         api: null,
-        rows: [{ id: "catalog", ok: true, detail: "Fresh", fix: "refresh-catalog" }]
+        rows: [{ id: "catalog", ok: true, code: "catalog-ok", fix: "refresh-catalog" }]
       })
     );
     assert.doesNotMatch(box.querySelector(".os-btn").getAttribute("class"), /pri/);
@@ -225,7 +223,7 @@ test("panes on screen: a health check with no service, actions and their failure
     box = await show(
       preact.h(HealthPane, {
         api: null,
-        rows: [{ id: "shared-copy", ok: false, detail: "Readable", fix: "remove-shared-copy" }]
+        rows: [{ id: "shared-copy", ok: false, code: "shared", fix: "remove-shared-copy" }]
       })
     );
     assert.match(box.textContent, new RegExp(t("settings.cert.removeCopy")));

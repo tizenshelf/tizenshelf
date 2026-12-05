@@ -21,8 +21,6 @@ export interface HealthRow {
     | "withdrawn"
     | "self-update";
   ok: boolean;
-  /** The row in English, for the log and older pages. */
-  detail: string;
   /** What the page words: its string `health.<code>` with `args` ("date" is a day, YYYY-MM-DD). */
   code: string;
   args?: Record<string, string>;
@@ -48,10 +46,6 @@ const PROBE_TIMEOUT_MS = 3000;
 // check says its install service does not answer: that row makes the page say the TV refuses.
 const SLOW_PROBE_TIMEOUT_MS = 15000;
 
-function megabytes(bytes: number): string {
-  return String(Math.floor(bytes / (1024 * 1024))) + " MB";
-}
-
 function mb(bytes: number): string {
   return String(Math.floor(bytes / (1024 * 1024)));
 }
@@ -72,18 +66,16 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       function (output): HealthRow[] {
         duid = parseDuid(output);
         return [
-          { id: "developer-mode", ok: true, detail: "Developer mode is on", code: "dev-on" },
+          { id: "developer-mode", ok: true, code: "dev-on" },
           duid
             ? {
                 id: "install-service",
                 ok: true,
-                detail: "The TV's install service answers",
                 code: "service-ok"
               }
             : {
                 id: "install-service",
                 ok: false,
-                detail: "The TV answered, but not with its id; restart the TV and try again",
                 code: "no-id"
               }
         ];
@@ -92,29 +84,16 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
         const code = (error as { code?: unknown }).code;
         if (code === "SDB_UNREACHABLE") {
           return [
-            {
-              id: "developer-mode",
-              ok: false,
-              // The installer's last step, in its words (packages/installer, lock.ts and the phone's screen).
-              detail:
-                "Point Developer mode back at the TV: leave it on and enter 127.0.0.1 as the Host PC IP. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
-              code: "dev-off"
-            },
-            {
-              id: "install-service",
-              ok: false,
-              detail: "Needs Developer mode first",
-              code: "needs-dev"
-            }
+            // the page words it as the installer's last step (packages/installer, lock.ts)
+            { id: "developer-mode", ok: false, code: "dev-off" },
+            { id: "install-service", ok: false, code: "needs-dev" }
           ];
         }
         return [
-          { id: "developer-mode", ok: true, detail: "Developer mode is on", code: "dev-on" },
+          { id: "developer-mode", ok: true, code: "dev-on" },
           {
             id: "install-service",
             ok: false,
-            detail:
-              "The TV's install service did not answer. If the Host PC IP in Developer mode is not 127.0.0.1, enter 127.0.0.1. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
             code: "no-answer"
           }
         ];
@@ -126,14 +105,12 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
         ? {
             id: "free-space",
             ok: true,
-            detail: megabytes(bytes) + " free",
             code: "space-ok",
             args: { mb: mb(bytes) }
           }
         : {
             id: "free-space",
             ok: false,
-            detail: "Only " + megabytes(bytes) + " free; remove an app to make room",
             code: "space-low",
             args: { mb: mb(bytes) }
           };
@@ -142,7 +119,6 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       return {
         id: "free-space",
         ok: false,
-        detail: "The TV did not say how much space is left",
         code: "space-unknown"
       };
     }
@@ -155,7 +131,6 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       certificate = {
         id: "certificate",
         ok: false,
-        detail: "No certificate yet",
         code: "cert-none",
         fix: "renew-certificate"
       };
@@ -163,14 +138,12 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       certificate = {
         id: "certificate",
         ok: false,
-        detail: "The certificate is locked: enter the PIN",
         code: "cert-locked"
       };
     } else if (!identity.validUntil || Date.parse(identity.validUntil) <= now) {
       certificate = {
         id: "certificate",
         ok: false,
-        detail: "The certificate has expired",
         code: "cert-expired",
         fix: "renew-certificate"
       };
@@ -178,7 +151,6 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       certificate = {
         id: "certificate",
         ok: false,
-        detail: "The certificate is for another TV",
         code: "cert-other",
         fix: "renew-certificate"
       };
@@ -186,7 +158,6 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       certificate = {
         id: "certificate",
         ok: false,
-        detail: "The certificate ends on " + day(identity.validUntil),
         code: "cert-ends",
         args: { date: day(identity.validUntil) },
         fix: "renew-certificate"
@@ -195,7 +166,6 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       certificate = {
         id: "certificate",
         ok: true,
-        detail: "Valid until " + day(identity.validUntil),
         code: "cert-valid",
         args: { date: day(identity.validUntil) }
       };
@@ -206,7 +176,6 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       catalog = {
         id: "catalog",
         ok: false,
-        detail: "The catalog has not been loaded yet",
         code: "catalog-none",
         fix: "refresh-catalog"
       };
@@ -214,7 +183,6 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       catalog = {
         id: "catalog",
         ok: false,
-        detail: "The catalog could not be refreshed; showing the copy from " + day(view.fetchedAt),
         code: "catalog-stale",
         args: { date: day(view.fetchedAt) },
         fix: "refresh-catalog"
@@ -223,7 +191,6 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       catalog = {
         id: "catalog",
         ok: true,
-        detail: "Updated " + day(view.fetchedAt),
         code: "catalog-ok",
         args: { date: day(view.fetchedAt) }
       };
@@ -233,15 +200,12 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
     let shared: HealthRow = {
       id: "shared-copy",
       ok: true,
-      detail: "No shared copy",
       code: "shared-none"
     };
     if (identity.sharedCopyPresent) {
       shared = {
         id: "shared-copy",
         ok: false,
-        detail:
-          "Any app on this TV can read this copy of the certificate and use it to replace your apps. Remove it unless you still install with TizenBrew Installer.",
         code: "shared"
       };
       if (identity.present) shared.fix = "remove-shared-copy";

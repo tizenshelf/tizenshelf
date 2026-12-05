@@ -359,7 +359,7 @@ test("the settings panes call the store from every button", async () => {
       locked: false
     }
   });
-  const rows = [{ id: "catalog", ok: false, detail: "old", fix: "refresh-catalog" }];
+  const rows = [{ id: "catalog", ok: false, code: "catalog-stale", fix: "refresh-catalog" }];
   let pressed = 0;
   for (const [file, name, props] of [
     ["updates", "UpdatesPane", { state, api: a }],
