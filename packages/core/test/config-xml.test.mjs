@@ -180,6 +180,9 @@ test("a content security policy and a given service id are written", () => {
   });
   assert.match(xml, /<tizen:content-security-policy>default-src &apos;self&apos;</);
   assert.match(xml, /<tizen:service id="TsCoreTst1\.Other"/);
+  // and read back as the TV applies it, entities decoded
+  assert.equal(readConfigXml(xml).csp, "default-src 'self'");
+  assert.equal(readConfigXml(buildConfigXml(base)).csp, undefined);
 });
 
 test("a config without package, version or name is refused on read", () => {

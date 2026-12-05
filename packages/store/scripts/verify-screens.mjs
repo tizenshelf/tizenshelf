@@ -47,9 +47,11 @@ import { deflateSync } from "node:zlib";
 import { build } from "esbuild";
 import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage } from "./build-page.mjs";
+import { buildWidget } from "./build-widget.mjs";
 import { measure, scrollRegions } from "./verify-layout.mjs";
 import { cssRules, keyParts, loadCache, mergeCaches, renderKey, styleKey } from "./screen-keys.mjs";
 
+const core = createRequire(import.meta.url)("@tizenshelf/core");
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repo = path.join(root, "..", "..");
 const ownFixtures = path.join(root, "test", "fixtures", "screens");
@@ -108,6 +110,12 @@ if (!flag("--no-build"))
   execFileSync("npm", ["run", "build", "--silent"], { cwd: repo, stdio: "inherit" });
 const dist = path.join(outDir, "dist");
 await buildPage(dist);
+// The policy the TV puts on the page: read from the config.xml the store ships, never copied.
+const { stage } = await buildWidget({ outDir: path.join(outDir, "widget"), env: {} });
+const POLICY = core.configXml.readConfigXml(
+  readFileSync(path.join(stage, "config.xml"), "utf8")
+).csp;
+if (!POLICY) throw new Error("The store's config.xml has no content security policy");
 const css = readFileSync(path.join(dist, "page.css"), "utf8");
 const html = readFileSync(path.join(dist, "index.html"), "utf8");
 for (const [what, pattern] of [
@@ -559,7 +567,10 @@ const pageServer = createServer((req, res) => {
       name === "page.css" && cssByScale.has(scale)
         ? cssByScale.get(scale)
         : readFileSync(path.join(dist, path.basename(name)));
-    res.writeHead(200, { "Content-Type": types[path.extname(name)] ?? "application/octet-stream" });
+    res.writeHead(200, {
+      "Content-Type": types[path.extname(name)] ?? "application/octet-stream",
+      ...(path.extname(name) === ".html" ? { "Content-Security-Policy": POLICY } : {})
+    });
     res.end(body);
   } catch {
     res.writeHead(404).end();
@@ -700,6 +711,26 @@ const REST_CSS =
 // Waits, `ms` at most, until the page is calm: `condition` holds, the DOM has not changed for two
 // frames and, with `from`, it changed since the mutation count `from`. False when it never got
 // there (the checks after it then see whatever the page shows). A bound, never a fixed sleep.
+/**
+ * Waits until `condition` (an expression) holds in the page. Not Playwright's wait for a
+ * function: that evaluates a string inside the page, which the store's policy refuses.
+ */
+const until = (page, condition, ms) =>
+  page
+    .evaluate(
+      `new Promise(function (done) {
+        var end = performance.now() + ${ms};
+        (function tick() {
+          if (${condition}) return done(true);
+          if (performance.now() > end) return done(false);
+          requestAnimationFrame(tick);
+        })();
+      })`
+    )
+    .then((held) => {
+      if (!held) throw new Error("timed out waiting for " + condition.slice(0, 120));
+    });
+
 const calm = (page, condition, { from = null, ms = 2000 } = {}) =>
   page.evaluate(
     `new Promise(function (done) {
@@ -745,8 +776,19 @@ const settle = (page) =>
  * Draws `r`: in place on a page that already shows a render of the same scale (window.__os.swap),
  * else by loading the page; a start screen (service not ready) always loads it.
  */
+/** Collects what the page's content security policy refused (the browser logs it, not the page). */
+async function watchPolicy(page) {
+  const session = await page.context().newCDPSession(page);
+  page.__refused = [];
+  session.on("Log.entryAdded", (event) => {
+    if (/Content Security Policy/.test(event.entry.text)) page.__refused.push(event.entry.text);
+  });
+  await session.send("Log.enable");
+}
+
 async function show(page, r) {
   const errors = [];
+  page.__refused = [];
   const onError = (e) => errors.push(String(e));
   page.on("pageerror", onError);
   const route = JSON.stringify(r.fx.route) + ", " + JSON.stringify(r.fx.params ?? {});
@@ -764,7 +806,7 @@ async function show(page, r) {
       await settle(page);
       return { errors, stop: () => page.off("pageerror", onError) };
     }
-    await page.waitForFunction("window.__ready > 0", null, { timeout: 15000 });
+    await until(page, "window.__ready > 0", 15000);
     await page.evaluate(`window.__os.router.go(${route})`);
     page.__scale = r.scale;
   }
@@ -783,7 +825,7 @@ async function show(page, r) {
   }
   // A loading state is checked once its indicator shows; every other state once nothing loads.
   const loaded = r.fx.pending ? "!!document.querySelector('.os-ld:not(.wait)')" : idle;
-  await page.waitForFunction(DRAWN + " && " + loaded, null, { timeout: 15000 });
+  await until(page, DRAWN + " && " + loaded, 15000);
   await calm(page, "document.fonts.status === 'loaded'");
   return { errors, stop: () => page.off("pageerror", onError) };
 }
@@ -806,6 +848,8 @@ async function check(page, r) {
   for (const k of Object.keys(found))
     record(r.name, k, found[k].length === 0, found[k].slice(0, 3).join("; "));
   record(r.name, "page errors", errors.length === 0, errors[0]);
+  // as on the TV: config.xml's policy refuses a picture, a font or a connection the page needs
+  record(r.name, "content security policy", page.__refused.length === 0, page.__refused[0]);
 
   // Scroll regions: from the first item inside, Down until the end is in view; the hint shows meanwhile.
   const regions = await page.evaluate(`(${scrollRegions.toString()})()`);
@@ -873,6 +917,7 @@ await Promise.all(
         });
         await context.addInitScript(initScript(r.lang));
         page = await context.newPage();
+        await watchPolicy(page);
         key = want;
       }
       try {
@@ -975,7 +1020,7 @@ new MutationObserver(function (ms) {
       while (loads < 3 && interactive >= BUDGET.interactiveMs) {
         loads += 1;
         await page.goto(pageBase + "/s100/index.html?r=" + r.id);
-        await page.waitForFunction("window.__ready > 0", null, { timeout: 30000 });
+        await until(page, "window.__ready > 0", 30000);
         interactive = Math.min(interactive, await page.evaluate("window.__ready"));
       }
       await page.evaluate(
