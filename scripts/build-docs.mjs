@@ -130,18 +130,51 @@ function render(file, source) {
       },
       image({ href, title: tip, text }) {
         const caption = tip ? ` title="${escapeHtml(tip)}"` : "";
-        return `<img src="${escapeHtml(href)}" alt="${escapeHtml(text)}"${caption} loading="lazy" decoding="async" />`;
+        // The screens are 1600x900 with an 800 px twin: sized, so the page does not jump.
+        const screen = /^(.*\/assets\/screens\/[a-z-]+)-1600\.jpg$/.exec(href);
+        const size = screen
+          ? ` srcset="${escapeHtml(screen[1])}-800.jpg 800w, ${escapeHtml(href)} 1600w" sizes="(max-width: 900px) 100vw, 860px" width="1600" height="900"`
+          : "";
+        return `<img src="${escapeHtml(href)}"${size} alt="${escapeHtml(text)}"${caption} loading="lazy" decoding="async" />`;
       }
     }
   });
   const body = marked
     .parse(source)
-    .replace(/<table>/g, '<div class="table" tabindex="0"><table>')
-    .replace(/<\/table>/g, "</table></div>");
+    .replace(/<!-- downloads -->[\s\S]*?<!-- \/downloads -->/g, DOWNLOADS)
+    .replace(/<table>([\s\S]*?)<\/table>/g, (whole, inner) => {
+      // Each cell carries its column's name, so a phone can show a row as a short list.
+      const names = [...inner.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => stripTags(m[1]));
+      const rows = inner.replace(/<tr>([\s\S]*?)<\/tr>/g, (row, cells) => {
+        let i = 0;
+        return (
+          "<tr>" +
+          cells.replace(/<td/g, () => `<td data-label="${escapeHtml(names[i++] ?? "")}"`) +
+          "</tr>"
+        );
+      });
+      return `<div class="table" tabindex="0"><table>${rows}</table></div>`;
+    });
   const lead = marked.lexer(source).find((token) => token.type === "paragraph");
   const description = lead ? stripTags(marked.parseInline(lead.text)) : "";
   if (!title) problems.push(`docs/${file}: no "# " title`);
   return { title, description, outline, body };
+}
+
+// The download list, one component for the home page and the docs. A docs page marks the place
+// with <!-- downloads --> ... <!-- /downloads --> around a Markdown list for GitHub's view; the
+// home page carries a copy between the same markers, and the build fails when it differs.
+const DOWNLOADS = readFileSync(join(ROOT, "scripts", "downloads.html"), "utf8").trim();
+{
+  const squash = (text) =>
+    text
+      .replace(/\s*([<>])\s*/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim();
+  const home = readFileSync(join(SITE, "index.html"), "utf8");
+  const copy = /<!-- downloads -->([\s\S]*?)<!-- \/downloads -->/.exec(home);
+  if (!copy || squash(copy[1]) !== squash(DOWNLOADS))
+    problems.push("site/index.html: the download list differs from scripts/downloads.html");
 }
 
 // The mark is the site's own file: an <img> keeps the page free of inline styles and ids.
