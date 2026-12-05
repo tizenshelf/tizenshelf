@@ -754,6 +754,10 @@ const DRAWN =
   "(function () { var id = window.__os.focus.current(), el = id === null ? null : document.getElementById('f-' + id);" +
   " if (id === null && document.querySelector('[id^=\"f-\"]') === null) return document.querySelector('.os-ld') !== null;" +
   " return el !== null && /\\bf\\b/.test(el.className); })()";
+/** Every picture of key art the screen shows is drawn and showing (art.tsx's ArtCanvas). */
+const ART_IN =
+  "Array.prototype.every.call(document.querySelectorAll('.os-art-w'), function (w) {" +
+  " var c = w.firstElementChild; return c !== null && /\\bon\\b/.test(c.className); })";
 // A whole-page scroll area glides to where it scrolled: measured before it lands, its end is not in
 // view yet.
 const LANDED =
@@ -864,6 +868,9 @@ async function show(page, r) {
   // A loading state is checked once its indicator shows; every other state once nothing loads.
   const loaded = r.fx.pending ? "!!document.querySelector('.os-ld:not(.wait)')" : idle;
   await until(page, DRAWN + " && " + loaded, 15000);
+  // the key art is drawn one picture at a time after the screen: on a slow machine a render taken
+  // as soon as the screen is drawn shows an empty field where the art lands later
+  await until(page, ART_IN, 15000);
   await calm(page, "document.fonts.status === 'loaded'");
   return { errors, stop: () => page.off("pageerror", onError) };
 }
