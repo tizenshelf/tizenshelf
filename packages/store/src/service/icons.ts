@@ -71,8 +71,8 @@ export function createIconCache(deps: { dir: string; fetch: Fetch }): IconCache 
         wanted[pin.sha256] = true;
         if (!have[pin.sha256]) missing.push({ pin: pin, kind: kind });
       };
-      // ponytail: every shown entry's screenshots are kept, like icons (at most 8 MB an entry);
-      // fetch them when an app page opens instead once the catalog grows past a few dozen apps.
+      // Every shown entry's screenshots are kept, like icons (at most 8 MB an entry). Past a few
+      // dozen apps in the catalog, fetch them when an app page opens instead.
       entries.forEach(function (entry) {
         if (entry.icon) want(entry.icon);
       });

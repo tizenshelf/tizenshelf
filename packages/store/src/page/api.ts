@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The page's connection to the store service (Plan 4a routes) on http://127.0.0.1:2790.
+// The page's connection to the store service on http://127.0.0.1:2790.
 //
 // `connect()` never rejects and never reloads the page: it reads the token the service writes to
 // wgt-private/token (10 tries, 300 ms apart), asks Tizen to start the service when it does not

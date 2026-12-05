@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Design tokens of the store page: colours, radii, shadows, type scale and the 12-column grid.
-// `ev` is the "Evening" look (round 8): a warm dark room, art that supplies the colour, focus that
+// `ev` is the "Evening" look: a warm dark room, art that supplies the colour, focus that
 // lifts. `colors` and the grid serve the screens not moved to it yet; their ground and text are
 // already the Evening ones, so every screen sits in the same room.
 // The page runs on Chromium 47 (no CSS custom properties): these values are substituted into
