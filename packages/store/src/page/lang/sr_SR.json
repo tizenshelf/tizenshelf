@@ -159,6 +159,7 @@
   "myApps.updateNow": "Ažuriraj sada",
   "myApps.waiting": "Čeka vas",
   "notice.UNDO_EXPIRED": "Prekasno je za poništavanje.",
+  "notice.away": "Ažuriranje, vraćamo se za trenutak.",
   "notice.failed": "To nije uspelo. Pokušajte ponovo za trenutak.",
   "phone.accessDebug": "Pokreće se sa otvorenim DevTools na vašoj mreži",
   "phone.accessFiles": "Datoteke na televizoru",

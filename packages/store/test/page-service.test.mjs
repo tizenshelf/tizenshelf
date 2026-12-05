@@ -139,6 +139,74 @@ test("after a service restart the page reads the token again and proves the serv
   await api.state();
 });
 
+/** A service that can be stopped and started again with a new token, as a self-update does. */
+function restartable() {
+  const fake = fakeIo();
+  const svc = { up: true, token: "tok", file: "tok" };
+  fake.io.readToken = async () => svc.file;
+  fake.io.request = async (method, path, token) => {
+    fake.log.requests.push([method, path, token]);
+    if (!svc.up) throw new Error("network");
+    if (path.startsWith("/whoami")) {
+      const nonce = path.split("=")[1];
+      return {
+        status: 200,
+        body: {
+          proof: require("node:crypto").createHmac("sha256", svc.token).update(nonce).digest("hex")
+        }
+      };
+    }
+    if (token !== svc.token) return { status: 403, body: null };
+    return { status: 200, body: path === "/state" ? fake.state : { ok: true } };
+  };
+  return { fake, svc };
+}
+
+test("a service that restarted proves its new token before writing it: no impostor", async () => {
+  const { fake, svc } = restartable();
+  // the page read the old token; the new service answers already but writes its token just after
+  svc.token = "new";
+  let reads = 0;
+  fake.io.readToken = async () => (++reads === 1 ? "old" : "new");
+  const seen = [];
+  const api = await connect(fake.io, (s) => seen.push(s));
+  assert.deepEqual(seen, []);
+  await api.install("x");
+  assert.ok(fake.log.requests.some(([, p, t]) => p === "/install" && t === "new"));
+  assert.equal(fake.log.requests.filter(([, p, t]) => p !== "/whoami" && t === "old").length, 0);
+});
+
+test("while the service restarts after an update the page says it is back in a moment, never a failure", async () => {
+  const { fake, svc } = restartable();
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  const notices = [];
+  store.subscribe(() => {
+    if (store.view().notice) notices.push(store.view().notice);
+  });
+  // the update stops the service: the stream breaks and an action finds nobody
+  svc.up = false;
+  fake.events().onError();
+  await until(() => store.view().away === true, "the page says it is away");
+  await store.view().api.setPolicy("x", "auto");
+  assert.equal(store.view().away, true);
+  assert.equal(store.view().status, "ready");
+  // the new version starts with a new token
+  svc.token = "new";
+  svc.file = "new";
+  svc.up = true;
+  await until(() => store.view().away === false, "the page is back by itself");
+  assert.deepEqual(notices, []);
+  await store.view().api.install("x");
+  assert.ok(fake.log.requests.some(([, p, t]) => p === "/install" && t === "new"));
+  // a real refusal is still shown
+  fake.io.request = async () => ({ status: 409, body: { code: "UNDO_EXPIRED" } });
+  await store.view().api.undo("x");
+  assert.equal(store.view().notice, "UNDO_EXPIRED");
+  store.stop();
+});
+
 test("a cold start is polled every 100 ms: a service up after 5 s is connected within 6 s", async () => {
   const fake = fakeIo();
   let clock = 0;

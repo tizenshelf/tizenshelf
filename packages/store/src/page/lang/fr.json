@@ -159,6 +159,7 @@
   "myApps.updateNow": "Mettre à jour",
   "myApps.waiting": "À vous de jouer",
   "notice.UNDO_EXPIRED": "Il est trop tard pour annuler.",
+  "notice.away": "Mise à jour, de retour dans un instant.",
   "notice.failed": "Cela n’a pas fonctionné. Réessayez dans un instant.",
   "phone.accessDebug": "Démarre avec DevTools ouvert sur votre réseau",
   "phone.accessFiles": "Fichiers du téléviseur",

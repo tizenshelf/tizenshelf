@@ -159,6 +159,7 @@
   "myApps.updateNow": "Ενημέρωση τώρα",
   "myApps.waiting": "Σας περιμένουν",
   "notice.UNDO_EXPIRED": "Είναι αργά για να αναιρεθεί.",
+  "notice.away": "Γίνεται ενημέρωση, επιστρέφουμε σε λίγο.",
   "notice.failed": "Δεν λειτούργησε. Δοκιμάστε ξανά σε λίγο.",
   "phone.accessDebug": "Ξεκινά με ανοιχτά DevTools στο δίκτυό σας",
   "phone.accessFiles": "Αρχεία στην τηλεόραση",

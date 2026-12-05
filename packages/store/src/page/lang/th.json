@@ -159,6 +159,7 @@
   "myApps.updateNow": "อัปเดตเลย",
   "myApps.waiting": "รอคุณอยู่",
   "notice.UNDO_EXPIRED": "สายเกินไปที่จะย้อนกลับแล้ว",
+  "notice.away": "กำลังอัปเดต จะกลับมาในอีกสักครู่",
   "notice.failed": "ไม่สำเร็จ ลองอีกครั้งในอีกสักครู่",
   "phone.accessDebug": "เริ่มทำงานโดยเปิด DevTools บนเครือข่ายของคุณ",
   "phone.accessFiles": "ไฟล์บนทีวี",

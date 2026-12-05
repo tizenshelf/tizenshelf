@@ -159,6 +159,7 @@
   "myApps.updateNow": "Cập nhật ngay",
   "myApps.waiting": "Đang chờ bạn",
   "notice.UNDO_EXPIRED": "Đã quá muộn để hoàn tác.",
+  "notice.away": "Đang cập nhật, sẽ quay lại ngay.",
   "notice.failed": "Không thành công. Hãy thử lại sau giây lát.",
   "phone.accessDebug": "Khởi động với DevTools mở trên mạng của bạn",
   "phone.accessFiles": "Tệp trên TV",

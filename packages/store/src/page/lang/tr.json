@@ -159,6 +159,7 @@
   "myApps.updateNow": "Şimdi güncelle",
   "myApps.waiting": "Sizi bekliyor",
   "notice.UNDO_EXPIRED": "Geri almak için artık çok geç.",
+  "notice.away": "Güncelleniyor, birazdan dönüyoruz.",
   "notice.failed": "İşlem başarısız oldu. Birazdan tekrar deneyin.",
   "phone.accessDebug": "Ağınızda DevTools açık olarak başlar",
   "phone.accessFiles": "Televizyondaki dosyalar",

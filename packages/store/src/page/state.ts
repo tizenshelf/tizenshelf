@@ -37,6 +37,9 @@ export interface StoreView {
   jobs: Record<string, LiveJob>;
   /** Null until ready. */
   api: Api | null;
+  /** The service stopped answering after it was ready (it restarts after an update, for one):
+   * the page says it is back in a moment and asks again until it answers. */
+  away?: boolean;
   /** The error code of the last failed action, shown for a few seconds; "" when none. */
   notice?: string;
   /** Entry id to the code its last job failed with, until another job for it starts or the
@@ -107,13 +110,25 @@ export function createStore(io: Io): Store {
       timer = null;
       api.state().then(
         (state) => {
-          if (!stopped) set({ state: state });
+          if (!stopped) set({ state: state, away: false });
         },
-        () => {
-          // Service restarting: keep the last snapshot; the event stream reconnects and refreshes.
+        (error: unknown) => {
+          // Service restarting: keep the last snapshot and ask again until it answers.
+          if (!stopped && unanswered(error)) away(api);
         }
       );
     }, 150);
+  };
+  /** No answer at all (no HTTP status): the service is not there, which is not the action's fault. */
+  const unanswered = (error: unknown): boolean =>
+    (Object(error) as { status?: unknown }).status === undefined;
+  const away = (api: Api): void => {
+    if (!view.away) set({ away: true, notice: "" });
+    if (timer !== null) return;
+    timer = setTimeout(() => {
+      timer = null;
+      refresh(api);
+    }, 1000);
   };
   const onEvent = (api: Api, event: StoreEvent): void => {
     if (event.type === "queue") {
@@ -175,18 +190,40 @@ export function createStore(io: Io): Store {
                   return result;
                 },
                 (error: unknown) => {
-                  refresh(api);
-                  set({ notice: (error as { code?: string }).code ?? "FAILED" });
-                  if (noticeTimer !== null) clearTimeout(noticeTimer);
-                  noticeTimer = setTimeout(() => {
-                    set({ notice: "" });
-                  }, 6000);
+                  const notify = (): void => {
+                    set({ notice: (error as { code?: string }).code ?? "FAILED" });
+                    if (noticeTimer !== null) clearTimeout(noticeTimer);
+                    noticeTimer = setTimeout(() => {
+                      set({ notice: "" });
+                    }, 6000);
+                  };
+                  if (!unanswered(error)) {
+                    refresh(api);
+                    notify();
+                    return;
+                  }
+                  // No answer: a failure only if the service is there; else it is restarting.
+                  return api.state().then(
+                    (state) => {
+                      if (!stopped) set({ state: state, away: false });
+                      notify();
+                    },
+                    () => {
+                      if (!stopped) away(api);
+                    }
+                  );
                 }
               );
           });
-          unsubscribe = api.events((event) => {
-            onEvent(api, event);
-          });
+          unsubscribe = api.events(
+            (event) => {
+              onEvent(api, event);
+            },
+            () => {
+              // the stream broke: the service may be gone; /state says whether it is
+              refresh(api);
+            }
+          );
           wireExtras(wrapped);
           // A failure while no page listened (closed, the phone's install, a night update) is
           // shown once now, unless the person already dismissed it.

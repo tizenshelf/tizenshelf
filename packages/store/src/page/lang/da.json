@@ -159,6 +159,7 @@
   "myApps.updateNow": "Opdater nu",
   "myApps.waiting": "Venter på dig",
   "notice.UNDO_EXPIRED": "Det er for sent at fortryde.",
+  "notice.away": "Opdaterer, tilbage om et øjeblik.",
   "notice.failed": "Det virkede ikke. Prøv igen om lidt.",
   "phone.accessDebug": "Starter med DevTools åbent på dit netværk",
   "phone.accessFiles": "Filer på tv'et",

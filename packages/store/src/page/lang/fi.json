@@ -159,6 +159,7 @@
   "myApps.updateNow": "Päivitä nyt",
   "myApps.waiting": "Odottaa sinua",
   "notice.UNDO_EXPIRED": "Kumoaminen on jo myöhäistä.",
+  "notice.away": "Päivitetään, palataan hetken kuluttua.",
   "notice.failed": "Se ei onnistunut. Yritä hetken päästä uudelleen.",
   "phone.accessDebug": "Käynnistyy DevTools auki verkossasi",
   "phone.accessFiles": "Television tiedostot",

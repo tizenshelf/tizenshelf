@@ -159,6 +159,7 @@
   "myApps.updateNow": "立即更新",
   "myApps.waiting": "等你处理",
   "notice.UNDO_EXPIRED": "已經來不及復原了。",
+  "notice.away": "正在更新，马上回来。",
   "notice.failed": "操作失敗，請稍後再試。",
   "phone.accessDebug": "啟動時在你的網路上開啟 DevTools",
   "phone.accessFiles": "電視上的檔案",

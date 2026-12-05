@@ -159,6 +159,7 @@
   "myApps.updateNow": "今すぐ更新",
   "myApps.waiting": "確認待ち",
   "notice.UNDO_EXPIRED": "取り消せる期間は過ぎています。",
+  "notice.away": "更新中です。まもなく戻ります。",
   "notice.failed": "うまくいきませんでした。しばらくしてからもう一度お試しください。",
   "phone.accessDebug": "ネットワーク上で DevTools を開いた状態で起動",
   "phone.accessFiles": "テレビ上のファイル",

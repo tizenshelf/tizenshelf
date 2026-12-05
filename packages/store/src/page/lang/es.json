@@ -159,6 +159,7 @@
   "myApps.updateNow": "Actualizar ahora",
   "myApps.waiting": "Esperándote",
   "notice.UNDO_EXPIRED": "Ya es tarde para deshacerlo.",
+  "notice.away": "Actualizando, volvemos en un momento.",
   "notice.failed": "No ha funcionado. Inténtalo de nuevo en un momento.",
   "phone.accessDebug": "Se inicia con DevTools abierto en tu red",
   "phone.accessFiles": "Archivos de la tele",

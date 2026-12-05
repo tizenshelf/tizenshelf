@@ -316,5 +316,6 @@ addStrings({
   // the one button on those two screens
   "start.retry": "Try again",
   "notice.failed": "That did not work. Try again in a moment.",
+  "notice.away": "Updating, back in a moment.",
   "notice.UNDO_EXPIRED": "It is too late to undo that."
 });

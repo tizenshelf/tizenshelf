@@ -25,6 +25,16 @@ test("a failed action shows a notice, the day follows the language", async () =>
   const noticed = render(h(Shell, { store }));
   assert.match(noticed, /os-notice/);
   assert.match(noticed, /too late to undo/);
+  // the service goes away (a self-update restarts it): a quiet plate, not a warning
+  fake.io.request = async () => {
+    throw new Error("network");
+  };
+  fake.events().onError();
+  await until(() => store.view().away === true, "the page says it is away");
+  const away = render(h(Shell, { store }));
+  assert.match(away, /os-notice os-away/);
+  assert.match(away, /back in a moment/);
+  assert.doesNotMatch(away, /too late to undo/);
   i18n.setLanguage("de");
   assert.match(dayText("2026-12-08T10:00:00Z"), /Dez/);
   i18n.setLanguage("en");

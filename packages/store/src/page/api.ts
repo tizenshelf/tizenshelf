@@ -208,7 +208,7 @@ export interface Api {
   /** DevTools on or off for one app; on lasts an hour. */
   setDevtools(entryId: string, on: boolean): Promise<void>;
   /** Subscribes to the event stream (reconnects with backoff); returns the unsubscriber. */
-  events(listener: (event: StoreEvent) => void): () => void;
+  events(listener: (event: StoreEvent) => void, onBreak?: () => void): () => void;
 }
 
 /**
@@ -262,7 +262,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     devRemoveAll: () => post("/dev/remove-all"),
     devWindow: () => post("/dev/window"),
     setDevtools: (entryId, on) => post("/dev/devtools", { entryId: entryId, on: on }),
-    events: function (listener) {
+    events: function (listener, onBreak) {
       let closed = false;
       let pause = 500;
       let stream: { close(): void } | null = null;
@@ -277,6 +277,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
           function () {
             if (stream) stream.close();
             stream = null;
+            if (onBreak) onBreak();
             const wait = pause;
             pause = Math.min(pause * 2, MAX_PAUSE_MS * 4);
             const again = renew
@@ -321,11 +322,27 @@ async function whoAnswers(io: Io, token: string): Promise<"twin" | "impostor" | 
   }
 }
 
+/**
+ * Who answers for `token`. A wrong proof is an impostor only while the token file still holds that
+ * token: a service that has just restarted takes the port a moment before it writes its new token,
+ * and proves the new one to a page that read the old.
+ */
+async function prove(
+  io: Io,
+  token: string
+): Promise<{ who: "twin" | "impostor" | "silent"; token: string }> {
+  const who = await whoAnswers(io, token);
+  if (who !== "impostor") return { who: who, token: token };
+  const now = await io.readToken();
+  if (now === null || now === "" || now === token) return { who: who, token: token };
+  return { who: await whoAnswers(io, now), token: now };
+}
+
 /** The token again, proved again; null when it is unreadable, throws for an impostor. */
 async function renewToken(io: Io): Promise<string | null> {
-  const token = await readTokenWithRetry(io);
-  if (token === null) return null;
-  const who = await whoAnswers(io, token);
+  const read = await readTokenWithRetry(io);
+  if (read === null) return null;
+  const { who, token } = await prove(io, read);
   if (who === "impostor") throw apiError("IMPOSTOR", "Another program answered", 0);
   return who === "twin" ? token : null;
 }
@@ -359,11 +376,13 @@ export async function connect(
   };
   for (;;) {
     const read = await io.readToken();
-    const token = read !== null && read !== "" ? read : null;
+    let token = read !== null && read !== "" ? read : null;
     let impostor = false;
     if (token !== null) {
       // The token goes nowhere until whoever answers has proved it holds it.
-      const answer = await whoAnswers(io, token);
+      const proved = await prove(io, token);
+      const answer = proved.who;
+      token = proved.token;
       if (answer === "twin") {
         const api = createApi(io, token, () => renewToken(io));
         try {
