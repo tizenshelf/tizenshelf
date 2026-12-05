@@ -109,6 +109,7 @@ export const CLIENT_SCRIPT = `(function () {
   var started = false;
   var misses = 0;
   var still = 0;
+  var late = 0;
   var morph = ${morph.toString()};
   var paint = ${paint.toString()};
   function visible(selector) {
@@ -144,10 +145,13 @@ export const CLIENT_SCRIPT = `(function () {
       step = now;
       started = false;
       if (!first) {
-        ["data-open", "data-noanswer", "data-tab", "data-still"].forEach(function (name) { app.removeAttribute(name); });
+        ["data-open", "data-noanswer", "data-tab", "data-still", "data-late"].forEach(function (name) { app.removeAttribute(name); });
         if (now === "find" || now === "developer-mode") app.removeAttribute("data-ack");
       }
       clearTimeout(still);
+      clearTimeout(late);
+      // The wait checks by itself: Check again and the likeliest question come after 30 seconds.
+      if (now === "developer-mode" || now === "lock") late = setTimeout(function () { app.setAttribute("data-late", ""); }, 30000);
       // Three minutes without an answer: the page says what usually went wrong, or how to move on.
       // The lock step needs none: the engine says when its answer is late (lockLate).
       if (now === "developer-mode") still = setTimeout(function () { app.setAttribute("data-still", ""); }, 180000);

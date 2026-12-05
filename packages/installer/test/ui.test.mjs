@@ -80,7 +80,12 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
   assert.match(lock, /Point Developer mode back at the TV/);
   assert.match(lock, /data-art="set"[^]*>127\.0\.0\.1<\/text>/);
   assert.match(lock, /enter <b>127\.0\.0\.1<\/b> as the Host PC IP/);
-  assert.match(lock, /&quot;check&quot;\}">Check now/);
+  // The wait checks by itself: Check again shows only once the page has waited 30 seconds.
+  assert.match(
+    lock,
+    /class="btn sec if-late" data-act="\{&quot;type&quot;:&quot;check&quot;\}">Check again/
+  );
+  assert.doesNotMatch(lock, /Check now/);
   // Waiting while the engine sees the TV: the wave, and no way past the step.
   assert.match(lock, /class="working"/);
   assert.doesNotMatch(lock, /Done on the TV|has not answered/);
@@ -151,14 +156,15 @@ test("the wave is the one progress, determinate only while bytes are counted", (
   );
   assert.match(searching, /<main class="stage" data-step="find">/);
   assert.match(searching, /class="wave busy" role="progressbar"/);
-  assert.match(searching, /role="status"><span>Looking for Samsung TVs/);
+  assert.match(searching, /role="status"><span>Looking for TVs on this network/);
+  assert.doesNotMatch(searching, />Next</, "no Next before there is a TV");
   // The action stays in place while the search runs, so nothing on the page jumps.
   assert.match(searching, /class="btn sec" disabled>Enter address/);
 
   const signing = renderView(at("install", { busy: "Signing TizenShelf for your TV" }), NO_UPDATE);
   assert.equal(signing.match(/role="progressbar"/g).length, 1);
   assert.match(signing, /class="wave busy"/);
-  assert.match(signing, /<li class="now"><i><\/i>Signing with your certificate/);
+  assert.match(signing, /<li class="now"><i><\/i>Signing</);
   assert.doesNotMatch(signing, /on-ready/, "work under way is not interrupted by the tick");
 
   const sending = renderView(
@@ -167,7 +173,7 @@ test("the wave is the one progress, determinate only while bytes are counted", (
   );
   assert.match(sending, /aria-valuenow="50" data-p="0\.500"/);
   assert.match(sending, /5\.0 MB of 10\.0 MB/);
-  assert.match(sending, /<li class="done"><svg[^]*?Signed with your certificate/);
+  assert.match(sending, /<li class="done"><svg[^]*?Signed</);
   assert.doesNotMatch(sending, /data-act="\{&quot;type&quot;:&quot;install/);
 
   const phone = renderView(at("developer-mode", { device: "phone" }), NO_UPDATE);
@@ -225,7 +231,7 @@ test("a TV the search does not reach can be typed in by its address", () => {
   );
   assert.match(none, /No TV found/);
   assert.match(none, /most likely starts with 192\.0\.2\./);
-  assert.match(none, /data-open="address">Enter address/);
+  assert.match(none, /data-open="address">Enter the TV&#39;s address/);
   assert.match(none, /<form class="sheet" data-form="address"/);
   const wrong = renderView(
     {
