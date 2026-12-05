@@ -75,8 +75,7 @@ function main(args) {
   // --built: the gate (gate.mjs) already ran Prettier and the build
   if (!args.includes("--built")) {
     run(bin("prettier"), ["--check", "--ignore-unknown", ...p.prettier]);
-    if (p.pkgs.length)
-      run("npm", ["run", "--silent", p.coverage.length ? "coverage:build" : "build"]);
+    if (p.pkgs.length) run("npm", ["run", "--silent", "build:test"]);
   }
   if (p.pkgs.includes("installer-android"))
     run(bin("tsc"), ["-p", "packages/installer-android", "--noEmit"]);

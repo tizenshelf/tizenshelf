@@ -10,7 +10,9 @@
     "outDir": "dist",
     "rootDir": "src",
     "newLine": "lf",
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "composite": true,
+    "tsBuildInfoFile": "../../node_modules/.cache/tsbuild/tizen-emulator.tsbuildinfo"
   },
   "include": ["src"]
 }
