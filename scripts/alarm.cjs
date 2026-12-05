@@ -121,6 +121,12 @@ function plan(states, issues, now) {
       steps.push({ kind: "close", number: issue.number, body: "It succeeds again; closing." });
     }
   }
+  // An alarm for a workflow that no longer exists can never succeed again.
+  for (const issue of issues) {
+    if (!states.has(issue.title)) {
+      steps.push({ kind: "close", number: issue.number, body: "Its workflow is gone; closing." });
+    }
+  }
   return steps;
 }
 
