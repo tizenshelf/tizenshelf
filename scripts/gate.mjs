@@ -259,21 +259,25 @@ export function plan(files, { since, harness, allLanguages }) {
     legacy: [["volta", "run", "--node", "4.4.3", "node", "scripts/legacy-node.cjs"]],
     android: [
       ["npm", "run", "--silent", "build:installer-android"],
-      ["./gradlew", "verifyRoborazziDebug"]
+      // The Android project is made by the step before: Gradle is pointed at it, not started in it.
+      [
+        "packages/installer-android/android/gradlew",
+        "-p",
+        "packages/installer-android/android",
+        "verifyRoborazziDebug"
+      ]
     ],
     bench: [["node", "scripts/bench.mjs", "--only", benchParts(files).join(",")]]
   };
   const env = { fuzz: { FUZZ_RUNS: "2000" }, screens: { TV_HARNESS: harness } };
   env.selection = env.screens;
-  const cwd = { android: "packages/installer-android/android" };
   return Object.entries(CHECKS)
     .filter(([, c]) => !c.when || c.when(files))
     .map(([name, c]) => ({
       name,
       phase: c.phase,
       cmds: cmds[name],
-      env: env[name],
-      cwd: cwd[name]
+      env: env[name]
     }));
 }
 
@@ -296,7 +300,7 @@ function runCheck(check, scratch, leaks) {
                 a === "SCRATCH" ? scratch : a === "GITLEAKS" ? leaks : a
               );
               const p = spawn(argv[0], argv.slice(1), {
-                cwd: path.join(repo, check.cwd ?? ""),
+                cwd: repo,
                 env: { ...process.env, ...check.env }
               });
               let text = out + "> " + argv.join(" ") + "\n";
