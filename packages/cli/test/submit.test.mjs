@@ -119,7 +119,7 @@ test("an id that exists under another source is refused before any fork", async 
   };
   const { deps, calls } = setup({ existing: other });
   const { code, errors } = await run(["submit", "npm/demo-app"], deps);
-  assert.equal(code, 1);
+  assert.equal(code, 2);
   assert.match(errors, /already belongs to another app/);
   assert.deepEqual(writes(calls), []);
 });

@@ -3,6 +3,18 @@
 
 const SWITCHES = new Set(["json", "dry-run"]);
 
+/** A failure the person can fix: `hint` is the one line that says how. */
+export class CliError extends Error {
+  hint?: string;
+  constructor(message: string, hint?: string) {
+    super(message);
+    this.hint = hint;
+  }
+}
+
+/** Wrong arguments or options: the hint points at the command's own help. */
+export class UsageError extends CliError {}
+
 export interface Parsed {
   positional: string[];
   flags: Map<string, string>;
@@ -23,7 +35,7 @@ export function parseArgs(args: string[]): Parsed {
       continue;
     }
     const value = args[i + 1] as string | undefined;
-    if (value === undefined) throw new Error(`--${name} needs a value`);
+    if (value === undefined) throw new UsageError(`--${name} needs a value`);
     flags.set(name, value);
     i += 1;
   }
@@ -31,7 +43,10 @@ export function parseArgs(args: string[]): Parsed {
 }
 
 export function target(parsed: Parsed, command: string): string {
-  if (parsed.positional.length !== 1)
-    throw new Error(`Usage: tizenshelf ${command} <path-or-module>`);
+  if (parsed.positional.length !== 1) {
+    throw new UsageError(
+      `${command} takes one app: a folder, a .wgt or .tgz file, npm/NAME or gh/OWNER/REPO`
+    );
+  }
   return parsed.positional[0];
 }

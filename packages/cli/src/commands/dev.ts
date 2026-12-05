@@ -11,7 +11,7 @@ import { readFileSync, realpathSync, statSync, watch, type FSWatcher } from "nod
 import { networkInterfaces } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { readModuleManifest } from "@tizenshelf/core";
-import { parseArgs, target } from "../flags.js";
+import { parseArgs, target, UsageError } from "../flags.js";
 
 export const DEBOUNCE_MS = 300;
 const FIRST_FETCH_MS = 30000;
@@ -311,7 +311,9 @@ export async function devCommand(
   const tv = parsed.flags.get("tv");
   const code = parsed.flags.get("code");
   if (!tv || !code)
-    throw new Error("Give --tv ADDRESS and --code CODE from Settings > For developers");
+    throw new UsageError(
+      "dev needs --tv ADDRESS and --code CODE, from Settings > For developers on the TV"
+    );
   const port = parsed.flags.get("port");
   const handle = await startDev(
     {

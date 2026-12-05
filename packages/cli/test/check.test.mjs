@@ -95,7 +95,7 @@ test("not an app and a bad command", async () => {
   const dir = tempDir();
   writeFileSync(path.join(dir, "x.txt"), "x");
   const bad = await run(["check", dir]);
-  assert.equal(bad.code, 1);
+  assert.equal(bad.code, 2);
   assert.match(bad.errors, /Not an app/);
   assert.equal((await run(["nope"])).code, 2);
 });
