@@ -6,7 +6,13 @@
 // downloaded (and checks against the digest or integrity upstream lists).
 
 import { createHash } from "node:crypto";
-import { isRevoked, validateEntry, type CatalogEntry, type RevocationList } from "@tizenshelf/core";
+import {
+  isRevoked,
+  MAX_CHANGES,
+  validateEntry,
+  type CatalogEntry,
+  type RevocationList
+} from "@tizenshelf/core";
 import { httpsFetch, integrityMatches } from "./artifact.js";
 import type { SourceResolver } from "./resolve.js";
 
@@ -18,10 +24,31 @@ function version(entry: CatalogEntry): string {
   return entry.source.type === "npm" ? entry.source.version : entry.source.tag;
 }
 
+/** Release notes as plain text of at most MAX_CHANGES characters, or undefined when empty. */
+export function plainChanges(notes: string): string | undefined {
+  const plain = notes
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/^[ \t]*#+[ \t]*/gm, "")
+    .replace(/^[ \t]*[-*+][ \t]+/gm, "- ")
+    .replace(/[*_`]{1,3}([^*_`\n]+)[*_`]{1,3}/g, "$1")
+    .replace(/\r/g, "")
+    .replace(/[ \t]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (!plain) return undefined;
+  if (plain.length <= MAX_CHANGES) return plain;
+  const cut = plain.slice(0, MAX_CHANGES - 1);
+  return cut.slice(0, Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("\n"))).trimEnd() + "…";
+}
+
 /**
  * The entry for the newest upstream version, or null when it is already listed.
  * Everything but the version pins is copied from `entry`, `rollout` included
- * (publish stamps it later). Throws when the download does not match the digest
+ * (publish stamps it later), except `released` and `changes`, which describe the old version:
+ * they come from the new release when GitHub gives them, and are left out otherwise. Throws when the download does not match the digest
  * or integrity upstream lists.
  */
 export async function bumpEntry(
@@ -44,5 +71,10 @@ export async function bumpEntry(
     throw new Error(`${entry.id}: the download does not match npm's integrity string`);
   }
   next.artifact = { url: latest.artifactUrl, sha256, size: data.length };
+  delete next.released;
+  delete next.changes;
+  if (latest.released) next.released = latest.released;
+  const changes = latest.notes === undefined ? undefined : plainChanges(latest.notes);
+  if (changes) next.changes = changes;
   return validateEntry(next);
 }
