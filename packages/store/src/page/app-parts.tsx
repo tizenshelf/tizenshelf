@@ -167,29 +167,33 @@ addCss(
     ".ap-pans{display:flex;align-items:flex-start;margin-top:40px}" +
     ".ap-pan{position:relative;flex:5 1 0;min-width:0;padding:26px 34px 14px;border-radius:" +
     String(ev.radius.panel) +
-    "px;background:" +
-    ev.panel +
-    ";transform:scale(1);transition:" +
-    move("transform", ev.ms.focus) +
-    "}" +
+    "px;z-index:0}" +
     ".ap-pan.wide{flex-grow:7}" +
     ".ap-pan+.ap-pan{margin-left:" +
     String(GRID.gutter) +
     "px}" +
     // focused: a little lift, a shadow drawn once and a lighter fill, both fading in
-    ".ap-pan:before,.ap-pan:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
+    ".ap-pan:before,.ap-pan:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:" +
     String(ev.radius.panel) +
-    "px;opacity:0;transition:" +
+    "px;transition:" +
+    move("transform", ev.ms.focus) +
+    "," +
     move("opacity", ev.ms.focus) +
     "}" +
+    // the fill and its shadow lift behind the text, which stays where it is (as a button's)
     ".ap-pan:before{box-shadow:" +
     ev.shadow.row +
+    ";opacity:0}" +
+    ".ap-pan:after{background:" +
+    ev.panel +
     "}" +
-    ".ap-pan:after{background:rgba(255,255,255,.06)}" +
-    ".ap-pan.f{transform:scale(" +
+    ".ap-pan.f:before,.ap-pan.f:after{transform:scale(" +
     String(ev.lift.panel) +
     ")}" +
-    ".ap-pan.f:before,.ap-pan.f:after{opacity:1}" +
+    ".ap-pan.f:before{opacity:1}" +
+    ".ap-pan.f:after{background:" +
+    ev.row +
+    "}" +
     ".ap-pan h5{margin:0 0 14px;font-size:" +
     String(typeScale.body) +
     "px;font-weight:700;letter-spacing:-.01em}" +

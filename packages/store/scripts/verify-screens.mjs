@@ -48,7 +48,7 @@ import { build } from "esbuild";
 import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage } from "./build-page.mjs";
 import { buildWidget } from "./build-widget.mjs";
-import { measure, scrollRegions } from "./verify-layout.mjs";
+import { labelAt, measure, scrollRegions } from "./verify-layout.mjs";
 import { cssRules, keyParts, loadCache, mergeCaches, renderKey, styleKey } from "./screen-keys.mjs";
 
 const core = createRequire(import.meta.url)("@tizenshelf/core");
@@ -767,6 +767,36 @@ async function press(page, key) {
   return calm(page, DRAWN + " && " + LANDED, { ms: 3000 });
 }
 
+/** Focuses every control in turn: the ones whose label moves when focused, with how far. */
+async function labelsMoved(page) {
+  const ids = await page.evaluate(
+    "Array.prototype.map.call(document.querySelectorAll('[id^=\"f-\"]'), function (e) { return e.id; })"
+  );
+  const at = (id) => page.evaluate(`(${labelAt.toString()})(${JSON.stringify(id)})`);
+  const still =
+    "document.getAnimations().every(function (a) { return a.constructor.name !== 'CSSTransition'; })";
+  const focus = async (id) => {
+    await page.evaluate(`window.__os.focus.set(${JSON.stringify(id.slice(2))})`);
+    await calm(page, DRAWN + " && " + still, { ms: 1500 });
+  };
+  const moved = [];
+  for (let i = 0; i < ids.length; i += 1) {
+    const id = ids[i];
+    // at rest: another control has the focus
+    await focus(ids[i === 0 ? 1 : 0] ?? id);
+    const rest = await at(id);
+    if (rest === null) continue;
+    await focus(id);
+    const lit = await at(id);
+    if (lit === null) continue;
+    const dy = lit.y - rest.y;
+    if (lit.lift) moved.push(id + " is transformed when focused (" + lit.lift + ")");
+    else if (Math.abs(dy) > 0.5 || Math.abs(lit.h - rest.h) > 0.5)
+      moved.push(id + " " + dy.toFixed(1) + " px, height " + (lit.h - rest.h).toFixed(1) + " px");
+  }
+  return moved;
+}
+
 const settle = (page) =>
   page.evaluate(
     "document.fonts.ready.then(function () { return new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); }); })"
@@ -880,6 +910,26 @@ async function check(page, r) {
   if (shots === "all" || (shots !== "none" && (bad || base))) {
     await show(page, r).then((s) => s.stop());
     await page.screenshot({ path: path.join(outDir, r.file) });
+  }
+  // last, as it moves the focus everywhere
+  // at the TV's size, in English and in the long pseudo language, whose labels run as marquees
+  if (r.size === 1920 && r.scale === 100 && (r.lang === "en" || r.lang === "xl")) {
+    // on a page of its own: screens remember where focus was, the next render must not
+    const own = await page.context().newPage();
+    let moved;
+    try {
+      own.__refused = [];
+      await show(own, r).then((x) => x.stop());
+      moved = await labelsMoved(own);
+    } finally {
+      await own.close();
+    }
+    record(
+      r.name,
+      "focus leaves every label in place",
+      moved.length === 0,
+      moved.slice(0, 3).join("; ")
+    );
   }
 }
 
