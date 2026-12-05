@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The installer's words, for the page on a computer (packages/installer/src/ui/page.ts) and the
+// Android app, whose installer_strings.xml is written from this table at build time
+// (packages/installer-android/scripts/android.mjs). {here}, {Here} and {network} name the device
+// the installer runs on and its network; {1} and {2} are values. Markup in <b> is bold; [x] is a key
+// on the remote.
+
+export type InstallerDevice = "computer" | "phone";
+
+const DEVICE_WORDS: Record<InstallerDevice, Record<string, string>> = {
+  computer: { here: "this computer", Here: "This computer", network: "network" },
+  phone: { here: "this phone", Here: "This phone", network: "Wi-Fi" }
+};
+
+export const INSTALLER_STRINGS = {
+  app_short_name: "TizenShelf",
+  page_title: "TizenShelf Installer",
+  nav_close: "Close",
+  nav_back: "Back",
+  nav_help: "Help",
+  get_help: "Get help",
+  try_again: "Try again",
+  continue_: "Continue",
+  cancel: "Cancel",
+  done: "Done",
+  copy_address: "Copy address",
+  tv_model: "Samsung {1}",
+  new_certificate: "New certificate",
+  step_of: "Step {1} of {2}",
+  update_out: "Installer {1} is out",
+  offline: "TizenShelf Installer has closed. Open it again to carry on.",
+
+  // What the TV shows in the drawings
+  art_developer_mode: "Developer mode",
+  art_host_pc_ip: "Host PC IP",
+  art_apps: "Apps",
+  art_find: "A TV, and {here} looking for it",
+  art_developer:
+    "The TV's Developer mode screen, still off; {here}'s address {1} goes in Host PC IP",
+  art_set: "The TV's Developer mode screen, on, with {here}'s address {1}",
+  art_restart:
+    "The TV's Developer mode screen, on, with {here}'s address {1}; the TV needs a restart",
+  art_address_wrong: "The TV's Developer mode screen with a wrong address",
+  art_trusted: "The TV shows a tick: connected to {here}",
+  art_sign_in: "A certificate from Samsung for your TV",
+  art_installing_desc: "The TV, with TizenShelf being installed",
+  art_lock: "The TV's Developer mode screen, on, with Host PC IP 127.0.0.1",
+  art_lock_restart:
+    "The TV's Developer mode screen, on, with Host PC IP 127.0.0.1; the TV needs a restart",
+  art_done: "TizenShelf among the apps on the TV",
+
+  // 1. Find your TV
+  find_title: "Find your TV",
+  find_body: "Turn the TV on. It needs to be on the same {network} as {here}.",
+  find_looking: "Looking for TVs on this {network}",
+  find_tvs: "Your TVs",
+  find_one_title: "Is this your TV?",
+  find_many_title: "Which TV?",
+  find_search_again: "Search again",
+  find_enter_address: "Enter address",
+  find_next: "Next",
+  find_none_title: "No TV found",
+  // Likeliest first, each with the thing to do.
+  find_none_wifi: "Put {here} on the TV's {network}, not on a guest network.",
+  find_none_wifi_at:
+    "Put the TV on the same {network} as {here}, not on a guest network. Its address then most likely starts with {1}",
+  find_none_standby: "Wake the TV with its remote. In standby it does not answer.",
+  find_none_vpn: "Turn VPN off on {here}.",
+  find_none_router: "Some routers keep devices apart. Then enter the TV's address.",
+  address_title: "Enter the TV's address",
+  address_where: "On the TV: Settings, General, Network, Network status, IP settings.",
+  address_label: "TV address",
+  address_go: "Connect",
+  wifi_title: "Connect {here} to the TV's {network}",
+  wifi_body: "{Here} has no address on the TV's {network}.",
+  wifi_settings: "Wi-Fi settings",
+
+  // 2. Developer mode
+  dev_title: "Turn on Developer mode",
+  dev_step_apps: "On the TV, open <b>Apps</b>.",
+  dev_step_keys:
+    "On the remote, press [1][2][3][4][5]. No number keys? Press [123] to show them on the screen.",
+  dev_step_switch: "Turn <b>Developer mode</b> on. As the Host PC IP, enter:",
+  dev_address_label: "{Here}'s address",
+  dev_step_restart:
+    "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
+  dev_waiting: "Waiting for your TV",
+  dev_checking: "Checking the TV",
+  dev_late: "Still waiting. Is Developer mode on, and did the TV restart?",
+  dev_check_now: "Check now",
+  check_again: "Check again",
+  dev_hint_restart:
+    "The TV has the right address. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
+  dev_hint_silent: "The TV does not answer. That is normal while it restarts.",
+  dev_address_changed: "{Here} has a new address. Enter the new one on the TV.",
+  dev_still_waiting:
+    "Still no answer. Most often the address on the TV has a typo, or the power button was not held for about 5 seconds.",
+  problem_address_title: "Check the TV's address",
+  problem_address_has:
+    "The TV has {1} as Host PC IP. Change it to {here}'s address. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
+  problem_address_unknown:
+    "The TV did not accept {here}. Set the Host PC IP to exactly {here}'s address. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
+  problem_network_title: "The TV does not answer {here}",
+  problem_network_body:
+    "The TV trusts {here}, so the network is in the way. Check that both are on the same {network}, not on a guest network, then try again.",
+  problem_generic_title: "That did not work",
+
+  // Ready
+  ready_title: "Your TV trusts {here}",
+  ready_body: "You can put the remote down. The rest happens on {here}.",
+  ready_cert_until:
+    "{Here} already has a certificate for this TV, valid until {1}. TizenShelf is installed with it.",
+  ready_cert: "{Here} already has a certificate for this TV. TizenShelf is installed with it.",
+
+  // 3. Samsung sign-in
+  sign_in_title: "Sign in to Samsung",
+  sign_in_body:
+    "Samsung makes the certificate your TV checks apps against. Your password goes only to Samsung; the certificate stays on {here} and your TV.",
+  sign_in_paste_instead: "Paste instead",
+  sign_in_go: "Sign in",
+  sign_in_opens: "opens Samsung's page",
+  sign_in_again: "Sign in again",
+  sign_in_paste: "Paste answer",
+  sign_in_no_answer_title: "Samsung's answer did not arrive",
+  sign_in_no_answer_body:
+    "If you finished signing in, copy the address of the last page the browser showed and paste it here. If not, sign in again.",
+  sign_in_refused_title: "Samsung did not give a certificate",
+  sign_in_refused_body:
+    "Your progress is kept. Samsung's service may be busy: try again in a few minutes.",
+  sign_in_port_title: "Paste Samsung's answer after you sign in",
+  sign_in_port_body:
+    "The installer cannot get Samsung's answer by itself: another app on {here} may use its port, and that app can see your sign-in.",
+  sign_in_waiting_title: "Waiting for Samsung sign-in",
+  sign_in_waiting_text: "Finish signing in. The installer picks up Samsung's answer by itself.",
+  paste_title: "Paste Samsung's answer",
+  paste_body:
+    "After you sign in, Samsung's page has an address. Copy the whole address, then paste it here.",
+  paste_from_clipboard: "Paste from clipboard",
+  paste_field: "Samsung's answer",
+  paste_send: "Send",
+
+  // 4. Install
+  install_title: "Installing TizenShelf",
+  install_sending_to: "Sending to {1}",
+  install_sent: "{1} of {2}",
+  install_phase_signing: "Signing",
+  install_phase_signed: "Signed",
+  install_phase_send: "Sending to the TV",
+  install_phase_sent: "Sent to the TV",
+  install_phase_install: "Installing on the TV",
+  install_leave: "You can leave this screen. A notification shows when it is done.",
+  install_keep_on: "Keep the TV on. This takes about a minute.",
+  install_firewall:
+    "If {here} asks whether to allow incoming connections, allow them: the TV fetches its certificate from here.",
+  install_back_tv_installs:
+    "The TV is installing TizenShelf and cannot be stopped now. Back works again when it is done.",
+  install_back_removing:
+    "The TV is removing the old TizenShelf and cannot be stopped now. Back works again when it is done.",
+  install_back_handoff:
+    "TizenShelf is on the TV and is setting itself up. Back works again when it is done.",
+  install_stop: "Stop",
+  install_again: "Install again",
+  install_channel: "Install progress",
+  install_stopped: "The install stopped",
+  fail_cancelled_title: "Stopped",
+  fail_cancelled_body: "Nothing was installed. The TV is as it was.",
+  fail_generic_title: "TizenShelf is not on the TV yet",
+  fail_generic_body: "Restart the TV, then try again.",
+  fail_unreachable_title: "The TV stopped answering {here}",
+  fail_unreachable_body:
+    "Make sure the TV is on and {here} is still on the same {network}, then try again.",
+  fail_timeout_title: "The TV took too long to answer",
+  fail_timeout_body:
+    "Keep the TV on and try again. If it happens again, bring {here} closer to the Wi-Fi router.",
+  fail_closed_title: "The TV closed the connection",
+  fail_closed_body:
+    "If another app or computer is connected to the TV, such as Tizen Studio or another installer, close it, then try again.",
+  fail_space_title: "The TV has no room for it",
+  fail_space_body: "Delete an app you no longer use on the TV, then try again.",
+  fail_other_cert_title: "TizenShelf is already on the TV",
+  fail_other_cert_body:
+    "It was installed with another certificate, and the TV takes the new one only once that copy is removed.",
+  replace_lost_title: "What removing it deletes on the TV",
+  replace_lost_body:
+    "TizenShelf's settings, its list of the apps it installed and the copies kept to undo updates. The apps themselves stay on the TV.",
+  replace_action: "Remove and install",
+  fail_remove_title: "The TV kept the old TizenShelf",
+  fail_remove_body: "Delete it on the TV (Apps, hold OK on TizenShelf), then try again.",
+  fail_cert_title: "The TV refused the certificate",
+  fail_cert_body:
+    "It may have run out or belong to another TV. Make a new one: that means signing in to Samsung again.",
+  fail_platform_title: "The TV's software is too old",
+  fail_platform_body: "Update the TV's software, then try again.",
+  fail_contested_title: "Someone else may have the certificate",
+  fail_contested_body:
+    "Another device on your network may have fetched the certificate meant for your TV, so it is no longer safe to use. Make a new one: that means signing in to Samsung again.",
+  fail_handoff_title: "TizenShelf on the TV did not take its certificate",
+  fail_handoff_body:
+    "The connection broke off while it was handed over. Keep the TV on, then try again.",
+
+  // 5. Developer mode back to the TV
+  lock_title: "Point Developer mode back at the TV",
+  lock_body: "One last change, so the TV can update apps by itself.",
+  lock_step_address: "Leave <b>Developer mode</b> on and enter <b>127.0.0.1</b> as the Host PC IP.",
+  lock_hint_off: "Developer mode is off. Turn it back on: TizenShelf installs apps through it.",
+  lock_hint_not_set: "The TV has {1} as Host PC IP. Change it to 127.0.0.1.",
+  lock_hint_still_here: "The TV still has {here}'s address. Change it to 127.0.0.1.",
+  lock_hint_restart:
+    "The TV has 127.0.0.1. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
+  lock_still_waiting:
+    "The TV has not answered for 3 minutes, so {here} cannot see whether it took 127.0.0.1. If you did all four steps, choose Done on the TV. TizenShelf on the TV checks it too, in Settings, Health check.",
+  lock_by_hand: "Done on the TV",
+  lock_notification_title: "One step left on the TV",
+  lock_notification:
+    "Set the Host PC IP back to 127.0.0.1 and restart the TV, so TizenShelf can install apps.",
+
+  // Done
+  done_title: "TizenShelf is on your TV",
+  done_body:
+    "Open it from <b>Apps</b> on the TV. From now on you install and update everything there, with the remote.",
+  done_notification: "Open it from Apps on the TV.",
+  done_finished: "The installer has finished. You can close this window."
+};
+
+export type InstallerString = keyof typeof INSTALLER_STRINGS;
+
+/**
+ * A string with the device's words in place. Values stay as "{1}", "{2}": the page fills them, and
+ * the Android build turns them into %1$s, %2$s.
+ */
+export function deviceString(key: InstallerString, device: InstallerDevice): string {
+  const words = DEVICE_WORDS[device];
+  return INSTALLER_STRINGS[key].replace(/\{(here|Here|network)\}/g, function (_, name: string) {
+    return words[name];
+  });
+}
+
+/** The string for `device` with its values in place, as plain text. */
+export function installerText(
+  key: InstallerString,
+  device: InstallerDevice,
+  ...values: string[]
+): string {
+  return deviceString(key, device).replace(/\{([12])\}/g, function (_, index: string) {
+    return values[Number(index) - 1];
+  });
+}
+
+/** The whole table as Android string resources, for the phone. */
+export function androidStringsXml(): string {
+  const lines = (Object.keys(INSTALLER_STRINGS) as InstallerString[]).map(function (key) {
+    const text = deviceString(key, "phone")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/\\/g, "\\\\")
+      .replace(/'/g, "\\'")
+      .replace(/"/g, '\\"')
+      .replace(/\{([12])\}/g, "%$1$$s");
+    return '    <string name="' + key + '">' + text + "</string>";
+  });
+  return (
+    '<?xml version="1.0" encoding="utf-8"?>\n' +
+    "<!-- Written by scripts/android.mjs from packages/core/src/installer-strings.ts. -->\n" +
+    "<resources>\n" +
+    lines.join("\n") +
+    "\n</resources>\n"
+  );
+}

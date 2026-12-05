@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { androidStringsXml, installerText } from "../dist/installer-strings.js";
+
+test("names the device and fills the values", () => {
+  assert.equal(installerText("ready_title", "computer"), "Your TV trusts this computer");
+  assert.equal(installerText("dev_address_label", "phone"), "This phone's address");
+  assert.equal(
+    installerText("find_body", "phone"),
+    "Turn the TV on. It needs to be on the same Wi-Fi as this phone."
+  );
+  assert.equal(installerText("step_of", "phone", "2", "5"), "Step 2 of 5");
+});
+
+test("writes android resources the build accepts", () => {
+  const xml = androidStringsXml();
+  assert.match(xml, /<string name="tv_model">Samsung %1\$s<\/string>/);
+  assert.match(xml, /<string name="install_sent">%1\$s of %2\$s<\/string>/);
+  assert.match(xml, /name="problem_address_title">Check the TV\\'s address</);
+  assert.match(xml, /name="dev_step_apps">On the TV, open &lt;b>Apps&lt;\/b>\.</);
+  assert.doesNotMatch(xml, /\{(here|Here|network|1|2)\}/);
+});
