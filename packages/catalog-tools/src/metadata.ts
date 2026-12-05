@@ -9,6 +9,7 @@ import {
   type CatalogEntry,
   type CatalogTrust,
   canonicalJson,
+  EVERYONE_HOURS,
   isRevoked,
   readRevocations,
   refreshCatalog,
@@ -137,6 +138,12 @@ export interface PublishResult {
 export interface Rollout {
   approvedBy: "human" | "auto";
   mergedAt: string;
+  /**
+   * While the newest version is an auto-merge that has not reached every TV yet: the newest
+   * version before it that has, with its own rollout. Publish lists that one at the top of the
+   * entry and the newest as its `staged`, so every store, staging-aware or not, keeps the app.
+   */
+  settled?: { entry: unknown; rollout: { approvedBy: "human" | "auto"; mergedAt: string } };
 }
 
 const REVOCATIONS_TARGET = "revocations.json";
@@ -202,8 +209,19 @@ function readEntryFiles(
     if (!Object.prototype.hasOwnProperty.call(stamps, entry.id)) {
       throw new Error(`${name}: there is no rollout stamp for ${entry.id}`);
     }
-    const stamped = { ...(JSON.parse(text.toString("utf8")) as object), rollout: stamps[entry.id] };
-    return { path: name, data: Buffer.from(JSON.stringify(stamped, null, 2) + "\n") };
+    const { settled, ...rollout } = stamps[entry.id];
+    const stamped = { ...(JSON.parse(text.toString("utf8")) as object), rollout: rollout };
+    let listed: object = stamped;
+    if (settled) {
+      const before = validateEntry({ ...(settled.entry as object), rollout: settled.rollout });
+      const version = before.source.type === "npm" ? before.source.version : before.source.tag;
+      if (before.id !== entry.id) throw new Error(`${name}: its earlier version has another id`);
+      // A revoked earlier version is never listed again: the newest stands alone, held back.
+      if (!isRevoked(before, version, list)) {
+        listed = { ...(settled.entry as object), rollout: settled.rollout, staged: stamped };
+      }
+    }
+    return { path: name, data: Buffer.from(JSON.stringify(listed, null, 2) + "\n") };
   });
   // The revocation list travels in the same signed catalog, so every TV gets it with the entries.
   if (revocations) files.push({ path: REVOCATIONS_TARGET, data: revocations });
@@ -384,32 +402,50 @@ export function stampRollout(options: {
   repoDir: string;
   entriesDir: string;
   bot: string;
+  /** When the publish runs (now by default): what has reached every TV by then. */
+  now?: Date;
 }): Record<string, Rollout> {
+  const now = (options.now ?? new Date()).getTime();
+  const bot = options.bot.toLowerCase();
   const stamps: Record<string, Rollout> = {};
   for (const name of readdirSync(join(options.repoDir, options.entriesDir)).sort()) {
     if (!name.endsWith(".json")) continue;
     const id = name.slice(0, -".json".length);
+    const file = `${options.entriesDir}/${name}`;
     const out = execFileSync(
       "git",
-      [
-        "-C",
-        options.repoDir,
-        "log",
-        "-1",
-        "--format=%cI%x1f%an%x1f%ae",
-        "--",
-        `${options.entriesDir}/${name}`
-      ],
+      ["-C", options.repoDir, "log", "--format=%H%x1f%cI%x1f%an%x1f%ae", "--", file],
       { encoding: "utf8" }
     ).trim();
-    const [committed, author, email] = out.split("\x1f");
-    if (!committed) throw new Error(`${name} has no commit to take its rollout from`);
-    const bot = options.bot.toLowerCase();
-    const byBot = author.toLowerCase() === bot || email.toLowerCase().split("@")[0].endsWith(bot);
-    stamps[id] = {
-      approvedBy: byBot ? "auto" : "human",
-      mergedAt: new Date(committed).toISOString().replace(/\.\d+Z$/, "Z")
-    };
+    // Newest first: each commit that touched the entry, with the rollout it gives.
+    const commits = (out ? out.split("\n") : []).map((line) => {
+      const [hash, committed, author, email] = line.split("\x1f");
+      const byBot = author.toLowerCase() === bot || email.toLowerCase().split("@")[0].endsWith(bot);
+      return {
+        hash,
+        rollout: {
+          approvedBy: byBot ? ("auto" as const) : ("human" as const),
+          mergedAt: new Date(committed).toISOString().replace(/\.\d+Z$/, "Z")
+        }
+      };
+    });
+    if (!commits.length) throw new Error(`${name} has no commit to take its rollout from`);
+    stamps[id] = { ...commits[0].rollout };
+    const out72 = (c: (typeof commits)[number]): boolean =>
+      c.rollout.approvedBy === "human" ||
+      now - Date.parse(c.rollout.mergedAt) >= EVERYONE_HOURS * 3600 * 1000;
+    const settled = commits.findIndex(out72);
+    if (settled > 0) {
+      const text = execFileSync(
+        "git",
+        ["-C", options.repoDir, "show", `${commits[settled].hash}:${file}`],
+        { encoding: "utf8" }
+      );
+      stamps[id].settled = {
+        entry: JSON.parse(text) as unknown,
+        rollout: commits[settled].rollout
+      };
+    }
   }
   return stamps;
 }

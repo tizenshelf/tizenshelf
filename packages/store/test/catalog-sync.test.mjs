@@ -4,6 +4,7 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
+import { entry } from "../../catalog-tools/test/helpers.mjs";
 import { catalogSite, MIRRORS, moduleArtifact, NOW, tempDir } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
@@ -501,4 +502,41 @@ test("a real clock set back does not keep an old catalog fresh for installs and 
   // A copy stamped ahead of the store's time (a time since healed) is not taken as fresh either.
   store = NOW.getTime() - 2 * 3600 * 1000;
   assert.deepEqual([catalog.usable(), catalog.fresh()], [false, false]);
+});
+
+test("an auto-merged update stays staged: the app keeps its listed version until the new one reaches this tv", async () => {
+  const source = (tag) => ({
+    type: "github-release",
+    repo: "example/staged-app",
+    ownerId: 1234,
+    tag: tag,
+    asset: "staged-app.wgt"
+  });
+  const site = await catalogSite({
+    "staged-app": {
+      source: source("v2.0.0"),
+      stamp: {
+        ...STAMPS.early,
+        settled: {
+          entry: entry("staged-app", { source: source("v1.0.0") }),
+          rollout: { approvedBy: "human", mergedAt: "2026-11-01T00:00:00Z" }
+        }
+      }
+    }
+  });
+  const versions = (view) => view.entries.map((e) => e.id + " " + entryVersion(e));
+  const plain = sync(site, path.join(tempDir(), "catalog"));
+  // the listed version, not the app hidden for three days
+  assert.deepEqual(versions(await plain.refresh()), ["staged-app v1.0.0"]);
+  assert.equal(entryVersion(plain.entry("staged-app")), "v1.0.0");
+  assert.equal(plain.entry("staged-app").staged, undefined);
+  // the early group has the update a day after its merge, everyone three days after
+  const early = sync(site, path.join(tempDir(), "catalog"), { earlyGroup: () => true });
+  assert.deepEqual(versions(await early.refresh()), ["staged-app v2.0.0"]);
+  assert.equal(entryVersion(early.knownEntry("staged-app")), "v2.0.0");
+  let clock = NOW;
+  const later = sync(site, path.join(tempDir(), "catalog"), { now: () => clock });
+  await later.refresh();
+  clock = new Date("2026-12-03T06:00:00Z");
+  assert.deepEqual(versions(later.current()), ["staged-app v2.0.0"]);
 });

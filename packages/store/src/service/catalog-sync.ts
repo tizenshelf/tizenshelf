@@ -2,6 +2,7 @@
 // Written for TizenShelf (GPL-3.0).
 
 import {
+  currentVersion,
   isRevoked,
   isRolledOut,
   revocationReason,
@@ -187,14 +188,18 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
   let failed = false;
   let running: Promise<CatalogView> | null = null;
 
+  const revoked = function (entry: CatalogEntry, version: string): boolean {
+    return isRevoked(entry, version, saved ? saved.revocations : undefined);
+  };
+  // An entry as this TV sees it: its staged version once that has reached the TV, else the top one.
+  const resolved = function (entry: CatalogEntry): CatalogEntry {
+    return currentVersion(entry, deps.now(), deps.earlyGroup(), revoked);
+  };
   const known = function (id: string): CatalogEntry | null {
     const found = (saved ? saved.entries : []).filter(function (entry) {
       return entry.id === id;
     });
-    return found.length ? found[0] : null;
-  };
-  const revoked = function (entry: CatalogEntry, version: string): boolean {
-    return isRevoked(entry, version, saved ? saved.revocations : undefined);
+    return found.length ? resolved(found[0]) : null;
   };
   const offered = function (entry: CatalogEntry): boolean {
     return (
@@ -214,7 +219,7 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
   };
   const viewOf = function (copy: Saved): CatalogView {
     return {
-      entries: copy.entries.filter(offered),
+      entries: copy.entries.map(resolved).filter(offered),
       fetchedAt: copy.fetchedAt,
       expires: copy.expires,
       stale: failed || Date.parse(copy.expires) <= deps.now().getTime(),

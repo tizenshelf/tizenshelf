@@ -3,7 +3,13 @@ import { createRequire } from "node:module";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
-const { validateEntry, isRolledOut, isRevoked, readRevocations } = require("../dist/index.js");
+const {
+  currentVersion,
+  validateEntry,
+  isRolledOut,
+  isRevoked,
+  readRevocations
+} = require("../dist/index.js");
 
 const base = {
   id: "demo-app",
@@ -346,4 +352,35 @@ test("the facts that describe an app to people are read and checked", () => {
   for (const [field, value, message] of wrong) {
     assert.throws(() => validateEntry({ ...base, [field]: value }), { message }, field);
   }
+});
+
+test("a staged version is a whole entry of the same id; the tv takes it once it has reached it", () => {
+  const merged = "2026-12-01T00:00:00Z";
+  const next = {
+    ...base,
+    source: { ...base.source, tag: "v2.0.0" },
+    rollout: { approvedBy: "auto", mergedAt: merged }
+  };
+  const entry = validateEntry({ ...base, staged: next });
+  assert.equal(entry.staged.source.tag, "v2.0.0");
+  assert.throws(
+    () => validateEntry({ ...base, staged: { ...next, id: "other-app" } }),
+    /staged.id/
+  );
+  assert.throws(
+    () => validateEntry({ ...base, staged: { ...next, staged: next } }),
+    /staged.staged/
+  );
+  assert.throws(() => validateEntry({ ...base, staged: { ...next, name: 5 } }), /name/);
+  const at = (hours) => new Date(Date.parse(merged) + hours * 3600 * 1000);
+  const tag = (e) => e.source.tag;
+  assert.equal(tag(currentVersion(entry, at(23), true)), "v1.0.0");
+  assert.equal(currentVersion(entry, at(23), true).staged, undefined);
+  assert.equal(tag(currentVersion(entry, at(24), true)), "v2.0.0");
+  assert.equal(tag(currentVersion(entry, at(71), false)), "v1.0.0");
+  assert.equal(tag(currentVersion(entry, at(72), false)), "v2.0.0");
+  // a staged version revoked since stays out: the listed one is offered
+  const revoked = (e, version) => version === "v2.0.0";
+  assert.equal(tag(currentVersion(entry, at(72), false, revoked)), "v1.0.0");
+  assert.equal(tag(currentVersion(validateEntry(base), at(72), false)), "v1.0.0");
 });
