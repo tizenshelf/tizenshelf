@@ -99,6 +99,10 @@ linters, the build and types, ESLint, the tests with coverage, the affected
 screens, the fuzzers, the Node 18.18.2 and 4.4.3 floors, the Android
 screenshots and the bench. `npm run gate -- --list` shows what it would run.
 
+It is the one command to run after each change: the build only recompiles what changed, ESLint
+and the tests cover only the touched packages, and screens render only for a page change. It
+prints what it skipped (the bench's Chromium parts wait for `--bench`); CI runs the rest.
+
 The screens it renders are those your change can reach, at both widths and
 all three text sizes. On your machine they render in six languages: English,
 the long pseudo-language, Arabic (right to left), Greek, Finnish and Catalan.
