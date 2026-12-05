@@ -5,6 +5,15 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+### Catalog
+
+- An entry can carry prepared art, search words, the upstream release day,
+  the day it was listed, what a version changes, what the app needs besides
+  the TV, its languages, and support and privacy pages.
+- The update bot fills in the release day and what the new version changes.
+- `tizenshelf check --entry` and the review card say which pictures an entry
+  still lacks for its badge.
+
 ## [0.5.2] - 2026-12-04
 
 Moving around the store's home screen takes the TV about half the drawing work it did, and the
