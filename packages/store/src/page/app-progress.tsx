@@ -145,11 +145,12 @@ addCss(
     ".ap-stages>span>svg{margin-right:8px}",
     "html[dir=rtl] .ap-stages>span>svg{margin:0 0 0 8px}",
     ".ap-stages .d,.ap-stages .n{color:" + ev.text + "}",
-    // the bar along the primary button's bottom edge: it only scales
+    // the bar along the primary button's bottom edge: it only scales, on a layer of its own for the
+    // whole install, or each step's move would make and drop the layers around it
     ".ap-bar{position:absolute;left:20px;right:20px;bottom:8px;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}",
     ".ap-bar>i{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:2px;background:" +
       ev.text +
-      ";transform-origin:0 0;transition:" +
+      ";transform-origin:0 0;will-change:transform;transition:" +
       move("transform", ev.ms.card) +
       "}",
     "html[dir=rtl] .ap-bar>i{transform-origin:100% 0}",

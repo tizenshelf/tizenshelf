@@ -20,7 +20,9 @@ addStrings({
 });
 
 addCss(
-  ".os-bar{position:absolute;left:0;top:0;width:1920px;height:140px;transition:" +
+  // a layer for good: a screen rising under it or a bar moving near it would otherwise make it one
+  // and drop it again, repainting it each time
+  ".os-bar{position:absolute;left:0;top:0;width:1920px;height:140px;will-change:transform;transition:" +
     move("opacity", ev.ms.card) +
     "," +
     move("transform", ev.ms.scroll) +
