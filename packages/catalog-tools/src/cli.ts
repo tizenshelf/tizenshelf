@@ -44,7 +44,7 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
   fetch-artifact --entry ENTRY.json --out DIR [--keep FILE]
                downloads the pinned artifact, checks size and hash, unpacks it
   check-media  --entry ENTRY.json
-               downloads the icon and screenshots, checks size, hash, format and pixel size
+               downloads the icon, screenshots and art, checks size, hash, format and pixel size
   review       --entry ENTRY.json --dir DIR --clamav clean|infected|error --osv clean|vulnerable|error
                --report FILE --decision FILE [--artifact FILE] [--pr-author LOGIN --bot LOGIN]
                [--previous ENTRY.json --previous-dir DIR]

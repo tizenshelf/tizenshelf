@@ -75,3 +75,13 @@ test("a JPEG may pad its markers with fill bytes; a broken marker or length is d
   shortSegment.writeUInt16BE(1, 4);
   assert.throws(() => imageInfo(shortSegment), { code: "IMAGE_INVALID", message: /damaged/ });
 });
+
+test("art is a JPEG of exactly its size", () => {
+  const hero = jpeg(1920, 1080);
+  assert.equal(checkImage(hero, pin(hero), "hero").width, 1920);
+  const card = jpeg(840, 472);
+  assert.equal(checkImage(card, pin(card), "card").height, 472);
+  assert.throws(() => checkImage(card, pin(card), "hero"), /840x472; it must be 1920x1080/);
+  const flat = png(1920, 1080);
+  assert.throws(() => checkImage(flat, pin(flat), "hero"), /must be a JPEG/);
+});

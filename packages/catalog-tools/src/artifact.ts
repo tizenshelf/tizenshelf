@@ -85,7 +85,7 @@ export async function downloadArtifact(
 }
 
 /**
- * Downloads the entry's icon and screenshots and checks each against its pin, its format and the
+ * Downloads the entry's icon, screenshots and art and checks each against its pin, its format and the
  * limits of its kind, as the store does before it shows one. Returns a line per picture.
  */
 export async function checkMedia(
@@ -94,7 +94,9 @@ export async function checkMedia(
 ): Promise<string[]> {
   const pictures = [
     ...(entry.icon ? [{ pin: entry.icon, kind: "icon" as const }] : []),
-    ...(entry.screenshots ?? []).map((pin) => ({ pin, kind: "screenshot" as const }))
+    ...(entry.screenshots ?? []).map((pin) => ({ pin, kind: "screenshot" as const })),
+    ...(entry.art?.hero ? [{ pin: entry.art.hero, kind: "hero" as const }] : []),
+    ...(entry.art?.card ? [{ pin: entry.art.card, kind: "card" as const }] : [])
   ];
   const lines: string[] = [];
   for (const { pin, kind } of pictures) {
