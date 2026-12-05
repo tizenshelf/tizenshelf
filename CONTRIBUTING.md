@@ -195,7 +195,25 @@ explains each command.
 Nobody tags by hand. A bot keeps one pull request open, "chore(release):
 vX.Y.Z", while `main` has changes that no release carries. It takes the
 version from the commit types. It moves the "Unreleased" lines of the
-changelog under that version. A maintainer approves it, and the merge tags
-the commit. The release workflow then builds everything. It waits for a
-maintainer to approve the `release` environment before it signs and
-publishes.
+changelog under that version.
+
+A release goes out in this order:
+
+1. The owner installs the build of the release pull request on a real TV,
+   checks it there, and sets the label `tv-pass` on the pull request. The
+   pull request cannot merge without it. When new commits arrive on the
+   pull request, the label comes off, and the owner checks the new build.
+2. A maintainer approves the pull request, and it merges once every check
+   passes.
+3. The checks run again on the merged commit on `main`. Only when they
+   finish green does the bot tag that commit. If they fail, nothing is
+   tagged until a new run of the checks on that commit passes.
+4. The tag starts the release workflow. It checks once more that the
+   tagged commit is on `main` and passed the checks, then builds
+   everything. It waits for a maintainer to approve the `release`
+   environment before it signs and publishes.
+
+"Run workflow" on the release-pr workflow tags `main` without the pull
+request, but only when the checks passed on that exact commit. A tag
+that someone pushes by hand stops at the same check. No tag is ever
+moved or deleted.
