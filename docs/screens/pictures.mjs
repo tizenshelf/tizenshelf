@@ -132,6 +132,7 @@ const oneTv = (name) => ({
 const pictures = {
   "lockup-1600": {
     size: [1600, 900],
+    rule: true,
     html: page(
       1600,
       900,
@@ -140,9 +141,10 @@ const pictures = {
         phone(android("done", "1.0"), 1396, 430, 180, 390)
     )
   },
-  "social-preview": { size: [1280, 640], html: social(1280, 640) },
+  "social-preview": { size: [1280, 640], rule: true, html: social(1280, 640) },
   og: {
     size: [1200, 630],
+    rule: true,
     html: social(1200, 630),
     file: path.join(repo, "site/assets/og.jpg")
   },
@@ -206,6 +208,7 @@ try {
       writeFileSync(html, p.html);
       await tab.goto(url(html));
       await tab.evaluate(() => document.fonts.ready);
+      if (p.rule) await textRule(tab, name);
       const jpg = await tab.screenshot({ type: "jpeg", quality: 88 });
       await tab.close();
       if (flag("--check")) written.push([file, jpg]);
@@ -215,6 +218,28 @@ try {
   if (flag("--check")) await check(browser, written);
 } finally {
   await browser.close();
+}
+
+/**
+ * The brand is the subject: the tallest text the TV shows, at the size the picture draws it, is at
+ * most a third of the name's. capture.mjs measured the render as the screen checker captured it.
+ */
+async function textRule(tab, name) {
+  const { px, text } = JSON.parse(
+    readFileSync(path.join(shots, "showcase-home-all_en_1920_100.png.text.json"), "utf8")
+  );
+  // font sizes on both sides, through the scale the layout is drawn at (og.jpg's is not 1)
+  const { wordmark, screen } = await tab.evaluate(() => {
+    const tv = document.getElementById("screen");
+    const scale = tv.getBoundingClientRect().width / tv.offsetWidth;
+    const size = Number(document.getElementById("wordmark").getAttribute("font-size"));
+    return { wordmark: size * scale, screen: tv.getBoundingClientRect().width };
+  });
+  const shown = (px * screen) / 1920;
+  console.log(
+    `${name}: "${text}" ${shown.toFixed(1)} px on the TV, the name ${wordmark.toFixed(1)} px`
+  );
+  if (shown > wordmark / 3) throw new Error(`${name}: text on the TV is over a third of the name`);
 }
 
 /**

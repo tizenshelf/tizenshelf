@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Loaded by pictures.mjs into the screen checker (node --import) for the picture renders only.
-// In each page it seeds Math.random, so the art's dither is the same grain on every run, and
-// before each screenshot it waits for every animation to land.
+// In each page it seeds Math.random, so the art's dither is the same grain on every run. Before
+// each screenshot it waits for every animation to land; beside it, it writes <png>.text.json:
+// the tallest text the capture shows, as drawn (font size times any scale on the way, ignoring
+// text out of view or faded out).
+import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -19,6 +22,16 @@ const SEED = `(function () {
   };
 })();`;
 
+const TALLEST = `JSON.stringify(Array.prototype.reduce.call(document.querySelectorAll("*"), function (top, el) {
+  var text = "", r = el.getBoundingClientRect(), seen = 1, cs = getComputedStyle(el);
+  for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) text += c.nodeValue;
+  text = text.trim();
+  if (!text || cs.visibility === "hidden" || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return top;
+  for (var a = el; a; a = a.parentElement) seen *= Number(getComputedStyle(a).opacity);
+  var px = parseFloat(cs.fontSize) * (el.offsetHeight ? r.height / el.offsetHeight : 1);
+  return seen > 0.05 && px > top.px ? { px: px, text: text } : top;
+}, { px: 0, text: "" }))`;
+
 function watch(page) {
   const shot = page.screenshot.bind(page);
   page.screenshot = async (options) => {
@@ -27,7 +40,9 @@ function watch(page) {
     await page.evaluate(
       "Promise.all(document.getAnimations().filter(function (a) { return a.effect.getComputedTiming().iterations !== Infinity; }).map(function (a) { return a.finished; }))"
     );
-    return shot(options);
+    const png = await shot(options);
+    if (options?.path) writeFileSync(options.path + ".text.json", await page.evaluate(TALLEST));
+    return png;
   };
 }
 
