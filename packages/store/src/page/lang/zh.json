@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "更新於 {date} {time}",
   "settings.about.catalogNone": "尚未載入",
   "settings.about.catalogToday": "今天 {time} 更新",
+  "settings.about.catalogVersion": "版本 {n}.",
   "settings.about.credits": "致謝",
   "settings.about.gpl": "GPL-3.0，自由軟體",
   "settings.about.lead": "專為您的 Samsung 電視打造、由社群製作的應用程式商店。",

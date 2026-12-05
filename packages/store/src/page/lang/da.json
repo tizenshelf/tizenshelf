@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Opdateret {date} kl. {time}",
   "settings.about.catalogNone": "Ikke indlæst endnu",
   "settings.about.catalogToday": "Opdateret i dag kl. {time}",
+  "settings.about.catalogVersion": "Version {n}.",
   "settings.about.credits": "Tak til",
   "settings.about.gpl": "GPL-3.0, fri software",
   "settings.about.lead": "En butik til apps på dit Samsung-tv, lavet af fællesskabet.",

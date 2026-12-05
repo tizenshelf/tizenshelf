@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Cập nhật ngày {date} lúc {time}",
   "settings.about.catalogNone": "Chưa tải",
   "settings.about.catalogToday": "Cập nhật hôm nay lúc {time}",
+  "settings.about.catalogVersion": "Phiên bản {n}.",
   "settings.about.credits": "Ghi công",
   "settings.about.gpl": "GPL-3.0, phần mềm tự do",
   "settings.about.lead": "Kho ứng dụng cho TV Samsung của bạn, do cộng đồng tạo ra.",

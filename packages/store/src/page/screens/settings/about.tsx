@@ -20,14 +20,19 @@ const shown = (url: string): string =>
     .replace(/\?.*$/, "")
     .replace(/\/$/, "");
 
-/** When the catalog was last fetched, in the page's words. */
+/** The signed catalog's version and when it was last fetched, in the page's words. */
 function catalogLine(state: StoreState | null): string {
-  const at = state?.catalog?.fetchedAt;
-  if (!at || isNaN(Date.parse(at))) return t("settings.about.catalogNone");
+  const catalog = state?.catalog;
+  const at = catalog?.fetchedAt;
+  if (!catalog || !at || isNaN(Date.parse(at))) return t("settings.about.catalogNone");
   const time = timeText(at);
-  return new Date(at).toDateString() === new Date().toDateString()
-    ? t("settings.about.catalogToday", { time: time })
-    : t("settings.about.catalogDay", { date: dayText(at), time: time });
+  const n = catalog.version;
+  return (
+    (n === undefined ? "" : t("settings.about.catalogVersion", { n: String(n) }) + " ") +
+    (new Date(at).toDateString() === new Date().toDateString()
+      ? t("settings.about.catalogToday", { time: time })
+      : t("settings.about.catalogDay", { date: dayText(at), time: time }))
+  );
 }
 
 /** A QR with its name and its address as text, for a phone's camera or to type. */
@@ -50,6 +55,7 @@ addStrings({
   "settings.about.licence": "Licence",
   "settings.about.gpl": "GPL-3.0, free software",
   "settings.about.catalog": "Catalog",
+  "settings.about.catalogVersion": "Version {n}.",
   "settings.about.catalogToday": "Updated today at {time}",
   "settings.about.catalogDay": "Updated {date} at {time}",
   "settings.about.catalogNone": "Not loaded yet",

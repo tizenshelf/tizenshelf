@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "{date} {time} に更新",
   "settings.about.catalogNone": "まだ読み込まれていません",
   "settings.about.catalogToday": "今日 {time} に更新",
+  "settings.about.catalogVersion": "バージョン {n}.",
   "settings.about.credits": "クレジット",
   "settings.about.gpl": "GPL-3.0、フリーソフトウェア",
   "settings.about.lead": "コミュニティが作った、Samsungテレビ向けのアプリストア。",

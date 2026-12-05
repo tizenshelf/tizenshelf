@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "{date}, {time} itibarıyla güncellendi",
   "settings.about.catalogNone": "Henüz yüklenmedi",
   "settings.about.catalogToday": "Bugün {time} itibarıyla güncellendi",
+  "settings.about.catalogVersion": "Sürüm {n}.",
   "settings.about.credits": "Katkıda bulunanlar",
   "settings.about.gpl": "GPL-3.0, özgür yazılım",
   "settings.about.lead": "Samsung TV'niz için topluluk tarafından yapılmış bir uygulama mağazası.",

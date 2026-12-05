@@ -115,6 +115,8 @@ export interface StoreState {
   catalog: {
     entries: CatalogEntry[];
     fetchedAt: string;
+    /** The signed catalog version, once the service has fetched one that says it. */
+    version?: number;
     expires: string;
     stale: boolean;
     /** Empty unless Settings > Unreviewed apps is on. */

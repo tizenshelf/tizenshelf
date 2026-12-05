@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Обновлено {date} в {time}",
   "settings.about.catalogNone": "Ещё не загружен",
   "settings.about.catalogToday": "Обновлено сегодня в {time}",
+  "settings.about.catalogVersion": "Версия {n}.",
   "settings.about.credits": "Авторы",
   "settings.about.gpl": "GPL-3.0, свободное ПО",
   "settings.about.lead": "Магазин приложений для вашего телевизора Samsung, созданный сообществом.",

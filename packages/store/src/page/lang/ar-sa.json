@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "تم التحديث في {date} الساعة {time}",
   "settings.about.catalogNone": "لم يُحمَّل بعد",
   "settings.about.catalogToday": "تم التحديث اليوم الساعة {time}",
+  "settings.about.catalogVersion": "الإصدار {n}.",
   "settings.about.credits": "الشكر والتقدير",
   "settings.about.gpl": "GPL-3.0، برنامج حر",
   "settings.about.lead": "متجر لتطبيقات تلفاز Samsung، صنعه المجتمع.",

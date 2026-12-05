@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Atnaujinta {date} {time}",
   "settings.about.catalogNone": "Dar neįkelta",
   "settings.about.catalogToday": "Atnaujinta šiandien {time}",
+  "settings.about.catalogVersion": "Versija {n}.",
   "settings.about.credits": "Autoriai",
   "settings.about.gpl": "GPL-3.0, laisva programinė įranga",
   "settings.about.lead": "Programų parduotuvė jūsų „Samsung“ televizoriui, sukurta bendruomenės.",

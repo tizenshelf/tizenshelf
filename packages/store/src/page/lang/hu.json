@@ -250,6 +250,7 @@
   "settings.about.catalogDay": "Frissítve: {date}, {time}",
   "settings.about.catalogNone": "Még nincs betöltve",
   "settings.about.catalogToday": "Ma frissítve, {time}",
+  "settings.about.catalogVersion": "Verzió {n}.",
   "settings.about.credits": "Közreműködők",
   "settings.about.gpl": "GPL-3.0, szabad szoftver",
   "settings.about.lead": "Alkalmazásbolt a Samsung tévédre, a közösség készítette.",
