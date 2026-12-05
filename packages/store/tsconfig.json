@@ -14,7 +14,18 @@
     "outDir": "build",
     "rootDir": "src",
     "newLine": "lf",
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "composite": true,
+    "tsBuildInfoFile": "../../node_modules/.cache/tsbuild/store.tsbuildinfo"
   },
-  "include": ["src"]
+  "include": ["src", "src/**/*.json"],
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../runtime"
+    }
+  ],
+  "exclude": ["src/page/lang/en.json"]
 }

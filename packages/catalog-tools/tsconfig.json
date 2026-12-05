@@ -10,7 +10,20 @@
     "outDir": "dist",
     "rootDir": "src",
     "newLine": "lf",
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "composite": true,
+    "tsBuildInfoFile": "../../node_modules/.cache/tsbuild/catalog-tools.tsbuildinfo"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../tizen-emulator"
+    },
+    {
+      "path": "../runtime"
+    }
+  ]
 }

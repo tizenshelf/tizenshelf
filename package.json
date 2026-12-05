@@ -6,9 +6,10 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -p packages/core && tsc -p packages/tizen-emulator && tsc -p packages/runtime && node packages/runtime/scripts/bundle.mjs && tsc -p packages/catalog-tools && tsc -p packages/store && tsc -p packages/cli && tsc -p packages/installer && node packages/store/scripts/build-widget.mjs",
-    "typecheck": "tsc -p packages/core && tsc -p packages/tizen-emulator && tsc -p packages/catalog-tools --noEmit && tsc -p packages/runtime && tsc -p packages/store --noEmit && tsc -p packages/cli --noEmit && tsc -p packages/installer --noEmit && tsc -p packages/installer-android --noEmit",
-    "test": "npm run build && npm run test:run",
+    "build": "node scripts/build.mjs",
+    "build:test": "node scripts/build.mjs --maps",
+    "typecheck": "tsc -b tsconfig.build.json --sourceMap && tsc -p packages/installer-android --noEmit",
+    "test": "npm run build:test && npm run test:run",
     "test:run": "node scripts/test-tmp.mjs --test-timeout=120000 --test-force-exit packages/core/test/*.test.mjs packages/catalog-tools/test/*.test.mjs packages/runtime/test/*.test.mjs packages/store/test/*.test.mjs packages/cli/test/*.test.mjs packages/installer/test/*.test.mjs packages/installer-android/test/*.test.mjs packages/tizen-emulator/test/*.test.mjs scripts/*.test.mjs",
     "fuzz": "npm run build && node --test fuzz/parsers.js",
     "test:legacy": "volta run --node 4.4.3 node scripts/legacy-node.cjs",
@@ -23,9 +24,9 @@
     "gate": "node scripts/gate.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "prepare": "npm run --silent hooks:install || true",
-    "lint": "tsc -p packages/core && tsc -p packages/runtime && npm run build && eslint .",
-    "coverage:build": "npm run build && tsc -p packages/core --sourceMap && tsc -p packages/catalog-tools --sourceMap && tsc -p packages/runtime --sourceMap && tsc -p packages/store --sourceMap",
-    "coverage": "npm run coverage:build && c8 npm run test:run"
+    "lint": "npm run build:test && eslint .",
+    "coverage:build": "npm run build:test",
+    "coverage": "npm run build:test && c8 npm run test:run"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

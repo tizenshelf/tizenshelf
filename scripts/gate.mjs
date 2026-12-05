@@ -224,7 +224,7 @@ export function plan(files, { since, harness, allLanguages }) {
     workflows: [["actionlint"], ["zizmor", "--persona", "pedantic", "--no-progress", "."]],
     audit: [["npm", "audit", "--omit=dev", "--audit-level=moderate"]],
     build: [
-      ["npm", "run", "--silent", "coverage:build"],
+      ["npm", "run", "--silent", "build:test"],
       [bin("tsc"), "-p", "packages/installer-android", "--noEmit"]
     ],
     tests: [["node", "scripts/check-changed.mjs", "--built", "--base", since]],
