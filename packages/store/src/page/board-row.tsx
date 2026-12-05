@@ -287,7 +287,6 @@ addCss(
       ev.muted +
       ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     ".ma-l em{font-style:normal;color:" + ev.attention + "}",
-    ".ma-l .os-sep{margin:0 12px}",
     ".ma-v{flex:none;max-width:320px;margin-left:32px;font-size:" +
       String(typeScale.secondary) +
       "px;color:" +

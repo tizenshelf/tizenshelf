@@ -48,6 +48,10 @@ const base = [
   "html[dir=rtl] .os-row .os-appicon{transform-origin:100% 50%}",
   ".os-row.f .os-appicon{transform:scale(" + String(ev.lift.icon) + ")}",
   ".os-row.f .os-mu,.os-row.f .os-label{color:" + ev.mutedLit + "}",
+  // facts set side by side: a 1 px hairline, 24 px clear on each side, in place of a dot
+  ".os-sep{display:inline-block;width:1px;height:20px;margin:0 24px;vertical-align:middle;background:" +
+    ev.sep +
+    "}",
   // buttons: a light fill at rest; focused, the one white plate on screen, lifted. The
   // plate and the text swap at once; only the scale and the shadow layer's opacity move. The
   // plate (:after) and its shadow (:before) lift, behind the words: the words never move or
