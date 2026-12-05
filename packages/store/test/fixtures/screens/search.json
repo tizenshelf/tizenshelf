@@ -37,6 +37,17 @@
       }
     },
     {
+      "name": "results-long",
+      "params": {
+        "q": "sample media centre extended edition"
+      },
+      "entries": [
+        {
+          "id": "long-app"
+        }
+      ]
+    },
+    {
       "name": "none",
       "params": {
         "q": "zzzz"
