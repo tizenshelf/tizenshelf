@@ -84,7 +84,8 @@ jobs:
             if (-not (Get-AuthenticodeSignature $signed).SignerCertificate) { exit 1 }
             & $signed --self-check
             if ($LASTEXITCODE -ne 0) { exit 1 }
-            Remove-Item $signed
+            # The copy stays: Windows can hold the file for a moment after it exits, and the
+            # runner clears its temp folder.
             Remove-Item $cert.PSPath
           }
       # The file starts, finds what it carries and serves its page, without a browser or a TV. An
