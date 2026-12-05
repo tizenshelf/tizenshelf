@@ -201,7 +201,7 @@ function template(page, pages) {
   const isIndex = page.file === "index.md";
   const fullTitle = isIndex ? page.title : `${page.title} · TizenShelf docs`;
   const outline =
-    page.outline.length >= 3
+    page.outline.length >= 5
       ? `<nav class="outline" aria-labelledby="outline-h"><h2 id="outline-h">On this page</h2><ol>${page.outline
           .map((item) => `<li><a href="#${item.id}">${escapeHtml(item.text)}</a></li>`)
           .join("")}</ol></nav>`
