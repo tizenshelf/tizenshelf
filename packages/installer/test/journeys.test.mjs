@@ -5,7 +5,7 @@
 /* global document -- the functions page.waitForFunction runs are run in the page. */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import test, { after } from "node:test";
+import { after, describe, test as nodeTest } from "node:test";
 import { fakeDeps, identityFile, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
@@ -100,17 +100,22 @@ function fakeTv(pollMs) {
   return { tv, deps };
 }
 
-// One browser for every journey, each in its own context.
+// One browser for every journey, each in its own context. A promise: journeys start together.
 let browser = null;
-after(() => browser?.close());
+after(async () => (await browser)?.close());
+
+// Each journey waits on the steps of a fake TV; one after the other they took 79 s. They share
+// only the browser, so they are collected here and run four at a time at the end of the file.
+const tests = [];
+const test = (...args) => tests.push(args);
 
 async function open(t, pollMs = 200) {
   const { tv, deps } = fakeTv(pollMs);
   const engine = createEngine(deps);
   const server = await startUiServer({ engine, token: "journey", update: () => null });
-  browser ??= await chromium.launch();
+  browser ??= chromium.launch();
   const errors = [];
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const context = await (await browser).newContext({ viewport: { width: 1280, height: 800 } });
   const page = await newPage(context, server.url, errors);
   t.after(async () => {
     await page.context().close();
@@ -118,7 +123,7 @@ async function open(t, pollMs = 200) {
     engine.stop();
     assert.deepEqual(errors, [], "no errors in the page");
   });
-  return { tv, engine, server, browser, page, errors };
+  return { tv, engine, server, browser: await browser, page, errors };
 }
 
 async function newPage(context, url, errors) {
@@ -356,4 +361,8 @@ test("the page says so when the installer stops under it", { skip }, async (t) =
   assert.equal(await page.isVisible(".offline"), false);
   await server.close();
   await page.waitForSelector(".offline", { state: "visible", timeout: 6000 });
+});
+
+describe("journeys", { concurrency: 4 }, () => {
+  for (const args of tests) nodeTest(...args);
 });
