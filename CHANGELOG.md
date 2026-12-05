@@ -5,6 +5,8 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-05
+
 ### Command line
 
 - A failure says what failed and what to do next, and exits with 2.
