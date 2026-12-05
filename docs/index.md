@@ -1,41 +1,9 @@
 # TizenShelf documentation
 
 TizenShelf is an open-source app store for Samsung TVs with Tizen. You set it
-up once from a computer or a phone. After that, the TV installs and updates
-apps by itself. Each app gets its own tile on the home screen.
-
-> The installer is in the [latest release](https://github.com/tizenshelf/tizenshelf/releases/latest). The
-> catalog is live, with nine apps. These pages mark the parts that are not
-> connected yet.
-
-## Pages
-
-For people who use TizenShelf:
-
-- [Getting started](getting-started.md): what you need, the first install and
-  the first run.
-- [Using the store](using-the-store.md): install, update, undo and remove apps.
-  Update settings, quiet hours, phone search, the certificate and the health
-  check.
-- [TizenBrew modules](tizenbrew.md): how TizenShelf reads TizenBrew modules,
-  and how to move from TizenBrew.
-- [Catalog and trust](trust.md): badges, the review, the catalog's signature
-  and what the TV checks.
-- [How it stays safe](security-model.md): the seven protections, from the
-  hash pin to Undo, with the code that does each one.
-- [Troubleshooting and questions](troubleshooting.md): what to do when
-  something does not work, and short answers.
-- [Glossary](glossary.md): the terms that these pages use.
-
-For people who make apps or work on TizenShelf:
-
-- [For developers](developers.md): the `tizenshelf` command (check, pack,
-  submit, dev), building from source and contributing.
-- [Architecture](architecture.md): the packages, the install flow and the
-  package ids on the TV.
-- [Translating](TRANSLATING.md): how to add or fix a language of the store.
-- [Certificate handoff](handoff.md): the exact exchange between the installer
-  and the store.
+up once from a computer or a phone. After that, you install apps with the
+remote, and each app gets its own tile on the home screen. To set it up, start
+with [Getting started](getting-started.md).
 
 ## How it works, in short
 
@@ -50,15 +18,6 @@ For people who make apps or work on TizenShelf:
    seven days.
 
 ![The TizenTube page in the store on a TV: its version, size and review, what it can access, and the line from its source to your TV.](../site/assets/screens/app-1600.jpg)
-
-## Who it is for
-
-- You own a Samsung TV and want open-source apps from the catalog.
-- You use TizenBrew and want your modules on the home screen as apps.
-- You make a TV app and want a review that people can read.
-
-TizenShelf is free software under the GPL-3.0. It has no account and no
-telemetry.
 
 ## Credits
 
