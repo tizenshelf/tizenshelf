@@ -3,9 +3,6 @@
 How to find, install, update, undo and remove apps, and what each part of
 Settings does. The names in **bold** are the names on the TV screen.
 
-> Some settings are not connected yet. They say "This is not available in
-> this version yet." This page marks them.
-
 ## The screens
 
 The rail on the left of the screen has four places:
@@ -183,9 +180,6 @@ whether it signs apps.
   [Search from your phone](#search-from-your-phone)). The TV shows a
   passphrase. On the phone, download the backup and keep the passphrase with
   it.
-- **Lock with a PIN**: not connected yet.
-- **Renew**: not connected yet. To get a new certificate, run the installer
-  again.
 - **A copy is kept for other apps**: shown when TizenBrew Installer's
   certificate file is in the TV's shared folder. TizenBrew Installer, and
   apps that update themselves, sign with it. Any app on the TV can read that
@@ -195,9 +189,11 @@ whether it signs apps.
 The certificate stays on the TV, in the store's private data. Other apps
 cannot read it there. It leaves the TV only in a backup that you make.
 
+To renew the certificate, run the installer on your phone or computer again.
+
 ### Language
 
-The store has 28 languages. **Automatic (TV language)** follows the TV. The
+**Automatic (TV language)** follows the TV. The
 store changes at once. Apps keep their own language.
 
 ### Health check
@@ -222,8 +218,7 @@ Three more rows show only when there is a problem:
   Something installed an older copy: update TizenShelf.
 - The certificate handoff from the installer did not work.
 
-Some rows have a button. **Refresh** loads the catalog again. **Renew** on the
-certificate row is not connected yet. **Remove the copy** deletes TizenBrew
+Some rows have a button. **Refresh** loads the catalog again. **Remove the copy** deletes TizenBrew
 Installer's certificate file once the store has its own certificate. Press it twice:
 after that, TizenBrew Installer and apps that update themselves cannot install
 or update any more.

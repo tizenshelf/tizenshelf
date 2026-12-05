@@ -1,6 +1,6 @@
 # Translating TizenShelf
 
-The store speaks the 28 languages of TizenBrew's own interface. Every language is one JSON file in
+The store speaks the languages of TizenBrew's own interface. Every language is one JSON file in
 `packages/store/src/page/lang/`, named as in TizenBrew's `src/lang`:
 
 | File          | Language               | Code      |
