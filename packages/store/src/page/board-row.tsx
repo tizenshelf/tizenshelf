@@ -2,6 +2,7 @@
 // One My apps row: the icon, the name and one sentence that says where the app stands. A focused
 // row shows its one action as a white button at its end (OK presses it) and "More" beside it.
 
+import { versionParts } from "@tizenshelf/core/dist/labels";
 import { dayText } from "./entry-info";
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -70,15 +71,14 @@ export function primaryOf(r: BoardRow): Primary {
   return r.canUpdate ? "update" : "open";
 }
 
-const BUILD = /^v?(\d{4})[-.](\d{2})[-.](\d{2})/;
 /**
  * A version inside a sentence: a build date reads as "Build of Nov 20" in the page's words; any
  * other version is held left to right, so "1.2.0-beta.1" keeps its order in a right-to-left one.
  */
 export function versionWords(version: string): string {
-  const m = BUILD.exec(version);
-  if (m) return t("myApps.build", { date: dayText(m[1] + "-" + m[2] + "-" + m[3] + "T12:00:00") });
-  return "‪" + version.replace(/^v(?=\d)/, "") + "‬";
+  const v = versionParts(version);
+  if (v.kind === "build") return t("myApps.build", { date: dayText(v.date + "T12:00:00") });
+  return "\u202a" + v.value + "\u202c";
 }
 
 /** A reason from the catalog, ended as a sentence. */
@@ -115,7 +115,7 @@ export function rowLine(r: BoardRow): string {
     case "unlisted":
       return t("myApps.line.unlisted");
     default:
-      return t(BUILD.test(r.from) ? "myApps.line.currentBuild" : "myApps.line.current", {
+      return t(versionParts(r.from).kind === "build" ? "myApps.line.currentBuild" : "myApps.line.current", {
         v: versionWords(r.from)
       });
   }
