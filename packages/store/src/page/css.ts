@@ -116,26 +116,33 @@ const base = [
   // the letter comes down by Overpass's .1 em of extra ascent, onto the tile's centre
   ".os-appicon>span{position:relative;top:.1em}",
   ".os-rail-ic{display:flex}",
-  // empty states (kit Empty): set as a start screen, without the mark (below)
-  ".os-empty-st{display:flex;align-items:center;justify-content:center;margin-top:40px;font-size:" +
+  // a status line under a message's buttons (kit Empty)
+  ".os-empty-st{display:flex;align-items:center;margin-top:40px;font-size:" +
     type.secondary +
     "px;color:" +
     ev.muted +
     "}.os-empty-st>*+*{margin-left:18px}",
-  // start screen
-  // centred in the content span, so a long title wraps inside the safe area
-  ".os-start,.os-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 96px;text-align:center}",
-  ".os-start h1,.os-empty h1{margin:44px 0 16px;font-size:" +
+  // the starting screen: the one centred screen, the mark over its line
+  ".os-start{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 96px;text-align:center}",
+  ".os-start h1{margin:44px 0 16px;font-size:" +
     type.title +
     "px;font-weight:700;letter-spacing:-.03em;line-height:1.1}",
-  ".os-start p,.os-empty p{margin:0;max-width:1100px;font-size:" +
+  ".os-start p{margin:0;max-width:1100px;font-size:" +
     type.body +
     "px;line-height:1.4;color:" +
     ev.muted +
     "}",
-  // a start that cannot finish: its one action sits under the sentence, as in the empty states
-  ".os-start .os-acts,.os-empty .os-acts{display:flex;margin-top:56px}",
-  ".os-empty h1{margin-top:0}"
+  // a full-screen message (nothing to show, a start that cannot finish): on the grid where a
+  // screen's title sits, the sentence under it, the actions under that
+  ".os-empty h1{margin:0 0 16px;font-size:" +
+    type.title +
+    "px;font-weight:700;letter-spacing:-.03em;line-height:1.1}",
+  ".os-empty p{margin:0;max-width:1100px;font-size:" +
+    type.body +
+    "px;line-height:1.4;color:" +
+    ev.muted +
+    "}",
+  ".os-empty .os-acts{display:flex;margin-top:48px}"
 ];
 
 const SIDES = /^(margin|padding)-(left|right)$|^(left|right)$/;
