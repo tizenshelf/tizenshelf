@@ -636,3 +636,48 @@ export function revocationReason(
   });
   return found.length ? found[0].reason : null;
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * A version as people read it: "v1.0.1" is "1.0.1", and a build stamped with its date, such as
+ * "2026-12-04-1941", is "Build of 4 Dec 2026".
+ */
+export function versionLabel(version: string): string {
+  const stamp = /^v?(\d{4})-(\d{2})-(\d{2})(?:[-T._]\w*)?$/.exec(version);
+  const month = stamp ? Number(stamp[2]) : 0;
+  if (stamp && month >= 1 && month <= 12) {
+    return "Build of " + String(Number(stamp[3])) + " " + MONTHS[month - 1] + " " + stamp[1];
+  }
+  return version.replace(/^v(?=\d)/, "");
+}
+
+/** The model year of the first Samsung TVs that came with each Tizen version. */
+export const TIZEN_TV_YEARS: [string, number][] = [
+  ["3.0", 2017],
+  ["4.0", 2018],
+  ["5.0", 2019],
+  ["5.5", 2020],
+  ["6.0", 2021],
+  ["6.5", 2022],
+  ["7.0", 2023],
+  ["8.0", 2024],
+  ["9.0", 2025]
+];
+
+function tizenNumber(version: string): number {
+  const parts = version.split(".");
+  return Number(parts[0]) * 100 + Number(parts[1] || 0);
+}
+
+/**
+ * The oldest TV model year an app with this `minTizen` runs on, for "2020 TVs and newer". The
+ * store itself needs Tizen 3.0, so anything older reads as 2017; null past the table's end.
+ */
+export function tvYear(minTizen: string): number | null {
+  const wanted = tizenNumber(minTizen);
+  for (let i = 0; i < TIZEN_TV_YEARS.length; i += 1) {
+    if (tizenNumber(TIZEN_TV_YEARS[i][0]) >= wanted) return TIZEN_TV_YEARS[i][1];
+  }
+  return null;
+}

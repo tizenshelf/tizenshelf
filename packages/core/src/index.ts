@@ -55,7 +55,10 @@ export {
   PUBLIC_PRIVILEGES,
   readRevocations,
   REQUIREMENTS,
-  validateEntry
+  TIZEN_TV_YEARS,
+  tvYear,
+  validateEntry,
+  versionLabel
 } from "./catalog";
 export { httpFetch } from "./fetch";
 export { checkImage, imageInfo, imageType } from "./image";
