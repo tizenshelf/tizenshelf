@@ -46,7 +46,7 @@ addCss(
     ".os-sa.long>.os-more{display:flex}" +
     // an area with more below fades out over its last 64 px, so the fold never cuts a line of
     // text through its letters
-    ".os-sa.long>.os-sa-v{-webkit-mask-image:linear-gradient(to top,transparent,#000 " +
+    ".os-sa.long>.os-sa-v,.os-sa.fold>.os-sa-v{-webkit-mask-image:linear-gradient(to top,transparent,#000 " +
     String(FOLD) +
     "px)}" +
     ".os-sa-v.pg>.os-sa-c{transition:" +
@@ -81,8 +81,8 @@ function place(v: HTMLElement, off: number): void {
   const at = Math.round(Math.max(0, Math.min(off, room)));
   v.setAttribute("data-off", String(at));
   content.style.transform = at ? "translateY(" + String(-at) + "px)" : "";
-  const hint = v.nextSibling as HTMLElement;
-  hint.style.visibility = at < room ? "visible" : "hidden";
+  const hint = v.nextSibling as HTMLElement | null;
+  if (hint) hint.style.visibility = at < room ? "visible" : "hidden";
   // a whole page scrolls its top bar away with it
   if (v.matches(PAGE)) setBarHidden(at > 0);
 }
@@ -92,8 +92,11 @@ function sync(area: HTMLElement, max: number): void {
   const v = area.firstElementChild as HTMLElement;
   const content = v.firstElementChild as HTMLElement;
   const b = Number(v.getAttribute("data-bleed"));
-  const long = content.offsetHeight > max;
-  area.className = "os-sa" + (long ? " long" : "");
+  // an area whose hint is its own content (a title peeking at the bottom) keeps all its room
+  // and only fades at the fold
+  const more = content.offsetHeight > max;
+  const long = more && !v.getAttribute("data-hint");
+  area.className = "os-sa" + (long ? " long" : more ? " fold" : "");
   // the bleed around the content. While the hint row shows under it the viewport does not reach
   // past its bottom, but keeps the bleed inside: scrolled to the end, the last item's lift clears
   // the edge instead of being cut by it.
@@ -109,11 +112,14 @@ function sync(area: HTMLElement, max: number): void {
  * visible (focus rings and lifts of items at its edges); the content itself does not move.
  * `page`: the area is a whole Evening screen; it eases when it moves and hides the top bar while
  * scrolled, and an item that fits in its first screenful brings it back to the top.
+ * `hint`: a selector of the content that shows there is more (the next section's title at the
+ * bottom edge), in place of the "More below" row.
  */
 export function ScrollArea(props: {
   max: number;
   bleed?: number;
   page?: boolean;
+  hint?: string;
   children?: ComponentChildren;
 }): VNode {
   const ref = useRef<HTMLDivElement>(null);
@@ -147,13 +153,16 @@ export function ScrollArea(props: {
         data-scroll="1"
         data-bleed={String(b)}
         data-page={props.page ? "1" : undefined}
+        data-hint={props.hint}
       >
         <div class="os-sa-c">{props.children}</div>
       </div>
-      <div class="os-more" data-layer="1">
-        <Icon name="more" size={26} />
-        <span>{t("common.moreBelow")}</span>
-      </div>
+      {props.hint ? null : (
+        <div class="os-more" data-layer="1">
+          <Icon name="more" size={26} />
+          <span>{t("common.moreBelow")}</span>
+        </div>
+      )}
     </div>
   );
 }
