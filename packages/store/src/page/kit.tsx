@@ -5,7 +5,7 @@
 //               (colX) and panels at hang(x, w, padding).
 //   Label       one line of text: an ellipsis at rest, a marquee while its Focusable is focused.
 //   FitText     a one-line heading that steps its size down to fit, then wraps, then ends in "...".
-//   Button      primary (white plate, yellow when focused) or secondary (overlay plate), focus ring + lift.
+//   Button      a light plate at rest, the white plate and a lift when focused.
 //   Panel       a raised surface: step 1 control (overlay), 2 panel (raised), 3 media (ground).
 //   MetaLine    the 24 px muted line under a name: category, trust badge, author, versions.
 //   Badge       the trust ladder: Verified and Reviewed white, Community muted.
@@ -132,7 +132,7 @@ export interface ButtonProps {
   initial?: boolean;
   onSelect?: () => void;
 }
-/** 76 px high, 20 px radius. Primary: `text` plate, `focus` plate when focused. Secondary: `overlay` plate. */
+/** A primary button keeps its whole label; a secondary one gives way first in a narrow row. */
 export function Button(props: ButtonProps): VNode {
   return (
     <Focusable
