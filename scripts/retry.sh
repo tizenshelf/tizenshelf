@@ -10,7 +10,7 @@
 #   bash scripts/retry.sh npm ci
 # RETRY_WAITS replaces the waits (seconds, space-separated), for the tests.
 set -uo pipefail
-TRANSIENT='(status code|HTTP|response code|code:?) ?(429|5[0-9][0-9])|Too Many Requests|Service Unavailable|Bad Gateway|Gateway Time-?out|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|ENETUNREACH|socket hang up|Connection (reset|refused|timed out)|timed out|Could not (GET|HEAD) |Temporary failure in name resolution|TLS handshake|unexpected EOF|Remote end closed|npm error code E(429|5[0-9][0-9])|Failed to fetch|Temporary failure resolving|Could not connect to'
+TRANSIENT='(status code|HTTP|response code|code:?) ?(429|5[0-9][0-9])|Too Many Requests|Service Unavailable|Bad Gateway|Gateway Time-?out|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|ENETUNREACH|socket hang up|Connection (reset|refused|timed out)|timed out|Could not (GET|HEAD) |Temporary failure in name resolution|TLS handshake|unexpected EOF|Remote end closed|npm error code E(429|5[0-9][0-9])|Failed to fetch|Temporary failure resolving|Could not connect to|i/o timeout|deadline exceeded|no such host'
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 read -r -a waits <<< "${RETRY_WAITS:-30 60 120 240}"
