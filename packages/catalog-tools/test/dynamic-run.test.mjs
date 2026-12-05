@@ -1,7 +1,7 @@
 // The dynamic run: a clean app, and each way a package can give itself away.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import test from "node:test";
+import { describe, test as nodeTest } from "node:test";
 import { entry } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
@@ -17,6 +17,11 @@ const skip = findChromium()
   : "no Chromium installed (npx playwright-core install chromium)";
 
 const DAY = 86400 * 1000;
+
+// Each emulator test starts a browser four times and waits; one after the other they took 87 s.
+// They share nothing, so the tests of this file are collected here and run four at a time below.
+const tests = [];
+const test = (...args) => tests.push(args);
 
 test("a browser that does not start is reported by its own error lines, within the size limit", () => {
   const launch = "<launching> /x/chrome " + "--flag ".repeat(200);
@@ -513,4 +518,8 @@ test("a site module whose own files do not describe a site still runs, as a plai
       app
     );
   }
+});
+
+describe("dynamic run", { concurrency: 4 }, () => {
+  for (const args of tests) nodeTest(...args);
 });

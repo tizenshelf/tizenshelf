@@ -55,10 +55,12 @@ export const CHECKS = {
     when: (f) => code(f)
   },
   tests: { ci: ["npm run lint", "npm run coverage"], phase: 2, when: (f) => code(f) },
+  // What the screens render is the store's page, built from store, runtime and core (and the
+  // dependencies); CI renders on every code change, its verdict cache skipping what passed.
   screens: {
     ci: ["screens"],
     phase: 3,
-    when: (f) => code(f)
+    when: (f) => pkgs(f, /^(core|runtime|store)$/) || f.includes("package-lock.json")
   },
   selection: {
     ci: [],

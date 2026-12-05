@@ -79,6 +79,9 @@ test("the plan follows the changed files", () => {
     assert.ok(store.includes(n), n);
   assert.ok(!store.includes("android") && !store.includes("workflows"));
   assert.ok(names(["packages/installer-android/src/a.ts"]).includes("android"));
+  // A change the store's page is not built from renders no screens here.
+  assert.ok(!names(["packages/catalog-tools/src/scan.ts"]).includes("screens"));
+  assert.ok(names(["packages/core/src/zip.ts"]).includes("screens"));
   assert.ok(names([".github/workflows/ci.yml"]).includes("workflows"));
 });
 
