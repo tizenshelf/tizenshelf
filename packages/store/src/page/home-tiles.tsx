@@ -194,12 +194,15 @@ function Card(props: {
   shot?: string;
   far?: boolean;
   failed?: boolean;
+  /** The group Up enters from the card (the shelf's: the hero's buttons). */
+  up?: string;
 }): VNode {
   const e = props.entry;
   return (
     <Focusable
       id={props.id}
       group={props.group}
+      up={props.up}
       class={"hm-card" + (props.far ? " far" : "")}
       onSelect={() => {
         flipLeave(e.id);
@@ -253,6 +256,7 @@ export function Shelf(props: {
               entry={e}
               id={"home-card-" + e.id}
               group="home-cards"
+              up="home-actions"
               shot={cardShot(e, props.shots)}
               failed={props.failed?.[e.id] !== undefined}
               far={far(i)}

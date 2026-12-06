@@ -108,6 +108,11 @@
       "keys": ["ArrowDown", "ArrowRight"]
     },
     {
+      "name": "shelf-up",
+      "keys": ["ArrowDown", "ArrowEnd", "ArrowEnd", "ArrowUp"],
+      "focus": "home-primary"
+    },
+    {
       "name": "shelf-end",
       "only": ["tizentube", "nuvio", "jellyfin", "sample-player"],
       "keys": ["ArrowDown", "ArrowEnd", "ArrowEnd", "ArrowEnd"]
