@@ -594,7 +594,8 @@ const service = createServer((req, res) => {
   if (icon && iconDir) {
     try {
       const body = readFileSync(path.join(iconDir, icon[1]));
-      res.writeHead(200, { "Content-Type": "image/png" });
+      // with CORS, as the service serves them: the key art reads the icon's colours
+      res.writeHead(200, { ...cors, "Content-Type": "image/png" });
       return res.end(body);
     } catch {
       return res.writeHead(404).end();
