@@ -86,6 +86,9 @@ export function Shell(props: { store?: Store }): VNode {
   // The saved language ("auto" = the TV's) applies before anything below renders.
   applyLanguage(store.state ? store.state.settings.language : "auto");
   const [route, setRoute] = useState(router.current());
+  // every opening draws the screen anew, the same route too (Home's tab on Home): focus.clear()
+  // below forgets every item, and a screen kept on would never register its rows again
+  const [opened, setOpened] = useState(0);
   useEffect(() => {
     // Back lands on the item that was focused when the screen was left, not on its initial one.
     const saved: Record<string, string> = {};
@@ -99,6 +102,7 @@ export function Shell(props: { store?: Store }): VNode {
       focus.clear();
       last = router.current();
       setRoute(last);
+      setOpened((n) => n + 1);
       // a screen opened from the top bar keeps the focus on its tab
       const back = takeBarKeep() ?? saved[keyOf(last)];
       // The screen's items register a frame after it draws: try until the item is there.
@@ -117,7 +121,6 @@ export function Shell(props: { store?: Store }): VNode {
   useEffect(() => {
     if (!art) setBackdrop(null);
   }, [art]);
-  const routeKey = route.name + JSON.stringify(route.params);
   const updates = store.state
     ? store.state.apps.filter((app) => app.updateVersion !== null).length
     : 0;
@@ -139,7 +142,7 @@ export function Shell(props: { store?: Store }): VNode {
       ) : (
         <div>
           <Backdrop />
-          <div key={routeKey} class="os-scr ev">
+          <div key={String(opened)} class="os-scr ev">
             {screen ? screen.render(route.params) : null}
           </div>
           {store.away ? (

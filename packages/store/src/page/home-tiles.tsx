@@ -87,8 +87,8 @@ addCss(
     "px!important;height:" +
     String(GRID.h) +
     "px!important}" +
-    // the names of the rows out of view stay out of it
-    ".hm-grid .far .lab{visibility:hidden!important}" +
+    // the names of the cards out of view stay out of it
+    ".hm-card.far .lab{visibility:hidden!important}" +
     // the art lifts: scale, and a white ring with a shadow, drawn once, that fade in around it
     ".hm-row .art{position:relative;width:" +
     String(CARD.w) +
@@ -166,8 +166,10 @@ export function shelfOf(all: CatalogEntry[], first: CatalogEntry): CatalogEntry[
 
 /**
  * How far a row's strip moves for item `col` of `n` (item `width`, `pitch` apart): focus stays in
- * slot `slot` from the start while the row has more to show, and the last item ends at the safe
- * area's edge.
+ * slot `slot` from the start while the row has more to show, and the strip moves by whole items
+ * until the last is inside the safe area. A card that leaves goes all the way out past the margin
+ * (as screenshots do on the app page): stopping part way would leave a card, its name cut by the
+ * screen's edge, in the margin.
  */
 export function stripOffset(
   col: number,
@@ -177,7 +179,7 @@ export function stripOffset(
   slot: number
 ): number {
   const most = Math.max(0, ev.safe.x + (n - 1) * pitch + width - (1920 - ev.safe.x));
-  return Math.min(Math.max(0, (col - slot) * pitch), most);
+  return Math.min(Math.max(0, (col - slot) * pitch), Math.ceil(most / pitch) * pitch);
 }
 
 function shift(px: number): Record<string, string> {
@@ -235,15 +237,17 @@ export function Shelf(props: {
   failed?: Record<string, string>;
 }): VNode {
   const n = props.entries.length;
+  const pitch = CARD.w + CARD.gap;
+  const off = stripOffset(props.col, n, pitch, CARD.w, 2);
+  // a card the safe area does not hold whole is going past the screen's edge: its name goes too
+  const far = (i: number): boolean =>
+    i * pitch < off || i * pitch - off + CARD.w > 1920 - 2 * ev.safe.x;
   return (
     <div class="hm-row">
       <h4>{props.entries.some(unreviewed) ? t("home.mixed") : t("common.reviewed")}</h4>
       <div class="hm-clip">
-        <div
-          class="hm-strip"
-          style={shift(stripOffset(props.col, n, CARD.w + CARD.gap, CARD.w, 2))}
-        >
-          {props.entries.map((e) => (
+        <div class="hm-strip" style={shift(off)}>
+          {props.entries.map((e, i) => (
             <Card
               key={e.id}
               entry={e}
@@ -251,6 +255,7 @@ export function Shelf(props: {
               group="home-cards"
               shot={cardShot(e, props.shots)}
               failed={props.failed?.[e.id] !== undefined}
+              far={far(i)}
             />
           ))}
         </div>

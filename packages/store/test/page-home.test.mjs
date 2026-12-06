@@ -73,13 +73,16 @@ test("the shelf: reviewed apps, filled to four with the newest others; none unde
   assert.deepEqual(shelfOf(few.slice(0, 2), few[0]), []);
 });
 
-test("a row's strip keeps focus in its slot, and the last item ends at the safe area", async () => {
+test("a row's strip keeps focus in its slot and moves by whole cards", async () => {
   const { stripOffset } = await import("../build/page/home-tiles.js");
   // six cards 472 apart, 420 wide: the row is 2780 px, 1052 more than the safe area shows
   assert.equal(stripOffset(0, 6, 472, 420, 2), 0);
   assert.equal(stripOffset(2, 6, 472, 420, 2), 0);
   assert.equal(stripOffset(3, 6, 472, 420, 2), 472);
-  assert.equal(stripOffset(5, 6, 472, 420, 2), 1052);
+  assert.equal(stripOffset(5, 6, 472, 420, 2), 1416);
+  // four cards, 108 px more than the safe area: on the fourth the strip moves a whole card, so
+  // the first leaves past the margin instead of stopping in it with its name cut
+  assert.equal(stripOffset(3, 4, 472, 420, 2), 472);
   // a short row never moves
   assert.equal(stripOffset(1, 2, 472, 420, 0), 0);
 });
@@ -92,7 +95,7 @@ test("the shelf and All apps: one card per app with its category, the shelf mirr
   assert.equal(shelf.match(/id="f-home-card-/g).length, 6);
   assert.match(shelf, /<h4>Reviewed<\/h4>/);
   assert.match(shelf, /os-mq cat"><span>Video</);
-  assert.match(shelf, /translateX\(-1052px\)/);
+  assert.match(shelf, /translateX\(-1416px\)/);
   const mixed = render(
     h(Shelf, { entries: [list[0], entry("z", "community")], col: 0, shots: {} })
   );
@@ -108,7 +111,7 @@ test("the shelf and All apps: one card per app with its category, the shelf mirr
   assert.match(grid(3), /id="f-home-community"[\s\S]*Community · 3/);
   setLanguage("ar");
   try {
-    assert.match(render(h(Shelf, { entries: list, col: 5, shots: {} })), /translateX\(1052px\)/);
+    assert.match(render(h(Shelf, { entries: list, col: 5, shots: {} })), /translateX\(1416px\)/);
   } finally {
     setLanguage("en");
   }
