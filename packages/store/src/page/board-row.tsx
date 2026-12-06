@@ -198,9 +198,9 @@ function Progress(props: { row: BoardRow }): VNode {
 
 addCss(
   [
-    // 112 px a row; the plate reaches 28 px past the text on both sides. A full-width row does not
+    // 116 px a row (the focused plate keeps 12 px clear of the next row's words); the plate reaches 28 px past the text on both sides. A full-width row does not
     // scale (it would push its icon and its end off the lines the other rows keep)
-    ".ma-row{position:relative;display:flex;align-items:center;min-height:112px;margin:0 -28px;padding:0 28px;border-radius:" +
+    ".ma-row{position:relative;display:flex;align-items:center;min-height:116px;margin:0 -28px;padding:0 28px;border-radius:" +
       String(ev.radius.row) +
       "px}",
     ".ma-row.x,.ma-row.f{background:" + ev.plate + "}",

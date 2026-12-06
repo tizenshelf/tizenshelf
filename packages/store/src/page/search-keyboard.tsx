@@ -82,6 +82,9 @@ addCss(
     ".sk.act{flex:1 0 auto;min-width:132px;padding:0 20px;font-size:24px;white-space:nowrap}",
     "#f-kb-space{flex-grow:9}",
     ".sk.f{color:" + ev.ink + "}",
-    ".sk.f:after{background:" + ev.text + ";transform:scale(" + String(ev.lift.button) + ")}"
+    ".sk.f:after{background:" + ev.text + ";transform:scale(" + String(ev.lift.button) + ")}",
+    // a wide key (Space, Delete, Clear) grows across by what a letter key does (about 2 px a side),
+    // so its lifted fill keeps the grid's 6 px to the next key
+    ".sk.act.f:after{transform:scale(1.01," + String(ev.lift.button) + ")}"
   ].join("\n")
 );

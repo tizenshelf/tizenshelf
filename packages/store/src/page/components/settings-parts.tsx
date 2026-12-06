@@ -74,6 +74,7 @@ export function Segmented(props: {
           id={props.idPrefix + o.value}
           group="set-pane"
           class={"os-tab" + (o.value === props.value ? " on" : "")}
+          open={o.value === props.value}
           onSelect={() => {
             props.onPick(o.value);
           }}

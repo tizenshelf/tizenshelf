@@ -46,7 +46,8 @@ addCss(
     ev.text2 +
     "}" +
     ".os-acts{display:flex}.os-acts>*+*{margin-left:22px}" +
-    ".ev .os-acts>*+*{margin-left:24px}" +
+    // (room for a lifted button: 12 px clear of the next one, as on the app page)
+    ".ev .os-acts>*+*{margin-left:28px}" +
     // the meta line: words with small dots between them, no badges
     ".hm-meta{display:flex;align-items:center;font-size:24px;font-weight:600;white-space:nowrap;color:" +
     ev.muted +

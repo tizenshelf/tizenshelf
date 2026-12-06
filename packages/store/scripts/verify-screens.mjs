@@ -52,7 +52,9 @@ import { build } from "esbuild";
 import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage } from "./build-page.mjs";
 import { buildWidget } from "./build-widget.mjs";
-import { labelAt, liftCut, measure, scrollRegions } from "./verify-layout.mjs";
+import { KEY_ROOM, labelAt, liftCut, measure, plateRoom, scrollRegions } from "./verify-layout.mjs";
+/** Clear room around a focused, lifted plate (px in the 1920 frame): navigation rule. */
+const PLATE_ROOM = 12;
 import { listenFree, routeService } from "./service-route.mjs";
 import { cssRules, keyParts, loadCache, mergeCaches, renderKey, styleKey } from "./screen-keys.mjs";
 
@@ -871,6 +873,7 @@ async function labelsMoved(page) {
     await calm(page, DRAWN + " && " + STILL, { ms: 1500 });
   };
   const moved = [];
+  const near = [];
   for (let i = 0; i < ids.length; i += 1) {
     const id = ids[i];
     // at rest: another control has the focus
@@ -879,13 +882,17 @@ async function labelsMoved(page) {
     if (rest === null) continue;
     await focus(id);
     const lit = await at(id);
+    const room = await page.evaluate(
+      `(${plateRoom.toString()})(${JSON.stringify(id)}, ${PLATE_ROOM}, ${KEY_ROOM})`
+    );
+    if (room) near.push(room);
     if (lit === null) continue;
     const dy = lit.y - rest.y;
     if (lit.lift) moved.push(id + " is transformed when focused (" + lit.lift + ")");
     else if (Math.abs(dy) > 0.5 || Math.abs(lit.h - rest.h) > 0.5)
       moved.push(id + " " + dy.toFixed(1) + " px, height " + (lit.h - rest.h).toFixed(1) + " px");
   }
-  return moved;
+  return { moved, near };
 }
 
 const settle = (page) =>
@@ -1034,11 +1041,11 @@ async function check(page, r) {
   if (r.size === 1920 && r.scale === 100 && (r.lang === "en" || r.lang === "xl")) {
     // on a page of its own: screens remember where focus was, the next render must not
     const own = await page.context().newPage();
-    let moved;
+    let moved, near;
     try {
       own.__refused = [];
       await show(own, r).then((x) => x.stop());
-      moved = await labelsMoved(own);
+      ({ moved, near } = await labelsMoved(own));
     } finally {
       await own.close();
     }
@@ -1048,6 +1055,7 @@ async function check(page, r) {
       moved.length === 0,
       moved.slice(0, 3).join("; ")
     );
+    record(r.name, "focus plates keep their room", near.length === 0, near.slice(0, 3).join("; "));
   }
 }
 
