@@ -1049,6 +1049,16 @@ async function check(page, r) {
   // an app's icon stands out from the field drawn around it
   const weak = await page.evaluate(`(${artContrast.toString()})()`);
   record(r.name, "icon against its field", weak.length === 0, weak.slice(0, 3).join("; "));
+  // one grid, one look: every card is its app's icon on its field, never a picture
+  const pictured = await page.evaluate(
+    "Array.prototype.map.call(document.querySelectorAll('.hm-card .os-art.on:not(.fld)'), function (el) { return el.closest('.hm-card').id; })"
+  );
+  record(
+    r.name,
+    "cards are icons on their field",
+    pictured.length === 0,
+    pictured.slice(0, 3).join(" ")
+  );
   if (r.fx.focus) {
     const at = await page.evaluate("window.__os.focus.current()");
     record(r.name, "focus lands", at === r.fx.focus, "on " + at + ", not " + r.fx.focus);

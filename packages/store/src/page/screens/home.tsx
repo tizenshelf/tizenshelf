@@ -155,8 +155,8 @@ function Home(): VNode | null {
   }, [key, allKey]);
   const hero = shelf.find((e) => e.id === app) ?? first;
   const shots = state?.screenshots ?? {};
-  // a picture that will not load: the hero and the cards fall back to the icon
-  const failedN = useFailedPictures();
+  // a picture that will not load: the hero falls back to the icon (Home draws again)
+  useFailedPictures();
   // the apps whose last job failed: their cards say so
   const failedKey = Object.keys(store.failed ?? {}).join(",");
   // the icons kept and given up: a card drawn while its icon was on its way draws again
@@ -251,47 +251,20 @@ function Home(): VNode | null {
       <Hero entry={hero} state={state} store={store} out={out} art={!!shot} />
       {/* the rows draw again only when what they show changes, not when the hero does */}
       {shelf.length > 0 ? (
-        <Same
-          k={
-            key +
-            "|" +
-            String(col) +
-            "|" +
-            String(failedN) +
-            "|" +
-            failedKey +
-            "|" +
-            iconsKey +
-            "|" +
-            shelf.map((e) => String(shots[e.id])).join(",")
-          }
-        >
+        <Same k={key + "|" + String(col) + "|" + failedKey + "|" + iconsKey}>
           <At x={0} y={ROWS.shelf} w={1920} class="hm-sh">
-            <Shelf entries={shelf} col={col} shots={shots} failed={store.failed} />
+            <Shelf entries={shelf} col={col} failed={store.failed} />
           </At>
         </Same>
       ) : null}
       <Same
         k={
-          allKey +
-          "|" +
-          String(community) +
-          "|" +
-          String(allRow) +
-          "|" +
-          String(failedN) +
-          "|" +
-          failedKey +
-          "|" +
-          iconsKey +
-          "|" +
-          all.map((e) => String(shots[e.id])).join(",")
+          allKey + "|" + String(community) + "|" + String(allRow) + "|" + failedKey + "|" + iconsKey
         }
       >
         <At x={0} y={allTop} w={1920} class={"hm-all" + (peeks ? " hm-peek" : "")}>
           <AllApps
             entries={all}
-            shots={shots}
             community={community}
             row={allRow}
             failed={store.failed}

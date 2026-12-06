@@ -7,7 +7,7 @@
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { ArtCanvas, pictureOk } from "./art";
+import { ArtCanvas } from "./art";
 import { addCss } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
@@ -191,7 +191,6 @@ function Card(props: {
   entry: CatalogEntry;
   id: string;
   group: string;
-  shot?: string;
   far?: boolean;
   failed?: boolean;
   /** The group Up enters from the card (the shelf's: the hero's buttons). */
@@ -210,7 +209,9 @@ function Card(props: {
       }}
     >
       <div class="art">
-        <ArtCanvas entry={e} kind="card" shot={props.shot} />
+        {/* always the icon on its field: every card in a row is the same kind of thing (the
+            pictures belong to the app page) */}
+        <ArtCanvas entry={e} kind="card" />
       </div>
       <div class="lab">
         <Label text={e.name} isolate />
@@ -224,18 +225,9 @@ function Card(props: {
   );
 }
 
-/** The picture a card shows: the art prepared for it, else the first screenshot. */
-export function cardShot(
-  e: CatalogEntry,
-  shots: Record<string, string[] | undefined>
-): string | undefined {
-  return [e.art?.card?.sha256, shots[e.id]?.[0]].find(pictureOk);
-}
-
 export function Shelf(props: {
   entries: CatalogEntry[];
   col: number;
-  shots: Record<string, string[] | undefined>;
   /** Entry id to the code its last job failed with. */
   failed?: Record<string, string>;
 }): VNode {
@@ -257,7 +249,6 @@ export function Shelf(props: {
               id={"home-card-" + e.id}
               group="home-cards"
               up="home-actions"
-              shot={cardShot(e, props.shots)}
               failed={props.failed?.[e.id] !== undefined}
               far={far(i)}
             />
@@ -275,7 +266,6 @@ export function Shelf(props: {
  */
 export function AllApps(props: {
   entries: CatalogEntry[];
-  shots: Record<string, string[] | undefined>;
   community: number;
   row: number;
   onCommunity: () => void;
@@ -296,7 +286,6 @@ export function AllApps(props: {
             entry={e}
             id={"home-all-" + e.id}
             group="home-all"
-            shot={cardShot(e, props.shots)}
             failed={props.failed?.[e.id] !== undefined}
             far={far(i)}
           />

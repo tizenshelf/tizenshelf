@@ -103,7 +103,6 @@ test("home's community tile opens search", async () => {
   await press(
     h(AllApps, {
       entries: [],
-      shots: {},
       community: 1,
       row: -1,
       onCommunity: () => picked.push("card")

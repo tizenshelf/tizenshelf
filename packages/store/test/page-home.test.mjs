@@ -91,27 +91,23 @@ test("the shelf and All apps: one card per app with its category, the shelf mirr
   const { Shelf, AllApps } = await import("../build/page/home-tiles.js");
   const { setLanguage } = await import("../build/page/i18n.js");
   const list = ["a", "b", "c", "d", "e", "f"].map((id) => entry(id, "verified"));
-  const shelf = render(h(Shelf, { entries: list, col: 5, shots: { a: ["abc"] } }));
+  const shelf = render(h(Shelf, { entries: list, col: 5 }));
   assert.equal(shelf.match(/id="f-home-card-/g).length, 6);
   assert.match(shelf, /<h4>Reviewed<\/h4>/);
   assert.match(shelf, /os-mq cat"><span>Video</);
   assert.match(shelf, /translateX\(-1416px\)/);
-  const mixed = render(
-    h(Shelf, { entries: [list[0], entry("z", "community")], col: 0, shots: {} })
-  );
+  const mixed = render(h(Shelf, { entries: [list[0], entry("z", "community")], col: 0 }));
   assert.match(mixed, /Reviewed, then the newest/);
   assert.match(mixed, /os-mq cat"><span>Community</);
   const grid = (community) =>
-    render(
-      h(AllApps, { entries: list, shots: {}, community, row: 0, onCommunity: () => undefined })
-    );
+    render(h(AllApps, { entries: list, community, row: 0, onCommunity: () => undefined }));
   assert.equal(grid(0).match(/id="f-home-all-/g).length, 6);
   assert.match(grid(0), /class="hm-grid"/);
   assert.doesNotMatch(grid(0), /home-community/);
   assert.match(grid(3), /id="f-home-community"[\s\S]*Community · 3/);
   setLanguage("ar");
   try {
-    assert.match(render(h(Shelf, { entries: list, col: 5, shots: {} })), /translateX\(1416px\)/);
+    assert.match(render(h(Shelf, { entries: list, col: 5 })), /translateX\(1416px\)/);
   } finally {
     setLanguage("en");
   }
@@ -187,9 +183,7 @@ test("an app whose install failed: the hero tries again and says so, its card sa
   assert.match(hero, new RegExp(t("fail.title")));
   assert.doesNotMatch(render(h(Hero, { entry: a, state: s, store: view(s) })), /hm-fail/);
   const card = (f) =>
-    render(
-      h(AllApps, { entries: [a], shots: {}, community: 0, row: -1, onCommunity() {}, failed: f })
-    );
+    render(h(AllApps, { entries: [a], community: 0, row: -1, onCommunity() {}, failed: f }));
   assert.match(card({ a: "NO_IDENTITY" }), new RegExp(t("fail.title")));
   assert.doesNotMatch(card({}), new RegExp(t("fail.title")));
 });
