@@ -247,6 +247,89 @@
       "keys": ["ArrowUp", "ArrowEnd"],
       "focus": "rail-my-apps",
       "open": "my-apps"
+    },
+    {
+      "name": "real-art",
+      "state": {
+        "icons": {
+          "tizentube": "1111111111111111111111111111111111111111111111111111111111111111",
+          "jellyfin": "1111111111111111111111111111111111111111111111111111111111111111",
+          "nuvio": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "long-app": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "screenshots": {
+          "tizentube": [
+            "9999999999999999999999999999999999999999999999999999999999999999",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+          "nuvio": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+          "jellyfin": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+          "sample-player": ["7777777777777777777777777777777777777777777777777777777777777777"]
+        }
+      }
+    },
+    {
+      "name": "real-art-busy",
+      "state": {
+        "icons": {
+          "tizentube": "1111111111111111111111111111111111111111111111111111111111111111",
+          "jellyfin": "1111111111111111111111111111111111111111111111111111111111111111",
+          "nuvio": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "long-app": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "screenshots": {
+          "tizentube": [
+            "9999999999999999999999999999999999999999999999999999999999999999",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+          "nuvio": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+          "jellyfin": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+          "sample-player": ["7777777777777777777777777777777777777777777777777777777777777777"]
+        }
+      },
+      "keys": ["ArrowDown", "ArrowEnd"]
+    },
+    {
+      "name": "real-art-tall",
+      "state": {
+        "icons": {
+          "tizentube": "1111111111111111111111111111111111111111111111111111111111111111",
+          "jellyfin": "1111111111111111111111111111111111111111111111111111111111111111",
+          "nuvio": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "long-app": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "screenshots": {
+          "tizentube": [
+            "9999999999999999999999999999999999999999999999999999999999999999",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+          "nuvio": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+          "jellyfin": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+          "sample-player": ["7777777777777777777777777777777777777777777777777777777777777777"]
+        }
+      },
+      "keys": ["ArrowDown", "ArrowEnd", "ArrowEnd"]
+    },
+    {
+      "name": "real-art-all",
+      "state": {
+        "icons": {
+          "tizentube": "1111111111111111111111111111111111111111111111111111111111111111",
+          "jellyfin": "1111111111111111111111111111111111111111111111111111111111111111",
+          "nuvio": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "long-app": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "screenshots": {
+          "tizentube": [
+            "9999999999999999999999999999999999999999999999999999999999999999",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+          "nuvio": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+          "jellyfin": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+          "sample-player": ["7777777777777777777777777777777777777777777777777777777777777777"]
+        }
+      },
+      "keys": ["ArrowDown", "ArrowDown"]
     }
   ]
 }
