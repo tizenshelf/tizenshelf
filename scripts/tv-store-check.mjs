@@ -16,10 +16,12 @@
 //   3. Drives the store's API from the page through DevTools (Runtime.evaluate): reads the
 //      token from the store's private folder, starts the service, refreshes the catalog,
 //      installs TizenTube, then publishes a second version, updates, undoes and removes it.
+//      After every job it reads the job's result and stops with its code when the job failed.
 //   4. Site modifications: starts the packed TizenTube normally (its runtime relaunches itself
 //      with DevTools), reads that DevTools port from the test-status mirror (test builds publish it), reloads the
 //      YouTube page over CDP (Page.reload) and checks that TizenTube's globals are there again
-//      afterwards, which only happens if the runtime's own CDP session survived the reload.
+//      afterwards, which only happens if the runtime's own CDP session survived the reload. An
+//      app the TV does not list is never launched.
 //   5. Reads the notice file and the health rows, prints the test-status lines, uninstalls
 //      TizenTube and the store (unless --keep).
 //
@@ -160,9 +162,9 @@ step("store built (test build) and signed", {
   signed: signed.includes("signature1.xml") && signed.includes("author-signature.xml")
 });
 if (dryRun) {
+  step("certificate handoff against the built service", await dryHandoff(identity));
   step("dry run done, nothing sent to a TV", work);
   server.close();
-  step("certificate handoff against the built service", await dryHandoff(identity));
   process.exit(0);
 }
 
@@ -208,8 +210,6 @@ async function debugPort(appId) {
   throw new Error("no debug port for " + appId + " after 6 tries: " + JSON.stringify(answer));
 }
 
-// Every wait has a limit and says what it was waiting for.
-async function waitFor(label, seconds, check) {
 // The TV's own list of apps: an app it does not list is never launched (the TV shows a system
 // error for it).
 async function listed(appId) {
@@ -221,6 +221,8 @@ async function listed(appId) {
   return answer?.id === appId;
 }
 
+// Every wait has a limit and says what it was waiting for.
+async function waitFor(label, seconds, check) {
   const deadline = Date.now() + seconds * 1000;
   for (;;) {
     const value = await check();
@@ -440,8 +442,6 @@ async function main() {
     url: `${base}/${STORE_PACKAGE}.wgt`
   });
   step("store installed", results.install);
-
-  const storePort = await debugPort(STORE_APP);
   if (results.install.error || !(await listed(STORE_APP)))
     throw new Error("the store did not install: " + JSON.stringify(results.install));
 
@@ -460,13 +460,13 @@ async function main() {
     }
   });
   step("certificate offered", { port: offer.server.port });
+
+  const storePort = await debugPort(STORE_APP);
   const page = await openPage(storePort, () => true);
   step("store page open", page.url);
   const state = await attach(page);
   results.api = { base: state.base, apps: state.body.apps.map((app) => app.entryId) };
   step("API answers", results.api);
-
-  const api = async (method, route, body) =>
   // a store that kept a certificate from an earlier run does not look for the handoff
   const handed = state.body.certificate?.present
     ? "already had one"
@@ -475,6 +475,8 @@ async function main() {
   step("certificate handoff", handed);
   if (handed !== "acked" && handed !== "already had one")
     throw new Error("the handoff ended " + handed + ": the store has no certificate");
+
+  const api = async (method, route, body) =>
     page.evaluate(
       `window.__osCheck.call(${JSON.stringify(method)}, ${JSON.stringify(route)}, ${JSON.stringify(body ?? null)} || undefined)`
     );
@@ -484,6 +486,14 @@ async function main() {
       return body.queue.length === 0 ? body : null;
     });
   const appState = (body) => body.apps.find((app) => app.entryId === ENTRY_ID);
+  // A job that failed stops the check with its code: nothing after it would mean anything.
+  const jobOk = (label, answer, body) => {
+    const failed = body.failures?.[ENTRY_ID];
+    if (answer.status !== 200 || failed)
+      throw new Error(
+        label + " failed: " + (failed ? failed.code : "HTTP " + String(answer.status))
+      );
+  };
 
   results.refresh = await api("POST", "/catalog/refresh");
   step("catalog refresh", results.refresh.status);
@@ -492,7 +502,9 @@ async function main() {
   step("catalog", results.catalogEntries);
 
   results.installApp = await api("POST", "/install", { entryId: ENTRY_ID });
-  const installed = appState(await waitIdle("install"));
+  const afterInstall = await waitIdle("install");
+  jobOk("install", results.installApp, afterInstall);
+  const installed = appState(afterInstall);
   step("install", {
     status: results.installApp.status,
     record: installed && [installed.status, installed.counter]
@@ -500,6 +512,8 @@ async function main() {
 
   // Site modifications: start the packed app (its runtime opens DevTools by itself) and reload its page over CDP.
   await closeApp(APP_PACKAGE + ".App");
+  if (!(await listed(APP_PACKAGE + ".App")))
+    throw new Error("the TV does not list " + APP_PACKAGE + " after the install: not launched");
   await agent("launch", { appId: APP_PACKAGE + ".App" });
   const found = await findPage(APP_PACKAGE, (item) => /youtube\.com/.test(item.url));
   const site = await connectPage(found.port, found.target);
@@ -539,6 +553,7 @@ async function main() {
   step("update offered", results.updateOffered);
   results.update = await call("POST", "/update", { entryId: ENTRY_ID });
   let updated = await waitIdleOn("update");
+  jobOk("update", results.update, updated);
   const afterUpdate = appState(updated);
   step("update", {
     status: results.update.status,
@@ -548,6 +563,7 @@ async function main() {
 
   results.undo = await call("POST", "/undo", { entryId: ENTRY_ID });
   updated = await waitIdleOn("undo");
+  jobOk("undo", results.undo, updated);
   const afterUndo = appState(updated);
   step("undo", {
     status: results.undo.status,
@@ -557,6 +573,7 @@ async function main() {
 
   results.remove = await call("POST", "/remove", { entryId: ENTRY_ID });
   updated = await waitIdleOn("remove");
+  jobOk("remove", results.remove, updated);
   step("remove", { status: results.remove.status, gone: !appState(updated) });
 
   results.health = (await call("GET", "/health")).body;
