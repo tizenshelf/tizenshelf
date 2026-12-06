@@ -125,6 +125,21 @@
       ]
     },
     {
+      "name": "art-missing",
+      "entries": [
+        {
+          "id": "tizentube",
+          "art": {
+            "hero": {
+              "url": "https://example.com/tizentube-hero-gone.jpg",
+              "sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+              "size": 200000
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "all-row-2",
       "keys": ["ArrowDown", "ArrowDown", "ArrowDown"]
     },

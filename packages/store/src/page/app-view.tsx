@@ -11,7 +11,7 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
 import { CommunityConfirm, PhoneView, RemoveConfirm, ReportView, linksOf } from "./app-extra";
 import { About, ChecksList, NewIn, Needs, ReachList, Ribbon, Row } from "./app-parts";
-import { setBackdrop } from "./art";
+import { pictureOk, setBackdrop, useFailedPictures } from "./art";
 import { FullShot, Screenshots } from "./app-shots";
 import { asCommunity } from "./community";
 import { actionFor, installedApp, textsOf, versionOf } from "./entry-info";
@@ -144,10 +144,12 @@ export function AppParts(props: {
   const [shot, setShot] = useState(0);
   const [aboutOpen, setAboutOpen] = useState(false);
   const shots = props.state.screenshots?.[e.id] ?? [];
-  // the art prepared for the store, softened so the page reads over it; else the icon's field
-  const heroArt = e.art?.hero?.sha256;
+  // the art prepared for the store, softened so the page reads over it; else (none, or it would
+  // not load) the plain ground
+  useFailedPictures();
+  const heroArt = [e.art?.hero?.sha256].find(pictureOk);
   useEffect(() => {
-    setBackdrop(e, "soft", heroArt);
+    setBackdrop(heroArt ? e : null, "soft", heroArt);
   }, [e.id, heroArt]);
   // a view opened from an item gives focus back to that item when it closes
   const [from, setFrom] = useState<string | null>(null);
