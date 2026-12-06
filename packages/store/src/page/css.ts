@@ -29,16 +29,7 @@ const base = [
     "px;line-height:1.3;font-variant-numeric:tabular-nums}",
   ".os-ic{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}",
   ".os-mark{stroke:none}",
-  // right-to-left: arrows flip
-  "html[dir=rtl] .os-flip{transform:scaleX(-1)}",
-  ".os-mu{color:" + c.muted + "}",
   ".os-label{font-size:" + String(type.secondary) + "px;font-weight:600;color:" + c.muted + "}",
-  ".os-caps{font-size:" +
-    type.caps +
-    "px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:" +
-    c.muted +
-    "}",
-  ".os-stub{position:absolute;left:96px;top:200px;font-size:64px;color:" + c.muted + "}",
   // Focus, one recipe per kind. A row (a list line, a setting) takes a translucent plate, its
   // icon lifts and its text brightens; only buttons and keys turn white, so the one white thing
   // on screen is always small. Only the icon's transform animates.
@@ -47,7 +38,7 @@ const base = [
   ".os-row .os-appicon{transform-origin:0 50%;transition:" + move("transform", ev.ms.focus) + "}",
   "html[dir=rtl] .os-row .os-appicon{transform-origin:100% 50%}",
   ".os-row.f .os-appicon{transform:scale(" + String(ev.lift.icon) + ")}",
-  ".os-row.f .os-mu,.os-row.f .os-label{color:" + ev.mutedLit + "}",
+  ".os-row.f .os-label{color:" + ev.mutedLit + "}",
   // facts set side by side: a 1 px hairline, 24 px clear on each side, in place of a dot
   ".os-sep{display:inline-block;width:1px;height:20px;margin:0 24px;vertical-align:middle;background:" +
     ev.sep +
@@ -102,16 +93,6 @@ const base = [
     " backwards}",
   // reduced motion: things change in place; only the backdrop still crossfades
   "@media (prefers-reduced-motion:reduce){.os-scr{animation:none}.os-btn,.ev *,.os-bar *{transition-duration:0s!important}}",
-  // badge, meta
-  ".os-badge{display:inline-flex;align-items:center}",
-  ".os-badge>*+*{margin-left:12px}",
-  ".os-meta{display:flex;align-items:center;font-size:24px;font-weight:600;color:" +
-    c.muted +
-    ";white-space:nowrap}",
-  ".os-meta>span{display:flex;align-items:center;flex:none}",
-  ".os-meta>.os-meta-x{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}",
-  ".os-meta>span>*+*{margin-left:12px}",
-  ".os-meta>*+*{margin-left:30px}",
   ".os-appicon{display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-weight:900}",
   // the letter comes down by Overpass's .1 em of extra ascent, onto the tile's centre
   ".os-appicon>span{position:relative;top:.1em}",

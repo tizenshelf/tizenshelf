@@ -62,7 +62,6 @@ addCss(
     // the codes side by side, each with its name and address under it
     ".ax-qrs{display:flex;margin-top:56px}",
     ".ax-qr{flex:0 0 auto;width:" + String(QR) + "px;margin-right:48px}",
-    "html[dir=rtl] .ax-qr{margin:0 0 0 48px}",
     ".ax-qr b{display:block;margin-top:20px;word-wrap:break-word;font-size:" +
       String(type.body) +
       "px;font-weight:600}",

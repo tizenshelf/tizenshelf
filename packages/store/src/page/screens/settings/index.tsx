@@ -216,8 +216,6 @@ addCss(
       "px;font-weight:600;white-space:nowrap}",
     ".os-gap-s{margin-top:16px}",
     ".os-gap-s>.os-label{display:block}",
-    ".os-kv{display:flex;align-items:center;margin-top:24px}",
-    ".os-kv b{margin-left:24px;font-size:" + String(typeScale.body) + "px;font-weight:600}",
     ".os-dev{margin-top:16px;font-size:" + String(typeScale.body) + "px;font-weight:600}",
     ".os-dev+.os-acts{margin-top:24px}",
     ".os-h3{margin:48px 0 0;font-size:" + String(typeScale.body) + "px;font-weight:700}",

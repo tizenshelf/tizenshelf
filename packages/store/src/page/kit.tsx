@@ -7,8 +7,6 @@
 //   FitText     a one-line heading that steps its size down to fit, then wraps, then ends in "...".
 //   Button      a light plate at rest, the white plate and a lift when focused.
 //   Panel       a raised surface: step 1 control (overlay), 2 panel (raised), 3 media (ground).
-//   MetaLine    the 24 px muted line under a name: category, trust badge, author, versions.
-//   Badge       the trust ladder: Verified and Reviewed white, Community muted.
 //   AppIcon     the app's own icon once the store keeps it; a gradient + glyph or letter until then.
 //   Empty       a full-screen message: what happened, what to do, and buttons to do it.
 
@@ -16,7 +14,7 @@ import { h, type ComponentChildren, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { Focusable } from "./focusable";
 import { Icon, type IconName } from "./icons";
-import { isRtl, t } from "./i18n";
+import { isRtl } from "./i18n";
 import { GRID, TOP, colors, ev, mirrorX, radius, shadows, spanW } from "./tokens";
 
 type Style = Record<string, string | number>;
@@ -195,44 +193,6 @@ export function Panel(props: PanelProps): VNode {
     >
       {props.children}
     </At>
-  );
-}
-
-const BADGES: Record<string, { icon: IconName; key: string; color: string }> = {
-  verified: { icon: "shieldok", key: "common.verified", color: colors.ok },
-  reviewed: { icon: "shield", key: "common.reviewed", color: colors.text },
-  community: { icon: "shield", key: "common.community", color: colors.muted }
-};
-export function Badge(props: { badge: string }): VNode {
-  const b = BADGES[props.badge] ?? BADGES.community;
-  return (
-    <span class="os-badge" style={{ color: b.color }}>
-      <Icon name={b.icon} size={28} />
-      <span>{t(b.key)}</span>
-    </span>
-  );
-}
-
-/**
- * The meta line: category name, trust badge, then plain text items (author, version).
- * No dots between items: the 30 px gap separates them. Pass `category` and `badge` as catalog ids.
- */
-export function MetaLine(props: {
-  category?: string;
-  badge?: string;
-  items?: (string | VNode)[];
-}): VNode {
-  return (
-    <div class="os-meta">
-      {props.category ? <span>{t("common." + props.category)}</span> : null}
-      {props.badge ? <Badge badge={props.badge} /> : null}
-      {(props.items ?? []).map((item, i) => (
-        // the last items (author, kind) give way first: an ellipsis (the app page has them in full)
-        <span key={i} class="os-meta-x" data-trunc="1">
-          {item}
-        </span>
-      ))}
-    </div>
   );
 }
 

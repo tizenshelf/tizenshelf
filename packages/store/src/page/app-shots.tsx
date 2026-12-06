@@ -31,9 +31,6 @@ addCss(
     "px;margin-right:" +
     String(GAP) +
     "px;z-index:0}" +
-    "html[dir=rtl] .ap-shot{margin:0 0 0 " +
-    String(GAP) +
-    "px}" +
     // the whole picture, letterboxed when its shape differs: never cropped. The picture and its
     // shadow lift together; the shadow is drawn once and only fades in.
     ".ap-shot>i{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +

@@ -103,7 +103,6 @@ export const shadows = {
 export const type = {
   // Overpass is Latin only; the TV's own fonts cover the other scripts (Arabic, Hebrew, CJK, ...).
   family: '"Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif',
-  caps: 20,
   secondary: 24,
   body: 32,
   head: 44,

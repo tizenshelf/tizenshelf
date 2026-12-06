@@ -65,18 +65,14 @@ addCss(
     ev.muted +
     "}" +
     ".ap-tx .dev>div{display:flex;flex-wrap:wrap;margin-left:-48px}" +
-    "html[dir=rtl] .ap-tx .dev>div{margin:0 -48px 0 0}" +
     ".ap-tx .dev .it{position:relative;display:flex;align-items:center;max-width:calc(100% - 48px);margin-left:24px;padding-left:24px;white-space:nowrap}" +
-    "html[dir=rtl] .ap-tx .dev .it{margin:0 24px 0 0;padding:0 24px 0 0}" +
     ".ap-tx .dev .it:before{content:'';position:absolute;left:0;top:50%;width:1px;height:20px;margin-top:-10px;background:" +
     ev.sep +
     "}" +
-    "html[dir=rtl] .ap-tx .dev .it:before{left:auto;right:0}" +
     ".ap-tx .dev bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
     ".ap-tx .dev svg{flex:none;margin-right:8px;color:" +
     ev.passed +
     "}" +
-    "html[dir=rtl] .ap-tx .dev svg{margin:0 0 0 8px}" +
     ".ap-tx .tag{max-width:900px;margin:12px 0 0;font-size:" +
     String(typeScale.body) +
     "px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:" +
@@ -85,7 +81,6 @@ addCss(
     // the buttons, 16 px apart, under the header
     ".ap-acts{display:flex;margin-top:32px}" +
     ".ap-acts>.os-btn+.os-btn{margin-left:16px}" +
-    "html[dir=rtl] .ap-acts>.os-btn+.os-btn{margin:0 16px 0 0}" +
     // the primary keeps one width while its words change through the steps
     ".ap-acts>.ap-pri{min-width:440px}" +
     // a problem or a withdrawn version: a row of its own, an amber glyph, never a box
@@ -97,9 +92,7 @@ addCss(
     "px;line-height:36px;color:" +
     ev.text2 +
     "}" +
-    "html[dir=rtl] .ap-warn li{padding:0 48px 0 0}" +
     ".ap-warn li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:36px;text-align:center;font-weight:700}" +
-    "html[dir=rtl] .ap-warn li:before{left:auto;right:0}" +
     ".ap-end{margin-top:72px}"
 );
 
