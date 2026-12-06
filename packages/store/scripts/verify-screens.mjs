@@ -805,6 +805,9 @@ const DRAWN =
 const ART_IN =
   "Array.prototype.every.call(document.querySelectorAll('.os-art-w'), function (w) {" +
   " var c = w.firstElementChild; return c !== null && /\\bon\\b/.test(c.className); })";
+/** Nothing glides or fades: no CSS transition runs (a page scroll, a strip sliding, a crossfade). */
+const STILL =
+  "document.getAnimations().every(function (a) { return a.constructor.name !== 'CSSTransition'; })";
 // A whole-page scroll area glides to where it scrolled: measured before it lands, its end is not in
 // view yet.
 const LANDED =
@@ -833,11 +836,9 @@ async function labelsMoved(page) {
       " if (seen[k]) return false; seen[k] = true; return true; }).map(function (e) { return e.id; }); })()"
   );
   const at = (id) => page.evaluate(`(${labelAt.toString()})(${JSON.stringify(id)})`);
-  const still =
-    "document.getAnimations().every(function (a) { return a.constructor.name !== 'CSSTransition'; })";
   const focus = async (id) => {
     await page.evaluate(`window.__os.focus.set(${JSON.stringify(id.slice(2))})`);
-    await calm(page, DRAWN + " && " + still, { ms: 1500 });
+    await calm(page, DRAWN + " && " + STILL, { ms: 1500 });
   };
   const moved = [];
   for (let i = 0; i < ids.length; i += 1) {
@@ -924,6 +925,8 @@ async function show(page, r) {
   // the key art is drawn one picture at a time after the screen: on a slow machine a render taken
   // as soon as the screen is drawn shows an empty field where the art lands later
   await until(page, ART_IN, 15000);
+  // and lands: a picture taken while Home scrolls or a strip slides shows both places at once
+  await until(page, STILL, 15000);
   await calm(page, "document.fonts.status === 'loaded'");
   return { errors, stop: () => page.off("pageerror", onError) };
 }
