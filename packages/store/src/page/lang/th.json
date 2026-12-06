@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "ลบสำเนา",
   "settings.cert.removeWarn": "หากลบออก TizenBrew Installer และแอปเหล่านั้นจะติดตั้งหรืออัปเดตไม่ได้อีก",
   "settings.cert.renewHow": "หากต้องการต่ออายุ ให้เรียกใช้ตัวติดตั้งบนโทรศัพท์หรือคอมพิวเตอร์อีกครั้ง",
+  "settings.cert.getHow": "หากต้องการรับใบรับรอง ให้เรียกใช้ตัวติดตั้งบนโทรศัพท์หรือคอมพิวเตอร์",
   "settings.cert.shared": "TizenBrew Installer และแอปที่อัปเดตตัวเองเซ็นการติดตั้งด้วยสำเนาในโฟลเดอร์ที่ใช้ร่วมกันของทีวี ซึ่งแอปใดก็ได้บนทีวีนี้อ่านได้",
   "settings.cert.sharedTitle": "มีสำเนาเก็บไว้ให้แอปอื่น",
   "settings.cert.signs": "เซ็นแอป",

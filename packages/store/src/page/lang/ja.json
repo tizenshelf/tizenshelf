@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "コピーを削除",
   "settings.cert.removeWarn": "削除すると、TizenBrew Installer とそれらのアプリはインストールや更新ができなくなります。",
   "settings.cert.renewHow": "更新するには、スマートフォンかパソコンでインストーラーをもう一度実行してください。",
+  "settings.cert.getHow": "入手するには、スマートフォンかパソコンでインストーラーを実行してください。",
   "settings.cert.shared": "TizenBrew Installer と自動更新するアプリは、テレビの共有フォルダーにあるコピーでインストールに署名します。このコピーはこのテレビのどのアプリからも読み取れます。",
   "settings.cert.sharedTitle": "ほかのアプリのためにコピーが保管されています",
   "settings.cert.signs": "アプリに署名",

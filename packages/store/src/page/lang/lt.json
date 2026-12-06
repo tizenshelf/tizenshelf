@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "Pašalinti kopiją",
   "settings.cert.removeWarn": "Ją pašalinus, TizenBrew Installer ir tos programos nebegalės diegti ar atnaujinti.",
   "settings.cert.renewHow": "Norėdami atnaujinti, dar kartą paleiskite diegimo programą telefone ar kompiuteryje.",
+  "settings.cert.getHow": "Norėdami jį gauti, paleiskite diegimo programą telefone ar kompiuteryje.",
   "settings.cert.shared": "TizenBrew Installer ir pačios save atnaujinančios programos pasirašo diegimus kopija, esančia bendrame televizoriaus aplanke, kurią gali perskaityti bet kuri šio televizoriaus programa.",
   "settings.cert.sharedTitle": "Kopija laikoma kitoms programoms",
   "settings.cert.signs": "Pasirašo programas",

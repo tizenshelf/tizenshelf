@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "Kopyayı kaldır",
   "settings.cert.removeWarn": "Kaldırırsanız TizenBrew Installer ve bu uygulamalar artık yükleme ya da güncelleme yapamaz.",
   "settings.cert.renewHow": "Yenilemek için yükleyiciyi telefonunuzda veya bilgisayarınızda yeniden çalıştırın.",
+  "settings.cert.getHow": "Bir tane almak için yükleyiciyi telefonunuzda veya bilgisayarınızda çalıştırın.",
   "settings.cert.shared": "TizenBrew Installer ve kendini güncelleyen uygulamalar, yüklemelerini TV'nin paylaşılan klasöründeki bir kopyayla imzalar; bu kopyayı bu TV'deki her uygulama okuyabilir.",
   "settings.cert.sharedTitle": "Diğer uygulamalar için bir kopya tutuluyor",
   "settings.cert.signs": "Uygulamaları imzalar",

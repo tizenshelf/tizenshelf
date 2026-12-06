@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "移除副本",
   "settings.cert.removeWarn": "移除後，TizenBrew Installer 與這些應用程式將無法再安裝或更新。",
   "settings.cert.renewHow": "若要續期，請在手機或電腦上再執行一次安裝程式。",
+  "settings.cert.getHow": "若要取得憑證，請在手機或電腦上執行安裝程式。",
   "settings.cert.shared": "TizenBrew Installer 與會自行更新的應用程式，會用電視共用資料夾中的副本簽署安裝；這台電視上的任何應用程式都能讀取它。",
   "settings.cert.sharedTitle": "為其他應用程式保留了一份副本",
   "settings.cert.signs": "簽署應用程式",

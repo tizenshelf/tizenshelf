@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "Ukloni kopiju",
   "settings.cert.removeWarn": "Uklanjanje sprječava TizenBrew Installer i te aplikacije da instaliraju ili ažuriraju.",
   "settings.cert.renewHow": "Da ga obnovite, ponovno pokrenite instalacijski program na telefonu ili računalu.",
+  "settings.cert.getHow": "Da biste ga dobili, pokrenite instalacijski program na telefonu ili računalu.",
   "settings.cert.shared": "TizenBrew Installer i aplikacije koje se same ažuriraju potpisuju instalacije kopijom u dijeljenoj mapi televizora, koju može pročitati svaka aplikacija na ovom televizoru.",
   "settings.cert.sharedTitle": "Kopija se čuva za druge aplikacije",
   "settings.cert.signs": "Potpisuje aplikacije",

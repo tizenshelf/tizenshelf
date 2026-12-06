@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "Másolat törlése",
   "settings.cert.removeWarn": "Ha törlöd, a TizenBrew Installer és ezek az alkalmazások nem tudnak többé telepíteni vagy frissíteni.",
   "settings.cert.renewHow": "A megújításhoz futtassa újra a telepítőt a telefonján vagy a számítógépén.",
+  "settings.cert.getHow": "A megszerzéséhez futtassa a telepítőt a telefonján vagy a számítógépén.",
   "settings.cert.shared": "A TizenBrew Installer és a magukat frissítő alkalmazások a tévé megosztott mappájában lévő másolattal írják alá a telepítéseiket, és ezt a tévé bármely alkalmazása olvashatja.",
   "settings.cert.sharedTitle": "Egy másolat megmarad más alkalmazásoknak",
   "settings.cert.signs": "Alkalmazásokat ír alá",
