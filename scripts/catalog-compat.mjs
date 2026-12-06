@@ -7,7 +7,7 @@
 //
 //   node scripts/catalog-compat.mjs     needs the release tags (a full clone: fetch-depth 0)
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -163,7 +163,13 @@ function buildCore(tag, dir) {
   ]);
   mkdirSync(dir, { recursive: true });
   execFileSync("tar", ["-x", "-C", dir], { input: archive });
-  symlinkSync(path.join(repo, "node_modules"), path.join(dir, "node_modules"));
+  // the repository's dependencies, but not its dot folders: .cache holds this checkout's build
+  // state, which a tag that builds incrementally would overwrite, then read on the next run as
+  // "already built", and emit nothing
+  mkdirSync(path.join(dir, "node_modules"));
+  for (const name of readdirSync(path.join(repo, "node_modules")))
+    if (!name.startsWith("."))
+      symlinkSync(path.join(repo, "node_modules", name), path.join(dir, "node_modules", name));
   execFileSync(path.join(repo, "node_modules/.bin/tsc"), ["-p", path.join(dir, "packages/core")]);
   return path.join(dir, "packages/core/dist");
 }
