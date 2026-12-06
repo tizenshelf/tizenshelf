@@ -220,6 +220,14 @@
           "locked": false
         }
       }
+    },
+    {
+      "name": "back-from-pane",
+      "params": { "pane": "language" },
+      "saved": "auto",
+      "keys": ["ArrowEnd", "Escape"],
+      "focus": "set-li-language",
+      "open": "settings"
     }
   ]
 }
