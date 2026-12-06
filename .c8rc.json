@@ -12,5 +12,10 @@
   "functions": 90,
   "statements": 90,
   "branches": 85,
-  "exclude": ["packages/runtime/build/page/shim.js", "packages/store/build/phone/index.js"]
+  "exclude": [
+    "packages/runtime/build/page/shim.js",
+    "packages/store/build/phone/index.js",
+    "packages/runtime/build/esm/**",
+    "packages/store/build/esm-service/**"
+  ]
 }
