@@ -15,7 +15,7 @@ import { Icon } from "./icons";
 import { colors, radius, type } from "./tokens";
 import { At, Button, Empty } from "./kit";
 import { Mark } from "./mark";
-import { TopBar } from "./rail";
+import { takeBarKeep, TopBar } from "./rail";
 import { Backdrop, setBackdrop } from "./art";
 import { router, screenFor } from "./router";
 import { Splash } from "./splash";
@@ -99,7 +99,8 @@ export function Shell(props: { store?: Store }): VNode {
       focus.clear();
       last = router.current();
       setRoute(last);
-      const back = saved[keyOf(last)];
+      // a screen opened from the top bar keeps the focus on its tab
+      const back = takeBarKeep() ?? saved[keyOf(last)];
       // The screen's items register a frame after it draws: try until the item is there.
       let tries = 0;
       const restore = (): void => {

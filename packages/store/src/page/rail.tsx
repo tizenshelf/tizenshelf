@@ -4,15 +4,16 @@
 // are "rail-*".
 
 import { h, type VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { dayText } from "./entry-info";
 import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon, type IconName } from "./icons";
-import { router, type RailItem } from "./router";
+import { router, screenFor, type RailItem } from "./router";
 import { At } from "./kit";
 import { Mark } from "./mark";
 import { addCss } from "./css";
-import type { Dir, Focus } from "./focus";
+import { focus, type Dir, type Focus } from "./focus";
 import { colors, ev, move, type } from "./tokens";
 
 addStrings({
@@ -45,31 +46,42 @@ addCss(
     colors.warn +
     "}.os-stale svg{flex:none;margin-right:12px}" +
     ".os-nav-at{text-align:center}" +
-    ".os-nav{display:inline-flex;padding:6px;border-radius:40px;background:" +
+    // the track: one pill moves along it, inset by the same 8 px on every side
+    ".os-nav{display:inline-flex;padding:8px;border-radius:40px;background:" +
     ev.bar +
     ";box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}" +
-    ".os-tab{position:relative;display:flex;align-items:center;height:60px;padding:0 30px;border-radius:30px;font-weight:600;white-space:nowrap;color:" +
+    ".os-tab{position:relative;display:flex;align-items:center;height:56px;padding:0 30px;border-radius:28px;font-weight:600;white-space:nowrap;color:" +
     ev.muted +
     ";z-index:0}" +
-    // the pill behind the words lifts; the words stay where they are (as a button's, css.ts)
-    ".os-tab:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:30px;transition:" +
-    move("transform", ev.ms.focus) +
+    // the pill behind the words: it fades from the tab focus leaves to the one it lands on, and
+    // never grows past the track
+    ".os-tab:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:28px;opacity:0;background:" +
+    ev.text +
+    ";transition:" +
+    move("opacity", ev.ms.focus) +
     "}" +
+    // the open screen's tab while focus is below the bar: full white words and a short line under
+    // them, no plate, so it never reads as focus
+    ".os-tab:before{content:'';position:absolute;left:50%;bottom:3px;width:24px;height:3px;margin-left:-12px;border-radius:2px;background:" +
+    ev.text +
+    ";opacity:0;transition:" +
+    move("opacity", ev.ms.focus) +
+    "}" +
+    // (the bar hides it while focus is in it: the pill is then the one mark; Search's chips are
+    // tabs too, and keep it)
+    ".os-tab.on:before{opacity:1}" +
+    ".os-nav.in .os-tab.on:before{opacity:0}" +
     ".os-tab.ic{padding:0 22px}" +
     ".os-tab.on{color:" +
     ev.text +
     "}" +
-    ".os-tab.on:after{background:" +
-    ev.sel +
+    ".os-nav.in .os-tab.on:not(.f){color:" +
+    ev.muted +
     "}" +
     ".os-tab.f{color:" +
     ev.ink +
     "}" +
-    ".os-tab.f:after{background:" +
-    ev.text +
-    ";transform:scale(" +
-    String(ev.lift.tab) +
-    ")}" +
+    ".os-tab.f:after{opacity:1}" +
     // the update count: a number, not an alert
     ".os-tab em{margin-left:10px;font-style:normal;color:" +
     ev.muted +
@@ -97,6 +109,15 @@ export function TopBar(props: {
   /** The catalog's download time, when the last download failed or it expired. */
   staleSince?: string;
 }): VNode {
+  // focus in the bar: the focused tab is the open one, the only mark
+  const [inBar, setInBar] = useState(isBar(focus.current()));
+  useEffect(
+    () =>
+      focus.onChange((id) => {
+        setInBar(isBar(id));
+      }),
+    []
+  );
   return (
     <div id="os-bar" class="os-bar" data-layer="1">
       {/* the mark's middle on the pill's (48 + 72 / 2) */}
@@ -113,7 +134,7 @@ export function TopBar(props: {
       {/* centred on the frame, clear of the mark */}
       {props.brandOnly ? null : (
         <At x={480} y={48} w={960} class="os-nav-at">
-          <div class="os-nav">
+          <div class={"os-nav" + (inBar ? " in" : "")}>
             {TABS.map((tab) => (
               <Focusable
                 key={tab.id}
@@ -124,7 +145,7 @@ export function TopBar(props: {
                   "os-tab" + (tab.icon ? " ic" : "") + (props.selected === tab.id ? " on" : "")
                 }
                 onSelect={() => {
-                  router.go(tab.id);
+                  enterTab(focus, tab.id);
                 }}
               >
                 {tab.icon ? (
@@ -150,7 +171,52 @@ export function setBarHidden(hidden: boolean): void {
   if (bar) bar.className = "os-bar" + (hidden ? " hide" : "");
 }
 
+const isBar = (id: string | null): boolean => id?.startsWith("rail-") === true;
+/** How long focus rests on a tab before its screen opens: a held key passes tabs by. */
+export const BAR_REST_MS = 150;
 let lastContent: string | null = null;
+/** The tab a screen change from the bar keeps the focus on (the Shell takes it once). */
+let barKeep: string | null = null;
+export function takeBarKeep(): string | null {
+  const id = barKeep;
+  barKeep = null;
+  return id;
+}
+/** The open screen's tab ("home", "search", ...). */
+function openTab(): string | undefined {
+  return screenFor(router.current().name)?.rail;
+}
+/**
+ * Selection follows focus in the bar: a tab that keeps the focus BAR_REST_MS opens its screen,
+ * and the focus stays on it. Returns the remover.
+ */
+export function followBar(engine: Focus): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const off = engine.onChange((id) => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    const tab = id !== null && isBar(id) ? id.slice(5) : null;
+    if (tab === null || tab === openTab()) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (engine.current() !== "rail-" + tab) return;
+      barKeep = "rail-" + tab;
+      router.go(tab);
+    }, BAR_REST_MS);
+  });
+  return function () {
+    if (timer !== undefined) clearTimeout(timer);
+    off();
+  };
+}
+/** OK on a tab: its screen now if it is not open yet, else the focus goes down into it. */
+function enterTab(engine: Focus, tab: string): void {
+  if (tab !== openTab()) {
+    router.go(tab);
+    return;
+  }
+  if (!barDown(engine, "down")) engine.move("down");
+}
 /** Remembers the last item focused below the top bar; returns the remover. */
 export function trackContent(engine: Focus): () => void {
   return engine.onChange((id) => {
