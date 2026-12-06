@@ -5,21 +5,61 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+### New
+
+- Home leads with one app and its art, keeps the reviewed apps on one shelf,
+  and lists all apps as a grid of four cards a row.
+- An app's page has two screens. The first has the name, who makes it, the
+  main action and the facts to check before installing. The second says what
+  the app needs, what is new, what it can access and where to get help.
+- An app that TizenShelf listed itself says "Listed by TizenShelf" where a
+  maker's name would be.
+- Search ranks results by how well the name matches, shows how many apps each
+  category holds, and lets a phone type for the TV.
+- My apps shows one main action per app. Open, the app's page, the update
+  setting and Remove are in a sheet behind More.
+- The first run asks one question per screen. The health check says what
+  happened and what to do about it. Settings shows the catalog's version.
+- The installers for phone and computer use the same words at the same step,
+  every step fits the screen, and a wait shows a button only when pressing it
+  helps.
+- The catalog says more about each app: the day of its release, what is new,
+  what it needs besides the TV, its languages and where to get support. The
+  website's Apps page shows the same.
+- The website reads the signed catalog the TV reads, so its counts and
+  versions are the catalog's. On a phone the download for your system is one
+  button.
+- The `tizenshelf` command says what failed and what to do next, and each
+  command has its own short help.
+
+### Fixed
+
+- Home showed no pictures of the apps. The store's page was not allowed to
+  draw them.
+- An app could show "not found in the catalog" while a new version of it was
+  on its way to all TVs.
+- The store did not notice a new catalog until up to six hours after it was
+  published. It now looks again when it opens on an old copy, and says in the
+  top bar when the catalog could not be updated.
+- An error flashed after the store updated itself, while its service
+  restarted.
+- Settings showed "?" as the store's version.
+- An app installed before the store knew its package was not recognised as
+  installed.
+- The words in a button moved up a little when it took the focus.
+- In Search, the address for typing from a phone overlapped the results, and
+  a long query was cut off without an ellipsis.
+- At large text, long facts on an app's page ran out of their boxes.
+
+### Known problems
+
+- An install cannot be cancelled once it has started.
+- TizenShelf is tested on a Tizen 9 TV. Tizen 3.0 to 6.5 are not yet tested
+  on real TVs.
+
 ## [0.6.0] - 2026-12-05
 
-### Command line
-
-- A failure says what failed and what to do next, and exits with 2.
-- Each command has its own short help, and `--version` prints the version.
-
-### Catalog
-
-- An entry can carry prepared art, search words, the upstream release day,
-  the day it was listed, what a version changes, what the app needs besides
-  the TV, its languages, and support and privacy pages.
-- The update bot fills in the release day and what the new version changes.
-- `tizenshelf check --entry` and the review card say which pictures an entry
-  still lacks for its badge.
+Not published. Its changes are part of the next version.
 
 ## [0.5.2] - 2026-12-04
 
