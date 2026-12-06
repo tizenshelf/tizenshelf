@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What one screens render depends on, as a key: a render whose key is in the verdict cache passed
 // on exactly these inputs before, so verify-screens.mjs skips it. A key hashes
-//   - the frame: every page module the shell loads for any screen (the require graph of the built
-//     page in build/page, not entering a screen module), boot.js, index.html, the font, the mark,
+//   - the frame: every page module the shell loads for any screen (the import graph of the
+//     ES modules in build/esm the page is bundled from, not entering a screen module), boot.js, index.html, the font, the mark,
 //     preact, the checker (verify-screens.mjs, verify-layout.mjs, this file) and the tv-harness;
 //   - the screen: the modules its route's screen module requires, transitively;
 //   - the render: the fixture state, the language's strings (en.json for English and the long
@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { parse } from "acorn";
 
 /** Bump when what a render checks changes in a way the hashed files do not show. */
 export const CHECKER = "1";
@@ -29,7 +30,7 @@ const sha = (...parts) => {
 };
 
 /**
- * The built page's require graph: module (absolute path) to the files it requires. A package
+ * The built page's import (or require) graph: module (absolute path) to the files it loads. A package
  * (preact) is a leaf, hashed by its resolved file. `dynamic` lists modules whose requires the graph
  * cannot read.
  */
@@ -44,8 +45,14 @@ export function requireGraph(buildDir) {
     if (!file.startsWith(buildDir)) return;
     const text = readFileSync(file, "utf8");
     const local = createRequire(file);
-    for (const m of text.matchAll(/\brequire\(([^)]*)\)/g)) {
-      const arg = /^"([^"]+)"$/.exec(m[1].trim());
+    // an ES module's imports (the page is bundled from build/esm) and CommonJS requires
+    const specs = [...text.matchAll(/\brequire\(([^)]*)\)/g)].map((m) => m[1].trim());
+    if (/^(import|export)\b/m.test(text))
+      for (const node of parse(text, { ecmaVersion: 2020, sourceType: "module" }).body)
+        if (node.source) specs.push(JSON.stringify(node.source.value));
+    if (/\bimport\(/.test(text)) specs.push("import()");
+    for (const spec of specs) {
+      const arg = /^"([^"]+)"$/.exec(spec);
       if (!arg) {
         dynamic.push(file);
         continue;

@@ -276,6 +276,11 @@ export function sharedStore(io?: Io): Store {
   return shared;
 }
 
+/** Puts `store` in the shared one's place (the screen checker's next render; the page never does). */
+export function replaceShared(store: Store): void {
+  shared = store;
+}
+
 export function useStore(store: Store = sharedStore()): StoreView {
   const [view, setView] = useState(store.view());
   useEffect(() => {

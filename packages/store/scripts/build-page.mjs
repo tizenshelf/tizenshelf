@@ -81,12 +81,14 @@ const cssOutOfScript = {
   }
 };
 
-/** Writes boot.js, page.js, page.css, overpass.woff2, index.html and lang-*.js into `outDir`; returns the file names. */
-export async function buildPage(outDir) {
-  mkdirSync(outDir, { recursive: true });
-  await build({
-    entryPoints: [path.join(root, "build", "esm", "index.js")],
-    outfile: path.join(outDir, "page.js"),
+/**
+ * Bundles the page from `entry` (the page's own build/esm/index.js, or a module that imports it)
+ * into `outfile` as shipped: ES5, minified, without the stylesheet. Returns the modules it holds.
+ */
+export async function bundlePage(entry, outfile) {
+  const { metafile } = await build({
+    entryPoints: [entry],
+    outfile: outfile,
     bundle: true,
     format: "iife",
     platform: "browser",
@@ -96,11 +98,21 @@ export async function buildPage(outDir) {
     // The dictionaries stay out of page.js (i18n.ts loads lang-<file>.js instead).
     define: { TIZENSHELF_PAGE: "true" },
     plugins: [cssOutOfScript],
+    // (an entry outside the repo, such as the screen checker's, finds preact here too)
+    nodePaths: [path.join(root, "..", "..", "node_modules")],
     logLevel: "warning",
     legalComments: "none",
-    minify: true
+    minify: true,
+    metafile: true
   });
-  parse(readFileSync(path.join(outDir, "page.js"), "utf8"), { ecmaVersion: 5 });
+  parse(readFileSync(outfile, "utf8"), { ecmaVersion: 5 });
+  return Object.keys(metafile.inputs).map((f) => path.resolve(f));
+}
+
+/** Writes boot.js, page.js, page.css, overpass.woff2, index.html and lang-*.js into `outDir`; returns the file names. */
+export async function buildPage(outDir) {
+  mkdirSync(outDir, { recursive: true });
+  await bundlePage(path.join(root, "build", "esm", "index.js"), path.join(outDir, "page.js"));
   // The first script: starts the service while page.js is still being read (boot.ts).
   await build({
     entryPoints: [path.join(root, "build", "esm", "boot.js")],
