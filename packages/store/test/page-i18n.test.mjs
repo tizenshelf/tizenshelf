@@ -257,7 +257,7 @@ test("the stylesheet gets a right-to-left twin for every rule that names a side"
   const { mirrored, pageCss } = await import("../build/page/css.js");
   assert.equal(
     mirrored(
-      ".a,.b>*+*{margin-left:14px;color:red}.c{left:0;right:0;top:1px}.d{right:-8px}.e{text-align:left}.f{color:red}@font-face{src:url(x)}html[dir=rtl] .g{margin-left:0}.h{margin-left:auto;margin-right:auto;left:0}"
+      ".a,.b>*+*{margin-left:14px;color:red}.c{left:0;right:0;top:1px}.d{right:-8px}.e{text-align:left}.f{color:red}@font-face{src:url(x)}html[dir=rtl] .g{margin-left:0}.h{margin-left:auto;margin-right:auto;left:0}.i{left:0;width:1920px}"
     ),
     [
       "html[dir=rtl] .a,html[dir=rtl] .b>*+*{margin-right:14px;margin-left:0}",
@@ -266,7 +266,9 @@ test("the stylesheet gets a right-to-left twin for every rule that names a side"
       "html[dir=rtl] .h{right:0;left:auto}"
     ].join("\n")
   );
-  assert.match(pageCss(), /html\[dir=rtl\] \.os-btn>\*\+\*\{margin-right:14px;margin-left:0\}/);
+  // the page names <html> by its attribute alone; the frame-wide .i needs no twin
+  assert.match(pageCss(), /\n\[dir=rtl\] \.os-btn>\*\+\*\{margin-right:14px;margin-left:0\}/);
+  assert.doesNotMatch(pageCss(), /html\[dir=rtl\]/);
 });
 
 // A copy of i18n.js of its own, as the TV page has it (TIZENSHELF_PAGE set by the page build), so
