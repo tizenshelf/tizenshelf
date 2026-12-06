@@ -250,3 +250,16 @@ test("Down from a wide row lands on the next row's first item, Up from any colum
   f.set("c");
   assert.equal(f.move("up"), "wide");
 });
+
+test("Up from an item with `up` enters that group (remembered, else first), whatever lies above", () => {
+  const f = createFocus();
+  f.register("tab", rect(800, 0, 200, 60), { group: "rail" });
+  f.register("b1", rect(0, 200), { group: "hero" });
+  f.register("b2", rect(150, 200), { group: "hero" });
+  f.register("card", rect(800, 500), { group: "cards", up: "hero" });
+  f.set("card");
+  assert.equal(f.move("up"), "b1");
+  f.set("b2");
+  f.set("card");
+  assert.equal(f.move("up"), "b2");
+});

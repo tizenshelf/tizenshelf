@@ -26,6 +26,8 @@ export interface FocusOptions {
   remembered?: boolean;
   /** Called by `select()` (the Enter key) while this item is focused. */
   onSelect?: () => void;
+  /** The group Up enters from here, whatever lies above (its remembered item, else its first). */
+  up?: string;
 }
 export interface Focus {
   /** Registers or updates an item (call again when its rect changes). */
@@ -127,6 +129,15 @@ export function createFocus(): Focus {
   /** The item `move(dir)` lands on from `here` (a group's remembered item when entering it). */
   const targetOf = (here: string, dir: Dir): string | null => {
     const from = items[here];
+    const up = dir === "up" ? from.options.up : undefined;
+    if (up !== undefined) {
+      const remembered = memory[up] as string | undefined;
+      if (remembered !== undefined && remembered in items) return remembered;
+      const first = list()
+        .filter((item) => item.options.group === up)
+        .sort((a, b) => a.order - b.order)[0] as Item | undefined;
+      if (first) return first.id;
+    }
     let best: Item | null = null;
     let bestScore = Infinity;
     list().forEach((item) => {

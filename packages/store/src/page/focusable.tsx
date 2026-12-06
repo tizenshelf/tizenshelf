@@ -20,6 +20,8 @@ export interface FocusableProps {
   initial?: boolean;
   /** Entering the group lands here until another of its items has had focus. */
   remembered?: boolean;
+  /** The group Up enters from this item (focus.ts). */
+  up?: string;
   onSelect?: () => void;
   class: string;
   /** The item is the open or chosen one of its list (a pane's row, the open tab): it never wears
@@ -131,6 +133,7 @@ export function Focusable(props: FocusableProps): VNode {
         group: props.group,
         initial: props.initial,
         remembered: props.remembered,
+        up: props.up,
         onSelect: () => {
           if (select.current) select.current();
         }
