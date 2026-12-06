@@ -216,6 +216,11 @@
     },
     { "name": "tab-ok", "keys": ["ArrowUp", "Enter"], "focus": "home-primary", "open": "home" },
     {
+      "name": "tab-again",
+      "keys": ["ArrowUp", "Enter", "ArrowDown"],
+      "focus": "home-card-tizentube"
+    },
+    {
       "name": "tab-follows",
       "keys": ["ArrowUp", "ArrowEnd"],
       "focus": "rail-my-apps",
