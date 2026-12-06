@@ -5,6 +5,8 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-06
+
 ### New
 
 - Home leads with one app and its art, keeps the reviewed apps on one shelf,
