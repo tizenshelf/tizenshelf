@@ -240,3 +240,13 @@ test("Left or Right past a row's end stays; a lone item still reaches a diagonal
   f.set("list");
   assert.equal(f.move("right"), "pane");
 });
+
+test("Down from a wide row lands on the next row's first item, Up from any column returns", () => {
+  const f = createFocus();
+  f.register("wide", rect(0, 0, 900, 60));
+  ["a", "b", "c"].forEach((id, i) => f.register(id, rect(i * 300, 100, 280, 60)));
+  f.set("wide");
+  assert.equal(f.move("down"), "a");
+  f.set("c");
+  assert.equal(f.move("up"), "wide");
+});

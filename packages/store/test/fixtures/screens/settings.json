@@ -82,6 +82,20 @@
       "saved": "auto",
       "keys": ["ArrowRight"]
     },
+    {
+      "name": "language-down",
+      "params": { "pane": "language" },
+      "saved": "auto",
+      "keys": ["ArrowEnd", "ArrowDown"],
+      "focus": "set-lang-bs"
+    },
+    {
+      "name": "language-up",
+      "params": { "pane": "language" },
+      "saved": "auto",
+      "keys": ["ArrowEnd", "ArrowDown", "ArrowEnd", "ArrowEnd", "ArrowUp"],
+      "focus": "set-lang-auto"
+    },
     { "name": "unreviewed", "params": { "pane": "unreviewed" } },
     {
       "name": "dev",
