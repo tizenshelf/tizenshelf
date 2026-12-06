@@ -57,13 +57,18 @@ async function fakeTv(tv) {
     request.on("end", () => {
       const route = request.url.slice(1);
       calls.push(route + " " + (JSON.parse(body || "{}").packageId ?? ""));
+      response.writeHead(200, { "Content-Type": "application/json" });
       if (route === "debug") response.end(JSON.stringify({ output: "port: " + devtools.port }));
       else response.end(JSON.stringify({ ok: true }));
     });
   });
+  // The TV's list of apps: fixed answers looked up by route, never text from the request.
+  const listed = { "/api/v2/applications/TizenShelf.App": { id: "TizenShelf.App" } };
   const apps = http.createServer((request, response) => {
     calls.push(request.method + " " + request.url);
-    response.end(JSON.stringify({ id: path.basename(request.url) }));
+    const known = Object.prototype.hasOwnProperty.call(listed, request.url);
+    response.writeHead(known ? 200 : 404, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(known ? listed[request.url] : {}));
   });
   await new Promise((resolve) => agent.listen(2799, tv, resolve));
   await new Promise((resolve) => apps.listen(8001, tv, resolve));
