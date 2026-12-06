@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "es2015",
+    "rootDir": "src/page",
+    "outDir": "build/esm",
+    "tsBuildInfoFile": "../../node_modules/.cache/tsbuild/store-page.tsbuildinfo"
+  },
+  "include": ["src/page", "src/page/**/*.json"]
+}

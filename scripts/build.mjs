@@ -19,15 +19,23 @@ import { fileURLToPath } from "node:url";
 const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const maps = process.argv.includes("--maps");
 const solution = JSON.parse(readFileSync(path.join(repo, "tsconfig.build.json"), "utf8"));
+// a reference names a package's folder (its tsconfig.json) or a config file of its own
+const configOf = (dir) =>
+  JSON.parse(
+    readFileSync(
+      path.join(repo, dir.endsWith(".json") ? dir : path.join(dir, "tsconfig.json")),
+      "utf8"
+    )
+  );
+const folderOf = (dir) => (dir.endsWith(".json") ? path.dirname(dir) : dir);
 
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: repo, stdio: "inherit" });
 
 for (const { path: dir } of solution.references) {
-  const config = JSON.parse(readFileSync(path.join(repo, dir, "tsconfig.json"), "utf8"));
-  const { outDir, tsBuildInfoFile } = config.compilerOptions;
+  const { outDir, tsBuildInfoFile } = configOf(dir).compilerOptions;
   // tsc -b trusts its state over the folder: a deleted output folder would never be rebuilt.
-  if (!existsSync(path.join(repo, dir, outDir)))
-    rmSync(path.join(repo, dir, tsBuildInfoFile), { force: true });
+  if (!existsSync(path.join(repo, folderOf(dir), outDir)))
+    rmSync(path.join(repo, folderOf(dir), tsBuildInfoFile), { force: true });
 }
 // Through node, not node_modules/.bin: on Windows that entry is a .cmd file execFile cannot start.
 run(process.execPath, [
@@ -38,8 +46,7 @@ run(process.execPath, [
 ]);
 if (!maps) {
   for (const { path: dir } of solution.references) {
-    const config = JSON.parse(readFileSync(path.join(repo, dir, "tsconfig.json"), "utf8"));
-    const out = path.join(repo, dir, config.compilerOptions.outDir);
+    const out = path.join(repo, folderOf(dir), configOf(dir).compilerOptions.outDir);
     for (const name of readdirSync(out, { recursive: true }))
       if (String(name).endsWith(".js.map")) rmSync(path.join(out, String(name)));
   }

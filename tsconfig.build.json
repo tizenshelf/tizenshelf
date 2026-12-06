@@ -17,6 +17,9 @@
       "path": "packages/store"
     },
     {
+      "path": "packages/store/tsconfig.page.json"
+    },
+    {
       "path": "packages/cli"
     },
     {

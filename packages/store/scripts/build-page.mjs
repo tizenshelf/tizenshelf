@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Bundles the store page (tsc has lowered src/page to ES5 in build/page) into dist: boot.js (starts
+// Bundles the store page (tsc has lowered src/page to ES5 in build/esm, as ES modules, so esbuild
+// joins them in one scope, renames what is private to the page and drops what nothing uses; the
+// tests load the CommonJS copy in build/page) into dist: boot.js (starts
 // the service first thing) and page.js as external IIFEs, page.css from the tokens, the font and the mark, and each language's strings as
 // lang-<file>.js, which the page loads for the language it shows (i18n.ts). The build fails when a
 // script is not ES5 or the stylesheet uses what Chromium 47 lacks.
@@ -62,16 +64,17 @@ function writeLanguages(outDir) {
 const cssOutOfScript = {
   name: "css-out-of-script",
   setup(b) {
-    b.onLoad({ filter: /[\\/]build[\\/]page[\\/].*\.js$/ }, (args) => {
-      if (/[\\/]build[\\/]page[\\/]css\.js$/.test(args.path))
-        return { contents: "exports.addCss = function () {};", loader: "js" };
+    b.onLoad({ filter: /[\\/]build[\\/]esm[\\/].*\.js$/ }, (args) => {
+      if (/[\\/]build[\\/]esm[\\/]css\.js$/.test(args.path))
+        return { contents: "export function addCss() {}", loader: "js" };
       let text = readFileSync(args.path, "utf8");
       if (!text.includes("addCss")) return undefined;
-      const calls = parse(text, { ecmaVersion: 5, sourceType: "script" }).body.filter((node) => {
-        const callee = node.type === "ExpressionStatement" ? node.expression.callee : undefined;
-        const fn = callee?.type === "SequenceExpression" ? callee.expressions[1] : callee;
-        return fn?.type === "MemberExpression" && fn.property.name === "addCss";
-      });
+      const calls = parse(text, { ecmaVersion: 2015, sourceType: "module" }).body.filter(
+        (node) =>
+          node.type === "ExpressionStatement" &&
+          node.expression.type === "CallExpression" &&
+          node.expression.callee.name === "addCss"
+      );
       for (const node of calls.reverse()) text = text.slice(0, node.start) + text.slice(node.end);
       return { contents: text, loader: "js" };
     });
@@ -82,7 +85,7 @@ const cssOutOfScript = {
 export async function buildPage(outDir) {
   mkdirSync(outDir, { recursive: true });
   await build({
-    entryPoints: [path.join(root, "build", "page", "index.js")],
+    entryPoints: [path.join(root, "build", "esm", "index.js")],
     outfile: path.join(outDir, "page.js"),
     bundle: true,
     format: "iife",
@@ -100,7 +103,7 @@ export async function buildPage(outDir) {
   parse(readFileSync(path.join(outDir, "page.js"), "utf8"), { ecmaVersion: 5 });
   // The first script: starts the service while page.js is still being read (boot.ts).
   await build({
-    entryPoints: [path.join(root, "build", "page", "boot.js")],
+    entryPoints: [path.join(root, "build", "esm", "boot.js")],
     outfile: path.join(outDir, "boot.js"),
     bundle: true,
     format: "iife",
