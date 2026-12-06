@@ -89,7 +89,7 @@ addCss(
     "px!important}" +
     // the names of the rows out of view stay out of it
     ".hm-grid .far .lab{visibility:hidden!important}" +
-    // the art lifts: scale, and a shadow drawn once that fades in under it
+    // the art lifts: scale, and a white ring with a shadow, drawn once, that fade in around it
     ".hm-row .art{position:relative;width:" +
     String(CARD.w) +
     "px;height:" +
@@ -102,7 +102,7 @@ addCss(
     "px}" +
     // the shadow is a layer over the art, fading in: it is cast outside the art only, so it can
     // sit on top
-    ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)," +
+    ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-shadow:0 0 0 4px rgba(255,255,255,.92)," +
     under(CARD.w) +
     ";opacity:0;transition:" +
     move("opacity", ev.ms.card) +
@@ -119,7 +119,7 @@ addCss(
     ".hm-row .lab{margin:28px 0 0;font-size:26px;line-height:1.25;font-weight:600;opacity:.82;transition:" +
     move("opacity", ev.ms.card) +
     "}" +
-    ".hm-row .f .lab{opacity:1}" +
+    ".hm-row .f .lab{opacity:1;color:#fff}" +
     // under the name, what the app is: its category, or Community for an app nobody reviewed
     ".hm-row .cat{margin-top:4px;font-size:" +
     String(typeScale.secondary) +
