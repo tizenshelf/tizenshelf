@@ -64,9 +64,9 @@ addCss(
     ",visibility 0s linear " +
     String(ev.ms.card) +
     "ms}" +
-    // All apps peeks: its title, names (and the community shield) show once it has focus
-    ".hm-all h4,.hm-all .lab,.hm-all .hm-cm svg{visibility:hidden}" +
-    ".hm.down .hm-all h4,.hm.down .hm-all .lab,.hm.down .hm-all .hm-cm svg{visibility:visible}"
+    // All apps peeking at the bottom edge: its title, names (and the community shield) show once
+    // it has focus. A row in full view (no shelf above it) shows them from the start.
+    ".hm:not(.down) .hm-peek h4,.hm:not(.down) .hm-peek .lab,.hm:not(.down) .hm-peek .hm-cm svg{visibility:hidden}"
 );
 
 /** What Home showed last: the same app, card and icon when it comes back. */
@@ -98,6 +98,8 @@ function Home(): VNode | null {
   const [allCol, setAllCol] = useState(memo.allCol);
   const [down, setDown] = useState(false);
   const allTop = shelf.length > 0 ? ROWS.all : ROWS.shelf;
+  // the row only peeks when its cards do not fit above the screen's bottom edge where it sits
+  const peeks = allTop + GRID.h > 1080;
   const allRow = down ? Math.floor(allCol / GRID.cols) : -1;
   memo.app = app;
   const key = ids.join(",");
@@ -268,7 +270,7 @@ function Home(): VNode | null {
           all.map((e) => String(shots[e.id])).join(",")
         }
       >
-        <At x={0} y={allTop} w={1920} class="hm-all">
+        <At x={0} y={allTop} w={1920} class={"hm-all" + (peeks ? " hm-peek" : "")}>
           <AllApps
             entries={all}
             shots={shots}
