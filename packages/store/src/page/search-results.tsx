@@ -244,12 +244,10 @@ addCss(
     ".sr-chips{position:relative;display:flex;width:max-content;transition:" +
       move("transform", ev.ms.scroll) +
       "}",
-    // a chip is a tab (rail.tsx) a size down, its name lit at rest
+    // a chip is a tab (rail.tsx) a size down: muted at rest, white when chosen
     ".sr-chip{flex:none;padding:0 26px;margin-right:12px;font-size:" +
       String(typeScale.secondary) +
-      "px;color:" +
-      ev.text +
-      "}",
+      "px}",
     ".sr-chip.off{opacity:.38}",
     // a row: the plate runs 14 px past it on both sides
     ".sr-row{display:flex;align-items:center;height:" +
