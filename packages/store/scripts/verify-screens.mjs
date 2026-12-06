@@ -52,7 +52,15 @@ import { build } from "esbuild";
 import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage } from "./build-page.mjs";
 import { buildWidget } from "./build-widget.mjs";
-import { KEY_ROOM, labelAt, liftCut, measure, plateRoom, scrollRegions } from "./verify-layout.mjs";
+import {
+  artContrast,
+  KEY_ROOM,
+  labelAt,
+  liftCut,
+  measure,
+  plateRoom,
+  scrollRegions
+} from "./verify-layout.mjs";
 /** Clear room around a focused, lifted plate (px in the 1920 frame): navigation rule. */
 const PLATE_ROOM = 12;
 import { listenFree, routeService } from "./service-route.mjs";
@@ -975,6 +983,9 @@ async function check(page, r) {
   // the focused element lifted as the screen shows it: no box that hides overflow cuts it
   const cut = await page.evaluate(`(${liftCut.toString()})()`);
   record(r.name, "focus lift", cut === "", cut);
+  // an app's icon stands out from the field drawn around it
+  const weak = await page.evaluate(`(${artContrast.toString()})()`);
+  record(r.name, "icon against its field", weak.length === 0, weak.slice(0, 3).join("; "));
   if (r.fx.focus) {
     const at = await page.evaluate("window.__os.focus.current()");
     record(r.name, "focus lands", at === r.fx.focus, "on " + at + ", not " + r.fx.focus);

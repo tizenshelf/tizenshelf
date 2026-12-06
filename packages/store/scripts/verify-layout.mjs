@@ -401,6 +401,128 @@ export function liftCut() {
   return "";
 }
 
+/**
+ * Each card drawn as an icon on its field (art.tsx marks them "fld"), measured as drawn: the mean
+ * colour of the icon's outline (its pixels 2 to 4 % of its size in from the field, as field.ts
+ * takes it) against the field beside the icon, as a WCAG contrast ratio. Returns the cards under
+ * 3:1, as "<id> <ratio>".
+ */
+export function artContrast() {
+  var lum = function (c) {
+    var f = function (v) {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  };
+  var out = [];
+  var tiles = document.querySelectorAll("img.os-art.fld, canvas.os-art.fld");
+  for (var t = 0; t < tiles.length; t += 1) {
+    var el = tiles[t];
+    var w = el.naturalWidth || el.width;
+    var h = el.naturalHeight || el.height;
+    var cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    var c = cv.getContext("2d");
+    c.drawImage(el, 0, 0);
+    var d;
+    try {
+      d = c.getImageData(0, 0, w, h).data;
+    } catch {
+      continue;
+    }
+    var px = function (x, y) {
+      var i = (y * w + x) * 4;
+      return [d[i], d[i + 1], d[i + 2]];
+    };
+    // the icon: two thirds of the tile's height, centred (art.tsx)
+    var s = Math.round((h * 2) / 3);
+    var x0 = Math.round((w - s) / 2);
+    var y0 = Math.round((h - s) / 2);
+    // the field beside the icon, along its middle third
+    var f = [0, 0, 0];
+    var n = 0;
+    for (var y = y0 + Math.round(s / 3); y < y0 + Math.round((2 * s) / 3); y += 1)
+      for (var x = x0 - 24; x < x0 - 8; x += 1) {
+        var p = px(x, y);
+        f[0] += p[0];
+        f[1] += p[1];
+        f[2] += p[2];
+        n += 1;
+      }
+    f = [f[0] / n, f[1] / n, f[2] / n];
+    // the field: pixels like it reached from outside the icon's box or from a patch of it inside (a
+    // hole through the icon); a pixel or two like it inside, as where a letter blends into its
+    // tile, is the icon's own
+    var like = function (x, y) {
+      var q = px(x, y);
+      return Math.max(Math.abs(q[0] - f[0]), Math.abs(q[1] - f[1]), Math.abs(q[2] - f[2])) <= 10;
+    };
+    var patch = function (x, y) {
+      for (var py = -2; py <= 2; py += 1)
+        for (var qx = -2; qx <= 2; qx += 1) if (!like(x + qx, y + py)) return false;
+      return true;
+    };
+    var seen = new Uint8Array(s * s);
+    var todo = [];
+    for (var e = 0; e < s; e += 1)
+      todo.push([x0 + e, y0], [x0 + e, y0 + s - 1], [x0, y0 + e], [x0 + s - 1, y0 + e]);
+    for (var hy = y0 + 2; hy < y0 + s - 2; hy += 2)
+      for (var hx = x0 + 2; hx < x0 + s - 2; hx += 2) if (patch(hx, hy)) todo.push([hx, hy]);
+    while (todo.length) {
+      var at = todo.pop();
+      var j = (at[1] - y0) * s + (at[0] - x0);
+      if (
+        at[0] < x0 ||
+        at[1] < y0 ||
+        at[0] >= x0 + s ||
+        at[1] >= y0 + s ||
+        seen[j] ||
+        !like(at[0], at[1])
+      )
+        continue;
+      seen[j] = 1;
+      todo.push([at[0] + 1, at[1]], [at[0] - 1, at[1]], [at[0], at[1] + 1], [at[0], at[1] - 1]);
+    }
+    var field = function (x, y) {
+      if (x < x0 || y < y0 || x >= x0 + s || y >= y0 + s) return true;
+      return seen[(y - y0) * s + (x - x0)] === 1;
+    };
+    var lo = Math.max(1, Math.round(s / 48));
+    var hi = Math.max(lo + 1, Math.round(s / 24));
+    var sum = [0, 0, 0];
+    var k = 0;
+    for (var yy = y0; yy < y0 + s; yy += 1)
+      for (var xx = x0; xx < x0 + s; xx += 1) {
+        if (field(xx, yy)) continue;
+        // the outline, as field.ts takes it: 2 to 4 % of the icon's size in from the field
+        var depth = hi + 1;
+        for (var dy = -hi; dy <= hi; dy += 1)
+          for (var dx = -hi; dx <= hi; dx += 1)
+            if (field(xx + dx, yy + dy))
+              depth = Math.min(depth, Math.max(Math.abs(dx), Math.abs(dy)));
+        if (depth < lo || depth > hi) continue;
+        var q = px(xx, yy);
+        sum[0] += q[0];
+        sum[1] += q[1];
+        sum[2] += q[2];
+        k += 1;
+      }
+    var box = el.closest("[id^='f-']");
+    var name = box ? box.id.slice(2) : "card " + t;
+    if (k === 0) {
+      out.push(name + " shows no icon");
+      continue;
+    }
+    var a = lum([sum[0] / k, sum[1] / k, sum[2] / k]);
+    var b = lum(f);
+    var ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (ratio < 3) out.push(name + " " + ratio.toFixed(2));
+  }
+  return out;
+}
+
 export function scrollRegions() {
   var out = [];
   Array.prototype.forEach.call(document.querySelectorAll("[data-scroll]"), function (el, index) {
