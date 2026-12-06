@@ -141,6 +141,9 @@ test("the page bundle is ES5 and its stylesheet has nothing Chromium 47 lacks", 
   // the shell's own rules ship too, not only the screens'
   assert.match(css, /\.os-notice\{/);
   assert.match(css, /@keyframes os-sp-stock\{/);
+  // the search field's caret blinks, as a text field's does
+  assert.match(css, /\.sr-q i\{[^}]*animation:sr-blink [^}]*infinite/);
+  assert.match(css, /@keyframes sr-blink\{50%\{opacity:0\}/);
   assert.match(css, /@media ?\(prefers-reduced-motion:reduce\)/);
   // the stylesheet ships once, in page.css, not again inside page.js
   assert.doesNotMatch(js, /os-notice\{/);

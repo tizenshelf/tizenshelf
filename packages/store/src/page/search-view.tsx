@@ -226,7 +226,10 @@ addCss(
     ".sr-q span{min-width:0;overflow:hidden}",
     // the placeholder a size down, so a long one fits the line at the largest text size
     ".sr-q em{font-size:36px;font-style:normal;color:rgba(255,255,255,.38)}",
-    ".sr-q i{flex:none;width:3px;height:52px;margin:0 4px;background:" + ev.text + "}",
+    ".sr-q i{flex:none;width:3px;height:52px;margin:0 4px;background:" +
+      ev.text +
+      ";animation:sr-blink 1s steps(1) infinite}",
+    "@keyframes sr-blink{50%{opacity:0}}",
     ".sr-ph{display:flex;align-items:flex-start}",
     ".sr-ph>svg{flex:none}",
     ".sr-ph-t{flex:1;min-width:0;margin-left:32px}",
