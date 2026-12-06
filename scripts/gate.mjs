@@ -118,6 +118,7 @@ export const CI_ONLY = {
     "paths",
     "mode",
     "sweep key",
+    "release tags",
     "verdicts",
     'echo "$RESULTS"',
     'echo "::notice title=screens skipped::this sweep already passed on the same page, fixtures, tools, tv-harness and languages ($KEY)"',

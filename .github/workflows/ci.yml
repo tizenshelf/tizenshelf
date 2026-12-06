@@ -124,10 +124,24 @@ jobs:
       # the catalog cannot fetch its own fix. Each release tag's catalog reader, over a catalog
       # these tools publish (scripts/catalog-compat.mjs). And the state each released store left
       # on the TV must read in this one, as after a self-update (scripts/state-compat.mjs).
+      # Each tag's build is kept between runs (scripts/tag-build.mjs), named by the tags, the
+      # lockfile and the build script: a tag never changes, so only a new one is built.
       - if: matrix.node == 22
-        name: release compatibility
+        id: tags
+        name: release tags
         run: |
           git fetch --no-tags --depth=1 origin "+refs/tags/v*:refs/tags/v*"
+          echo "key=$(git show-ref --tags | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - if: matrix.node == 22
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tags
+          key: tags-${{ runner.os }}-${{ hashFiles('package-lock.json', 'scripts/tag-build.mjs') }}-${{ steps.tags.outputs.key }}
+      - if: matrix.node == 22
+        name: release compatibility
+        env:
+          TAG_BUILDS: ${{ runner.temp }}/tags
+        run: |
           node scripts/catalog-compat.mjs
           node scripts/state-compat.mjs
       - run: npm audit --omit=dev --audit-level=moderate
