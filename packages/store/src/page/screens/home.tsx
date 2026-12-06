@@ -7,7 +7,7 @@
 // app page) finds the same app, card and row.
 
 import { Component, h, type ComponentChildren, type VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { prefetchArt, setBackdrop } from "../art";
 import { addCss } from "../css";
 import { communityOf, dayText, entries } from "../entry-info";
@@ -32,11 +32,22 @@ addStrings({
 /** Rows' tops, and where All apps' title stands while it has focus. */
 const ROWS = { shelf: 590, all: 1000, title: 132 };
 
-/** How far the page moves up for All apps' card `at` (-1: focus is above it), its top at `top`. */
-export function pageShift(at: number, top: number): number {
+/**
+ * How far the page moves up for All apps' card `at` (-1: focus is above it), its top at `top`,
+ * its rows `pitch` apart.
+ */
+export function pageShift(at: number, top: number, pitch = GRID.pitch): number {
   if (at < 0) return 0;
   const row = Math.floor(at / GRID.cols);
-  return top - ROWS.title + Math.max(0, row - 1) * GRID.pitch;
+  return top - ROWS.title + Math.max(0, row - 1) * pitch;
+}
+
+/** All apps' row pitch as drawn (it grows with the text size), or the default one. */
+function drawnPitch(ids: string[]): number {
+  if (ids.length <= GRID.cols) return GRID.pitch;
+  const a = document.getElementById("f-home-all-" + ids[0]);
+  const b = document.getElementById("f-home-all-" + ids[GRID.cols]);
+  return a && b ? b.offsetTop - a.offsetTop : GRID.pitch;
 }
 
 addCss(
@@ -91,6 +102,11 @@ function Home(): VNode | null {
   memo.app = app;
   const key = ids.join(",");
   const allKey = all.map((e) => e.id).join(",");
+  // the rows as drawn (they peek below the shelf), before the page first moves to them
+  const [pitch, setPitch] = useState(GRID.pitch);
+  useLayoutEffect(() => {
+    setPitch(drawnPitch(allKey.split(",")));
+  }, [allKey]);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const off = focus.onChange((id) => {
@@ -206,7 +222,9 @@ function Home(): VNode | null {
     <div
       class={"hm" + (down ? " down" : "")}
       style={
-        down ? { transform: "translateY(-" + String(pageShift(allCol, allTop)) + "px)" } : undefined
+        down
+          ? { transform: "translateY(-" + String(pageShift(allCol, allTop, pitch)) + "px)" }
+          : undefined
       }
     >
       <Hero entry={hero} state={state} store={store} out={out} art={!!shot} />

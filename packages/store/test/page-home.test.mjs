@@ -119,8 +119,10 @@ test("All apps moves the page a row at a time, its title where the hero's top wa
   assert.equal(pageShift(-1, 1000), 0);
   assert.equal(pageShift(0, 1000), 868);
   assert.equal(pageShift(7, 1000), 868);
-  assert.equal(pageShift(8, 1000), 1200);
+  assert.equal(pageShift(8, 1000), 1210);
   assert.equal(pageShift(0, 590), 458);
+  // rows drawn taller (a larger text size) move the page further per row
+  assert.equal(pageShift(8, 1000, 400), 1268);
 });
 
 test("home: the hero shows the app's name, summary and how it was checked; Install waits for the service", async () => {

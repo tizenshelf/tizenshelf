@@ -24,10 +24,12 @@ addStrings({
 
 const CARD = ev.card;
 /**
- * All apps: four cards a row across the safe area, rows this far apart. A card is narrower than
- * the shelf's so that, lifted as much, it still stands 8 px clear of the cards beside it.
+ * All apps: four cards a row across the safe area, `rowGap` under each row's last line. A card is
+ * narrower than the shelf's so that, lifted as much, it still stands 8 px clear of the cards
+ * beside it. `pitch` is a row's height at the default text size; the page measures the real one,
+ * which grows with the TV's text size.
  */
-export const GRID = { cols: 4, w: 396, h: 223, gap: (1728 - 4 * 396) / 3, pitch: 332 };
+export const GRID = { cols: 4, w: 396, h: 223, gap: (1728 - 4 * 396) / 3, rowGap: 24, pitch: 342 };
 /** The shelf fills up to this many cards with apps not reviewed. */
 const SHELF_FILL = 4;
 
@@ -69,10 +71,10 @@ addCss(
     // (above the shelf card's margin and its right-to-left twin)
     ".hm-row .hm-grid>.hm-card{width:" +
     String(GRID.w) +
-    "px;height:" +
-    String(GRID.pitch) +
     "px;margin:0 " +
     String(GRID.gap / 2) +
+    "px " +
+    String(GRID.rowGap) +
     "px}" +
     // the lift grows more downwards, into the room above the name, than up into the row above
     ".hm-row .hm-grid .art{width:" +
