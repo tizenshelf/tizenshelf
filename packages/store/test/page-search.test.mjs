@@ -4,6 +4,7 @@ import test from "node:test";
 import { applyKey } from "../build/page/search-keyboard.js";
 import { filtersOf, matchIn, searchEntries } from "../build/page/search-model.js";
 import { qrPath } from "../build/page/search-qr.js";
+import { fakeDocument } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
 const { h } = require("preact");
@@ -182,5 +183,42 @@ test("search handlers: keys type, a result opens and keeps the query", async () 
   router.back();
   assert.equal(router.current().params.q, "pod");
   assert.equal(router.current().params.at, "b");
+  // "show all" after no match, with and without matches under another filter
+  await press(h(SearchView, { state, phone: null, start: { query: "zzz" } }), ["search-show"]);
+  await press(h(SearchView, { state, phone: null, start: { query: "pod", filter: "games" } }), [
+    "search-show"
+  ]);
+  // the row of unreviewed apps the query would find leads to where they are turned on
+  const hidden = {
+    ...state,
+    catalog: { ...state.catalog, hidden: [entry("h", "Podium", "audio", "x")] }
+  };
+  await press(h(SearchView, { state: hidden, phone: null, start: { query: "pod" } }), [
+    "hit-hidden"
+  ]);
+  assert.deepEqual(router.current(), { name: "settings", params: { pane: "unreviewed" } });
   router.go("home");
+});
+
+test("a query longer than its line shows its end after an ellipsis", async () => {
+  const { Query } = await import("../build/page/search-view.js");
+  const preact = require("preact");
+  // the line is 400 px wide, a character 20 px
+  const doc = fakeDocument((el) => {
+    Object.defineProperty(el, "clientWidth", { value: 400 });
+    Object.defineProperty(el, "scrollWidth", { get: () => el.textContent.length * 20 });
+  });
+  globalThis.document = doc;
+  try {
+    const box = doc.createElement("div");
+    preact.render(h(Query, { text: "abcdefghijklmnopqrstuvwxyz0123456789" }), box);
+    // each cut renders again until the line fits
+    await new Promise((done) => setTimeout(done, 50));
+    assert.equal(box.firstChild.textContent, "…" + "lmnopqrstuvwxyz0123456789".slice(-19));
+    preact.render(h(Query, { text: "short" }), box);
+    await new Promise((done) => setTimeout(done, 50));
+    assert.equal(box.firstChild.textContent, "short");
+  } finally {
+    delete globalThis.document;
+  }
 });
