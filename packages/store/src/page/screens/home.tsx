@@ -70,8 +70,12 @@ addCss(
     ".hm:not(.down) .hm-peek h4,.hm:not(.down) .hm-peek .lab,.hm:not(.down) .hm-peek .hm-cm svg{visibility:hidden}"
 );
 
-/** What Home showed last: the same app, card and icon when it comes back. */
-const memo = { app: "", col: 0, allCol: 0 };
+/** What Home showed last: the same app, card and icon when it comes back (to the same store). */
+const memo: { app: string; col: number; allCol: number; of?: object } = {
+  app: "",
+  col: 0,
+  allCol: 0
+};
 
 /** Its children as they were while `k` stays the same (a row Home need not draw again). */
 class Same extends Component<{ k: string; children: ComponentChildren }> {
@@ -84,6 +88,13 @@ class Same extends Component<{ k: string; children: ComponentChildren }> {
 }
 
 function Home(): VNode | null {
+  // a new store (the screen checker's next render; never on the TV) starts Home afresh
+  if (memo.of !== sharedStore()) {
+    memo.app = "";
+    memo.col = 0;
+    memo.allCol = 0;
+    memo.of = sharedStore();
+  }
   const store = useStore(sharedStore());
   // Check again downloads the catalog: the line says so until it answers (a failure is the notice)
   const [refreshing, setRefreshing] = useState(false);
