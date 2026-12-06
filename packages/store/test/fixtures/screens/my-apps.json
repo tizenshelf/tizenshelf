@@ -284,6 +284,43 @@
           }
         ]
       }
+    },
+    {
+      "name": "store-row",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "tizenshelf",
+            "packageId": "TizenShelf",
+            "version": "0.7.0",
+            "counter": 1,
+            "status": "installed",
+            "policy": "auto",
+            "installedAt": "2026-12-06T12:00:00",
+            "updateVersion": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "store-sheet",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "tizenshelf",
+            "packageId": "TizenShelf",
+            "version": "0.7.0",
+            "counter": 1,
+            "status": "installed",
+            "policy": "auto",
+            "installedAt": "2026-12-06T12:00:00",
+            "updateVersion": null
+          }
+        ]
+      },
+      "keys": ["Enter"]
     }
   ]
 }

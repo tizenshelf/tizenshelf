@@ -28,7 +28,12 @@ export interface BoardRow {
   canUpdate: boolean;
   /** Why the catalog withdrew the version the TV runs, or null. */
   withdrawn: string | null;
+  /** The store itself: its own name and mark, and nothing to open (it is open). */
+  self: boolean;
 }
+
+/** The store's own catalog id (the service's STORE_ENTRY_ID). */
+export const SELF_ID = "tizenshelf";
 
 /** Two digits, without a branch on the value (ES5: no padStart). */
 export function two(n: number): string {
@@ -86,7 +91,10 @@ export function boardRows(
     else if (status === "updated") timeKind = "time";
     return {
       id: app.entryId,
-      name: (app.dev === true ? "DEV " : "") + (known ? known.name : (app.name ?? app.entryId)),
+      name:
+        app.entryId === SELF_ID
+          ? "TizenShelf"
+          : (app.dev === true ? "DEV " : "") + (known ? known.name : (app.name ?? app.entryId)),
       category: known ? known.category : "tools",
       packageId: app.packageId,
       timeKind: timeKind,
@@ -98,7 +106,8 @@ export function boardRows(
       percent: percent,
       undoUntil: app.previous ? app.previous.expires : null,
       canUpdate: app.updateVersion !== null && !isRunning && !isQueued,
-      withdrawn: app.withdrawn ?? null
+      withdrawn: app.withdrawn ?? null,
+      self: app.entryId === SELF_ID
     };
   });
   const kept = rows.filter((r) =>

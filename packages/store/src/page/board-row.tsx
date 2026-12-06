@@ -11,6 +11,7 @@ import { focus } from "./focus";
 import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { AppIcon, Label } from "./kit";
+import { Mark } from "./mark";
 import { RunLine } from "./loading";
 import { addCss } from "./css";
 import { ev, move, type as typeScale } from "./tokens";
@@ -62,12 +63,21 @@ function pulled(r: BoardRow): boolean {
   return r.withdrawn !== null && !inProgress(r);
 }
 
+/** The app's icon; the store's own mark for the store. */
+export function RowIcon(props: { row: BoardRow }): VNode {
+  return props.row.self ? (
+    <Mark size={80} />
+  ) : (
+    <AppIcon id={props.row.id} name={props.row.name} size={80} />
+  );
+}
+
 /** What OK on the row does: its white button. In progress, there is none (OK opens More). */
 export type Primary = "update" | "open" | "remove" | null;
 export function primaryOf(r: BoardRow): Primary {
   if (inProgress(r)) return null;
   if (pulled(r)) return r.canUpdate ? "update" : "remove";
-  return r.canUpdate ? "update" : "open";
+  return r.canUpdate ? "update" : r.self ? null : "open";
 }
 
 /** A reason from the catalog, ended as a sentence. */
@@ -145,7 +155,7 @@ export function BoardRowView(props: {
         else props.onMore();
       }}
     >
-      <AppIcon id={r.id} name={r.name} size={80} />
+      <RowIcon row={r} />
       <div class="ma-t">
         <Label text={r.name} isolate />
         <div class={"ma-l" + (pulled(r) ? " warn" : "")} data-trunc="1">

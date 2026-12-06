@@ -7,14 +7,14 @@ import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Api, Policy, StoreState } from "./api";
 import { boardRows, boardCounts, type BoardRow, type Filter } from "./board-model";
-import { BoardRowView, inProgress, isOpen, useCurrent, type Primary } from "./board-row";
+import { BoardRowView, inProgress, isOpen, RowIcon, useCurrent, type Primary } from "./board-row";
 import { addCss } from "./css";
 import { dayText } from "./entry-info";
 import { focus } from "./focus";
 import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
-import { AppIcon, At, Button, Empty, Label } from "./kit";
+import { At, Button, Empty, Label } from "./kit";
 import { router } from "./router";
 import { ScrollArea } from "./scroll";
 import { FRAME, TOP, colX, ev, spanW, type as typeScale } from "./tokens";
@@ -273,7 +273,7 @@ export function Sheet(props: {
       <At x={0} y={0} w={1920} h={1080} class="ma-dim" layer />
       <At x={1248} y={0} w={672} h={1080} class="ma-sheet" layer>
         <div class="ma-sh">
-          <AppIcon id={r.id} name={r.name} size={80} />
+          <RowIcon row={r} />
           <Label text={r.name} isolate />
         </div>
         {props.ask ? (
@@ -298,17 +298,20 @@ export function Sheet(props: {
           </div>
         ) : (
           <div key="main">
-            <SheetRow
-              id="open"
-              initial
-              label={t("common.open")}
-              onSelect={() => {
-                if (api) void api.open(r.id);
-                close();
-              }}
-            />
+            {r.self ? null : (
+              <SheetRow
+                id="open"
+                initial
+                label={t("common.open")}
+                onSelect={() => {
+                  if (api) void api.open(r.id);
+                  close();
+                }}
+              />
+            )}
             <SheetRow
               id="page"
+              initial={r.self}
               label={t("myApps.appPage")}
               onSelect={() => {
                 router.push("app", { id: r.id });

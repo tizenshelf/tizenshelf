@@ -270,3 +270,12 @@ test("a withdrawn version says so with the catalog's reason as a sentence", () =
   const rows = boardRows({ ...state, apps: [app("a", { withdrawn: why })] }, {});
   assert.equal(rows[0].withdrawn, why);
 });
+
+test("the store's own row: its own name and mark, nothing to open", () => {
+  const s = { ...state, apps: [app("tizenshelf", { name: "tizenshelf" })], queue: [] };
+  const [row] = boardRows(s, {});
+  assert.equal(row.name, "TizenShelf");
+  assert.equal(row.self, true);
+  assert.equal(primaryOf(row), null);
+  assert.equal(primaryOf({ ...row, canUpdate: true }), "update");
+});
