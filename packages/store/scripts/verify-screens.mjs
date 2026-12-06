@@ -32,7 +32,8 @@
 //   "health": [GET /health rows], "tizenbrew": {GET /tizenbrew}, "events": [{type,data}],
 //   "keys": ["ArrowDown"] ("ArrowEnd" and "ArrowStart" go along the reading direction), "perf": true,
 //   "focus": "rail-search" (the item the keys must leave focused), "open": "search" (the screen
-//   they must leave open),
+//   they must leave open), "still": true (the screen fits, so the keys must not have moved it nor hidden
+//   the top bar),
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
 //   that answer 500), "service": "starting" | "impostor" | "port" (the start screen: /state never
 //   answers, /whoami fails its proof, or the service's port note says another program holds its port) } ] }
@@ -1000,6 +1001,15 @@ async function check(page, r) {
   if (r.fx.open) {
     const open = await page.evaluate("window.__os.router.current().name");
     record(r.name, "screen open", open === r.fx.open, open + ", not " + r.fx.open);
+  }
+  if (r.fx.still) {
+    const moved = await page.evaluate(
+      "(function () { var bar = document.getElementById('os-bar');" +
+        " if (bar && bar.classList.contains('hide')) return 'the top bar is hidden';" +
+        ' var m = document.querySelector(\'.os-frame [style*="translateY"],.os-frame [data-off]:not([data-off="0"])\');' +
+        " return m ? m.className + ' moved' : ''; })()"
+    );
+    record(r.name, "a screen that fits stays still", moved === "", moved);
   }
   const rest = await page.addStyleTag({ content: REST_CSS });
   const found = await page.evaluate(

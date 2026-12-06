@@ -85,7 +85,19 @@
         "apps": [],
         "queue": []
       },
-      "keys": ["ArrowDown"]
+      "keys": ["ArrowDown"],
+      "still": true
+    },
+    {
+      "name": "one-app-down",
+      "only": ["tizentube"],
+      "state": {
+        "apps": [],
+        "queue": []
+      },
+      "keys": ["ArrowDown"],
+      "focus": "home-all-tizentube",
+      "still": true
     },
     {
       "name": "nav",
