@@ -48,7 +48,7 @@ import { createRequire } from "node:module";
 import { cpus, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { deflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
 import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage, bundlePage } from "./build-page.mjs";
 import { buildWidget } from "./build-widget.mjs";
@@ -858,6 +858,129 @@ const SNAPSHOT = `(function () {
 })()`;
 
 // At rest: no focus lift, no marquee, no transitions, so boxes are where the layout puts them.
+/** A PNG as Chromium writes a screenshot (8-bit RGB or RGBA): { w, h, k, px } with filters undone. */
+function readPng(buf) {
+  let at = 8;
+  let w = 0;
+  let hgt = 0;
+  let k = 3;
+  const idat = [];
+  while (at < buf.length) {
+    const len = buf.readUInt32BE(at);
+    const type = buf.toString("ascii", at + 4, at + 8);
+    const data = buf.subarray(at + 8, at + 8 + len);
+    if (type === "IHDR") {
+      w = data.readUInt32BE(0);
+      hgt = data.readUInt32BE(4);
+      k = data[9] === 6 ? 4 : 3;
+    } else if (type === "IDAT") idat.push(data);
+    at += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const line = w * k;
+  const px = Buffer.alloc(line * hgt);
+  for (let y = 0; y < hgt; y += 1) {
+    const f = raw[y * (line + 1)];
+    for (let i = 0; i < line; i += 1) {
+      const v = raw[y * (line + 1) + 1 + i];
+      const a = i >= k ? px[y * line + i - k] : 0;
+      const b = y > 0 ? px[(y - 1) * line + i] : 0;
+      const c = i >= k && y > 0 ? px[(y - 1) * line + i - k] : 0;
+      const p = a + b - c;
+      const pa = Math.abs(p - a);
+      const pb = Math.abs(p - b);
+      const pc = Math.abs(p - c);
+      const pred = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f];
+      px[y * line + i] = (v + pred) & 255;
+    }
+  }
+  return { w, h: hgt, k, px };
+}
+
+const lum = (c) => {
+  const f = (v) => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+};
+
+/**
+ * The words of Home's hero and of the top bar against what is behind them: their boxes are
+ * measured, the words made transparent, and every pixel behind the middle of each line (above any
+ * underline, below any accent) is read from a screenshot. The ratio is the text's colour (with its
+ * alpha, over that pixel) against the pixel, the lowest in the box: under 4.5:1 fails, whatever
+ * picture is there. Returns "<words> <ratio>" for each that fails.
+ */
+async function wordsContrast(page) {
+  const boxes = await page.evaluate(`(function () {
+    var out = [];
+    // (only over a backdrop: elsewhere the words are on the plain ground the tokens were set on)
+    if (!document.querySelector(".os-bd-l.on .os-art")) return out;
+    var seen = function (el) {
+      for (var a = el; a; a = a.parentElement) {
+        var s = getComputedStyle(a);
+        if (s.visibility === "hidden" || s.display === "none" || +s.opacity < 0.5) return false;
+      }
+      return true;
+    };
+    var all = document.querySelectorAll(".hm-hero *, #os-bar *");
+    for (var i = 0; i < all.length; i += 1) {
+      var el = all[i];
+      var text = Array.prototype.filter.call(el.childNodes, function (n) {
+        return n.nodeType === 3 && n.textContent.trim();
+      });
+      // (an icon's letter is part of its picture, not words)
+      if (!text.length || !seen(el) || el.closest(".os-appicon")) continue;
+      var r = document.createRange();
+      text.forEach(function (n) {
+        r.selectNodeContents(n);
+        Array.prototype.forEach.call(r.getClientRects(), function (q) {
+          // the part that shows: a box that hides overflow (a clamped or ellipsed line) cuts it
+          var b = { left: q.left, right: q.right, top: q.top, bottom: q.bottom };
+          for (var a = el; a; a = a.parentElement) {
+            var st = getComputedStyle(a);
+            if (st.overflowX === "visible" && st.overflowY === "visible") continue;
+            var c = a.getBoundingClientRect();
+            b.left = Math.max(b.left, c.left);
+            b.right = Math.min(b.right, c.right);
+            // a line cut off below a clamp shows nothing: it is not measured at all
+            if (q.top < c.top || q.bottom > c.bottom + 1) return;
+          }
+          if (b.right - b.left < 2) return;
+          var m = /rgba?\\(([\\d.]+), ([\\d.]+), ([\\d.]+)(?:, ([\\d.]+))?/.exec(getComputedStyle(el).color);
+          out.push({ words: el.textContent.trim().slice(0, 24), l: b.left, r: b.right,
+            t: b.top + (b.bottom - b.top) * 0.3, b: b.top + (b.bottom - b.top) * 0.7,
+            c: [+m[1], +m[2], +m[3]], a: m[4] === undefined ? 1 : +m[4] });
+        });
+      });
+    }
+    return out;
+  })()`);
+  if (boxes.length === 0) return [];
+  const hide = await page.addStyleTag({
+    content:
+      ".hm-hero *,#os-bar *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}"
+  });
+  const shot = readPng(await page.screenshot({ type: "png" }));
+  await hide.evaluate((el) => el.remove());
+  const weak = [];
+  for (const b of boxes) {
+    let worst = 21;
+    for (let y = Math.max(0, Math.round(b.t)); y < Math.min(shot.h, Math.round(b.b)); y += 1)
+      for (let x = Math.max(0, Math.round(b.l)); x < Math.min(shot.w, Math.round(b.r)); x += 1) {
+        const i = (y * shot.w + x) * shot.k;
+        const bg = [shot.px[i], shot.px[i + 1], shot.px[i + 2]];
+        const fg = b.c.map((v, j) => b.a * v + (1 - b.a) * bg[j]);
+        const lf = lum(fg);
+        const lb = lum(bg);
+        worst = Math.min(worst, (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05));
+      }
+    if (worst < 4.5) weak.push(b.words + " " + worst.toFixed(2));
+  }
+  return weak;
+}
+
 const REST_CSS =
   "*{transition:none!important;animation:none!important}.f{transform:none!important}" +
   ".os-mq.run{text-overflow:ellipsis!important}.os-mq.run>span{display:inline!important;transform:none!important}";
@@ -1049,6 +1172,14 @@ async function check(page, r) {
   // an app's icon stands out from the field drawn around it
   const weak = await page.evaluate(`(${artContrast.toString()})()`);
   record(r.name, "icon against its field", weak.length === 0, weak.slice(0, 3).join("; "));
+  // the hero's and the top bar's words read on whatever picture is behind them
+  const unread = await wordsContrast(page);
+  record(
+    r.name,
+    "words against what is behind them",
+    unread.length === 0,
+    unread.slice(0, 3).join("; ")
+  );
   // a shelf card shows whole inside the safe area or not at all (none peeks in at an edge)
   const peeking = await page.evaluate(
     "Array.prototype.filter.call(document.querySelectorAll('.hm-strip>.hm-card'), function (el) { var b = el.getBoundingClientRect(), k = document.querySelector('.os-frame').getBoundingClientRect().width / 1920; return +getComputedStyle(el).opacity > 0 && (b.left / k < " +

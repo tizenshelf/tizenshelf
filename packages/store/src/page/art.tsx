@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Key art built from each app's icon, and the backdrop behind the Evening screens.
 //
-// An app's art is the picture the catalog prepared for the store (art.hero, art.card), else its
-// own first kept screenshot: scaled to fill the frame and centred, so a picture of another shape
+// An app's hero art is the picture the catalog prepared for the store (art.hero), else its own
+// first kept screenshot, shown in a frame of its own beside the hero's words: scaled to fill the
+// frame and centred, so a picture of another shape
 // loses its edges rather than showing bars; never blurred or tinted, since some are licensed
 // without derivatives. Without one nothing is invented: the icon stands on a plain field of its own
 // colour carried out to the tile's edge (field.ts), so icon and tile read as one object, as a TV's
@@ -14,10 +15,11 @@
 // per frame and no CSS blur runs: the soft backdrop of the app page is the hero picture scaled
 // down and up again.
 //
-//   hero  960x540, shown full screen behind Home, scaled up, under the scrim (a dark wash of the field);
-//         with a screenshot it is drawn at the full 1920x1080, so the picture is never enlarged
+//   hero  960x540, shown full screen behind Home, scaled up, under the scrim (a dark wash of the
+//         field); never a picture: words are read on it
+//   frame 640x360, the hero's picture, in its own frame at the end side where the icon would be
 //   lit   300x300, the hero's icon at its own size, with an edge of light
-//   card  420x236, a shelf card
+//   card  420x236, a shelf or All apps card: always the icon on its field, never a picture
 //   soft  240x135, the app page's backdrop, blurred by the scaling: the field, or the art prepared
 //         for the store (never a screenshot)
 // These are the sizes shown at rest. A card is drawn at its focused size (ev.lift.card
@@ -40,16 +42,19 @@ import { artColor } from "./entry-info";
 import { type Field, fieldOf, heroGround } from "./field";
 import { ev, move } from "./tokens";
 
-export type ArtKind = "hero" | "lit" | "card" | "soft";
+export type ArtKind = "hero" | "lit" | "card" | "soft" | "frame";
 const SIZE: Record<ArtKind, [number, number]> = {
   hero: [960, 540],
   lit: [300, 300],
   card: [420, 236],
-  soft: [240, 135]
+  soft: [240, 135],
+  frame: [640, 360]
 };
 
 /** Where the hero's icon sits on the frame. */
 const LIT = { x: 1213, y: 260 };
+/** The hero's picture in its frame: ending at the safe area's end edge, level with the icon. */
+const FRAME = { x: 1920 - ev.safe.x - SIZE.frame[0], y: LIT.y + 150 - SIZE.frame[1] / 2 };
 
 addCss(
   ".os-art-w{display:block}" +
@@ -69,6 +74,14 @@ addCss(
     String(LIT.x) +
     "px;top:" +
     String(LIT.y) +
+    "px}" +
+    // the hero's picture: in a frame of its own at the end side, never under the words
+    ".os-bd-l .frm{left:" +
+    String(FRAME.x) +
+    "px;top:" +
+    String(FRAME.y) +
+    "px;border-radius:" +
+    String(ev.radius.card) +
     "px}" +
     // right to left the drawn field turns round with the words; a screenshot never does
     "html[dir=rtl] .os-bd-l .bg.own{transform:scaleX(-1)}" +
@@ -144,8 +157,7 @@ function canvas(w: number, hh: number): HTMLCanvasElement {
 }
 
 /** The pixels a kind is drawn at (see the table at the top). */
-function drawnSize(kind: ArtKind, shot: boolean): [number, number] {
-  if (kind === "hero" && shot) return [1920, 1080];
+function drawnSize(kind: ArtKind): [number, number] {
   if (kind !== "card") return SIZE[kind];
   return [Math.round(SIZE[kind][0] * ev.lift.card), Math.round(SIZE[kind][1] * ev.lift.card)];
 }
@@ -332,9 +344,9 @@ const cache: Record<string, Art> = {};
 const keyOf = (id: string, kind: ArtKind, shot?: string): string =>
   id + ":" + kind + (shot ? ":" + shot : "") + ":" + iconState(id);
 
-/** Hero, card and soft art differ with a picture; the lit icon never takes one. */
+/** The frame and the soft art show a picture; the hero's ground, the lit icon and cards never do. */
 const shotKey = (kind: ArtKind, shot?: string): string | undefined =>
-  kind === "hero" || kind === "card" || kind === "soft" ? shot : undefined;
+  kind === "frame" || kind === "soft" ? shot : undefined;
 
 /**
  * The picture's encoded copy behind a short blob: address. (A data: address is a string of a
@@ -364,9 +376,7 @@ function kept(kind: ArtKind, src: Source): Art {
   if (kind === "card" && !src.shot?.img) onField[key] = true;
   // (the soft one is the hero drawn at its own small size: a sixteenth of the work)
   const drawn =
-    kind === "soft"
-      ? soften(draw("hero", src, SIZE.soft))
-      : draw(kind, src, drawnSize(kind, !!src.shot));
+    kind === "soft" ? soften(draw("hero", src, SIZE.soft)) : draw(kind, src, drawnSize(kind));
   return (cache[key] = encode(drawn, kind));
 }
 
@@ -604,12 +614,18 @@ export function Backdrop(): VNode {
             <ArtCanvas
               entry={l.entry}
               kind={l.kind}
-              shot={l.shot}
-              class={l.shot ? "bg" : "bg own"}
+              shot={l.kind === "soft" ? l.shot : undefined}
+              class={l.kind === "soft" && l.shot ? "bg" : "bg own"}
             />
           ) : null}
-          {l?.kind === "hero" && !l.shot ? (
-            <ArtCanvas entry={l.entry} kind="lit" class="lit" />
+          {/* the hero's ground is its calm wash; a picture stands in its own frame beside the
+              words (as an app's page on tvOS shows it), else the icon, lit */}
+          {l?.kind === "hero" ? (
+            l.shot ? (
+              <ArtCanvas entry={l.entry} kind="frame" shot={l.shot} class="frm" />
+            ) : (
+              <ArtCanvas entry={l.entry} kind="lit" class="lit" />
+            )
           ) : null}
         </div>
       ))}
