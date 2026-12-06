@@ -7,8 +7,8 @@
 // every render, registers with the page's `focus`, and carries class "f" while focused. The visual
 // of "f" comes from the class that uses Focusable (button, tile, row: see css.ts). Unmounting
 // unregisters it, and focus then moves to the nearest item (focus.ts). While focused, every
-// marquee label inside it (<Label>, class "os-mq") whose text does not fit scrolls to its end and
-// back, so a label cut short with an ellipsis at rest can still be read in full.
+// marquee label inside it (<Label>, class "os-mq") whose text does not fit pans in a loop, so a
+// label cut short with an ellipsis at rest can still be read in full.
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -39,34 +39,70 @@ export function layoutRect(el: HTMLElement): Rect {
   return { x: x, y: y, w: el.offsetWidth, h: el.offsetHeight };
 }
 
-/** Pause before a label starts to move and at each end, in ms; speed in px per second. */
-const MARQUEE = { wait: 900, hold: 1500, speed: 60 };
+/**
+ * The pan of a label that does not fit, after the TV's own: at rest for `rest` ms, then a copy of
+ * the label, `gap` behind it, slides into its place at `speed` px a second, easing in and out over
+ * `ramp` ms; then rest again. The text never runs back and never jumps. `fade` px at the edges.
+ */
+const MARQUEE = { rest: 1000, speed: 100, ramp: 400, fade: 32 };
 
 /** Starts the marquee of one label if its text does not fit; returns the stopper. */
-function marquee(el: HTMLElement): () => void {
+export function marquee(el: HTMLElement): () => void {
   const span = el.firstElementChild as HTMLElement | null;
-  const room = el.scrollWidth - el.clientWidth;
-  if (!span || room <= 1) return () => undefined;
+  const box = el.clientWidth;
+  if (!span || el.scrollWidth - box <= 1) return () => undefined;
   const rtl = getComputedStyle(el).direction === "rtl";
-  const ms = Math.max(1000, Math.round((room / MARQUEE.speed) * 1000));
-  let timer: ReturnType<typeof setTimeout>;
-  const go = (): void => {
-    span.style.transition = "transform " + String(ms) + "ms linear";
-    span.style.transform = "translateX(" + String(rtl ? room : -room) + "px)";
-    timer = setTimeout(back, ms + MARQUEE.hold);
-  };
-  const back = (): void => {
-    span.style.transition = "none";
-    span.style.transform = "";
-    timer = setTimeout(go, MARQUEE.hold);
-  };
+  const copy = span.cloneNode(true) as HTMLElement;
+  copy.setAttribute("aria-hidden", "true");
+  // set apart from the text's own direction, so it follows the label's: Latin in Arabic too
+  copy.style.setProperty("unicode-bidi", "-webkit-isolate");
+  copy.style.setProperty("unicode-bidi", "isolate");
+  copy.style.setProperty(rtl ? "margin-right" : "margin-left", String(Math.round(box / 4)) + "px");
+  span.appendChild(copy);
   el.className += " run";
-  timer = setTimeout(go, MARQUEE.wait);
+  // how far the copy starts from the label, in the label's own pixels: the focus lift scales both
+  const a = span.getBoundingClientRect();
+  const b = copy.getBoundingClientRect();
+  const d =
+    a.width > 0 ? ((rtl ? a.right - b.right : b.left - a.left) * span.offsetWidth) / a.width : 0;
+  const m = MARQUEE;
+  const at = (x: number): Keyframe => ({ transform: "translateX(" + String(rtl ? x : -x) + "px)" });
+  // the ramps cover half the distance a constant speed would, so the middle runs at `speed`
+  const s = (m.speed * m.ramp) / 2000;
+  const total = m.rest + (d / m.speed) * 1000 + m.ramp;
+  const pan = span.animate(
+    [
+      at(0),
+      Object.assign(at(0), { offset: m.rest / total, easing: "cubic-bezier(.33,0,.67,.33)" }),
+      Object.assign(at(s), { offset: (m.rest + m.ramp) / total }),
+      Object.assign(at(d - s), {
+        offset: (total - m.ramp) / total,
+        easing: "cubic-bezier(.33,.67,.67,1)"
+      }),
+      at(d)
+    ],
+    { duration: total, iterations: Infinity }
+  );
+  // The end edge fades the letters; while the text moves, the start edge too.
+  const edge = String((m.fade * 100) / box) + "%";
+  const end = "linear-gradient(to " + (rtl ? "right" : "left") + ",transparent,#000 " + edge;
+  let timer: ReturnType<typeof setTimeout>;
+  const mask = (): void => {
+    const t = Number(pan.currentTime) % total;
+    const moving = t >= m.rest;
+    el.style.setProperty(
+      "-webkit-mask-image",
+      end + (moving ? ",#000 " + String(100 - parseFloat(edge)) + "%,transparent)" : ")")
+    );
+    timer = setTimeout(mask, (moving ? total : m.rest) - t);
+  };
+  mask();
   return () => {
     clearTimeout(timer);
+    pan.cancel();
+    span.removeChild(copy);
     el.className = el.className.replace(/ run\b/g, "");
-    span.style.transition = "none";
-    span.style.transform = "";
+    el.style.setProperty("-webkit-mask-image", "");
   };
 }
 
