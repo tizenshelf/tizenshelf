@@ -46,16 +46,17 @@ addCss(
     colors.warn +
     "}.os-stale svg{flex:none;margin-right:12px}" +
     ".os-nav-at{text-align:center}" +
-    // the track: one pill moves along it, inset by the same 8 px on every side
-    ".os-nav{display:inline-flex;padding:8px;border-radius:40px;background:" +
+    // the track: one pill moves along it, inset by the same 12 px on every side (the room every
+    // focus plate keeps)
+    ".os-nav{display:inline-flex;padding:12px;border-radius:40px;background:" +
     ev.bar +
     ";box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}" +
-    ".os-tab{position:relative;display:flex;align-items:center;height:56px;padding:0 30px;border-radius:28px;font-weight:600;white-space:nowrap;color:" +
+    ".os-tab{position:relative;display:flex;align-items:center;height:48px;padding:0 30px;border-radius:24px;font-weight:600;white-space:nowrap;color:" +
     ev.muted +
     ";z-index:0}" +
     // the pill behind the words: it fades from the tab focus leaves to the one it lands on, and
     // never grows past the track
-    ".os-tab:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:28px;opacity:0;background:" +
+    ".os-tab:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:24px;opacity:0;background:" +
     ev.text +
     ";transition:" +
     move("opacity", ev.ms.focus) +

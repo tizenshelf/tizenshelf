@@ -453,3 +453,122 @@ export function labelAt(id) {
   var lift = getComputedStyle(el).transform;
   return t.height ? { y: t.top - b.top, h: t.height, lift: lift === "none" ? "" : lift } : null;
 }
+
+/**
+ * Room around the focused item `id`'s plate, lifted as it is drawn: at least `min` px to every
+ * other focusable item and to the edge of the surface it sits on (the nearest box under it with a
+ * fill or a shadow: the bar's track, a panel, a sheet). Returns what is nearer, or "".
+ */
+/** Room a lifted key keeps to its neighbour keys inside the keyboard's grid (px). */
+export const KEY_ROOM = 6;
+
+export function plateRoom(id, min, keyRoom) {
+  var el = document.getElementById(id);
+  var frame = document.querySelector(".os-frame");
+  if (!el || !frame) return "";
+  var k0 = frame.getBoundingClientRect().width / 1920;
+  // the lift across and down (a wide key grows less across than down)
+  var scale = function (t, axis) {
+    var m = /^matrix\(([^,]+),[^,]+,[^,]+,([^,]+)/.exec(t || "");
+    return m ? Number(m[axis]) : 1;
+  };
+  var lift = function (axis) {
+    return Math.max(
+      1,
+      scale(getComputedStyle(el, ":before").transform, axis),
+      scale(getComputedStyle(el, ":after").transform, axis)
+    );
+  };
+  var kx = lift(1);
+  var ky = lift(2);
+  // drawn on top where it stands (not under a sheet or a full screen picture)
+  var top = function (e) {
+    var q = e.getBoundingClientRect();
+    var hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+    return hit !== null && (e.contains(hit) || hit.contains(e));
+  };
+  if (!top(el)) return "";
+  var r = el.getBoundingClientRect();
+  var dx = (r.width * (kx - 1)) / 2;
+  var dy = (r.height * (ky - 1)) / 2;
+  var a = { l: r.left - dx, t: r.top - dy, r: r.right + dx, b: r.bottom + dy };
+  var name = function (e) {
+    return e.id || e.className;
+  };
+  // what a neighbour shows at rest: its box when it has a fill or a shadow (a key's cap, a card),
+  // else its words and pictures (a tab or a row is only its words until it has the focus)
+  var shows = function (e, pseudo) {
+    var st = getComputedStyle(e, pseudo);
+    if (pseudo && (st.content === "none" || st.content === "normal")) return false;
+    // a short mark (an open tab's line) is not a plate
+    if (pseudo && parseFloat(st.width) < e.offsetWidth / 2) return false;
+    var fill = /rgba?\(/.test(st.backgroundColor) && !/, 0\)$/.test(st.backgroundColor);
+    return +st.opacity > 0.05 && (fill || st.boxShadow !== "none" || st.backgroundImage !== "none");
+  };
+  var extent = function (o) {
+    if (shows(o, null) || shows(o, ":before") || shows(o, ":after"))
+      return o.getBoundingClientRect();
+    var u = null;
+    var add = function (q) {
+      if (q.width <= 0 || q.height <= 0) return;
+      u = u
+        ? {
+            left: Math.min(u.left, q.left),
+            top: Math.min(u.top, q.top),
+            right: Math.max(u.right, q.right),
+            bottom: Math.max(u.bottom, q.bottom)
+          }
+        : { left: q.left, top: q.top, right: q.right, bottom: q.bottom };
+    };
+    var walk = document.createTreeWalker(o, NodeFilter.SHOW_TEXT);
+    for (var n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.nodeValue.trim()) continue;
+      var range = document.createRange();
+      range.selectNodeContents(n);
+      // (a label cut with an ellipsis: only what shows, inside the item's box)
+      var q = range.getBoundingClientRect();
+      var box = o.getBoundingClientRect();
+      add({
+        left: Math.max(q.left, box.left),
+        top: q.top,
+        right: Math.min(q.right, box.right),
+        bottom: q.bottom,
+        width: Math.min(q.right, box.right) - Math.max(q.left, box.left),
+        height: q.height
+      });
+    }
+    Array.prototype.forEach.call(o.querySelectorAll("img,svg,canvas"), function (m) {
+      add(m.getBoundingClientRect());
+    });
+    return u;
+  };
+  var grid = el.closest(".sk-board");
+  var out = [];
+  var fr = frame.getBoundingClientRect();
+  Array.prototype.forEach.call(frame.querySelectorAll('[id^="f-"]'), function (o) {
+    if (o === el || o.contains(el) || el.contains(o)) return;
+    var s = getComputedStyle(o);
+    if (s.visibility === "hidden" || +s.opacity === 0 || o.offsetWidth === 0 || !top(o)) return;
+    var b = extent(o);
+    if (!b) return;
+    if (b.right <= fr.left || b.left >= fr.right || b.bottom <= fr.top || b.top >= fr.bottom)
+      return;
+    var gx = Math.max(b.left - a.r, a.l - b.right);
+    var gy = Math.max(b.top - a.b, a.t - b.bottom);
+    var d = gx > 0 && gy > 0 ? Math.sqrt(gx * gx + gy * gy) : Math.max(gx, gy, 0);
+    // the one exception: inside the keyboard's key grid (one dense control, read as a block) a
+    // key keeps `keyRoom` to its neighbour keys; `min` holds for the grid against the rest
+    var need = grid && grid.contains(o) ? keyRoom : min;
+    if (d / k0 < need - 0.5) out.push(name(el) + " " + (d / k0).toFixed(1) + " px from " + name(o));
+  });
+  for (var p = el.parentElement; p && p !== frame; p = p.parentElement) {
+    var st = getComputedStyle(p);
+    var fill = /rgba?\(/.test(st.backgroundColor) && !/, 0\)$/.test(st.backgroundColor);
+    if (!fill && st.boxShadow === "none") continue;
+    var c = p.getBoundingClientRect();
+    var e = Math.min(a.l - c.left, c.right - a.r, a.t - c.top, c.bottom - a.b) / k0;
+    if (e < min - 0.5) out.push(name(el) + " " + e.toFixed(1) + " px from the edge of " + name(p));
+    break;
+  }
+  return out.join("; ");
+}

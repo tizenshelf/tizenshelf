@@ -76,7 +76,8 @@ addCss(
     "}" +
     // the buttons, 16 px apart, under the header
     ".ap-acts{display:flex;margin-top:32px}" +
-    ".ap-acts>.os-btn+.os-btn{margin-left:16px}" +
+    // room for a lifted button's plate: 12 px clear of its neighbour (navigation rule)
+    ".ap-acts>.os-btn+.os-btn{margin-left:32px}" +
     // the primary keeps one width while its words change through the steps
     ".ap-acts>.ap-pri{min-width:440px}" +
     // a problem or a withdrawn version: a row of its own, an amber glyph, never a box
