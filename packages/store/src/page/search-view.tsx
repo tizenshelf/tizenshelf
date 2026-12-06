@@ -261,7 +261,8 @@ addCss(
       "}",
     ".sr-addr{margin-top:6px;font-weight:600}",
     // the groups of an address, a narrow space apart (the same on both sides: never mirrored)
-    ".os-grp>span{margin:0 .07em}.os-grp{margin:0 -.07em}",
+    // a group never breaks inside: a long address breaks between them
+    ".os-grp>span{display:inline-block;margin:0 .07em}.os-grp{margin:0 -.07em}",
     ".sr-addr.long{font-size:" + String(typeScale.secondary) + "px}",
     "html[dir=rtl] .sr-addr{text-align:right}",
     ".sr-code{display:flex;align-items:baseline;margin-top:16px;font-size:" +
