@@ -342,11 +342,13 @@ export function liftCut() {
     var s = getComputedStyle(p);
     if (s.overflowX === "visible" && s.overflowY === "visible") continue;
     var c = p.getBoundingClientRect();
+    // an item longer than the box that clips it (a section of text read by scrolling) cannot be in
+    // it whole that way: only its other sides are checked
+    var across = r.width + 2 * dx <= c.width + 2;
+    var down = r.height + 2 * dy <= c.height + 2;
     if (
-      r.left - dx < c.left - 1 ||
-      r.right + dx > c.right + 1 ||
-      r.top - dy < c.top - 1 ||
-      r.bottom + dy > c.bottom + 1
+      (across && (r.left - dx < c.left - 1 || r.right + dx > c.right + 1)) ||
+      (down && (r.top - dy < c.top - 1 || r.bottom + dy > c.bottom + 1))
     )
       return (el.id || el.className) + " cut off by " + (p.id || p.className);
   }
