@@ -8,6 +8,8 @@
 export const FIELD_CONTRAST = 3.3;
 /** The field's lightness when the contrast allows it: no tile shouts, none sinks into the ground. */
 export const FIELD_BAND = [0.22, 0.46];
+/** No field is darker than this lightness while a lighter one reaches the contrast. */
+export const FIELD_FLOOR = 0.12;
 /** Its saturation at most. */
 const FIELD_SAT = 0.55;
 
@@ -78,8 +80,9 @@ export interface Field {
  * FIELD_BAND; `fallback` (the category colour) when the icon cannot be read. The
  * outline is the opaque pixels 2 to 4 % of the size in from the transparent outside or the frame; its
  * mean colour against the field must reach FIELD_CONTRAST, so the field's lightness moves by the
- * least that gets there, lighter or darker, inside the band when it can. One of the two always does: black reaches 3.3:1 against
- * anything brighter than 0.12 luminance, white against anything darker than 0.27.
+ * least that gets there, lighter or darker, inside the band when it can, and never below
+ * FIELD_FLOOR when a lighter field gets there. One of the two always does: black reaches 3.3:1 against anything brighter
+ * than 0.12 luminance, white against anything darker than 0.27.
  */
 export function fieldOf(pixels: ArrayLike<number> | null, n: number, fallback: number[]): Field {
   const whole = [0, 0, 1, 1];
@@ -136,18 +139,22 @@ export function fieldOf(pixels: ArrayLike<number> | null, n: number, fallback: n
   const start = Math.max(FIELD_BAND[0], Math.min(FIELD_BAND[1], hsl[2]));
   const at = (l: number): number[] => fromHsl(hsl[0], sat, l);
   const ratioAt = (l: number): number => contrast(outline, luminance(at(l)));
-  // the least move that reaches the contrast, in steps of a point of lightness: inside the band
-  // first, then anywhere (at 100 points black and white have both been tried, and one of them
-  // always reaches it, so the search ends)
-  for (let step = 0; ; step += 1)
+  const ok = (l: number): boolean => l >= 0 && l <= 1 && ratioAt(l) >= FIELD_CONTRAST;
+  const field = (l: number): Field => ({ rgb: at(l), ratio: ratioAt(l), box: shares });
+  // the least move that reaches the contrast, in steps of a point of lightness, inside the band
+  for (let step = 0; step <= 100; step += 1)
     for (const dir of [-1, 1]) {
-      const l = start + (dir * (step % 101)) / 100;
-      if (
-        (step > 100 || (l >= FIELD_BAND[0] && l <= FIELD_BAND[1])) &&
-        l >= 0 &&
-        l <= 1 &&
-        ratioAt(l) >= FIELD_CONTRAST
-      )
-        return { rgb: at(l), ratio: ratioAt(l), box: shares };
+      const l = start + (dir * step) / 100;
+      if (l >= FIELD_BAND[0] && l <= FIELD_BAND[1] && ok(l)) return field(l);
     }
+  // past it, the least move again, but never darker than FIELD_FLOOR (a letter tile or a dark
+  // plate would sink into a field near black): then lighter, or darker for an outline too light
+  for (let step = 0; step <= 100; step += 1)
+    for (const dir of [-1, 1]) {
+      const l = start + (dir * step) / 100;
+      if (l >= FIELD_FLOOR && ok(l)) return field(l);
+    }
+  for (let step = 0; step <= 100; step += 1)
+    if (ok(start - step / 100)) return field(start - step / 100);
+  return field(0);
 }
