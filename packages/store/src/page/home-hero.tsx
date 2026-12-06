@@ -54,6 +54,11 @@ addCss(
     ".hm-meta>span{display:flex;align-items:center;flex:none}" +
     ".hm-meta>.x{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}" +
     ".hm-meta svg{margin-right:8px}" +
+    // a job for the app failed: the app page's title of it, in the attention colour
+    ".hm-fail{display:flex;align-items:center;margin-top:16px;font-size:24px;font-weight:600;color:" +
+    ev.attention +
+    "}" +
+    ".hm-fail svg{flex:none;margin-right:10px}" +
     ".hm-meta i{flex:none;width:5px;height:5px;margin:0 14px;border-radius:50%;background:" +
     ev.muted +
     "}" +
@@ -127,7 +132,10 @@ export function Hero(props: {
   const action = actionFor(props.state, entry.id);
   const api = props.store.api;
   const job = jobOf(props.store, entry.id);
+  // its last job failed: as on the app page, the button tries again and a line says so
+  const failed = action !== "busy" && props.store.failed?.[entry.id] !== undefined;
   const primary = (): void => {
+    if (failed) props.store.dismiss(entry.id);
     if (api && action === "open") void api.open(entry.id);
     else if (action === "busy") router.push("my-apps");
     else if (api && action === "install") void api.install(entry.id);
@@ -165,13 +173,21 @@ export function Hero(props: {
           <bdi>{textsOf(entry).summary}</bdi>
         </p>
         <MetaWords entry={entry} />
+        {failed ? (
+          <div class="hm-fail">
+            <Icon name="warn" size={28} />
+            <span>{t("fail.title")}</span>
+          </div>
+        ) : null}
       </At>
       <At x={ev.safe.x} y={HERO.buttons} w={1728} class="os-acts">
         <Button
           id="home-primary"
           group="home-actions"
           initial
-          label={action === "busy" ? stepLabel(job) : t("common." + action)}
+          label={
+            action === "busy" ? stepLabel(job) : failed ? t("start.retry") : t("common." + action)
+          }
           onSelect={primary}
         />
         <Button

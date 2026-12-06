@@ -151,6 +151,8 @@ function Home(): VNode | null {
   const shots = state?.screenshots ?? {};
   // a picture that will not load: the hero and the cards fall back to the icon
   const failedN = useFailedPictures();
+  // the apps whose last job failed: their cards say so
+  const failedKey = Object.keys(store.failed ?? {}).join(",");
   const list = hero ? (shots[hero.id] as string[] | undefined) : undefined;
   // the art prepared for the store, else the first screenshot, else the lit icon
   const shot = [hero?.art?.hero?.sha256, list?.[0]].find(pictureOk);
@@ -249,11 +251,13 @@ function Home(): VNode | null {
             "|" +
             String(failedN) +
             "|" +
+            failedKey +
+            "|" +
             shelf.map((e) => String(shots[e.id])).join(",")
           }
         >
           <At x={0} y={ROWS.shelf} w={1920} class="hm-sh">
-            <Shelf entries={shelf} col={col} shots={shots} />
+            <Shelf entries={shelf} col={col} shots={shots} failed={store.failed} />
           </At>
         </Same>
       ) : null}
@@ -267,6 +271,8 @@ function Home(): VNode | null {
           "|" +
           String(failedN) +
           "|" +
+          failedKey +
+          "|" +
           all.map((e) => String(shots[e.id])).join(",")
         }
       >
@@ -276,6 +282,7 @@ function Home(): VNode | null {
             shots={shots}
             community={community}
             row={allRow}
+            failed={store.failed}
             onCommunity={() => {
               router.push("search");
             }}
