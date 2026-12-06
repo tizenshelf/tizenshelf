@@ -72,6 +72,34 @@
       }
     },
     {
+      "name": "chip-start",
+      "keys": ["ArrowUp"],
+      "params": {
+        "at": "jellyfin"
+      }
+    },
+    {
+      "name": "chip-end",
+      "keys": [
+        "ArrowUp",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd"
+      ],
+      "params": {
+        "at": "jellyfin"
+      }
+    },
+    {
       "name": "row-focus",
       "params": {
         "at": "jellyfin"
