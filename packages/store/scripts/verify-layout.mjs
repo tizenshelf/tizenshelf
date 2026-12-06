@@ -13,7 +13,7 @@
 //            (a box marked data-layer, like a count badge or a notice, may hang over it)
 //   safe     text and icons outside the safe area, the frame outside the window
 //   grid     [data-grid] boxes whose start edge is not on a grid line
-//   white    a white fill wider than 400 px on anything but a button: a slab, not focus
+//   white    a white fill wider than 400 px on anything but a button or a tab: a slab, not focus
 //            Labels inside [data-whole] (the Settings list) show in full at rest in every shipped
 //            language (cfg.whole: all but the pseudo language), with no ellipsis to read them by.
 //            A scrolled area ([data-scroll] with data-off) fades its top edge where a line crosses it.
@@ -147,6 +147,8 @@ export function measure(cfg) {
     if (
       b.r - b.l > 400 &&
       !el.classList.contains("os-btn") &&
+      // a tab's pill is a button's plate too (a long label in a long language)
+      !el.classList.contains("os-tab") &&
       !(el instanceof SVGElement) &&
       [null, ":before", ":after"].some(function (pseudo) {
         return white(getComputedStyle(el, pseudo).backgroundColor);
