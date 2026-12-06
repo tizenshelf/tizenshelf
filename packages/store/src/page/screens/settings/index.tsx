@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Settings: the list on the left, the pane of the highlighted entry on the right.
-// The list is words only: no glyph per row.
+// The list is words only: no glyph per row. A row's value (the language, "2 to fix") sits under
+// its label, and a label longer than the column takes a second line: each reads in full at rest.
 // The pane follows focus, so moving down the list shows each pane; Right enters it.
 
 import { h, type VNode } from "preact";
@@ -91,23 +92,26 @@ export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
       </At>
       {/* rows on the ground, no panel: their plates hang 24 px past the text */}
       <At x={colX(0) - 24} y={BODY + 12} w={spanW(3) + 48}>
-        {PANES.map((id) => (
-          <Focusable
-            key={id}
-            id={"set-li-" + id}
-            group="set-list"
-            initial={id === (props.pane ?? "updates")}
-            class={"os-row os-li" + (pane === id ? " on" : "")}
-            onSelect={() => {
-              focus.restore("set-pane");
-            }}
-          >
-            <div class="os-li-t">
-              <Label text={t(TITLES[id])} />
-              <Value id={id} state={state} />
-            </div>
-          </Focusable>
-        ))}
+        {/* at a large text size, with labels on two lines, the list scrolls like the pane */}
+        <ScrollArea max={FRAME.h - FRAME.safeY - BODY - 12} bleed={16}>
+          {PANES.map((id) => (
+            <Focusable
+              key={id}
+              id={"set-li-" + id}
+              group="set-list"
+              initial={id === (props.pane ?? "updates")}
+              class={"os-row os-li" + (pane === id ? " on" : "")}
+              onSelect={() => {
+                focus.restore("set-pane");
+              }}
+            >
+              <div class="os-li-t" data-whole>
+                <Label text={t(TITLES[id])} />
+                <Value id={id} state={state} />
+              </div>
+            </Focusable>
+          ))}
+        </ScrollArea>
       </At>
       <At x={colX(4)} y={BODY} w={spanW(8)} grid>
         <ScrollArea key={pane} max={FRAME.h - FRAME.safeY - BODY} bleed={40}>
@@ -145,17 +149,18 @@ addCss(
     ".os-st{margin:0;font-size:" +
       String(typeScale.title) +
       "px;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}",
-    // a row is one line: the label, then the value at the end; the label gives way first
-    ".os-li{display:flex;align-items:center;height:80px;padding:0 24px;border-radius:" +
+    // a row is the label, with its value (if any) on a line under it
+    ".os-li{display:flex;align-items:center;min-height:80px;padding:12px 24px;box-sizing:border-box;border-radius:" +
       String(ev.radius.row) +
       "px;font-weight:600;color:" +
       muted +
       "}",
-    ".os-li-t{flex:1;min-width:0;display:flex;align-items:center}",
-    ".os-li-t>.os-mq{flex:1;min-width:0}",
+    ".os-li-t{flex:1;min-width:0}",
+    // a long label wraps instead of running as a marquee
+    ".os-li-t>.os-mq{white-space:normal}",
     // the open pane's row keeps a plate while focus is in the pane
     ".os-li.on{color:" + ev.text + ";background:rgba(255,255,255,.24)}",
-    ".os-li em{display:flex;flex:none;align-items:center;max-width:50%;padding-left:20px;font-style:normal;font-size:" +
+    ".os-li em{display:flex;align-items:center;margin-top:2px;font-style:normal;font-size:" +
       String(typeScale.secondary) +
       "px;color:" +
       muted +

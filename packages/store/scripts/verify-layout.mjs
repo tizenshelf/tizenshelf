@@ -14,6 +14,8 @@
 //   safe     text and icons outside the safe area, the frame outside the window
 //   grid     [data-grid] boxes whose start edge is not on a grid line
 //   white    a white fill wider than 400 px on anything but a button: a slab, not focus
+//            Labels inside [data-whole] (the Settings list) show in full at rest in every shipped
+//            language (cfg.whole: all but the pseudo language), with no ellipsis to read them by.
 //            A scrolled area ([data-scroll] with data-off) fades its top edge where a line crosses it.
 // Panel and safe-area checks look at the part of a box that shows (boxes that hide overflow cut the
 // rest). Content hidden inside a scroll region ([data-scroll]) is not "cut off": verify-screens.mjs
@@ -107,6 +109,7 @@ export function measure(cfg) {
   // A deliberate truncation: ellipsis (or a line clamp) on a marquee label or a data-trunc box.
   function truncationOk(el) {
     var s = getComputedStyle(el);
+    if (cfg.whole && el.closest("[data-whole]") !== null) return false;
     var marked = el.classList.contains("os-mq") || el.closest("[data-trunc]") !== null;
     var dots = s.textOverflow === "ellipsis" || (s.webkitLineClamp && s.webkitLineClamp !== "none");
     return marked && dots;
