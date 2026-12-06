@@ -68,6 +68,8 @@ export interface Field {
   rgb: number[];
   /** The icon's outline against it (WCAG ratio); 0 when the icon could not be read. */
   ratio: number;
+  /** The box of the icon's opaque pixels, [left, top, right, bottom] as shares of its size. */
+  box: number[];
 }
 
 /**
@@ -80,7 +82,8 @@ export interface Field {
  * anything brighter than 0.12 luminance, white against anything darker than 0.27.
  */
 export function fieldOf(pixels: ArrayLike<number> | null, n: number, fallback: number[]): Field {
-  if (!pixels) return { rgb: fallback, ratio: 0 };
+  const whole = [0, 0, 1, 1];
+  if (!pixels) return { rgb: fallback, ratio: 0, box: whole };
   const opaque = (x: number, y: number): boolean =>
     x >= 0 && y >= 0 && x < n && y < n && pixels[(y * n + x) * 4 + 3] > 200;
   // the outline: a band from 2 to 4 % of the icon's size in from its silhouette (past the seam
@@ -94,12 +97,17 @@ export function fieldOf(pixels: ArrayLike<number> | null, n: number, fallback: n
   let weight = 0;
   const all = [0, 0, 0];
   let count = 0;
+  const box = [n, n, 0, 0];
   for (let y = 0; y < n; y += 1)
     for (let x = 0; x < n; x += 1) {
       const i = (y * n + x) * 4;
       const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]];
       if (!opaque(x, y)) continue;
       count += 1;
+      box[0] = Math.min(box[0], x);
+      box[1] = Math.min(box[1], y);
+      box[2] = Math.max(box[2], x + 1);
+      box[3] = Math.max(box[3], y + 1);
       for (let k = 0; k < 3; k += 1) all[k] += rgb[k];
       const w = (Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2])) / 255;
       weight += w;
@@ -115,7 +123,8 @@ export function fieldOf(pixels: ArrayLike<number> | null, n: number, fallback: n
         lines += 1;
       }
     }
-  if (count === 0 || lines === 0) return { rgb: fallback, ratio: 0 };
+  if (count === 0 || lines === 0) return { rgb: fallback, ratio: 0, box: whole };
+  const shares = box.map((v) => v / n);
   const outline = luminance(line.map((v) => v / lines));
   // the hue: the strong colour, so a shelf of dark plates still reads as many colours; a grey
   // icon has none to carry (its mean, nearly grey)
@@ -139,6 +148,6 @@ export function fieldOf(pixels: ArrayLike<number> | null, n: number, fallback: n
         l <= 1 &&
         ratioAt(l) >= FIELD_CONTRAST
       )
-        return { rgb: at(l), ratio: ratioAt(l) };
+        return { rgb: at(l), ratio: ratioAt(l), box: shares };
     }
 }
