@@ -1049,6 +1049,20 @@ async function check(page, r) {
   // an app's icon stands out from the field drawn around it
   const weak = await page.evaluate(`(${artContrast.toString()})()`);
   record(r.name, "icon against its field", weak.length === 0, weak.slice(0, 3).join("; "));
+  // a shelf card shows whole inside the safe area or not at all (none peeks in at an edge)
+  const peeking = await page.evaluate(
+    "Array.prototype.filter.call(document.querySelectorAll('.hm-strip>.hm-card'), function (el) { var b = el.getBoundingClientRect(), k = document.querySelector('.os-frame').getBoundingClientRect().width / 1920; return +getComputedStyle(el).opacity > 0 && (b.left / k < " +
+      String(SAFE.left - 1) +
+      " || b.right / k > " +
+      String(SAFE.right + 1) +
+      "); }).map(function (el) { return el.id; })"
+  );
+  record(
+    r.name,
+    "shelf cards whole in the safe area",
+    peeking.length === 0,
+    peeking.slice(0, 3).join(" ")
+  );
   // one grid, one look: every card is its app's icon on its field, never a picture
   const pictured = await page.evaluate(
     "Array.prototype.map.call(document.querySelectorAll('.hm-card .os-art.on:not(.fld)'), function (el) { return el.closest('.hm-card').id; })"
