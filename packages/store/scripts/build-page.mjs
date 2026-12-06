@@ -20,6 +20,18 @@ const FORBIDDEN_CSS = [
   /position:\s*sticky/
 ];
 
+/**
+ * The classes `css` styles that no script names: a rule left behind by a screen that changed. A
+ * class counts as named when it stands in a script as a whole word, as in `class="hm-card f"`.
+ */
+export function unusedClasses(css, scripts) {
+  const selectors = css.replace(/\{[^{}]*\}/g, "\n");
+  const names = new Set(Array.from(selectors.matchAll(/\.(-?[A-Za-z_][\w-]*)/g), (m) => m[1]));
+  return [...names].filter(
+    (name) => !new RegExp("(^|[^\\w-])" + name + "($|[^\\w-])").test(scripts)
+  );
+}
+
 /** The other languages' strings as scripts the page loads: `__osStrings(file, dict)`. */
 function writeLanguages(outDir) {
   const { LANGUAGES } = require(path.join(root, "build", "page", "lang", "index.js"));
@@ -109,6 +121,13 @@ export async function buildPage(outDir) {
   for (const pattern of FORBIDDEN_CSS) {
     if (pattern.test(css)) throw new Error("page.css uses something Chromium 47 lacks: " + pattern);
   }
+  const scripts = ["page.js", "boot.js"].map((f) => readFileSync(path.join(outDir, f), "utf8"));
+  const unused = unusedClasses(
+    css,
+    scripts.join("\n") + readFileSync(path.join(root, "widget", "index.html"), "utf8")
+  );
+  if (unused.length > 0)
+    throw new Error("page.css styles classes no script uses: " + unused.join(" "));
   writeFileSync(path.join(outDir, "page.css"), css);
   copyFileSync(
     path.join(root, "..", "runtime", "fonts", "Overpass-latin.woff2"),

@@ -5,7 +5,7 @@ import { tempDir } from "../../core/test/temp-dir.mjs";
 import path from "node:path";
 import test from "node:test";
 import { parse } from "acorn";
-import { buildPage } from "../scripts/build-page.mjs";
+import { buildPage, unusedClasses } from "../scripts/build-page.mjs";
 import { createStore } from "../build/page/state.js";
 import { colX, hang, mirrorX, spanW } from "../build/page/tokens.js";
 import { fakeDocument, fakeIo, until } from "./page-fake.mjs";
@@ -15,6 +15,12 @@ const require = createRequire(import.meta.url);
 const { h } = require("preact");
 const { render } = require("preact-render-to-string");
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, a + " vs " + b);
+
+test("the build finds css that no script names", () => {
+  const css = ".a{color:red}.a-b>.c:before{x:1}html[dir=rtl] .d{y:url(x.png)}";
+  assert.deepEqual(unusedClasses(css, 'h("div",{class:"a c"});var k="d"'), ["a-b"]);
+  assert.deepEqual(unusedClasses(css, 'class:"a-b c d"'), ["a"]);
+});
 
 test("the grid matches direction.md", () => {
   near(colX(0), 96);
