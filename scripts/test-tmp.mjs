@@ -4,7 +4,7 @@
 // test file whose process is kept alive by something a test left open.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,7 +20,16 @@ const env = {
   TEMP: root,
   TMP: root
 };
-const run = spawnSync(process.execPath, ["--test", ...process.argv.slice(2)], {
+// At least eight test files at once: most of their time is spent waiting on a browser, a socket or
+// a timer, so on a four-core runner eight finish sooner than node's default of one per core but
+// one. Node 18 (the TV's service) has no such flag and keeps its default.
+const args = process.argv.slice(2);
+if (
+  Number(process.versions.node.split(".")[0]) >= 20 &&
+  !args.some((a) => a.startsWith("--test-concurrency"))
+)
+  args.unshift("--test-concurrency=" + String(Math.max(8, availableParallelism() - 1)));
+const run = spawnSync(process.execPath, ["--test", ...args], {
   env,
   stdio: "inherit"
 });
