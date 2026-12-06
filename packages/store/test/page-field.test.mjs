@@ -91,9 +91,21 @@ test("a transparent or mixed edge takes the icon's strongest colour; its outline
 });
 
 test("an icon that cannot be read, or shows nothing, takes the category colour, unmeasured", () => {
-  assert.deepEqual(fieldOf(null, N, CATEGORY), { rgb: CATEGORY, ratio: 0 });
+  const whole = [0, 0, 1, 1];
+  assert.deepEqual(fieldOf(null, N, CATEGORY), { rgb: CATEGORY, ratio: 0, box: whole });
   const empty = new Array(N * N * 4).fill(0);
-  assert.deepEqual(fieldOf(empty, N, CATEGORY), { rgb: CATEGORY, ratio: 0 });
+  assert.deepEqual(fieldOf(empty, N, CATEGORY), { rgb: CATEGORY, ratio: 0, box: whole });
+});
+
+test("the field measures the box of the icon's opaque pixels, so a margin in the art is left out", () => {
+  // a red square from a quarter to three quarters across and from a quarter to a half down
+  const px = [];
+  for (let y = 0; y < N; y += 1)
+    for (let x = 0; x < N; x += 1) {
+      const on = x >= N / 4 && x < (3 * N) / 4 && y >= N / 4 && y < N / 2;
+      px.push(200, 40, 40, on ? 255 : 0);
+    }
+  assert.deepEqual(fieldOf(px, N, CATEGORY).box, [0.25, 0.25, 0.75, 0.5]);
 });
 
 test("colour helpers: WCAG luminance and contrast, and HSL there and back", () => {

@@ -292,13 +292,23 @@ function draw(
     return out;
   }
   // flat, no gradient: a gradient this calm shows in 8-bit steps on a TV panel
-  const f = fieldFor(src).rgb;
+  const fld = fieldFor(src);
+  const f = fld.rgb;
   c.fillStyle = "rgb(" + (hero ? heroGround(f) : f).map(Math.round).join(",") + ")";
   c.fillRect(0, 0, w, hh);
   if (!hero) {
-    // the icon two thirds of the tile's height, untouched (the hero's is a layer of its own)
-    const isz = Math.round((hh * 2) / 3);
-    icon(c, icon_, e, Math.round((w - isz) / 2), Math.round((hh - isz) / 2), isz);
+    // the icon untouched, its opaque part (not its frame, which may hold a margin of its own) two
+    // thirds of the tile's height at its longer side and centred, so icons look one size
+    const b = fld.box;
+    const isz = Math.round((hh * 2) / 3 / Math.max(b[2] - b[0], b[3] - b[1]));
+    icon(
+      c,
+      icon_,
+      e,
+      Math.round(w / 2 - (isz * (b[0] + b[2])) / 2),
+      Math.round(hh / 2 - (isz * (b[1] + b[3])) / 2),
+      isz
+    );
   }
   return out;
 }
