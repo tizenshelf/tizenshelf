@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Screenshots of the phone page in each state of test/fixtures/phone/states.json, served by a fake
-// phone server, in the tv-harness's Chromium at a phone's size. Each state answers GET state with
-// its status (401: not paired, 500: the TV cannot be reached) or with the catalog and its apps and
-// queue; "pair" is the answer to POST pair, "hash" a code the QR carried, "click" a selector pressed
-// once the page shows (an app's page).
+// The phone page in each state of test/fixtures/phone/states.json, served by a fake phone server,
+// in the tv-harness's Chromium at two phone sizes, in every language, and checked: nothing wider
+// than the screen, no word cut off without an ellipsis, every control at least 44 px high. Each
+// state answers GET state with its status (401: not paired, 500: the TV cannot be reached) or with
+// the catalog and its apps and queue; "pair" is the answer to POST pair, "hash" a code the QR
+// carried, "type" words typed into the search, "click" a selector pressed once the page shows.
+// verify-screens.mjs runs it after the TV screens.
 //
-//   node packages/store/scripts/phone-shots.mjs [out-dir] [--locales en,it,ar-sa]
+//   node packages/store/scripts/phone-shots.mjs [out-dir] [--locales en,it,ar-sa] [--shots all]
 //
-// Writes <state>_<locale>.png to out-dir (default <tmp>/tizenshelf-phone), never inside the repo.
-// Needs the tv-harness checkout (TV_HARNESS, default: next to the repo's parent folder).
+// Writes <state>_<locale>_<width>.png to out-dir (default <tmp>/tizenshelf-phone, never inside the
+// repo) for the renders that fail, or for all with --shots all. Exits 1 when a check fails.
+// Needs `npm run build` and the tv-harness checkout (TV_HARNESS, default: next to the repo's parent).
 import { mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -23,7 +26,15 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const positional = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 const outDir = path.resolve(positional[0] ?? path.join(tmpdir(), "tizenshelf-phone"));
-const locales = option("--locales", "en,it,ar-sa").split(",");
+const { LANGUAGES } = createRequire(import.meta.url)(
+  path.join(root, "build", "page", "lang", "index.js")
+);
+const locales = option("--locales", LANGUAGES.map((l) => l.code).join(",")).split(",");
+const allShots = option("--shots", "fail") === "all";
+const SIZES = [
+  { width: 390, height: 844 },
+  { width: 360, height: 640 }
+];
 const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
 const { chromium } = createRequire(path.join(harness, "package.json"))("playwright-core");
 
@@ -93,32 +104,67 @@ const server = createServer((req, res) => {
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const base = "http://127.0.0.1:" + server.address().port + "/p/x/";
 
-const browser = await chromium.launch({ headless: true });
-let shots = 0;
-for (const locale of locales) {
-  const context = await browser.newContext({
-    locale,
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 2,
-    isMobile: true,
-    hasTouch: true
-  });
-  for (const state of fixture.states) {
-    current = state;
-    const page = await context.newPage();
-    await page.goto(base + (state.hash ? "#" + state.hash : ""));
-    await page.waitForLoadState("networkidle");
-    if (state.click) await page.click(state.click);
-    await page.waitForTimeout(400);
-    await page.screenshot({
-      path: path.join(outDir, state.name + "_" + locale + ".png"),
-      fullPage: true
-    });
-    await page.close();
-    shots += 1;
+// What a render must not show; each failure names the element by its tag, class and first words.
+const CHECKS = `(() => {
+  const out = [];
+  const name = (el) =>
+    el.tagName.toLowerCase() + (el.className ? "." + String(el.className).split(" ").join(".") : "") +
+    " \u201c" + (el.textContent || "").trim().slice(0, 30) + "\u201d";
+  if (document.documentElement.scrollWidth > innerWidth)
+    out.push("wider than the screen: " + document.documentElement.scrollWidth + " px");
+  for (const el of document.querySelectorAll("#root *")) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    if (r.left < -0.5 || r.right > innerWidth + 0.5) out.push("off the screen: " + name(el));
+    const cs = getComputedStyle(el);
+    const cut = cs.overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1;
+    if (cut && cs.textOverflow !== "ellipsis" && el.children.length === 0)
+      out.push("words cut off: " + name(el));
+    if (el.matches("button, input, .row") && r.height < 44)
+      out.push("smaller than a finger (" + Math.round(r.height) + " px): " + name(el));
   }
-  await context.close();
-}
+  return out;
+})()`;
+// the page is still: fonts in, no bones, no transition running
+const STILL = `document.fonts.status === "loaded" &&
+  !document.querySelector("[class^=sk-], .os-ld") &&
+  document.getAnimations().every((a) => a.playState !== "running" || a.effect.getTiming().iterations === Infinity)`;
+
+const browser = await chromium.launch({ headless: true });
+const failures = [];
+let renders = 0;
+for (const size of SIZES)
+  for (const locale of locales) {
+    const context = await browser.newContext({
+      viewport: size,
+      deviceScaleFactor: 2,
+      isMobile: true,
+      hasTouch: true
+    });
+    // the page takes its language from the browser's
+    await context.addInitScript(
+      "Object.defineProperty(navigator, 'language', { get: () => " + JSON.stringify(locale) + " })"
+    );
+    for (const state of fixture.states) {
+      current = state;
+      const page = await context.newPage();
+      await page.goto(base + (state.hash ? "#" + state.hash : ""));
+      await page.waitForLoadState("networkidle");
+      if (state.type) await page.fill("input", state.type);
+      if (state.click) await page.click(state.click);
+      await page.waitForFunction(STILL);
+      const id = state.name + "_" + locale + "_" + size.width;
+      const found = await page.evaluate(CHECKS);
+      found.forEach((f) => failures.push(id + ": " + f));
+      if (allShots || found.length)
+        await page.screenshot({ path: path.join(outDir, id + ".png"), fullPage: true });
+      await page.close();
+      renders += 1;
+    }
+    await context.close();
+  }
 await browser.close();
 server.close();
-console.log(shots + " phone screenshots in " + outDir);
+failures.forEach((f) => console.log("FAIL " + f));
+console.log(renders + " phone renders, " + failures.length + " failed; PNGs in " + outDir);
+process.exit(failures.length ? 1 : 0);
