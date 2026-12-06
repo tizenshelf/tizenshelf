@@ -55,7 +55,13 @@ export {
 } from "./catalog";
 export { TIZEN_TV_YEARS, tvYear, versionLabel, versionParts } from "./labels";
 export type { VersionParts } from "./labels";
-export { BOOKKEEPING_FIELDS, installedPart, PRESENTATION_FIELDS, VERSION_PINS } from "./approval";
+export {
+  BOOKKEEPING_FIELDS,
+  installedPart,
+  PRESENTATION_FIELDS,
+  VERSION_FACTS,
+  VERSION_PINS
+} from "./approval";
 export { httpFetch } from "./fetch";
 export { checkImage, imageInfo, imageType } from "./image";
 export { packModule, repackWgt } from "./packer";

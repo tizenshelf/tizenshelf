@@ -32,6 +32,11 @@ export const PRESENTATION_FIELDS = [
 export const BOOKKEEPING_FIELDS = ["rollout", "revoked", "staged"];
 /** The parts of a source that pin its version: all an update the bot opens may change there. */
 export const VERSION_PINS = ["tag", "version", "commit", "asset"];
+/**
+ * What an entry says about the pinned version itself: its release day and what is new in it. An
+ * update the bot opens replaces them with the new version's; the entry check bounds both.
+ */
+export const VERSION_FACTS = ["released", "changes"];
 
 /** What an entry decides about the app on a TV: every field but presentation and bookkeeping. */
 export function installedPart(entry: object): Record<string, unknown> {

@@ -378,6 +378,15 @@ test("every entry field except the version pins must equal the approved one", ()
   }
   // The pins themselves may move.
   assert.deepEqual(decideMerge(input()).reasons, []);
+  // So may what the entry says about the pinned version: the bot writes both with every update.
+  const facts = { released: "2026-12-01", changes: "Fixes the player." };
+  assert.deepEqual(decideMerge(input({ entry: { ...bumped, ...facts } })).reasons, []);
+  const told = { ...previous, released: "2026-11-01", changes: "The first release." };
+  assert.deepEqual(
+    decideMerge(input({ previous: told, entry: { ...bumped, ...facts } })).reasons,
+    []
+  );
+  assert.deepEqual(decideMerge(input({ previous: told })).reasons, []);
 });
 
 test("a widget's privileges must be what its own config.xml asks for", () => {
