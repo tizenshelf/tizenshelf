@@ -5,7 +5,7 @@
 // The pane follows focus, so moving down the list shows each pane; Right enters it.
 
 import { h, type VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { StoreState } from "../../api";
 import { addCss } from "../../css";
 import { focus } from "../../focus";
@@ -14,7 +14,7 @@ import { addStrings, t } from "../../i18n";
 import { Icon } from "../../icons";
 import { At, Label } from "../../kit";
 import { ScrollArea } from "../../scroll";
-import { registerScreen } from "../../router";
+import { registerScreen, router } from "../../router";
 import { useStore } from "../../state";
 import { FRAME, TOP, colors, colX, ev, spanW, type as typeScale } from "../../tokens";
 import { AboutPane } from "./about";
@@ -76,10 +76,22 @@ function Value(props: { id: PaneId; state: StoreState }): VNode | null {
 export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
   const store = useStore();
   const [pane, setPane] = useState<PaneId>(props.pane ?? "updates");
+  const paneRef = useRef(pane);
+  paneRef.current = pane;
   useEffect(
     () =>
       focus.onChange((id) => {
         if (id?.startsWith("set-li-") === true) setPane(id.slice(7) as PaneId);
+      }),
+    []
+  );
+  // Back inside a pane goes up one level, to the pane's row in the list (not to Home)
+  useEffect(
+    () =>
+      router.pushBack(() => {
+        const id = focus.current();
+        if (id === null || id.startsWith("set-li-") || id.startsWith("rail-")) return false;
+        return focus.set("set-li-" + paneRef.current);
       }),
     []
   );
