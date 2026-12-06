@@ -7,13 +7,13 @@
 // catalog shown before any download, every kept picture still served.
 //
 //   node scripts/state-compat.mjs     needs the release tags (a full clone: fetch-depth 0)
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { builtTags, releaseTags } from "./tag-build.mjs";
 
 const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -81,38 +81,6 @@ async function catalog(dir) {
   return { fetch, root: sigstore.trustedRoot };
 }
 
-/** core, runtime and store as released at `tag`, built in `dir`, each resolving the others there. */
-function buildStore(tag, dir) {
-  const top = execFileSync("git", ["-C", repo, "ls-tree", "--name-only", tag], { encoding: "utf8" })
-    .split("\n")
-    .filter((f) => /^tsconfig.*\.json$/.test(f) || f === "package.json");
-  const packages = ["core", "runtime", "store"];
-  const archive = execFileSync(
-    "git",
-    ["-C", repo, "archive", tag, ...packages.map((p) => "packages/" + p), ...top],
-    { maxBuffer: 1 << 30 }
-  );
-  mkdirSync(dir, { recursive: true });
-  execFileSync("tar", ["-x", "-C", dir], { input: archive });
-  // the repository's dependencies, but the tag's own workspace packages
-  const modules = path.join(dir, "node_modules");
-  mkdirSync(path.join(modules, "@tizenshelf"), { recursive: true });
-  for (const name of readdirSync(path.join(repo, "node_modules"))) {
-    // not the dot folders: .cache holds this checkout's build state, which would tell the
-    // compiler that the tag's packages are already built
-    if (name !== "@tizenshelf" && !name.startsWith("."))
-      symlinkSync(path.join(repo, "node_modules", name), path.join(modules, name));
-  }
-  for (const p of packages)
-    symlinkSync(path.join(dir, "packages", p), path.join(modules, "@tizenshelf", p));
-  // Build mode, so a tag whose packages reference each other builds them in order; started
-  // through node, since Windows has no .bin/tsc to run.
-  const tsc = path.join(repo, "node_modules/typescript/bin/tsc");
-  for (const p of packages)
-    execFileSync(process.execPath, [tsc, "-b", path.join(dir, "packages", p)], { stdio: "pipe" });
-  return path.join(dir, "packages/store/build/service");
-}
-
 /** The state the store at `service` (a build/service folder) leaves in `data`. */
 async function write(service, data, site) {
   const { createAppsStore } = require(path.join(service, "apps.js"));
@@ -178,21 +146,19 @@ function read(data, site) {
 }
 
 async function main() {
-  const tags = execFileSync("git", ["-C", repo, "tag", "-l", "v*"], { encoding: "utf8" })
-    .split("\n")
-    .filter(Boolean);
-  if (!tags.length) throw new Error("No release tags here: check out with fetch-depth 0");
+  const tags = releaseTags();
   const dir = path.join(tmpdir(), "tizenshelf-state-compat");
   rmSync(dir, { recursive: true, force: true });
   let failed = false;
   try {
     const site = await catalog(path.join(dir, "catalog"));
-    for (const tag of tags) {
+    const built = builtTags(tags);
+    for (const [i, tag] of tags.entries()) {
       const data = path.join(dir, tag, "data");
       mkdirSync(data, { recursive: true });
       let problems;
       try {
-        await write(buildStore(tag, path.join(dir, tag, "src")), data, site);
+        await write(path.join(await built[i], "packages/store/build/service"), data, site);
         problems = read(data, site);
       } catch (error) {
         problems = ["could not run: " + String(error.message).split("\n")[0]];

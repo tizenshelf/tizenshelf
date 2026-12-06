@@ -3,15 +3,15 @@
 // read it cannot fetch the update that would fix it. This publishes a catalog with this commit's
 // catalog tools (every category, kind, source type and optional field, and an update staged over
 // an earlier version), then runs the catalog reader of each release tag (its own packages/core,
-// built from the tag) over it: the signed metadata, every entry, and which apps it lists.
+// built from the tag by tag-build.mjs) over it: the signed metadata, every entry, and which apps it lists.
 //
 //   node scripts/catalog-compat.mjs     needs the release tags (a full clone: fetch-depth 0)
-import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { builtTags, releaseTags } from "./tag-build.mjs";
 
 const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -145,35 +145,6 @@ async function publishFixture(dir) {
   return { fetch, trust: sigstore.trust };
 }
 
-/** packages/core as released at `tag`, built in `dir`; its dist folder. */
-function buildCore(tag, dir) {
-  const tsconfigs = execFileSync("git", ["-C", repo, "ls-tree", "--name-only", tag], {
-    encoding: "utf8"
-  })
-    .split("\n")
-    .filter((f) => /^tsconfig.*\.json$/.test(f));
-  const archive = execFileSync("git", [
-    "-C",
-    repo,
-    "archive",
-    tag,
-    "packages/core",
-    "package.json",
-    ...tsconfigs
-  ]);
-  mkdirSync(dir, { recursive: true });
-  execFileSync("tar", ["-x", "-C", dir], { input: archive });
-  // the repository's dependencies, but not its dot folders: .cache holds this checkout's build
-  // state, which a tag that builds incrementally would overwrite, then read on the next run as
-  // "already built", and emit nothing
-  mkdirSync(path.join(dir, "node_modules"));
-  for (const name of readdirSync(path.join(repo, "node_modules")))
-    if (!name.startsWith("."))
-      symlinkSync(path.join(repo, "node_modules", name), path.join(dir, "node_modules", name));
-  execFileSync(path.join(repo, "node_modules/.bin/tsc"), ["-p", path.join(dir, "packages/core")]);
-  return path.join(dir, "packages/core/dist");
-}
-
 /** What the store of `dist` lists from the site: ids, or the reason it reads nothing. */
 async function listed(dist, site) {
   const tuf = require(path.join(dist, "tuf-verify.js"));
@@ -206,20 +177,18 @@ async function listed(dist, site) {
 }
 
 async function main() {
-  const tags = execFileSync("git", ["-C", repo, "tag", "-l", "v*"], { encoding: "utf8" })
-    .split("\n")
-    .filter(Boolean);
-  if (!tags.length) throw new Error("No release tags here: check out with fetch-depth 0");
+  const tags = releaseTags();
   const dir = path.join(tmpdir(), "tizenshelf-catalog-compat");
   rmSync(dir, { recursive: true, force: true });
   let failed = false;
   try {
     const site = await publishFixture(path.join(dir, "catalog"));
     const all = Object.keys(fixture()).sort();
-    for (const tag of tags) {
+    const built = builtTags(tags);
+    for (const [i, tag] of tags.entries()) {
       let result;
       try {
-        result = await listed(buildCore(tag, path.join(dir, tag)), site);
+        result = await listed(path.join(await built[i], "packages/core/dist"), site);
       } catch (error) {
         result = { ids: [], problems: ["reads no catalog: " + error.message] };
       }
