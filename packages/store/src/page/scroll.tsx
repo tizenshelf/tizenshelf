@@ -28,7 +28,7 @@ const STEP = 0.7;
 const MARGIN = 24;
 /** The fold: an area with more below fades out over its last this many px. */
 const FOLD = 64;
-/** Room kept under an item scrolled into view from below: clear of the fold's fade. */
+/** Room kept around an item scrolled into view: clear of the fades at the fold and the top. */
 const BELOW = FOLD + 8;
 /** A page area: the whole screen scrolls, and the top bar steps away once it has. */
 const PAGE = '[data-page="1"]';
@@ -49,6 +49,15 @@ addCss(
     ".os-sa.long>.os-sa-v,.os-sa.fold>.os-sa-v{-webkit-mask-image:linear-gradient(to top,transparent,#000 " +
     String(FOLD) +
     "px)}" +
+    // scrolled, it fades in over its first 64 px too: the top edge never cuts a line either
+    ".os-sa-v[data-off]:not([data-off='0']){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 " +
+    String(FOLD) +
+    "px)}" +
+    ".os-sa.long>.os-sa-v[data-off]:not([data-off='0']),.os-sa.fold>.os-sa-v[data-off]:not([data-off='0']){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 " +
+    String(FOLD) +
+    "px,#000 calc(100% - " +
+    String(FOLD) +
+    "px),transparent)}" +
     ".os-sa-v.pg>.os-sa-c{transition:" +
     move("transform", ev.ms.scroll) +
     "}"
@@ -199,7 +208,7 @@ function reveal(el: HTMLElement): void {
   const bottom = top + el.offsetHeight;
   const off = offsetOf(v);
   if (v.matches(PAGE) && bottom + MARGIN <= v.clientHeight) place(v, 0);
-  else if (top - MARGIN < off) place(v, top - MARGIN);
+  else if (top - BELOW < off) place(v, top - BELOW);
   else if (bottom + BELOW > off + v.clientHeight) place(v, bottom + BELOW - v.clientHeight);
 }
 
