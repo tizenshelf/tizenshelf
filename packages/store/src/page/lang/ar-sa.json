@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "إزالة النسخة",
   "settings.cert.removeWarn": "إزالتها تمنع TizenBrew Installer وتلك التطبيقات من التثبيت أو التحديث.",
   "settings.cert.renewHow": "لتجديدها، شغّل المثبّت مرة أخرى على هاتفك أو حاسوبك.",
+  "settings.cert.getHow": "للحصول على شهادة، شغّل المثبّت على هاتفك أو حاسوبك.",
   "settings.cert.shared": "يوقّع TizenBrew Installer والتطبيقات التي تحدّث نفسها عمليات تثبيتها بنسخة في المجلد المشترك على التلفاز، ويمكن لأي تطبيق على هذا التلفاز قراءتها.",
   "settings.cert.sharedTitle": "نسخة محفوظة لتطبيقات أخرى",
   "settings.cert.signs": "توقّع التطبيقات",

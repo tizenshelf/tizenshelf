@@ -82,7 +82,9 @@ function words(row: HealthRow): string {
 export function healthText(row: HealthRow): string {
   // a certificate is renewed by the installer, not here: the row says so instead of a button
   return row.fix === "renew-certificate"
-    ? words(row) + " " + t("settings.cert.renewHow")
+    ? words(row) +
+        " " +
+        t(row.code === "cert-none" ? "settings.cert.getHow" : "settings.cert.renewHow")
     : words(row);
 }
 

@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "Odebrat kopii",
   "settings.cert.removeWarn": "Po odebrání už TizenBrew Installer a tyto aplikace nebudou moci instalovat ani aktualizovat.",
   "settings.cert.renewHow": "Certifikát obnovíte tak, že znovu spustíte instalátor v telefonu nebo počítači.",
+  "settings.cert.getHow": "Certifikát získáte tak, že spustíte instalátor v telefonu nebo počítači.",
   "settings.cert.shared": "TizenBrew Installer a aplikace, které se aktualizují samy, podepisují instalace kopií ve sdílené složce televizoru, kterou může číst každá aplikace v tomto televizoru.",
   "settings.cert.sharedTitle": "Kopie je uložena pro jiné aplikace",
   "settings.cert.signs": "Podepisuje aplikace",

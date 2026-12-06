@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "Xóa bản sao",
   "settings.cert.removeWarn": "Nếu xóa, TizenBrew Installer và các ứng dụng đó sẽ không thể cài đặt hay cập nhật nữa.",
   "settings.cert.renewHow": "Để gia hạn, hãy chạy lại trình cài đặt trên điện thoại hoặc máy tính.",
+  "settings.cert.getHow": "Để có chứng chỉ, hãy chạy trình cài đặt trên điện thoại hoặc máy tính.",
   "settings.cert.shared": "TizenBrew Installer và các ứng dụng tự cập nhật ký các lượt cài đặt bằng một bản sao trong thư mục dùng chung của TV, mà ứng dụng nào trên TV này cũng đọc được.",
   "settings.cert.sharedTitle": "Một bản sao được giữ cho ứng dụng khác",
   "settings.cert.signs": "Ký ứng dụng",

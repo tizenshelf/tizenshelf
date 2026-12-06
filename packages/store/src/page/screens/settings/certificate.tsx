@@ -31,6 +31,7 @@ addStrings({
   "settings.cert.no": "No",
   "settings.cert.backup": "Back up to your phone",
   "settings.cert.renewHow": "To renew, run the installer on your phone or computer again.",
+  "settings.cert.getHow": "To get one, run the installer on your phone or computer.",
   "settings.cert.backupReady":
     "On your phone, open the address in Search and download the backup. Keep this passphrase with it: {pass}",
   "settings.cert.sharedTitle": "A copy is kept for other apps",
@@ -126,7 +127,7 @@ export function CertificatePane(props: { state: StoreState }): VNode {
         </Warning>
       ) : null}
       <Note text={message} />
-      <p class="os-lead">{t("settings.cert.renewHow")}</p>
+      <p class="os-lead">{t(c.present ? "settings.cert.renewHow" : "settings.cert.getHow")}</p>
     </div>
   );
 }

@@ -300,3 +300,12 @@ test("panes on screen: a health check with no service, actions and their failure
     delete globalThis.getComputedStyle;
   }
 });
+
+test("the certificate row asks to renew only a certificate there is", () => {
+  const { healthText } = require("../build/page/screens/settings/health.js");
+  const { t } = require("../build/page/i18n.js");
+  const row = (code) => ({ id: "certificate", ok: false, code, fix: "renew-certificate" });
+  assert.ok(healthText(row("cert-none")).endsWith(t("settings.cert.getHow")));
+  assert.ok(!healthText(row("cert-none")).includes(t("settings.cert.renewHow")));
+  assert.ok(healthText(row("cert-expired")).endsWith(t("settings.cert.renewHow")));
+});

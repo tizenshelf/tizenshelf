@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "Remover a cópia",
   "settings.cert.removeWarn": "Se a remover, o TizenBrew Installer e essas aplicações deixam de poder instalar ou atualizar.",
   "settings.cert.renewHow": "Para renovar, execute novamente o instalador no telemóvel ou no computador.",
+  "settings.cert.getHow": "Para obter um, execute o instalador no telemóvel ou no computador.",
   "settings.cert.shared": "O TizenBrew Installer e as aplicações que se atualizam sozinhas assinam as instalações com uma cópia na pasta partilhada da TV, que qualquer aplicação desta TV pode ler.",
   "settings.cert.sharedTitle": "É guardada uma cópia para outras aplicações",
   "settings.cert.signs": "Assina aplicações",

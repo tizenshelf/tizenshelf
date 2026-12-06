@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "Poista kopio",
   "settings.cert.removeWarn": "Jos poistat sen, TizenBrew Installer ja nämä sovellukset eivät enää voi asentaa tai päivittää.",
   "settings.cert.renewHow": "Uusi se suorittamalla asennusohjelma uudelleen puhelimessa tai tietokoneessa.",
+  "settings.cert.getHow": "Saat sen suorittamalla asennusohjelman puhelimessa tai tietokoneessa.",
   "settings.cert.shared": "TizenBrew Installer ja itsensä päivittävät sovellukset allekirjoittavat asennuksensa television jaetussa kansiossa olevalla kopiolla, jonka mikä tahansa tämän television sovellus voi lukea.",
   "settings.cert.sharedTitle": "Kopio säilytetään muita sovelluksia varten",
   "settings.cert.signs": "Allekirjoittaa sovelluksia",

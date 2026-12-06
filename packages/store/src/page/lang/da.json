@@ -281,6 +281,7 @@
   "settings.cert.removeCopy": "Fjern kopien",
   "settings.cert.removeWarn": "Fjernes den, kan TizenBrew Installer og de apps ikke længere installere eller opdatere.",
   "settings.cert.renewHow": "Kør installationsprogrammet igen på din telefon eller computer for at forny det.",
+  "settings.cert.getHow": "Kør installationsprogrammet på din telefon eller computer for at få et.",
   "settings.cert.shared": "TizenBrew Installer og apps, der opdaterer sig selv, signerer deres installationer med en kopi i tv'ets delte mappe, som alle apps på dette tv kan læse.",
   "settings.cert.sharedTitle": "En kopi gemmes til andre apps",
   "settings.cert.signs": "Signerer apps",
