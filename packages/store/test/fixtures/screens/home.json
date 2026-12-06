@@ -96,6 +96,11 @@
       "keys": ["ArrowDown", "ArrowRight"]
     },
     {
+      "name": "shelf-end",
+      "only": ["tizentube", "nuvio", "jellyfin", "sample-player"],
+      "keys": ["ArrowDown", "ArrowEnd", "ArrowEnd", "ArrowEnd"]
+    },
+    {
       "name": "all",
       "keys": ["ArrowDown", "ArrowDown"]
     },
