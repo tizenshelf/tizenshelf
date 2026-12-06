@@ -149,8 +149,10 @@ export function mirrored(css: string): string {
     const decls: string[] = [];
     for (const name in own) {
       const value = own[name];
-      // a rule that sets both sides alike reads the same both ways
-      if (SIDES.test(name) && own[swap(name)] !== value) {
+      // a rule that sets both sides alike reads the same both ways, and so does a box the frame's
+      // full width at its start
+      const full = value === "0" && own.width === "1920px";
+      if (SIDES.test(name) && own[swap(name)] !== value && !full) {
         decls.push(swap(name) + ":" + value);
         // the side the rule used to set is cleared, unless the rule sets both sides itself
         if (!(swap(name) in own)) {
@@ -171,8 +173,11 @@ export function mirrored(css: string): string {
   return out.join("\n");
 }
 
-/** The whole stylesheet, followed by its right-to-left twins. */
+/**
+ * The whole stylesheet, followed by its right-to-left twins. Only <html> takes a dir="rtl"
+ * (i18n.ts), so the twins name it by the attribute alone: 4 bytes less in each.
+ */
 export function pageCss(): string {
   const css = base.concat(extra).join("\n");
-  return css + "\n" + mirrored(css) + "\n";
+  return (css + "\n" + mirrored(css) + "\n").replace(/html\[dir=rtl\] /g, "[dir=rtl] ");
 }
