@@ -259,8 +259,9 @@ test("panes on screen: a health check with no service, actions and their failure
         api: null
       })
     );
-    // the current one has the tick and takes focus
-    await until(() => focus.current() === "set-lang-auto", "Automatic has focus");
+    // the current one has the tick and is where the pane is entered; drawing the pane does not
+    // take focus from the list
+    await until(() => focus.restore("set-pane") === "set-lang-auto", "Automatic is entered");
     preact.render(null, box);
 
     // the saved default policy is shown

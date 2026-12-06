@@ -40,7 +40,6 @@ export function LanguagePane(props: { state: StoreState; api: Api | null }): VNo
       key={l.code}
       id={"set-lang-" + l.code}
       group="set-pane"
-      initial={l.code === current}
       remembered={l.code === current}
       class={"os-row os-lang" + (l.code === "auto" ? " auto" : "")}
       onSelect={() => {
