@@ -202,6 +202,17 @@
         "apps": [],
         "queue": []
       }
+    },
+    {
+      "name": "failed",
+      "state": {
+        "queue": [],
+        "failures": {
+          "nuvio": { "kind": "update", "code": "FETCH_FAILED" },
+          "tizentube": { "kind": "install", "code": "NO_IDENTITY" },
+          "sample-game": { "kind": "install", "code": "FETCH_FAILED" }
+        }
+      }
     }
   ]
 }

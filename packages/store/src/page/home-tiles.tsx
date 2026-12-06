@@ -126,6 +126,10 @@ addCss(
     ".hm-row .cat{margin-top:4px;font-size:" +
     String(typeScale.secondary) +
     "px;opacity:.62}" +
+    // its last job failed: the line says so instead, as the app page does
+    ".hm-row .cat.warn{color:" +
+    ev.attention +
+    ";opacity:1}" +
     // the community card: a plain field with the shield
     ".hm-cm{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:" +
     String(ev.radius.card) +
@@ -189,6 +193,7 @@ function Card(props: {
   group: string;
   shot?: string;
   far?: boolean;
+  failed?: boolean;
 }): VNode {
   const e = props.entry;
   return (
@@ -206,7 +211,11 @@ function Card(props: {
       </div>
       <div class="lab">
         <Label text={e.name} isolate />
-        <Label class="cat" text={t("common." + (unreviewed(e) ? "community" : e.category))} />
+        {props.failed ? (
+          <Label class="cat warn" text={t("fail.title")} />
+        ) : (
+          <Label class="cat" text={t("common." + (unreviewed(e) ? "community" : e.category))} />
+        )}
       </div>
     </Focusable>
   );
@@ -224,6 +233,8 @@ export function Shelf(props: {
   entries: CatalogEntry[];
   col: number;
   shots: Record<string, string[] | undefined>;
+  /** Entry id to the code its last job failed with. */
+  failed?: Record<string, string>;
 }): VNode {
   const n = props.entries.length;
   return (
@@ -241,6 +252,7 @@ export function Shelf(props: {
               id={"home-card-" + e.id}
               group="home-cards"
               shot={cardShot(e, props.shots)}
+              failed={props.failed?.[e.id] !== undefined}
             />
           ))}
         </div>
@@ -260,6 +272,7 @@ export function AllApps(props: {
   community: number;
   row: number;
   onCommunity: () => void;
+  failed?: Record<string, string>;
 }): VNode {
   const top = Math.max(0, props.row - 1);
   const far = (i: number): boolean => {
@@ -277,6 +290,7 @@ export function AllApps(props: {
             id={"home-all-" + e.id}
             group="home-all"
             shot={cardShot(e, props.shots)}
+            failed={props.failed?.[e.id] !== undefined}
             far={far(i)}
           />
         ))}

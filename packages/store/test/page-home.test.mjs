@@ -171,3 +171,22 @@ test("Home draws nothing before the first state arrives", async () => {
     store.stop();
   }
 });
+
+test("an app whose install failed: the hero tries again and says so, its card says so", async () => {
+  const { Hero } = await import("../build/page/home-hero.js");
+  const { AllApps } = await import("../build/page/home-tiles.js");
+  const { t } = await import("../build/page/i18n.js");
+  const a = entry("a", "verified");
+  const s = state([a]);
+  const failed = { ...view(s), failed: { a: "NO_IDENTITY" }, dismiss: () => undefined };
+  const hero = render(h(Hero, { entry: a, state: s, store: failed }));
+  assert.match(hero, new RegExp(t("start.retry")));
+  assert.match(hero, new RegExp(t("fail.title")));
+  assert.doesNotMatch(render(h(Hero, { entry: a, state: s, store: view(s) })), /hm-fail/);
+  const card = (f) =>
+    render(
+      h(AllApps, { entries: [a], shots: {}, community: 0, row: -1, onCommunity() {}, failed: f })
+    );
+  assert.match(card({ a: "NO_IDENTITY" }), new RegExp(t("fail.title")));
+  assert.doesNotMatch(card({}), new RegExp(t("fail.title")));
+});
