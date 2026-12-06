@@ -30,9 +30,13 @@ test("For developers: the pairing command, DEV apps, remove all", async () => {
   const { DeveloperPane } = await import("../build/page/screens/settings/developer.js");
   const calls = [];
   const api = { devRemoveAll: async () => calls.push("all"), setDevtools: async () => {} };
-  const phone = { url: "http://192.0.2.7:2792/p/0123456789abcdef/", code: "K7F2", paired: 0 };
+  const phone = { url: "http://192.0.2.7:2792/381504/", code: "K7F2", paired: 0 };
   const html = render(h(DeveloperPane, { state: state({ phone }), api }));
-  assert.match(html, /tizenshelf dev \. --tv 192\.0\.2\.7:2792\/p\/0123456789abcdef --code K7F2/);
+  // the address in the groups read aloud, spaced by the stylesheet: nothing to type but itself
+  assert.match(
+    html,
+    /tizenshelf dev \. --tv <span class="os-grp" dir="ltr"><span>192\.\u200b0\.\u200b2\.\u200b7<\/span><span>:2792<\/span><span>\/\u200b381<\/span><span>504<\/span><\/span> --code K7F2/
+  );
   assert.match(html, /My Mod/);
   assert.match(html, /Remove all development apps/);
   // nothing that is not finished: no module sources, live reload or DevTools switches
