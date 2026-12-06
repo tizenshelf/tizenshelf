@@ -203,13 +203,15 @@ test("a ScrollArea turns long when rows arrive later, and a focused box holding 
   }
 });
 
-test("a focused item's label that does not fit scrolls to its end and back, and stops when focus leaves", async () => {
+test("a focused item's label that does not fit pans in a loop, and stops when focus leaves", async () => {
   const { createRequire } = await import("node:module");
   const require = createRequire(import.meta.url);
   const preact = require("preact");
   const { fakeDocument } = await import("./page-fake.mjs");
   const { Focusable } = require("../build/page/focusable.js");
   const { focus } = require("../build/page/focus.js");
+  const pans = [];
+  let direction = "ltr";
   const doc = fakeDocument((el) => {
     // className reflects the class attribute, as in a browser
     Object.defineProperty(el, "className", {
@@ -220,10 +222,25 @@ test("a focused item's label that does not fit scrolls to its end and back, and 
     });
     Object.defineProperty(el, "scrollWidth", { value: 400 });
     Object.defineProperty(el, "clientWidth", { value: el.localName === "span" ? 100 : 400 });
+    // The text is 300 px wide, drawn at the focus lift's scale of 1.1; the copy starts 25 px
+    // (a quarter of the 100 px box) after it, or before it from right to left.
+    el.offsetWidth = 625;
+    el.getBoundingClientRect = () => {
+      if (!el.copy) return { left: 0, right: 687.5, width: 687.5 };
+      return direction === "rtl"
+        ? { left: 0, right: 330, width: 330 }
+        : { left: 357.5, right: 687.5, width: 330 };
+    };
+    el.cloneNode = () => Object.assign(doc.createElement("span"), { copy: true });
+    el.animate = (frames, timing) => {
+      const pan = { frames, timing, currentTime: null, cancelled: false };
+      pan.cancel = () => (pan.cancelled = true);
+      pans.push(pan);
+      return pan;
+    };
   });
   const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
   const timers = [];
-  let direction = "ltr";
   globalThis.document = doc;
   globalThis.getComputedStyle = () => ({ direction });
   try {
@@ -240,31 +257,54 @@ test("a focused item's label that does not fit scrolls to its end and back, and 
       box
     );
     await until(() => focus.set("long"), "the long label is on screen");
-    // the marquee's own waits (900 ms and more) are taken over; preact's run for real
+    // the marquee's own waits (a second and more) are taken over; preact's run for real
     globalThis.setTimeout = (fn, ms) =>
-      ms >= 900 ? timers.push({ fn, ms }) : real.setTimeout(fn, ms);
+      ms >= 1000 ? timers.push({ fn, ms }) : real.setTimeout(fn, ms);
     globalThis.clearTimeout = (id) =>
       typeof id === "number" && timers[id - 1] ? (timers[id - 1].fn = null) : real.clearTimeout(id);
     const mq = box.querySelector(".os-mq");
-    await until(() => mq.className === "os-mq run" && timers.length > 0, "the marquee starts");
-    assert.equal(timers[0].ms, 900);
+    await until(() => mq.className === "os-mq run" && pans.length > 0, "the marquee starts");
+    const track = mq.firstChild;
+    const copy = track.childNodes.at(-1);
+    assert.equal(copy.copy, true);
+    assert.equal(copy.attributes["aria-hidden"], "true");
+    assert.equal(copy.style["margin-left"], "25px");
+    // 325 px to where the copy starts, at 100 px a second, plus the rest and the ramps
+    const [pan] = pans;
+    assert.deepEqual(pan.timing, { duration: 4650, iterations: Infinity });
+    assert.deepEqual(
+      pan.frames.map((f) => [f.transform, f.offset && +f.offset.toFixed(3), f.easing]),
+      [
+        ["translateX(0px)", undefined, undefined],
+        ["translateX(0px)", 0.215, "cubic-bezier(.33,0,.67,.33)"],
+        ["translateX(-20px)", 0.301, undefined],
+        ["translateX(-305px)", 0.914, "cubic-bezier(.33,.67,.67,1)"],
+        ["translateX(-325px)", undefined, undefined]
+      ]
+    );
+    // at rest the end edge fades the letters; the start edge too while the text moves
+    assert.equal(mq.style["-webkit-mask-image"], "linear-gradient(to left,transparent,#000 32%)");
+    assert.equal(timers[0].ms, 1000);
+    pan.currentTime = 4650 + 1200;
     timers[0].fn();
-    // 300 px of overflow at 60 px a second, to the left
-    assert.equal(mq.firstChild.style.transform, "translateX(-300px)");
-    assert.equal(mq.firstChild.style.transition, "transform 5000ms linear");
-    timers[1].fn();
-    assert.equal(mq.firstChild.style.transform, "", "back at the start, then again");
-    assert.equal(timers[2].ms, 1500);
+    assert.equal(
+      mq.style["-webkit-mask-image"],
+      "linear-gradient(to left,transparent,#000 32%,#000 68%,transparent)"
+    );
+    assert.equal(timers[1].ms, 4650 - 1200, "until the next rest");
     focus.set("other");
     await until(() => mq.className === "os-mq", "the marquee stops");
-    assert.equal(timers[2].fn, null, "the pending move is cancelled");
-    // right to left: the label moves the other way
+    assert.equal(timers[1].fn, null, "the pending fade is cancelled");
+    assert.equal(pan.cancelled, true);
+    assert.equal(track.childNodes.includes(copy), false, "the copy is gone");
+    assert.equal(mq.style["-webkit-mask-image"], "");
+    // right to left: the label moves the other way, the copy comes from the left
     direction = "rtl";
-    const waits = timers.length;
     focus.set("long");
-    await until(() => timers.length > waits, "the marquee starts again");
-    timers.at(-1).fn();
-    assert.equal(mq.firstChild.style.transform, "translateX(300px)");
+    await until(() => mq.className === "os-mq run", "the marquee starts again");
+    assert.equal(pans.at(-1).frames.at(-1).transform, "translateX(325px)");
+    assert.equal(track.childNodes.at(-1).style["margin-right"], "25px");
+    assert.equal(mq.style["-webkit-mask-image"], "linear-gradient(to right,transparent,#000 32%)");
     preact.render(null, box);
   } finally {
     Object.assign(globalThis, real);
