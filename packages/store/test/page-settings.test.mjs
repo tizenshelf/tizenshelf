@@ -106,7 +106,7 @@ test("the settings panes render their content from /state", async () => {
     /Run the installer again if the store has none\.\nThe installer did not answer in time/
   );
   // a row this page has no words for keeps its name and no sentence
-  assert.match(health, /<b>brand-new<\/b><span class="d" data-trunc="1"><\/span>/);
+  assert.match(health, /<b>brand-new<\/b><span class="d os-clamp" data-trunc="1"><\/span>/);
   const own = { entryId: "tizenshelf", version: "v0.5.2", widget: "0.5.2" };
   const release = render(h(AboutPane, { state: { apps: [own], release: true } }));
   assert.match(release, /<b>0\.5\.2<\/b>/);

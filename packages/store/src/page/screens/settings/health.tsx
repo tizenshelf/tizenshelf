@@ -129,7 +129,7 @@ function Pending(props: { slow: boolean }): VNode {
             <Bone w={36} h={36} round />
             <div class="tx">
               <b>{healthTitle(id)}</b>
-              <span class="d">
+              <span class="d os-clamp">
                 <Bone w={DETAIL_W[i]} h={22} />
               </span>
             </div>
@@ -202,7 +202,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                   </span>
                   <div class="tx">
                     <b>{healthTitle(r.id)}</b>
-                    <span class="d" data-trunc="1">
+                    <span class="d os-clamp" data-trunc="1">
                       {healthText(r)}
                     </span>
                   </div>

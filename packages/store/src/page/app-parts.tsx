@@ -65,10 +65,10 @@ addStrings({
 /** A section's title: 62 % white while the section waits, full white once focus is on it. */
 addCss(
   // as wide as its text column: the focus engine weighs how far a target's centre is to the side
-  ".ap-sec{display:block;max-width:1100px;margin-top:72px}" +
+  ".ap-sec{max-width:1100px;margin-top:72px}" +
     ".ap-sec h3{margin:0 0 8px;font-size:" +
     String(typeScale.head) +
-    "px;font-weight:700;letter-spacing:-.01em;line-height:1.2;color:" +
+    "px;letter-spacing:-.01em;line-height:1.2;color:" +
     ev.muted +
     "}" +
     ".ap-sec.f h3{color:" +
@@ -77,10 +77,6 @@ addCss(
     // rows: a 40 px glyph, a first line and a second line, ruled by hairlines
     ".ap-r{display:flex;align-items:flex-start;padding:18px 0;border-top:1px solid " +
     ev.sep +
-    ";font-size:" +
-    String(typeScale.body) +
-    "px;line-height:1.3;color:" +
-    ev.text +
     "}" +
     ".ap-r:first-of-type{border-top:0}" +
     ".ap-r>div{flex:1 1 auto;min-width:0;word-wrap:break-word}" +
@@ -108,18 +104,12 @@ addCss(
     ".ap-two>.ap-sec+.ap-sec{margin-left:48px}" +
     // the app's own words: 32 px in an 1100 px column, eight lines until it is opened
     // the description, and what is new clamped to four lines
-    ".ap-desc,.ap-new{max-width:1100px;margin:8px 0 0;font-size:" +
-    String(typeScale.body) +
-    "px;line-height:1.45;color:" +
+    ".ap-desc,.ap-new{max-width:1100px;margin:8px 0 0;line-height:1.45;color:" +
     ev.text2 +
     ";white-space:pre-line;word-wrap:break-word}" +
-    ".ap-more-w{display:inline-block;margin-top:12px;font-size:" +
-    String(typeScale.body) +
-    "px;font-weight:600}" +
-    ".ap-new{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}" +
-    ".ap-needs{display:flex;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:" +
-    String(typeScale.body) +
-    "px;line-height:1.5}" +
+    ".ap-more-w{display:inline-block;margin-top:12px;font-weight:600}" +
+    ".ap-new{-webkit-line-clamp:4}" +
+    ".ap-needs{display:flex;flex-wrap:wrap;align-items:center;margin-top:8px;line-height:1.5}" +
     ".ap-needs>span{display:inline-flex;align-items:center}"
 );
 
@@ -165,13 +155,9 @@ addCss(
     "px;font-weight:500;white-space:nowrap;color:" +
     ev.muted +
     "}" +
-    ".ap-rib b{display:flex;align-items:center;font-size:" +
-    String(typeScale.body) +
-    "px;font-weight:600;white-space:nowrap}" +
+    ".ap-rib b{display:flex;align-items:center;font-weight:600;white-space:nowrap}" +
     ".ap-rib b>bdi,.ap-rib b>span{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
-    ".ap-rib b svg{flex:none;margin-right:10px;color:" +
-    ev.passed +
-    "}" +
+    ".ap-rib b svg{flex:none;margin-right:10px}" +
     ".ap-ribw.small{margin-top:8px}" +
     // the app's own facts: each as wide as its words, the language list shortened when needed
     ".ap-rib.small>div{flex:none;max-width:100%}" +
@@ -283,7 +269,7 @@ export function NewIn(props: {
   if (!props.updateReady && !recent) return null;
   return (
     <Section id="app-new" title={t("app.newIn", { v: versionWords(versionOf(e)) })}>
-      <p class="ap-new">
+      <p class="ap-new os-clamp">
         <bdi>{e.changes}</bdi>
       </p>
     </Section>

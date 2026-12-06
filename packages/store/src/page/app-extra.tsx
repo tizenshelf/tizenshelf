@@ -45,11 +45,7 @@ addCss(
     ".ax-t{font-size:" +
       String(type.title) +
       "px;font-weight:700;letter-spacing:-.03em;line-height:1.1}",
-    ".ax-p{margin-top:24px;font-size:" +
-      String(type.body) +
-      "px;line-height:1.4;color:" +
-      ev.text2 +
-      "}",
+    ".ax-p{margin-top:24px;line-height:1.4;color:" + ev.text2 + "}",
     ".ax-n{margin-top:24px;font-size:" +
       String(type.secondary) +
       "px;line-height:1.4;color:" +
@@ -62,9 +58,7 @@ addCss(
     // the codes side by side, each with its name and address under it
     ".ax-qrs{display:flex;margin-top:56px}",
     ".ax-qr{flex:0 0 auto;width:" + String(QR) + "px;margin-right:48px}",
-    ".ax-qr b{display:block;margin-top:20px;word-wrap:break-word;font-size:" +
-      String(type.body) +
-      "px;font-weight:600}",
+    ".ax-qr b{display:block;margin-top:20px;word-wrap:break-word;font-weight:600}",
     ".ax-qr em{display:block;margin-top:4px;font-style:normal;font-size:" +
       String(type.secondary) +
       "px;line-height:1.35;word-wrap:break-word;color:" +

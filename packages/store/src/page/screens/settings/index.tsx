@@ -144,12 +144,10 @@ addCss(
     // the screen title's one recipe (My apps and Search set theirs the same way)
     ".os-st{margin:0;font-size:" +
       String(typeScale.title) +
-      "px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}",
+      "px;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}",
     // a row is one line: the label, then the value at the end; the label gives way first
     ".os-li{display:flex;align-items:center;height:80px;padding:0 24px;border-radius:" +
       String(ev.radius.row) +
-      "px;font-size:" +
-      String(typeScale.body) +
       "px;font-weight:600;color:" +
       muted +
       "}",
@@ -159,13 +157,13 @@ addCss(
     ".os-li.on{color:" + ev.text + ";background:rgba(255,255,255,.24)}",
     ".os-li em{display:flex;flex:none;align-items:center;max-width:50%;padding-left:20px;font-style:normal;font-size:" +
       String(typeScale.secondary) +
-      "px;font-weight:600;color:" +
+      "px;color:" +
       muted +
       "}",
     ".os-li em>.os-mq{min-width:0}",
     ".os-li em svg{flex:none;margin-right:8px}",
     ".os-li em.warn{color:" + ev.attention + "}",
-    ".os-pane .os-label{font-size:" + String(typeScale.secondary) + "px;color:" + muted + "}",
+    ".os-pane .os-label{color:" + muted + "}",
     ".os-gap{margin-top:40px}",
     // a pane with nothing to press is focused as a whole (About): the row's light fill, inset
     ".os-pane-f{margin:-16px -28px 0;padding:16px 28px 24px;border-radius:" +
@@ -181,8 +179,6 @@ addCss(
       String(Math.floor((spanW(8) + 48) / 3)) +
       "px;height:56px;padding:0 24px;border-radius:" +
       String(ev.radius.button) +
-      "px;font-size:" +
-      String(typeScale.body) +
       "px;font-weight:500}",
     ".os-lang>.os-mq{flex:1;min-width:0}",
     ".os-lang>svg{flex:none;margin-left:12px}",
@@ -199,31 +195,29 @@ addCss(
       "}",
     ".os-hr:first-child{border-top:0}",
     ".os-hr>.tx{flex:1;min-width:0;margin:0 24px}",
-    ".os-hr b{display:block;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".os-hr b{display:block;font-weight:600}",
     // the row's words: two lines at most (the Certificate pane explains more)
-    ".os-hr .d{display:block;display:-webkit-box;white-space:pre-line;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px;font-size:" +
+    ".os-hr .d{white-space:pre-line;-webkit-line-clamp:2;margin-top:4px;font-size:" +
       String(typeScale.secondary) +
       "px;line-height:1.35;color:" +
       ev.text2 +
       "}",
     ".os-hr>.os-btn{flex:none}",
-    ".os-hr .ok{color:" + ev.passed + ";display:flex;flex:none}",
+    ".os-hr .ok{display:flex;flex:none}",
     ".os-hr .warn{color:" + ev.attention + ";display:flex;flex:none}",
     ".os-hr.w b{color:" + ev.attention + "}",
     // a command to type on a computer: its own line, never wrapped
-    ".os-cmd{display:block;margin-top:12px;font-size:" +
-      String(typeScale.body) +
-      "px;font-weight:600;white-space:nowrap}",
+    ".os-cmd{display:block;margin-top:12px;font-weight:600;white-space:nowrap}",
     ".os-gap-s{margin-top:16px}",
     ".os-gap-s>.os-label{display:block}",
-    ".os-dev{margin-top:16px;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".os-dev{margin-top:16px;font-weight:600}",
     ".os-dev+.os-acts{margin-top:24px}",
-    ".os-h3{margin:48px 0 0;font-size:" + String(typeScale.body) + "px;font-weight:700}",
+    ".os-h3{margin:48px 0 0;font-size:" + String(typeScale.body) + "px}",
     ".os-credits{margin-top:12px}",
     ".os-credits>div{display:flex;align-items:baseline;padding:14px 0;border-top:2px solid " +
       ev.hair +
       "}",
-    ".os-credits b{width:330px;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".os-credits b{width:330px;font-weight:600}",
     ".os-credits span{width:230px;font-size:" +
       String(typeScale.secondary) +
       "px;color:" +

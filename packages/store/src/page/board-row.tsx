@@ -196,11 +196,7 @@ addCss(
     ".ma-row.x,.ma-row.f{background:" + ev.plate + "}",
     ".ma-row .os-appicon{flex:none}",
     ".ma-t{flex:1;min-width:0;margin-left:32px}",
-    ".ma-t>.os-mq{font-size:" +
-      String(typeScale.head) +
-      "px;line-height:1.15;font-weight:600;color:" +
-      ev.text +
-      "}",
+    ".ma-t>.os-mq{font-size:" + String(typeScale.head) + "px;line-height:1.15;font-weight:600}",
     ".ma-l{margin-top:2px;font-size:" +
       String(typeScale.secondary) +
       "px;color:" +
@@ -208,7 +204,7 @@ addCss(
       ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     ".ma-row.x .ma-l{color:" + ev.mutedLit + "}",
     ".ma-l.warn,.ma-row.x .ma-l.warn{color:" + ev.attention + "}",
-    ".ma-bar{display:block;flex:none;margin-left:32px;width:180px;height:6px;border-radius:3px;overflow:hidden;background:" +
+    ".ma-bar{flex:none;margin-left:32px;width:180px;height:6px;border-radius:3px;overflow:hidden;background:" +
       ev.hair +
       "}",
     ".ma-bar b{display:block;height:6px;background:" +

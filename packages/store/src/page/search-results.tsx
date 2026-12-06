@@ -213,7 +213,7 @@ addCss(
     ".sr-chipv.more{-webkit-mask-image:linear-gradient(to left,transparent,#000 96px)}",
     "html[dir=rtl] .sr-chipv.more{-webkit-mask-image:linear-gradient(to right,transparent,#000 96px)}",
     // as wide as its chips, so a chip past the edge is still inside it
-    ".sr-chips{position:relative;display:flex;width:-webkit-max-content;width:max-content;transition:" +
+    ".sr-chips{position:relative;display:flex;width:max-content;transition:" +
       move("transform", ev.ms.scroll) +
       "}",
     // a chip is a tab (rail.tsx) a size down, its name lit at rest
@@ -232,11 +232,7 @@ addCss(
     ".sr-row.f{background:" + ev.plate + "}",
     ".sr-row .os-appicon{flex:none}",
     ".sr-tx{flex:1;min-width:0;margin:0 24px}",
-    ".sr-tx .nm{display:block;font-size:" +
-      String(typeScale.head) +
-      "px;line-height:1.2;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:" +
-      ev.text +
-      "}",
+    ".sr-tx .nm{font-size:" + String(typeScale.head) + "px;line-height:1.2;font-weight:600}",
     ".sr-tx .nm.hl{color:" + ev.mutedLit + "}",
     ".sr-tx .nm i{font-style:normal;color:" + ev.text + "}",
     ".sr-tx .sm{display:block;max-width:520px;margin-top:4px;font-size:" +
@@ -254,10 +250,8 @@ addCss(
     ".sr-row .st.up{color:" + ev.attention + "}",
     ".sr-none h3{margin:24px 0 0;font-size:" +
       String(typeScale.head) +
-      "px;line-height:1.2;font-weight:600;color:" +
-      ev.text +
-      "}",
-    ".sr-none p{margin:12px 0 0;font-size:" + String(typeScale.body) + "px;color:" + ev.muted + "}",
+      "px;line-height:1.2;font-weight:600}",
+    ".sr-none p{margin:12px 0 0;color:" + ev.muted + "}",
     ".sr-none .os-btn{margin-top:40px}"
   ].join("\n")
 );

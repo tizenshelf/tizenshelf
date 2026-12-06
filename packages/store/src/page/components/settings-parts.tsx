@@ -8,7 +8,7 @@ import { Focusable } from "../focusable";
 import { addCss } from "../css";
 import { Icon } from "../icons";
 import { Label } from "../kit";
-import { colors, ev, type as typeScale } from "../tokens";
+import { ev, type as typeScale } from "../tokens";
 
 /** Runs an action (none before the service answers); `message` shows its failure or its answer. */
 export function useAction(): [string, (fn: (() => Promise<unknown>) | undefined) => Promise<void>] {
@@ -176,12 +176,8 @@ addCss(
     // a pane's own heading: the head step under the screen's title
     ".os-ph{margin:0;font-size:" +
       String(typeScale.head) +
-      "px;font-weight:700;letter-spacing:-.01em;line-height:1.2}",
-    ".os-lead{margin:12px 0 0;max-width:960px;font-size:" +
-      String(typeScale.body) +
-      "px;line-height:1.4;color:" +
-      ev.text2 +
-      "}",
+      "px;letter-spacing:-.01em;line-height:1.2}",
+    ".os-lead{margin:12px 0 0;max-width:960px;line-height:1.4;color:" + ev.text2 + "}",
     ".os-note{margin-top:20px;font-size:" + String(typeScale.secondary) + "px;color:" + muted + "}",
     // the plate reaches 28 px past the text on the sides and 16 px above and below; a toggle that
     // opens a group hangs its plate into the gap above, so its text sits where the gap ends
@@ -190,13 +186,13 @@ addCss(
       "px}",
     ".os-gap>.os-tog:first-child{margin-top:-16px}",
     ".os-tog-t{flex:1;min-width:0}",
-    ".os-tog-t b{display:block;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".os-tog-t b{display:block;font-weight:600}",
     ".os-tog-t span{display:block;font-size:" +
       String(typeScale.secondary) +
       "px;color:" +
       muted +
       ";line-height:1.35;margin-top:4px}",
-    ".os-sw{display:block;flex:none;margin-left:32px;width:88px;height:48px;border-radius:24px;background:" +
+    ".os-sw{flex:none;margin-left:32px;width:88px;height:48px;border-radius:24px;background:" +
       ev.fill +
       ";position:relative}",
     ".os-sw i{position:absolute;left:8px;top:8px;width:32px;height:32px;border-radius:50%;background:" +
@@ -211,13 +207,12 @@ addCss(
     ".os-seg .os-tab{min-width:0}",
     ".os-step{display:flex;align-items:center}",
     ".os-step .os-label{min-width:130px;padding-right:16px;white-space:nowrap}",
-    ".os-step b{width:150px;text-align:center;font-size:40px;font-weight:700}",
+    ".os-step b{width:150px;text-align:center;font-size:40px}",
     ".os-btn.os-sq{min-width:0;padding:0;width:78px;justify-content:center;font-size:40px}",
     ".os-warn{display:flex;align-items:center;margin-top:44px;color:" + ev.attention + "}",
-    ".os-warn.err{color:" + colors.err + "}",
     ".os-warn>svg{flex:none;align-self:flex-start}",
     ".os-warn>.tx{flex:1;min-width:0;margin:0 24px}",
-    ".os-warn>.tx b{display:block;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".os-warn>.tx b{display:block;font-weight:600}",
     ".os-warn>.tx span{display:block;margin-top:4px;font-size:" +
       String(typeScale.secondary) +
       "px;color:" +
@@ -226,7 +221,6 @@ addCss(
     ".os-warn>.os-btn{flex:none}",
     ".os-stline{display:flex;align-items:center;margin-top:40px;font-size:40px;font-weight:700}",
     ".os-stline>*+*{margin-left:18px}",
-    ".os-stline.ok{color:" + ev.passed + "}",
     ".os-stline.warn{color:" + ev.attention + "}",
     ".os-sfacts{display:flex;margin-top:34px;border-top:2px solid " + ev.hair + "}",
     ".os-sfacts>div{flex:1;padding:16px 16px 0 0}",
@@ -234,9 +228,7 @@ addCss(
     ".os-about-test{display:block;margin-top:4px;font-style:normal;font-weight:600;color:" +
       ev.attention +
       "}",
-    ".os-sfacts b{display:block;font-size:" +
-      String(typeScale.body) +
-      "px;font-weight:600;margin-top:4px}",
+    ".os-sfacts b{display:block;font-weight:600;margin-top:4px}",
     // a row of actions wraps when its labels are long (Greek, at a large text size) instead of
     // cutting them or running past the safe area; 24 px between buttons both ways
     ".os-sacts{display:flex;flex-wrap:wrap;align-items:center;margin:20px -12px 0}",

@@ -29,11 +29,13 @@ const base = [
     "px;line-height:1.3;font-variant-numeric:tabular-nums}",
   ".os-ic{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}",
   ".os-mark{stroke:none}",
+  // a block of text cut to a number of lines (-webkit-line-clamp, set where it is used)
+  ".os-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}",
   ".os-label{font-size:" + String(type.secondary) + "px;font-weight:600;color:" + c.muted + "}",
   // Focus, one recipe per kind. A row (a list line, a setting) takes a translucent plate, its
   // icon lifts and its text brightens; only buttons and keys turn white, so the one white thing
   // on screen is always small. Only the icon's transform animates.
-  ".os-row.f{background:" + ev.plate + ";color:" + ev.text + "}",
+  ".os-row.f{background:" + ev.plate + "}",
   // the icon grows from its start edge, which stays on the margin
   ".os-row .os-appicon{transform-origin:0 50%;transition:" + move("transform", ev.ms.focus) + "}",
   "html[dir=rtl] .os-row .os-appicon{transform-origin:100% 50%}",
@@ -52,8 +54,6 @@ const base = [
   // action) is one class after this, so it wins by order
   ".os-btn{position:relative;z-index:0;display:inline-flex;align-items:center;justify-content:center;height:78px;min-width:220px;max-width:100%;padding:0 48px;border-radius:" +
     ev.radius.button +
-    "px;font-size:" +
-    type.body +
     "px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;color:" +
     ev.text +
     "}",
@@ -107,22 +107,14 @@ const base = [
   ".os-start{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 96px;text-align:center}",
   ".os-start h1{margin:44px 0 16px;font-size:" +
     type.title +
-    "px;font-weight:700;letter-spacing:-.03em;line-height:1.1}",
-  ".os-start p{margin:0;max-width:1100px;font-size:" +
-    type.body +
-    "px;line-height:1.4;color:" +
-    ev.muted +
-    "}",
+    "px;letter-spacing:-.03em;line-height:1.1}",
+  ".os-start p{margin:0;max-width:1100px;line-height:1.4;color:" + ev.muted + "}",
   // a full-screen message (nothing to show, a start that cannot finish): on the grid where a
   // screen's title sits, the sentence under it, the actions under that
   ".os-empty h1{margin:0 0 16px;font-size:" +
     type.title +
-    "px;font-weight:700;letter-spacing:-.03em;line-height:1.1}",
-  ".os-empty p{margin:0;max-width:1100px;font-size:" +
-    type.body +
-    "px;line-height:1.4;color:" +
-    ev.muted +
-    "}",
+    "px;letter-spacing:-.03em;line-height:1.1}",
+  ".os-empty p{margin:0;max-width:1100px;line-height:1.4;color:" + ev.muted + "}",
   ".os-empty .os-acts{display:flex;margin-top:48px}"
 ];
 

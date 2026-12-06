@@ -123,9 +123,9 @@ addCss(
     "}" +
     ".hm-row .f .lab{opacity:1}" +
     // under the name, what the app is: its category, or Community for an app nobody reviewed
-    ".hm-row .cat{display:block;margin-top:4px;font-size:" +
+    ".hm-row .cat{margin-top:4px;font-size:" +
     String(typeScale.secondary) +
-    "px;line-height:1.25;font-weight:600;opacity:.62}" +
+    "px;opacity:.62}" +
     // the community card: a plain field with the shield
     ".hm-cm{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:" +
     String(ev.radius.card) +

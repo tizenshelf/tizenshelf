@@ -120,7 +120,7 @@ addCss(
     ".os-about-l{display:flex;align-items:center;margin-top:16px}",
     ".os-about-l svg{flex:none}",
     ".os-about-l>div{min-width:0;margin:0 24px}",
-    ".os-about-l b{display:block;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".os-about-l b{display:block;font-weight:600}",
     ".os-about-l em{display:block;margin-top:8px;font-style:normal;font-size:" +
       String(typeScale.secondary) +
       "px;color:" +

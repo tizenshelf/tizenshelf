@@ -74,9 +74,7 @@ addCss(
     // the fill lifts behind the label; a key's label never moves
     ".sk{position:relative;flex:none;height:" +
       String(KEY) +
-      "px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:600;color:" +
-      ev.text +
-      ";z-index:0}",
+      "px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:600;z-index:0}",
     ".sk:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:12px;background:rgba(255,255,255,.08);transition:" +
       move("transform", ev.ms.focus) +
       "}",

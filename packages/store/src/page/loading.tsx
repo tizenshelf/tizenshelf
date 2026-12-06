@@ -36,7 +36,7 @@ export const loadingCss = [
   ".os-run{position:relative;display:block;flex:none;overflow:hidden;direction:ltr;height:6px;border-radius:3px;background:" +
     ev.hair +
     "}",
-  ".os-run>i{position:absolute;display:block;top:0;width:30%;height:100%;border-radius:3px;background:" +
+  ".os-run>i{position:absolute;top:0;width:30%;height:100%;border-radius:3px;background:" +
     ev.text +
     ";animation:os-run 1.5s cubic-bezier(.45,0,.55,1) infinite}",
   "html[dir=rtl] .os-run{transform:scaleX(-1)}",
