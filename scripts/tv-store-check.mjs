@@ -641,10 +641,17 @@ async function main() {
 // --look: the store with the catalog, until the person looking stops it
 let lookPage = null;
 // (taken from the start: a stop while the store is being set up cleans up once it is)
+// A second signal while the store is being closed and uninstalled does not cut that short; a
+// closed terminal (SIGHUP) stops it the same way.
+let stopping = false;
 const stopped = new Promise((resolve) => {
   if (!look) return;
-  process.once("SIGINT", resolve);
-  process.once("SIGTERM", resolve);
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+    process.on(signal, () => {
+      step(stopping ? signal + ": already closing the store" : signal + ": closing the store");
+      stopping = true;
+      resolve();
+    });
 });
 async function lookAround() {
   const { page, storePort } = await startStore({});

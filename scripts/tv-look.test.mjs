@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// tv-store-check.mjs --look against a fake TV (dev agent, the TV's app API and a DevTools page),
+// started as it is on a TV, without a terminal: a stop signal closes the store and uninstalls it
+// and what it installed before the process ends.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { startServer } from "../packages/core/test/ws-server.mjs";
+import { entry, tempDir } from "../packages/catalog-tools/test/helpers.mjs";
+
+const core = createRequire(import.meta.url)("@tizenshelf/core");
+const here = path.dirname(fileURLToPath(import.meta.url));
+const fixtures = path.join(here, "..", "packages", "core", "test", "fixtures");
+
+// The answers of the store's page to what the check evaluates in it.
+function answer(expression) {
+  if (expression.includes("if (window.__osCheck)")) return "installed";
+  if (expression.includes("typeof window.__osCheck")) return true;
+  if (expression.includes("prove()")) return "proved";
+  if (expression.includes("startService")) return "started";
+  if (expression.includes("'/state'") || expression.includes('"/state"'))
+    return {
+      status: 200,
+      body: { apps: [{ entryId: "one" }], queue: [], certificate: { present: true } }
+    };
+  return { status: 200, body: null };
+}
+
+async function fakeTv(tv) {
+  const calls = [];
+  const devtools = await startServer({
+    host: tv,
+    onRequest: (request, response) => {
+      if (request.url !== "/json") return false;
+      response.end(
+        JSON.stringify([
+          { type: "page", url: "file:///index.html", webSocketDebuggerUrl: "ws://x/devtools/1" }
+        ])
+      );
+      return true;
+    },
+    onConnection: (connection) =>
+      connection.on("message", (text) => {
+        const message = JSON.parse(text);
+        const value = answer(message.params?.expression ?? "");
+        connection.send(JSON.stringify({ id: message.id, result: { result: { value } } }));
+      })
+  });
+  const agent = http.createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      const route = request.url.slice(1);
+      calls.push(route + " " + (JSON.parse(body || "{}").packageId ?? ""));
+      if (route === "debug") response.end(JSON.stringify({ output: "port: " + devtools.port }));
+      else response.end(JSON.stringify({ ok: true }));
+    });
+  });
+  const apps = http.createServer((request, response) => {
+    calls.push(request.method + " " + request.url);
+    response.end(JSON.stringify({ id: path.basename(request.url) }));
+  });
+  await new Promise((resolve) => agent.listen(2799, tv, resolve));
+  await new Promise((resolve) => apps.listen(8001, tv, resolve));
+  return {
+    calls,
+    close: async () => {
+      await devtools.close();
+      agent.close();
+      apps.close();
+    }
+  };
+}
+
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  test(`tv-store-check --look: ${signal} closes the store and uninstalls it before it ends`, async () => {
+    // a loopback address of its own, so the TV's fixed ports are free for this test
+    const tv = `127.${1 + Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${2 + Math.floor(Math.random() * 250)}`;
+    const fake = await fakeTv(tv);
+    try {
+      const home = tempDir("tizenshelf-look-home-");
+      const { password } = JSON.parse(readFileSync(path.join(fixtures, "identities.json"), "utf8"));
+      mkdirSync(path.join(home, "share"));
+      writeFileSync(
+        path.join(home, "share", "tizenbrewInstallerConfig.json"),
+        JSON.stringify({
+          authorCert: readFileSync(path.join(fixtures, "author-forge.p12")).toString("base64"),
+          distributorCert: readFileSync(path.join(fixtures, "distributor-forge.p12")).toString(
+            "base64"
+          ),
+          password
+        })
+      );
+      const agentDir = tempDir("tizenshelf-look-agent-");
+      writeFileSync(path.join(agentDir, ".token"), "token");
+      const entries = tempDir("tizenshelf-look-entries-");
+      writeFileSync(path.join(entries, "one.json"), JSON.stringify(entry("one")));
+      const child = spawn(
+        process.execPath,
+        [
+          path.join(here, "tv-store-check.mjs"),
+          tv,
+          "--agent",
+          agentDir,
+          "--look",
+          "--entries",
+          entries,
+          "--laptop-ip",
+          "127.0.0.1"
+        ],
+        {
+          env: { ...process.env, HOME: home, TMPDIR: tempDir("tizenshelf-look-tmp-") },
+          stdio: ["ignore", "pipe", "pipe"]
+        }
+      );
+      let output = "";
+      child.stderr.on("data", (chunk) => (output += chunk));
+      const ended = new Promise((resolve) => child.on("exit", (code) => resolve(code)));
+      await new Promise((resolve, reject) => {
+        child.stdout.on("data", (chunk) => {
+          output += chunk;
+          if (output.includes("serving the catalog")) resolve();
+        });
+        child.on("exit", () => reject(new Error("look mode ended early:\n" + output)));
+      });
+      child.kill(signal);
+      // a second one while it cleans up does not cut the cleanup short
+      setTimeout(() => child.kill(signal), 50);
+      const code = await ended;
+      const after = fake.calls.join("\n");
+      assert.equal(code, 0, output);
+      assert.match(output, new RegExp(signal + ": closing the store"));
+      // the app the store installed, the store closed, then the store uninstalled: all before the end
+      assert.match(after, new RegExp("^uninstall " + core.packageIdFor("one") + "$", "m"), after);
+      assert.match(after, /^DELETE \/api\/v2\/applications\/TizenShelf\.App$/m, after);
+      assert.match(after, /^uninstall TizenShelf$/m, after);
+    } finally {
+      await fake.close();
+    }
+  });
+}

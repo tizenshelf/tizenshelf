@@ -23,9 +23,16 @@ function encode(opcode, payload, fin = true) {
   return Buffer.concat([head, payload]);
 }
 
-export async function startServer({ onConnection, badAccept = false, path = "/" } = {}) {
+export async function startServer({
+  onConnection,
+  badAccept = false,
+  path = "/",
+  host = "127.0.0.1",
+  onRequest
+} = {}) {
   const sockets = new Set();
   const server = http.createServer((request, response) => {
+    if (onRequest?.(request, response)) return;
     response.writeHead(404);
     response.end();
   });
@@ -94,11 +101,11 @@ export async function startServer({ onConnection, badAccept = false, path = "/" 
     });
     onConnection?.(connection);
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise((resolve) => server.listen(0, host, resolve));
   const { port } = server.address();
   return {
     port,
-    url: `ws://127.0.0.1:${port}${path}`,
+    url: `ws://${host}:${port}${path}`,
     close: async () => {
       for (const socket of sockets) socket.destroy();
       await new Promise((resolve) => server.close(resolve));
