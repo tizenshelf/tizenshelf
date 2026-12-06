@@ -131,6 +131,28 @@
         "q": "game"
       },
       "hidden": ["sample-game", "sample-dev"]
+    },
+    {
+      "name": "up-to-tab",
+      "route": "home",
+      "keys": [
+        "ArrowUp",
+        "ArrowEnd",
+        "ArrowEnd",
+        "Enter",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowUp",
+        "ArrowUp"
+      ],
+      "focus": "rail-search"
     }
   ]
 }

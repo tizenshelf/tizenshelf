@@ -31,6 +31,7 @@
 //   "only": [ids] (the catalog holds just these apps),
 //   "health": [GET /health rows], "tizenbrew": {GET /tizenbrew}, "events": [{type,data}],
 //   "keys": ["ArrowDown"] ("ArrowEnd" and "ArrowStart" go along the reading direction), "perf": true,
+//   "focus": "rail-search" (the item the keys must leave focused),
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
 //   that answer 500), "service": "starting" | "impostor" | "port" (the start screen: /state never
 //   answers, /whoami fails its proof, or the service's port note says another program holds its port) } ] }
@@ -965,6 +966,10 @@ async function check(page, r) {
   // the focused element lifted as the screen shows it: no box that hides overflow cuts it
   const cut = await page.evaluate(`(${liftCut.toString()})()`);
   record(r.name, "focus lift", cut === "", cut);
+  if (r.fx.focus) {
+    const at = await page.evaluate("window.__os.focus.current()");
+    record(r.name, "focus lands", at === r.fx.focus, "on " + at + ", not " + r.fx.focus);
+  }
   const rest = await page.addStyleTag({ content: REST_CSS });
   const found = await page.evaluate(
     `(${measure.toString()})(${JSON.stringify({ grid: GRID, safe: SAFE })})`
