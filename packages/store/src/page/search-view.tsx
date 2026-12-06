@@ -40,6 +40,26 @@ export function addressOf(url: string): string {
   return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 }
 
+/**
+ * The address in the groups people read aloud: the TV's address, its port, and the path's digits
+ * in threes ("192.0.2.14", ":2792", "/381", "504"). The groups are spaced by the stylesheet, so
+ * nobody types a space.
+ */
+export function Address(props: { address: string; class?: string }): VNode {
+  const m = /^([^:/]+)(:\d+|)(\/.*|)$/.exec(props.address);
+  const groups = m ? [m[1], m[2]].concat(m[3].split(/(?=\d{3}$)/)) : [props.address];
+  return (
+    <span class={"os-grp" + (props.class ? " " + props.class : "")} dir="ltr">
+      {groups
+        .filter((g) => g !== "")
+        .map((g) => (
+          // a long address breaks after a dot or a slash
+          <span>{g.replace(/([./])/g, "$1\u200b")}</span>
+        ))}
+    </span>
+  );
+}
+
 /** "482 913": six digits in two groups of three, as people read a code aloud. */
 export function codeText(code: string): string {
   return code.length === 6 ? code.slice(0, 3) + " " + code.slice(3) : code;
@@ -87,7 +107,7 @@ function PhoneBlock(props: { phone: PhoneLink }): VNode {
           <p>{t("search.phoneHow")}</p>
           {/* a long address steps down a size, then breaks after a dot or a slash */}
           <div class={"sr-addr" + (address.length > 22 ? " long" : "")} dir="ltr">
-            {address.replace(/([./])/g, "$1​")}
+            <Address address={address} />
           </div>
           <div class="sr-code">
             {t("search.code")}
@@ -240,6 +260,8 @@ addCss(
       ev.muted +
       "}",
     ".sr-addr{margin-top:6px;font-weight:600}",
+    // the groups of an address, a narrow space apart (the same on both sides: never mirrored)
+    ".os-grp>span{margin:0 .07em}.os-grp{margin:0 -.07em}",
     ".sr-addr.long{font-size:" + String(typeScale.secondary) + "px}",
     "html[dir=rtl] .sr-addr{text-align:right}",
     ".sr-code{display:flex;align-items:baseline;margin-top:16px;font-size:" +

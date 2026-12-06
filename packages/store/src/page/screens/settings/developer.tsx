@@ -4,7 +4,7 @@
 import { h, type VNode } from "preact";
 import { useEffect } from "preact/hooks";
 import type { Api, StoreState } from "../../api";
-import { phoneOf } from "../../search-view";
+import { Address, addressOf, phoneOf } from "../../search-view";
 import { Button, Label } from "../../kit";
 import { Note, PaneHead, useAction } from "../../components/settings-parts";
 import { Focusable } from "../../focusable";
@@ -20,6 +20,9 @@ addStrings({
   "settings.dev.removeAll": "Remove all development apps",
   "settings.dev.noApps": "No development apps."
 });
+
+/** A command, the same in every language. */
+const COMMAND = "tizenshelf dev . --tv ";
 
 export function DeveloperPane(props: { state: StoreState; api?: Api | null }): VNode {
   const [message, run] = useAction();
@@ -46,10 +49,9 @@ export function DeveloperPane(props: { state: StoreState; api?: Api | null }): V
         <div class="os-gap-s">
           <span class="os-label">{t("settings.dev.pcHint")}</span>
           <b class="os-cmd">
-            {"tizenshelf dev . --tv " +
-              phone.url.replace(/^http:\/\//, "").replace(/\/$/, "") +
-              " --code " +
-              phone.code}
+            {COMMAND}
+            <Address address={addressOf(phone.url)} />
+            {" --code " + phone.code}
           </b>
         </div>
       ) : (
