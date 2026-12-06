@@ -541,6 +541,9 @@ test("Search: keys first, every app listed, Back returns to the key last used", 
   await key(10009);
   await focused("kb-v");
   await on("search");
+  // the remote's number keys type wherever focus is
+  await key(52);
+  await until(() => router.current().params.q === "v4", "the number typed");
   await key(10009);
   await on("home");
 });

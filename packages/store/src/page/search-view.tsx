@@ -49,7 +49,7 @@ export function codeText(code: string): string {
  * The query as typed; when it is longer than its line, its end, the part being typed, after an
  * ellipsis. Measured, since the line holds more "i" than "m".
  */
-function Query(props: { text: string }): VNode {
+export function Query(props: { text: string }): VNode {
   const ref = useRef<HTMLSpanElement>(null);
   const [cut, setCut] = useState({ text: "", n: 0 });
   const n = cut.text === props.text ? cut.n : props.text.length;
