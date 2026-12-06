@@ -12,6 +12,7 @@ import { pictureOk, prefetchArt, setBackdrop, useFailedPictures } from "../art";
 import { addCss } from "../css";
 import { communityOf, dayText, entries } from "../entry-info";
 import { focus } from "../focus";
+import { layoutRect } from "../focusable";
 import { Hero, featured } from "../home-hero";
 import { AllApps, GRID, Shelf, shelfOf } from "../home-tiles";
 import { addStrings, t } from "../i18n";
@@ -20,7 +21,7 @@ import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
 import { sharedStore, useStore } from "../state";
-import { ev, move } from "../tokens";
+import { ev, FRAME, move } from "../tokens";
 
 addStrings({
   "home.emptyTitle": "No apps to show yet",
@@ -113,7 +114,12 @@ function Home(): VNode | null {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const off = focus.onChange((id) => {
       if (id === null) return;
-      setDown(id.startsWith("home-all-") || id === "home-community");
+      // All apps takes the screen only when the focused card is not whole in the safe area where
+      // it stands: a page that fits does not move
+      const el = document.getElementById("f-" + id);
+      const box = el ? layoutRect(el) : null;
+      const whole = box !== null && box.h > 0 && box.y + box.h <= FRAME.h - FRAME.safeY;
+      setDown((id.startsWith("home-all-") || id === "home-community") && !whole);
       if (id.startsWith("home-all-")) {
         const at = allKey.split(",").indexOf(id.slice(9));
         memo.allCol = at;
