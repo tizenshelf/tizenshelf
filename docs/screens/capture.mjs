@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Loaded by pictures.mjs into the screen checker (node --import) for the picture renders only.
-// In each page it seeds Math.random, so the art's dither is the same grain on every run. Before
+// In each page it seeds Math.random, so anything drawn at random is the same on every run. Before
 // each screenshot it waits for every animation to land; beside it, it writes <png>.text.json:
 // the tallest text the capture shows, as drawn (font size times any scale on the way, ignoring
 // text out of view or faded out).
