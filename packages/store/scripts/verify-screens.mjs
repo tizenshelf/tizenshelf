@@ -393,8 +393,61 @@ const ICON_PNG = (() => {
     chunk("IEND", Buffer.alloc(0))
   ]);
 })();
-const SHOTS = new Map(
-  [
+/** A w x h PNG, RGB or (with `alpha`) RGBA, each pixel from `at(x, y)`. */
+const png = (w, hgt, alpha, at) => {
+  const k = alpha ? 4 : 3;
+  const rows = Buffer.alloc((w * k + 1) * hgt);
+  for (let y = 0; y < hgt; y += 1)
+    for (let x = 0; x < w; x += 1) rows.set(at(x, y), y * (w * k + 1) + 1 + x * k);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(hgt, 4);
+  ihdr.set([8, alpha ? 6 : 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0))
+  ]);
+};
+// (a fixed sequence, so a picture is the same on every run and its render key holds)
+const noise = (x, y) => {
+  let v = (x * 374761393 + y * 668265263) | 0;
+  v = Math.imul(v ^ (v >>> 13), 1274126177);
+  return ((v ^ (v >>> 16)) >>> 0) / 4294967296;
+};
+// Pictures as a real catalog has them, unlike the calm ones above: "9..." a bright photo (sky and
+// sunlit ground, nearly white at the top), "a..." a dark busy one (fine speckle with bright
+// points, like a poster wall at night), "b..." a tall one (1080x1920, a phone's screen)
+const REAL = [
+  png(1920, 1080, false, (x, y) => {
+    const sky = y < 620;
+    const t = sky ? y / 620 : (y - 620) / 460;
+    const cloud = sky && noise(x >> 5, y >> 5) > 0.7 ? 18 : 0;
+    return sky
+      ? [Math.min(255, 238 + cloud), Math.min(255, 244 + cloud - 20 * t), 255 - 30 * t]
+      : [230 - 60 * t, 214 - 70 * t, 150 - 60 * t];
+  }),
+  png(1920, 1080, false, (x, y) => {
+    const n = noise(x, y);
+    const block = noise(x >> 4, y >> 4);
+    const v = n > 0.985 ? 250 : 20 + 110 * block * n;
+    return [v, v * 0.9, v * (0.7 + 0.6 * block)];
+  }),
+  png(1080, 1920, false, (x, y) => {
+    const band = Math.floor(y / 240) % 2 === 0;
+    return band ? [250, 238, 210] : [40 + x / 12, 90, 150];
+  })
+];
+// An icon whose picture keeps a transparent margin a fifth of its size, around a light triangle
+// (as some catalog icons are drawn, with no plate of their own)
+const MARGIN_ICON_SHA = "c".repeat(64);
+const MARGIN_ICON_PNG = png(256, 256, true, (x, y) => {
+  const inside = y > 52 && y < 204 && Math.abs(x - 128) < (y - 52) / 2;
+  return inside ? [150, 110, 240, 255] : [0, 0, 0, 0];
+});
+const SHOTS = new Map([
+  ...[
     [224, 54, 44],
     [63, 175, 243],
     [95, 220, 159],
@@ -404,8 +457,10 @@ const SHOTS = new Map(
   ].map((rgb, i) => [
     String(i + 2).repeat(64),
     screenshotPng(rgb, [1080, 1080, 1080, 1080, 1440, 822][i])
-  ])
-);
+  ]),
+  ...REAL.map((body, i) => ["9ab"[i].repeat(64), body]),
+  [MARGIN_ICON_SHA, MARGIN_ICON_PNG]
+]);
 const ENTRIES = [
   entry("tizentube", "TizenTube", "video", "verified", {
     kind: "tizenbrew-mods",

@@ -393,6 +393,48 @@
         "id": "jellyfin"
       },
       "keys": ["ArrowEnd", "Enter"]
+    },
+    {
+      "name": "real-art",
+      "params": { "id": "tizentube" },
+      "state": {
+        "icons": {
+          "tizentube": "1111111111111111111111111111111111111111111111111111111111111111",
+          "jellyfin": "1111111111111111111111111111111111111111111111111111111111111111",
+          "nuvio": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "long-app": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "screenshots": {
+          "tizentube": [
+            "9999999999999999999999999999999999999999999999999999999999999999",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+          "nuvio": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+          "jellyfin": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+          "sample-player": ["7777777777777777777777777777777777777777777777777777777777777777"]
+        }
+      }
+    },
+    {
+      "name": "real-art-busy",
+      "params": { "id": "nuvio" },
+      "state": {
+        "icons": {
+          "tizentube": "1111111111111111111111111111111111111111111111111111111111111111",
+          "jellyfin": "1111111111111111111111111111111111111111111111111111111111111111",
+          "nuvio": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "long-app": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "screenshots": {
+          "tizentube": [
+            "9999999999999999999999999999999999999999999999999999999999999999",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+          "nuvio": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+          "jellyfin": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+          "sample-player": ["7777777777777777777777777777777777777777777777777777777777777777"]
+        }
+      }
     }
   ]
 }
