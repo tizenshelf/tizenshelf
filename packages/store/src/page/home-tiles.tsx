@@ -87,8 +87,8 @@ addCss(
     "px!important;height:" +
     String(GRID.h) +
     "px!important}" +
-    // the names of the rows out of view stay out of it
-    ".hm-grid .far .lab{visibility:hidden!important}" +
+    // the names of the cards out of view stay out of it
+    ".hm-card.far .lab{visibility:hidden!important}" +
     // the art lifts: scale, and a white ring with a shadow, drawn once, that fade in around it
     ".hm-row .art{position:relative;width:" +
     String(CARD.w) +
@@ -237,15 +237,17 @@ export function Shelf(props: {
   failed?: Record<string, string>;
 }): VNode {
   const n = props.entries.length;
+  const pitch = CARD.w + CARD.gap;
+  const off = stripOffset(props.col, n, pitch, CARD.w, 2);
+  // a card the safe area does not hold whole is going past the screen's edge: its name goes too
+  const far = (i: number): boolean =>
+    i * pitch < off || i * pitch - off + CARD.w > 1920 - 2 * ev.safe.x;
   return (
     <div class="hm-row">
       <h4>{props.entries.some(unreviewed) ? t("home.mixed") : t("common.reviewed")}</h4>
       <div class="hm-clip">
-        <div
-          class="hm-strip"
-          style={shift(stripOffset(props.col, n, CARD.w + CARD.gap, CARD.w, 2))}
-        >
-          {props.entries.map((e) => (
+        <div class="hm-strip" style={shift(off)}>
+          {props.entries.map((e, i) => (
             <Card
               key={e.id}
               entry={e}
@@ -253,6 +255,7 @@ export function Shelf(props: {
               group="home-cards"
               shot={cardShot(e, props.shots)}
               failed={props.failed?.[e.id] !== undefined}
+              far={far(i)}
             />
           ))}
         </div>
