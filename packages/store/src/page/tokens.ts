@@ -56,8 +56,7 @@ export const ev = {
   shadow: {
     card: "0 22px 36px rgba(0,0,0,.65)",
     button: "0 18px 40px rgba(0,0,0,.5)",
-    row: "0 24px 50px rgba(0,0,0,.45)",
-    icon: "0 26px 60px rgba(0,0,0,.5),0 4px 10px rgba(0,0,0,.3)"
+    row: "0 24px 50px rgba(0,0,0,.45)"
   },
   /** Curves and durations; nothing else moves. */
   ease: "cubic-bezier(.2,.9,.25,1)",
@@ -94,6 +93,7 @@ export const shadows = {
   control: "inset 0 1px 0 " + RIM + ",0 6px 16px " + SH,
   panel: "inset 0 1px 0 " + RIM + ",0 2px 6px " + SH + ",0 18px 44px " + SH,
   icon: "inset 0 1px 0 rgba(255,255,255,.22),0 8px 22px " + SH,
+  edge: "inset 0 0 0 1px rgba(255,255,255,.08)",
   media: "inset 0 0 0 1px " + RIM + ",0 4px 10px " + SH + ",0 26px 60px " + SH
 };
 

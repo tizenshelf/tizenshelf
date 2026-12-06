@@ -47,9 +47,7 @@ addCss(
     String(ev.safe.x) +
     "px 24px}" +
     ".ap-hd{display:flex;align-items:flex-start}" +
-    ".ap-hd>.os-appicon{flex:none;margin:6px 32px 0 0;box-shadow:" +
-    ev.shadow.icon +
-    "!important}" +
+    ".ap-hd>.os-appicon{flex:none;margin:6px 32px 0 0}" +
     "html[dir=rtl] .ap-hd>.os-appicon{margin:6px 0 0 32px}" +
     ".ap-tx{flex:1 1 auto;min-width:0;max-width:1100px}" +
     // two lines at most, by the stylesheet alone: no measuring while the page opens
