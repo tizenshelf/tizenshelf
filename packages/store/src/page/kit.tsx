@@ -246,7 +246,8 @@ export function AppIcon(props: {
     background: src
       ? "url(" + src + ") center/cover"
       : "linear-gradient(155deg," + g[0] + "," + g[1] + ")",
-    boxShadow: shadows.icon
+    // no shadow at rest (only a focused thing lifts): a hairline, so a dark icon has an edge
+    boxShadow: shadows.edge
   };
   return (
     <div class="os-appicon" style={style}>
