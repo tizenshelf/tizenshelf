@@ -9,7 +9,12 @@
       "hosts": ["sponsor.ajay.app", "i.ytimg.com"],
       "description": "Removes the ads from YouTube's TV site and adds SponsorBlock and DeArrow."
     },
-    { "id": "jellyfin", "name": "Jellyfin", "category": "video", "badge": "verified" },
+    {
+      "id": "jellyfin",
+      "name": "Jellyfin",
+      "category": "video",
+      "badge": "verified"
+    },
     {
       "id": "nuvio",
       "name": "Nuvio",
@@ -24,19 +29,68 @@
       "badge": "reviewed",
       "tag": "v12.34.567-beta.12"
     },
-    { "id": "sample-game", "name": "Sample Game", "category": "games", "badge": "community" }
+    {
+      "id": "sample-game",
+      "name": "Sample Game",
+      "category": "games",
+      "badge": "community"
+    }
   ],
   "states": [
-    { "name": "pair", "status": 401 },
-    { "name": "pair-wrong", "status": 401, "pair": 403, "hash": "ABCD" },
-    { "name": "unreachable", "status": 500 },
+    {
+      "name": "pair",
+      "status": 401
+    },
+    {
+      "name": "pair-wrong",
+      "status": 401,
+      "pair": 403,
+      "hash": "ABCD"
+    },
+    {
+      "name": "locked",
+      "status": 401,
+      "pair": 429,
+      "hash": "ABCD"
+    },
+    {
+      "name": "unreachable",
+      "status": 500
+    },
     {
       "name": "list",
-      "apps": [{ "entryId": "jellyfin", "status": "installed", "version": "1.2.0" }]
+      "apps": [
+        {
+          "entryId": "jellyfin",
+          "status": "installed",
+          "version": "1.2.0"
+        }
+      ]
+    },
+    {
+      "name": "search",
+      "apps": [
+        {
+          "entryId": "jellyfin",
+          "status": "installed",
+          "version": "1.2.0"
+        }
+      ],
+      "type": "sample"
+    },
+    {
+      "name": "search-none",
+      "type": "zzzz"
     },
     {
       "name": "installing",
-      "apps": [{ "entryId": "jellyfin", "status": "installed", "version": "1.2.0" }],
+      "apps": [
+        {
+          "entryId": "jellyfin",
+          "status": "installed",
+          "version": "1.2.0"
+        }
+      ],
       "queue": [
         {
           "entryId": "tizentube",
@@ -45,11 +99,24 @@
           "step": "download",
           "percent": 40
         },
-        { "entryId": "nuvio", "kind": "install", "state": "queued" }
+        {
+          "entryId": "nuvio",
+          "kind": "install",
+          "state": "queued"
+        }
       ]
     },
-    { "name": "backup", "backup": true },
-    { "name": "detail", "click": ".row" },
-    { "name": "detail-dated", "click": ".row:nth-child(3)" }
+    {
+      "name": "backup",
+      "backup": true
+    },
+    {
+      "name": "detail",
+      "click": ".row"
+    },
+    {
+      "name": "detail-dated",
+      "click": ".row:nth-child(3)"
+    }
   ]
 }

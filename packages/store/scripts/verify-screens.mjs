@@ -5,7 +5,8 @@
 // is skipped (screen-keys.mjs: the verdict cache, --cache file[,more], default
 // node_modules/.cache/tizenshelf/screens.json); --full renders every one (the release sweep), and
 // --screens, --locales (or --lang) and --sizes (or --size) pick the matrix by hand. --no-build uses
-// build/ as it is.
+// build/ as it is. Then the phone page's states (phone-shots.mjs) in the same languages, unless
+// --screens leaves "phone" out or --only narrows the sweep.
 //
 //   npm run verify:screens -- [shots-dir] [--full] [--screens home,settings] [--only text]
 //       [--locales it,de] [--sizes 1920,1280] [--scale 100,130] [--shard 1/4] [--jobs 8] [--shots fail|all|none] [--no-perf]
@@ -35,7 +36,7 @@
 //
 // Also: [--cache file[,more]] [--no-build] [--snapshot] (the report gets each render's DOM and
 // style digest: selection-check.mjs compares them).
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -236,7 +237,17 @@ if (flag("--key")) {
     [dist, walk(dist, "")],
     [fixtureDir, walk(fixtureDir, ".json")],
     [repo, walk(path.join(root, "src", "page", "lang"), ".json")],
-    [repo, [path.join(scripts, "verify-screens.mjs"), path.join(scripts, "verify-layout.mjs")]]
+    // the phone page, checked after the TV screens
+    [repo, walk(path.join(root, "src", "phone"), "")],
+    [repo, walk(path.join(root, "test", "fixtures", "phone"), ".json")],
+    [
+      repo,
+      [
+        path.join(scripts, "verify-screens.mjs"),
+        path.join(scripts, "verify-layout.mjs"),
+        path.join(scripts, "phone-shots.mjs")
+      ]
+    ]
   ])
     for (const f of files) hash.update(path.relative(dir, f) + "\0").update(readFileSync(f));
   hash.update(execFileSync("git", ["rev-parse", "HEAD"], { cwd: harness, encoding: "utf8" }));
@@ -1323,4 +1334,22 @@ console.log(
     " s; PNGs and report.json in " +
     outDir
 );
-process.exit(failed.length ? 1 : 0);
+// The phone page, in the same languages (the pseudo-language is the TV page's alone), once per
+// sweep: on the first shard, unless the sweep is narrowed to some TV screens or states.
+let phone = 0;
+const phoneLangs = langs.filter((l) => l !== PSEUDO);
+if (shard === 1 && !only && (!screens || screens.includes("phone")) && phoneLangs.length > 0) {
+  phone = spawnSync(
+    process.execPath,
+    [
+      path.join(root, "scripts", "phone-shots.mjs"),
+      path.join(outDir, "phone"),
+      "--locales",
+      phoneLangs.join(","),
+      "--shots",
+      shots === "all" ? "all" : "fail"
+    ],
+    { stdio: "inherit", env: { ...process.env, TV_HARNESS: harness } }
+  ).status;
+}
+process.exit(failed.length || phone !== 0 ? 1 : 0);
