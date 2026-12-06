@@ -14,6 +14,7 @@
 //   safe     text and icons outside the safe area, the frame outside the window
 //   grid     [data-grid] boxes whose start edge is not on a grid line
 //   white    a white fill wider than 400 px on anything but a button: a slab, not focus
+//            A scrolled area ([data-scroll] with data-off) fades its top edge where a line crosses it.
 // Panel and safe-area checks look at the part of a box that shows (boxes that hide overflow cut the
 // rest). Content hidden inside a scroll region ([data-scroll]) is not "cut off": verify-screens.mjs
 // scrolls each region with the D-pad (scrollRegions lists them) and fails when the end cannot be
@@ -175,6 +176,16 @@ export function measure(cfg) {
     // ---- text ----
     if (own.length) {
       var t = textBox(own);
+      // a line across the top edge of a scrolled area, with no fade there: cut through its letters
+      var area = el.closest('[data-scroll="1"]');
+      if (t && area && Number(area.getAttribute("data-off") || 0) > 0) {
+        var at = box(area.getBoundingClientRect()).t;
+        var mask = getComputedStyle(area).webkitMaskImage || "none";
+        var fades =
+          mask.indexOf("to top") < 0 && /^linear-gradient\([^)]*rgba\(0, 0, 0, 0\)/.test(mask);
+        if (t.t < at - 1 && t.b > at + 1 && !fades)
+          out.text.push(label(el) + " cut at the top of a scrolled area " + where(t));
+      }
       var truncated = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1;
       if (truncated && clips(el) && !truncationOk(el))
         out.text.push(label(el) + " cut off " + where(b));

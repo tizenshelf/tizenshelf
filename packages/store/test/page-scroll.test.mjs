@@ -41,7 +41,13 @@ function area(page = false) {
     hint,
     content,
     attrs,
-    items: { "f-a": item(20), "f-b": item(900), "f-b2": item(700), "f-c": item(500) }
+    items: {
+      "f-a": item(20),
+      "f-b": item(900),
+      "f-b2": item(700),
+      "f-c": item(560),
+      "f-d": item(480)
+    }
   };
 }
 
@@ -75,15 +81,19 @@ test("Up and Down scroll an area before focus leaves it, and focus brings an ite
     assert.equal(scrollFirst(f, "up"), false);
     // an item inside lies below: the key moves focus there, and the area follows it into view
     f.register("b2", { x: 0, y: 700, w: 100, h: 60 });
-    f.register("c", { x: 200, y: 500, w: 100, h: 60 });
+    f.register("c", { x: 200, y: 560, w: 100, h: 60 });
     assert.equal(scrollFirst(f, "down"), false);
     const stop = followFocus(f);
     f.set("b2");
     // from below, an item stops 72 px above the edge: clear of the fold's 64 px fade
     assert.equal(a.attrs["data-off"], String(700 + 60 + 72 - 400));
-    // an item already in view leaves the area where it is
+    // an item already in view, clear of the fades, leaves the area where it is
     f.set("c");
     assert.equal(a.attrs["data-off"], String(700 + 60 + 72 - 400));
+    // one in the top fade of a scrolled area comes down 72 px under its edge
+    f.register("d", { x: 200, y: 480, w: 100, h: 60 });
+    f.set("d");
+    assert.equal(a.attrs["data-off"], String(480 - 72));
     f.set("a");
     assert.equal(a.attrs["data-off"], "0");
     stop();
