@@ -166,8 +166,10 @@ export function shelfOf(all: CatalogEntry[], first: CatalogEntry): CatalogEntry[
 
 /**
  * How far a row's strip moves for item `col` of `n` (item `width`, `pitch` apart): focus stays in
- * slot `slot` from the start while the row has more to show, and the last item ends at the safe
- * area's edge.
+ * slot `slot` from the start while the row has more to show, and the strip moves by whole items
+ * until the last is inside the safe area. A card that leaves goes all the way out past the margin
+ * (as screenshots do on the app page): stopping part way would leave a card, its name cut by the
+ * screen's edge, in the margin.
  */
 export function stripOffset(
   col: number,
@@ -177,7 +179,7 @@ export function stripOffset(
   slot: number
 ): number {
   const most = Math.max(0, ev.safe.x + (n - 1) * pitch + width - (1920 - ev.safe.x));
-  return Math.min(Math.max(0, (col - slot) * pitch), most);
+  return Math.min(Math.max(0, (col - slot) * pitch), Math.ceil(most / pitch) * pitch);
 }
 
 function shift(px: number): Record<string, string> {
