@@ -18,7 +18,7 @@ newer. It runs on your computer, never on the TV.
 ```sh
 tizenshelf check gh/you/your-app                       # the catalog's scan and merge rule
 tizenshelf pack npm/your-module --out your-module.wgt  # a TV app file from a module
-tizenshelf dev . --tv 192.0.2.7:2792/p/0123abcd --code ABCD  # run your module on the TV
+tizenshelf dev . --tv 192.0.2.7:2792/381504 --code ABCD  # run your module on the TV
 tizenshelf submit npm/your-module --category video \
   --summary "What it does, in one line"                # a pull request to the catalog
 ```

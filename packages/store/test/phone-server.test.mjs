@@ -12,7 +12,8 @@ const {
   startPhoneServer,
   lanAddress,
   CODE_TTL_MS,
-  PHONE_PORT
+  PHONE_PORT,
+  sixDigits
 } = require("../build/service/phone-server.js");
 
 async function start(extra = {}) {
@@ -88,16 +89,91 @@ async function paired(ctx) {
   return reply.headers["set-cookie"][0].split(";")[0];
 }
 
-test("the code uses the allowed alphabet and the url holds a random path and the tv address", async () => {
+test("the code uses the allowed alphabet and the url holds six random digits and the tv address", async () => {
   const ctx = await start();
   assert.match(ctx.phone.code, /^[A-HJ-NP-Z2-9]{4}$/);
-  assert.match(ctx.phone.url, /^http:\/\/127\.0\.0\.1:\d+\/p\/[0-9a-f]{16}\/$/);
-  const other = await start();
-  assert.notEqual(other.phone.url.split("/p/")[1], ctx.phone.url.split("/p/")[1]);
+  assert.match(ctx.phone.url, /^http:\/\/127\.0\.0\.1:\d+\/[0-9]{6}\/$/);
+  const paths = new Set([ctx.base.pathname]);
+  const others = [];
+  for (let i = 0; i < 3; i += 1) {
+    const other = await start();
+    others.push(other);
+    paths.add(other.base.pathname);
+  }
+  assert.equal(paths.size, 4, "a new path each start");
   assert.equal((await call(ctx, { raw: "/p/0000000000000000/" })).status, 404);
   assert.equal((await call(ctx, { raw: "/" })).status, 404);
+  // the address as the TV shows it, without the last slash, leads to the page
+  const bare = await call(ctx, { raw: ctx.base.pathname.slice(0, -1) });
+  assert.equal(bare.status, 301);
+  assert.equal(bare.headers.location, ctx.base.pathname);
   ctx.phone.close();
-  other.phone.close();
+  for (const other of others) other.phone.close();
+});
+
+test("six digits are the decimal digits of random hex, drawn again while too few", () => {
+  const draws = ["abcdefabcdef1a2b", "c3d4e5f6a7b8c9d0"];
+  assert.equal(
+    sixDigits(() => Buffer.from(draws.shift(), "hex")),
+    "123456"
+  );
+  assert.match(sixDigits(), /^[0-9]{6}$/);
+});
+
+/** A path of six digits that is not the page's. */
+const wrongPath = (ctx) =>
+  "/" + String(1e6 + ((Number(ctx.base.pathname.slice(1, 7)) + 1) % 1e6)).slice(1) + "/";
+
+test("five wrong paths lock that address for a minute, even for the right path and code", async () => {
+  const ctx = await start();
+  // a browser's own asks are not guesses
+  for (let i = 0; i < 6; i += 1)
+    assert.equal((await call(ctx, { raw: "/favicon.ico" })).status, 404);
+  assert.equal((await call(ctx, {})).status, 200);
+  for (let i = 0; i < 5; i += 1)
+    assert.equal((await call(ctx, { raw: wrongPath(ctx) })).status, 404);
+  const page = await call(ctx, {});
+  assert.equal(page.status, 429);
+  assert.equal(page.headers["retry-after"], "60");
+  assert.equal((await pairWith(ctx, ctx.phone.code)).status, 429);
+  assert.equal(
+    (await call(ctx, { raw: wrongPath(ctx) })).status,
+    429,
+    "the same answer either way"
+  );
+  // another address is not locked
+  assert.equal((await call(ctx, { from: "127.0.0.2" })).status, 200);
+  ctx.tick(60 * 1000);
+  assert.equal((await call(ctx, {})).status, 200);
+  assert.equal((await pairWith(ctx, ctx.phone.code)).status, 200);
+  ctx.phone.close();
+});
+
+test("wrong paths and codes from many addresses lock everyone but a paired phone", async () => {
+  const ctx = await start();
+  const cookie = await paired(ctx);
+  const code = ctx.phone.code;
+  // four guesses from each of five addresses, paths and codes mixed: twenty in a minute
+  for (let host = 2; host <= 6; host += 1) {
+    const from = "127.0.0." + String(host);
+    for (let i = 0; i < 2; i += 1) {
+      assert.equal((await call(ctx, { raw: wrongPath(ctx), from })).status, 404);
+      const reply = await call(ctx, {
+        method: "POST",
+        route: "pair",
+        body: { code: "ZZZZ" },
+        from
+      });
+      assert.equal(reply.status, 403);
+    }
+  }
+  assert.equal((await call(ctx, { from: "127.0.0.9" })).status, 429);
+  assert.notEqual(ctx.phone.code, code, "the code changed");
+  // the phone already paired goes on
+  assert.equal((await call(ctx, { route: "state", cookie })).status, 200);
+  ctx.tick(60 * 1000);
+  assert.equal((await call(ctx, { from: "127.0.0.9" })).status, 200);
+  ctx.phone.close();
 });
 
 test("serves the page files without a session and nothing else", async () => {

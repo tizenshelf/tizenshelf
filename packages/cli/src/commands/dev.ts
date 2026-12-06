@@ -45,7 +45,7 @@ export interface DevDeps {
 
 export interface DevOptions {
   dir: string;
-  /** The phone page address as Settings > For developers shows it: "<ip>:2792/p/<hex>". */
+  /** The phone page address as Settings > For developers shows it: "<ip>:2792/<six digits>". */
   tv: string;
   code: string;
   id?: string;
@@ -137,9 +137,10 @@ export async function startDev(
   const host = options.host ?? (deps.hostAddress ?? lanAddress)();
   if (!host) throw new Error("No network address found for this computer: give --host IP");
   const tvBase = "http://" + options.tv.replace(/^http:\/\//, "").replace(/\/?$/, "/");
-  if (!/^http:\/\/[^/]+\/p\/[0-9a-f]+\/$/.test(tvBase)) {
+  // six digits; a store before 0.8 shows /p/ and sixteen hex digits
+  if (!/^http:\/\/[^/]+\/([0-9]{6}|p\/[0-9a-f]+)\/$/.test(tvBase)) {
     throw new Error(
-      "--tv needs the address Settings > For developers shows, such as 192.0.2.7:2792/p/0123abcd"
+      "--tv needs the address Settings > For developers shows, such as 192.0.2.7:2792/381504"
     );
   }
 
