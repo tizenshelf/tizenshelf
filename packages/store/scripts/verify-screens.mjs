@@ -49,7 +49,7 @@ import { build } from "esbuild";
 import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage } from "./build-page.mjs";
 import { buildWidget } from "./build-widget.mjs";
-import { labelAt, measure, scrollRegions } from "./verify-layout.mjs";
+import { labelAt, liftCut, measure, scrollRegions } from "./verify-layout.mjs";
 import { listenFree, routeService } from "./service-route.mjs";
 import { cssRules, keyParts, loadCache, mergeCaches, renderKey, styleKey } from "./screen-keys.mjs";
 
@@ -954,6 +954,9 @@ async function show(page, r) {
 async function check(page, r) {
   const mark = results.length;
   const { errors, stop } = await show(page, r);
+  // the focused element lifted as the screen shows it: no box that hides overflow cuts it
+  const cut = await page.evaluate(`(${liftCut.toString()})()`);
+  record(r.name, "focus lift", cut === "", cut);
   const rest = await page.addStyleTag({ content: REST_CSS });
   const found = await page.evaluate(
     `(${measure.toString()})(${JSON.stringify({ grid: GRID, safe: SAFE })})`

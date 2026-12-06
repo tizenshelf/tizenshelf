@@ -303,6 +303,42 @@ export function measure(cfg) {
  * The scroll regions whose content is longer than their viewport: index, the focus id to start
  * from, whether the end is in view and whether the "more" hint shows. Run again after each key.
  */
+/**
+ * The focused element's lift, as drawn (run with the lift on, once nothing moves): the box it and
+ * its plates (:before, :after) take when scaled about their centre, against every box above it
+ * that hides overflow. Returns what cuts it off, or "" when nothing does.
+ */
+export function liftCut() {
+  var el = document.querySelector(".os-frame .f");
+  if (!el) return "";
+  var scale = function (t) {
+    var m = /^matrix\(([^,]+),[^,]+,[^,]+,([^,]+)/.exec(t || "");
+    return m ? Math.max(Number(m[1]), Number(m[2])) : 1;
+  };
+  var k = Math.max(
+    1,
+    scale(getComputedStyle(el, ":before").transform),
+    scale(getComputedStyle(el, ":after").transform)
+  );
+  // (the element's own transform is in its client rectangle already)
+  var r = el.getBoundingClientRect();
+  var dx = (r.width * (k - 1)) / 2;
+  var dy = (r.height * (k - 1)) / 2;
+  for (var p = el.parentElement; p && !p.classList.contains("os-frame"); p = p.parentElement) {
+    var s = getComputedStyle(p);
+    if (s.overflowX === "visible" && s.overflowY === "visible") continue;
+    var c = p.getBoundingClientRect();
+    if (
+      r.left - dx < c.left - 1 ||
+      r.right + dx > c.right + 1 ||
+      r.top - dy < c.top - 1 ||
+      r.bottom + dy > c.bottom + 1
+    )
+      return (el.id || el.className) + " cut off by " + (p.id || p.className);
+  }
+  return "";
+}
+
 export function scrollRegions() {
   var out = [];
   Array.prototype.forEach.call(document.querySelectorAll("[data-scroll]"), function (el, index) {
