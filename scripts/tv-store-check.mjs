@@ -3,6 +3,7 @@
 //   node scripts/tv-store-check.mjs <tv-ip> [--entry path/to/tizentube.json]
 //        [--laptop-ip <ip>] [--agent <dir with .token>] [--keep]
 //   node scripts/tv-store-check.mjs --dry-run
+//   node scripts/tv-store-check.mjs <tv-ip> --agent <dir> --look --entries <dir of entry files>
 //
 // What it does, in order:
 //   1. Makes a throwaway catalog (signed by a local Sigstore) holding TizenTube, and builds the
@@ -25,6 +26,12 @@
 //   5. Reads the notice file and the health rows, prints the test-status lines, uninstalls
 //      TizenTube and the store (unless --keep).
 //
+// --look shows the store on the TV with a full catalog instead of running the cycle: the catalog
+// holds every entry in --entries plus one with a long name (tv-look.mjs). The store is installed,
+// handed its certificate, started with `0 debug` and its catalog refreshed; the DevTools port is
+// printed, and the catalog is served until SIGINT or SIGTERM, which close the store and uninstall
+// it and every app it installed meanwhile. It installs no app itself.
+//
 // --dry-run builds, signs and serves nothing to a TV: it checks the catalog, the test build,
 // the signature and the certificate handoff (against the built store service, on this laptop),
 // then stops. Needs a built repo (`npm run build`). It installs and
@@ -42,6 +49,7 @@ import { fileURLToPath } from "node:url";
 import { buildWidget } from "../packages/store/scripts/build-widget.mjs";
 import { readLocalIdentity, signLocal } from "../packages/store/scripts/sign-local.mjs";
 import { dryHandoff, offerCertificate, SDK_TOOLS } from "./tv-handoff.mjs";
+import { lookEntries } from "./tv-look.mjs";
 
 const require = createRequire(import.meta.url);
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -52,6 +60,12 @@ const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const dryRun = flag("--dry-run");
+const look = flag("--look");
+const lookDir = option("--entries", "");
+if (look && !lookDir) {
+  console.error("--look needs --entries <dir of catalog entry files>");
+  process.exit(2);
+}
 const tv = args.find((arg) => /^\d+\.\d+\.\d+\.\d+$/.test(arg));
 if (!dryRun && !tv) {
   console.error("Usage: node scripts/tv-store-check.mjs <tv-ip> | --dry-run");
@@ -90,33 +104,6 @@ function laptopAddress() {
 const sigstore = tools.localSigstore();
 const siteDir = path.join(work, "site");
 
-const baseEntry = core.validateEntry(JSON.parse(readFileSync(entryPath, "utf8")));
-const ENTRY_ID = baseEntry.id;
-const APP_PACKAGE = core.packageIdFor(ENTRY_ID);
-async function publishVersion(label) {
-  const entry = {
-    ...baseEntry,
-    source: {
-      ...baseEntry.source,
-      version: label ? baseEntry.source.version + "-" + label : baseEntry.source.version
-    }
-  };
-  const entries = path.join(work, "entries");
-  mkdirSync(entries, { recursive: true });
-  writeFileSync(path.join(entries, ENTRY_ID + ".json"), JSON.stringify(entry));
-  await tools.publish({
-    entriesDir: entries,
-    siteDir,
-    now: new Date(),
-    signer: sigstore.signer,
-    trust: sigstore.trust,
-    rollout: { [ENTRY_ID]: { approvedBy: "human", mergedAt: "2026-12-01T00:00:00Z" } }
-  });
-  return entry.source.version;
-}
-const firstVersion = await publishVersion("");
-step("test catalog published", { entry: ENTRY_ID, version: firstVersion, package: APP_PACKAGE });
-
 const address = dryRun ? "127.0.0.1" : laptopAddress();
 const server = http.createServer((request, response) => {
   const url = decodeURIComponent((request.url ?? "/").split("?")[0]);
@@ -140,6 +127,45 @@ const server = http.createServer((request, response) => {
 });
 await new Promise((resolve) => server.listen(0, dryRun ? "127.0.0.1" : "0.0.0.0", resolve));
 const base = `http://${address}:${server.address().port}`;
+
+// --look: every entry in the folder and the long one; else the one entry the cycle installs
+const catalog = look
+  ? lookEntries(lookDir, core)
+  : [core.validateEntry(JSON.parse(readFileSync(entryPath, "utf8")))];
+const baseEntry = catalog[0];
+const ENTRY_ID = baseEntry.id;
+const APP_PACKAGE = core.packageIdFor(ENTRY_ID);
+async function publishVersion(label) {
+  const entry = {
+    ...baseEntry,
+    source: {
+      ...baseEntry.source,
+      version: label ? baseEntry.source.version + "-" + label : baseEntry.source.version
+    }
+  };
+  const entries = path.join(work, "entries");
+  mkdirSync(entries, { recursive: true });
+  for (const item of [entry].concat(catalog.slice(1)))
+    writeFileSync(path.join(entries, item.id + ".json"), JSON.stringify(item));
+  await tools.publish({
+    entriesDir: entries,
+    siteDir,
+    now: new Date(),
+    signer: sigstore.signer,
+    trust: sigstore.trust,
+    rollout: Object.fromEntries(
+      catalog.map((item) => [item.id, { approvedBy: "human", mergedAt: "2026-12-01T00:00:00Z" }])
+    )
+  });
+  return entry.source.version;
+}
+const firstVersion = await publishVersion("");
+step(
+  "test catalog published",
+  look
+    ? { entries: catalog.length, ids: catalog.map((item) => item.id) }
+    : { entry: ENTRY_ID, version: firstVersion, package: APP_PACKAGE }
+);
 const testConfig = path.join(work, "test-config.json");
 writeFileSync(
   testConfig,
@@ -434,8 +460,8 @@ async function attach(page) {
   return state;
 }
 
-async function main() {
-  const results = {};
+/** Installs the store, hands it the certificate and opens its page; the cycle and --look share it. */
+async function startStore(results) {
   step("agent ping", await agent("ping", {}, 10000));
   results.install = await agent("install", {
     packageId: STORE_PACKAGE,
@@ -475,6 +501,12 @@ async function main() {
   step("certificate handoff", handed);
   if (handed !== "acked" && handed !== "already had one")
     throw new Error("the handoff ended " + handed + ": the store has no certificate");
+  return { page, storePort };
+}
+
+async function main() {
+  const results = {};
+  const { page, storePort } = await startStore(results);
 
   const api = async (method, route, body) =>
     page.evaluate(
@@ -606,10 +638,47 @@ async function main() {
   console.log(ok ? "PASS: every step ok" : "CHECK: see the numbers above (every step must be ok)");
 }
 
+// --look: the store with the catalog, until the person looking stops it
+let lookPage = null;
+// (taken from the start: a stop while the store is being set up cleans up once it is)
+const stopped = new Promise((resolve) => {
+  if (!look) return;
+  process.once("SIGINT", resolve);
+  process.once("SIGTERM", resolve);
+});
+async function lookAround() {
+  const { page, storePort } = await startStore({});
+  lookPage = page;
+  const refresh = await page.evaluate("window.__osCheck.call('POST', '/catalog/refresh')");
+  step("catalog refresh", refresh.status);
+  step("store DevTools", `http://${tv}:${storePort} (the page is ${page.url})`);
+  step("serving the catalog: Ctrl+C (SIGINT) or SIGTERM closes the store and uninstalls it");
+  await stopped;
+}
+// The apps the store installed while someone looked: each goes with the store.
+async function lookInstalled() {
+  const state = await lookPage
+    ?.evaluate("window.__osCheck.call('GET', '/state')")
+    .catch(() => null);
+  return (state?.body?.apps ?? []).map((app) => core.packageIdFor(app.entryId));
+}
+
 try {
-  await main();
+  await (look ? lookAround() : main());
 } finally {
-  if (!flag("--keep")) {
+  if (look) {
+    for (const packageId of await lookInstalled())
+      step(
+        "uninstall " + packageId,
+        await agent("uninstall", { packageId }).catch((e) => String(e))
+      );
+    lookPage?.close();
+    await closeApp(STORE_APP);
+    step(
+      "uninstall the store",
+      await agent("uninstall", { packageId: STORE_PACKAGE }).catch((e) => String(e))
+    );
+  } else if (!flag("--keep")) {
     step(
       "uninstall TizenTube",
       await agent("uninstall", { packageId: APP_PACKAGE }).catch((e) => String(e))
