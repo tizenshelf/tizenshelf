@@ -140,6 +140,7 @@ export function phoneCss(): string {
     ".back{display:inline-flex;align-items:center;height:48px;padding:0 16px 0 0;border:0;border-radius:24px;background:none;font:inherit;font-size:14px;font-weight:500;cursor:pointer}",
     ".back .os-ic{transform:rotate(180deg);margin-inline-end:8px}",
     "[dir=rtl] .back .os-ic{transform:none}",
+    "[dir=rtl] .row b{text-align:right}",
     ".top{display:flex;align-items:center;margin-top:8px}",
     ".top .os-appicon{margin-inline-end:16px}",
     ".top h1{margin:0;font-size:28px;line-height:36px;font-weight:400}",

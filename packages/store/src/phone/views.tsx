@@ -247,7 +247,8 @@ export function ListView(props: {
           >
             <AppIcon id={entry.id} name={entry.name} size={52} />
             <div class="tx">
-              <b>{entry.name}</b>
+              {/* the name's own direction, so a Latin name in a right-to-left page is cut at its end */}
+              <b dir="auto">{entry.name}</b>
               <small>{t("common." + entry.badge)}</small>
             </div>
             <InstallButton entry={entry} state={props.state} onInstall={props.onInstall} />
