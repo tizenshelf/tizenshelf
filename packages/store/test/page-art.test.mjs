@@ -75,23 +75,6 @@ const asked = (e, kind, shot) =>
     art.requestArt(e, kind, shot, resolve);
   });
 
-test("the palette follows the icon's strongest colours, or the category colour when it cannot", () => {
-  const px = (...rgba) => rgba.flat();
-  const red = px([230, 30, 30, 255], [230, 30, 30, 255], [30, 200, 40, 255], [0, 0, 0, 10]);
-  const strong = art.paletteOf(red, "224,54,44");
-  assert.match(strong.bg[0], /^hsla\(0,/); // red first, its own hue
-  assert.match(strong.bg[1], /^hsla\(124,/); // then green
-  const blue = art.paletteOf(px([20, 40, 230, 255]), "224,54,44");
-  assert.match(blue.bg[0], /^hsla\(234,/);
-  // one hue alone: no second colour made up
-  assert.match(blue.bg[1], /^hsla\(234,/);
-  // grey icons and unreadable ones take the category colour; grey ones quieter
-  const grey = art.paletteOf(px([128, 128, 128, 255]), "40,120,220");
-  const none = art.paletteOf(null, "40,120,220");
-  assert.equal(grey.bg[0].split(",")[0], none.bg[0].split(",")[0]);
-  assert.notEqual(grey.glow, none.glow);
-});
-
 test("each kind is drawn once and kept", async () => {
   setIconSources({
     a: "http://x/a.png",
@@ -101,9 +84,9 @@ test("each kind is drawn once and kept", async () => {
   });
   const a = entry("a");
   // two asks while the icon loads wait for the same picture
-  const [card, tile] = await Promise.all([asked(a, "card"), asked(a, "tile")]);
+  const [card, hero] = await Promise.all([asked(a, "card"), asked(a, "hero")]);
   assert.match(card, /^blob:/);
-  assert.match(tile, /^blob:/);
+  assert.match(hero, /^blob:/);
   assert.equal(art.artNow(a, "card"), card);
   assert.equal(await asked(a, "card"), card, "kept: at once");
   // the icon is loaded already: the lit icon draws without waiting for it
@@ -115,7 +98,7 @@ test("each kind is drawn once and kept", async () => {
   assert.ok(await asked(a, "soft", "s1"));
   // no icon that loads: the letter tile; a screenshot that will not load: the icon on its field
   assert.ok(await asked(entry("b"), "card", "bad-shot"));
-  assert.ok(await asked(entry("none"), "tile"));
+  assert.ok(await asked(entry("none"), "lit"));
   // a screenshot is the picture, whole and only scaled
   assert.ok(await asked(a, "card", "s2"));
 });
@@ -131,22 +114,22 @@ test("drawing waits while keys are pressed; a picture that cannot be read back s
   } finally {
     tainted = false;
   }
-  art.prefetchArt([entry("f1"), entry("f2")], ["tile"]);
-  await until(() => art.artNow(entry("f2"), "tile") !== null, "the prefetched tiles");
+  art.prefetchArt([entry("f1"), entry("f2")], ["lit"]);
+  await until(() => art.artNow(entry("f2"), "lit") !== null, "the prefetched tiles");
 });
 
 test("an art box shows its picture: at once when kept, faded in when new, never after it leaves", async () => {
   const root = doc.createElement("div");
   doc.body.appendChild(root);
   const shown = () => root.querySelector(".os-art-w").firstChild;
-  // kept and encoded: an image, shown without a fade once loaded
+  // kept and encoded: an image, shown without a fade once loaded, marked as the icon on its field
   preact.render(h(art.ArtCanvas, { entry: entry("a"), kind: "card", class: "x" }), root);
-  await until(() => shown()?.className === "os-art x on now", "the kept card");
+  await until(() => shown()?.className === "os-art x on now fld", "the kept card");
   assert.equal(shown().style.width, "420px");
   assert.equal(shown().localName, "img");
   assert.match(shown().src, /^blob:/);
   // new: it fades in
-  preact.render(h(art.ArtCanvas, { entry: entry("n1"), kind: "tile" }), root);
+  preact.render(h(art.ArtCanvas, { entry: entry("n1"), kind: "lit" }), root);
   await until(() => shown()?.className === "os-art on", "the new tile");
   // a canvas that could not be encoded is copied
   preact.render(h(art.ArtCanvas, { entry: entry("t"), kind: "card" }), root);
@@ -159,9 +142,9 @@ test("an art box shows its picture: at once when kept, faded in when new, never 
   preact.render(null, root);
   await new Promise((resolve) => setTimeout(resolve, 20));
   // gone before it was drawn
-  preact.render(h(art.ArtCanvas, { entry: entry("late"), kind: "tile" }), root);
+  preact.render(h(art.ArtCanvas, { entry: entry("late"), kind: "lit" }), root);
   preact.render(null, root);
-  await until(() => art.artNow(entry("late"), "tile") !== null, "the late tile");
+  await until(() => art.artNow(entry("late"), "lit") !== null, "the late tile");
   assert.equal(root.childNodes.length, 0);
 });
 

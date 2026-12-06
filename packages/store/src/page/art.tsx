@@ -4,22 +4,23 @@
 // An app's art is the picture the catalog prepared for the store (art.hero, art.card), else its
 // own first kept screenshot: scaled to fill the frame and centred, so a picture of another shape
 // loses its edges rather than showing bars; never blurred or tinted, since some are licensed
-// without derivatives. Without one nothing is invented: the icon stands on a calm field of two
-// tones taken from the icon itself, lit softly from behind, as tvOS shows an app without artwork.
+// without derivatives. Without one nothing is invented: the icon stands on a plain field of its own
+// colour carried out to the tile's edge (field.ts), so icon and tile read as one object, as a TV's
+// own app screens show an app without artwork. No light is drawn into it: the only light is the
+// focused tile's lift and shadow.
 // The dark that keeps Home's words legible is a layer of its own over the picture (the scrim), not
 // drawn into it. Each picture is drawn once per app and kind on a canvas and
 // kept; a <ArtCanvas> copies the kept canvas into its own once when it mounts. Nothing is drawn
 // per frame and no CSS blur runs: the soft backdrop of the app page is the hero picture scaled
 // down and up again.
 //
-//   hero  960x540, shown full screen behind Home, scaled up, under the scrim (a smooth field);
+//   hero  960x540, shown full screen behind Home, scaled up, under the scrim (a dark wash of the field);
 //         with a screenshot it is drawn at the full 1920x1080, so the picture is never enlarged
-//   lit   430x460, the hero's icon at its own size (300 px), lit, with its shadow
+//   lit   300x300, the hero's icon at its own size, with an edge of light
 //   card  420x236, a shelf card
 //   soft  240x135, the app page's backdrop, blurred by the scaling: the field, or the art prepared
 //         for the store (never a screenshot)
-//   tile  120x120, the icon (or the letter tile) of the All apps row
-// These are the sizes shown at rest. A card or tile is drawn at its focused size (ev.lift.card
+// These are the sizes shown at rest. A card is drawn at its focused size (ev.lift.card
 // larger) and shown a little smaller, so the lift never enlarges a bitmap; a big picture is drawn
 // small through halvings (`fitted`), as one bilinear step from far larger skips pixels.
 //
@@ -36,19 +37,19 @@ import { addCss } from "./css";
 import { iconSource, letterGradient } from "./kit";
 import { pictureUrl } from "./app-shots";
 import { artColor } from "./entry-info";
+import { type Field, fieldOf, heroGround } from "./field";
 import { ev, move } from "./tokens";
 
-export type ArtKind = "hero" | "lit" | "card" | "soft" | "tile";
+export type ArtKind = "hero" | "lit" | "card" | "soft";
 const SIZE: Record<ArtKind, [number, number]> = {
   hero: [960, 540],
-  lit: [430, 460],
+  lit: [300, 300],
   card: [420, 236],
-  soft: [240, 135],
-  tile: [120, 120]
+  soft: [240, 135]
 };
 
-/** Where the hero's icon sits on the frame, and where it starts inside its own picture. */
-const LIT = { x: 1148, y: 210, pad: 65, top: 50, size: 300 };
+/** Where the hero's icon sits on the frame. */
+const LIT = { x: 1213, y: 260 };
 
 addCss(
   ".os-art-w{display:block}" +
@@ -63,7 +64,7 @@ addCss(
     ".os-bd-l.on{opacity:1}" +
     ".os-bd-l .os-art{position:absolute;left:0;top:0}" +
     ".os-bd-l .bg{width:1920px!important;height:1080px!important}" +
-    // the hero's icon, where the drawn art has it (the picture includes its shadow)
+    // the hero's icon, where the drawn art has it
     ".os-bd-l .lit{left:" +
     String(LIT.x) +
     "px;top:" +
@@ -118,84 +119,6 @@ function loadImage(url: string, done: (loaded: Image_) => void): void {
   attempt(true);
 }
 
-/** The field: its edge (the icon's main hue, dark) and its middle (its second hue, or the same),
- * and the soft light behind the icon. */
-interface Palette {
-  bg: [string, string];
-  glow: string;
-}
-const hsl = (hue: number, s: number, l: number): string =>
-  "hsla(" +
-  String(Math.round(hue)) +
-  "," +
-  String(Math.round(s)) +
-  "%," +
-  String(Math.round(l)) +
-  "%,1)";
-
-/** Hue (0-360), saturation and lightness (0-1) of an RGB colour. */
-function toHsl(r: number, g: number, b: number): [number, number, number] {
-  r /= 255;
-  g /= 255;
-  b /= 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  const d = max - min;
-  if (d === 0) return [0, 0, l];
-  const s = d / (1 - Math.abs(2 * l - 1));
-  const hue = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [hue * 60, s, l];
-}
-
-/**
- * The art's colours from the icon: the two strongest hues (weighted by saturation) and how
- * colourful the icon is. An icon whose pixels cannot be read, or none, uses its category colour.
- */
-export function paletteOf(pixels: number[] | null, fallback: string): Palette {
-  // per 30-degree bin: the weight and the weighted sum of the hues in it (the bin's own hue is
-  // their mean: the icon's exact colour, not the bin's middle)
-  const bins: number[] = [];
-  const sums: number[] = [];
-  for (let i = 0; i < 12; i += 1) {
-    bins.push(0);
-    sums.push(0);
-  }
-  let colour = 0;
-  let count = 0;
-  if (pixels) {
-    for (let i = 0; i + 3 < pixels.length; i += 4) {
-      if (pixels[i + 3] < 200) continue;
-      const c = toHsl(pixels[i], pixels[i + 1], pixels[i + 2]);
-      const weight = c[1] * (1 - Math.abs(2 * c[2] - 1));
-      bins[Math.floor(c[0] / 30) % 12] += weight;
-      sums[Math.floor(c[0] / 30) % 12] += weight * c[0];
-      colour += weight;
-      count += 1;
-    }
-  }
-  if (count === 0 || colour / count < 0.04) {
-    // grey or unreadable: the category colour, quieter when the icon was grey
-    const rgb = fallback.split(",").map(Number);
-    const c = toHsl(rgb[0], rgb[1], rgb[2]);
-    bins[Math.floor(c[0] / 30) % 12] += 1;
-    sums[Math.floor(c[0] / 30) % 12] += c[0];
-    colour = count === 0 ? 0.5 : 0.12;
-    count = 1;
-  }
-  const order = bins.map((w, i) => ({ w: w, i: i })).sort((a, b) => b.w - a.w);
-  const hueOf = (bin: { w: number; i: number }): number => sums[bin.i] / bin.w;
-  const h1 = hueOf(order[0]);
-  // a second colour only when the icon has one (a fifth of the first's weight); else its own hue
-  const h2 = order[1].w > order[0].w / 5 ? hueOf(order[1]) : h1;
-  // a colourful icon gets a colourful field; a grey one a slate one
-  const k = Math.max(0.25, Math.min(1, (colour / count) * 3));
-  return {
-    bg: [hsl(h1, 45 * k, 7), hsl(h2, 55 * k, 24)],
-    glow: hsl(h2, 80 * k, 60)
-  };
-}
-
 function rounded(
   c: CanvasRenderingContext2D,
   x: number,
@@ -223,7 +146,7 @@ function canvas(w: number, hh: number): HTMLCanvasElement {
 /** The pixels a kind is drawn at (see the table at the top). */
 function drawnSize(kind: ArtKind, shot: boolean): [number, number] {
   if (kind === "hero" && shot) return [1920, 1080];
-  if (kind !== "card" && kind !== "tile") return SIZE[kind];
+  if (kind !== "card") return SIZE[kind];
   return [Math.round(SIZE[kind][0] * ev.lift.card), Math.round(SIZE[kind][1] * ev.lift.card)];
 }
 
@@ -250,41 +173,12 @@ function fitted(
   return src;
 }
 
-/**
- * Grain finer than a TV can show over the field: a dark gradient in 8 bits steps every few dozen
- * pixels, and a TV shows the steps as rings. A field that cannot be read back keeps its steps.
- */
-function dither(c: CanvasRenderingContext2D, w: number, hh: number): void {
-  try {
-    const img = c.getImageData(0, 0, w, hh);
-    const d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      // triangular noise of about one and a half steps, the same on the three channels
-      const n = (Math.random() + Math.random() - 1) * 1.5;
-      d[i] += n;
-      d[i + 1] += n;
-      d[i + 2] += n;
-    }
-    c.putImageData(img, 0, 0);
-  } catch {
-    // tainted: the steps stay
-  }
-}
-
 /** A canvas as every TV this page runs on has it: always with a 2D context. */
 interface Canvas2D {
   getContext(id: "2d"): CanvasRenderingContext2D;
 }
 const ctx = (el: HTMLCanvasElement): CanvasRenderingContext2D =>
   (el as unknown as Canvas2D).getContext("2d");
-
-function glow(c: CanvasRenderingContext2D, x: number, y: number, r: number, colour: string): void {
-  const g = c.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, colour.replace(/,1\)$/, ",.38)"));
-  g.addColorStop(1, colour.replace(/,1\)$/, ",0)"));
-  c.fillStyle = g;
-  c.fillRect(0, 0, c.canvas.width, c.canvas.height);
-}
 
 /** The icon on its own: the kept picture with rounded corners, or the letter tile. */
 function icon(
@@ -313,12 +207,6 @@ function icon(
     c.textBaseline = "middle";
     c.fillText(entry.name.charAt(0).toUpperCase(), x + size / 2, y + size * 0.54);
   }
-  // the light from the top left
-  const sheen = c.createLinearGradient(x, y, x + size * 0.6, y + size);
-  sheen.addColorStop(0, "rgba(255,255,255,.30)");
-  sheen.addColorStop(0.45, "rgba(255,255,255,0)");
-  c.fillStyle = sheen;
-  c.fillRect(x, y, size, size);
   c.restore();
 }
 
@@ -337,23 +225,29 @@ interface Source {
   shotId?: string;
 }
 
-/** Reads the icon's colours (a 24 px copy); null when the browser will not let it be read. */
-function pixelsOf(icon: Image_ | null): number[] | null {
-  if (!icon?.img || !icon.readable) return null;
-  try {
-    const c = ctx(canvas(24, 24));
-    c.drawImage(icon.img, 0, 0, 24, 24);
-    return Array.prototype.slice.call(c.getImageData(0, 0, 24, 24).data) as number[];
-  } catch {
-    return null;
-  }
+/** The size of the copy of an icon its field is decided from. */
+const SAMPLE = 48;
+
+/** An app's field, decided once from its icon (or its letter tile) and kept. */
+const fields: Record<string, Field> = {};
+function fieldFor(src: Source): Field {
+  const e = src.entry;
+  const known = fields[e.id] as Field | undefined;
+  if (known) return known;
+  // (a letter tile is always read: the category colour is for an icon that cannot be)
+  const fallback = artColor(e).split(",").map(Number);
+  let pixels: Uint8ClampedArray | null = null;
+  // a picture served without CORS cannot be read: its category colour, unmeasured
+  if (!src.icon || src.icon.readable)
+    try {
+      const c = ctx(canvas(SAMPLE, SAMPLE));
+      icon(c, src.icon?.img ?? null, e, 0, 0, SAMPLE);
+      pixels = c.getImageData(0, 0, SAMPLE, SAMPLE).data;
+    } catch {
+      pixels = null;
+    }
+  return (fields[e.id] = fieldOf(pixels, SAMPLE, fallback));
 }
-
-const palettes: Record<string, Palette> = {};
-
-/** "#rrggbb" as "r,g,b". */
-const rgbOf = (hex: string): string =>
-  [1, 3, 5].map((at) => String(parseInt(hex.substr(at, 2), 16))).join(",");
 
 /** The hero picture down to a few dozen pixels and back up: a blur nothing computes live. */
 function soften(hero: HTMLCanvasElement): HTMLCanvasElement {
@@ -381,67 +275,30 @@ function draw(
   const c = ctx(out);
   const e = src.entry;
   const icon_ = src.icon?.img ?? null;
-  if (kind === "tile") {
-    icon(c, icon_, e, 0, 0, w);
-    return out;
-  }
   if (kind === "lit") {
-    // facing the viewer, lit from the top left, with its shadow
-    const s = LIT.size;
-    c.translate(LIT.pad, LIT.top);
-    c.save();
-    c.shadowColor = "rgba(0,0,0,.5)";
-    c.shadowBlur = 60;
-    c.shadowOffsetY = 26;
-    c.fillStyle = "#000";
-    rounded(c, 4, 4, s - 8, s - 8, s * ev.radius.icon);
-    c.fill();
-    c.restore();
-    icon(c, icon_, e, 0, 0, s);
+    icon(c, icon_, e, 0, 0, w);
+    // an edge of light, so a dark icon still has an outline on the dark ground
+    rounded(c, 1, 1, w - 2, w - 2, (w - 2) * ev.radius.icon);
+    c.strokeStyle = "rgba(255,255,255,.16)";
+    c.lineWidth = 2;
+    c.stroke();
     return out;
   }
 
   const hero = kind === "hero";
   const shot = src.shot?.img ?? null;
-  // an app without an icon has its letter tile as its icon: the art takes the tile's colour
-  const own = src.icon ? artColor(e) : rgbOf(letterGradient(e.id)[0]);
-  const p = palettes[e.id] ?? (palettes[e.id] = paletteOf(pixelsOf(src.icon), own));
   if (shot) {
     cover(c, shot, w, hh);
     return out;
   }
-  const cx = w * (hero ? 0.78 : 0.5);
-  const cy = hh * (hero ? 0.4 : 0.45);
-  const bg = c.createRadialGradient(cx, cy, 0, cx, cy, w * (hero ? 0.75 : 0.85));
-  bg.addColorStop(0, p.bg[1]);
-  bg.addColorStop(1, p.bg[0]);
-  c.fillStyle = bg;
+  // flat, no gradient: a gradient this calm shows in 8-bit steps on a TV panel
+  const f = fieldFor(src).rgb;
+  c.fillStyle = "rgb(" + (hero ? heroGround(f) : f).map(Math.round).join(",") + ")";
   c.fillRect(0, 0, w, hh);
-  const ix = hero ? w * 0.71 : w * 0.5;
-  const iy = hero ? hh * 0.38 : hh * 0.5;
-  const isz = hero ? hh * 0.36 : hh * 0.5;
-  glow(c, ix, iy, isz * 1.1, p.glow);
   if (!hero) {
-    // the card's edges dimmed (the hero's dark for the words is the scrim, a layer of its own)
-    const v = c.createRadialGradient(w / 2, hh * 0.45, hh * 0.4, w / 2, hh * 0.45, w * 0.62);
-    v.addColorStop(0, "rgba(0,0,0,0)");
-    v.addColorStop(1, "rgba(0,0,0,.45)");
-    c.fillStyle = v;
-    c.fillRect(0, 0, w, hh);
-  }
-  dither(c, w, hh);
-  if (!hero) {
-    // the icon lifted off the field by a shadow of its own shape, then the icon itself, untouched
-    // (the hero's icon is a layer of its own)
-    c.save();
-    c.shadowColor = "rgba(0,0,0,.5)";
-    c.shadowBlur = isz * 0.22;
-    c.shadowOffsetY = isz * 0.08;
-    c.fillStyle = "#000";
-    rounded(c, ix - isz / 2 + 2, iy - isz / 2 + 2, isz - 4, isz - 4, isz * ev.radius.icon);
-    c.fill();
-    c.restore();
-    icon(c, icon_, e, ix - isz / 2, iy - isz / 2, isz);
+    // the icon two thirds of the tile's height, untouched (the hero's is a layer of its own)
+    const isz = Math.round((hh * 2) / 3);
+    icon(c, icon_, e, Math.round((w - isz) / 2), Math.round((hh - isz) / 2), isz);
   }
   return out;
 }
@@ -457,7 +314,7 @@ const cache: Record<string, Art> = {};
 const keyOf = (id: string, kind: ArtKind, shot?: string): string =>
   id + ":" + kind + (shot ? ":" + shot : "");
 
-/** Hero, card and soft art differ with a picture; tiles never take one. */
+/** Hero, card and soft art differ with a picture; the lit icon never takes one. */
 const shotKey = (kind: ArtKind, shot?: string): string | undefined =>
   kind === "hero" || kind === "card" || kind === "soft" ? shot : undefined;
 
@@ -469,10 +326,7 @@ function encode(el: HTMLCanvasElement, kind: ArtKind): Art {
   let data: string;
   try {
     // the icon pictures keep their transparency; the rest are opaque and smaller as JPEG
-    data =
-      kind === "tile" || kind === "lit"
-        ? el.toDataURL("image/png")
-        : el.toDataURL("image/jpeg", 0.9);
+    data = kind === "lit" ? el.toDataURL("image/png") : el.toDataURL("image/jpeg", 0.9);
   } catch {
     return el;
   }
@@ -482,10 +336,14 @@ function encode(el: HTMLCanvasElement, kind: ArtKind): Art {
   return URL.createObjectURL(new Blob([raw], { type: data.slice(5, data.indexOf(";")) }));
 }
 
+/** Cards drawn as the icon on its field (not a picture): the screen check measures them. */
+const onField: Record<string, boolean> = {};
+
 function kept(kind: ArtKind, src: Source): Art {
   const key = keyOf(src.entry.id, kind, shotKey(kind, src.shotId));
   const known = cache[key] as Art | undefined;
   if (known) return known;
+  if (kind === "card" && !src.shot?.img) onField[key] = true;
   // (the soft one is the hero drawn at its own small size: a sixteenth of the work)
   const drawn =
     kind === "soft"
@@ -639,7 +497,8 @@ export function ArtCanvas(props: {
     requestArt(props.entry, props.kind, props.shot, (art) => {
       if (!live) return;
       // a picture kept from before shows at once (a screen coming back), a new one fades in
-      const on = cls + " on" + (sync ? " now" : "");
+      const key = keyOf(props.entry.id, props.kind, shotKey(props.kind, props.shot));
+      const on = cls + " on" + (sync ? " now" : "") + (onField[key] ? " fld" : "");
       let el: HTMLElement;
       if (typeof art === "string") {
         // an image element, not a box's background: Chromium composites a lone image directly,

@@ -59,8 +59,6 @@ export const ev = {
     row: "0 24px 50px rgba(0,0,0,.45)",
     icon: "0 26px 60px rgba(0,0,0,.5),0 4px 10px rgba(0,0,0,.3)"
   },
-  sheen:
-    "linear-gradient(168deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.06) 32%,rgba(255,255,255,0) 50%)",
   /** Curves and durations; nothing else moves. */
   ease: "cubic-bezier(.2,.9,.25,1)",
   fadeEase: "cubic-bezier(.4,0,.2,1)",

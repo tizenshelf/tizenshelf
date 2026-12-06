@@ -89,7 +89,7 @@ addCss(
     "px!important}" +
     // the names of the rows out of view stay out of it
     ".hm-grid .far .lab{visibility:hidden!important}" +
-    // the art lifts: scale, a shadow drawn once that fades in under it, and a sheen over it
+    // the art lifts: scale, and a shadow drawn once that fades in under it
     ".hm-row .art{position:relative;width:" +
     String(CARD.w) +
     "px;height:" +
@@ -100,11 +100,9 @@ addCss(
     ".hm-row .art .os-art,.hm-row .art:after{border-radius:" +
     String(ev.radius.card) +
     "px}" +
-    // the sheen and the shadow are one layer over the art, fading in together: the shadow is cast
-    // outside the art only, so it can sit on top
-    ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;background:" +
-    ev.sheen +
-    ";box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)," +
+    // the shadow is a layer over the art, fading in: it is cast outside the art only, so it can
+    // sit on top
+    ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)," +
     under(CARD.w) +
     ";opacity:0;transition:" +
     move("opacity", ev.ms.card) +
