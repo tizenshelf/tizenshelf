@@ -550,9 +550,40 @@ function next(): void {
   if (shotUrl)
     loadImage(shotUrl, (loaded) => {
       shot = loaded;
+      // the screens that asked for it fall back to the icon
+      if (!loaded.img && shotId && !failed[shotId]) {
+        failed[shotId] = true;
+        onFailed.forEach((f) => {
+          f();
+        });
+      }
       ready();
     });
   else ready();
+}
+
+/** Kept pictures that would not load (a download cut short, a file gone): never shown again. */
+const failed: Record<string, true | undefined> = {};
+let onFailed: (() => void)[] = [];
+
+/** `sha` names a picture to show: one there is and that has not failed to load. */
+export function pictureOk(sha: string | undefined): sha is string {
+  return sha !== undefined && !failed[sha];
+}
+
+/** How many pictures have failed so far: a screen that uses it draws again when one does. */
+export function useFailedPictures(): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const changed = (): void => {
+      setN((x) => x + 1);
+    };
+    onFailed.push(changed);
+    return () => {
+      onFailed = onFailed.filter((f) => f !== changed);
+    };
+  }, []);
+  return n;
 }
 
 /** The kept picture now, when it is drawn already. */

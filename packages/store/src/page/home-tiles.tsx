@@ -7,7 +7,7 @@
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { ArtCanvas } from "./art";
+import { ArtCanvas, pictureOk } from "./art";
 import { addCss } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
@@ -217,7 +217,7 @@ export function cardShot(
   e: CatalogEntry,
   shots: Record<string, string[] | undefined>
 ): string | undefined {
-  return e.art?.card?.sha256 ?? shots[e.id]?.[0];
+  return [e.art?.card?.sha256, shots[e.id]?.[0]].find(pictureOk);
 }
 
 export function Shelf(props: {

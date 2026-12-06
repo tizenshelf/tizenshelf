@@ -8,7 +8,7 @@
 
 import { Component, h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { prefetchArt, setBackdrop } from "../art";
+import { pictureOk, prefetchArt, setBackdrop, useFailedPictures } from "../art";
 import { addCss } from "../css";
 import { communityOf, dayText, entries } from "../entry-info";
 import { focus } from "../focus";
@@ -147,17 +147,26 @@ function Home(): VNode | null {
   }, [key, allKey]);
   const hero = shelf.find((e) => e.id === app) ?? first;
   const shots = state?.screenshots ?? {};
+  // a picture that will not load: the hero and the cards fall back to the icon
+  const failedN = useFailedPictures();
   const list = hero ? (shots[hero.id] as string[] | undefined) : undefined;
-  // the art prepared for the store, else the first screenshot
-  const shot = hero?.art?.hero?.sha256 ?? (list ? list[0] : undefined);
+  // the art prepared for the store, else the first screenshot, else the lit icon
+  const shot = [hero?.art?.hero?.sha256, list?.[0]].find(pictureOk);
+  const soft = [hero?.art?.hero?.sha256].find(pictureOk);
   useEffect(() => {
-    // with All apps focused the art steps back: its soft copy, without the lit icon
-    // (softened only from art prepared for the store, never from a screenshot)
-    setBackdrop(hero, down ? "soft" : "hero", down ? hero?.art?.hero?.sha256 : shot);
-  }, [hero?.id, shot, down]);
+    // with All apps focused the art steps back: its soft copy, without the lit icon (softened
+    // only from art prepared for the store, never from a screenshot; else the plain ground)
+    if (down) setBackdrop(soft ? hero : null, "soft", soft);
+    else setBackdrop(hero, "hero", shot);
+  }, [hero?.id, shot, soft, down]);
   // the other shelf apps' key art, drawn while nothing else happens
   useEffect(() => {
-    prefetchArt(shelf, ["hero", "lit", "soft"]);
+    prefetchArt(shelf, ["hero", "lit"]);
+    // the soft copy only from art prepared for the store: without it the ground is plain
+    prefetchArt(
+      shelf.filter((e) => e.art?.hero),
+      ["soft"]
+    );
   }, [key]);
   useEffect(() => {
     setBarHidden(down);
@@ -230,7 +239,17 @@ function Home(): VNode | null {
       <Hero entry={hero} state={state} store={store} out={out} art={!!shot} />
       {/* the rows draw again only when what they show changes, not when the hero does */}
       {shelf.length > 0 ? (
-        <Same k={key + "|" + String(col) + "|" + shelf.map((e) => String(shots[e.id])).join(",")}>
+        <Same
+          k={
+            key +
+            "|" +
+            String(col) +
+            "|" +
+            String(failedN) +
+            "|" +
+            shelf.map((e) => String(shots[e.id])).join(",")
+          }
+        >
           <At x={0} y={ROWS.shelf} w={1920} class="hm-sh">
             <Shelf entries={shelf} col={col} shots={shots} />
           </At>
@@ -243,6 +262,8 @@ function Home(): VNode | null {
           String(community) +
           "|" +
           String(allRow) +
+          "|" +
+          String(failedN) +
           "|" +
           all.map((e) => String(shots[e.id])).join(",")
         }
