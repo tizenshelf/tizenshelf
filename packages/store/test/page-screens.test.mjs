@@ -526,6 +526,29 @@ test("My apps: Up from the first row reaches the filter, the page scrolls with f
   assert.equal(doc.getElementById("f-tab-installing"), null);
 });
 
+test("the top bar: the screen follows the focused tab, OK goes into the open screen", async (t) => {
+  const { followBar, trackContent } = require("../build/page/rail.js");
+  t.after(followBar(focus));
+  t.after(trackContent(focus));
+  await go("home");
+  await until(() => focus.current() !== null && !focus.current().startsWith("rail-"), "Home drew");
+  // resting on a tab opens its screen; the focus stays on the tab
+  focus.set("rail-my-apps");
+  await on("my-apps");
+  await focused("rail-my-apps");
+  // a tab passed by within the rest does not open
+  focus.set("rail-search");
+  focus.set("rail-settings");
+  await on("settings");
+  await focused("rail-settings");
+  // OK on the open tab never redraws nor moves to another tab: the focus goes into the screen
+  await key(13);
+  await settle();
+  assert.equal(router.current().name, "settings");
+  // (to the screen's own first item, which had the focus before the bar kept it)
+  assert.equal(focus.current(), "set-li-updates");
+});
+
 test("Search: keys first, every app listed, Back returns to the key last used", async () => {
   const many = Array.from({ length: 9 }, (_, i) => entry("v" + i, "verified"));
   await refresh({ catalog: { entries: many, fetchedAt: "", expires: "", stale: false } });

@@ -213,6 +213,13 @@
           "sample-game": { "kind": "install", "code": "FETCH_FAILED" }
         }
       }
+    },
+    { "name": "tab-ok", "keys": ["ArrowUp", "Enter"], "focus": "home-primary", "open": "home" },
+    {
+      "name": "tab-follows",
+      "keys": ["ArrowUp", "ArrowEnd"],
+      "focus": "rail-my-apps",
+      "open": "my-apps"
     }
   ]
 }
