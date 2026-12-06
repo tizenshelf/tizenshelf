@@ -113,6 +113,7 @@ export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
               group="set-list"
               initial={id === (props.pane ?? "updates")}
               class={"os-row os-li" + (pane === id ? " on" : "")}
+              open={pane === id}
               onSelect={() => {
                 focus.restore("set-pane");
               }}
@@ -170,8 +171,13 @@ addCss(
     ".os-li-t{flex:1;min-width:0}",
     // a long label wraps instead of running as a marquee
     ".os-li-t>.os-mq{white-space:normal}",
-    // the open pane's row keeps a plate while focus is in the pane
-    ".os-li.on{color:" + ev.text + ";background:rgba(255,255,255,.24)}",
+    // the open pane's row, while focus is in the pane: full white words and a short bar at its
+    // start, no plate (the plate is focus)
+    ".os-li{position:relative}",
+    ".os-li.on{color:" + ev.text + "}",
+    ".os-li.on:not(.f):before{content:'';position:absolute;left:0;top:50%;width:4px;height:32px;margin-top:-16px;border-radius:2px;background:" +
+      ev.text +
+      "}",
     ".os-li em{display:flex;align-items:center;margin-top:2px;font-style:normal;font-size:" +
       String(typeScale.secondary) +
       "px;color:" +

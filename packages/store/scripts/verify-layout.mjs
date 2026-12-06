@@ -14,6 +14,8 @@
 //   safe     text and icons outside the safe area, the frame outside the window
 //   grid     [data-grid] boxes whose start edge is not on a grid line
 //   white    a white fill wider than 400 px on anything but a button or a tab: a slab, not focus
+//   states   an open item ([data-open]: a pane's row, the open tab, a chosen filter) with a plate
+//            or without full-white words, or a focused row, tab or filter without its plate
 //            Labels inside [data-whole] (the Settings list) show in full at rest in every shipped
 //            language (cfg.whole: all but the pseudo language), with no ellipsis to read them by.
 //            A scrolled area ([data-scroll] with data-off) fades its top edge where a line crosses it.
@@ -24,7 +26,7 @@
 // while content is below.
 
 export function measure(cfg) {
-  var out = { text: [], overlap: [], panel: [], safe: [], grid: [], white: [] };
+  var out = { text: [], overlap: [], panel: [], safe: [], grid: [], white: [], states: [] };
   var frame = document.querySelector(".os-frame");
   if (!frame) return out;
   var fr = frame.getBoundingClientRect();
@@ -151,7 +153,10 @@ export function measure(cfg) {
       !el.classList.contains("os-tab") &&
       !(el instanceof SVGElement) &&
       [null, ":before", ":after"].some(function (pseudo) {
-        return white(getComputedStyle(el, pseudo).backgroundColor);
+        var st = getComputedStyle(el, pseudo);
+        // a pseudo element's own width (a short mark at a row's start is not a slab)
+        var w = pseudo ? parseFloat(st.width) : NaN;
+        return white(st.backgroundColor) && !(w <= 400);
       })
     )
       out.white.push(label(el) + " " + where(b));
@@ -326,6 +331,31 @@ export function measure(cfg) {
         );
     }
   }
+
+  // ---- states ----
+  // An open item (a pane's row, the open tab, the chosen filter) shows full-white words and no
+  // plate; the focused one of those kinds has its plate. Open and focused never look alike.
+  var alpha = function (color) {
+    var m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(color);
+    return m ? (m[4] ? +m[4] : 1) : 0;
+  };
+  var plated = function (el) {
+    return [null, ":before", ":after"].some(function (pseudo) {
+      var st = getComputedStyle(el, pseudo);
+      if (pseudo && (st.content === "none" || st.content === "normal")) return false;
+      if (pseudo && parseFloat(st.width) < el.offsetWidth / 2) return false;
+      return alpha(st.backgroundColor) >= 0.1 && +st.opacity > 0.05;
+    });
+  };
+  Array.prototype.forEach.call(frame.querySelectorAll("[data-open]"), function (el) {
+    if (el.classList.contains("f")) return;
+    if (plated(el)) out.states.push(label(el) + " is open and wears a plate, as focus does");
+    if (!white(getComputedStyle(el).color))
+      out.states.push(label(el) + " is open without full-white words");
+  });
+  Array.prototype.forEach.call(frame.querySelectorAll(".os-li.f,.os-tab.f,.ma-f.f"), function (el) {
+    if (!plated(el)) out.states.push(label(el) + " has the focus without its plate");
+  });
   return out;
 }
 
