@@ -219,13 +219,18 @@ jobs:
         run: |
           bash scripts/retry.sh go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           "$(go env GOPATH)/bin/actionlint"
-      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
-        with:
-          version: 1.32.0
-          # The strictest audits: undocumented permissions, unnamed jobs and the like fail too.
-          persona: pedantic
-          advanced-security: false
-          annotations: true
+      # The wheel is one file without dependencies, pinned by its hash. One audit asks GitHub's
+      # advisory list about each action, so the run goes through retry.sh like every other step
+      # that needs an outside service. The strictest audits: undocumented permissions, unnamed
+      # jobs and the like fail too.
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "zizmor==1.32.0 --hash=sha256:84a6acb975accc13408786a2bd274b572537ca19c933ebbc13e78f3988562071" > "$RUNNER_TEMP/zizmor.txt"
+          python3 -m venv "$RUNNER_TEMP/zizmor"
+          bash scripts/retry.sh "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --require-hashes --only-binary :all: -r "$RUNNER_TEMP/zizmor.txt"
+          bash scripts/retry.sh "$RUNNER_TEMP/zizmor/bin/zizmor" --persona pedantic --no-progress --format github .
 
   # A built tree and then, one after the other: a second build elsewhere, the fuzzers, Sigstore
   # signing, and the TV's older Nodes. No dependency cache: this job signs, and npm ci takes

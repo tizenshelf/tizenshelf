@@ -42,7 +42,7 @@ export const CHECKS = {
     phase: 1
   },
   workflows: {
-    ci: ["actionlint", "zizmorcore/zizmor-action"],
+    ci: ["actionlint", "zizmor"],
     phase: 1,
     when: (f) => f.some((x) => x.startsWith(".github/"))
   },
