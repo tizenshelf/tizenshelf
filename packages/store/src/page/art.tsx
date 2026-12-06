@@ -242,8 +242,9 @@ function fieldFor(src: Source): Field {
   // (a letter tile is always read: the category colour is for an icon that cannot be)
   const fallback = artColor(e).split(",").map(Number);
   let pixels: Uint8ClampedArray | null = null;
-  // a picture served without CORS cannot be read: its category colour, unmeasured
-  if ((!src.icon || src.icon.readable) && iconState(e.id) !== "wait")
+  // a picture served without CORS cannot be read: its category colour, unmeasured; an icon that
+  // did not load is the letter tile, read like any icon (never the bare category colour)
+  if ((!src.icon?.img || src.icon.readable) && iconState(e.id) !== "wait")
     try {
       const c = ctx(canvas(SAMPLE, SAMPLE));
       icon(c, src.icon?.img ?? null, e, 0, 0, SAMPLE);
