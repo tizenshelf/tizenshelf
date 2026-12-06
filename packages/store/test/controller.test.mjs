@@ -1376,7 +1376,7 @@ test("a new icon reaches the page with a second catalog event, and is served to 
     );
     await new Promise((resolve) => stream.on("response", resolve));
     await s.call("POST", "/catalog/refresh");
-    await s.until(() => events.join("").split("event: catalog").length === 3);
+    await s.until(() => events.join("").split("event: catalog").length >= 3);
     stream.destroy();
     const served = await new Promise((resolve) =>
       http.get({ host: "127.0.0.1", port: s.store.api.port, path: "/icon/" + sha }, (response) => {

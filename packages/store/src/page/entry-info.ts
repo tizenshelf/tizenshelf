@@ -93,7 +93,8 @@ export function iconAddresses(
   const map: Record<string, string> = {};
   const given = icons ?? {};
   Object.keys(given).forEach((id) => {
-    map[id] = base + given[id];
+    // ("" is an icon the store gave up: the letter tile)
+    if (given[id]) map[id] = base + given[id];
   });
   return map;
 }

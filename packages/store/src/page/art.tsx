@@ -34,7 +34,7 @@ import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { addCss } from "./css";
-import { iconSource, letterGradient } from "./kit";
+import { iconSource, iconState, letterGradient } from "./kit";
 import { pictureUrl } from "./app-shots";
 import { artColor } from "./entry-info";
 import { type Field, fieldOf, heroGround } from "./field";
@@ -194,6 +194,10 @@ function icon(
   c.clip();
   if (img) {
     c.drawImage(fitted(img, size, size), x, y, size, size);
+  } else if (iconState(entry.id) === "wait") {
+    // on its way: a quiet plate on the field, no letter that would turn into the icon
+    c.fillStyle = ev.plate;
+    c.fillRect(x, y, size, size);
   } else {
     const g = letterGradient(entry.id);
     const fill = c.createLinearGradient(x, y, x + size * 0.6, y + size);
@@ -232,13 +236,14 @@ const SAMPLE = 48;
 const fields: Record<string, Field> = {};
 function fieldFor(src: Source): Field {
   const e = src.entry;
-  const known = fields[e.id] as Field | undefined;
+  const fieldKey = e.id + ":" + iconState(e.id);
+  const known = fields[fieldKey] as Field | undefined;
   if (known) return known;
   // (a letter tile is always read: the category colour is for an icon that cannot be)
   const fallback = artColor(e).split(",").map(Number);
   let pixels: Uint8ClampedArray | null = null;
   // a picture served without CORS cannot be read: its category colour, unmeasured
-  if (!src.icon || src.icon.readable)
+  if ((!src.icon || src.icon.readable) && iconState(e.id) !== "wait")
     try {
       const c = ctx(canvas(SAMPLE, SAMPLE));
       icon(c, src.icon?.img ?? null, e, 0, 0, SAMPLE);
@@ -246,7 +251,7 @@ function fieldFor(src: Source): Field {
     } catch {
       pixels = null;
     }
-  return (fields[e.id] = fieldOf(pixels, SAMPLE, fallback));
+  return (fields[fieldKey] = fieldOf(pixels, SAMPLE, fallback));
 }
 
 /** The hero picture down to a few dozen pixels and back up: a blur nothing computes live. */
@@ -321,8 +326,10 @@ function draw(
  */
 export type Art = string | HTMLCanvasElement;
 const cache: Record<string, Art> = {};
+// (with the icon as the page has it: a picture drawn while the icon was on its way is drawn again
+// once it is kept, or once it is known to be missing)
 const keyOf = (id: string, kind: ArtKind, shot?: string): string =>
-  id + ":" + kind + (shot ? ":" + shot : "");
+  id + ":" + kind + (shot ? ":" + shot : "") + ":" + iconState(id);
 
 /** Hero, card and soft art differ with a picture; the lit icon never takes one. */
 const shotKey = (kind: ArtKind, shot?: string): string | undefined =>
@@ -537,7 +544,7 @@ export function ArtCanvas(props: {
     return () => {
       live = false;
     };
-  }, [props.entry.id, props.kind, props.shot]);
+  }, [props.entry.id, props.kind, props.shot, iconState(props.entry.id)]);
   return <span ref={ref} class="os-art-w" />;
 }
 

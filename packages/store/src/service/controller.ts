@@ -599,9 +599,12 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const catalogRefreshed = function (view: { fetchedAt: string; stale: boolean }): void {
     const data = { fetchedAt: view.fetchedAt, stale: view.stale };
     emit({ type: "catalog", data: data });
-    void icons.sync(shown()).then(function (added) {
-      if (added) emit({ type: "catalog", data: data });
-    });
+    // each picture as soon as it is kept (the page reads the state once for a burst of them),
+    // and at the end, for the icons given up
+    const tell = function (): void {
+      emit({ type: "catalog", data: data });
+    };
+    void icons.sync(shown(), tell).then(tell);
   };
   // True while the first download of a session runs with no saved catalog: the page keeps its
   // splash instead of showing "no apps" for the moment before the catalog arrives.

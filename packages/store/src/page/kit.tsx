@@ -213,9 +213,22 @@ function hash(text: string): number {
 }
 // Entry id -> address of its kept icon; the page and the phone page set it from each new state.
 let iconSources: Record<string, string> = {};
-/** Where each app's kept icon is served; an app left out shows its letter tile. */
-export function setIconSources(map: Record<string, string>): void {
+// Entry id -> true while the store is still fetching the icon it pins (no letter tile yet).
+let iconWaiting: Record<string, boolean> = {};
+/**
+ * Where each app's kept icon is served, and the apps whose pinned icon is still on its way (a quiet
+ * plate, not a letter); an app in neither shows its letter tile.
+ */
+export function setIconSources(map: Record<string, string>, waiting: string[] = []): void {
   iconSources = map;
+  iconWaiting = {};
+  waiting.forEach((id) => {
+    iconWaiting[id] = true;
+  });
+}
+/** The app's icon as the page has it: its address, "wait" while it is fetched, else "none". */
+export function iconState(id: string): string {
+  return iconSource(id) ?? (iconWaiting[id] ? "wait" : "none");
 }
 /** The address of the app's kept icon, if the store keeps one. */
 export function iconSource(id: string): string | undefined {
@@ -239,19 +252,23 @@ export function AppIcon(props: {
 }): VNode {
   const g = ICON_GRADIENTS[hash(props.id) % ICON_GRADIENTS.length];
   const src = props.src ?? iconSources[props.id];
+  // the icon is on its way: a quiet plate, no letter that would change into the icon
+  const waiting = !src && !props.glyph && iconWaiting[props.id];
   const style: Style = {
     width: props.size,
     height: props.size,
     borderRadius: Math.round(props.size * 0.22),
     background: src
       ? "url(" + src + ") center/cover"
-      : "linear-gradient(155deg," + g[0] + "," + g[1] + ")",
+      : waiting
+        ? ev.plate
+        : "linear-gradient(155deg," + g[0] + "," + g[1] + ")",
     // no shadow at rest (only a focused thing lifts): a hairline, so a dark icon has an edge
     boxShadow: shadows.edge
   };
   return (
     <div class="os-appicon" style={style}>
-      {src ? null : props.glyph ? (
+      {src || waiting ? null : props.glyph ? (
         <Icon name={props.glyph} size={Math.round(props.size * 0.56)} />
       ) : (
         <span style={{ fontSize: Math.round(props.size * 0.5) }}>

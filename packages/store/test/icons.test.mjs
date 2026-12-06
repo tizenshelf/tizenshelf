@@ -18,6 +18,7 @@ function png(side, salt = 0) {
   data[39] = salt;
   return data;
 }
+const nowait = async () => undefined;
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 const withIcon = (id, url, data) => ({
   id,
@@ -34,25 +35,32 @@ test("icons are downloaded once, checked against their pin, and forgotten with t
     asked.push([url, max]);
     return served[url] ?? null;
   };
-  const cache = createIconCache({ dir, fetch });
+  const cache = createIconCache({ dir, fetch, wait: nowait });
   const a = withIcon("app-a", "https://e.invalid/a.png", good);
   const b = withIcon("app-b", "https://e.invalid/b.png", other);
   // Pins bytes the address does not serve: refused, and asked for again at the next sync.
   const forged = withIcon("app-c", "https://e.invalid/a.png", png(300, 3));
   const none = { id: "app-d" };
-  assert.equal(await cache.sync([a, b, forged, none]), true);
-  assert.deepEqual(cache.kept([a, b, forged, none]), { "app-a": sha(good), "app-b": sha(other) });
-  assert.deepEqual(asked, [
+  await cache.sync([a, b, forged, none]);
+  // (the forged one given up: "", the letter tile)
+  assert.deepEqual(cache.kept([a, b, forged, none]), {
+    "app-a": sha(good),
+    "app-b": sha(other),
+    "app-c": ""
+  });
+  assert.deepEqual(asked.slice(0, 3), [
     ["https://e.invalid/a.png", good.length + 1],
     ["https://e.invalid/b.png", other.length + 1],
     ["https://e.invalid/a.png", good.length + 1]
   ]);
+  // the forged one tried three times more, then given up
+  assert.equal(asked.length, 6);
   assert.ok(cache.read(sha(good)).equals(good));
   assert.equal(cache.read("../" + sha(good)), null);
   // Nothing new: nothing is downloaded again, and a fresh cache finds the kept files.
-  assert.equal(await cache.sync([a, b]), false);
-  assert.equal(asked.length, 3);
-  assert.ok(createIconCache({ dir, fetch }).read(sha(other)).equals(other));
+  await cache.sync([a, b]);
+  assert.equal(asked.length, 6);
+  assert.ok(createIconCache({ dir, fetch, wait: nowait }).read(sha(other)).equals(other));
   // b left the catalog: its file goes.
   await cache.sync([a]);
   assert.equal(cache.read(sha(other)), null);
@@ -62,7 +70,7 @@ test("icons are downloaded once, checked against their pin, and forgotten with t
 test("an install gets the kept icon, or downloads it now; a bad one is no icon", async () => {
   const dir = path.join(tempDir("os-icons-"), "icons");
   const good = png(128);
-  const cache = createIconCache({ dir, fetch: async () => good });
+  const cache = createIconCache({ dir, wait: nowait, fetch: async () => good });
   const entry = withIcon("app-a", "https://e.invalid/a.png", good);
   assert.ok((await cache.iconOf(entry)).equals(good));
   assert.ok(existsSync(path.join(dir, sha(good))));
@@ -78,7 +86,7 @@ test("screenshots are kept like icons, in the entry's order, checked as screensh
   const tiny = png(64, 4); // fine for an icon, too small for a screenshot
   const lost = png(1280, 5);
   const served = { "https://e.invalid/1.png": wide, "https://e.invalid/2.png": tiny };
-  const cache = createIconCache({ dir, fetch: async (url) => served[url] ?? null });
+  const cache = createIconCache({ dir, wait: nowait, fetch: async (url) => served[url] ?? null });
   const pin = (url, data) => ({ url, sha256: sha(data), size: data.length });
   const entry = {
     id: "app-s",
@@ -88,7 +96,7 @@ test("screenshots are kept like icons, in the entry's order, checked as screensh
       pin("https://e.invalid/2.png", tiny)
     ]
   };
-  assert.equal(await cache.sync([entry]), true);
+  await cache.sync([entry]);
   assert.deepEqual(cache.screenshots([entry]), { "app-s": [sha(wide)] });
   assert.deepEqual(cache.read(sha(wide)), wide);
   assert.equal(cache.read(sha(tiny)), null);
@@ -117,7 +125,7 @@ test("prepared art is kept when it is the exact JPEG its kind asks for", async (
     "https://e.invalid/c.jpg": card,
     "https://e.invalid/w.png": wrong
   };
-  const cache = createIconCache({ dir, fetch: async (url) => served[url] ?? null });
+  const cache = createIconCache({ dir, wait: nowait, fetch: async (url) => served[url] ?? null });
   const pin = (url, data) => ({ url, sha256: sha(data), size: data.length });
   const good = {
     id: "a",
@@ -135,17 +143,17 @@ test("an icon two apps share is fetched once, a kept one is served without a fet
   const shared = png(256, 4);
   const asked = [];
   const fetch = async (url) => (asked.push(url), shared);
-  const cache = createIconCache({ dir, fetch });
+  const cache = createIconCache({ dir, fetch, wait: nowait });
   const a = withIcon("app-a", "https://e.invalid/s.png", shared);
   const b = withIcon("app-b", "https://e.invalid/s.png", shared);
-  assert.equal(await cache.sync([a, b]), true);
+  await cache.sync([a, b]);
   assert.deepEqual(asked, ["https://e.invalid/s.png"]);
   assert.ok((await cache.iconOf(a)).equals(shared));
   assert.equal(asked.length, 1, "the kept icon was not fetched again");
   // Someone removed the file: it reads as missing, and dropping it later does not fail.
   rmSync(path.join(dir, sha(shared)));
   assert.equal(cache.read(sha(shared)), null);
-  assert.equal(await cache.sync([]), false);
+  await cache.sync([]);
   assert.deepEqual(readdirSync(dir), []);
 });
 
@@ -154,8 +162,67 @@ test("a cache whose folder cannot be made keeps nothing, and does not stop the s
   const dir = path.join(tempDir("os-icons-"), "icons");
   writeFileSync(dir, "not a folder");
   const data = png(512, 3);
-  const cache = createIconCache({ dir, fetch: async () => data });
+  const cache = createIconCache({ dir, wait: nowait, fetch: async () => data });
   const entry = withIcon("app-a", "https://e.invalid/a.png", data);
-  assert.equal(await cache.sync([entry]), false);
-  assert.deepEqual(cache.kept([entry]), {});
+  await cache.sync([entry]);
+  assert.deepEqual(cache.kept([entry]), { "app-a": "" }, "given up: the letter tile");
+});
+
+test("icons come first, three at a time, each told as kept; one that does not arrive is tried again after a wait", async () => {
+  const dir = path.join(tempDir("os-icons-"), "icons");
+  const pics = {};
+  const entries = [];
+  for (let i = 0; i < 5; i += 1) {
+    const data = png(512, 10 + i);
+    pics["https://e.invalid/i" + i + ".png"] = data;
+    entries.push(withIcon("app-" + i, "https://e.invalid/i" + i + ".png", data));
+  }
+  const shot = png(1280, 20);
+  entries[0].screenshots = [
+    { url: "https://e.invalid/s.png", sha256: sha(shot), size: shot.length }
+  ];
+  pics["https://e.invalid/s.png"] = shot;
+  // i3 answers only at its third try; i4 never
+  const tries = {};
+  let open = 0;
+  let most = 0;
+  const order = [];
+  const fetch = async (url) => {
+    open += 1;
+    most = Math.max(most, open);
+    order.push(url);
+    tries[url] = (tries[url] ?? 0) + 1;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    open -= 1;
+    if (url.endsWith("i4.png")) return null;
+    if (url.endsWith("i3.png") && tries[url] < 3) throw new Error("slow host");
+    return pics[url];
+  };
+  const waits = [];
+  const wait = async (ms) => {
+    waits.push(ms);
+  };
+  const cache = createIconCache({ dir, fetch, wait });
+  let told = 0;
+  await cache.sync(entries, () => {
+    told += 1;
+  });
+  assert.ok(most <= 3, "at most three at once: " + most);
+  assert.ok(order.indexOf("https://e.invalid/s.png") > 4, "the icons before the screenshot");
+  assert.equal(tries["https://e.invalid/i3.png"], 3);
+  assert.equal(tries["https://e.invalid/i4.png"], 4, "a first try and three more");
+  assert.deepEqual(
+    waits.sort((a, b) => a - b),
+    [2000, 2000, 8000, 8000, 30000]
+  );
+  assert.equal(told, 5, "four icons and the screenshot, each told");
+  const kept = cache.kept(entries);
+  assert.deepEqual(Object.keys(kept).sort(), ["app-0", "app-1", "app-2", "app-3", "app-4"]);
+  assert.equal(kept["app-4"], "", "given up");
+  // a later sync tries it again, and it is no longer lost once kept
+  pics["https://e.invalid/i4.png"] = png(512, 14);
+  entries[4] = withIcon("app-4", "https://e.invalid/i4.png", pics["https://e.invalid/i4.png"]);
+  const again = createIconCache({ dir, fetch: async (url) => pics[url], wait });
+  await again.sync(entries);
+  assert.equal(again.kept(entries)["app-4"], sha(pics["https://e.invalid/i4.png"]));
 });

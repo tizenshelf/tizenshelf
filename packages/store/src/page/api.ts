@@ -125,6 +125,7 @@ export interface StoreState {
     hidden?: CommunityView[];
   } | null;
   /** Entry id to the SHA-256 of its icon, for the apps whose icon the service keeps. */
+  /** Entry id to its kept icon's hash, "" when the store gave it up; on its way: left out. */
   icons?: Record<string, string>;
   /** Entry id to the SHA-256 of each kept screenshot, in the entry's order. */
   screenshots?: Record<string, string[]>;

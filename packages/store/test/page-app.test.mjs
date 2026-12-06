@@ -194,6 +194,18 @@ test("an app icon shows the kept picture once the state names it, the letter unt
   }
 });
 
+test("an icon on its way is a quiet plate, not a letter; given up, the letter", async () => {
+  const { AppIcon, setIconSources } = await import("../build/page/kit.js");
+  setIconSources({}, ["tube"]);
+  try {
+    assert.doesNotMatch(render(h(AppIcon, { id: "tube", name: "Tube", size: 52 })), />T</);
+    setIconSources({}, []);
+    assert.match(render(h(AppIcon, { id: "tube", name: "Tube", size: 52 })), />T</);
+  } finally {
+    setIconSources({});
+  }
+});
+
 test("kept screenshots make a strip; none leaves it out", async () => {
   const { AppParts } = await import("../build/page/app-view.js");
   const e = entry("tube", "verified");
