@@ -14,7 +14,7 @@
 //
 // The same renders give the same bytes: fonts from the repository, icons pinned by their sha256,
 // Chromium's own JPEG encoder at a fixed quality, no metadata. Renders of two runs differ by a
-// few pixels (the store dithers its art), so --check compares pixels, not bytes. The home-all
+// few pixels (text and scaled pictures land a fraction of a pixel apart), so --check compares pixels, not bytes. The home-all
 // state ends on a key the store ignores: the screen checker then waits out Home's fade.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -299,8 +299,8 @@ async function check(browser, fresh) {
       },
       [data(old), data(buf)]
     );
-    // measured: two runs on one machine differ by at most 22 levels (a screen's dither and text a
-    // fraction of a pixel apart); one app renamed Moonlight to Moonlite moves a block 36 to 117
+    // measured: two runs on one machine differ by at most 22 levels (text and pictures a fraction of
+    // a pixel apart); one app renamed Moonlight to Moonlite moves a block 36 to 117
     const stale = diff > 32;
     console.log(`${rel}: worst block ${diff.toFixed(1)} levels${stale ? ": stale" : ""}`);
     if (stale) failed += 1;
