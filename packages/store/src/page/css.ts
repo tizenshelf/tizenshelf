@@ -174,10 +174,39 @@ export function mirrored(css: string): string {
 }
 
 /**
+ * The right-to-left rules written by hand that only set sides the build's twin of the same
+ * selector already sets: written twice, the second copy is dead weight.
+ */
+export function repeatedTwins(css: string): string[] {
+  const made = new Set(
+    mirrored(css)
+      .split("\n")
+      .map((rule) => rule.slice(0, rule.indexOf("{")))
+  );
+  const out: string[] = [];
+  for (const rule of css.split("}")) {
+    const open = rule.indexOf("{");
+    const selector = rule.slice(0, open).trim();
+    if (open < 0 || !selector.startsWith("html[dir=rtl]") || !made.has(selector)) continue;
+    const names = rule
+      .slice(open + 1)
+      .split(";")
+      .map((decl) => decl.slice(0, decl.indexOf(":")).trim())
+      .filter((name) => name !== "");
+    if (names.every((name) => /^(margin|padding)(-left|-right)?$|^(left|right)$/.test(name)))
+      out.push(selector);
+  }
+  return out;
+}
+
+/**
  * The whole stylesheet, followed by its right-to-left twins. Only <html> takes a dir="rtl"
  * (i18n.ts), so the twins name it by the attribute alone: 4 bytes less in each.
  */
 export function pageCss(): string {
   const css = base.concat(extra).join("\n");
+  const twice = repeatedTwins(css);
+  if (twice.length > 0)
+    throw new Error("right-to-left rules the build already makes: " + twice.join(", "));
   return (css + "\n" + mirrored(css) + "\n").replace(/html\[dir=rtl\] /g, "[dir=rtl] ");
 }
