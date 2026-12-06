@@ -75,13 +75,14 @@ const asked = (e, kind, shot) =>
     art.requestArt(e, kind, shot, resolve);
   });
 
+const SOURCES = {
+  a: "http://x/a.png",
+  p: "http://x/plain.png",
+  b: "http://x/bad.png",
+  t: "http://x/t.png"
+};
 test("each kind is drawn once and kept", async () => {
-  setIconSources({
-    a: "http://x/a.png",
-    p: "http://x/plain.png",
-    b: "http://x/bad.png",
-    t: "http://x/t.png"
-  });
+  setIconSources(SOURCES);
   const a = entry("a");
   // two asks while the icon loads wait for the same picture
   const [card, hero] = await Promise.all([asked(a, "card"), asked(a, "hero")]);
@@ -101,6 +102,17 @@ test("each kind is drawn once and kept", async () => {
   assert.ok(await asked(entry("none"), "lit"));
   // a screenshot is the picture, whole and only scaled
   assert.ok(await asked(a, "card", "s2"));
+});
+
+test("a card drawn while its icon was on its way is drawn again once the icon is kept", async () => {
+  const late = entry("late");
+  setIconSources({ ...SOURCES }, ["late"]);
+  const waiting = await asked(late, "card");
+  assert.equal(art.artNow(late, "card"), waiting);
+  setIconSources({ ...SOURCES, late: "http://x/late.png" });
+  assert.equal(art.artNow(late, "card"), null, "not the card drawn without its icon");
+  assert.notEqual(await asked(late, "card"), waiting);
+  setIconSources(SOURCES);
 });
 
 test("drawing waits while keys are pressed; a picture that cannot be read back stays a canvas", async () => {

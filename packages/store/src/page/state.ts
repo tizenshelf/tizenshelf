@@ -99,7 +99,15 @@ export function createStore(io: Io): Store {
   };
   const set = (patch: Partial<StoreView>): void => {
     view = { ...view, ...patch };
-    if (patch.state) setIconSources(iconAddresses(BASE + "/icon/", patch.state.icons));
+    if (patch.state) {
+      const st = patch.state;
+      // pinned, neither kept nor given up: on its way
+      const waiting = (st.catalog?.entries ?? [])
+        .concat(st.catalog?.community ?? [])
+        .filter((e) => e.icon && st.icons?.[e.id] === undefined)
+        .map((e) => e.id);
+      setIconSources(iconAddresses(BASE + "/icon/", st.icons), waiting);
+    }
     listeners.slice().forEach((listener) => {
       listener();
     });

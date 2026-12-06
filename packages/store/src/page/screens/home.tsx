@@ -159,6 +159,8 @@ function Home(): VNode | null {
   const failedN = useFailedPictures();
   // the apps whose last job failed: their cards say so
   const failedKey = Object.keys(store.failed ?? {}).join(",");
+  // the icons kept and given up: a card drawn while its icon was on its way draws again
+  const iconsKey = JSON.stringify(state?.icons ?? {});
   const list = hero ? (shots[hero.id] as string[] | undefined) : undefined;
   // the art prepared for the store, else the first screenshot, else the lit icon
   const shot = [hero?.art?.hero?.sha256, list?.[0]].find(pictureOk);
@@ -259,6 +261,8 @@ function Home(): VNode | null {
             "|" +
             failedKey +
             "|" +
+            iconsKey +
+            "|" +
             shelf.map((e) => String(shots[e.id])).join(",")
           }
         >
@@ -278,6 +282,8 @@ function Home(): VNode | null {
           String(failedN) +
           "|" +
           failedKey +
+          "|" +
+          iconsKey +
           "|" +
           all.map((e) => String(shots[e.id])).join(",")
         }

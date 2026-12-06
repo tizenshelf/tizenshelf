@@ -16,10 +16,13 @@ export interface IconCache {
    * Downloads the icons and screenshots the entries pin that are not kept yet, one at a time, and
    * forgets the ones no entry pins any more. A download that fails or does not match its pin is left
    * out (the store shows the letter tile, or no screenshot) and tried again at the next sync.
-   * Resolves with whether anything new is kept.
+   * Resolves once every one was tried.
    */
-  sync(entries: CatalogEntry[]): Promise<boolean>;
-  /** Entry id to the hash of its kept icon, for the entries whose icon is kept. */
+  sync(entries: CatalogEntry[], onKept?: () => void): Promise<unknown>;
+  /**
+   * Entry id to the hash of its kept icon, or "" for an icon given up after every try (the page
+   * shows the letter tile); an icon still on its way is left out.
+   */
   kept(entries: CatalogEntry[]): Record<string, string>;
   /** Entry id to the hashes of its kept screenshots, in the entry's order, for entries with any. */
   screenshots(entries: CatalogEntry[]): Record<string, string[]>;
@@ -29,9 +32,25 @@ export interface IconCache {
   iconOf(entry: CatalogEntry): Promise<Buffer | null>;
 }
 
-export function createIconCache(deps: { dir: string; fetch: Fetch }): IconCache {
+/** The waits before each new try of a picture that did not arrive. */
+const RETRY_MS = [2000, 8000, 30000];
+
+export function createIconCache(deps: {
+  dir: string;
+  fetch: Fetch;
+  wait?: (ms: number) => Promise<void>;
+}): IconCache {
   makeFolders(deps.dir);
+  const wait =
+    deps.wait ??
+    function (ms: number): Promise<void> {
+      return new Promise(function (resolve) {
+        setTimeout(resolve, ms);
+      });
+    };
   const have: Record<string, boolean> = {};
+  // Given up after every try.
+  const gone: Record<string, boolean> = {};
   let names: string[] = [];
   try {
     names = fs.readdirSync(deps.dir);
@@ -63,7 +82,7 @@ export function createIconCache(deps: { dir: string; fetch: Fetch }): IconCache 
   };
 
   return {
-    sync: function (entries) {
+    sync: function (entries, onKept) {
       const wanted: Record<string, boolean> = {};
       const missing: { pin: ImagePin; kind?: ImageKind }[] = [];
       const want = function (pin: ImagePin, kind?: ImageKind): void {
@@ -93,28 +112,43 @@ export function createIconCache(deps: { dir: string; fetch: Fetch }): IconCache 
           // Already gone.
         }
       });
-      let added = false;
-      return missing
-        .reduce(function (done: Promise<void>, item) {
-          return done.then(function () {
-            return fetchIcon(item.pin, item.kind).then(
-              function () {
-                added = true;
-              },
-              function () {
-                // The letter tile until the next sync.
-              }
-            );
-          });
-        }, Promise.resolve())
-        .then(function () {
-          return added;
-        });
+      // Icons first, then the rest, three at a time; one that does not arrive is tried again
+      // after each wait of RETRY_MS, and each kept picture is told at once (onKept).
+      let next = 0;
+      const one = function (
+        item: { pin: ImagePin; kind?: ImageKind },
+        tries: number
+      ): Promise<void> {
+        return fetchIcon(item.pin, item.kind).then(
+          function () {
+            if (onKept) onKept();
+          },
+          function () {
+            if (tries >= RETRY_MS.length) {
+              gone[item.pin.sha256] = true;
+              return;
+            }
+            return wait(RETRY_MS[tries]).then(function () {
+              return one(item, tries + 1);
+            });
+          }
+        );
+      };
+      const worker = function (): Promise<void> {
+        if (next >= missing.length) return Promise.resolve();
+        next += 1;
+        return one(missing[next - 1], 0).then(worker);
+      };
+      const workers: Promise<void>[] = [];
+      // three at a time
+      for (let i = 0; i < 3; i += 1) workers.push(worker());
+      return Promise.all(workers);
     },
     kept: function (entries) {
       const map: Record<string, string> = {};
       entries.forEach(function (entry) {
-        if (entry.icon && have[entry.icon.sha256]) map[entry.id] = entry.icon.sha256;
+        const sha256 = entry.icon?.sha256;
+        if (sha256 && (have[sha256] || gone[sha256])) map[entry.id] = have[sha256] ? sha256 : "";
       });
       return map;
     },
