@@ -269,7 +269,7 @@ test("a store starts, syncs the catalog, installs, changes policy, undoes nothin
 test("the state carries the phone page's address and code", async () => {
   const ctx = await running();
   const phone = (await ctx.call("GET", "/state")).body.phone;
-  assert.match(phone.url, /^http:\/\/127\.0\.0\.1:\d+\/p\/[0-9a-f]{16}\/$/);
+  assert.match(phone.url, /^http:\/\/127\.0\.0\.1:\d+\/[0-9]{6}\/$/);
   assert.match(phone.code, /^[A-HJ-NP-Z2-9]{4}$/);
   assert.equal(phone.paired, 0);
   const off = await running({ phone: false });

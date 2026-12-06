@@ -6,7 +6,7 @@ import test from "node:test";
 import { startDev } from "../dist/commands/dev.js";
 import { moduleDir } from "./helpers.mjs";
 
-const TV = "192.0.2.7:2792/p/0123456789abcdef";
+const TV = "192.0.2.7:2792/381504";
 
 function fakes({ pairStatus = 200, installStatus = 200 } = {}) {
   const calls = [];
