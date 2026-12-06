@@ -254,7 +254,14 @@ test("right to left: the top bar and the start screen mirror, translated", async
 });
 
 test("the stylesheet gets a right-to-left twin for every rule that names a side", async () => {
-  const { mirrored, pageCss } = await import("../build/page/css.js");
+  const { mirrored, pageCss, repeatedTwins } = await import("../build/page/css.js");
+  // a twin written by hand that sets only what the build's twin sets is reported
+  assert.deepEqual(
+    repeatedTwins(
+      ".a{margin-left:8px}html[dir=rtl] .a{margin:0 8px 0 0}.b{left:0}html[dir=rtl] .b{transform:scaleX(-1)}"
+    ),
+    ["html[dir=rtl] .a"]
+  );
   assert.equal(
     mirrored(
       ".a,.b>*+*{margin-left:14px;color:red}.c{left:0;right:0;top:1px}.d{right:-8px}.e{text-align:left}.f{color:red}@font-face{src:url(x)}html[dir=rtl] .g{margin-left:0}.h{margin-left:auto;margin-right:auto;left:0}.i{left:0;width:1920px}"
