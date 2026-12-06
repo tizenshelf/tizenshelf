@@ -244,6 +244,7 @@
   "search.delete": "Xóa",
   "search.elsewhere": "{n} ứng dụng ở danh mục khác khớp.",
   "search.elsewhere1": "1 ứng dụng ở danh mục khác khớp.",
+  "search.hidden": "{n, plural, other {Còn # kết quả chưa được xem xét. Hiển thị}}",
   "search.none": "Không có ứng dụng nào khớp với “{q}”",
   "search.noneHint": "Kiểm tra chính tả hoặc xem mọi ứng dụng.",
   "search.noneIn": "Không có gì trong {category} khớp với “{q}”",

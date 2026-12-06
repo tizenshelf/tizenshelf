@@ -244,6 +244,7 @@
   "search.delete": "Törlés",
   "search.elsewhere": "Más kategóriákban {n} alkalmazás felel meg.",
   "search.elsewhere1": "Egy másik kategóriában 1 alkalmazás felel meg.",
+  "search.hidden": "{n, plural, other {Még # nem ellenőrzött találat. Megjelenítés}}",
   "search.none": "Nincs a(z) „{q}” keresésnek megfelelő alkalmazás",
   "search.noneHint": "Ellenőrizze a helyesírást, vagy nézze meg az összes alkalmazást.",
   "search.noneIn": "A(z) {category} kategóriában semmi sem felel meg ennek: „{q}”",

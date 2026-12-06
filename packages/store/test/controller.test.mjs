@@ -922,9 +922,15 @@ test("community apps show and install only with the unreviewed switch on, and ar
     // Off: the list is not shown and the app cannot be installed, however it is asked for.
     let state = (await s.call("GET", "/state")).body;
     assert.deepEqual(state.catalog.community, []);
+    // apart, for Search to say how many more would match
+    assert.deepEqual(
+      state.catalog.hidden.map((item) => item.id),
+      ["comm-app"]
+    );
     assert.equal((await s.call("POST", "/install", { entryId: "comm-app" })).status, 400);
     await s.call("POST", "/settings", { unreviewed: true });
     state = (await s.call("GET", "/state")).body;
+    assert.deepEqual(state.catalog.hidden, []);
     assert.deepEqual(
       state.catalog.community.map((item) => [item.id, item.badge, item.scan.findings]),
       [["comm-app", "community", 2]]

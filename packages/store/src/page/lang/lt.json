@@ -244,6 +244,7 @@
   "search.delete": "Ištrinti",
   "search.elsewhere": "Kitose kategorijose atitinka programų: {n}.",
   "search.elsewhere1": "Kitoje kategorijoje atitinka 1 programa.",
+  "search.hidden": "{n, plural, other {Dar neperžiūrėtų atitikmenų: #. Rodyti}}",
   "search.none": "Nėra programų, atitinkančių „{q}“",
   "search.noneHint": "Patikrinkite rašybą arba peržiūrėkite visas programas.",
   "search.noneIn": "Kategorijoje {category} nėra nieko, kas atitiktų „{q}“",

@@ -244,6 +244,7 @@
   "search.delete": "Sil",
   "search.elsewhere": "Diğer kategorilerde {n} uygulama eşleşiyor.",
   "search.elsewhere1": "Başka bir kategoride 1 uygulama eşleşiyor.",
+  "search.hidden": "{n, plural, other {İncelenmemiş # eşleşme daha var. Göster}}",
   "search.none": "“{q}” ile eşleşen uygulama yok",
   "search.noneHint": "Yazımı kontrol et ya da tüm uygulamalara bak.",
   "search.noneIn": "{category} içinde “{q}” ile eşleşen bir şey yok",

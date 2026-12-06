@@ -121,6 +121,8 @@ export interface StoreState {
     stale: boolean;
     /** Empty unless Settings > Unreviewed apps is on. */
     community?: CommunityView[];
+    /** The community rows while that switch is off: Search counts its matches among them. */
+    hidden?: CommunityView[];
   } | null;
   /** Entry id to the SHA-256 of its icon, for the apps whose icon the service keeps. */
   icons?: Record<string, string>;

@@ -244,6 +244,7 @@
   "search.delete": "Slet",
   "search.elsewhere": "{n} apps i andre kategorier matcher.",
   "search.elsewhere1": "1 app i en anden kategori matcher.",
+  "search.hidden": "{n, plural, one {# match mere er ikke gennemgået. Vis det} other {# matches mere er ikke gennemgået. Vis dem}}",
   "search.none": "Ingen apps matcher “{q}”",
   "search.noneHint": "Tjek stavningen, eller se alle apps.",
   "search.noneIn": "Intet i {category} matcher “{q}”",

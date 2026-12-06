@@ -89,6 +89,20 @@
         "q": "jelly",
         "filter": "games"
       }
+    },
+    {
+      "name": "hidden",
+      "params": {
+        "q": "sample"
+      },
+      "hidden": ["sample-game", "sample-dev"]
+    },
+    {
+      "name": "hidden-none",
+      "params": {
+        "q": "game"
+      },
+      "hidden": ["sample-game", "sample-dev"]
     }
   ]
 }

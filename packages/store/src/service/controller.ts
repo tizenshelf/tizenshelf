@@ -633,7 +633,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
             version: view.version,
             expires: view.expires,
             stale: view.stale,
-            community: settings.get().unreviewed ? view.community : []
+            community: settings.get().unreviewed ? view.community : [],
+            // while they are off, only for Search to say how many more would match
+            hidden: settings.get().unreviewed ? [] : view.community
           }
         : null,
       icons: icons.kept(shown()),

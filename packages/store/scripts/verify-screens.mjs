@@ -524,6 +524,15 @@ const snapshot = (render) => {
     const rest = merged.catalog.entries.filter((e) => !ids.includes(e.id));
     merged.catalog = { ...merged.catalog, entries: added.concat(rest) };
   }
+  if (fx.hidden) {
+    // unreviewed apps while Settings hides them: the service sends them apart, for Search's count
+    const hide = (e) => fx.hidden.includes(e.id);
+    merged.catalog = {
+      ...merged.catalog,
+      entries: merged.catalog.entries.filter((e) => !hide(e)),
+      hidden: merged.catalog.entries.filter(hide)
+    };
+  }
   // The render's language is the saved one (the TV's own for "saved": "auto"), or the shell resets
   // the page to the base one.
   merged.settings = {

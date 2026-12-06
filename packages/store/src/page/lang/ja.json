@@ -244,6 +244,7 @@
   "search.delete": "削除",
   "search.elsewhere": "他のカテゴリで {n} 件のアプリが一致します。",
   "search.elsewhere1": "別のカテゴリで 1 件のアプリが一致します。",
+  "search.hidden": "{n, plural, other {未確認の一致があと # 件あります。表示する}}",
   "search.none": "「{q}」に一致するアプリはありません",
   "search.noneHint": "つづりを確認するか、すべてのアプリを表示してください。",
   "search.noneIn": "{category} に「{q}」に一致するものはありません",

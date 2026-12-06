@@ -244,6 +244,7 @@
   "search.delete": "Eliminar",
   "search.elsewhere": "{n} aplicaciones de otras categorías coinciden.",
   "search.elsewhere1": "1 aplicación de otra categoría coincide.",
+  "search.hidden": "{n, plural, one {# coincidencia más no está revisada. Mostrarla} other {# coincidencias más no están revisadas. Mostrarlas}}",
   "search.none": "Ninguna aplicación coincide con “{q}”",
   "search.noneHint": "Revisa la ortografía o mira todas las aplicaciones.",
   "search.noneIn": "Nada en {category} coincide con “{q}”",

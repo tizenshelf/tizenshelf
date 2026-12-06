@@ -244,6 +244,7 @@
   "search.delete": "Usuń",
   "search.elsewhere": "Pasujące aplikacje w innych kategoriach: {n}.",
   "search.elsewhere1": "Pasuje 1 aplikacja z innej kategorii.",
+  "search.hidden": "{n, plural, other {Niesprawdzone dopasowania: jeszcze #. Pokaż}}",
   "search.none": "Brak aplikacji pasujących do „{q}”",
   "search.noneHint": "Sprawdź pisownię albo zobacz wszystkie aplikacje.",
   "search.noneIn": "W kategorii {category} nic nie pasuje do „{q}”",

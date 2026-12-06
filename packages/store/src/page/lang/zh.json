@@ -244,6 +244,7 @@
   "search.delete": "刪除",
   "search.elsewhere": "其他類別中有 {n} 個應用程式符合。",
   "search.elsewhere1": "其他類別中有 1 個應用程式符合。",
+  "search.hidden": "{n, plural, other {還有 # 個未審查的符合項目。顯示}}",
   "search.none": "沒有符合「{q}」的應用程式",
   "search.noneHint": "請檢查拼字，或查看所有應用程式。",
   "search.noneIn": "{category} 中沒有符合「{q}」的項目",

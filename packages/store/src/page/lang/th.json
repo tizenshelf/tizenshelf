@@ -244,6 +244,7 @@
   "search.delete": "ลบ",
   "search.elsewhere": "มี {n} แอปในหมวดหมู่อื่นที่ตรงกัน",
   "search.elsewhere1": "มี 1 แอปในหมวดหมู่อื่นที่ตรงกัน",
+  "search.hidden": "{n, plural, other {ยังมีผลลัพธ์ที่ยังไม่ได้ตรวจสอบอีก # รายการ แสดง}}",
   "search.none": "ไม่มีแอปที่ตรงกับ “{q}”",
   "search.noneHint": "ตรวจสอบการสะกด หรือดูแอปทั้งหมด",
   "search.noneIn": "ไม่มีรายการใน {category} ที่ตรงกับ “{q}”",
