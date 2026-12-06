@@ -5,6 +5,7 @@ import { inflateSync } from "node:zlib";
 import {
   contrast,
   FIELD_CONTRAST,
+  FIELD_FLOOR,
   fieldOf,
   fromHsl,
   heroGround,
@@ -122,4 +123,10 @@ test("colour helpers: WCAG luminance and contrast, and HSL there and back", () =
     const back = fromHsl(...toHsl(...rgb));
     rgb.forEach((v, i) => assert.ok(Math.abs(back[i] - v) <= 1, rgb + " -> " + back));
   }
+});
+
+test("a mid-dark tile (a green letter tile) gets a light field, never one near black", () => {
+  const f = fieldOf(icon({ edge: [40, 130, 80], inner: [30, 110, 70] }), N, CATEGORY);
+  assert.ok(f.ratio >= FIELD_CONTRAST, String(f.ratio));
+  assert.ok(toHsl(f.rgb[0], f.rgb[1], f.rgb[2])[2] >= FIELD_FLOOR, f.rgb.join(","));
 });
