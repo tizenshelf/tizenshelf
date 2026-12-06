@@ -122,7 +122,8 @@ export function phoneCss(): string {
     ".row small{display:block;font-size:14px;line-height:20px}",
     ".row:focus-visible{outline-offset:-3px}",
     ".pb,.big{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:24px;font:inherit;font-weight:500;letter-spacing:.01em;white-space:nowrap;cursor:pointer}",
-    ".pb{height:40px;padding:0 16px;font-size:14px}",
+    // 44 px: the smallest a finger hits without a miss
+    ".pb{height:44px;padding:0 16px;font-size:14px}",
     ".big{width:100%;height:48px;padding:0 24px;font-size:16px}",
     ".big .os-ic{margin-inline-end:8px}",
     ".pb:disabled,.big:disabled{cursor:default}",
