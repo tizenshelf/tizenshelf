@@ -972,7 +972,7 @@ async function check(page, r) {
   }
   const rest = await page.addStyleTag({ content: REST_CSS });
   const found = await page.evaluate(
-    `(${measure.toString()})(${JSON.stringify({ grid: GRID, safe: SAFE })})`
+    `(${measure.toString()})(${JSON.stringify({ grid: GRID, safe: SAFE, whole: r.lang !== "xl" })})`
   );
   // at rest, as the layout checks saw it (selection-check.mjs)
   if (flag("--snapshot")) {
@@ -990,7 +990,13 @@ async function check(page, r) {
 
   // Scroll regions: from the first item inside, Down until the end is in view; the hint shows meanwhile.
   const regions = await page.evaluate(`(${scrollRegions.toString()})()`);
-  for (const region of regions.filter((g) => g.long)) {
+  // walking one region can change another (the Settings list picks the pane): each starts from the
+  // render's own focus
+  const home = await page.evaluate("window.__os.focus.current()");
+  for (const listed of regions.filter((g) => g.long)) {
+    if (home !== null) await page.evaluate(`window.__os.focus.set(${JSON.stringify(home)})`);
+    await calm(page, DRAWN);
+    const region = (await page.evaluate(`(${scrollRegions.toString()})()`))[listed.index] ?? listed;
     const what = "scroll region " + region.index;
     if (!region.start) {
       record(r.name, what, false, "nothing to focus in it");
