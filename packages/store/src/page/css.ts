@@ -208,5 +208,60 @@ export function pageCss(): string {
   const twice = repeatedTwins(css);
   if (twice.length > 0)
     throw new Error("right-to-left rules the build already makes: " + twice.join(", "));
-  return (css + "\n" + mirrored(css) + "\n").replace(/html\[dir=rtl\] /g, "[dir=rtl] ");
+  return shared((css + "\n" + mirrored(css)).replace(/html\[dir=rtl\] /g, "[dir=rtl] ")) + "\n";
+}
+
+/**
+ * Rules with the same declarations become one rule with both selectors, at the place of the
+ * first, when no rule between them sets any of those properties (or their longhands): the
+ * cascade is the same. At-rules (keyframes) stay as written, and nothing moves across them.
+ */
+export function shared(css: string): string {
+  const rules: { sel: string; body: string; names: string[] }[] = [];
+  let at = 0;
+  while (at < css.length) {
+    const open = css.indexOf("{", at);
+    if (open < 0) break;
+    const sel = css.slice(at, open).trim();
+    let end = css.indexOf("}", open);
+    if (sel.startsWith("@")) {
+      // to the brace that closes the block
+      for (let depth = 0, i = open; i < css.length; i++) {
+        depth += css[i] === "{" ? 1 : css[i] === "}" ? -1 : 0;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+      rules.push({ sel: sel, body: css.slice(open + 1, end), names: ["@"] });
+    } else {
+      const body = css.slice(open + 1, end);
+      const names = body.split(";").map(
+        (decl) =>
+          decl
+            .slice(0, decl.indexOf(":"))
+            .trim()
+            .replace(/^-webkit-/, "")
+            .split("-")[0]
+      );
+      rules.push({ sel: sel, body: body, names: names });
+    }
+    at = end + 1;
+  }
+  const open: Record<string, number> = {}; // body -> the rule that may still take more selectors
+  const kept: (typeof rules)[number][] = [];
+  for (const rule of rules) {
+    const plain = rule.names[0] !== "@";
+    if (plain && rule.body in open) {
+      kept[open[rule.body]].sel += "," + rule.sel;
+      continue;
+    }
+    for (const body in open) {
+      if (!plain || kept[open[body]].names.some((name) => rule.names.includes(name)))
+        delete open[body];
+    }
+    if (plain) open[rule.body] = kept.length;
+    kept.push(rule);
+  }
+  return kept.map((rule) => rule.sel + "{" + rule.body + "}").join("\n");
 }
