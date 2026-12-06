@@ -9,6 +9,7 @@
 // preferring its own group, never on nothing while anything is registered. Left or Right at the end
 // of a row (an item with others of its group beside it) stays put.
 
+import { isRtl } from "./i18n";
 export type Dir = "up" | "down" | "left" | "right";
 export interface Rect {
   x: number;
@@ -75,7 +76,14 @@ function score(from: Rect, to: Rect, dir: Dir): number | null {
       ? b.x - a.x
       : a.x - b.x;
   if (along <= 0) return null;
-  const across = Math.abs(vertical ? b.x - a.x : b.y - a.y);
+  // From a wide item over a row of narrower ones (a full-width row over a grid), the row's first
+  // item at the start edge, not the one under the middle
+  const spans = vertical && from.w > to.w && to.x >= from.x && to.x + to.w <= from.x + from.w;
+  const across = spans
+    ? isRtl()
+      ? from.x + from.w - (to.x + to.w)
+      : to.x - from.x
+    : Math.abs(vertical ? b.x - a.x : b.y - a.y);
   // Items that share the other axis win over every item that does not.
   return (overlap(from, to, vertical) > 0 ? 0 : 1e6) + along + across * 2;
 }
