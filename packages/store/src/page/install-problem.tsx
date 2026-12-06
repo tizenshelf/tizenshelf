@@ -104,7 +104,6 @@ addCss(
     ev.attention +
     "}" +
     ".os-prob h3 .os-ic{flex:none;margin-right:14px}" +
-    "html[dir=rtl] .os-prob h3 .os-ic{margin:0 0 0 14px}" +
     ".os-prob p{margin:0;font-size:" +
     String(typeScale.body) +
     "px;line-height:1.4;color:" +
@@ -116,7 +115,6 @@ addCss(
     "px;line-height:40px;color:" +
     ev.text +
     "}" +
-    "html[dir=rtl] .os-prob li{padding:0 56px 0 0}" +
     ".os-prob li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:40px;height:40px;border-radius:20px;text-align:center;font-weight:700;background:" +
     ev.fill +
     "}" +

@@ -106,9 +106,9 @@ addCss(
     ".ap-two{display:flex;align-items:flex-start}" +
     ".ap-two>.ap-sec{flex:1 1 0;min-width:0;max-width:none}" +
     ".ap-two>.ap-sec+.ap-sec{margin-left:48px}" +
-    "html[dir=rtl] .ap-two>.ap-sec+.ap-sec{margin:72px 48px 0 0}" +
     // the app's own words: 32 px in an 1100 px column, eight lines until it is opened
-    ".ap-desc{max-width:1100px;margin:8px 0 0;font-size:" +
+    // the description, and what is new clamped to four lines
+    ".ap-desc,.ap-new{max-width:1100px;margin:8px 0 0;font-size:" +
     String(typeScale.body) +
     "px;line-height:1.45;color:" +
     ev.text2 +
@@ -116,11 +116,7 @@ addCss(
     ".ap-more-w{display:inline-block;margin-top:12px;font-size:" +
     String(typeScale.body) +
     "px;font-weight:600}" +
-    ".ap-new{max-width:1100px;margin:8px 0 0;font-size:" +
-    String(typeScale.body) +
-    "px;line-height:1.45;color:" +
-    ev.text2 +
-    ";white-space:pre-line;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;word-wrap:break-word}" +
+    ".ap-new{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}" +
     ".ap-needs{display:flex;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:" +
     String(typeScale.body) +
     "px;line-height:1.5}" +
@@ -158,7 +154,6 @@ addCss(
   // box that hides what lies there, so every line starts on the grid with no hairline before it
   ".ap-ribw{overflow:hidden;margin-top:24px}" +
     ".ap-rib{display:flex;flex-wrap:wrap;margin-left:-33px}" +
-    "html[dir=rtl] .ap-rib{margin:0 -33px 0 0}" +
     ".ap-rib>div{flex:1 1 auto;max-width:100%;margin-top:24px;padding:0 32px;border-left:1px solid " +
     ev.sep +
     "}" +
@@ -177,7 +172,6 @@ addCss(
     ".ap-rib b svg{flex:none;margin-right:10px;color:" +
     ev.passed +
     "}" +
-    "html[dir=rtl] .ap-rib b svg{margin:0 0 0 10px}" +
     ".ap-ribw.small{margin-top:8px}" +
     // the app's own facts: each as wide as its words, the language list shortened when needed
     ".ap-rib.small>div{flex:none;max-width:100%}" +

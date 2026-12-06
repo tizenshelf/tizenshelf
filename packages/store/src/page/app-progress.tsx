@@ -141,9 +141,7 @@ addCss(
       ev.muted +
       "}",
     ".ap-stages>span{display:inline-flex;align-items:center;margin-right:32px}",
-    "html[dir=rtl] .ap-stages>span{margin:0 0 0 32px}",
     ".ap-stages>span>svg{margin-right:8px}",
-    "html[dir=rtl] .ap-stages>span>svg{margin:0 0 0 8px}",
     ".ap-stages .d,.ap-stages .n{color:" + ev.text + "}",
     // the bar along the primary button's bottom edge: it only scales, on a layer of its own for the
     // whole install, or each step's move would make and drop the layers around it

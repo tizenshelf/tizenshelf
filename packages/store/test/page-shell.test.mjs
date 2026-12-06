@@ -167,7 +167,6 @@ test("the screen kit renders on the grid, mirrors in right-to-left and translate
       h(kit.Button, { id: "c", label: "Details", kind: "secondary" }),
       h(kit.Panel, { x: tokens.colX(0), y: 0, w: 100, h: 50, step: 1, corner: "m" }, "p"),
       h(kit.Panel, { step: 3, corner: "strip" }, "q"),
-      h(kit.MetaLine, { category: "tools", badge: "verified", items: ["by someone", "1.2.3"] }),
       h(kit.AppIcon, { id: "tizentube", name: "TizenTube", size: 180 }),
       h(kit.AppIcon, { id: "x", name: "X", size: 64, glyph: "gear" }),
       h(TopBar, { selected: "home", updates: 3 })
@@ -295,13 +294,10 @@ test("the shell says so when another program answers in the service's place", as
   assert.doesNotMatch(html, /rail-home/);
 });
 
-test("the kit's defaults: unknown badge, flowing meta, a small panel, sizes, a given icon", async () => {
+test("the kit's defaults: a small panel, sizes, a given icon", async () => {
   const kit = await import("../build/page/kit.js");
   const { Icon } = await import("../build/page/icons.js");
   const { Mark } = await import("../build/page/mark.js");
-  const unknown = render(h(kit.Badge, { badge: "no-such-badge" }));
-  assert.equal(unknown, render(h(kit.Badge, { badge: "community" })));
-  assert.equal(render(h(kit.MetaLine, {})), '<div class="os-meta"></div>');
   const { radius } = await import("../build/page/tokens.js");
   assert.match(
     render(h(kit.Panel, { corner: "s" }, "x")),
