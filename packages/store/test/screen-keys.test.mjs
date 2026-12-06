@@ -12,6 +12,7 @@ import {
   loadCache,
   mergeCaches,
   relevantCss,
+  requireGraph,
   styleKey
 } from "../scripts/screen-keys.mjs";
 
@@ -104,4 +105,24 @@ test("a render's key follows what it loads, not the folder it is served from", (
   const four = parts("out-1");
   assert.equal(four.frame, one.frame);
   assert.notEqual(four.langHash("it"), lang);
+});
+
+test("the graph follows an ES module's imports, as the page is bundled from them", (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "keys-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const files = {
+    "index.js": '// from "nothing" in a comment\nimport "./screens/a";\nexport { k } from "./kit";',
+    "kit.js": "export var k = 1;",
+    "screens/a.js": 'import { k } from "../kit";\nexport * from "../a-part";',
+    "a-part.js": "export var p = 2;"
+  };
+  for (const [f, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    writeFileSync(path.join(dir, f), text);
+  }
+  const { edges, dynamic } = requireGraph(dir);
+  const at = (f) => path.join(dir, f);
+  assert.deepEqual(edges.get(at("index.js")), [at("screens/a.js"), at("kit.js")]);
+  assert.deepEqual(edges.get(at("screens/a.js")), [at("kit.js"), at("a-part.js")]);
+  assert.deepEqual(dynamic, []);
 });

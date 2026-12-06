@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tempDir } from "../../core/test/temp-dir.mjs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { parse } from "acorn";
 import { buildPage, unusedClasses } from "../scripts/build-page.mjs";
@@ -14,6 +15,7 @@ import { fakeDocument, fakeIo, until } from "./page-fake.mjs";
 const require = createRequire(import.meta.url);
 const { h } = require("preact");
 const { render } = require("preact-render-to-string");
+const srcPage = fileURLToPath(new URL("../src/page", import.meta.url));
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, a + " vs " + b);
 
 test("the build finds css that no script names", () => {
@@ -134,6 +136,20 @@ test("the page bundle is ES5 and its stylesheet has nothing Chromium 47 lacks", 
   parse(readFileSync(path.join(dir, "page.js"), "utf8"), { ecmaVersion: 5 });
   const css = readFileSync(path.join(dir, "page.css"), "utf8");
   const js = readFileSync(path.join(dir, "page.js"), "utf8");
+  // every screen registers itself on load (registerScreen): none may be left out of the bundle
+  const screens = readdirSync(path.join(srcPage, "screens"), { recursive: true })
+    .filter((f) => String(f).endsWith(".tsx"))
+    .flatMap((f) => [
+      ...readFileSync(path.join(srcPage, "screens", String(f)), "utf8").matchAll(
+        /registerScreen\(\{\s*name:\s*"([^"]+)"/g
+      )
+    ])
+    .map((m) => m[1]);
+  assert.deepEqual(screens.sort(), ["app", "first-run", "home", "my-apps", "search", "settings"]);
+  for (const name of screens)
+    assert.ok(js.includes('name:"' + name + '"'), name + " not in page.js");
+  // nothing above ES5 that acorn would let through: no module loading left over
+  assert.doesNotMatch(js, /\bimport\(|\brequire\(/);
   // Runtime APIs and markup Chromium 47 lacks (globalThis 71, <use href> 50).
   assert.doesNotMatch(js, /\bglobalThis\b/);
   assert.doesNotMatch(js, /<use\b/);

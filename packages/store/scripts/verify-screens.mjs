@@ -48,9 +48,8 @@ import { cpus, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deflateSync } from "node:zlib";
-import { build } from "esbuild";
 import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scripts/calibrate.mjs";
-import { buildPage } from "./build-page.mjs";
+import { buildPage, bundlePage } from "./build-page.mjs";
 import { buildWidget } from "./build-widget.mjs";
 import {
   artContrast,
@@ -174,63 +173,70 @@ function scaledCss(scale) {
 }
 
 // The served page.js is the shipped bundle plus a hook module that runs first: it adds the pseudo
-// language and exposes the router and focus to this tool (module singletons are shared in one bundle).
+// language and exposes the router and focus to this tool. Both are joined by build-page.mjs's own
+// bundlePage from the same build/esm modules, so the page checked holds every module of the page
+// that ships (checked below) and each module once (singletons are shared).
 const buildDir = path.join(root, "build", "page");
-const req = (f) => "require(" + JSON.stringify(path.join(buildDir, f)) + ")";
+const esmDir = path.join(root, "build", "esm");
+const esm = (f) => JSON.stringify(path.join(esmDir, f));
 writeFileSync(
-  path.join(outDir, "verify-entry.js"),
-  `var i18n = ${req("i18n.js")};
-var lang = ${req("lang/index.js")};
-var router = ${req("router.js")};
-var focus = ${req("focus.js")};
-${req("screens/index.js")};
+  path.join(outDir, "verify-hook.js"),
+  `import { h, render } from "preact";
+import { sourceStrings } from ${esm("i18n.js")};
+import { LANGUAGES } from ${esm("lang/index.js")};
+import { router, screenFor } from ${esm("router.js")};
+import { focus } from ${esm("focus.js")};
+import { createStore, replaceShared, sharedStore } from ${esm("state.js")};
+import { browserIo } from ${esm("api.js")};
+import { Shell } from ${esm("shell.js")};
 if (window.__verifyLang === ${JSON.stringify(PSEUDO)}) {
   var words = "lunghe parole di prova per allungare ogni frase".split(" ");
-  var src = i18n.sourceStrings(), dict = {};
+  var src = sourceStrings(), dict = {};
   Object.keys(src).forEach(function (key) {
     var s = src[key], add = Math.ceil(s.length * 0.4), extra = "";
     for (var i = 0; extra.length < add; i += 1) extra += " " + words[i % words.length];
     dict[key] = s + extra;
   });
-  lang.LANGUAGES.push({ code: ${JSON.stringify(PSEUDO)}, file: "xl", name: "Pseudo lungo", rtl: false, plural: "one", dict: dict });
+  LANGUAGES.push({ code: ${JSON.stringify(PSEUDO)}, file: "xl", name: "Pseudo lungo", rtl: false, plural: "one", dict: dict });
 }
 // The next render in place: a new store on the render's fixture (r= tag), the route, and a fresh
 // Shell (every screen and overlay mounted anew, so no state, focus, history or scroll offset is left
-// over). Screens take the store from state.js's exports, so they get the new one.
-var state = ${req("state.js")}, api = ${req("api.js")}, shell = ${req("shell.js")}, preact = require("preact");
-var store = null, sharedStore = state.sharedStore, useStore = state.useStore;
-state.sharedStore = function () { return store || sharedStore(); };
-state.useStore = function (s) { return useStore(s || state.sharedStore()); };
-window.__os = { router: router.router, screenFor: router.screenFor, focus: focus.focus,
+// over). Screens take the shared store, so they get the new one.
+window.__os = { router: router, screenFor: screenFor, focus: focus,
   swap: function (r, route, params) {
     var root = document.getElementById("root");
     // unmounted first, so the old Shell does not see the route change (it would restore its focus)
-    preact.render(null, root);
-    state.sharedStore().stop();
+    render(null, root);
+    sharedStore().stop();
     window.__r = r;
-    store = state.createStore(api.browserIo());
+    var store = createStore(browserIo());
+    replaceShared(store);
     store.start();
-    router.router.go(route, params);
-    focus.focus.clear();
-    preact.render(preact.h(shell.Shell, null), root);
+    router.go(route, params);
+    focus.clear();
+    render(h(Shell, null), root);
   } };
-${req("index.js")};
 `
 );
-await build({
-  entryPoints: [path.join(outDir, "verify-entry.js")],
-  outfile: path.join(dist, "page.js"),
-  bundle: true,
-  format: "iife",
-  platform: "browser",
-  target: "es5",
-  mainFields: ["main"],
-  // As shipped: a language's strings come from dist/lang-<file>.js (buildPage wrote them).
-  define: { TIZENSHELF_PAGE: "true" },
-  logLevel: "warning",
-  nodePaths: [path.join(repo, "node_modules")],
-  minify: true
-});
+// the hook first: an ES module's imports run in order, the page's entry after it
+writeFileSync(
+  path.join(outDir, "verify-entry.js"),
+  'import "./verify-hook.js";\nimport ' + esm("index.js") + ";\n"
+);
+const shipped = await bundlePage(
+  path.join(root, "build", "esm", "index.js"),
+  path.join(outDir, "shipped-page.js")
+);
+const served = new Set(
+  await bundlePage(path.join(outDir, "verify-entry.js"), path.join(dist, "page.js"))
+);
+const missing = shipped.filter((f) => !served.has(f));
+record(
+  "static",
+  "the page checked holds every module that ships",
+  missing.length === 0,
+  missing.join(" ")
+);
 const { LANGUAGES } = await import(
   pathToFileURL(path.join(buildDir, "lang", "index.js")).href
 ).then((m) => m.default ?? m);
@@ -702,13 +708,14 @@ const routeFiles = Object.fromEntries(
   walk(path.join(root, "src", "page", "screens"), ".tsx").flatMap((f) =>
     [...readFileSync(f, "utf8").matchAll(/registerScreen\(\{\s*name:\s*"([^"]+)"/g)].map((m) => [
       m[1],
-      path.join(buildDir, path.relative(path.join(root, "src", "page"), f)).replace(/\.tsx$/, ".js")
+      path.join(esmDir, path.relative(path.join(root, "src", "page"), f)).replace(/\.tsx$/, ".js")
     ])
   )
 );
 const parts = keyParts({
   root,
-  buildDir,
+  // the modules the served page is bundled from, so a key follows what renders
+  buildDir: esmDir,
   dist,
   routes: routeFiles,
   harnessCommit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: harness, encoding: "utf8" }),
