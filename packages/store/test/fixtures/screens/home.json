@@ -63,6 +63,31 @@
       }
     },
     {
+      "name": "one-app",
+      "only": ["tizentube"],
+      "state": {
+        "apps": [],
+        "queue": []
+      }
+    },
+    {
+      "name": "no-shelf",
+      "only": ["tizentube", "sample-game"],
+      "state": {
+        "apps": [],
+        "queue": []
+      }
+    },
+    {
+      "name": "no-shelf-all",
+      "only": ["tizentube", "sample-game"],
+      "state": {
+        "apps": [],
+        "queue": []
+      },
+      "keys": ["ArrowDown"]
+    },
+    {
       "name": "nav",
       "keys": ["ArrowUp"]
     },

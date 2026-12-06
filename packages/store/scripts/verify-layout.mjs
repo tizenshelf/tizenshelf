@@ -6,7 +6,7 @@
 //   text     text outside its box or spilling out of the box it sits in, or cut off by a box that
 //            hides overflow, unless it is a deliberate truncation: an ellipsis on a marquee label
 //            (.os-mq, read in full when focused) or a box marked data-trunc (a summary whose full
-//            text is on another screen)
+//            text is on another screen), or a card in view without its name
 //   overlap  sibling boxes that both carry text overlapping each other, and two pictures (app
 //            icons, images) that do not overlap but stand less than 8 px apart
 //   panel    text or a surface (a box with a fill or a shadow) reaching past the surface it sits on
@@ -248,6 +248,20 @@ export function measure(cfg) {
       )
         out.safe.push(label(el) + " " + where(tb));
     }
+  });
+
+  // ---- text: a card whose picture is in view has its name in view (a name hidden for a row
+  // that only peeks at the bottom edge must show once the row is on screen) ----
+  Array.prototype.forEach.call(frame.querySelectorAll(".hm-card"), function (card) {
+    var art = card.querySelector(".art");
+    var name = card.querySelector(".lab");
+    if (!art || !name || !shown(art)) return;
+    if (!inside(box(art.getBoundingClientRect()), { l: 0, t: 0, r: 1920, b: 1080 }, 1)) return;
+    if (
+      !shown(name) ||
+      !inside(box(name.getBoundingClientRect()), { l: 0, t: 0, r: 1920, b: 1080 }, 1)
+    )
+      out.text.push(label(card) + " is in view without its name");
   });
 
   // ---- overlap: children that carry text must not cover each other (any parent, even one with no

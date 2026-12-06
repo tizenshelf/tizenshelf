@@ -28,6 +28,7 @@
 //   "name": "default", "route": "home" (default: screen), "params": {}, "langs": ["en"] (default all),
 //   "state": {overrides}, "saved": "auto" (saved language; default the render's),
 //   "entries": [{id, ...overrides}] (first in the catalog; an id of a sample, e.g. "long-app", moves it),
+//   "only": [ids] (the catalog holds just these apps),
 //   "health": [GET /health rows], "tizenbrew": {GET /tizenbrew}, "events": [{type,data}],
 //   "keys": ["ArrowDown"] ("ArrowEnd" and "ArrowStart" go along the reading direction), "perf": true,
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
@@ -542,6 +543,13 @@ const snapshot = (render) => {
       ...merged.catalog,
       entries: merged.catalog.entries.filter((e) => !hide(e)),
       hidden: merged.catalog.entries.filter(hide)
+    };
+  }
+  if (fx.only) {
+    // a catalog of just these apps
+    merged.catalog = {
+      ...merged.catalog,
+      entries: merged.catalog.entries.filter((e) => fx.only.includes(e.id))
     };
   }
   // The render's language is the saved one (the TV's own for "saved": "auto"), or the shell resets
