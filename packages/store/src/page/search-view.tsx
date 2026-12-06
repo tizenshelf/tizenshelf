@@ -203,20 +203,20 @@ addCss(
   [
     // the query: a display, not a stop; a rule under it and a caret that blinks by opacity
     ".sr-q{display:flex;align-items:center;font-size:48px;font-weight:600;white-space:nowrap;overflow:hidden;box-shadow:inset 0 -2px 0 rgba(255,255,255,.24)}",
-    ".sr-q span{flex:0 1 auto;min-width:0;overflow:hidden}",
+    ".sr-q span{min-width:0;overflow:hidden}",
     // the placeholder a size down, so a long one fits the line at the largest text size
     ".sr-q em{font-size:36px;font-style:normal;color:rgba(255,255,255,.38)}",
     ".sr-q i{flex:none;width:3px;height:52px;margin:0 4px;background:" + ev.text + "}",
     ".sr-ph{display:flex;align-items:flex-start}",
     ".sr-ph>svg{flex:none}",
     ".sr-ph-t{flex:1;min-width:0;margin-left:32px}",
-    ".sr-ph-t>b{display:block;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".sr-ph-t>b{display:block;font-weight:600}",
     ".sr-ph-t>p{margin:8px 0 0;font-size:" +
       String(typeScale.secondary) +
       "px;line-height:1.35;color:" +
       ev.muted +
       "}",
-    ".sr-addr{margin-top:6px;font-size:" + String(typeScale.body) + "px;font-weight:600}",
+    ".sr-addr{margin-top:6px;font-weight:600}",
     ".sr-addr.long{font-size:" + String(typeScale.secondary) + "px}",
     "html[dir=rtl] .sr-addr{text-align:right}",
     ".sr-code{display:flex;align-items:baseline;margin-top:16px;font-size:" +
@@ -226,7 +226,7 @@ addCss(
       "}",
     ".sr-code b{margin-left:12px;font-size:" +
       String(typeScale.head) +
-      "px;font-weight:700;letter-spacing:.04em;color:" +
+      "px;letter-spacing:.04em;color:" +
       ev.text +
       "}"
   ].join("\n")

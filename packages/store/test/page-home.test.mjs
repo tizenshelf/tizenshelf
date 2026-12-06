@@ -155,7 +155,7 @@ test("home: the hero shows the app's name, summary and how it was checked; Insta
   const long = entry("a-very-long-app-name", "verified");
   assert.match(
     render(h(Hero, { entry: long, state: s, store: view(s), out: false })),
-    /<h2 class="l"/
+    /<h2 class="os-clamp l"/
   );
 });
 

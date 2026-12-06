@@ -110,11 +110,7 @@ addCss(
     ev.text2 +
     "}" +
     ".os-prob ol{margin:18px 0 0;padding:0;list-style:none;counter-reset:s}" +
-    ".os-prob li{position:relative;margin-top:12px;padding-left:56px;font-size:" +
-    String(typeScale.body) +
-    "px;line-height:40px;color:" +
-    ev.text +
-    "}" +
+    ".os-prob li{position:relative;margin-top:12px;padding-left:56px;line-height:40px}" +
     ".os-prob li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:40px;height:40px;border-radius:20px;text-align:center;font-weight:700;background:" +
     ev.fill +
     "}" +

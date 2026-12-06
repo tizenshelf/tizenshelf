@@ -55,13 +55,11 @@ addCss(
     // two lines at most, by the stylesheet alone: no measuring while the page opens
     ".ap-tx h2{margin:0;font-size:" +
     String(typeScale.title) +
-    "px;font-weight:700;letter-spacing:-.03em;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-wrap:break-word}" +
+    "px;letter-spacing:-.03em;line-height:1.1;-webkit-line-clamp:2;word-wrap:break-word}" +
     // who made it, who listed it and what kind of app: each part whole, a part that does not fit
     // starts a line of its own. The hairline before each part lies outside the box for the first
     // part of a line
-    ".ap-tx .dev{overflow:hidden;margin:8px 0 0;font-size:" +
-    String(typeScale.body) +
-    "px;font-weight:500;color:" +
+    ".ap-tx .dev{overflow:hidden;margin:8px 0 0;font-weight:500;color:" +
     ev.muted +
     "}" +
     ".ap-tx .dev>div{display:flex;flex-wrap:wrap;margin-left:-48px}" +
@@ -73,9 +71,7 @@ addCss(
     ".ap-tx .dev svg{flex:none;margin-right:8px;color:" +
     ev.passed +
     "}" +
-    ".ap-tx .tag{max-width:900px;margin:12px 0 0;font-size:" +
-    String(typeScale.body) +
-    "px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:" +
+    ".ap-tx .tag{max-width:900px;margin:12px 0 0;line-height:1.35;-webkit-line-clamp:2;color:" +
     ev.text2 +
     "}" +
     // the buttons, 16 px apart, under the header
@@ -271,11 +267,11 @@ export function AppParts(props: {
             <div class="ap-hd">
               <AppIcon id={e.id} name={e.name} size={ICON} />
               <div class="ap-tx">
-                <h2 data-trunc="1">
+                <h2 class="os-clamp" data-trunc="1">
                   <bdi>{e.name}</bdi>
                 </h2>
                 <Maker entry={e} />
-                <div class="tag" data-trunc="1">
+                <div class="tag os-clamp" data-trunc="1">
                   <bdi>{textsOf(e).summary}</bdi>
                 </div>
               </div>

@@ -36,13 +36,13 @@ addCss(
     ".hm-ttl{display:flex;align-items:center;margin:0 0 18px}" +
     ".hm-ttl>.os-appicon{flex:none;margin-right:32px}" +
     ".hm-tx .hm-ttl>h2{flex:1;min-width:0;margin:0}" +
-    ".hm-tx h2{margin:0 0 18px;font-size:104px;font-weight:700;letter-spacing:-.035em;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-wrap:break-word}" +
+    ".hm-tx h2{margin:0 0 18px;font-size:104px;letter-spacing:-.035em;line-height:1.1;-webkit-line-clamp:2;word-wrap:break-word}" +
     // a long name takes two lines: set smaller, with one line of summary under it, so the words
     // stay under the top bar at the largest text size too
     ".hm-tx h2.l{font-size:68px}" +
     ".hm-tx h2.l+p{-webkit-line-clamp:1}" +
     // two lines at most (the app page has the rest), ending in an ellipsis
-    ".hm-tx p{margin:0 0 16px;max-width:30em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:32px;line-height:1.3;color:" +
+    ".hm-tx p{margin:0 0 16px;max-width:30em;-webkit-line-clamp:2;color:" +
     ev.text2 +
     "}" +
     ".os-acts{display:flex}.os-acts>*+*{margin-left:22px}" +
@@ -135,7 +135,9 @@ export function Hero(props: {
   };
   const title = (
     <h2
-      class={entry.name.length > (props.art ? LONG_NAME_ICON : LONG_NAME) ? "l" : undefined}
+      class={
+        "os-clamp" + (entry.name.length > (props.art ? LONG_NAME_ICON : LONG_NAME) ? " l" : "")
+      }
       data-trunc="1"
     >
       <bdi>{entry.name}</bdi>
@@ -159,7 +161,7 @@ export function Hero(props: {
         ) : (
           title
         )}
-        <p data-trunc="1">
+        <p class="os-clamp" data-trunc="1">
           <bdi>{textsOf(entry).summary}</bdi>
         </p>
         <MetaWords entry={entry} />

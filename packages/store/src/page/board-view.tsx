@@ -363,7 +363,7 @@ addCss(
       "px 0 24px}",
     ".ma-h{margin:0;font-size:" +
       String(typeScale.title) +
-      "px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      "px;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     // the filter: plain words under the title, the chosen one white and underlined; focused, a
     // word takes the button's white plate. The words start on the margin, their plates hang past it
     ".ma-fs{display:flex;margin:20px 0 24px -24px}",
@@ -407,8 +407,6 @@ addCss(
     // 84 px lines whose plates hang 24 px past the text
     ".ma-sr{display:flex;align-items:center;height:84px;margin:0 -24px;padding:0 24px;border-radius:" +
       String(ev.radius.button) +
-      "px;font-size:" +
-      String(typeScale.body) +
       "px;font-weight:600}",
     ".ma-sr>.os-mq{flex:1;min-width:0}",
     ".ma-sr.sub{font-weight:500}",

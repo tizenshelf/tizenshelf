@@ -155,11 +155,9 @@ addCss(
   [
     ".os-fr-h{margin:0;font-size:" +
       String(typeScale.title) +
-      "px;font-weight:700;letter-spacing:-.03em;line-height:1.1}",
+      "px;letter-spacing:-.03em;line-height:1.1}",
     ".os-fr-lead{margin:20px 0 0;max-width:" +
       String(spanW(7)) +
-      "px;font-size:" +
-      String(typeScale.body) +
       "px;line-height:1.45;color:" +
       ev.text2 +
       "}",

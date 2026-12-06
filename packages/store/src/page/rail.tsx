@@ -36,11 +36,7 @@ addCss(
     ",visibility 0s linear " +
     String(ev.ms.card) +
     "ms}" +
-    ".os-brand{display:flex;align-items:center;font-size:" +
-    String(type.body) +
-    "px;font-weight:700;letter-spacing:-.01em;color:" +
-    ev.text +
-    "}" +
+    ".os-brand{display:flex;align-items:center;font-weight:700;letter-spacing:-.01em}" +
     ".os-brand svg{flex:none;margin-right:16px}" +
     // the catalog the store could not update: said where it stays in sight, never shown as current
     ".os-stale{display:flex;align-items:center;justify-content:flex-end;min-height:72px;font-size:" +
@@ -52,9 +48,7 @@ addCss(
     ".os-nav{display:inline-flex;padding:6px;border-radius:40px;background:" +
     ev.bar +
     ";box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}" +
-    ".os-tab{position:relative;display:flex;align-items:center;height:60px;padding:0 30px;border-radius:30px;font-size:" +
-    String(type.body) +
-    "px;font-weight:600;white-space:nowrap;color:" +
+    ".os-tab{position:relative;display:flex;align-items:center;height:60px;padding:0 30px;border-radius:30px;font-weight:600;white-space:nowrap;color:" +
     ev.muted +
     ";z-index:0}" +
     // the pill behind the words lifts; the words stay where they are (as a button's, css.ts)
