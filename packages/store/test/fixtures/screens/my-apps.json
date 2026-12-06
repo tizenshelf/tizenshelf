@@ -321,6 +321,12 @@
         ]
       },
       "keys": ["Enter"]
+    },
+    {
+      "name": "up-to-tab",
+      "route": "home",
+      "keys": ["ArrowUp", "ArrowEnd", "Enter", "ArrowUp", "ArrowUp"],
+      "focus": "rail-my-apps"
     }
   ]
 }

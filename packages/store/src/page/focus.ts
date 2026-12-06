@@ -21,7 +21,7 @@ export interface FocusOptions {
   group?: string;
   /** Takes focus when nothing is focused yet. */
   initial?: boolean;
-  /** Where moving into its group lands until another item of the group has had focus (the rail's current section). */
+  /** Where moving into its group lands until another item of the group has had focus (the rail's current section); an item that becomes it takes over. */
   remembered?: boolean;
   /** Called by `select()` (the Enter key) while this item is focused. */
   onSelect?: () => void;
@@ -161,6 +161,7 @@ export function createFocus(): Focus {
   return {
     register: function (id, rect, options) {
       const known = Object.prototype.hasOwnProperty.call(items, id);
+      const wasRemembered = known && items[id].options.remembered === true;
       items[id] = {
         id: id,
         rect: rect,
@@ -169,10 +170,12 @@ export function createFocus(): Focus {
       };
       if (id === current) lastRect = rect;
       const group = options?.group;
+      // An item that becomes the remembered one (the rail's tab of the screen now open, the chosen
+      // filter) is where its group is entered next, whatever had focus in it before.
       if (
         options?.remembered &&
         group !== undefined &&
-        !Object.prototype.hasOwnProperty.call(memory, group)
+        (!wasRemembered || !Object.prototype.hasOwnProperty.call(memory, group))
       ) {
         memory[group] = id;
       }

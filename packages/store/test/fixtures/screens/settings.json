@@ -171,6 +171,12 @@
           "fix": "update-store"
         }
       ]
+    },
+    {
+      "name": "up-to-tab",
+      "route": "home",
+      "keys": ["ArrowUp", "ArrowEnd", "ArrowEnd", "ArrowEnd", "Enter", "ArrowUp"],
+      "focus": "rail-settings"
     }
   ]
 }

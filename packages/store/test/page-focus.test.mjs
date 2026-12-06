@@ -125,6 +125,22 @@ test("entering a group lands on its remembered item until another of it has had 
   assert.equal(f.move("left"), "rail-apps");
 });
 
+test("up from a screen lands on its own tab, even when another tab took focus first", () => {
+  const f = createFocus();
+  // a new screen: the bar's first tab registers first and takes focus, as nothing has it yet
+  f.register("rail-home", rect(100, 0), { group: "rail" });
+  f.register("rail-search", rect(300, 0), { group: "rail", remembered: true });
+  f.register("kb-0", rect(100, 200), { group: "kb", initial: true });
+  assert.equal(f.current(), "kb-0");
+  // the key under Home goes up to Search, the open screen's tab
+  assert.equal(f.move("up"), "rail-search");
+  // a tab the person chose is remembered from then on
+  f.set("rail-home");
+  f.set("kb-0");
+  f.register("rail-search", rect(300, 0), { group: "rail", remembered: true });
+  assert.equal(f.move("up"), "rail-home");
+});
+
 test("with nothing lined up that way, focus stays in its own group", () => {
   const f = createFocus();
   // a list on the left, a pane on the right whose next button is far to the right of this one
