@@ -10,7 +10,9 @@
 //      The test build mirrors one status line per service event to
 //      /home/owner/share/tizenshelf/test-status/TizenShelf.jsonl (no secrets).
 //   2. Signs the store with the laptop's TizenBrew Installer identity, installs it through
-//      the dev agent as TizenShelf, and starts it with `0 debug`.
+//      the dev agent as TizenShelf, hands the store that same certificate the way the installer
+//      does (tv-handoff.mjs: served from this laptop, pointer and descriptor written to the TV's
+//      staging folder) and starts it with `0 debug`; the store takes the certificate at start.
 //   3. Drives the store's API from the page through DevTools (Runtime.evaluate): reads the
 //      token from the store's private folder, starts the service, refreshes the catalog,
 //      installs TizenTube, then publishes a second version, updates, undoes and removes it.
@@ -21,8 +23,9 @@
 //   5. Reads the notice file and the health rows, prints the test-status lines, uninstalls
 //      TizenTube and the store (unless --keep).
 //
-// --dry-run builds, signs and serves nothing to a TV: it checks the catalog, the test build
-// and the signature, then stops. Needs a built repo (`npm run build`). It installs and
+// --dry-run builds, signs and serves nothing to a TV: it checks the catalog, the test build,
+// the signature and the certificate handoff (against the built store service, on this laptop),
+// then stops. Needs a built repo (`npm run build`). It installs and
 // removes apps, so run it only on a TV set aside for tests.
 //
 // The dev agent is not part of this repository: a small service on the TV that listens on
@@ -35,7 +38,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildWidget } from "../packages/store/scripts/build-widget.mjs";
-import { signLocal } from "../packages/store/scripts/sign-local.mjs";
+import { readLocalIdentity, signLocal } from "../packages/store/scripts/sign-local.mjs";
+import { dryHandoff, offerCertificate, SDK_TOOLS } from "./tv-handoff.mjs";
 
 const require = createRequire(import.meta.url);
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -144,7 +148,10 @@ const built = await buildWidget({
   outDir: path.join(work, "out"),
   env: { TIZENSHELF_TEST_BUILD: "1", TIZENSHELF_TEST_CONFIG: testConfig }
 });
-await signLocal(built.file, path.join(work, "TizenShelf.signed"));
+// the identity the test build is signed with is the one the store is handed (its device ids fit
+// the TV the build is for)
+const identity = readLocalIdentity();
+await signLocal(built.file, path.join(work, "TizenShelf.signed"), identity);
 const signed = core.zip
   .readZip(readFileSync(path.join(work, "TizenShelf.signed")))
   .map((entry) => entry.name);
@@ -155,6 +162,7 @@ step("store built (test build) and signed", {
 if (dryRun) {
   step("dry run done, nothing sent to a TV", work);
   server.close();
+  step("certificate handoff against the built service", await dryHandoff(identity));
   process.exit(0);
 }
 
@@ -202,6 +210,17 @@ async function debugPort(appId) {
 
 // Every wait has a limit and says what it was waiting for.
 async function waitFor(label, seconds, check) {
+// The TV's own list of apps: an app it does not list is never launched (the TV shows a system
+// error for it).
+async function listed(appId) {
+  const answer = await fetch(`http://${tv}:8001/api/v2/applications/${appId}`, {
+    signal: AbortSignal.timeout(10000)
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  return answer?.id === appId;
+}
+
   const deadline = Date.now() + seconds * 1000;
   for (;;) {
     const value = await check();
@@ -423,6 +442,24 @@ async function main() {
   step("store installed", results.install);
 
   const storePort = await debugPort(STORE_APP);
+  if (results.install.error || !(await listed(STORE_APP)))
+    throw new Error("the store did not install: " + JSON.stringify(results.install));
+
+  // The certificate, as the installer hands it over: the store takes it when its service starts.
+  const offer = await offerCertificate({
+    identity,
+    host: address,
+    tvIp: tv,
+    write: async (name, text) => {
+      const answer = await agent(
+        "write",
+        { path: SDK_TOOLS + name, data: Buffer.from(text).toString("base64") },
+        15000
+      );
+      if (!answer.ok) throw new Error("could not write " + name + ": " + JSON.stringify(answer));
+    }
+  });
+  step("certificate offered", { port: offer.server.port });
   const page = await openPage(storePort, () => true);
   step("store page open", page.url);
   const state = await attach(page);
@@ -430,6 +467,14 @@ async function main() {
   step("API answers", results.api);
 
   const api = async (method, route, body) =>
+  // a store that kept a certificate from an earlier run does not look for the handoff
+  const handed = state.body.certificate?.present
+    ? "already had one"
+    : await withTimeout(offer.outcome, 150000, "the store taking its certificate");
+  await offer.server.close();
+  step("certificate handoff", handed);
+  if (handed !== "acked" && handed !== "already had one")
+    throw new Error("the handoff ended " + handed + ": the store has no certificate");
     page.evaluate(
       `window.__osCheck.call(${JSON.stringify(method)}, ${JSON.stringify(route)}, ${JSON.stringify(body ?? null)} || undefined)`
     );
