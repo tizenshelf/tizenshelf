@@ -40,6 +40,8 @@ const HINT = 44;
 
 /** Room kept between a chip slid into view and the strip's edge. */
 const CHIP_PAD = 48;
+/** Room at both ends of the strip for a focused chip's lift (a 400 px chip at 1.06 needs 12). */
+const LIFT_ROOM = 16;
 
 /**
  * The filter chips: All, then each category with apps; one the query empties dims. The strip
@@ -59,7 +61,8 @@ export function Chips(props: {
     const last = strip?.lastElementChild as HTMLElement | null | undefined;
     if (!c || !strip || !last || el?.parentElement !== strip) return;
     // layout offsets from the strip's start edge: a transform in flight does not move them
-    const w = c.clientWidth;
+    // the strip's view: the clip less the room it keeps before the strip's start
+    const w = c.clientWidth - LIFT_ROOM;
     const from = (e: HTMLElement): number =>
       isRtl() ? strip.offsetWidth - e.offsetLeft - e.offsetWidth : e.offsetLeft;
     const end = from(last) + last.offsetWidth;
@@ -68,8 +71,10 @@ export function Chips(props: {
       let shift = v.shift;
       if (at + el.offsetWidth + CHIP_PAD > shift + w) shift = at + el.offsetWidth + CHIP_PAD - w;
       if (at - CHIP_PAD < shift) shift = Math.max(0, at - CHIP_PAD);
-      shift = Math.max(0, Math.min(shift, end - w));
-      const more = end - shift > w + 1;
+      // at the end the last chip stops short of the edge by the lift's room; at the start the
+      // clip reaches past the first chip by as much (the stylesheet)
+      shift = Math.max(0, Math.min(shift, end + LIFT_ROOM - w));
+      const more = end + LIFT_ROOM - shift > w + 1;
       return shift === v.shift && more === v.more ? v : { shift: shift, more: more };
     });
   };
@@ -226,7 +231,12 @@ export function NoMatch(props: {
 addCss(
   [
     // the strip has room above and below for the lifted fill; it is clipped at its sides only
-    ".sr-chipv{overflow:hidden;margin:-8px 0;padding:8px 0}",
+    // the clip reaches past the strip's start, so the first chip's lift is not cut off
+    ".sr-chipv{overflow:hidden;margin:-8px 0;padding:8px 0;margin-left:-" +
+      String(LIFT_ROOM) +
+      "px;padding-left:" +
+      String(LIFT_ROOM) +
+      "px}",
     ".sr-chipv.more{-webkit-mask-image:linear-gradient(to left,transparent,#000 96px)}",
     "html[dir=rtl] .sr-chipv.more{-webkit-mask-image:linear-gradient(to right,transparent,#000 96px)}",
     // as wide as its chips, so a chip past the edge is still inside it
