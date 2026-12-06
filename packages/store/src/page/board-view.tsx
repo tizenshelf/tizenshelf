@@ -149,6 +149,7 @@ export function Board(props: {
                   id={"tab-" + f}
                   group="tabs"
                   remembered={f === filter}
+                  open={f === filter}
                   initial={rows.length === 0 && i === 0}
                   class={"os-btn ma-f" + (filter === f ? " on" : "")}
                   onSelect={() => {

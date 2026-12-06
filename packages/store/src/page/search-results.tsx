@@ -96,6 +96,7 @@ export function Chips(props: {
         id={"chip-" + id}
         group="chips"
         remembered={props.chosen === id}
+        open={props.chosen === id}
         class={"os-tab sr-chip" + (props.chosen === id ? " on" : "")}
       >
         <span>{name}</span>

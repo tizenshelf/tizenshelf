@@ -141,6 +141,7 @@ export function TopBar(props: {
                 id={"rail-" + tab.id}
                 group="rail"
                 remembered={props.selected === tab.id}
+                open={props.selected === tab.id}
                 class={
                   "os-tab" + (tab.icon ? " ic" : "") + (props.selected === tab.id ? " on" : "")
                 }

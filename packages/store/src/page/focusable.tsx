@@ -22,6 +22,9 @@ export interface FocusableProps {
   remembered?: boolean;
   onSelect?: () => void;
   class: string;
+  /** The item is the open or chosen one of its list (a pane's row, the open tab): it never wears
+   * the focus plate unless it has the focus (the screens check looks for it). */
+  open?: boolean;
   style?: Record<string, string | number>;
   children?: ComponentChildren;
 }
@@ -156,6 +159,7 @@ export function Focusable(props: FocusableProps): VNode {
       ref={ref}
       id={"f-" + props.id}
       class={props.class + (focused ? " f" : "")}
+      data-open={props.open ? "1" : undefined}
       style={props.style}
     >
       {props.children}
