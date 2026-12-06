@@ -244,6 +244,7 @@
   "search.delete": "Suprimeix",
   "search.elsewhere": "{n} aplicacions d'altres categories coincideixen.",
   "search.elsewhere1": "1 aplicació d'una altra categoria coincideix.",
+  "search.hidden": "{n, plural, one {# coincidència més no està revisada. Mostra-la} other {# coincidències més no estan revisades. Mostra-les}}",
   "search.none": "Cap aplicació coincideix amb “{q}”",
   "search.noneHint": "Comprova l'ortografia o mira totes les aplicacions.",
   "search.noneIn": "Res de {category} coincideix amb “{q}”",

@@ -244,6 +244,7 @@
   "search.delete": "Delete",
   "search.elsewhere": "{n} apps in other categories match.",
   "search.elsewhere1": "1 app in another category matches.",
+  "search.hidden": "{n, plural, one {# more match is not reviewed. Show it} other {# more matches are not reviewed. Show them}}",
   "search.none": "No apps match “{q}”",
   "search.noneHint": "Check the spelling, or see every app.",
   "search.noneIn": "Nothing in {category} matches “{q}”",

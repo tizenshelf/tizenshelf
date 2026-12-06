@@ -244,6 +244,7 @@
   "search.delete": "Verwijderen",
   "search.elsewhere": "{n} apps in andere categorieën passen.",
   "search.elsewhere1": "1 app in een andere categorie past.",
+  "search.hidden": "{n, plural, one {Nog # resultaat is niet beoordeeld. Toon het} other {Nog # resultaten zijn niet beoordeeld. Toon ze}}",
   "search.none": "Geen apps gevonden voor ‘{q}’",
   "search.noneHint": "Controleer de spelling, of bekijk alle apps.",
   "search.noneIn": "Niets in {category} past bij ‘{q}’",

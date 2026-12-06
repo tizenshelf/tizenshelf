@@ -244,6 +244,7 @@
   "search.delete": "Cancella",
   "search.elsewhere": "{n} app di altre categorie corrispondono.",
   "search.elsewhere1": "1 app di un'altra categoria corrisponde.",
+  "search.hidden": "{n, plural, one {# altro risultato non è revisionato. Mostralo} other {# altri risultati non sono revisionati. Mostrali}}",
   "search.none": "Nessuna app corrisponde a “{q}”",
   "search.noneHint": "Controlla l'ortografia, oppure guarda tutte le app.",
   "search.noneIn": "Niente in {category} corrisponde a “{q}”",

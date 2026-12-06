@@ -244,6 +244,7 @@
   "search.delete": "Löschen",
   "search.elsewhere": "{n} Apps in anderen Kategorien passen.",
   "search.elsewhere1": "1 App in einer anderen Kategorie passt.",
+  "search.hidden": "{n, plural, one {# weiterer Treffer ist nicht geprüft. Anzeigen} other {# weitere Treffer sind nicht geprüft. Anzeigen}}",
   "search.none": "Keine App passt zu „{q}“",
   "search.noneHint": "Prüfe die Schreibweise oder sieh dir alle Apps an.",
   "search.noneIn": "In {category} passt nichts zu „{q}“",

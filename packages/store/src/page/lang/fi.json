@@ -244,6 +244,7 @@
   "search.delete": "Poista",
   "search.elsewhere": "Muissa luokissa osumia: {n} sovellusta.",
   "search.elsewhere1": "Toisessa luokassa on 1 osuma.",
+  "search.hidden": "{n, plural, other {Tarkistamattomia osumia vielä: #. Näytä}}",
   "search.none": "Mikään sovellus ei vastaa hakua ”{q}”",
   "search.noneHint": "Tarkista kirjoitusasu tai katso kaikki sovellukset.",
   "search.noneIn": "Luokassa {category} mikään ei vastaa hakua ”{q}”",

@@ -244,6 +244,7 @@
   "search.delete": "Obriši",
   "search.elsewhere": "{n} aplikacija u drugim kategorijama odgovara.",
   "search.elsewhere1": "1 aplikacija u drugoj kategoriji odgovara.",
+  "search.hidden": "{n, plural, other {Još # nepregledanih odgovara. Prikaži}}",
   "search.none": "Nijedna aplikacija ne odgovara “{q}”",
   "search.noneHint": "Proverite pravopis ili pogledajte sve aplikacije.",
   "search.noneIn": "Ništa u kategoriji {category} ne odgovara “{q}”",

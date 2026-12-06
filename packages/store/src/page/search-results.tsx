@@ -14,7 +14,7 @@ import { Focusable } from "./focusable";
 import { focus } from "./focus";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
-import { AppIcon } from "./kit";
+import { AppIcon, Label } from "./kit";
 import { ScrollArea } from "./scroll";
 import { matchIn } from "./search-model";
 import { ev, move, type as typeScale } from "./tokens";
@@ -26,7 +26,9 @@ addStrings({
   "search.showAll": "Show all apps",
   "search.noneIn": "Nothing in {category} matches “{q}”",
   "search.elsewhere": "{n} apps in other categories match.",
-  "search.elsewhere1": "1 app in another category matches."
+  "search.elsewhere1": "1 app in another category matches.",
+  "search.hidden":
+    "{n, plural, one {# more match is not reviewed. Show it} other {# more matches are not reviewed. Show them}}"
 });
 
 /** A row: a 96 px icon with 14 px above and below. */
@@ -144,10 +146,24 @@ function StateOf(props: { state: StoreState; entry: CatalogEntry }): VNode {
   );
 }
 
+/**
+ * With unreviewed apps hidden (Settings), how many of them the query also matches: a row that
+ * opens that setting.
+ */
+export function HiddenRow(props: { n: number; onSelect: () => void }): VNode | null {
+  return props.n > 0 ? (
+    <Focusable id="hit-hidden" group="hits" class="sr-row sr-hid" onSelect={props.onSelect}>
+      <Label text={t("search.hidden", { n: props.n })} />
+    </Focusable>
+  ) : null;
+}
+
 export function Results(props: {
   state: StoreState;
   hits: CatalogEntry[];
   query: string;
+  hidden: number;
+  onHidden: () => void;
   onOpen: (id: string) => void;
 }): VNode {
   return (
@@ -173,6 +189,7 @@ export function Results(props: {
           <StateOf state={props.state} entry={e} />
         </Focusable>
       ))}
+      <HiddenRow n={props.hidden} onSelect={props.onHidden} />
     </ScrollArea>
   );
 }
@@ -230,6 +247,9 @@ addCss(
       String(ev.radius.row) +
       "px}",
     ".sr-row.f{background:" + ev.plate + "}",
+    ".sr-hid{height:88px;font-size:" + String(typeScale.secondary) + "px;color:" + ev.muted + "}",
+    ".sr-hid.f{color:" + ev.text + "}",
+    ".sr-none+.sr-hid{margin-top:24px}",
     ".sr-row .os-appicon{flex:none}",
     ".sr-tx{flex:1;min-width:0;margin:0 24px}",
     ".sr-tx .nm{font-size:" + String(typeScale.head) + "px;line-height:1.2;font-weight:600}",

@@ -15,7 +15,7 @@ import { router } from "./router";
 import { Keyboard, KB_W } from "./search-keyboard";
 import { filtersOf, searchEntries } from "./search-model";
 import { Qr } from "./search-qr";
-import { Chips, LIST_TOP, NoMatch, Results } from "./search-results";
+import { Chips, HiddenRow, LIST_TOP, NoMatch, Results } from "./search-results";
 import { ev, type as typeScale } from "./tokens";
 
 addStrings({
@@ -119,6 +119,16 @@ export function SearchView(props: {
   }));
   const chosen = filters.some((f) => f.id === filter) ? filter : "all";
   const hits = chosen === "all" ? found : found.filter((e) => e.category === chosen);
+  // unreviewed apps the query would find, were they shown
+  const hidden =
+    query.trim() === ""
+      ? 0
+      : searchEntries(props.state.catalog?.hidden ?? [], query).filter(
+          (e) => chosen === "all" || e.category === chosen
+        ).length;
+  const showHidden = (): void => {
+    router.go("settings", { pane: "unreviewed" });
+  };
   // the query and the filter stay on the route: back from an app page they are as they were
   // this route's own params, taken once: a render while the router moves on must not write
   // into the next screen's
@@ -181,18 +191,28 @@ export function SearchView(props: {
       </At>
       <At x={RIGHT.x} y={LIST_TOP} w={RIGHT.w}>
         {hits.length > 0 ? (
-          <Results state={props.state} hits={hits} query={query} onOpen={open} />
-        ) : (
-          <NoMatch
+          <Results
+            state={props.state}
+            hits={hits}
             query={query}
-            filter={chosen}
-            elsewhere={found.length}
-            onShow={() => {
-              if (found.length === 0) setQuery("");
-              setFilter("all");
-              focus.restore("kb");
-            }}
+            hidden={hidden}
+            onHidden={showHidden}
+            onOpen={open}
           />
+        ) : (
+          <div>
+            <NoMatch
+              query={query}
+              filter={chosen}
+              elsewhere={found.length}
+              onShow={() => {
+                if (found.length === 0) setQuery("");
+                setFilter("all");
+                focus.restore("kb");
+              }}
+            />
+            <HiddenRow n={hidden} onSelect={showHidden} />
+          </div>
         )}
       </At>
     </div>

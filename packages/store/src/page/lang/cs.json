@@ -244,6 +244,7 @@
   "search.delete": "Smazat",
   "search.elsewhere": "Odpovídající aplikace v jiných kategoriích: {n}.",
   "search.elsewhere1": "Odpovídá 1 aplikace v jiné kategorii.",
+  "search.hidden": "{n, plural, other {Další neověřené shody: #. Zobrazit}}",
   "search.none": "Výrazu „{q}“ neodpovídá žádná aplikace",
   "search.noneHint": "Zkontrolujte pravopis, nebo si prohlédněte všechny aplikace.",
   "search.noneIn": "V kategorii {category} nic neodpovídá „{q}“",

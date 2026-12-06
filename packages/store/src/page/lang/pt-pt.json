@@ -244,6 +244,7 @@
   "search.delete": "Apagar",
   "search.elsewhere": "{n} apps de outras categorias correspondem.",
   "search.elsewhere1": "1 app de outra categoria corresponde.",
+  "search.hidden": "{n, plural, one {Mais # resultado não foi revisto. Mostrar} other {Mais # resultados não foram revistos. Mostrar}}",
   "search.none": "Nenhuma app corresponde a “{q}”",
   "search.noneHint": "Verifique a ortografia ou veja todas as apps.",
   "search.noneIn": "Nada em {category} corresponde a “{q}”",
