@@ -22,6 +22,29 @@ const require = createRequire(import.meta.url);
 const core = require("@tizenshelf/core");
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+// The service is joined from the ES module copies tsc writes next to the CommonJS ones (the same
+// ES5 code): esbuild then puts every module in one scope and leaves out what nothing uses, where
+// CommonJS modules would each stay whole behind an exports object. Tests load the CommonJS copies.
+// Node's own modules stay plain require() calls, as in the CommonJS copies: imported as ES modules,
+// each import site would copy the whole module into an object of getters, slowing the start.
+const esm = {
+  name: "esm",
+  setup(build) {
+    const packages = path.join(root, "..");
+    build.onResolve({ filter: /^@tizenshelf\/(core\/dist|runtime\/build)\// }, (args) => {
+      const [, pkg, rest] = /^@tizenshelf\/(core|runtime)\/(?:dist|build)\/(.*)$/.exec(args.path);
+      return { path: path.join(packages, pkg, "build", "esm", rest + ".js") };
+    });
+    build.onLoad({ filter: /[\\/]build[\\/]esm(-service)?[\\/].*\.js$/ }, (args) => ({
+      contents: readFileSync(args.path, "utf8").replace(
+        /^import \* as (\w+) from "([a-z_]+)";$/gm,
+        'var $1 = require("$2");'
+      ),
+      loader: "js"
+    }));
+  }
+};
+
 export const PACKAGE_ID = "TizenShelf";
 export const PRIVILEGES = [
   "http://tizen.org/privilege/internet",
@@ -78,9 +101,16 @@ export async function buildWidget(options = {}) {
   mkdirSync(path.join(stage, "service"), { recursive: true });
 
   await build({
-    entryPoints: [path.join(root, "build", "service", "index.js")],
+    // Tizen calls the service's CommonJS exports; an ES module entry would end in ES2015 syntax.
+    stdin: {
+      contents:
+        'import { onStart, onRequest, onStop, onExit } from "./index.js";\n' +
+        "module.exports = { onStart: onStart, onRequest: onRequest, onStop: onStop, onExit: onExit };",
+      resolveDir: path.join(root, "build", "esm-service", "service")
+    },
     outfile: path.join(stage, "service", "service.js"),
     bundle: true,
+    plugins: [esm],
     format: "cjs",
     platform: "node",
     target: "es5",

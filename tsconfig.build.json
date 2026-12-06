@@ -5,10 +5,16 @@
       "path": "packages/core"
     },
     {
+      "path": "packages/core/tsconfig.esm.json"
+    },
+    {
       "path": "packages/tizen-emulator"
     },
     {
       "path": "packages/runtime"
+    },
+    {
+      "path": "packages/runtime/tsconfig.esm.json"
     },
     {
       "path": "packages/catalog-tools"
@@ -18,6 +24,9 @@
     },
     {
       "path": "packages/store/tsconfig.page.json"
+    },
+    {
+      "path": "packages/store/tsconfig.service.json"
     },
     {
       "path": "packages/cli"

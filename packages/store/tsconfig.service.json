@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "es2015",
+    "outDir": "build/esm-service",
+    "tsBuildInfoFile": "../../node_modules/.cache/tsbuild/store-service.tsbuildinfo"
+  },
+  "include": ["src/service", "src/service/**/*.json", "src/helper"]
+}

@@ -13,3 +13,4 @@ packages/installer-android/android/
 packages/installer-android/www/
 packages/installer-android/out/
 site/docs/
+packages/core/build/
