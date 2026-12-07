@@ -1122,6 +1122,24 @@ async function cardEdges(page) {
   }
 }
 
+/**
+ * A screenshot once the page's drawing has come to rest: a tile whose lift just came down is
+ * drawn again at its own size a few frames later (until then it shows the lifted drawing scaled
+ * down, its rim smeared), so frames are taken until two in a row are the same.
+ */
+async function drawnAtRest(page) {
+  let last = await page.screenshot({ type: "png" });
+  for (let i = 0; i < 60; i += 1) {
+    await page.evaluate(
+      "new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); })"
+    );
+    const now = await page.screenshot({ type: "png" });
+    if (now.equals(last)) return now;
+    last = now;
+  }
+  return last;
+}
+
 async function edgesNow(page) {
   const boxes = await page.evaluate(`(function () {
     var k = document.querySelector(".os-frame").getBoundingClientRect().width / 1920;
@@ -1140,7 +1158,7 @@ async function edgesNow(page) {
     });
   })()`);
   if (boxes.length === 0) return { weak: [], notched: [] };
-  const shot = readPng(await page.screenshot({ type: "png" }));
+  const shot = readPng(await drawnAtRest(page));
   const px = (x, y) => {
     const i = (Math.round(y) * shot.w + Math.round(x)) * shot.k;
     return [shot.px[i], shot.px[i + 1], shot.px[i + 2]];
