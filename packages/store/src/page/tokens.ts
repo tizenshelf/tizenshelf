@@ -113,7 +113,8 @@ export const type = {
   hero: 128
 };
 
-export const FRAME = { w: 1920, h: 1080, safeY: 54 };
+/** `k`: how large the frame is drawn in its window (index.tsx), under 1 at 1280x720. */
+export const FRAME = { w: 1920, h: 1080, safeY: 54, k: 1 };
 
 /** The first row of a screen under the top bar (the bar's pill ends at 120). */
 export const TOP = 156;

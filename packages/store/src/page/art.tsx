@@ -40,7 +40,7 @@ import { iconSource, iconState, letterGradient } from "./kit";
 import { pictureUrl, whenDecoded } from "./app-shots";
 import { artColor } from "./entry-info";
 import { type Field, contrast, fieldOf, fromHsl, heroGround, luminance, toHsl } from "./field";
-import { ev, move } from "./tokens";
+import { ev, FRAME, move } from "./tokens";
 
 export type ArtKind = "hero" | "lit" | "card" | "soft" | "veil";
 const SIZE: Record<ArtKind, [number, number]> = {
@@ -446,9 +446,12 @@ function rim(c: CanvasRenderingContext2D, s: number): void {
       }
     }
   } else a = 0.34;
+  // (a frame drawn smaller, 1280x720 on some TVs, shrinks the line with the card: it is drawn as
+  // much wider, or it would cover no pixel whole and lose the contrast it was given)
+  const w = 2 / Math.min(1, FRAME.k);
   c.save();
   c.beginPath();
-  const h = 1;
+  const h = w / 2;
   c.moveTo(r, h);
   c.arcTo(s - h, h, s - h, s - h, r - h);
   c.arcTo(s - h, s - h, h, s - h, r - h);
@@ -456,7 +459,7 @@ function rim(c: CanvasRenderingContext2D, s: number): void {
   c.arcTo(h, h, s - h, h, r - h);
   c.closePath();
   c.strokeStyle = "rgba(255,255,255," + a.toFixed(2) + ")";
-  c.lineWidth = 2;
+  c.lineWidth = w;
   c.stroke();
   c.restore();
 }

@@ -10,6 +10,7 @@ import { backToBar, router } from "./router";
 import { followFocus, scrollFirst } from "./scroll";
 import { Shell } from "./shell";
 import { barDown, followBar, trackContent } from "./rail";
+import { FRAME } from "./tokens";
 
 const root = document.getElementById("root");
 if (root) {
@@ -25,6 +26,7 @@ if (root) {
   // A window other than 1920x1080 (1280x720 on some TVs) shows the whole frame, scaled to fit.
   const fit = (): void => {
     const k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    FRAME.k = k > 0 ? k : 1;
     // the frame's own box, at the top left in either direction, scaled from that corner
     root.style.position = "absolute";
     root.style.left = "0";
