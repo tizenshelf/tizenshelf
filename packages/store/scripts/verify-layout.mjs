@@ -410,7 +410,8 @@ export function liftCut() {
 
 /**
  * The focused card or row icon, as drawn (run with the lift on, once nothing moves): its box on
- * screen and its size at rest, or null when focus is on neither. Its ring is read from a
+ * screen, its size at rest and the top of the name under it (a card's), or null when focus is on
+ * neither. Its ring is read from a
  * screenshot (verify-screens.mjs).
  */
 export function focusRing() {
@@ -418,7 +419,9 @@ export function focusRing() {
   if (!el) return null;
   var r = el.getBoundingClientRect();
   var f = el.closest(".f");
+  var name = f.querySelector(".lab>:first-child");
   return {
+    name: name ? name.getBoundingClientRect().top : null,
     id: f.id || f.className,
     l: r.left,
     t: r.top,
