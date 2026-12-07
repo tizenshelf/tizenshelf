@@ -8,8 +8,20 @@
 /** The probe, ES5 (it runs on a TV's Chromium too); window.__sm holds what it saw. */
 export const PROBE = `(function () {
   if (window.__sm) return;
-  var sm = window.__sm = { raf: [], keys: [], focus: [], hero: [], art: {}, marks: [] };
+  var sm = window.__sm = { raf: [], keys: [], focus: [], hero: [], art: {}, marks: [], calls: [] };
   var now = function () { return performance.now(); };
+  // the page's own encodes and pixel reads on its thread: when, and which
+  var count = function (owner, name) {
+    var own = owner && owner[name];
+    if (typeof own !== "function") return;
+    owner[name] = function () {
+      sm.calls.push([now(), name]);
+      return own.apply(this, arguments);
+    };
+  };
+  if (window.HTMLCanvasElement) count(HTMLCanvasElement.prototype, "toDataURL");
+  if (window.CanvasRenderingContext2D) count(CanvasRenderingContext2D.prototype, "getImageData");
+  count(window, "atob");
   var loop = function (t) {
     sm.raf.push(t);
     if (sm.raf.length > 40000) sm.raf.splice(0, 20000);
@@ -122,6 +134,14 @@ export function summarizeProbe(sm, from, to) {
     rafOver33Pct: round(
       deltas.length ? (100 * deltas.filter((d) => d > 33.4 * 1.25).length) / deltas.length : null
     ),
+    // (an engine with toBlob never encodes on the page's thread; a start with kept art reads
+    // pixels only of what has no file: letter tiles)
+    encodes: (sm.calls ?? []).filter(
+      ([t, name]) => t >= from && t <= to && (name === "toDataURL" || name === "atob")
+    ).length,
+    pixelReads: (sm.calls ?? []).filter(
+      ([t, name]) => t >= from && t <= to && name === "getImageData"
+    ).length,
     keyToFocusP50: round(pct(keyToFocus, 50)),
     keyToFocusMax: round(keyToFocus.length ? Math.max(...keyToFocus) : null),
     restToHero: heroDrawn === null ? null : round(heroDrawn - lastKey)

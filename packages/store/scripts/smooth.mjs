@@ -16,14 +16,16 @@
 //       [--rtt 80] [--only name] [--calibrate recording.json] [--budget] [--dump name,name]
 //
 // --dump writes the named windows' traces to out-dir, to see what runs in their frames.
-// --art takes <dir>/icons/<id>.png and <dir>/pics/<id>. --calibrate compares a TV recording
+// --art takes <dir>/icons/<id>.png and <dir>/pics/<id>, or "showcase": the showcase's icons and
+// three of the site's pictures, as CI measures. --calibrate compares a TV recording
 // (tv-smooth-record.mjs) with the harness, per scenario, and finds the CPU throttle (and, for a
 // cold start, the link) that makes the harness match it. --budget holds the results to the
 // smooth.<scenario>.<number> budgets in scripts/bench-budgets.json. Runs on one core: it starts
 // itself again under taskset. The page is built with its functions' names kept (build-page.mjs), so a profile names them; nothing else differs.
 // Writes smooth.json to out-dir (default <tmp>/tizenshelf-smooth). Needs the tv-harness checkout.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { cpus, tmpdir } from "node:os";
 import path from "node:path";
@@ -72,7 +74,38 @@ const { summarizeRender } = await import(
 mkdirSync(outDir, { recursive: true });
 const dist = path.join(outDir, "dist");
 await buildPage(dist, { names: true });
-const artDirs = art ? { iconDir: path.join(art, "icons"), pictureDir: path.join(art, "pics") } : {};
+const artDir = art === "showcase" ? await showcaseArt(path.join(outDir, "art")) : art;
+const artDirs = artDir
+  ? { iconDir: path.join(artDir, "icons"), pictureDir: path.join(artDir, "pics") }
+  : {};
+
+/**
+ * The showcase's icons (docs/screens/showcase.json, checked against their sha256 and kept where
+ * pictures.mjs keeps them) and three of the site's pictures (their content moves no count): the
+ * art CI measures with, the same on every machine.
+ */
+async function showcaseArt(dir) {
+  const cache = path.join(repo, "node_modules", ".cache", "tizenshelf", "icons");
+  const showcase = JSON.parse(readFileSync(path.join(repo, "docs/screens/showcase.json"), "utf8"));
+  mkdirSync(cache, { recursive: true });
+  mkdirSync(path.join(dir, "icons"), { recursive: true });
+  mkdirSync(path.join(dir, "pics"), { recursive: true });
+  for (const { id, icon } of showcase.state.catalog.entries) {
+    const file = path.join(cache, icon.sha256);
+    if (!existsSync(file)) {
+      const body = Buffer.from(await (await fetch(icon.url)).arrayBuffer());
+      if (createHash("sha256").update(body).digest("hex") !== icon.sha256)
+        throw new Error(id + ": icon does not match its sha256 (" + icon.url + ")");
+      writeFileSync(file, body);
+    }
+    // (bench-store.mjs names its apps without dashes)
+    copyFileSync(file, path.join(dir, "icons", id.replace(/-/g, "") + ".png"));
+  }
+  const pics = { jellyfin: "store-art.jpg", nuvio: "app-1600.jpg", fake08: "install-1600.jpg" };
+  for (const [id, name] of Object.entries(pics))
+    copyFileSync(path.join(repo, "site/assets/screens", name), path.join(dir, "pics", id));
+  return dir;
+}
 
 const CATEGORIES = [
   "cc",
@@ -142,6 +175,7 @@ function traceWindow(events, profile, from, to) {
       ? Math.round((100 * times.filter((t) => t > 34).length) / times.length)
       : null,
     longTasks: long.length,
+    longOver100: long.filter((e) => e.dur > 100000).length,
     longestTaskMs: long.length ? Math.round(Math.max(...long.map((e) => e.dur)) / 1000) : 0,
     longTop: long
       .sort((a, b) => b.dur - a.dur)
@@ -226,6 +260,16 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
   }
   await page.waitForTimeout(cold ? 4000 : 3000);
   const startEnd = await mark("start-end");
+  // the visible cards with an icon that show the store's kept file of their drawing
+  const withoutFile = await page.evaluate(
+    "(" +
+      VISIBLE_CARDS +
+      ").filter(function (id) { var img = document.querySelector('#' + id + ' .art img'); return !img || !/\\/icon\\/[0-9a-f]{64}\\.card/.test(img.src); })"
+  );
+  const iconIds = store.entries.filter((e) => e.icon).map((e) => e.id);
+  const cardsWithoutFile = withoutFile.filter((id) =>
+    iconIds.some((e) => id.endsWith("-" + e))
+  ).length;
   // when each visible card's icon was kept by the store, on the page's clock (cold: over the link)
   const origin = await page.evaluate("performance.timeOrigin");
   const kept = cards.map((id) => {
@@ -238,7 +282,8 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
     to: startEnd,
     home,
     cards,
-    kept
+    kept,
+    cardsWithoutFile
   });
   if (!startOnly) {
     const rtl = await page.evaluate("document.documentElement.dir === 'rtl'");
@@ -309,8 +354,13 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
     const line = {
       name: w.name,
       ...traceWindow(events, { samples }, traceFrom, traceTo),
-      ...summarizeProbe(sm, w.from, w.to)
+      ...summarizeProbe(sm, w.from, w.to),
+      // drawings the page made anew and gave the store to keep (none for kept pictures)
+      newDrawings: store.made.filter(
+        ([t, what]) => what === "keep" && t - origin >= w.from && t - origin <= w.to
+      ).length
     };
+    if (w.cardsWithoutFile !== undefined) line.cardsWithoutFile = w.cardsWithoutFile;
     if (w.cards) {
       line.firstHomeMs = Math.round(w.home);
       line.iconsShownMs = cardsShown(sm, w.cards, w.home, w.to);
@@ -375,7 +425,10 @@ const table = [...byName.entries()]
       if (k === "name") continue;
       const xs = ls.map((l) => l[k]);
       if (Array.isArray(xs[0])) row[k] = ls.map((l) => l[k]).sort((a, b) => b.length - a.length)[0];
-      else row[k] = /Max|longest|over/.test(k) ? worst(xs) : median(xs);
+      else
+        row[k] = /Max|longest|over|Over|encodes|pixelReads|newDrawings|Without/.test(k)
+          ? worst(xs)
+          : median(xs);
     }
     return row;
   });
@@ -390,13 +443,14 @@ const head = [
   ">1f %",
   ">2f %",
   "raf p95",
-  "long (max)",
+  "long/>100ms (max)",
   "decodes (max)",
   "layers",
   "tiles",
   "key>focus p50/max",
   "rest>hero",
-  "home/icons/hero"
+  "home/icons/hero",
+  "encodes/pixel reads/new drawings/cards without file"
 ];
 console.log(head.join(" | "));
 for (const r of table)
@@ -407,7 +461,7 @@ for (const r of table)
       cell(r.over17Pct),
       cell(r.over33Pct),
       cell(r.rafP95),
-      cell(r.longTasks) + " (" + cell(r.longestTaskMs) + ")",
+      cell(r.longTasks) + "/" + cell(r.longOver100) + " (" + cell(r.longestTaskMs) + ")",
       cell(r.decodes) + " (" + cell(r.decodeMaxMs) + ")",
       cell(r.layers),
       cell(r.rasterTiles),
@@ -415,7 +469,8 @@ for (const r of table)
       cell(r.restToHero),
       r.firstHomeMs === undefined
         ? ""
-        : [r.firstHomeMs, r.iconsShownMs, r.heroShownMs].map(cell).join("/")
+        : [r.firstHomeMs, r.iconsShownMs, r.heroShownMs].map(cell).join("/"),
+      [r.encodes, r.pixelReads, r.newDrawings, r.cardsWithoutFile].map(cell).join("/")
     ].join(" | ")
   );
 for (const r of table)
@@ -507,9 +562,12 @@ if (args.includes("--budget")) {
   for (const [key, max] of Object.entries(budgets)) {
     const [kind, name, k] = key.split(".");
     if (kind !== "smooth") continue;
-    const r = table.find((x) => x.name === name);
-    if (!r || r[k] === null || r[k] === undefined || r[k] > max)
-      problems.push(name + " " + k + " " + cell(r?.[k]) + " > " + max);
+    // ("*": every window measured)
+    const rows = name === "*" ? table : table.filter((x) => x.name === name);
+    if (!rows.length) problems.push(name + " " + k + ": not measured");
+    for (const r of rows)
+      if (r[k] === null || r[k] === undefined || r[k] > max)
+        problems.push(r.name + " " + k + " " + cell(r[k]) + " > " + max);
   }
   if (problems.length) {
     console.error("over the smooth budget:\n  " + problems.join("\n  "));
