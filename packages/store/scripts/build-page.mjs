@@ -85,7 +85,7 @@ const cssOutOfScript = {
  * Bundles the page from `entry` (the page's own build/esm/index.js, or a module that imports it)
  * into `outfile` as shipped: ES5, minified, without the stylesheet. Returns the modules it holds.
  */
-export async function bundlePage(entry, outfile) {
+export async function bundlePage(entry, outfile, names = false) {
   const { metafile } = await build({
     entryPoints: [entry],
     outfile: outfile,
@@ -102,17 +102,27 @@ export async function bundlePage(entry, outfile) {
     nodePaths: [path.join(root, "..", "..", "node_modules")],
     logLevel: "warning",
     legalComments: "none",
-    minify: true,
+    minifyWhitespace: true,
+    minifySyntax: true,
+    // (a benchmark keeps the functions' names, so a profile says which one ran)
+    minifyIdentifiers: !names,
     metafile: true
   });
   parse(readFileSync(outfile, "utf8"), { ecmaVersion: 5 });
   return Object.keys(metafile.inputs).map((f) => path.resolve(f));
 }
 
-/** Writes boot.js, page.js, page.css, overpass.woff2, index.html and lang-*.js into `outDir`; returns the file names. */
-export async function buildPage(outDir) {
+/**
+ * Writes boot.js, page.js, page.css, overpass.woff2, index.html and lang-*.js into `outDir`;
+ * returns the file names. `names` keeps the page's function names (smooth.mjs's profiles).
+ */
+export async function buildPage(outDir, { names = false } = {}) {
   mkdirSync(outDir, { recursive: true });
-  await bundlePage(path.join(root, "build", "esm", "index.js"), path.join(outDir, "page.js"));
+  await bundlePage(
+    path.join(root, "build", "esm", "index.js"),
+    path.join(outDir, "page.js"),
+    names
+  );
   // The first script: starts the service while page.js is still being read (boot.ts).
   await build({
     entryPoints: [path.join(root, "build", "esm", "boot.js")],

@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { cardsShown, summarizeProbe } from "../scripts/smooth-probe.mjs";
+
+test("the probe's records: frame times, key to focus drawn, rest to hero, cards shown", () => {
+  // frames every 16 ms, one of 50 ms; a key at 100, focus moved at 110, drawn at the next frame
+  const raf = [0, 16, 32, 48, 64, 80, 96, 112, 128, 178, 194, 210, 226, 242, 258, 274, 290, 306];
+  const sm = {
+    raf,
+    keys: [[100, 39]],
+    focus: [[110, "home-card-a"]],
+    hero: [[180, "x"]],
+    art: { "f-home-card-a": [20, 150], "f-home-card-b": [40] }
+  };
+  const s = summarizeProbe(sm, 0, 306);
+  assert.equal(s.frames, raf.length - 1);
+  assert.equal(s.rafP50, 16);
+  assert.equal(s.rafMax, 50);
+  assert.equal(s.keyToFocusP50, 12);
+  assert.equal(s.restToHero, 94);
+  // the last art each card showed before the end, after the first Home frame
+  assert.equal(cardsShown(sm, ["f-home-card-a", "f-home-card-b"], 10, 306), 140);
+  assert.equal(cardsShown(sm, ["f-home-card-a", "f-home-card-b"], 10, 100), 30);
+  assert.equal(cardsShown(sm, ["f-home-card-c"], 10, 306), null);
+});
