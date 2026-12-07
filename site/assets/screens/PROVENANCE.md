@@ -41,6 +41,7 @@ documentation address) and the pairing code. The installer's TV address
 | `phone-*.jpg`        | Search, the Video line                                                  |
 | `settings-*.jpg`     | Settings, updates and quiet hours                                       |
 | `first-run-*.jpg`    | First run, its question about when apps may update                      |
+| `store-art.jpg`      | Not a screen: the picture Home shows for the store's own catalog entry  |
 
 ## App icons
 
