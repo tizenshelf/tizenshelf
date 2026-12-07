@@ -184,6 +184,16 @@ export function takeBarKeep(): string | null {
   barKeep = null;
   return id;
 }
+/**
+ * Where focus lands on a screen it comes back to: the item it had there, but from the top bar the
+ * screen's own tab. The tab it had was the one that opened the next screen: focus left on it would
+ * open that screen again (Back from My apps' tab would come straight back to My apps).
+ */
+export function landing(saved: string | undefined, screen: string): string | undefined {
+  if (!saved || !isBar(saved)) return saved;
+  const tab = screenFor(screen)?.rail;
+  return tab === undefined ? undefined : "rail-" + tab;
+}
 /** The open screen's tab ("home", "search", ...). */
 function openTab(): string | undefined {
   return screenFor(router.current().name)?.rail;

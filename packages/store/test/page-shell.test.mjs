@@ -204,7 +204,8 @@ test("the screen kit renders on the grid, mirrors in right-to-left and translate
 });
 
 test("the top bar: tabs that go to their screens, the update count, steps away and back", async () => {
-  const { TopBar, barDown, setBarHidden, trackContent } = await import("../build/page/rail.js");
+  const { TopBar, barDown, landing, setBarHidden, trackContent } =
+    await import("../build/page/rail.js");
   const { createFocus } = await import("../build/page/focus.js");
   const { router } = await import("../build/page/router.js");
   const { options } = require("preact");
@@ -234,6 +235,14 @@ test("the top bar: tabs that go to their screens, the update count, steps away a
   } finally {
     router.go = go;
   }
+  // Back to a screen left from the bar lands on that screen's own tab, not on the tab that opened
+  // the next one (it would open it again); an item below the bar is kept
+  const { registerScreen } = await import("../build/page/router.js");
+  registerScreen({ name: "home", rail: "home", render: () => h("div") });
+  assert.equal(landing("rail-my-apps", "home"), "rail-home");
+  assert.equal(landing("home-card-x", "home"), "home-card-x");
+  assert.equal(landing(undefined, "home"), undefined);
+  assert.equal(landing("rail-home", "nowhere"), undefined);
   // no document (server rendering): nothing to hide, nothing to go back to
   setBarHidden(true);
   const f = createFocus();
