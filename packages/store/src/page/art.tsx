@@ -1241,45 +1241,53 @@ function heroElement(url: string): HTMLImageElement {
   return img;
 }
 
-/** Runs `fn` once the remote has rested (QUIET_MS after the last key). */
-function whenQuiet(fn: () => void): void {
-  const wait = lastKey + QUIET_MS - Date.now();
-  if (wait > 0)
-    setTimeout(() => {
-      whenQuiet(fn);
-    }, wait);
-  else fn();
-}
+/** How long the remote rests before the hero's picture is decoded: Home's own rest. */
+const HERO_REST_MS = 200;
 
 /**
  * The hero's picture: the catalog's file itself in an image element, shown at about its own size
- * (never copied, scaled down or encoded again). It is decoded once focus rests on its app, off the
- * page's thread where the engine can, and shows once decoded and its veil drawn, so it never
- * stands unveiled behind the words and no frame waits on its decode. The last HELD stay decoded.
+ * (never copied, scaled down or encoded again). It is decoded once focus rests on its app (Home's
+ * HERO_REST_MS), off the page's thread where the engine can, and shows once decoded and its veil
+ * drawn, so it never stands unveiled behind the words and no frame waits on its decode. A key
+ * before it shows drops that decode and starts again at the next rest. The last HELD stay decoded
+ * and show at once.
  */
 function HeroPicture(props: { entry: CatalogEntry; shot: string }): VNode {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     let live = true;
     let img: HTMLImageElement | null = null;
-    requestArt(props.entry, "veil", props.shot, () => {
-      whenQuiet(() => {
-        const box = ref.current;
-        if (!live || !box) return;
-        const pic = heroElement(pictureUrl(props.shot));
-        img = pic;
-        whenDecoded(pic, () => {
-          if (!live) return;
-          box.appendChild(pic);
-          // (a frame without, then the fade in)
-          requestAnimationFrame(() => {
-            if (live) pic.className = "os-art pic on";
-          });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const show = (): void => {
+      timer = undefined;
+      const box = ref.current;
+      if (!live || !box) return;
+      const wait = lastKey + HERO_REST_MS - Date.now();
+      if (wait > 0) {
+        timer = setTimeout(show, wait);
+        return;
+      }
+      const asked = lastKey;
+      const pic = heroElement(pictureUrl(props.shot));
+      img = pic;
+      whenDecoded(pic, () => {
+        if (!live) return;
+        // a key came while it decoded: the next rest decodes again (a held picture at once)
+        if (lastKey !== asked) {
+          show();
+          return;
+        }
+        box.appendChild(pic);
+        // (a frame without, then the fade in)
+        requestAnimationFrame(() => {
+          if (live) pic.className = "os-art pic on";
         });
       });
-    });
+    };
+    requestArt(props.entry, "veil", props.shot, show);
     return () => {
       live = false;
+      if (timer !== undefined) clearTimeout(timer);
       if (img?.parentNode) img.parentNode.removeChild(img);
     };
   }, [props.entry.id, props.shot]);
