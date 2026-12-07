@@ -411,6 +411,33 @@ async function run(browser) {
   };
 }
 
+/**
+ * Keys as fast as a hand presses them, at the same throttle, from the moment Home shows: Down,
+ * End, End, Up lands on the hero's first button (Up from the shelf goes to the hero by rule), in
+ * both directions. Throws where it lands instead.
+ */
+async function fastKeys(browser, lang) {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await routeService(page, servicePort);
+  await page.addInitScript(TIZEN.replace("language: 'en'", "language: '" + lang + "'"));
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
+  await page.goto(base + "/index.html");
+  await page.waitForSelector("#f-home-primary.f", { timeout: 60000 });
+  const end = (await page.evaluate("document.documentElement.dir")) === "rtl" ? "Left" : "Right";
+  for (const key of ["ArrowDown", "Arrow" + end, "Arrow" + end, "ArrowUp"])
+    await page.keyboard.press(key);
+  // (until the focus has left the shelf: the page draws it a few frames after the keys)
+  await page.waitForFunction(
+    "(function (e) { return e !== null && e.id.indexOf('f-home-card-') !== 0; })(document.querySelector('.f'))",
+    null,
+    { timeout: 30000 }
+  );
+  const at = await page.evaluate('document.querySelector(".f").id');
+  await page.close();
+  if (at !== "f-home-primary") throw new Error(lang + ": Down, End, End, Up landed on " + at);
+}
+
 const browser = await chromium.launch({ headless: true, args: ["--force-device-scale-factor=1"] });
 // 6x on the machine the budgets were set on; scaled to this one
 const reference = await browserReference(browser);
@@ -424,6 +451,7 @@ for (let i = 0; i < runs; i += 1) {
   last = events;
   console.log(JSON.stringify(result));
 }
+for (const lang of ["en", "ar"]) await fastKeys(browser, lang);
 await browser.close();
 service.close();
 pages.close();
