@@ -216,6 +216,48 @@ test("kept screenshots make a strip; none leaves it out", async () => {
   assert.equal(html.match(/class="ap-shot"/g).length, 2);
 });
 
+test("a screenshot the engine will not decode ahead still shows; one decoded after Back joins nothing", async (t) => {
+  const { fakeDocument, until } = await import("./page-fake.mjs");
+  const preact = require("preact");
+  // every picture's decode is held here, settled by the test
+  const held = [];
+  const doc = fakeDocument((el) => {
+    if (el.localName === "img")
+      el.decode = () => new Promise((yes, no) => held.push({ el, yes, no }));
+  });
+  globalThis.document = doc;
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  t.after(() => {
+    delete globalThis.document;
+    delete globalThis.window;
+  });
+  const { Screenshots } = await import("../build/page/app-shots.js");
+  const root = doc.body.appendChild(doc.createElement("div"));
+  const strip = (shas) => preact.render(h(Screenshots, { shas, onOpen() {} }), root);
+  const pics = () => root.querySelectorAll(".ap-pic").map((el) => el.childNodes.length);
+  strip(["a", "b", "c"]);
+  await until(() => held.length === 3, "each screenshot asked for its decode");
+  assert.deepEqual(pics(), [0, 0, 0]);
+  // decoded: it joins. Loaded but not decoded ahead: it joins as loaded. Broken: its plate stays.
+  held[0].yes();
+  Object.assign(held[1].el, { complete: true, naturalWidth: 1 });
+  held[1].no(new Error("no decode"));
+  Object.assign(held[2].el, { complete: true, naturalWidth: 0 });
+  held[2].no(new Error("broken"));
+  await until(() => pics()[1] === 1, "the loaded picture joined");
+  assert.deepEqual(pics(), [1, 1, 0]);
+  // Back before the decode: the page is gone, the picture joins nothing
+  strip(["d"]);
+  await until(() => held.length === 4, "the next screenshot asked for its decode");
+  const box = root.querySelector(".ap-pic");
+  preact.render(null, root);
+  held[3].yes();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(held[3].el.parentNode, null);
+  assert.equal(box.childNodes.length, 0);
+  assert.equal(root.querySelector("img"), null);
+});
+
 test("About: the description, its facts, or nothing; a long one is cut", async () => {
   const { About, cutText } = await import("../build/page/app-parts.js");
   const about = (e, open = false) => render(h(About, { entry: e, open, onOpen: () => {} }));
