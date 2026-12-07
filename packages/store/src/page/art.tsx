@@ -4,7 +4,8 @@
 // Home's hero shows the picture the catalog prepared for the store (art.hero), else the app's own
 // first kept screenshot, over the end 60 % of the frame at full height: scaled to fill that part
 // and centred, so a picture of another shape loses its edges rather than showing bars. The picture
-// is never altered: the dark that keeps the words legible and dissolves it into the page's ground
+// is the catalog's file itself in an image element, at about its own size: never copied through a
+// canvas, scaled down or encoded again (the veil is computed from a small read of it). The dark that keeps the words legible and dissolves it into the page's ground
 // is a layer of its own over it (the veil), dithered so its long, calm gradients show no 8-bit
 // steps. An app without a picture gets its icon in the same place, enlarged and blurred far past
 // recognition into the colour it carries (the same reading of the icon the cards' fields come
@@ -13,8 +14,8 @@
 // kept canvas into its own once when it mounts. Nothing is drawn per frame and no CSS blur runs:
 // the soft backdrop of the app page is the hero picture scaled down and up again.
 //
-//   hero  960x540, shown full screen behind Home, scaled up: the page's ground, and the picture
-//         (or the icon's colour) over its end 60 %
+//   hero  960x540, shown full screen behind Home, scaled up: the page's ground, and without a
+//         picture the icon's colour over its end 60 %
 //   veil  576x540, over the hero's picture: toward the words, toward the rows and toward the top
 //         bar it turns into the ground
 //   lit   300x300, the hero's icon at its own size, with an edge of light
@@ -55,6 +56,11 @@ const LIT = { x: 1213, y: 260 };
 /** Where the hero's picture starts, as a share of the frame from the words' side. */
 const PICTURE = 0.4;
 /**
+ * How far down the picture reaches, as a share of the frame: past where the veil has turned it
+ * into the ground, so a picture of the usual 16:9 shows whole at about its own size.
+ */
+const PICTURE_H = 0.6;
+/**
  * The veil reaches this many of its pixels past the picture's start, wholly the ground there: its
  * scaled edge blends with what is beside it, which must not be the picture's first column.
  */
@@ -86,6 +92,14 @@ addCss(
     "px;width:" +
     String(Math.round(1920 * (1 - PICTURE)) + 2 * PAD) +
     "px!important;height:1080px!important}" +
+    // the hero's picture itself, the catalog's file as it is, filling the end 60 % at full height
+    ".os-bd-l .pic{left:" +
+    String(Math.round(1920 * PICTURE)) +
+    "px;width:" +
+    String(Math.round(1920 * (1 - PICTURE))) +
+    "px;height:" +
+    String(Math.round(1080 * PICTURE_H)) +
+    "px;object-fit:cover}" +
     // right to left the soft field turns round with the words; a picture never does
     "html[dir=rtl] .os-bd-l .bg.own{transform:scaleX(-1)}"
 );
@@ -533,7 +547,11 @@ function ambient(src: Source, w: number, hh: number): HTMLCanvasElement {
   return out;
 }
 
-/** The hero: the page's ground, and the picture (or the icon's colour) over its end 60 %. */
+/**
+ * The hero as the veil reads it: the page's ground, and the picture (or the icon's colour) over
+ * its end 60 %. Only the icon's colour is shown from it: a picture is shown as the catalog's own
+ * file (<HeroPicture>), never copied through a canvas.
+ */
 function hero(src: Source, w: number, hh: number): HTMLCanvasElement {
   const out = canvas(w, hh);
   const c = ctx(out);
@@ -545,10 +563,10 @@ function hero(src: Source, w: number, hh: number): HTMLCanvasElement {
   if (shot) {
     c.save();
     c.beginPath();
-    c.rect(rx, 0, rw, hh);
+    c.rect(rx, 0, rw, hh * PICTURE_H);
     c.clip();
     c.translate(rx, 0);
-    cover(c, shot, rw, hh);
+    cover(c, shot, rw, Math.round(hh * PICTURE_H));
     c.restore();
   } else c.drawImage(ambient(src, rw, hh), rx, 0);
   return out;
@@ -724,14 +742,21 @@ function kept(kind: ArtKind, src: Source): Art {
   }
   let drawn: HTMLCanvasElement;
   if (kind === "hero") {
-    drawn = hero(src, SIZE.hero[0], SIZE.hero[1]);
+    const read = hero(src, SIZE.hero[0], SIZE.hero[1]);
     // the veil stays a canvas: its alpha would not survive a JPEG, and a PNG of it is slow
     cache[keyOf(src.entry.id, "veil", shotKey("veil", src.shotId))] = veil(
-      drawn,
+      read,
       SIZE.veil[0] - PAD,
       SIZE.veil[1]
     );
   } else if (kind === "card") {
+    // under a picture the ground only (the picture is its own layer), else the icon's colour
+    drawn = src.shot?.img ? canvas(SIZE.hero[0], SIZE.hero[1]) : read;
+    if (src.shot?.img) {
+      const g = ctx(drawn);
+      g.fillStyle = "rgb(" + GROUND.join(",") + ")";
+      g.fillRect(0, 0, SIZE.hero[0], SIZE.hero[1]);
+    }
     const made = card(src, drawnSize(kind)[0]);
     fitOf[key] = made.fit;
     drawn = made.el;
@@ -931,6 +956,38 @@ export function ArtCanvas(props: {
 }
 
 // ---- the backdrop ----
+/**
+ * The hero's picture: the catalog's file itself in an image element, decoded by the browser and
+ * shown at about its own size (never copied, scaled down or encoded again). It shows once its
+ * veil is drawn and the picture decoded, so it never stands unveiled behind the words.
+ */
+function HeroPicture(props: { entry: CatalogEntry; shot: string }): VNode {
+  const [src, setSrc] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    let live = true;
+    requestArt(props.entry, "veil", props.shot, () => {
+      if (live) setSrc(pictureUrl(props.shot));
+    });
+    return () => {
+      live = false;
+    };
+  }, [props.entry.id, props.shot]);
+  if (!src) return <i />;
+  const known = images[src] as Image_ | undefined;
+  return (
+    <img
+      alt=""
+      class={"os-art pic" + (shown ? " on" : "")}
+      crossOrigin={known && known.readable ? "anonymous" : undefined}
+      src={src}
+      onLoad={() => {
+        setShown(true);
+      }}
+    />
+  );
+}
+
 
 interface Want {
   key: string;
@@ -989,7 +1046,8 @@ export function Backdrop(): VNode {
               class={l.kind === "soft" && !l.shot ? "bg own" : "bg"}
             />
           ) : null}
-          {/* over the hero's picture its veil; without a picture, the icon itself, crisp */}
+          {/* over the ground the picture, over it the veil; without a picture, the icon itself */}
+          {l?.kind === "hero" && l.shot ? <HeroPicture entry={l.entry} shot={l.shot} /> : null}
           {l?.kind === "hero" ? (
             <ArtCanvas entry={l.entry} kind="veil" shot={l.shot} class="veil" />
           ) : null}

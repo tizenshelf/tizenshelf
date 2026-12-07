@@ -11,9 +11,11 @@
 //   back     App page -> Home (the icon goes back to its card)
 //   tab      the top bar: Home -> My apps -> Home
 //
-//   node packages/store/scripts/frames.mjs [out-dir] [--icons dir] [--runs 3] [--budget]
+//   node packages/store/scripts/frames.mjs [out-dir] [--icons dir] [--pictures dir] [--runs 3]
+//       [--budget]
 //
-// --icons serves <dir>/<id>.png as an app's icon (letter tiles without it). --budget fails (exit 1)
+// --icons serves <dir>/<id>.png as an app's icon (letter tiles without it); --pictures serves
+// <dir>/<id> (any picture) as the app's first screenshot, which its hero shows. --budget fails (exit 1)
 // when a window does more work than frames-budget.json allows: its raster tiles, paints, composited
 // layers and main-thread frames, the same on any machine. The limits are the highest of six runs
 // (three with the GPU, three with software raster on four cores) and 5 % more, at least one, as a
@@ -42,6 +44,7 @@ const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name
 const positional = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 const outDir = path.resolve(positional[0] ?? path.join(tmpdir(), "tizenshelf-frames"));
 const iconDir = option("--icons");
+const pictureDir = option("--pictures");
 const runs = Number(option("--runs", "3"));
 const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
 const { chromium } = createRequire(path.join(harness, "package.json"))("playwright-core");
@@ -57,12 +60,20 @@ await buildPage(dist);
 const TOKEN = "tok";
 const icons = {};
 const iconSha = {};
+const screenshots = {};
 const entry = (id, name, category, badge, summary, author) => {
   const file = iconDir ? path.join(iconDir, id + ".png") : "";
   if (file && existsSync(file)) {
     const body = readFileSync(file);
     iconSha[id] = createHash("sha256").update(body).digest("hex");
     icons[iconSha[id]] = body;
+  }
+  const picture = pictureDir ? path.join(pictureDir, id) : "";
+  if (picture && existsSync(picture)) {
+    const body = readFileSync(picture);
+    const sha = createHash("sha256").update(body).digest("hex");
+    screenshots[id] = [sha];
+    icons[sha] = body;
   }
   return {
     id,
@@ -104,6 +115,7 @@ const STATE = {
   queue: [],
   catalog: { entries: ENTRIES, fetchedAt: "", expires: "2099-01-01T00:00:00Z", stale: false },
   icons: iconSha,
+  screenshots,
   settings: { quietStart: "02:00", quietEnd: "06:00", unreviewed: false, language: "en" },
   certificate: {
     validUntil: "2099-01-01T00:00:00Z",
