@@ -4,7 +4,7 @@
 // the catalog's pins) are listed, so nothing here loads an address the catalog named.
 
 import { h, type VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "./api";
 import { addCss } from "./css";
 import { focus } from "./focus";
@@ -35,9 +35,10 @@ addCss(
     // shadow lift together; the shadow is drawn once and only fades in.
     ".ap-shot>i{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
     String(ev.radius.card) +
-    "px;background:#0d0c0b center/contain no-repeat;transition:" +
+    "px;overflow:hidden;background:#0d0c0b;transition:" +
     move("transform", ev.ms.focus) +
     "}" +
+    ".ap-pic>img{display:block;width:100%;height:100%;object-fit:contain}" +
     ".ap-shot:before{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:" +
     String(ev.radius.card) +
     "px;box-shadow:" +
@@ -57,6 +58,43 @@ addCss(
 /** Where the service serves a kept picture. */
 export function pictureUrl(sha256: string): string {
   return BASE + "/icon/" + sha256;
+}
+
+/**
+ * Calls `show` once `img` (its address set) is decoded: off the page's thread before it is shown
+ * where the engine can (decode(), Chromium 64 and later), so no frame waits on a decode; else
+ * once it is loaded.
+ */
+export function whenDecoded(img: HTMLImageElement, show: () => void): void {
+  if (typeof (img as Partial<HTMLImageElement>).decode === "function")
+    img.decode().then(show, () => undefined);
+  // (loaded already: no load event comes again)
+  else if (img.complete && img.naturalWidth > 0) show();
+  else img.onload = show;
+}
+
+/**
+ * A screenshot in the strip: an image element that joins the page once decoded, so the app page
+ * comes in without a frame decoding its pictures (a screenshot is a whole screen, decoded in the
+ * commit as a box's background).
+ */
+function ShotPic(props: { sha: string }): VNode {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    let live = true;
+    const box = ref.current;
+    const img = document.createElement("img");
+    img.alt = "";
+    img.src = pictureUrl(props.sha);
+    whenDecoded(img, () => {
+      if (live && box) box.appendChild(img);
+    });
+    return () => {
+      live = false;
+      if (img.parentNode) img.parentNode.removeChild(img);
+    };
+  }, [props.sha]);
+  return <i ref={ref} class="ap-pic" />;
 }
 
 /** The app's screenshots in a strip; the focused one stays among the three in view. */
@@ -90,7 +128,7 @@ export function Screenshots(props: {
               props.onOpen(i);
             }}
           >
-            <i class="ap-pic" style={{ backgroundImage: "url(" + pictureUrl(sha) + ")" }} />
+            <ShotPic sha={sha} />
           </Focusable>
         ))}
       </div>
