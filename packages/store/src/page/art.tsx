@@ -106,19 +106,48 @@ addCss(
 
 // ---- pictures ----
 
+/** A picture to draw from: an image element, or an icon the browser decoded at a card's size. */
+type Pic = HTMLImageElement | ImageBitmap;
 interface Image_ {
-  img: HTMLImageElement | null;
+  img: Pic | null;
   /** Its pixels can be read (served with CORS); a tainted picture still draws. */
   readable: boolean;
 }
 // (one picture loads at a time: the queue below draws one job after another)
 const images: Record<string, Image_> = {};
 
-/** Loads `url` once (with CORS so its colours can be read, else without); `done` gets the result. */
-function loadImage(url: string, done: (loaded: Image_) => void): void {
-  const known = images[url] as Image_ | undefined;
+/** How wide an icon is decoded: the largest it is drawn at (the lit icon, 300 px). */
+const ICON_PX = 300;
+/** How wide a screenshot is decoded for drawing (the hero's part, 576 px; the veil reads it). */
+const SHOT_PX = 640;
+
+/**
+ * Loads `url` once (with CORS so its colours can be read, else without); `done` gets the result.
+ * A picture to draw from is decoded by the browser off the page's thread at `small` px wide where
+ * it can (createImageBitmap with a size, Chromium 54 and later): a 1080 px icon drawn as a 278 px
+ * card, or a 1920 px screenshot read for a veil, is then never decoded whole on the page's thread.
+ */
+function loadImage(url: string, done: (loaded: Image_) => void, small?: number): void {
+  const known = (images[url + (small ? "#s" : "")] ?? images[url]) as Image_ | undefined;
   if (known) {
     done(known);
+    return;
+  }
+  const make = (typeof window === "undefined" ? undefined : window.createImageBitmap) as
+    ((blob: Blob, options: object) => Promise<ImageBitmap>) | undefined;
+  if (small && make && typeof fetch !== "undefined") {
+    fetch(url)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((blob) => make(blob, { resizeWidth: small, resizeQuality: "high" }))
+      .then(
+        (bitmap) => {
+          images[url + "#s"] = { img: bitmap, readable: true };
+          done(images[url + "#s"]);
+        },
+        () => {
+          loadImage(url, done);
+        }
+      );
     return;
   }
   const finish = (img: HTMLImageElement | null, readable: boolean): void => {
@@ -175,12 +204,8 @@ function drawnSize(kind: ArtKind): [number, number] {
  * step from a picture many times larger skips pixels and shimmers (imageSmoothingQuality is
  * Chromium 54 and later).
  */
-function fitted(
-  img: HTMLImageElement,
-  w: number,
-  hh: number
-): HTMLImageElement | HTMLCanvasElement {
-  let src: HTMLImageElement | HTMLCanvasElement = img;
+function fitted(img: Pic, w: number, hh: number): Pic | HTMLCanvasElement {
+  let src: Pic | HTMLCanvasElement = img;
   let sw = img.width;
   let sh = img.height;
   while (sw >= w * 2 && sh >= hh * 2) {
@@ -203,7 +228,7 @@ const ctx = (el: HTMLCanvasElement): CanvasRenderingContext2D =>
 /** The icon on its own: the kept picture with rounded corners, or the letter tile. */
 function icon(
   c: CanvasRenderingContext2D,
-  img: HTMLImageElement | null,
+  img: Pic | null,
   entry: CatalogEntry,
   x: number,
   y: number,
@@ -236,7 +261,7 @@ function icon(
 }
 
 /** The picture scaled to fill w x h and centred: a picture of another shape loses its edges. */
-function cover(c: CanvasRenderingContext2D, img: HTMLImageElement, w: number, hh: number): void {
+function cover(c: CanvasRenderingContext2D, img: Pic, w: number, hh: number): void {
   const k = Math.max(w / img.width, hh / img.height);
   const dw = img.width * k;
   const dh = img.height * k;
@@ -902,23 +927,31 @@ function next(): void {
     setTimeout(next, 0);
   };
   if (iconUrl)
-    loadImage(iconUrl, (loaded) => {
-      icon_ = loaded;
-      ready();
-    });
+    loadImage(
+      iconUrl,
+      (loaded) => {
+        icon_ = loaded;
+        ready();
+      },
+      ICON_PX
+    );
   else ready();
   if (shotUrl)
-    loadImage(shotUrl, (loaded) => {
-      shot = loaded;
-      // the screens that asked for it fall back to the icon
-      if (!loaded.img && shotId && !failed[shotId]) {
-        failed[shotId] = true;
-        onFailed.forEach((f) => {
-          f();
-        });
-      }
-      ready();
-    });
+    loadImage(
+      shotUrl,
+      (loaded) => {
+        shot = loaded;
+        // the screens that asked for it fall back to the icon
+        if (!loaded.img && shotId && !failed[shotId]) {
+          failed[shotId] = true;
+          onFailed.forEach((f) => {
+            f();
+          });
+        }
+        ready();
+      },
+      SHOT_PX
+    );
   else ready();
 }
 
