@@ -13,7 +13,8 @@
 //    STRESS_LANGUAGES and any language whose strings changed; CI and --all-languages run all 29
 // 4. the bench, alone, since it times things; its Chromium parts (page, module) only with --bench
 // 5. when the screen selection itself changed: its mutation check (it rewrites build/)
-// 6. when a screen the pictures show changed: the pictures still match (docs/screens/pictures.mjs)
+// 6. when a screen the pictures show changed: the pictures still match (docs/screens/pictures.mjs);
+//    when the page, the service or what measures it changed: the smooth.* budgets (smooth.mjs)
 // CI-only steps (CI_ONLY) cannot run here; gate.test.mjs fails when a workflow gains a step this
 // file does not know. --list prints what would run and why.
 import { execFileSync, spawn } from "node:child_process";
@@ -95,6 +96,12 @@ export const CHECKS = {
     ci: ["pictures"],
     phase: 6,
     when: (f) => f.some((x) => PICTURED.test(x))
+  },
+  // How smooth the page is on the TV profile, against the smooth.* budgets.
+  smooth: {
+    ci: ["smooth"],
+    phase: 6,
+    when: (f) => f.some((x) => SMOOTHED.test(x))
   }
 };
 
@@ -151,6 +158,8 @@ export const CI_ONLY = {
 
 const PICTURED =
   /^(docs\/screens\/|packages\/store\/src\/page\/|packages\/store\/scripts\/verify-screens\.mjs$|packages\/installer-android\/android-src\/screenshots\/|site\/assets\/(screens\/|og\.jpg$))/;
+const SMOOTHED =
+  /^(packages\/store\/src\/|packages\/store\/scripts\/(smooth|smooth-probe|bench-store)\.mjs$|scripts\/bench-budgets\.json$)/;
 const code = (files) => files.some((f) => !TEXT.test(f));
 const pkgs = (files, re) => files.some((f) => re.test(/^packages\/([^/]+)\//.exec(f)?.[1] ?? ""));
 
@@ -289,11 +298,24 @@ export function plan(files, { since, harness, allLanguages }) {
       ]
     ],
     bench: [["node", "scripts/bench.mjs", "--only", benchParts(files).join(",")]],
-    pictures: [["node", "docs/screens/pictures.mjs", "--check"]]
+    pictures: [["node", "docs/screens/pictures.mjs", "--check"]],
+    smooth: [
+      [
+        "node",
+        "packages/store/scripts/smooth.mjs",
+        "SCRATCH",
+        "--art",
+        "showcase",
+        "--runs",
+        "1",
+        "--budget"
+      ]
+    ]
   };
   const env = { fuzz: { FUZZ_RUNS: "2000" }, screens: { TV_HARNESS: harness } };
   env.selection = env.screens;
   env.pictures = env.screens;
+  env.smooth = env.screens;
   return Object.entries(CHECKS)
     .filter(([, c]) => !c.when || c.when(files))
     .map(([name, c]) => ({
