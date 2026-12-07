@@ -23,6 +23,8 @@ const GAP = 24;
 
 addCss(
   ".ap-shots{margin-top:40px;white-space:nowrap}" +
+    // (a layer of its own from the start, as the page and its rows of buttons: app-view.tsx)
+    ".ap-shots-c{will-change:transform}" +
     ".ap-shots-c{transition:" +
     move("transform", ev.ms.scroll) +
     "}" +

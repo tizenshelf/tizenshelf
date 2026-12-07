@@ -41,7 +41,14 @@ const PAGE_TOP = FRAME.safeY;
 const ICON = 160;
 
 addCss(
-  ".ap{padding:" +
+  // The page, its rows of buttons and the strip are layers of their own from the start. Left to
+  // the browser, a thing became a layer only while it moved (a button's fill and shadow at each
+  // step of the focus, the icon as it arrives), and for that moment everything drawn after it
+  // was split into layers too and merged again when the move ended: the page was drawn anew
+  // both times, over a hundred tiles for one step of the focus and three times over while the
+  // page opened. Now a move inside a row of buttons draws that row again and nothing else.
+  ".ap,.ap-acts{will-change:transform}" +
+    ".ap{padding:" +
     String(156 - PAGE_TOP) +
     "px " +
     String(ev.safe.x) +
