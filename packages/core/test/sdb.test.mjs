@@ -366,10 +366,15 @@ test("a session that already produced output or was accepted is never sent again
     connections += 1;
     const upstream = net.connect(sdbd.port, "127.0.0.1");
     socket.pipe(upstream);
+    let said = false;
     upstream.on("data", (data) => {
       socket.write(data);
-      // sdbd goes away after it has said something.
-      setTimeout(() => socket.destroy(), 20);
+      if (data.includes("half")) said = true;
+    });
+    // sdbd goes away after it has said something and the client has answered it: not a moment
+    // after the handshake, where a slow client has sent no command yet and rightly tries again.
+    socket.on("data", () => {
+      if (said) socket.destroy();
     });
     socket.on("close", () => upstream.destroy());
     socket.on("error", () => upstream.destroy());
