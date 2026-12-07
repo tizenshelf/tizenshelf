@@ -9,7 +9,11 @@ test("the probe's records: frame times, key to focus drawn, rest to hero, cards 
     raf,
     keys: [[100, 39]],
     focus: [[110, "home-card-a"]],
-    hero: [[180, "x"]],
+    hero: [
+      [120, "w"],
+      [180, "x"],
+      [200, "x"]
+    ],
     art: { "f-home-card-a": [20, 150], "f-home-card-b": [40] }
   };
   const s = summarizeProbe(sm, 0, 306);
