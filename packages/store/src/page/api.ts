@@ -129,6 +129,8 @@ export interface StoreState {
   icons?: Record<string, string>;
   /** Entry id to the SHA-256 of each kept screenshot, in the entry's order. */
   screenshots?: Record<string, string[]>;
+  /** The page's drawings the store keeps (art.tsx's names). */
+  made?: string[];
   settings: SettingsView;
   /** True for a store built from a release tag; a test build is not one. */
   release?: boolean;
@@ -171,7 +173,7 @@ export interface Io {
     method: "GET" | "POST",
     path: string,
     token: string,
-    body?: object
+    body?: object | Blob
   ): Promise<{ status: number; body: unknown }>;
   /** Opens /events; `onError` fires when the stream breaks (the caller reconnects). */
   openEvents(
@@ -191,6 +193,8 @@ export interface TizenbrewConfig {
 
 export interface Api {
   state(): Promise<StoreState>;
+  /** Gives the store a drawing of a kept picture to keep (art.tsx). */
+  keepArt(name: string, data: Blob): Promise<void>;
   install(entryId: string): Promise<void>;
   update(entryId: string): Promise<void>;
   updateAll(): Promise<void>;
@@ -224,7 +228,7 @@ export interface Api {
  */
 export function createApi(io: Io, first: string, renew?: () => Promise<string | null>): Api {
   let token = first;
-  const attempt = (method: "GET" | "POST", path: string, body?: object): Promise<unknown> =>
+  const attempt = (method: "GET" | "POST", path: string, body?: object | Blob): Promise<unknown> =>
     io.request(method, path, token, body).then((reply) => {
       if (reply.status >= 200 && reply.status < 300) return reply.body;
       const failure = (reply.body ?? {}) as { code?: string; message?: string };
@@ -234,7 +238,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
         reply.status
       );
     });
-  const call = (method: "GET" | "POST", path: string, body?: object): Promise<unknown> =>
+  const call = (method: "GET" | "POST", path: string, body?: object | Blob): Promise<unknown> =>
     attempt(method, path, body).catch((error: unknown) => {
       // a network failure has no status: the service may have restarted with a new token
       const status = (error as Partial<ApiError>).status;
@@ -246,10 +250,11 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
         return attempt(method, path, body);
       });
     });
-  const post = (path: string, body?: object): Promise<void> =>
+  const post = (path: string, body?: object | Blob): Promise<void> =>
     call("POST", path, body).then(() => undefined);
   return {
     state: () => call("GET", "/state") as Promise<StoreState>,
+    keepArt: (name, data) => post("/icon/" + name, data),
     install: (entryId) => post("/install", { entryId: entryId }),
     update: (entryId) => post("/update", { entryId: entryId }),
     updateAll: () => post("/update-all"),
@@ -533,7 +538,9 @@ export function browserIo(): Io {
         const xhr = new XMLHttpRequest();
         xhr.open(method, BASE + path);
         if (token !== "") xhr.setRequestHeader("X-TizenShelf-Token", token);
-        if (body) xhr.setRequestHeader("Content-Type", "application/json");
+        // a drawing goes as it is; anything else as JSON
+        const raw = typeof Blob !== "undefined" && body instanceof Blob;
+        if (body && !raw) xhr.setRequestHeader("Content-Type", "application/json");
         xhr.onload = () => {
           let parsed: unknown = null;
           try {
@@ -550,7 +557,7 @@ export function browserIo(): Io {
         xhr.ontimeout = () => {
           reject(new Error("timeout"));
         };
-        xhr.send(body ? JSON.stringify(body) : null);
+        xhr.send(raw ? body : body ? JSON.stringify(body) : null);
       }),
     openEvents: (path, onEvent, onError) => {
       const source = new EventSource(BASE + path);

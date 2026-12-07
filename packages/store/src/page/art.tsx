@@ -708,8 +708,9 @@ function draw(
 // ---- the cache and the queue ----
 
 /**
- * A kept picture: the address of its encoded copy (shown as a plain image, which costs the
- * compositor nothing per frame), or the canvas itself when the icon's pixels may not be read back.
+ * A kept picture: the address of its file (the store's, or the browser's copy of a new drawing),
+ * shown as a plain image, which costs the compositor nothing per frame; or the canvas itself until
+ * it is encoded, or when it cannot be.
  */
 export type Art = string | HTMLCanvasElement;
 const cache: Record<string, Art> = {};
@@ -723,51 +724,120 @@ const shotKey = (kind: ArtKind, shot?: string): string | undefined =>
   kind === "hero" || kind === "veil" || kind === "soft" ? shot : undefined;
 
 /**
- * The picture's encoded copy behind a short blob: address. (A data: address is a string of a
- * hundred kilobytes the style system parses each time a box shows it: tens of ms on a TV.)
+ * What the page draws once from a kept picture is kept by the store too, beside the picture, and a
+ * later start shows that file instead of drawing again (no pixel is read). A drawing's name: the
+ * picture's hash, what it is (with the page's direction where it matters, and the art's version:
+ * a change to how one is drawn changes ART), its format. A card's name also says how its icon
+ * fills it (Fit). The store lists the ones it keeps in its state (setMade).
  */
-function encode(el: HTMLCanvasElement, kind: ArtKind): Art {
-  let data: string;
-  try {
-    // the icon pictures keep their transparency; the rest are opaque and smaller as JPEG
-    data = kind === "lit" ? el.toDataURL("image/png") : el.toDataURL("image/jpeg", 0.9);
-  } catch {
-    return el;
-  }
-  const bytes = atob(data.slice(data.indexOf(",") + 1));
-  const raw = new Uint8Array(bytes.length);
-  for (let i = 0; i < bytes.length; i += 1) raw[i] = bytes.charCodeAt(i);
-  return URL.createObjectURL(new Blob([raw], { type: data.slice(5, data.indexOf(";")) }));
+const ART = "1";
+let made: string[] = [];
+let keeper: ((name: string, data: Blob) => void) | null = null;
+/** The drawings the store keeps (its state's `made`). */
+export function setMade(names: string[] | undefined): void {
+  made = names ?? [];
 }
+/** How a drawing goes to the store to be kept (state.ts, once the page has its address). */
+export function setArtKeeper(keep: ((name: string, data: Blob) => void) | null): void {
+  keeper = keep;
+}
+
+/** The kept icon's hash: what a drawing of it is named after; none for a letter tile. */
+function iconHash(id: string): string | null {
+  const m = /([0-9a-f]{64})$/.exec(iconSource(id) ?? "");
+  return m ? m[1] : null;
+}
+/** The start of a drawing's name, or null for one never kept (a letter tile, a flat ground). */
+function madeName(kind: ArtKind, id: string, shot?: string): string | null {
+  const base = (kind === "veil" || kind === "soft" ? shot : undefined) ?? iconHash(id);
+  if (!base || (kind === "hero" && shot)) return null;
+  const side = kind === "veil" || kind === "hero" ? (rtl() ? "r" : "l") : "";
+  return base + "." + kind + ART + side + (kind === "card" ? "-" : ".");
+}
+/**
+ * Icons and veils lossless: a flat icon's sharp edges ring under JPEG, and a veil has alpha. The
+ * hero's icon colour and the soft art are blurred grounds, smaller as JPEG.
+ */
+const formatOf = (kind: ArtKind): string => (kind === "hero" || kind === "soft" ? "jpg" : "png");
+
+/** The store's file of this drawing, if it keeps one (a card's says its Fit). */
+function madeFile(kind: ArtKind, id: string, shot?: string): string | null {
+  const name = madeName(kind, id, shot);
+  if (!name) return null;
+  for (const file of made) if (file.startsWith(name)) return file;
+  return null;
+}
+
+/**
+ * Sends a new drawing to the store to keep, encoded by the browser off the page's thread (toBlob);
+ * once encoded, the page shows it as an image too. A browser without toBlob (Chromium 49 and
+ * older) encodes it on the page's thread, once in the picture's life (tens of ms for a card), and
+ * shows the canvas meanwhile. A drawing of a picture that cannot be read back is not kept.
+ */
+function keepDrawn(el: HTMLCanvasElement, kind: ArtKind, key: string, name: string | null): void {
+  const encoder = el as unknown as {
+    toBlob?: (done: (blob: Blob | null) => void, type: string, quality?: number) => void;
+  };
+  const type = formatOf(kind) === "png" ? "image/png" : "image/jpeg";
+  try {
+    if (!encoder.toBlob) {
+      if (name)
+        setTimeout(() => {
+          let data: string;
+          try {
+            data = atob(el.toDataURL(type, 0.9).split(",")[1]);
+          } catch {
+            return; // tainted
+          }
+          const raw = new Uint8Array(data.length);
+          for (let i = 0; i < data.length; i += 1) raw[i] = data.charCodeAt(i);
+          if (keeper) keeper(name, new Blob([raw], { type: type }));
+        }, QUIET_MS);
+      return;
+    }
+    encoder.toBlob(
+      (blob) => {
+        if (!blob) return;
+        cache[key] = URL.createObjectURL(blob);
+        if (keeper && name) keeper(name, blob);
+      },
+      type,
+      0.9
+    );
+  } catch {
+    // tainted: drawn again at the next start
+  }
+}
+
+/** The last hero read for a veil (a hero and its veil are asked for together). */
+let lastHero: { key: string; el: HTMLCanvasElement } | null = null;
 
 /** How each card drew its icon (Fit), for the screen check: a card is never a picture. */
 const fitOf: Record<string, string> = {};
 
 function kept(kind: ArtKind, src: Source): Art {
-  const key = keyOf(src.entry.id, kind, shotKey(kind, src.shotId));
-  const known = cache[key] as Art | undefined;
+  const id = src.entry.id;
+  const shot = shotKey(kind, src.shotId);
+  const key = keyOf(id, kind, shot);
+  const known = artNow(src.entry, kind, src.shotId);
   if (known) return known;
-  if (kind === "veil") {
-    // drawn with the hero, from it
-    kept("hero", src);
-    return cache[key];
-  }
   let drawn: HTMLCanvasElement;
-  if (kind === "hero") {
-    const read = hero(src, SIZE.hero[0], SIZE.hero[1]);
-    // the veil stays a canvas: its alpha would not survive a JPEG, and a PNG of it is slow
-    cache[keyOf(src.entry.id, "veil", shotKey("veil", src.shotId))] = veil(
-      read,
-      SIZE.veil[0] - PAD,
-      SIZE.veil[1]
-    );
-    // under a picture the ground only (the picture is its own layer), else the icon's colour
-    drawn = src.shot?.img ? canvas(SIZE.hero[0], SIZE.hero[1]) : read;
-    if (src.shot?.img) {
-      const g = ctx(drawn);
-      g.fillStyle = "rgb(" + GROUND.join(",") + ")";
-      g.fillRect(0, 0, SIZE.hero[0], SIZE.hero[1]);
-    }
+  // the veil is read from the hero as drawn: drawn once for both
+  const read = (): HTMLCanvasElement => {
+    const k = keyOf(id, "hero", src.shotId);
+    if (lastHero?.key !== k) lastHero = { key: k, el: hero(src, SIZE.hero[0], SIZE.hero[1]) };
+    return lastHero.el;
+  };
+  if (kind === "veil") {
+    drawn = veil(read(), SIZE.veil[0] - PAD, SIZE.veil[1]);
+  } else if (kind === "hero" && src.shot?.img) {
+    // under a picture the ground only (the picture is its own layer): a few pixels, scaled
+    drawn = canvas(16, 9);
+    const g = ctx(drawn);
+    g.fillStyle = "rgb(" + GROUND.join(",") + ")";
+    g.fillRect(0, 0, 16, 9);
+  } else if (kind === "hero") {
+    drawn = read();
   } else if (kind === "card") {
     const made = card(src, drawnSize(kind)[0]);
     fitOf[key] = made.fit;
@@ -776,7 +846,12 @@ function kept(kind: ArtKind, src: Source): Art {
     // (the soft one is the hero drawn at its own small size: a sixteenth of the work)
     drawn = soften(draw("hero", src, SIZE.soft));
   } else drawn = draw(kind, src, drawnSize(kind));
-  return (cache[key] = encode(drawn, kind));
+  cache[key] = drawn;
+  const name = madeName(kind, id, shot);
+  // (a picture that has not loaded draws the icon's art instead: not that picture's)
+  const file = name && (!shot || src.shot?.img) ? name + (fitOf[key] ?? "") : null;
+  keepDrawn(drawn, kind, key, file && file + (kind === "card" ? "." : "") + formatOf(kind));
+  return drawn;
 }
 
 interface Job {
@@ -871,9 +946,15 @@ export function useFailedPictures(): number {
   return n;
 }
 
-/** The kept picture now, when it is drawn already. */
+/** The kept picture now, when it is drawn already or the store keeps its file. */
 export function artNow(entry: CatalogEntry, kind: ArtKind, shot?: string): Art | null {
-  return cache[keyOf(entry.id, kind, shotKey(kind, shot))] ?? null;
+  const key = keyOf(entry.id, kind, shotKey(kind, shot));
+  const known = cache[key] as Art | undefined;
+  if (known) return known;
+  const file = madeFile(kind, entry.id, shotKey(kind, shot));
+  if (!file) return null;
+  if (kind === "card") fitOf[key] = file.slice(file.lastIndexOf("-") + 1, file.lastIndexOf("."));
+  return (cache[key] = pictureUrl(file));
 }
 
 /** Calls `done` with the picture: at once when it is kept, else once drawn (in turn). */

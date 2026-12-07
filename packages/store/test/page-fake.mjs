@@ -198,6 +198,9 @@ export function fakeDocument(onElement = () => {}) {
       if (name === "canvas") {
         el.getContext = () => fakeContext();
         el.toDataURL = (type) => "data:" + (type ?? "image/png") + ";base64,AA==";
+        el.toBlob = (done, type) => {
+          setTimeout(() => done(new Blob(["AA"], { type: type ?? "image/png" })), 1);
+        };
       }
       onElement(el);
       return el;
