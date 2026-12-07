@@ -525,12 +525,43 @@ const WORDS_LUM = 0.045;
 const rtl = (): boolean =>
   typeof document !== "undefined" && document.documentElement.dir === "rtl";
 
+/** The longest a slice of drawing runs before the page gets its thread back (a frame is 16). */
+const SLICE_MS = 8;
+
+/**
+ * Runs `body` for 0 to n - 1 in slices of at most SLICE_MS, between frames and never while the
+ * remote is in use, then `done`: a picture drawn once is never one long task.
+ */
+function inSlices(n: number, body: (i: number) => void, done: () => void): void {
+  let i = 0;
+  const run = (): void => {
+    const wait = lastKey + QUIET_MS - Date.now();
+    if (wait > 0) {
+      setTimeout(run, wait);
+      return;
+    }
+    const end = Date.now() + SLICE_MS;
+    while (i < n && Date.now() < end) {
+      body(i);
+      i += 1;
+    }
+    if (i < n) setTimeout(run, 0);
+    else done();
+  };
+  run();
+}
+
 /**
  * The icon's colour for a hero without a picture: the icon enlarged over the picture's part, read
  * at seven pixels across (nothing of its drawing is left), its lightness moved into a low band,
  * and doubled back up, each step bilinear, so it is smooth; then dithered.
  */
-function ambient(src: Source, w: number, hh: number): HTMLCanvasElement {
+function ambient(
+  src: Source,
+  w: number,
+  hh: number,
+  done: (drawn: HTMLCanvasElement) => void
+): void {
   const fld = fieldFor(src);
   const tw = 7;
   const th = Math.max(4, Math.round((tw * hh) / w));
@@ -569,18 +600,26 @@ function ambient(src: Source, w: number, hh: number): HTMLCanvasElement {
   const o = ctx(out);
   o.drawImage(from, k, k, tw * k, th * k, 0, 0, w, hh);
   const e = pixelsOf(o, w, hh);
-  if (e) {
-    // (each channel its own part of the tile, so the three do not move together)
-    for (let i = 0; i < e.data.length; i += 4) {
-      const x = (i >> 2) % w;
-      const y = ((i >> 2) - x) / w;
-      e.data[i] += dither(x, y);
-      e.data[i + 1] += dither(x + 11, y + 7);
-      e.data[i + 2] += dither(x + 21, y + 19);
-    }
-    o.putImageData(e, 0, 0);
+  if (!e) {
+    done(out);
+    return;
   }
-  return out;
+  const p = e.data;
+  inSlices(
+    hh,
+    (y) => {
+      // (each channel its own part of the tile, so the three do not move together)
+      for (let x = 0, i = y * w * 4; x < w; x += 1, i += 4) {
+        p[i] += dither(x, y);
+        p[i + 1] += dither(x + 11, y + 7);
+        p[i + 2] += dither(x + 21, y + 19);
+      }
+    },
+    () => {
+      o.putImageData(e, 0, 0);
+      done(out);
+    }
+  );
 }
 
 /**
@@ -588,7 +627,7 @@ function ambient(src: Source, w: number, hh: number): HTMLCanvasElement {
  * its end 60 %. Only the icon's colour is shown from it: a picture is shown as the catalog's own
  * file (<HeroPicture>), never copied through a canvas.
  */
-function hero(src: Source, w: number, hh: number): HTMLCanvasElement {
+function hero(src: Source, w: number, hh: number, done: (drawn: HTMLCanvasElement) => void): void {
   const out = canvas(w, hh);
   const c = ctx(out);
   c.fillStyle = "rgb(" + GROUND.join(",") + ")";
@@ -604,8 +643,12 @@ function hero(src: Source, w: number, hh: number): HTMLCanvasElement {
     c.translate(rx, 0);
     cover(c, shot, rw, Math.round(hh * PICTURE_H));
     c.restore();
-  } else c.drawImage(ambient(src, rw, hh), rx, 0);
-  return out;
+    done(out);
+  } else
+    ambient(src, rw, hh, (part) => {
+      c.drawImage(part, rx, 0);
+      done(out);
+    });
 }
 
 /**
@@ -615,7 +658,12 @@ function hero(src: Source, w: number, hh: number): HTMLCanvasElement {
  * column under the words is veiled as little as keeps all of its pixels at WORDS_LUM or darker.
  * Its alpha is dithered. A picture that cannot be read gets the widest veil.
  */
-function veil(heroArt: HTMLCanvasElement, rw: number, hh: number): HTMLCanvasElement {
+function veil(
+  heroArt: HTMLCanvasElement,
+  rw: number,
+  hh: number,
+  done: (drawn: HTMLCanvasElement) => void
+): void {
   const w = heroArt.width;
   const back = rtl();
   const rx = back ? 0 : w - rw;
@@ -633,10 +681,10 @@ function veil(heroArt: HTMLCanvasElement, rw: number, hh: number): HTMLCanvasEle
   }
   const need: number[] = [];
   for (let u = 0; u < rw; u += 1) need.push(0);
-  for (let u = 0; u < end; u += 1) {
+  const column = (u: number): void => {
     if (!d) {
       need[u] = 0.97;
-      continue;
+      return;
     }
     const p = d.data;
     for (let y = 0; y < y1 - y0; y += 2) {
@@ -656,37 +704,41 @@ function veil(heroArt: HTMLCanvasElement, rw: number, hh: number): HTMLCanvasEle
       }
       need[u] = Math.max(need[u], hi);
     }
-  }
-  // never less toward the words, then fading out past them
-  for (let u = end - 2; u >= 0; u -= 1) need[u] = Math.max(need[u], need[u + 1]);
-  const last = end > 0 ? need[end - 1] : 0;
-  const across: number[] = [];
-  for (let u = 0; u < rw; u += 1) {
-    const calm = 1 - smooth(u / (w * 0.2));
-    const words = u < end ? need[u] : last * (1 - smooth((u - end) / (w * 0.15)));
-    across.push(Math.max(calm, words));
-  }
-  const vw = rw + PAD;
-  const out = canvas(vw, hh);
-  const o = ctx(out);
-  const v = o.createImageData(vw, hh);
-  const p = v.data;
-  for (let y = 0; y < hh; y += 1) {
-    // into the ground under the rows, and toward the top bar: wholly the ground a little below
-    // the bar's lower edge, so nothing in a picture (its own bar, a heading) reads beside the
-    // page's; between, the picture at its own strength
-    const keep = (1 - smooth((y / hh - 0.47) / 0.1)) * smooth((y / hh - 0.1) / 0.16);
-    for (let u = -PAD; u < rw; u += 1) {
-      const a = u < 0 ? 1 : 1 - (1 - across[u]) * keep;
-      const i = (y * vw + (back ? rw - 1 - u : u + PAD)) * 4;
-      p[i] = GROUND[0];
-      p[i + 1] = GROUND[1];
-      p[i + 2] = GROUND[2];
-      p[i + 3] = a * 255 + dither(u, y);
+  };
+  inSlices(Math.max(0, end), column, () => {
+    // never less toward the words, then fading out past them
+    for (let u = end - 2; u >= 0; u -= 1) need[u] = Math.max(need[u], need[u + 1]);
+    const last = end > 0 ? need[end - 1] : 0;
+    const across: number[] = [];
+    for (let u = 0; u < rw; u += 1) {
+      const calm = 1 - smooth(u / (w * 0.2));
+      const words = u < end ? need[u] : last * (1 - smooth((u - end) / (w * 0.15)));
+      across.push(Math.max(calm, words));
     }
-  }
-  o.putImageData(v, 0, 0);
-  return out;
+    const vw = rw + PAD;
+    const out = canvas(vw, hh);
+    const o = ctx(out);
+    const v = o.createImageData(vw, hh);
+    const p = v.data;
+    const row = (y: number): void => {
+      // into the ground under the rows, and toward the top bar: wholly the ground a little below
+      // the bar's lower edge, so nothing in a picture (its own bar, a heading) reads beside the
+      // page's; between, the picture at its own strength
+      const keep = (1 - smooth((y / hh - 0.47) / 0.1)) * smooth((y / hh - 0.1) / 0.16);
+      for (let u = -PAD; u < rw; u += 1) {
+        const a = u < 0 ? 1 : 1 - (1 - across[u]) * keep;
+        const i = (y * vw + (back ? rw - 1 - u : u + PAD)) * 4;
+        p[i] = GROUND[0];
+        p[i + 1] = GROUND[1];
+        p[i + 2] = GROUND[2];
+        p[i + 3] = a * 255 + dither(u, y);
+      }
+    };
+    inSlices(hh, row, () => {
+      o.putImageData(v, 0, 0);
+      done(out);
+    });
+  });
 }
 
 /** The hero picture down to a few dozen pixels and back up: a blur nothing computes live. */
@@ -846,43 +898,55 @@ let lastHero: { key: string; el: HTMLCanvasElement } | null = null;
 /** How each card drew its icon (Fit), for the screen check: a card is never a picture. */
 const fitOf: Record<string, string> = {};
 
-function kept(kind: ArtKind, src: Source): Art {
+/** The art, kept or drawn now (`done` at once, or after the slices a hero or a veil takes). */
+function kept(kind: ArtKind, src: Source, done: (art: Art) => void): void {
   const id = src.entry.id;
   const shot = shotKey(kind, src.shotId);
   const key = keyOf(id, kind, shot);
   const known = artNow(src.entry, kind, src.shotId);
-  if (known) return known;
-  let drawn: HTMLCanvasElement;
+  if (known) {
+    done(known);
+    return;
+  }
+  const finish = (drawn: HTMLCanvasElement): void => {
+    cache[key] = drawn;
+    const name = madeName(kind, id, shot);
+    // (a picture that has not loaded draws the icon's art instead: not that picture's)
+    const file = name && (!shot || src.shot?.img) ? name + (fitOf[key] ?? "") : null;
+    keepDrawn(drawn, kind, key, file && file + (kind === "card" ? "." : "") + formatOf(kind));
+    done(drawn);
+  };
   // the veil is read from the hero as drawn: drawn once for both
-  const read = (): HTMLCanvasElement => {
+  const read = (then: (el: HTMLCanvasElement) => void): void => {
     const k = keyOf(id, "hero", src.shotId);
-    if (lastHero?.key !== k) lastHero = { key: k, el: hero(src, SIZE.hero[0], SIZE.hero[1]) };
-    return lastHero.el;
+    if (lastHero?.key === k) then(lastHero.el);
+    else
+      hero(src, SIZE.hero[0], SIZE.hero[1], (el) => {
+        lastHero = { key: k, el: el };
+        then(el);
+      });
   };
   if (kind === "veil") {
-    drawn = veil(read(), SIZE.veil[0] - PAD, SIZE.veil[1]);
+    read((el) => {
+      veil(el, SIZE.veil[0] - PAD, SIZE.veil[1], finish);
+    });
   } else if (kind === "hero" && src.shot?.img) {
     // under a picture the ground only (the picture is its own layer): a few pixels, scaled
-    drawn = canvas(16, 9);
-    const g = ctx(drawn);
+    const ground = canvas(16, 9);
+    const g = ctx(ground);
     g.fillStyle = "rgb(" + GROUND.join(",") + ")";
     g.fillRect(0, 0, 16, 9);
+    finish(ground);
   } else if (kind === "hero") {
-    drawn = read();
+    read(finish);
   } else if (kind === "card") {
     const made = card(src, drawnSize(kind)[0]);
     fitOf[key] = made.fit;
-    drawn = made.el;
+    finish(made.el);
   } else if (kind === "soft") {
     // (the soft one is the hero drawn at its own small size: a sixteenth of the work)
-    drawn = soften(draw("hero", src, SIZE.soft));
-  } else drawn = draw(kind, src, drawnSize(kind));
-  cache[key] = drawn;
-  const name = madeName(kind, id, shot);
-  // (a picture that has not loaded draws the icon's art instead: not that picture's)
-  const file = name && (!shot || src.shot?.img) ? name + (fitOf[key] ?? "") : null;
-  keepDrawn(drawn, kind, key, file && file + (kind === "card" ? "." : "") + formatOf(kind));
-  return drawn;
+    finish(soften(draw("hero", src, SIZE.soft)));
+  } else finish(draw(kind, src, drawnSize(kind)));
 }
 
 interface Job {
@@ -929,8 +993,10 @@ function next(): void {
   const ready = (): void => {
     left -= 1;
     if (left > 0) return;
-    job.done(kept(job.kind, { entry: job.entry, icon: icon_, shot: shot, shotId: shotId }));
-    setTimeout(next, 0);
+    kept(job.kind, { entry: job.entry, icon: icon_, shot: shot, shotId: shotId }, (art) => {
+      job.done(art);
+      setTimeout(next, 0);
+    });
   };
   if (iconUrl)
     loadImage(
