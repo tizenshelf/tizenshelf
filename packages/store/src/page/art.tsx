@@ -633,7 +633,7 @@ function veil(heroArt: HTMLCanvasElement, rw: number, hh: number): HTMLCanvasEle
     // into the ground under the rows, and toward the top bar: wholly the ground a little below
     // the bar's lower edge, so nothing in a picture (its own bar, a heading) reads beside the
     // page's; between, the picture at its own strength
-    const keep = (1 - smooth((y / hh - 0.47) / 0.1)) * smooth((y / hh - 0.115) / 0.06);
+    const keep = (1 - smooth((y / hh - 0.47) / 0.1)) * smooth((y / hh - 0.1) / 0.16);
     for (let u = -PAD; u < rw; u += 1) {
       const a = u < 0 ? 1 : 1 - (1 - across[u]) * keep;
       const i = (y * vw + (back ? rw - 1 - u : u + PAD)) * 4;
