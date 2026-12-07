@@ -28,6 +28,16 @@ test("a trace's slow work: long layouts and their stacks, fonts, long frames and
           dirtyObjects: 120,
           totalObjects: 900,
           stackTrace: [{ functionName: "measure", url: "http://tv/page.js", lineNumber: 9 }]
+        },
+        endData: {
+          layoutRoots: [
+            {
+              nodeId: 41,
+              nodeName: "DIV class='ap'",
+              depth: 6,
+              quads: [[0, 96, 1920, 96, 1920, 1080, 0, 1080]]
+            }
+          ]
         }
       }
     },
@@ -59,6 +69,9 @@ test("a trace's slow work: long layouts and their stacks, fonts, long frames and
     { ms: 30, dirty: 120, total: 900 }
   );
   assert.deepEqual(s.layouts[0].stack, ["measure page.js:10"]);
+  // where the layout started: the node, how deep, its box
+  assert.deepEqual(s.layouts[0].roots, ["DIV class='ap' depth 6 at 0,96 1920x984"]);
+  assert.ok(s.lines.includes("    roots: DIV class='ap' depth 6 at 0,96 1920x984"));
   assert.deepEqual(
     s.fontAsks.map((f) => f.url),
     ["http://tv/overpass.woff2"]
