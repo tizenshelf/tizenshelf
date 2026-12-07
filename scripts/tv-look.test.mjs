@@ -4,7 +4,7 @@
 // and what it installed before the process ends.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -82,8 +82,14 @@ async function fakeTv(tv) {
   };
 }
 
-for (const signal of ["SIGTERM", "SIGINT"]) {
-  test(`tv-store-check --look: ${signal} closes the store and uninstalls it before it ends`, async () => {
+// [signal, its output to a file (as when started in the background) rather than a pipe]
+for (const [signal, toFile] of [
+  ["SIGTERM", false],
+  ["SIGINT", false],
+  ["SIGTERM", true]
+]) {
+  const where = toFile ? ", its output in a file" : "";
+  test(`tv-store-check --look: ${signal} closes the store and uninstalls it before it ends${where}`, async () => {
     // a loopback address of its own, so the TV's fixed ports are free for this test
     const tv = `127.${1 + Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${2 + Math.floor(Math.random() * 250)}`;
     const fake = await fakeTv(tv);
@@ -104,6 +110,8 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
       const agentDir = tempDir("tizenshelf-look-agent-");
       writeFileSync(path.join(agentDir, ".token"), "token");
       const entries = tempDir("tizenshelf-look-entries-");
+      const log = path.join(tempDir("tizenshelf-look-log-"), "look.log");
+      const fd = toFile ? openSync(log, "w") : null;
       writeFileSync(path.join(entries, "one.json"), JSON.stringify(entry("one")));
       const child = spawn(
         process.execPath,
@@ -120,26 +128,37 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
         ],
         {
           env: { ...process.env, HOME: home, TMPDIR: tempDir("tizenshelf-look-tmp-") },
-          stdio: ["ignore", "pipe", "pipe"]
+          stdio: ["ignore", toFile ? fd : "pipe", "pipe"]
         }
       );
+      if (fd !== null) closeSync(fd);
       let output = "";
       child.stderr.on("data", (chunk) => (output += chunk));
-      const ended = new Promise((resolve) => child.on("exit", (code) => resolve(code)));
+      const ended = new Promise((resolve) => child.on("exit", (code, by) => resolve(code ?? by)));
+      const read = () => (toFile ? readFileSync(log, "utf8") + output : output);
       await new Promise((resolve, reject) => {
-        child.stdout.on("data", (chunk) => {
-          output += chunk;
-          if (output.includes("serving the catalog")) resolve();
-        });
-        child.on("exit", () => reject(new Error("look mode ended early:\n" + output)));
+        const serving = () => read().includes("serving the catalog") && resolve();
+        if (toFile) {
+          const poll = setInterval(serving, 50);
+          child.on("exit", () => clearInterval(poll));
+        } else
+          child.stdout.on("data", (chunk) => {
+            output += chunk;
+            serving();
+          });
+        child.on("exit", () => reject(new Error("look mode ended early:\n" + read())));
       });
       child.kill(signal);
       // a second one while it cleans up does not cut the cleanup short
       setTimeout(() => child.kill(signal), 50);
       const code = await ended;
       const after = fake.calls.join("\n");
+      output = read();
       assert.equal(code, 0, output);
       assert.match(output, new RegExp(signal + ": closing the store"));
+      // the process to signal is named, and what it did is in its output, the last step included
+      assert.match(output, new RegExp("SIGTERM to process " + child.pid + " "), output);
+      assert.match(output, /uninstall the store \{ ok: true \}/, output);
       // the app the store installed, the store closed, then the store uninstalled: all before the end
       assert.match(after, new RegExp("^uninstall " + core.packageIdFor("one") + "$", "m"), after);
       assert.match(after, /^DELETE \/api\/v2\/applications\/TizenShelf\.App$/m, after);
