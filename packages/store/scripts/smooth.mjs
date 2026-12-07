@@ -364,6 +364,12 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
     if (w.cards) {
       line.firstHomeMs = Math.round(w.home);
       line.iconsShownMs = cardsShown(sm, w.cards, w.home, w.to);
+      // the icons' wait as a share of the same run's first Home frame: what a slower or faster
+      // machine moves alike, so a budget on it holds on a noisy runner
+      line.iconsToHome =
+        line.iconsShownMs === null || !w.home
+          ? null
+          : Math.round((100 * line.iconsShownMs) / w.home) / 100;
       // per card, from the first Home: its icon kept by the store, then shown
       line.iconsKeptShown = w.cards.map((id, i) => {
         const shown = (sm.art[id] ?? []).filter((t) => t <= w.to);
@@ -469,7 +475,10 @@ for (const r of table)
       cell(r.restToHero),
       r.firstHomeMs === undefined
         ? ""
-        : [r.firstHomeMs, r.iconsShownMs, r.heroShownMs].map(cell).join("/"),
+        : [r.firstHomeMs, r.iconsShownMs, r.heroShownMs].map(cell).join("/") +
+          " (icons " +
+          cell(r.iconsToHome) +
+          "x home)",
       [r.encodes, r.pixelReads, r.newDrawings, r.cardsWithoutFile].map(cell).join("/")
     ].join(" | ")
   );
