@@ -331,8 +331,14 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
 const browser = await chromium.launch({ headless: true, args: ["--force-device-scale-factor=1"] });
 const reference = await browserReference(browser);
 const cpuRate = throttle(cpu, reference);
+// 6x matches a QN90C's start (first Home frame within 2 %) and its keys (within a frame); one
+// throttle cannot match its app-back too, which this profile shows about twice as slow. The link
+// is not calibrated: no TV recording has a start with nothing kept.
 console.log(
-  "TV profile (uncalibrated): one core (" +
+  (cpu === 6
+    ? "TV profile (calibrated for the start and keys, app-back about 2x slow)"
+    : "TV profile") +
+    ": one core (" +
     process.env.SMOOTH_PINNED +
     "), CPU " +
     cpuRate.toFixed(1) +
@@ -428,42 +434,65 @@ for (const r of all)
     console.log("start-cold icon kept/shown: " + r.iconsKeptShown.join(", "));
 
 if (args.includes("--calibrate")) {
+  // what a person waits for, by scenario: the TV's numbers against the harness's at each CPU
+  // throttle (a frame's p95 moves in whole 60 Hz steps, so it does not calibrate)
   const tv = JSON.parse(readFileSync(option("--calibrate"), "utf8"));
-  const rates = [2, 4, 6, 8, 12];
+  const rates = [1, 2, 3, 4, 6, 8];
   const tried = [];
-  for (const rate of rates) {
-    const lines = await run(browser, { cold: false, cpuRate: throttle(rate, reference) });
-    tried.push({ rate, lines });
-  }
-  const off = (a, b) => (a && b ? Math.abs(a - b) / b : Infinity);
-  console.log("TV against harness (rafP95, key to focus p50), and the CPU throttle that matches:");
-  for (const s of tv.scenarios) {
-    const here = table.find((r) => r.name === s.name);
-    const fits = tried
-      .map(({ rate, lines }) => {
-        const l = lines.find((x) => x.name === s.name);
-        return {
-          rate,
-          err: Math.max(off(l?.rafP95, s.rafP95), off(l?.keyToFocusP50, s.keyToFocusP50))
-        };
-      })
-      .sort((a, b) => a.err - b.err);
+  for (const rate of rates)
+    tried.push({
+      rate,
+      lines: await run(browser, { cold: false, cpuRate: throttle(rate, reference) })
+    });
+  const METRICS = ["firstHomeMs", "iconsShownMs", "heroShownMs", "keyToFocusP50", "restToHero"];
+  const off = (a, b) => (typeof a === "number" && b ? Math.abs(a - b) / b : null);
+  console.log("TV against harness by CPU throttle (" + rates.join("x, ") + "x), and the closest:");
+  const errs = Object.fromEntries(rates.map((r) => [r, []]));
+  for (const s of tv.scenarios)
+    for (const m of METRICS) {
+      if (typeof s[m] !== "number") continue;
+      const at = tried.map(({ rate, lines }) => {
+        const v = lines.find((x) => x.name === s.name)?.[m];
+        const e = off(v, s[m]);
+        if (e !== null) errs[rate].push(e);
+        return { rate, v, e };
+      });
+      const best = at.filter((x) => x.e !== null).sort((x, y) => x.e - y.e)[0];
+      console.log(
+        s.name +
+          " " +
+          m +
+          ": TV " +
+          s[m] +
+          ", harness " +
+          at
+            .map(
+              (x) =>
+                x.rate + "x " + cell(x.v === null || x.v === undefined ? null : Math.round(x.v))
+            )
+            .join(" ") +
+          (best
+            ? "; closest " +
+              best.rate +
+              "x (" +
+              Math.round(best.e * 100) +
+              " % off" +
+              (best.e <= 0.15 ? ")" : ", not within 15 %)")
+            : "")
+      );
+    }
+  for (const r of rates) {
+    const e = errs[r].sort((x, y) => x - y);
+    const within = e.filter((x) => x <= 0.15).length;
     console.log(
-      s.name +
-        ": TV " +
-        cell(s.rafP95) +
-        " / " +
-        cell(s.keyToFocusP50) +
-        ", harness " +
-        cell(here?.rafP95) +
-        " / " +
-        cell(here?.keyToFocusP50) +
-        "; best " +
-        fits[0].rate +
-        "x (" +
-        Math.round(fits[0].err * 100) +
-        " % off" +
-        (fits[0].err <= 0.15 ? ", within 15 %)" : ", not within 15 %)")
+      r +
+        "x: median " +
+        Math.round(100 * (e[Math.floor(e.length / 2)] ?? 0)) +
+        " % off, " +
+        within +
+        " of " +
+        e.length +
+        " within 15 %"
     );
   }
 }
