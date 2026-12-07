@@ -11,6 +11,7 @@
 // Talks the DevTools protocol over a WebSocket itself: nothing to install on the TV, no browser
 // here.
 import { writeFileSync } from "node:fs";
+import { connectStore } from "./tv-devtools.mjs";
 import {
   KEYS,
   PROBE,
@@ -26,38 +27,10 @@ if (!address || !out) {
   console.error("usage: tv-smooth-record.mjs <devtools http://host:port> <out.json> [--start]");
   process.exit(2);
 }
-const base = address.replace(/\/+$/, "");
-const targets = await (await fetch(base + "/json")).json();
-const target = targets.find((t) => t.type === "page" && /index\.html/.test(t.url));
-if (!target) {
-  console.error("no store page among " + targets.map((t) => t.url).join(", "));
+const { send, evaluate, close } = await connectStore(address).catch((error) => {
+  console.error(error.message);
   process.exit(1);
-}
-const ws = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((ok, fail) => {
-  ws.onopen = ok;
-  ws.onerror = fail;
 });
-let id = 0;
-const waiting = new Map();
-ws.onmessage = (m) => {
-  const msg = JSON.parse(String(m.data));
-  if (msg.id && waiting.has(msg.id)) {
-    const [ok, fail] = waiting.get(msg.id);
-    waiting.delete(msg.id);
-    if (msg.error) fail(new Error(msg.error.message));
-    else ok(msg.result);
-  }
-};
-const send = (method, params = {}) =>
-  new Promise((ok, fail) => {
-    id += 1;
-    waiting.set(id, [ok, fail]);
-    ws.send(JSON.stringify({ id, method, params }));
-  });
-const evaluate = async (expression) =>
-  (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result
-    .value;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const metrics = async () => {
   try {
@@ -147,4 +120,4 @@ writeFileSync(
   JSON.stringify({ device: ua, recordedAt: new Date().toISOString(), scenarios }, null, 2)
 );
 console.log("wrote " + out);
-ws.close();
+close();
