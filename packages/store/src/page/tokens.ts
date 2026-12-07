@@ -28,6 +28,8 @@ export const colors = {
 /** The Evening look. Chromium 47 has no custom properties: css.ts and components read these. */
 export const ev = {
   ground: "#0d0c0b",
+  /** Focus on a picture of any colour: a gap of the ground, then the white ring (4 px each). */
+  ring: "0 0 0 4px #0d0c0b,0 0 0 8px #fff",
   text: "#f5f5f7",
   /** Body text over art. */
   text2: "rgba(245,245,247,.92)",
@@ -52,7 +54,7 @@ export const ev = {
   bar: "rgba(18,17,16,.88)",
   radius: { button: 16, card: 22, row: 26, panel: 30, icon: 0.225 },
   /** Focus scale per kind of item. */
-  lift: { card: 1.08, button: 1.06, row: 1.025, icon: 1.08, tab: 1.06, panel: 1.015 },
+  lift: { card: 1.12, button: 1.06, row: 1.025, icon: 1.12, tab: 1.06, panel: 1.015 },
   /** Focus shadows: drawn once on a layer whose opacity changes, never animated themselves. */
   shadow: {
     card: "0 22px 36px rgba(0,0,0,.65)",

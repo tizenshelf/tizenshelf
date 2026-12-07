@@ -205,6 +205,7 @@ addCss(
       "px}",
     ".ma-row.x,.ma-row.f{background:" + ev.plate + "}",
     ".ma-row .os-appicon{flex:none}",
+    ".ma-row.f .ma-t>.os-mq{font-weight:700}",
     ".ma-t{flex:1;min-width:0;margin-left:32px}",
     ".ma-t>.os-mq{font-size:" + String(typeScale.head) + "px;line-height:1.15;font-weight:600}",
     ".ma-l{margin-top:2px;font-size:" +

@@ -52,7 +52,15 @@ import { deflateSync, inflateSync } from "node:zlib";
 import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage, bundlePage } from "./build-page.mjs";
 import { buildWidget } from "./build-widget.mjs";
-import { KEY_ROOM, labelAt, liftCut, measure, plateRoom, scrollRegions } from "./verify-layout.mjs";
+import {
+  KEY_ROOM,
+  focusRing,
+  labelAt,
+  liftCut,
+  measure,
+  plateRoom,
+  scrollRegions
+} from "./verify-layout.mjs";
 /** Clear room around a focused, lifted plate (px in the 1920 frame): navigation rule. */
 const PLATE_ROOM = 12;
 import { listenFree, routeService } from "./service-route.mjs";
@@ -991,6 +999,7 @@ async function wordsContrast(page) {
   const shot = readPng(await page.screenshot({ type: "png" }));
   await hide.evaluate((el) => el.remove());
   const weak = [];
+  let lowest = 21;
   for (const b of boxes) {
     let worst = 21;
     for (let y = Math.max(0, Math.round(b.t)); y < Math.min(shot.h, Math.round(b.b)); y += 1)
@@ -999,11 +1008,51 @@ async function wordsContrast(page) {
         const bg = [shot.px[i], shot.px[i + 1], shot.px[i + 2]];
         const fg = b.c.map((v, j) => b.a * v + (1 - b.a) * bg[j]);
         const lf = lum(fg);
-  let lowest = 21;
         const lb = lum(bg);
         worst = Math.min(worst, (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05));
       }
     if (worst < 4.5) weak.push(b.words + " " + worst.toFixed(2));
+    lowest = Math.min(lowest, worst);
+  }
+  return { weak, lowest };
+}
+
+/**
+ * The focused card's or row icon's ring, at rest (no transition running), read from a screenshot
+ * in the middle of each side: the ring 6 px outside the box (4 px gap, 4 px ring) against the gap
+ * 2 px out and the page 11 px out; the lowest of the four sides. Null when neither has focus.
+ */
+async function ringOf(page) {
+  const rest = await page.addStyleTag({ content: "*{transition:none!important}" });
+  try {
+    const box = await page.evaluate(`(${focusRing.toString()})()`);
+    if (!box) return null;
+    const shot = readPng(await page.screenshot({ type: "png" }));
+    // (the gap and the ring scale with the box: 4 px at rest)
+    const k = (box.r - box.l) / box.w;
+    const at = (x, y) => {
+      const i = (Math.round(y) * shot.w + Math.round(x)) * shot.k;
+      return lum([shot.px[i], shot.px[i + 1], shot.px[i + 2]]);
+    };
+    const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const mx = (box.l + box.r) / 2;
+    const my = (box.t + box.b) / 2;
+    const sides = [
+      (d) => [box.l - d, my],
+      (d) => [box.r - 1 + d, my],
+      (d) => [mx, box.t - d],
+      (d) => [mx, box.b - 1 + d]
+    ];
+    let inner = 21;
+    let outer = 21;
+    for (const side of sides) {
+      const ring = at(...side(6 * k));
+      inner = Math.min(inner, ratio(ring, at(...side(2 * k))));
+      outer = Math.min(outer, ratio(ring, at(...side(11 * k))));
+    }
+    return { id: box.id, grow: k, inner, outer };
+  } finally {
+    await rest.evaluate((el) => el.remove());
   }
 }
 
@@ -1286,6 +1335,24 @@ async function check(page, r) {
   // the focused element lifted as the screen shows it: no box that hides overflow cuts it
   const cut = await page.evaluate(`(${liftCut.toString()})()`);
   record(r.name, "focus lift", cut === "", cut);
+  // focus shows on any icon: the focused card or row icon is 10 % larger than at rest, and its
+  // white ring stands out by 3:1 from what touches it on both sides (the gap of the ground
+  // inside, whatever is outside)
+  const ring = await ringOf(page);
+  if (ring)
+    record(
+      r.name,
+      "focus ring and growth",
+      ring.grow >= 1.1 && ring.inner >= 3 && ring.outer >= 3,
+      ring.id +
+        " x" +
+        ring.grow.toFixed(3) +
+        ", ring " +
+        ring.inner.toFixed(2) +
+        " inside, " +
+        ring.outer.toFixed(2) +
+        " outside"
+    );
   // every card's edge stands out from the ground, and no rounded icon shows a notch of it
   const cards = await cardEdges(page);
   record(r.name, "card edge against the ground", cards.weak.length === 0, cards.weak.join("; "));
@@ -1336,6 +1403,21 @@ async function check(page, r) {
     "shelf cards whole in the safe area",
     peeking.length === 0,
     peeking.slice(0, 3).join(" ")
+  );
+  // the hero's picture is the catalog's file as it is: never a copy encoded again, and never
+  // shown much larger than its own pixels (blurred and blocky on a TV)
+  const pics = await page.evaluate(
+    "Array.prototype.map.call(document.querySelectorAll('.os-bd-l.on img.pic.on'), function (el) { var b = el.getBoundingClientRect(); return { src: el.src, scale: Math.max(b.width / el.naturalWidth, b.height / el.naturalHeight) }; })"
+  );
+  const soft = pics.filter((p) => /^(blob|data):/.test(p.src) || !(p.scale <= 1.25));
+  record(
+    r.name,
+    "hero picture is its own file, at about its size",
+    soft.length === 0,
+    soft
+      .slice(0, 2)
+      .map((p) => p.src.slice(0, 40) + " x" + p.scale.toFixed(2))
+      .join(" ")
   );
   // one grid, one look: every card is its app's icon, never a picture
   const pictured = await page.evaluate(
@@ -1404,21 +1486,6 @@ async function check(page, r) {
       // A key that changes nothing leaves the region where it is: pressing again would too.
       if (!(await press(page, "ArrowDown"))) break;
       now = (await page.evaluate(`(${scrollRegions.toString()})()`))[region.index];
-  // the hero's picture is the catalog's file as it is: never a copy encoded again, and never
-  // shown much larger than its own pixels (blurred and blocky on a TV)
-  const pics = await page.evaluate(
-    "Array.prototype.map.call(document.querySelectorAll('.os-bd-l.on img.pic.on'), function (el) { var b = el.getBoundingClientRect(); return { src: el.src, scale: Math.max(b.width / el.naturalWidth, b.height / el.naturalHeight) }; })"
-  );
-  const soft = pics.filter((p) => /^(blob|data):/.test(p.src) || !(p.scale <= 1.25));
-  record(
-    r.name,
-    "hero picture is its own file, at about its size",
-    soft.length === 0,
-    soft
-      .slice(0, 2)
-      .map((p) => p.src.slice(0, 40) + " x" + p.scale.toFixed(2))
-      .join(" ")
-  );
     }
     record(r.name, what + " reaches its end", now.atEnd, now.focusInside ? "" : "focus left it");
     record(r.name, what + " shows its hint", hinted, "no visible .os-more while content is below");

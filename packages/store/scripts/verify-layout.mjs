@@ -408,6 +408,27 @@ export function liftCut() {
   return "";
 }
 
+/**
+ * The focused card or row icon, as drawn (run with the lift on, once nothing moves): its box on
+ * screen and its size at rest, or null when focus is on neither. Its ring is read from a
+ * screenshot (verify-screens.mjs).
+ */
+export function focusRing() {
+  var el = document.querySelector(".os-frame .f .art, .os-frame .f .os-appicon");
+  if (!el) return null;
+  var r = el.getBoundingClientRect();
+  var f = el.closest(".f");
+  return {
+    id: f.id || f.className,
+    l: r.left,
+    t: r.top,
+    r: r.right,
+    b: r.bottom,
+    w: el.offsetWidth,
+    h: el.offsetHeight
+  };
+}
+
 export function scrollRegions() {
   var out = [];
   Array.prototype.forEach.call(document.querySelectorAll("[data-scroll]"), function (el, index) {

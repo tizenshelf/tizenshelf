@@ -39,19 +39,19 @@ const SHELF_FILL = 6;
  */
 function under(w: number): string {
   const inset = Math.round(w * 0.05);
-  return "0 " + String(22 + inset) + "px 36px -" + String(inset) + "px rgba(0,0,0,.65)";
+  return "0 " + String(30 + inset) + "px 48px -" + String(inset) + "px rgba(0,0,0,.9)";
 }
 /** At most this many cards on the shelf; every app is in the row under it. */
 export const SHELF_MAX = 6;
 
 addCss(
-  ".hm-row h4{margin:0 0 22px;padding:0 " +
+  ".hm-row h4{margin:0 0 26px;padding:0 " +
     String(ev.safe.x) +
     "px;font-size:30px;line-height:36px;font-weight:600;letter-spacing:-.01em;color:" +
     ev.text2 +
     "}" +
     // the strip is clipped at the frame's sides only: room above and below for the lift and shadow
-    ".hm-clip{overflow:hidden;margin:-20px 0 -110px;padding:20px 0 110px}" +
+    ".hm-clip{overflow:hidden;margin:-26px 0 -130px;padding:26px 0 130px}" +
     ".hm-strip{display:flex;padding:0 " +
     String(ev.safe.x) +
     "px;will-change:transform;transition:" +
@@ -79,12 +79,13 @@ addCss(
     ".hm-strip>.hm-card{transition:" +
     move("opacity", ev.ms.scroll) +
     "}.hm-strip>.far{opacity:0}" +
-    // the art lifts: scale, and a white ring with a shadow, drawn once, that fade in around it
+    // the art lifts: scale, and a ring with a shadow, drawn once, that fade in around it: a gap of
+    // the ground, then white, so the ring stands out whatever the icon's colour
     ".hm-row .art{position:relative;width:" +
     String(CARD.w) +
     "px;height:" +
     String(CARD.h) +
-    "px;transform:scale(1);transform-origin:50% 60%;transition:" +
+    "px;transform:scale(1);transform-origin:50% 50%;transition:" +
     move("transform", ev.ms.card) +
     "}" +
     ".hm-row .art .os-art,.hm-row .art:after{border-radius:" +
@@ -92,7 +93,9 @@ addCss(
     "px}" +
     // the shadow is a layer over the art, fading in: it is cast outside the art only, so it can
     // sit on top
-    ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-shadow:0 0 0 4px rgba(255,255,255,.92)," +
+    ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-shadow:" +
+    ev.ring +
+    "," +
     under(CARD.w) +
     ";opacity:0;transition:" +
     move("opacity", ev.ms.card) +
@@ -110,7 +113,7 @@ addCss(
     ".hm-row .lab{position:relative;margin:28px 0 0;font-size:26px;line-height:1.25;font-weight:600;opacity:.82;transition:" +
     move("opacity", ev.ms.card) +
     "}" +
-    ".hm-row .f .lab{opacity:1;color:#fff}" +
+    ".hm-row .f .lab{opacity:1;color:#fff}.hm-row .f .lab>:first-child{font-weight:700}" +
     // under the name, what the app is: its category, or Community for an app nobody reviewed
     ".hm-row .cat{margin-top:4px;font-size:" +
     String(typeScale.secondary) +
