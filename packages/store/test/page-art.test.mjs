@@ -26,6 +26,11 @@ const doc = fakeDocument((el) => {
       if (tainted) throw new Error("SecurityError");
       return own(type);
     };
+    const blob = el.toBlob;
+    el.toBlob = (done, type) => {
+      if (tainted) throw new Error("SecurityError");
+      blob(done, type);
+    };
   }
   if (el.localName !== "img") return;
   let src = "";
@@ -70,10 +75,17 @@ const entry = (id, extra = {}) => ({
   rollout: { approvedBy: "human", mergedAt: "2026-11-28T10:00:00Z" },
   ...extra
 });
+// as shown once encoded (a new drawing is shown as its canvas until then)
 const asked = (e, kind, shot) =>
   new Promise((resolve) => {
     art.requestArt(e, kind, shot, resolve);
-  });
+  }).then((drawn) =>
+    tainted
+      ? drawn
+      : until(() => typeof art.artNow(e, kind, shot) === "string", "encoded").then(() =>
+          art.artNow(e, kind, shot)
+        )
+  );
 
 const SOURCES = {
   a: "http://x/a.png",
@@ -102,6 +114,35 @@ test("each kind is drawn once and kept", async () => {
   assert.ok(await asked(entry("none"), "lit"));
   // a screenshot is the picture, whole and only scaled
   assert.ok(await asked(a, "card", "s2"));
+});
+
+test("what is drawn once of a kept picture goes to the store, and a later start shows its file", async () => {
+  const icon = "c".repeat(64);
+  const shot = "d".repeat(64);
+  setIconSources({ ...SOURCES, h: "http://x/icon/" + icon, h2: "http://x/icon/" + icon });
+  const sent = [];
+  art.setArtKeeper((name, data) => sent.push([name, data.type]));
+  try {
+    await asked(entry("h"), "card");
+    await asked(entry("h"), "veil", shot);
+    await asked(entry("h"), "hero", shot);
+    sent.sort((x, y) => (x[0] < y[0] ? -1 : 1));
+    // (a hero under a picture is the ground only: nothing to keep)
+    assert.equal(sent.length, 2);
+    assert.match(sent[0][0], /^c{64}\.card1-(square|rounded|logo)\.png$/);
+    assert.equal(sent[0][1], "image/png", "a card is kept lossless");
+    assert.deepEqual(sent[1], [shot + ".veil1l.png", "image/png"]);
+    // the next start: the store's files, nothing drawn; a card's file says how its icon fills it
+    art.setMade(sent.map((x) => x[0]));
+    const card = art.artNow(entry("h2"), "card");
+    assert.match(card, new RegExp("/icon/" + sent[0][0] + "$"));
+    assert.match(art.artNow(entry("h2"), "veil", shot), /veil1l\.png$/);
+    assert.equal(art.artNow(entry("h2"), "veil", "e".repeat(64)), null, "another picture's veil");
+  } finally {
+    art.setArtKeeper(null);
+    art.setMade([]);
+    setIconSources(SOURCES);
+  }
 });
 
 test("a card drawn while its icon was on its way is drawn again once the icon is kept", async () => {

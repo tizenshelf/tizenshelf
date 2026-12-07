@@ -25,6 +25,7 @@ import {
 } from "./api";
 import { iconAddresses } from "./entry-info";
 import { setIconSources } from "./kit";
+import { setArtKeeper, setMade } from "./art";
 
 export interface LiveJob {
   kind: string;
@@ -58,7 +59,7 @@ export interface Store {
   retry(): void;
 }
 
-const READS: (keyof Api)[] = ["state", "events", "health", "tizenbrew"];
+const READS: (keyof Api)[] = ["state", "events", "health", "tizenbrew", "keepArt"];
 
 // Failures the person dismissed, by entry id to code. A failure stays in the service's state until
 // the app's next job, so without this one dismissed would come back every time the page connects.
@@ -107,6 +108,7 @@ export function createStore(io: Io): Store {
         .filter((e) => e.icon && st.icons?.[e.id] === undefined)
         .map((e) => e.id);
       setIconSources(iconAddresses(BASE + "/icon/", st.icons), waiting);
+      setMade(st.made);
     }
     listeners.slice().forEach((listener) => {
       listener();
@@ -233,6 +235,10 @@ export function createStore(io: Io): Store {
             }
           );
           wireExtras(wrapped);
+          // what the page draws once from a kept picture, the store keeps for the next start
+          setArtKeeper((name, data) => {
+            api.keepArt(name, data).catch(() => undefined);
+          });
           // A failure while no page listened (closed, the phone's install, a night update) is
           // shown once now, unless the person already dismissed it.
           const failed: Record<string, string> = {};

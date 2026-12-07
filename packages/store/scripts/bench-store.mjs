@@ -176,7 +176,18 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
     const url = new URL(req.url, "http://x");
     if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
     // as service/api.ts serves a kept picture
-    const icon = /^\/icon\/([0-9a-f]{64})$/.exec(url.pathname);
+    const icon = /^\/icon\/([0-9a-f]{64}(?:\.[a-z0-9-]{1,24}\.(?:png|jpg))?)$/.exec(url.pathname);
+    if (icon && req.method === "POST") {
+      // a drawing the page made, kept for the next start
+      const chunks = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        const ok = cache.keepMade(icon[1], Buffer.concat(chunks));
+        res.writeHead(ok ? 200 : 400, { ...cors, "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok }));
+      });
+      return;
+    }
     if (icon) {
       const data = cache.read(icon[1]);
       if (!data) return res.writeHead(404, cors).end();
@@ -203,7 +214,8 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
       return json({
         ...state,
         icons: cache.kept(entries),
-        screenshots: cache.screenshots(entries)
+        screenshots: cache.screenshots(entries),
+        made: cache.made()
       });
     }
     if (url.pathname === "/health") return json([]);
