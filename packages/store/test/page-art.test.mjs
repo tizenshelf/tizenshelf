@@ -47,6 +47,8 @@ const doc = fakeDocument((el) => {
         // the "a" icon is a big picture, drawn small through halvings
         if (/\/a\.png/.test(value)) el.width = el.height = 1024;
         // as a real picture: an event with no handler set is not an error
+        el.complete = true;
+        el.naturalWidth = fails ? 0 : el.width || 1;
         if (fails) el.onerror?.();
         else el.onload?.();
       }, 1);
@@ -228,6 +230,30 @@ test("the backdrop crossfades between two fixed slots, the next picture in the h
   art.setBackdrop(entry("a")); // nothing listens: kept for the next backdrop
   preact.render(h(art.Backdrop, null), root);
   assert.deepEqual(cls(".os-bd-l"), ["os-bd-l on", "os-bd-l"]);
+  preact.render(null, root);
+});
+
+test("the hero's picture is the catalog's own file, shown once decoded, and held for going back", async () => {
+  globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 1);
+  const root = doc.createElement("div");
+  doc.body.appendChild(root);
+  const shot = "9".repeat(64);
+  // (the fake document's selectors read one class attribute: the picture is in the shown slot's <i>)
+  const pic = () =>
+    [...root.querySelectorAll(".os-bd-l")]
+      .find((el) => el.attributes.class === "os-bd-l on")
+      ?.childNodes.find((c) => c.localName === "i")?.firstChild ?? null;
+  art.setBackdrop(entry("a"), "hero", shot);
+  preact.render(h(art.Backdrop, null), root);
+  await until(() => pic()?.className === "os-art pic on", "the picture, faded in");
+  // the file itself, not a copy drawn at another size
+  assert.match(pic().src, new RegExp("/icon/" + shot + "$"));
+  const first = pic();
+  art.setBackdrop(entry("p"));
+  await until(() => !pic() || pic() !== first, "another app");
+  art.setBackdrop(entry("a"), "hero", shot);
+  await until(() => pic()?.className === "os-art pic on", "back again");
+  assert.equal(pic(), first, "the element held, decoded");
   preact.render(null, root);
 });
 
