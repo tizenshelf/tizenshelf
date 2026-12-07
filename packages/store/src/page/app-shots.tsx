@@ -19,7 +19,8 @@ import { ev, move } from "./tokens";
 
 const W = 560;
 const H = 315;
-const GAP = 24;
+// (a focused screenshot grows 17 px to each side: 8 px stay between it and the next)
+const GAP = 25;
 
 addCss(
   ".ap-shots{margin-top:40px;white-space:nowrap}" +
