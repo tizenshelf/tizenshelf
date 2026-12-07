@@ -979,7 +979,7 @@ function HeroPicture(props: { entry: CatalogEntry; shot: string }): VNode {
     <img
       alt=""
       class={"os-art pic" + (shown ? " on" : "")}
-      crossOrigin={known && known.readable ? "anonymous" : undefined}
+      crossOrigin={known?.readable ? "anonymous" : undefined}
       src={src}
       onLoad={() => {
         setShown(true);

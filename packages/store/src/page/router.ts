@@ -124,7 +124,7 @@ export function backToBar(
 ): () => void {
   return r.pushBack(function () {
     const here = engine.current();
-    if (here === null || here.indexOf("rail-") === 0 || r.depth() > 1) return false;
+    if (here === null || here.startsWith("rail-") || r.depth() > 1) return false;
     const tab = screenFor(r.current().name)?.rail;
     return tab !== undefined && engine.set("rail-" + tab);
   });
