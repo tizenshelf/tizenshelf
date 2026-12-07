@@ -203,22 +203,35 @@ if (window.__verifyLang === ${JSON.stringify(PSEUDO)}) {
 // The next render in place: a new store on the render's fixture (r= tag), the route, and a fresh
 // Shell (every screen and overlay mounted anew, so no state, focus, history or scroll offset is left
 // over). Screens take the shared store, so they get the new one.
-// The last moves of the focus, the keys and the screens, with the time of each: a check that
+// The last moves of the focus, the keys, the screens and the items, with the time of each: a check that
 // finds the focus elsewhere says how it got there.
 window.__trail = [];
 var trail = window.__step = function (what) {
   window.__trail.push(Math.round(performance.now()) + " " + what);
-  if (window.__trail.length > 16) window.__trail.shift();
+  if (window.__trail.length > 24) window.__trail.shift();
 };
 focus.onChange(function (id) { trail(String(id)); });
-router.subscribe(function () { trail("> " + router.current().name); });
+// (an item that goes and one that comes: either can move the focus)
+var there = {}, reg = focus.register, unreg = focus.unregister;
+focus.register = function (id) {
+  if (!there[id]) trail("+" + id);
+  there[id] = 1;
+  return reg.apply(focus, arguments);
+};
+focus.unregister = function (id) {
+  if (there[id]) trail("-" + id);
+  delete there[id];
+  return unreg.apply(focus, arguments);
+};
+router.subscribe(function () { there = {}; trail("> " + router.current().name); });
 document.addEventListener("keydown", function (e) { trail("[" + e.key + "]"); }, true);
 window.__os = { router: router, screenFor: screenFor, focus: focus,
   swap: function (r, route, params) {
-    window.__trail = [];
     var root = document.getElementById("root");
     // unmounted first, so the old Shell does not see the route change (it would restore its focus)
     render(null, root);
+    window.__trail = [];
+    there = {};
     sharedStore().stop();
     window.__r = r;
     var store = createStore(browserIo());
