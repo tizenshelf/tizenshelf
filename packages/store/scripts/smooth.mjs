@@ -18,9 +18,9 @@
 // --dump writes the named windows' traces to out-dir, to see what runs in their frames.
 // --art takes <dir>/icons/<id>.png and <dir>/pics/<id>. --calibrate compares a TV recording
 // (tv-smooth-record.mjs) with the harness, per scenario, and finds the CPU throttle (and, for a
-// cold start, the link) that makes the harness match it. --budget holds the results to
-// smooth-budget.json. Runs on one core: it starts itself again under taskset. The page is built
-// with its functions' names kept (build-page.mjs), so a profile names them; nothing else differs.
+// cold start, the link) that makes the harness match it. --budget holds the results to the
+// smooth.<scenario>.<number> budgets in scripts/bench-budgets.json. Runs on one core: it starts
+// itself again under taskset. The page is built with its functions' names kept (build-page.mjs), so a profile names them; nothing else differs.
 // Writes smooth.json to out-dir (default <tmp>/tizenshelf-smooth). Needs the tv-harness checkout.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -470,13 +470,17 @@ if (args.includes("--calibrate")) {
 await browser.close();
 
 if (args.includes("--budget")) {
-  const budget = JSON.parse(readFileSync(path.join(root, "scripts", "smooth-budget.json"), "utf8"));
+  // smooth.<scenario>.<number> in the repository's budgets, beside the bench's own
+  const budgets = JSON.parse(
+    readFileSync(path.join(root, "..", "..", "scripts", "bench-budgets.json"), "utf8")
+  );
   const problems = [];
-  for (const [name, limits] of Object.entries(budget)) {
+  for (const [key, max] of Object.entries(budgets)) {
+    const [kind, name, k] = key.split(".");
+    if (kind !== "smooth") continue;
     const r = table.find((x) => x.name === name);
-    for (const [k, max] of Object.entries(limits))
-      if (!r || r[k] === null || r[k] > max)
-        problems.push(name + " " + k + " " + cell(r?.[k]) + " > " + max);
+    if (!r || r[k] === null || r[k] === undefined || r[k] > max)
+      problems.push(name + " " + k + " " + cell(r?.[k]) + " > " + max);
   }
   if (problems.length) {
     console.error("over the smooth budget:\n  " + problems.join("\n  "));
