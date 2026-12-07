@@ -214,7 +214,6 @@ test("the backdrop crossfades between two fixed slots, the next picture in the h
   preact.render(h(art.Backdrop, null), root);
   assert.deepEqual(cls(".os-bd-l"), ["os-bd-l on", "os-bd-l"]);
   assert.deepEqual(shownKids(), [3, 0], "a hero without a picture: its veil and its lit icon");
-  await new Promise((resolve) => setTimeout(resolve, 150)); // its effect listens after a frame
   art.setBackdrop(entry("a"), "hero"); // the same: nothing changes
   art.setBackdrop(entry("b"), "soft", "s1");
   await until(() => cls(".os-bd-l")[1] === "os-bd-l on", "the next picture in the other slot");
