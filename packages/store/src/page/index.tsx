@@ -6,7 +6,7 @@ import "./screens";
 import { focus } from "./focus";
 import { detectTvLocale, onStrings } from "./i18n";
 import { installKeys } from "./keys";
-import { router } from "./router";
+import { backToBar, router } from "./router";
 import { followFocus, scrollFirst } from "./scroll";
 import { Shell } from "./shell";
 import { barDown, followBar, trackContent } from "./rail";
@@ -18,6 +18,7 @@ if (root) {
     router: router,
     scroll: (dir) => barDown(focus, dir) || scrollFirst(focus, dir)
   });
+  backToBar(router, focus);
   followFocus(focus);
   trackContent(focus);
   followBar(focus);

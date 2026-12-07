@@ -167,11 +167,13 @@ export function SearchView(props: {
       }),
     []
   );
-  // Back on the chips or the list returns to the key last used; on the keyboard it leaves
+  // Back on the chips or the list returns to the key last used; on the keyboard it goes up to the
+  // bar, and in the bar it leaves
   useEffect(
     () =>
       router.pushBack(() => {
-        if ((focus.current() ?? "kb-").startsWith("kb-")) return false;
+        const here = focus.current() ?? "kb-";
+        if (here.startsWith("kb-") || here.startsWith("rail-")) return false;
         focus.restore("kb");
         return true;
       }),
