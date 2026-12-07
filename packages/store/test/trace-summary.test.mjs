@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { summarizeTrace } from "../scripts/trace-summary.mjs";
+
+test("a trace's slow work: long layouts and their stacks, fonts, long frames and what ran", () => {
+  const main = { pid: 1, tid: 7 };
+  const events = [
+    { ph: "M", name: "thread_name", pid: 1, tid: 7, args: { name: "CrRendererMain" } },
+    { ...main, ph: "X", name: "RunTask", ts: 1000, dur: 60000 },
+    {
+      ...main,
+      ph: "X",
+      name: "FunctionCall",
+      cat: "devtools.timeline",
+      ts: 2000,
+      dur: 50000,
+      args: { data: { functionName: "sync" } }
+    },
+    {
+      ...main,
+      ph: "X",
+      name: "Layout",
+      cat: "devtools.timeline",
+      ts: 3000,
+      dur: 30000,
+      args: {
+        beginData: {
+          dirtyObjects: 120,
+          totalObjects: 900,
+          stackTrace: [{ functionName: "measure", url: "http://tv/page.js", lineNumber: 9 }]
+        }
+      }
+    },
+    // a short layout is not listed
+    { ...main, ph: "X", name: "Layout", ts: 40000, dur: 5000, args: { beginData: {} } },
+    {
+      ...main,
+      ph: "I",
+      name: "ResourceSendRequest",
+      ts: 4000,
+      args: { data: { url: "http://tv/overpass.woff2" } }
+    },
+    // frames drawn at 0 and 70 ms (a task over a frame between them), then at 86 and 200 (idle)
+    { pid: 1, tid: 9, ph: "I", name: "DrawFrame", ts: 0 },
+    { pid: 1, tid: 9, ph: "I", name: "DrawFrame", ts: 70000 },
+    { pid: 1, tid: 9, ph: "I", name: "DrawFrame", ts: 86000 },
+    { pid: 1, tid: 9, ph: "I", name: "DrawFrame", ts: 200000 }
+  ];
+  const s = summarizeTrace(events, {
+    before: ["Overpass 400 900 normal unloaded"],
+    after: ["Overpass 400 900 normal loaded"]
+  });
+  assert.equal(s.layouts.length, 1);
+  assert.deepEqual(
+    { ms: s.layouts[0].ms, dirty: s.layouts[0].dirty, total: s.layouts[0].total },
+    { ms: 30, dirty: 120, total: 900 }
+  );
+  assert.deepEqual(s.layouts[0].stack, ["measure page.js:10"]);
+  assert.deepEqual(
+    s.fontAsks.map((f) => f.url),
+    ["http://tv/overpass.woff2"]
+  );
+  assert.equal(s.frames.length, 1, "the idle gap is no long frame");
+  assert.equal(s.frames[0].ms, 70);
+  assert.match(s.frames[0].ran[0], /FunctionCall sync 50/);
+  assert.ok(s.lines.some((l) => l.includes("Overpass 400 900 normal loaded")));
+});
