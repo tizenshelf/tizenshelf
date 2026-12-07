@@ -114,7 +114,7 @@ export function createStore(io: Io): Store {
       listener();
     });
   };
-  const refresh = (api: Api): void => {
+  const refresh = (api: Api, wait = 150): void => {
     if (timer !== null) return;
     timer = setTimeout(() => {
       timer = null;
@@ -127,7 +127,7 @@ export function createStore(io: Io): Store {
           if (!stopped && unanswered(error)) away(api);
         }
       );
-    }, 150);
+    }, wait);
   };
   /** No answer at all (no HTTP status): the service is not there, which is not the action's fault. */
   const unanswered = (error: unknown): boolean =>
@@ -163,7 +163,8 @@ export function createStore(io: Io): Store {
       }
       set({ jobs: jobs, failed: failed });
     }
-    refresh(api);
+    // (a kept picture is shown at once: a burst of them arrives within a few tens of ms)
+    refresh(api, event.type === "catalog" ? 30 : 150);
   };
   return {
     view: () => view,
