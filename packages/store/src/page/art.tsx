@@ -1221,36 +1221,69 @@ export function ArtCanvas(props: {
   return <span ref={ref} class="os-art-w" />;
 }
 
+/** How many hero pictures stay decoded (about 8 MB each, 1920x1080): going back is instant. */
+const HELD = 2;
+let held: { url: string; img: HTMLImageElement }[] = [];
+
+/** The hero picture's element: a held one when it is free, else a new one (then held). */
+function heroElement(url: string): HTMLImageElement {
+  const known = held.find((x) => x.url === url && !x.img.parentNode);
+  const img = known ? known.img : document.createElement("img");
+  if (!known) {
+    img.alt = "";
+    // (the same CORS mode as the copy loaded for the veil, so the browser's cache serves it)
+    const loaded = (images[url] ?? images[url + "#s"]) as Image_ | undefined;
+    if (loaded?.readable) img.crossOrigin = "anonymous";
+    img.src = url;
+  }
+  img.className = "os-art pic";
+  held = [{ url: url, img: img }].concat(held.filter((x) => x.img !== img)).slice(0, HELD);
+  return img;
+}
+
+/** Runs `fn` once the remote has rested (QUIET_MS after the last key). */
+function whenQuiet(fn: () => void): void {
+  const wait = lastKey + QUIET_MS - Date.now();
+  if (wait > 0)
+    setTimeout(() => {
+      whenQuiet(fn);
+    }, wait);
+  else fn();
+}
+
 /**
- * The hero's picture: the catalog's file itself in an image element, decoded by the browser and
- * shown at about its own size (never copied, scaled down or encoded again). It shows once its
- * veil is drawn and the picture decoded, so it never stands unveiled behind the words.
+ * The hero's picture: the catalog's file itself in an image element, shown at about its own size
+ * (never copied, scaled down or encoded again). It is decoded once focus rests on its app, off the
+ * page's thread where the engine can, and shows once decoded and its veil drawn, so it never
+ * stands unveiled behind the words and no frame waits on its decode. The last HELD stay decoded.
  */
 function HeroPicture(props: { entry: CatalogEntry; shot: string }): VNode {
-  const [src, setSrc] = useState<string | null>(null);
-  const [shown, setShown] = useState(false);
+  const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     let live = true;
+    let img: HTMLImageElement | null = null;
     requestArt(props.entry, "veil", props.shot, () => {
-      if (live) setSrc(pictureUrl(props.shot));
+      whenQuiet(() => {
+        const box = ref.current;
+        if (!live || !box) return;
+        const pic = heroElement(pictureUrl(props.shot));
+        img = pic;
+        whenDecoded(pic, () => {
+          if (!live) return;
+          box.appendChild(pic);
+          // (a frame without, then the fade in)
+          requestAnimationFrame(() => {
+            if (live) pic.className = "os-art pic on";
+          });
+        });
+      });
     });
     return () => {
       live = false;
+      if (img?.parentNode) img.parentNode.removeChild(img);
     };
   }, [props.entry.id, props.shot]);
-  if (!src) return <i />;
-  const known = images[src] as Image_ | undefined;
-  return (
-    <img
-      alt=""
-      class={"os-art pic" + (shown ? " on" : "")}
-      crossOrigin={known?.readable ? "anonymous" : undefined}
-      src={src}
-      onLoad={() => {
-        setShown(true);
-      }}
-    />
-  );
+  return <i ref={ref} />;
 }
 
 // ---- the backdrop ----
