@@ -53,6 +53,12 @@ export const VISIBLE_CARDS = `(function () {
   }).map(function (el) { return el.id; });
 })()`;
 
+/**
+ * Whether OK may be pressed with focus on the element of this id: only on a Home card (it opens the
+ * app's page), never on a button that installs or removes an app.
+ */
+export const okOpensApp = (id) => /^f-home-(card|all)-/.test(id ?? "");
+
 // Keys by the TV's codes: "end" is Right, or Left right to left.
 export const KEYS = { up: 38, down: 40, left: 37, right: 39, ok: 13, back: 10009 };
 const step = (key, wait) => ({ key, wait });
