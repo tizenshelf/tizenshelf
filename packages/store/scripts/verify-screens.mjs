@@ -1066,7 +1066,8 @@ async function pictureEdges(page) {
 /**
  * The focused card's or row icon's ring, at rest (no transition running), read from a screenshot
  * in the middle of each side: the ring 6 px outside the box (4 px gap, 4 px ring) against the gap
- * 2 px out and the page 11 px out; the lowest of the four sides. Null when neither has focus.
+ * 2 px out and the page 11 px out; the lowest of the four sides; and under a card, the room from
+ * the ring to its name (8 px at least). Null when neither has focus.
  */
 async function ringOf(page) {
   const rest = await page.addStyleTag({ content: "*{transition:none!important}" });
@@ -1096,7 +1097,9 @@ async function ringOf(page) {
       inner = Math.min(inner, ratio(ring, at(...side(2 * k))));
       outer = Math.min(outer, ratio(ring, at(...side(11 * k))));
     }
-    return { id: box.id, grow: k, inner, outer };
+    // the ring's lower edge (8 px under the box) to the name's top
+    const gap = box.name === null ? null : box.name - (box.b + 8 * k);
+    return { id: box.id, grow: k, inner, outer, gap };
   } finally {
     await rest.evaluate((el) => el.remove());
   }
@@ -1389,7 +1392,10 @@ async function check(page, r) {
     record(
       r.name,
       "focus ring and growth",
-      ring.grow >= 1.1 && ring.inner >= 3 && ring.outer >= 3,
+      ring.grow >= 1.1 &&
+        ring.inner >= 3 &&
+        ring.outer >= 3 &&
+        (ring.gap === null || ring.gap >= 8),
       ring.id +
         " x" +
         ring.grow.toFixed(3) +
@@ -1397,7 +1403,8 @@ async function check(page, r) {
         ring.inner.toFixed(2) +
         " inside, " +
         ring.outer.toFixed(2) +
-        " outside"
+        " outside" +
+        (ring.gap === null ? "" : ", " + ring.gap.toFixed(1) + " px to the name")
     );
   // every card's edge stands out from the ground, and no rounded icon shows a notch of it
   const cards = await cardEdges(page);

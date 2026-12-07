@@ -28,7 +28,7 @@ const CARD = ev.card;
  * last line. `pitch` is a row's height at the default text size; the page measures the real one,
  * which grows with the TV's text size.
  */
-export const GRID = { cols: 6, w: CARD.w, h: CARD.h, gap: CARD.gap, rowGap: 48, pitch: 391 };
+export const GRID = { cols: 6, w: CARD.w, h: CARD.h, gap: CARD.gap, rowGap: 48, pitch: 397 };
 /** The shelf fills up to this many cards (a full row) with apps not reviewed. */
 const SHELF_FILL = 6;
 
@@ -110,7 +110,7 @@ addCss(
     // the name stays where it is and brightens to full white; it sits far enough under the art
     // that the lifted art still clears it, and above the art's shadow layer (positioned, so it is
     // painted after the art), which would otherwise dim the focused card's name below the others
-    ".hm-row .lab{position:relative;margin:28px 0 0;font-size:26px;line-height:1.25;font-weight:600;opacity:.82;transition:" +
+    ".hm-row .lab{position:relative;margin:34px 0 0;font-size:26px;line-height:1.25;font-weight:600;opacity:.82;transition:" +
     move("opacity", ev.ms.card) +
     "}" +
     ".hm-row .f .lab{opacity:1;color:#fff}.hm-row .f .lab>:first-child{font-weight:700}" +
