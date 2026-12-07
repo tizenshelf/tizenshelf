@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The screen checker's overlap rule (scripts/verify-layout.mjs), on a real layout: it runs in a
-// page, so the test needs a browser and skips without one (as the emulator's tests do).
+// The screen checker's overlap rule and its reading of the focused card (scripts/verify-layout.mjs),
+// on a real layout: they run in a page, so the test needs a browser and skips without one (as the
+// emulator's tests do).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { measure } from "../scripts/verify-layout.mjs";
+import { focusRing, measure } from "../scripts/verify-layout.mjs";
 
 // (Playwright ends the process on a Node below 20, so it is never loaded there)
 const emulator =
@@ -68,4 +69,29 @@ test("a hidden heading does not excuse cards over the words above", { skip }, as
 
 test("rows that stand apart do not overlap", { skip }, async () => {
   assert.deepEqual(await overlaps(340, ""), []);
+});
+
+/** The focused card as the checker reads it, in a frame drawn at `scale`. */
+async function ring(scale) {
+  await page.setContent(
+    "<!doctype html><style>*{margin:0}body{font:26px/32px sans-serif;background:#000}" +
+      ".os-frame{position:absolute;left:0;top:0;width:1920px;height:1080px;" +
+      "transform-origin:0 0;transform:scale(" +
+      String(scale) +
+      ")}.art{width:248px;height:248px;background:#246;transform:scale(1.12)}" +
+      ".lab{margin-top:34px}.lab span{display:block}</style>" +
+      '<div class="os-frame"><div class="f" id="f-card" style="margin:200px">' +
+      '<div class="art"></div><div class="lab"><span>Name</span></div></div></div>'
+  );
+  return page.evaluate(`(${focusRing.toString()})()`);
+}
+
+test("the focused card's lift and room are read in the frame's own pixels", { skip }, async () => {
+  // lifted by 1.12, the card grows 14.88 px down and its ring ends 8.96 px lower: 34 px less both
+  for (const scale of [1, 2 / 3]) {
+    const box = await ring(scale);
+    assert.equal(box.id, "f-card");
+    assert.ok(Math.abs(box.grow - 1.12) < 0.005, "grow " + String(box.grow));
+    assert.ok(Math.abs(box.gap - 10.16) < 0.1, "gap " + String(box.gap));
+  }
 });
