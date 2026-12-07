@@ -1180,7 +1180,8 @@ async function edgesNow(page) {
     });
   })()`);
   if (boxes.length === 0) return { weak: [], notched: [] };
-  const shot = readPng(await drawnAtRest(page));
+  const png = await drawnAtRest(page);
+  const shot = readPng(png);
   const px = (x, y) => {
     const i = (Math.round(y) * shot.w + Math.round(x)) * shot.k;
     return [shot.px[i], shot.px[i + 1], shot.px[i + 2]];
@@ -1233,7 +1234,7 @@ async function edgesNow(page) {
       }
     }
   }
-  return { weak: weak.slice(0, 3), notched: notched.slice(0, 3) };
+  return { weak: weak.slice(0, 3), notched: notched.slice(0, 3), png: png };
 }
 
 const REST_CSS =
@@ -1451,6 +1452,9 @@ async function check(page, r) {
     );
   // every card's edge stands out from the ground, and no rounded icon shows a notch of it
   const cards = await cardEdges(page);
+  // (the frame a weak edge was read from: the picture taken at the end shows a later one)
+  if (cards.weak.length > 0)
+    writeFileSync(path.join(outDir, r.file.replace(/\.png$/, "_edges.png")), cards.png);
   record(r.name, "card edge against the ground", cards.weak.length === 0, cards.weak.join("; "));
   record(
     r.name,
