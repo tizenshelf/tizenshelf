@@ -17,6 +17,7 @@ import {
   SCENARIOS,
   VISIBLE_CARDS,
   cardsShown,
+  okOpensApp,
   summarizeProbe
 } from "./smooth-probe.mjs";
 
@@ -109,6 +110,10 @@ const code = (k) =>
       : KEYS[k];
 const press = async (k) => {
   const c = code(k);
+  if (k === "ok") {
+    const on = await evaluate("(document.querySelector('.f') || {}).id || ''");
+    if (!okOpensApp(on)) throw new Error("OK refused: focus is on " + on);
+  }
   for (const type of ["rawKeyDown", "keyUp"])
     await send("Input.dispatchKeyEvent", {
       type,

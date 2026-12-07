@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardsShown, summarizeProbe } from "../scripts/smooth-probe.mjs";
+import { cardsShown, okOpensApp, summarizeProbe } from "../scripts/smooth-probe.mjs";
 
 test("the probe's records: frame times, key to focus drawn, rest to hero, cards shown", () => {
   // frames every 16 ms, one of 50 ms; a key at 100, focus moved at 110, drawn at the next frame
@@ -22,4 +22,11 @@ test("the probe's records: frame times, key to focus drawn, rest to hero, cards 
   assert.equal(cardsShown(sm, ["f-home-card-a", "f-home-card-b"], 10, 306), 140);
   assert.equal(cardsShown(sm, ["f-home-card-a", "f-home-card-b"], 10, 100), 30);
   assert.equal(cardsShown(sm, ["f-home-card-c"], 10, 306), null);
+});
+
+test("the recorder presses OK only on a Home card, never on a button that installs or removes", () => {
+  assert.equal(okOpensApp("f-home-card-jellyfin"), true);
+  assert.equal(okOpensApp("f-home-all-nuvio"), true);
+  for (const id of ["f-ap-install", "f-ap-remove", "f-home-install", "x-f-home-card-a", "", null])
+    assert.equal(okOpensApp(id), false, String(id));
 });
