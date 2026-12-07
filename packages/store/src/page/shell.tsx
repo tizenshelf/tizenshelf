@@ -105,10 +105,12 @@ export function Shell(props: { store?: Store }): VNode {
       setOpened((n) => n + 1);
       // a screen opened from the top bar keeps the focus on its tab
       const back = takeBarKeep() ?? landing(saved[keyOf(last)], last.name);
-      // The screen's items register a frame after it draws: try until the item is there.
+      // The screen's items register a frame after it draws: try until the item is there, or
+      // until the screen is left (its item must not take the focus on a later visit).
+      const opening = last;
       let tries = 0;
       const restore = (): void => {
-        if (!back) return;
+        if (!back || router.current() !== opening) return;
         if (focus.set(back)) flipBack();
         else if ((tries += 1) < 20) setTimeout(restore, 25);
       };

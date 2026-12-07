@@ -450,6 +450,26 @@ test("the app page names a withdrawn version, its reason and what to do", async 
   await refresh(before);
 });
 
+test("a screen left before it drew does not take the focus on a later screen", async () => {
+  await go("home");
+  await until(() => focus.current()?.startsWith("home-"), "Home drew");
+  const item = focus.current();
+  await go("settings"); // Home is left with `item` focused: it is where a return to Home lands
+  await until(() => focus.current()?.startsWith("set-"), "Settings drew");
+  // Home opened and left at once: it never drew, and its return to `item` was still being tried
+  router.go("home");
+  router.go("settings");
+  await until(() => focus.current()?.startsWith("set-"), "Settings drew again");
+  // an item of that name that appears now, as on the next visit to Home, is not that try's to take
+  const taken = [];
+  const off = focus.onChange((id) => taken.push(id));
+  focus.register(item, { x: 0, y: 0, w: 1, h: 1 }, {});
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  off();
+  focus.unregister(item);
+  assert.deepEqual(taken, []);
+});
+
 test("Back returns to the item that had focus, and on Home it leaves the app", async () => {
   await go("home");
   await go("search", { q: "plain" });
