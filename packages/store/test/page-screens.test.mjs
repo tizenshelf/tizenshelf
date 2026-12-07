@@ -550,7 +550,8 @@ test("the top bar: the screen follows the focused tab, OK goes into the open scr
   await go("home");
   await until(() => focus.current() !== null && !focus.current().startsWith("rail-"), "Home drew");
   // resting on a tab opens its screen; the focus stays on the tab
-  focus.set("rail-my-apps");
+  // (the bar's tabs register an effect after Home's own item: a tab not there yet takes no focus)
+  await until(() => focus.set("rail-my-apps"), "the bar's tabs are there");
   await on("my-apps");
   await focused("rail-my-apps");
   // a tab passed by within the rest does not open
