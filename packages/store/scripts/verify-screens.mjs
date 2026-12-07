@@ -936,7 +936,7 @@ const lum = (c) => {
  * measured, the words made transparent, and every pixel behind the middle of each line (above any
  * underline, below any accent) is read from a screenshot. The ratio is the text's colour (with its
  * alpha, over that pixel) against the pixel, the lowest in the box: under 4.5:1 fails, whatever
- * picture is there. Returns "<words> <ratio>" for each that fails.
+ * picture is there. Returns "<words> <ratio>" for each that fails, and the lowest of all.
  */
 async function wordsContrast(page) {
   const boxes = await page.evaluate(`(function () {
@@ -983,7 +983,7 @@ async function wordsContrast(page) {
     }
     return out;
   })()`);
-  if (boxes.length === 0) return [];
+  if (boxes.length === 0) return { weak: [], lowest: null };
   const hide = await page.addStyleTag({
     content:
       ".hm-hero *,#os-bar *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}"
@@ -999,12 +999,12 @@ async function wordsContrast(page) {
         const bg = [shot.px[i], shot.px[i + 1], shot.px[i + 2]];
         const fg = b.c.map((v, j) => b.a * v + (1 - b.a) * bg[j]);
         const lf = lum(fg);
+  let lowest = 21;
         const lb = lum(bg);
         worst = Math.min(worst, (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05));
       }
     if (worst < 4.5) weak.push(b.words + " " + worst.toFixed(2));
   }
-  return weak;
 }
 
 /**
@@ -1312,12 +1312,16 @@ async function check(page, r) {
       .join("; ")
   );
   // the hero's and the top bar's words read on whatever picture is behind them
-  const unread = await wordsContrast(page);
+  const words = await wordsContrast(page);
   record(
     r.name,
     "words against what is behind them",
-    unread.length === 0,
-    unread.slice(0, 3).join("; ")
+    words.weak.length === 0,
+    words.weak.length
+      ? words.weak.slice(0, 3).join("; ")
+      : words.lowest === null
+        ? ""
+        : "lowest " + words.lowest.toFixed(2)
   );
   // a shelf card shows whole inside the safe area or not at all (none peeks in at an edge)
   const peeking = await page.evaluate(
@@ -1400,6 +1404,21 @@ async function check(page, r) {
       // A key that changes nothing leaves the region where it is: pressing again would too.
       if (!(await press(page, "ArrowDown"))) break;
       now = (await page.evaluate(`(${scrollRegions.toString()})()`))[region.index];
+  // the hero's picture is the catalog's file as it is: never a copy encoded again, and never
+  // shown much larger than its own pixels (blurred and blocky on a TV)
+  const pics = await page.evaluate(
+    "Array.prototype.map.call(document.querySelectorAll('.os-bd-l.on img.pic.on'), function (el) { var b = el.getBoundingClientRect(); return { src: el.src, scale: Math.max(b.width / el.naturalWidth, b.height / el.naturalHeight) }; })"
+  );
+  const soft = pics.filter((p) => /^(blob|data):/.test(p.src) || !(p.scale <= 1.25));
+  record(
+    r.name,
+    "hero picture is its own file, at about its size",
+    soft.length === 0,
+    soft
+      .slice(0, 2)
+      .map((p) => p.src.slice(0, 40) + " x" + p.scale.toFixed(2))
+      .join(" ")
+  );
     }
     record(r.name, what + " reaches its end", now.atEnd, now.focusInside ? "" : "focus left it");
     record(r.name, what + " shows its hint", hinted, "no visible .os-more while content is below");
