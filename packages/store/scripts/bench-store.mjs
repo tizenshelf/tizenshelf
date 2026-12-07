@@ -90,6 +90,8 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
   mkdirSync(dir, { recursive: true });
   const { createIconCache } = require(path.join(root, "build", "service", "icons.js"));
   const arrived = {};
+  // the page's drawings given to keep, and kept ones it read: [time, "keep" | "read", name]
+  const made = [];
   let linkFree = 0;
   const fetchArt = (url) => {
     const body = origin[url] ?? null;
@@ -183,6 +185,7 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
       req.on("data", (c) => chunks.push(c));
       req.on("end", () => {
         const ok = cache.keepMade(icon[1], Buffer.concat(chunks));
+        made.push([Date.now(), "keep", icon[1]]);
         res.writeHead(ok ? 200 : 400, { ...cors, "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok }));
       });
@@ -190,6 +193,7 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
     }
     if (icon) {
       const data = cache.read(icon[1]);
+      if (icon[1].length > 64) made.push([Date.now(), "read", icon[1]]);
       if (!data) return res.writeHead(404, cors).end();
       res.writeHead(200, {
         ...cors,
@@ -264,6 +268,7 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
     installing,
     /** When each picture finished downloading (Date.now()), by its address. */
     arrived,
+    made,
     close: () => {
       stream?.end();
       service.close();
