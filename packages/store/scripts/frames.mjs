@@ -26,16 +26,15 @@
 // The page's own build is used (npm run build first). Writes frames.json and the last trace to
 // out-dir (default <tmp>/tizenshelf-frames). Needs the tv-harness checkout (TV_HARNESS, default:
 // next to the repo).
-import { createHash, createHmac } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage } from "./build-page.mjs";
-import { listenFree, routeService } from "./service-route.mjs";
+import { startStore, tizenApis } from "./bench-store.mjs";
+import { routeService } from "./service-route.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repo = path.join(root, "..", "..");
@@ -56,182 +55,10 @@ mkdirSync(outDir, { recursive: true });
 const dist = path.join(outDir, "dist");
 await buildPage(dist);
 
-// ---- a store service with nine apps ----
-const TOKEN = "tok";
-const icons = {};
-const iconSha = {};
-const screenshots = {};
-const entry = (id, name, category, badge, summary, author) => {
-  const file = iconDir ? path.join(iconDir, id + ".png") : "";
-  if (file && existsSync(file)) {
-    const body = readFileSync(file);
-    iconSha[id] = createHash("sha256").update(body).digest("hex");
-    icons[iconSha[id]] = body;
-  }
-  const picture = pictureDir ? path.join(pictureDir, id) : "";
-  if (picture && existsSync(picture)) {
-    const body = readFileSync(picture);
-    const sha = createHash("sha256").update(body).digest("hex");
-    screenshots[id] = [sha];
-    icons[sha] = body;
-  }
-  return {
-    id,
-    name,
-    summary,
-    category,
-    kind: "tizenbrew-app",
-    source: { type: "github-release", repo: "frames/" + id, ownerId: 1, tag: "v1.2.0", asset: "x" },
-    artifact: { url: "u", sha256: "s", size: 547840 },
-    author: { name: author, confirmed: true },
-    badge,
-    privileges: ["http://tizen.org/privilege/internet"],
-    hosts: ["api.github.com", "i.ytimg.com"],
-    minTizen: "5.5",
-    debugStart: false,
-    rollout: { approvedBy: "human", mergedAt: "2026-12-01T10:00:00Z" }
-  };
-};
-const ENTRIES = [
-  entry("tizentube", "TizenTube", "video", "reviewed", "YouTube on the TV without ads.", "reisxd"),
-  entry(
-    "jellyfin",
-    "Jellyfin",
-    "video",
-    "verified",
-    "Your own server's films and shows.",
-    "Jellyfin"
-  ),
-  entry("moonlight", "Moonlight", "games", "reviewed", "Stream games from your PC.", "brightcraft"),
-  entry("twellie", "Twellie", "video", "reviewed", "Live streams, chat and clips.", "nkatchik"),
-  entry("nuvio", "Nuvio", "video", "reviewed", "Catalogs and add-ons in one app.", "NuvioMedia"),
-  entry("fake08", "FAKE-08", "games", "reviewed", "PICO-8 carts with a gamepad.", "Giovanni"),
-  entry("stremiok", "StremioK", "video", "community", "Stremio for older TVs.", "stremiok"),
-  entry("openiptv", "OpenIPTV", "video", "community", "Your IPTV playlists.", "openiptv"),
-  entry("freemytv", "FreeMyTV", "tools", "community", "Tools for your TV.", "freemytv")
-];
-const STATE = {
-  apps: [],
-  queue: [],
-  catalog: { entries: ENTRIES, fetchedAt: "", expires: "2099-01-01T00:00:00Z", stale: false },
-  icons: iconSha,
-  screenshots,
-  settings: { quietStart: "02:00", quietEnd: "06:00", unreviewed: false, language: "en" },
-  certificate: {
-    validUntil: "2099-01-01T00:00:00Z",
-    deviceIds: [],
-    signsApps: true,
-    present: true
-  },
-  health: { ok: true, problems: 0 }
-};
-// An install as the service plays it: the queue steps over the event stream (each one also in
-// /state), then the app in place.
-let stream = null;
-const STEPS = [
-  ["download", 20],
-  ["download", 60],
-  ["download", 100],
-  ["verify"],
-  ["sign"],
-  ["install"],
-  ["done"]
-];
-function installing(entryId) {
-  STEPS.forEach(([step, percent], i) =>
-    setTimeout(
-      () => {
-        const done = step === "done";
-        STATE.queue = done
-          ? []
-          : [{ entryId, kind: "install", reason: "user", state: "running", step, percent }];
-        if (done)
-          STATE.apps = [
-            {
-              entryId,
-              packageId: entryId + "pkg",
-              version: "1.2.0",
-              counter: 1,
-              status: "installed",
-              policy: "auto",
-              installedAt: new Date().toISOString(),
-              updateVersion: null
-            }
-          ];
-        const data = { entryId, kind: "install", step, percent };
-        stream?.write("event: queue\ndata: " + JSON.stringify(data) + "\n\n");
-      },
-      300 + i * 300
-    )
-  );
-}
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "X-TizenShelf-Token, Content-Type",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
-};
-const service = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
-  const icon = /^\/icon\/([0-9a-f]{64})$/.exec(url.pathname);
-  if (icon && icons[icon[1]]) {
-    res.writeHead(200, { ...cors, "Content-Type": "image/png" });
-    return res.end(icons[icon[1]]);
-  }
-  const json = (body) => {
-    res.writeHead(200, { ...cors, "Content-Type": "application/json" });
-    res.end(JSON.stringify(body));
-  };
-  if (url.pathname === "/whoami")
-    return json({
-      proof: createHmac("sha256", TOKEN)
-        .update(url.searchParams.get("nonce") ?? "")
-        .digest("hex")
-    });
-  if (url.pathname === "/state") return json(STATE);
-  if (url.pathname === "/health") return json([]);
-  if (url.pathname === "/tizenbrew") return json(null);
-  if (url.pathname === "/events") {
-    res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
-    stream = res;
-    return void res.write(": open\n\n");
-  }
-  if (url.pathname === "/install" && req.method === "POST") {
-    let body = "";
-    req.on("data", (c) => (body += c));
-    req.on("end", () => {
-      json({});
-      installing(JSON.parse(body).entryId);
-    });
-    return;
-  }
-  res.writeHead(404, cors).end();
-});
-const servicePort = await listenFree(service);
-const TYPES = {
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".html": "text/html",
-  ".woff2": "font/woff2"
-};
-const pages = createServer((req, res) => {
-  const name = path.basename(req.url.split("?")[0]) || "index.html";
-  try {
-    const body = readFileSync(path.join(dist, name));
-    res.writeHead(200, { "Content-Type": TYPES[path.extname(name)] ?? "application/octet-stream" });
-    res.end(body);
-  } catch {
-    res.writeHead(404).end();
-  }
-});
-await new Promise((ok) => pages.listen(0, "127.0.0.1", ok));
-const base = "http://127.0.0.1:" + String(pages.address().port);
-// the TV's own APIs the page asks for: the token file, the language
-const TIZEN =
-  "window.tizen = { filesystem: { resolve: function (p, ok, err) { if (/port-problem/.test(p)) return err(new Error('none'));" +
-  " ok({ readAsText: function (cb) { cb('" +
-  TOKEN +
-  "\\n'); } }); } }, systeminfo: { getPropertyValue: function (p, ok) { ok({ language: 'en' }); } } };";
+// ---- the store: the page as shipped and a service with nine apps (bench-store.mjs) ----
+const store = await startStore({ dist, iconDir, pictureDir });
+const { servicePort, base, state: STATE } = store;
+const TIZEN = tizenApis("en");
 
 // ---- the reference: a plain shelf of ten cards, the focused one lifted (scale and shadow, as the
 // store's), the row scrolled by a transform ----
@@ -320,7 +147,7 @@ async function run(browser) {
   await enter("f-home-card-", 1200);
   await mark("open-end");
   await mark("install-start");
-  await enter("f-app-primary", 300 + STEPS.length * 300 + 900);
+  await enter("f-app-primary", 300 + 7 * 300 + 900);
   await mark("install-end");
   await mark("back-start");
   await press("Escape", 1200);
@@ -453,8 +280,7 @@ for (let i = 0; i < runs; i += 1) {
 }
 for (const lang of ["en", "ar"]) await fastKeys(browser, lang);
 await browser.close();
-service.close();
-pages.close();
+store.close();
 writeFileSync(path.join(outDir, "frames.json"), JSON.stringify(results, null, 2));
 writeFileSync(path.join(outDir, "trace.json"), JSON.stringify(last));
 

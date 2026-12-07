@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The store as the page benchmarks see it: the page as shipped, served from a folder, and a store
+// service with nine apps that answers the page's requests (the page's own address for it is sent
+// here, see service-route.mjs). Used by frames.mjs and smooth.mjs.
+//
+// Pictures: an app's icon is <icons>/<id>.png and its first screenshot <pictures>/<id> (any
+// picture), when those folders hold them; without them, letter tiles and no screenshots. They are
+// served as the store serves them, by their hash under /icon/. With `link`, they are not kept yet
+// when the page starts: the store's own icon cache (service/icons.ts) downloads them, three at a
+// time with its retries, over a link of `link.mbit` Mbit/s and `link.rttMs` round trip, and the
+// page hears of each kept one as on a TV (a catalog event, then it reads the state again).
+import { createHash, createHmac } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { listenFree } from "./service-route.mjs";
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const require = createRequire(import.meta.url);
+
+export const TOKEN = "tok";
+/** The TV's own APIs the page asks for: the token file, the language. */
+export const tizenApis = (lang = "en") =>
+  "window.tizen = { filesystem: { resolve: function (p, ok, err) { if (/port-problem/.test(p)) return err(new Error('none'));" +
+  " ok({ readAsText: function (cb) { cb('" +
+  TOKEN +
+  "\\n'); } }); } }, systeminfo: { getPropertyValue: function (p, ok) { ok({ language: '" +
+  lang +
+  "' }); } } };";
+
+const APPS = [
+  ["tizentube", "TizenTube", "video", "reviewed", "YouTube on the TV without ads.", "reisxd"],
+  ["jellyfin", "Jellyfin", "video", "verified", "Your own server's films and shows.", "Jellyfin"],
+  ["moonlight", "Moonlight", "games", "reviewed", "Stream games from your PC.", "brightcraft"],
+  ["twellie", "Twellie", "video", "reviewed", "Live streams, chat and clips.", "nkatchik"],
+  ["nuvio", "Nuvio", "video", "reviewed", "Catalogs and add-ons in one app.", "NuvioMedia"],
+  ["fake08", "FAKE-08", "games", "reviewed", "PICO-8 carts with a gamepad.", "Giovanni"],
+  ["stremiok", "StremioK", "video", "community", "Stremio for older TVs.", "stremiok"],
+  ["openiptv", "OpenIPTV", "video", "community", "Your IPTV playlists.", "openiptv"],
+  ["freemytv", "FreeMyTV", "tools", "community", "Tools for your TV.", "freemytv"]
+];
+
+/**
+ * Starts the service and the page's server. `dist` holds the built page. Returns the service's
+ * port, the page's address, the state (frames.mjs changes its apps and queue), `installing(id)`
+ * (an install played over the event stream) and `close()`.
+ */
+export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) {
+  // the pictures by their hash, as the catalog pins them
+  const origin = {};
+  const pin = (file) => {
+    const body = readFileSync(file);
+    const sha256 = createHash("sha256").update(body).digest("hex");
+    origin["https://art.example/" + sha256] = body;
+    return { url: "https://art.example/" + sha256, sha256, size: body.length };
+  };
+  const entries = APPS.map(([id, name, category, badge, summary, author]) => {
+    const icon = iconDir ? path.join(iconDir, id + ".png") : "";
+    const picture = pictureDir ? path.join(pictureDir, id) : "";
+    return {
+      id,
+      name,
+      summary,
+      category,
+      kind: "tizenbrew-app",
+      source: {
+        type: "github-release",
+        repo: "frames/" + id,
+        ownerId: 1,
+        tag: "v1.2.0",
+        asset: "x"
+      },
+      artifact: { url: "u", sha256: "s", size: 547840 },
+      author: { name: author, confirmed: true },
+      badge,
+      privileges: ["http://tizen.org/privilege/internet"],
+      hosts: ["api.github.com", "i.ytimg.com"],
+      minTizen: "5.5",
+      debugStart: false,
+      rollout: { approvedBy: "human", mergedAt: "2026-12-01T10:00:00Z" },
+      ...(icon && existsSync(icon) ? { icon: pin(icon) } : {}),
+      ...(picture && existsSync(picture) ? { screenshots: [pin(picture)] } : {})
+    };
+  });
+  // the store's own cache of them: kept from the start, or downloaded over the link
+  const dir = cacheDir ?? path.join(dist, "..", "icon-cache");
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const { createIconCache } = require(path.join(root, "build", "service", "icons.js"));
+  const arrived = {};
+  let linkFree = 0;
+  const fetchArt = (url) => {
+    const body = origin[url] ?? null;
+    if (!link) return Promise.resolve(body);
+    // one link shared by every download: each waits for the ones before it to pass
+    const now = Date.now();
+    const start = Math.max(now + link.rttMs / 2, linkFree);
+    linkFree = start + ((body ? body.length : 0) * 8) / (link.mbit * 1000);
+    const done = linkFree + link.rttMs / 2;
+    return new Promise((ok) =>
+      setTimeout(() => {
+        arrived[url] = Date.now();
+        ok(body);
+      }, done - now)
+    );
+  };
+  const cache = createIconCache({ dir, fetch: fetchArt });
+  let stream = null;
+  const tell = () => {
+    stream?.write('event: catalog\ndata: {"fetchedAt":"","stale":false}\n\n');
+  };
+  let synced = null;
+  const sync = () => (synced ??= cache.sync(entries, tell).then(tell));
+  if (!link) await sync();
+
+  const state = {
+    apps: [],
+    queue: [],
+    catalog: { entries, fetchedAt: "", expires: "2099-01-01T00:00:00Z", stale: false },
+    settings: { quietStart: "02:00", quietEnd: "06:00", unreviewed: false, language: "en" },
+    certificate: {
+      validUntil: "2099-01-01T00:00:00Z",
+      deviceIds: [],
+      signsApps: true,
+      present: true
+    },
+    health: { ok: true, problems: 0 }
+  };
+  // An install as the service plays it: the queue steps over the event stream (each one also in
+  // /state), then the app in place.
+  const steps = [
+    ["download", 20],
+    ["download", 60],
+    ["download", 100],
+    ["verify"],
+    ["sign"],
+    ["install"],
+    ["done"]
+  ];
+  const installing = (entryId) => {
+    steps.forEach(([step, percent], i) =>
+      setTimeout(
+        () => {
+          const done = step === "done";
+          state.queue = done
+            ? []
+            : [{ entryId, kind: "install", reason: "user", state: "running", step, percent }];
+          if (done)
+            state.apps = [
+              {
+                entryId,
+                packageId: entryId + "pkg",
+                version: "1.2.0",
+                counter: 1,
+                status: "installed",
+                policy: "auto",
+                installedAt: new Date().toISOString(),
+                updateVersion: null
+              }
+            ];
+          const data = { entryId, kind: "install", step, percent };
+          stream?.write("event: queue\ndata: " + JSON.stringify(data) + "\n\n");
+        },
+        300 + i * 300
+      )
+    );
+  };
+  const cors = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "X-TizenShelf-Token, Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
+  };
+  const service = createServer((req, res) => {
+    const url = new URL(req.url, "http://x");
+    if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
+    // as service/api.ts serves a kept picture
+    const icon = /^\/icon\/([0-9a-f]{64})$/.exec(url.pathname);
+    if (icon) {
+      const data = cache.read(icon[1]);
+      if (!data) return res.writeHead(404, cors).end();
+      res.writeHead(200, {
+        ...cors,
+        "Content-Type": data[0] === 0xff ? "image/jpeg" : "image/png",
+        "Cache-Control": "max-age=31536000, immutable"
+      });
+      return res.end(data);
+    }
+    const json = (body) => {
+      res.writeHead(200, { ...cors, "Content-Type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    if (url.pathname === "/whoami")
+      return json({
+        proof: createHmac("sha256", TOKEN)
+          .update(url.searchParams.get("nonce") ?? "")
+          .digest("hex")
+      });
+    if (url.pathname === "/state") {
+      // the first read starts the downloads, as a catalog refresh at the store's start does
+      void sync();
+      return json({
+        ...state,
+        icons: cache.kept(entries),
+        screenshots: cache.screenshots(entries)
+      });
+    }
+    if (url.pathname === "/health") return json([]);
+    if (url.pathname === "/tizenbrew") return json(null);
+    if (url.pathname === "/events") {
+      res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
+      stream = res;
+      return void res.write(": open\n\n");
+    }
+    if (url.pathname === "/install" && req.method === "POST") {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        json({});
+        installing(JSON.parse(body).entryId);
+      });
+      return;
+    }
+    res.writeHead(404, cors).end();
+  });
+  const servicePort = await listenFree(service);
+  const TYPES = {
+    ".js": "text/javascript",
+    ".css": "text/css",
+    ".html": "text/html",
+    ".woff2": "font/woff2"
+  };
+  const pages = createServer((req, res) => {
+    const name = path.basename(req.url.split("?")[0]) || "index.html";
+    try {
+      const body = readFileSync(path.join(dist, name));
+      res.writeHead(200, {
+        "Content-Type": TYPES[path.extname(name)] ?? "application/octet-stream"
+      });
+      res.end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise((ok) => pages.listen(0, "127.0.0.1", ok));
+  return {
+    servicePort,
+    base: "http://127.0.0.1:" + String(pages.address().port),
+    state,
+    entries,
+    installing,
+    /** When each picture finished downloading (Date.now()), by its address. */
+    arrived,
+    close: () => {
+      stream?.end();
+      service.close();
+      pages.close();
+    }
+  };
+}
