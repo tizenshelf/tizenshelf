@@ -22,6 +22,11 @@
 //   card  248x248, a shelf or All apps card: the icon is the card, never a picture (below)
 //   soft  240x135, the app page's backdrop, blurred by the scaling: the field, or the art prepared
 //         for the store (never a screenshot)
+//   shot  560 wide, a screenshot at the size the app page's strip shows it (560x315, so pixel for
+//         pixel): the whole 1920x1080 file is decoded and scaled only once, here, never at each
+//         visit to the page
+//   lift  the same for the focused one, which the strip shows scaled up (594 wide): 890 wide
+//   icon  300x300, the app's icon as it is, for the icons beside names (160 px at most): the same
 // These are the sizes shown at rest. A card is drawn at its focused size (ev.lift.card
 // larger) and shown a little smaller, so the lift never enlarges a bitmap; a big picture is drawn
 // small through halvings (`fitted`), as one bilinear step from far larger skips pixels.
@@ -36,19 +41,25 @@ import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { addCss } from "./css";
-import { iconSource, iconState, letterGradient } from "./kit";
+import { iconSource, iconState, letterGradient, setIconSmall } from "./kit";
 import { pictureUrl, whenDecoded } from "./app-shots";
 import { artColor } from "./entry-info";
 import { type Field, contrast, fieldOf, fromHsl, heroGround, luminance, toHsl } from "./field";
 import { ev, FRAME, move } from "./tokens";
 
-export type ArtKind = "hero" | "lit" | "card" | "soft" | "veil";
+export type ArtKind = "hero" | "lit" | "card" | "soft" | "veil" | "shot" | "lift" | "icon";
 const SIZE: Record<ArtKind, [number, number]> = {
   hero: [960, 540],
   lit: [300, 300],
   card: [ev.card.w, ev.card.h],
   soft: [240, 135],
-  veil: [576 + 4, 540]
+  veil: [576 + 4, 540],
+  // (as wide as the strip's box, as high as the picture's shape makes it)
+  shot: [560, 315],
+  // (the focused one is scaled up and lands between pixels: drawn from a copy at its exact size
+  // it came out soft, from one half again as large it is as sharp as from the whole file)
+  lift: [Math.round(840 * ev.lift.button), Math.round(472 * ev.lift.button)],
+  icon: [300, 300]
 };
 
 /** Where the hero's icon sits on the frame. */
@@ -128,7 +139,7 @@ const SHOT_PX = 640;
  * card, or a 1920 px screenshot read for a veil, is then never decoded whole on the page's thread.
  */
 function loadImage(url: string, done: (loaded: Image_) => void, small?: number): void {
-  const id = url + (small ? "#s" : "");
+  const id = url + tagOf(small);
   const known = (images[id] ?? images[url]) as Image_ | undefined;
   if (known) {
     done(known);
@@ -154,6 +165,11 @@ function loadImage(url: string, done: (loaded: Image_) => void, small?: number):
   );
 }
 const loading: Record<string, ((loaded: Image_) => void)[] | undefined> = {};
+/** A picture decoded small has an entry of its own; so has one decoded at the strip's width. */
+const tagOf = (small?: number): string =>
+  !small ? "" : small === SIZE.shot[0] || small === SIZE.lift[0] ? "#" + String(small) : "#s";
+/** A screenshot's copy for the app page's strip, at rest or focused. */
+const strip = (kind: ArtKind): kind is "shot" | "lift" => kind === "shot" || kind === "lift";
 
 function loadOnce(url: string, done: (loaded: Image_) => void, small?: number): void {
   const make = (typeof window === "undefined" ? undefined : window.createImageBitmap) as
@@ -164,8 +180,9 @@ function loadOnce(url: string, done: (loaded: Image_) => void, small?: number): 
       .then((blob) => make(blob, { resizeWidth: small, resizeQuality: "high" }))
       .then(
         (bitmap) => {
-          images[url + "#s"] = { img: bitmap, readable: true };
-          done(images[url + "#s"]);
+          const id = url + tagOf(small);
+          images[id] = { img: bitmap, readable: true };
+          done(images[id]);
         },
         () => {
           loadImage(url, done);
@@ -817,6 +834,14 @@ function draw(
   }
 
   const shot = src.shot?.img ?? null;
+  if (kind === "icon" || strip(kind)) {
+    // the picture as the browser scaled it while decoding, whole: nothing is cut or drawn over
+    const pic = kind === "icon" ? icon_ : shot;
+    if (!pic) return out;
+    out.height = kind === "icon" ? w : Math.round((w * pic.height) / pic.width);
+    c.drawImage(fitted(pic, w, out.height), 0, 0, w, out.height);
+    return out;
+  }
   if (shot) {
     cover(c, shot, w, hh);
     return out;
@@ -841,9 +866,9 @@ const cache: Record<string, Art> = {};
 const keyOf = (id: string, kind: ArtKind, shot?: string): string =>
   id + ":" + kind + (shot ? ":" + shot : "") + ":" + iconState(id);
 
-/** The hero, its veil and the soft art show a picture; the lit icon and cards never do. */
+/** The hero, its veil, the soft art and a strip's copy show a picture; icons and cards never do. */
 const shotKey = (kind: ArtKind, shot?: string): string | undefined =>
-  kind === "hero" || kind === "veil" || kind === "soft" ? shot : undefined;
+  kind === "hero" || kind === "veil" || kind === "soft" || strip(kind) ? shot : undefined;
 
 /**
  * What the page draws once from a kept picture is kept by the store too, beside the picture, and a
@@ -858,6 +883,11 @@ let keeper: ((name: string, data: Blob) => void) | null = null;
 /** The drawings the store keeps (its state's `made`). */
 export function setMade(names: string[] | undefined): void {
   made = names ?? [];
+  // the kept sized icons: shown in place of the whole file (one made since the start stays)
+  const end = ".icon" + ART + ".png";
+  for (const name of made)
+    if (name.length === 64 + end.length && name.endsWith(end))
+      setIconSmall(pictureUrl(name.slice(0, 64)), pictureUrl(name), false);
 }
 /** How a drawing goes to the store to be kept (state.ts, once the page has its address). */
 export function setArtKeeper(keep: ((name: string, data: Blob) => void) | null): void {
@@ -871,7 +901,8 @@ function iconHash(id: string): string | null {
 }
 /** The start of a drawing's name, or null for one never kept (a letter tile, a flat ground). */
 function madeName(kind: ArtKind, id: string, shot?: string): string | null {
-  const base = (kind === "veil" || kind === "soft" ? shot : undefined) ?? iconHash(id);
+  const ofShot = kind === "veil" || kind === "soft";
+  const base = strip(kind) ? shot : ((ofShot ? shot : undefined) ?? iconHash(id));
   if (!base || (kind === "hero" && shot)) return null;
   const side = kind === "veil" || kind === "hero" ? (rtl() ? "r" : "l") : "";
   return base + "." + kind + ART + side + (kind === "card" ? "-" : ".");
@@ -880,7 +911,8 @@ function madeName(kind: ArtKind, id: string, shot?: string): string | null {
  * Icons and veils lossless: a flat icon's sharp edges ring under JPEG, and a veil has alpha. The
  * hero's icon colour and the soft art are blurred grounds, smaller as JPEG.
  */
-const formatOf = (kind: ArtKind): string => (kind === "hero" || kind === "soft" ? "jpg" : "png");
+const formatOf = (kind: ArtKind): string =>
+  kind === "hero" || kind === "soft" || strip(kind) ? "jpg" : "png";
 
 /** The store's file of this drawing, if it keeps one (a card's says its Fit). */
 function madeFile(kind: ArtKind, id: string, shot?: string): string | null {
@@ -896,7 +928,13 @@ function madeFile(kind: ArtKind, id: string, shot?: string): string | null {
  * older) encodes it on the page's thread, once in the picture's life (tens of ms for a card), and
  * shows the canvas meanwhile. A drawing of a picture that cannot be read back is not kept.
  */
-function keepDrawn(el: HTMLCanvasElement, kind: ArtKind, key: string, name: string | null): void {
+function keepDrawn(
+  el: HTMLCanvasElement,
+  kind: ArtKind,
+  key: string,
+  name: string | null,
+  encoded?: (url: string) => void
+): void {
   const encoder = el as unknown as {
     toBlob?: (done: (blob: Blob | null) => void, type: string, quality?: number) => void;
   };
@@ -920,7 +958,8 @@ function keepDrawn(el: HTMLCanvasElement, kind: ArtKind, key: string, name: stri
     encoder.toBlob(
       (blob) => {
         if (!blob) return;
-        cache[key] = URL.createObjectURL(blob);
+        const url = (cache[key] = URL.createObjectURL(blob));
+        if (encoded) encoded(url);
         if (keeper && name) keeper(name, blob);
       },
       type,
@@ -951,8 +990,26 @@ function kept(kind: ArtKind, src: Source, done: (art: Art) => void, rest?: () =>
     cache[key] = drawn;
     const name = madeName(kind, id, shot);
     // (a picture that has not loaded draws the icon's art instead: not that picture's)
-    const file = name && (!shot || src.shot?.img) ? name + (fitOf[key] ?? "") : null;
-    keepDrawn(drawn, kind, key, file && file + (kind === "card" ? "." : "") + formatOf(kind));
+    const there = kind === "icon" ? src.icon?.img : !shot || src.shot?.img;
+    const file = name && there ? name + (fitOf[key] ?? "") : null;
+    keepDrawn(
+      drawn,
+      kind,
+      key,
+      file && file + (kind === "card" ? "." : "") + formatOf(kind),
+      // a sized icon is shown from now on, once the browser holds it decoded: the box whose
+      // background changes to it never shows a frame without its icon
+      kind === "icon" && src.icon?.img
+        ? (url) => {
+            const full = iconSource(id);
+            const img = document.createElement("img");
+            img.src = url;
+            whenDecoded(img, () => {
+              if (full) setIconSmall(full, url, true, img);
+            });
+          }
+        : undefined
+    );
     done(drawn);
   };
   // the veil is read from the hero as drawn: drawn once for both
@@ -1108,7 +1165,8 @@ function start(job: Job, then: () => void, rest?: () => number): void {
       rest
     );
   };
-  if (iconUrl)
+  // (a screenshot's copy is not drawn from the icon)
+  if (iconUrl && !strip(job.kind))
     loadImage(
       iconUrl,
       (loaded) => {
@@ -1132,7 +1190,7 @@ function start(job: Job, then: () => void, rest?: () => number): void {
         }
         ready();
       },
-      SHOT_PX
+      strip(job.kind) ? SIZE[job.kind][0] : SHOT_PX
     );
   else ready();
 }
@@ -1180,6 +1238,8 @@ export function requestArt(
   done: (art: Art) => void,
   later?: boolean
 ): void {
+  // (an app shown as a card shows its icon beside its name on other screens)
+  if (kind === "card") sizeIcon(entry);
   const now = artNow(entry, kind, shot);
   if (now) {
     done(now);
@@ -1213,6 +1273,14 @@ export function requestArt(
   }
   (later ? ahead : queue).push(job);
   wake();
+}
+
+/**
+ * Makes the sized copy of the app's icon while nothing else is happening, for the screens that
+ * show an icon beside a name: until the copy is there they show the whole file.
+ */
+export function sizeIcon(entry: CatalogEntry): void {
+  if (iconSource(entry.id)) requestArt(entry, "icon", undefined, () => undefined, true);
 }
 
 /**

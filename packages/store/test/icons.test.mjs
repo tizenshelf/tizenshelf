@@ -241,6 +241,10 @@ test("the page's drawings of a kept picture are kept beside it and go with it", 
   assert.equal(cache.keepMade(card, pngBytes), true);
   assert.ok(cache.read(card).equals(pngBytes));
   assert.equal(cache.keepMade(h + ".hero1l.jpg", jpgBytes), true);
+  // the sized copies: an icon lossless, a screenshot as a JPEG
+  assert.equal(cache.keepMade(h + ".icon1.png", pngBytes), true);
+  assert.equal(cache.keepMade(h + ".shot1.jpg", jpgBytes), true);
+  assert.equal(cache.keepMade(h + ".lift1.jpg", jpgBytes), true);
   // the bytes are what the name says
   assert.equal(cache.keepMade(h + ".lit1.png", jpgBytes), false);
   assert.equal(cache.keepMade(h + ".soft1.jpg", pngBytes), false);
@@ -252,7 +256,10 @@ test("the page's drawings of a kept picture are kept beside it and go with it", 
     h + ".card1-logo.jpg",
     h + ".veil1.png",
     h + ".hero1l.png",
-    h + ".icon1.png",
+    h + ".icon1.jpg",
+    h + ".shot1.png",
+    h + ".shot1l.jpg",
+    h + ".icon.png",
     h + ".lit1.png.png",
     h + ".lit1.gif",
     h.slice(1) + ".lit1.png",
@@ -271,11 +278,23 @@ test("the page's drawings of a kept picture are kept beside it and go with it", 
   assert.equal(cache.read("../" + card), null);
   // nothing is written outside made/, nor anything the store refused
   assert.deepEqual(readdirSync(dir).sort(), [h, "made"]);
-  assert.deepEqual(readdirSync(path.join(dir, "made")).sort(), [card, h + ".hero1l.jpg"]);
+  assert.deepEqual(readdirSync(path.join(dir, "made")).sort(), [
+    card,
+    h + ".hero1l.jpg",
+    h + ".icon1.png",
+    h + ".lift1.jpg",
+    h + ".shot1.jpg"
+  ]);
   // a later start finds them; once the picture goes, its drawings go too
   const again = createIconCache({ dir, fetch, wait: nowait });
   await again.sync([a]);
-  assert.deepEqual(again.made().sort(), [card, h + ".hero1l.jpg"]);
+  assert.deepEqual(again.made().sort(), [
+    card,
+    h + ".hero1l.jpg",
+    h + ".icon1.png",
+    h + ".lift1.jpg",
+    h + ".shot1.jpg"
+  ]);
   await again.sync([]);
   assert.deepEqual(again.made(), []);
   assert.deepEqual(readdirSync(path.join(dir, "made")), []);

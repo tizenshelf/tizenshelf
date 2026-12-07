@@ -143,12 +143,14 @@ test("what is drawn once of a kept picture goes to the store, and a later start 
     await asked(entry("h"), "card");
     await asked(entry("h"), "veil", shot);
     await asked(entry("h"), "hero", shot);
+    // (an app shown as a card gets its icon's sized copy too, made after what was asked for)
+    await until(() => sent.length === 3, "the icon's sized copy is kept");
     sent.sort((x, y) => (x[0] < y[0] ? -1 : 1));
     // (a hero under a picture is the ground only: nothing to keep)
-    assert.equal(sent.length, 2);
     assert.match(sent[0][0], /^c{64}\.card1-(square|rounded|logo)\.png$/);
     assert.equal(sent[0][1], "image/png", "a card is kept lossless");
-    assert.deepEqual(sent[1], [shot + ".veil1l.png", "image/png"]);
+    assert.deepEqual(sent[1], [icon + ".icon1.png", "image/png"]);
+    assert.deepEqual(sent[2], [shot + ".veil1l.png", "image/png"]);
     // the next start: the store's files, nothing drawn; a card's file says how its icon fills it
     art.setMade(sent.map((x) => x[0]));
     const card = art.artNow(entry("h2"), "card");
@@ -159,6 +161,91 @@ test("what is drawn once of a kept picture goes to the store, and a later start 
     art.setArtKeeper(null);
     art.setMade([]);
     setIconSources(SOURCES);
+  }
+});
+
+test("an icon beside a name shows its sized copy: one made since the start, or the store's file", async () => {
+  const render = require("preact-render-to-string");
+  const { AppIcon } = require("../build/page/kit.js");
+  const { pictureUrl } = require("../build/page/app-shots.js");
+  const shown = (id) => /url\(([^)]*)\)/.exec(render(h(AppIcon, { id, name: id, size: 96 })))[1];
+  const whole = pictureUrl("1".repeat(64));
+  const kept = pictureUrl("2".repeat(64));
+  setIconSources({ ...SOURCES, i1: whole, i2: kept, i3: "http://x/bad.png" });
+  const sent = [];
+  art.setArtKeeper((name) => sent.push(name));
+  try {
+    // until its copy is made, the whole file
+    assert.equal(shown("i1"), whole);
+    art.sizeIcon(entry("i1"));
+    await until(() => shown("i1").startsWith("blob:"), "the copy made now is shown");
+    assert.deepEqual(sent, ["1".repeat(64) + ".icon1.png"]);
+    // a later start: the store's file at once, and the copy made since the start stays
+    art.setMade(sent.concat("2".repeat(64) + ".icon1.png"));
+    assert.equal(shown("i2"), kept + ".icon1.png");
+    assert.match(shown("i1"), /^blob:/);
+    // an icon that will not load has no copy: nothing is kept under its name
+    art.sizeIcon(entry("i3"));
+    await asked(entry("i3"), "lit");
+    assert.equal(shown("i3"), "http://x/bad.png");
+    assert.equal(sent.length, 1);
+  } finally {
+    art.setArtKeeper(null);
+    art.setMade([]);
+    setIconSources(SOURCES);
+  }
+});
+
+test("the strip's copy of a screenshot: made on the first visit, the store's file later, a broken one never", async () => {
+  const { Screenshots } = require("../build/page/app-shots.js");
+  const { focus } = require("../build/page/focus.js");
+  const shot = "9".repeat(64);
+  const sent = [];
+  art.setArtKeeper((name, data) => sent.push([name, data.type]));
+  const root = doc.body.appendChild(doc.createElement("div"));
+  const strip = (id, shas) =>
+    preact.render(h(Screenshots, { entry: entry(id), shas, onOpen() {} }), root);
+  const pics = () => root.querySelectorAll(".ap-pic").map((el) => el.firstChild?.localName ?? "-");
+  try {
+    // the first visit: drawn while the remote rests and shown from its canvas; the broken one
+    // (it will not load) leaves its plate and nothing of it is kept
+    strip("a", [shot, "bad-shot"]);
+    assert.deepEqual(pics(), ["-", "-"]);
+    await until(() => pics()[0] === "canvas", "the copy is shown");
+    await until(() => sent.length === 1, "the copy is kept");
+    assert.deepEqual(sent, [[shot + ".shot1.jpg", "image/jpeg"]]);
+    await until(() => !art.pictureOk("bad-shot"), "the broken one was tried");
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(pics(), ["canvas", "-"]);
+    // focused, it is shown larger: a larger copy is made then, and lies over the first
+    const over = () => root.querySelector(".ap-pic").childNodes.map((el) => el.className || "-");
+    assert.deepEqual(over(), ["-"]);
+    focus.set("app-shot-0");
+    await until(() => over().length === 2, "the larger copy is shown");
+    assert.deepEqual(over(), ["-", "lf"]);
+    await until(() => sent.length === 2, "the larger copy is kept");
+    assert.deepEqual(sent[1], [shot + ".lift1.jpg", "image/jpeg"]);
+    // the same visit again: the copy as the browser holds it encoded, an image
+    preact.render(null, root);
+    strip("a", [shot, "bad-shot"]);
+    await until(() => pics()[0] === "img", "the copy is shown as an image");
+    assert.match(root.querySelector(".ap-pic").firstChild.src, /^blob:/);
+    assert.deepEqual(pics(), ["img", "-"]);
+    // a later start: the store's file, nothing drawn or kept again
+    preact.render(null, root);
+    art.setMade([shot + ".shot1.jpg"]);
+    strip("t", [shot]);
+    await until(() => pics()[0] === "img", "the kept copy is shown");
+    assert.match(root.querySelector(".ap-pic").firstChild.src, /\/icon\/9{64}\.shot1\.jpg$/);
+    assert.equal(sent.length, 2);
+    // leaving takes the picture off the page
+    const box = root.querySelector(".ap-pic");
+    preact.render(null, root);
+    assert.equal(box.childNodes.length, 0);
+  } finally {
+    preact.render(null, root);
+    art.setArtKeeper(null);
+    art.setMade([]);
   }
 });
 

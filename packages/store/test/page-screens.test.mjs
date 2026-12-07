@@ -22,7 +22,7 @@ const doc = fakeDocument((el) => {
     get: () => src,
     set: (value) => {
       src = value;
-      if (!shotsLoad || !/\/s\d$/.test(value)) return;
+      if (!shotsLoad || !/\/s\d\.shot1\.jpg$/.test(value)) return;
       setTimeout(() => {
         el.complete = true;
         el.naturalWidth = 1;
@@ -719,12 +719,17 @@ test("the app page's screenshot strip keeps the focused one in view, mirrored in
       .join(" ");
   await refresh({
     catalog: { entries: [entry("pics", "verified")], fetchedAt: "", expires: "", stale: false },
-    screenshots: { pics: shas }
+    screenshots: { pics: shas },
+    // (the strip shows the store's sized copy of each)
+    made: shas.map((s) => s + ".shot1.jpg")
   });
   shotsLoad = true;
   await go("app", { id: "pics" });
   // (each one once decoded)
-  await until(() => /\/s0 .*\/s4$/.test(art()), "the strip shows every shot");
+  await until(
+    () => /\/s0\.shot1\.jpg .*\/s4\.shot1\.jpg$/.test(art()),
+    "the strip shows every shot"
+  );
   await settle(); // (the strip is drawn a frame after the header; it listens a frame later)
   focus.set("app-shot-4");
   await settle();

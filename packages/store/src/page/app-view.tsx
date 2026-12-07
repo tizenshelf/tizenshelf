@@ -11,7 +11,7 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
 import { CommunityConfirm, PhoneView, RemoveConfirm, ReportView, linksOf } from "./app-extra";
 import { About, ChecksList, NewIn, Needs, ReachList, Ribbon, Row } from "./app-parts";
-import { pictureOk, setBackdrop, useFailedPictures } from "./art";
+import { pictureOk, setBackdrop, sizeIcon, useFailedPictures } from "./art";
 import { FullShot, Screenshots } from "./app-shots";
 import { asCommunity } from "./community";
 import { actionFor, installedApp, textsOf, versionOf } from "./entry-info";
@@ -21,7 +21,7 @@ import { focus } from "./focus";
 import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
-import { AppIcon, At, Button, Label } from "./kit";
+import { AppIcon, At, Button, Label, iconState } from "./kit";
 import { setBarHidden } from "./rail";
 import { router } from "./router";
 import { ScrollArea } from "./scroll";
@@ -146,6 +146,10 @@ export function AppParts(props: {
   useEffect(() => {
     setBackdrop(heroArt ? e : null, "soft", heroArt);
   }, [e.id, heroArt]);
+  // (an app reached from a list of rows: its icon's sized copy is made on the first visit)
+  useEffect(() => {
+    sizeIcon(e);
+  }, [e.id, iconState(e.id)]);
   // a view opened from an item gives focus back to that item when it closes
   const [from, setFrom] = useState<string | null>(null);
   const open = (next: View): void => {
@@ -341,6 +345,7 @@ export function AppParts(props: {
               ? [
                   <Screenshots
                     key="s"
+                    entry={e}
                     shas={shots}
                     onOpen={(i) => {
                       setShot(i);
