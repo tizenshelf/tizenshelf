@@ -93,6 +93,8 @@ export const SCENARIOS = [
     keys: [step("down", 900), step("down", 900), step("up", 900), step("up", 1200)]
   },
   { name: "app-back", keys: [step("ok", 2000), step("back", 2000)] },
+  // the same app page once more: what the first visit made and kept is not made again
+  { name: "app-again", keys: [step("ok", 2000), step("back", 2000)] },
   {
     name: "tab",
     setup: [step("up", 800), step("up", 800)],

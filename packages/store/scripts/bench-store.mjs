@@ -4,13 +4,14 @@
 // here, see service-route.mjs). Used by frames.mjs and smooth.mjs.
 //
 // Pictures: an app's icon is <icons>/<id>.png and its first screenshot <pictures>/<id> (any
-// picture), when those folders hold them; without them, letter tiles and no screenshots. They are
+// picture), followed by up to two of the folder's other pictures, as an app page shows a strip
+// of them, when those folders hold them; without them, letter tiles and no screenshots. They are
 // served as the store serves them, by their hash under /icon/. With `link`, they are not kept yet
 // when the page starts: the store's own icon cache (service/icons.ts) downloads them, three at a
 // time with its retries, over a link of `link.mbit` Mbit/s and `link.rttMs` round trip, and the
 // page hears of each kept one as on a TV (a catalog event, then it reads the state again).
 import { createHash, createHmac } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -56,6 +57,12 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
     origin["https://art.example/" + sha256] = body;
     return { url: "https://art.example/" + sha256, sha256, size: body.length };
   };
+  const others = (dir, id) =>
+    readdirSync(dir)
+      .sort()
+      .filter((name) => name !== id)
+      .slice(0, 2)
+      .map((name) => path.join(dir, name));
   const entries = APPS.map(([id, name, category, badge, summary, author]) => {
     const icon = iconDir ? path.join(iconDir, id + ".png") : "";
     const picture = pictureDir ? path.join(pictureDir, id) : "";
@@ -81,7 +88,9 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
       debugStart: false,
       rollout: { approvedBy: "human", mergedAt: "2026-12-01T10:00:00Z" },
       ...(icon && existsSync(icon) ? { icon: pin(icon) } : {}),
-      ...(picture && existsSync(picture) ? { screenshots: [pin(picture)] } : {})
+      ...(picture && existsSync(picture)
+        ? { screenshots: [picture, ...others(pictureDir, id)].map(pin) }
+        : {})
     };
   });
   // the store's own cache of them: kept from the start, or downloaded over the link
