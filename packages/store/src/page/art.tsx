@@ -462,12 +462,20 @@ function card(src: Source, s: number): { el: HTMLCanvasElement; fit: Fit["kind"]
 
 // ---- the hero ----
 
-/** Noise of +-0.5 of a level, the same on every run: added before rounding, it hides banding. */
-let seed = 7;
-const noise = (): number => {
-  seed = (seed * 16807) % 2147483647;
-  return seed / 2147483647 - 0.5;
-};
+/**
+ * A 32x32 tile of blue noise (void and cluster), 64 levels, one character each from "0" ("\\"
+ * left out). Blue noise has no low frequencies: on a flat area it shows no pattern of its own, where
+ * a random sequence run along the pixels draws ripples.
+ */
+const BLUE =
+  "@cOh<SEldIZOaRVoNbEQ@kL;a0^A_=1k:]2CK6_:O0Cp?4Be<6m1]8XPjEM9oOdSiJU_jWgAU_f8WcI]PXKgUGfB7WgZ4HBY4Bm7?N2In<RFLj;2l?aC;o2^lJ<Sjb8Mc<OdGoYaD4[m1ZSgG7T4_OHR>c2CK>]oH[V1^=9PiKdAO=D^McmKh@d5ZNp^fV0R9hDkKTg5X;S7i`o5AX=EX9Un:FR5:FlAa4M8AcFM@kbGVJ9Ri0Pe3jLC_f?WhO[KWpS[m2Yn_0C[4>eYH`p;]Ha1T7lJa=3g:?Ff;QC:UIQocNmD7?KTBQ>mOG[1CnTDP_0VJ`j4bh<8BU3^QhY6ld8Vg<cNY8IdmLhB7ZLG@OX_Hi;Kc1E_N3ZJD5p@Ri]4A9Slc>pVf6n1eO[k>Vn<Hi@n`XIg2F=V`H[3FQ4:[DKT@9E5Ig7ReU:Q0>S9amKf1i>MWgCjQ`=hbWpbTMAZ2D]Lck[MCT:OERbn9[bI2l7NG3PB:^lGap7jFA6f^5Yp<X5BJ0?NYBU]m<_i0e=5MR=W3QoI>kBc^HlP`kTo;eF4@ZLFVOJXiAfJaY;V1RL6S1d;V6E]6P_iSf5l@an9_2[8DdMi`eFjfMAZGd>gKj=J8DP;[4E>PGoTj?5EA9Y>E^n3jMR3VB0Yo`WgISdjWb<L0Qn[ULo4X7JT@9paHmbNF>1Bp8N1J6CdX`I8h2bPlc;h`WC6Z:Q5eSjL_X@f]lUi:AfS=^H?ULDP0HeN@h^Cm8]<5Gk:Q>H5OG3mDQk6`2fYn=]lT3K=WHPgTbODZ4bn]VaLY9eBIp@8KS4;FYoa1dA3l>0doLTB<e7?h0NZ7S]GdjDahP9ENiZEM^IU7Fg1NEpU_Em=jMb3V?ZL1?[k6S;pW8k?]:XakR2J;QbW2<Dm:Q6pTfJU?`J4dCRfNl@I9^Bck6@HeZhN^gH`C8c2nCgP=`2G6cR5Zh=WM[nP5T?I0AY;iQF^LX8]kKYo<VDoOG7e3E:`Fp7XbnM3W>k6<iG0AU9eJ_3e?UmIRhXK";
+const blue: number[] = [];
+for (let i = 0; i < BLUE.length; i += 1) {
+  const c = BLUE.charCodeAt(i);
+  blue.push((c - 48 - (c > 92 ? 1 : 0) + 0.5) / 64 - 0.5);
+}
+/** The dither at a pixel, -0.5 to 0.5 of a level: added before rounding, it hides banding. */
+const dither = (x: number, y: number): number => blue[((y & 31) << 5) | (x & 31)];
 
 const smooth = (t: number): number => {
   const k = Math.max(0, Math.min(1, t));
@@ -537,10 +545,13 @@ function ambient(src: Source, w: number, hh: number): HTMLCanvasElement {
   o.drawImage(from, k, k, tw * k, th * k, 0, 0, w, hh);
   const e = pixelsOf(o, w, hh);
   if (e) {
+    // (each channel its own part of the tile, so the three do not move together)
     for (let i = 0; i < e.data.length; i += 4) {
-      e.data[i] += noise();
-      e.data[i + 1] += noise();
-      e.data[i + 2] += noise();
+      const x = (i >> 2) % w;
+      const y = ((i >> 2) - x) / w;
+      e.data[i] += dither(x, y);
+      e.data[i + 1] += dither(x + 11, y + 7);
+      e.data[i + 2] += dither(x + 21, y + 19);
     }
     o.putImageData(e, 0, 0);
   }
@@ -640,7 +651,7 @@ function veil(heroArt: HTMLCanvasElement, rw: number, hh: number): HTMLCanvasEle
       p[i] = GROUND[0];
       p[i + 1] = GROUND[1];
       p[i + 2] = GROUND[2];
-      p[i + 3] = a * 255 + noise();
+      p[i + 3] = a * 255 + dither(u, y);
     }
   }
   o.putImageData(v, 0, 0);
