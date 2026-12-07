@@ -1073,10 +1073,13 @@ const HERO_REST_MS = 200;
  */
 const HERO_AGAIN_MS = 2 * HERO_REST_MS;
 let lastKey = 0;
+/** How far apart the last two keys were (ms): the pace of a walk. */
+let keyGap = Infinity;
 if (typeof document !== "undefined") {
   document.addEventListener(
     "keydown",
     () => {
+      keyGap = Date.now() - lastKey;
       lastKey = Date.now();
       heroAhead();
     },
@@ -1390,8 +1393,11 @@ function heroElement(url: string): HTMLImageElement {
 }
 
 /**
- * How long after the key that moved to an app its hero's picture starts to decode: longer than a
- * held key repeats, so a walk along the shelf decodes none.
+ * How long after the key that moved to an app its hero's picture starts to decode, at the least:
+ * longer than a held key repeats. Keys that come slower than that, yet within HERO_AGAIN_MS of
+ * each other, are a walk too: the wait is a fifth over the time between the last two, so a decode
+ * never starts while keys keep coming at their pace (on one core it would take the next key's
+ * time).
  */
 const HERO_AHEAD_MS = 120;
 let aheadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1403,12 +1409,14 @@ let aheadTimer: ReturnType<typeof setTimeout> | undefined;
 export function heroAhead(shot?: string): void {
   if (aheadTimer !== undefined) clearTimeout(aheadTimer);
   aheadTimer = undefined;
-  if (!shot) return;
+  const wait = keyGap < HERO_AGAIN_MS ? Math.max(HERO_AHEAD_MS, 1.2 * keyGap) : HERO_AHEAD_MS;
+  // (a slow walk: the picture is decoded at the rest, as before)
+  if (!shot || wait >= HERO_REST_MS) return;
   const url = pictureUrl(shot);
   aheadTimer = setTimeout(() => {
     aheadTimer = undefined;
     if (!held.some((x) => x.url === url)) whenDecoded(heroElement(url), () => undefined);
-  }, HERO_AHEAD_MS);
+  }, wait);
 }
 
 /** A veil as it shows: at once, with no fade (over the ground alone it changes nothing). */
