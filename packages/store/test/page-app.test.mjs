@@ -216,7 +216,7 @@ test("kept screenshots make a strip; none leaves it out", async () => {
   assert.equal(html.match(/class="ap-shot"/g).length, 2);
 });
 
-test("a screenshot the engine will not decode ahead still shows; one decoded after Back joins nothing", async (t) => {
+test("a kept copy the engine will not decode ahead still shows; one decoded after Back joins nothing", async (t) => {
   const { fakeDocument, until } = await import("./page-fake.mjs");
   const preact = require("preact");
   // every picture's decode is held here, settled by the test
@@ -232,11 +232,21 @@ test("a screenshot the engine will not decode ahead still shows; one decoded aft
     delete globalThis.window;
   });
   const { Screenshots } = await import("../build/page/app-shots.js");
+  const { setMade } = await import("../build/page/art.js");
+  // the store keeps each one's copy at the strip's size: the strip shows that file, never the
+  // whole screenshot
+  setMade(["a", "b", "c", "d"].map((sha) => sha + ".shot1.jpg"));
+  t.after(() => setMade([]));
   const root = doc.body.appendChild(doc.createElement("div"));
-  const strip = (shas) => preact.render(h(Screenshots, { shas, onOpen() {} }), root);
+  const e = entry("tube", "verified");
+  const strip = (shas) => preact.render(h(Screenshots, { entry: e, shas, onOpen() {} }), root);
   const pics = () => root.querySelectorAll(".ap-pic").map((el) => el.childNodes.length);
   strip(["a", "b", "c"]);
   await until(() => held.length === 3, "each screenshot asked for its decode");
+  assert.deepEqual(
+    held.map((x) => x.el.src.replace(/^.*\//, "")),
+    ["a.shot1.jpg", "b.shot1.jpg", "c.shot1.jpg"]
+  );
   assert.deepEqual(pics(), [0, 0, 0]);
   // decoded: it joins. Loaded but not decoded ahead: it joins as loaded. Broken: its plate stays.
   held[0].yes();

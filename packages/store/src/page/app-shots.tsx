@@ -5,7 +5,9 @@
 
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { BASE } from "./api";
+import { pictureOk, requestArt } from "./art";
 import { addCss } from "./css";
 import { focus } from "./focus";
 import { Focusable } from "./focusable";
@@ -38,7 +40,9 @@ addCss(
     "px;overflow:hidden;background:#0d0c0b;transition:" +
     move("transform", ev.ms.focus) +
     "}" +
-    ".ap-pic>img{display:block;width:100%;height:100%;object-fit:contain}" +
+    // (both copies at the box's own corner: neither takes room in it)
+    ".ap-pic>*{position:absolute;width:100%;height:100%;object-fit:contain}" +
+    ".ap-pic>.lf{opacity:0}.ap-shot.f .lf{opacity:1}" +
     ".ap-shot:before{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:" +
     String(ev.radius.card) +
     "px;box-shadow:" +
@@ -78,31 +82,70 @@ export function whenDecoded(img: HTMLImageElement, show: () => void): void {
 }
 
 /**
- * A screenshot in the strip: an image element that joins the page once decoded, so the app page
- * comes in without a frame decoding its pictures (a screenshot is a whole screen, decoded in the
- * commit as a box's background).
+ * A screenshot in the strip: copies of it at the strip's sizes, which the store keeps once they
+ * are made, so that the page never decodes and scales the whole screen it was taken from (three
+ * of them took a TV a few hundred ms at every visit). There are two: one at the size at rest,
+ * shown pixel for pixel, and over it once the screenshot is focused a larger one, since the
+ * lifted picture is scaled and a copy scaled up by a few per cent is soft. The first time each
+ * is made while the remote rests and shown from its canvas; later it is an image that joins the
+ * page once decoded. A picture that will not load leaves its plate.
  */
-function ShotPic(props: { sha: string }): VNode {
+function ShotPic(props: { entry: CatalogEntry; sha: string; id: string }): VNode {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     let live = true;
+    const shown: HTMLElement[] = [];
     const box = ref.current;
-    const img = document.createElement("img");
-    img.alt = "";
-    img.src = pictureUrl(props.sha);
-    whenDecoded(img, () => {
-      if (live && box) box.appendChild(img);
+    const want = (kind: "shot" | "lift"): void => {
+      const show = (el: HTMLElement): void => {
+        if (!live || !box) return;
+        shown.push(el);
+        // (the focused copy lies over the other)
+        if (kind === "lift") el.className = "lf";
+        box.insertBefore(el, kind === "lift" ? null : box.firstChild);
+      };
+      requestArt(props.entry, kind, props.sha, (art) => {
+        if (!live || !pictureOk(props.sha)) return;
+        if (typeof art === "string") {
+          const img = document.createElement("img");
+          img.alt = "";
+          img.src = art;
+          whenDecoded(img, () => {
+            show(img);
+          });
+        } else {
+          // (the drawn canvas is the cache's: the page shows a copy)
+          const copy = document.createElement("canvas");
+          copy.width = art.width;
+          copy.height = art.height;
+          const c = copy.getContext("2d");
+          if (c) c.drawImage(art, 0, 0);
+          show(copy);
+        }
+      });
+    };
+    want("shot");
+    // the larger copy only for a screenshot that gets the focus, and from then on
+    let lifted = false;
+    const off = focus.onChange((id) => {
+      if (id !== props.id || lifted) return;
+      lifted = true;
+      want("lift");
     });
     return () => {
       live = false;
-      if (img.parentNode) img.parentNode.removeChild(img);
+      off();
+      shown.forEach((el) => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      });
     };
-  }, [props.sha]);
+  }, [props.entry.id, props.sha]);
   return <i ref={ref} class="ap-pic" />;
 }
 
 /** The app's screenshots in a strip; the focused one stays among the three in view. */
 export function Screenshots(props: {
+  entry: CatalogEntry;
   shas: string[];
   onOpen: (index: number) => void;
 }): VNode | null {
@@ -132,7 +175,7 @@ export function Screenshots(props: {
               props.onOpen(i);
             }}
           >
-            <ShotPic sha={sha} />
+            <ShotPic entry={props.entry} sha={sha} id={"app-shot-" + String(i)} />
           </Focusable>
         ))}
       </div>

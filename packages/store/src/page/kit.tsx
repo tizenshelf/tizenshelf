@@ -239,6 +239,25 @@ export function letterGradient(id: string): string[] {
   return ICON_GRADIENTS[hash(id) % ICON_GRADIENTS.length];
 }
 
+// each icon's sized copy by the whole file's address (art.tsx makes and keeps them)
+const iconSmall: Record<string, string | undefined> = {};
+const iconHeld: HTMLImageElement[] = [];
+/**
+ * From now on an icon beside a name shows `small` in place of the whole file at `full`: a 1080 px
+ * icon shown at 96 px is not decoded and scaled at every visit. A copy made since the start
+ * (`fresh`, with the element that holds it decoded) is not replaced by the store's file of it.
+ */
+export function setIconSmall(
+  full: string,
+  small: string,
+  fresh: boolean,
+  held?: HTMLImageElement
+): void {
+  if (!fresh && iconSmall[full]) return;
+  iconSmall[full] = small;
+  if (held) iconHeld.push(held);
+}
+
 /**
  * The app's own icon when the store keeps it; otherwise a gradient picked from the id with the
  * app's first letter (or `glyph` from the sprite).
@@ -251,7 +270,8 @@ export function AppIcon(props: {
   src?: string;
 }): VNode {
   const g = ICON_GRADIENTS[hash(props.id) % ICON_GRADIENTS.length];
-  const src = props.src ?? iconSources[props.id];
+  const whole = props.src ?? iconSources[props.id];
+  const src = whole && (iconSmall[whole] ?? whole);
   // the icon is on its way: a quiet plate, no letter that would change into the icon
   const waiting = !src && !props.glyph && iconWaiting[props.id];
   const style: Style = {
