@@ -226,3 +226,73 @@ test("icons come first, three at a time, each told as kept; one that does not ar
   await again.sync(entries);
   assert.equal(again.kept(entries)["app-4"], sha(pics["https://e.invalid/i4.png"]));
 });
+
+test("the page's drawings of a kept picture are kept beside it and go with it", async () => {
+  const dir = path.join(tempDir("os-made-"), "icons");
+  const good = png(256, 4);
+  const fetch = async () => good;
+  const cache = createIconCache({ dir, fetch, wait: nowait });
+  const a = withIcon("app-a", "https://e.invalid/a.png", good);
+  await cache.sync([a]);
+  const h = sha(good);
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
+  const jpgBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+  const card = h + ".card1-logo.png";
+  assert.equal(cache.keepMade(card, pngBytes), true);
+  assert.ok(cache.read(card).equals(pngBytes));
+  assert.equal(cache.keepMade(h + ".hero1l.jpg", jpgBytes), true);
+  // the bytes are what the name says
+  assert.equal(cache.keepMade(h + ".lit1.png", jpgBytes), false);
+  assert.equal(cache.keepMade(h + ".soft1.jpg", pngBytes), false);
+  assert.equal(cache.keepMade(h + ".lit1.png", Buffer.alloc(0)), false);
+  // one strict name: a kind from the list, in its own format, of a picture the store keeps
+  for (const name of [
+    "f".repeat(64) + ".card1-logo.png",
+    h + ".card1-blurry.png",
+    h + ".card1-logo.jpg",
+    h + ".veil1.png",
+    h + ".hero1l.png",
+    h + ".icon1.png",
+    h + ".lit1.png.png",
+    h + ".lit1.gif",
+    h.slice(1) + ".lit1.png",
+    h.toUpperCase() + ".lit1.png",
+    h + "/../x.png",
+    "../" + h + ".lit1.png",
+    h + ".lit1.png/",
+    h + ".lit1.png\0"
+  ])
+    assert.equal(cache.keepMade(name, pngBytes), false, name);
+  // a size cap per drawing
+  assert.equal(
+    cache.keepMade(h + ".lit1.png", Buffer.concat([pngBytes, Buffer.alloc(512 * 1024)])),
+    false
+  );
+  assert.equal(cache.read("../" + card), null);
+  // nothing is written outside made/, nor anything the store refused
+  assert.deepEqual(readdirSync(dir).sort(), [h, "made"]);
+  assert.deepEqual(readdirSync(path.join(dir, "made")).sort(), [card, h + ".hero1l.jpg"]);
+  // a later start finds them; once the picture goes, its drawings go too
+  const again = createIconCache({ dir, fetch, wait: nowait });
+  await again.sync([a]);
+  assert.deepEqual(again.made().sort(), [card, h + ".hero1l.jpg"]);
+  await again.sync([]);
+  assert.deepEqual(again.made(), []);
+  assert.deepEqual(readdirSync(path.join(dir, "made")), []);
+});
+
+test("all the drawings together stay under a cap", async () => {
+  const dir = path.join(tempDir("os-made-"), "icons");
+  const pics = [];
+  for (let i = 0; i < 140; i += 1) pics.push(png(64, i));
+  const byUrl = Object.fromEntries(pics.map((p, i) => ["https://e.invalid/" + i, p]));
+  const cache = createIconCache({ dir, fetch: async (url) => byUrl[url], wait: nowait });
+  await cache.sync(pics.map((p, i) => withIcon("app-" + i, "https://e.invalid/" + i, p)));
+  const big = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(500 * 1024)]);
+  let kept = 0;
+  for (const p of pics) if (cache.keepMade(sha(p) + ".veil1l.png", big)) kept += 1;
+  // 64 MB of 500 KB drawings
+  assert.equal(kept, Math.floor((64 * 1024) / (500 + 0.004)));
+  // a drawing kept again in its own place still fits
+  assert.equal(cache.keepMade(sha(pics[0]) + ".veil1l.png", big), true);
+});

@@ -643,6 +643,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         : null,
       icons: icons.kept(shown()),
       screenshots: icons.screenshots(shown()),
+      made: icons.made(),
       settings: settings.get(),
       // Built from a release tag: anything else is a test build, and Settings says so.
       release: typeof TIZENSHELF_RELEASE_BUILD !== "undefined" && TIZENSHELF_RELEASE_BUILD,
@@ -672,6 +673,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     state: state,
     icon: function (sha256) {
       return icons.read(sha256);
+    },
+    keepMade: function (name, data) {
+      return icons.keepMade(name, data);
     },
     // The page's own stream: the phone page listens only while the store is open.
     subscribe: function (listener) {

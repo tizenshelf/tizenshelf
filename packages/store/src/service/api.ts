@@ -5,6 +5,7 @@ import * as crypto from "crypto";
 import * as http from "http";
 import * as urlModule from "url";
 import { codedError, type CodedError } from "@tizenshelf/core/dist/errors";
+import { MADE_MAX } from "./icons";
 import { contains } from "./util";
 
 export const API_PORT = 2790;
@@ -50,8 +51,10 @@ export interface ApiDeps {
   state(): unknown;
   subscribe(listener: (event: StoreEvent) => void): () => void;
   actions: StoreActions;
-  /** A kept app icon or screenshot by its SHA-256, or null. */
+  /** A kept app icon or screenshot by its SHA-256, or a drawing of one by its name, or null. */
   icon?(sha256: string): Buffer | null;
+  /** Keeps the page's drawing of a kept picture (icons.ts); false when it is not one. */
+  keepMade?: (name: string, data: Buffer) => boolean;
 }
 
 export interface RunningApi {
@@ -346,7 +349,7 @@ export function startApi(deps: ApiDeps): RunningApi {
     }
     // An <img> cannot send the token. An icon or screenshot is public catalog art, checked against its pin and
     // named by its hash, so it is served without one; nothing here downloads anything.
-    const icon = /^\/icon\/([0-9a-f]{64})$/.exec(route);
+    const icon = /^\/icon\/([0-9a-f]{64}(?:\.[a-z0-9-]{1,24}\.(?:png|jpg))?)$/.exec(route);
     if (icon && request.method === "GET") {
       const data = deps.icon ? deps.icon(icon[1]) : null;
       if (!data) {
@@ -358,8 +361,11 @@ export function startApi(deps: ApiDeps): RunningApi {
         200,
         Object.assign(
           {
-            // a kept picture is a PNG or, for a screenshot, a JPEG (checked when it was kept)
-            "Content-Type": data[0] === 0xff ? "image/jpeg" : "image/png",
+            // a kept picture is a PNG or, for a screenshot, a JPEG (checked when it was kept); a
+            // drawing is what its name says (also checked when it was kept)
+            "Content-Type": (icon[1].length > 64 ? icon[1].endsWith(".jpg") : data[0] === 0xff)
+              ? "image/jpeg"
+              : "image/png",
             "Cache-Control": "max-age=31536000, immutable",
             "X-Content-Type-Options": "nosniff"
           },
@@ -408,6 +414,25 @@ export function startApi(deps: ApiDeps): RunningApi {
         );
         return;
       }
+    } else if (request.method === "POST" && icon && deps.keepMade) {
+      // a drawing the page made of a kept picture, as it is (not JSON): kept for the next start
+      const keep = deps.keepMade;
+      const chunks: Buffer[] = [];
+      let size = 0;
+      request.on("data", function (chunk: Buffer) {
+        // (past the cap the rest is read and dropped: only the token's holder can send one)
+        size += chunk.length;
+        if (size <= MADE_MAX) chunks.push(chunk);
+      });
+      request.on("end", function () {
+        if (size > MADE_MAX) {
+          send(response, 413, { code: "BAD_REQUEST", message: "The drawing is too large" }, cors);
+          return;
+        }
+        const ok = keep(icon[1], Buffer.concat(chunks));
+        send(response, ok ? 200 : 400, { ok: ok }, cors);
+      });
+      return;
     } else if (request.method === "POST") {
       readBody(request)
         .then(function (body) {

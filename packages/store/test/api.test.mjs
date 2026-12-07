@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   writeFileSync
@@ -17,6 +19,7 @@ import test from "node:test";
 
 const require = createRequire(import.meta.url);
 const { probePort, proveToken, startApi } = require("../build/service/api.js");
+const { createIconCache } = require("../build/service/icons.js");
 const {
   createToken,
   findDataDir,
@@ -98,7 +101,9 @@ function call(api, { method = "GET", route, token, headers = {}, body }) {
       }
     );
     request.on("error", reject);
-    request.end(body === undefined ? undefined : JSON.stringify(body));
+    request.end(
+      body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body)
+    );
   });
 }
 
@@ -338,6 +343,77 @@ test("a kept icon is served by its hash without the token; nothing else is", asy
     }
     const foreign = await call(api, { route: "/icon/" + sha, headers: { Host: "evil.test:1" } });
     assert.equal(foreign.status, 403);
+  } finally {
+    api.close();
+  }
+});
+
+test("the page's drawing of a kept picture is kept only with the token, and served as its name says", async () => {
+  const { dir } = privateDir();
+  createToken(dir);
+  // a 256 px PNG's head, as the cache checks a picture
+  const pic = Buffer.alloc(40);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(pic);
+  pic.write("IHDR", 12, "ascii");
+  pic.writeUInt32BE(256, 16);
+  pic.writeUInt32BE(256, 20);
+  const sha = createHash("sha256").update(pic).digest("hex");
+  const icons = createIconCache({
+    dir: path.join(dir, "icons"),
+    fetch: async () => pic,
+    wait: async () => undefined
+  });
+  await icons.sync([
+    { id: "app-a", icon: { url: "https://e.invalid/a", sha256: sha, size: pic.length } }
+  ]);
+  const api = startApi({
+    port: 0,
+    token: () => loadToken(dir),
+    state: () => ({}),
+    subscribe: () => () => undefined,
+    actions: fakeActions([]),
+    icon: icons.read,
+    keepMade: icons.keepMade
+  });
+  await api.ready;
+  const made = () => {
+    try {
+      return readdirSync(path.join(dir, "icons", "made"));
+    } catch {
+      return [];
+    }
+  };
+  try {
+    const card = "/icon/" + sha + ".card1-logo.png";
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9]);
+    // no token or a wrong one: nothing is written
+    for (const token of [undefined, "wrong"])
+      assert.equal(
+        (await call(api, { method: "POST", route: card, token, body: pic })).status,
+        403
+      );
+    assert.deepEqual(made(), []);
+    const token = loadToken(dir);
+    assert.equal((await call(api, { method: "POST", route: card, token, body: pic })).status, 200);
+    const hero = "/icon/" + sha + ".hero1l.jpg";
+    assert.equal((await call(api, { method: "POST", route: hero, token, body: jpeg })).status, 200);
+    // refused: a name off the list, bytes that are not what the name says, too large
+    for (const [route, body] of [
+      ["/icon/" + sha + ".card1-logo.jpg", jpeg],
+      ["/icon/" + sha + ".lit1.png", jpeg],
+      ["/icon/" + "f".repeat(64) + ".lit1.png", pic],
+      ["/icon/" + sha + ".lit1.png", Buffer.concat([pic, Buffer.alloc(600 * 1024)])]
+    ]) {
+      // (a body over the cap is cut off: the connection closes under the sender)
+      const answer = await call(api, { method: "POST", route, token, body }).catch(() => null);
+      assert.notEqual(answer?.status, 200, route);
+    }
+    assert.deepEqual(made().sort(), [sha + ".card1-logo.png", sha + ".hero1l.jpg"]);
+    // served without the token, as the name says
+    const shown = await call(api, { route: card });
+    assert.equal(shown.headers["content-type"], "image/png");
+    assert.equal(shown.headers["x-content-type-options"], "nosniff");
+    assert.equal((await call(api, { route: hero })).headers["content-type"], "image/jpeg");
   } finally {
     api.close();
   }

@@ -10,6 +10,18 @@ import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import { writeFileAtomic } from "./state";
 
 const SHA256 = /^[0-9a-f]{64}$/;
+/**
+ * A drawing the page made once from a kept picture (a card, a veil...): the picture's hash, what it
+ * is, and its format. It is kept beside the picture and goes with it.
+ */
+// (the kinds and their formats as the page names them, art.tsx madeName: a card says how its icon
+// fills it; the number is the version of how they are drawn; l or r the page's direction)
+export const MADE =
+  /^([0-9a-f]{64})\.(?:(?:card[0-9]{1,3}-(?:square|rounded|logo)|lit[0-9]{1,3}|veil[0-9]{1,3}[lr])\.png|(?:hero[0-9]{1,3}[lr]|soft[0-9]{1,3})\.jpg)$/;
+/** The largest drawing kept (a card or a veil is tens of KB). */
+export const MADE_MAX = 512 * 1024;
+/** All drawings together (a few hundred KB an app). */
+const MADE_ALL = 64 * 1024 * 1024;
 
 export interface IconCache {
   /**
@@ -30,6 +42,10 @@ export interface IconCache {
   read(sha256: string): Buffer | null;
   /** The entry's icon: the kept one, or downloaded and checked now; null when it has none or it fails. */
   iconOf(entry: CatalogEntry): Promise<Buffer | null>;
+  /** The page's drawings kept, by name (MADE). */
+  made(): string[];
+  /** Keeps a drawing of a kept picture; false when the name, the picture or the size is not one. */
+  keepMade(name: string, data: Buffer): boolean;
 }
 
 /** The waits before each new try of a picture that did not arrive. */
@@ -62,10 +78,32 @@ export function createIconCache(deps: {
     if (SHA256.test(name)) have[name] = true;
   });
 
+  // each kept drawing's size, by name
+  let made: Record<string, number> = {};
+  try {
+    fs.readdirSync(deps.dir + "/made").forEach(function (name) {
+      if (MADE.test(name)) made[name] = fs.statSync(deps.dir + "/made/" + name).size;
+    });
+  } catch {
+    // As for the pictures: none kept, drawn again.
+  }
+  const madeBytes = function (): number {
+    return Object.keys(made).reduce(function (n, name) {
+      return n + made[name];
+    }, 0);
+  };
+  const madeOf = function (name: string): string | null {
+    const m = MADE.exec(name);
+    return m && have[m[1]] ? m[1] : null;
+  };
+
+  // a picture by its hash, or a drawing by its name (made/...)
   const read = function (sha256: string): Buffer | null {
-    if (!SHA256.test(sha256) || !have[sha256]) return null;
+    const file =
+      SHA256.test(sha256) && have[sha256] ? sha256 : madeOf(sha256) ? "made/" + sha256 : "";
+    if (!file) return null;
     try {
-      return fs.readFileSync(deps.dir + "/" + sha256);
+      return fs.readFileSync(deps.dir + "/" + file);
     } catch {
       return null;
     }
@@ -103,6 +141,20 @@ export function createIconCache(deps: {
         if (entry.art?.hero) want(entry.art.hero, "hero");
         if (entry.art?.card) want(entry.art.card, "card");
       });
+      const still: Record<string, number> = {};
+      Object.keys(made).forEach(function (name) {
+        const m = MADE.exec(name);
+        if (m && wanted[m[1]]) {
+          still[name] = made[name];
+          return;
+        }
+        try {
+          fs.unlinkSync(deps.dir + "/made/" + name);
+        } catch {
+          // Already gone.
+        }
+      });
+      made = still;
       Object.keys(have).forEach(function (sha256) {
         if (wanted[sha256] || !have[sha256]) return;
         have[sha256] = false;
@@ -167,6 +219,26 @@ export function createIconCache(deps: {
       return map;
     },
     read: read,
+    made: function () {
+      return Object.keys(made).filter(madeOf);
+    },
+    keepMade: function (name, data) {
+      // (and what its name says: a PNG or a JPEG, as it is served)
+      const png = data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47;
+      const jpg = data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
+      const room = MADE_ALL - madeBytes() + (made[name] ?? 0);
+      if (!madeOf(name) || data.length > Math.min(MADE_MAX, room)) return false;
+      if (!(name.endsWith(".png") ? png : jpg)) return false;
+      try {
+        makeFolders(deps.dir + "/made");
+        writeFileAtomic(deps.dir + "/made/" + name, data);
+      } catch {
+        // A full disk: drawn again at the next start.
+        return false;
+      }
+      made[name] = data.length;
+      return true;
+    },
     iconOf: function (entry) {
       if (!entry.icon) return Promise.resolve(null);
       const kept = read(entry.icon.sha256);
