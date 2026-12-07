@@ -18,6 +18,9 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
     innerWidth: 1280,
     innerHeight: 720,
     addEventListener: (type, fn) => (listeners[type] = fn),
+    removeEventListener: (type, fn) => {
+      if (listeners[type] === fn) delete listeners[type];
+    },
     tizen: { systeminfo: { getPropertyValue: (p, ok) => ok({ language: "it_IT" }) } }
   };
   const store = require("../build/page/state.js").sharedStore(fakeIo().io);

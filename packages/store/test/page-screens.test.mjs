@@ -598,6 +598,31 @@ test("My apps: Up from the first row reaches the filter, the page scrolls with f
   assert.equal(doc.getElementById("f-tab-installing"), null);
 });
 
+test("a key pressed on a screen ends the return to the item it was left on", async (t) => {
+  // Home left from its tab comes back to the tab, which registers after Home's own items
+  await go("home");
+  await until(() => focus.set("rail-home"), "the bar's tabs are there");
+  await go("settings");
+  await until(() => focus.current() !== null, "Settings drew");
+  const register = focus.register;
+  let tabs = false;
+  focus.register = (id, ...rest) => {
+    if (id === "rail-home") tabs = true;
+    register(id, ...rest);
+  };
+  t.after(() => {
+    focus.register = register;
+  });
+  router.go("home");
+  // a key that moves nothing, pressed before the tab is back
+  for (const fn of keyListeners.slice()) fn({ keyCode: 0 });
+  await focused("home-primary");
+  await until(() => tabs, "the bar's tabs are there again");
+  // (the return tried every 25 ms)
+  await settle();
+  assert.equal(focus.current(), "home-primary");
+});
+
 test("the top bar: the screen follows the focused tab, OK goes into the open screen", async (t) => {
   const { followBar, trackContent } = require("../build/page/rail.js");
   t.after(followBar(focus));
@@ -606,6 +631,9 @@ test("the top bar: the screen follows the focused tab, OK goes into the open scr
   await until(() => focus.current() !== null && !focus.current().startsWith("rail-"), "Home drew");
   // resting on a tab opens its screen; the focus stays on the tab
   // (the bar's tabs register an effect after Home's own item: a tab not there yet takes no focus)
+  // (and a person gets to the bar with a key, which ends the Shell's return to the item Home
+  // was left on: focus.set alone would leave it pending, to take the focus back off the tab)
+  for (const fn of keyListeners.slice()) fn({ keyCode: 0 });
   await until(() => focus.set("rail-my-apps"), "the bar's tabs are there");
   await on("my-apps");
   await focused("rail-my-apps");
