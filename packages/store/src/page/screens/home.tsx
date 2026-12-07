@@ -23,6 +23,7 @@ import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
 import { sharedStore, useStore } from "../state";
 import { ev, FRAME, move } from "../tokens";
+import { warmOnRest } from "../warm-text";
 
 addStrings({
   "home.emptyTitle": "No apps to show yet",
@@ -210,6 +211,8 @@ function Home(): VNode | null {
       clearTimeout(warm);
     };
   }, []);
+  // (the app page's text laid out once while Home rests: its first shaping is slow on a TV)
+  useEffect(warmOnRest, []);
   useEffect(
     () => () => {
       setBarHidden(false);
