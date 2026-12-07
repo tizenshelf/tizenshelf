@@ -619,12 +619,18 @@ function veil(heroArt: HTMLCanvasElement, rw: number, hh: number): HTMLCanvasEle
   const w = heroArt.width;
   const back = rtl();
   const rx = back ? 0 : w - rw;
-  const d = pixelsOf(ctx(heroArt), w, hh);
   // u: columns of the veil counted from the words' side
-  const at = (u: number): number => (back ? rw - 1 - u : u) + rx;
+  const at = (u: number): number => (back ? rw - 1 - u : u);
   const end = Math.round(w * WORDS.end) - (w - rw);
   const y0 = Math.round(hh * WORDS.top);
   const y1 = Math.round(hh * WORDS.bottom);
+  // only the band under the words is read (a read-back is slow on a TV)
+  let d: ImageData | null = null;
+  try {
+    d = ctx(heroArt).getImageData(rx, y0, rw, y1 - y0);
+  } catch {
+    // tainted: the widest veil
+  }
   const need: number[] = [];
   for (let u = 0; u < rw; u += 1) need.push(0);
   for (let u = 0; u < end; u += 1) {
@@ -633,8 +639,8 @@ function veil(heroArt: HTMLCanvasElement, rw: number, hh: number): HTMLCanvasEle
       continue;
     }
     const p = d.data;
-    for (let y = y0; y < y1; y += 2) {
-      const i = (y * w + at(u)) * 4;
+    for (let y = 0; y < y1 - y0; y += 2) {
+      const i = (y * rw + at(u)) * 4;
       if (lin(p[i], p[i + 1], p[i + 2]) <= WORDS_LUM) continue;
       let lo = need[u];
       let hi = 1;
