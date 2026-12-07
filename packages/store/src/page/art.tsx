@@ -1007,6 +1007,11 @@ const flying: Job[] = [];
 const QUIET_MS = 600;
 /** How long the remote rests before a hero's picture is decoded and its veil drawn: Home's own rest. */
 const HERO_REST_MS = 200;
+/**
+ * How long the remote rests before a picture a key held back is decoded after all: by then Home
+ * has told the backdrop of its new hero, if the key moved to one.
+ */
+const HERO_AGAIN_MS = 2 * HERO_REST_MS;
 let lastKey = 0;
 if (typeof document !== "undefined") {
   document.addEventListener(
@@ -1307,53 +1312,121 @@ function heroElement(url: string): HTMLImageElement {
   return img;
 }
 
+/** A veil as it shows: at once, with no fade (over the ground alone it changes nothing). */
+const VEIL_ON = "os-art veil on now";
+
+/** A veil's art as an element, given to `then` once it can show (an image: once decoded). */
+function veilElement(art: Art, then: (el: HTMLElement) => void): void {
+  const size = (el: HTMLElement): void => {
+    el.className = VEIL_ON;
+    el.style.width = String(SIZE.veil[0]) + "px";
+    el.style.height = String(SIZE.veil[1]) + "px";
+  };
+  if (typeof art === "string") {
+    const img = document.createElement("img");
+    img.alt = "";
+    size(img);
+    img.src = art;
+    whenDecoded(img, () => {
+      then(img);
+    });
+  } else {
+    const copy = canvas(art.width, art.height);
+    ctx(copy).drawImage(art, 0, 0);
+    size(copy);
+    then(copy);
+  }
+}
+
 /**
- * The hero's picture: the catalog's file itself in an image element, shown at about its own size
- * (never copied, scaled down or encoded again). It is decoded once focus rests on its app (Home's
- * HERO_REST_MS), off the page's thread where the engine can, and shows once decoded and its veil
- * drawn, so it never stands unveiled behind the words and no frame waits on its decode. A key
- * before it shows drops that decode and starts again at the next rest. The last HELD stay decoded
- * and show at once.
+ * The hero's picture under its veil: the catalog's file itself in an image element, shown at about
+ * its own size (never copied, scaled down or encoded again). It is decoded once focus rests on its
+ * app (Home's HERO_REST_MS), off the page's thread where the engine can, while its veil is drawn
+ * (a first visit; a kept veil is there from the start), and fades in once both are in: no frame
+ * waits on its decode, and it never stands unveiled behind the words. The veil goes in at once,
+ * before the picture: over the ground alone it shows nothing. A key before the picture shows drops
+ * that decode; it starts again once the remote has rested for HERO_AGAIN_MS, and only in the slot
+ * that shows (`on`): after most keys Home has another hero by then, and this picture is not
+ * decoded for a slot nobody sees. The last HELD stay decoded and show at once.
  */
-function HeroPicture(props: { entry: CatalogEntry; shot: string }): VNode {
+function HeroPicture(props: { entry: CatalogEntry; shot: string; on: boolean }): VNode {
   const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
+  const me = useRef({ on: props.on, show: (): void => undefined });
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return undefined;
     let live = true;
     let img: HTMLImageElement | null = null;
+    let veil: HTMLElement | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const show = (): void => {
+    // the picture decoded and waiting for its veil
+    let waiting: (() => void) | null = null;
+    // (each start takes the place of the one before)
+    let turn = 0;
+    const show = (again?: boolean): void => {
+      turn += 1;
+      const mine = turn;
+      if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
-      const box = ref.current;
-      if (!live || !box) return;
-      const wait = lastKey + HERO_REST_MS - Date.now();
+      waiting = null;
+      if (!live || !me.current.on) return;
+      if (img?.parentNode) {
+        if (img.className !== "os-art pic") return; // (shown already)
+        box.removeChild(img);
+      }
+      const wait = lastKey + (again ? HERO_AGAIN_MS : HERO_REST_MS) - Date.now();
       if (wait > 0) {
-        timer = setTimeout(show, wait);
+        timer = setTimeout(() => {
+          show(again);
+        }, wait);
         return;
       }
       const asked = lastKey;
       const pic = heroElement(pictureUrl(props.shot));
       img = pic;
-      whenDecoded(pic, () => {
-        if (!live) return;
-        // a key came while it decoded: the next rest decodes again (a held picture at once)
-        if (lastKey !== asked) {
-          show();
-          return;
+      const land = (): void => {
+        waiting = null;
+        if (!live || mine !== turn) return;
+        // a key came while it decoded or its veil was drawn: not this late (a held picture
+        // comes at once then)
+        if (lastKey !== asked) show(true);
+        else if (!veil) waiting = land;
+        else {
+          box.insertBefore(pic, box.firstChild);
+          // (a frame without, then the fade in)
+          requestAnimationFrame(() => {
+            if (!live || mine !== turn) return;
+            // a key came in that frame
+            if (lastKey !== asked) show(true);
+            else pic.className = "os-art pic on";
+          });
         }
-        box.appendChild(pic);
-        // (a frame without, then the fade in)
-        requestAnimationFrame(() => {
-          if (live) pic.className = "os-art pic on";
-        });
-      });
+      };
+      whenDecoded(pic, land);
     };
-    requestArt(props.entry, "veil", props.shot, show);
+    me.current.show = show;
+    requestArt(props.entry, "veil", props.shot, (art) => {
+      if (!live) return;
+      veilElement(art, (el) => {
+        if (!live) return;
+        box.appendChild(el);
+        veil = el;
+        if (waiting) waiting();
+      });
+    });
     return () => {
       live = false;
       if (timer !== undefined) clearTimeout(timer);
-      if (img?.parentNode) img.parentNode.removeChild(img);
+      [img, veil].forEach((el) => {
+        if (el?.parentNode) el.parentNode.removeChild(el);
+      });
     };
   }, [props.entry.id, props.shot]);
+  // (after the effect above: the slot shows, or shows again; hidden, what was on its way is dropped)
+  useLayoutEffect(() => {
+    me.current.on = props.on;
+    me.current.show();
+  }, [props.on, props.entry.id, props.shot]);
   return <i ref={ref} />;
 }
 
@@ -1418,10 +1491,12 @@ export function Backdrop(): VNode {
               class={l.kind === "soft" && !l.shot ? "bg own" : "bg"}
             />
           ) : null}
-          {/* over the ground the picture, over it the veil; without a picture, the icon itself */}
-          {l?.kind === "hero" && l.shot ? <HeroPicture entry={l.entry} shot={l.shot} /> : null}
-          {l?.kind === "hero" ? (
-            <ArtCanvas entry={l.entry} kind="veil" shot={l.shot} class="veil" />
+          {/* over the ground the picture under its veil; without a picture, the veil and the icon */}
+          {l?.kind === "hero" && l.shot ? (
+            <HeroPicture entry={l.entry} shot={l.shot} on={l.key === on} />
+          ) : null}
+          {l?.kind === "hero" && !l.shot ? (
+            <ArtCanvas entry={l.entry} kind="veil" class="veil" />
           ) : null}
           {l?.kind === "hero" && !l.shot ? (
             <ArtCanvas entry={l.entry} kind="lit" class="lit" />

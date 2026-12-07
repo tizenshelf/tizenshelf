@@ -10,7 +10,18 @@ const preact = require("preact");
 const { h } = preact;
 
 let tainted = false; // canvases refuse to be read back, as after drawing a picture without CORS
+// a picture with "stuck" in its address loads only once the test lets it (all but the hero's own
+// element, which loads at once): what is drawn from it, a veil, comes that late
+const stuck = [];
+const unstick = () => stuck.splice(0).forEach((load) => load());
 const doc = fakeDocument((el) => {
+  // as in a browser: the class attribute and className are one (the page sets either)
+  Object.defineProperty(el, "className", {
+    get: () => el.attributes.class ?? "",
+    set: (value) => {
+      el.attributes.class = String(value);
+    }
+  });
   if (el.localName === "canvas") {
     const context = el.getContext;
     el.getContext = () => {
@@ -38,7 +49,7 @@ const doc = fakeDocument((el) => {
     get: () => src,
     set: (value) => {
       src = value;
-      setTimeout(() => {
+      const load = () => {
         // only the test's own addresses fail: a blob: address is a random UUID, which can
         // contain "bad" as well (hex digits), and the page's own drawn pictures always load
         const fails =
@@ -51,6 +62,10 @@ const doc = fakeDocument((el) => {
         el.naturalWidth = fails ? 0 : el.width || 1;
         if (fails) el.onerror?.();
         else el.onload?.();
+      };
+      setTimeout(() => {
+        if (/stuck/.test(value) && el.className !== "os-art pic") stuck.push(load);
+        else load();
       }, 1);
     }
   });
@@ -253,6 +268,107 @@ test("the hero's picture is the catalog's own file, shown once decoded, and held
   art.setBackdrop(entry("a"), "hero", shot);
   await until(() => pic()?.className === "os-art pic on", "back again");
   assert.equal(pic(), first, "the element held, decoded");
+  preact.render(null, root);
+});
+
+test("a first-time hero picture comes with its veil, at rest, in the slot that shows", async (t) => {
+  // the page's clock in the test's hands (a frame is 16 ms): its waits and its time of day
+  const real = {
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    now: Date.now
+  };
+  let now = real.now();
+  let ids = 0;
+  const waits = new Map();
+  globalThis.setTimeout = (fn, ms = 0) => {
+    waits.set((ids += 1), { at: now + Math.max(0, ms), fn });
+    return ids;
+  };
+  globalThis.clearTimeout = (id) => waits.delete(id);
+  globalThis.requestAnimationFrame = (f) => setTimeout(f, 16);
+  Date.now = () => now;
+  t.after(() => {
+    Date.now = real.now;
+    delete real.now;
+    Object.assign(globalThis, real);
+  });
+  const pass = async (ms) => {
+    for (let i = 0; i < ms; i += 1) {
+      now += 1;
+      // (a wait may plan another that is due at once)
+      for (let due; (due = [...waits].find(([, w]) => w.at <= now));) {
+        waits.delete(due[0]);
+        due[1].fn();
+      }
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  };
+  const passUntil = async (check, what) => {
+    for (let i = 0; i < 5000 && !check(); i += 1) await pass(1);
+    assert.ok(check(), what);
+  };
+  const root = doc.createElement("div");
+  doc.body.appendChild(root);
+  const boxOf = (slot) => slot?.childNodes.find((c) => c.localName === "i") ?? null;
+  const box = () =>
+    boxOf(
+      [...root.querySelectorAll(".os-bd-l")].find((el) => el.attributes.class === "os-bd-l on")
+    );
+  const kids = (b = box()) => (b?.childNodes ?? []).map((c) => c.className);
+  const key = () => doc.dispatch("keydown", { keyCode: 39 });
+  const PIC = "os-art pic";
+  const VEIL = "os-art veil on now";
+  const shots = [8, 7, 6].map((n) => "stuck" + String(n).repeat(59));
+  await pass(700); // (the remote at rest)
+  // art asked for by the screen waits in the queue while the remote is in use; the veil of the
+  // hero on the screen only for Home's rest, and not behind the queue
+  key();
+  art.requestArt(entry("q1"), "lit", undefined, () => undefined);
+  art.setBackdrop(entry("a"), "hero", shots[0]);
+  preact.render(h(art.Backdrop, null), root);
+  await pass(300);
+  // the picture is decoded, its veil not drawn yet: it does not stand there unveiled
+  assert.deepEqual(kids(), []);
+  unstick();
+  const seen = [];
+  await passUntil(() => seen.push(kids().join()) && kids()[0] === PIC + " on", "the picture");
+  assert.deepEqual(kids(), [PIC + " on", VEIL], "the picture under its veil");
+  assert.ok(!seen.some((k) => k.startsWith(PIC) && !k.includes(VEIL)), "never without its veil");
+  assert.equal(art.artNow(entry("q1"), "lit"), null, "the veil did not wait for the queue");
+  // the next hero, its veil in: a key in the frame before the picture shows, and it does not show
+  // late; it comes once the remote has rested long enough for Home to have named another hero
+  art.setBackdrop(entry("a"), "hero", shots[1]);
+  await pass(50);
+  unstick();
+  await passUntil(() => kids()[0] === PIC, "decoded, a frame before it shows");
+  key();
+  await pass(20);
+  assert.deepEqual(kids(), [VEIL], "not shown late");
+  await pass(300);
+  assert.deepEqual(kids(), [VEIL], "not at Home's own rest either");
+  await passUntil(() => kids()[0] === PIC + " on", "shown at the longer rest");
+  // a hero left before its veil is drawn: its picture is not decoded into the slot nobody sees,
+  // and it shows when the hero is back
+  art.setBackdrop(entry("a"), "hero", shots[2]);
+  await pass(50);
+  const left = box();
+  art.setBackdrop(entry("p"));
+  await pass(50);
+  unstick();
+  await pass(2000);
+  assert.deepEqual(kids(left), [VEIL], "its veil is drawn later, its picture not shown");
+  art.setBackdrop(entry("a"), "hero", shots[2]);
+  await passUntil(() => kids()[0] === PIC + " on", "back: the picture");
+  assert.equal(box(), left);
+  // a veil kept from before is in at once, before the picture
+  art.setBackdrop(entry("p"));
+  await pass(50);
+  art.setBackdrop(entry("a"), "hero", shots[0]);
+  await pass(5);
+  assert.ok(kids().includes(VEIL) && !kids().includes(PIC + " on"));
+  await passUntil(() => kids()[0] === PIC + " on", "the kept one's picture");
   preact.render(null, root);
 });
 
