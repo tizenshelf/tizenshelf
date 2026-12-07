@@ -87,6 +87,35 @@ test("a fast answer never shows the skeleton; a slow one shows it, holds it, the
   preact.render(null, box);
 });
 
+test("an answer just before the skeleton is due leaves the content alone", async (t) => {
+  const box = globalThis.document.createElement("div");
+  const draw = (busy) =>
+    preact.render(
+      h(Loading, { busy, skeleton: h("b", null, "BONES") }, h("p", null, "CONTENT")),
+      box
+    );
+  // the wait for the skeleton, held here: it ends when the test says so
+  const real = globalThis.setTimeout;
+  let due = null;
+  globalThis.setTimeout = (fn, ms, ...rest) => {
+    if (ms !== loading.WAIT_MS) return real(fn, ms, ...rest);
+    due = fn;
+    return real(() => undefined, 0);
+  };
+  t.after(() => {
+    globalThis.setTimeout = real;
+  });
+  draw(true);
+  await until(() => due !== null, "the wait for the skeleton started");
+  // the answer is drawn, and the wait ends before that drawing's effects have stopped it
+  draw(false);
+  assert.equal(content(box), true);
+  due();
+  await new Promise((resolve) => real(resolve, 150));
+  assert.equal(hasSkeleton(box), false, "no skeleton after the content");
+  assert.equal(content(box), true);
+});
+
 test("Settings > Health check: named rows while it runs, then the rows; errors and slowness are said", async () => {
   const { HealthPane } = require("../build/page/screens/settings/health.js");
   const realTimeout = globalThis.setTimeout;

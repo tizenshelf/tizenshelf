@@ -67,6 +67,10 @@ export type Shown = "hidden" | "shown" | "leaving";
 export function useShown(busy: boolean): Shown {
   const [shown, setShown] = useState<Shown>("hidden");
   const since = useRef(0);
+  // (as drawn last: the timer below can fire after the answer came and before this effect is
+  // cleaned up, and must not show a skeleton over content already there)
+  const still = useRef(busy);
+  still.current = busy;
   useEffect(() => {
     const show = (): void => {
       since.current = Date.now();
@@ -83,8 +87,9 @@ export function useShown(busy: boolean): Shown {
             : -1;
     if (wait < 0) return;
     const timer = setTimeout(() => {
-      if (shown === "hidden") show();
-      else setShown(shown === "shown" ? "leaving" : "hidden");
+      if (shown === "hidden") {
+        if (still.current) show();
+      } else setShown(shown === "shown" ? "leaving" : "hidden");
     }, wait);
     return () => {
       clearTimeout(timer);
