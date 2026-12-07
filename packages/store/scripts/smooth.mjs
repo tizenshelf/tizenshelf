@@ -13,8 +13,9 @@
 // drawn, rest to hero picture shown, and for the starts the icons and hero shown.
 //
 //   node packages/store/scripts/smooth.mjs [out-dir] [--art dir] [--runs 3] [--cpu 6] [--mbit 10]
-//       [--rtt 80] [--only name] [--calibrate recording.json] [--budget]
+//       [--rtt 80] [--only name] [--calibrate recording.json] [--budget] [--dump name,name]
 //
+// --dump writes the named windows' traces to out-dir, to see what runs in their frames.
 // --art takes <dir>/icons/<id>.png and <dir>/pics/<id>. --calibrate compares a TV recording
 // (tv-smooth-record.mjs) with the harness, per scenario, and finds the CPU throttle (and, for a
 // cold start, the link) that makes the harness match it. --budget holds the results to
@@ -225,7 +226,20 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
   }
   await page.waitForTimeout(cold ? 4000 : 3000);
   const startEnd = await mark("start-end");
-  windows.push({ name: cold ? "start-cold" : "start-warm", from: 0, to: startEnd, home, cards });
+  // when each visible card's icon was kept by the store, on the page's clock (cold: over the link)
+  const origin = await page.evaluate("performance.timeOrigin");
+  const kept = cards.map((id) => {
+    const url = store.entries.find((e) => id.endsWith("-" + e.id))?.icon?.url;
+    return url && store.arrived[url] ? store.arrived[url] - origin : null;
+  });
+  windows.push({
+    name: cold ? "start-cold" : "start-warm",
+    from: 0,
+    to: startEnd,
+    home,
+    cards,
+    kept
+  });
   if (!startOnly) {
     const rtl = await page.evaluate("document.documentElement.dir === 'rtl'");
     const code = (k) =>
@@ -277,6 +291,18 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
   const samples = samplesOf(profile);
   const lines = [];
   for (const w of windows) {
+    if (option("--dump", "").split(",").includes(w.name)) {
+      // the window's trace, for a look at what runs in its frames (DevTools or Perfetto)
+      const s = w.name.startsWith("start") ? nav.ts : traceMark[w.name + "-start"];
+      const e = traceMark[w.name.startsWith("start") ? "start-end" : w.name + "-end"];
+      dumped += 1;
+      writeFileSync(
+        path.join(outDir, w.name + "-" + dumped + ".trace.json"),
+        JSON.stringify({
+          traceEvents: events.filter((x) => x.ph === "M" || (x.ts >= s && x.ts <= e))
+        })
+      );
+    }
     const endName = w.name.startsWith("start") ? "start-end" : w.name + "-end";
     const traceTo = traceMark[endName];
     const traceFrom = w.name.startsWith("start") ? nav.ts : traceMark[w.name + "-start"];
@@ -288,6 +314,12 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
     if (w.cards) {
       line.firstHomeMs = Math.round(w.home);
       line.iconsShownMs = cardsShown(sm, w.cards, w.home, w.to);
+      // per card, from the first Home: its icon kept by the store, then shown
+      line.iconsKeptShown = w.cards.map((id, i) => {
+        const shown = (sm.art[id] ?? []).filter((t) => t <= w.to);
+        const at = (t) => (t === null || t === undefined ? "-" : Math.round(t - w.home));
+        return id + " " + at(w.kept[i]) + "/" + at(shown[shown.length - 1]);
+      });
       const hero = sm.hero[0];
       line.heroShownMs = hero ? Math.round(hero[0] - w.home) : null;
     }
@@ -313,6 +345,7 @@ console.log(
     " ms"
 );
 const all = [];
+let dumped = 0;
 for (let i = 0; i < runs; i += 1) all.push(...(await run(browser, { cold: false, cpuRate })));
 for (let i = 0; i < runs; i += 1)
   all.push(...(await run(browser, { cold: true, cpuRate, startOnly: true })));
@@ -390,6 +423,9 @@ for (const r of table)
         "; decodes over 20 ms " +
         r.bigDecodes
     );
+for (const r of all)
+  if (r.name === "start-cold")
+    console.log("start-cold icon kept/shown: " + r.iconsKeptShown.join(", "));
 
 if (args.includes("--calibrate")) {
   const tv = JSON.parse(readFileSync(option("--calibrate"), "utf8"));
