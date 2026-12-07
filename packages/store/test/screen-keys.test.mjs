@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The screens check's render keys: which style rules a state can see, the module closure, the cache.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   closure,
   cssRules,
@@ -55,6 +57,32 @@ test("the cache: a missing or foreign file starts empty, shards merge", (t) => {
   ]);
   assert.deepEqual(merged.verdicts, { a: "1", b: "2" });
   assert.deepEqual(merged.classes, { s: ["w", "x"], t: ["z"] });
+});
+
+test("the shards' verdicts merge from the tool's file alone, with no package installed", (t) => {
+  // as CI's verdicts job runs it: only the scripts checked out, nothing to import from
+  const dir = mkdtempSync(path.join(tmpdir(), "keys-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const tool = path.join(dir, "screen-keys.mjs");
+  copyFileSync(fileURLToPath(new URL("../scripts/screen-keys.mjs", import.meta.url)), tool);
+  const checker = loadCache(path.join(dir, "none.json")).checker;
+  for (const [name, key] of [
+    ["a", "x"],
+    ["b", "y"]
+  ])
+    writeFileSync(
+      path.join(dir, name + ".json"),
+      JSON.stringify({ checker, verdicts: { [key]: "1" }, classes: {} })
+    );
+  const out = path.join(dir, "out", "screens.json");
+  execFileSync(process.execPath, [
+    tool,
+    "merge",
+    out,
+    path.join(dir, "a.json"),
+    path.join(dir, "b.json")
+  ]);
+  assert.deepEqual(JSON.parse(readFileSync(out, "utf8")).verdicts, { x: "1", y: "1" });
 });
 
 test("a render's key follows what it loads, not the folder it is served from", (t) => {

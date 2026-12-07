@@ -18,7 +18,6 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { parse } from "acorn";
 
 /** Bump when what a render checks changes in a way the hashed files do not show. */
 export const CHECKER = "1";
@@ -28,6 +27,10 @@ const sha = (...parts) => {
   for (const p of parts) h.update(typeof p === "string" ? p : p).update("\0");
   return h.digest("hex");
 };
+
+// (loaded where a module is read: CI merges the verdicts from this file alone, with no package
+// installed)
+const acorn = () => createRequire(import.meta.url)("acorn");
 
 /**
  * The built page's import (or require) graph: module (absolute path) to the files it loads. A package
@@ -48,7 +51,7 @@ export function requireGraph(buildDir) {
     // an ES module's imports (the page is bundled from build/esm) and CommonJS requires
     const specs = [...text.matchAll(/\brequire\(([^)]*)\)/g)].map((m) => m[1].trim());
     if (/^(import|export)\b/m.test(text))
-      for (const node of parse(text, { ecmaVersion: 2020, sourceType: "module" }).body)
+      for (const node of acorn().parse(text, { ecmaVersion: 2020, sourceType: "module" }).body)
         if (node.source) specs.push(JSON.stringify(node.source.value));
     if (/\bimport\(/.test(text)) specs.push("import()");
     for (const spec of specs) {
