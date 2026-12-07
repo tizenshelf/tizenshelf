@@ -9,7 +9,7 @@
 import { Component, h, type ComponentChildren, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { pictureOk, prefetchArt, setBackdrop, useFailedPictures } from "../art";
+import { heroAhead, pictureOk, prefetchArt, setBackdrop, useFailedPictures } from "../art";
 import { addCss } from "../css";
 import { communityOf, dayText, entries } from "../entry-info";
 import { focus } from "../focus";
@@ -154,6 +154,9 @@ function Home(): VNode | null {
         return;
       }
       setOut(true);
+      // (its picture is decoded while the remote rests)
+      const next = shelf.find((e) => e.id === card);
+      heroAhead(next && shotOf(next));
       timer = setTimeout(() => {
         timer = undefined;
         memo.app = card;

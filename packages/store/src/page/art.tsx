@@ -1021,6 +1021,7 @@ if (typeof document !== "undefined") {
     "keydown",
     () => {
       lastKey = Date.now();
+      heroAhead();
     },
     true
   );
@@ -1315,6 +1316,28 @@ function heroElement(url: string): HTMLImageElement {
   return img;
 }
 
+/**
+ * How long after the key that moved to an app its hero's picture starts to decode: longer than a
+ * held key repeats, so a walk along the shelf decodes none.
+ */
+const HERO_AHEAD_MS = 120;
+let aheadTimer: ReturnType<typeof setTimeout> | undefined;
+/**
+ * Focus moved to an app with this hero picture (Home says so at the key, before its rest): the
+ * picture is decoded during the rest, not after it, and is held by the time the hero asks for it.
+ * The next key drops it.
+ */
+export function heroAhead(shot?: string): void {
+  if (aheadTimer !== undefined) clearTimeout(aheadTimer);
+  aheadTimer = undefined;
+  if (!shot) return;
+  const url = pictureUrl(shot);
+  aheadTimer = setTimeout(() => {
+    aheadTimer = undefined;
+    if (!held.some((x) => x.url === url)) whenDecoded(heroElement(url), () => undefined);
+  }, HERO_AHEAD_MS);
+}
+
 /** A veil as it shows: at once, with no fade (over the ground alone it changes nothing). */
 const VEIL_ON = "os-art veil on now";
 
@@ -1344,7 +1367,8 @@ function veilElement(art: Art, then: (el: HTMLElement) => void): void {
 /**
  * The hero's picture under its veil: the catalog's file itself in an image element, shown at about
  * its own size (never copied, scaled down or encoded again). It is decoded once focus rests on its
- * app (Home's HERO_REST_MS), off the page's thread where the engine can, while its veil is drawn
+ * app (Home's HERO_REST_MS; begun ahead of that by heroAhead), off the page's thread where the
+ * engine can, while its veil is drawn
  * (a first visit; a kept veil is there from the start), and fades in once both are in: no frame
  * waits on its decode, and it never stands unveiled behind the words. The veil goes in at once,
  * before the picture: over the ground alone it shows nothing. A key before the picture shows drops
