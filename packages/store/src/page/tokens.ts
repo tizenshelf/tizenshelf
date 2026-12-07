@@ -48,7 +48,8 @@ export const ev = {
   hair: "rgba(255,255,255,.12)",
   /** The hairline between facts set side by side. */
   sep: "rgba(255,255,255,.16)",
-  bar: "rgba(40,36,34,.55)",
+  /** The top bar's track: dark enough that it reads over any picture behind it. */
+  bar: "rgba(18,17,16,.88)",
   radius: { button: 16, card: 22, row: 26, panel: 30, icon: 0.225 },
   /** Focus scale per kind of item. */
   lift: { card: 1.08, button: 1.06, row: 1.025, icon: 1.08, tab: 1.06, panel: 1.015 },

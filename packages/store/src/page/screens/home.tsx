@@ -7,6 +7,7 @@
 // app page) finds the same app, card and row.
 
 import { Component, h, type ComponentChildren, type VNode } from "preact";
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { pictureOk, prefetchArt, setBackdrop, useFailedPictures } from "../art";
 import { addCss } from "../css";
@@ -172,9 +173,10 @@ function Home(): VNode | null {
   const failedKey = Object.keys(store.failed ?? {}).join(",");
   // the icons kept and given up: a card drawn while its icon was on its way draws again
   const iconsKey = JSON.stringify(state?.icons ?? {});
-  const list = hero ? (shots[hero.id] as string[] | undefined) : undefined;
   // the art prepared for the store, else the first screenshot, else the lit icon
-  const shot = [hero?.art?.hero?.sha256, list?.[0]].find(pictureOk);
+  const shotOf = (e: CatalogEntry): string | undefined =>
+    [e.art?.hero?.sha256, (shots[e.id] as string[] | undefined)?.[0]].find(pictureOk);
+  const shot = hero ? shotOf(hero) : undefined;
   const soft = [hero?.art?.hero?.sha256].find(pictureOk);
   useEffect(() => {
     // with All apps focused the art steps back: its soft copy, without the lit icon (softened
@@ -184,7 +186,11 @@ function Home(): VNode | null {
   }, [hero?.id, shot, soft, down]);
   // the other shelf apps' key art, drawn while nothing else happens
   useEffect(() => {
-    prefetchArt(shelf, ["hero", "lit"]);
+    prefetchArt(shelf, ["hero"], shotOf);
+    prefetchArt(
+      shelf.filter((e) => !shotOf(e)),
+      ["lit"]
+    );
     // the soft copy only from art prepared for the store: without it the ground is plain
     prefetchArt(
       shelf.filter((e) => e.art?.hero),

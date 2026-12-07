@@ -28,7 +28,7 @@ const CARD = ev.card;
  * last line. `pitch` is a row's height at the default text size; the page measures the real one,
  * which grows with the TV's text size.
  */
-export const GRID = { cols: 6, w: CARD.w, h: CARD.h, gap: CARD.gap, rowGap: 24, pitch: 367 };
+export const GRID = { cols: 6, w: CARD.w, h: CARD.h, gap: CARD.gap, rowGap: 48, pitch: 391 };
 /** The shelf fills up to this many cards (a full row) with apps not reviewed. */
 const SHELF_FILL = 6;
 
