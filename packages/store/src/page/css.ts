@@ -39,7 +39,14 @@ const base = [
   // the icon grows from its start edge, which stays on the margin
   ".os-row .os-appicon{transform-origin:0 50%;transition:" + move("transform", ev.ms.focus) + "}",
   "html[dir=rtl] .os-row .os-appicon{transform-origin:100% 50%}",
-  ".os-row.f .os-appicon{transform:scale(" + String(ev.lift.icon) + ")}",
+  // a row's icon, focused, as a card's: grown, in the ring (a search result's too)
+  ".os-row.f .os-appicon,.sr-row.f .os-appicon{transform:scale(" +
+    String(ev.lift.icon) +
+    ");box-shadow:" +
+    ev.ring +
+    "!important}",
+  ".sr-row .os-appicon{transform-origin:0 50%;transition:" + move("transform", ev.ms.focus) + "}",
+  "html[dir=rtl] .sr-row .os-appicon{transform-origin:100% 50%}",
   ".os-row.f .os-label{color:" + ev.mutedLit + "}",
   // facts set side by side: a 1 px hairline, 24 px clear on each side, in place of a dot
   ".os-sep{display:inline-block;width:1px;height:20px;margin:0 24px;vertical-align:middle;background:" +

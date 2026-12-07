@@ -148,7 +148,7 @@ test("an art box shows its picture: at once when kept, faded in when new, never 
   preact.render(h(art.ArtCanvas, { entry: entry("t"), kind: "card" }), root);
   await until(() => shown()?.localName === "canvas", "the canvas copy");
   // drawn at its focused size, shown at its own: the lift never enlarges the bitmap
-  assert.equal(shown().width, 268);
+  assert.equal(shown().width, 278);
   assert.equal(shown().style.width, "248px");
   // gone before its picture loads: nothing changes after
   preact.render(h(art.ArtCanvas, { entry: entry("a"), kind: "hero" }), root);

@@ -263,6 +263,7 @@ addCss(
     ".sr-tx{flex:1;min-width:0;margin:0 24px}",
     ".sr-tx .nm{font-size:" + String(typeScale.head) + "px;line-height:1.2;font-weight:600}",
     ".sr-tx .nm.hl{color:" + ev.mutedLit + "}",
+    ".sr-row.f .nm{font-weight:700}",
     ".sr-tx .nm i{font-style:normal;color:" + ev.text + "}",
     ".sr-tx .sm{display:block;max-width:520px;margin-top:4px;font-size:" +
       String(typeScale.secondary) +
