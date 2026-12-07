@@ -1571,7 +1571,13 @@ async function check(page, r) {
       record(r.name, what, false, "nothing to focus in it");
       continue;
     }
-    await page.evaluate(`window.__os.focus.set(${JSON.stringify(region.start)})`);
+    // an item takes the focus once it has registered, a frame after it is drawn (and a pane that
+    // loads draws its items after its answer): the walk starts when the first one took it
+    const took = until(page, `window.__os.focus.set(${JSON.stringify(region.start)})`, 5000);
+    if (!(await took.then(() => true).catch(() => false))) {
+      record(r.name, what, false, region.start + " never took the focus; " + (await trailOf(page)));
+      continue;
+    }
     await calm(page, DRAWN);
     let now = (await page.evaluate(`(${scrollRegions.toString()})()`))[region.index];
     const hinted = now.atEnd || now.hint;
