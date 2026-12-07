@@ -620,7 +620,7 @@ function veil(heroArt: HTMLCanvasElement, rw: number, hh: number): HTMLCanvasEle
   const last = end > 0 ? need[end - 1] : 0;
   const across: number[] = [];
   for (let u = 0; u < rw; u += 1) {
-    const calm = 1 - smooth(u / (w * 0.3));
+    const calm = 1 - smooth(u / (w * 0.2));
     const words = u < end ? need[u] : last * (1 - smooth((u - end) / (w * 0.15)));
     across.push(Math.max(calm, words));
   }
@@ -630,9 +630,10 @@ function veil(heroArt: HTMLCanvasElement, rw: number, hh: number): HTMLCanvasEle
   const v = o.createImageData(vw, hh);
   const p = v.data;
   for (let y = 0; y < hh; y += 1) {
-    // into the ground under the rows, and toward the top bar: gone by the bar's lower edge, so
-    // nothing in a picture (its own bar, a title) reads beside the page's
-    const keep = (1 - smooth((y / hh - 0.42) / 0.125)) * smooth((y / hh - 0.11) / 0.24);
+    // into the ground under the rows, and toward the top bar: wholly the ground a little below
+    // the bar's lower edge, so nothing in a picture (its own bar, a heading) reads beside the
+    // page's; between, the picture at its own strength
+    const keep = (1 - smooth((y / hh - 0.47) / 0.1)) * smooth((y / hh - 0.115) / 0.06);
     for (let u = -PAD; u < rw; u += 1) {
       const a = u < 0 ? 1 : 1 - (1 - across[u]) * keep;
       const i = (y * vw + (back ? rw - 1 - u : u + PAD)) * 4;
@@ -749,7 +750,6 @@ function kept(kind: ArtKind, src: Source): Art {
       SIZE.veil[0] - PAD,
       SIZE.veil[1]
     );
-  } else if (kind === "card") {
     // under a picture the ground only (the picture is its own layer), else the icon's colour
     drawn = src.shot?.img ? canvas(SIZE.hero[0], SIZE.hero[1]) : read;
     if (src.shot?.img) {
@@ -757,6 +757,7 @@ function kept(kind: ArtKind, src: Source): Art {
       g.fillStyle = "rgb(" + GROUND.join(",") + ")";
       g.fillRect(0, 0, SIZE.hero[0], SIZE.hero[1]);
     }
+  } else if (kind === "card") {
     const made = card(src, drawnSize(kind)[0]);
     fitOf[key] = made.fit;
     drawn = made.el;
@@ -955,7 +956,6 @@ export function ArtCanvas(props: {
   return <span ref={ref} class="os-art-w" />;
 }
 
-// ---- the backdrop ----
 /**
  * The hero's picture: the catalog's file itself in an image element, decoded by the browser and
  * shown at about its own size (never copied, scaled down or encoded again). It shows once its
@@ -988,6 +988,7 @@ function HeroPicture(props: { entry: CatalogEntry; shot: string }): VNode {
   );
 }
 
+// ---- the backdrop ----
 
 interface Want {
   key: string;
