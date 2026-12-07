@@ -93,13 +93,20 @@ jobs:
       - run: |
           bash scripts/retry.sh npm ci --ignore-scripts
           (cd tv-harness && bash ../scripts/retry.sh npm ci --ignore-scripts --omit=dev)
+      # The sweep and its key read the built packages: the page that is hashed, and the policy from
+      # the config.xml the store ships, through the built core.
+      - run: npm run build
+      # A key without its hash would be the same for every page, and one sweep that passed under it
+      # would skip every sweep after it: no hash fails the job.
       - id: key
         name: sweep key
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
           SWEEP: ${{ needs.mode.outputs.args == '--full' && 'full' || 'pr' }}
         run: |
-          hash=$(npm run verify:screens --silent -- "$RUNNER_TEMP/screens" --key | tail -n 1 | cut -d' ' -f3)
+          set -o pipefail
+          hash=$(npm run verify:screens --silent -- "$RUNNER_TEMP/screens" --no-build --key | tail -n 1 | cut -d' ' -f3)
+          [[ "$hash" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::the sweep key has no hash"; exit 1; }
           echo "key=screens-passed-$SWEEP-$hash" >> "$GITHUB_OUTPUT"
       - id: passed
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -129,9 +136,6 @@ jobs:
           path: verdicts
           key: screens-verdicts-${{ github.run_id }}
           restore-keys: screens-verdicts-
-      # The sweep reads the policy from the config.xml the store ships, through the built core.
-      - if: steps.passed.outputs.cache-hit != 'true'
-        run: npm run build
       - if: steps.passed.outputs.cache-hit != 'true'
         name: screens
         env:
