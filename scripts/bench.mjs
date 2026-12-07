@@ -386,7 +386,10 @@ async function benchPage(browser) {
       const script = await page.evaluate(
         "performance.getEntriesByType('navigation')[0].domContentLoadedEventStart"
       );
-      await page.waitForTimeout(500);
+      // The keys are pressed once the start is over (the CPU at its steady rate, the start's own
+      // work done): pressed 500 ms after the first screen, the first dozen fell into the start,
+      // a different number of them on each machine, and the 95th percentile was one of those.
+      await page.waitForTimeout(CPU.startupMs);
       // Every frame's length while the focus moves: a smooth page keeps them at one vsync.
       await page.evaluate(
         "window.__frames = []; (function tick(last) { requestAnimationFrame(function (now) { if (last) window.__frames.push(now - last); if (window.__frames) tick(now); }); })(0)"
