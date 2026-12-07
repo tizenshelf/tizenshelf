@@ -4,18 +4,26 @@
 // trace with a summary of its slow work (trace-summary.mjs): layouts over 20 ms and what forced
 // them, fonts asked for and used, frames over 33 ms and what ran in them. Run on the laptop
 // against the DevTools address `tv-store-check --look` prints, with the store on Home at rest and
-// the focus on a Home card. Keys: OK (only on a Home card) and Back, nothing else.
+// the focus on a Home card. Keys: OK (only on a Home card) and Back.
 //
 //   node packages/store/scripts/tv-app-back-trace.mjs <devtools http://host:port> <out-dir>
+//       [--cpu-profile]
+//
+// --cpu-profile also samples the page's scripts and the engine's own work during the first use
+// and writes app-back-first.cpuprofile beside its trace (it opens in DevTools' Performance panel).
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { KEYS, okOpensApp } from "./smooth-probe.mjs";
 import { summarizeTrace } from "./trace-summary.mjs";
 import { connectStore } from "./tv-devtools.mjs";
 
-const [address, out] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const argv = process.argv.slice(2);
+const cpuProfile = argv.includes("--cpu-profile");
+const [address, out] = argv.filter((a) => !a.startsWith("--"));
 if (!address || !out) {
-  console.error("usage: tv-app-back-trace.mjs <devtools http://host:port> <out-dir>");
+  console.error(
+    "usage: tv-app-back-trace.mjs <devtools http://host:port> <out-dir> [--cpu-profile]"
+  );
   process.exit(2);
 }
 mkdirSync(out, { recursive: true });
@@ -47,6 +55,25 @@ const press = async (code) => {
       nativeVirtualKeyCode: code
     });
 };
+
+/** A CPU profile's functions by their own time, the longest first (ms). */
+function selfTimes(profile) {
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const own = new Map();
+  (profile.samples ?? []).forEach((id, i) => {
+    const f = byId.get(id)?.callFrame;
+    if (!f) return;
+    const name =
+      (f.functionName || "(anonymous)") +
+      (f.url ? " " + f.url.replace(/^.*\//, "") + ":" + String(f.lineNumber + 1) : "");
+    own.set(name, (own.get(name) ?? 0) + (profile.timeDeltas?.[i] ?? 0));
+  });
+  return [...own.entries()]
+    .filter(([name]) => !/^\((idle|root)\)/.test(name))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 12)
+    .map(([name, us]) => "  " + String(Math.round(us / 100) / 10) + " ms " + name);
+}
 
 let events = [];
 let complete = null;
@@ -85,6 +112,17 @@ for (const use of ["first", "second"]) {
   const fontsBefore = await evaluate(FONTS);
   const refused = await startTrace();
   if (refused.length) console.log("categories refused: " + refused.join(", "));
+  // (the first use only: the second is the trace to compare it with, kept free of the sampler)
+  const profiled =
+    cpuProfile &&
+    use === "first" &&
+    (await send("Profiler.enable")
+      .then(() => send("Profiler.setSamplingInterval", { interval: 500 }))
+      .then(() => send("Profiler.start"))
+      .then(
+        () => true,
+        (error) => (console.log("no CPU profile: " + error.message), false)
+      ));
   await evaluate("performance.mark('app-back-start')");
   if (!okOpensApp(await focused())) throw new Error("OK refused: focus is not on a Home card");
   await press(KEYS.ok);
@@ -92,6 +130,13 @@ for (const use of ["first", "second"]) {
   await press(KEYS.back);
   await sleep(2000);
   await evaluate("performance.mark('app-back-end')");
+  if (profiled) {
+    const { profile } = await send("Profiler.stop");
+    const to = path.join(out, "app-back-" + use + ".cpuprofile");
+    writeFileSync(to, JSON.stringify(profile));
+    console.log("CPU profile: " + to + " (" + String(profile.samples?.length ?? 0) + " samples)");
+    for (const line of selfTimes(profile)) console.log(line);
+  }
   const done = new Promise((ok) => {
     complete = ok;
   });

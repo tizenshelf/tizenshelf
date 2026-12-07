@@ -1,9 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What a DevTools trace of one window says about its slow work (tv-app-back-trace.mjs): every
-// Layout over 20 ms with the nodes it dirtied and laid out and the script that forced it, the
+// Layout over 20 ms with the nodes it dirtied and laid out, the roots it started from and the
+// script that forced it, the
 // fonts asked for or used in the window, and for each frame over 33 ms what the page's thread ran.
 
 const ms = (us) => Math.round(us / 100) / 10;
+/** A layout root as the trace gives it: its node, how deep in the tree, its box (x,y w x h). */
+function rootOf(r) {
+  const q = r.quads?.[0] ?? [];
+  const xs = q.filter((_, i) => i % 2 === 0);
+  const ys = q.filter((_, i) => i % 2 === 1);
+  const box = q.length
+    ? [Math.min(...xs), Math.min(...ys)].join(",") +
+      " " +
+      [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)].join("x")
+    : "no box";
+  // (its name where the engine gives one: "DIV class='ap'")
+  const name = r.nodeName ?? "node " + String(r.nodeId ?? "?");
+  return name + " depth " + String(r.depth ?? "?") + " at " + box;
+}
 const frameOf = (f) =>
   (f.functionName || "(anonymous)") +
   (f.url ? " " + f.url.replace(/^.*\//, "") + ":" + String((f.lineNumber ?? 0) + 1) : "");
@@ -53,6 +68,13 @@ export function summarizeTrace(events, fonts = { before: [], after: [] }) {
       dirty: e.args?.beginData?.dirtyObjects ?? null,
       total: e.args?.beginData?.totalObjects ?? null,
       partial: e.args?.beginData?.partialLayout ?? null,
+      // (layoutRoots; an older engine names one root: its node and quad)
+      roots: (
+        e.args?.endData?.layoutRoots ??
+        (e.args?.endData?.root
+          ? [{ nodeId: e.args.endData.rootNode, quads: [e.args.endData.root] }]
+          : [])
+      ).map(rootOf),
       stack: (e.args?.beginData?.stackTrace ?? []).slice(0, 4).map(frameOf)
     }));
   // fonts: downloads asked for, and the engine's own font work where the trace names it
@@ -101,9 +123,8 @@ export function summarizeTrace(events, fonts = { before: [], after: [] }) {
     categories.push("disabled-by-default-devtools.timeline.stack");
   const lines = [
     "layouts over 20 ms: " + String(layouts.length),
-    ...layouts.map(
-      (l) =>
-        "  at " +
+    ...layouts.flatMap((l) => [
+      "  at " +
         String(l.at) +
         " ms: " +
         String(l.ms) +
@@ -114,8 +135,9 @@ export function summarizeTrace(events, fonts = { before: [], after: [] }) {
         " nodes dirty" +
         (l.partial ? ", partial" : "") +
         "; " +
-        (l.stack.join(" < ") || "no script (a frame's own layout)")
-    ),
+        (l.stack.join(" < ") || "no script (a frame's own layout)"),
+      "    roots: " + (l.roots.join("; ") || "none named")
+    ]),
     "fonts asked for: " + (fontAsks.map((f) => f.url + " at " + String(f.at)).join(", ") || "none"),
     "font work: " +
       ([...fontWork.entries()].map(([n, d]) => n + " " + String(ms(d)) + " ms").join(", ") ||
