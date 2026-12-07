@@ -134,9 +134,10 @@ test("an art box shows its picture: at once when kept, faded in when new, never 
   const root = doc.createElement("div");
   doc.body.appendChild(root);
   const shown = () => root.querySelector(".os-art-w").firstChild;
-  // kept and encoded: an image, shown without a fade once loaded, marked as the icon on its field
+  // kept and encoded: an image, shown without a fade once loaded, marked with how the icon fills it
   preact.render(h(art.ArtCanvas, { entry: entry("a"), kind: "card", class: "x" }), root);
-  await until(() => shown()?.className === "os-art x on now fld", "the kept card");
+  await until(() => shown()?.className === "os-art x on now", "the kept card");
+  assert.ok(shown().getAttribute("data-fit"), "a card says how its icon fills it");
   assert.equal(shown().style.width, "248px");
   assert.equal(shown().localName, "img");
   assert.match(shown().src, /^blob:/);
