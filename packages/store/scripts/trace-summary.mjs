@@ -82,7 +82,12 @@ export function summarizeTrace(events, fonts = { before: [], after: [] }) {
     const gap = starts[i] - starts[i - 1];
     if (gap <= 33000) continue;
     const busy = tasks.filter((t) => t.ts < starts[i] && t.ts + t.dur > starts[i - 1]);
-    if (!busy.some((t) => t.dur > 16700)) continue;
+    // (an idle wait that ends in a key's task is no long frame: the thread is busy for most of one)
+    const busyFor = busy.reduce(
+      (n, t) => n + Math.min(t.ts + t.dur, starts[i]) - Math.max(t.ts, starts[i - 1]),
+      0
+    );
+    if (!busy.some((t) => t.dur > 16700) || busyFor < gap / 2) continue;
     const ran = busy
       .filter((t) => t.dur > 5000)
       .sort((a, b) => b.dur - a.dur)

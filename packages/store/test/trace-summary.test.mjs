@@ -44,7 +44,10 @@ test("a trace's slow work: long layouts and their stacks, fonts, long frames and
     { pid: 1, tid: 9, ph: "I", name: "DrawFrame", ts: 0 },
     { pid: 1, tid: 9, ph: "I", name: "DrawFrame", ts: 70000 },
     { pid: 1, tid: 9, ph: "I", name: "DrawFrame", ts: 86000 },
-    { pid: 1, tid: 9, ph: "I", name: "DrawFrame", ts: 200000 }
+    { pid: 1, tid: 9, ph: "I", name: "DrawFrame", ts: 200000 },
+    // a key's task at the end of a long idle wait (Back after a rest) is no long frame either
+    { ...main, ph: "X", name: "RunTask", ts: 1300000, dur: 30000 },
+    { pid: 1, tid: 9, ph: "I", name: "DrawFrame", ts: 1340000 }
   ];
   const s = summarizeTrace(events, {
     before: ["Overpass 400 900 normal unloaded"],
