@@ -1188,30 +1188,38 @@ export function ArtCanvas(props: {
       const key = keyOf(props.entry.id, props.kind, shotKey(props.kind, props.shot));
       const fit = fitOf[key] as string | undefined;
       const on = cls + " on" + (sync ? " now" : "");
-      let el: HTMLElement;
+      const put = (el: HTMLElement): void => {
+        if (fit) el.setAttribute("data-fit", fit);
+        el.style.width = String(size[0]) + "px";
+        el.style.height = String(size[1]) + "px";
+        while (box.firstChild) box.removeChild(box.firstChild);
+        box.appendChild(el);
+      };
       if (typeof art === "string") {
         // an image element, not a box's background: Chromium composites a lone image directly,
         // as the picture it is, so it is never painted into tiles again (decorative: no alt
-        // text); it shows once the picture is decoded
+        // text). It joins the page only once decoded: a frame never waits on its decode (the
+        // first Home frame shows before the pictures)
         const img = document.createElement("img");
         img.alt = "";
         img.className = cls;
         img.src = art;
         whenDecoded(img, () => {
-          if (live) img.className = on;
+          if (!live) return;
+          put(img);
+          // (a frame without, then the fade in; none for one shown before)
+          if (on.endsWith(" now")) img.className = on;
+          else
+            requestAnimationFrame(() => {
+              img.className = on;
+            });
         });
-        el = img;
       } else {
         const copy = canvas(art.width, art.height);
         ctx(copy).drawImage(art, 0, 0);
         copy.className = on;
-        el = copy;
+        put(copy);
       }
-      if (fit) el.setAttribute("data-fit", fit);
-      el.style.width = String(size[0]) + "px";
-      el.style.height = String(size[1]) + "px";
-      while (box.firstChild) box.removeChild(box.firstChild);
-      box.appendChild(el);
     });
     sync = false;
     return () => {
