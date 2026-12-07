@@ -21,5 +21,15 @@
   "install.packMs": 60,
   "install.signMs": 25,
   "install.totalMs": 120,
-  "install.sdbPushMs": 400
+  "install.sdbPushMs": 400,
+  "smooth.start-warm.iconsShownMs": 300,
+  "smooth.start-warm.heroShownMs": 500,
+  "smooth.start-warm.longestTaskMs": 100,
+  "smooth.start-cold.iconsShownMs": 1500,
+  "smooth.start-cold.longestTaskMs": 130,
+  "smooth.lift.keyToFocusMax": 60,
+  "smooth.lift.frameP95": 20,
+  "smooth.walk-rest.frameP95": 40,
+  "smooth.all-apps.frameP95": 40,
+  "smooth.app-back.keyToFocusMax": 400
 }
