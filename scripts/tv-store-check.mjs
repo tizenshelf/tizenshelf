@@ -659,7 +659,13 @@ async function lookAround() {
   const refresh = await page.evaluate("window.__osCheck.call('POST', '/catalog/refresh')");
   step("catalog refresh", refresh.status);
   step("store DevTools", `http://${tv}:${storePort} (the page is ${page.url})`);
-  step("serving the catalog: Ctrl+C (SIGINT) or SIGTERM closes the store and uninstalls it");
+  // the process to signal, by number: a signal to the shell or the tool that started it does
+  // not reach this process, which then keeps serving with the store on the TV
+  step(
+    "serving the catalog: Ctrl+C (SIGINT) or SIGTERM to process " +
+      String(process.pid) +
+      " closes the store and uninstalls it"
+  );
   await stopped;
 }
 // The apps the store installed while someone looked: each goes with the store.
