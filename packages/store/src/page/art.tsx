@@ -555,10 +555,15 @@ const SLICE_MS = 8;
  * Runs `body` for 0 to n - 1 in slices of at most SLICE_MS, between frames and never while the
  * remote is in use, then `done`: a picture drawn once is never one long task.
  */
-function inSlices(n: number, body: (i: number) => void, done: () => void): void {
+function inSlices(
+  n: number,
+  body: (i: number) => void,
+  done: () => void,
+  rest: () => number = () => QUIET_MS
+): void {
   let i = 0;
   const run = (): void => {
-    const wait = lastKey + QUIET_MS - Date.now();
+    const wait = lastKey + rest() - Date.now();
     if (wait > 0) {
       setTimeout(run, wait);
       return;
@@ -679,13 +684,15 @@ function hero(src: Source, w: number, hh: number, done: (drawn: HTMLCanvasElemen
  * opacity rising toward the words (across as far as the brightest part of the picture under them
  * needs, never less than a calm dissolve), toward the rows below and toward the top bar. Each
  * column under the words is veiled as little as keeps all of its pixels at WORDS_LUM or darker.
- * Its alpha is dithered. A picture that cannot be read gets the widest veil.
+ * Its alpha is dithered. A picture that cannot be read gets the widest veil. `rest` is how long
+ * the remote rests before it is drawn on (asked at each slice).
  */
 function veil(
   heroArt: HTMLCanvasElement,
   rw: number,
   hh: number,
-  done: (drawn: HTMLCanvasElement) => void
+  done: (drawn: HTMLCanvasElement) => void,
+  rest?: () => number
 ): void {
   const w = heroArt.width;
   const back = rtl();
@@ -728,7 +735,7 @@ function veil(
       need[u] = Math.max(need[u], hi);
     }
   };
-  inSlices(Math.max(0, end), column, () => {
+  const rows = (): void => {
     // never less toward the words, then fading out past them
     for (let u = end - 2; u >= 0; u -= 1) need[u] = Math.max(need[u], need[u + 1]);
     const last = end > 0 ? need[end - 1] : 0;
@@ -757,11 +764,17 @@ function veil(
         p[i + 3] = a * 255 + dither(u, y);
       }
     };
-    inSlices(hh, row, () => {
-      o.putImageData(v, 0, 0);
-      done(out);
-    });
-  });
+    inSlices(
+      hh,
+      row,
+      () => {
+        o.putImageData(v, 0, 0);
+        done(out);
+      },
+      rest
+    );
+  };
+  inSlices(Math.max(0, end), column, rows, rest);
 }
 
 /** The hero picture down to a few dozen pixels and back up: a blur nothing computes live. */
@@ -922,7 +935,7 @@ let lastHero: { key: string; el: HTMLCanvasElement } | null = null;
 const fitOf: Record<string, string> = {};
 
 /** The art, kept or drawn now (`done` at once, or after the slices a hero or a veil takes). */
-function kept(kind: ArtKind, src: Source, done: (art: Art) => void): void {
+function kept(kind: ArtKind, src: Source, done: (art: Art) => void, rest?: () => number): void {
   const id = src.entry.id;
   const shot = shotKey(kind, src.shotId);
   const key = keyOf(id, kind, shot);
@@ -951,7 +964,7 @@ function kept(kind: ArtKind, src: Source, done: (art: Art) => void): void {
   };
   if (kind === "veil") {
     read((el) => {
-      veil(el, SIZE.veil[0] - PAD, SIZE.veil[1], finish);
+      veil(el, SIZE.veil[0] - PAD, SIZE.veil[1], finish, rest);
     });
   } else if (kind === "hero" && src.shot?.img) {
     // under a picture the ground only (the picture is its own layer): a few pixels, scaled
@@ -982,10 +995,18 @@ const queue: Job[] = [];
 /** Art drawn ahead (prefetchArt): only once nothing on the screen waits for its own. */
 const ahead: Job[] = [];
 let running = false;
+/**
+ * Veils being drawn beside the queue. The veil of the hero on the screen holds back the picture a
+ * person waits for: it is drawn as soon as the remote rests as Home does, not after the art in the
+ * queue and not after the veils of the apps walked past on the way.
+ */
+const flying: Job[] = [];
 
 /** Drawing waits while the remote is in use: keys and the motion they start come first. */
 // (longer than the longest move a key starts, the 520 ms crossfade: a picture never lands in one)
 const QUIET_MS = 600;
+/** How long the remote rests before a hero's picture is decoded and its veil drawn: Home's own rest. */
+const HERO_REST_MS = 200;
 let lastKey = 0;
 if (typeof document !== "undefined") {
   document.addEventListener(
@@ -995,6 +1016,41 @@ if (typeof document !== "undefined") {
     },
     true
   );
+}
+
+/** Home's hero is this job's app and picture now. */
+const shown = (j: Job): boolean =>
+  wanted?.kind === "hero" && wanted.entry.id === j.entry.id && wanted.shot === j.shot;
+
+/**
+ * Draws a hero's veil once the remote rests as Home does. One walked past before that is drawn
+ * later, as art drawn ahead is; one walked past while it is drawn goes on only when the remote
+ * rests as for all art (`rest` is asked at each slice), and at once again when its hero is back.
+ */
+function fly(job: Job): void {
+  const wait = lastKey + HERO_REST_MS - Date.now();
+  if (wait > 0) {
+    setTimeout(() => {
+      fly(job);
+    }, wait);
+    return;
+  }
+  const land = (): void => {
+    flying.splice(flying.indexOf(job), 1);
+  };
+  if (shown(job)) start(job, land, () => (shown(job) ? HERO_REST_MS : QUIET_MS));
+  else {
+    land();
+    ahead.push(job);
+    wake();
+  }
+}
+
+/** Starts the queue when it is not running. */
+function wake(): void {
+  if (running) return;
+  running = true;
+  setTimeout(next, 0);
 }
 
 /** One picture per task, so a screen full of new art never blocks a frame for long. */
@@ -1018,6 +1074,13 @@ function next(): void {
     running = false;
     return;
   }
+  start(job, () => {
+    setTimeout(next, 0);
+  });
+}
+
+/** Loads what `job` draws from and draws it; `then` once its art is given out. */
+function start(job: Job, then: () => void, rest?: () => number): void {
   const iconUrl = iconSource(job.entry.id);
   const shotId = shotKey(job.kind, job.shot);
   const shotUrl = shotId ? pictureUrl(shotId) : undefined;
@@ -1027,10 +1090,15 @@ function next(): void {
   const ready = (): void => {
     left -= 1;
     if (left > 0) return;
-    kept(job.kind, { entry: job.entry, icon: icon_, shot: shot, shotId: shotId }, (art) => {
-      job.done(art);
-      setTimeout(next, 0);
-    });
+    kept(
+      job.kind,
+      { entry: job.entry, icon: icon_, shot: shot, shotId: shotId },
+      (art) => {
+        job.done(art);
+        then();
+      },
+      rest
+    );
   };
   if (iconUrl)
     loadImage(
@@ -1118,22 +1186,25 @@ export function requestArt(
   // the art it draws is the art at its turn
   const same = (j: Job): boolean =>
     j.entry.id === entry.id && j.kind === kind && shotKey(kind, j.shot) === shotKey(kind, shot);
-  const waiting = queue.find(same) ?? ahead.find(same);
+  const waiting = queue.find(same) ?? ahead.find(same) ?? flying.find(same);
+  const job = waiting ?? { entry: entry, kind: kind, shot: shot, done: done };
   if (waiting) {
     const before = waiting.done;
     waiting.done = (art) => {
       before(art);
       done(art);
     };
-    if (!later && ahead.includes(waiting)) {
-      ahead.splice(ahead.indexOf(waiting), 1);
-      queue.push(waiting);
-    }
-  } else (later ? ahead : queue).push({ entry: entry, kind: kind, shot: shot, done: done });
-  if (!running) {
-    running = true;
-    setTimeout(next, 0);
+    if (later || !ahead.includes(waiting)) return;
+    ahead.splice(ahead.indexOf(waiting), 1);
   }
+  // (a veil is asked for by the hero it lies over, as that hero comes to the screen)
+  if (kind === "veil" && !later) {
+    flying.push(job);
+    fly(job);
+    return;
+  }
+  (later ? ahead : queue).push(job);
+  wake();
 }
 
 /**
@@ -1235,9 +1306,6 @@ function heroElement(url: string): HTMLImageElement {
   held = [{ url: url, img: img }].concat(held.filter((x) => x.img !== img)).slice(0, HELD);
   return img;
 }
-
-/** How long the remote rests before the hero's picture is decoded: Home's own rest. */
-const HERO_REST_MS = 200;
 
 /**
  * The hero's picture: the catalog's file itself in an image element, shown at about its own size
