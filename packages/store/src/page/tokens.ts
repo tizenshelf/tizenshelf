@@ -51,7 +51,7 @@ export const ev = {
   bar: "rgba(40,36,34,.55)",
   radius: { button: 16, card: 22, row: 26, panel: 30, icon: 0.225 },
   /** Focus scale per kind of item. */
-  lift: { card: 1.1, button: 1.06, row: 1.025, icon: 1.08, tab: 1.06, panel: 1.015 },
+  lift: { card: 1.08, button: 1.06, row: 1.025, icon: 1.08, tab: 1.06, panel: 1.015 },
   /** Focus shadows: drawn once on a layer whose opacity changes, never animated themselves. */
   shadow: {
     card: "0 22px 36px rgba(0,0,0,.65)",
@@ -63,7 +63,8 @@ export const ev = {
   fadeEase: "cubic-bezier(.4,0,.2,1)",
   ms: { focus: 240, card: 260, scroll: 420, fade: 520, text: 200, enter: 360 },
   safe: { x: 96, top: 48, bottom: 1026 },
-  card: { w: 420, h: 236, gap: 52 },
+  /** A square card: six across the safe area (6 x 248 + 5 x 48 = 1728). */
+  card: { w: 248, h: 248, gap: 48 },
   family: '"Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif'
 };
 

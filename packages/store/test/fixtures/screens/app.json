@@ -396,13 +396,15 @@
     },
     {
       "name": "real-art",
-      "params": { "id": "tizentube" },
+      "params": {
+        "id": "tizentube"
+      },
       "state": {
         "icons": {
           "tizentube": "1111111111111111111111111111111111111111111111111111111111111111",
-          "jellyfin": "1111111111111111111111111111111111111111111111111111111111111111",
+          "jellyfin": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "nuvio": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "long-app": "1111111111111111111111111111111111111111111111111111111111111111"
+          "long-app": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
         },
         "screenshots": {
           "tizentube": [
@@ -417,13 +419,15 @@
     },
     {
       "name": "real-art-busy",
-      "params": { "id": "nuvio" },
+      "params": {
+        "id": "nuvio"
+      },
       "state": {
         "icons": {
           "tizentube": "1111111111111111111111111111111111111111111111111111111111111111",
-          "jellyfin": "1111111111111111111111111111111111111111111111111111111111111111",
+          "jellyfin": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
           "nuvio": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "long-app": "1111111111111111111111111111111111111111111111111111111111111111"
+          "long-app": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
         },
         "screenshots": {
           "tizentube": [

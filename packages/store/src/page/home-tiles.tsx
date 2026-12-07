@@ -24,14 +24,13 @@ addStrings({
 
 const CARD = ev.card;
 /**
- * All apps: four cards a row across the safe area, `rowGap` under each row's last line. A card is
- * narrower than the shelf's so that, lifted as much, it still stands 8 px clear of the cards
- * beside it. `pitch` is a row's height at the default text size; the page measures the real one,
+ * All apps: the shelf's square cards, six a row across the safe area, `rowGap` under each row's
+ * last line. `pitch` is a row's height at the default text size; the page measures the real one,
  * which grows with the TV's text size.
  */
-export const GRID = { cols: 4, w: 396, h: 223, gap: (1728 - 4 * 396) / 3, rowGap: 24, pitch: 342 };
-/** The shelf fills up to this many cards with apps not reviewed. */
-const SHELF_FILL = 4;
+export const GRID = { cols: 6, w: CARD.w, h: CARD.h, gap: CARD.gap, rowGap: 24, pitch: 367 };
+/** The shelf fills up to this many cards (a full row) with apps not reviewed. */
+const SHELF_FILL = 6;
 
 /**
  * The lifted art's shadow (ev.shadow.card, 0 22px 36px) as the art casts it: from a box 5 % in at
@@ -63,30 +62,17 @@ addCss(
     "px;margin-right:" +
     String(CARD.gap) +
     "px}" +
-    // All apps: the same cards, four to a row, half the gap on each side of a card (the same in
+    // All apps: the same cards, six to a row, half the gap on each side of a card (the same in
     // both directions)
     ".hm-grid{display:flex;flex-wrap:wrap;padding:0 " +
     String(ev.safe.x - GRID.gap / 2) +
     "px}" +
     // (above the shelf card's margin and its right-to-left twin)
-    ".hm-row .hm-grid>.hm-card{width:" +
-    String(GRID.w) +
-    "px;margin:0 " +
+    ".hm-row .hm-grid>.hm-card{margin:0 " +
     String(GRID.gap / 2) +
     "px " +
     String(GRID.rowGap) +
     "px}" +
-    // the lift grows more downwards, into the room above the name, than up into the row above
-    ".hm-row .hm-grid .art{width:" +
-    String(GRID.w) +
-    "px;height:" +
-    String(GRID.h) +
-    "px;transform-origin:50% 40%}" +
-    ".hm-grid .art .os-art{width:" +
-    String(GRID.w) +
-    "px!important;height:" +
-    String(GRID.h) +
-    "px!important}" +
     // the names of the cards out of view stay out of it
     ".hm-card.far .lab{visibility:hidden!important}" +
     // a shelf card is whole inside the safe area or not drawn: none peeks in at an edge
@@ -118,9 +104,10 @@ addCss(
     // the cards keep their moving parts in layers of their own, so a lift neither makes nor drops
     // layers, and the rest of the screen is not drawn again when one ends
     ".hm-card .art{will-change:transform}.hm-card .art:after{will-change:opacity}" +
-    // the name stays where it is and brightens; it sits far enough under the art that the lifted
-    // art still clears it by the gap it had before (the art grows 40 % of its 10 % down)
-    ".hm-row .lab{margin:28px 0 0;font-size:26px;line-height:1.25;font-weight:600;opacity:.82;transition:" +
+    // the name stays where it is and brightens to full white; it sits far enough under the art
+    // that the lifted art still clears it, and above the art's shadow layer (positioned, so it is
+    // painted after the art), which would otherwise dim the focused card's name below the others
+    ".hm-row .lab{position:relative;margin:28px 0 0;font-size:26px;line-height:1.25;font-weight:600;opacity:.82;transition:" +
     move("opacity", ev.ms.card) +
     "}" +
     ".hm-row .f .lab{opacity:1;color:#fff}" +

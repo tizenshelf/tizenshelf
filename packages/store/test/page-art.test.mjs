@@ -137,7 +137,7 @@ test("an art box shows its picture: at once when kept, faded in when new, never 
   // kept and encoded: an image, shown without a fade once loaded, marked as the icon on its field
   preact.render(h(art.ArtCanvas, { entry: entry("a"), kind: "card", class: "x" }), root);
   await until(() => shown()?.className === "os-art x on now fld", "the kept card");
-  assert.equal(shown().style.width, "420px");
+  assert.equal(shown().style.width, "248px");
   assert.equal(shown().localName, "img");
   assert.match(shown().src, /^blob:/);
   // new: it fades in
@@ -147,8 +147,8 @@ test("an art box shows its picture: at once when kept, faded in when new, never 
   preact.render(h(art.ArtCanvas, { entry: entry("t"), kind: "card" }), root);
   await until(() => shown()?.localName === "canvas", "the canvas copy");
   // drawn at its focused size, shown at its own: the lift never enlarges the bitmap
-  assert.equal(shown().width, 462);
-  assert.equal(shown().style.width, "420px");
+  assert.equal(shown().width, 268);
+  assert.equal(shown().style.width, "248px");
   // gone before its picture loads: nothing changes after
   preact.render(h(art.ArtCanvas, { entry: entry("a"), kind: "hero" }), root);
   preact.render(null, root);

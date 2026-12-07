@@ -19,7 +19,7 @@
 //         field); never a picture: words are read on it
 //   frame 640x360, the hero's picture, in its own frame at the end side where the icon would be
 //   lit   300x300, the hero's icon at its own size, with an edge of light
-//   card  420x236, a shelf or All apps card: always the icon on its field, never a picture
+//   card  248x248, a shelf or All apps card: the icon is the card, never a picture (below)
 //   soft  240x135, the app page's backdrop, blurred by the scaling: the field, or the art prepared
 //         for the store (never a screenshot)
 // These are the sizes shown at rest. A card is drawn at its focused size (ev.lift.card
@@ -39,14 +39,14 @@ import { addCss } from "./css";
 import { iconSource, iconState, letterGradient } from "./kit";
 import { pictureUrl } from "./app-shots";
 import { artColor } from "./entry-info";
-import { type Field, fieldOf, heroGround } from "./field";
+import { type Field, contrast, fieldOf, heroGround, luminance } from "./field";
 import { ev, move } from "./tokens";
 
 export type ArtKind = "hero" | "lit" | "card" | "soft" | "frame";
 const SIZE: Record<ArtKind, [number, number]> = {
   hero: [960, 540],
   lit: [300, 300],
-  card: [420, 236],
+  card: [ev.card.w, ev.card.h],
   soft: [240, 135],
   frame: [640, 360]
 };
@@ -199,10 +199,11 @@ function icon(
   entry: CatalogEntry,
   x: number,
   y: number,
-  size: number
+  size: number,
+  radius = size * ev.radius.icon
 ): void {
   c.save();
-  rounded(c, x, y, size, size, size * ev.radius.icon);
+  rounded(c, x, y, size, size, radius);
   c.clip();
   if (img) {
     c.drawImage(fitted(img, size, size), x, y, size, size);
@@ -267,6 +268,190 @@ function fieldFor(src: Source): Field {
   return (fields[fieldKey] = fieldOf(pixels, SAMPLE, fallback));
 }
 
+// ---- cards: the icon is the card ----
+
+/** The page's ground, which a card's edge must stand out from. */
+const GROUND = [13, 12, 11];
+/**
+ * A card's rim against the ground at least: WCAG's 3:1 for graphics, with room for the JPEG and
+ * for the card drawn at its lifted size being shown smaller at rest.
+ */
+const EDGE_RATIO = 3.6;
+
+/**
+ * How an icon fills a square card, read from its own pixels: "square" is opaque to its corners
+ * (drawn edge to edge, the card's rounding taking only its corner pixels), "rounded" is opaque but
+ * for rounded corners of its own (drawn edge to edge over its own corner colours, so no notch of
+ * ground shows), "logo" is a shape on transparency (it stands on its field at 70 % of the card).
+ * An icon is never drawn larger than the card, so none of it is cut.
+ */
+interface Fit {
+  kind: "square" | "rounded" | "logo";
+  /** The icon's rim colour near each corner: top left, top right, bottom left, bottom right. */
+  corners: number[][];
+}
+const fits: Record<string, Fit> = {};
+function fitFor(src: Source, fld: Field): Fit {
+  const e = src.entry;
+  const key = e.id + ":" + iconState(e.id);
+  const known = fits[key] as Fit | undefined;
+  if (known) return known;
+  const flat = [fld.rgb, fld.rgb, fld.rgb, fld.rgb];
+  const img = src.icon?.img ?? null;
+  // the letter tile fills its square; a picture that cannot be read is drawn whole over its field
+  if (!img) return (fits[key] = { kind: "square", corners: flat });
+  let p: Uint8ClampedArray | null = null;
+  if (src.icon?.readable)
+    try {
+      const c = ctx(canvas(SAMPLE, SAMPLE));
+      c.drawImage(fitted(img, SAMPLE, SAMPLE), 0, 0, SAMPLE, SAMPLE);
+      p = c.getImageData(0, 0, SAMPLE, SAMPLE).data;
+    } catch {
+      p = null;
+    }
+  if (!p) return (fits[key] = { kind: "rounded", corners: flat });
+  const px = p;
+  const n = SAMPLE;
+  // a corner of its own reaches at most this far along each edge
+  const q = Math.round(n * 0.3);
+  const alpha = (x: number, y: number): number =>
+    x < 0 || y < 0 || x >= n || y >= n ? 0 : px[(y * n + x) * 4 + 3];
+  const inCorner = (x: number, y: number): boolean =>
+    (x < q || x >= n - q) && (y < q || y >= n - q);
+  for (let y = 0; y < n; y += 1)
+    for (let x = 0; x < n; x += 1)
+      if (!inCorner(x, y) && alpha(x, y) < 250)
+        return (fits[key] = { kind: "logo", corners: flat });
+  // the rim near each corner: opaque pixels two or less from transparency
+  const corners = [
+    [0, 0],
+    [n - q, 0],
+    [0, n - q],
+    [n - q, n - q]
+  ].map((at, k) => {
+    const sum = [0, 0, 0];
+    let count = 0;
+    for (let y = at[1]; y < at[1] + q; y += 1)
+      for (let x = at[0]; x < at[0] + q; x += 1) {
+        if (alpha(x, y) < 250) continue;
+        if (Math.min(alpha(x - 2, y), alpha(x + 2, y), alpha(x, y - 2), alpha(x, y + 2)) >= 128)
+          continue;
+        const i = (y * n + x) * 4;
+        sum[0] += px[i];
+        sum[1] += px[i + 1];
+        sum[2] += px[i + 2];
+        count += 1;
+      }
+    return count ? sum.map((v) => v / count) : flat[k];
+  });
+  const square = [alpha(0, 0), alpha(n - 1, 0), alpha(0, n - 1), alpha(n - 1, n - 1)].every(
+    (v) => v >= 250
+  );
+  return (fits[key] = { kind: square ? "square" : "rounded", corners: corners });
+}
+
+/**
+ * A thin line just inside the card's edge, as light as the darkest side of the card's rim needs
+ * to stand out from the ground by EDGE_RATIO (a dark icon would melt into it), and a faint one
+ * where the rim already does.
+ */
+function rim(c: CanvasRenderingContext2D, s: number): void {
+  const r = ev.radius.card * ev.lift.card;
+  let a = 0.1;
+  const d = pixelsOf(c, s, s);
+  const ground = luminance(GROUND);
+  if (d) {
+    const p = d.data;
+    const mean = (x0: number, y0: number, x1: number, y1: number): number[] => {
+      const sum = [0, 0, 0];
+      let count = 0;
+      for (let y = y0; y < y1; y += 1)
+        for (let x = x0; x < x1; x += 1) {
+          const i = (y * s + x) * 4;
+          sum[0] += p[i];
+          sum[1] += p[i + 1];
+          sum[2] += p[i + 2];
+          count += 1;
+        }
+      return sum.map((v) => v / count);
+    };
+    const m = Math.round(r);
+    const sides = [
+      mean(m, 0, s - m, 3),
+      mean(m, s - 3, s - m, s),
+      mean(0, m, 3, s - m),
+      mean(s - 3, m, s, s - m)
+    ];
+    for (const side of sides) {
+      while (a < 1) {
+        const lit = luminance(side.map((v) => a * 255 + (1 - a) * v));
+        if (contrast(lit, ground) >= EDGE_RATIO) break;
+        a += 0.02;
+      }
+    }
+  } else a = 0.34;
+  c.save();
+  c.beginPath();
+  const h = 1;
+  c.moveTo(r, h);
+  c.arcTo(s - h, h, s - h, s - h, r - h);
+  c.arcTo(s - h, s - h, h, s - h, r - h);
+  c.arcTo(h, s - h, h, h, r - h);
+  c.arcTo(h, h, s - h, h, r - h);
+  c.closePath();
+  c.strokeStyle = "rgba(255,255,255," + a.toFixed(2) + ")";
+  c.lineWidth = 2;
+  c.stroke();
+  c.restore();
+}
+
+/** A canvas's pixels, or null once a picture served without CORS has tainted it. */
+function pixelsOf(c: CanvasRenderingContext2D, w: number, hh: number): ImageData | null {
+  try {
+    return c.getImageData(0, 0, w, hh);
+  } catch {
+    return null;
+  }
+}
+
+/** A card, `s` pixels square: the icon as the card (see Fit), with its rim. */
+function card(src: Source, s: number): { el: HTMLCanvasElement; fit: Fit["kind"] } {
+  const out = canvas(s, s);
+  const c = ctx(out);
+  const fld = fieldFor(src);
+  const fit = fitFor(src, fld);
+  const img = src.icon?.img ?? null;
+  if (fit.kind === "logo") {
+    c.fillStyle = "rgb(" + fld.rgb.map(Math.round).join(",") + ")";
+    c.fillRect(0, 0, s, s);
+    // its opaque part 70 % of the card at its longer side, centred, so logos look one size
+    const b = fld.box;
+    const isz = Math.round((s * 0.7) / Math.max(b[2] - b[0], b[3] - b[1]));
+    icon(
+      c,
+      img,
+      src.entry,
+      Math.round(s / 2 - (isz * (b[0] + b[2])) / 2),
+      Math.round(s / 2 - (isz * (b[1] + b[3])) / 2),
+      isz
+    );
+  } else {
+    // under the icon, its own corner colours blended across the card: a rounded corner of the
+    // icon's own shows them, never the ground
+    const four = canvas(2, 2);
+    const f = ctx(four);
+    fit.corners.forEach((rgb, k) => {
+      f.fillStyle = "rgb(" + rgb.map(Math.round).join(",") + ")";
+      f.fillRect(k % 2, Math.floor(k / 2), 1, 1);
+    });
+    c.drawImage(four, 0, 0, s, s);
+    if (img) c.drawImage(fitted(img, s, s), 0, 0, s, s);
+    else icon(c, null, src.entry, 0, 0, s, 0);
+  }
+  rim(c, s);
+  return { el: out, fit: fit.kind };
+}
+
 /** The hero picture down to a few dozen pixels and back up: a blur nothing computes live. */
 function soften(hero: HTMLCanvasElement): HTMLCanvasElement {
   const w = SIZE.soft[0];
@@ -303,31 +488,14 @@ function draw(
     return out;
   }
 
-  const hero = kind === "hero";
   const shot = src.shot?.img ?? null;
   if (shot) {
     cover(c, shot, w, hh);
     return out;
   }
   // flat, no gradient: a gradient this calm shows in 8-bit steps on a TV panel
-  const fld = fieldFor(src);
-  const f = fld.rgb;
-  c.fillStyle = "rgb(" + (hero ? heroGround(f) : f).map(Math.round).join(",") + ")";
+  c.fillStyle = "rgb(" + heroGround(fieldFor(src).rgb).map(Math.round).join(",") + ")";
   c.fillRect(0, 0, w, hh);
-  if (!hero) {
-    // the icon untouched, its opaque part (not its frame, which may hold a margin of its own) two
-    // thirds of the tile's height at its longer side and centred, so icons look one size
-    const b = fld.box;
-    const isz = Math.round((hh * 2) / 3 / Math.max(b[2] - b[0], b[3] - b[1]));
-    icon(
-      c,
-      icon_,
-      e,
-      Math.round(w / 2 - (isz * (b[0] + b[2])) / 2),
-      Math.round(hh / 2 - (isz * (b[1] + b[3])) / 2),
-      isz
-    );
-  }
   return out;
 }
 
@@ -366,17 +534,22 @@ function encode(el: HTMLCanvasElement, kind: ArtKind): Art {
   return URL.createObjectURL(new Blob([raw], { type: data.slice(5, data.indexOf(";")) }));
 }
 
-/** Cards drawn as the icon on its field (not a picture): the screen check measures them. */
-const onField: Record<string, boolean> = {};
+/** How each card drew its icon (Fit), for the screen check: a card is never a picture. */
+const fitOf: Record<string, string> = {};
 
 function kept(kind: ArtKind, src: Source): Art {
   const key = keyOf(src.entry.id, kind, shotKey(kind, src.shotId));
   const known = cache[key] as Art | undefined;
   if (known) return known;
-  if (kind === "card" && !src.shot?.img) onField[key] = true;
-  // (the soft one is the hero drawn at its own small size: a sixteenth of the work)
-  const drawn =
-    kind === "soft" ? soften(draw("hero", src, SIZE.soft)) : draw(kind, src, drawnSize(kind));
+  let drawn: HTMLCanvasElement;
+  if (kind === "card") {
+    const made = card(src, drawnSize(kind)[0]);
+    fitOf[key] = made.fit;
+    drawn = made.el;
+  } else if (kind === "soft") {
+    // (the soft one is the hero drawn at its own small size: a sixteenth of the work)
+    drawn = soften(draw("hero", src, SIZE.soft));
+  } else drawn = draw(kind, src, drawnSize(kind));
   return (cache[key] = encode(drawn, kind));
 }
 
@@ -526,7 +699,8 @@ export function ArtCanvas(props: {
       if (!live) return;
       // a picture kept from before shows at once (a screen coming back), a new one fades in
       const key = keyOf(props.entry.id, props.kind, shotKey(props.kind, props.shot));
-      const on = cls + " on" + (sync ? " now" : "") + (onField[key] ? " fld" : "");
+      const fit = fitOf[key] as string | undefined;
+      const on = cls + " on" + (sync ? " now" : "") + (fit ? " fld" : "");
       let el: HTMLElement;
       if (typeof art === "string") {
         // an image element, not a box's background: Chromium composites a lone image directly,
@@ -546,6 +720,7 @@ export function ArtCanvas(props: {
         copy.className = on;
         el = copy;
       }
+      if (fit) el.setAttribute("data-fit", fit);
       el.style.width = String(size[0]) + "px";
       el.style.height = String(size[1]) + "px";
       while (box.firstChild) box.removeChild(box.firstChild);

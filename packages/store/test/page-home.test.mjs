@@ -50,7 +50,7 @@ test("featured picks a reviewed app with key art, one not installed first", asyn
   assert.equal(featured(state([entry("c", "verified"), entry("e", "reviewed", { art })])).id, "e");
 });
 
-test("the shelf: reviewed apps, filled to four with the newest others; none under three apps", async () => {
+test("the shelf: reviewed apps, filled to a row of six with the newest others; none under three apps", async () => {
   const { shelfOf, SHELF_MAX } = await import("../build/page/home-tiles.js");
   const ids = (list) => list.map((e) => e.id);
   const all = [
@@ -69,7 +69,7 @@ test("the shelf: reviewed apps, filled to four with the newest others; none unde
     entry("mid", "community", on("10")),
     entry("x", "community", on("05"))
   ];
-  assert.deepEqual(ids(shelfOf(few, few[0])), ["r", "new", "mid", "x"]);
+  assert.deepEqual(ids(shelfOf(few, few[0])), ["r", "new", "mid", "x", "old"]);
   assert.deepEqual(shelfOf(few.slice(0, 2), few[0]), []);
 });
 
@@ -91,11 +91,15 @@ test("the shelf and All apps: one card per app with its category, the shelf mirr
   const { Shelf, AllApps } = await import("../build/page/home-tiles.js");
   const { setLanguage } = await import("../build/page/i18n.js");
   const list = ["a", "b", "c", "d", "e", "f"].map((id) => entry(id, "verified"));
-  const shelf = render(h(Shelf, { entries: list, col: 5 }));
-  assert.equal(shelf.match(/id="f-home-card-/g).length, 6);
+  // six square cards fill the safe area: the row never moves
+  assert.match(render(h(Shelf, { entries: list, col: 5 })), /translateX\(0px\)/);
+  // eight: on the last the strip has moved two whole cards (296 px apart)
+  const more = list.concat(["g", "h"].map((id) => entry(id, "verified")));
+  const shelf = render(h(Shelf, { entries: more, col: 7 }));
+  assert.equal(shelf.match(/id="f-home-card-/g).length, 8);
   assert.match(shelf, /<h4>Reviewed<\/h4>/);
   assert.match(shelf, /os-mq cat"><span>Video</);
-  assert.match(shelf, /translateX\(-1416px\)/);
+  assert.match(shelf, /translateX\(-592px\)/);
   const mixed = render(h(Shelf, { entries: [list[0], entry("z", "community")], col: 0 }));
   assert.match(mixed, /Reviewed, then the newest/);
   assert.match(mixed, /os-mq cat"><span>Community</);
@@ -107,7 +111,7 @@ test("the shelf and All apps: one card per app with its category, the shelf mirr
   assert.match(grid(3), /id="f-home-community"[\s\S]*Community · 3/);
   setLanguage("ar");
   try {
-    assert.match(render(h(Shelf, { entries: list, col: 5 })), /translateX\(1416px\)/);
+    assert.match(render(h(Shelf, { entries: more, col: 7 })), /translateX\(592px\)/);
   } finally {
     setLanguage("en");
   }
@@ -117,11 +121,11 @@ test("All apps moves the page a row at a time, its title where the hero's top wa
   const { pageShift } = await import("../build/page/screens/home.js");
   assert.equal(pageShift(-1, 1000), 0);
   assert.equal(pageShift(0, 1000), 868);
-  assert.equal(pageShift(7, 1000), 868);
-  assert.equal(pageShift(8, 1000), 1210);
+  assert.equal(pageShift(11, 1000), 868);
+  assert.equal(pageShift(12, 1000), 1235);
   assert.equal(pageShift(0, 590), 458);
   // rows drawn taller (a larger text size) move the page further per row
-  assert.equal(pageShift(8, 1000, 400), 1268);
+  assert.equal(pageShift(12, 1000, 400), 1268);
 });
 
 test("home: the hero shows the app's name, summary and how it was checked; Install waits for the service", async () => {
