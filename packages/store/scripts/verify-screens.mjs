@@ -203,8 +203,19 @@ if (window.__verifyLang === ${JSON.stringify(PSEUDO)}) {
 // The next render in place: a new store on the render's fixture (r= tag), the route, and a fresh
 // Shell (every screen and overlay mounted anew, so no state, focus, history or scroll offset is left
 // over). Screens take the shared store, so they get the new one.
+// The last moves of the focus, the keys and the screens, with the time of each: a check that
+// finds the focus elsewhere says how it got there.
+window.__trail = [];
+var trail = window.__step = function (what) {
+  window.__trail.push(Math.round(performance.now()) + " " + what);
+  if (window.__trail.length > 16) window.__trail.shift();
+};
+focus.onChange(function (id) { trail(String(id)); });
+router.subscribe(function () { trail("> " + router.current().name); });
+document.addEventListener("keydown", function (e) { trail("[" + e.key + "]"); }, true);
 window.__os = { router: router, screenFor: screenFor, focus: focus,
   swap: function (r, route, params) {
+    window.__trail = [];
     var root = document.getElementById("root");
     // unmounted first, so the old Shell does not see the route change (it would restore its focus)
     render(null, root);
@@ -1271,6 +1282,9 @@ const STILL =
 const LANDED =
   "(function () { var c = document.querySelector('.os-sa-v.pg > .os-sa-c');" +
   " return c === null || c.getAnimations().length === 0; })()";
+/** How the focus got where it is: its last moves, the keys and the screens (the page's hook). */
+const trailOf = (page) => page.evaluate("window.__trail.join(', ')");
+
 /** Presses `key`, then waits until the page changed and is calm again; false when nothing did. */
 async function press(page, key) {
   const from = await page.evaluate("window.__mut");
@@ -1505,7 +1519,12 @@ async function check(page, r) {
   );
   if (r.fx.focus) {
     const at = await page.evaluate("window.__os.focus.current()");
-    record(r.name, "focus lands", at === r.fx.focus, "on " + at + ", not " + r.fx.focus);
+    record(
+      r.name,
+      "focus lands",
+      at === r.fx.focus,
+      "on " + at + ", not " + r.fx.focus + "; " + (await trailOf(page))
+    );
   }
   if (r.fx.open) {
     const open = await page.evaluate("window.__os.router.current().name");
@@ -1561,7 +1580,12 @@ async function check(page, r) {
       if (!(await press(page, "ArrowDown"))) break;
       now = (await page.evaluate(`(${scrollRegions.toString()})()`))[region.index];
     }
-    record(r.name, what + " reaches its end", now.atEnd, now.focusInside ? "" : "focus left it");
+    record(
+      r.name,
+      what + " reaches its end",
+      now.atEnd,
+      now.focusInside ? "" : "focus left it; from " + region.start + ": " + (await trailOf(page))
+    );
     record(r.name, what + " shows its hint", hinted, "no visible .os-more while content is below");
   }
   // every class the render drew, at any moment: the stylesheet rules its verdict depends on
