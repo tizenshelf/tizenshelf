@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The phone page in each state of test/fixtures/phone/states.json, served by a fake phone server,
 // in the tv-harness's Chromium at two phone sizes, in every language, and checked: nothing wider
-// than the screen, no word cut off without an ellipsis, every control at least 44 px high. Each
-// state answers GET state with its status (401: not paired, 500: the TV cannot be reached) or with
+// than the screen, no word cut off without an ellipsis, no name squeezed under four letters by one,
+// every control at least 44 px high. Each state answers GET state with its status (401: not paired, 500: the TV cannot be reached) or with
 // the catalog and its apps and queue; "pair" is the answer to POST pair, "hash" a code the QR
 // carried, "type" words typed into the search, "click" a selector pressed once the page shows.
 // verify-screens.mjs runs it after the TV screens.
@@ -120,6 +120,9 @@ const CHECKS = `(() => {
     const cut = cs.overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1;
     if (cut && cs.textOverflow !== "ellipsis" && el.children.length === 0)
       out.push("words cut off: " + name(el));
+    // an ellipsis may shorten a name, not take it: four letters' room at least
+    if (cut && cs.textOverflow === "ellipsis" && el.clientWidth < 4 * parseFloat(cs.fontSize))
+      out.push("squeezed to " + el.clientWidth + " px: " + name(el));
     if (el.matches("button, input, .row") && r.height < 44)
       out.push("smaller than a finger (" + Math.round(r.height) + " px): " + name(el));
   }

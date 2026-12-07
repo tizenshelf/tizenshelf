@@ -119,12 +119,15 @@ export function phoneCss(): string {
     ".row+.row,.sk-row+.sk-row{margin-top:2px}",
     ".row .tx,.sk-row div{flex:1;min-width:0;margin:0 16px}",
     ".row b{display:block;font-size:16px;line-height:24px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-    ".row small{display:block;font-size:14px;line-height:20px}",
+    ".row small{display:block;font-size:14px;line-height:20px;overflow:hidden;text-overflow:ellipsis}",
     ".row:focus-visible{outline-offset:-3px}",
     ".pb,.big{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:24px;font:inherit;font-weight:500;letter-spacing:.01em;white-space:nowrap;cursor:pointer}",
     // 44 px: the smallest a finger hits without a miss
     ".pb{height:44px;padding:0 16px;font-size:14px}",
     ".big{width:100%;height:48px;padding:0 24px;font-size:16px}",
+    // in a row the name keeps five letters' room, and a long label takes a second line instead
+    ".row .tx{min-width:80px}",
+    ".row .pb{height:auto;min-height:44px;padding:4px 16px;line-height:18px;white-space:normal;text-align:center}",
     ".big .os-ic{margin-inline-end:8px}",
     ".pb:disabled,.big:disabled{cursor:default}",
     ".pb:focus-visible,.big:focus-visible,.back:focus-visible,.panel a:focus-visible{outline-offset:2px}",
