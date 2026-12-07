@@ -1097,9 +1097,7 @@ async function ringOf(page) {
       inner = Math.min(inner, ratio(ring, at(...side(2 * k))));
       outer = Math.min(outer, ratio(ring, at(...side(11 * k))));
     }
-    // the ring's lower edge (8 px under the box) to the name's top
-    const gap = box.name === null ? null : box.name - (box.b + 8 * k);
-    return { id: box.id, grow: k, inner, outer, gap };
+    return { id: box.id, grow: box.grow, inner, outer, gap: box.gap };
   } finally {
     await rest.evaluate((el) => el.remove());
   }

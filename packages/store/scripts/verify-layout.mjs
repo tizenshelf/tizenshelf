@@ -445,8 +445,9 @@ export function liftCut() {
 /**
  * The focused card or row icon, as drawn (run with the lift on, once nothing moves): its box on
  * screen, its size at rest and the top of the name under it (a card's), or null when focus is on
- * neither. Its ring is read from a
- * screenshot (verify-screens.mjs).
+ * neither. `grow` is how much larger than at rest it is drawn and `gap` the room from its ring's
+ * lower edge (8 px under the box) to the name, both in the frame's own pixels: a frame drawn
+ * smaller (1280x720) does not shrink them. Its ring is read from a screenshot (verify-screens.mjs).
  */
 export function focusRing() {
   var el = document.querySelector(".os-frame .f .art, .os-frame .f .os-appicon");
@@ -454,8 +455,11 @@ export function focusRing() {
   var r = el.getBoundingClientRect();
   var f = el.closest(".f");
   var name = f.querySelector(".lab>:first-child");
+  var frame = document.querySelector(".os-frame").getBoundingClientRect().width / 1920;
+  var lift = r.width / el.offsetWidth;
   return {
-    name: name ? name.getBoundingClientRect().top : null,
+    grow: lift / frame,
+    gap: name ? (name.getBoundingClientRect().top - (r.bottom + 8 * lift)) / frame : null,
     id: f.id || f.className,
     l: r.left,
     t: r.top,
