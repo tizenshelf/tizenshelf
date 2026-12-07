@@ -1344,7 +1344,9 @@ export function Backdrop(): VNode {
       onKey = want ? want.key : "";
       setOn(onKey);
     };
-    let onKey = wanted ? wanted.key : "";
+    let onKey = on;
+    // (a picture asked for between the first render and now)
+    if ((wanted ? wanted.key : "") !== onKey) onWant(wanted);
     return () => {
       onWant = null;
     };
