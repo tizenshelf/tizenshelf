@@ -399,6 +399,35 @@ test("a hero's picture starts to decode once its key has rested a moment; the ne
   }
 });
 
+test("a hero's decode ahead waits out the pace of a walk, and leaves a slow walk to the rest", (t) => {
+  const real = { setTimeout: globalThis.setTimeout, now: Date.now };
+  let now = real.now() + 100000;
+  let asked = [];
+  Date.now = () => now;
+  globalThis.setTimeout = (fn, ms) => {
+    asked.push(ms);
+    return real.setTimeout(() => undefined, 0);
+  };
+  t.after(() => {
+    Date.now = real.now;
+    globalThis.setTimeout = real.setTimeout;
+  });
+  // the wait asked for after two keys `gap` ms apart
+  const after = (gap) => {
+    doc.dispatch("keydown", { keyCode: 39 });
+    now += gap;
+    doc.dispatch("keydown", { keyCode: 39 });
+    asked = [];
+    art.heroAhead("7".repeat(64));
+    return asked;
+  };
+  assert.deepEqual(after(5000), [120], "a key after a rest");
+  assert.deepEqual(after(100), [120], "a held key");
+  assert.deepEqual(after(130), [156], "keys at a quick pace: past the next one");
+  assert.deepEqual(after(300), [], "a slow walk");
+  art.heroAhead();
+});
+
 test("a first-time hero picture comes with its veil, at rest, in the slot that shows", async (t) => {
   // the page's clock in the test's hands (a frame is 16 ms): its waits and its time of day
   const real = {
