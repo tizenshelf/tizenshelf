@@ -45,9 +45,11 @@ function under(w: number): string {
 export const SHELF_MAX = 6;
 
 addCss(
-  ".hm-row h4{margin:0 0 26px;padding:0 " +
+  // (the heading's line grows with the text size, upwards: its words keep their room above a
+  // lifted card's ring, and the cards stay where they are)
+  ".hm-row h4{margin:calc(36px - 1.2em) 0 26px;padding:0 " +
     String(ev.safe.x) +
-    "px;font-size:30px;line-height:36px;font-weight:600;letter-spacing:-.01em;color:" +
+    "px;font-size:30px;line-height:1.2;font-weight:600;letter-spacing:-.01em;color:" +
     ev.text2 +
     "}" +
     // the strip is clipped at the frame's sides only: room above and below for the lift and shadow
