@@ -52,15 +52,7 @@ import { deflateSync, inflateSync } from "node:zlib";
 import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage, bundlePage } from "./build-page.mjs";
 import { buildWidget } from "./build-widget.mjs";
-import {
-  artContrast,
-  KEY_ROOM,
-  labelAt,
-  liftCut,
-  measure,
-  plateRoom,
-  scrollRegions
-} from "./verify-layout.mjs";
+import { KEY_ROOM, labelAt, liftCut, measure, plateRoom, scrollRegions } from "./verify-layout.mjs";
 /** Clear room around a focused, lifted plate (px in the 1920 frame): navigation rule. */
 const PLATE_ROOM = 12;
 import { listenFree, routeService } from "./service-route.mjs";
@@ -446,6 +438,39 @@ const MARGIN_ICON_PNG = png(256, 256, true, (x, y) => {
   const inside = y > 52 && y < 204 && Math.abs(x - 128) < (y - 52) / 2;
   return inside ? [150, 110, 240, 255] : [0, 0, 0, 0];
 });
+// Icons with rounded corners of their own, opaque inside them: "d..." a gradient plate (radius a
+// quarter of its size) with a light ring near its edges, "e..." a dark plate (radius a fifth) with a
+// light disc whose top is 4 % from the icon's top edge. Neither may be cut nor show a notch.
+const roundedIcon = (radius, at) =>
+  png(256, 256, true, (x, y) => {
+    const r = 256 * radius;
+    const dx = Math.max(0, Math.abs(x + 0.5 - 128) - (128 - r));
+    const dy = Math.max(0, Math.abs(y + 0.5 - 128) - (128 - r));
+    return Math.hypot(dx, dy) > r ? [0, 0, 0, 0] : at(x, y).concat(255);
+  });
+const ROUNDED_ICON_SHA = "d".repeat(64);
+const PLATE_ICON_SHA = "e".repeat(64);
+const ROUNDED_ICONS = [
+  [
+    ROUNDED_ICON_SHA,
+    roundedIcon(0.25, (x, y) => {
+      const t = (x + y) / 512;
+      const ring = Math.abs(Math.hypot(x - 128, y - 128) - 96) < 10;
+      return ring ? [240, 248, 250] : [Math.round(60 + 90 * t), Math.round(200 - 110 * t), 220];
+    })
+  ],
+  [
+    PLATE_ICON_SHA,
+    roundedIcon(0.2, (x, y) => (Math.hypot(x - 128, y - 82) < 72 ? [235, 236, 240] : [38, 40, 46]))
+  ]
+];
+/** How each fixture icon fits a card (art.tsx Fit): read from its pixels, never from its name. */
+const FIT_OF = {
+  ["1".repeat(64)]: "square",
+  [MARGIN_ICON_SHA]: "logo",
+  [ROUNDED_ICON_SHA]: "rounded",
+  [PLATE_ICON_SHA]: "rounded"
+};
 const SHOTS = new Map([
   ...[
     [224, 54, 44],
@@ -459,7 +484,8 @@ const SHOTS = new Map([
     screenshotPng(rgb, [1080, 1080, 1080, 1080, 1440, 822][i])
   ]),
   ...REAL.map((body, i) => ["9ab"[i].repeat(64), body]),
-  [MARGIN_ICON_SHA, MARGIN_ICON_PNG]
+  [MARGIN_ICON_SHA, MARGIN_ICON_PNG],
+  ...ROUNDED_ICONS
 ]);
 const ENTRIES = [
   entry("tizentube", "TizenTube", "video", "verified", {
@@ -981,6 +1007,87 @@ async function wordsContrast(page) {
   return weak;
 }
 
+/**
+ * Each card in sight but the focused one, read from a screenshot: the brightest of the three rows
+ * (or columns) just inside each side, away from the rounded corners, against the ground 8 to 12 px
+ * outside it; under 3:1 fails ("<card> <side> <ratio>"). And a card drawn edge to edge (an icon
+ * square or rounded) shows the ground at none of its corners: a pixel 9 px in along the diagonal
+ * that is the ground, where 30 % further in is not, is a notch.
+ */
+async function cardEdges(page) {
+  const boxes = await page.evaluate(`(function () {
+    var k = document.querySelector(".os-frame").getBoundingClientRect().width / 1920;
+    return Array.prototype.filter.call(document.querySelectorAll(".hm-card .os-art.on"), function (el) {
+      if (el.closest(".f")) return false;
+      // (shown whole: no box around it hidden or fading)
+      for (var a = el; a; a = a.parentElement) {
+        var st = getComputedStyle(a);
+        if (st.visibility === "hidden" || st.display === "none" || +st.opacity < 0.99) return false;
+      }
+      return true;
+    }).map(function (el) {
+      var b = el.getBoundingClientRect();
+      return { id: el.closest(".hm-card").id, l: b.left, t: b.top, r: b.right, b: b.bottom, k: k,
+        edge: el.getAttribute("data-fit") !== "logo" };
+    });
+  })()`);
+  if (boxes.length === 0) return { weak: [], notched: [] };
+  const shot = readPng(await page.screenshot({ type: "png" }));
+  const px = (x, y) => {
+    const i = (Math.round(y) * shot.w + Math.round(x)) * shot.k;
+    return [shot.px[i], shot.px[i + 1], shot.px[i + 2]];
+  };
+  const inside = (x, y) => x >= 0 && y >= 0 && x < shot.w && y < shot.h;
+  const mean = (pts) => {
+    const seen = pts.filter(([x, y]) => inside(x, y)).map(([x, y]) => px(x, y));
+    if (seen.length === 0) return null;
+    return [0, 1, 2].map((c) => seen.reduce((s, p) => s + p[c], 0) / seen.length);
+  };
+  const ground = [13, 12, 11];
+  const weak = [];
+  const notched = [];
+  for (const b of boxes) {
+    const m = Math.ceil(24 * b.k);
+    const along = (from, to) => {
+      const out = [];
+      for (let v = from + m; v < to - m; v += 2) out.push(v);
+      return out;
+    };
+    const sides = {
+      top: (d) => along(b.l, b.r).map((x) => [x, b.t + d]),
+      bottom: (d) => along(b.l, b.r).map((x) => [x, b.b - 1 - d]),
+      left: (d) => along(b.t, b.b).map((y) => [b.l + d, y]),
+      right: (d) => along(b.t, b.b).map((y) => [b.r - 1 - d, y])
+    };
+    for (const [side, at] of Object.entries(sides)) {
+      const rows = [0, 1, 2].map((d) => mean(at(d))).filter(Boolean);
+      const out = mean(at(-8 * b.k).concat(at(-12 * b.k)));
+      if (rows.length === 0 || !out) continue;
+      const edge = Math.max(...rows.map(lum));
+      const ratio = (Math.max(edge, lum(out)) + 0.05) / (Math.min(edge, lum(out)) + 0.05);
+      if (ratio < 3) weak.push(b.id.replace(/^f-home-/, "") + " " + side + " " + ratio.toFixed(2));
+    }
+    if (!b.edge) continue;
+    const like = (p, q, by) => p.every((v, c) => Math.abs(v - q[c]) <= by);
+    const w = b.r - b.l;
+    for (const [cx, cy, sx, sy] of [
+      [b.l, b.t, 1, 1],
+      [b.r - 1, b.t, -1, 1],
+      [b.l, b.b - 1, 1, -1],
+      [b.r - 1, b.b - 1, -1, -1]
+    ]) {
+      const near = [cx + sx * 9 * b.k, cy + sy * 9 * b.k];
+      const far = [cx + sx * w * 0.3, cy + sy * w * 0.3];
+      if (!inside(...near) || !inside(...far)) continue;
+      if (like(px(...near), ground, 8) && !like(px(...far), ground, 24)) {
+        notched.push(b.id.replace(/^f-home-/, ""));
+        break;
+      }
+    }
+  }
+  return { weak: weak.slice(0, 3), notched: notched.slice(0, 3) };
+}
+
 const REST_CSS =
   "*{transition:none!important;animation:none!important}.f{transform:none!important}" +
   ".os-mq.run{text-overflow:ellipsis!important}.os-mq.run>span{display:inline!important;transform:none!important}";
@@ -1169,9 +1276,31 @@ async function check(page, r) {
   // the focused element lifted as the screen shows it: no box that hides overflow cuts it
   const cut = await page.evaluate(`(${liftCut.toString()})()`);
   record(r.name, "focus lift", cut === "", cut);
-  // an app's icon stands out from the field drawn around it
-  const weak = await page.evaluate(`(${artContrast.toString()})()`);
-  record(r.name, "icon against its field", weak.length === 0, weak.slice(0, 3).join("; "));
+  // every card's edge stands out from the ground, and no rounded icon shows a notch of it
+  const cards = await cardEdges(page);
+  record(r.name, "card edge against the ground", cards.weak.length === 0, cards.weak.join("; "));
+  record(
+    r.name,
+    "no notch at a card's corner",
+    cards.notched.length === 0,
+    cards.notched.join(" ")
+  );
+  // each icon fits its card by its own shape: drawn whole, never enlarged past the card
+  const icons = { ...baseState.icons, ...r.fx.state?.icons };
+  const misfit = (
+    await page.evaluate(
+      "Array.prototype.map.call(document.querySelectorAll('.hm-card .os-art.on'), function (el) { return [el.closest('.hm-card').id.replace(/^f-home-(card|all)-/, ''), el.getAttribute('data-fit')]; })"
+    )
+  ).filter(([id, fit]) => !fit || (FIT_OF[icons[id]] && FIT_OF[icons[id]] !== fit));
+  record(
+    r.name,
+    "icons drawn whole, by their own shape",
+    misfit.length === 0,
+    misfit
+      .slice(0, 3)
+      .map((m) => m.join(" "))
+      .join("; ")
+  );
   // the hero's and the top bar's words read on whatever picture is behind them
   const unread = await wordsContrast(page);
   record(
