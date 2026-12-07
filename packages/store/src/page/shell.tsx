@@ -97,7 +97,13 @@ export function Shell(props: { store?: Store }): VNode {
     const keyOf = (r: { name: string; params: object }): string =>
       r.name + JSON.stringify(r.params);
     let last = router.current();
-    return router.subscribe(() => {
+    // (a key pressed on the new screen ends its return to an item: the person has moved on)
+    let keys = 0;
+    const onKey = (): void => {
+      keys += 1;
+    };
+    window.addEventListener("keydown", onKey, true);
+    const off = router.subscribe(() => {
       const here = focus.current();
       if (here) saved[keyOf(last)] = here;
       // A new screen starts with a clean focus map; its initial item takes focus.
@@ -109,16 +115,22 @@ export function Shell(props: { store?: Store }): VNode {
       const back = takeBarKeep() ?? landing(saved[keyOf(last)], last.name);
       // The item takes the focus as the screen is drawn (below). One that is drawn later is
       // tried for until it is there, or until the screen is left (its item must not take the
-      // focus on a later visit).
+      // focus on a later visit) or a key is pressed (the focus the key moved stays where it
+      // went).
       const opening = last;
+      const pressed = keys;
       let tries = 0;
       const restore = (): void => {
-        if (!back || router.current() !== opening) return;
+        if (!back || router.current() !== opening || keys !== pressed) return;
         if (focus.set(back)) flipBack();
         else if ((tries += 1) < 20) setTimeout(restore, 25);
       };
       land.current = restore;
     });
+    return () => {
+      off();
+      window.removeEventListener("keydown", onKey, true);
+    };
   }, []);
   // The new screen is drawn: its items register and the focus lands at once, in the same turn as
   // the screen change. No key can come in between and find the focus on nothing.
