@@ -37,7 +37,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { addCss } from "./css";
 import { iconSource, iconState, letterGradient } from "./kit";
-import { pictureUrl } from "./app-shots";
+import { pictureUrl, whenDecoded } from "./app-shots";
 import { artColor } from "./entry-info";
 import { type Field, contrast, fieldOf, fromHsl, heroGround, luminance, toHsl } from "./field";
 import { ev, move } from "./tokens";
@@ -1150,19 +1150,6 @@ export function prefetchArt(
       requestArt(entry, kind, shotOf?.(entry), () => undefined, true);
     });
   });
-}
-
-/**
- * Calls `show` once `img` (its address set) is decoded: off the page's thread before it is shown
- * where the engine can (decode(), Chromium 64 and later), so no frame waits on a decode; else
- * once it is loaded.
- */
-function whenDecoded(img: HTMLImageElement, show: () => void): void {
-  if (typeof (img as Partial<HTMLImageElement>).decode === "function")
-    img.decode().then(show, () => undefined);
-  // (loaded already: no load event comes again)
-  else if (img.complete && img.naturalWidth > 0) show();
-  else img.onload = show;
 }
 
 /**

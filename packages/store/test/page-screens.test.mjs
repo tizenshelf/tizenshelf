@@ -13,7 +13,24 @@ const { h } = preact;
 
 // A page opened with ?dev (search.tsx reads it once, when it loads).
 globalThis.location = { search: "?x=1&dev" };
-const doc = fakeDocument();
+// pictures load only in the screenshot strip's test (a screenshot joins the page once loaded)
+let shotsLoad = false;
+const doc = fakeDocument((el) => {
+  if (el.localName !== "img") return;
+  let src = "";
+  Object.defineProperty(el, "src", {
+    get: () => src,
+    set: (value) => {
+      src = value;
+      if (!shotsLoad || !/\/s\d$/.test(value)) return;
+      setTimeout(() => {
+        el.complete = true;
+        el.naturalWidth = 1;
+        el.onload?.();
+      }, 1);
+    }
+  });
+});
 const proto = Object.getPrototypeOf(doc.body);
 proto.contains = function (node) {
   for (let n = node; n; n = n.parentNode) if (n === this) return true;
@@ -677,14 +694,16 @@ test("the app page's screenshot strip keeps the focused one in view, mirrored in
   const art = () =>
     root
       .querySelectorAll(".ap-pic")
-      .map((el) => el.style.backgroundImage)
+      .map((el) => el.firstChild?.src ?? "-")
       .join(" ");
   await refresh({
     catalog: { entries: [entry("pics", "verified")], fetchedAt: "", expires: "", stale: false },
     screenshots: { pics: shas }
   });
+  shotsLoad = true;
   await go("app", { id: "pics" });
-  await until(() => /\/s0\).*\/s4\)/.test(art()), "the strip shows every shot");
+  // (each one once decoded)
+  await until(() => /\/s0 .*\/s4$/.test(art()), "the strip shows every shot");
   await settle(); // (the strip is drawn a frame after the header; it listens a frame later)
   focus.set("app-shot-4");
   await settle();
@@ -704,6 +723,7 @@ test("the app page's screenshot strip keeps the focused one in view, mirrored in
   focus.set("app-shot-4");
   await settle();
   await until(() => shifts() === 2 * step, "the strip moved to " + 2 * step);
+  shotsLoad = false;
   await refresh({});
 });
 
