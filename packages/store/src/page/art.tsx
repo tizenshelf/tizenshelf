@@ -128,11 +128,34 @@ const SHOT_PX = 640;
  * card, or a 1920 px screenshot read for a veil, is then never decoded whole on the page's thread.
  */
 function loadImage(url: string, done: (loaded: Image_) => void, small?: number): void {
-  const known = (images[url + (small ? "#s" : "")] ?? images[url]) as Image_ | undefined;
+  const id = url + (small ? "#s" : "");
+  const known = (images[id] ?? images[url]) as Image_ | undefined;
   if (known) {
     done(known);
     return;
   }
+  // (asked for again while on its way: loaded once)
+  const waiting = loading[id];
+  if (waiting) {
+    waiting.push(done);
+    return;
+  }
+  loading[id] = [done];
+  loadOnce(
+    url,
+    (loaded) => {
+      const all = loading[id] ?? [];
+      loading[id] = undefined;
+      all.forEach((f) => {
+        f(loaded);
+      });
+    },
+    small
+  );
+}
+const loading: Record<string, ((loaded: Image_) => void)[] | undefined> = {};
+
+function loadOnce(url: string, done: (loaded: Image_) => void, small?: number): void {
   const make = (typeof window === "undefined" ? undefined : window.createImageBitmap) as
     ((blob: Blob, options: object) => Promise<ImageBitmap>) | undefined;
   if (small && make && typeof fetch !== "undefined") {
@@ -956,6 +979,8 @@ interface Job {
   done: (art: Art) => void;
 }
 const queue: Job[] = [];
+/** Art drawn ahead (prefetchArt): only once nothing on the screen waits for its own. */
+const ahead: Job[] = [];
 let running = false;
 
 /** Drawing waits while the remote is in use: keys and the motion they start come first. */
@@ -979,7 +1004,16 @@ function next(): void {
     setTimeout(next, wait);
     return;
   }
-  const job = queue.shift();
+  // cards first: many, each quick, and each a picture the person looks for; first of all those
+  // whose icon is in (the letter tiles wait for them)
+  const isCard = (j: Job): boolean => j.kind === "card";
+  const inHand = (j: Job): boolean => {
+    const url = iconSource(j.entry.id);
+    return isCard(j) && !!url && !!images[url + "#s"];
+  };
+  const found = queue.findIndex(inHand);
+  const card = found >= 0 ? found : queue.findIndex(isCard);
+  const job = card >= 0 ? queue.splice(card, 1)[0] : (queue.shift() ?? ahead.shift());
   if (!job) {
     running = false;
     return;
@@ -1067,14 +1101,35 @@ export function requestArt(
   entry: CatalogEntry,
   kind: ArtKind,
   shot: string | undefined,
-  done: (art: Art) => void
+  done: (art: Art) => void,
+  later?: boolean
 ): void {
   const now = artNow(entry, kind, shot);
   if (now) {
     done(now);
     return;
   }
-  queue.push({ entry: entry, kind: kind, shot: shot, done: done });
+  // the screen's own cards' icons are fetched and decoded (off the page's thread) all at once,
+  // while the queue draws one after another; a hero's picture only at its turn, once the remote
+  // rests (a walk along the shelf asks for one at every step)
+  const iconUrl = iconSource(entry.id);
+  if (!later && kind === "card" && iconUrl) loadImage(iconUrl, () => undefined, ICON_PX);
+  // asked for again (an icon that came in the meantime): the job already waiting serves both, as
+  // the art it draws is the art at its turn
+  const same = (j: Job): boolean =>
+    j.entry.id === entry.id && j.kind === kind && shotKey(kind, j.shot) === shotKey(kind, shot);
+  const waiting = queue.find(same) ?? ahead.find(same);
+  if (waiting) {
+    const before = waiting.done;
+    waiting.done = (art) => {
+      before(art);
+      done(art);
+    };
+    if (!later && ahead.includes(waiting)) {
+      ahead.splice(ahead.indexOf(waiting), 1);
+      queue.push(waiting);
+    }
+  } else (later ? ahead : queue).push({ entry: entry, kind: kind, shot: shot, done: done });
   if (!running) {
     running = true;
     setTimeout(next, 0);
@@ -1092,7 +1147,7 @@ export function prefetchArt(
 ): void {
   list.forEach((entry) => {
     kinds.forEach((kind) => {
-      requestArt(entry, kind, shotOf?.(entry), () => undefined);
+      requestArt(entry, kind, shotOf?.(entry), () => undefined, true);
     });
   });
 }
