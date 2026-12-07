@@ -1018,6 +1018,52 @@ async function wordsContrast(page) {
 }
 
 /**
+ * The shown hero picture's box: flush with the screen's end side, and its outermost pixels on
+ * the words' side, at the top and at the bottom (where no word, top bar pill or row is over it)
+ * within 6 levels of the ground. Null with no picture shown; else
+ * what fails ("<edge> <worst step>").
+ */
+async function pictureEdges(page) {
+  const box = await page.evaluate(`(function () {
+    var el = document.querySelector(".os-bd-l.on img.pic.on");
+    if (!el) return null;
+    var b = el.getBoundingClientRect();
+    var over = [].slice.call(document.querySelectorAll(".os-nav,.hm-hero *,.hm-row")).map(function (e) {
+      var o = e.getBoundingClientRect();
+      return [o.left, o.right, o.top, o.bottom];
+    });
+    return { l: b.left, r: b.right, t: b.top, b: b.bottom, rtl: document.documentElement.dir === "rtl", over: over };
+  })()`);
+  if (!box) return null;
+  const shot = readPng(await page.screenshot({ type: "png" }));
+  const ground = [13, 12, 11];
+  const step = (x, y) => {
+    if (box.over.some((o) => x >= o[0] - 2 && x < o[1] + 2 && y >= o[2] - 2 && y < o[3] + 2))
+      return 0;
+    const i = (y * shot.w + x) * shot.k;
+    return Math.max(...[0, 1, 2].map((c) => Math.abs(shot.px[i + c] - ground[c])));
+  };
+  const l = Math.round(box.l);
+  const r = Math.round(box.r) - 1;
+  const t = Math.max(0, Math.round(box.t));
+  const b = Math.min(shot.h, Math.round(box.b)) - 1;
+  const worst = (pts) => Math.max(0, ...pts.map(([x, y]) => step(x, y)));
+  const column = (x) => Array.from({ length: b - t + 1 }, (_, i) => [x, t + i]);
+  const row = (y) => Array.from({ length: r - l + 1 }, (_, i) => [l + i, y]);
+  const out = [];
+  if (box.rtl ? l > 0 : r < shot.w - 1) out.push("not flush with the screen's end");
+  for (const [edge, pts] of [
+    ["words side", column(box.rtl ? r : l)],
+    ["top", row(t)],
+    ["bottom", row(b)]
+  ]) {
+    const w = worst(pts);
+    if (w > 6) out.push(edge + " " + w);
+  }
+  return out;
+}
+
+/**
  * The focused card's or row icon's ring, at rest (no transition running), read from a screenshot
  * in the middle of each side: the ring 6 px outside the box (4 px gap, 4 px ring) against the gap
  * 2 px out and the page 11 px out; the lowest of the four sides. Null when neither has focus.
@@ -1419,6 +1465,11 @@ async function check(page, r) {
       .map((p) => p.src.slice(0, 40) + " x" + p.scale.toFixed(2))
       .join(" ")
   );
+  // the picture never shows a hard edge: flush to the screen's end, and along its other edges
+  // (the words' side, the top under the bar, the bottom) what shows is the ground
+  const edges = await pictureEdges(page);
+  if (edges)
+    record(r.name, "hero picture edges dissolve", edges.length === 0, edges.slice(0, 3).join("; "));
   // one grid, one look: every card is its app's icon, never a picture
   const pictured = await page.evaluate(
     "Array.prototype.map.call(document.querySelectorAll('.hm-card .os-art.on:not([data-fit])'), function (el) { return el.closest('.hm-card').id; })"
