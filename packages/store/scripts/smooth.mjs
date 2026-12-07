@@ -1,0 +1,449 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// How smooth the store page is on a TV profile: one core, the CPU throttled (6x), the pictures
+// downloaded by the store over a slow link (10 Mbit/s, 80 ms round trip) when they are not kept
+// yet. Plays the scenarios of smooth-probe.mjs on the page as shipped (bench-store.mjs), with the
+// store's real catalog art when given, and prints one table:
+//   start-warm  the store's start with its pictures kept and in the browser's cache: the first Home
+//               frame, every visible card's icon, the hero picture
+//   start-cold  the same with nothing kept yet: the pictures come over the link
+//   lift ... tab  the scenarios (smooth-probe.mjs), from Home at rest
+// Per line: frame times (the frames the browser showed, from its trace: p50, p95, max, the share
+// over one and over two frames at 60 Hz), the page's animation frames (p95), long tasks (over 50
+// ms) with the function that ran most in them, image decodes, layers and raster tiles, key to focus
+// drawn, rest to hero picture shown, and for the starts the icons and hero shown.
+//
+//   node packages/store/scripts/smooth.mjs [out-dir] [--art dir] [--runs 3] [--cpu 6] [--mbit 10]
+//       [--rtt 80] [--only name] [--calibrate recording.json] [--budget]
+//
+// --art takes <dir>/icons/<id>.png and <dir>/pics/<id>. --calibrate compares a TV recording
+// (tv-smooth-record.mjs) with the harness, per scenario, and finds the CPU throttle (and, for a
+// cold start, the link) that makes the harness match it. --budget holds the results to
+// smooth-budget.json. Runs on one core: it starts itself again under taskset. The page is built
+// with its functions' names kept (build-page.mjs), so a profile names them; nothing else differs.
+// Writes smooth.json to out-dir (default <tmp>/tizenshelf-smooth). Needs the tv-harness checkout.
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { cpus, tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { browserReference, throttle } from "../../../scripts/calibrate.mjs";
+import { startStore, tizenApis } from "./bench-store.mjs";
+import { buildPage } from "./build-page.mjs";
+import { routeService } from "./service-route.mjs";
+import {
+  KEYS,
+  PROBE,
+  SCENARIOS,
+  VISIBLE_CARDS,
+  cardsShown,
+  summarizeProbe
+} from "./smooth-probe.mjs";
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const repo = path.join(root, "..", "..");
+const args = process.argv.slice(2);
+const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+
+// one core, as a TV's page has: the whole run again under taskset
+if (!process.env.SMOOTH_PINNED) {
+  const core = String(cpus().length - 1);
+  const r = spawnSync("taskset", ["-c", core, process.execPath, ...process.argv.slice(1)], {
+    stdio: "inherit",
+    env: { ...process.env, SMOOTH_PINNED: core }
+  });
+  process.exit(r.status ?? 1);
+}
+
+const positional = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
+const outDir = path.resolve(positional[0] ?? path.join(tmpdir(), "tizenshelf-smooth"));
+const art = option("--art");
+const runs = Math.min(3, Number(option("--runs", "3")));
+const cpu = Number(option("--cpu", "6"));
+const link = { mbit: Number(option("--mbit", "10")), rttMs: Number(option("--rtt", "80")) };
+const only = option("--only");
+const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
+const { chromium } = createRequire(path.join(harness, "package.json"))("playwright-core");
+const { summarizeRender } = await import(
+  pathToFileURL(path.join(harness, "src", "render.mjs")).href
+);
+
+mkdirSync(outDir, { recursive: true });
+const dist = path.join(outDir, "dist");
+await buildPage(dist, { names: true });
+const artDirs = art ? { iconDir: path.join(art, "icons"), pictureDir: path.join(art, "pics") } : {};
+
+const CATEGORIES = [
+  "cc",
+  "benchmark",
+  "gpu",
+  "viz",
+  "devtools.timeline",
+  "disabled-by-default-devtools.timeline",
+  "blink.user_timing"
+].join(",");
+
+/** The trace's numbers between two page marks: shown frames, long tasks, decodes, layers, tiles. */
+function traceWindow(events, profile, from, to) {
+  const inside = events.filter((e) => e.ts >= from && e.ts <= to);
+  // shown frames: each one's time is the vsyncs since the one before (PipelineReporter)
+  const shown = new Map();
+  for (const e of inside) {
+    const rep =
+      e.name === "PipelineReporter" &&
+      e.ph === "b" &&
+      (e.args?.frame_reporter || e.args?.chrome_frame_reporter);
+    if (!rep || !rep.state || rep.state === "STATE_NO_UPDATE_DESIRED") continue;
+    shown.set(
+      rep.frame_sequence,
+      (shown.get(rep.frame_sequence) ?? false) || rep.state !== "STATE_DROPPED"
+    );
+  }
+  const times = [];
+  let missed = 0;
+  for (const k of [...shown.keys()].sort((a, b) => a - b)) {
+    if (!shown.get(k)) {
+      missed += 1;
+      continue;
+    }
+    times.push((missed + 1) * 16.7);
+    missed = 0;
+  }
+  const sorted = times.slice().sort((a, b) => a - b);
+  const at = (p) =>
+    sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : null;
+  // the renderer's main thread: its long tasks, and what ran most in each (the profile's samples)
+  const main = new Set(
+    events
+      .filter((e) => e.name === "thread_name" && e.args?.name === "CrRendererMain")
+      .map((e) => e.pid + ":" + e.tid)
+  );
+  const long = inside.filter(
+    (e) => e.name === "RunTask" && e.ph === "X" && e.dur > 50000 && main.has(e.pid + ":" + e.tid)
+  );
+  const top = (a, b) => {
+    const self = {};
+    for (const s of profile.samples)
+      if (s.t >= a && s.t <= b) self[s.fn] = (self[s.fn] ?? 0) + s.ms;
+    return Object.entries(self).sort((x, y) => y[1] - x[1]);
+  };
+  const decodes = inside.filter(
+    (e) => (e.name === "Decode Image" || e.name === "ImageDecodeTask") && e.ph === "X"
+  );
+  return {
+    frameP50: at(0.5),
+    frameP95: at(0.95),
+    frameMax: sorted.length ? sorted[sorted.length - 1] : null,
+    over17Pct: times.length
+      ? Math.round((100 * times.filter((t) => t > 17).length) / times.length)
+      : null,
+    over33Pct: times.length
+      ? Math.round((100 * times.filter((t) => t > 34).length) / times.length)
+      : null,
+    longTasks: long.length,
+    longestTaskMs: long.length ? Math.round(Math.max(...long.map((e) => e.dur)) / 1000) : 0,
+    longTop: long
+      .sort((a, b) => b.dur - a.dur)
+      .slice(0, 3)
+      .map((e) => Math.round(e.dur / 1000) + " ms " + (top(e.ts, e.ts + e.dur)[0]?.[0] ?? "?")),
+    selfTop: top(from, to)
+      .filter(([fn]) => !/^\((idle|program)\)$/.test(fn))
+      .slice(0, 12)
+      .map(([fn, ms]) => fn + " " + Math.round(ms)),
+    decodes: decodes.length,
+    decodeMaxMs: decodes.length ? Math.round(Math.max(...decodes.map((e) => e.dur)) / 1000) : 0,
+    decodeSumMs: Math.round(decodes.reduce((s, e) => s + e.dur, 0) / 1000),
+    // (a screen's picture: 1920 wide, tens of ms; an icon: a few)
+    bigDecodes: decodes.filter((e) => e.dur > 20000).length,
+    rasterByLayer: summarizeRender({ events: inside }, 1).rasterByLayer.slice(0, 4),
+    rasterTiles: inside.filter((e) => e.name === "RasterTask").length,
+    layers: new Set(inside.filter((e) => e.name === "UpdateLayer").map((e) => e.args.layerId)).size
+  };
+}
+
+/** The profile's samples as { t (trace clock, us), fn (self), ms }. */
+function samplesOf(profile) {
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const out = [];
+  let t = profile.startTime;
+  for (let i = 0; i < profile.samples.length; i += 1) {
+    t += profile.timeDeltas[i];
+    const node = byId.get(profile.samples[i]);
+    const next = profile.timeDeltas[i + 1] ?? 0;
+    const name =
+      node.callFrame.functionName || "(" + (node.callFrame.url ? "anonymous" : "native") + ")";
+    out.push({ t, fn: name, ms: next / 1000 });
+  }
+  return out;
+}
+
+/**
+ * One run: the store started (cold: nothing kept, the pictures over the link) on a fresh browser
+ * context, then, unless `startOnly`, the scenarios. Returns a line per scenario.
+ */
+async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
+  const store = await startStore({ dist, ...artDirs, link: cold ? linkOf : undefined });
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  const page = await context.newPage();
+  await routeService(page, store.servicePort);
+  await page.addInitScript(tizenApis("en"));
+  await page.addInitScript(PROBE);
+  const cdp = await context.newCDPSession(page);
+  if (!cold) {
+    // warm: a start before, so the browser has the page and the pictures in its cache
+    await page.goto(store.base + "/index.html");
+    await page.waitForSelector("#f-home-primary.f", { timeout: 60000 });
+    await page.waitForTimeout(3000);
+  }
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
+  const events = [];
+  cdp.on("Tracing.dataCollected", (e) => events.push(...e.value));
+  const ended = new Promise((ok) => cdp.once("Tracing.tracingComplete", ok));
+  await cdp.send("Profiler.enable");
+  await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
+  await cdp.send("Tracing.start", { categories: CATEGORIES, transferMode: "ReportEvents" });
+  await cdp.send("Profiler.start");
+  // the page clock and the trace clock: a mark in both
+  const mark = (name) => page.evaluate((n) => (performance.mark(n), performance.now()), name);
+  const windows = [];
+  await page.goto(store.base + "/index.html");
+  await page.waitForSelector("#f-home-primary.f", { timeout: 60000 });
+  const home = await page.evaluate(
+    "window.__sm.focus.length ? window.__sm.focus[0][0] : performance.now()"
+  );
+  // every visible card shows its art (the icon when kept, else its letter or plate): until then
+  const cards = await page.evaluate(VISIBLE_CARDS);
+  // the start's window lasts until the pictures are in (cold: over the link) and drawn
+  const until = Date.now() + (cold ? 30000 : 6000);
+  while (Date.now() < until) {
+    const pins = store.entries.reduce(
+      (n, e) => n + (e.icon ? 1 : 0) + (e.screenshots?.length ?? 0),
+      0
+    );
+    if (!cold || Object.keys(store.arrived).length >= pins) break;
+    await page.waitForTimeout(250);
+  }
+  await page.waitForTimeout(cold ? 4000 : 3000);
+  const startEnd = await mark("start-end");
+  windows.push({ name: cold ? "start-cold" : "start-warm", from: 0, to: startEnd, home, cards });
+  if (!startOnly) {
+    const rtl = await page.evaluate("document.documentElement.dir === 'rtl'");
+    const code = (k) =>
+      k === "end"
+        ? rtl
+          ? KEYS.left
+          : KEYS.right
+        : k === "start"
+          ? rtl
+            ? KEYS.right
+            : KEYS.left
+          : KEYS[k];
+    const NAMES = {
+      37: "ArrowLeft",
+      38: "ArrowUp",
+      39: "ArrowRight",
+      40: "ArrowDown",
+      13: "Enter",
+      10009: "Escape"
+    };
+    const play = async (steps) => {
+      for (const s of steps) {
+        if (s.key) await page.keyboard.press(NAMES[code(s.key)]);
+        await page.waitForTimeout(s.wait);
+      }
+    };
+    for (const sc of SCENARIOS) {
+      await play(sc.setup ?? []);
+      const from = await mark(sc.name + "-start");
+      await play(sc.keys);
+      const to = await mark(sc.name + "-end");
+      windows.push({ name: sc.name, from, to });
+    }
+  }
+  const { profile } = await cdp.send("Profiler.stop");
+  await cdp.send("Tracing.end");
+  await ended;
+  const sm = await page.evaluate("window.__sm");
+  await context.close();
+  store.close();
+  // page clock to trace clock: the marks are in both
+  const traceMark = {};
+  for (const e of events)
+    if (e.cat?.includes("blink.user_timing") && !(e.name in traceMark)) traceMark[e.name] = e.ts;
+  // the start: the page's own request for index.html
+  const nav = events.find(
+    (e) => e.name === "ResourceSendRequest" && /index\.html$/.test(e.args?.data?.url ?? "")
+  );
+  const samples = samplesOf(profile);
+  const lines = [];
+  for (const w of windows) {
+    const endName = w.name.startsWith("start") ? "start-end" : w.name + "-end";
+    const traceTo = traceMark[endName];
+    const traceFrom = w.name.startsWith("start") ? nav.ts : traceMark[w.name + "-start"];
+    const line = {
+      name: w.name,
+      ...traceWindow(events, { samples }, traceFrom, traceTo),
+      ...summarizeProbe(sm, w.from, w.to)
+    };
+    if (w.cards) {
+      line.firstHomeMs = Math.round(w.home);
+      line.iconsShownMs = cardsShown(sm, w.cards, w.home, w.to);
+      const hero = sm.hero[0];
+      line.heroShownMs = hero ? Math.round(hero[0] - w.home) : null;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+const browser = await chromium.launch({ headless: true, args: ["--force-device-scale-factor=1"] });
+const reference = await browserReference(browser);
+const cpuRate = throttle(cpu, reference);
+console.log(
+  "TV profile (uncalibrated): one core (" +
+    process.env.SMOOTH_PINNED +
+    "), CPU " +
+    cpuRate.toFixed(1) +
+    "x (" +
+    cpu +
+    "x on the reference machine), link " +
+    link.mbit +
+    " Mbit/s " +
+    link.rttMs +
+    " ms"
+);
+const all = [];
+for (let i = 0; i < runs; i += 1) all.push(...(await run(browser, { cold: false, cpuRate })));
+for (let i = 0; i < runs; i += 1)
+  all.push(...(await run(browser, { cold: true, cpuRate, startOnly: true })));
+
+// one line per scenario: the median of its runs for each number, the worst for the maxima
+const byName = new Map();
+for (const l of all) byName.set(l.name, [...(byName.get(l.name) ?? []), l]);
+const median = (xs) => {
+  const v = xs.filter((x) => typeof x === "number").sort((a, b) => a - b);
+  return v.length ? v[Math.floor(v.length / 2)] : null;
+};
+const worst = (xs) => {
+  const v = xs.filter((x) => typeof x === "number");
+  return v.length ? Math.max(...v) : null;
+};
+const table = [...byName.entries()]
+  .filter(([name]) => !only || name === only)
+  .map(([name, ls]) => {
+    const row = { name, runs: ls.length };
+    for (const k of Object.keys(ls[0])) {
+      if (k === "name") continue;
+      const xs = ls.map((l) => l[k]);
+      if (Array.isArray(xs[0])) row[k] = ls.map((l) => l[k]).sort((a, b) => b.length - a.length)[0];
+      else row[k] = /Max|longest|over/.test(k) ? worst(xs) : median(xs);
+    }
+    return row;
+  });
+writeFileSync(
+  path.join(outDir, "smooth.json"),
+  JSON.stringify({ cpuRate, link, table, all }, null, 2)
+);
+const cell = (x) => (x === null || x === undefined ? "-" : String(x));
+const head = [
+  "scenario",
+  "frame p50/p95/max",
+  ">1f %",
+  ">2f %",
+  "raf p95",
+  "long (max)",
+  "decodes (max)",
+  "layers",
+  "tiles",
+  "key>focus p50/max",
+  "rest>hero",
+  "home/icons/hero"
+];
+console.log(head.join(" | "));
+for (const r of table)
+  console.log(
+    [
+      r.name,
+      [r.frameP50, r.frameP95, r.frameMax].map((x) => cell(x && Math.round(x))).join("/"),
+      cell(r.over17Pct),
+      cell(r.over33Pct),
+      cell(r.rafP95),
+      cell(r.longTasks) + " (" + cell(r.longestTaskMs) + ")",
+      cell(r.decodes) + " (" + cell(r.decodeMaxMs) + ")",
+      cell(r.layers),
+      cell(r.rasterTiles),
+      cell(r.keyToFocusP50) + "/" + cell(r.keyToFocusMax),
+      cell(r.restToHero),
+      r.firstHomeMs === undefined
+        ? ""
+        : [r.firstHomeMs, r.iconsShownMs, r.heroShownMs].map(cell).join("/")
+    ].join(" | ")
+  );
+for (const r of table)
+  if (r.longTop.length || r.selfTop.length)
+    console.log(
+      r.name +
+        ": long " +
+        (r.longTop.join(", ") || "none") +
+        "; most self time " +
+        r.selfTop.slice(0, 6).join(", ") +
+        "; decodes over 20 ms " +
+        r.bigDecodes
+    );
+
+if (args.includes("--calibrate")) {
+  const tv = JSON.parse(readFileSync(option("--calibrate"), "utf8"));
+  const rates = [2, 4, 6, 8, 12];
+  const tried = [];
+  for (const rate of rates) {
+    const lines = await run(browser, { cold: false, cpuRate: throttle(rate, reference) });
+    tried.push({ rate, lines });
+  }
+  const off = (a, b) => (a && b ? Math.abs(a - b) / b : Infinity);
+  console.log("TV against harness (rafP95, key to focus p50), and the CPU throttle that matches:");
+  for (const s of tv.scenarios) {
+    const here = table.find((r) => r.name === s.name);
+    const fits = tried
+      .map(({ rate, lines }) => {
+        const l = lines.find((x) => x.name === s.name);
+        return {
+          rate,
+          err: Math.max(off(l?.rafP95, s.rafP95), off(l?.keyToFocusP50, s.keyToFocusP50))
+        };
+      })
+      .sort((a, b) => a.err - b.err);
+    console.log(
+      s.name +
+        ": TV " +
+        cell(s.rafP95) +
+        " / " +
+        cell(s.keyToFocusP50) +
+        ", harness " +
+        cell(here?.rafP95) +
+        " / " +
+        cell(here?.keyToFocusP50) +
+        "; best " +
+        fits[0].rate +
+        "x (" +
+        Math.round(fits[0].err * 100) +
+        " % off" +
+        (fits[0].err <= 0.15 ? ", within 15 %)" : ", not within 15 %)")
+    );
+  }
+}
+await browser.close();
+
+if (args.includes("--budget")) {
+  const budget = JSON.parse(readFileSync(path.join(root, "scripts", "smooth-budget.json"), "utf8"));
+  const problems = [];
+  for (const [name, limits] of Object.entries(budget)) {
+    const r = table.find((x) => x.name === name);
+    for (const [k, max] of Object.entries(limits))
+      if (!r || r[k] === null || r[k] > max)
+        problems.push(name + " " + k + " " + cell(r?.[k]) + " > " + max);
+  }
+  if (problems.length) {
+    console.error("over the smooth budget:\n  " + problems.join("\n  "));
+    process.exit(1);
+  }
+}
