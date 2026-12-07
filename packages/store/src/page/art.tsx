@@ -1281,8 +1281,13 @@ export function requestArt(
  * show an icon beside a name: until the copy is there they show the whole file.
  */
 export function sizeIcon(entry: CatalogEntry): void {
-  if (iconSource(entry.id)) requestArt(entry, "icon", undefined, () => undefined, true);
+  const url = iconSource(entry.id);
+  // (once for each icon: every card asks at every draw)
+  if (!url || sizeAsked[url]) return;
+  sizeAsked[url] = true;
+  requestArt(entry, "icon", undefined, () => undefined, true);
 }
+const sizeAsked: Record<string, boolean | undefined> = {};
 
 /**
  * Draws pictures a screen will soon need while nothing else is happening (`shotOf`: the picture
