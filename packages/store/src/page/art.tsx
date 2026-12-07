@@ -1153,6 +1153,19 @@ export function prefetchArt(
 }
 
 /**
+ * Calls `show` once `img` (its address set) is decoded: off the page's thread before it is shown
+ * where the engine can (decode(), Chromium 64 and later), so no frame waits on a decode; else
+ * once it is loaded.
+ */
+function whenDecoded(img: HTMLImageElement, show: () => void): void {
+  if (typeof (img as Partial<HTMLImageElement>).decode === "function")
+    img.decode().then(show, () => undefined);
+  // (loaded already: no load event comes again)
+  else if (img.complete && img.naturalWidth > 0) show();
+  else img.onload = show;
+}
+
+/**
  * The kept picture as a box's background (a canvas copy when it cannot be encoded); it fades in once it is
  * drawn and decoded, and shows at once when it already was. Preact only owns the empty wrapper.
  */
@@ -1183,10 +1196,10 @@ export function ArtCanvas(props: {
         const img = document.createElement("img");
         img.alt = "";
         img.className = cls;
-        img.onload = () => {
-          if (live) img.className = on;
-        };
         img.src = art;
+        whenDecoded(img, () => {
+          if (live) img.className = on;
+        });
         el = img;
       } else {
         const copy = canvas(art.width, art.height);
