@@ -2,8 +2,9 @@
 // What smooth.mjs (the page in the harness) and tv-smooth-record.mjs (the page on a TV) both do and
 // read: the scenarios as keys, and a probe put into the page that writes down, in the page's own
 // clock (performance.now), every animation frame, every key, every focus change, each hero picture
-// shown and each card's art shown. Both sides summarize the probe's records the same way, so a TV
-// recording and a harness run compare line by line.
+// shown (under its veil, in the backdrop's slot that shows) and each card's art shown. Both sides
+// summarize the probe's records the same way, so a TV recording and a harness run compare line by
+// line.
 
 /** The probe, ES5 (it runs on a TV's Chromium too); window.__sm holds what it saw. */
 export const PROBE = `(function () {
@@ -33,10 +34,12 @@ export const PROBE = `(function () {
   var seen = function (el, t) {
     if (el.nodeType !== 1 || typeof el.className !== "string") return;
     if (el.id && el.id.indexOf("f-") === 0 && has(el, "f")) sm.focus.push([t, el.id.slice(2)]);
-    if (el.tagName === "IMG" && has(el, "pic") && has(el, "on")) sm.hero.push([t, el.getAttribute("src")]);
-    // (a picture shown before comes back with its backdrop's slot, already loaded)
-    if (has(el, "os-bd-l") && has(el, "on")) {
-      var pic = el.querySelector("img.pic.on");
+    // a hero picture shows: itself, its veil or its backdrop's slot turned on, and now all three are
+    // (a picture that decodes late in the slot that is hidden is not one a person sees)
+    if (has(el, "pic") || has(el, "veil") || has(el, "os-bd-l")) {
+      var slot = el;
+      while (slot && !has(slot, "os-bd-l")) slot = slot.parentNode && slot.parentNode.nodeType === 1 ? slot.parentNode : null;
+      var pic = slot && has(slot, "on") && slot.querySelector(".veil.on") ? slot.querySelector("img.pic.on") : null;
       if (pic) sm.hero.push([t, pic.getAttribute("src")]);
     }
     if (has(el, "os-art") && has(el, "on")) {
@@ -121,7 +124,9 @@ export function summarizeProbe(sm, from, to) {
     if (drawn !== null && drawn <= to) keyToFocus.push(drawn - t);
   }
   const lastKey = keys.length ? keys[keys.length - 1][0] : from;
-  const hero = sm.hero.find(([t]) => t >= lastKey && t <= to);
+  // (the picture that shows last: one of the stop before can still come in after the last key)
+  const heroes = sm.hero.filter(([t]) => t >= lastKey && t <= to);
+  const hero = heroes.find(([, src]) => src === heroes[heroes.length - 1][1]);
   const heroDrawn = hero ? drawnAfter(hero[0]) : null;
   return {
     frames: deltas.length,
