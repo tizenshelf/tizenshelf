@@ -8,6 +8,8 @@
 // `router.push("app", { id: "tizentube" })` (deeper). Back goes to the previous route, or to the
 // screen's `parent`; on a screen with neither (Home) it returns false and the keys exit the app.
 // An overlay (on-screen keyboard, dialog) takes Back first with `router.pushBack(handler)`.
+// On a top-level screen, Back below the top bar first goes up to the open screen's tab
+// (backToBar); only Back in the bar leaves the screen.
 
 import type { VNode } from "preact";
 
@@ -46,6 +48,8 @@ export interface Router {
   push(name: string, params?: Params): void;
   /** Handles the Back key: returns false when there is nowhere up (exit the app). */
   back(): boolean;
+  /** How many routes deep the history is (1 on a screen opened from the top bar). */
+  depth(): number;
   /** Overlays: the handler returns true when it used the Back key. Returns the remover. */
   pushBack(handler: () => boolean): () => void;
   subscribe(listener: () => void): () => void;
@@ -87,6 +91,9 @@ export function createRouter(home: string): Router {
       changed();
       return true;
     },
+    depth: function () {
+      return stack.length;
+    },
     pushBack: function (handler) {
       backHandlers.push(handler);
       return function () {
@@ -103,6 +110,24 @@ export function createRouter(home: string): Router {
     }
   };
   return router;
+}
+
+/**
+ * Back on a top-level screen's content goes one level up: to the open screen's tab in the top bar
+ * (and the page, following the focus, to its top), never further. Back in the bar, or on a screen
+ * opened from another one, goes on as before. Registered first, so overlays and the screens' own
+ * Back handlers come before it. Returns the remover.
+ */
+export function backToBar(
+  r: Router,
+  engine: { current(): string | null; set(id: string): boolean }
+): () => void {
+  return r.pushBack(function () {
+    const here = engine.current();
+    if (here === null || here.indexOf("rail-") === 0 || r.depth() > 1) return false;
+    const tab = screenFor(r.current().name)?.rail;
+    return tab !== undefined && engine.set("rail-" + tab);
+  });
 }
 
 /** The page's one router (tests make their own with createRouter). */

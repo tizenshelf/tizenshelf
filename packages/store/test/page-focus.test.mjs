@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import { createFocus } from "../build/page/focus.js";
 import { handleKey, installKeys, keyAction } from "../build/page/keys.js";
-import { createRouter, registerScreen } from "../build/page/router.js";
+import { backToBar, createRouter, registerScreen } from "../build/page/router.js";
 
 const require = createRequire(import.meta.url);
 const { h } = require("preact");
@@ -94,6 +94,61 @@ test("keys: arrows move, Enter selects, Back goes up and exits on Home", () => {
   handleKey(39, { ...scrolling, scroll: () => false });
   assert.equal(f.current(), "b");
   assert.deepEqual(asked, ["right"]);
+});
+
+test("Back from a screen's content goes up to its tab in the bar, then on as before", () => {
+  registerScreen({ name: "home", rail: "home", render: () => h("div") });
+  registerScreen({ name: "my-apps", parent: "home", rail: "my-apps", render: () => h("div") });
+  registerScreen({ name: "search", parent: "home", rail: "search", render: () => h("div") });
+  registerScreen({ name: "app", parent: "home", rail: "home", render: () => h("div") });
+  const f = createFocus();
+  for (const tab of ["home", "my-apps", "search"]) f.register("rail-" + tab, rect(0, 0));
+  f.register("home-all-a", rect(0, 600));
+  const router = createRouter("home");
+  backToBar(router, f);
+  let exited = 0;
+  const deps = { focus: f, router, exit: () => exited++ };
+  const back = () => handleKey(10009, deps);
+  // Home: a card in All apps, then the bar, then the app is left
+  f.set("home-all-a");
+  back();
+  assert.equal(f.current(), "rail-home");
+  assert.equal(exited, 0);
+  back();
+  assert.equal(exited, 1);
+  // My apps: a row, then its tab, then Home
+  router.go("my-apps");
+  f.register("row-x", rect(0, 400));
+  f.set("row-x");
+  back();
+  assert.equal(f.current(), "rail-my-apps");
+  assert.equal(router.current().name, "my-apps");
+  back();
+  assert.equal(router.current().name, "home");
+  // search results: the screen's own handler first (back to the keyboard), then the tab
+  router.go("search");
+  f.register("kb-a", rect(0, 300));
+  f.register("hit-x", rect(600, 300));
+  const off = router.pushBack(() => {
+    if (f.current().startsWith("kb-") || f.current().startsWith("rail-")) return false;
+    f.set("kb-a");
+    return true;
+  });
+  f.set("hit-x");
+  back();
+  assert.equal(f.current(), "kb-a");
+  back();
+  assert.equal(f.current(), "rail-search");
+  back();
+  assert.equal(router.current().name, "home");
+  off();
+  // a screen opened from another one: Back goes back to it, not to the bar
+  router.push("app", { id: "a" });
+  f.set("home-all-a");
+  back();
+  assert.equal(router.current().name, "home");
+  assert.equal(f.current(), "home-all-a");
+  assert.equal(exited, 1);
 });
 
 test("peek tells where a move would land without moving", () => {
