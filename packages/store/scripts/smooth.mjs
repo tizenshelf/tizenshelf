@@ -562,8 +562,11 @@ if (args.includes("--budget")) {
   for (const [key, max] of Object.entries(budgets)) {
     const [kind, name, k] = key.split(".");
     if (kind !== "smooth") continue;
-    // ("*": every window measured)
-    const rows = name === "*" ? table : table.filter((x) => x.name === name);
+    // ("*": every window measured that has no budget of its own for the number)
+    const rows =
+      name === "*"
+        ? table.filter((x) => !(["smooth", x.name, k].join(".") in budgets))
+        : table.filter((x) => x.name === name);
     if (!rows.length) problems.push(name + " " + k + ": not measured");
     for (const r of rows)
       if (r[k] === null || r[k] === undefined || r[k] > max)

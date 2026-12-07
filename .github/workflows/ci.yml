@@ -392,23 +392,12 @@ jobs:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
         run: node docs/screens/pictures.mjs --check
       # How smooth the page is on the TV profile (one core, the CPU throttled to the reference
-      # machine's 6x): the facts and counts that hold on a noisy runner, against the smooth.*
-      # budgets. The art is the showcase's icons (fetched by the step above) and three pictures
-      # that the pictures above never change.
+      # machine's 6x), with the showcase's icons: the facts and counts that hold on a noisy runner,
+      # against the smooth.* budgets.
       - name: smooth
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
-          ART: ${{ runner.temp }}/art
-        run: |
-          mkdir -p "$ART/icons" "$ART/pics"
-          jq -r '.state.catalog.entries[] | .id + " " + .icon.sha256' docs/screens/showcase.json |
-            while read -r id sha; do
-              cp "node_modules/.cache/tizenshelf/icons/$sha" "$ART/icons/${id//-/}.png"
-            done
-          cp site/assets/screens/store-art.jpg "$ART/pics/jellyfin"
-          cp site/assets/screens/app-1600.jpg "$ART/pics/nuvio"
-          cp site/assets/screens/install-1600.jpg "$ART/pics/fake08"
-          node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --art "$ART" --runs 1
+        run: node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --art showcase --runs 1 --budget
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled, and passes when a path filter skipped one.
