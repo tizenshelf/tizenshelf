@@ -358,6 +358,47 @@ test("the hero's picture is the catalog's own file, shown once decoded, and held
   preact.render(null, root);
 });
 
+test("a hero's picture starts to decode once its key has rested a moment; the next key drops it", async () => {
+  globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 1);
+  const shot = "8".repeat(64);
+  const made = [];
+  const create = doc.createElement;
+  doc.createElement = function (name) {
+    const el = create.call(doc, name);
+    if (name === "img") made.push(el);
+    return el;
+  };
+  // (the hero's own element; the veil is drawn from another copy)
+  const ahead = () =>
+    made.filter(
+      (el) => String(el.src).endsWith("/icon/" + shot) && /^os-art pic/.test(el.className)
+    );
+  const root = doc.createElement("div");
+  doc.body.appendChild(root);
+  try {
+    // focus moved to the app, and a key came before the wait was over: nothing is decoded
+    art.heroAhead(shot);
+    doc.dispatch("keydown", { keyCode: 39 });
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(ahead().length, 0);
+    // the remote rests: the picture is on its way before Home asks for the hero
+    art.heroAhead(shot);
+    await until(() => ahead().length === 1, "the picture, ahead of the hero");
+    art.setBackdrop(entry("a"), "hero", shot);
+    preact.render(h(art.Backdrop, null), root);
+    const pic = () =>
+      [...root.querySelectorAll(".os-bd-l")]
+        .find((el) => el.attributes.class === "os-bd-l on")
+        ?.childNodes.find((c) => c.localName === "i")?.firstChild ?? null;
+    await until(() => pic()?.className === "os-art pic on", "the picture, faded in");
+    assert.equal(pic(), ahead()[0], "the element decoded ahead is the one shown");
+    assert.equal(ahead().length, 1);
+  } finally {
+    doc.createElement = create;
+    preact.render(null, root);
+  }
+});
+
 test("a first-time hero picture comes with its veil, at rest, in the slot that shows", async (t) => {
   // the page's clock in the test's hands (a frame is 16 ms): its waits and its time of day
   const real = {
