@@ -287,7 +287,40 @@ export function measure(cfg) {
   });
 
   // ---- overlap: children that carry text must not cover each other (any parent, even one with no
-  // size of its own, like a screen whose boxes are all placed absolutely) ----
+  // size of its own, like a screen whose boxes are all placed absolutely). Two boxes that cross are
+  // compared by what they draw: a box with no fill of its own reaches only as far as the text,
+  // pictures and surfaces shown inside it (a row whose heading is hidden starts at its cards) ----
+  function crossing(a, c) {
+    return (
+      a !== null &&
+      c !== null &&
+      Math.min(a.r, c.r) - Math.max(a.l, c.l) > 2 &&
+      Math.min(a.b, c.b) - Math.max(a.t, c.t) > 2
+    );
+  }
+  function drawn(el) {
+    if (surface(el)) return box(el.getBoundingClientRect());
+    var u = null;
+    var add = function (b) {
+      if (b === null) return;
+      u = u
+        ? {
+            l: Math.min(u.l, b.l),
+            t: Math.min(u.t, b.t),
+            r: Math.max(u.r, b.r),
+            b: Math.max(u.b, b.b)
+          }
+        : b;
+    };
+    Array.prototype.forEach.call([el].concat(Array.from(el.querySelectorAll("*"))), function (d) {
+      if (!shown(d)) return;
+      var tag = d.tagName.toLowerCase();
+      if (tag === "img" || tag === "svg" || tag === "canvas" || surface(d))
+        add(box(d.getBoundingClientRect()));
+      else add(textBox(ownText(d)));
+    });
+    return u;
+  }
   Array.prototype.forEach.call(frame.querySelectorAll("*"), function (el) {
     var kids = Array.prototype.filter.call(el.children, function (c) {
       return shown(c) && hasText(c) && !c.hasAttribute("data-layer");
@@ -295,10 +328,11 @@ export function measure(cfg) {
     for (var i = 0; i < kids.length; i += 1) {
       var bi = box(kids[i].getBoundingClientRect());
       for (var j = i + 1; j < kids.length; j += 1) {
-        var bj = box(kids[j].getBoundingClientRect());
-        var w = Math.min(bi.r, bj.r) - Math.max(bi.l, bj.l);
-        var h = Math.min(bi.b, bj.b) - Math.max(bi.t, bj.t);
-        if (w > 2 && h > 2) out.overlap.push(label(kids[i]) + " covers " + label(kids[j]));
+        if (
+          crossing(bi, box(kids[j].getBoundingClientRect())) &&
+          crossing(drawn(kids[i]), drawn(kids[j]))
+        )
+          out.overlap.push(label(kids[i]) + " covers " + label(kids[j]));
       }
     }
   });

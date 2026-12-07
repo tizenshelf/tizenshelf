@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The screen checker's overlap rule (scripts/verify-layout.mjs), on a real layout: it runs in a
+// page, so the test needs a browser and skips without one (as the emulator's tests do).
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { measure } from "../scripts/verify-layout.mjs";
+
+// (Playwright ends the process on a Node below 20, so it is never loaded there)
+const emulator =
+  Number(process.versions.node.split(".")[0]) >= 20
+    ? await import("../../tizen-emulator/dist/index.js").catch(() => null)
+    : null;
+const executablePath = emulator?.findChromium() ?? null;
+const skip = executablePath
+  ? false
+  : "no Chromium installed (npx playwright-core install chromium) or Node below 20";
+
+const CFG = {
+  grid: { left: 96, col: 122, gutter: 24 },
+  safe: { top: 54, bottom: 1026, left: 96, right: 1824 },
+  whole: true
+};
+
+let browser;
+let page;
+before(async () => {
+  if (skip) return;
+  const { chromium } = await import("playwright-core");
+  browser = await chromium.launch({ executablePath });
+  page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+});
+after(() => browser?.close());
+
+/** The overlaps reported for two rows: the first from 100 to 330, the second from `top`. */
+async function overlaps(top, heading) {
+  await page.setContent(
+    "<!doctype html><style>*{margin:0}body{font:30px/40px sans-serif;color:#fff;background:#000}" +
+      ".os-frame{position:relative;width:1920px;height:1080px}" +
+      ".row{position:absolute;left:96px;width:800px}" +
+      ".card{width:200px;height:100px;background:#246}</style>" +
+      '<div class="os-frame"><div class="screen"><div class="row a" style="top:100px">' +
+      '<div class="card"></div><p style="margin-top:50px">Name</p><p>Category</p></div>' +
+      '<div class="row b" style="top:' +
+      String(top) +
+      'px"><h4 style="height:60px;' +
+      heading +
+      '">All apps</h4><div class="card"></div><p>Other</p></div></div></div>'
+  );
+  return (await page.evaluate(`(${measure.toString()})(${JSON.stringify(CFG)})`)).overlap;
+}
+
+test("a row's hidden heading does not cover the words above it", { skip }, async () => {
+  // the first row's words end at 330; the second row's box starts at 320, its cards at 380
+  assert.deepEqual(await overlaps(320, "visibility:hidden"), []);
+});
+
+test("a row's shown heading over the words above it is an overlap", { skip }, async () => {
+  const found = await overlaps(320, "");
+  assert.equal(found.length, 1, found.join("; "));
+  assert.match(found[0], /div\.row\.a .* covers div\.row\.b/);
+});
+
+test("a hidden heading does not excuse cards over the words above", { skip }, async () => {
+  // the second row's cards start at 310, 20 px into the first row's last line
+  const found = await overlaps(250, "visibility:hidden");
+  assert.equal(found.length, 1, found.join("; "));
+});
+
+test("rows that stand apart do not overlap", { skip }, async () => {
+  assert.deepEqual(await overlaps(340, ""), []);
+});
