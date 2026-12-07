@@ -1,23 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Key art built from each app's icon, and the backdrop behind the Evening screens.
 //
-// An app's hero art is the picture the catalog prepared for the store (art.hero), else its own
-// first kept screenshot, shown in a frame of its own beside the hero's words: scaled to fill the
-// frame and centred, so a picture of another shape
-// loses its edges rather than showing bars; never blurred or tinted, since some are licensed
-// without derivatives. Without one nothing is invented: the icon stands on a plain field of its own
-// colour carried out to the tile's edge (field.ts), so icon and tile read as one object, as a TV's
-// own app screens show an app without artwork. No light is drawn into it: the only light is the
-// focused tile's lift and shadow.
-// The dark that keeps Home's words legible is a layer of its own over the picture (the scrim), not
-// drawn into it. Each picture is drawn once per app and kind on a canvas and
-// kept; a <ArtCanvas> copies the kept canvas into its own once when it mounts. Nothing is drawn
-// per frame and no CSS blur runs: the soft backdrop of the app page is the hero picture scaled
-// down and up again.
+// Home's hero shows the picture the catalog prepared for the store (art.hero), else the app's own
+// first kept screenshot, over the end 60 % of the frame at full height: scaled to fill that part
+// and centred, so a picture of another shape loses its edges rather than showing bars. The picture
+// is never altered: the dark that keeps the words legible and dissolves it into the page's ground
+// is a layer of its own over it (the veil), dithered so its long, calm gradients show no 8-bit
+// steps. An app without a picture gets its icon in the same place, enlarged and blurred far past
+// recognition into the colour it carries (the same reading of the icon the cards' fields come
+// from), under the same veil, with the icon itself, crisp, at the end side.
+// Each picture is drawn once per app and kind on a canvas and kept; a <ArtCanvas> copies the
+// kept canvas into its own once when it mounts. Nothing is drawn per frame and no CSS blur runs:
+// the soft backdrop of the app page is the hero picture scaled down and up again.
 //
-//   hero  960x540, shown full screen behind Home, scaled up, under the scrim (a dark wash of the
-//         field); never a picture: words are read on it
-//   frame 640x360, the hero's picture, in its own frame at the end side where the icon would be
+//   hero  960x540, shown full screen behind Home, scaled up: the page's ground, and the picture
+//         (or the icon's colour) over its end 60 %
+//   veil  576x540, over the hero's picture: toward the words, toward the rows and toward the top
+//         bar it turns into the ground
 //   lit   300x300, the hero's icon at its own size, with an edge of light
 //   card  248x248, a shelf or All apps card: the icon is the card, never a picture (below)
 //   soft  240x135, the app page's backdrop, blurred by the scaling: the field, or the art prepared
@@ -29,8 +28,8 @@
 // <Backdrop> (in the Shell) crossfades between the pictures screens ask for with setBackdrop().
 // Only opacity moves, and only on the pictures themselves (a fading box with children would be
 // drawn off screen first). The pictures are image elements, which Chromium composites as they
-// are, and they live in two fixed slots under one scrim: moving along the shelf changes what the
-// layers show, never which layers there are, so nothing else on the screen is painted again.
+// are, and they live in two fixed slots: moving along the shelf changes what the layers show,
+// never which layers there are, so nothing else on the screen is painted again.
 
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -39,22 +38,27 @@ import { addCss } from "./css";
 import { iconSource, iconState, letterGradient } from "./kit";
 import { pictureUrl } from "./app-shots";
 import { artColor } from "./entry-info";
-import { type Field, contrast, fieldOf, heroGround, luminance } from "./field";
+import { type Field, contrast, fieldOf, fromHsl, heroGround, luminance, toHsl } from "./field";
 import { ev, move } from "./tokens";
 
-export type ArtKind = "hero" | "lit" | "card" | "soft" | "frame";
+export type ArtKind = "hero" | "lit" | "card" | "soft" | "veil";
 const SIZE: Record<ArtKind, [number, number]> = {
   hero: [960, 540],
   lit: [300, 300],
   card: [ev.card.w, ev.card.h],
   soft: [240, 135],
-  frame: [640, 360]
+  veil: [576 + 4, 540]
 };
 
 /** Where the hero's icon sits on the frame. */
 const LIT = { x: 1213, y: 260 };
-/** The hero's picture in its frame: ending at the safe area's end edge, level with the icon. */
-const FRAME = { x: 1920 - ev.safe.x - SIZE.frame[0], y: LIT.y + 150 - SIZE.frame[1] / 2 };
+/** Where the hero's picture starts, as a share of the frame from the words' side. */
+const PICTURE = 0.4;
+/**
+ * The veil reaches this many of its pixels past the picture's start, wholly the ground there: its
+ * scaled edge blends with what is beside it, which must not be the picture's first column.
+ */
+const PAD = 4;
 
 addCss(
   ".os-art-w{display:block}" +
@@ -75,25 +79,15 @@ addCss(
     "px;top:" +
     String(LIT.y) +
     "px}" +
-    // the hero's picture: in a frame of its own at the end side, never under the words
-    ".os-bd-l .frm{left:" +
-    String(FRAME.x) +
-    "px;top:" +
-    String(FRAME.y) +
-    "px;border-radius:" +
-    String(ev.radius.card) +
-    "px}" +
-    // right to left the drawn field turns round with the words; a screenshot never does
-    "html[dir=rtl] .os-bd-l .bg.own{transform:scaleX(-1)}" +
-    // the scrim: dark over the start 60 %, where the words are, and into the ground over the
-    // bottom 30 %, where the rows are; it fades with its layer, as the pictures do
-    ".os-bd-s{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0;will-change:opacity;background:linear-gradient(to right,rgba(0,0,0,.85),rgba(0,0,0,0) 60%),linear-gradient(to top," +
-    ev.ground +
-    ",rgba(13,12,11,0) 30%);transition:" +
-    move("opacity", ev.ms.fade, ev.fadeEase) +
-    "}" +
-    ".os-bd-s.on{opacity:1}" +
-    "html[dir=rtl] .os-bd-s{transform:scaleX(-1)}"
+    // the veil over the hero's picture, at the end side (drawn for the page's direction; the
+    // build adds the right-to-left twin)
+    ".os-bd-l .veil{left:" +
+    String(Math.round(1920 * PICTURE) - 2 * PAD) +
+    "px;width:" +
+    String(Math.round(1920 * (1 - PICTURE)) + 2 * PAD) +
+    "px!important;height:1080px!important}" +
+    // right to left the soft field turns round with the words; a picture never does
+    "html[dir=rtl] .os-bd-l .bg.own{transform:scaleX(-1)}"
 );
 
 // ---- pictures ----
@@ -452,6 +446,188 @@ function card(src: Source, s: number): { el: HTMLCanvasElement; fit: Fit["kind"]
   return { el: out, fit: fit.kind };
 }
 
+// ---- the hero ----
+
+/** Noise of +-0.5 of a level, the same on every run: added before rounding, it hides banding. */
+let seed = 7;
+const noise = (): number => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647 - 0.5;
+};
+
+const smooth = (t: number): number => {
+  const k = Math.max(0, Math.min(1, t));
+  return k * k * (3 - 2 * k);
+};
+
+/** sRGB level to linear light, for WCAG luminance without a power per pixel. */
+const LIN: number[] = [];
+for (let v = 0; v < 256; v += 1) {
+  const f = v / 255;
+  LIN.push(f <= 0.03928 ? f / 12.92 : Math.pow((f + 0.055) / 1.055, 2.4));
+}
+const lin = (r: number, g: number, b: number): number =>
+  0.2126 * LIN[Math.round(r)] + 0.7152 * LIN[Math.round(g)] + 0.0722 * LIN[Math.round(b)];
+
+/** Home's words, as shares of the frame in reading order: every line at any length. */
+const WORDS = { end: 1120 / 1920, top: 190 / 1080, bottom: 460 / 1080 };
+/** The most light a pixel under the words may give off: muted words still read at 4.5:1. */
+const WORDS_LUM = 0.045;
+
+/** The hero's picture part is right to left too when the page is (the picture is not mirrored). */
+const rtl = (): boolean =>
+  typeof document !== "undefined" && document.documentElement.dir === "rtl";
+
+/**
+ * The icon's colour for a hero without a picture: the icon enlarged over the picture's part, read
+ * at seven pixels across (nothing of its drawing is left), its lightness moved into a low band,
+ * and doubled back up, each step bilinear, so it is smooth; then dithered.
+ */
+function ambient(src: Source, w: number, hh: number): HTMLCanvasElement {
+  const fld = fieldFor(src);
+  const tw = 7;
+  const th = Math.max(4, Math.round((tw * hh) / w));
+  const tiny = canvas(tw + 2, th + 2);
+  const t = ctx(tiny);
+  t.fillStyle = "rgb(" + fld.rgb.map(Math.round).join(",") + ")";
+  t.fillRect(0, 0, tw + 2, th + 2);
+  const s = (th + 2) * 1.6;
+  icon(t, src.icon?.img ?? null, src.entry, (tw + 2 - s) / 2, (th + 2 - s) / 2, s);
+  const d = pixelsOf(t, tw + 2, th + 2);
+  if (d) {
+    const p = d.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const c = toHsl(p[i], p[i + 1], p[i + 2]);
+      const rgb = fromHsl(c[0], Math.min(c[1], 0.6), 0.1 + 0.14 * c[2]);
+      p[i] = rgb[0];
+      p[i + 1] = rgb[1];
+      p[i + 2] = rgb[2];
+      p[i + 3] = 255;
+    }
+    t.putImageData(d, 0, 0);
+  } else {
+    t.fillStyle = "rgba(0,0,0,.62)";
+    t.fillRect(0, 0, tw + 2, th + 2);
+  }
+  // up by doubling; the outer pixel stays outside the part shown, so no edge blends with nothing
+  let from: HTMLCanvasElement = tiny;
+  let k = 1;
+  while (tw * k * 2 < w) {
+    const next = canvas((tw + 2) * k * 2, (th + 2) * k * 2);
+    ctx(next).drawImage(from, 0, 0, next.width, next.height);
+    from = next;
+    k *= 2;
+  }
+  const out = canvas(w, hh);
+  const o = ctx(out);
+  o.drawImage(from, k, k, tw * k, th * k, 0, 0, w, hh);
+  const e = pixelsOf(o, w, hh);
+  if (e) {
+    for (let i = 0; i < e.data.length; i += 4) {
+      e.data[i] += noise();
+      e.data[i + 1] += noise();
+      e.data[i + 2] += noise();
+    }
+    o.putImageData(e, 0, 0);
+  }
+  return out;
+}
+
+/** The hero: the page's ground, and the picture (or the icon's colour) over its end 60 %. */
+function hero(src: Source, w: number, hh: number): HTMLCanvasElement {
+  const out = canvas(w, hh);
+  const c = ctx(out);
+  c.fillStyle = "rgb(" + GROUND.join(",") + ")";
+  c.fillRect(0, 0, w, hh);
+  const rw = Math.round(w * (1 - PICTURE));
+  const rx = rtl() ? 0 : w - rw;
+  const shot = src.shot?.img ?? null;
+  if (shot) {
+    c.save();
+    c.beginPath();
+    c.rect(rx, 0, rw, hh);
+    c.clip();
+    c.translate(rx, 0);
+    cover(c, shot, rw, hh);
+    c.restore();
+  } else c.drawImage(ambient(src, rw, hh), rx, 0);
+  return out;
+}
+
+/**
+ * The veil over the hero's picture part (`hero` as drawn, `rw` x `hh` of it): the ground, its
+ * opacity rising toward the words (across as far as the brightest part of the picture under them
+ * needs, never less than a calm dissolve), toward the rows below and toward the top bar. Each
+ * column under the words is veiled as little as keeps all of its pixels at WORDS_LUM or darker.
+ * Its alpha is dithered. A picture that cannot be read gets the widest veil.
+ */
+function veil(heroArt: HTMLCanvasElement, rw: number, hh: number): HTMLCanvasElement {
+  const w = heroArt.width;
+  const back = rtl();
+  const rx = back ? 0 : w - rw;
+  const d = pixelsOf(ctx(heroArt), w, hh);
+  // u: columns of the veil counted from the words' side
+  const at = (u: number): number => (back ? rw - 1 - u : u) + rx;
+  const end = Math.round(w * WORDS.end) - (w - rw);
+  const y0 = Math.round(hh * WORDS.top);
+  const y1 = Math.round(hh * WORDS.bottom);
+  const need: number[] = [];
+  for (let u = 0; u < rw; u += 1) need.push(0);
+  for (let u = 0; u < end; u += 1) {
+    if (!d) {
+      need[u] = 0.97;
+      continue;
+    }
+    const p = d.data;
+    for (let y = y0; y < y1; y += 2) {
+      const i = (y * w + at(u)) * 4;
+      if (lin(p[i], p[i + 1], p[i + 2]) <= WORDS_LUM) continue;
+      let lo = need[u];
+      let hi = 1;
+      for (let k = 0; k < 7; k += 1) {
+        const a = (lo + hi) / 2;
+        const l = lin(
+          a * GROUND[0] + (1 - a) * p[i],
+          a * GROUND[1] + (1 - a) * p[i + 1],
+          a * GROUND[2] + (1 - a) * p[i + 2]
+        );
+        if (l <= WORDS_LUM) hi = a;
+        else lo = a;
+      }
+      need[u] = Math.max(need[u], hi);
+    }
+  }
+  // never less toward the words, then fading out past them
+  for (let u = end - 2; u >= 0; u -= 1) need[u] = Math.max(need[u], need[u + 1]);
+  const last = end > 0 ? need[end - 1] : 0;
+  const across: number[] = [];
+  for (let u = 0; u < rw; u += 1) {
+    const calm = 1 - smooth(u / (w * 0.3));
+    const words = u < end ? need[u] : last * (1 - smooth((u - end) / (w * 0.15)));
+    across.push(Math.max(calm, words));
+  }
+  const vw = rw + PAD;
+  const out = canvas(vw, hh);
+  const o = ctx(out);
+  const v = o.createImageData(vw, hh);
+  const p = v.data;
+  for (let y = 0; y < hh; y += 1) {
+    // into the ground under the rows, and toward the top bar: gone by the bar's lower edge, so
+    // nothing in a picture (its own bar, a title) reads beside the page's
+    const keep = (1 - smooth((y / hh - 0.42) / 0.125)) * smooth((y / hh - 0.11) / 0.24);
+    for (let u = -PAD; u < rw; u += 1) {
+      const a = u < 0 ? 1 : 1 - (1 - across[u]) * keep;
+      const i = (y * vw + (back ? rw - 1 - u : u + PAD)) * 4;
+      p[i] = GROUND[0];
+      p[i + 1] = GROUND[1];
+      p[i + 2] = GROUND[2];
+      p[i + 3] = a * 255 + noise();
+    }
+  }
+  o.putImageData(v, 0, 0);
+  return out;
+}
+
 /** The hero picture down to a few dozen pixels and back up: a blur nothing computes live. */
 function soften(hero: HTMLCanvasElement): HTMLCanvasElement {
   const w = SIZE.soft[0];
@@ -512,9 +688,9 @@ const cache: Record<string, Art> = {};
 const keyOf = (id: string, kind: ArtKind, shot?: string): string =>
   id + ":" + kind + (shot ? ":" + shot : "") + ":" + iconState(id);
 
-/** The frame and the soft art show a picture; the hero's ground, the lit icon and cards never do. */
+/** The hero, its veil and the soft art show a picture; the lit icon and cards never do. */
 const shotKey = (kind: ArtKind, shot?: string): string | undefined =>
-  kind === "frame" || kind === "soft" ? shot : undefined;
+  kind === "hero" || kind === "veil" || kind === "soft" ? shot : undefined;
 
 /**
  * The picture's encoded copy behind a short blob: address. (A data: address is a string of a
@@ -541,8 +717,21 @@ function kept(kind: ArtKind, src: Source): Art {
   const key = keyOf(src.entry.id, kind, shotKey(kind, src.shotId));
   const known = cache[key] as Art | undefined;
   if (known) return known;
+  if (kind === "veil") {
+    // drawn with the hero, from it
+    kept("hero", src);
+    return cache[key];
+  }
   let drawn: HTMLCanvasElement;
-  if (kind === "card") {
+  if (kind === "hero") {
+    drawn = hero(src, SIZE.hero[0], SIZE.hero[1]);
+    // the veil stays a canvas: its alpha would not survive a JPEG, and a PNG of it is slow
+    cache[keyOf(src.entry.id, "veil", shotKey("veil", src.shotId))] = veil(
+      drawn,
+      SIZE.veil[0] - PAD,
+      SIZE.veil[1]
+    );
+  } else if (kind === "card") {
     const made = card(src, drawnSize(kind)[0]);
     fitOf[key] = made.fit;
     drawn = made.el;
@@ -669,11 +858,18 @@ export function requestArt(
   }
 }
 
-/** Draws pictures a screen will soon need while nothing else is happening. */
-export function prefetchArt(list: CatalogEntry[], kinds: ArtKind[]): void {
+/**
+ * Draws pictures a screen will soon need while nothing else is happening (`shotOf`: the picture
+ * each app's hero shows, if any).
+ */
+export function prefetchArt(
+  list: CatalogEntry[],
+  kinds: ArtKind[],
+  shotOf?: (entry: CatalogEntry) => string | undefined
+): void {
   list.forEach((entry) => {
     kinds.forEach((kind) => {
-      requestArt(entry, kind, undefined, () => undefined);
+      requestArt(entry, kind, shotOf?.(entry), () => undefined);
     });
   });
 }
@@ -700,7 +896,7 @@ export function ArtCanvas(props: {
       // a picture kept from before shows at once (a screen coming back), a new one fades in
       const key = keyOf(props.entry.id, props.kind, shotKey(props.kind, props.shot));
       const fit = fitOf[key] as string | undefined;
-      const on = cls + " on" + (sync ? " now" : "") + (fit ? " fld" : "");
+      const on = cls + " on" + (sync ? " now" : "");
       let el: HTMLElement;
       if (typeof art === "string") {
         // an image element, not a box's background: Chromium composites a lone image directly,
@@ -789,22 +985,19 @@ export function Backdrop(): VNode {
             <ArtCanvas
               entry={l.entry}
               kind={l.kind}
-              shot={l.kind === "soft" ? l.shot : undefined}
-              class={l.kind === "soft" && l.shot ? "bg" : "bg own"}
+              shot={l.shot}
+              class={l.kind === "soft" && !l.shot ? "bg own" : "bg"}
             />
           ) : null}
-          {/* the hero's ground is its calm wash; a picture stands in its own frame beside the
-              words (as an app's page on tvOS shows it), else the icon, lit */}
+          {/* over the hero's picture its veil; without a picture, the icon itself, crisp */}
           {l?.kind === "hero" ? (
-            l.shot ? (
-              <ArtCanvas entry={l.entry} kind="frame" shot={l.shot} class="frm" />
-            ) : (
-              <ArtCanvas entry={l.entry} kind="lit" class="lit" />
-            )
+            <ArtCanvas entry={l.entry} kind="veil" shot={l.shot} class="veil" />
+          ) : null}
+          {l?.kind === "hero" && !l.shot ? (
+            <ArtCanvas entry={l.entry} kind="lit" class="lit" />
           ) : null}
         </div>
       ))}
-      <i class={"os-bd-s" + (slots.some((l) => l?.key === on && l.kind === "hero") ? " on" : "")} />
     </div>
   );
 }

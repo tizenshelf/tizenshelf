@@ -47,7 +47,7 @@ export function fakeIo(options = {}) {
 
 /**
  * A canvas's 2D context that draws nothing: every call is taken, gradients take colour stops, and
- * the pixels read back are a flat mid grey. `calls` lists the method names, in order.
+ * the pixels read back are a flat mid grey (new ones clear). `calls` lists the method names, in order.
  */
 export function fakeContext() {
   const calls = [];
@@ -55,7 +55,8 @@ export function fakeContext() {
     calls,
     createLinearGradient: () => ({ addColorStop() {} }),
     createRadialGradient: () => ({ addColorStop() {} }),
-    getImageData: (x, y, w, h) => ({ data: new Array(w * h * 4).fill(128) })
+    getImageData: (x, y, w, h) => ({ data: new Array(w * h * 4).fill(128) }),
+    createImageData: (w, h) => ({ data: new Array(w * h * 4).fill(0) })
   };
   return new Proxy(target, {
     get(obj, name) {

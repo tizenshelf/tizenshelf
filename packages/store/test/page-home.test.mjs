@@ -122,7 +122,7 @@ test("All apps moves the page a row at a time, its title where the hero's top wa
   assert.equal(pageShift(-1, 1000), 0);
   assert.equal(pageShift(0, 1000), 868);
   assert.equal(pageShift(11, 1000), 868);
-  assert.equal(pageShift(12, 1000), 1235);
+  assert.equal(pageShift(12, 1000), 1259);
   assert.equal(pageShift(0, 590), 458);
   // rows drawn taller (a larger text size) move the page further per row
   assert.equal(pageShift(12, 1000, 400), 1268);

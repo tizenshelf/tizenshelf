@@ -1015,6 +1015,16 @@ async function wordsContrast(page) {
  * that is the ground, where 30 % further in is not, is a notch.
  */
 async function cardEdges(page) {
+  // (the cards as they come to rest: a lift or a fade still running would be read half way)
+  const rest = await page.addStyleTag({ content: "*{transition:none!important}" });
+  try {
+    return await edgesNow(page);
+  } finally {
+    await rest.evaluate((el) => el.remove());
+  }
+}
+
+async function edgesNow(page) {
   const boxes = await page.evaluate(`(function () {
     var k = document.querySelector(".os-frame").getBoundingClientRect().width / 1920;
     return Array.prototype.filter.call(document.querySelectorAll(".hm-card .os-art.on"), function (el) {
@@ -1323,13 +1333,13 @@ async function check(page, r) {
     peeking.length === 0,
     peeking.slice(0, 3).join(" ")
   );
-  // one grid, one look: every card is its app's icon on its field, never a picture
+  // one grid, one look: every card is its app's icon, never a picture
   const pictured = await page.evaluate(
-    "Array.prototype.map.call(document.querySelectorAll('.hm-card .os-art.on:not(.fld)'), function (el) { return el.closest('.hm-card').id; })"
+    "Array.prototype.map.call(document.querySelectorAll('.hm-card .os-art.on:not([data-fit])'), function (el) { return el.closest('.hm-card').id; })"
   );
   record(
     r.name,
-    "cards are icons on their field",
+    "cards are their app's icon",
     pictured.length === 0,
     pictured.slice(0, 3).join(" ")
   );
