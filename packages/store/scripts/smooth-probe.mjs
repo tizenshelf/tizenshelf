@@ -9,7 +9,7 @@
 /** The probe, ES5 (it runs on a TV's Chromium too); window.__sm holds what it saw. */
 export const PROBE = `(function () {
   if (window.__sm) return;
-  var sm = window.__sm = { raf: [], keys: [], focus: [], hero: [], art: {}, marks: [], calls: [] };
+  var sm = window.__sm = { raf: [], keys: [], focus: [], hero: [], art: {}, marks: [], calls: [], bare: [] };
   var now = function () { return performance.now(); };
   // the page's own encodes and pixel reads on its thread: when, and which
   var count = function (owner, name) {
@@ -26,6 +26,9 @@ export const PROBE = `(function () {
   var loop = function (t) {
     sm.raf.push(t);
     if (sm.raf.length > 40000) sm.raf.splice(0, 20000);
+    // a frame with a hero's picture, or its icon's colour, and no veil over its edge
+    var slot = document.querySelector(".os-bd-l.on");
+    if (slot && slot.querySelector(".pic.on,.tint.on") && !slot.querySelector(".veil.on")) sm.bare.push(t);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
@@ -149,6 +152,7 @@ export function summarizeProbe(sm, from, to) {
     pixelReads: (sm.calls ?? []).filter(
       ([t, name]) => t >= from && t <= to && name === "getImageData"
     ).length,
+    unveiled: (sm.bare ?? []).filter((t) => t >= from && t <= to).length,
     keyToFocusP50: round(pct(keyToFocus, 50)),
     keyToFocusMax: round(keyToFocus.length ? Math.max(...keyToFocus) : null),
     restToHero: heroDrawn === null ? null : round(heroDrawn - lastKey)

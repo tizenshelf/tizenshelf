@@ -23,6 +23,7 @@
   "install.totalMs": 120,
   "install.sdbPushMs": 400,
   "smooth.*.encodes": 0,
+  "smooth.*.unveiled": 0,
   "smooth.*.longOver100": 1,
   "smooth.walk-rest.longOver100": 2,
   "smooth.start-cold.longOver100": 3,
