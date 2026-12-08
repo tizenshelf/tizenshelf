@@ -214,7 +214,7 @@ function Home(): VNode | null {
       clearTimeout(warm);
     };
   }, []);
-  // (the app page's text laid out once while Home rests: its first shaping is slow on a TV)
+  // (so are the fonts the app page's language names need)
   useEffect(warmOnRest, []);
   useEffect(
     () => () => {

@@ -1087,6 +1087,9 @@ if (typeof document !== "undefined") {
   );
 }
 
+/** How long until the remote has rested long enough for work nobody waits for (0 or less: now). */
+export const keysRest = (): number => lastKey + QUIET_MS - Date.now();
+
 /** Home's hero is this job's app and picture now. */
 const shown = (j: Job): boolean =>
   wanted?.kind === "hero" && wanted.entry.id === j.entry.id && wanted.shot === j.shot;
@@ -1124,7 +1127,7 @@ function wake(): void {
 
 /** One picture per task, so a screen full of new art never blocks a frame for long. */
 function next(): void {
-  const wait = lastKey + QUIET_MS - Date.now();
+  const wait = keysRest();
   if (wait > 0) {
     setTimeout(next, wait);
     return;

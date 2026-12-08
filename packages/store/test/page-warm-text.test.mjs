@@ -1,48 +1,75 @@
-// The app page's text styles laid out once while Home rests.
+// The app page's language names laid out while Home rests, so their fonts are known before it opens.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { fakeDocument } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
-const { WARM_AFTER_MS, warmOnRest } = require("../build/page/warm-text.js");
+// (before the page's modules load: the art listens for keys)
+const laidOut = [];
+const doc = fakeDocument((el) => {
+  el.getBoundingClientRect = () => laidOut.push(el);
+});
+globalThis.document = doc;
+const { WARM_AFTER_MS, WARM_GAP_MS, warmOnRest } = require("../build/page/warm-text.js");
+const { LANGUAGES } = require("../build/page/lang/index.js");
 
-test("one hidden block of the app page's text 2.5 s into Home's rest, gone a frame later", (t) => {
-  // the waits planned, run by the test: [what, after how long]; a cancelled one is taken out
-  const planned = [];
-  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
-  globalThis.setTimeout = (fn, ms) => planned.push([fn, ms]);
-  globalThis.clearTimeout = (id) => planned.splice(id - 1, 1);
-  const doc = fakeDocument();
-  const frames = [];
-  globalThis.document = doc;
-  globalThis.requestAnimationFrame = (f) => frames.push(f);
+test("one language name a task while Home rests, none while keys arrive", (t) => {
+  // the one wait planned, run by the test: [what, after how long]
+  let planned = null;
+  let now = 1e6;
+  const real = { setTimeout, clearTimeout };
+  const realNow = Date.now;
+  globalThis.setTimeout = (fn, ms) => (planned = [fn, ms]);
+  globalThis.clearTimeout = () => (planned = null);
+  Date.now = () => now;
   t.after(() => {
     Object.assign(globalThis, real);
+    Date.now = realNow;
     delete globalThis.document;
-    delete globalThis.requestAnimationFrame;
   });
-  // Home left before its rest is over: the wait is cancelled
+  const run = () => {
+    const [fn, ms] = planned;
+    planned = null;
+    now += ms;
+    fn();
+  };
+  // Home left before its rest is over: nothing is laid out
   warmOnRest()();
-  assert.equal(planned.length, 0);
-  // nothing before Home has rested
+  assert.equal(planned, null);
+
+  const cancel = warmOnRest();
+  assert.equal(planned[1], WARM_AFTER_MS);
+  run();
+  assert.equal(laidOut.length, 1);
+  assert.equal(doc.body.childNodes.length, 0);
+  // in the page's own font, or the browser looks for another one
+  assert.equal(laidOut[0].className, "os-frame");
+  assert.match(laidOut[0].style.cssText, /visibility:hidden/);
+  assert.equal(planned[1], WARM_GAP_MS);
+
+  // a key in the gap: the next name waits until the remote has rested
+  now += 50;
+  doc.dispatch("keydown", { keyCode: 39 });
+  run();
+  assert.equal(laidOut.length, 1);
+  assert.ok(planned[1] > 400, String(planned[1]));
+  run();
+  assert.equal(laidOut.length, 2);
+
+  // Home left and shown again: it goes on with the names left
+  cancel();
+  assert.equal(planned, null);
   warmOnRest();
-  assert.equal(planned.length, 1);
-  assert.equal(planned[0][1], WARM_AFTER_MS);
-  assert.equal(doc.body.childNodes.length, 0);
-  planned[0][0]();
-  const [box] = doc.body.childNodes;
-  assert.match(box.style.cssText, /width:0;height:0;overflow:hidden;visibility:hidden/);
-  // (the fake document's selectors know one class: the headings are found by their place)
-  for (const cls of ["ap", "ap-tx", "dev", "tag", "ap-pri", "ap-sec", "ap-desc"])
-    assert.ok(box.querySelector("." + cls), cls);
-  const kids = (cls) => box.querySelector("." + cls).childNodes.map((c) => c.localName);
-  assert.deepEqual(kids("ap-tx"), ["h2", "div", "p"]);
-  assert.deepEqual(kids("ap-sec"), ["h3", "p"]);
-  assert.notEqual(box.querySelector(".ap-desc").textContent, "");
-  frames.shift()();
-  assert.equal(doc.body.childNodes.length, 0);
-  // Home shown again in the same document: the text is warm, nothing more is planned or laid out
+  while (planned) run();
+
+  const names = laidOut.map((el) => el.textContent);
+  const known = LANGUAGES.map((l) => l.name);
+  assert.ok(names.every((name) => known.includes(name)));
+  assert.equal(new Set(names).size, names.length, "each once");
+  for (const name of ["العربية", "Ελληνικά", "日本語", "Русский", "ไทย", "Tiếng Việt"])
+    assert.ok(names.includes(name), name);
+  assert.ok(!names.includes("English"));
+  // nothing left for the next time
   assert.equal(warmOnRest(), undefined);
-  assert.equal(planned.length, 1);
 });
