@@ -2,14 +2,16 @@
 // What the page's scripts leave each other on the window: boot.js makes it, page.js puts its store
 // in, updater.js (loaded when there is something to show) reads it.
 
+import type { Router } from "./router";
 import type { Store } from "./state";
 
 export interface Host {
   store?: Store;
-  /** Opens an app's page. */
-  open?: (entryId: string) => void;
-  /** page.js, once: its store, and how to open an app's page. */
-  attach(store: Store, open: (entryId: string) => void): void;
+  router?: Router;
+  /** A key was pressed on a screen of the store. */
+  moved?: boolean;
+  /** page.js, once: its store and its router. */
+  attach(store: Store, router: Router): void;
 }
 
 /** The store's own entry in the catalog. */

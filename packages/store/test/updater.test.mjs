@@ -31,6 +31,11 @@ if (!skip) {
   for (const name of ["updater.js", "overpass.woff2"])
     copyFileSync(path.join(dist, name), path.join(helper, name));
   cpSync(path.join(here, "..", "helper"), helper, { recursive: true });
+  // the card's styles (runtime/offer.css in the widget; the page's server knows no folders)
+  copyFileSync(
+    path.join(here, "..", "..", "runtime", "dist", "offer.css"),
+    path.join(dist, "offer.css")
+  );
   service = await startStore({ dist });
   browser = await chromium.launch({ executablePath: findChromium() });
 }
@@ -82,7 +87,7 @@ async function open(options = {}) {
   const page = await context.newPage();
   const posts = [];
   await routeService(page, service.servicePort);
-  for (const name of ["update", "open"])
+  for (const name of ["update", "open", "asked"])
     await page.route("http://127.0.0.1:2790/" + name, (route) => {
       if (route.request().method() === "POST")
         posts.push(name + " " + JSON.parse(route.request().postData()).entryId);
@@ -320,6 +325,159 @@ test(
     await none.context.close();
   }
 );
+
+// ---- the store's own card ----
+
+const app = (entryId, more = {}) => ({
+  entryId,
+  packageId: "Ts" + entryId,
+  version: "1.1.0",
+  counter: 1,
+  status: "installed",
+  policy: "ask",
+  installedAt: "",
+  updateVersion: "v1.2.0",
+  ask: {},
+  ...more
+});
+const card = (page) =>
+  page.evaluate(() => ({
+    title: document.querySelector(".ts-title").textContent,
+    text: document.querySelector(".ts-text").textContent,
+    buttons: [...document.querySelectorAll(".ts-button")].map((b) => b.textContent),
+    focused: document.querySelector(".ts-button.f").textContent
+  }));
+/** Opens the store with these apps on the TV and waits for its card. */
+async function asks(t, apps, options) {
+  service.state.apps = apps;
+  t.after(() => (service.state.apps = []));
+  const opened = await open(options);
+  t.after(() => opened.context.close());
+  await opened.page.waitForSelector(".ts-plate.on");
+  // keys do nothing until none has come for half a second
+  await opened.page.waitForTimeout(600);
+  return opened;
+}
+const cards = (page) => page.$$eval(".ts-offer", (all) => all.length);
+const gone = (page) => page.waitForSelector(".ts-offer", { state: "detached" });
+const sent = async (page, posts, count) => {
+  for (let i = 0; i < 100 && posts.length < count; i += 1) await page.waitForTimeout(20);
+  return posts;
+};
+
+test("one update: Later has the focus, and the page gets no key", { skip }, async (t) => {
+  const { page, posts } = await asks(t, [app("nuvio"), app("jellyfin", { ask: null })]);
+  assert.deepEqual(await card(page), {
+    title: "Nuvio 1.2.0 is ready",
+    text: "You can also update it later in My apps.",
+    buttons: ["Update now", "Later"],
+    focused: "Later"
+  });
+  const under = () => page.evaluate(() => document.querySelector("#root .f")?.id);
+  const before = await under();
+  for (const key of ["ArrowDown", "ArrowLeft", "ArrowRight"]) await page.keyboard.press(key);
+  assert.equal(await under(), before);
+  await page.keyboard.press("Enter");
+  await gone(page);
+  assert.deepEqual(await sent(page, posts, 1), ["asked nuvio"]);
+  // it waits in My apps, with the count on the tab
+  assert.match(await page.textContent("#os-bar"), /My apps2/);
+  // the keys are the page's again, and nothing more is asked this time
+  await page.waitForTimeout(900);
+  await page.keyboard.press("ArrowDown");
+  await page.waitForFunction((id) => document.querySelector("#root .f")?.id !== id, before);
+  service.state.apps = [app("nuvio"), app("tizentube")];
+  await play(page, "jellyfin", "done");
+  await page.waitForTimeout(600);
+  assert.equal(await cards(page), 0);
+});
+
+test("Update now updates the app and shows its page", { skip }, async (t) => {
+  const { page, posts } = await asks(t, [app("nuvio")]);
+  await page.keyboard.press("ArrowLeft");
+  assert.equal((await card(page)).focused, "Update now");
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await sent(page, posts, 2), ["asked nuvio", "update nuvio"]);
+  await page.waitForFunction(() => /Catalogs and add-ons/.test(document.body.textContent));
+});
+
+test("the store's own update says that the store closes", { skip }, async (t) => {
+  const { page } = await asks(t, [app("tizenshelf")]);
+  const { title, text } = await card(page);
+  assert.equal(title, "TizenShelf 1.2.0 is ready");
+  assert.equal(text, "TizenShelf closes, updates and opens again.");
+});
+
+test("several updates: one card; all of them, the store's own last", { skip }, async (t) => {
+  const apps = ["tizenshelf", "nuvio", "jellyfin"].map((id) => app(id));
+  const { page, posts } = await asks(t, apps);
+  assert.deepEqual(await card(page), {
+    title: "3 updates are ready",
+    text: "Nuvio, Jellyfin, TizenShelf",
+    buttons: ["Update all", "Later"],
+    focused: "Later"
+  });
+  assert.equal(await cards(page), 1);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  const ids = ["nuvio", "jellyfin", "tizenshelf"];
+  assert.deepEqual(
+    await sent(page, posts, 6),
+    ids.flatMap((id) => ["asked " + id, "update " + id])
+  );
+});
+
+test(
+  "urgent: Update now has the focus, the reason is text, a held OK does not answer",
+  { skip },
+  async (t) => {
+    const why = "Fixes a hole & more.";
+    const apps = [app("nuvio"), app("jellyfin", { ask: { why } })];
+    service.state.apps = apps;
+    t.after(() => (service.state.apps = []));
+    const { page, posts, context } = await open();
+    t.after(() => context.close());
+    await page.waitForSelector(".ts-plate.on");
+    for (let i = 0; i < 10; i += 1) {
+      await page.keyboard.down("Enter");
+      await page.waitForTimeout(80);
+    }
+    await page.keyboard.up("Enter");
+    const shown = await card(page);
+    assert.equal(shown.title, "Important update for Jellyfin");
+    assert.equal(shown.text.replace(/[\u2068\u2069]/g, ""), why);
+    assert.equal(shown.focused, "Update now");
+    assert.deepEqual(posts, []);
+    await page.waitForTimeout(600);
+    await page.keyboard.press("Escape");
+    await gone(page);
+    assert.deepEqual(await sent(page, posts, 1), ["asked jellyfin"]);
+    // not again in this opening; again in the next
+    await page.waitForTimeout(500);
+    assert.equal(await cards(page), 0);
+    await page.reload();
+    await page.waitForSelector(".ts-plate.on");
+  }
+);
+
+test("no card for a person who has moved on, or who came for an app", { skip }, async (t) => {
+  service.state.apps = [app("nuvio", { packageId: "TsNuvio123", updateVersion: null })];
+  t.after(() => (service.state.apps = []));
+  const offer = await open({ caller: "Elsewhere1.App", update: "TsNuvio123" });
+  t.after(() => offer.context.close());
+  service.state.apps = [app("jellyfin", { ask: null })];
+  const { page, context } = await open();
+  t.after(() => context.close());
+  await atHome(page);
+  service.state.apps = [app("jellyfin")];
+  await page.keyboard.press("ArrowDown");
+  for (const opened of [page, offer.page]) {
+    await opened.waitForTimeout(700);
+    await play(opened, "nuvio", "done");
+    await opened.waitForTimeout(700);
+    assert.equal(await cards(opened), 0);
+  }
+});
 
 test("Arabic fills the shelf from the right, in its own words", { skip }, async () => {
   const { page } = await openHelper("installing", "ar");

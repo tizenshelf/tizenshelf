@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The store's side of the update screen, as updater.js: loaded by boot.js when the store updates
-// itself, when it opens after it did, or when an app's offer opened it. In the updater app, which
+// itself, when it opens after it did, when an app's offer opened it, or when there is an update to
+// ask about (ask.ts). In the updater app, which
 // has no store, it only lends its screen and words (helper/page.js).
 
 import { isRightToLeft, say, wordsFor, type Words } from "@tizenshelf/runtime/build/page/words";
@@ -8,6 +9,7 @@ import { BASE } from "../page/address";
 import type { StoreView, Store } from "../page/state";
 import { failWords } from "./fail-words";
 import { asked, hostWindow, SELF, UPDATING, type Host } from "../page/updater-host";
+import { createAsker } from "./ask";
 import { createScreen, prepare, type Spot, type UpdateScreen } from "./screen";
 
 /** Every language's words, as JSON (the build puts them in). */
@@ -256,11 +258,21 @@ function run(host: Host): void {
     return true;
   };
 
+  // ---- the updates that wait ----
+
+  const asker = createAsker({
+    host: host,
+    words: TIZENSHELF_WORDS,
+    free: () => screen === null
+  });
+
   // ---- an app's offer opened the store ----
 
   const updateApp = (): void => {
     const request = asked();
-    if (!request.packageId || screen) return;
+    if (!request.packageId) return;
+    asker.skip();
+    if (screen) return;
     // Only an app's own word starts its update; anything else leads to the app's page.
     const own = request.caller.startsWith(request.packageId + ".");
     let tag = language();
@@ -296,7 +308,7 @@ function run(host: Host): void {
       }
       const id = record.entryId;
       if (!own) {
-        if (host.open) host.open(id);
+        host.router?.push("app", { id: id });
         return;
       }
       if (record.updateVersion === null) {
@@ -392,6 +404,7 @@ function run(host: Host): void {
     };
     store.subscribe(look);
     look();
+    asker.start(store);
   };
   prepare();
   if (!resume()) updateApp();

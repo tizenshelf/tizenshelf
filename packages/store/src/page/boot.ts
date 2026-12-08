@@ -6,7 +6,8 @@
 
 //
 // It also loads the update screen (updater.js, a file of its own), when the store starts after it
-// updated itself, when an app's offer opened it, or when its own update begins.
+// updated itself, when an app's offer opened it, when its own update begins, or when there is an
+// update to ask about.
 
 import { asked, hostWindow, SELF, UPDATING } from "./updater-host";
 import { BASE, SERVICE_ID } from "./address";
@@ -57,16 +58,25 @@ function loadIfAsked(): void {
 }
 
 const host: NonNullable<ReturnType<typeof hostWindow>["__osHost"]> = {
-  attach: function (store, open) {
+  attach: function (store, router) {
     host.store = store;
-    host.open = open;
+    host.router = router;
     store.subscribe(function () {
-      if (SELF in store.view().jobs && store.view().jobs[SELF].step !== "queued") loadUpdater();
+      const view = store.view();
+      const own = SELF in view.jobs && view.jobs[SELF].step !== "queued";
+      if (own || view.state?.apps.some((app) => app.ask)) loadUpdater();
     });
   }
 };
 hostWindow().__osHost = host;
 window.addEventListener("appcontrol", loadIfAsked);
+window.addEventListener(
+  "keydown",
+  function () {
+    if (document.querySelector("#root .os-scr")) host.moved = true;
+  },
+  true
+);
 loadIfAsked();
 try {
   if (localStorage.getItem(UPDATING)) loadUpdater();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The card that asks about an update: in an app, over the app's own screen. Two buttons, the second
-// one focused, so a stray OK does nothing; or, without keys, the same words for six seconds.
+// The card that asks about an update: in an app, over the app's own screen, and in the store. Two
+// buttons, the second one focused unless it is urgent, so a stray OK does nothing; or, without keys,
+// the same words for six seconds.
 
 // It runs inside other people's pages: its styles are its own file (a page's policy may refuse
 // inline ones), it hangs on the root element (a page may move, scale or empty its body), and while
@@ -26,6 +27,8 @@ export interface Card {
   now: string;
   later: string;
   rightToLeft: boolean;
+  /** "Now" has the focus, not "later". */
+  urgent?: boolean;
   keys: Keys;
   /** The answer: true for "now". Also false when the card goes by itself. */
   done(now: boolean): void;
@@ -97,7 +100,7 @@ function draw(card: Card): void {
       button.className = "ts-button" + (index === at ? " f" : "");
     });
   };
-  focus(1);
+  focus(card.urgent ? 0 : 1);
   // A frame of the page's own has the keys while it has the focus: the card takes it, and gives it back.
   const before = document.activeElement as HTMLElement | null;
   const framed = asks && before !== null && before.tagName === "IFRAME";

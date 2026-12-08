@@ -10,6 +10,8 @@ All notable changes to this project are written here. The format follows
 - An app looks for its update when you open it and asks once for each version.
   "Update now" opens the store, which updates the app and opens it again.
 - An update of the store itself shows one animated screen from start to end.
+- The store asks about new updates when you open it, once for each version. It
+  asks about an urgent update each time, and says why.
 
 ### Fixed
 

@@ -63,6 +63,14 @@ open it. If there is one, the app asks once for each version: **Update now** or
 **Later**. **Update now** opens the store, which updates the app and opens it
 again.
 
+The store asks too, when you open it. A version that an app or the store asked
+about is not asked about again. After **Later**, the update waits in **My apps**.
+
+The catalog can mark a version as urgent, for example because it fixes a
+security problem. The store then asks each time you open it, and says why. If
+the update fails, the store asks again the next day. It never starts an update
+without your answer.
+
 A new app starts with the setting that you chose for new apps. The default is
 **Ask me**. Change it in **Settings** > **Updates and quiet hours** >
 **For new apps**.

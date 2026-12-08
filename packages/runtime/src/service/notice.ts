@@ -7,12 +7,23 @@ import { readSmallFile, SHARED_DIR, writeSafely } from "./files";
 
 export const NOTICE_FILE = SHARED_DIR + "/updates.json";
 
-/** The update the store named for this app, whatever its age and whether it was announced or not. */
+/** Tells the store that the app asks about `version` itself (the store's service/asks.ts reads it). */
+function tellStore(packageId: string, version: string, noticeFile: string): void {
+  const file = path.join(path.dirname(noticeFile), "asked-" + packageId + ".json");
+  writeSafely(file, JSON.stringify({ version: version }));
+}
+
+/**
+ * The update the store named for this app, whatever its age and whether it was announced or not.
+ * The page that asks for it offers it itself.
+ */
 export function knownNotice(
   packageId: string,
   noticeFile: string = NOTICE_FILE
 ): PendingNotice | null {
-  return pendingNotice(readSmallFile(noticeFile), packageId, null);
+  const notice = pendingNotice(readSmallFile(noticeFile), packageId, null);
+  if (notice) tellStore(packageId, notice.version, noticeFile);
+  return notice;
 }
 
 /** Whether the store looked at its catalog in the last quarter of an hour. */
@@ -49,5 +60,6 @@ export function dueNotice(
   const notice = pendingNotice(raw, packageId, shownVersion);
   if (!notice) return ["fresh"];
   writeSafely(shownFile, JSON.stringify({ version: notice.version }));
+  tellStore(packageId, notice.version, noticeFile);
   return ["ask", notice.version, notice.language];
 }

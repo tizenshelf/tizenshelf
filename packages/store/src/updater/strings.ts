@@ -16,5 +16,11 @@ addStrings({
   "updater.store": "Open TizenShelf",
   "offer.text": "{name} closes, updates and opens again.",
   "offer.now": "Update now",
-  "offer.later": "Later"
+  "offer.later": "Later",
+  // the store's own card: two or more updates ({name} is how many), and their button
+  "ask.several": "{name} updates are ready",
+  "ask.all": "Update all",
+  // under one update's name; My apps is the tab's name (rail.myApps)
+  "ask.later": "You can also update it later in My apps.",
+  "ask.urgent": "Important update for {name}"
 });
