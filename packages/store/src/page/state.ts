@@ -32,6 +32,11 @@ export interface LiveJob {
   step: string;
   percent?: number;
 }
+/** The last job of an app, when it failed: what it was ("install", "remove"...) and why. */
+export interface Failure {
+  kind: string;
+  code: string;
+}
 export interface StoreView {
   status: ConnectStatus | "ready";
   state: StoreState | null;
@@ -43,9 +48,9 @@ export interface StoreView {
   away?: boolean;
   /** The error code of the last failed action, shown for a few seconds; "" when none. */
   notice?: string;
-  /** Entry id to the code its last job failed with, until another job for it starts or the
-   * person dismisses it. */
-  failed?: Record<string, string>;
+  /** Entry id to its last job's failure, until another job for it starts or the person dismisses
+   * it. */
+  failed?: Record<string, Failure>;
   /** Hides a failure for good: it is not shown again when the page next connects. */
   dismiss: (entryId: string) => void;
 }
@@ -83,7 +88,7 @@ export function createStore(io: Io): Store {
   const dismiss = (entryId: string): void => {
     const failed = { ...view.failed };
     const seen = seenFailures();
-    seen[entryId] = failed[entryId];
+    seen[entryId] = failed[entryId].code;
     keepSeen(seen);
     delete failed[entryId];
     set({ failed: failed });
@@ -153,7 +158,8 @@ export function createStore(io: Io): Store {
       const failed = { ...view.failed };
       if (data.step === "done" || data.step === "failed") delete jobs[data.entryId];
       else jobs[data.entryId] = { kind: data.kind, step: data.step, percent: data.percent };
-      if (data.step === "failed") failed[data.entryId] = data.code ?? "INSTALL_FAILED";
+      if (data.step === "failed")
+        failed[data.entryId] = { kind: data.kind, code: data.code ?? "INSTALL_FAILED" };
       else delete failed[data.entryId];
       const seen = seenFailures();
       if (data.entryId in seen) {
@@ -242,11 +248,11 @@ export function createStore(io: Io): Store {
           });
           // A failure while no page listened (closed, the phone's install, a night update) is
           // shown once now, unless the person already dismissed it.
-          const failed: Record<string, string> = {};
+          const failed: Record<string, Failure> = {};
           const seen = seenFailures();
           const failures = state?.failures ?? {};
           Object.keys(failures).forEach((id) => {
-            if (seen[id] !== failures[id].code) failed[id] = failures[id].code;
+            if (seen[id] !== failures[id].code) failed[id] = failures[id];
           });
           set({
             status: "ready",

@@ -12,9 +12,11 @@ import { addCss } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
+import { notInstalled } from "./install-problem";
 import { Label } from "./kit";
 import { flipLeave } from "./flip";
 import { router } from "./router";
+import type { Failure } from "./state";
 import { ev, move, type as typeScale } from "./tokens";
 
 addStrings({
@@ -224,8 +226,8 @@ function Card(props: {
 export function Shelf(props: {
   entries: CatalogEntry[];
   col: number;
-  /** Entry id to the code its last job failed with. */
-  failed?: Record<string, string>;
+  /** Entry id to its last job's failure. */
+  failed?: Record<string, Failure>;
 }): VNode {
   const n = props.entries.length;
   const pitch = CARD.w + CARD.gap;
@@ -245,7 +247,7 @@ export function Shelf(props: {
               id={"home-card-" + e.id}
               group="home-cards"
               up="home-actions"
-              failed={props.failed?.[e.id] !== undefined}
+              failed={notInstalled(props.failed?.[e.id])}
               far={far(i)}
             />
           ))}
@@ -265,7 +267,7 @@ export function AllApps(props: {
   community: number;
   row: number;
   onCommunity: () => void;
-  failed?: Record<string, string>;
+  failed?: Record<string, Failure>;
 }): VNode {
   const top = Math.max(0, props.row - 1);
   const far = (i: number): boolean => {
@@ -282,7 +284,7 @@ export function AllApps(props: {
             entry={e}
             id={"home-all-" + e.id}
             group="home-all"
-            failed={props.failed?.[e.id] !== undefined}
+            failed={notInstalled(props.failed?.[e.id])}
             far={far(i)}
           />
         ))}

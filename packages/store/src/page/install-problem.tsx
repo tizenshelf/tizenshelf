@@ -9,6 +9,7 @@ import { useState } from "preact/hooks";
 import type { HealthRow, StoreState } from "./api";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
+import type { Failure } from "./state";
 import { ev, type as typeScale } from "./tokens";
 
 addStrings({
@@ -21,6 +22,8 @@ addStrings({
   "tv.step4":
     "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
   "fail.title": "It did not install",
+  "fail.remove": "It was not removed",
+  "fail.undo": "The update was not undone",
   "fail.SDB_TIMEOUT": "The TV did not answer in time. Try again in a minute.",
   "fail.download":
     "The download did not finish. Check the TV's internet connection, then try again.",
@@ -58,6 +61,14 @@ const SAME: Record<string, string> = {
 /** The TV's sdbd refused or closed the store's connection: the Host PC IP is not the TV. */
 export const refusedBy = (code: string | undefined): boolean =>
   code === "SDB_UNREACHABLE" || code === "SDB_CLOSED";
+
+/** An install or an update failed. (One that could not be removed or undone is there and works.) */
+export const notInstalled = (f: Failure | undefined): boolean =>
+  f !== undefined && f.kind !== "remove" && f.kind !== "undo";
+
+/** What did not happen, as a title. */
+export const failTitle = (f: Failure | undefined): string =>
+  t(f && !notInstalled(f) ? "fail." + f.kind : "fail.title");
 
 /** Whether the health rows say the TV takes the store's own connection. */
 export const tvFromRows = (rows: HealthRow[]): boolean =>

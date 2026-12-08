@@ -59,15 +59,15 @@ test("a failure from while no page listened shows once, and a dismissed one stay
     const store = createStore(fake.io);
     store.start();
     await until(() => store.view().status === "ready", "the store is ready");
-    assert.deepEqual(store.view().failed, { a: "INSTALL_UNCONFIRMED", b: "HASH_MISMATCH" });
+    assert.deepEqual(store.view().failed, fake.state.failures);
     store.view().dismiss("a");
-    assert.deepEqual(store.view().failed, { b: "HASH_MISMATCH" });
+    assert.deepEqual(store.view().failed, { b: { kind: "update", code: "HASH_MISMATCH" } });
     store.stop();
     // the next page: a stays dismissed; a new try at it forgets the dismissal
     const again = createStore(fake.io);
     again.start();
     await until(() => again.view().status === "ready", "the store is ready again");
-    assert.deepEqual(again.view().failed, { b: "HASH_MISMATCH" });
+    assert.deepEqual(again.view().failed, { b: { kind: "update", code: "HASH_MISMATCH" } });
     fake
       .events()
       .handler({ type: "queue", data: { entryId: "a", kind: "install", step: "queued" } });
@@ -81,7 +81,7 @@ test("a failure from while no page listened shows once, and a dismissed one stay
     const third = createStore(fake.io);
     third.start();
     await until(() => third.view().status === "ready", "the third store is ready");
-    assert.equal(third.view().failed.a, "INSTALL_UNCONFIRMED");
+    assert.equal(third.view().failed.a.code, "INSTALL_UNCONFIRMED");
     third.stop();
     // an empty first state: nothing to show yet
     const request = fake.io.request;
