@@ -38,6 +38,8 @@ export interface Focus {
   /** Where `move(dir)` would go, without moving; null when nothing lies that way. */
   peek(dir: Dir): string | null;
   current(): string | null;
+  /** Whether `id` is registered. */
+  has(id: string): boolean;
   /** Focuses `id` if registered. */
   set(id: string): boolean;
   /** Focuses the remembered item of `group`, else its first; returns the id or null. */
@@ -47,6 +49,8 @@ export interface Focus {
   /** Forget everything (screen change). */
   clear(): void;
   onChange(listener: (id: string | null) => void): () => void;
+  /** Tells every listener where the focus is, again: for those that began to listen after it got there. */
+  repeat(): void;
 }
 
 interface Item {
@@ -234,6 +238,9 @@ export function createFocus(): Focus {
     current: function () {
       return current;
     },
+    has: function (id) {
+      return Object.prototype.hasOwnProperty.call(items, id);
+    },
     set: function (id) {
       if (!Object.prototype.hasOwnProperty.call(items, id)) return false;
       setCurrent(id);
@@ -268,6 +275,11 @@ export function createFocus(): Focus {
       lastRect = null;
       order = 0;
       setCurrent(null);
+    },
+    repeat: function () {
+      listeners.slice().forEach((listener) => {
+        listener(current);
+      });
     },
     onChange: function (listener) {
       listeners.push(listener);

@@ -206,6 +206,8 @@ test("the strip's copy of a screenshot: made on the first visit, the store's fil
   const strip = (id, shas) =>
     preact.render(h(Screenshots, { entry: entry(id), shas, onOpen() {} }), root);
   const pics = () => root.querySelectorAll(".ap-pic").map((el) => el.firstChild?.localName ?? "-");
+  // as on the app page, the focus is elsewhere when the strip is drawn
+  focus.register("app-install", { x: 0, y: 0, w: 1, h: 1 }, {});
   try {
     // the first visit: drawn while the remote rests and shown from its canvas; the broken one
     // (it will not load) leaves its plate and nothing of it is kept
@@ -244,6 +246,7 @@ test("the strip's copy of a screenshot: made on the first visit, the store's fil
     assert.equal(box.childNodes.length, 0);
   } finally {
     preact.render(null, root);
+    focus.clear();
     art.setArtKeeper(null);
     art.setMade([]);
   }

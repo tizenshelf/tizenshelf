@@ -15,7 +15,12 @@ const { h } = preact;
 globalThis.location = { search: "?x=1&dev" };
 // pictures load only in the screenshot strip's test (a screenshot joins the page once loaded)
 let shotsLoad = false;
+// the bar's tabs stand side by side, so Left and Right move along them (every other box is at 0,0)
+const TABS = ["f-rail-home", "f-rail-my-apps", "f-rail-search", "f-rail-settings"];
 const doc = fakeDocument((el) => {
+  Object.defineProperty(el, "offsetLeft", {
+    get: () => 100 * (TABS.indexOf(el.attributes.id) + 1)
+  });
   if (el.localName !== "img") return;
   let src = "";
   Object.defineProperty(el, "src", {
@@ -147,7 +152,7 @@ const settle = () => new Promise((r) => setTimeout(r, 60));
 const posts = () => fake.log.requests.filter((r) => r[0] === "POST").map((r) => [r[1], r[3]]);
 let prevented = 0;
 /** A remote key: the window's capturing listeners first, then the page's own on the document. */
-async function key(code) {
+function hit(code) {
   let stopped = false;
   const event = {
     keyCode: code,
@@ -156,7 +161,27 @@ async function key(code) {
   };
   for (const fn of keyListeners.slice()) fn(event);
   if (!stopped) doc.dispatch("keydown", event);
+}
+async function key(code) {
+  hit(code);
   await settle();
+}
+/**
+ * Runs `act` in the turn the next screen change happens in, once the page has drawn the screen:
+ * before a frame, a timer or an effect after a paint, where the browser's next key would come.
+ * Resolves with what `act` returns.
+ */
+function atOpening(act) {
+  return new Promise((resolve) => {
+    const off = router.subscribe(() => {
+      off();
+      void Promise.resolve()
+        .then(() => Promise.resolve())
+        .then(() => {
+          resolve(act());
+        });
+    });
+  });
 }
 /** Focuses an item once it is on screen and presses OK on it. */
 async function press(id) {
@@ -467,7 +492,7 @@ test("a screen left before it drew does not take the focus on a later screen", a
   await new Promise((resolve) => setTimeout(resolve, 100));
   off();
   focus.unregister(item);
-  assert.deepEqual(taken, []);
+  assert.ok(!taken.includes(item), String(taken));
 });
 
 test("Back returns to the item that had focus, and on Home it leaves the app", async () => {
@@ -585,6 +610,50 @@ test("the top bar: the screen follows the focused tab, OK goes into the open scr
   assert.equal(router.current().name, "settings");
   // (to the screen's own first item, which had the focus before the bar kept it)
   assert.equal(focus.current(), "set-li-updates");
+});
+
+test("a key pressed as a tab's screen opens goes on along the bar", async (t) => {
+  const { followBar, trackContent } = require("../build/page/rail.js");
+  t.after(followBar(focus));
+  t.after(trackContent(focus));
+  await go("home");
+  await until(() => focus.set("rail-my-apps"), "the bar's tabs are there");
+  const pressed = atOpening(() => {
+    const from = focus.current();
+    hit(39);
+    return [from, focus.current()];
+  });
+  await on("my-apps");
+  assert.deepEqual(await pressed, ["rail-my-apps", "rail-search"]);
+  // the key was not undone: the tab it went to opens its screen in turn
+  await on("search");
+});
+
+test("a screen's items and the item Back returns to are there as the screen opens", async () => {
+  await go("home");
+  await press("home-details");
+  await on("app");
+  await settle();
+  let there = atOpening(() => focus.current());
+  hit(10009);
+  assert.equal(await there, "home-details");
+  there = atOpening(() => focus.current());
+  router.go("settings");
+  assert.match(await there, /^set-/);
+});
+
+test("a screen is told where Back put the focus: Settings shows the pane of its row", async () => {
+  await go("settings");
+  await until(() => focus.set("set-li-health"), "the list is there");
+  await settle();
+  const open = () => doc.getElementById("f-set-li-health")?.attributes["data-open"];
+  assert.equal(open(), "1");
+  router.push("app", { id: "gone" });
+  await settle();
+  hit(10009);
+  await on("settings");
+  await focused("set-li-health");
+  await until(() => open() === "1", "the pane follows the row the focus came back to");
 });
 
 test("Search: keys first, every app listed, Back returns to the key last used", async () => {
