@@ -66,7 +66,7 @@ export { httpFetch } from "./fetch";
 export { checkImage, imageInfo, imageType } from "./image";
 export { packModule, repackWgt } from "./packer";
 export type { PackInput, RuntimeFiles } from "./packer";
-export { packageIdFor, widgetVersionFor } from "./package-id";
+export { counterOf, packageIdFor, widgetVersionFor } from "./package-id";
 export { moduleFileUrl, parseModuleSpec, readModuleManifest } from "./module-source";
 export type { ModuleManifest, ModuleSpec } from "./module-source";
 export { sdbPull, sdbPush } from "./sdb-sync";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The three questions the store asks the TV through the Tizen web API.
+// The questions the store asks the TV through the Tizen web API.
 
 import type { TizenFacade } from "./controller";
 
@@ -21,6 +21,22 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
           resolve(
             contexts.map(function (context) {
               return context.appId;
+            })
+          );
+        }, reject);
+      });
+    },
+    installedApps: function () {
+      return new Promise<{ id: string; packageId?: string }[]>(function (resolve, reject) {
+        if (!api) {
+          reject(new Error("The Tizen API is not available"));
+          return;
+        }
+        // Asks for no privilege, like the two calls around it.
+        api.application.getAppsInfo(function (apps) {
+          resolve(
+            apps.filter(function (app) {
+              return app.show !== false;
             })
           );
         }, reject);

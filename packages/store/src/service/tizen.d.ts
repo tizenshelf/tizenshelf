@@ -4,7 +4,10 @@ interface TizenApplicationContext {
 }
 interface TizenApplicationInformation {
   id: string;
+  packageId?: string;
   version?: string;
+  /** False for what has no tile of its own, such as a service. */
+  show?: boolean;
 }
 interface TizenAppControlData {
   key: string;
@@ -28,6 +31,10 @@ interface TizenApi {
     ): void;
     getAppsContext(
       onSuccess: (contexts: TizenApplicationContext[]) => void,
+      onError?: (error: Error) => void
+    ): void;
+    getAppsInfo(
+      onSuccess: (apps: TizenApplicationInformation[]) => void,
       onError?: (error: Error) => void
     ): void;
     /** Synchronous: throws NotFoundError when no such app is installed. */

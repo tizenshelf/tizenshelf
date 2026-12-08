@@ -89,6 +89,8 @@ function sentence(text: string): string {
 export function rowLine(r: BoardRow): string {
   const pct = r.percent === undefined ? null : String(Math.round(r.percent));
   if (pulled(r)) return t("myApps.line.pulled", { reason: sentence(r.withdrawn ?? "") });
+  // found on the TV: which version it is, nobody knows
+  if (!r.from && (r.status === "available" || r.status === "current")) return t("myApps.installed");
   switch (r.status) {
     case "running":
       return r.to

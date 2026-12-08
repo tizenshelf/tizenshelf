@@ -43,3 +43,14 @@ export function widgetVersionFor(counter: number): string {
   }
   return "1." + String(Math.floor(counter / 256)) + "." + String(counter % 256);
 }
+
+/**
+ * The install counter a widget version came from; null for a version `widgetVersionFor` never
+ * gives, which is a package the store did not make.
+ */
+export function counterOf(version: string): number | null {
+  const match = /^1\.(\d{1,3})\.(\d{1,3})$/.exec(version);
+  const counter = match ? Number(match[1]) * 256 + Number(match[2]) : 0;
+  if (counter < 1 || counter > MAX_COUNTER) return null;
+  return widgetVersionFor(counter) === version ? counter : null;
+}

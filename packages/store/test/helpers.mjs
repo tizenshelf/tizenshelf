@@ -213,6 +213,8 @@ export function fakeTv() {
         return { ok: true, code: null, line: "", output: "", accepted: true };
       }
     },
+    installedApps: async () =>
+      [...tv.installed.keys()].map((id) => ({ id, packageId: id.split(".")[0] })),
     isRunning: async (appId) => tv.running.has(appId),
     appInfoError: null,
     appInfo: async (appId) => {

@@ -203,9 +203,11 @@ export function Ribbon(props: { entry: CatalogEntry; version?: string }): VNode 
         ];
   const facts: Fact[] = [
     [t("app.category"), t("common." + e.category)],
-    [t("app.checked"), checked],
-    [t("app.version"), <bdi key="v">{versionWords(props.version ?? versionOf(e))}</bdi>]
+    [t("app.checked"), checked]
   ];
+  // "" is an app found on the TV, whose version nobody knows
+  const version = props.version ?? versionOf(e);
+  if (version) facts.push([t("app.version"), <bdi key="v">{versionWords(version)}</bdi>]);
   if (e.released) facts.push([t("app.updated"), dayText(e.released + "T12:00:00")]);
   facts.push([t("app.size"), sizeText(e.artifact.size)], [t("app.worksOn"), worksOn(e.minTizen)]);
   return <Facts facts={facts} />;

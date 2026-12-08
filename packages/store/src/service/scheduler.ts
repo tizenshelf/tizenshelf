@@ -91,7 +91,8 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
           !last ||
           !sameVersion(last.version, entryVersion(item.entry)) ||
           now.getTime() - last.at >= RETRY_AFTER_MS;
-        return item.record.policy === "auto" && retry;
+        // An app found on the TV (no known version) waits for the person's first update.
+        return item.record.policy === "auto" && item.record.version !== "" && retry;
       })
       .map(function (item) {
         return item;

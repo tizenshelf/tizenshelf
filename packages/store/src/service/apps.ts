@@ -22,7 +22,7 @@ export interface AppRecord {
    * store's package id ("Abc123defg.NuvioTV"), so it is not always the package id plus ".App".
    */
   appId?: string;
-  /** The module's version as the catalog names it ("" while a first install runs). */
+  /** The module's version as the catalog names it ("" while a first install runs, and for an app found on the TV: nobody knows which it is). */
   version: string;
   /** The install counter of the widget on the TV (0 while a first install runs). */
   counter: number;
