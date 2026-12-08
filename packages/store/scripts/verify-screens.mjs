@@ -1139,7 +1139,7 @@ async function ringOf(page) {
       inner = Math.min(inner, ratio(ring, at(...side(2 * k))));
       outer = Math.min(outer, ratio(ring, at(...side(11 * k))));
     }
-    return { id: box.id, grow: box.grow, inner, outer, gap: box.gap };
+    return { id: box.id, grow: box.grow, least: box.least, inner, outer, gap: box.gap };
   } finally {
     await rest.evaluate((el) => el.remove());
   }
@@ -1467,7 +1467,7 @@ async function check(page, r) {
     record(
       r.name,
       "focus ring and growth",
-      ring.grow >= 1.1 &&
+      ring.grow >= ring.least &&
         ring.inner >= 3 &&
         ring.outer >= 3 &&
         (ring.gap === null || ring.gap >= 8),

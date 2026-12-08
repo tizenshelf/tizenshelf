@@ -19,14 +19,13 @@ import { ev, move } from "./tokens";
 
 const W = 560;
 const H = 315;
-// (a focused screenshot grows 17 px to each side: 8 px stay between it and the next)
+// (a focused screenshot and its ring take 15 px on each side: 10 px stay between it and the next)
 const GAP = 25;
 
 addCss(
   ".ap-shots{margin-top:40px;white-space:nowrap}" +
     // (a layer of its own from the start, as the page and its rows of buttons: app-view.tsx)
-    ".ap-shots-c{will-change:transform}" +
-    ".ap-shots-c{transition:" +
+    ".ap-shots-c{will-change:transform;transition:" +
     move("transform", ev.ms.scroll) +
     "}" +
     ".ap-shot{position:relative;display:inline-block;vertical-align:top;width:" +
@@ -36,8 +35,9 @@ addCss(
     "px;margin-right:" +
     String(GAP) +
     "px;z-index:0}" +
-    // the whole picture, letterboxed when its shape differs: never cropped. The picture and its
-    // shadow lift together; the shadow is drawn once and only fades in.
+    // the whole picture, letterboxed when its shape differs: never cropped. The picture lifts with
+    // the ring of a focused card and its shadow around it: drawn once, they only fade in. (On a
+    // dark page a dark picture's growth alone does not show.)
     ".ap-shot>i{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
     String(ev.radius.card) +
     "px;overflow:hidden;background:#0d0c0b;transition:" +
@@ -49,6 +49,8 @@ addCss(
     ".ap-shot:before{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:" +
     String(ev.radius.card) +
     "px;box-shadow:" +
+    ev.ring +
+    "," +
     ev.shadow.card +
     ";opacity:0;transition:" +
     move("transform", ev.ms.focus) +
@@ -56,7 +58,7 @@ addCss(
     move("opacity", ev.ms.focus) +
     "}" +
     ".ap-shot.f>i,.ap-shot.f:before{transform:scale(" +
-    String(ev.lift.button) +
+    String(ev.lift.row) +
     ")}" +
     ".ap-shot.f:before{opacity:1}" +
     ".ap-full{background:#000 center/contain no-repeat}"
