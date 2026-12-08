@@ -203,6 +203,33 @@ test(
 );
 
 test(
+  "the store opened again by an updater that failed is the store at once",
+  { skip },
+  async () => {
+    const { page, context } = await open();
+    await atHome(page);
+    await play(page, "tizenshelf", "download", { percent: 0 });
+    await line(page, "Downloading");
+    await job(page, ["verify", "sign", "install"]);
+    await line(page, "Getting ready");
+    await landed(page, 3);
+    await play(page, "tizenshelf", "done");
+    await landed(page, 4);
+    const show = (hidden) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "hidden", { configurable: true, value });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, hidden);
+    await show(true);
+    assert.ok(await page.$(".up"));
+    await show(false);
+    await page.waitForSelector(".up", { state: "detached", timeout: 3000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem("tizenshelf.updating")), null);
+    await context.close();
+  }
+);
+
+test(
   "a store that opens on the version it had starts as always, and forgets an update that never was",
   { skip },
   async (t) => {
