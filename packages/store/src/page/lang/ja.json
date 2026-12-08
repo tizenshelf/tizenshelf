@@ -92,7 +92,7 @@
   "community.notReviewed": "未審査",
   "community.scanClean": "スキャン: 問題は見つかりませんでした",
   "community.scanFindings": "スキャンで{n}件検出",
-  "community.warn": "TizenShelf はスキャンしただけです。このアプリはアクセス一覧にあることをすべて実行でき、ストアがこのアプリを更新することはありません。作者を信頼できる場合のみインストールしてください。",
+  "community.warn": "TizenShelf はスキャンしただけです。このアプリはアクセス一覧にあることをすべて実行できます。作者を信頼できる場合のみインストールしてください。",
   "community.warnTitle": "このアプリは誰も審査していません",
   "fail.BUSY_APP_RUNNING": "アプリがテレビで開いています。閉じてから、もう一度お試しください。",
   "fail.CATALOG_EXPIRED": "カタログが古くなっています。テレビをインターネットに接続してから、もう一度お試しください。",

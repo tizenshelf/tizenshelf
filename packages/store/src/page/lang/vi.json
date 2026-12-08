@@ -92,7 +92,7 @@
   "community.notReviewed": "Chưa được duyệt",
   "community.scanClean": "Quét: không phát hiện gì",
   "community.scanFindings": "Phát hiện khi quét: {n}",
-  "community.warn": "TizenShelf chỉ quét nó. Nó có thể làm những gì danh sách quyền truy cập nêu, và cửa hàng không bao giờ cập nhật nó. Chỉ cài nếu bạn tin người tạo ra nó.",
+  "community.warn": "TizenShelf chỉ quét nó. Nó có thể làm những gì danh sách quyền truy cập nêu. Chỉ cài nếu bạn tin người tạo ra nó.",
   "community.warnTitle": "Chưa ai duyệt ứng dụng này",
   "fail.BUSY_APP_RUNNING": "Ứng dụng đang mở trên TV. Hãy đóng nó rồi thử lại.",
   "fail.CATALOG_EXPIRED": "Danh mục đã cũ. Hãy kết nối TV với internet rồi thử lại.",

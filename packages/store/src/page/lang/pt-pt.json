@@ -92,7 +92,7 @@
   "community.notReviewed": "Não revista",
   "community.scanClean": "Análise: nada encontrado",
   "community.scanFindings": "Resultados da análise: {n}",
-  "community.warn": "O TizenShelf só a analisou. Pode fazer o que a sua lista de acessos diz, e a loja nunca a atualiza. Instale-a só se confiar em quem a fez.",
+  "community.warn": "O TizenShelf só a analisou. Pode fazer o que a sua lista de acessos diz. Instale-a só se confiar em quem a fez.",
   "community.warnTitle": "Ninguém reviu esta aplicação",
   "fail.BUSY_APP_RUNNING": "A app está aberta na TV. Feche-a e tente novamente.",
   "fail.CATALOG_EXPIRED": "O catálogo está desatualizado. Ligue a TV à internet e tente novamente.",

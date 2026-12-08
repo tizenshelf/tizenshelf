@@ -144,6 +144,9 @@ export function Hero(props: {
     if (failed) props.store.dismiss(entry.id);
     if (api && action === "open") void api.open(entry.id);
     else if (action === "busy") router.push("my-apps");
+    // an app nobody reviewed installs only from its page, after the warning
+    else if (action === "install" && entry.badge === "community")
+      router.push("app", { id: entry.id, ask: "1" });
     else if (api && action === "install") void api.install(entry.id);
     else if (api && action === "update") void api.update(entry.id);
   };

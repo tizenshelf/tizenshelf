@@ -92,7 +92,7 @@
   "community.notReviewed": "Nicht geprüft",
   "community.scanClean": "Scan: nichts gefunden",
   "community.scanFindings": "Scan-Funde: {n}",
-  "community.warn": "TizenShelf hat sie nur gescannt. Sie kann tun, was ihre Zugriffsliste erlaubt, und der Store aktualisiert sie nie. Installiere sie nur, wenn du ihrem Entwickler vertraust.",
+  "community.warn": "TizenShelf hat sie nur gescannt. Sie kann tun, was ihre Zugriffsliste erlaubt. Installiere sie nur, wenn du ihrem Entwickler vertraust.",
   "community.warnTitle": "Diese App hat niemand geprüft",
   "fail.BUSY_APP_RUNNING": "Die App ist auf dem Fernseher geöffnet. Schließe sie und versuche es erneut.",
   "fail.CATALOG_EXPIRED": "Der Katalog ist veraltet. Verbinde den Fernseher mit dem Internet und versuche es erneut.",

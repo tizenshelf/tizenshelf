@@ -92,7 +92,7 @@
   "community.notReviewed": "Sense revisar",
   "community.scanClean": "Anàlisi: no s'ha trobat res",
   "community.scanFindings": "Troballes de l'anàlisi: {n}",
-  "community.warn": "TizenShelf només l'ha analitzada. Pot fer el que diu la seva llista d'accessos, i la botiga no l'actualitza mai. Instal·la-la només si confies en qui la va fer.",
+  "community.warn": "TizenShelf només l'ha analitzada. Pot fer el que diu la seva llista d'accessos. Instal·la-la només si confies en qui la va fer.",
   "community.warnTitle": "Ningú no ha revisat aquesta aplicació",
   "fail.BUSY_APP_RUNNING": "L'app és oberta al televisor. Tanca-la i torna-ho a provar.",
   "fail.CATALOG_EXPIRED": "El catàleg no està al dia. Connecta el televisor a internet i torna-ho a provar.",

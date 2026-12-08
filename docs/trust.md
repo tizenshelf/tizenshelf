@@ -47,14 +47,16 @@ install it.
 No app has the **Verified** badge yet. The catalog tools refuse the badge
 without a matching rebuild and the author's confirmation file.
 
-**Community** apps are hidden until you turn on **Show unreviewed apps**. The
-store installs one only after a full warning. A Community app listed in the
+The TV shows **Community** apps with the others and installs one only after a
+full warning. The phone page shows them only while **Show unreviewed apps** is
+on. A Community app listed in the
 catalog gets new versions from the update bot, and the store installs them as
 the app's update setting says.
 
 The catalog tools can also publish a second list of Community apps, found
 by a search of GitHub and npm instead of an entry in `apps/`. The store
-would show those apps but never update them. That search does not run yet,
+would show those apps only while **Show unreviewed apps** is on, and never
+update them. That search does not run yet,
 so every app in the catalog today has an entry.
 
 ## What the app page shows

@@ -92,7 +92,7 @@
   "community.notReviewed": "Nincs felülvizsgálva",
   "community.scanClean": "Vizsgálat: nincs találat",
   "community.scanFindings": "Vizsgálat: {n} találat",
-  "community.warn": "A TizenShelf csak átvizsgálta. Azt teheti, amit a hozzáférési listája enged, és az áruház soha nem frissíti. Csak akkor telepítsd, ha megbízol a készítőjében.",
+  "community.warn": "A TizenShelf csak átvizsgálta. Azt teheti, amit a hozzáférési listája enged. Csak akkor telepítsd, ha megbízol a készítőjében.",
   "community.warnTitle": "Ezt az alkalmazást senki sem vizsgálta felül",
   "fail.BUSY_APP_RUNNING": "Az alkalmazás meg van nyitva a tévén. Zárd be, majd próbáld újra.",
   "fail.CATALOG_EXPIRED": "A katalógus elavult. Csatlakoztasd a tévét az internethez, majd próbáld újra.",

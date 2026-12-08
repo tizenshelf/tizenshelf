@@ -92,7 +92,7 @@
   "community.notReviewed": "Niesprawdzona",
   "community.scanClean": "Skan: nic nie znaleziono",
   "community.scanFindings": "Wyniki skanu: {n}",
-  "community.warn": "TizenShelf tylko ją przeskanował. Może robić to, co mówi jej lista dostępów, a sklep nigdy jej nie aktualizuje. Zainstaluj ją tylko, jeśli ufasz jej autorowi.",
+  "community.warn": "TizenShelf tylko ją przeskanował. Może robić to, co mówi jej lista dostępów. Zainstaluj ją tylko, jeśli ufasz jej autorowi.",
   "community.warnTitle": "Nikt nie sprawdził tej aplikacji",
   "fail.BUSY_APP_RUNNING": "Aplikacja jest otwarta na telewizorze. Zamknij ją i spróbuj ponownie.",
   "fail.CATALOG_EXPIRED": "Katalog jest nieaktualny. Połącz telewizor z internetem i spróbuj ponownie.",

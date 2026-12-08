@@ -92,7 +92,7 @@
   "community.notReviewed": "未審查",
   "community.scanClean": "掃描：未發現問題",
   "community.scanFindings": "掃描發現：{n} 項",
-  "community.warn": "TizenShelf 只掃描過它。它可以做存取清單上所列的事，商店也不會更新它。只有在信任作者時才安裝。",
+  "community.warn": "TizenShelf 只掃描過它。它可以做存取清單上所列的事。只有在信任作者時才安裝。",
   "community.warnTitle": "沒有人審查過這個應用程式",
   "fail.BUSY_APP_RUNNING": "這個 App 正在電視上開著。請關閉後再試一次。",
   "fail.CATALOG_EXPIRED": "目錄已過期。請將電視連上網際網路後再試一次。",

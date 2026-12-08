@@ -404,14 +404,13 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     begin(job);
     return Promise.resolve();
   };
-  /** Unreviewed (community) apps stay off the phone while "Allow unreviewed apps" is off. */
+  /** Unreviewed (community) apps stay off the phone, which shows no warning, while the switch is off. */
   const hidden = function (entry: { badge?: string } | null | undefined): boolean {
     return entry?.badge === "community" && !settings.get().unreviewed;
   };
   const known = function (entryId: string, community?: boolean): void {
     const allowed = catalog.installable(entryId, community === true && settings.get().unreviewed);
-    // A catalog entry marked community stays out of reach while unreviewed apps are off.
-    if (!allowed || hidden(catalog.entry(entryId))) {
+    if (!allowed) {
       throw codedError("UNKNOWN_ENTRY", "The catalog has no such app");
     }
   };
@@ -435,7 +434,11 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const actions = {
     install: function (entryId: string, reason: Job["reason"] = "user"): Promise<void> {
       try {
+        // (on the TV the page warns before a listed community app is installed)
         known(entryId, true);
+        if (reason === "phone" && hidden(catalog.entry(entryId))) {
+          throw codedError("UNKNOWN_ENTRY", "The catalog has no such app");
+        }
         if (apps.get(entryId)) throw codedError("JOB_RUNNING", "That app is already installed");
       } catch (error) {
         return refuse(error as Error);

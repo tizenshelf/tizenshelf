@@ -92,7 +92,7 @@
   "community.notReviewed": "Sin revisar",
   "community.scanClean": "Análisis: no se encontró nada",
   "community.scanFindings": "Hallazgos del análisis: {n}",
-  "community.warn": "TizenShelf solo la ha analizado. Puede hacer lo que dice su lista de accesos, y la tienda nunca la actualiza. Instálala solo si confías en quien la hizo.",
+  "community.warn": "TizenShelf solo la ha analizado. Puede hacer lo que dice su lista de accesos. Instálala solo si confías en quien la hizo.",
   "community.warnTitle": "Nadie ha revisado esta app",
   "fail.BUSY_APP_RUNNING": "La app está abierta en la tele. Ciérrala y vuelve a intentarlo.",
   "fail.CATALOG_EXPIRED": "El catálogo está desactualizado. Conecta la tele a internet y vuelve a intentarlo.",

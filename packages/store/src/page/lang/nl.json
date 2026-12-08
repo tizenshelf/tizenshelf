@@ -92,7 +92,7 @@
   "community.notReviewed": "Niet beoordeeld",
   "community.scanClean": "Scan: niets gevonden",
   "community.scanFindings": "Scanbevindingen: {n}",
-  "community.warn": "TizenShelf heeft hem alleen gescand. Hij kan doen wat zijn toegangslijst toestaat en de winkel werkt hem nooit bij. Installeer hem alleen als je de maker vertrouwt.",
+  "community.warn": "TizenShelf heeft hem alleen gescand. Hij kan doen wat zijn toegangslijst toestaat. Installeer hem alleen als je de maker vertrouwt.",
   "community.warnTitle": "Niemand heeft deze app beoordeeld",
   "fail.BUSY_APP_RUNNING": "De app is geopend op de tv. Sluit hem en probeer het opnieuw.",
   "fail.CATALOG_EXPIRED": "De catalogus is verouderd. Verbind de tv met internet en probeer het opnieuw.",
