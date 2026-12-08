@@ -150,12 +150,12 @@ test("what is drawn once of a kept picture goes to the store, and a later start 
     assert.match(sent[0][0], /^c{64}\.card2-(square|rounded|logo)\.png$/);
     assert.equal(sent[0][1], "image/png", "a card is kept lossless");
     assert.deepEqual(sent[1], [icon + ".icon1.png", "image/png"]);
-    assert.deepEqual(sent[2], [shot + ".veil2l.png", "image/png"]);
+    assert.deepEqual(sent[2], [shot + ".veil3l.png", "image/png"]);
     // the next start: the store's files, nothing drawn; a card's file says how its icon fills it
     art.setMade(sent.map((x) => x[0]));
     const card = art.artNow(entry("h2"), "card");
     assert.match(card, new RegExp("/icon/" + sent[0][0] + "$"));
-    assert.match(art.artNow(entry("h2"), "veil", shot), /veil2l\.png$/);
+    assert.match(art.artNow(entry("h2"), "veil", shot), /veil3l\.png$/);
     assert.equal(art.artNow(entry("h2"), "veil", "e".repeat(64)), null, "another picture's veil");
   } finally {
     art.setArtKeeper(null);
@@ -726,6 +726,49 @@ test("a veil has no step where the bright part of a picture ends under the words
   // (a dithered level each way, and the steepest of a ramp over 15 % of the frame)
   assert.ok(Math.max(...steps) <= 5, "the largest step: " + String(Math.max(...steps)));
   assert.ok(row[160] > 200 && row[row.length - 1] < 5, "dark under the words, clear at the end");
+});
+
+test("a hero's icon on a dark ground of its own stands without it, a bright one stays whole", async () => {
+  // an icon: a white square in the middle of `ground`
+  const litOf = async (id, ground) => {
+    const create = doc.createElement;
+    let drawn = null;
+    doc.createElement = function (name) {
+      const el = create.call(doc, name);
+      if (name === "canvas") {
+        const context = el.getContext;
+        el.getContext = () => {
+          const c = context();
+          c.getImageData = (x, y, w, hh) => {
+            const data = new Uint8ClampedArray(w * hh * 4).fill(255);
+            const mid = (v) => v > w * 0.25 && v < w * 0.75;
+            for (let i = 0; i < w * hh; i += 1)
+              if (!mid(i % w) || !mid(Math.floor(i / w))) data.set(ground, i * 4);
+            return { data };
+          };
+          c.putImageData = (d) => {
+            drawn = d;
+          };
+          return c;
+        };
+      }
+      return el;
+    };
+    setIconSources({ ...SOURCES, [id]: "http://x/" + id + ".png" });
+    try {
+      await asked(entry(id), "lit");
+    } finally {
+      doc.createElement = create;
+      setIconSources(SOURCES);
+    }
+    return drawn && [drawn.data[3], drawn.data[(170 * 340 + 170) * 4 + 3]];
+  };
+  assert.deepEqual(
+    await litOf("dark", [10, 12, 30]),
+    [0, 255],
+    "the corner gone, the drawing there"
+  );
+  assert.equal(await litOf("bright", [60, 200, 250]), null, "nothing cut out");
 });
 
 test("the veils of heroes that need the same one are drawn and encoded once", async () => {

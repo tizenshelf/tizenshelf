@@ -6,10 +6,9 @@
 // is the catalog's file itself in an image element, at about its own size: never copied through a
 // canvas, scaled down or encoded again (the veil is computed from a small read of it). The dark that keeps the words legible and dissolves it into the page's ground
 // is a layer of its own over it (the veil), dithered so its long, calm gradients show no 8-bit
-// steps. An app without a picture gets its icon in the same place, enlarged and blurred far past
-// recognition into the colour it carries (the same reading of the icon the cards' fields come
-// from), under the same veil, with the icon itself, crisp, at the end side: an app's screenshots
-// are on its page only.
+// steps. An app without a picture gets its icon's colour in the same place (the cards' fields' hue),
+// under the same veil, and on it the icon itself, large, without a tile: an app's screenshots are
+// on its page only.
 // Each picture is drawn once per app and kind on a canvas and kept; a <ArtCanvas> copies the
 // kept canvas into its own once when it mounts. Nothing is drawn per frame and no CSS blur runs:
 // the soft backdrop of the app page is the hero picture scaled down and up again.
@@ -18,7 +17,7 @@
 //         picture the icon's colour over its end 60 %
 //   veil  576x540, over the hero's picture: toward the words, toward the rows and toward the top
 //         bar it turns into the ground
-//   lit   300x300, the hero's icon at its own size, with an edge of light
+//   lit   340x340, the hero's icon: the whole of it, or its drawing alone off a dark ground of its own
 //   card  248x248, a shelf or All apps card: the icon is the card, never a picture (below)
 //   soft  240x135, the app page's backdrop, blurred by the scaling: the field, or the art prepared
 //         for the store (never a screenshot)
@@ -44,13 +43,13 @@ import { addCss } from "./css";
 import { iconSource, iconState, letterGradient, setIconSmall } from "./kit";
 import { pictureUrl, whenDecoded } from "./app-shots";
 import { artColor } from "./entry-info";
-import { type Field, contrast, fieldOf, fromHsl, heroGround, luminance, toHsl } from "./field";
+import { type Field, contrast, fieldOf, heroColor, heroGround, luminance } from "./field";
 import { ev, FRAME, move } from "./tokens";
 
 export type ArtKind = "hero" | "lit" | "card" | "soft" | "veil" | "shot" | "lift" | "icon";
 const SIZE: Record<ArtKind, [number, number]> = {
   hero: [960, 540],
-  lit: [300, 300],
+  lit: [340, 340],
   card: [ev.card.w, ev.card.h],
   soft: [240, 135],
   veil: [576 + 4, 540],
@@ -63,7 +62,7 @@ const SIZE: Record<ArtKind, [number, number]> = {
 };
 
 /** Where the hero's icon sits on the frame. */
-const LIT = { x: 1213, y: 260 };
+const LIT = { x: 1330, y: 208 };
 /** Where the hero's picture starts, as a share of the frame from the words' side. */
 const PICTURE = 0.4;
 /**
@@ -130,8 +129,8 @@ interface Image_ {
 // (one picture loads at a time: the queue below draws one job after another)
 const images: Record<string, Image_> = {};
 
-/** How wide an icon is decoded: the largest it is drawn at (the lit icon, 300 px). */
-const ICON_PX = 300;
+/** How wide an icon is decoded: the largest it is drawn at (a hero's, with much room around its drawing). */
+const ICON_PX = 512;
 /** How wide a hero's picture is decoded for drawing (the hero's part, 576 px; the veil reads it). */
 const SHOT_PX = 640;
 
@@ -575,15 +574,7 @@ function card(src: Source, s: number): { el: HTMLCanvasElement; fit: Fit["kind"]
     c.fillRect(0, 0, s, s);
     // its opaque part 70 % of the card at its longer side, centred, so logos look one size
     const b = fld.box;
-    const isz = Math.round((s * 0.7) / Math.max(b[2] - b[0], b[3] - b[1]));
-    icon(
-      c,
-      img,
-      src.entry,
-      Math.round(s / 2 - (isz * (b[0] + b[2])) / 2),
-      Math.round(s / 2 - (isz * (b[1] + b[3])) / 2),
-      isz
-    );
+    centred(c, src, s, b, Math.round((s * 0.7) / Math.max(b[2] - b[0], b[3] - b[1])));
   } else {
     // under the icon, its own corner colours blended across the card: a rounded corner of the
     // icon's own shows them, never the ground
@@ -673,74 +664,90 @@ function inSlices(
 }
 
 /**
- * The icon's colour for a hero without a picture: the icon enlarged over the picture's part, read
- * at seven pixels across (nothing of its drawing is left), its lightness moved into a low band,
- * and doubled back up, each step bilinear, so it is smooth; then dithered.
+ * Takes an icon's ground (the blend of its corners' colours) out of `c`, `n` px square, where the
+ * icon is drawn `size` px wide at x0, y0: what is left is its drawing. Returns the drawing's box.
  */
-function ambient(
-  src: Source,
-  w: number,
-  hh: number,
-  done: (drawn: HTMLCanvasElement) => void
-): void {
-  const fld = fieldFor(src);
-  const tw = 7;
-  const th = Math.max(4, Math.round((tw * hh) / w));
-  const tiny = canvas(tw + 2, th + 2);
-  const t = ctx(tiny);
-  t.fillStyle = "rgb(" + fld.rgb.map(Math.round).join(",") + ")";
-  t.fillRect(0, 0, tw + 2, th + 2);
-  const s = (th + 2) * 1.6;
-  icon(t, src.icon?.img ?? null, src.entry, (tw + 2 - s) / 2, (th + 2 - s) / 2, s);
-  const d = pixelsOf(t, tw + 2, th + 2);
-  if (d) {
-    const p = d.data;
-    for (let i = 0; i < p.length; i += 4) {
-      const c = toHsl(p[i], p[i + 1], p[i + 2]);
-      const rgb = fromHsl(c[0], Math.min(c[1], 0.6), 0.1 + 0.14 * c[2]);
-      p[i] = rgb[0];
-      p[i + 1] = rgb[1];
-      p[i + 2] = rgb[2];
-      p[i + 3] = 255;
-    }
-    t.putImageData(d, 0, 0);
-  } else {
-    t.fillStyle = "rgba(0,0,0,.62)";
-    t.fillRect(0, 0, tw + 2, th + 2);
-  }
-  // up by doubling; the outer pixel stays outside the part shown, so no edge blends with nothing
-  let from: HTMLCanvasElement = tiny;
-  let k = 1;
-  while (tw * k * 2 < w) {
-    const next = canvas((tw + 2) * k * 2, (th + 2) * k * 2);
-    ctx(next).drawImage(from, 0, 0, next.width, next.height);
-    from = next;
-    k *= 2;
-  }
-  const out = canvas(w, hh);
-  const o = ctx(out);
-  o.drawImage(from, k, k, tw * k, th * k, 0, 0, w, hh);
-  const e = pixelsOf(o, w, hh);
-  if (!e) {
-    done(out);
-    return;
-  }
-  const p = e.data;
-  inSlices(
-    hh,
-    (y) => {
-      // (each channel its own part of the tile, so the three do not move together)
-      for (let x = 0, i = y * w * 4; x < w; x += 1, i += 4) {
-        p[i] += dither(x, y);
-        p[i + 1] += dither(x + 11, y + 7);
-        p[i + 2] += dither(x + 21, y + 19);
+function cutOut(
+  c: CanvasRenderingContext2D,
+  n: number,
+  corners: number[][],
+  x0: number,
+  y0: number,
+  size: number
+): number[] {
+  const d = c.getImageData(0, 0, n, n);
+  const p = d.data;
+  const box = [n, n, 0, 0];
+  for (let y = 0; y < n; y += 1)
+    for (let x = 0; x < n; x += 1) {
+      const i = (y * n + x) * 4;
+      const u = (x - x0) / size;
+      const v = (y - y0) / size;
+      let far = 0;
+      for (let k = 0; k < 3; k += 1) {
+        const top = corners[0][k] * (1 - u) + corners[1][k] * u;
+        const low = corners[2][k] * (1 - u) + corners[3][k] * u;
+        far = Math.max(far, Math.abs(p[i + k] - top * (1 - v) - low * v));
       }
-    },
-    () => {
-      o.putImageData(e, 0, 0);
-      done(out);
+      p[i + 3] *= smooth((far - 14) / 34);
+      if (p[i + 3] < 128) continue;
+      box[0] = Math.min(box[0], x);
+      box[1] = Math.min(box[1], y);
+      box[2] = Math.max(box[2], x + 1);
+      box[3] = Math.max(box[3], y + 1);
     }
-  );
+  c.putImageData(d, 0, 0);
+  return box.map((v) => v / n);
+}
+
+/** An icon `isz` px wide on `c`, `s` px square, its box `b` centred. Returns where it starts. */
+function centred(
+  c: CanvasRenderingContext2D,
+  src: Source,
+  s: number,
+  b: number[],
+  isz: number
+): [number, number] {
+  const x = Math.round(s / 2 - (isz * (b[0] + b[2])) / 2);
+  const y = Math.round(s / 2 - (isz * (b[1] + b[3])) / 2);
+  icon(c, src.icon?.img ?? null, src.entry, x, y, isz);
+  return [x, y];
+}
+
+/**
+ * The hero's icon, without a tile: a logo as it is; an icon on a dark ground of its own without that
+ * ground, which would stand as a square on the hero's colour; any other icon (a bright ground, a
+ * picture to its edges, the letter tile) whole, with rounded corners.
+ */
+function lit(src: Source, s: number): HTMLCanvasElement {
+  const out = canvas(s, s);
+  const c = ctx(out);
+  const fld = fieldFor(src);
+  const fit = fitFor(src, fld);
+  let b = fit.kind === "logo" ? fld.box : [0, 0, 1, 1];
+  let cut = false;
+  if (
+    src.icon?.img &&
+    src.icon.readable &&
+    fit.kind !== "logo" &&
+    fit.corners.every((rgb) => luminance(rgb) < WORDS_LUM)
+  ) {
+    const small = ctx(canvas(SAMPLE, SAMPLE));
+    icon(small, src.icon.img, src.entry, 0, 0, SAMPLE);
+    const inner = cutOut(small, SAMPLE, fit.corners, 0, 0, SAMPLE);
+    // (one whose drawing reaches its edges has no plain ground to take out)
+    cut =
+      inner[0] > 0.04 &&
+      inner[1] > 0.04 &&
+      inner[2] < 0.96 &&
+      inner[3] < 0.96 &&
+      inner[2] > inner[0];
+    if (cut) b = inner;
+  }
+  const isz = Math.min(ICON_PX, Math.round(s / Math.max(b[2] - b[0], b[3] - b[1])));
+  const at = centred(c, src, s, b, isz);
+  if (cut) cutOut(c, s, fit.corners, at[0], at[1], isz);
+  return out;
 }
 
 /**
@@ -748,7 +755,7 @@ function ambient(
  * its end 60 %. Only the icon's colour is shown from it: a picture is shown as the catalog's own
  * file (<HeroPicture>), never copied through a canvas.
  */
-function hero(src: Source, w: number, hh: number, done: (drawn: HTMLCanvasElement) => void): void {
+function hero(src: Source, w: number, hh: number): HTMLCanvasElement {
   const out = canvas(w, hh);
   const c = ctx(out);
   c.fillStyle = "rgb(" + GROUND.join(",") + ")";
@@ -764,12 +771,11 @@ function hero(src: Source, w: number, hh: number, done: (drawn: HTMLCanvasElemen
     c.translate(rx, 0);
     cover(c, shot, rw, Math.round(hh * PICTURE_H));
     c.restore();
-    done(out);
-  } else
-    ambient(src, rw, hh, (part) => {
-      c.drawImage(part, rx, 0);
-      done(out);
-    });
+  } else {
+    c.fillStyle = "rgb(" + heroColor(fieldFor(src).rgb).join(",") + ")";
+    c.fillRect(rx, 0, rw, hh);
+  }
+  return out;
 }
 
 /**
@@ -904,7 +910,7 @@ function soften(hero: HTMLCanvasElement): HTMLCanvasElement {
 
 /** Every kind but the soft one, which is a small hero blurred (below), at `size` pixels. */
 function draw(
-  kind: Exclude<ArtKind, "soft">,
+  kind: Exclude<ArtKind, "soft" | "lit">,
   src: Source,
   size: [number, number]
 ): HTMLCanvasElement {
@@ -912,18 +918,7 @@ function draw(
   const hh = size[1];
   const out = canvas(w, hh);
   const c = ctx(out);
-  const e = src.entry;
   const icon_ = src.icon?.img ?? null;
-  if (kind === "lit") {
-    icon(c, icon_, e, 0, 0, w);
-    // an edge of light, so a dark icon still has an outline on the dark ground
-    rounded(c, 1, 1, w - 2, w - 2, (w - 2) * ev.radius.icon);
-    c.strokeStyle = "rgba(255,255,255,.16)";
-    c.lineWidth = 2;
-    c.stroke();
-    return out;
-  }
-
   const shot = src.shot?.img ?? null;
   if (kind === "icon" || strip(kind)) {
     // the picture as the browser scaled it while decoding, whole: nothing is cut or drawn over
@@ -977,7 +972,7 @@ const ART = "1";
  * icon's drawings: version 1 could be a letter tile under the icon's name)
  */
 const versionOf = (kind: ArtKind): string =>
-  kind === "veil" || kind === "card" || kind === "lit" || kind === "hero" ? "2" : ART;
+  kind === "card" ? "2" : kind === "veil" || kind === "lit" || kind === "hero" ? "3" : ART;
 let made: string[] = [];
 let keeper: ((name: string, data: Blob) => void) | null = null;
 /** The drawings the store keeps (its state's `made`). */
@@ -1008,7 +1003,7 @@ function madeName(kind: ArtKind, id: string, shot?: string): string | null {
 }
 /**
  * Icons and veils lossless: a flat icon's sharp edges ring under JPEG, and a veil has alpha. The
- * hero's icon colour and the soft art are blurred grounds, smaller as JPEG.
+ * hero's icon colour and the soft art are plain grounds, smaller as JPEG.
  */
 const formatOf = (kind: ArtKind): string =>
   kind === "hero" || kind === "soft" || strip(kind) ? "jpg" : "png";
@@ -1088,7 +1083,7 @@ let lastHero: { key: string; el: HTMLCanvasElement } | null = null;
 /** How each card drew its icon (Fit), for the screen check: a card is never a picture. */
 const fitOf: Record<string, string> = {};
 
-/** The art, kept or drawn now (`done` at once, or after the slices a hero or a veil takes). */
+/** The art, kept or drawn now (`done` at once, or after the slices a veil takes). */
 function kept(kind: ArtKind, src: Source, done: (art: Art) => void, rest?: () => number): void {
   const id = src.entry.id;
   const shot = shotKey(kind, src.shotId);
@@ -1126,19 +1121,13 @@ function kept(kind: ArtKind, src: Source, done: (art: Art) => void, rest?: () =>
     done(drawn);
   };
   // the veil is read from the hero as drawn: drawn once for both
-  const read = (then: (el: HTMLCanvasElement) => void): void => {
+  const read = (): HTMLCanvasElement => {
     const k = keyOf(id, "hero", src.shotId);
-    if (lastHero?.key === k) then(lastHero.el);
-    else
-      hero(src, SIZE.hero[0], SIZE.hero[1], (el) => {
-        lastHero = { key: k, el: el };
-        then(el);
-      });
+    if (lastHero?.key !== k) lastHero = { key: k, el: hero(src, SIZE.hero[0], SIZE.hero[1]) };
+    return lastHero.el;
   };
   if (kind === "veil") {
-    read((el) => {
-      veil(el, SIZE.veil[0] - PAD, SIZE.veil[1], finish, rest, !src.shot?.img);
-    });
+    veil(read(), SIZE.veil[0] - PAD, SIZE.veil[1], finish, rest, !src.shot?.img);
   } else if (kind === "hero" && src.shot?.img) {
     // under a picture the ground only (the picture is its own layer): a few pixels, scaled
     const ground = canvas(16, 9);
@@ -1147,7 +1136,7 @@ function kept(kind: ArtKind, src: Source, done: (art: Art) => void, rest?: () =>
     g.fillRect(0, 0, 16, 9);
     finish(ground);
   } else if (kind === "hero") {
-    read(finish);
+    finish(read());
   } else if (kind === "card") {
     const made = card(src, drawnSize(kind)[0]);
     fitOf[key] = made.fit;
@@ -1155,7 +1144,8 @@ function kept(kind: ArtKind, src: Source, done: (art: Art) => void, rest?: () =>
   } else if (kind === "soft") {
     // (the soft one is the hero drawn at its own small size: a sixteenth of the work)
     finish(soften(draw("hero", src, SIZE.soft)));
-  } else finish(draw(kind, src, drawnSize(kind)));
+  } else if (kind === "lit") finish(lit(src, SIZE.lit[0]));
+  else finish(draw(kind, src, drawnSize(kind)));
 }
 
 interface Job {
