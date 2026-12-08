@@ -554,6 +554,8 @@ test("a first-time hero picture comes with its veil, at rest, in the slot that s
   assert.ok(kids().includes(VEIL) && !kids().includes(PIC + " on"));
   await passUntil(() => kids()[0] === PIC + " on", "the kept one's picture");
   preact.render(null, root);
+  // what is still to be drawn, while the clock is the test's: its waits end with it
+  await passUntil(() => waits.size === 0, "nothing left to draw");
 });
 
 /** What each image and canvas in the backdrop's slot that shows is: "veil", "lit", "pic", "bg". */
