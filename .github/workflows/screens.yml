@@ -1,10 +1,11 @@
 name: screens
 
 # Every store screen state rendered and checked for layout (npm run verify:screens) on the tv-
-# harness's Chromium, split over eight runners: on main in every language, both sizes and every text
-# size; on a pull request, so that it ends within minutes, at 1920x1080 in nine languages and two
-# text sizes (--pr). ci.yml calls it for every change that is not text alone, and its `required` job
-# waits for it. A render whose inputs (the page, its style, the fixture, the language, the size and
+# harness's Chromium, split over eight runners: on a release commit on main, and every week
+# (canary.yml), in every language, both sizes and every text size; on a pull request and any other
+# push to main, so that it ends within minutes and leaves runners free for others, at 1920x1080 in
+# nine languages and two text sizes (--pr). ci.yml calls it for every change that is not text
+# alone, and its `required` job waits for it. A render whose inputs (the page, its style, the fixture, the language, the size and
 # the checker) passed before is skipped: the verdicts are kept in the Actions cache (the newest
 # `screens-verdicts-` entry; the verdicts job saves the merge of every shard's). A release (the
 # release pull request, release-next, or a pull request labelled `release`) sweeps everything with
@@ -54,8 +55,10 @@ jobs:
           echo 'shards=["1/8","2/8","3/8","4/8","5/8","6/8","7/8","8/8"]' >> "$GITHUB_OUTPUT"
           if [ "$RELEASE" = true ]; then
             echo "args=--full" >> "$GITHUB_OUTPUT"
-          elif [ "$EVENT" != pull_request ]; then
+          elif [ "$EVENT" != pull_request ] && { [ "$EVENT" != push ] || git log -1 --format=%s | grep -q '^chore(release): '; }; then
             echo "args=" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = push ]; then
+            echo "args=--pr" >> "$GITHUB_OUTPUT"
           elif git diff --name-only HEAD^1 HEAD | grep -Evq "$text"; then
             echo "args=--pr" >> "$GITHUB_OUTPUT"
           else
