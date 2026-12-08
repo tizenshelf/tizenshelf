@@ -181,6 +181,14 @@ function lowerOrUnknown(found: string, expected: string): boolean {
   return false;
 }
 
+/** The application id the packed app will have: a widget keeps its own name after the store's package id. */
+function packedAppId(entry: CatalogEntry, files: Map<string, Buffer>): string {
+  const config = entry.kind === "wgt" ? files.get("config.xml") : undefined;
+  const read = config ? readConfigXml(config.toString("utf8")) : undefined;
+  const name = read?.appId ? read.appId.slice(read.packageId.length) : ".App";
+  return packageIdFor(entry.id) + name;
+}
+
 /** The application id in a signed package's config.xml; undefined without one. */
 function appIdIn(signed: Buffer): string | undefined {
   // the package was read whole when it was signed: it reads again
@@ -414,12 +422,36 @@ export function createInstaller(deps: InstallerDeps): Installer {
     deps.apps.put(record);
   };
 
+  /**
+   * The install counter of a first install. Without a record the TV may still have the app, from
+   * before the store was reinstalled: the package must count on from that one. A TV that cannot be
+   * asked decides by itself.
+   */
+  const firstCounter = function (appId: string): Promise<number> {
+    return deps
+      .appInfo(appId)
+      .then(undefined, function () {
+        return null;
+      })
+      .then(function (info) {
+        if (!info) return 1;
+        const there = counterOf(info.version ?? "");
+        if (there === null) {
+          throw codedError("INSTALL_REFUSED_AUTHOR", "The TV has this app from somewhere else");
+        }
+        return deps.isRunning(appId).then(function (open) {
+          if (open) throw codedError("BUSY_APP_RUNNING", "Close the app first");
+          return there + 1;
+        });
+      });
+  };
+
   const build = function (
     entry: CatalogEntry,
-    counter: number,
+    before: AppRecord | null,
     identity: SigningIdentity,
     report: (event: StepEvent) => void
-  ): Promise<Buffer> {
+  ): Promise<{ signed: Buffer; counter: number }> {
     report({ step: "download", bytes: 0, total: entry.artifact.size });
     return deps.catalog.artifact(entry).then(function (data) {
       report({ step: "download", bytes: data.length, total: entry.artifact.size });
@@ -428,25 +460,35 @@ export function createInstaller(deps: InstallerDeps): Installer {
       report({ step: "pack" });
       const unpack: Promise<Map<string, Buffer>> =
         entry.kind === "wgt" ? unzipWidget(data) : Promise.resolve(readTarGzChecked(data));
-      const icon = entry.kind === "wgt" || !deps.icon ? Promise.resolve(null) : deps.icon(entry);
-      return Promise.all([unpack, icon])
-        .then(function (results) {
-          const files = results[0];
-          const input = {
-            entry: withPackageKind(entry, files),
-            files: files,
-            counter: counter,
-            runtime: deps.runtime(),
-            icon: results[1] ?? undefined
-          };
-          return entry.kind === "wgt" ? repackWgt(input) : packModule(input);
-        })
-        .then(function (packed) {
-          report({ step: "sign" });
-          // The packed files are the store's own, in memory: signed as they are, not zipped,
-          // checked and unzipped again first.
-          return signFiles(packed, identity);
+      return unpack.then(function (files) {
+        const count = before
+          ? Promise.resolve(before.counter + 1)
+          : firstCounter(packedAppId(entry, files));
+        return count.then(function (counter) {
+          const icon =
+            entry.kind === "wgt" || !deps.icon ? Promise.resolve(null) : deps.icon(entry);
+          return icon
+            .then(function (image) {
+              const input = {
+                entry: withPackageKind(entry, files),
+                files: files,
+                counter: counter,
+                runtime: deps.runtime(),
+                icon: image ?? undefined
+              };
+              return entry.kind === "wgt" ? repackWgt(input) : packModule(input);
+            })
+            .then(function (packed) {
+              report({ step: "sign" });
+              // The packed files are the store's own, in memory: signed as they are, not zipped,
+              // checked and unzipped again first.
+              return signFiles(packed, identity);
+            })
+            .then(function (signed) {
+              return { signed: signed, counter: counter };
+            });
         });
+      });
     });
   };
 
@@ -478,45 +520,20 @@ export function createInstaller(deps: InstallerDeps): Installer {
       if (!identity) {
         throw codedError("NO_IDENTITY", "The TV has no certificate to sign apps with yet");
       }
-      const send = function (signed: Buffer, counter: number): Promise<void> {
+      return build(entry, before, identity, report).then(function (built) {
         return installSigned(
           {
             entryId: entry.id,
             packageId: packageId,
             version: entryVersion(entry),
-            counter: counter,
-            signed: signed,
+            counter: built.counter,
+            signed: built.signed,
             mode: job.kind === "update" ? "update" : "install",
             // Nobody reviewed a community app: its updates are only ever offered, never applied quietly.
             policy: entry.badge === "community" ? "ask" : undefined
           },
           report
         );
-      };
-      const counter = (before ? before.counter : 0) + 1;
-      return build(entry, counter, identity, report).then(function (signed) {
-        if (before) return send(signed, counter);
-        // Without a record the TV may still have the app, from before the store was reinstalled:
-        // the package must count on from that one. A TV that cannot be asked decides by itself.
-        const appId = appIdIn(signed) ?? packageId + ".App";
-        return deps
-          .appInfo(appId)
-          .then(undefined, function () {
-            return null;
-          })
-          .then(function (info) {
-            if (!info) return send(signed, counter);
-            const there = counterOf(info.version ?? "");
-            if (there === null) {
-              throw codedError("INSTALL_REFUSED_AUTHOR", "The TV has this app from somewhere else");
-            }
-            return deps.isRunning(appId).then(function (open) {
-              if (open) throw codedError("BUSY_APP_RUNNING", "Close the app first");
-              return build(entry, there + 1, identity, report).then(function (again) {
-                return send(again, there + 1);
-              });
-            });
-          });
       });
     });
   };

@@ -1130,6 +1130,49 @@ test("an install over an app the store has no record of counts on from it, never
   assert.deepEqual([s.apps.get("demo-app").version, s.apps.get("demo-app").counter], ["1.0.0", 8]);
 });
 
+test("an app the TV already has is downloaded, packed and signed once", async () => {
+  for (const [id, app, artifact] of [
+    ["demo-app", "App", moduleArtifact("demo-app", "1.0.0")],
+    // a widget's application keeps its own name after the store's package id
+    ["packed-app", "Player", wgtArtifact("packed-app", "1.0.0", "Player")]
+  ]) {
+    const fixture = installerDeps();
+    const catalog = fakeCatalog(artifact);
+    const apps = createAppsStore(path.join(fixture.dir, "apps.json"));
+    const appId = core.packageIdFor(id) + "." + app;
+    let packed = 0;
+    const installer = createInstaller({
+      catalog,
+      apps,
+      ...fixture.deps,
+      runtime: () => {
+        packed += 1;
+        return fixture.deps.runtime();
+      }
+    });
+    const steps = [];
+    const run = () =>
+      installer.run({ kind: "install", entryId: id, reason: "user" }, (event) =>
+        steps.push(event.step)
+      );
+    // one that cannot be installed over is not packed at all
+    fixture.tv.installed.set(appId, { version: "2.0.0" });
+    assert.equal((await run()).code, "INSTALL_REFUSED_AUTHOR");
+    assert.equal(packed, 0);
+    steps.length = 0;
+    fixture.tv.installed.set(appId, { version: core.widgetVersionFor(7) });
+    assert.equal((await run()).ok, true);
+    assert.equal(packed, 1);
+    // (a download reports its start and its end)
+    assert.deepEqual(
+      steps.filter((step) => step !== "install"),
+      ["download", "download", "verify", "pack", "sign"]
+    );
+    assert.equal(fixture.tv.installed.get(appId).version, core.widgetVersionFor(8));
+    assert.equal(apps.get(id).counter, 8);
+  }
+});
+
 test("an install the TV refuses over an app without a record does not claim that app's version", async () => {
   const s = setup();
   s.tv.installed.set(PACKAGE_ID + ".App", { version: core.widgetVersionFor(1) });
