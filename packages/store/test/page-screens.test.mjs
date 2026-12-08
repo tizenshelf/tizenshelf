@@ -231,7 +231,7 @@ async function reach(item, from) {
   focus.set(from);
 }
 
-test("the page starts, asks Tizen for the colour keys and draws Home", async () => {
+test("the page starts, asks Tizen for the colour and number keys and draws Home", async () => {
   // Before the service answers, a screen draws nothing (the Shell shows the splash instead).
   const { render } = require("preact-render-to-string");
   const { screenFor } = require("../build/page/router.js");
@@ -242,7 +242,7 @@ test("the page starts, asks Tizen for the colour keys and draws Home", async () 
   await until(() => store.view().status === "ready", "the page is ready");
   assert.deepEqual(launched.shift(), [
     "keys",
-    ["ColorF0Red", "ColorF1Green", "ColorF2Yellow", "ColorF3Blue"]
+    ["ColorF0Red", "ColorF1Green", "ColorF2Yellow", "ColorF3Blue", ..."0123456789"]
   ]);
   await has(t("home.emptyTitle"));
 });

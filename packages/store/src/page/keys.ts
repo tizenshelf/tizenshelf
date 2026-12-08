@@ -95,12 +95,10 @@ export function installKeys(deps: Omit<KeyDeps, "exit">): () => void {
     }
   };
   if (api?.tvinputdevice) {
-    api.tvinputdevice.registerKeyBatch([
-      "ColorF0Red",
-      "ColorF1Green",
-      "ColorF2Yellow",
-      "ColorF3Blue"
-    ]);
+    // (the number keys are for Search)
+    api.tvinputdevice.registerKeyBatch(
+      ["ColorF0Red", "ColorF1Green", "ColorF2Yellow", "ColorF3Blue"].concat("0123456789".split(""))
+    );
   }
   const listener = (event: KeyboardEvent): void => {
     if (handleKey(event.keyCode, full)) event.preventDefault();
