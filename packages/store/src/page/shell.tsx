@@ -9,7 +9,7 @@ import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { flipBack } from "./flip";
 import { focus } from "./focus";
-import { registerDrawn } from "./focusable";
+import { focusComing, registerDrawn } from "./focusable";
 import { addCss } from "./css";
 import { applyLanguage, stringsPending, t } from "./i18n";
 import { Icon } from "./icons";
@@ -113,6 +113,7 @@ export function Shell(props: { store?: Store }): VNode {
       setOpened((n) => n + 1);
       // a screen opened from the top bar keeps the focus on its tab
       const back = takeBarKeep() ?? landing(saved[keyOf(last)], last.name);
+      focusComing(back ?? null);
       // The item takes the focus as the screen is drawn (below). One that is drawn later is
       // tried for until it is there, or until the screen is left (its item must not take the
       // focus on a later visit) or a key is pressed (the focus the key moved stays where it
@@ -140,6 +141,7 @@ export function Shell(props: { store?: Store }): VNode {
     if (!restore) return;
     registerDrawn();
     restore();
+    focusComing(null);
   }, [opened]);
   // A screen follows the focus from its first paint on (its pane, its hero, its scroll), which
   // is after the focus landed: it is told where the focus is once it listens.

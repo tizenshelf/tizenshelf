@@ -111,11 +111,24 @@ export function marquee(el: HTMLElement): () => void {
   };
 }
 
+let coming: string | null = null;
+/**
+ * Names the item the focus returns to on a screen about to be drawn (null: it has landed). The
+ * item is drawn focused from the start, whatever has the focus until it registers.
+ */
+export function focusComing(id: string | null): void {
+  coming = id;
+}
+/** Where the focus is, or is about to land. */
+export function focusAt(): string | null {
+  return coming ?? focus.current();
+}
+
 export function useFocused(id: string): boolean {
-  const [on, setOn] = useState(focus.current() === id);
+  const [on, setOn] = useState(focusAt() === id);
   // (it listens as soon as it is drawn: the focus a screen opens with shows in its first frame)
   useLayoutEffect(() => {
-    setOn(focus.current() === id);
+    setOn(focusAt() === id);
     return focus.onChange((now) => {
       setOn(now === id);
     });

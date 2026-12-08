@@ -731,6 +731,33 @@ test("a screen's first frame shows its focus: nothing waits for a paint", async 
   await settle();
 });
 
+test("what Back returns to is focused as the page is drawn, closed view or screen", async () => {
+  await refresh({
+    catalog: { entries: [entry("pics", "verified")], fetchedAt: "", expires: "", stale: false }
+  });
+  const lit = () =>
+    root
+      .querySelectorAll(".f")
+      .map((el) => el.attributes.id)
+      .join(" ");
+  // (promises alone: the page as it is before its first frame)
+  const back = async (item) => {
+    await settle();
+    hit(27);
+    for (let i = 0; i < 50; i += 1) await Promise.resolve();
+    assert.equal(focus.current(), item);
+    assert.equal(lit(), "f-" + item);
+    await settle();
+  };
+  await go("home");
+  await until(() => focus.set("home-details"), "Home drew");
+  await key(13);
+  await press("app-report-btn");
+  await until(() => focus.current() === "app-report-close", "the report is up");
+  await back("app-report-btn");
+  await back("home-details");
+});
+
 test("a screen is told where Back put the focus: Settings shows the pane of its row", async () => {
   await go("settings");
   await until(() => focus.set("set-li-health"), "the list is there");

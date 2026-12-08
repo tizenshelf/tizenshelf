@@ -33,7 +33,8 @@
 //   "health": [GET /health rows], "tizenbrew": {GET /tizenbrew}, "events": [{type,data}],
 //   "keys": ["ArrowDown"] ("ArrowEnd" and "ArrowStart" go along the reading direction), "perf": true,
 //   "focus": "rail-search" (the item the keys must leave focused), "open": "search" (the screen
-//   they must leave open), "still": true (the screen fits, so the keys must not have moved it nor hidden
+//   they must leave open), "lands": true (the last key puts the focus there in one frame: no other
+//   item lights up in between), "still": true (the screen fits, so the keys must not have moved it nor hidden
 //   the top bar),
 //   "kept": "img.os-art" (opened again until it shows this: pictures drawn before and kept),
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
@@ -1315,6 +1316,11 @@ const STILL =
 const LANDED =
   "(function () { var c = document.querySelector('.os-sa-v.pg > .os-sa-c');" +
   " return c === null || c.getAnimations().length === 0; })()";
+/** Notes, frame by frame, the items drawn as focused (window.__lit). */
+const LIT =
+  "(function () { var all = window.__lit = []; (function tick() { if (window.__lit !== all) return;" +
+  " var now = Array.prototype.map.call(document.querySelectorAll('.f[id^=\"f-\"]'), function (e) { return e.id.slice(2); }).join('+');" +
+  " if (all[all.length - 1] !== now) all.push(now); requestAnimationFrame(tick); })(); })()";
 /** How the focus got where it is: its last moves, the keys and the screens (the page's hook). */
 const trailOf = (page) => page.evaluate("window.__trail.join(', ')");
 
@@ -1436,9 +1442,11 @@ async function show(page, r) {
       ArrowEnd: rtl ? "ArrowLeft" : "ArrowRight",
       ArrowStart: rtl ? "ArrowRight" : "ArrowLeft"
     };
-    for (const key of r.fx.keys) {
+    for (const [i, key] of r.fx.keys.entries()) {
       // (each lift runs to its end, as a person's does)
       if (r.fx.kept) await until(page, STILL, 15000);
+      // what shows focus in each frame from the last key on (lands: below)
+      if (r.fx.lands && i === r.fx.keys.length - 1) await page.evaluate(LIT);
       await press(page, along[key] ?? key);
     }
   }
@@ -1450,6 +1458,13 @@ async function show(page, r) {
   await until(page, ART_IN, 15000);
   // and lands: a picture taken while Home scrolls or a strip slides shows both places at once
   await until(page, STILL, 15000);
+  // (back on a screen: it rises, and its icon flies in)
+  if (r.fx.lands)
+    await until(
+      page,
+      "document.getAnimations().every(function (a) { return !(a.effect.getComputedTiming().endTime < Infinity) || a.playState === 'finished'; })",
+      15000
+    );
   await calm(page, "document.fonts.status === 'loaded'");
   return { errors, stop: () => page.off("pageerror", onError) };
 }
@@ -1574,6 +1589,10 @@ async function check(page, r) {
       at === r.fx.focus,
       "on " + at + ", not " + r.fx.focus + "; " + (await trailOf(page))
     );
+  }
+  if (r.fx.lands) {
+    const lit = await page.evaluate("window.__lit.splice(0)");
+    record(r.name, "focus lands in one frame", lit.length <= 2, lit.join(" > "));
   }
   if (r.fx.open) {
     const open = await page.evaluate("window.__os.router.current().name");

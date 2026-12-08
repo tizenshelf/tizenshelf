@@ -153,6 +153,14 @@
         "ArrowUp"
       ],
       "focus": "rail-search"
+    },
+    {
+      "name": "hit-back",
+      "langs": ["en"],
+      "params": { "at": "jellyfin" },
+      "keys": ["Enter", "Escape"],
+      "focus": "hit-jellyfin",
+      "lands": true
     }
   ]
 }

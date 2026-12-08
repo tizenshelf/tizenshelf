@@ -439,6 +439,113 @@
           "sample-player": ["7777777777777777777777777777777777777777777777777777777777777777"]
         }
       }
+    },
+    {
+      "name": "report-back",
+      "langs": ["en"],
+      "params": { "id": "tizentube" },
+      "keys": ["ArrowEnd", "Enter", "Escape"],
+      "focus": "app-report-btn",
+      "lands": true
+    },
+    {
+      "name": "report-end-back",
+      "langs": ["en"],
+      "params": { "id": "tizentube" },
+      "keys": ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowEnd", "Enter", "Escape"],
+      "focus": "app-report-end",
+      "lands": true
+    },
+    {
+      "name": "remove-back",
+      "langs": ["en"],
+      "params": { "id": "jellyfin" },
+      "keys": ["ArrowEnd", "Enter", "Escape"],
+      "focus": "app-remove",
+      "lands": true
+    },
+    {
+      "name": "shot-back",
+      "langs": ["en"],
+      "params": { "id": "tizentube" },
+      "state": {
+        "queue": [],
+        "screenshots": {
+          "tizentube": [
+            "2222222222222222222222222222222222222222222222222222222222222222",
+            "6666666666666666666666666666666666666666666666666666666666666666",
+            "4444444444444444444444444444444444444444444444444444444444444444",
+            "5555555555555555555555555555555555555555555555555555555555555555",
+            "3333333333333333333333333333333333333333333333333333333333333333"
+          ]
+        }
+      },
+      "keys": ["ArrowDown", "ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowEnd", "Enter", "Escape"],
+      "focus": "app-shot-4",
+      "lands": true
+    },
+    {
+      "name": "shot-up",
+      "langs": ["en"],
+      "params": { "id": "tizentube" },
+      "state": {
+        "queue": [],
+        "screenshots": {
+          "tizentube": [
+            "2222222222222222222222222222222222222222222222222222222222222222",
+            "6666666666666666666666666666666666666666666666666666666666666666",
+            "4444444444444444444444444444444444444444444444444444444444444444",
+            "5555555555555555555555555555555555555555555555555555555555555555",
+            "3333333333333333333333333333333333333333333333333333333333333333"
+          ]
+        }
+      },
+      "keys": ["ArrowDown", "ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowUp"],
+      "focus": "app-primary",
+      "lands": true
+    },
+    {
+      "name": "shot-down",
+      "langs": ["en"],
+      "params": { "id": "tizentube" },
+      "state": {
+        "queue": [],
+        "screenshots": {
+          "tizentube": [
+            "2222222222222222222222222222222222222222222222222222222222222222",
+            "6666666666666666666666666666666666666666666666666666666666666666",
+            "4444444444444444444444444444444444444444444444444444444444444444",
+            "5555555555555555555555555555555555555555555555555555555555555555",
+            "3333333333333333333333333333333333333333333333333333333333333333"
+          ]
+        }
+      },
+      "keys": ["ArrowDown", "ArrowEnd", "ArrowEnd", "ArrowDown"],
+      "focus": "app-about",
+      "lands": true
+    },
+    {
+      "name": "phone-back",
+      "langs": ["en"],
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "queue": []
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "author": {
+            "name": "reisxd",
+            "confirmed": false,
+            "url": "https://github.com/reisxd"
+          }
+        }
+      ],
+      "keys": ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowStart", "Enter", "Escape"],
+      "focus": "app-phone",
+      "lands": true
     }
   ]
 }

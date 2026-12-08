@@ -389,6 +389,27 @@
         }
       },
       "keys": ["ArrowDown", "ArrowDown"]
+    },
+    {
+      "name": "hero-back",
+      "langs": ["en"],
+      "keys": ["ArrowEnd", "Enter", "Escape"],
+      "focus": "home-details",
+      "lands": true
+    },
+    {
+      "name": "card-back",
+      "langs": ["en"],
+      "keys": ["ArrowDown", "ArrowEnd", "Enter", "Escape"],
+      "focus": "home-card-nuvio",
+      "lands": true
+    },
+    {
+      "name": "all-back",
+      "langs": ["en"],
+      "keys": ["ArrowDown", "ArrowDown", "ArrowEnd", "Enter", "Escape"],
+      "focus": "home-all-nuvio",
+      "lands": true
     }
   ]
 }
