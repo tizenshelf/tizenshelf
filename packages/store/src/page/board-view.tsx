@@ -11,7 +11,7 @@ import { BoardRowView, inProgress, isOpen, RowIcon, useCurrent, type Primary } f
 import { addCss } from "./css";
 import { dayText } from "./entry-info";
 import { focus } from "./focus";
-import { Focusable } from "./focusable";
+import { Focusable, registerDrawn } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
 import { At, Button, Empty, Label } from "./kit";
@@ -244,6 +244,12 @@ export function Sheet(props: {
   const api = props.api;
   const close = props.onClose;
   useLayoutEffect(() => router.pushBack(() => (close(), true)), [close]);
+  // the sheet takes the focus, also from the screen's first row (an `initial` item keeps it from
+  // another one): it would stay behind the sheet
+  useLayoutEffect(() => {
+    registerDrawn();
+    focus.set(props.ask ? "sheet-keep" : r.self ? "sheet-page" : "sheet-open");
+  }, []);
   // the D-pad stays in the sheet: a move that would leave it is dropped
   useLayoutEffect(() => {
     const keys: Partial<Record<number, "left" | "up" | "right" | "down">> = {
