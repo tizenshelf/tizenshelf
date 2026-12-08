@@ -10,7 +10,8 @@
 //   size     the bytes the TV loads: the store page's script (raw and gzip), its stylesheet, the
 //            store service, an app's runtime service and page shim.
 //   service  the store service's cold start: process start to the first /state (with a catalog of
-//            40 entries on disk), and how long requiring its bundle takes.
+//            40 entries on disk), how long requiring its bundle takes, and how much of the start
+//            the disk took (no budget: it says why a start was slow).
 //   page     the store page in Chromium at the TV's CPU speed (CPU below): its script run
 //            (DOMContentLoaded), a cold open (no service running: the page starts it) and a warm
 //            one, to the first screen a person can use; then, over 40 focus moves, the 95th
@@ -172,7 +173,9 @@ async function startStoreService() {
     { stdio: ["ignore", "pipe", "pipe"], detached: true }
   );
   let required = NaN;
+  let disk = 0;
   child.stdout.on("data", (chunk) => {
+    for (const [, ms] of chunk.toString().matchAll(/\{"disk":([\d.]+)\}/g)) disk = Number(ms);
     const line = /\{"required":(\d+)\}/.exec(chunk.toString());
     if (line) required = Number(line[1]);
   });
@@ -183,6 +186,7 @@ async function startStoreService() {
     started,
     child,
     required: () => required,
+    disk: () => disk,
     token: () => {
       try {
         return readFileSync(path.join(priv, "token"), "utf8").trim();
@@ -219,7 +223,12 @@ async function benchService() {
     const service = await startStoreService();
     try {
       const ms = await firstState(service);
-      return { ms, cpu: cpuMs(service.child.pid), required: service.required() };
+      return {
+        ms,
+        cpu: cpuMs(service.child.pid),
+        required: service.required(),
+        disk: service.disk()
+      };
     } finally {
       await service.stop();
     }
@@ -227,6 +236,7 @@ async function benchService() {
   put("service.firstStateMs", median(runs.map((r) => r.ms)), "ms");
   put("service.cpuMs", median(runs.map((r) => r.cpu)), "ms");
   put("service.requireMs", median(runs.map((r) => r.required)), "ms");
+  put("service.diskMs", median(runs.map((r) => r.disk)), "ms");
 }
 
 // ---- pages in Chromium at the TV's speed ----
