@@ -317,6 +317,7 @@ export function decideMerge(input: MergeInput): MergeDecision {
       "GitHub or npm could not be asked about this source, so its facts are unconfirmed."
     );
   }
+  if (entry.urgent) reasons.push("Only a person may call a version urgent.");
   const pinned = pinnedVersion(entry);
   if (!input.revocations) {
     reasons.push("The list of revoked versions was not checked.");

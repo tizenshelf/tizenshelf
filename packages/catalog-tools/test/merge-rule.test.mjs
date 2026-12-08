@@ -78,6 +78,14 @@ test("a clean bump from the update bot, confirmed by GitHub, could merge alone",
   assert.deepEqual(decideMerge(input()), { auto: true, reasons: [] });
 });
 
+test("only a person calls a version urgent; the next version's update may drop the word", () => {
+  const urgent = { version: "v1.1.0", reason: "Fixes a hole." };
+  assert.deepEqual(decideMerge(input({ entry: { ...bumped, urgent } })).reasons, [
+    "Only a person may call a version urgent."
+  ]);
+  assert.equal(decideMerge(input({ previous: { ...previous, urgent } })).auto, true);
+});
+
 const npmPrevious = entry("npm-app", {
   kind: "tizenbrew-mods",
   source: { type: "npm", package: "demo", version: "1.0.0", maintainers: ["a", "b"] },

@@ -451,6 +451,22 @@ test("the facts a store page shows are read and checked", () => {
   }
 });
 
+test("an urgent version says why in one plain line; marking it is an approval of its own", () => {
+  const urgent = { version: "v1.0.0", reason: "Fixes a hole: update today." };
+  assert.deepEqual(validateEntry({ ...base, urgent }).urgent, urgent);
+  assert.equal(validateEntry(base).urgent, undefined);
+  for (const [value, message] of [
+    ["yes", /^urgent:/],
+    [{ reason: "x" }, /^urgent\.version:/],
+    [{ version: "v1" }, /^urgent\.reason:/],
+    [{ version: "v1", reason: "x".repeat(121) }, /^urgent\.reason: is longer/],
+    [{ version: "v1", reason: "two\nlines" }, /^urgent\.reason:/],
+    [{ version: "v1", reason: "<b>x</b>" }, /^urgent\.reason:/]
+  ])
+    assert.throws(() => validateEntry({ ...base, urgent: value }), { message });
+  assert.notDeepEqual(installedPart({ ...base, urgent }), installedPart(base));
+});
+
 test("a store page's new facts are presentation only", () => {
   for (const key of ["art", "tags", "released", "listed", "changes", "requires", "languages"])
     assert.ok(PRESENTATION_FIELDS.includes(key), key);
