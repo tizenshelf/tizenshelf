@@ -58,6 +58,7 @@ function setup({
       enqueued.push(job);
       return { entryId: job.entryId, kind: job.kind, ok: true };
     },
+    wasAsked: (record) => record.asked === true,
     writeNotice: (list) => notices.push(list),
     intervalMs: 0
   });
@@ -84,6 +85,7 @@ test("the notice is written again when the catalog was looked at again, and afte
     settings: () => DEFAULT_SETTINGS,
     runningApps: async () => [],
     enqueue: async () => undefined,
+    wasAsked: (record) => record.asked === true,
     writeNotice: (list) => s.notices.push(list.length),
     noticeStamp: () => stamp,
     intervalMs: 0
@@ -176,6 +178,7 @@ test("quiet hours and busy apps are asked again before each update of a night", 
       s.state.running = ["111299001912.Youtube"];
       return { entryId: job.entryId, kind: job.kind, ok: true };
     },
+    wasAsked: (record) => record.asked === true,
     writeNotice: () => {},
     localNow: () => clock,
     intervalMs: 0
@@ -195,6 +198,7 @@ test("quiet hours and busy apps are asked again before each update of a night", 
       clock = at(7, 5);
       return { entryId: job.entryId, kind: job.kind, ok: true };
     },
+    wasAsked: (record) => record.asked === true,
     writeNotice: () => {},
     localNow: () => clock,
     intervalMs: 0
@@ -229,6 +233,7 @@ test("a failure to list running apps skips the tick, and ticks do not overlap", 
       throw new Error("no tizen");
     },
     enqueue: async () => assert.fail("nothing should be queued"),
+    wasAsked: (record) => record.asked === true,
     writeNotice: () => {},
     intervalMs: 0
   });
@@ -267,6 +272,7 @@ test("once a film holds back an update, the rest of the night's updates are not 
       queued.push(job.entryId);
       return { entryId: job.entryId, kind: job.kind, ok: true };
     },
+    wasAsked: (record) => record.asked === true,
     writeNotice: () => {},
     intervalMs: 0
   });
@@ -287,6 +293,7 @@ test("an update that failed is not downloaded again every tick, only the next ni
       results.push(job.entryId);
       return { entryId: job.entryId, kind: job.kind, ok: false, code: "NO_IDENTITY" };
     },
+    wasAsked: (record) => record.asked === true,
     writeNotice: () => {},
     intervalMs: 0
   });
@@ -316,6 +323,7 @@ test("a quiet-hours update that met another job of the app is tried again at the
       tried.push(code);
       return { entryId: job.entryId, kind: job.kind, ok: false, code };
     },
+    wasAsked: (record) => record.asked === true,
     writeNotice: () => {},
     intervalMs: 0
   });
@@ -338,6 +346,7 @@ test("the timer reads the TV's local clock", async () => {
       queued.push(job.entryId);
       return { entryId: job.entryId, kind: job.kind, ok: true };
     },
+    wasAsked: (record) => record.asked === true,
     writeNotice: () => {},
     // The process's clock may be UTC; the TV's says it is the middle of the night.
     localNow: () => at(1, 0),
@@ -360,6 +369,7 @@ test("a timer ticks until it is stopped", async () => {
       return [];
     },
     enqueue: async (job) => ({ entryId: job.entryId, kind: job.kind, ok: true }),
+    wasAsked: (record) => record.asked === true,
     writeNotice: () => {},
     intervalMs: 20
   });
@@ -374,7 +384,10 @@ test("the notice file is shared-readable, and a packed app's runtime reads it", 
   const dir = tempDir("os-notice-");
   const file = path.join(dir, "tizenshelf", "updates.json");
   const meta = { checkedAt: 1e12, language: "it" };
-  assert.equal(writeNoticeFile([{ packageId: "TsAAAAAAAA", version: "1.9.0" }], file, meta), true);
+  assert.equal(
+    writeNoticeFile([{ packageId: "TsAAAAAAAA", version: "1.9.0", notified: false }], file, meta),
+    true
+  );
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), {
     apps: { TsAAAAAAAA: { version: "1.9.0", notified: false } },
     ...meta
@@ -384,6 +397,9 @@ test("the notice file is shared-readable, and a packed app's runtime reads it", 
   const own = tempDir("os-own-");
   assert.equal(dueNotice("TsAAAAAAAA", own, 1e12, file)[1], "1.9.0");
   assert.deepEqual(dueNotice("TsBBBBBBBB", own, 1e12, file), ["fresh"]);
+  // One the person was asked about in the store is not offered in the app.
+  writeNoticeFile([{ packageId: "TsCCCCCCCC", version: "1.9.0", notified: true }], file, meta);
+  assert.deepEqual(dueNotice("TsCCCCCCCC", own, 1e12, file), ["fresh"]);
   // An empty list clears every notice.
   assert.equal(writeNoticeFile([], file, meta), true);
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).apps, {});

@@ -30,9 +30,14 @@ test("the service offers a version once, and remembers it in its private folder"
     JSON.parse(readFileSync(path.join(dir, "notice-shown.json"), "utf8")).version,
     "1.9.0"
   );
+  // the store hears that the app asks, so it does not ask too
+  const asked = () => JSON.parse(readFileSync(path.join(dir, "asked-TsAAAAAAAA.json"), "utf8"));
+  assert.deepEqual(asked(), { version: "1.9.0" });
   assert.deepEqual(due(), ["fresh"]);
   assert.deepEqual(knownNotice("TsAAAAAAAA", notice), { version: "1.9.0", language: "it" });
   write("1.9.1");
+  knownNotice("TsAAAAAAAA", notice);
+  assert.deepEqual(asked(), { version: "1.9.1" });
   assert.deepEqual(due(), ["ask", "1.9.1", "it"]);
   assert.deepEqual(due("TsBBBBBBBB"), ["fresh"]);
   assert.deepEqual(due("TsAAAAAAAA", path.join(dir, "missing.json")), ["stale"]);

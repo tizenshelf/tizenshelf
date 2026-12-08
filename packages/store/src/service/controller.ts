@@ -25,6 +25,7 @@ import {
   sameVersion,
   type CatalogSync
 } from "./catalog-sync";
+import { createAsks } from "./asks";
 import { checkHealth, type HealthRow } from "./health";
 import { counterOf, packageIdFor } from "@tizenshelf/core/dist/package-id";
 import { createIdentityStore, type IdentityStore } from "./identity-store";
@@ -290,8 +291,17 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       deps.log(event, detail);
     }
   });
+  const asks = createAsks({
+    file: dir + "/asks.json",
+    noticeFile: deps.noticeFile,
+    catalog: catalog,
+    // The real clock: the one a signed catalog must be valid by.
+    now: deps.now,
+    signedUntil: now.signedUntil
+  });
   const queue: Queue = createQueue({
     run: function (job, report) {
+      if (job.kind === "update") asks.trying(job.entryId);
       if (job.kind === "undo") return undo.run(job, report);
       if (job.kind === "install" && devApps.owns(job.entryId)) return devApps.run(job, report);
       if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report);
@@ -485,6 +495,11 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         .forEach(function (record) {
           begin({ kind: "update", entryId: record.entryId, reason: "user" });
         });
+      return Promise.resolve();
+    },
+    asked: function (entryId: string): Promise<void> {
+      asks.asked(entryId);
+      tellApps();
       return Promise.resolve();
     },
     undo: function (entryId: string): Promise<void> {
@@ -690,6 +705,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         return {
           ...record,
           updateVersion: next ? entryVersion(next) : null,
+          // Set when the page is to ask about it.
+          ask: next && !queue.active(record.entryId) ? asks.ask(record, next) : null,
           // Gone from the catalog and the community list (the saved copies, switch or not).
           unlisted: !!view && record.dev !== true && !listed(record.entryId),
           // The catalog withdrew the version installed: why, or null.
@@ -1115,6 +1132,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
           catalog: catalog,
           settings: settings.get,
           runningApps: deps.tizen.runningApps,
+          wasAsked: asks.wasAsked,
           enqueue: queue.enqueue,
           writeNotice: function (list) {
             const written = writeNoticeFile(list, deps.noticeFile, {

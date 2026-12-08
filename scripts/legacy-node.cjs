@@ -950,6 +950,10 @@ var checks = [
       }
       var written = JSON.parse(fs.readFileSync(file, "utf8"));
       if (written.apps.TsAAAAAAAA.version !== "1.9.0") throw new Error("notice content");
+      var asks = require(path.join(service, "asks.js")).createAsks({
+        file: path.join(dir, "asks.json"),
+        noticeFile: file
+      });
       var queued = [];
       var apps = require(path.join(service, "apps.js")).createAppsStore(
         path.join(dir, "apps.json")
@@ -981,6 +985,7 @@ var checks = [
           queued.push(job.entryId);
           return Promise.resolve({ ok: true });
         },
+        wasAsked: asks.wasAsked,
         writeNotice: function () {},
         intervalMs: 0
       });

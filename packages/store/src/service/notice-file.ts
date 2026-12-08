@@ -13,6 +13,8 @@ export interface NoticeApp {
   packageId: string;
   /** The version the store offers. */
   version: string;
+  /** The person was asked about this version already. */
+  notified: boolean;
 }
 
 export interface NoticeMeta {
@@ -26,7 +28,7 @@ export interface NoticeMeta {
 export function writeNoticeFile(apps: NoticeApp[], file: string, meta: NoticeMeta): boolean {
   const body: Record<string, { version: string; notified: boolean }> = {};
   apps.forEach(function (app) {
-    body[app.packageId] = { version: app.version, notified: false };
+    body[app.packageId] = { version: app.version, notified: app.notified };
   });
   if (!prepareShareDir(path.dirname(file))) return false;
   if (!writeSafely(file, JSON.stringify({ apps: body, ...meta }))) return false;

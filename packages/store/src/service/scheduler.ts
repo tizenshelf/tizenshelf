@@ -18,6 +18,8 @@ export interface SchedulerDeps {
   enqueue(job: Job): Promise<JobResult>;
   /** The TV's own local time (`tizen.time`); the service's clock when left out. */
   localNow?: () => Date;
+  /** Whether the person was asked about this version, here or in the app (see asks.ts). */
+  wasAsked(record: AppRecord, version: string): boolean;
   writeNotice(apps: NoticeApp[]): void;
   /** Anything else the notice says: it is written again when this changes. */
   noticeStamp?: () => string;
@@ -81,7 +83,12 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         return item.record.policy !== "manual";
       })
       .map(function (item) {
-        return { packageId: item.record.packageId, version: entryVersion(item.entry) };
+        const version = entryVersion(item.entry);
+        return {
+          packageId: item.record.packageId,
+          version: version,
+          notified: deps.wasAsked(item.record, version)
+        };
       });
     const written = JSON.stringify(list) + (deps.noticeStamp ? deps.noticeStamp() : "");
     if (written === lastNotice) return;

@@ -21,6 +21,8 @@ export interface StoreActions {
   install(entryId: string): Promise<void>;
   update(entryId: string): Promise<void>;
   updateAll(): Promise<void>;
+  /** The person was asked about the app's update. */
+  asked(entryId: string): Promise<void>;
   undo(entryId: string): Promise<void>;
   remove(entryId: string): Promise<void>;
   setPolicy(entryId: string, policy: Policy): Promise<void>;
@@ -203,6 +205,8 @@ function postRoute(actions: StoreActions, route: string, body: Body): Promise<un
       return actions.update(entryIdOf(body));
     case "/update-all":
       return actions.updateAll();
+    case "/asked":
+      return actions.asked(entryIdOf(body));
     case "/undo":
       return actions.undo(entryIdOf(body));
     case "/remove":

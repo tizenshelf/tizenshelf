@@ -50,6 +50,8 @@ export interface AppView {
   previous?: { version: string; counter: number; sha256: string; expires: string };
   /** The version the catalog offers as an update, or null. */
   updateVersion: string | null;
+  /** Set when the person is to be asked about it; `why` when it is urgent. */
+  ask?: { why?: string } | null;
   /** Neither the catalog nor the community list names it any more; the TV keeps it. */
   unlisted?: boolean;
   /** A development app installed from a computer. */
@@ -198,6 +200,8 @@ export interface Api {
   install(entryId: string): Promise<void>;
   update(entryId: string): Promise<void>;
   updateAll(): Promise<void>;
+  /** Tells the service that the person was asked about the app's update. */
+  asked(entryId: string): Promise<void>;
   undo(entryId: string): Promise<void>;
   remove(entryId: string): Promise<void>;
   setPolicy(entryId: string, policy: Policy): Promise<void>;
@@ -258,6 +262,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     install: (entryId) => post("/install", { entryId: entryId }),
     update: (entryId) => post("/update", { entryId: entryId }),
     updateAll: () => post("/update-all"),
+    asked: (entryId) => post("/asked", { entryId: entryId }),
     undo: (entryId) => post("/undo", { entryId: entryId }),
     remove: (entryId) => post("/remove", { entryId: entryId }),
     setPolicy: (entryId, policy) => post("/policy", { entryId: entryId, policy: policy }),

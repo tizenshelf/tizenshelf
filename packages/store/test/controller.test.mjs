@@ -1306,6 +1306,47 @@ test("update all queues every offered update with the store's own last, and the 
   }
 });
 
+test("the store and the app never both ask about a version; an urgent one that fails does not loop", async () => {
+  const id = core.packageIdFor("demo-app");
+  let today = NOW;
+  const s = await running({
+    now: () => today,
+    listing: { urgent: { version: "1.0.0", reason: "Fixes a hole." } },
+    prepare: (dataDir, _dir, tv) => {
+      const apps = { "demo-app": installed("demo-app", "0.9.0") };
+      apps["demo-app"].policy = "ask";
+      writeFileSync(path.join(dataDir, "apps.json"), JSON.stringify({ apps }));
+      tv.installed.set(id + ".App", { version: core.widgetVersionFor(1) });
+    },
+    sdb: {
+      packageCommand: async () => ({ ok: false, code: "INSTALL_FAILED", line: "no", output: "" }),
+      sdbShell: async () => ""
+    }
+  });
+  const demo = async () =>
+    (await s.call("GET", "/state")).body.apps.find((app) => app.entryId === "demo-app");
+  const notice = () => JSON.parse(readFileSync(s.deps.noticeFile, "utf8")).apps[id];
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => s.store.identity.status().present);
+    assert.deepEqual((await demo()).ask, { why: "Fixes a hole." });
+    assert.equal(notice().notified, false);
+    assert.equal((await s.call("POST", "/asked", { entryId: "demo-app" })).status, 200);
+    assert.deepEqual(notice(), { version: "1.0.0", notified: true });
+    assert.deepEqual((await demo()).ask, { why: "Fixes a hole." });
+    await s.call("POST", "/update", { entryId: "demo-app" });
+    await s.idle();
+    const after = await demo();
+    assert.deepEqual([after.version, after.updateVersion, after.ask], ["0.9.0", "1.0.0", null]);
+    today = new Date(NOW.getTime() + 23 * 3600000);
+    assert.equal((await demo()).ask, null);
+    today = new Date(NOW.getTime() + 25 * 3600000);
+    assert.deepEqual((await demo()).ask, { why: "Fixes a hole." });
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("the certificate routes: lock, unlock and back up, each refused when it cannot be done", async () => {
   const none = await running({ identity: false });
   try {

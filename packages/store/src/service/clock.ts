@@ -52,6 +52,8 @@ export interface StoreClock {
    * store time per timestamp, never more than the catalog has signed since.
    */
   heal(signedUntil: number): void;
+  /** The latest of those expiries, 0 before the first: the time is not more than a day before it. */
+  signedUntil: () => number;
 }
 
 /**
@@ -123,6 +125,9 @@ export function createClock(
     healed = signedUntil;
     if (last > signedUntil + DAY_MS) last = Math.max(real().getTime(), signedUntil - DAY_MS);
     save(last);
+  };
+  clock.signedUntil = function () {
+    return healed;
   };
   return clock;
 }

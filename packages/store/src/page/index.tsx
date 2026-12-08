@@ -42,9 +42,7 @@ if (root) {
   window.addEventListener("resize", fit);
   render(<Shell />, root);
   // The update screen (boot.ts loads it) follows this store.
-  hostWindow().__osHost?.attach(sharedStore(), (id) => {
-    router.push("app", { id: id });
-  });
+  hostWindow().__osHost?.attach(sharedStore(), router);
   // The TV's language arrives asynchronously: draw again once it is known.
   detectTvLocale(() => {
     render(<Shell />, root);
