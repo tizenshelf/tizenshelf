@@ -11,7 +11,7 @@
 // label cut short with an ellipsis at rest can still be read in full.
 
 import { h, type ComponentChildren, type VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { focus, type Rect } from "./focus";
 
 export interface FocusableProps {
@@ -122,12 +122,27 @@ export function useFocused(id: string): boolean {
   return on;
 }
 
+/** The items drawn since the last call, not yet registered. */
+let drawn: (() => void)[] = [];
+/**
+ * Registers the items just drawn, all at once after everything was drawn (their boxes are read
+ * in one go, with no write between two reads). Runs by itself before the browser's next task; the
+ * Shell calls it before it puts the focus on one of them.
+ */
+export function registerDrawn(): void {
+  const all = drawn;
+  drawn = [];
+  all.forEach((register) => {
+    register();
+  });
+}
+
 export function Focusable(props: FocusableProps): VNode {
   const ref = useRef<HTMLDivElement>(null);
   const focused = useFocused(props.id);
   const select = useRef(props.onSelect);
   select.current = props.onSelect;
-  useEffect(() => {
+  const register = (): void => {
     if (ref.current)
       focus.register(props.id, layoutRect(ref.current), {
         group: props.group,
@@ -138,7 +153,16 @@ export function Focusable(props: FocusableProps): VNode {
           if (select.current) select.current();
         }
       });
+  };
+  // An item the engine does not know (just drawn, or forgotten at a screen change while it stays
+  // on screen, as the top bar's tabs) registers as soon as the page is drawn, before the browser
+  // takes the next key: a key pressed while a screen opens finds the screen's items there.
+  useLayoutEffect(() => {
+    if (!focus.has(props.id) && drawn.push(register) === 1)
+      void Promise.resolve().then(registerDrawn);
   });
+  // after every render, once it is painted: its box, which may have moved
+  useEffect(register);
   useEffect(
     () => () => {
       focus.unregister(props.id);

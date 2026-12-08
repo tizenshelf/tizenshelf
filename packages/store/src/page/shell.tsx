@@ -6,9 +6,10 @@
 // on the grid between the 96 px margins. Each screen comes in with the same short rise (.os-scr).
 
 import { h, type VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { flipBack } from "./flip";
 import { focus } from "./focus";
+import { registerDrawn } from "./focusable";
 import { addCss } from "./css";
 import { applyLanguage, stringsPending, t } from "./i18n";
 import { Icon } from "./icons";
@@ -89,6 +90,7 @@ export function Shell(props: { store?: Store }): VNode {
   // every opening draws the screen anew, the same route too (Home's tab on Home): focus.clear()
   // below forgets every item, and a screen kept on would never register its rows again
   const [opened, setOpened] = useState(0);
+  const land = useRef<(() => void) | null>(null);
   useEffect(() => {
     // Back lands on the item that was focused when the screen was left, not on its initial one.
     const saved: Record<string, string> = {};
@@ -105,8 +107,9 @@ export function Shell(props: { store?: Store }): VNode {
       setOpened((n) => n + 1);
       // a screen opened from the top bar keeps the focus on its tab
       const back = takeBarKeep() ?? landing(saved[keyOf(last)], last.name);
-      // The screen's items register a frame after it draws: try until the item is there, or
-      // until the screen is left (its item must not take the focus on a later visit).
+      // The item takes the focus as the screen is drawn (below). One that is drawn later is
+      // tried for until it is there, or until the screen is left (its item must not take the
+      // focus on a later visit).
       const opening = last;
       let tries = 0;
       const restore = (): void => {
@@ -114,9 +117,23 @@ export function Shell(props: { store?: Store }): VNode {
         if (focus.set(back)) flipBack();
         else if ((tries += 1) < 20) setTimeout(restore, 25);
       };
-      setTimeout(restore, 0);
+      land.current = restore;
     });
   }, []);
+  // The new screen is drawn: its items register and the focus lands at once, in the same turn as
+  // the screen change. No key can come in between and find the focus on nothing.
+  useLayoutEffect(() => {
+    const restore = land.current;
+    land.current = null;
+    if (!restore) return;
+    registerDrawn();
+    restore();
+  }, [opened]);
+  // A screen follows the focus from its first paint on (its pane, its hero, its scroll), which
+  // is after the focus landed: it is told where the focus is once it listens.
+  useEffect(() => {
+    if (opened > 0) focus.repeat();
+  }, [opened]);
   const screen = screenFor(route.name);
   // a screen without key art of its own has the plain ground behind it
   const art = screen?.art === true;
