@@ -73,7 +73,7 @@ export function useShown(busy: boolean): Shown {
   still.current = busy;
   useEffect(() => {
     const show = (): void => {
-      since.current = Date.now();
+      since.current = performance.now();
       setShown("shown");
     };
     if (busy && shown === "leaving") show();
@@ -81,7 +81,7 @@ export function useShown(busy: boolean): Shown {
       busy && shown === "hidden"
         ? WAIT_MS
         : !busy && shown === "shown"
-          ? Math.max(0, MIN_MS - (Date.now() - since.current))
+          ? Math.max(0, MIN_MS - (performance.now() - since.current))
           : !busy && shown === "leaving"
             ? FADE_MS
             : -1;

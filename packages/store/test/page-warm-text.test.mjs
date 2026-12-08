@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { fakeDocument } from "./page-fake.mjs";
+import { fakeDocument, setClock } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
 // (before the page's modules load: the art listens for keys)
@@ -19,13 +19,13 @@ test("one language name a task while Home rests, none while keys arrive", (t) =>
   let planned = null;
   let now = 1e6;
   const real = { setTimeout, clearTimeout };
-  const realNow = Date.now;
+  const realNow = performance.now;
   globalThis.setTimeout = (fn, ms) => (planned = [fn, ms]);
   globalThis.clearTimeout = () => (planned = null);
-  Date.now = () => now;
+  setClock(() => now);
   t.after(() => {
     Object.assign(globalThis, real);
-    Date.now = realNow;
+    setClock(realNow);
     delete globalThis.document;
   });
   const run = () => {

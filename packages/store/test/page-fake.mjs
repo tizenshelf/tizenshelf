@@ -76,6 +76,11 @@ export function fakeContext() {
   });
 }
 
+/** The page's clock (performance.now) read from `now` from here on; Node 18 has it read-only. */
+export function setClock(now) {
+  Object.defineProperty(performance, "now", { configurable: true, writable: true, value: now });
+}
+
 // A document just big enough for preact to render into, so effects run as on the TV. No layout:
 // every box is 0 x 0 at 0,0 unless `onElement` gives an element its own sizes.
 export function fakeDocument(onElement = () => {}) {

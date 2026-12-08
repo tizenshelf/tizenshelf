@@ -653,13 +653,13 @@ function inSlices(
 ): void {
   let i = 0;
   const run = (): void => {
-    const wait = lastKey + rest() - Date.now();
+    const wait = lastKey + rest() - performance.now();
     if (wait > 0) {
       setTimeout(run, wait);
       return;
     }
-    const end = Date.now() + SLICE_MS;
-    while (i < n && Date.now() < end) {
+    const end = performance.now() + SLICE_MS;
+    while (i < n && performance.now() < end) {
       body(i);
       i += 1;
     }
@@ -1182,15 +1182,16 @@ const HERO_REST_MS = 200;
  * has told the backdrop of its new hero, if the key moved to one.
  */
 const HERO_AGAIN_MS = 2 * HERO_REST_MS;
-let lastKey = 0;
+// (by the time since the page opened: the time of day can be set back)
+let lastKey = -Infinity;
 /** How far apart the last two keys were (ms): the pace of a walk. */
 let keyGap = Infinity;
 if (typeof document !== "undefined") {
   document.addEventListener(
     "keydown",
     () => {
-      keyGap = Date.now() - lastKey;
-      lastKey = Date.now();
+      keyGap = performance.now() - lastKey;
+      lastKey = performance.now();
       heroAhead();
     },
     true
@@ -1198,7 +1199,7 @@ if (typeof document !== "undefined") {
 }
 
 /** How long until the remote has rested long enough for work nobody waits for (0 or less: now). */
-export const keysRest = (): number => lastKey + QUIET_MS - Date.now();
+export const keysRest = (): number => lastKey + QUIET_MS - performance.now();
 
 /** Home's hero is this job's app and picture now. */
 const shown = (j: Job): boolean =>
@@ -1210,7 +1211,7 @@ const shown = (j: Job): boolean =>
  * rests as for all art (`rest` is asked at each slice), and at once again when its hero is back.
  */
 function fly(job: Job): void {
-  const wait = lastKey + HERO_REST_MS - Date.now();
+  const wait = lastKey + HERO_REST_MS - performance.now();
   if (wait > 0) {
     setTimeout(() => {
       fly(job);
@@ -1642,7 +1643,7 @@ function HeroPicture(props: { entry: CatalogEntry; shot: string; on: boolean }):
         if (img.className !== "os-art pic") return; // (shown already)
         box.removeChild(img);
       }
-      const wait = lastKey + (again ? HERO_AGAIN_MS : HERO_REST_MS) - Date.now();
+      const wait = lastKey + (again ? HERO_AGAIN_MS : HERO_REST_MS) - performance.now();
       if (wait > 0) {
         timer = setTimeout(() => {
           show(again);

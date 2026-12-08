@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { fakeDocument, until } from "./page-fake.mjs";
+import { fakeDocument, setClock, until } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
 const preact = require("preact");
@@ -212,6 +212,19 @@ test("a change of reading direction draws a hero and its veil for the other side
     art.setBackdrop(null);
     doc.documentElement.dir = "";
     setIconSources(SOURCES);
+  }
+});
+
+test("a clock set back while the page runs holds no picture up", async () => {
+  const real = Date.now;
+  try {
+    doc.dispatch("keydown", { keyCode: 39 });
+    // (the TV sets its clock from the network)
+    Date.now = () => real() - 86400000;
+    assert.ok(art.keysRest() <= 600, String(art.keysRest()));
+    await asked(entry("set-back"), "card");
+  } finally {
+    Date.now = real;
   }
 });
 
@@ -475,16 +488,16 @@ test("a hero's picture starts to decode once its key has rested a moment; the ne
 });
 
 test("a hero's decode ahead waits out the pace of a walk, and leaves a slow walk to the rest", (t) => {
-  const real = { setTimeout: globalThis.setTimeout, now: Date.now };
-  let now = real.now() + 100000;
+  const real = { setTimeout: globalThis.setTimeout, now: performance.now };
+  let now = performance.now() + 100000;
   let asked = [];
-  Date.now = () => now;
+  setClock(() => now);
   globalThis.setTimeout = (fn, ms) => {
     asked.push(ms);
     return real.setTimeout(() => undefined, 0);
   };
   t.after(() => {
-    Date.now = real.now;
+    setClock(real.now);
     globalThis.setTimeout = real.setTimeout;
     // (a key of now: with the last one 100 s ahead, art still to be drawn would wait that long)
     doc.dispatch("keydown", { keyCode: 39 });
@@ -506,14 +519,14 @@ test("a hero's decode ahead waits out the pace of a walk, and leaves a slow walk
 });
 
 test("a first-time hero picture comes with its veil, at rest, in the slot that shows", async (t) => {
-  // the page's clock in the test's hands (a frame is 16 ms): its waits and its time of day
+  // the page's clock in the test's hands (a frame is 16 ms): its waits and its time
   const real = {
     setTimeout: globalThis.setTimeout,
     clearTimeout: globalThis.clearTimeout,
     requestAnimationFrame: globalThis.requestAnimationFrame,
-    now: Date.now
+    now: performance.now
   };
-  let now = real.now();
+  let now = performance.now();
   let ids = 0;
   const waits = new Map();
   globalThis.setTimeout = (fn, ms = 0) => {
@@ -522,9 +535,9 @@ test("a first-time hero picture comes with its veil, at rest, in the slot that s
   };
   globalThis.clearTimeout = (id) => waits.delete(id);
   globalThis.requestAnimationFrame = (f) => setTimeout(f, 16);
-  Date.now = () => now;
+  setClock(() => now);
   t.after(() => {
-    Date.now = real.now;
+    setClock(real.now);
     delete real.now;
     Object.assign(globalThis, real);
   });
