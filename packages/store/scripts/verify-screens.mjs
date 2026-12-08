@@ -35,6 +35,7 @@
 //   "focus": "rail-search" (the item the keys must leave focused), "open": "search" (the screen
 //   they must leave open), "still": true (the screen fits, so the keys must not have moved it nor hidden
 //   the top bar),
+//   "kept": "img.os-art" (opened again until it shows this: pictures drawn before and kept),
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
 //   that answer 500), "service": "starting" | "impostor" | "port" (the start screen: /state never
 //   answers, /whoami fails its proof, or the service's port note says another program holds its port) } ] }
@@ -1418,6 +1419,15 @@ async function show(page, r) {
   // The screen has drawn once its items registered (the Shell clears focus on every route change
   // and the screen's initial item takes it) and its data is in: only then do keys reach it.
   const idle = "!document.querySelector('.os-ld')";
+  // the pictures drawn and kept, then the screen opened again: it shows them as images, as it does
+  // at every visit but the first
+  if (r.fx.kept)
+    for (let i = 0; i < 40; i += 1) {
+      await calm(page, DRAWN + " && " + idle + " && " + ART_IN, { ms: 15000 });
+      if (await page.evaluate(`!!document.querySelector(${JSON.stringify(r.fx.kept)})`)) break;
+      await page.evaluate(`window.__os.swap(${JSON.stringify(r.id)}, ${route})`);
+      await calm(page, `!!document.querySelector(${JSON.stringify(r.fx.kept)})`, { ms: 500 });
+    }
   if (r.fx.keys) {
     await calm(page, DRAWN + " && " + idle, { ms: 15000 });
     const rtl = await page.evaluate("document.documentElement.dir === 'rtl'");
@@ -1425,7 +1435,11 @@ async function show(page, r) {
       ArrowEnd: rtl ? "ArrowLeft" : "ArrowRight",
       ArrowStart: rtl ? "ArrowRight" : "ArrowLeft"
     };
-    for (const key of r.fx.keys) await press(page, along[key] ?? key);
+    for (const key of r.fx.keys) {
+      // (each lift runs to its end, as a person's does)
+      if (r.fx.kept) await until(page, STILL, 15000);
+      await press(page, along[key] ?? key);
+    }
   }
   // A loading state is checked once its indicator shows; every other state once nothing loads.
   const loaded = r.fx.pending ? "!!document.querySelector('.os-ld:not(.wait)')" : idle;

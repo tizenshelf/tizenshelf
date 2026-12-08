@@ -1414,21 +1414,6 @@ export function prefetchArt(
   });
 }
 
-/** On a card's picture that was drawn at its own size, not lifted (home-tiles.tsx, redraw). */
-export const DRAWN = "data-drawn";
-/** Calls `then` once the browser has drawn the page as it is now. */
-export function twoFrames(then: () => void): void {
-  requestAnimationFrame(() => {
-    requestAnimationFrame(then);
-  });
-}
-/** A card's picture is neither lifted nor on its way down (old browsers: not lifted). */
-function atRest(box: HTMLElement): boolean {
-  const el = box.parentElement;
-  if (!el || box.closest(".f")) return false;
-  return !("getAnimations" in el) || el.getAnimations().length === 0;
-}
-
 /**
  * The kept picture as a box's background (a canvas copy when it cannot be encoded); it fades in once it is
  * drawn and decoded, and shows at once when it already was. Preact only owns the empty wrapper.
@@ -1458,10 +1443,6 @@ export function ArtCanvas(props: {
         el.style.height = String(size[1]) + "px";
         while (box.firstChild) box.removeChild(box.firstChild);
         box.appendChild(el);
-        if (props.kind === "card")
-          twoFrames(() => {
-            if (atRest(box)) el.setAttribute(DRAWN, "");
-          });
       };
       if (typeof art === "string") {
         // an image element, not a box's background: Chromium composites a lone image directly,

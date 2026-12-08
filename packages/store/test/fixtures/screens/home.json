@@ -347,6 +347,29 @@
       "focus": "home-card-jellyfin"
     },
     {
+      "name": "real-art-kept",
+      "state": {
+        "icons": {
+          "tizentube": "1111111111111111111111111111111111111111111111111111111111111111",
+          "jellyfin": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "nuvio": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "long-app": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "screenshots": {
+          "tizentube": [
+            "9999999999999999999999999999999999999999999999999999999999999999",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+          "nuvio": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+          "jellyfin": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+          "sample-player": ["7777777777777777777777777777777777777777777777777777777777777777"]
+        }
+      },
+      "kept": "#f-home-card-nuvio img.os-art.on",
+      "keys": ["ArrowDown", "ArrowEnd", "ArrowEnd"],
+      "focus": "home-card-jellyfin"
+    },
+    {
       "name": "real-art-all",
       "state": {
         "icons": {
