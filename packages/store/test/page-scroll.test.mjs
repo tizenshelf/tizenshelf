@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { until } from "./page-fake.mjs";
 import { createFocus } from "../build/page/focus.js";
+import art from "../build/page/art.js";
 import { followFocus, scrollFirst } from "../build/page/scroll.js";
 
 // A scroll area as the page builds it: a 400 px viewport over 1000 px of content, a hint row next
@@ -308,6 +309,35 @@ test("a focused item's label that does not fit pans in a loop, and stops when fo
     preact.render(null, box);
   } finally {
     Object.assign(globalThis, real);
+    delete globalThis.document;
+    delete globalThis.getComputedStyle;
+  }
+});
+
+test("an area over a picture fades its edges by a mask, over the ground it has none", () => {
+  const a = area();
+  a.v.style = {};
+  a.v.parentElement = { className: "os-sa fold" };
+  a.v.removeAttribute = (name) => delete a.attrs[name];
+  globalThis.document = { getElementById: (id) => a.items[id] ?? null };
+  globalThis.getComputedStyle = () => ({ paddingTop: "0", paddingBottom: "0" });
+  try {
+    const f = createFocus();
+    f.register("a", { x: 0, y: 20, w: 100, h: 60 }, { initial: true });
+    scrollFirst(f, "down");
+    assert.equal(a.attrs["data-mask"], undefined);
+    art.setBackdrop({ id: "x" }, "soft", "ab");
+    scrollFirst(f, "down");
+    assert.equal(a.attrs["data-mask"], "1");
+    assert.equal(
+      a.v.style.webkitMaskImage,
+      "linear-gradient(transparent,#000 64px,#000 calc(100% - 64px),transparent)"
+    );
+    art.setBackdrop(null);
+    scrollFirst(f, "up");
+    assert.equal(a.attrs["data-mask"], undefined);
+    assert.equal(a.v.style.webkitMaskImage, "");
+  } finally {
     delete globalThis.document;
     delete globalThis.getComputedStyle;
   }

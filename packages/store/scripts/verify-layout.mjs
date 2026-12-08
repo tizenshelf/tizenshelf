@@ -191,9 +191,11 @@ export function measure(cfg) {
       var area = el.closest('[data-scroll="1"]');
       if (t && area && Number(area.getAttribute("data-off") || 0) > 0) {
         var at = box(area.getBoundingClientRect()).t;
-        var mask = getComputedStyle(area).webkitMaskImage || "none";
+        // (the ground over its first px; over a picture, a mask)
+        var cover = getComputedStyle(area, ":before");
         var fades =
-          mask.indexOf("to top") < 0 && /^linear-gradient\([^)]*rgba\(0, 0, 0, 0\)/.test(mask);
+          (cover.content !== "none" && cover.display !== "none") ||
+          /^linear-gradient\(rgba\(0, 0, 0, 0\)/.test(getComputedStyle(area).webkitMaskImage);
         if (t.t < at - 1 && t.b > at + 1 && !fades)
           out.text.push(label(el) + " cut at the top of a scrolled area " + where(t));
       }
