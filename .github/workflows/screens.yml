@@ -152,7 +152,7 @@ jobs:
           ARGS: ${{ needs.mode.outputs.args }}
           SHARD: ${{ matrix.shard }}
           OUT: verdicts-out/screens-${{ strategy.job-index }}.json
-        run: npm run verify:screens -- "$RUNNER_TEMP/screens" --shard "$SHARD" --jobs 4 --cache "$OUT,verdicts/screens.json" ${ARGS:+"$ARGS"}
+        run: npm run verify:screens -- "$RUNNER_TEMP/screens" --no-build --shard "$SHARD" --jobs 6 --cache "$OUT,verdicts/screens.json" ${ARGS:+"$ARGS"}
       - if: always() && steps.passed.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
