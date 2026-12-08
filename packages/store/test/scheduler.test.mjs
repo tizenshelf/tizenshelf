@@ -394,12 +394,11 @@ test("the notice file is shared-readable, and a packed app's runtime reads it", 
   });
   assert.equal(statSync(file).mode & 0o777, 0o644);
   assert.equal(statSync(path.dirname(file)).mode & 0o777, 0o755);
-  const own = tempDir("os-own-");
-  assert.equal(dueNotice("TsAAAAAAAA", own, 1e12, file)[1], "1.9.0");
-  assert.deepEqual(dueNotice("TsBBBBBBBB", own, 1e12, file), ["fresh"]);
+  assert.equal(dueNotice("TsAAAAAAAA", 1e12, file)[1], "1.9.0");
+  assert.deepEqual(dueNotice("TsBBBBBBBB", 1e12, file), ["fresh"]);
   // One the person was asked about in the store is not offered in the app.
   writeNoticeFile([{ packageId: "TsCCCCCCCC", version: "1.9.0", notified: true }], file, meta);
-  assert.deepEqual(dueNotice("TsCCCCCCCC", own, 1e12, file), ["fresh"]);
+  assert.deepEqual(dueNotice("TsCCCCCCCC", 1e12, file), ["fresh"]);
   // An empty list clears every notice.
   assert.equal(writeNoticeFile([], file, meta), true);
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).apps, {});
