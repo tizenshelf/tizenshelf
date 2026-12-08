@@ -11,7 +11,7 @@ import { focus } from "../../focus";
 import { registerDrawn } from "../../focusable";
 import { addStrings, language, t } from "../../i18n";
 import { longDate } from "./certificate";
-import { two } from "../../board-model";
+import { SELF_ID, two } from "../../board-model";
 import { Icon } from "../../icons";
 import { Bone, Loading, RunLine, useLoad, useShown } from "../../loading";
 
@@ -188,7 +188,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
     if (row.fix === "refresh-catalog" && api) {
       void run(() => api.refreshCatalog().then(load.reload));
     } else if (row.fix === "update-store" && api) {
-      void run(() => api.update("tizenshelf").then(load.reload));
+      void run(() => api.update(SELF_ID).then(load.reload));
     } else if (row.fix === "remove-shared-copy") {
       if (!armed) setArmed(true);
       else {
