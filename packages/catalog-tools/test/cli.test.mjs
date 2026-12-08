@@ -364,6 +364,21 @@ test("review writes the report and the rule's decision, with every check it need
     "clean"
   );
   assert.deepEqual(JSON.parse(readFileSync(decision, "utf8")).wouldMerge, false);
+  // An urgent version is a person's word, about the version the entry lists.
+  const calm = ["--clamav", "clean", "--osv", "clean"];
+  const urgent = (version) =>
+    base.map((arg) =>
+      arg === currentFile
+        ? write("urgent.json", { ...current, urgent: { version, reason: "Fixes a hole." } })
+        : arg
+    );
+  const by = (login) => ["--pr-author", login, "--bot", "bot"];
+  result = await runWith({ resolver }, ...urgent("v1.1.0"), ...calm, ...by("person"));
+  assert.equal(result.code, 0);
+  result = await runWith({ resolver }, ...urgent("v1.1.0"), ...calm, ...by("bot"));
+  assert.deepEqual([result.code, result.errors[0]], [1, "only a person may call a version urgent"]);
+  result = await runWith({ resolver }, ...urgent("v1.0.0"), ...calm, ...by("person"));
+  assert.equal(result.errors[0], "urgent names v1.0.0, but the entry lists v1.1.0");
   result = await runWith({ resolver }, ...base, "--clamav", "maybe", "--osv", "clean");
   assert.equal(result.code, 1);
   assert.match(result.errors[0], /--clamav must be one of/);

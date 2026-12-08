@@ -43,7 +43,12 @@ test("the bot writes the entry for the newest version, measuring size and hash o
 });
 
 test("the new release's day and notes replace the old ones", async () => {
-  const old = { ...current, released: "2026-01-01", changes: "Old notes." };
+  const old = {
+    ...current,
+    released: "2026-01-01",
+    changes: "Old notes.",
+    urgent: { version: "v1.0.0", reason: "Fixes a hole." }
+  };
   const notes = "## What's new\r\n\n* **Faster** start ([#12](https://x.invalid/12))\n<!-- x -->";
   const bumped = await bumpEntry(
     old,
@@ -53,7 +58,7 @@ test("the new release's day and notes replace the old ones", async () => {
   assert.equal(bumped.released, "2026-12-04");
   assert.equal(bumped.changes, "What's new\n\n- Faster start (#12)");
   const bare = await bumpEntry(old, resolverFor({ ...next, notes: " " }), download);
-  assert.equal("released" in bare || "changes" in bare, false);
+  assert.equal("released" in bare || "changes" in bare || "urgent" in bare, false);
   const long = plainChanges("word ".repeat(200));
   assert.ok(long.length <= 600 && long.endsWith("word…"), long);
 });

@@ -58,8 +58,8 @@ export function plainChanges(notes: string): string | undefined {
 /**
  * The entry for the newest upstream version, or null when it is already listed.
  * Everything but the version pins is copied from `entry`, `rollout` included
- * (publish stamps it later), except `released` and `changes`, which describe the old version:
- * they come from the new release when GitHub gives them, and are left out otherwise. Throws when the download does not match the digest
+ * (publish stamps it later), except `released`, `changes` and `urgent`, which describe the old
+ * version: the first two come from the new release when GitHub gives them, and are left out otherwise. Throws when the download does not match the digest
  * or integrity upstream lists.
  */
 export async function bumpEntry(
@@ -84,6 +84,7 @@ export async function bumpEntry(
   next.artifact = { url: latest.artifactUrl, sha256, size: data.length };
   delete next.released;
   delete next.changes;
+  delete next.urgent;
   if (latest.released) next.released = latest.released;
   const changes = latest.notes === undefined ? undefined : plainChanges(latest.notes);
   if (changes) next.changes = changes;

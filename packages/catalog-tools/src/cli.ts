@@ -247,6 +247,14 @@ async function entryCommand(
       out(`rebuild ${result.status}`);
       return 0;
     }
+    if (entry.urgent) {
+      // A slip here would make the word do nothing, on every TV, on the day it matters.
+      const listed = entry.source.type === "npm" ? entry.source.version : entry.source.tag;
+      if (entry.urgent.version !== listed)
+        throw new Error(`urgent names ${entry.urgent.version}, but the entry lists ${listed}`);
+      if (flags.has("bot") && one(flags, "pr-author") === one(flags, "bot"))
+        throw new Error("only a person may call a version urgent");
+    }
     const previousPath = flags.get("previous")?.[0];
     const previous = previousPath ? readEntry(previousPath) : undefined;
     const previousDir = flags.get("previous-dir")?.[0];

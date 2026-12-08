@@ -92,6 +92,11 @@ export interface CatalogEntry {
   listed?: string;
   /** What the listed version changes, in plain text of at most MAX_CHANGES characters. */
   changes?: string;
+  /**
+   * The listed version should not wait, and why (one line, shown on the TV): the store asks about it
+   * at each opening. Only a person sets it, and it counts for this version alone.
+   */
+  urgent?: { version: string; reason: string };
   /** What a person needs besides the TV. */
   requires?: Requirement[];
   /** The languages the app itself offers, as language tags. */
@@ -126,6 +131,7 @@ export const MAX_SCREENSHOTS = 8;
 export const ART_MAX_BYTES = 400 * 1024;
 export const MAX_TAGS = 8;
 export const MAX_CHANGES = 600;
+export const MAX_URGENT = 120;
 const MAX_DESCRIPTION = 4000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TAG_WORD = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -474,6 +480,14 @@ export function validateEntry(value: unknown): CatalogEntry {
     result.revoked = {
       versions: strings(revoked.versions, "revoked.versions"),
       reason: text(revoked.reason, "revoked.reason")
+    };
+  }
+  if (entry.urgent !== undefined) {
+    const urgent = object(entry.urgent, "urgent");
+    text(urgent.reason, "urgent.reason", /^[^\x00-\x1f<>]+$/);
+    result.urgent = {
+      version: text(urgent.version, "urgent.version"),
+      reason: limited(urgent.reason, "urgent.reason", MAX_URGENT)
     };
   }
   readDescription(entry, result);
