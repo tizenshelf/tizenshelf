@@ -38,8 +38,6 @@ const sink = createLogSink(function () {
 let config: AppConfig | undefined;
 let relauncher: Relauncher | undefined;
 let moduleService: RunningService | undefined;
-// The app's private data folder; null until known, and always null when Tizen names none.
-let dataDir: string | null = null;
 
 function readConfig(): AppConfig {
   const file = path.join(__dirname, "..", "tizenshelf", "app.json");
@@ -242,7 +240,6 @@ export function onStart(): void {
         return;
       }
       makeFolders(dir);
-      dataDir = dir;
       sink.attach(dir);
       startModuleService(app, dir);
     });
@@ -270,11 +267,9 @@ export function onRequest(): void {
       else sink.log("relaunch-unavailable", { debugStart: config?.debugStart ?? null });
     }
   }
-  // The page asks whether there is an update to offer; before the folder is known it asks again.
+  // The page asks whether there is an update to offer.
   if (request && (command === "start" || command === "notice") && config) {
-    const due =
-      dataDir === null ? null : dueNotice(config.packageId, dataDir, new Date().getTime());
-    answer(request.api, due ?? ["wait"]);
+    answer(request.api, dueNotice(config.packageId, new Date().getTime()));
   }
 }
 

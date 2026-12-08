@@ -7,10 +7,24 @@ import { readSmallFile, SHARED_DIR, writeSafely } from "./files";
 
 export const NOTICE_FILE = SHARED_DIR + "/updates.json";
 
+function askedFile(packageId: string, noticeFile: string): string {
+  return path.join(path.dirname(noticeFile), "asked-" + packageId + ".json");
+}
+
 /** Tells the store that the app asks about `version` itself (the store's service/asks.ts reads it). */
-function tellStore(packageId: string, version: string, noticeFile: string): void {
-  const file = path.join(path.dirname(noticeFile), "asked-" + packageId + ".json");
-  writeSafely(file, JSON.stringify({ version: version }));
+function tellStore(packageId: string, version: string, noticeFile: string): boolean {
+  return writeSafely(askedFile(packageId, noticeFile), JSON.stringify({ version: version }));
+}
+
+/** The version the app last asked about, as it told the store. */
+function askedVersion(packageId: string, noticeFile: string): string | null {
+  try {
+    const raw = readSmallFile(askedFile(packageId, noticeFile)) ?? "";
+    const value = (JSON.parse(raw) as { version?: unknown } | null)?.version;
+    return typeof value === "string" ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -34,32 +48,18 @@ export function noticeFresh(now: number, noticeFile: string = NOTICE_FILE): bool
 /**
  * The page's question, answered as its app control data: ["ask", version, language] for an update
  * to offer now, ["fresh"] when there is none and the store has just looked, ["stale"] when the
- * store has not looked lately. Each version is offered once: the service keeps the one it
- * answered in its private folder (`notice-shown.json`).
+ * store has not looked lately. Each version is offered once: what the app told the store is what it
+ * remembers, as a TV gives an app without a file privilege no private folder.
  */
 export function dueNotice(
   packageId: string,
-  dataDir: string,
   now: number,
   noticeFile: string = NOTICE_FILE
 ): string[] {
   const raw = readSmallFile(noticeFile);
   // An old answer is not offered: the update may be in place already, or the TV offline.
   if (!isFresh(raw, now)) return ["stale"];
-  const shownFile = path.join(dataDir, "notice-shown.json");
-  const shown = readSmallFile(shownFile);
-  let shownVersion: string | null = null;
-  if (shown !== null) {
-    try {
-      const value = (JSON.parse(shown) as { version?: unknown }).version;
-      if (typeof value === "string") shownVersion = value;
-    } catch {
-      shownVersion = null;
-    }
-  }
-  const notice = pendingNotice(raw, packageId, shownVersion);
-  if (!notice) return ["fresh"];
-  writeSafely(shownFile, JSON.stringify({ version: notice.version }));
-  tellStore(packageId, notice.version, noticeFile);
+  const notice = pendingNotice(raw, packageId, askedVersion(packageId, noticeFile));
+  if (!notice || !tellStore(packageId, notice.version, noticeFile)) return ["fresh"];
   return ["ask", notice.version, notice.language];
 }

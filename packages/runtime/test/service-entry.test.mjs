@@ -100,7 +100,6 @@ function fakeTizen(dir, { resolve = "ok", launchFails = false } = {}) {
     answers: [],
     fronts: [],
     frontFails: false,
-    pending: null,
     ApplicationControl: function (operation, uri, mime, category, data) {
       this.operation = operation;
       this.data = data;
@@ -142,9 +141,7 @@ function fakeTizen(dir, { resolve = "ok", launchFails = false } = {}) {
       resolve(name, ok, fail, mode) {
         assert.equal(name, "wgt-private");
         assert.equal(mode, "rw");
-        const answer = () => ok({ toURI: () => "file://" + encodeURI(dir) });
-        if (resolve === "ok") answer();
-        else if (resolve === "later") fake.pending = answer;
+        if (resolve === "ok") ok({ toURI: () => "file://" + encodeURI(dir) });
         else if (resolve === "relative") ok({ toURI: () => "wgt-private" });
         else if (resolve === "error") fail(new Error("denied"));
         else throw new Error("no filesystem");
@@ -234,18 +231,19 @@ function writeUpdates(apps) {
 
 test("the page's question is answered with the update to offer, once, and launches nothing", () => {
   writeUpdates({ TsAAAAAAAA: { version: "1.9.0", notified: false } });
-  const tizen = fakeTizen(privateDir(), { resolve: "later" });
+  // a TV gives an app without a file privilege no private folder
+  const tizen = fakeTizen(privateDir(), { resolve: "fails" });
   const service = load(APP, tizen);
   service.onStart();
   tizen.command = "start";
   service.onRequest();
-  assert.deepEqual(tizen.answers.pop(), [["wait"]], "before the private folder is known");
-  tizen.pending();
-  tizen.command = "notice";
-  service.onRequest();
   assert.deepEqual(tizen.answers.pop(), [["ask", "1.9.0", "de"]]);
   service.onRequest();
   assert.deepEqual(tizen.answers.pop(), [["fresh"]]);
+  const again = load(APP, tizen);
+  again.onStart();
+  again.onRequest();
+  assert.deepEqual(tizen.answers.pop(), [["fresh"]], "the next start remembers it");
   rmSync(path.join(shared, "updates.json"));
   tizen.command = "start";
   service.onRequest();

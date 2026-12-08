@@ -200,7 +200,7 @@ function lookForUpdate(settings: Settings): void {
         sent = true;
         sendToService(STORE_SERVICE, "check");
       }
-      if ((answer[0] === "stale" || answer[0] === "wait") && asked < LOOK_AGAIN_MS.length) {
+      if (answer[0] === "stale" && asked < LOOK_AGAIN_MS.length) {
         setTimeout(look, LOOK_AGAIN_MS[asked]);
         asked += 1;
       } else keys.free();
