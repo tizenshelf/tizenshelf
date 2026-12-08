@@ -57,6 +57,12 @@ test("the tizen facade lists running apps, finds an installed one and reads free
   const api = {
     application: {
       getAppsContext: (ok) => ok([{ appId: "A.App" }, { appId: "B.App" }]),
+      getAppsInfo: (ok) =>
+        ok([
+          { id: "A.Own", packageId: "A", show: true },
+          { id: "A.Service", packageId: "A", show: false },
+          { id: "B.App", packageId: "B" }
+        ]),
       // Synchronous on the TV: it returns the record or throws; it never calls back.
       getAppInfo: (id) => {
         if (id === "Os.App") return { id, version: "1.0.3" };
@@ -76,6 +82,11 @@ test("the tizen facade lists running apps, finds an installed one and reads free
   };
   const facade = createTizenFacade(api);
   assert.deepEqual(await facade.runningApps(), ["A.App", "B.App"]);
+  // a service has no tile
+  assert.deepEqual(
+    (await facade.installedApps()).map((app) => app.id),
+    ["A.Own", "B.App"]
+  );
   assert.deepEqual(await facade.appInfo("Os.App"), { version: "1.0.3" });
   assert.equal(await facade.appInfo("Gone.App"), null);
   assert.equal(await facade.freeSpace(), 5e8);
@@ -117,6 +128,7 @@ test("the tizen facade lists running apps, finds an installed one and reads free
   assert.equal(timed.localNow().getMinutes(), 45);
   const none = createTizenFacade(undefined);
   await assert.rejects(none.runningApps(), /not available/);
+  await assert.rejects(none.installedApps(), /not available/);
   await assert.rejects(none.appInfo("x"), /not available/);
   await assert.rejects(none.freeSpace(), /not available/);
 });

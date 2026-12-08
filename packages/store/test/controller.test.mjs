@@ -112,6 +112,7 @@ async function running({
     tizen: {
       runningApps: async () => [...tv.running],
       appInfo: tv.appInfo,
+      installedApps: tv.installedApps,
       freeSpace: async () => 500 * 1024 * 1024,
       localNow: () => new Date(NOW),
       launch: async (id) => {
@@ -333,7 +334,12 @@ test("a second start of the service finds the port taken and leaves the token al
       dataDir: s.dataDir,
       widgetDir,
       fetch: async () => null,
-      tizen: { runningApps: async () => [], appInfo: async () => null, freeSpace: async () => 0 },
+      tizen: {
+        runningApps: async () => [],
+        appInfo: async () => null,
+        installedApps: async () => [],
+        freeSpace: async () => 0
+      },
       sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
       runtime: () => runtime,
       stageDir: s.dir,
@@ -1491,7 +1497,12 @@ test("the port of another program with no token of ours, or one that cannot be u
     dataDir,
     widgetDir,
     fetch: async () => null,
-    tizen: { runningApps: async () => [], appInfo: async () => null, freeSpace: async () => 0 },
+    tizen: {
+      runningApps: async () => [],
+      appInfo: async () => null,
+      installedApps: async () => [],
+      freeSpace: async () => 0
+    },
     sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
     runtime: () => runtime,
     stageDir: path.join(dir, "stage"),
@@ -1537,7 +1548,12 @@ test("without a port the store takes its own, and reports another program on it"
       dataDir,
       widgetDir,
       fetch: async () => null,
-      tizen: { runningApps: async () => [], appInfo: async () => null, freeSpace: async () => 0 },
+      tizen: {
+        runningApps: async () => [],
+        appInfo: async () => null,
+        installedApps: async () => [],
+        freeSpace: async () => 0
+      },
       sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
       runtime: () => runtime,
       stageDir: path.join(dir, "stage"),
@@ -1965,5 +1981,134 @@ test("a page opened a while after the last download makes the long-running servi
     await s.until(() => tries.length > first);
   } finally {
     s.store.stop();
+  }
+});
+
+// A TV where the store was removed and installed again: the app is there, the record is not.
+const FOUND = core.packageIdFor("demo-app");
+const onTv =
+  (version, name = "StremioK") =>
+  (_dataDir, _dir, tv) => {
+    tv.installed.set(FOUND + "." + name, { version });
+  };
+const demoOf = (s) => s.store.state().apps.find((app) => app.entryId === "demo-app");
+
+test("an app the store installed before it was reinstalled is in My apps again, and opens, updates and is removed", async () => {
+  const s = await running({
+    prepare: (...args) => {
+      onTv(core.widgetVersionFor(7), "App")(...args);
+      // A development app and the store's own entry are no apps to find.
+      args[2].installed.set("TsDevAAAAA.App", { version: "1.0.1" });
+      args[2].installed.set(core.packageIdFor("tizenshelf") + ".App", { version: "1.0.1" });
+    },
+    entries: { tizenshelf: {} }
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => demoOf(s));
+    assert.deepEqual(
+      s.store.state().apps.map((app) => app.entryId),
+      ["tizenshelf", "demo-app"]
+    );
+    const found = demoOf(s);
+    // No version is claimed, so the listed one is an update; the counter is the TV's.
+    assert.deepEqual(
+      [found.version, found.counter, found.status, found.updateVersion, found.policy],
+      ["", 7, "installed", "1.0.0", "ask"]
+    );
+    assert.equal((await s.call("POST", "/open", { entryId: "demo-app" })).status, 200);
+    assert.deepEqual(s.launched, [FOUND + ".App"]);
+    await s.call("POST", "/update", { entryId: "demo-app" });
+    await s.idle();
+    assert.equal(s.tv.installed.get(FOUND + ".App").version, core.widgetVersionFor(8));
+    assert.deepEqual([demoOf(s).version, demoOf(s).updateVersion], ["1.0.0", null]);
+    // Removed by the person: it stays removed.
+    await s.call("POST", "/remove", { entryId: "demo-app" });
+    await s.idle();
+    await s.call("POST", "/catalog/refresh");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(demoOf(s), undefined);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an app found by its own name after the package id is opened by it; its services are not it", async () => {
+  const s = await running({
+    prepare: (...args) => {
+      onTv("1.0.1", "Svc")(...args);
+      onTv("1.0.1", "TsNotice")(...args);
+      onTv("1.0.1")(...args);
+    },
+    badge: "community"
+  });
+  try {
+    await s.call("POST", "/settings", { defaultPolicy: "auto" });
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => demoOf(s));
+    assert.equal(demoOf(s).appId, FOUND + ".StremioK");
+    assert.equal(demoOf(s).policy, "ask");
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an update the TV refuses for its certificate says so, and the found app stays as it was", async () => {
+  const s = await running({ prepare: onTv("1.0.3", "App") });
+  try {
+    await s.call("POST", "/settings", { defaultPolicy: "auto" });
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => demoOf(s));
+    assert.equal(demoOf(s).policy, "auto");
+    s.tv.failNext = "INSTALL_REFUSED_AUTHOR";
+    await s.call("POST", "/update", { entryId: "demo-app" });
+    await s.idle();
+    assert.equal(s.store.state().failures["demo-app"].code, "INSTALL_REFUSED_AUTHOR");
+    assert.deepEqual(
+      [demoOf(s).version, demoOf(s).counter, demoOf(s).status],
+      ["", 3, "installed"]
+    );
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a package with a version the store never gives is not taken for its own", async () => {
+  const s = await running({ prepare: onTv("2.0.0", "App") });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(demoOf(s), undefined);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an app removed while the TV listed its apps is not found, and a TV that cannot list them is only logged", async () => {
+  let list = async () => [{ id: FOUND + ".App", packageId: FOUND }];
+  const s = await running();
+  s.deps.tizen.installedApps = () => list();
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(demoOf(s), undefined);
+    list = () => Promise.reject(new Error("no list"));
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => s.logs.some(([event]) => event === "find-apps-failed"));
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a start with a saved catalog finds the apps on the TV without a refresh", async () => {
+  const s = await running();
+  await s.call("POST", "/catalog/refresh");
+  s.store.stop();
+  onTv("1.0.2", "App")(null, null, s.tv);
+  const again = await startStore(s.deps);
+  try {
+    await s.until(() => again.state().apps.some((app) => app.entryId === "demo-app"));
+  } finally {
+    again.stop();
   }
 });

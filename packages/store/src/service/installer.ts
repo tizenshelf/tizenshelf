@@ -7,7 +7,7 @@ import { fromString } from "@tizenshelf/core/dist/buffers";
 import { codedError, type CodedError } from "@tizenshelf/core/dist/errors";
 import { sha256Hex, verifySha256 } from "@tizenshelf/core/dist/hash";
 import { packModule, repackWgt, type RuntimeFiles } from "@tizenshelf/core/dist/packer";
-import { packageIdFor, widgetVersionFor } from "@tizenshelf/core/dist/package-id";
+import { counterOf, packageIdFor, widgetVersionFor } from "@tizenshelf/core/dist/package-id";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import type { PackageResult, SdbOptions } from "@tizenshelf/core/dist/sdb";
 import { signCheckedWgt, signFiles } from "@tizenshelf/core/dist/sign";
@@ -211,18 +211,17 @@ export function createInstaller(deps: InstallerDeps): Installer {
       if (record?.status !== "installing" || next?.counter !== snapshot.next?.counter) {
         return;
       }
-      if (!info) {
+      const landed = next !== undefined && info?.version === widgetVersionFor(next.counter);
+      // What the TV has after a first install that did not land is not what the store sent.
+      if (!info || (record.counter === 0 && !landed)) {
         deps.apps.remove(record.entryId);
         unlinkQuietly(currentFile(record.packageId));
         return;
       }
-      const landed = next !== undefined && info.version === widgetVersionFor(next.counter);
       const settled: AppRecord = { ...record, status: "installed" };
-      if (next !== undefined && (landed || record.counter === 0)) {
+      if (next !== undefined && landed) {
         settled.version = next.version;
         settled.counter = next.counter;
-      }
-      if (landed) {
         // The install finished without the store seeing it: the files it keeps no longer match.
         delete settled.sha256;
         delete settled.previous;
@@ -471,7 +470,6 @@ export function createInstaller(deps: InstallerDeps): Installer {
       return Promise.reject(codedError("JOB_RUNNING", "That app is already installed"));
     }
     const packageId = packageIdFor(entry.id);
-    const counter = (before ? before.counter : 0) + 1;
     const running = before ? deps.isRunning(appIdOf(before)) : Promise.resolve(false);
     return running.then(function (busy) {
       if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first, then update it");
@@ -480,7 +478,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
       if (!identity) {
         throw codedError("NO_IDENTITY", "The TV has no certificate to sign apps with yet");
       }
-      return build(entry, counter, identity, report).then(function (signed) {
+      const send = function (signed: Buffer, counter: number): Promise<void> {
         return installSigned(
           {
             entryId: entry.id,
@@ -494,6 +492,31 @@ export function createInstaller(deps: InstallerDeps): Installer {
           },
           report
         );
+      };
+      const counter = (before ? before.counter : 0) + 1;
+      return build(entry, counter, identity, report).then(function (signed) {
+        if (before) return send(signed, counter);
+        // Without a record the TV may still have the app, from before the store was reinstalled:
+        // the package must count on from that one. A TV that cannot be asked decides by itself.
+        const appId = appIdIn(signed) ?? packageId + ".App";
+        return deps
+          .appInfo(appId)
+          .then(undefined, function () {
+            return null;
+          })
+          .then(function (info) {
+            if (!info) return send(signed, counter);
+            const there = counterOf(info.version ?? "");
+            if (there === null) {
+              throw codedError("INSTALL_REFUSED_AUTHOR", "The TV has this app from somewhere else");
+            }
+            return deps.isRunning(appId).then(function (open) {
+              if (open) throw codedError("BUSY_APP_RUNNING", "Close the app first");
+              return build(entry, there + 1, identity, report).then(function (again) {
+                return send(again, there + 1);
+              });
+            });
+          });
       });
     });
   };

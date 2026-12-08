@@ -26,6 +26,7 @@ import {
   type CatalogSync
 } from "./catalog-sync";
 import { checkHealth, type HealthRow } from "./health";
+import { counterOf, packageIdFor } from "@tizenshelf/core/dist/package-id";
 import { createIdentityStore, type IdentityStore } from "./identity-store";
 import { createInstaller, type Job, type JobResult, type Tampered } from "./installer";
 import { createClock } from "./clock";
@@ -55,6 +56,8 @@ export interface TizenFacade {
   /** The TV's local time. */
   localNow: () => Date;
   appInfo: (appId: string) => Promise<{ version?: string } | null>;
+  /** Every app on the TV that has a tile. */
+  installedApps: () => Promise<{ id: string; packageId?: string }[]>;
   freeSpace: () => Promise<number>;
   /** Starts an app by its app id. */
   launch: (appId: string) => Promise<void>;
@@ -598,10 +601,58 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       !!catalog.installable(entryId, true)
     );
   };
+  /**
+   * Apps the store installed before it was removed and installed again: on the TV under the store's
+   * package id, without a record. Which version they are nobody knows, so the record claims none.
+   */
+  const findApps = function (): void {
+    const wanted = shown().filter(function (entry) {
+      return entry.id !== STORE_ENTRY_ID && !apps.get(entry.id);
+    });
+    if (!wanted.length) return;
+    const look = function (entry: CatalogEntry, list: { id: string; packageId?: string }[]) {
+      const packageId = packageIdFor(entry.id);
+      const own = list.find(function (app) {
+        // the store's own services beside the app, should the TV list them with a tile
+        return app.packageId === packageId && !/\.(Svc|TsNotice)$/.test(app.id);
+      });
+      if (!own) return Promise.resolve();
+      // Asked again, for this app alone: the list may be older than a removal that just finished.
+      return deps.tizen.appInfo(own.id).then(function (info) {
+        const counter = counterOf(info?.version ?? "");
+        if (counter === null || apps.get(entry.id) || queue.active(entry.id)) return;
+        apps.put({
+          entryId: entry.id,
+          packageId: packageId,
+          appId: own.id,
+          version: "",
+          counter: counter,
+          status: "installed",
+          policy: entry.badge === "community" ? "ask" : settings.get().defaultPolicy,
+          installedAt: now().toISOString()
+        });
+        deps.log("app-found", entry.id);
+        emit({ type: "catalog", data: { found: true } });
+      });
+    };
+    deps.tizen
+      .installedApps()
+      .then(function (list) {
+        return Promise.all(
+          wanted.map(function (entry) {
+            return look(entry, list);
+          })
+        );
+      })
+      .then(undefined, function (error: unknown) {
+        deps.log("find-apps-failed", String(error));
+      });
+  };
   // The page hears of a refresh at once, and again once new icons are kept, to show them.
   const catalogRefreshed = function (view: { fetchedAt: string; stale: boolean }): void {
     const data = { fetchedAt: view.fetchedAt, stale: view.stale };
     emit({ type: "catalog", data: data });
+    findApps();
     // each picture as soon as it is kept (the page reads the state once for a burst of them),
     // and at the end, for the icons given up
     const tell = function (): void {
@@ -797,6 +848,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         deps.log("job-step", event.step);
         checkTampered();
       }
+      // What a refused install met on the TV.
+      if (event.step === "failed") findApps();
     });
     mirror("start", { api: true });
     const openPhone = function (): PhoneServer | null {
@@ -1051,6 +1104,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         later(function () {
           void health();
           checkTampered();
+          findApps();
           // What a finished, failed or abandoned update of the store left: the helper app and
           // the staged package (an update under way has a fresh plan, which keeps them).
           selfUpdate

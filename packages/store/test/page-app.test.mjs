@@ -78,6 +78,9 @@ test("the ribbon says when it was released and which TVs it works on", async () 
   assert.equal(worksOn("5.5"), "2020 TVs and newer");
   assert.equal(worksOn("12.0"), "Tizen 12.0+");
   assert.doesNotMatch(render(h(Ribbon, { entry: entry("o", "verified") })), /Updated/);
+  // an app found on the TV: no version is claimed for it
+  assert.match(html, /Version/);
+  assert.doesNotMatch(render(h(Ribbon, { entry: entry("o", "verified"), version: "" })), /Version/);
 });
 
 test("you need and new in show only when the entry says so", async () => {

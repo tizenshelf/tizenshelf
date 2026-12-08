@@ -545,7 +545,8 @@ test("a timeout after the TV took the package waits for it to land, keeps the fi
     apps: s.apps,
     ...s.deps,
     appInfo: async (id) => {
-      checks.push(existsSync(s.tv.stagedPaths[0]));
+      // (asked once before the install too: nothing is staged yet)
+      if (s.tv.stagedPaths.length) checks.push(existsSync(s.tv.stagedPaths[0]));
       return real(id);
     }
   }).run(job("install"), () => {});
@@ -965,6 +966,8 @@ test("while the TV settles an install it is asked every five seconds, and a fail
     ...fixture.deps,
     sleep: async (ms) => slept.push(ms),
     appInfo: async (id) => {
+      // (the question before the install is not one of them)
+      if (!fixture.tv.commands.length) return null;
       asked += 1;
       if (asked === 1) throw new Error("busy");
       return asked < 3 ? null : fixture.tv.appInfo(id);
@@ -1114,4 +1117,32 @@ test("an app the TV lists without a version is reported as changed outside the s
   assert.deepEqual(await s.installer.findTampered(), [
     { entryId: "demo-app", expected: core.widgetVersionFor(1), found: "" }
   ]);
+});
+
+test("an install over an app the store has no record of counts on from it, never down", async () => {
+  const s = setup();
+  s.tv.installed.set(PACKAGE_ID + ".App", { version: core.widgetVersionFor(7) });
+  s.tv.running.add(PACKAGE_ID + ".App");
+  assert.equal((await s.queue.enqueue(job("install"))).code, "BUSY_APP_RUNNING");
+  s.tv.running.clear();
+  assert.equal((await s.queue.enqueue(job("install"))).ok, true);
+  assert.equal(widgetVersion(s.tv.staged[0]), core.widgetVersionFor(8));
+  assert.deepEqual([s.apps.get("demo-app").version, s.apps.get("demo-app").counter], ["1.0.0", 8]);
+});
+
+test("an install the TV refuses over an app without a record does not claim that app's version", async () => {
+  const s = setup();
+  s.tv.installed.set(PACKAGE_ID + ".App", { version: core.widgetVersionFor(1) });
+  s.tv.failNext = "INSTALL_REFUSED_AUTHOR";
+  assert.equal((await s.queue.enqueue(job("install"))).code, "INSTALL_REFUSED_AUTHOR");
+  assert.equal(s.apps.get("demo-app"), null);
+});
+
+test("an app with a version, or none, the store never gives is not installed over", async () => {
+  const s = setup();
+  for (const info of [{ version: "2.0.0" }, {}]) {
+    s.tv.installed.set(PACKAGE_ID + ".App", info);
+    assert.equal((await s.queue.enqueue(job("install"))).code, "INSTALL_REFUSED_AUTHOR");
+  }
+  assert.deepEqual(s.tv.commands, []);
 });

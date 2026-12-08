@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
-const { packageIdFor, widgetVersionFor } = require("../dist/index.js");
+const { counterOf, packageIdFor, widgetVersionFor } = require("../dist/index.js");
 
 test("the id of tizentube is fixed for good", () => {
   assert.equal(packageIdFor("tizentube"), "TsVGTH5PWI");
@@ -43,5 +43,12 @@ test("counters that are not valid, or that ran out, are refused", () => {
   assert.throws(() => widgetVersionFor(65536), { code: "VERSION_EXHAUSTED" });
   for (const bad of [0, -1, 1.5, NaN]) {
     assert.throws(() => widgetVersionFor(bad), { code: "VERSION_INVALID" });
+  }
+});
+
+test("a widget version gives its counter back; one the store never gives has none", () => {
+  for (const n of [1, 255, 256, 65535]) assert.equal(counterOf(widgetVersionFor(n)), n);
+  for (const other of ["", "1.0.0", "2.0.1", "1.0.256", "1.256.0", "1.0.01", "1.0", "1.0.1.1"]) {
+    assert.equal(counterOf(other), null, other);
   }
 });
