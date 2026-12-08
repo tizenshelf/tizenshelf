@@ -8,6 +8,8 @@ import {
   FIELD_FLOOR,
   fieldOf,
   fromHsl,
+  HERO_LUM,
+  heroColor,
   heroGround,
   luminance,
   toHsl
@@ -52,6 +54,14 @@ test("Home's wash for every catalog icon stays dark: white words and the meta li
     // the meta line: rgba(245,245,247,.78) over the wash
     const meta = [245, 245, 247].map((v, i) => v * 0.78 + ground[i] * 0.22);
     assert.ok(contrast(luminance(meta), bg) >= 4.5, id + " meta");
+  }
+});
+
+test("the colour under every hero's icon is as dark as words need, and never black", () => {
+  const fields = Object.values(samples).map((b64) => fieldOf(pixelsOf(b64), N, CATEGORY).rgb);
+  for (const rgb of fields.concat([[0, 0, 0]], [[255, 255, 255]])) {
+    const lum = luminance(heroColor(rgb));
+    assert.ok(lum >= HERO_LUM[0] && lum <= HERO_LUM[1] + 0.005, rgb + " " + lum.toFixed(3));
   }
 });
 

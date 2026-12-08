@@ -22,6 +22,21 @@ export function heroGround(rgb: number[]): number[] {
   return fromHsl(c[0], Math.min(c[1], 0.4), Math.min(c[2], 0.16));
 }
 
+/**
+ * The colour under a hero's icon for the app's field: the field's hue, moved lighter or darker until
+ * its luminance is in HERO_LUM. Below the top, white and muted words on it read at 4.5:1 or more and
+ * no hero shouts; above the bottom, each still shows its colour.
+ */
+export const HERO_LUM = [0.025, 0.04];
+export function heroColor(rgb: number[]): number[] {
+  const c = toHsl(rgb[0], rgb[1], rgb[2]);
+  const at = (l: number): number[] => fromHsl(c[0], c[1], l);
+  let l = c[2];
+  while (luminance(at(l)) > HERO_LUM[1]) l -= 0.01;
+  while (luminance(at(l)) < HERO_LUM[0]) l += 0.01;
+  return at(l);
+}
+
 /** WCAG relative luminance of an sRGB colour (channels 0-255). */
 export function luminance(rgb: number[]): number {
   const f = (v: number): number => {
