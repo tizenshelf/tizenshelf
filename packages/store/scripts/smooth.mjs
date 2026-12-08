@@ -319,6 +319,8 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
       windows.push({ name: sc.name, from, to });
     }
   }
+  // every window is over: what is left is handing the trace over, at full speed
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   const { profile } = await cdp.send("Profiler.stop");
   await cdp.send("Tracing.end");
   await ended;
