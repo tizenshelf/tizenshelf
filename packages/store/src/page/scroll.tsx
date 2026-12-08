@@ -57,7 +57,8 @@ addCss(
     ",transparent)}" +
     ".os-sa-v:before{top:0;transform:scaleY(-1)}" +
     // (over a picture the ground would show: a mask there, set in place())
-    "[data-mask]:before,[data-mask]:after{display:none}" +
+    // (at the end nothing more is below: no fade over the last button)
+    "[data-mask]:before,[data-mask]:after,[data-end='1']:after{display:none}" +
     ".os-sa-v.pg>.os-sa-c{transition:" +
     move("transform", ev.ms.scroll) +
     "}"
@@ -97,9 +98,10 @@ function place(v: HTMLElement, off: number): void {
   content.style.transform = at ? "translateY(" + String(-at) + "px)" : "";
   const hint = v.nextSibling as HTMLElement | null;
   if (hint) hint.style.visibility = at < room ? "visible" : "hidden";
+  v.setAttribute("data-end", at < room ? "0" : "1");
   // the page behind is a picture, not the ground: the edges fade by a mask
   if (pictureBehind()) {
-    const fold = /long|fold/.test(v.parentElement?.className ?? "");
+    const fold = at < room && /long|fold/.test(v.parentElement?.className ?? "");
     const px = String(FOLD) + "px";
     v.setAttribute("data-mask", "1");
     v.style.webkitMaskImage =
@@ -233,7 +235,8 @@ function reveal(el: HTMLElement): void {
   if (!v || !content) return;
   const k = v.getBoundingClientRect().height / (v.offsetHeight || 1);
   const top = (el.getBoundingClientRect().top - content.getBoundingClientRect().top) / k;
-  const bottom = top + el.offsetHeight;
+  // (the content starts under the viewport's own padding, its bleed)
+  const bottom = top + el.offsetHeight + Number(v.getAttribute("data-bleed"));
   const off = offsetOf(v);
   // (a page that fades at the fold: clear of it, or the fade takes the ring's lower edge)
   const room = v.getAttribute("data-hint") ? BELOW : MARGIN;
