@@ -662,6 +662,15 @@ test("a veil has no step where the bright part of a picture ends under the words
   assert.ok(row[160] > 200 && row[row.length - 1] < 5, "dark under the words, clear at the end");
 });
 
+test("the veils of heroes that need the same one are drawn and encoded once", async () => {
+  setIconSources({ ...SOURCES, v1: "http://x/v1.png", v2: "http://x/v2.png" });
+  try {
+    assert.equal(await asked(entry("v2"), "veil"), await asked(entry("v1"), "veil"));
+  } finally {
+    setIconSources(SOURCES);
+  }
+});
+
 test("the fake picture loads a blob: address even when its UUID spells bad", async () => {
   const img = doc.createElement("img");
   const loaded = new Promise((resolve, reject) => {

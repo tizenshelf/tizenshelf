@@ -775,14 +775,16 @@ function hero(src: Source, w: number, hh: number, done: (drawn: HTMLCanvasElemen
  * needs, never less than a calm dissolve), toward the rows below and toward the top bar. Each
  * column under the words is veiled as little as keeps all of its pixels at WORDS_LUM or darker.
  * Its alpha is dithered. A picture that cannot be read gets the widest veil. `rest` is how long
- * the remote rests before it is drawn on (asked at each slice).
+ * the remote rests before it is drawn on (asked at each slice); `shared`: over an icon's colour,
+ * where the last veil often serves again.
  */
 function veil(
   heroArt: HTMLCanvasElement,
   rw: number,
   hh: number,
   done: (drawn: HTMLCanvasElement) => void,
-  rest?: () => number
+  rest?: () => number,
+  shared?: boolean
 ): void {
   const w = heroArt.width;
   const back = rtl();
@@ -839,6 +841,11 @@ function veil(
         words = Math.max(words, need[u - k] * fall[k]);
       across.push(Math.max(1 - smooth(u / (w * 0.2)), words));
     }
+    const how = String(back) + across.join();
+    if (shared && lastVeil?.how === how) {
+      done(lastVeil.el);
+      return;
+    }
     const vw = rw + PAD;
     const out = canvas(vw, hh);
     const o = ctx(out);
@@ -863,6 +870,7 @@ function veil(
       row,
       () => {
         o.putImageData(v, 0, 0);
+        if (shared) lastVeil = { how: how, el: out };
         done(out);
       },
       rest
@@ -870,6 +878,12 @@ function veil(
   };
   inSlices(Math.max(0, end), column, rows, rest);
 }
+
+/**
+ * The last veil drawn. Most icons' colours are calm under the words and their veils are the same
+ * one: it is drawn and encoded once.
+ */
+let lastVeil: { how: string; el: HTMLCanvasElement; blob?: Blob; url?: string } | null = null;
 
 /** The hero picture down to a few dozen pixels and back up: a blur nothing computes live. */
 function soften(hero: HTMLCanvasElement): HTMLCanvasElement {
@@ -1031,12 +1045,25 @@ function keepDrawn(
         }, QUIET_MS);
       return;
     }
+    const same = lastVeil?.el === el ? lastVeil : null;
+    const take = (blob: Blob, url: string): void => {
+      cache[key] = url;
+      if (encoded) encoded(url);
+      if (keeper && name) keeper(name, blob);
+    };
+    if (same?.blob && same.url) {
+      take(same.blob, same.url);
+      return;
+    }
     encoder.toBlob(
       (blob) => {
         if (!blob) return;
-        const url = (cache[key] = URL.createObjectURL(blob));
-        if (encoded) encoded(url);
-        if (keeper && name) keeper(name, blob);
+        const url = URL.createObjectURL(blob);
+        if (same) {
+          same.blob = blob;
+          same.url = url;
+        }
+        take(blob, url);
       },
       type,
       0.9
@@ -1100,7 +1127,7 @@ function kept(kind: ArtKind, src: Source, done: (art: Art) => void, rest?: () =>
   };
   if (kind === "veil") {
     read((el) => {
-      veil(el, SIZE.veil[0] - PAD, SIZE.veil[1], finish, rest);
+      veil(el, SIZE.veil[0] - PAD, SIZE.veil[1], finish, rest, !src.shot?.img);
     });
   } else if (kind === "hero" && src.shot?.img) {
     // under a picture the ground only (the picture is its own layer): a few pixels, scaled
