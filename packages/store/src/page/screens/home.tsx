@@ -17,7 +17,7 @@ import { layoutRect } from "../focusable";
 import { Hero, featured } from "../home-hero";
 import { AllApps, GRID, Shelf, shelfOf } from "../home-tiles";
 import { addStrings, t } from "../i18n";
-import { Button, Empty, At } from "../kit";
+import { Button, Empty, At, iconState } from "../kit";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
@@ -187,9 +187,11 @@ function Home(): VNode | null {
   }, [hero?.id, shot, down]);
   // the other shelf apps' key art, drawn while nothing else happens
   useEffect(() => {
-    prefetchArt(shelf, ["hero"], shotOf);
+    // (an app whose icon is on its way has no hero yet)
+    const drawable = shelf.filter((e) => shotOf(e) ?? iconState(e.id) !== "wait");
+    prefetchArt(drawable, ["hero", "veil"], shotOf);
     prefetchArt(
-      shelf.filter((e) => !shotOf(e)),
+      drawable.filter((e) => !shotOf(e)),
       ["lit"]
     );
     // the soft copy only from art prepared for the store: without it the ground is plain
@@ -197,7 +199,8 @@ function Home(): VNode | null {
       shelf.filter((e) => e.art?.hero),
       ["soft"]
     );
-  }, [key]);
+    // (again as icons arrive, after an install)
+  }, [key, iconsKey]);
   useEffect(() => {
     setBarHidden(down);
   }, [down]);
