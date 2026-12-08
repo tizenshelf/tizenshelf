@@ -247,6 +247,25 @@ async function listed(appId) {
   return answer?.id === appId;
 }
 
+/**
+ * Uninstalls a package and says when the TV does not say it is gone: what stays behind on the TV
+ * must not read like a step that worked. (A package that was not there is gone too.)
+ */
+async function uninstall(name, packageId, appId = packageId + ".App") {
+  const answer = await agent("uninstall", { packageId }).catch((e) => ({ error: String(e) }));
+  const status = await fetch(`http://${tv}:8001/api/v2/applications/${appId}`, {
+    signal: AbortSignal.timeout(10000)
+  }).then(
+    (r) => r.status,
+    () => 0
+  );
+  const refused = answer.error || answer.result?.ok === false;
+  if (status === 200 || (refused && status !== 404)) {
+    step(`${name}: STILL INSTALLED, remove ${packageId} on the TV`, answer);
+    process.exitCode = 1;
+  } else step(name, answer);
+}
+
 // Every wait has a limit and says what it was waiting for.
 async function waitFor(label, seconds, check) {
   const deadline = Date.now() + seconds * 1000;
@@ -685,37 +704,27 @@ async function lookInstalled() {
   const state = await lookPage
     ?.evaluate("window.__osCheck.call('GET', '/state')")
     .catch(() => null);
-  // (one without a version was found on the TV, not installed)
-  return (state?.body?.apps ?? [])
-    .filter((app) => app.version !== "" && !there.includes(app.entryId))
-    .map((app) => core.packageIdFor(app.entryId));
+  // (one without a version was found on the TV, not installed; the store itself goes last)
+  return (state?.body?.apps ?? []).filter(
+    (app) => app.version !== "" && app.entryId !== "tizenshelf" && !there.includes(app.entryId)
+  );
 }
 
 try {
   await (look ? lookAround() : main());
 } finally {
   if (look) {
-    for (const packageId of await lookInstalled())
-      step(
-        "uninstall " + packageId,
-        await agent("uninstall", { packageId }).catch((e) => String(e))
-      );
+    for (const app of await lookInstalled()) {
+      const packageId = core.packageIdFor(app.entryId);
+      await uninstall("uninstall " + packageId, packageId, app.appId);
+    }
     lookPage?.close();
     await closeApp(STORE_APP);
-    step(
-      "uninstall the store",
-      await agent("uninstall", { packageId: STORE_PACKAGE }).catch((e) => String(e))
-    );
+    await uninstall("uninstall the store", STORE_PACKAGE);
   } else if (!flag("--keep")) {
-    step(
-      "uninstall TizenTube",
-      await agent("uninstall", { packageId: APP_PACKAGE }).catch((e) => String(e))
-    );
+    await uninstall("uninstall TizenTube", APP_PACKAGE);
     await closeApp(STORE_APP);
-    step(
-      "uninstall the store",
-      await agent("uninstall", { packageId: STORE_PACKAGE }).catch((e) => String(e))
-    );
+    await uninstall("uninstall the store", STORE_PACKAGE);
   }
   server.close();
 }
