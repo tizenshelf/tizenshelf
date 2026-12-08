@@ -720,6 +720,17 @@ test("a screen's items and the item Back returns to are there as the screen open
   assert.match(await there, /^set-/);
 });
 
+test("a screen's first frame shows its focus: nothing waits for a paint", async () => {
+  await go("home");
+  await until(() => focus.set("home-details"), "Home drew");
+  hit(13);
+  // (promises alone, no timer and no frame: all of it in the key's own task)
+  for (let i = 0; i < 50; i += 1) await Promise.resolve();
+  assert.equal(focus.current(), "app-primary");
+  assert.match(doc.getElementById("f-app-primary").attributes.class, / f$/);
+  await settle();
+});
+
 test("a screen is told where Back put the focus: Settings shows the pane of its row", async () => {
   await go("settings");
   await until(() => focus.set("set-li-health"), "the list is there");
