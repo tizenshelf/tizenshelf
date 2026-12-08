@@ -75,6 +75,8 @@ const { installKeys } = require("../build/page/keys.js");
 const { followFocus, scrollFirst } = require("../build/page/scroll.js");
 const { Shell } = require("../build/page/shell.js");
 const { t } = require("../build/page/i18n.js");
+// (a card's picture waits for it; set after Preact loads, which then keeps its timer)
+globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
 
 const entry = (id, badge, extra = {}) => ({
   id,

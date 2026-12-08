@@ -325,6 +325,28 @@
       "keys": ["ArrowDown", "ArrowEnd", "ArrowEnd"]
     },
     {
+      "name": "real-art-back",
+      "state": {
+        "icons": {
+          "tizentube": "1111111111111111111111111111111111111111111111111111111111111111",
+          "jellyfin": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "nuvio": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "long-app": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "screenshots": {
+          "tizentube": [
+            "9999999999999999999999999999999999999999999999999999999999999999",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+          "nuvio": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+          "jellyfin": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+          "sample-player": ["7777777777777777777777777777777777777777777777777777777777777777"]
+        }
+      },
+      "keys": ["ArrowDown", "ArrowEnd", "Enter", "Escape", "ArrowEnd"],
+      "focus": "home-card-jellyfin"
+    },
+    {
       "name": "real-art-all",
       "state": {
         "icons": {
