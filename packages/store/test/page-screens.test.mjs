@@ -659,9 +659,8 @@ test("a screen's items and the item Back returns to are there as the screen open
 test("a screen is told where Back put the focus: Settings shows the pane of its row", async () => {
   await go("settings");
   await until(() => focus.set("set-li-health"), "the list is there");
-  await settle();
   const open = () => doc.getElementById("f-set-li-health")?.attributes["data-open"];
-  assert.equal(open(), "1");
+  await until(() => open() === "1", "the pane follows its row");
   router.push("app", { id: "gone" });
   await settle();
   hit(10009);
