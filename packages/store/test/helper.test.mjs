@@ -298,14 +298,13 @@ function runPage({ version, bridge = {}, webService = false }) {
   let timers = [];
   const starts = [];
   const requests = [];
-  const keyHandlers = [];
-  const element = () => ({ textContent: "", className: "", addEventListener() {} });
-  const elements = {};
+  const shown = [];
   const page = {
     answer: null,
     starts,
     requests,
-    subtitle: () => elements.subtitle.textContent,
+    shown,
+    button: (index) => shown.at(-1)[2][index].act(),
     advance(ms) {
       const until = clock + ms;
       while (clock < until) {
@@ -314,9 +313,6 @@ function runPage({ version, bridge = {}, webService = false }) {
         timers = timers.filter((timer) => timer.at > clock);
         due.forEach((timer) => timer.fn());
       }
-    },
-    press(keyCode) {
-      keyHandlers.forEach((handler) => handler({ keyCode, preventDefault() {} }));
     }
   };
   class FakeXhr {
@@ -343,12 +339,31 @@ function runPage({ version, bridge = {}, webService = false }) {
       ...bridge,
       startService: bridge.startService && ((id) => starts.push("wrt:" + id))
     },
+    __osUpdater: {
+      words: (tag) => ({
+        rightToLeft: tag === "ar",
+        say: (key, name) => (name ? key + ":" + name : key),
+        fail: (code) => "fail:" + code
+      }),
+      createScreen: (options) => {
+        shown.push(["screen", options.landed, options.line, options.rightToLeft]);
+        return {
+          remove: () => shown.push(["removed"]),
+          tiles: (count) => shown.push(["tiles", count]),
+          line: (text) => shown.push(["line", text]),
+          fail: (line, title, buttons) => shown.push(["fail", line, buttons, title])
+        };
+      }
+    },
     tizen: {
       systeminfo: {
         getCapability: (name) => (/platform\.version/.test(name) ? version : webService)
       },
       application: {
-        launch: (id) => starts.push("launch:" + id),
+        launch: (id, done) => {
+          starts.push("launch:" + id);
+          if (done) done();
+        },
         launchAppControl: (control, id) => starts.push("app-control:" + id),
         getCurrentApplication: () => ({ exit: () => starts.push("exit") })
       },
@@ -363,11 +378,7 @@ function runPage({ version, bridge = {}, webService = false }) {
   }
   vm.runInNewContext(script.replace('var TOKEN = "";', 'var TOKEN = "' + TOKEN + '";'), {
     window,
-    navigator: { userAgent: "" },
-    document: {
-      getElementById: (id) => (elements[id] = elements[id] || element()),
-      addEventListener: (type, handler) => keyHandlers.push(handler)
-    },
+    navigator: { userAgent: "", language: "en-GB" },
     XMLHttpRequest: FakeXhr,
     setTimeout: (fn, ms) => timers.push({ at: clock + ms, fn }),
     Date: { now: () => clock },
@@ -391,24 +402,46 @@ test("the helper page starts its service in the order that works for each firmwa
   assert.deepEqual(tizen9.starts.slice(0, 2), ["class:" + id, "launch:" + id]);
 });
 
-test("Try again starts a service that never answered, Close tells a running one", () => {
+test("Try again starts a service that never answered; the other button opens the store", () => {
   const page = runPage({ version: "5.5", bridge: { startService: true } });
+  assert.deepEqual(page.shown[0], ["screen", 4, "app.step.install", false]);
   page.advance(31000);
-  assert.match(page.subtitle(), /could not start/);
+  assert.deepEqual(page.shown.at(-1).slice(0, 2), ["fail", "fail:SERVICE_UNAVAILABLE"]);
   const before = page.starts.length;
   page.advance(10000);
   assert.equal(page.starts.length, before, "it stops trying after giving up");
-  page.press(13);
+  page.button(0);
+  assert.deepEqual(page.shown.at(-1)[0], "screen");
   page.advance(1000);
   assert.equal(page.starts.length, before + 1);
   page.answer = { returnValue: true, step: "failed", errorCode: "DAMAGED_PACKAGE" };
-  page.advance(1000);
-  assert.match(page.subtitle(), /changed on the way/);
-  page.press(39);
-  page.press(13);
-  page.advance(100);
-  assert.ok(page.requests.includes("POST http://127.0.0.1:2791/close?token=" + TOKEN));
-  assert.equal(page.starts.at(-1), "exit");
+  page.advance(1500);
+  assert.equal(page.shown.at(-1)[1], "fail:DAMAGED_PACKAGE");
+  page.button(0);
+  page.answer = { returnValue: true, step: "installing" };
+  page.advance(1500);
+  assert.ok(page.requests.includes("POST http://127.0.0.1:2791/retry?token=" + TOKEN));
+  page.answer = { returnValue: true, step: "failed", errorCode: "INSTALL_FAILED" };
+  page.advance(1500);
+  page.button(1);
+  assert.deepEqual(page.starts.slice(-2), ["launch:TizenShelf.App", "exit"]);
+});
+
+test("the helper page shows the store opening, and an install that never ends as a failure", () => {
+  const page = runPage({ version: "9.0", bridge: { Service: true } });
+  page.answer = { returnValue: true, step: "installing" };
+  page.advance(60000);
+  assert.equal(page.shown.length, 1);
+  page.answer = { returnValue: true, step: "opening" };
+  page.advance(1500);
+  assert.deepEqual(page.shown.slice(1, 3), [
+    ["tiles", 5],
+    ["line", "updater.opening:TizenShelf"]
+  ]);
+  const stuck = runPage({ version: "9.0", bridge: { Service: true } });
+  stuck.answer = { returnValue: true, step: "starting" };
+  stuck.advance(300000);
+  assert.equal(stuck.shown.filter(([what]) => what === "fail").length, 1);
 });
 
 test("by default the helper keeps the real clock and waits 15 s for the store before removing itself", () =>

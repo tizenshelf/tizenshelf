@@ -37,8 +37,13 @@ export interface SelfUpdateDeps {
   sdb: { packageCommand(command: string, options?: SdbOptions): Promise<PackageResult> };
   /** Where the TV's installer can read a package (a folder every app may write to). */
   stageDir: string;
-  /** The widget's helper/ folder: config.xml, index.html, page.js, wrt.js, icon.png and service.js. */
+  /**
+   * The widget's helper/ folder: config.xml, index.html, page.js, wrt.js, icon.png and service.js.
+   * The update screen (updater.js) and the font are the store page's own, one folder up.
+   */
   helperDir: string;
+  /** The language setting: a code of the page's languages, or "auto" for the TV's. */
+  language?: () => string;
   now(): Date;
   resultFile?: string;
   /** In the private folder: the plan the store launched, so only its result is believed. */
@@ -81,7 +86,7 @@ interface Pending {
 }
 
 function scriptLiteral(value: string): string {
-  // The token is hex, but the literal is built the careful way anyway.
+  // Plain words both, but the literal is built the careful way anyway.
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }
 
@@ -121,12 +126,18 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
       .replace("@@VERSION@@", widgetVersionFor(counter));
     const page = helperFile("page.js")
       .toString("utf8")
-      .replace('var TOKEN = ""; // @@TOKEN@@', "var TOKEN = " + scriptLiteral(plan.token) + ";");
+      .replace('var TOKEN = ""; // @@TOKEN@@', "var TOKEN = " + scriptLiteral(plan.token) + ";")
+      .replace(
+        'var LANGUAGE = "auto"; // @@LANGUAGE@@',
+        () => "var LANGUAGE = " + scriptLiteral(deps.language ? deps.language() : "auto") + ";"
+      );
     return signWgt(
       writeZip([
         { name: "config.xml", data: fromString(config) },
         { name: "index.html", data: helperFile("index.html") },
         { name: "page.js", data: fromString(page) },
+        { name: "updater.js", data: helperFile("../updater.js") },
+        { name: "overpass.woff2", data: helperFile("../overpass.woff2") },
         { name: "wrt.js", data: helperFile("wrt.js") },
         { name: "icon.png", data: helperFile("icon.png") },
         { name: "service/service.js", data: helperFile("service.js") },

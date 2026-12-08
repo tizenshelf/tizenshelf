@@ -95,6 +95,7 @@ function setup({ identity = testIdentity(), release = storeRelease("1.2.3"), res
     },
     stageDir,
     helperDir,
+    language: () => "pt-BR",
     now: () => NOW,
     resultFile,
     pendingFile,
@@ -142,6 +143,8 @@ test("the store signs its update, builds the helper around the plan and starts i
     "index.html",
     "page.js",
     "wrt.js",
+    "updater.js",
+    "overpass.woff2",
     "icon.png",
     "service/service.js",
     "service/plan.json",
@@ -154,6 +157,8 @@ test("the store signs its update, builds the helper around the plan and starts i
   assert.equal(config.packageId, "TizenShlfU");
   assert.match(text(helper, "config.xml"), /<tizen:service id="TizenShlfU\.Svc"/);
   assert.match(text(helper, "config.xml"), /<tizen:content src="service\/service\.js"\/>/);
+  // Its page speaks the store's language.
+  assert.match(text(helper, "page.js"), /var LANGUAGE = "pt-BR";/);
   // No inline script anywhere in the page.
   assert.doesNotMatch(text(helper, "index.html"), /<script(?![^>]*\ssrc=)[^>]*>/);
   const plan = JSON.parse(text(helper, "service/plan.json"));
