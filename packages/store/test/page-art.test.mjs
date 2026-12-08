@@ -397,6 +397,8 @@ test("a hero's picture starts to decode once its key has rested a moment; the ne
     made.filter(
       (el) => String(el.src).endsWith("/icon/" + shot) && /^os-art pic/.test(el.className)
     );
+  const forVeil = () =>
+    made.filter((el) => String(el.src).endsWith("/icon/" + shot) && !ahead().includes(el));
   const root = doc.createElement("div");
   doc.body.appendChild(root);
   try {
@@ -404,10 +406,11 @@ test("a hero's picture starts to decode once its key has rested a moment; the ne
     art.heroAhead(shot);
     doc.dispatch("keydown", { keyCode: 39 });
     await new Promise((r) => setTimeout(r, 200));
-    assert.equal(ahead().length, 0);
+    assert.equal(ahead().length + forVeil().length, 0);
     // the remote rests: the picture is on its way before Home asks for the hero
     art.heroAhead(shot);
     await until(() => ahead().length === 1, "the picture, ahead of the hero");
+    assert.equal(forVeil().length, 1, "and the copy for its veil, which is not kept yet");
     art.setBackdrop(entry("a"), "hero", shot);
     preact.render(h(art.Backdrop, null), root);
     const pic = () =>

@@ -1494,7 +1494,8 @@ const HERO_AHEAD_MS = 120;
 let aheadTimer: ReturnType<typeof setTimeout> | undefined;
 /**
  * Focus moved to an app with this hero picture (Home says so at the key, before its rest): the
- * picture is decoded during the rest, not after it, and is held by the time the hero asks for it.
+ * picture is decoded during the rest, not after it, and is held by the time the hero asks for it;
+ * so is the copy its veil is read from, if the store keeps no veil yet.
  * The next key drops it.
  */
 export function heroAhead(shot?: string): void {
@@ -1507,6 +1508,8 @@ export function heroAhead(shot?: string): void {
   aheadTimer = setTimeout(() => {
     aheadTimer = undefined;
     if (!held.some((x) => x.url === url)) whenDecoded(heroElement(url), () => undefined);
+    // (a first visit: the copy its veil is read from takes as long as the picture itself)
+    if (!madeFile("veil", "", shot)) loadImage(url, () => undefined, SHOT_PX);
   }, wait);
 }
 
