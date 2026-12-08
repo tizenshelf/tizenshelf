@@ -6,8 +6,8 @@
 // node_modules/.cache/tizenshelf/screens.json); --full renders every one (the release sweep),
 // --pr part of them (a pull request's sweep: 1920x1080, the smallest and largest text, nine
 // languages), and --screens, --locales (or --lang) and --sizes (or --size) pick the matrix by hand. --no-build uses
-// build/ as it is. Then the phone page's states (phone-shots.mjs) in the same languages, unless
-// --screens leaves "phone" out or --only narrows the sweep.
+// build/ as it is. Beside them the phone page's states (phone-shots.mjs) in the same languages,
+// unless --screens leaves "phone" out or --only narrows the sweep.
 //
 //   npm run verify:screens -- [shots-dir] [--full] [--pr] [--screens home,settings] [--only text]
 //       [--locales it,de] [--sizes 1920,1280] [--scale 100,130] [--shard 1/4] [--jobs 8] [--shots fail|all|none] [--no-perf]
@@ -43,7 +43,7 @@
 //
 // Also: [--cache file[,more]] [--no-build] [--snapshot] (the report gets each render's DOM and
 // style digest: selection-check.mjs compares them).
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -1728,6 +1728,30 @@ const startBrowser = (performance) =>
     ]
   });
 const profile = loadProfile(option("--profile", "tizen-9"));
+// The phone page, in the same languages (the pseudo-language is the TV page's alone), each on one
+// shard, unless the sweep is narrowed to some TV screens or states. It mostly waits for its pages
+// to load, so it runs beside the TV screens, and ends before the budgets are measured.
+let phoneDone = Promise.resolve(0);
+const phoneLangs = langs.filter((l) => l !== PSEUDO).filter((_, i) => i % shards === shard - 1);
+if (!only && (!screens || screens.includes("phone")) && phoneLangs.length > 0) {
+  const child = spawn(
+    process.execPath,
+    [
+      path.join(root, "scripts", "phone-shots.mjs"),
+      path.join(outDir, "phone"),
+      "--locales",
+      phoneLangs.join(","),
+      "--shots",
+      shots === "all" ? "all" : "fail"
+    ],
+    { stdio: "inherit", env: { ...process.env, TV_HARNESS: harness } }
+  );
+  // (a child that could not start, or was killed, has no exit code of 0: it fails the sweep)
+  phoneDone = new Promise((resolve) => {
+    child.on("error", () => resolve(1));
+    child.on("close", (code) => resolve(code));
+  });
+}
 const browser = await startBrowser(null);
 let next = 0;
 let done = 0;
@@ -1781,6 +1805,7 @@ await Promise.all(
   })
 );
 await browser.close();
+const phone = await phoneDone;
 console.log("");
 
 // ---- the throttle, calibrated to this machine ----
@@ -2032,22 +2057,4 @@ console.log(
     " s; PNGs and report.json in " +
     outDir
 );
-// The phone page, in the same languages (the pseudo-language is the TV page's alone), each on one
-// shard, unless the sweep is narrowed to some TV screens or states.
-let phone = 0;
-const phoneLangs = langs.filter((l) => l !== PSEUDO).filter((_, i) => i % shards === shard - 1);
-if (!only && (!screens || screens.includes("phone")) && phoneLangs.length > 0) {
-  phone = spawnSync(
-    process.execPath,
-    [
-      path.join(root, "scripts", "phone-shots.mjs"),
-      path.join(outDir, "phone"),
-      "--locales",
-      phoneLangs.join(","),
-      "--shots",
-      shots === "all" ? "all" : "fail"
-    ],
-    { stdio: "inherit", env: { ...process.env, TV_HARNESS: harness } }
-  ).status;
-}
 process.exit(failed.length || phone !== 0 ? 1 : 0);
