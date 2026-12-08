@@ -2,7 +2,7 @@
 // What smooth.mjs (the page in the harness) and tv-smooth-record.mjs (the page on a TV) both do and
 // read: the scenarios as keys, and a probe put into the page that writes down, in the page's own
 // clock (performance.now), every animation frame, every key, every focus change, each hero picture
-// shown (under its veil, in the backdrop's slot that shows) and each card's art shown. Both sides
+// (or its icon's colour) shown (under its veil, in the backdrop's slot that shows) and each card's art shown. Both sides
 // summarize the probe's records the same way, so a TV recording and a harness run compare line by
 // line.
 
@@ -37,13 +37,14 @@ export const PROBE = `(function () {
   var seen = function (el, t) {
     if (el.nodeType !== 1 || typeof el.className !== "string") return;
     if (el.id && el.id.indexOf("f-") === 0 && has(el, "f")) sm.focus.push([t, el.id.slice(2)]);
-    // a hero picture shows: itself, its veil or its backdrop's slot turned on, and now all three are
+    // a hero shows: its picture or its icon's colour itself, its veil or its backdrop's slot turned on, and now all three are
     // (a picture that decodes late in the slot that is hidden is not one a person sees)
-    if (has(el, "pic") || has(el, "veil") || has(el, "os-bd-l")) {
+    if (has(el, "pic") || has(el, "tint") || has(el, "veil") || has(el, "os-bd-l")) {
       var slot = el;
       while (slot && !has(slot, "os-bd-l")) slot = slot.parentNode && slot.parentNode.nodeType === 1 ? slot.parentNode : null;
-      var pic = slot && has(slot, "on") && slot.querySelector(".veil.on") ? slot.querySelector("img.pic.on") : null;
-      if (pic) sm.hero.push([t, pic.getAttribute("src")]);
+      var pic = slot && has(slot, "on") && slot.querySelector(".veil.on") ? slot.querySelector(".pic.on,.tint.on") : null;
+      // (one just drawn is a canvas, with no address: a name of its own)
+      if (pic) sm.hero.push([t, pic.getAttribute("src") || (pic.smName = pic.smName || "drawn " + sm.hero.length)]);
     }
     if (has(el, "os-art") && has(el, "on")) {
       var card = el.parentNode && el.parentNode.parentNode && el.parentNode.parentNode.parentNode;
