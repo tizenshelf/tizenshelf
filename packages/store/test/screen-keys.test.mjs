@@ -12,8 +12,10 @@ import {
   cssRules,
   keyParts,
   loadCache,
+  matrix,
   mergeCaches,
   relevantCss,
+  renderKey,
   requireGraph,
   styleKey
 } from "../scripts/screen-keys.mjs";
@@ -153,4 +155,33 @@ test("the graph follows an ES module's imports, as the page is bundled from them
   assert.deepEqual(edges.get(at("index.js")), [at("screens/a.js"), at("kit.js")]);
   assert.deepEqual(edges.get(at("screens/a.js")), [at("kit.js"), at("a-part.js")]);
   assert.deepEqual(dynamic, []);
+});
+
+test("a pull request renders part of the matrix, main and a release all of it", () => {
+  const { code, ...has } = {
+    code: readFileSync(new URL("../src/page/lang/index.ts", import.meta.url), "utf8"),
+    sizes: ["1920", "1280"],
+    scales: [100, 115, 130],
+    pseudo: "xl"
+  };
+  const langs = [...code.matchAll(/code: "([^"]+)"/g)].map((m) => m[1]);
+  const pr = matrix(true, { ...has, langs });
+  assert.deepEqual(pr.langs.sort(), ["ar", "de", "el", "en", "fi", "ja", "ru", "th", "xl"]);
+  assert.deepEqual([pr.sizes, pr.scales], [["1920"], [100, 130]]);
+  assert.deepEqual(matrix(false, { ...has, langs }), {
+    langs: [...langs, "xl"],
+    sizes: has.sizes,
+    scales: has.scales
+  });
+});
+
+test("no two renders share a key: one that passed never stands for another", () => {
+  const parts = { frame: "f", screenHash: () => "s", langHash: (file) => file };
+  const keys = [];
+  // (the long test language is drawn from English's file)
+  for (const [lang, langFile] of Object.entries({ en: "en", xl: "en", de: "de" }))
+    for (const size of ["1920", "1280"])
+      for (const scale of ["100", "115", "130"])
+        keys.push(renderKey(parts, { route: "r", fxJson: "{}", lang, langFile, size, scale }));
+  assert.equal(new Set(keys).size, 18);
 });

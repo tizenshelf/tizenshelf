@@ -339,8 +339,8 @@ jobs:
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
       skip-android: ${{ needs.changes.outputs.android != 'true' }}
 
-  # Every store screen state the change can reach, in every language, size and text size
-  # (screens.yml): renders whose inputs passed before are skipped.
+  # Every store screen state the change can reach (screens.yml; a pull request in part of the
+  # languages and sizes): renders whose inputs passed before are skipped.
   screens:
     name: screens
     needs: changes

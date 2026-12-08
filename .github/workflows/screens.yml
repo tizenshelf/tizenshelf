@@ -1,16 +1,16 @@
 name: screens
 
-# Every store screen state rendered and checked for layout (npm run verify:screens) on the
-# tv-harness's Chromium, in every language, both sizes and every text size, split over eight
-# runners (four took 10 minutes when a change to the page renders everything again). ci.yml calls
-# it for every change that is not text alone, and its `required` job waits for it. A render whose
-# inputs (the page, its style, the fixture, the language, the size and the checker) passed before
-# is skipped: the verdicts are kept in the Actions cache (the newest `screens-verdicts-` entry;
-# the verdicts job saves the merge of every shard's). A release (the release pull request,
-# release-next, or a pull request labelled `release`) sweeps everything with --full, and its first
-# runner also runs the frame budget (packages/store/scripts/frames.mjs). A sweep that already
-# passed on the same key (verify:screens --key) is skipped; the marker is written only once every
-# shard of a sweep passed.
+# Every store screen state rendered and checked for layout (npm run verify:screens) on the tv-
+# harness's Chromium, split over eight runners: on main in every language, both sizes and every text
+# size; on a pull request, so that it ends within minutes, at 1920x1080 in nine languages and two
+# text sizes (--pr). ci.yml calls it for every change that is not text alone, and its `required` job
+# waits for it. A render whose inputs (the page, its style, the fixture, the language, the size and
+# the checker) passed before is skipped: the verdicts are kept in the Actions cache (the newest
+# `screens-verdicts-` entry; the verdicts job saves the merge of every shard's). A release (the
+# release pull request, release-next, or a pull request labelled `release`) sweeps everything with
+# --full, and its first runner also runs the frame budget (packages/store/scripts/frames.mjs). A
+# sweep that already passed on the same key (verify:screens --key) is skipped; the marker is written
+# only once every shard of a sweep passed.
 
 on:
   # Labelling a pull request `release` starts its full sweep; ci.yml runs every other sweep.
@@ -54,8 +54,10 @@ jobs:
           echo 'shards=["1/8","2/8","3/8","4/8","5/8","6/8","7/8","8/8"]' >> "$GITHUB_OUTPUT"
           if [ "$RELEASE" = true ]; then
             echo "args=--full" >> "$GITHUB_OUTPUT"
-          elif [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -Evq "$text"; then
+          elif [ "$EVENT" != pull_request ]; then
             echo "args=" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only HEAD^1 HEAD | grep -Evq "$text"; then
+            echo "args=--pr" >> "$GITHUB_OUTPUT"
           else
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
@@ -102,7 +104,8 @@ jobs:
         name: sweep key
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
-          SWEEP: ${{ needs.mode.outputs.args == '--full' && 'full' || 'pr' }}
+          # a marker stands for its own sweep alone: a pull request's never skips main's or a release's
+          SWEEP: ${{ needs.mode.outputs.args == '--full' && 'full' || needs.mode.outputs.args == '--pr' && 'part' || 'all' }}
         run: |
           set -o pipefail
           hash=$(npm run verify:screens --silent -- "$RUNNER_TEMP/screens" --no-build --key | tail -n 1 | cut -d' ' -f3)

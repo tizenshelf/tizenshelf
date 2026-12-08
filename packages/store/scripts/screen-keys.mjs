@@ -204,9 +204,27 @@ export function keyParts({ root, buildDir, dist, routes, harnessCommit, extraFil
   return { frame, screenHash, langHash, frameSet, edges, dynamic };
 }
 
+/** The languages of a pull request's sweep: every script, the longest words, right to left. */
+const PR_LANGS = ["en", "de", "ar", "ja", "ru", "el", "th", "fi"];
+/**
+ * What a sweep renders when nothing is picked by hand: everything (main, a release), or for a pull
+ * request (--pr) the TV's own size at the smallest and largest text, in the languages most likely
+ * to break a layout.
+ */
+export function matrix(pr, { langs, sizes, scales, pseudo }) {
+  if (!pr) return { langs: [...langs, pseudo], sizes, scales };
+  return {
+    langs: [...langs.filter((l) => PR_LANGS.includes(l)), pseudo],
+    sizes: ["1920"],
+    scales: [Math.min(...scales), Math.max(...scales)]
+  };
+}
+
 /** A render's key without its style part, and with it (null while no classes are recorded). */
-export function renderKey(parts, { route, fxJson, langFile, size, scale }) {
-  return sha(parts.frame, parts.screenHash(route), parts.langHash(langFile), fxJson, size, scale);
+export function renderKey(parts, { route, fxJson, lang, langFile, size, scale }) {
+  // (the language's code too: the long test language is drawn from English's file)
+  const strings = parts.langHash(langFile);
+  return sha(parts.frame, parts.screenHash(route), strings, fxJson, lang, size, scale);
 }
 export const styleKey = (rules, classes) => sha(relevantCss(rules, classes));
 
