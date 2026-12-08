@@ -15,7 +15,7 @@
 //       [--budget]
 //
 // --icons serves <dir>/<id>.png as an app's icon (letter tiles without it); --pictures serves
-// <dir>/<id> (any picture) as the app's first screenshot, which its hero shows. --budget fails (exit 1)
+// <dir>/<id> (any picture) as the app's first screenshot. --budget fails (exit 1)
 // when a window does more work than frames-budget.json allows: its raster tiles, paints, composited
 // layers and main-thread frames, the same on any machine. The limits are the highest of six runs
 // (three with the GPU, three with software raster on four cores) and 5 % more, at least one, as a

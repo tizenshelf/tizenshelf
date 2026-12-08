@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Key art built from each app's icon, and the backdrop behind the Evening screens.
 //
-// Home's hero shows the picture the catalog prepared for the store (art.hero), else the app's own
-// first kept screenshot, over the end 60 % of the frame at full height: scaled to fill that part
+// Home's hero shows the picture the catalog prepared for the store (art.hero), over the end 60 % of the frame at full height: scaled to fill that part
 // and centred, so a picture of another shape loses its edges rather than showing bars. The picture
 // is the catalog's file itself in an image element, at about its own size: never copied through a
 // canvas, scaled down or encoded again (the veil is computed from a small read of it). The dark that keeps the words legible and dissolves it into the page's ground
 // is a layer of its own over it (the veil), dithered so its long, calm gradients show no 8-bit
 // steps. An app without a picture gets its icon in the same place, enlarged and blurred far past
 // recognition into the colour it carries (the same reading of the icon the cards' fields come
-// from), under the same veil, with the icon itself, crisp, at the end side.
+// from), under the same veil, with the icon itself, crisp, at the end side: an app's screenshots
+// are on its page only.
 // Each picture is drawn once per app and kind on a canvas and kept; a <ArtCanvas> copies the
 // kept canvas into its own once when it mounts. Nothing is drawn per frame and no CSS blur runs:
 // the soft backdrop of the app page is the hero picture scaled down and up again.
@@ -129,7 +129,7 @@ const images: Record<string, Image_> = {};
 
 /** How wide an icon is decoded: the largest it is drawn at (the lit icon, 300 px). */
 const ICON_PX = 300;
-/** How wide a screenshot is decoded for drawing (the hero's part, 576 px; the veil reads it). */
+/** How wide a hero's picture is decoded for drawing (the hero's part, 576 px; the veil reads it). */
 const SHOT_PX = 640;
 
 /**

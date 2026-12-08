@@ -170,24 +170,21 @@ function Home(): VNode | null {
     };
   }, [key, allKey]);
   const hero = shelf.find((e) => e.id === app) ?? first;
-  const shots = state?.screenshots ?? {};
   // a picture that will not load: the hero falls back to the icon (Home draws again)
   useFailedPictures();
   // the apps whose last job failed: their cards say so
   const failedKey = Object.keys(store.failed ?? {}).join(",");
   // the icons kept and given up: a card drawn while its icon was on its way draws again
   const iconsKey = JSON.stringify(state?.icons ?? {});
-  // the art prepared for the store, else the first screenshot, else the lit icon
-  const shotOf = (e: CatalogEntry): string | undefined =>
-    [e.art?.hero?.sha256, (shots[e.id] as string[] | undefined)?.[0]].find(pictureOk);
+  // the art prepared for the store, else the lit icon (a screenshot is never a hero)
+  const shotOf = (e: CatalogEntry): string | undefined => [e.art?.hero?.sha256].find(pictureOk);
   const shot = hero ? shotOf(hero) : undefined;
-  const soft = [hero?.art?.hero?.sha256].find(pictureOk);
   useEffect(() => {
     // with All apps focused the art steps back: its soft copy, without the lit icon (softened
-    // only from art prepared for the store, never from a screenshot; else the plain ground)
-    if (down) setBackdrop(soft ? hero : null, "soft", soft);
+    // only from art prepared for the store; else the plain ground)
+    if (down) setBackdrop(shot ? hero : null, "soft", shot);
     else setBackdrop(hero, "hero", shot);
-  }, [hero?.id, shot, soft, down]);
+  }, [hero?.id, shot, down]);
   // the other shelf apps' key art, drawn while nothing else happens
   useEffect(() => {
     prefetchArt(shelf, ["hero"], shotOf);
