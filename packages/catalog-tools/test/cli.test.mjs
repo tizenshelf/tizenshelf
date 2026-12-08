@@ -170,6 +170,17 @@ test("stamp-rollout writes the stamps from git history", async () => {
   assert.equal(result.code, 0, result.errors.join());
   assert.equal(JSON.parse(readFileSync(out, "utf8"))["alpha-app"].approvedBy, "human");
   assert.equal((await run("stamp-rollout", "--repo", repo)).code, 1);
+  // with the owner's approvals; a file that is not one stops the publish
+  const approvals = path.join(repo, "approvals.json");
+  const stamp = (value) => {
+    writeFileSync(approvals, JSON.stringify(value));
+    const flags = ["--repo", repo, "--entries", "apps", "--bot", "b", "--out", out];
+    return run("stamp-rollout", ...flags, "--approvals", approvals);
+  };
+  const since = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  assert.equal((await stamp({ since, commits: [] })).code, 0);
+  for (const bad of [{}, { since }, { since: "main", commits: [] }, { since, commits: ["x"] }])
+    assert.equal((await stamp(bad)).code, 1, JSON.stringify(bad));
 });
 
 test("review writes the report and the rule's decision, with every check it needs", async () => {

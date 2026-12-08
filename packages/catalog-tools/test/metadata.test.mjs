@@ -350,9 +350,12 @@ async function rolloutRepo() {
         GIT_COMMITTER_DATE: date
       }
     });
+    return execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   };
-  const stamp = (now) =>
-    tools.stampRollout({ repoDir: repo, entriesDir: "apps", bot: "catalog-bot", now })["some-app"];
+  const stamp = (now, approvals) =>
+    tools.stampRollout({ repoDir: repo, entriesDir: "apps", bot: "catalog-bot", now, approvals })[
+      "some-app"
+    ];
   return { commit, stamp };
 }
 const bump = (tag) => (e) => ({ ...e, source: { ...e.source, tag } });
@@ -414,6 +417,39 @@ test("a person's version bump or permission change is a new approval; the bot's 
     "privileges",
     "source"
   ]);
+});
+
+test("a version the owner approved reaches everyone at once, whoever wrote it; any other waits", async () => {
+  const { commit, stamp } = await rolloutRepo();
+  const bump = (n) => (e) => ({ ...e, source: { ...e.source, tag: `v${n}.0.0` } });
+  const human = { approvedBy: "human", mergedAt: "2026-12-01T00:00:00Z" };
+  const auto = { ...human, approvedBy: "auto" };
+  commit("person", "2026-11-01T10:00:00Z");
+  // published before approvals were read: keeps its stamp, and no list changes it
+  const since = commit("bot", "2026-12-01T00:00:00Z", bump(2));
+  for (const commits of [[], [since]])
+    assert.equal(stamp(NOW, { since, commits }).approvedBy, "auto");
+  const first = { since, commits: [] };
+  // the bot's, merged by the owner
+  const byBot = commit("bot", "2026-12-01T00:00:00Z", bump(3));
+  assert.deepEqual(stamp(NOW, { since, commits: [byBot] }), human);
+  // the same with nobody's approval, or somebody else's
+  const { settled, ...waits } = stamp(NOW, first);
+  assert.deepEqual(waits, auto);
+  assert.equal(settled.entry.source.tag, entry("some-app").source.tag);
+  assert.equal(stamp(NOW, { since, commits: ["f".repeat(40)] }).approvedBy, "auto");
+  // what the commit says about itself approves nothing: a person's name as author and committer
+  const forged = commit("person", "2026-12-01T00:00:00Z", (e) => ({
+    ...bump(4)(e),
+    rollout: human
+  }));
+  assert.equal(stamp(NOW, { since, commits: [byBot] }).approvedBy, "auto");
+  assert.equal(stamp(NOW, { since, commits: [byBot] }).settled.entry.source.tag, "v3.0.0");
+  assert.equal(stamp(NOW, { since, commits: [forged] }).approvedBy, "human");
+  // an approved picture does not approve the version under it
+  const picture = commit("person", "2026-12-01T00:00:00Z", (e) => ({ ...e, summary: "Shown." }));
+  assert.equal(stamp(NOW, { since, commits: [byBot, picture] }).approvedBy, "auto");
+  assert.throws(() => stamp(NOW, { since: "f".repeat(40), commits: [] }));
 });
 
 test("stampRollout reads the merge time and the bot from git history", async () => {
