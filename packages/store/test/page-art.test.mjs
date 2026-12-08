@@ -150,12 +150,12 @@ test("what is drawn once of a kept picture goes to the store, and a later start 
     assert.match(sent[0][0], /^c{64}\.card1-(square|rounded|logo)\.png$/);
     assert.equal(sent[0][1], "image/png", "a card is kept lossless");
     assert.deepEqual(sent[1], [icon + ".icon1.png", "image/png"]);
-    assert.deepEqual(sent[2], [shot + ".veil1l.png", "image/png"]);
+    assert.deepEqual(sent[2], [shot + ".veil2l.png", "image/png"]);
     // the next start: the store's files, nothing drawn; a card's file says how its icon fills it
     art.setMade(sent.map((x) => x[0]));
     const card = art.artNow(entry("h2"), "card");
     assert.match(card, new RegExp("/icon/" + sent[0][0] + "$"));
-    assert.match(art.artNow(entry("h2"), "veil", shot), /veil1l\.png$/);
+    assert.match(art.artNow(entry("h2"), "veil", shot), /veil2l\.png$/);
     assert.equal(art.artNow(entry("h2"), "veil", "e".repeat(64)), null, "another picture's veil");
   } finally {
     art.setArtKeeper(null);

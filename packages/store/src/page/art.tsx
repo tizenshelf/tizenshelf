@@ -826,14 +826,18 @@ function veil(
     }
   };
   const rows = (): void => {
-    // never less toward the words, then fading out past them
+    // never less toward the words; past each bright part, and past the words, it fades out (a
+    // column that needs less than the one before it never shows as an edge)
+    for (let u = end; u < rw; u += 1) need[u] = 0;
     for (let u = end - 2; u >= 0; u -= 1) need[u] = Math.max(need[u], need[u + 1]);
-    const last = end > 0 ? need[end - 1] : 0;
+    const fall: number[] = [];
+    for (let k = 0; k < w * 0.15; k += 1) fall.push(1 - smooth(k / (w * 0.15)));
     const across: number[] = [];
     for (let u = 0; u < rw; u += 1) {
-      const calm = 1 - smooth(u / (w * 0.2));
-      const words = u < end ? need[u] : last * (1 - smooth((u - end) / (w * 0.15)));
-      across.push(Math.max(calm, words));
+      let words = 0;
+      for (let k = 0; k < fall.length && k <= u; k += 1)
+        words = Math.max(words, need[u - k] * fall[k]);
+      across.push(Math.max(1 - smooth(u / (w * 0.2)), words));
     }
     const vw = rw + PAD;
     const out = canvas(vw, hh);
@@ -948,6 +952,8 @@ const shotKey = (kind: ArtKind, shot?: string): string | undefined =>
  * fills it (Fit). The store lists the ones it keeps in its state (setMade).
  */
 const ART = "1";
+/** (a veil's own: how one is drawn changed on its own, and the rest is not drawn again for it) */
+const versionOf = (kind: ArtKind): string => (kind === "veil" ? "2" : ART);
 let made: string[] = [];
 let keeper: ((name: string, data: Blob) => void) | null = null;
 /** The drawings the store keeps (its state's `made`). */
@@ -975,7 +981,7 @@ function madeName(kind: ArtKind, id: string, shot?: string): string | null {
   const base = strip(kind) ? shot : ((ofShot ? shot : undefined) ?? iconHash(id));
   if (!base || (kind === "hero" && shot)) return null;
   const side = kind === "veil" || kind === "hero" ? (rtl() ? "r" : "l") : "";
-  return base + "." + kind + ART + side + (kind === "card" ? "-" : ".");
+  return base + "." + kind + versionOf(kind) + side + (kind === "card" ? "-" : ".");
 }
 /**
  * Icons and veils lossless: a flat icon's sharp edges ring under JPEG, and a veil has alpha. The
