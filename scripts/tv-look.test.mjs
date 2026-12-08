@@ -26,7 +26,15 @@ function answer(expression) {
   if (expression.includes("'/state'") || expression.includes('"/state"'))
     return {
       status: 200,
-      body: { apps: [{ entryId: "one" }], queue: [], certificate: { present: true } }
+      body: {
+        // (one without a version was on the TV before the store)
+        apps: [
+          { entryId: "one", version: "1.0.0" },
+          { entryId: "two", version: "" }
+        ],
+        queue: [],
+        certificate: { present: true }
+      }
     };
   return { status: 200, body: null };
 }
@@ -161,6 +169,7 @@ for (const [signal, toFile] of [
       assert.match(output, /uninstall the store \{ ok: true \}/, output);
       // the app the store installed, the store closed, then the store uninstalled: all before the end
       assert.match(after, new RegExp("^uninstall " + core.packageIdFor("one") + "$", "m"), after);
+      assert.ok(!after.includes("uninstall " + core.packageIdFor("two")), after);
       assert.match(after, /^DELETE \/api\/v2\/applications\/TizenShelf\.App$/m, after);
       assert.match(after, /^uninstall TizenShelf$/m, after);
     } finally {
