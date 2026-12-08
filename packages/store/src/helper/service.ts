@@ -203,9 +203,12 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       // The store then reports the outcome from its own version number.
     }
   };
+  const lockOf = function (plan: UpdatePlan): string {
+    return deps.paths.dir + "/run-" + plan.planId + ".lock";
+  };
   const fail = function (plan: UpdatePlan, code: string): void {
     running = false;
-    removeFile(deps.paths.dir + "/run.lock");
+    removeFile(lockOf(plan));
     writeResult(plan, false, code);
     setStep("failed", code);
   };
@@ -219,7 +222,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   const finish = function (plan: UpdatePlan): void {
     writeResult(plan, true, null);
     removeFile(plan.stagedPath);
-    removeFile(deps.paths.dir + "/run.lock");
+    removeFile(lockOf(plan));
     setStep("opening");
     command("0 was_execute " + plan.appId, LAUNCH_TIMEOUT_MS, function () {
       deps.setTimeout(function () {
@@ -232,9 +235,10 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
     });
   };
   // Two instances of the service (or an app holding the port) must not install at once: whoever
-  // creates the lock file runs the plan; a lock older than a quarter of an hour is left over.
-  const lockFile = deps.paths.dir + "/run.lock";
-  const acquire = function (): boolean {
+  // creates the plan's lock file runs it; a lock older than a quarter of an hour is left over. Each
+  // plan has its own: one left by a power cut does not hold up the update tried again after it.
+  const acquire = function (plan: UpdatePlan): boolean {
+    const lockFile = lockOf(plan);
     makeFolders(deps.paths.dir);
     try {
       if (deps.now() - fs.lstatSync(lockFile).mtime.getTime() > LOCK_STALE_MS) removeFile(lockFile);
@@ -263,7 +267,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       setStep("done");
       return;
     }
-    if (!acquire()) return;
+    if (!acquire(plan)) return;
     running = true;
     current = plan;
     state.version = plan.version;
