@@ -43,3 +43,13 @@ test("a command that comes through on a later try passes", () => {
     rmSync(dir, { recursive: true });
   }
 });
+
+test("GitHub's token service answering text instead of a token is an outside service", () => {
+  const r = retry(
+    "echo \"getting key from Fulcio: fetching ambient OIDC credentials: invalid character 'u' looking for beginning of value\"; exit 1"
+  );
+  assert.match(r.stdout, /::error title=outside service::.* failed 3 times/);
+  // a workflow that may not ask for a token at all is not: it fails at once
+  const none = retry('echo "error fetching ID token: no providers available"; exit 1');
+  assert.doesNotMatch(none.stdout, /trying again|outside service/);
+});
