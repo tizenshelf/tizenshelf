@@ -10,7 +10,7 @@ import { BASE } from "./api";
 import { copyOf, pictureOk, requestArt } from "./art";
 import { addCss } from "./css";
 import { focus } from "./focus";
-import { Focusable } from "./focusable";
+import { Focusable, focusAt } from "./focusable";
 import { isRtl } from "./i18n";
 import { At } from "./kit";
 import { setBarHidden } from "./rail";
@@ -148,13 +148,17 @@ export function Screenshots(props: {
   shas: string[];
   onOpen: (index: number) => void;
 }): VNode | null {
-  const [first, setFirst] = useState(0);
+  const firstFor = (id: string | null, f: number): number => {
+    const m = /^app-shot-(\d+)$/.exec(id ?? "");
+    if (!m) return f;
+    const i = Number(m[1]);
+    return i < f ? i : i > f + 2 ? i - 2 : f;
+  };
+  // (back from a screenshot on the whole screen: the strip is drawn where it is in view)
+  const [first, setFirst] = useState(() => firstFor(focusAt(), 0));
   useEffect(() => {
     const follow = (id: string | null): void => {
-      const m = /^app-shot-(\d+)$/.exec(id ?? "");
-      if (!m) return;
-      const i = Number(m[1]);
-      setFirst((f) => (i < f ? i : i > f + 2 ? i - 2 : f));
+      setFirst((f) => firstFor(id, f));
     };
     // (a screenshot may have the focus already: the strip is drawn before it listens)
     follow(focus.current());

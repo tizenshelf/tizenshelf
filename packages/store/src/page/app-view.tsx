@@ -6,7 +6,7 @@
 // and its addresses for a phone. Everything scrolls under the top bar, over the app's art.
 
 import { h, type VNode } from "preact";
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
 import { CommunityConfirm, PhoneView, RemoveConfirm, ReportView, linksOf } from "./app-extra";
@@ -18,13 +18,13 @@ import { actionFor, installedApp, textsOf, versionOf } from "./entry-info";
 import { addCss } from "./css";
 import { flipArrive, flipLeave } from "./flip";
 import { focus } from "./focus";
-import { Focusable } from "./focusable";
+import { Focusable, focusComing, registerDrawn } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
 import { AppIcon, At, Button, Label, iconState } from "./kit";
 import { setBarHidden } from "./rail";
 import { router } from "./router";
-import { ScrollArea } from "./scroll";
+import { ScrollArea, scrolled } from "./scroll";
 import type { StoreView } from "./state";
 import { DoneNote, Stages, jobOf, jobShare, stepLabel, useJustDone } from "./app-progress";
 import { TvSteps, failText, refusedBy, tvFromRows, withdrawnAdvice } from "./install-problem";
@@ -163,21 +163,27 @@ export function AppParts(props: {
   useEffect(() => {
     sizeIcon(e);
   }, [e.id, iconState(e.id)]);
-  // a view opened from an item gives focus back to that item when it closes
-  const [from, setFrom] = useState<string | null>(null);
+  // a view opened from an item gives focus back to that item when it closes, and the page is
+  // where it was scrolled to: both as it is drawn, so no other button lights up on the way
+  const from = useRef<string | null>(null);
+  const off = useRef(0);
   const open = (next: View): void => {
-    setFrom(focus.current());
+    from.current = focus.current();
+    off.current = scrolled();
     // the page under it may have scrolled the top bar away; the view starts at the top
     setBarHidden(false);
     setView(next);
   };
   const back = (): void => {
+    focusComing(from.current);
     setView("main");
   };
-  useEffect(() => {
-    if (view !== "main" || from === null) return;
-    focus.set(from);
-    setFrom(null);
+  useLayoutEffect(() => {
+    if (view !== "main" || from.current === null) return;
+    registerDrawn();
+    focus.set(from.current);
+    focusComing(null);
+    from.current = null;
   }, [view]);
   // (as it is drawn, with its items: a Back pressed at once closes the view, not the page)
   useLayoutEffect(() => {
@@ -244,7 +250,7 @@ export function AppParts(props: {
         entry={e}
         onCancel={back}
         onInstall={() => {
-          setView("main");
+          back();
           if (api) void api.install(e.id);
         }}
       />
@@ -262,7 +268,7 @@ export function AppParts(props: {
         entry={e}
         onCancel={back}
         onRemove={() => {
-          setView("main");
+          back();
           if (api) void api.remove(e.id);
         }}
       />
@@ -279,7 +285,7 @@ export function AppParts(props: {
     <div>
       {justDone ? <DoneNote entry={e} /> : null}
       <At x={0} y={PAGE_TOP} w={1920}>
-        <ScrollArea max={ev.safe.bottom - PAGE_TOP} page hint=".ap-sec h3">
+        <ScrollArea max={ev.safe.bottom - PAGE_TOP} page start={off.current} hint=".ap-sec h3">
           <div class="ap">
             <div class="ap-hd">
               <AppIcon id={e.id} name={e.name} size={ICON} />

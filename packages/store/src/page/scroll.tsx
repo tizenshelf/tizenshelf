@@ -12,7 +12,7 @@
 // layout offsets, and with them the focus engine's rects, stay where the layout put them.
 
 import { h, type ComponentChildren, type VNode } from "preact";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { pictureBehind } from "./art";
 import { addCss } from "./css";
 import type { Dir, Focus } from "./focus";
@@ -70,6 +70,11 @@ function viewportOf(el: Element): HTMLElement | null {
 }
 function offsetOf(v: HTMLElement): number {
   return Number(v.getAttribute("data-off") ?? "0");
+}
+/** How far the open page is scrolled (0 with none). */
+export function scrolled(): number {
+  const v = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(PAGE);
+  return v ? offsetOf(v) : 0;
 }
 /** The viewport's own top and bottom padding (room for focus rings at its edges). */
 function padOf(v: HTMLElement): number {
@@ -135,6 +140,7 @@ function sync(area: HTMLElement, max: number): void {
  * visible (focus rings and lifts of items at its edges); the content itself does not move.
  * `page`: the area is a whole Evening screen; it eases when it moves and hides the top bar while
  * scrolled, and an item that fits in its first screenful brings it back to the top.
+ * `start`: how far a page was scrolled when it was left; it is drawn there again, with no glide.
  * `hint`: a selector of the content that shows there is more (the next section's title at the
  * bottom edge), in place of the "More below" row.
  */
@@ -142,15 +148,17 @@ export function ScrollArea(props: {
   max: number;
   bleed?: number;
   page?: boolean;
+  start?: number;
   hint?: string;
   children?: ComponentChildren;
 }): VNode {
   const ref = useRef<HTMLDivElement>(null);
   const max = props.max;
+  const [start] = useState(props.start ?? 0);
   // A page is measured once it has been drawn: measuring a page just built lays all of it out
   // inside the key press that opened it (the frame's own layout then comes on top).
   useLayoutEffect(() => {
-    if (ref.current && !props.page) sync(ref.current, max);
+    if (ref.current && (!props.page || start > 0)) sync(ref.current, max);
   });
   useEffect(() => {
     if (ref.current && props.page) sync(ref.current, max);
@@ -177,8 +185,14 @@ export function ScrollArea(props: {
         data-bleed={String(b)}
         data-page={props.page ? "1" : undefined}
         data-hint={props.hint}
+        data-off={start > 0 ? String(start) : undefined}
       >
-        <div class="os-sa-c">{props.children}</div>
+        <div
+          class="os-sa-c"
+          style={start > 0 ? { transform: "translateY(" + String(-start) + "px)" } : undefined}
+        >
+          {props.children}
+        </div>
       </div>
       {props.hint ? null : (
         <div class="os-more" data-layer="1">
