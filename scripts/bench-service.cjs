@@ -2,7 +2,8 @@
 // require the file, call onStart(). The TV's Tizen API is a stub whose private folder is <data>,
 // the store's API port (2790) moves to <port> and its phone page port (2792) to any free one, so a
 // bench never collides with a store or a screen check running on the same machine, and nothing
-// beyond the machine is reachable. Prints {"required": ms} once the file is loaded.
+// beyond the machine is reachable. Prints {"required": ms} once the file is loaded, and after each
+// flush to the disk {"disk": ms} for all of them so far.
 // ES5 on purpose: it also runs on the TV's Node 4.4.3.
 //
 //   node bench-service.cjs <service.js> <data dir> <port>
@@ -16,6 +17,17 @@ var file = process.argv[2];
 var dataDir = process.argv[3];
 var apiPort = Number(process.argv[4]);
 var started = Date.now();
+
+// The service flushes each state file it writes, and waits for the disk meanwhile.
+var flush = fs.fsyncSync;
+var disk = 0;
+fs.fsyncSync = function (fd) {
+  var from = process.hrtime();
+  flush(fd);
+  var took = process.hrtime(from);
+  disk += took[0] * 1e3 + took[1] / 1e6;
+  console.log(JSON.stringify({ disk: disk }));
+};
 
 var listen = net.Server.prototype.listen;
 net.Server.prototype.listen = function () {
