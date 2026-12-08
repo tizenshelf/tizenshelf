@@ -54,7 +54,9 @@ export const ev = {
   bar: "rgba(18,17,16,.88)",
   radius: { button: 16, card: 22, row: 26, panel: 30, icon: 0.225 },
   /** Focus scale per kind of item. */
-  lift: { card: 1.12, button: 1.06, row: 1.025, icon: 1.12, tab: 1.06, panel: 1.015 },
+  // (a card's: 278 px from its 248, a whole number. The browser keeps a lifted card's drawing once it is
+  // down; made for a part of a pixel, its thin rim is smeared for as long as it shows)
+  lift: { card: 278 / 248, button: 1.06, row: 1.025, icon: 1.12, tab: 1.06, panel: 1.015 },
   /** Focus shadows: drawn once on a layer whose opacity changes, never animated themselves. */
   shadow: {
     card: "0 22px 36px rgba(0,0,0,.65)",

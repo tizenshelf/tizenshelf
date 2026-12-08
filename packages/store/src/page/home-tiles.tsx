@@ -7,7 +7,7 @@
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { ArtCanvas, DRAWN, twoFrames } from "./art";
+import { ArtCanvas } from "./art";
 import { addCss } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
@@ -182,23 +182,6 @@ function shift(px: number): Record<string, string> {
   return { transform: "translateX(" + String(isRtl() ? px : -px) + "px)" };
 }
 
-/**
- * A card's lift came down: a picture first drawn lifted (the card Back returned to) is drawn again
- * at its own size. The browser keeps a moving layer as it first drew it: scaled down to rest, the
- * card's thin rim would stay smeared for as long as Home is open. Only such a card gives up its
- * layer for a moment: making one costs a frame's drawing, which a walk along the cards has not.
- */
-function redraw(e: TransitionEvent): void {
-  const el = e.currentTarget as HTMLElement;
-  const pic = el.querySelector(".os-art.on");
-  if (e.target !== el || !pic || pic.hasAttribute(DRAWN) || el.closest(".f")) return;
-  pic.setAttribute(DRAWN, "");
-  el.style.setProperty("will-change", "auto");
-  twoFrames(() => {
-    el.style.removeProperty("will-change");
-  });
-}
-
 /** An app's card: its art, its name, and what it is. */
 function Card(props: {
   entry: CatalogEntry;
@@ -221,7 +204,7 @@ function Card(props: {
         router.push("app", { id: e.id });
       }}
     >
-      <div class="art" onTransitionEnd={redraw}>
+      <div class="art">
         {/* always the icon on its field: every card in a row is the same kind of thing (the
             pictures belong to the app page) */}
         <ArtCanvas entry={e} kind="card" />
