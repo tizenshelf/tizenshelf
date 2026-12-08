@@ -12,7 +12,7 @@ addStrings({
   "community.scanFindings": "Scan findings: {n}",
   "community.warnTitle": "Nobody has reviewed this app",
   "community.warn":
-    "TizenShelf only scanned it. It can do what its access list says, and the store never updates it. Install it only if you trust who made it.",
+    "TizenShelf only scanned it. It can do what its access list says. Install it only if you trust who made it.",
   "community.installAnyway": "Install anyway",
   "community.cancel": "Cancel"
 });

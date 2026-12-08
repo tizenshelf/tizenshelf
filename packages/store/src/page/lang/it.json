@@ -92,7 +92,7 @@
   "community.notReviewed": "Non revisionata",
   "community.scanClean": "Scansione: nulla trovato",
   "community.scanFindings": "Problemi trovati dalla scansione: {n}",
-  "community.warn": "TizenShelf l’ha solo scansionata. Può fare tutto ciò che indica il suo elenco di accessi e lo store non la aggiorna mai. Installala solo se ti fidi di chi l’ha creata.",
+  "community.warn": "TizenShelf l’ha solo scansionata. Può fare tutto ciò che indica il suo elenco di accessi. Installala solo se ti fidi di chi l’ha creata.",
   "community.warnTitle": "Nessuno ha revisionato questa app",
   "fail.BUSY_APP_RUNNING": "L'app è aperta sulla TV. Chiudila, poi riprova.",
   "fail.CATALOG_EXPIRED": "Il catalogo non è aggiornato. Collega la TV a internet, poi riprova.",

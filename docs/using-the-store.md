@@ -162,9 +162,9 @@ How the phone page is protected:
 ### Unreviewed apps
 
 The catalog also lists apps that nobody reviewed. They have the **Community**
-badge. They are hidden until you turn on **Show unreviewed apps**. Before you
-install one, the store shows a warning and asks you to choose
-**Install anyway**. The store updates only the ones listed in the catalog,
+badge. Before you install one on the TV, the store shows a warning and asks
+you to choose **Install anyway**. The phone page has no such warning, so it
+shows them only while **Show unreviewed apps** is on. The store updates only the ones listed in the catalog,
 as their update setting says. Install one only if
 you trust the person who made it.
 

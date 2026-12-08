@@ -256,7 +256,7 @@ after it checks the signature.
   From then on the fake store ignores the catalog, so a revocation no longer
   helps. Recovery means removing every app the store installed and making a
   new certificate. What reduces the risk today: every app is reviewed or
-  scanned before it is listed, unreviewed apps are off by default, and
+  scanned before it is listed, an unreviewed app installs only after a full warning, and
   community apps are never updated by themselves.
 
 - **TizenBrew Installer's certificate is readable by every app.** TizenBrew

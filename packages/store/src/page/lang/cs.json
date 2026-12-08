@@ -92,7 +92,7 @@
   "community.notReviewed": "Nezkontrolováno",
   "community.scanClean": "Sken: nic nenalezeno",
   "community.scanFindings": "Sken: nálezů {n}",
-  "community.warn": "TizenShelf ji pouze naskenoval. Může dělat, co uvádí její seznam přístupů, a obchod ji nikdy neaktualizuje. Nainstalujte ji, jen pokud důvěřujete tomu, kdo ji vytvořil.",
+  "community.warn": "TizenShelf ji pouze naskenoval. Může dělat, co uvádí její seznam přístupů. Nainstalujte ji, jen pokud důvěřujete tomu, kdo ji vytvořil.",
   "community.warnTitle": "Tuto aplikaci nikdo nezkontroloval",
   "fail.BUSY_APP_RUNNING": "Aplikace je na televizoru otevřená. Zavřete ji a zkuste to znovu.",
   "fail.CATALOG_EXPIRED": "Katalog je zastaralý. Připojte televizor k internetu a zkuste to znovu.",

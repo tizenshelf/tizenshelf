@@ -92,7 +92,7 @@
   "community.notReviewed": "Non examinée",
   "community.scanClean": "Analyse : rien détecté",
   "community.scanFindings": "Résultats d’analyse : {n}",
-  "community.warn": "TizenShelf l’a seulement analysée. Elle peut faire ce que dit sa liste d’accès, et la boutique ne la met jamais à jour. Ne l’installez que si vous faites confiance à son auteur.",
+  "community.warn": "TizenShelf l’a seulement analysée. Elle peut faire ce que dit sa liste d’accès. Ne l’installez que si vous faites confiance à son auteur.",
   "community.warnTitle": "Personne n’a examiné cette app",
   "fail.BUSY_APP_RUNNING": "L'app est ouverte sur le téléviseur. Fermez-la, puis réessayez.",
   "fail.CATALOG_EXPIRED": "Le catalogue n'est plus à jour. Connectez le téléviseur à Internet, puis réessayez.",

@@ -92,7 +92,7 @@
   "community.notReviewed": "İncelenmedi",
   "community.scanClean": "Tarama: bir şey bulunmadı",
   "community.scanFindings": "Tarama: {n} bulgu",
-  "community.warn": "TizenShelf onu yalnızca taradı. Erişim listesinde yazanı yapabilir ve mağaza onu asla güncellemez. Yalnızca yapanına güveniyorsanız yükleyin.",
+  "community.warn": "TizenShelf onu yalnızca taradı. Erişim listesinde yazanı yapabilir. Yalnızca yapanına güveniyorsanız yükleyin.",
   "community.warnTitle": "Bu uygulamayı kimse incelemedi",
   "fail.BUSY_APP_RUNNING": "Uygulama televizörde açık. Kapatın ve yeniden deneyin.",
   "fail.CATALOG_EXPIRED": "Katalog güncel değil. Televizörü internete bağlayın ve yeniden deneyin.",

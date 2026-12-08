@@ -670,6 +670,19 @@ async function pairPhone(s) {
   return reply.headers.get("set-cookie").split(";")[0];
 }
 
+test("the TV installs a listed community app with the unreviewed switch off", async () => {
+  const s = await running({ badge: "community" });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    const { apps } = (await s.call("GET", "/state")).body;
+    assert.equal(apps.find((app) => app.entryId === "demo-app").status, "installed");
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("the phone sees and installs community apps only while the unreviewed switch is on", async () => {
   const s = await running({ badge: "community" });
   try {

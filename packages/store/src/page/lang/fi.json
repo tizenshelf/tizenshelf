@@ -92,7 +92,7 @@
   "community.notReviewed": "Ei tarkastettu",
   "community.scanClean": "Skannaus: ei löytöjä",
   "community.scanFindings": "Skannauslöydökset: {n}",
-  "community.warn": "TizenShelf on vain skannannut sen. Se voi tehdä sen, minkä sen käyttöoikeuslista sallii, eikä kauppa koskaan päivitä sitä. Asenna se vain, jos luotat sen tekijään.",
+  "community.warn": "TizenShelf on vain skannannut sen. Se voi tehdä sen, minkä sen käyttöoikeuslista sallii. Asenna se vain, jos luotat sen tekijään.",
   "community.warnTitle": "Kukaan ei ole tarkastanut tätä sovellusta",
   "fail.BUSY_APP_RUNNING": "Sovellus on auki televisiossa. Sulje se ja yritä uudelleen.",
   "fail.CATALOG_EXPIRED": "Luettelo on vanhentunut. Yhdistä televisio internetiin ja yritä uudelleen.",

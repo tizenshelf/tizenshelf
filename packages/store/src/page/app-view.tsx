@@ -13,7 +13,7 @@ import { CommunityConfirm, PhoneView, RemoveConfirm, ReportView, linksOf } from 
 import { About, ChecksList, NewIn, Needs, ReachList, Ribbon, Row } from "./app-parts";
 import { pictureOk, setBackdrop, sizeIcon, useFailedPictures } from "./art";
 import { FullShot, Screenshots } from "./app-shots";
-import { asCommunity } from "./community";
+import "./community";
 import { actionFor, installedApp, textsOf, versionOf } from "./entry-info";
 import { addCss } from "./css";
 import { flipArrive, flipLeave } from "./flip";
@@ -129,6 +129,8 @@ export function AppParts(props: {
   store: StoreView;
   /** Draw the header first and the rest a frame later: opening the page then fits in a frame. */
   staged?: boolean;
+  /** Opened to install an unreviewed app: its warning shows first. */
+  ask?: boolean;
 }): VNode {
   const e = props.entry;
   const [rest, setRest] = useState(props.staged !== true);
@@ -142,7 +144,11 @@ export function AppParts(props: {
   useEffect(() => {
     setRest(true);
   }, []);
-  const [view, setView] = useState<View>("main");
+  const [view, setView] = useState<View>(
+    props.ask && e.badge === "community" && actionFor(props.state, e.id) === "install"
+      ? "confirm"
+      : "main"
+  );
   const [shot, setShot] = useState(0);
   const [aboutOpen, setAboutOpen] = useState(false);
   const shots = props.state.screenshots?.[e.id] ?? [];
@@ -200,7 +206,7 @@ export function AppParts(props: {
   const run = (): void => {
     if (!api) return;
     if (action === "update") void api.update(e.id);
-    else if (asCommunity(e)) open("confirm");
+    else if (e.badge === "community") open("confirm");
     else void api.install(e.id);
   };
   const primary = (): void => {

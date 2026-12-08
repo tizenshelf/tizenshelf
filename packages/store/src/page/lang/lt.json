@@ -92,7 +92,7 @@
   "community.notReviewed": "Neperžiūrėta",
   "community.scanClean": "Patikra: nieko nerasta",
   "community.scanFindings": "Patikra: radinių {n}",
-  "community.warn": "„TizenShelf“ ją tik nuskaitė. Ji gali daryti tai, ką nurodo jos prieigų sąrašas, o parduotuvė jos niekada neatnaujina. Diekite ją tik tada, jei pasitikite jos kūrėju.",
+  "community.warn": "„TizenShelf“ ją tik nuskaitė. Ji gali daryti tai, ką nurodo jos prieigų sąrašas. Diekite ją tik tada, jei pasitikite jos kūrėju.",
   "community.warnTitle": "Šios programos niekas neperžiūrėjo",
   "fail.BUSY_APP_RUNNING": "Programėlė atidaryta televizoriuje. Uždarykite ją ir bandykite dar kartą.",
   "fail.CATALOG_EXPIRED": "Katalogas pasenęs. Prijunkite televizorių prie interneto ir bandykite dar kartą.",

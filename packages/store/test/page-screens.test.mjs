@@ -277,6 +277,30 @@ test("Home with no catalog offers a retry and the health checks", async () => {
   assert.equal(doc.getElementById("f-set-fix-certificate"), null);
 });
 
+test("a listed app nobody reviewed asks first, from Home and from its page", async () => {
+  const wild = entry("wild", "community");
+  await refresh({
+    apps: [],
+    catalog: { entries: [wild], fetchedAt: "", expires: "", stale: false }
+  });
+  const before = posts().length;
+  await go("home");
+  await press("home-primary");
+  await on("app", { id: "wild", ask: "1" });
+  await until(() => focus.set("app-confirm-cancel"), "the warning is up");
+  await press("app-confirm-cancel");
+  await press("app-primary");
+  await until(() => focus.set("app-confirm-cancel"), "the page asks too");
+  assert.ok(
+    !posts()
+      .slice(before)
+      .some((c) => c[0] === "/install"),
+    "nothing installed unasked"
+  );
+  await press("app-confirm-install");
+  await posted(["/install", { entryId: "wild" }]);
+});
+
 test("Home shows the featured app; its button installs, opens, updates or shows progress", async () => {
   const picks = ["a", "b", "c"].map((id) => entry(id, "verified"));
   const noisy = {

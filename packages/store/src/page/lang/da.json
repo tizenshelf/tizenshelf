@@ -92,7 +92,7 @@
   "community.notReviewed": "Ikke gennemgået",
   "community.scanClean": "Scanning: intet fundet",
   "community.scanFindings": "Scanning: {n} fund",
-  "community.warn": "TizenShelf har kun scannet den. Den kan gøre det, dens adgangsliste tillader, og butikken opdaterer den aldrig. Installer den kun, hvis du stoler på den, der har lavet den.",
+  "community.warn": "TizenShelf har kun scannet den. Den kan gøre det, dens adgangsliste tillader. Installer den kun, hvis du stoler på den, der har lavet den.",
   "community.warnTitle": "Ingen har gennemgået denne app",
   "fail.BUSY_APP_RUNNING": "Appen er åben på tv'et. Luk den, og prøv igen.",
   "fail.CATALOG_EXPIRED": "Kataloget er forældet. Forbind tv'et til internettet, og prøv igen.",

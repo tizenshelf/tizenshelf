@@ -47,7 +47,15 @@ function AppPage(props: { params: Params }): VNode | null {
       </Empty>
     );
   }
-  return <AppParts entry={entry} state={store.state} store={store} staged />;
+  return (
+    <AppParts
+      entry={entry}
+      state={store.state}
+      store={store}
+      staged
+      ask={props.params.ask === "1"}
+    />
+  );
 }
 
 registerScreen({

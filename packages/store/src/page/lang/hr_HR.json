@@ -92,7 +92,7 @@
   "community.notReviewed": "Nije pregledano",
   "community.scanClean": "Skeniranje: ništa nije pronađeno",
   "community.scanFindings": "Skeniranje: nalaza {n}",
-  "community.warn": "TizenShelf ju je samo skenirao. Može raditi ono što piše na popisu pristupa, a trgovina je nikad ne ažurira. Instalirajte je samo ako vjerujete onome tko ju je napravio.",
+  "community.warn": "TizenShelf ju je samo skenirao. Može raditi ono što piše na popisu pristupa. Instalirajte je samo ako vjerujete onome tko ju je napravio.",
   "community.warnTitle": "Nitko nije pregledao ovu aplikaciju",
   "fail.BUSY_APP_RUNNING": "Aplikacija je otvorena na televizoru. Zatvorite je i pokušajte ponovno.",
   "fail.CATALOG_EXPIRED": "Katalog je zastario. Povežite televizor s internetom i pokušajte ponovno.",
