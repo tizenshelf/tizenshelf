@@ -435,6 +435,8 @@ test("a hero's decode ahead waits out the pace of a walk, and leaves a slow walk
   t.after(() => {
     Date.now = real.now;
     globalThis.setTimeout = real.setTimeout;
+    // (a key of now: with the last one 100 s ahead, art still to be drawn would wait that long)
+    doc.dispatch("keydown", { keyCode: 39 });
   });
   // the wait asked for after two keys `gap` ms apart
   const after = (gap) => {
