@@ -8,9 +8,11 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 debs=$HOME/.cache/browser-debs
-# (apt, not dpkg: it finds an order that breaks no package on the way, or changes nothing)
+# (apt, not dpkg: it finds an order that breaks no package on the way, or changes nothing. It fetches
+# a version its lists know even when given the same file, unless its own folder holds it too.)
 if compgen -G "$debs/*.deb" > /dev/null &&
-  sudo apt-get install -y --no-download --no-install-recommends "$debs"/*.deb; then
+  sudo cp "$debs"/*.deb /var/cache/apt/archives/ &&
+  sudo apt-get install -y --no-install-recommends "$debs"/*.deb; then
   bash "$here/retry.sh" npx playwright-core install chromium
   exit 0
 fi
