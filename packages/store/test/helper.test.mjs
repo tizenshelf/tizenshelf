@@ -261,7 +261,7 @@ test("when the port is taken the plan still runs once, and a second runner is ke
       await settle(updater, "opening");
       assert.equal(commands.filter((command) => command.includes("vd_appinstall")).length, 1);
       assert.equal(
-        existsSync(path.join(paths.dir, "run.lock")),
+        existsSync(path.join(paths.dir, "run-" + basePlan.planId + ".lock")),
         false,
         "the lock goes when the install is over"
       );
@@ -271,10 +271,21 @@ test("when the port is taken the plan still runs once, and a second runner is ke
     }
   }));
 
+test("a lock another plan left behind does not hold up this one", () =>
+  withPlan(basePlan, async (paths) => {
+    mkdirSync(paths.dir);
+    // (v0.7.0 named it run.lock)
+    for (const name of ["run.lock", "run-before.lock"])
+      writeFileSync(path.join(paths.dir, name), "");
+    const updater = makeUpdater({ sdb: fakeSdb(), paths, setTimeout: () => {} });
+    updater.run();
+    await settle(updater, "opening");
+  }));
+
 test("a lock left behind by a crash is taken over after a quarter of an hour", () =>
   withPlan(basePlan, async (paths) => {
     mkdirSync(paths.dir);
-    writeFileSync(path.join(paths.dir, "run.lock"), "");
+    writeFileSync(path.join(paths.dir, "run-" + basePlan.planId + ".lock"), "");
     const blocked = makeUpdater({ sdb: fakeSdb(), paths, setTimeout: () => {} });
     blocked.run();
     assert.equal(blocked.state().step, "starting");
