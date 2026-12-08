@@ -8,7 +8,7 @@ import { sdbShell } from "@tizenshelf/core/dist/sdb";
 import { connectWebSocket } from "@tizenshelf/core/dist/websocket";
 import { makeFolders, SHARED_DIR, writeSafely } from "./files";
 import { createLogSink } from "./log";
-import { dueNotice } from "./notice";
+import { dueNotice, knownNotice, noticeFresh } from "./notice";
 import { createRelauncher, type Relauncher } from "./relaunch";
 import { publishDevtoolsPort } from "./test-status";
 import { runModuleService, type RunningService } from "./sandbox";
@@ -40,8 +40,6 @@ let relauncher: Relauncher | undefined;
 let moduleService: RunningService | undefined;
 // The app's private data folder; null until known, and always null when Tizen names none.
 let dataDir: string | null = null;
-// A start request that came before the folder was known is answered once it is.
-let startWaiting = false;
 
 function readConfig(): AppConfig {
   const file = path.join(__dirname, "..", "tizenshelf", "app.json");
@@ -170,15 +168,23 @@ function readRequest(): { cmd: string | undefined; api: TizenApi } | null {
 }
 
 // The answer to the app control that started this request (the page waits for it).
-function answer(api: TizenApi, value: string): void {
+function answer(api: TizenApi, value: string[]): void {
   try {
     api.application
       .getCurrentApplication()
       .getRequestedAppControl()
-      .replyResult([new api.ApplicationControlData("answer", [value])]);
+      .replyResult([new api.ApplicationControlData("answer", value)]);
   } catch (error) {
     sink.log("answer-failed", String(error));
   }
+}
+
+// What a page about to be relaunched learns with its answer: the update the store named, which it
+// offers the next time it opens, and whether the store should look again.
+function withNotice(app: AppConfig, value: string): string[] {
+  const known = knownNotice(app.packageId);
+  const fresh = noticeFresh(new Date().getTime()) ? "fresh" : "stale";
+  return [value, fresh].concat(known ? [known.version, known.language] : []);
 }
 
 function toFront(api: TizenApi, appId: string): void {
@@ -222,27 +228,6 @@ function resolvePrivateDir(done: (dir: string | null) => void): void {
   }
 }
 
-// Tells the running app about an update through app control; the page has no file access of its own.
-function announceNotice(app: AppConfig, dir: string): void {
-  /* c8 ignore next 2 -- unreachable: only tizen names the private folder; this narrows the type */
-  if (typeof tizen === "undefined") return;
-  const version = dueNotice(app.packageId, dir);
-  if (version === null) return;
-  try {
-    const control = new tizen.ApplicationControl(
-      "http://tizen.org/appcontrol/operation/view",
-      null,
-      null,
-      null,
-      [new tizen.ApplicationControlData("notice", [version])]
-    );
-    tizen.application.launchAppControl(control, app.packageId + ".App");
-    sink.log("notice-sent", { version: version });
-  } catch (error) {
-    sink.log("notice-failed", String(error));
-  }
-}
-
 export function onStart(): void {
   try {
     const app = readConfig();
@@ -260,7 +245,6 @@ export function onStart(): void {
       dataDir = dir;
       sink.attach(dir);
       startModuleService(app, dir);
-      if (startWaiting) announceNotice(app, dir);
     });
   } catch (error) {
     sink.log("service-start-failed", String(error));
@@ -276,19 +260,21 @@ export function onRequest(): void {
       // A relaunch under way: this request comes from the very page it launched with DevTools (the
       // store starts the relaunch itself), or from the store while the app already runs. The page
       // stays, and the app comes to the front as it is.
-      answer(request.api, "attach");
+      answer(request.api, ["attach"]);
       sink.log("relaunch-attaching");
       toFront(request.api, config.packageId + ".App");
     } else {
       // Any other page steps aside for the relaunch.
-      answer(request.api, "exit");
+      answer(request.api, config ? withNotice(config, "exit") : ["exit"]);
       if (relauncher) void relauncher.request();
       else sink.log("relaunch-unavailable", { debugStart: config?.debugStart ?? null });
     }
   }
-  if (command === "start" && config) {
-    if (dataDir === null) startWaiting = true;
-    else announceNotice(config, dataDir);
+  // The page asks whether there is an update to offer; before the folder is known it asks again.
+  if (request && (command === "start" || command === "notice") && config) {
+    const due =
+      dataDir === null ? null : dueNotice(config.packageId, dataDir, new Date().getTime());
+    answer(request.api, due ?? ["wait"]);
   }
 }
 

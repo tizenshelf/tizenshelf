@@ -6,33 +6,44 @@ import path from "node:path";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
-const { dueNotice } = require("../build/service/notice.js");
+const { dueNotice, knownNotice, noticeFresh } = require("../build/service/notice.js");
 
-test("the service announces a version once, and remembers it in its private folder", () => {
+const NOW = 1e12;
+
+test("the service offers a version once, and remembers it in its private folder", () => {
   const dir = tempDir("os-notice-");
   const notice = path.join(dir, "updates.json");
-  writeFileSync(
-    notice,
-    JSON.stringify({ apps: { TsAAAAAAAA: { version: "1.9.0", notified: false } } })
-  );
-  assert.equal(dueNotice("TsAAAAAAAA", dir, notice), "1.9.0");
+  const write = (version, checkedAt = NOW) =>
+    writeFileSync(
+      notice,
+      JSON.stringify({ apps: { TsAAAAAAAA: { version } }, checkedAt, language: "it" })
+    );
+  const due = (id = "TsAAAAAAAA", file = notice) => dueNotice(id, dir, NOW, file);
+  // An old look is not offered, and does not count as offered.
+  write("1.9.0", NOW - 3600000);
+  assert.deepEqual(due(), ["stale"]);
+  assert.equal(noticeFresh(NOW, notice), false);
+  write("1.9.0");
+  assert.equal(noticeFresh(NOW, notice), true);
+  assert.deepEqual(due(), ["ask", "1.9.0", "it"]);
   assert.equal(
     JSON.parse(readFileSync(path.join(dir, "notice-shown.json"), "utf8")).version,
     "1.9.0"
   );
-  assert.equal(dueNotice("TsAAAAAAAA", dir, notice), null);
-  writeFileSync(notice, JSON.stringify({ apps: { TsAAAAAAAA: { version: "1.9.1" } } }));
-  assert.equal(dueNotice("TsAAAAAAAA", dir, notice), "1.9.1");
-  assert.equal(dueNotice("TsBBBBBBBB", dir, notice), null);
-  assert.equal(dueNotice("TsAAAAAAAA", dir, path.join(dir, "missing.json")), null);
+  assert.deepEqual(due(), ["fresh"]);
+  assert.deepEqual(knownNotice("TsAAAAAAAA", notice), { version: "1.9.0", language: "it" });
+  write("1.9.1");
+  assert.deepEqual(due(), ["ask", "1.9.1", "it"]);
+  assert.deepEqual(due("TsBBBBBBBB"), ["fresh"]);
+  assert.deepEqual(due("TsAAAAAAAA", path.join(dir, "missing.json")), ["stale"]);
   writeFileSync(path.join(dir, "notice-shown.json"), "not json");
-  assert.equal(dueNotice("TsAAAAAAAA", dir, notice), "1.9.1");
+  assert.deepEqual(due(), ["ask", "1.9.1", "it"]);
 });
 
 test("by default the store's notice is read from the shared folder; none there, none due", (t) => {
   if (existsSync("/home/owner/share/tizenshelf/updates.json"))
     return t.skip("a TV's notice is here");
   const dir = tempDir("os-notice-");
-  assert.equal(dueNotice("TsAAAAAAAA", dir), null);
+  assert.deepEqual(dueNotice("TsAAAAAAAA", dir, NOW), ["stale"]);
   assert.equal(existsSync(path.join(dir, "notice-shown.json")), false);
 });

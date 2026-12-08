@@ -52,11 +52,16 @@ go through the same queue.
 Each app has an update setting. Change it in **My apps**, in the **Updates**
 column.
 
-| Setting       | What happens when the catalog has a new version                                                                            |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| **Automatic** | The store installs the update in your quiet hours.                                                                         |
-| **Ask me**    | The store does not install it. **My apps** shows **Update available**, and the app shows a notice the next time it starts. |
-| **Manual**    | The store does not install it and does not tell the app. **My apps** shows **Update available**.                           |
+| Setting       | What happens when the catalog has a new version                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| **Automatic** | The store installs the update in your quiet hours.                                               |
+| **Ask me**    | The store does not install it. **My apps** shows **Update available**.                           |
+| **Manual**    | The store does not install it and does not tell the app. **My apps** shows **Update available**. |
+
+With **Automatic** or **Ask me**, an app also looks for its update when you
+open it. If there is one, the app asks once for each version: **Update now** or
+**Later**. **Update now** opens the store, which updates the app and opens it
+again.
 
 A new app starts with the setting that you chose for new apps. The default is
 **Ask me**. Change it in **Settings** > **Updates and quiet hours** >

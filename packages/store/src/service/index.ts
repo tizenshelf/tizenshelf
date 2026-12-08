@@ -6,6 +6,7 @@ import * as path from "path";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { runtimeFiles } from "@tizenshelf/runtime/build/files";
 import { createLogSink } from "@tizenshelf/runtime/build/service/log";
+import { createAppCheck, type AppCheck } from "./app-check";
 import { createFetch } from "./catalog-sync";
 import { startStore, type RunningStore } from "./controller";
 import { NOTICE_FILE } from "./notice-file";
@@ -106,9 +107,50 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
   );
 }
 
+function requestedCommand(): string | undefined {
+  try {
+    if (typeof tizen === "undefined") return undefined;
+    const data = tizen.application.getCurrentApplication().getRequestedAppControl().appControl.data;
+    return data.find((item) => item.key === "cmd")?.value[0];
+  } catch {
+    return undefined;
+  }
+}
+
+// Ends the service an app's check started; a TV that keeps it all the same starts it again on request.
+let ended = false;
+function end(): void {
+  sink.log("service-end");
+  onStop();
+  ended = true;
+  check = newCheck();
+  try {
+    if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().exit();
+  } catch (error) {
+    sink.log("service-end-failed", String(error));
+  }
+}
+
+function newCheck(): AppCheck {
+  return createAppCheck({
+    store: () => store,
+    end: end,
+    later: function (fn, ms) {
+      setTimeout(fn, ms);
+    }
+  });
+}
+let check = newCheck();
+
 export function onRequest(): void {
-  // The page starts the service by app control; nothing here depends on the request.
-  sink.log("request");
+  // The page starts the service by app control, and an app its check for updates.
+  const command = requestedCommand();
+  sink.log("request", command === "check" ? command : undefined);
+  if (ended) {
+    ended = false;
+    onStart();
+  }
+  check.request(command);
   // A retry of the installer reopens the page: the look for its handoff starts again.
   if (store) store.checkHandoff();
 }

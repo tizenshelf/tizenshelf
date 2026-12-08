@@ -131,7 +131,7 @@ function fakeTizen(dir, { resolve = "ok", launchFails = false } = {}) {
               appControl: { data },
               replyResult: (reply) => {
                 if (fake.answerFails) throw new Error("no reply wanted");
-                fake.answers.push(reply.map((item) => item.value[0]));
+                fake.answers.push(reply.map((item) => item.value));
               }
             };
           }
@@ -225,51 +225,46 @@ test("a module service without declared hosts reaches none", () => {
   assert.deepEqual(services[0].options.hosts, []);
 });
 
-test("the start request announces a pending update once, also when it came before the folder", () => {
+function writeUpdates(apps) {
   writeFileSync(
     path.join(shared, "updates.json"),
-    JSON.stringify({ apps: { TsAAAAAAAA: { version: "1.9.0", notified: false } } })
+    JSON.stringify({ apps, checkedAt: Date.now(), language: "de" })
   );
-  const dir = privateDir();
-  const tizen = fakeTizen(dir, { resolve: "later" });
+}
+
+test("the page's question is answered with the update to offer, once, and launches nothing", () => {
+  writeUpdates({ TsAAAAAAAA: { version: "1.9.0", notified: false } });
+  const tizen = fakeTizen(privateDir(), { resolve: "later" });
   const service = load(APP, tizen);
   service.onStart();
   tizen.command = "start";
   service.onRequest();
-  assert.deepEqual(tizen.launched, [], "nothing before the private folder is known");
+  assert.deepEqual(tizen.answers.pop(), [["wait"]], "before the private folder is known");
   tizen.pending();
-  assert.deepEqual(tizen.launched, [["TsAAAAAAAA.App", [["notice", ["1.9.0"]]]]]);
+  tizen.command = "notice";
   service.onRequest();
-  assert.equal(tizen.launched.length, 1, "each version is announced once");
-  assert.ok(
-    events(dir).some(([event, detail]) => event === "notice-sent" && detail.version === "1.9.0")
-  );
+  assert.deepEqual(tizen.answers.pop(), [["ask", "1.9.0", "de"]]);
+  service.onRequest();
+  assert.deepEqual(tizen.answers.pop(), [["fresh"]]);
+  rmSync(path.join(shared, "updates.json"));
+  tizen.command = "start";
+  service.onRequest();
+  assert.deepEqual(tizen.answers.pop(), [["stale"]]);
+  assert.deepEqual(tizen.launched, []);
 });
 
-test("a start with no update sends nothing, and a notice the TV refuses is logged", () => {
-  const dir = privateDir();
-  const quiet = fakeTizen(dir);
-  const service = load(APP, quiet);
+test("a page that is relaunched hears of the update with its answer", () => {
+  const tizen = fakeTizen(privateDir());
+  const service = load(
+    { ...APP, debugStart: true, websiteURL: "https://site.example/tv", main: "tizenshelf/main.js" },
+    tizen
+  );
   service.onStart();
-  quiet.command = "start";
+  tizen.command = "relaunch-debug";
   service.onRequest();
-  assert.deepEqual(quiet.launched, []);
-
-  writeFileSync(
-    path.join(shared, "updates.json"),
-    JSON.stringify({ apps: { TsAAAAAAAA: { version: "2.0.0" } } })
-  );
-  const refusedDir = privateDir();
-  const refusing = fakeTizen(refusedDir, { launchFails: true });
-  const second = load(APP, refusing);
-  second.onStart();
-  refusing.command = "start";
-  second.onRequest();
-  assert.ok(
-    events(refusedDir).some(
-      ([event, detail]) => event === "notice-failed" && /launch refused/.test(detail)
-    )
-  );
+  writeUpdates({ TsAAAAAAAA: { version: "1.9.0" } });
+  service.onRequest();
+  assert.deepEqual(tizen.answers, [[["exit", "stale"]], [["exit", "fresh", "1.9.0", "de"]]]);
 });
 
 test("a request that cannot be read, or an unknown command, changes nothing", () => {
@@ -344,7 +339,7 @@ test("relaunch-debug is answered: exit for a page that must step aside, attach f
   // Asked before the service started: nothing to relaunch with yet, and the page steps aside.
   tizen.command = "relaunch-debug";
   service.onRequest();
-  assert.deepEqual(tizen.answers, [["exit"]]);
+  assert.deepEqual(tizen.answers, [[["exit"]]]);
   tizen.answers.length = 0;
   service.onStart();
   // What was logged before the start is written once the private folder is known.
@@ -354,12 +349,12 @@ test("relaunch-debug is answered: exit for a page that must step aside, attach f
     )
   );
   service.onRequest();
-  assert.deepEqual(tizen.answers, [["exit"]]);
+  assert.deepEqual(tizen.answers, [[["exit", "stale"]]]);
   assert.equal(relaunchers[0].requests, 1);
   // A relaunch under way: the asking page stays, no second relaunch, and the app comes to the front.
   relaunchers[0].busy = true;
   service.onRequest();
-  assert.deepEqual(tizen.answers, [["exit"], ["attach"]]);
+  assert.deepEqual(tizen.answers, [[["exit", "stale"]], [["attach"]]]);
   assert.equal(relaunchers[0].requests, 1);
   assert.deepEqual(tizen.fronts, ["TsAAAAAAAA.App"]);
   tizen.frontFails = true;

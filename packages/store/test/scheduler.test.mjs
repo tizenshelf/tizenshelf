@@ -75,11 +75,37 @@ test("quiet hours run across midnight, and a window inside one day works too", (
   assert.equal(inQuietHours(at(3, 0), "04:00", "04:00"), false);
 });
 
-test("nothing is updated outside the quiet hours, but ask apps are told", async () => {
+test("the notice is written again when the catalog was looked at again, and after an update", async () => {
+  const s = setup();
+  let stamp = "1";
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => [],
+    enqueue: async () => undefined,
+    writeNotice: (list) => s.notices.push(list.length),
+    noticeStamp: () => stamp,
+    intervalMs: 0
+  });
+  scheduler.notice();
+  scheduler.notice();
+  stamp = "2";
+  scheduler.notice();
+  s.apps.put(record("ask-app", "ask", "1.1.0"));
+  scheduler.notice();
+  assert.deepEqual(s.notices, [2, 2, 1]);
+});
+
+test("nothing is updated outside the quiet hours, but ask and auto apps are told", async () => {
   const s = setup();
   await s.scheduler.tick(at(15, 0));
   assert.deepEqual(s.enqueued, []);
-  assert.deepEqual(s.notices, [[{ packageId: core.packageIdFor("ask-app"), version: "1.1.0" }]]);
+  assert.deepEqual(
+    s.notices[0].map((app) => app.packageId).sort(),
+    ["ask-app", "auto-app"].map(core.packageIdFor).sort()
+  );
+  assert.ok(s.notices[0].every((app) => app.version === "1.1.0"));
 });
 
 test("inside the quiet hours only auto apps with an offered update are queued", async () => {
@@ -347,18 +373,20 @@ test("a timer ticks until it is stopped", async () => {
 test("the notice file is shared-readable, and a packed app's runtime reads it", () => {
   const dir = tempDir("os-notice-");
   const file = path.join(dir, "tizenshelf", "updates.json");
-  assert.equal(writeNoticeFile([{ packageId: "TsAAAAAAAA", version: "1.9.0" }], file), true);
+  const meta = { checkedAt: 1e12, language: "it" };
+  assert.equal(writeNoticeFile([{ packageId: "TsAAAAAAAA", version: "1.9.0" }], file, meta), true);
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), {
-    apps: { TsAAAAAAAA: { version: "1.9.0", notified: false } }
+    apps: { TsAAAAAAAA: { version: "1.9.0", notified: false } },
+    ...meta
   });
   assert.equal(statSync(file).mode & 0o777, 0o644);
   assert.equal(statSync(path.dirname(file)).mode & 0o777, 0o755);
   const own = tempDir("os-own-");
-  assert.equal(dueNotice("TsAAAAAAAA", own, file), "1.9.0");
-  assert.equal(dueNotice("TsBBBBBBBB", own, file), null);
+  assert.equal(dueNotice("TsAAAAAAAA", own, 1e12, file)[1], "1.9.0");
+  assert.deepEqual(dueNotice("TsBBBBBBBB", own, 1e12, file), ["fresh"]);
   // An empty list clears every notice.
-  assert.equal(writeNoticeFile([], file), true);
-  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { apps: {} });
+  assert.equal(writeNoticeFile([], file, meta), true);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).apps, {});
 });
 
 test("a notice file that cannot be made, or made readable to the apps, is not written", () => {
@@ -367,7 +395,13 @@ test("a notice file that cannot be made, or made readable to the apps, is not wr
   mkdirSync(locked);
   chmodSync(locked, 0o555);
   const apps = [{ packageId: "TsAAAAAAAA", version: "1" }];
-  assert.equal(writeNoticeFile(apps, path.join(locked, "tizenshelf", "updates.json")), false);
+  assert.equal(
+    writeNoticeFile(apps, path.join(locked, "tizenshelf", "updates.json"), {
+      checkedAt: 0,
+      language: "auto"
+    }),
+    false
+  );
   const file = path.join(dir, "tizenshelf", "updates.json");
   const realChmod = fs.chmodSync;
   fs.chmodSync = (target, mode) => {
@@ -375,7 +409,7 @@ test("a notice file that cannot be made, or made readable to the apps, is not wr
     return realChmod(target, mode);
   };
   try {
-    assert.equal(writeNoticeFile(apps, file), false);
+    assert.equal(writeNoticeFile(apps, file, { checkedAt: 0, language: "auto" }), false);
   } finally {
     fs.chmodSync = realChmod;
   }
@@ -388,7 +422,13 @@ test("the notice file is never written through a link", () => {
   mkdirSync(path.join(dir, "share"));
   const file = path.join(dir, "share", "updates.json");
   symlinkSync(target, file);
-  assert.equal(writeNoticeFile([{ packageId: "TsAAAAAAAA", version: "1" }], file), false);
+  assert.equal(
+    writeNoticeFile([{ packageId: "TsAAAAAAAA", version: "1" }], file, {
+      checkedAt: 0,
+      language: "auto"
+    }),
+    false
+  );
   assert.equal(readFileSync(target, "utf8"), "keep");
 });
 
@@ -410,7 +450,10 @@ test("a linked share folder is refused, and an existing one keeps its mode", () 
   const existing = path.join(dir, "existing");
   mkdirSync(existing);
   chmodSync(existing, 0o700);
-  assert.equal(writeNoticeFile([], path.join(existing, "updates.json")), true);
+  assert.equal(
+    writeNoticeFile([], path.join(existing, "updates.json"), { checkedAt: 0, language: "auto" }),
+    true
+  );
   assert.equal(statSync(existing).mode & 0o777, 0o700);
 });
 

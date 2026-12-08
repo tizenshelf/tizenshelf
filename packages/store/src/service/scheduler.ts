@@ -19,12 +19,16 @@ export interface SchedulerDeps {
   /** The TV's own local time (`tizen.time`); the service's clock when left out. */
   localNow?: () => Date;
   writeNotice(apps: NoticeApp[]): void;
+  /** Anything else the notice says: it is written again when this changes. */
+  noticeStamp?: () => string;
   /** 0 for none (tests call `tick` themselves); otherwise the first tick runs at once. */
   intervalMs: number;
 }
 
 export interface Scheduler {
   tick(now: Date): Promise<void>;
+  /** Tells the apps what is waiting for them now, if that changed. */
+  notice(): void;
   stop(): void;
 }
 
@@ -62,28 +66,34 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   // The version of each app whose update failed in the quiet hours, and when: a failure that lasts
   // (a locked certificate, a package the TV refuses) must not download it again every tick.
   const failed: Record<string, { version: string; at: number } | undefined> = {};
-  const tick = function (now: Date): Promise<void> {
-    if (ticking) return Promise.resolve();
-    ticking = true;
-    const settings = deps.settings();
+  const waitingNow = function (): { record: AppRecord; entry: CatalogEntry }[] {
     const waiting: { record: AppRecord; entry: CatalogEntry }[] = [];
     deps.apps.list().forEach(function (record) {
       const entry = offeredUpdate(record, deps.catalog);
       if (entry) waiting.push({ record: record, entry: entry });
     });
-    // "ask" apps are told about the update and nothing else happens to them.
-    const notice = waiting
+    return waiting;
+  };
+  // An app is told of its update when it opens, unless the person updates it by hand.
+  const notice = function (): void {
+    const list = waitingNow()
       .filter(function (item) {
-        return item.record.policy === "ask";
+        return item.record.policy !== "manual";
       })
       .map(function (item) {
         return { packageId: item.record.packageId, version: entryVersion(item.entry) };
       });
-    const written = JSON.stringify(notice);
-    if (written !== lastNotice) {
-      deps.writeNotice(notice);
-      lastNotice = written;
-    }
+    const written = JSON.stringify(list) + (deps.noticeStamp ? deps.noticeStamp() : "");
+    if (written === lastNotice) return;
+    deps.writeNotice(list);
+    lastNotice = written;
+  };
+  const tick = function (now: Date): Promise<void> {
+    if (ticking) return Promise.resolve();
+    ticking = true;
+    const settings = deps.settings();
+    notice();
+    const waiting = waitingNow();
     const due = waiting
       .filter(function (item) {
         const last = failed[item.record.entryId];
@@ -171,6 +181,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   }
   return {
     tick: tick,
+    notice: notice,
     stop: function () {
       if (timer) clearInterval(timer);
       timer = null;

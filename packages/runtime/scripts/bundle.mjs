@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "acorn";
 import { build } from "esbuild";
+import { words } from "./words.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -19,7 +20,18 @@ await build({
   entryPoints: [path.join(root, "build", "page", "shim.js")],
   outfile: path.join(dist, "shim.js"),
   format: "iife",
-  platform: "browser"
+  platform: "browser",
+  minify: true
+});
+await build({
+  ...common,
+  entryPoints: [path.join(root, "build", "page", "offer.js")],
+  outfile: path.join(dist, "offer.js"),
+  format: "iife",
+  platform: "browser",
+  charset: "utf8",
+  minify: true,
+  define: { TIZENSHELF_WORDS: words((key) => /^offer\.|^app\.ready$/.test(key)) }
 });
 await build({
   ...common,
@@ -49,14 +61,14 @@ await build({
 const copies = [
   ["src/page/start.html", "start.html"],
   ["src/page/start.css", "start.css"],
-  ["src/page/toast.css", "toast.css"],
+  ["src/page/offer.css", "offer.css"],
   ["assets/mark.png", "mark.png"],
   ["fonts/Overpass-latin.woff2", "overpass.woff2"]
 ];
 for (const [from, to] of copies) copyFileSync(path.join(root, from), path.join(dist, to));
 
 // The bundles run on Tizen 5.5 (Chromium 56, Node 4.4.3): anything past ES5 is a bug.
-for (const name of ["shim.js", "dev-loader.js", "service.js", "files.js"]) {
+for (const name of ["shim.js", "offer.js", "dev-loader.js", "service.js", "files.js"]) {
   parse(readFileSync(path.join(dist, name), "utf8"), { ecmaVersion: 5 });
 }
 console.log("runtime bundled: " + copies.length + " files, shim.js and service.js parse as ES5");

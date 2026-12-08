@@ -1629,7 +1629,13 @@ test("by default the store refreshes the catalog at once, ticks and writes the n
   });
   try {
     await s.until(() => s.store.catalog.current() !== null);
-    assert.deepEqual(JSON.parse(readFileSync(s.deps.noticeFile, "utf8")), { apps: {} });
+    const notice = () => JSON.parse(readFileSync(s.deps.noticeFile, "utf8"));
+    await s.until(() => notice().checkedAt > 0);
+    assert.deepEqual(notice(), {
+      apps: {},
+      checkedAt: s.deps.now().getTime(),
+      language: "auto"
+    });
     assert.deepEqual(shells, [], "sdb waits three seconds after the start");
   } finally {
     s.store.stop();

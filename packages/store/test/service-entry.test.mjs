@@ -272,3 +272,63 @@ test("when no known folder is there, the one tizen names is used", async () => {
   }
   assert.equal(starts[0].deps.dataDir, dir);
 });
+
+test("a service an app's check started ends itself; a request that still comes starts it again", async (t) => {
+  const realSetTimeout = globalThis.setTimeout;
+  t.after(() => (globalThis.setTimeout = realSetTimeout));
+  let timers = [];
+  globalThis.setTimeout = (fn) => timers.push(fn);
+  const wait = () => {
+    const due = timers;
+    timers = [];
+    due.forEach((fn) => fn());
+  };
+  const dir = dataDir();
+  found = () => dir;
+  const service = load();
+  let cmd = "check";
+  let exits = 0;
+  globalThis.tizen = {
+    application: {
+      getCurrentApplication: () => ({
+        exit: () => {
+          exits += 1;
+          if (exits > 1) throw new Error("not now");
+        },
+        getRequestedAppControl: () => ({ appControl: { data: [{ key: "cmd", value: [cmd] }] } })
+      })
+    }
+  };
+  t.after(() => delete globalThis.tizen);
+  const begin = async () => {
+    for (let i = 0; i < 3; i += 1) await turn();
+    const store = { ...fakeStore(), looks: 0, look: () => (store.looks += 1) };
+    store.stop = () => (store.stops += 1);
+    store.pageSeen = () => false;
+    store.busy = () => false;
+    starts.at(-1).resolve(store);
+    await turn();
+    return store;
+  };
+  service.onStart();
+  service.onRequest();
+  const first = await begin();
+  service.onRequest();
+  assert.equal(first.looks, 1, "a check while it runs looks at the catalog");
+  wait();
+  assert.deepEqual([first.stops, exits], [1, 1]);
+  // (the TV let it live)
+  service.onRequest();
+  const second = await begin();
+  assert.equal(starts.length, 2);
+  wait();
+  assert.deepEqual([second.stops, exits], [1, 2]);
+  assert.ok(events(dir).some(([event]) => event === "service-end-failed"));
+  cmd = "start";
+  service.onRequest();
+  const page = await begin();
+  cmd = "check";
+  service.onRequest();
+  wait();
+  assert.equal(page.stops, 0, "one the store's page started stays");
+});

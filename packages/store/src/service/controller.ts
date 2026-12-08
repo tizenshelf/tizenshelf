@@ -122,6 +122,12 @@ export interface RunningStore {
   state(): unknown;
   /** Looks for the installer's handoff again (the page started the service); does nothing while one is under way. */
   checkHandoff(): void;
+  /** An app asks whether there are updates: refreshes a catalog older than a quarter of an hour. */
+  look(): void;
+  /** Whether the store's own page was open since the start. */
+  pageSeen(): boolean;
+  /** Whether a job waits or runs. */
+  busy(): boolean;
   stop(): void;
 }
 
@@ -648,10 +654,18 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         deps.log("find-apps-failed", String(error));
       });
   };
+  // When the catalog was last refreshed, by the TV's own clock: the apps compare it with theirs.
+  let refreshedAt = Date.parse(catalog.current()?.fetchedAt ?? "") || 0;
+  // What the installed apps are told (the notice file), once the scheduler keeps it.
+  let tellApps = function (): void {
+    // not yet: the scheduler writes it as it starts
+  };
   // The page hears of a refresh at once, and again once new icons are kept, to show them.
   const catalogRefreshed = function (view: { fetchedAt: string; stale: boolean }): void {
     const data = { fetchedAt: view.fetchedAt, stale: view.stale };
     emit({ type: "catalog", data: data });
+    if (!view.stale) refreshedAt = deps.now().getTime();
+    tellApps();
     findApps();
     // each picture as soon as it is kept (the page reads the state once for a burst of them),
     // and at the end, for the icons given up
@@ -846,6 +860,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       });
       if (event.step === "done" || event.step === "failed") {
         deps.log("job-step", event.step);
+        tellApps();
         checkTampered();
       }
       // What a refused install met on the TV.
@@ -908,12 +923,17 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       }, idleMs);
       timers.push(idle);
     };
-    pageOpened = function () {
-      if (idle) clearTimeout(idle);
-      idle = null;
+    let pageSeen = false;
+    const refreshOld = function (): void {
       const view = catalog.current();
       const age = view ? now().getTime() - Date.parse(view.fetchedAt) : 0;
       if (refreshMs > 0 && age >= OPEN_REFRESH_MS) void refresh();
+    };
+    pageOpened = function () {
+      if (idle) clearTimeout(idle);
+      idle = null;
+      pageSeen = true;
+      refreshOld();
       if (!phone && !stopped) {
         phone = openPhone();
         emit({ type: "catalog", data: { phone: true } });
@@ -1094,12 +1114,21 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
           runningApps: deps.tizen.runningApps,
           enqueue: queue.enqueue,
           writeNotice: function (list) {
-            const written = writeNoticeFile(list, deps.noticeFile);
+            const written = writeNoticeFile(list, deps.noticeFile, {
+              checkedAt: refreshedAt,
+              language: settings.get().language
+            });
             emit({ type: "notice", data: { apps: list.length, written: written } });
+          },
+          noticeStamp: function () {
+            return String(refreshedAt) + settings.get().language;
           },
           localNow: deps.tizen.localNow,
           intervalMs: deps.tickMs ?? TICK_MS
         });
+        tellApps = function () {
+          scheduler.notice();
+        };
         // sdbd serves one session at a time and the TV is busy right after the service starts.
         later(function () {
           void health();
@@ -1127,6 +1156,13 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
           selfUpdate: selfUpdate,
           state: state,
           checkHandoff: lookForHandoff,
+          look: refreshOld,
+          pageSeen: function () {
+            return pageSeen;
+          },
+          busy: function () {
+            return queue.list().length > 0;
+          },
           stop: function () {
             scheduler.stop();
             devApps.stop();

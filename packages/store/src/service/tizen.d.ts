@@ -39,6 +39,10 @@ interface TizenApi {
     ): void;
     /** Synchronous: throws NotFoundError when no such app is installed. */
     getAppInfo(appId: string): TizenApplicationInformation;
+    getCurrentApplication(): {
+      exit(): void;
+      getRequestedAppControl(): { appControl: { data: TizenAppControlData[] } };
+    };
     launch(appId: string, onSuccess?: () => void, onError?: (error: Error) => void): void;
   };
   filesystem: {
