@@ -1978,11 +1978,11 @@ console.log(
     " s; PNGs and report.json in " +
     outDir
 );
-// The phone page, in the same languages (the pseudo-language is the TV page's alone), once per
-// sweep: on the first shard, unless the sweep is narrowed to some TV screens or states.
+// The phone page, in the same languages (the pseudo-language is the TV page's alone), each on one
+// shard, unless the sweep is narrowed to some TV screens or states.
 let phone = 0;
-const phoneLangs = langs.filter((l) => l !== PSEUDO);
-if (shard === 1 && !only && (!screens || screens.includes("phone")) && phoneLangs.length > 0) {
+const phoneLangs = langs.filter((l) => l !== PSEUDO).filter((_, i) => i % shards === shard - 1);
+if (!only && (!screens || screens.includes("phone")) && phoneLangs.length > 0) {
   phone = spawnSync(
     process.execPath,
     [
