@@ -432,7 +432,7 @@ const table = [...byName.entries()]
       const xs = ls.map((l) => l[k]);
       if (Array.isArray(xs[0])) row[k] = ls.map((l) => l[k]).sort((a, b) => b.length - a.length)[0];
       else
-        row[k] = /Max|longest|over|Over|encodes|pixelReads|newDrawings|Without/.test(k)
+        row[k] = /Max|longest|encodes|pixelReads|newDrawings|Without/.test(k)
           ? worst(xs)
           : median(xs);
     }
