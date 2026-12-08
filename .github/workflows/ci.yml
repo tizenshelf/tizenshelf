@@ -153,6 +153,8 @@ jobs:
           node scripts/state-compat.mjs
       - run: npm audit --omit=dev --audit-level=moderate
       - if: matrix.node == 22
+        # (a report: GitHub's storage timing out is no defect of the change)
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
@@ -192,6 +194,8 @@ jobs:
       - name: bench
         run: npm run bench -- --json bench.json
       - if: always()
+        # (a report: GitHub's storage timing out is no defect of the change)
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bench
@@ -452,6 +456,8 @@ jobs:
         run: node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --art showcase --runs 3 --budget
       # every run's numbers, for a budget one of them missed
       - if: always()
+        # (a report: GitHub's storage timing out is no defect of the change)
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: smooth
