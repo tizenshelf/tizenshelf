@@ -360,8 +360,19 @@ test("a list beside a pane: across goes into the pane, down never falls out of i
   f.register("li-far", { x: 72, y: 900, w: 460, h: 80 }, { group: "list", area: list });
   f.register("copy", { x: 1500, y: 600, w: 320, h: 78 }, { group: "pane", area: pane });
   f.register("again", { x: 680, y: 720, w: 260, h: 78 }, { group: "pane", area: pane });
-  assert.match(f.peek("right"), /^(copy|again)$/);
   f.set("again");
+  f.set("li-1");
+  assert.equal(f.peek("right"), "copy", "the pane's first item, whatever is nearest or was last");
+  f.set("again");
+  f.set("li-1");
+  assert.equal(f.restore("pane", true), "copy", "OK on the row does the same");
+  f.register(
+    "li-1",
+    { x: 72, y: 350, w: 460, h: 81 },
+    { group: "list", area: list, remembered: true }
+  );
+  f.set("again");
+  assert.equal(f.peek("left"), "li-1", "back on the pane's own row");
   assert.equal(f.peek("up"), "copy");
   assert.equal(f.peek("right"), null, "a button on another row is not beside it");
   assert.equal(f.peek("down"), null, "the list's last row is lower, but not below");
