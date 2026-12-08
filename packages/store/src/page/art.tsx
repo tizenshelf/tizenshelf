@@ -966,8 +966,12 @@ const shotKey = (kind: ArtKind, shot?: string): string | undefined =>
  * fills it (Fit). The store lists the ones it keeps in its state (setMade).
  */
 const ART = "1";
-/** (a veil's own: how one is drawn changed on its own, and the rest is not drawn again for it) */
-const versionOf = (kind: ArtKind): string => (kind === "veil" ? "2" : ART);
+/**
+ * (some kinds' own: what one shows changed on its own, and the rest is not drawn again for it. An
+ * icon's drawings: version 1 could be a letter tile under the icon's name)
+ */
+const versionOf = (kind: ArtKind): string =>
+  kind === "veil" || kind === "card" || kind === "lit" || kind === "hero" ? "2" : ART;
 let made: string[] = [];
 let keeper: ((name: string, data: Blob) => void) | null = null;
 /** The drawings the store keeps (its state's `made`). */
@@ -1092,8 +1096,9 @@ function kept(kind: ArtKind, src: Source, done: (art: Art) => void, rest?: () =>
   const finish = (drawn: HTMLCanvasElement): void => {
     cache[key] = drawn;
     const name = madeName(kind, id, shot);
-    // (a picture that has not loaded draws the icon's art instead: not that picture's)
-    const there = kind === "icon" ? src.icon?.img : !shot || src.shot?.img;
+    // (a picture that has not loaded draws the icon's art instead, an icon the letter tile: the
+    // drawing is not kept under the name of what it does not show)
+    const there = (shot ? src.shot : src.icon)?.img;
     const file = name && there ? name + (fitOf[key] ?? "") : null;
     keepDrawn(
       drawn,

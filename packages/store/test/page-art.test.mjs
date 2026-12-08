@@ -147,7 +147,7 @@ test("what is drawn once of a kept picture goes to the store, and a later start 
     await until(() => sent.length === 3, "the icon's sized copy is kept");
     sent.sort((x, y) => (x[0] < y[0] ? -1 : 1));
     // (a hero under a picture is the ground only: nothing to keep)
-    assert.match(sent[0][0], /^c{64}\.card1-(square|rounded|logo)\.png$/);
+    assert.match(sent[0][0], /^c{64}\.card2-(square|rounded|logo)\.png$/);
     assert.equal(sent[0][1], "image/png", "a card is kept lossless");
     assert.deepEqual(sent[1], [icon + ".icon1.png", "image/png"]);
     assert.deepEqual(sent[2], [shot + ".veil2l.png", "image/png"]);
@@ -160,6 +160,21 @@ test("what is drawn once of a kept picture goes to the store, and a later start 
   } finally {
     art.setArtKeeper(null);
     art.setMade([]);
+    setIconSources(SOURCES);
+  }
+});
+
+test("a letter tile drawn for an icon that did not load is never kept as that icon's", async () => {
+  const icon = "bad" + "c".repeat(61);
+  setIconSources({ ...SOURCES, lost: "http://x/icon/" + icon });
+  const sent = [];
+  art.setArtKeeper((name) => sent.push(name));
+  try {
+    for (const kind of ["card", "lit", "hero", "veil"]) await asked(entry("lost"), kind);
+    // (kept as it is encoded, before it is shown: nothing is on its way any more)
+    assert.deepEqual(sent, []);
+  } finally {
+    art.setArtKeeper(null);
     setIconSources(SOURCES);
   }
 });
