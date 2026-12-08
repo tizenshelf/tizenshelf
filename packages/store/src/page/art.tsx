@@ -1519,30 +1519,79 @@ export function heroAhead(shot?: string): void {
   }, wait);
 }
 
-/** A veil as it shows: at once, with no fade (over the ground alone it changes nothing). */
-const VEIL_ON = "os-art veil on now";
-
-/** A veil's art as an element, given to `then` once it can show (an image: once decoded). */
-function veilElement(art: Art, then: (el: HTMLElement) => void): void {
-  const size = (el: HTMLElement): void => {
-    el.className = VEIL_ON;
-    el.style.width = String(SIZE.veil[0]) + "px";
-    el.style.height = String(SIZE.veil[1]) + "px";
+/** A drawn part of a hero as an element, given to `then` once it can show (an image: once decoded). */
+function partElement(
+  kind: "hero" | "veil" | "lit",
+  art: Art,
+  then: (el: HTMLElement) => void
+): void {
+  const ready = (el: HTMLElement): void => {
+    // a veil shows at once, with no fade (over the ground alone it changes nothing)
+    el.className =
+      "os-art " + (kind === "veil" ? "veil on now" : kind === "hero" ? "bg tint" : "lit");
+    el.style.width = String(SIZE[kind][0]) + "px";
+    el.style.height = String(SIZE[kind][1]) + "px";
+    then(el);
   };
-  if (typeof art === "string") {
-    const img = document.createElement("img");
-    img.alt = "";
-    size(img);
-    img.src = art;
-    whenDecoded(img, () => {
-      then(img);
-    });
-  } else {
-    const copy = copyOf(art);
-    size(copy);
-    then(copy);
+  if (typeof art !== "string") {
+    ready(copyOf(art));
+    return;
   }
+  const img = document.createElement("img");
+  img.alt = "";
+  img.src = art;
+  whenDecoded(img, () => {
+    ready(img);
+  });
 }
+
+/**
+ * The hero of an app without a picture: its icon's colour, the veil over it and the icon, all
+ * together or nothing. The colour ends in a hard edge that only the veil hides. While the app's
+ * icon is on its way there is only the ground: no letter that would become the icon.
+ */
+function HeroIcon(props: { entry: CatalogEntry }): VNode {
+  const ref = useRef<HTMLElement>(null);
+  const state = iconState(props.entry.id);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box || state === "wait") return undefined;
+    let live = true;
+    let sync = true;
+    const els: HTMLElement[] = [];
+    let left = PARTS.length;
+    // (kept from before: no fade)
+    let now = 0;
+    PARTS.forEach((kind, i) => {
+      requestArt(props.entry, kind, undefined, (art) => {
+        if (sync) now += 1;
+        if (!live) return;
+        partElement(kind, art, (el) => {
+          els[i] = el;
+          left -= 1;
+          if (left > 0 || !live) return;
+          const on = (): void => {
+            els.forEach((x) => {
+              if (x !== els[1]) x.className += now === PARTS.length ? " on now" : " on";
+            });
+          };
+          if (now === PARTS.length) on();
+          els.forEach((x) => {
+            box.appendChild(x);
+          });
+          if (now < PARTS.length) requestAnimationFrame(on);
+        });
+      });
+    });
+    sync = false;
+    return () => {
+      live = false;
+      while (box.firstChild) box.removeChild(box.firstChild);
+    };
+  }, [props.entry.id, state]);
+  return <i ref={ref} />;
+}
+const PARTS: ["hero", "veil", "lit"] = ["hero", "veil", "lit"];
 
 /**
  * The hero's picture under its veil: the catalog's file itself in an image element, shown at about
@@ -1614,7 +1663,7 @@ function HeroPicture(props: { entry: CatalogEntry; shot: string; on: boolean }):
     me.current.show = show;
     requestArt(props.entry, "veil", props.shot, (art) => {
       if (!live) return;
-      veilElement(art, (el) => {
+      partElement("veil", art, (el) => {
         if (!live) return;
         box.appendChild(el);
         veil = el;
@@ -1690,24 +1739,21 @@ export function Backdrop(): VNode {
     <div class="os-bd" data-layer="1">
       {slots.map((l, i) => (
         <div key={i} class={"os-bd-l" + (l?.key === on ? " on" : "")} data-layer="1">
-          {l ? (
+          {/* (its own elements for each app: none is left of the app the slot had before) */}
+          {l && (l.shot || l.kind === "soft") ? (
             <ArtCanvas
+              key={l.key}
               entry={l.entry}
               kind={l.kind}
               shot={l.shot}
               class={l.kind === "soft" && !l.shot ? "bg own" : "bg"}
             />
           ) : null}
-          {/* over the ground the picture under its veil; without a picture, the veil and the icon */}
+          {/* over the ground the picture under its veil; without a picture, the icon and its colour */}
           {l?.kind === "hero" && l.shot ? (
             <HeroPicture entry={l.entry} shot={l.shot} on={l.key === on} />
           ) : null}
-          {l?.kind === "hero" && !l.shot ? (
-            <ArtCanvas entry={l.entry} kind="veil" class="veil" />
-          ) : null}
-          {l?.kind === "hero" && !l.shot ? (
-            <ArtCanvas entry={l.entry} kind="lit" class="lit" />
-          ) : null}
+          {l?.kind === "hero" && !l.shot ? <HeroIcon entry={l.entry} /> : null}
         </div>
       ))}
     </div>

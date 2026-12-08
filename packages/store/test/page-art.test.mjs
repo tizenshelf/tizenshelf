@@ -339,11 +339,11 @@ test("the backdrop crossfades between two fixed slots, the next picture in the h
   art.setBackdrop(entry("a"), "hero");
   preact.render(h(art.Backdrop, null), root);
   assert.deepEqual(cls(".os-bd-l"), ["os-bd-l on", "os-bd-l"]);
-  assert.deepEqual(shownKids(), [3, 0], "a hero without a picture: its veil and its lit icon");
+  assert.deepEqual(shownKids(), [0, 0], "a hero without a picture comes whole, in its own box");
   art.setBackdrop(entry("a"), "hero"); // the same: nothing changes
   art.setBackdrop(entry("b"), "soft", "s1");
   await until(() => cls(".os-bd-l")[1] === "os-bd-l on", "the next picture in the other slot");
-  assert.deepEqual(shownKids(), [3, 1], "no veil over the app page's backdrop");
+  assert.deepEqual(shownKids(), [0, 1], "no veil over the app page's backdrop");
   art.setBackdrop(entry("p"));
   await until(() => cls(".os-bd-l")[0] === "os-bd-l on", "and back into the first");
   art.setBackdrop(entry("b"), "soft", "s1"); // still in a slot: shown again, nothing redrawn
@@ -554,6 +554,113 @@ test("a first-time hero picture comes with its veil, at rest, in the slot that s
   assert.ok(kids().includes(VEIL) && !kids().includes(PIC + " on"));
   await passUntil(() => kids()[0] === PIC + " on", "the kept one's picture");
   preact.render(null, root);
+});
+
+/** What each image and canvas in the backdrop's slot that shows is: "veil", "lit", "pic", "bg". */
+const heroParts = (root) => {
+  const slot = [...root.querySelectorAll(".os-bd-l")].find(
+    (el) => el.attributes.class === "os-bd-l on"
+  );
+  const all = slot ? slot.querySelectorAll(".os-art") : [];
+  return [...all].map((el) => /veil|lit|pic|bg/.exec(el.className)?.[0] ?? "?");
+};
+
+test("a hero from an icon shows whole: never its colour without the veil over its edge", async () => {
+  globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 1);
+  const root = doc.createElement("div");
+  doc.body.appendChild(root);
+  setIconSources({ ...SOURCES, w1: "http://x/w1.png" });
+  try {
+    await new Promise((r) => setTimeout(r, 700)); // (the remote at rest)
+    // drawn ahead, as Home does for its shelf: the colour and the icon, not the veil
+    await asked(entry("w1"), "hero");
+    await asked(entry("w1"), "lit");
+    // (a veil is drawn once the key that moved to its app has rested)
+    doc.dispatch("keydown", { keyCode: 39 });
+    art.setBackdrop(entry("w1"), "hero");
+    preact.render(h(art.Backdrop, null), root);
+    const seen = new Set();
+    await until(() => {
+      seen.add(heroParts(root).join());
+      return heroParts(root).length === 3;
+    }, "the hero");
+    assert.deepEqual([...seen], ["", "bg,veil,lit"]);
+  } finally {
+    preact.render(null, root);
+    setIconSources(SOURCES);
+  }
+});
+
+test("a slot taken by another app shows nothing of the app before", async () => {
+  const root = doc.createElement("div");
+  doc.body.appendChild(root);
+  const icons = { x1: "http://x/x1.png", x2: "http://x/x2.png", x3: "http://x/stuck-x3.png" };
+  setIconSources({ ...SOURCES, ...icons });
+  try {
+    preact.render(h(art.Backdrop, null), root);
+    for (const id of ["x1", "x2"]) {
+      art.setBackdrop(entry(id), "hero");
+      await until(() => heroParts(root).length === 3, id);
+    }
+    // the third goes where the first was; its icon is not in yet
+    art.setBackdrop(entry("x3"), "hero");
+    await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(heroParts(root), []);
+    unstick();
+    await until(() => heroParts(root).length === 3, "the third");
+    // an app whose icon is still on its way has the ground, not a letter that becomes the icon
+    setIconSources(SOURCES, ["x4"]);
+    art.setBackdrop(entry("x4"), "hero");
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual(heroParts(root), []);
+    setIconSources({ ...SOURCES, x4: "http://x/x4.png" });
+    preact.render(h(art.Backdrop, null), root);
+    await until(() => heroParts(root).length === 3, "the icon's hero");
+  } finally {
+    unstick();
+    preact.render(null, root);
+    setIconSources(SOURCES);
+  }
+});
+
+test("a veil has no step where the bright part of a picture ends under the words", async () => {
+  // a picture white up to a column under the words, black after it
+  const create = doc.createElement;
+  let drawn = null;
+  doc.createElement = function (name) {
+    const el = create.call(doc, name);
+    if (name === "canvas") {
+      const context = el.getContext;
+      el.getContext = () => {
+        const c = context();
+        c.getImageData = (x, y, w, hh) => {
+          const data = new Uint8ClampedArray(w * hh * 4);
+          for (let i = 0; i < w * hh; i += 1) data.fill(i % w < 170 ? 255 : 0, i * 4, i * 4 + 4);
+          return { data };
+        };
+        c.createImageData = (w, hh) => ({ data: new Uint8ClampedArray(w * hh * 4), width: w });
+        c.putImageData = (d) => {
+          drawn = d;
+        };
+        return c;
+      };
+    }
+    return el;
+  };
+  try {
+    await asked(entry("a"), "veil", "step");
+  } finally {
+    doc.createElement = create;
+  }
+  // the veil's alpha along a row under the words, from the words' side
+  const row = Array.from(
+    { length: drawn.width },
+    (_, x) => drawn.data[(200 * drawn.width + x) * 4 + 3]
+  );
+  const steps = row.slice(1).map((a, i) => Math.abs(a - row[i]));
+  // (a dithered level each way, and the steepest of a ramp over 15 % of the frame)
+  assert.ok(Math.max(...steps) <= 5, "the largest step: " + String(Math.max(...steps)));
+  assert.ok(row[160] > 200 && row[row.length - 1] < 5, "dark under the words, clear at the end");
 });
 
 test("the fake picture loads a blob: address even when its UUID spells bad", async () => {
