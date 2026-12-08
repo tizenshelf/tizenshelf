@@ -12,11 +12,31 @@ All notable changes to this project are written here. The format follows
 - An update of the store itself shows one animated screen from start to end.
 - The store asks about new updates when you open it, once for each version. It
   asks about an urgent update each time, and says why.
+- A version that a person approved reaches every TV at once. It took three days.
+- Home shows an app without its own art as a large icon on the icon's colour.
+- Moving along the shelf on Home is smoother.
 
 ### Fixed
 
 - The notice of an update reaches every app. It missed those that keep their
   own app name, such as Nuvio.
+- When an update of the store failed, or the power went out during it, trying
+  again could leave you on a screen that did not react to the remote.
+- "Try again" after a failure tries what failed. After an app could not be
+  removed, it installed the app.
+- In Search, the number keys of the remote type numbers.
+- Settings showed the wrong page after you went back to it.
+- The Home tab did nothing on an app's page.
+- Health and Settings showed names of texts in place of some texts.
+- A phone could not pair with the TV while another device sent wrong requests.
+
+### Known problems
+
+- The update to this version still shows the old update screen. The new one
+  comes with the version after it.
+- An install cannot be cancelled once it has started.
+- TizenShelf is tested on a Tizen 9 TV. Tizen 3.0 to 6.5 are not yet tested
+  on real TVs.
 
 ## [0.7.0] - 2026-12-08
 
