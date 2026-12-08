@@ -307,7 +307,7 @@ export function plan(files, { since, harness, allLanguages }) {
         "--art",
         "showcase",
         "--runs",
-        "1",
+        "3",
         "--budget"
       ]
     ]
