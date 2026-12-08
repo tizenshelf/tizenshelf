@@ -153,16 +153,17 @@ export function Screenshots(props: {
   onOpen: (index: number) => void;
 }): VNode | null {
   const [first, setFirst] = useState(0);
-  useEffect(
-    () =>
-      focus.onChange((id) => {
-        const m = /^app-shot-(\d+)$/.exec(id ?? "");
-        if (!m) return;
-        const i = Number(m[1]);
-        setFirst((f) => (i < f ? i : i > f + 2 ? i - 2 : f));
-      }),
-    []
-  );
+  useEffect(() => {
+    const follow = (id: string | null): void => {
+      const m = /^app-shot-(\d+)$/.exec(id ?? "");
+      if (!m) return;
+      const i = Number(m[1]);
+      setFirst((f) => (i < f ? i : i > f + 2 ? i - 2 : f));
+    };
+    // (a screenshot may have the focus already: the strip is drawn before it listens)
+    follow(focus.current());
+    return focus.onChange(follow);
+  }, []);
   if (props.shas.length === 0) return null;
   const shift = first * (W + GAP) * (isRtl() ? 1 : -1);
   return (

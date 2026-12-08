@@ -252,6 +252,26 @@ test("the strip's copy of a screenshot: made on the first visit, the store's fil
   }
 });
 
+test("a screenshot focused before the strip listens is brought into view", async () => {
+  const { Screenshots } = require("../build/page/app-shots.js");
+  const { focus } = require("../build/page/focus.js");
+  const root = doc.body.appendChild(doc.createElement("div"));
+  focus.register("app-install", { x: 0, y: 0, w: 1, h: 1 }, {});
+  try {
+    const shas = ["a", "b", "c", "d", "e"].map((c) => c.repeat(64));
+    preact.render(h(Screenshots, { entry: entry("far"), shas, onOpen() {} }), root);
+    // drawn and registered, not yet painted: a return to the last one lands now
+    await Promise.resolve();
+    assert.equal(focus.set("app-shot-4"), true);
+    const moved = () => root.querySelector(".ap-shots-c").style.transform !== "translateX(0px)";
+    assert.equal(moved(), false);
+    await until(moved, "the strip moved to the focused screenshot");
+  } finally {
+    preact.render(null, root);
+    focus.clear();
+  }
+});
+
 test("a card drawn while its icon was on its way is drawn again once the icon is kept", async () => {
   const late = entry("late");
   setIconSources({ ...SOURCES }, ["late"]);
