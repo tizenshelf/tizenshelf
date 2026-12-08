@@ -375,8 +375,28 @@ test("a catalog widget keeps its files, gets the store's id and version and lose
   const page = text(files, "web/index.html");
   assert.match(
     page,
-    /<p>hi<\/p>\n?<script src="\.\.\/tizenshelf\/shim\.js" data-mode="notice" data-package="[^"]+" data-service="[^"]+" data-name="Demo &lt;App&gt;" data-version="9\.9\.9"><\/script>\n<\/body>/
+    /<head><script src="\.\.\/tizenshelf\/shim\.js" data-mode="notice" data-package="[^"]+" data-service="[^"]+" data-name="Demo &lt;App&gt;" data-version="9\.9\.9" data-icon="\.\.\/icon\.png"><\/script>\n<\/head><body><p>hi/
   );
+});
+
+test("a start page that only sends the TV on gets no shim; the page it sends it to does", () => {
+  const entry = entryFor("demo-wgt", "wgt", { hosts: [], privileges: [] });
+  const files = wgtFiles();
+  const refresh = (url) =>
+    Buffer.from('<head><meta http-equiv="refresh" content="0; url=' + url + '"></head>');
+  files.set("web/index.html", refresh("www/home.html"));
+  files.set("web/www/home.html", Buffer.from("<body>app</body>"));
+  const out = repackWgt({ entry, files, counter: 1, runtime });
+  assert.ok(!text(out, "web/index.html").includes("shim.js"));
+  assert.match(
+    text(out, "web/www/home.html"),
+    /<script src="\.\.\/\.\.\/tizenshelf\/shim\.js" [^>]*data-icon="\.\.\/\.\.\/icon\.png"/
+  );
+  for (const url of ["https://site.invalid/a.html", "missing.html", "../config.xml"]) {
+    files.set("web/index.html", refresh(url));
+    const page = text(repackWgt({ entry, files, counter: 1, runtime }), "web/index.html");
+    assert.ok(page.includes("shim.js"), url);
+  }
 });
 
 test("a catalog widget loses boot start, restarts, app-control hooks and prelaunch", () => {
@@ -583,7 +603,25 @@ test("a widget without a usable start page or config is refused", () => {
   plain.set("web/index.html", Buffer.from("<p>no body tag</p>"));
   assert.match(
     text(repackWgt({ entry, files: plain, counter: 1, runtime }), "web/index.html"),
-    /<p>no body tag<\/p>\n<script src="\.\.\/tizenshelf\/shim\.js"/
+    /<p>no body tag<\/p><script src="\.\.\/tizenshelf\/shim\.js"/
+  );
+  // Without a head it goes last in the body; with one, first, but after the page's charset.
+  const place = (html) => {
+    plain.set("web/index.html", Buffer.from(html));
+    const page = text(repackWgt({ entry, files: plain, counter: 1, runtime }), "web/index.html");
+    return page.replace(/<script src="[^"]*shim\.js"[^>]*><\/script>\n/, "SHIM");
+  };
+  assert.equal(
+    place("<body><header></header></body></html>"),
+    "<body><header></header>SHIM</body></html>"
+  );
+  assert.equal(
+    place('<head lang="x"><title></title><meta charset="utf-8"><script></script></head>'),
+    '<head lang="x"><title></title><meta charset="utf-8">SHIM<script></script></head>'
+  );
+  assert.equal(
+    place('<head><script></script><meta charset="utf-8"></head>'),
+    '<head>SHIM<script></script><meta charset="utf-8"></head>'
   );
 });
 

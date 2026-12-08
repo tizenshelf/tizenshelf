@@ -5,7 +5,7 @@
 // its own tile: a boot page, the page shim, the service runtime and the module's
 // own files under module/. repackWgt keeps a catalog widget as it is, gives it
 // the store's id and version, trims its privileges and access to what the
-// catalog entry declares, and loads the update-notice shim into its start page.
+// catalog entry declares, and loads the update-notice shim into the page it starts on.
 // The result is a Map of file names to bytes for writeZip and signCheckedWgt.
 
 import { isPublicPrivilege, type CatalogEntry } from "./catalog";
@@ -214,6 +214,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
   const out = new Map<string, Buffer>();
   out.set("config.xml", fromString(config));
   const attrs = shimAttributes(entry, manifest, packageId, appPath);
+  if (input.icon) attrs.icon = "tizenshelf/icon.png";
   out.set("index.html", fill(runtime.startScreen, "tizenshelf/", entry.name, attrs));
   out.set("tizenshelf/start.html", fill(runtime.startScreen, "", entry.name, attrs));
   addRuntimeFiles(out, runtime);
@@ -445,6 +446,31 @@ function relativeToRoot(path: string): string {
   return prefix;
 }
 
+// A start page that only sends the TV on to another page of the widget: that page, where the app
+// stays, gets the shim.
+function landingPage(files: Map<string, Buffer>, start: string): string {
+  const html = String(files.get(start));
+  const refresh = /<meta[^>]+http-equiv=["']?refresh["']?[^>]+url=([^"'>\s]+)/i.exec(html);
+  const target = refresh ? start.replace(/[^/]*$/, "") + refresh[1] : start;
+  return files.has(target) && /\.html?$/i.test(target) ? target : start;
+}
+
+// Where the shim goes in a page: before every script of the app's, so that it can keep a key from
+// them; after the page's charset, which must be near the top.
+function shimPlace(html: string): number {
+  const head = /<head(?:\s[^>]*)?>/i.exec(html);
+  if (!head) {
+    const close = html.search(/<\/body>(?![\s\S]*<\/body>)/i);
+    return close < 0 ? html.length : close;
+  }
+  const start = head.index + head[0].length;
+  const script = html.slice(start).search(/<script\b/i);
+  const charset = /<meta\s[^>]*charset[^>]*>/i.exec(
+    html.slice(start, script < 0 ? undefined : start + script)
+  );
+  return start + (charset ? charset.index + charset[0].length : 0);
+}
+
 /** Repacks a catalog widget: its files, the store's id and version, declared privileges only, and the notice shim. */
 export function repackWgt(input: PackInput): Map<string, Buffer> {
   const { entry, files, runtime } = input;
@@ -462,10 +488,14 @@ export function repackWgt(input: PackInput): Map<string, Buffer> {
   const content = parseXml(config).find(function (element) {
     return element.parent === 0 && element.local === "content";
   });
-  const start = (content && attributeOf(content, "src")) || "index.html";
-  const startPage = files.get(start);
-  if (!startPage || !/\.html?$/i.test(start))
-    throw invalid("The widget's start page is not in the package: " + start);
+  const declared = (content && attributeOf(content, "src")) || "index.html";
+  if (!files.has(declared) || !/\.html?$/i.test(declared))
+    throw invalid("The widget's start page is not in the package: " + declared);
+  const start = landingPage(files, declared);
+  const icon = parseXml(config).find(function (element) {
+    return element.parent === 0 && element.local === "icon";
+  });
+  const iconFile = icon && attributeOf(icon, "src");
   const attrs: Record<string, string> = {
     mode: "notice",
     package: packageId,
@@ -473,15 +503,15 @@ export function repackWgt(input: PackInput): Map<string, Buffer> {
     name: entry.name,
     version: readConfigXml(configText).version
   };
+  if (iconFile && files.has(iconFile)) attrs.icon = relativeToRoot(start) + encodeURI(iconFile);
   const tag = `<script src="${relativeToRoot(start)}tizenshelf/shim.js" ${Object.keys(attrs)
     .map(function (key) {
       return `data-${key}="${htmlEscape(attrs[key])}"`;
     })
     .join(" ")}></script>`;
-  const html = startPage.toString("utf8");
-  const close = html.search(/<\/body>(?![\s\S]*<\/body>)/i);
-  const patched =
-    close < 0 ? html + "\n" + tag + "\n" : html.slice(0, close) + tag + "\n" + html.slice(close);
+  const html = String(files.get(start));
+  const at = shimPlace(html);
+  const patched = html.slice(0, at) + tag + "\n" + html.slice(at);
 
   const out = new Map<string, Buffer>();
   out.set("config.xml", fromString(config));
@@ -511,7 +541,7 @@ export function repackWgt(input: PackInput): Map<string, Buffer> {
           userAgent: null,
           debugStart: false,
           moduleVersion: "",
-          startPage: start
+          startPage: declared
         },
         null,
         2
