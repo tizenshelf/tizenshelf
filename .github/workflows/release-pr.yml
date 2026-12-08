@@ -204,30 +204,34 @@ jobs:
       contents: read
       actions: read # ci's runs of the commit
     steps:
-      # main's own scripts; nothing of the run is checked out.
+      # main's own scripts and history; nothing of the run is checked out.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - id: release
+        name: Find the version to tag
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          version=$(bash scripts/release-version.sh "$SHA")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - id: app
+        if: steps.release.outputs.version != ''
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.TIZENSHELF_BOT_CLIENT_ID }}
           private-key: ${{ secrets.TIZENSHELF_BOT_PRIVATE_KEY }}
           permission-contents: write
-      # Only a commit whose subject is exactly the release pull request's title (squash adds the
-      # number) is tagged, so text in a commit body cannot cut a release.
       - name: Tag a green release commit
+        if: steps.release.outputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
           APP_TOKEN: ${{ steps.app.outputs.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.workflow_run.head_sha }}
+          version: ${{ steps.release.outputs.version }}
         run: |
-          subject=$(gh api "repos/$REPO/commits/$SHA" --jq '.commit.message | split("\n")[0]')
-          if ! [[ "$subject" =~ ^chore\(release\):\ (v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)(\ \(#[0-9]+\))?$ ]]; then
-            exit 0
-          fi
-          version=${BASH_REMATCH[1]}
           if gh api "repos/$REPO/git/ref/tags/$version" --silent 2> /dev/null; then
             echo "$version is already tagged." >> "$GITHUB_STEP_SUMMARY"
             exit 0

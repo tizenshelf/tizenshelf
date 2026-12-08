@@ -139,6 +139,7 @@ export const CI_ONLY = {
     "Decide what to do",
     "Open or update the release pull request",
     "Close a release pull request with nothing left to release",
+    "Find the version to tag",
     "Tag a green release commit",
     "Read the tv-pass label"
   ],
