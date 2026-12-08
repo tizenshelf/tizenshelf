@@ -106,6 +106,34 @@ test("Up and Down scroll an area before focus leaves it, and focus brings an ite
   }
 });
 
+test("the last item of an area with room around its content ends it: no hint, no fade over it", () => {
+  const a = area();
+  const PAD = 40;
+  a.attrs["data-bleed"] = String(PAD);
+  globalThis.document = { getElementById: (id) => a.items[id] ?? null };
+  globalThis.getComputedStyle = () => ({ paddingTop: PAD + "px", paddingBottom: PAD + "px" });
+  a.content.getBoundingClientRect = () => ({ top: 100 + PAD - Number(a.attrs["data-off"]) });
+  a.items["f-b"].getBoundingClientRect = () => ({
+    top: 100 + PAD + 939 - Number(a.attrs["data-off"])
+  });
+  try {
+    const f = createFocus();
+    f.register("a", { x: 0, y: 20, w: 100, h: 60 }, { initial: true });
+    f.register("b", { x: 0, y: 939, w: 100, h: 60 });
+    const stop = followFocus(f);
+    f.set("b");
+    assert.equal(a.attrs["data-off"], String(1000 + 2 * PAD - 400));
+    assert.equal(a.hint.style.visibility, "hidden");
+    assert.equal(a.attrs["data-end"], "1", "the fade is off");
+    f.set("a");
+    assert.equal(a.attrs["data-end"], "0");
+    stop();
+  } finally {
+    delete globalThis.document;
+    delete globalThis.getComputedStyle;
+  }
+});
+
 test("a whole-page area takes the top bar with it, and an item in its first screenful brings it back to the top", () => {
   const a = area(true);
   const bar = { className: "os-bar" };
