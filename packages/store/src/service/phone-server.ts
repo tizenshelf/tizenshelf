@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The phone page's server: a second listener on the TV's LAN address, only while the store runs.
 // A random path of six digits per start, a 4-character code shown on the TV pairs one phone, the
-// phone gets a session cookie. Wrong paths and wrong codes count as one kind of guess: five from
-// one address in a minute lock that address for a minute, twenty from all together lock everyone
-// and change the code, so at most twenty guesses a minute reach a million paths and a million codes. Reachable from the phone: browse, install (queued as "phone"), queue events and
-// the one-shot certificate backup. Undo, remove and settings have no route here at all.
+// phone gets a session cookie. Five wrong paths or codes from one address in a minute lock that
+// address for a minute. Twenty wrong codes from all addresses together lock everyone and change the
+// code: a wrong code needs the right path, so only someone who knows it can do that. Wrong paths
+// from elsewhere never keep the owner's phone out; the code is the guard that counts for everyone.
+// Reachable from the phone: browse, install (queued as "phone"), queue events and the one-shot
+// certificate backup. Undo, remove and settings have no route here at all.
 
 import * as crypto from "crypto";
 import * as fs from "fs";
@@ -150,12 +152,12 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     deps.log("phone-no-network");
     return null;
   }
-  // digits type on a phone's keyboard next to the address's own; a million of them, at most
-  // twenty guesses a minute
+  // digits type on a phone's keyboard next to the address's own; a million of them, at most five
+  // guesses a minute from one address
   const base = "/" + sixDigits() + "/";
   const sessions: Record<string, true> = {};
   const failures: Record<string, { times: number[]; lockedUntil: number }> = {};
-  // Every address together: a network that claims many addresses still gets few guesses.
+  // Every address together: a network that claims many addresses still gets few codes.
   const everyone = { times: [] as number[], lockedUntil: 0 };
   const streams: http.ServerResponse[] = [];
   let paired = 0;
@@ -201,10 +203,10 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
   };
 
   /**
-   * Counts a wrong code or path; the fifth inside a minute locks that address for a minute, the twentieth
-   * from all addresses together locks pairing for everyone.
+   * Counts a wrong code or path; the fifth inside a minute locks that address for a minute. The
+   * twentieth wrong code from all addresses together locks pairing for everyone.
    */
-  const wrong = function (ip: string): void {
+  const wrong = function (ip: string, isCode: boolean): void {
     const now = deps.now();
     const entry = failures[ip] ?? { times: [], lockedUntil: 0 };
     entry.times = entry.times
@@ -217,6 +219,7 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
       entry.times = [];
     }
     failures[ip] = entry;
+    if (!isCode) return;
     everyone.times = everyone.times
       .filter(function (time) {
         return now - time < WINDOW_MS;
@@ -254,7 +257,7 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     if (locked(request, response)) return;
     const given = typeof body.code === "string" ? body.code.toUpperCase() : "";
     if (given.length !== 4 || given !== currentCode()) {
-      wrong(ip);
+      wrong(ip, true);
       fail(response, 403, "BAD_CODE");
       return;
     }
@@ -365,7 +368,7 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     }
     if (!path.startsWith(base)) {
       // a path of digits is a guess at this one (a browser's own asks, like the icon, are not)
-      if (/^\/[0-9]/.test(path)) wrong(ipOf(request));
+      if (/^\/[0-9]/.test(path)) wrong(ipOf(request), false);
       response.writeHead(404);
       response.end();
       return;

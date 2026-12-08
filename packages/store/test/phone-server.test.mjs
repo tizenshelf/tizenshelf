@@ -149,20 +149,35 @@ test("five wrong paths lock that address for a minute, even for the right path a
   ctx.phone.close();
 });
 
-test("wrong paths and codes from many addresses lock everyone but a paired phone", async () => {
+test("wrong paths from many addresses lock no one else: a phone still opens the page and pairs", async () => {
+  const ctx = await start();
+  const code = ctx.phone.code;
+  for (let host = 2; host <= 6; host += 1) {
+    const from = "127.0.0." + String(host);
+    for (let i = 0; i < 4; i += 1)
+      assert.equal((await call(ctx, { raw: wrongPath(ctx), from })).status, 404);
+  }
+  assert.equal((await call(ctx, {})).status, 200);
+  assert.equal(ctx.phone.code, code, "the code on the TV stays");
+  assert.equal((await pairWith(ctx, code)).status, 200);
+  // a fifth wrong path still locks the address that guesses, for the right path too
+  const from = "127.0.0.2";
+  assert.equal((await call(ctx, { raw: wrongPath(ctx), from })).status, 404);
+  assert.equal((await call(ctx, { from })).status, 429);
+  ctx.phone.close();
+});
+
+test("wrong codes from many addresses change the code and lock everyone but a paired phone", async () => {
   const ctx = await start();
   const cookie = await paired(ctx);
   const code = ctx.phone.code;
-  // four guesses from each of five addresses, paths and codes mixed: twenty in a minute
   for (let host = 2; host <= 6; host += 1) {
-    const from = "127.0.0." + String(host);
-    for (let i = 0; i < 2; i += 1) {
-      assert.equal((await call(ctx, { raw: wrongPath(ctx), from })).status, 404);
+    for (let i = 0; i < 4; i += 1) {
       const reply = await call(ctx, {
         method: "POST",
         route: "pair",
         body: { code: "ZZZZ" },
-        from
+        from: "127.0.0." + String(host)
       });
       assert.equal(reply.status, 403);
     }
