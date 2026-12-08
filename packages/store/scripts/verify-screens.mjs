@@ -1695,6 +1695,10 @@ async function check(page, r) {
     try {
       own.__refused = [];
       await show(own, r).then((x) => x.stop());
+      // a lift's end is what is measured, so it may run there ten times as fast
+      const cdp = await own.context().newCDPSession(own);
+      await cdp.send("Animation.enable");
+      await cdp.send("Animation.setPlaybackRate", { playbackRate: 10 });
       ({ moved, near } = await labelsMoved(own));
     } finally {
       await own.close();
