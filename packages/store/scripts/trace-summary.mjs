@@ -2,7 +2,8 @@
 // What a DevTools trace of one window says about its slow work (tv-app-back-trace.mjs): every
 // Layout over 20 ms with the nodes it dirtied and laid out, the roots it started from and the
 // script that forced it, the
-// fonts asked for or used in the window, and for each frame over 33 ms what the page's thread ran.
+// fonts asked for or used in the window, the tasks that kept the page's thread busy for over 50 ms,
+// and for each frame over 33 ms what the page's thread ran.
 
 const ms = (us) => Math.round(us / 100) / 10;
 /** A layout root as the trace gives it: its node, how deep in the tree, its box (x,y w x h). */
@@ -52,7 +53,7 @@ function inside(events, task) {
 
 /**
  * Summarizes `events` (trace events, the window only). `fonts` is document.fonts before and after
- * ([family weight style status]). Returns { layouts, fonts, frames, categories } and the lines to
+ * ([family weight style status]). Returns { layouts, fontAsks, busy, frames, categories } and the lines to
  * print.
  */
 export function summarizeTrace(events, fonts = { before: [], after: [] }) {
@@ -117,6 +118,16 @@ export function summarizeTrace(events, fonts = { before: [], after: [] }) {
       .map((t) => String(ms(t.dur)) + " ms: " + (inside(events, t).join(", ") || "-"));
     frames.push({ at: Math.round((starts[i - 1] - t0) / 1000), ms: ms(gap), ran });
   }
+  // the page's own thread: while one of its tasks runs no key is answered and nothing the page
+  // changes shows, though what moves by the graphics chip alone (a screen's rise) goes on drawing
+  // frames. Tasks inside another task count with it.
+  const busy = [];
+  let end = 0;
+  for (const t of tasks.sort((a, b) => a.ts - b.ts || b.dur - a.dur)) {
+    if (t.ts < end) continue;
+    end = t.ts + t.dur;
+    if (t.dur > 50000) busy.push({ at: at(t), ms: ms(t.dur), ran: inside(events, t) });
+  }
   const categories = [...new Set(events.flatMap((e) => (e.cat ? e.cat.split(",") : [])))];
   // (stacks come inside other categories' events)
   if (events.some((e) => e.args?.beginData?.stackTrace ?? e.args?.data?.stackTrace))
@@ -144,10 +155,14 @@ export function summarizeTrace(events, fonts = { before: [], after: [] }) {
         "none in the trace"),
     "document.fonts before: " + (fonts.before.join("; ") || "-"),
     "document.fonts after: " + (fonts.after.join("; ") || "-") + (loaded.length ? "" : " (same)"),
-    "frames over 33 ms: " + String(frames.length),
+    "the page's thread busy for over 50 ms: " + String(busy.length),
+    ...busy.map(
+      (b) => "  at " + String(b.at) + " ms: " + String(b.ms) + " ms; " + b.ran.join(", ")
+    ),
+    "frames over 33 ms (any drawing, a move by the graphics chip too): " + String(frames.length),
     ...frames.map(
       (f) => "  at " + String(f.at) + " ms: " + String(f.ms) + " ms; " + f.ran.join(" | ")
     )
   ];
-  return { layouts, fontAsks, frames, categories, lines };
+  return { layouts, fontAsks, busy, frames, categories, lines };
 }

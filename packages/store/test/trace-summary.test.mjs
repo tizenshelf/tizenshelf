@@ -79,5 +79,32 @@ test("a trace's slow work: long layouts and their stacks, fonts, long frames and
   assert.equal(s.frames.length, 1, "the idle gap is no long frame");
   assert.equal(s.frames[0].ms, 70);
   assert.match(s.frames[0].ran[0], /FunctionCall sync 50/);
+  assert.deepEqual(
+    s.busy.map((b) => b.ms),
+    [60]
+  );
   assert.ok(s.lines.some((l) => l.includes("Overpass 400 900 normal loaded")));
+});
+
+test("a busy page's thread is named though the screen kept moving", () => {
+  const main = { pid: 1, tid: 7, ph: "X", name: "RunTask" };
+  const s = summarizeTrace([
+    { ph: "M", name: "thread_name", pid: 1, tid: 7, args: { name: "CrRendererMain" } },
+    // a key's task of 203 ms with tasks inside, under a move the graphics chip draws by itself
+    { ...main, ts: 1000, dur: 203000 },
+    { ...main, ts: 1000, dur: 91000 },
+    { ...main, ts: 110000, dur: 93000 },
+    ...Array.from({ length: 16 }, (_, i) => ({
+      pid: 1,
+      tid: 9,
+      ph: "I",
+      name: "DrawFrame",
+      ts: i * 16000
+    }))
+  ]);
+  assert.equal(s.frames.length, 0);
+  assert.deepEqual(
+    s.busy.map((b) => b.ms),
+    [203]
+  );
 });
