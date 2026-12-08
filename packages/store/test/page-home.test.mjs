@@ -40,12 +40,12 @@ test("featured picks a reviewed app with key art, one not installed first", asyn
   assert.equal(featured(s).id, "c");
   assert.equal(featured(state([entry("a", "community")])).id, "a");
   assert.equal(featured(state([])), null);
-  // an icon alone is not shown first while an app with a screenshot or prepared art exists
+  // screenshots do not bring an app to the front: art prepared for the store does
   const shots = state([entry("c", "verified"), entry("d", "reviewed")], {
     apps: [{ entryId: "d" }],
     screenshots: { d: ["abc"] }
   });
-  assert.equal(featured(shots).id, "d");
+  assert.equal(featured(shots).id, "c");
   const art = { hero: { url: "u", sha256: "f".repeat(64), size: 1 } };
   assert.equal(featured(state([entry("c", "verified"), entry("e", "reviewed", { art })])).id, "e");
 });
