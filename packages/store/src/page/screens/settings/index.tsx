@@ -5,7 +5,7 @@
 // The pane follows focus, so moving down the list shows each pane; Right enters it.
 
 import { h, type VNode } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { StoreState } from "../../api";
 import { addCss } from "../../css";
 import { focus } from "../../focus";
@@ -78,7 +78,8 @@ export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
   const [pane, setPane] = useState<PaneId>(props.pane ?? "updates");
   const paneRef = useRef(pane);
   paneRef.current = pane;
-  useEffect(
+  // (listening before the focus lands on the list, as Back puts it)
+  useLayoutEffect(
     () =>
       focus.onChange((id) => {
         if (id?.startsWith("set-li-") === true) setPane(id.slice(7) as PaneId);
