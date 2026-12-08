@@ -12,8 +12,8 @@ const core = require("@tizenshelf/core");
 const { runtimeFiles } = require("../dist/files.js");
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 
-test("both bundles parse as ES5, the language of the TV's browser and Node 4", () => {
-  for (const name of ["shim.js", "service.js", "files.js"]) {
+test("the bundles parse as ES5, the language of the TV's browser and Node 4", () => {
+  for (const name of ["shim.js", "offer.js", "service.js", "files.js"]) {
     assert.doesNotThrow(
       () => parse(readFileSync(path.join(dist, name), "utf8"), { ecmaVersion: 5 }),
       name
@@ -29,7 +29,12 @@ test("the runtime files can be read from a copy of dist", () => {
   assert.deepEqual(files.pageShim, readFileSync(path.join(dist, "shim.js")));
   assert.deepEqual(files.serviceRuntime, readFileSync(path.join(dist, "service.js")));
   assert.deepEqual(files.markPng, readFileSync(path.join(dist, "mark.png")));
-  assert.deepEqual([...files.assets.keys()].sort(), ["overpass.woff2", "start.css", "toast.css"]);
+  assert.deepEqual([...files.assets.keys()].sort(), [
+    "offer.css",
+    "offer.js",
+    "overpass.woff2",
+    "start.css"
+  ]);
 });
 
 test("the service bundle exports the functions Tizen calls", () => {
@@ -41,23 +46,19 @@ test("the service bundle exports the functions Tizen calls", () => {
 test("the start screen is a template with no inline script and external styles", () => {
   const { startScreen, assets, markPng } = runtimeFiles();
   const html = startScreen.toString("utf8");
-  for (const placeholder of [
-    "{{name}}",
-    "{{o}}start.css",
-    "{{o}}toast.css",
-    "{{o}}shim.js",
-    "{{attrs}}"
-  ]) {
+  for (const placeholder of ["{{name}}", "{{o}}start.css", "{{o}}shim.js", "{{attrs}}"]) {
     assert.ok(html.includes(placeholder), placeholder);
   }
   for (const script of html.match(/<script\b[^>]*>/gi) ?? []) assert.match(script, /\ssrc="/);
   assert.ok(!/<script[^>]*>[^<]+<\/script>/i.test(html));
   assert.ok(!/\sstyle="|<style/i.test(html));
-  assert.deepEqual([...assets.keys()].sort(), ["overpass.woff2", "start.css", "toast.css"]);
+  assert.deepEqual([...assets.keys()].sort(), [
+    "offer.css",
+    "offer.js",
+    "overpass.woff2",
+    "start.css"
+  ]);
   assert.equal(markPng.subarray(1, 4).toString(), "PNG");
-  const toast = assets.get("toast.css").toString("utf8");
-  assert.match(toast, /width:\s*640px/);
-  assert.match(toast, /#0a1830/);
   assert.equal(assets.get("overpass.woff2").subarray(0, 4).toString(), "wOF2");
 });
 

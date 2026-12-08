@@ -20,6 +20,8 @@ export function englishStrings() {
   require(path.join(root, "build", "page", "screens", "index.js"));
   // the phone page shares the page's languages: its strings are in the same files
   require(path.join(root, "build", "phone", "views.js"));
+  // and so are the update screen's and the offer's, which the page does not carry
+  require(path.join(root, "build", "updater", "strings.js"));
   const { sourceStrings } = require(path.join(root, "build", "page", "i18n.js"));
   const out = {};
   for (const key of Object.keys(sourceStrings()).sort()) out[key] = sourceStrings()[key];

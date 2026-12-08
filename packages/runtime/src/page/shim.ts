@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The page shim every packed app loads: starts the service, registers keys, runs the start screen and shows update notices.
+// The page shim every packed app loads: starts the service, registers keys, runs the start screen and looks for an update.
 
 // It is an external script (an inline one did not run on a debug launch) that
 // reads its settings from data- attributes of its own script tag. Modes:
 // app (forward to the module's page), mods (start screen, then the site, with
 // a DevTools relaunch when the entry needs one), service (start screen only)
-// and notice (a catalog widget: only the update toast).
+// and notice (a catalog widget: only the look for an update).
 //
 // The page never reads the shared folder (it has no file privilege): the
-// service reads the store's notice file and hands the page what it needs
-// through app control, as an `appcontrol` event data item "notice" (a version)
-// or, when a relaunch failed, as the data of the launch itself ("error").
+// service reads the store's notice file and answers the page's app control.
+// When that file is old, the page starts the store's service, which looks at
+// the catalog and writes the file again; no store comes on screen. What there
+// is to say is in a script of its own (offer.js), loaded only then.
+
+import type { Keys } from "./card";
+import type { Offer } from "./offer";
 
 interface Settings {
   mode: string;
@@ -23,9 +27,12 @@ interface Settings {
   debugStart: boolean;
   keys: string[];
   base: string;
+  icon: string;
 }
 
-const TOAST_MS = 6000;
+// The page asks its service again this long after each answer, while the store looks: 20 s in all.
+const LOOK_AGAIN_MS = [2000, 3000, 5000, 10000];
+const STORE_SERVICE = "TizenShelf.Svc";
 // Longer than the slowest `0 debug` (30 s) plus the page loading.
 const RELAUNCH_FRESH_MS = 45000;
 const SERVICE_WAIT_MS = 1500;
@@ -48,8 +55,11 @@ function readSettings(script: HTMLScriptElement): Settings {
   const get = function (name: string): string {
     return script.getAttribute("data-" + name) || "";
   };
-  const src = script.getAttribute("src") || "";
   const packageId = get("package");
+  // Whole addresses: the page may move on to another one, or set a base of its own.
+  const base = script.src.slice(0, script.src.lastIndexOf("/") + 1);
+  const icon = document.createElement("a");
+  icon.href = get("icon") || base + "mark.png";
   return {
     mode: get("mode"),
     packageId: packageId,
@@ -60,7 +70,8 @@ function readSettings(script: HTMLScriptElement): Settings {
     website: get("website"),
     debugStart: get("debug-start") === "1",
     keys: get("keys") ? get("keys").split(",") : [],
-    base: src.slice(0, src.lastIndexOf("/") + 1)
+    base: base,
+    icon: icon.href
   };
 }
 
@@ -75,25 +86,35 @@ function remember(key: string, value?: string): string | null {
   return null;
 }
 
-function sendToService(settings: Settings, command: string, done?: (ok: boolean) => void): void {
+function sendToService(
+  service: string,
+  command: string,
+  done?: (ok: boolean) => void,
+  answered?: (answer: string[]) => void
+): void {
   if (typeof tizen === "undefined") {
     if (done) done(false);
     return;
   }
+  const reply = answered && {
+    onsuccess: function (data: TizenAppControlData[]): void {
+      const item = data.find((entry) => entry.key === "answer");
+      answered(item ? item.value : []);
+    },
+    onfailure: function (): void {
+      answered([]);
+    }
+  };
   try {
     const control = new tizen.ApplicationControl(SERVICE_OPERATION, null, null, null, [
       new tizen.ApplicationControlData("cmd", [command])
     ]);
-    tizen.application.launchAppControl(
-      control,
-      settings.service,
-      function () {
-        if (done) done(true);
-      },
-      function () {
-        if (done) done(false);
-      }
-    );
+    const settle = function (ok: boolean): () => void {
+      return function () {
+        if (done) done(ok);
+      };
+    };
+    tizen.application.launchAppControl(control, service, settle(true), settle(false), reply);
   } catch {
     if (done) done(false);
   }
@@ -104,40 +125,90 @@ function setStatus(text: string): void {
   if (element) element.textContent = text;
 }
 
-function addStyle(base: string): void {
-  if (document.getElementById("os-toast-style")) return;
-  const link = document.createElement("link");
-  link.id = "os-toast-style";
-  link.rel = "stylesheet";
-  link.href = base + "toast.css";
-  document.head.appendChild(link);
+// The page's keys, watched before any of its own scripts can ask for them: until the offer holds
+// them they go by, and the first one is noticed.
+function watchKeys(): Keys {
+  let holder: ((event: KeyboardEvent) => void) | null = null;
+  let pressed = false;
+  const onKey = function (event: Event): void {
+    if (holder) holder(event as KeyboardEvent);
+    else pressed = true;
+  };
+  const names = ["keydown", "keypress", "keyup"];
+  names.forEach(function (name) {
+    window.addEventListener(name, onKey, true);
+  });
+  return {
+    pressed: function () {
+      return pressed;
+    },
+    hold: function (by) {
+      holder = by;
+    },
+    free: function () {
+      holder = null;
+      names.forEach(function (name) {
+        window.removeEventListener(name, onKey, true);
+      });
+    }
+  };
 }
 
-function showToast(settings: Settings, version: string): void {
-  addStyle(settings.base);
-  const toast = document.createElement("div");
-  toast.className = "os-toast";
-  const mark = document.createElement("img");
-  mark.className = "os-toast-mark";
-  mark.src = settings.base + "mark.png";
-  mark.alt = "";
-  const title = document.createElement("b");
-  title.textContent = settings.name + " " + version + " is ready";
-  const text = document.createElement("span");
-  text.textContent = "It installs tonight in quiet hours. Open TizenShelf to install it now.";
-  const track = document.createElement("span");
-  track.className = "os-toast-track";
-  const fill = document.createElement("i");
-  fill.style.animationDuration = String(TOAST_MS) + "ms";
-  track.appendChild(fill);
-  toast.appendChild(mark);
-  toast.appendChild(title);
-  toast.appendChild(text);
-  toast.appendChild(track);
-  document.body.appendChild(toast);
-  setTimeout(function () {
-    if (toast.parentNode) toast.parentNode.removeChild(toast);
-  }, TOAST_MS);
+// Shows the offer of an update (offer.ts); `later` runs when the app goes on as it is.
+function showOffer(
+  settings: Settings,
+  update: { version: string; language: string },
+  keys: Keys,
+  later: () => void
+): void {
+  (window as unknown as { __tizenshelfOffer?: Offer }).__tizenshelfOffer = {
+    base: settings.base,
+    icon: settings.icon,
+    name: settings.name,
+    packageId: settings.packageId,
+    version: update.version,
+    language: update.language,
+    keys: keys,
+    later: later
+  };
+  const script = document.createElement("script");
+  script.charset = "utf-8";
+  script.src = settings.base + "offer.js";
+  script.onerror = function () {
+    keys.free();
+    later();
+  };
+  document.documentElement.appendChild(script);
+}
+
+// The look for an update as the app opens. Nothing found yet and the store has not looked lately:
+// the store's service looks, and this page asks again a few times. An update found before any key
+// was pressed asks for an answer; a later one only says so.
+function lookForUpdate(settings: Settings): void {
+  const keys = watchKeys();
+  let asked = 0;
+  let sent = false;
+  const look = function (): void {
+    sendToService(settings.service, asked ? "notice" : "start", undefined, function (answer) {
+      if (answer[0] === "ask") {
+        showOffer(settings, { version: answer[1], language: answer[2] }, keys, function () {
+          // the app goes on by itself
+        });
+        return;
+      }
+      if (answer[0] === "stale" && !sent) {
+        sent = true;
+        sendToService(STORE_SERVICE, "check");
+      }
+      if ((answer[0] === "stale" || answer[0] === "wait") && asked < LOOK_AGAIN_MS.length) {
+        setTimeout(look, LOOK_AGAIN_MS[asked]);
+        asked += 1;
+      } else keys.free();
+    });
+  };
+  // The app's own start comes first.
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", look);
+  else look();
 }
 
 // The data items an app control carries, as { key: first value }.
@@ -156,14 +227,6 @@ function launchData(): Record<string, string> {
   } catch {
     return {};
   }
-}
-
-// The service announces an update through an app control sent to this running app.
-function listenForNotices(settings: Settings): void {
-  window.addEventListener("appcontrol", function () {
-    const version = launchData().notice;
-    if (version) showToast(settings, version);
-  });
 }
 
 function registerKeys(settings: Settings): void {
@@ -185,38 +248,44 @@ function askRelaunch(settings: Settings, done: (answer: string) => void): void {
     answered = true;
     done(answer);
   };
-  if (typeof tizen === "undefined") {
-    finish("fail");
-    return;
-  }
-  try {
-    const control = new tizen.ApplicationControl(SERVICE_OPERATION, null, null, null, [
-      new tizen.ApplicationControlData("cmd", ["relaunch-debug"])
-    ]);
-    tizen.application.launchAppControl(
-      control,
-      settings.service,
-      function () {
+  sendToService(
+    settings.service,
+    "relaunch-debug",
+    function (ok) {
+      if (!ok) finish("fail");
+      else
         setTimeout(function () {
           finish("exit");
         }, ANSWER_WAIT_MS);
-      },
-      function () {
-        finish("fail");
-      },
-      {
-        onsuccess: function (data) {
-          const item = data.find((entry) => entry.key === "answer");
-          finish(item ? item.value[0] : "exit");
-        },
-        onfailure: function () {
-          finish("exit");
-        }
-      }
-    );
-  } catch {
-    finish("fail");
+    },
+    function (answer) {
+      keepOffer(settings, answer);
+      finish(answer[0] || "exit");
+    }
+  );
+}
+
+// A site modification leaves this page at once, so it cannot wait for the look: an update it hears
+// of as it leaves is offered the next time it opens, before it starts, once for each version.
+function keepOffer(settings: Settings, answer: string[]): void {
+  const key = "os.offer." + settings.packageId;
+  if (answer[2] && answer[2] !== remember(key + ".shown"))
+    remember(key, answer[2] + " " + answer[3]);
+  else remember(key, "");
+  if (answer[1] === "stale") sendToService(STORE_SERVICE, "check");
+}
+
+function offerFirst(settings: Settings, then: () => void): void {
+  const key = "os.offer." + settings.packageId;
+  const kept = (remember(key) || "").split(" ");
+  remember(key, "");
+  // Offline it could not be had; and it may be in place by now.
+  if (!kept[0] || kept[0] === settings.version || !navigator.onLine) {
+    then();
+    return;
   }
+  remember(key + ".shown", kept[0]);
+  showOffer(settings, { version: kept[0], language: kept[1] }, watchKeys(), then);
 }
 
 function startRelaunch(settings: Settings): void {
@@ -276,8 +345,7 @@ function main(): void {
   if (!script) return;
   const settings = readSettings(script);
   if (settings.mode === "notice") {
-    listenForNotices(settings);
-    sendToService(settings, "start");
+    lookForUpdate(settings);
     return;
   }
   registerKeys(settings);
@@ -286,7 +354,6 @@ function main(): void {
     waitForSite(settings);
     return;
   }
-  listenForNotices(settings);
   const data = launchData();
   if (data.error) {
     // The service could not relaunch us with DevTools and brought the app back.
@@ -297,7 +364,9 @@ function main(): void {
   // A site mod that needs DevTools asks its service for the relaunch at once: that request starts
   // the service too, and this page steps aside as soon as it is sent, one app control earlier.
   if (settings.mode === "mods" && settings.debugStart) {
-    startRelaunch(settings);
+    offerFirst(settings, function () {
+      startRelaunch(settings);
+    });
     return;
   }
   // The first action of a normal launch: start the service, which never assumes another way of starting.
@@ -309,7 +378,7 @@ function main(): void {
     else if (settings.mode === "mods") location.replace(settings.website);
     else setStatus("Running. You can leave this screen.");
   };
-  sendToService(settings, "start", proceed);
+  sendToService(settings.service, "start", proceed);
   setTimeout(proceed, SERVICE_WAIT_MS);
 }
 

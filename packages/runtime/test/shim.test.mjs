@@ -16,21 +16,24 @@ function run({
   launch = {},
   controlFails = false,
   answer = "exit",
+  onLine = true,
   extra = {}
 } = {}) {
   const calls = [];
   const timers = [];
   const listeners = {};
   const elements = {};
-  const body = {
-    children: [],
-    appendChild(child) {
-      this.children.push(child);
+  const root = [];
+  const window = {
+    addEventListener: (name, fn) => (listeners["window:" + name] ??= []).push(fn),
+    removeEventListener: (name, fn) => {
+      listeners["window:" + name] = listeners["window:" + name].filter((own) => own !== fn);
     }
   };
   class HTMLScriptElement {
     constructor(attrs) {
       this.attrs = attrs;
+      this.src = attrs.src;
     }
     getAttribute(name) {
       return this.attrs[name] ?? null;
@@ -61,12 +64,12 @@ function run({
       getElementById: (id) => (id === "os-status" ? status : (elements[id] ?? null)),
       getElementsByTagName: () => [],
       createElement: () => ({ style: {}, appendChild() {}, parentNode: null }),
-      head: { appendChild() {} },
-      body,
+      documentElement: { appendChild: (child) => root.push(child) },
       addEventListener: (name, fn) => (listeners[name] ??= []).push(fn),
       removeEventListener: () => undefined
     },
-    window: { addEventListener: (name, fn) => (listeners["window:" + name] ??= []).push(fn) },
+    window,
+    navigator: { onLine },
     localStorage,
     location: { replace: (url) => calls.push(["replace", url]) },
     setTimeout: (fn, ms) => timers.push([fn, ms]),
@@ -93,7 +96,8 @@ function run({
           // The service's answer: a value, no answer item (null), a failed reply, or none at all.
           if (controlFails || !reply || answer === "none") return;
           if (answer === "reply-fails") reply.onfailure();
-          else reply.onsuccess(answer === null ? [] : [{ key: "answer", value: [answer] }]);
+          else
+            reply.onsuccess(answer === null ? [] : [{ key: "answer", value: [].concat(answer) }]);
         },
         getCurrentApplication: () => ({
           exit: () => calls.push(["exit"]),
@@ -108,7 +112,7 @@ function run({
     }
   };
   vm.runInNewContext(bundle, sandbox, { filename: "shim.js" });
-  return { calls, timers, listeners, status, storage, body };
+  return { calls, timers, listeners, status, storage, root, window };
 }
 
 const serviceCalls = (result) =>
@@ -220,27 +224,81 @@ test("an app module forwards to its page after the service started, and a plain 
   assert.equal(service.status.textContent, "Running. You can leave this screen.");
 });
 
-test("a catalog widget's page only talks to its notice service and listens for notices", () => {
+const commands = (result) => serviceCalls(result).map(([, id, data]) => id + " " + data[0]);
+const CHECK = "TizenShelf.Svc cmd=check";
+
+test("a catalog widget asks its service once when the store has just looked", () => {
   const result = run({
     mode: "notice",
     debugStart: false,
+    answer: ["fresh"],
     extra: { "data-service": "TsAAAAAAAA.TsNotice" }
   });
-  assert.deepEqual(
-    serviceCalls(result).map((call) => call.slice(1)),
-    [["TsAAAAAAAA.TsNotice", ["cmd=start"]]]
-  );
-  assert.equal(result.listeners["window:appcontrol"].length, 1);
+  assert.deepEqual(commands(result), ["TsAAAAAAAA.TsNotice cmd=start"]);
+  assert.deepEqual(result.timers, []);
+  assert.deepEqual(result.root, [], "nothing of ours is on the page");
+  assert.equal(result.listeners["window:keydown"].length, 0);
 });
 
-test("an update notice from the service shows the toast once per app control", () => {
-  const result = run({ mode: "notice", debugStart: false });
-  assert.equal(result.body.children.length, 0);
-  const state = { launch: { notice: "1.9.0" } };
-  assert.ok(state);
-  // The event handler re-reads the launch data; here it holds the version.
-  const noticed = run({ mode: "notice", debugStart: false, launch: { notice: "1.9.0" } });
-  noticed.listeners["window:appcontrol"][0]();
-  assert.equal(noticed.body.children.length, 1);
-  noticed.timers.at(-1)[0]();
+test("an old look starts the store's service, once, and the page asks again for 20 s", () => {
+  const result = run({ mode: "notice", debugStart: false, answer: ["stale"] });
+  for (let i = 0; i < result.timers.length; i += 1) result.timers[i][0]();
+  const own = "TsAAAAAAAA.Svc cmd=";
+  assert.deepEqual(commands(result), [
+    own + "start",
+    CHECK,
+    own + "notice",
+    own + "notice",
+    own + "notice",
+    own + "notice"
+  ]);
+  assert.equal(
+    result.timers.reduce((sum, [, ms]) => sum + ms, 0),
+    20000
+  );
+  assert.equal(result.listeners["window:keydown"].length, 0, "then it listens to nothing more");
+});
+
+test("an update loads the offer, which takes keys only if none was pressed before", () => {
+  const options = { mode: "notice", debugStart: false, answer: ["ask", "1.9.0", "de"] };
+  const result = run({ ...options, extra: { "data-icon": "icon.png" } });
+  assert.equal(result.root[0].src, "tizenshelf/offer.js");
+  const offer = result.window.__tizenshelfOffer;
+  assert.deepEqual(
+    [offer.name, offer.packageId, offer.version, offer.language, offer.icon, offer.base],
+    ["Demo", "TsAAAAAAAA", "1.9.0", "de", "icon.png", "tizenshelf/"]
+  );
+  assert.equal(offer.keys.pressed(), false);
+  result.listeners["window:keydown"][0]();
+  assert.equal(offer.keys.pressed(), true);
+  const held = [];
+  offer.keys.hold((event) => held.push(event));
+  result.listeners["window:keyup"][0]("x");
+  assert.deepEqual(held, ["x"]);
+  offer.later();
+  offer.keys.free();
+  assert.equal(result.listeners["window:keydown"].length, 0);
+  // A page with nothing of the sort looks no further when the service does not answer.
+  assert.deepEqual(run({ ...options, answer: "reply-fails" }).root, []);
+});
+
+test("a site mod keeps the update it hears of as it leaves, and offers it when it opens next", () => {
+  const storage = {};
+  const first = run({ storage, answer: ["exit", "stale", "1.9.0", "de"] });
+  assert.deepEqual(commands(first), ["TsAAAAAAAA.Svc cmd=relaunch-debug", CHECK]);
+  assert.deepEqual(first.calls.at(-1), ["exit"]);
+  delete storage["os.relaunch.TsAAAAAAAA"];
+  const next = run({ storage, answer: ["exit", "fresh", "1.9.0", "de"] });
+  assert.deepEqual(commands(next), [], "the start waits for the answer");
+  assert.equal(next.window.__tizenshelfOffer.version, "1.9.0");
+  next.window.__tizenshelfOffer.later();
+  assert.deepEqual(commands(next), ["TsAAAAAAAA.Svc cmd=relaunch-debug"]);
+  delete storage["os.relaunch.TsAAAAAAAA"];
+  const third = run({ storage, answer: ["exit", "fresh", "1.9.0", "de"] });
+  assert.equal(third.window.__tizenshelfOffer, undefined, "once for each version");
+  // Offline, or already in place: not offered.
+  for (const world of [{ onLine: false }, { extra: { "data-version": "2.0.0" } }]) {
+    const kept = { "os.offer.TsAAAAAAAA": "2.0.0 de" };
+    assert.equal(run({ storage: kept, ...world }).window.__tizenshelfOffer, undefined);
+  }
 });

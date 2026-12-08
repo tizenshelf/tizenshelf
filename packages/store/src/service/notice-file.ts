@@ -15,14 +15,21 @@ export interface NoticeApp {
   version: string;
 }
 
-/** `{ "apps": { "<packageId>": { "version": "1.9.0", "notified": false } } }`; no secrets, readable by every app. */
-export function writeNoticeFile(apps: NoticeApp[], file: string): boolean {
+export interface NoticeMeta {
+  /** When the catalog was last refreshed (ms): an app asks for a new look when that is long ago. */
+  checkedAt: number;
+  /** The language setting, for the words an app shows. */
+  language: string;
+}
+
+/** `{ "apps": { "<packageId>": { "version": "1.9.0", "notified": false } }, "checkedAt": 0, "language": "auto" }`; no secrets, readable by every app. */
+export function writeNoticeFile(apps: NoticeApp[], file: string, meta: NoticeMeta): boolean {
   const body: Record<string, { version: string; notified: boolean }> = {};
   apps.forEach(function (app) {
     body[app.packageId] = { version: app.version, notified: false };
   });
   if (!prepareShareDir(path.dirname(file))) return false;
-  if (!writeSafely(file, JSON.stringify({ apps: body }))) return false;
+  if (!writeSafely(file, JSON.stringify({ apps: body, ...meta }))) return false;
   try {
     fs.chmodSync(file, 420); // 0644
   } catch {

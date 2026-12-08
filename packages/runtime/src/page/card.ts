@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The card that asks about an update: in an app, over the app's own screen. Two buttons, the second
+// one focused, so a stray OK does nothing; or, without keys, the same words for six seconds.
+
+// It runs inside other people's pages: its styles are its own file (a page's policy may refuse
+// inline ones), it hangs on the root element (a page may move, scale or empty its body), and while
+// it asks, every key stops before the page sees it.
+
+/** The page's keys, as whoever shows the card reaches them before the page does. */
+export interface Keys {
+  /** Whether one was pressed already: the card then shows for six seconds and takes none. */
+  pressed(): boolean;
+  /** Sends every key event here. */
+  hold(by: (event: KeyboardEvent) => void): void;
+  /** The card needs them no more. */
+  free(): void;
+}
+
+export interface Card {
+  /** The folder of offer.css, as the page reaches it. */
+  base: string;
+  icon: string;
+  title: string;
+  text: string;
+  /** The buttons' words: what to do, and what does nothing. */
+  now: string;
+  later: string;
+  rightToLeft: boolean;
+  keys: Keys;
+  /** The answer: true for "now". Also false when the card goes by itself. */
+  done(now: boolean): void;
+}
+
+const NOTE_MS = 6000;
+// Until no key has come for this long, keys do nothing: one held down as the card opens is not an answer.
+const REST_MS = 500;
+// The release of the key that answered is kept from the page too, if it comes this soon.
+const RELEASE_MS = 800;
+const LEAVE_MS = 400;
+const LEFT = 37;
+const RIGHT = 39;
+const OK = 13;
+const BACK = 10009;
+const ESCAPE = 27;
+
+function box(parent: HTMLElement, name: string, text?: string): HTMLElement {
+  const element = document.createElement("div");
+  element.className = name;
+  if (text !== undefined) element.textContent = text;
+  parent.appendChild(element);
+  return element;
+}
+
+// Without its styles there is no card: the page goes on as if nothing had been found.
+function withStyle(card: Card, then: () => void): void {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = card.base + "offer.css";
+  link.onload = then;
+  link.onerror = function () {
+    card.keys.free();
+    card.done(false);
+  };
+  document.documentElement.appendChild(link);
+}
+
+function draw(card: Card): void {
+  const asks = !card.keys.pressed();
+  const root = document.createElement("div");
+  root.className = "ts-offer" + (card.rightToLeft ? " r" : "");
+  root.dir = card.rightToLeft ? "rtl" : "ltr";
+  // The card is drawn for 1920 pixels; a page laid out for 1280 shows it at the same size on the TV.
+  const k = window.innerWidth / 1920;
+  if (k > 0 && k !== 1) root.style.transform = "scale(" + String(k) + ")";
+  const plate = box(root, "ts-plate");
+  const icon = document.createElement("img");
+  icon.className = "ts-icon";
+  icon.alt = "";
+  icon.src = card.icon;
+  plate.appendChild(icon);
+  const words = box(plate, "ts-words");
+  box(words, "ts-title", card.title);
+  box(words, "ts-text", card.text);
+  const buttons: HTMLElement[] = [];
+  if (asks) {
+    const row = box(plate, "ts-buttons");
+    [card.now, card.later].forEach(function (label) {
+      const button = box(row, "ts-button");
+      box(button, "ts-label", label);
+      buttons.push(button);
+    });
+  }
+  let at = 1;
+  const focus = function (to: number): void {
+    at = to;
+    buttons.forEach(function (button, index) {
+      button.className = "ts-button" + (index === at ? " f" : "");
+    });
+  };
+  focus(1);
+  // A frame of the page's own has the keys while it has the focus: the card takes it, and gives it back.
+  const before = document.activeElement as HTMLElement | null;
+  const framed = asks && before !== null && before.tagName === "IFRAME";
+  root.tabIndex = -1;
+  document.documentElement.appendChild(root);
+  if (framed) root.focus();
+  // The browser must have drawn it out of sight once for it to come in.
+  root.getBoundingClientRect();
+  plate.className = "ts-plate on";
+
+  const close = function (now: boolean): void {
+    plate.className = "ts-plate";
+    setTimeout(function () {
+      if (root.parentNode) root.parentNode.removeChild(root);
+    }, LEAVE_MS);
+    card.done(now);
+  };
+  if (!asks) {
+    card.keys.free();
+    setTimeout(function () {
+      close(false);
+    }, NOTE_MS);
+    return;
+  }
+
+  let awake = false;
+  let answered = 0;
+  let timer: ReturnType<typeof setTimeout>;
+  const rest = function (): void {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      awake = true;
+    }, REST_MS);
+  };
+  let released = false;
+  const release = function (): void {
+    if (released) return;
+    released = true;
+    card.keys.free();
+    if (framed) before.focus();
+  };
+  const answer = function (now: boolean, code: number): void {
+    answered = code;
+    setTimeout(release, RELEASE_MS);
+    close(now);
+  };
+  const onKey = function (event: KeyboardEvent): void {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const code = event.keyCode;
+    if (answered) {
+      if (event.type === "keyup" && code === answered) release();
+      return;
+    }
+    if (!awake) {
+      rest();
+      return;
+    }
+    if (event.type !== "keydown" || event.repeat) return;
+    if (code === LEFT || code === RIGHT) focus((code === LEFT) !== card.rightToLeft ? 0 : 1);
+    else if (code === OK) answer(at === 0, code);
+    else if (code === BACK || code === ESCAPE) answer(false, code);
+  };
+  timer = setTimeout(function () {
+    awake = true;
+  }, REST_MS);
+  card.keys.hold(onKey);
+}
+
+export function showCard(card: Card): void {
+  withStyle(card, function () {
+    draw(card);
+  });
+}

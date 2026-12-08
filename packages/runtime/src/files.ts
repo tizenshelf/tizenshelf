@@ -5,7 +5,7 @@ import * as fs from "fs";
 import * as path from "path";
 import type { RuntimeFiles } from "@tizenshelf/core";
 
-const ASSETS = ["start.css", "toast.css", "overpass.woff2"];
+const ASSETS = ["start.css", "offer.js", "offer.css", "overpass.woff2"];
 
 /**
  * Reads the files the bundle step wrote next to this one (dist/), or from
