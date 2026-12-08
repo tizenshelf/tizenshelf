@@ -245,7 +245,7 @@ export function Sheet(props: {
   const close = props.onClose;
   useLayoutEffect(() => router.pushBack(() => (close(), true)), [close]);
   // the D-pad stays in the sheet: a move that would leave it is dropped
-  useEffect(() => {
+  useLayoutEffect(() => {
     const keys: Partial<Record<number, "left" | "up" | "right" | "down">> = {
       37: "left",
       38: "up",
