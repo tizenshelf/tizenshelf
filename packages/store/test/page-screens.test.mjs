@@ -688,6 +688,26 @@ test("the top bar: the screen follows the focused tab, OK goes into the open scr
   assert.equal(focus.current(), "set-li-updates");
 });
 
+test("from an app's page the Home tab goes Home, pressed or rested on", async (t) => {
+  const { followBar } = require("../build/page/rail.js");
+  const open = async () => {
+    await go("home");
+    router.push("app", { id: "gone" });
+    await focused("app-gone-home");
+  };
+  await open();
+  await until(() => focus.set("rail-home"), "the bar's tabs are there");
+  await key(13);
+  await on("home");
+  // opened again, the page does not start on the tab it was left from: that would leave it at once
+  t.after(followBar(focus));
+  await open();
+  for (const fn of keyListeners.slice()) fn({ keyCode: 0 });
+  await until(() => focus.set("rail-home"), "the bar's tabs are there");
+  await on("home");
+  await focused("rail-home");
+});
+
 test("a key pressed as a tab's screen opens goes on along the bar", async (t) => {
   const { followBar, trackContent } = require("../build/page/rail.js");
   t.after(followBar(focus));

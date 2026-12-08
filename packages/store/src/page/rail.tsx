@@ -192,12 +192,11 @@ export function takeBarKeep(): string | null {
 export function landing(saved: string | undefined, screen: string): string | undefined {
   if (!saved || !isBar(saved)) return saved;
   const tab = screenFor(screen)?.rail;
-  return tab === undefined ? undefined : "rail-" + tab;
+  // (an app's page was left from the Home tab: it starts on its own first item)
+  return tab === screen ? "rail-" + tab : undefined;
 }
-/** The open screen's tab ("home", "search", ...). */
-function openTab(): string | undefined {
-  return screenFor(router.current().name)?.rail;
-}
+/** The tab's own screen is open (not an app's page, which only marks the Home tab). */
+const isOpen = (tab: string): boolean => tab === router.current().name;
 /**
  * Selection follows focus in the bar: a tab that keeps the focus BAR_REST_MS opens its screen,
  * and the focus stays on it. Returns the remover.
@@ -208,7 +207,7 @@ export function followBar(engine: Focus): () => void {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     const tab = id !== null && isBar(id) ? id.slice(5) : null;
-    if (tab === null || tab === openTab()) return;
+    if (tab === null || isOpen(tab)) return;
     timer = setTimeout(() => {
       timer = undefined;
       if (engine.current() !== "rail-" + tab) return;
@@ -223,7 +222,7 @@ export function followBar(engine: Focus): () => void {
 }
 /** OK on a tab: its screen now if it is not open yet, else the focus goes down into it. */
 function enterTab(engine: Focus, tab: string): void {
-  if (tab !== openTab()) {
+  if (!isOpen(tab)) {
     router.go(tab);
     return;
   }
