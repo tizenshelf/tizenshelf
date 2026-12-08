@@ -1128,8 +1128,9 @@ function kept(kind: ArtKind, src: Source, done: (art: Art) => void, rest?: () =>
   };
   if (kind === "veil") {
     veil(read(), SIZE.veil[0] - PAD, SIZE.veil[1], finish, rest, !src.shot?.img);
-  } else if (kind === "hero" && src.shot?.img) {
-    // under a picture the ground only (the picture is its own layer): a few pixels, scaled
+  } else if (kind === "hero" && src.shotId) {
+    // under a picture the ground only (the picture is its own layer): a few pixels, scaled. Also when
+    // the picture did not load: its slot goes then, and no veil hides the ends of the icon's colour
     const ground = canvas(16, 9);
     const g = ctx(ground);
     g.fillStyle = "rgb(" + GROUND.join(",") + ")";
