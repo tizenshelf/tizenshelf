@@ -397,7 +397,7 @@ jobs:
       - name: smooth
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
-        run: node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --art showcase --runs 1 --budget
+        run: node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --art showcase --runs 3 --budget
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled, and passes when a path filter skipped one.
