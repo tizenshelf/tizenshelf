@@ -315,3 +315,38 @@ test("all the drawings together stay under a cap", async () => {
   // a drawing kept again in its own place still fits
   assert.equal(cache.keepMade(sha(pics[0]) + ".veil1l.png", big), true);
 });
+
+test("a sync while another runs downloads nothing that one already asked for", async () => {
+  const dir = path.join(tempDir("os-icons-"), "icons");
+  const pics = [1, 2, 3, 4, 5].map((salt) => png(256, salt));
+  const entries = pics.map((p, i) => withIcon("app-" + i, "https://e.invalid/" + i, p));
+  const asked = [];
+  let down = true;
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  const fetch = async (url) => {
+    asked.push(url);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    // the first picture fails once, and its next try waits
+    if (url.endsWith("/0") && down) return null;
+    return pics[Number(url.split("/").pop())];
+  };
+  const cache = createIconCache({ dir, fetch, wait: () => held });
+  const first = cache.sync(entries.slice(0, 4));
+  // started at once: three on their way, the fourth in line; the second sync brings a fifth
+  const later = [cache.sync(entries), cache.sync(entries)];
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  down = false;
+  release();
+  await Promise.all([first, ...later]);
+  assert.deepEqual(asked.map((url) => url.split("/").pop()).sort(), ["0", "0", "1", "2", "3", "4"]);
+  assert.equal(Object.keys(cache.kept(entries)).length, 5);
+  // a picture given up is asked for again by a later sync
+  down = true;
+  const lost = createIconCache({ dir: dir + "-2", fetch, wait: nowait });
+  await lost.sync([entries[0]]);
+  assert.equal(lost.kept([entries[0]])["app-0"], "");
+  down = false;
+  await lost.sync([entries[0]]);
+  assert.equal(lost.kept([entries[0]])["app-0"], sha(pics[0]));
+});

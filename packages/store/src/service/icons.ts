@@ -25,10 +25,10 @@ const MADE_ALL = 64 * 1024 * 1024;
 
 export interface IconCache {
   /**
-   * Downloads the icons and screenshots the entries pin that are not kept yet, one at a time, and
-   * forgets the ones no entry pins any more. A download that fails or does not match its pin is left
+   * Downloads the icons and screenshots the entries pin that are neither kept nor on their way from
+   * an earlier sync, and forgets the ones no entry pins any more. A download that fails or does not match its pin is left
    * out (the store shows the letter tile, or no screenshot) and tried again at the next sync.
-   * Resolves once every one was tried.
+   * Resolves once every one it started was tried.
    */
   sync(entries: CatalogEntry[], onKept?: () => void): Promise<unknown>;
   /**
@@ -67,6 +67,8 @@ export function createIconCache(deps: {
   const have: Record<string, boolean> = {};
   // Given up after every try.
   const gone: Record<string, boolean> = {};
+  // Waiting for its download, or for its next try, in a sync that still runs.
+  const coming: Record<string, boolean> = {};
   let names: string[] = [];
   try {
     names = fs.readdirSync(deps.dir);
@@ -126,7 +128,9 @@ export function createIconCache(deps: {
       const want = function (pin: ImagePin, kind?: ImageKind): void {
         if (wanted[pin.sha256]) return;
         wanted[pin.sha256] = true;
-        if (!have[pin.sha256]) missing.push({ pin: pin, kind: kind });
+        if (have[pin.sha256] || coming[pin.sha256]) return;
+        coming[pin.sha256] = true;
+        missing.push({ pin: pin, kind: kind });
       };
       // Every shown entry's screenshots are kept, like icons (at most 8 MB an entry). Past a few
       // dozen apps in the catalog, fetch them when an app page opens instead.
@@ -173,10 +177,12 @@ export function createIconCache(deps: {
       ): Promise<void> {
         return fetchIcon(item.pin, item.kind).then(
           function () {
+            coming[item.pin.sha256] = false;
             if (onKept) onKept();
           },
           function () {
             if (tries >= RETRY_MS.length) {
+              coming[item.pin.sha256] = false;
               gone[item.pin.sha256] = true;
               return;
             }
