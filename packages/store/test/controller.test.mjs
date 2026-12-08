@@ -507,6 +507,7 @@ test("another program on the store's port is not taken for a twin, is reported, 
     widgetDir,
     fetch: async () => null,
     tizen: {
+      installedApps: async () => [],
       runningApps: async () => [],
       appInfo: async () => null,
       freeSpace: async () => 0,
@@ -1455,6 +1456,7 @@ test("an app found changed outside the store stays flagged in health while the T
       sdbShell: async () => "0 getduid\nABCDEF123456XYZ\n"
     },
     tizen: {
+      installedApps: async () => [],
       runningApps: async () => [],
       appInfo: tv.appInfo,
       freeSpace: async () => 500 * 1024 * 1024,
@@ -1671,6 +1673,7 @@ test("installs the TV cannot be asked about are left for the next check, which s
         })
       ),
     tizen: {
+      installedApps: async () => [],
       runningApps: async () => [],
       appInfo: async () => Promise.reject(new Error("tizen is busy")),
       freeSpace: async () => 0,
