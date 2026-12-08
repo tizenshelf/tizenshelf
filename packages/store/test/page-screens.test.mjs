@@ -69,6 +69,7 @@ globalThis.getComputedStyle = () => ({
 
 require("../build/page/screens/index.js");
 const { sharedStore } = require("../build/page/state.js");
+const { artNow } = require("../build/page/art.js");
 const { focus } = require("../build/page/focus.js");
 const { router } = require("../build/page/router.js");
 const { installKeys } = require("../build/page/keys.js");
@@ -353,6 +354,11 @@ test("Home: the hero follows focus along the shelf once it rests, the icon row l
   await refresh({ catalog: catalog(picks), screenshots: { b: ["s0"] } });
   await go("home");
   await shows(/Summary of a/);
+  // an app not visited yet: its hero is ready, veil and all
+  await until(
+    () => ["hero", "veil", "lit"].every((kind) => artNow(picks[2], kind)),
+    "the hero of c, drawn ahead"
+  );
   focus.set("home-card-b"); // it has a screenshot
   await shows(/Summary of b/);
   const slot = () =>
