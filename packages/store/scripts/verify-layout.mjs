@@ -452,15 +452,20 @@ export function liftCut() {
  * smaller (1280x720) does not shrink them. Its ring is read from a screenshot (verify-screens.mjs).
  */
 export function focusRing() {
-  var el = document.querySelector(".os-frame .f .art, .os-frame .f .os-appicon");
+  var el = document.querySelector(
+    ".os-frame .f .art, .os-frame .f .os-appicon, .os-frame .f .ap-pic"
+  );
   if (!el) return null;
   var r = el.getBoundingClientRect();
   var f = el.closest(".f");
   var name = f.querySelector(".lab>:first-child");
+  // (a screenshot is large, and its neighbours close: the ring is its focus, it grows little)
+  var least = el.className.indexOf("ap-pic") < 0 ? 1.1 : 1.02;
   var frame = document.querySelector(".os-frame").getBoundingClientRect().width / 1920;
   var lift = r.width / el.offsetWidth;
   return {
     grow: lift / frame,
+    least: least,
     gap: name ? (name.getBoundingClientRect().top - (r.bottom + 8 * lift)) / frame : null,
     id: f.id || f.className,
     l: r.left,
