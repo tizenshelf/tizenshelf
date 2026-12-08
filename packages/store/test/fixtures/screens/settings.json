@@ -242,6 +242,34 @@
       "keys": ["ArrowEnd", "Escape"],
       "focus": "set-li-language",
       "open": "settings"
+    },
+    {
+      "name": "health-enter",
+      "params": { "pane": "health" },
+      "state": { "health": { "ok": false, "problems": 1 } },
+      "health": [
+        { "id": "developer-mode", "ok": true, "code": "dev-on" },
+        { "id": "install-service", "ok": true, "code": "service-ok" },
+        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "1228" } },
+        {
+          "id": "certificate",
+          "ok": false,
+          "code": "cert-ends",
+          "args": { "date": "2026-12-08" },
+          "fix": "renew-certificate"
+        },
+        {
+          "id": "catalog",
+          "ok": true,
+          "code": "catalog-ok",
+          "args": { "date": "2026-12-05" },
+          "fix": "refresh-catalog"
+        },
+        { "id": "shared-copy", "ok": false, "code": "shared", "fix": "remove-shared-copy" }
+      ],
+      "langs": ["en", "ar"],
+      "keys": ["ArrowEnd"],
+      "focus": "set-fix-catalog"
     }
   ]
 }

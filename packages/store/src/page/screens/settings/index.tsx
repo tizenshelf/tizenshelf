@@ -114,8 +114,9 @@ export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
               initial={id === (props.pane ?? "updates")}
               class={"os-row os-li" + (pane === id ? " on" : "")}
               open={pane === id}
+              remembered={pane === id}
               onSelect={() => {
-                focus.restore("set-pane");
+                focus.restore("set-pane", true);
               }}
             >
               <div class="os-li-t" data-whole>

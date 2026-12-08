@@ -45,8 +45,8 @@ export interface Focus {
   has(id: string): boolean;
   /** Focuses `id` if registered. */
   set(id: string): boolean;
-  /** Focuses the remembered item of `group`, else its first; returns the id or null. */
-  restore(group: string): string | null;
+  /** Focuses the remembered item of `group`, else its first; returns the id or null. `pane`: as a move into a pane does. */
+  restore(group: string, pane?: boolean): string | null;
   /** Runs the focused item's onSelect; false when there is none. */
   select(): boolean;
   /** Forget everything (screen change). */
@@ -76,6 +76,16 @@ function overlap(a: Rect, b: Rect, vertical: boolean): number {
  * only touch, or overlap by a rounded pixel, are two rows). */
 function beside(a: Rect, b: Rect): boolean {
   return overlap(a, b, false) > Math.min(a.h, b.h) / 2;
+}
+
+/** Where a pane is entered: its remembered item, else the first from the top. */
+function topOf(among: Item[]): Item {
+  return among.sort(
+    (a, b) =>
+      Number(b.options.remembered === true) - Number(a.options.remembered === true) ||
+      a.rect.y - b.rect.y ||
+      (a.rect.x - b.rect.x) * (isRtl() ? -1 : 1)
+  )[0];
 }
 
 /** The items of the nearest row above or below `from`; none when nothing lies that way. */
@@ -216,6 +226,12 @@ export function createFocus(): Focus {
       )
     )
       return null;
+    // Sideways into another area (a pane beside its list): its remembered item, else its first one,
+    // so that Down then goes through all of it.
+    const other = target.options.area;
+    if (!vertical && area && other && other !== area) {
+      return topOf(among.filter((item) => item.options.area === other)).id;
+    }
     const group = target.options.group;
     if (group !== undefined && group !== from.options.group) {
       const remembered = Object.prototype.hasOwnProperty.call(memory, group)
@@ -291,14 +307,14 @@ export function createFocus(): Focus {
       setCurrent(id);
       return true;
     },
-    restore: function (group) {
+    restore: function (group, pane) {
       const inGroup = list()
         .filter((item) => item.options.group === group)
         .sort((a, b) => a.order - b.order);
       const remembered = Object.prototype.hasOwnProperty.call(memory, group)
         ? items[memory[group]]
         : undefined;
-      const pick = (remembered ?? inGroup[0]) as Item | undefined;
+      const pick = (pane ? topOf(inGroup) : (remembered ?? inGroup[0])) as Item | undefined;
       if (!pick) return null;
       setCurrent(pick.id);
       return pick.id;
