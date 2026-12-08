@@ -8,7 +8,8 @@ All notable changes to this project are written here. The format follows
 ### New
 
 - Home leads with one app and its art, keeps the reviewed apps on one shelf,
-  and lists all apps as a grid of four cards a row.
+  and lists all apps as a grid of six cards a row.
+- Moving through the store is smoother, and an app's page opens faster.
 - An app's page has two screens. The first has the name, who makes it, the
   main action and the facts to check before installing. The second says what
   the app needs, what is new, what it can access and where to get help.
@@ -18,6 +19,7 @@ All notable changes to this project are written here. The format follows
   category holds, and lets a phone type for the TV.
 - My apps shows one main action per app. Open, the app's page, the update
   setting and Remove are in a sheet behind More.
+- The store can install an app that nobody has reviewed. It warns you first.
 - The first run asks one question per screen. The health check says what
   happened and what to do about it. Settings shows the catalog's version.
 - The installers for phone and computer use the same words at the same step,
@@ -46,6 +48,10 @@ All notable changes to this project are written here. The format follows
 - Settings showed "?" as the store's version.
 - An app installed before the store knew its package was not recognised as
   installed.
+- After the store was removed and installed again, My apps did not show the
+  apps that were still on the TV.
+- The arrow keys skipped buttons in Settings and rows on an app's page.
+- It was hard to see which screenshot had the focus.
 - The words in a button moved up a little when it took the focus.
 - In Search, the address for typing from a phone overlapped the results, and
   a long query was cut off without an ellipsis.
