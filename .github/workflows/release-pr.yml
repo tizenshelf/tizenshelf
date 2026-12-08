@@ -8,8 +8,8 @@ name: release-pr
 # build on a real TV, and every new commit on the branch takes it off again (job tv-pass).
 # A merged release commit is tagged only after ci finished green on exactly that commit (job tag);
 # the tag starts release.yml, whose signing jobs wait for the owner's "Approve and deploy" in the
-# `release` environment. A release commit whose ci run failed stays untagged until a re-run of
-# that run passes.
+# `release` environment. A release commit whose ci run failed fails this workflow too, and stays
+# untagged until a re-run of that run passes or main is tagged by hand.
 # "Run workflow" here tags main at once (the version given, or the next one), without the pull
 # request, for when the pull request cannot be used; it too refuses a main whose ci is not green.
 # The tag, the branch and the pull request are written with the TizenShelf GitHub App's token: the
@@ -50,7 +50,7 @@ jobs:
     environment: release-bot
     permissions:
       contents: read
-      actions: read # ci's runs of main, before "Run workflow" tags it
+      actions: read # ci's runs of main, before it is tagged
     steps:
       # The whole history and its tags, for the version and the notes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -110,8 +110,10 @@ jobs:
           fi
           # The release commit of this version is merged and waits for ci on it before job tag
           # tags it: no new pull request for the same version meanwhile.
-          if git log --format=%s "$range" | grep -qE "^chore\(release\): ${bumped//./\\.}( \(#[0-9]+\))?$"; then
-            echo "$bumped is merged and is tagged once ci finishes green on its commit." >> "$GITHUB_STEP_SUMMARY"
+          # One whose ci is over and not green stops here with an error.
+          waiting=$(GH_TOKEN=$ACTIONS_TOKEN bash scripts/release-waits.sh "$bumped" "$range")
+          if [ -n "$waiting" ]; then
+            echo "$bumped is merged and is tagged once ci finishes green on $waiting." >> "$GITHUB_STEP_SUMMARY"
             echo "mode=wait" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -186,12 +188,12 @@ jobs:
           [ -z "$number" ] || gh api -X PATCH "repos/$REPO/pulls/$number" -f state=closed --silent
 
   # Tags a merged release commit once ci finished green on exactly that commit: a run of a push to
-  # main, never a pull request's. Each ci run of main is looked at on its own, and a re-run that
-  # turns green tags the commit then.
+  # main, never a pull request's. Each ci run of main is looked at on its own: on a release commit a
+  # run that is not green fails this job, and a re-run that turns green tags the commit then.
   tag:
     name: tag
     if: >-
-      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 5

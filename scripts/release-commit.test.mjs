@@ -1,7 +1,8 @@
-// release-version.sh names the version a commit of main releases, a merge commit's too.
+// release-version.sh names the version a commit of main releases, a merge commit's too;
+// release-waits.sh tells a release that still waits for ci from one that waits for nothing.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -9,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const script = (name) => fileURLToPath(new URL(name, import.meta.url));
 
-/** A repository with one commit. */
+/** A repository with one commit, and a stand-in for gh that answers with `runs`. */
 function setup(t) {
   const dir = mkdtempSync(path.join(tmpdir(), "release-commit-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -17,6 +18,7 @@ function setup(t) {
   const env = {
     ...process.env,
     PATH: `${dir}:${process.env.PATH}`,
+    GITHUB_REPOSITORY: "o/r",
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_AUTHOR_NAME: who.NAME,
     GIT_AUTHOR_EMAIL: who.EMAIL,
@@ -30,7 +32,10 @@ function setup(t) {
     return git("rev-parse", "HEAD");
   };
   git("init", "-q", "-b", "main");
-  commit("feat(repo): start");
+  const first = commit("feat(repo): start");
+  const runs = path.join(dir, "runs.json");
+  writeFileSync(path.join(dir, "gh"), `#!/bin/sh\ncat "${runs}"\n`);
+  chmodSync(path.join(dir, "gh"), 0o755);
   const sh = (name, args, extra) =>
     spawnSync("bash", [script(name), ...args], {
       cwd: dir,
@@ -40,9 +45,23 @@ function setup(t) {
   return {
     git,
     commit,
-    version: (sha) => sh("release-version.sh", [sha]).stdout.trim()
+    first,
+    version: (sha) => sh("release-version.sh", [sha]).stdout.trim(),
+    waits: (head, list, version = "v1.2.0") => {
+      writeFileSync(runs, JSON.stringify({ workflow_runs: list }));
+      return sh("release-waits.sh", [version, first + "..HEAD"], { GITHUB_SHA: head });
+    }
   };
 }
+
+const run = (head_sha, fields) => ({
+  head_sha,
+  event: "push",
+  head_branch: "main",
+  status: "completed",
+  conclusion: "success",
+  ...fields
+});
 
 test("a release commit's subject names its version, and nothing else does", (t) => {
   const { commit, version } = setup(t);
@@ -68,4 +87,35 @@ test("a merge commit releases what it merged, not what main had", (t) => {
   git("checkout", "-q", "main");
   git("merge", "-q", "--no-ff", "topic", "-m", "Merge pull request #10 from o/topic");
   assert.equal(version(git("rev-parse", "HEAD")), "");
+});
+
+test("a release waits while its ci runs or is green, and for the commit just pushed", (t) => {
+  const { commit, waits, first } = setup(t);
+  assert.deepEqual([waits(first, []).status, waits(first, []).stdout], [0, ""], "no release");
+  const release = commit("chore(release): v1.2.0 (#9)");
+  assert.equal(waits(release, []).stdout.trim(), release);
+  const head = commit("docs(repo): next");
+  for (const fields of [{}, { status: "queued", conclusion: null }]) {
+    const r = waits(head, [run(release, { conclusion: "failure" }), run(release, fields)]);
+    assert.deepEqual([r.status, r.stdout.trim()], [0, release]);
+  }
+  assert.equal(waits(head, [], "v1.3.0").stdout, "", "another version");
+});
+
+test("a release whose ci is red, was cancelled or never ran fails loudly", (t) => {
+  const { commit, waits } = setup(t);
+  const release = commit("chore(release): v1.2.0 (#9)");
+  const head = commit("fix(store): next");
+  for (const list of [
+    [],
+    [run(release, { conclusion: "failure" })],
+    [run(release, { conclusion: "cancelled" })],
+    [run(head, {})],
+    [run(release, { event: "pull_request" })]
+  ]) {
+    const r = waits(head, list);
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, "");
+    assert.match(r.stderr, new RegExp("::error::v1.2.0 is merged as " + release));
+  }
 });
