@@ -625,8 +625,12 @@ test("a key pressed as a tab's screen opens goes on along the bar", async (t) =>
   });
   await on("my-apps");
   assert.deepEqual(await pressed, ["rail-my-apps", "rail-search"]);
-  // the key was not undone: the tab it went to opens its screen in turn
+  // the key was not undone: the tab it went to opens its screen in turn, and keeps the focus
+  // once that screen has drawn and placed its own
   await on("search");
+  await settle();
+  await settle();
+  assert.equal(focus.current(), "rail-search");
 });
 
 test("a screen's items and the item Back returns to are there as the screen opens", async () => {
