@@ -179,6 +179,42 @@ test("a letter tile drawn for an icon that did not load is never kept as that ic
   }
 });
 
+test("a change of reading direction draws a hero and its veil for the other side", async () => {
+  const e = entry("turn");
+  setIconSources({ ...SOURCES, turn: "http://x/turn.png" });
+  const root = doc.createElement("div");
+  doc.body.appendChild(root);
+  globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 1);
+  const pictures = () =>
+    ["bg", "veil"].map((part) => root.querySelector("." + part)?.src).filter((src) => src);
+  try {
+    doc.documentElement.dir = "ltr";
+    for (const kind of ["hero", "veil", "card"]) await asked(e, kind);
+    const left = ["hero", "veil"].map((kind) => art.artNow(e, kind));
+    const card = art.artNow(e, "card");
+    art.setBackdrop(e, "hero");
+    preact.render(h(art.Backdrop, null), root);
+    await until(() => pictures().length === 2, "the hero");
+    assert.deepEqual(pictures(), left);
+    // Settings, where the language is changed, then Home again
+    art.setBackdrop(null);
+    doc.documentElement.dir = "rtl";
+    for (const kind of ["hero", "veil"]) {
+      assert.equal(art.artNow(e, kind), null, kind + " of the other side");
+      await asked(e, kind);
+    }
+    assert.equal(art.artNow(e, "card"), card, "a card has no side");
+    art.setBackdrop(e, "hero");
+    const right = ["hero", "veil"].map((kind) => art.artNow(e, kind));
+    await until(() => pictures().join() === right.join(), "the hero of the other side");
+  } finally {
+    preact.render(null, root);
+    art.setBackdrop(null);
+    doc.documentElement.dir = "";
+    setIconSources(SOURCES);
+  }
+});
+
 test("an icon beside a name shows its sized copy: one made since the start, or the store's file", async () => {
   const render = require("preact-render-to-string");
   const { AppIcon } = require("../build/page/kit.js");

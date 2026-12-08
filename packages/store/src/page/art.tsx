@@ -950,9 +950,12 @@ function draw(
 export type Art = string | HTMLCanvasElement;
 const cache: Record<string, Art> = {};
 // (with the icon as the page has it: a picture drawn while the icon was on its way is drawn again
-// once it is kept, or once it is known to be missing)
+// once it is kept, or once it is known to be missing; a hero and its veil with their side)
 const keyOf = (id: string, kind: ArtKind, shot?: string): string =>
-  id + ":" + kind + (shot ? ":" + shot : "") + ":" + iconState(id);
+  id + ":" + kind + sideOf(kind) + (shot ? ":" + shot : "") + ":" + iconState(id);
+/** The side of the page a kind is drawn for: the reading direction's, l or r; none for most. */
+const sideOf = (kind: ArtKind): string =>
+  kind === "veil" || kind === "hero" ? (rtl() ? "r" : "l") : "";
 
 /** The hero, its veil, the soft art and a strip's copy show a picture; icons and cards never do. */
 const shotKey = (kind: ArtKind, shot?: string): string | undefined =>
@@ -998,8 +1001,7 @@ function madeName(kind: ArtKind, id: string, shot?: string): string | null {
   const ofShot = kind === "veil" || kind === "soft";
   const base = strip(kind) ? shot : ((ofShot ? shot : undefined) ?? iconHash(id));
   if (!base || (kind === "hero" && shot)) return null;
-  const side = kind === "veil" || kind === "hero" ? (rtl() ? "r" : "l") : "";
-  return base + "." + kind + versionOf(kind) + side + (kind === "card" ? "-" : ".");
+  return base + "." + kind + versionOf(kind) + sideOf(kind) + (kind === "card" ? "-" : ".");
 }
 /**
  * Icons and veils lossless: a flat icon's sharp edges ring under JPEG, and a veil has alpha. The
@@ -1764,9 +1766,9 @@ export function Backdrop(): VNode {
           ) : null}
           {/* over the ground the picture under its veil; without a picture, the icon and its colour */}
           {l?.kind === "hero" && l.shot ? (
-            <HeroPicture entry={l.entry} shot={l.shot} on={l.key === on} />
+            <HeroPicture key={l.key} entry={l.entry} shot={l.shot} on={l.key === on} />
           ) : null}
-          {l?.kind === "hero" && !l.shot ? <HeroIcon entry={l.entry} /> : null}
+          {l?.kind === "hero" && !l.shot ? <HeroIcon key={l.key} entry={l.entry} /> : null}
         </div>
       ))}
     </div>
