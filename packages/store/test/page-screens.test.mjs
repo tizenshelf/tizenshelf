@@ -829,6 +829,11 @@ test("a screen is told where Back put the focus: Settings shows the pane of its 
   router.push("app", { id: "gone" });
   await settle();
   hit(10009);
+  // the screen is drawn, and drawn again by an event of the store, before any effect has run
+  for (let i = 0; i < 5; i += 1) await null;
+  fake
+    .events()
+    .handler({ type: "queue", data: { entryId: "none", kind: "install", step: "done" } });
   await on("settings");
   await focused("set-li-health");
   await until(() => open() === "1", "the pane follows the row the focus came back to");
