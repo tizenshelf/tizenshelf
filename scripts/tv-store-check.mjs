@@ -669,14 +669,26 @@ async function lookAround() {
       String(process.pid) +
       " closes the store and uninstalls it"
   );
+  // found a moment after the catalog came; a later update gives them a version
+  for (const end = Date.now() + 10000; !stopping && Date.now() < end; await sleep(1000)) {
+    const state = await page.evaluate("window.__osCheck.call('GET', '/state')").catch(() => null);
+    for (const app of state?.body?.apps ?? [])
+      if (app.version === "" && !there.includes(app.entryId)) there.push(app.entryId);
+  }
+  step("already on the TV, kept", there);
   await stopped;
 }
+// The apps that were on the TV before the store, which finds them: they stay.
+const there = [];
 // The apps the store installed while someone looked: each goes with the store.
 async function lookInstalled() {
   const state = await lookPage
     ?.evaluate("window.__osCheck.call('GET', '/state')")
     .catch(() => null);
-  return (state?.body?.apps ?? []).map((app) => core.packageIdFor(app.entryId));
+  // (one without a version was found on the TV, not installed)
+  return (state?.body?.apps ?? [])
+    .filter((app) => app.version !== "" && !there.includes(app.entryId))
+    .map((app) => core.packageIdFor(app.entryId));
 }
 
 try {
