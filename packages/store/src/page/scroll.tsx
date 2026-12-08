@@ -235,7 +235,9 @@ function reveal(el: HTMLElement): void {
   const top = (el.getBoundingClientRect().top - content.getBoundingClientRect().top) / k;
   const bottom = top + el.offsetHeight;
   const off = offsetOf(v);
-  if (v.matches(PAGE) && bottom + MARGIN <= v.clientHeight) place(v, 0);
+  // (a page that fades at the fold: clear of it, or the fade takes the ring's lower edge)
+  const room = v.getAttribute("data-hint") ? BELOW : MARGIN;
+  if (v.matches(PAGE) && bottom + room <= v.clientHeight) place(v, 0);
   else if (top - BELOW < off) place(v, top - BELOW);
   else if (bottom + BELOW > off + v.clientHeight) place(v, bottom + BELOW - v.clientHeight);
 }
