@@ -142,6 +142,8 @@ jobs:
         with:
           path: ${{ runner.temp }}/tags
           key: tags-${{ runner.os }}-${{ hashFiles('package-lock.json', 'scripts/tag-build.mjs') }}-${{ steps.tags.outputs.key }}
+          # (a new tag: the builds of the others)
+          restore-keys: tags-${{ runner.os }}-${{ hashFiles('package-lock.json', 'scripts/tag-build.mjs') }}-
       - if: matrix.node == 22
         name: release compatibility
         env:
