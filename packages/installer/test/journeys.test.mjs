@@ -110,8 +110,10 @@ after(async () => (await browser)?.close());
 const tests = [];
 const test = (...args) => tests.push(args);
 
-async function open(t, pollMs = 200) {
+/** (`start`: the TV as the first search finds it, set before that search begins) */
+async function open(t, pollMs = 200, start = {}) {
   const { tv, deps } = fakeTv(pollMs);
+  Object.assign(tv, start);
   const engine = createEngine(deps);
   const server = await startUiServer({ engine, token: "journey", update: () => null });
   browser ??= chromium.launch();
@@ -235,10 +237,8 @@ test("back and forth between the steps", { skip }, async (t) => {
 });
 
 test("each failure says what happened, and its button tries again", { skip }, async (t) => {
-  const { tv, page } = await open(t);
   // No TV on the network, then found.
-  tv.found = false;
-  await page.reload();
+  const { tv, page } = await open(t, 200, { found: false });
   await heading(page, "No TV found");
   tv.found = true;
   await press(page, "Search again");
