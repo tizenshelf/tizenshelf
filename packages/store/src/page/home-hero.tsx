@@ -74,16 +74,15 @@ addCss(
 );
 
 /**
- * The featured app: a reviewed app with key art (art prepared for the store, or a screenshot),
+ * The featured app: a reviewed app with art prepared for the store,
  * one not installed yet first; without any, the first reviewed app not installed, else the first
- * reviewed app, else the first entry. An icon alone is never shown first while art exists.
+ * reviewed app, else the first entry. An icon alone is never shown first while such art exists.
  */
 export function featured(state: StoreState): CatalogEntry | null {
   const all = state.catalog ? state.catalog.entries : [];
   const trusted = all.filter((e) => e.badge !== "community");
   const fresh = trusted.filter((e) => !installedApp(state, e.id));
-  const art = (e: CatalogEntry): boolean =>
-    !!e.art?.hero || (state.screenshots?.[e.id] ?? []).length > 0;
+  const art = (e: CatalogEntry): boolean => !!e.art?.hero;
   const pick = [fresh.filter(art), trusted.filter(art), fresh, trusted, all].filter(
     (list) => list.length > 0
   );
