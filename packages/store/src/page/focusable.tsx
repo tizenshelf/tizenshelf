@@ -150,6 +150,7 @@ export function Focusable(props: FocusableProps): VNode {
         initial: props.initial,
         remembered: props.remembered,
         up: props.up,
+        area: ref.current.closest('[data-scroll="1"]'),
         onSelect: () => {
           if (select.current) select.current();
         }

@@ -477,6 +477,119 @@ export function focusRing() {
   };
 }
 
+/**
+ * Where the arrows lead, from every item of the screen (run in the page; a promise of what is
+ * wrong, and of the moves themselves for a look at two builds side by side): every item is
+ * reached from the one that has the focus; Left and Right never end in the top bar; in a scroll
+ * area Up and Down leave no row out; Right (Left in Arabic) on a row of the Settings list goes
+ * into its pane, or nowhere while the pane has nothing to focus.
+ */
+export function focusWalk() {
+  var engine = window.__os.focus;
+  var start = engine.current();
+  var el = function (id) {
+    return document.getElementById("f-" + id);
+  };
+  var bar = function (id) {
+    return id.indexOf("rail-") === 0;
+  };
+  var row = function (id) {
+    return id.indexOf("set-li-") === 0;
+  };
+  // what draws the screen anew as it gets the focus: a Settings row its pane, a chip its apps
+  var draws = function (id) {
+    return row(id) || id.indexOf("chip-") === 0;
+  };
+  // (a screenshot on the whole screen takes the arrows; an open sheet keeps the arrows to itself)
+  if (document.querySelector(".ap-full")) return Promise.resolve({ bad: [], moves: {} });
+  var sheet = document.querySelector(".ma-sheet");
+  var ids = Array.prototype.map
+    .call(document.querySelectorAll('[id^="f-"]'), function (e) {
+      return e.id.slice(2);
+    })
+    .filter(function (id) {
+      return !bar(id) && (!sheet || sheet.contains(el(id)));
+    });
+  var order = ids
+    .filter(function (id) {
+      return !draws(id);
+    })
+    .concat(ids.filter(draws));
+  var settled = function () {
+    return new Promise(function (ok) {
+      var tries = 0;
+      var wait = function () {
+        tries += 1;
+        if (tries > 2 && (!document.querySelector(".os-ld") || tries > 120)) ok();
+        else requestAnimationFrame(wait);
+      };
+      wait();
+    });
+  };
+  var moves = {};
+  var bad = [];
+  var end = document.documentElement.dir === "rtl" ? "left" : "right";
+  var look = function (id) {
+    var at = (moves[id] = {});
+    ["up", "down", "left", "right"].forEach(function (dir) {
+      var to = (at[dir] = engine.peek(dir));
+      if (to !== null && bar(to) && (dir === "left" || dir === "right"))
+        bad.push(dir + " from " + id + " is the top bar");
+    });
+    if (row(id)) {
+      var pane = document.querySelector(".os-pane");
+      var into = at[end] === null ? null : el(at[end]);
+      if (into ? !pane.contains(into) : pane.querySelector('[id^="f-"]'))
+        bad.push(end + " from " + id + " is " + at[end]);
+    }
+    var area = el(id).closest('[data-scroll="1"]');
+    if (!area) return;
+    var box = el(id).getBoundingClientRect();
+    ["up", "down"].forEach(function (dir) {
+      // how far b starts past a, that way; half the smaller one's height may overlap
+      var past = function (a, b) {
+        var gap = dir === "down" ? b.top - a.bottom : a.top - b.bottom;
+        return gap > -Math.min(a.height, b.height) / 2;
+      };
+      var to = at[dir] === null ? null : el(at[dir]);
+      var inside = to !== null && area.contains(to);
+      Array.prototype.some.call(area.querySelectorAll('[id^="f-"]'), function (e) {
+        var b = e.getBoundingClientRect();
+        var left = past(box, b) && (!inside || past(b, to.getBoundingClientRect()));
+        if (left) bad.push(dir + " from " + id + " passes " + e.id.slice(2) + " to " + at[dir]);
+        return left;
+      });
+    });
+  };
+  return order
+    .reduce(function (done, id) {
+      return done.then(function () {
+        if (!engine.set(id)) return;
+        return settled().then(function () {
+          if (engine.current() === id) look(id);
+        });
+      });
+    }, Promise.resolve())
+    .then(function () {
+      var seen = {};
+      var todo = start === null ? [] : [start];
+      while (todo.length) {
+        var id = todo.pop();
+        if (seen[id]) continue;
+        seen[id] = true;
+        Object.keys(moves[id] || {}).forEach(function (dir) {
+          if (moves[id][dir] !== null) todo.push(moves[id][dir]);
+        });
+      }
+      // (the bar opens the screen at the item it was left from: it leads nowhere else)
+      if (start !== null && !bar(start))
+        Object.keys(moves).forEach(function (id) {
+          if (!seen[id]) bad.push(id + " is not reached");
+        });
+      return { bad: bad, moves: moves };
+    });
+}
+
 export function scrollRegions() {
   var out = [];
   Array.prototype.forEach.call(document.querySelectorAll("[data-scroll]"), function (el, index) {

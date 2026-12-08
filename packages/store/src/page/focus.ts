@@ -7,7 +7,8 @@
 // group other than the current one lands on its remembered item (the row you left). When the
 // focused item unregisters (list emptied, row moved) focus lands on the nearest remaining item,
 // preferring its own group, never on nothing while anything is registered. Left or Right at the end
-// of a row (an item with others of its group beside it) stays put.
+// of a row (an item with others of its group beside it) stays put. Inside a scroll area Up and Down
+// go row by row: every row gets its turn, also one that lies to the side.
 
 import { isRtl } from "./i18n";
 export type Dir = "up" | "down" | "left" | "right";
@@ -26,6 +27,8 @@ export interface FocusOptions {
   remembered?: boolean;
   /** Called by `select()` (the Enter key) while this item is focused. */
   onSelect?: () => void;
+  /** The scroll area it is in (its element): Up and Down leave no row of it out. */
+  area?: object | null;
   /** The group Up enters from here, whatever lies above (its remembered item, else its first). */
   up?: string;
 }
@@ -67,6 +70,24 @@ function overlap(a: Rect, b: Rect, vertical: boolean): number {
   return vertical
     ? Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
     : Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+}
+
+/** Whether two boxes stand side by side: half the lower one's height or more is shared (boxes that
+ * only touch, or overlap by a rounded pixel, are two rows). */
+function beside(a: Rect, b: Rect): boolean {
+  return overlap(a, b, false) > Math.min(a.h, b.h) / 2;
+}
+
+/** The items of the nearest row above or below `from`; none when nothing lies that way. */
+function nextRow(from: Rect, among: Item[], down: boolean): Item[] {
+  const edge = (r: Rect): number => (down ? r.y : -r.y - r.h);
+  const past = among
+    .filter(
+      (item) =>
+        !beside(from, item.rect) && (down ? item.rect.y > from.y : edge(item.rect) > edge(from))
+    )
+    .sort((a, b) => edge(a.rect) - edge(b.rect));
+  return past.filter((item) => item === past[0] || beside(past[0].rect, item.rect));
 }
 
 /** Score of `to` as a target from `from` in `dir` (lower is better), or null when not in that direction. */
@@ -142,10 +163,35 @@ export function createFocus(): Focus {
         .sort((a, b) => a.order - b.order)[0] as Item | undefined;
       if (first) return first.id;
     }
+    const vertical = dir === "up" || dir === "down";
+    const area = from.options.area;
+    let among = list().filter(
+      (item) =>
+        item.id !== here &&
+        // the top bar is above: Left and Right never climb to it
+        (vertical ||
+          item.options.group !== "rail" ||
+          from.options.group === "rail" ||
+          overlap(from.rect, item.rect, false) > 0)
+    );
+    if (area) {
+      const inside = among.filter((item) => item.options.area === area);
+      const row = vertical ? nextRow(from.rect, inside, dir === "down") : [];
+      // the next row in the area; past its last one, what is above or below the area, never an
+      // area at its side; Left and Right, what is beside the item, or the area there
+      among =
+        row.length > 0
+          ? row
+          : among.filter((item) =>
+              vertical
+                ? item.options.area !== area &&
+                  (!item.options.area || overlap(from.rect, item.rect, true) > 0)
+                : item.options.area !== area || overlap(from.rect, item.rect, false) > 0
+            );
+    }
     let best: Item | null = null;
     let bestScore = Infinity;
-    list().forEach((item) => {
-      if (item.id === here) return;
+    among.forEach((item) => {
       let s = score(from.rect, item.rect, dir);
       // Neither lined up: stay in the item's own group (the pane's next button, not the list beside it).
       if (s !== null && s >= 1e6 && item.options.group !== from.options.group) s += 1e5;
@@ -158,7 +204,6 @@ export function createFocus(): Focus {
     if (!target) return null;
     // The end of a row: Left or Right past a row's last item stays, rather than jumping on a
     // diagonal to another row (Left from a shelf's first card is not the hero's button above it).
-    const vertical = dir === "up" || dir === "down";
     if (
       !vertical &&
       bestScore >= 1e6 &&
@@ -167,7 +212,7 @@ export function createFocus(): Focus {
           item.id !== here &&
           item.options.group !== undefined &&
           item.options.group === from.options.group &&
-          overlap(from.rect, item.rect, false) > 0
+          beside(from.rect, item.rect)
       )
     )
       return null;
