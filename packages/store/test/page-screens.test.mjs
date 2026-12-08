@@ -396,7 +396,9 @@ test("an app the catalog no longer lists says so and leads Home or to My apps", 
   await press("app-gone-mine");
   await on("my-apps");
   await go("app", { id: "gone" });
-  await press("app-gone-home");
+  await until(() => focus.set("app-gone-home"), "the button is there");
+  assert.equal(doc.getElementById("f-app-gone-home").textContent, "Home");
+  await key(13);
   await on("home");
 });
 

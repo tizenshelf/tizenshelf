@@ -104,6 +104,82 @@ test("no screen draws user-visible text outside t()", () => {
   assert.deepEqual(found, [], "user-visible text outside t():\n" + found.join("\n"));
 });
 
+/**
+ * The keys a source file names: each string that starts as a key does ("settings.", "fail.") or that
+ * t() is given, also inside a choice or a table. `prefix`: the start of a key made at run time.
+ */
+function keysNamed(file, text, spaces) {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.ES2020, true, ts.ScriptKind.TSX);
+  const out = [];
+  const visit = (node, given) => {
+    // the argument of t(), through a choice: t(a ? "x" : "y")
+    if (ts.isCallExpression(node)) {
+      visit(node.expression, false);
+      const t = node.expression.getText() === "t";
+      node.arguments.forEach((arg, i) => visit(arg, t && i === 0));
+      return;
+    }
+    if (ts.isConditionalExpression(node)) {
+      visit(node.condition, false);
+      visit(node.whenTrue, given);
+      visit(node.whenFalse, given);
+      return;
+    }
+    if (ts.isStringLiteralLike(node)) {
+      const own = /^[a-z]\w*(\.[\w-]*)+$/i.test(node.text) && spaces.has(node.text.split(".")[0]);
+      if (given || own) {
+        const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+        const prefix = ts.isBinaryExpression(node.parent) && node.parent.left === node;
+        out.push({ key: node.text, prefix, where: file + ":" + line });
+      }
+    }
+    ts.forEachChild(node, (child) => visit(child, given && ts.isParenthesizedExpression(node)));
+  };
+  visit(source, false);
+  return out;
+}
+
+test("every key the screens name has an English text", () => {
+  const keys = Object.keys(englishStrings());
+  const spaces = new Set(keys.map((key) => key.split(".")[0]));
+  // strings that start as a key does and are not one: a privilege's name
+  const OTHER = ["tv.inputdevice"];
+  const wrong = [];
+  let seen = 0;
+  for (const dir of ["page", "phone"]) {
+    const top = path.join(here, "..", "src", dir);
+    for (const name of readdirSync(top, { recursive: true })) {
+      if (!/\.tsx?$/.test(name)) continue;
+      const text = readFileSync(path.join(top, name), "utf8");
+      for (const { key, prefix, where } of keysNamed(path.join(dir, name), text, spaces)) {
+        seen += 1;
+        const known = prefix ? keys.some((k) => k.startsWith(key)) : keys.includes(key);
+        if (!known && !OTHER.includes(key)) wrong.push(where + " " + key);
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+  assert.ok(seen > 300, "the scan reads the screens");
+  assert.deepEqual(
+    keysNamed(
+      "x.tsx",
+      'const K = { a: "app.b" }; t(x ? "odd" : "app.c"); t("app." + y); f("odd")',
+      new Set(["app"])
+    ).map((k) => k.key),
+    ["app.b", "odd", "app.c", "app."]
+  );
+});
+
+test("every row of the health check has a title, whatever the service sends", () => {
+  const keys = Object.keys(englishStrings());
+  const health = readFileSync(path.join(here, "..", "src", "service", "health.ts"), "utf8");
+  const ids = /interface HealthRow \{\s*id:([^;]*);/.exec(health)[1].match(/[\w-]+/g);
+  assert.ok(ids.length > 8);
+  // ("port" is never a row: with its port taken the service does not answer)
+  for (const id of ids.filter((x) => x !== "port"))
+    assert.ok(keys.includes("settings.health." + id), id);
+});
+
 test("the scan itself catches a literal", () => {
   const source = ts.createSourceFile(
     "x.tsx",

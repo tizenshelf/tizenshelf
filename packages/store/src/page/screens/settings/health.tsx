@@ -32,6 +32,9 @@ addStrings({
   "settings.health.shared-copy": "Shared certificate copy",
   "settings.health.withdrawn": "Withdrawn versions",
   "settings.health.self-update": "Store update",
+  "settings.health.tampered": "Older copies",
+  "settings.health.handoff": "Certificate handover",
+  "settings.health.downgrade": "Store version",
   "settings.health.fix.refresh-catalog": "Refresh",
   "settings.health.fix.update-store": "Update",
   "health.dev-on": "Developer mode is on.",
@@ -239,7 +242,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                       kind={r.ok ? "secondary" : "primary"}
                       label={
                         r.fix === "remove-shared-copy"
-                          ? t(armed ? "myApps.confirmRemove" : "settings.cert.removeCopy")
+                          ? t(armed ? "common.remove" : "settings.cert.removeCopy")
                           : t("settings.health.fix." + String(r.fix))
                       }
                       onSelect={() => {

@@ -31,7 +31,7 @@ function AppPage(props: { params: Params }): VNode | null {
         <Button
           id="app-gone-home"
           initial
-          label={t("firstrun.home")}
+          label={t("rail.home")}
           onSelect={() => {
             router.go("home");
           }}

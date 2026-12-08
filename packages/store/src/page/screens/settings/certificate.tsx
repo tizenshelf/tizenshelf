@@ -115,7 +115,7 @@ export function CertificatePane(props: { state: StoreState }): VNode {
             id="set-cert-remove"
             group="set-pane"
             kind="secondary"
-            label={t(armed ? "myApps.confirmRemove" : "settings.cert.removeCopy")}
+            label={t(armed ? "common.remove" : "settings.cert.removeCopy")}
             onSelect={() => {
               if (!armed) setArmed(true);
               else {
