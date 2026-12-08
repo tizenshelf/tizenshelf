@@ -111,6 +111,9 @@ addCss(
     "px;height:" +
     String(Math.round(1080 * PICTURE_H)) +
     "px;object-fit:cover}" +
+    // not drawn where the veil is wholly the ground (veil() below, its `keep`): a new hero holds
+    // the page's next frame until it is drawn
+    ".tint,.veil,.pic{clip:rect(108px,auto,616px,auto)}" +
     // right to left the soft field turns round with the words; a picture never does
     "html[dir=rtl] .os-bd-l .bg.own{transform:scaleX(-1)}"
 );
