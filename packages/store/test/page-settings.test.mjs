@@ -276,7 +276,10 @@ test("panes on screen: a health check with no service, actions and their failure
     assert.match(box.textContent, new RegExp(t("settings.cert.removeCopy")));
     await press("set-fix-shared-copy");
     await sees(t("settings.cert.removeWarn"));
-    await sees(t("myApps.confirmRemove"));
+    await until(
+      () => box.querySelector('[id="f-set-fix-shared-copy"]').textContent === "Remove",
+      "the second press removes"
+    );
     assert.equal(removed, 0);
     await press("set-fix-shared-copy");
     await until(() => removed === 1, "the copy was removed");
