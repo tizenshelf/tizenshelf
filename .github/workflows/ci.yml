@@ -100,17 +100,20 @@ jobs:
           key: lint-${{ runner.os }}-node${{ matrix.node }}-${{ github.sha }}
           restore-keys: lint-${{ runner.os }}-node${{ matrix.node }}-
       # The emulator tests need a browser. Its download is cached per
-      # playwright-core version (which pins the browser build); the system packages come from apt.
+      # playwright-core version (which pins the browser build); the system packages (apt) are kept beside it.
       - if: matrix.node == 22
         id: playwright
-        run: echo "version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          { echo "version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
       - if: matrix.node == 22
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/browser-debs
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
       - if: matrix.node == 22
-        run: bash scripts/retry.sh npx playwright-core install --with-deps chromium
+        run: bash scripts/browser.sh
       # Ubuntu 24.04 blocks unprivileged user namespaces; the dynamic run isolates packages with them.
       - if: matrix.node == 22
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -171,12 +174,15 @@ jobs:
           cache: npm
       - run: bash scripts/retry.sh npm ci --ignore-scripts
       - id: playwright
-        run: echo "version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          { echo "version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - run: bash scripts/retry.sh npx playwright-core install --with-deps chromium
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/browser-debs
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
+      - run: bash scripts/browser.sh
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run build
       - name: bench
@@ -379,13 +385,16 @@ jobs:
           (cd tv-harness && bash ../scripts/retry.sh npm ci --ignore-scripts --omit=dev)
       - id: playwright
         working-directory: tv-harness
-        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: |
+          { echo "version=$(node -p "require('playwright-core/package.json').version")"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/browser-debs
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
       - working-directory: tv-harness
-        run: bash ../scripts/retry.sh npx playwright-core install --with-deps chromium
+        run: bash ../scripts/browser.sh
       - run: npm run build
       - name: pictures
         env:
