@@ -1716,9 +1716,10 @@ const startBrowser = (performance) =>
       (performance && browserExecutable(performance, chromium.executablePath(), outDir)) ||
       undefined,
     args: [
+      // (60 frames a second: the waits poll every frame, and without the limit each page waiting
+      // for something draws as fast as it can and takes the CPU from the ones that have work)
       ...chromiumArgs(performance),
-      "--force-device-scale-factor=1",
-      ...(performance ? [] : ["--disable-frame-rate-limit", "--disable-gpu-vsync"])
+      "--force-device-scale-factor=1"
     ]
   });
 const profile = loadProfile(option("--profile", "tizen-9"));
