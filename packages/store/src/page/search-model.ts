@@ -66,6 +66,18 @@ export function filtersOf(found: CatalogEntry[]): { id: string; n: number }[] {
 export function matchIn(name: string, query: string): [number, number] | null {
   const q = fold(query).trim();
   if (q === "") return null;
-  const at = fold(name).indexOf(q);
-  return at < 0 ? null : [at, at + q.length];
+  // folded, a letter can become several (a Korean syllable) or none (an accent of its own): `from`
+  // says which letter of the name each folded one is of
+  let folded = "";
+  const from: number[] = [];
+  for (let i = 0; i < name.length; i += 1) {
+    const f = fold(name.charAt(i));
+    for (let k = 0; k < f.length; k += 1) from.push(i);
+    folded += f;
+  }
+  const at = folded.indexOf(q);
+  if (at < 0) return null;
+  let end = from[at + q.length - 1] + 1;
+  while (end < name.length && fold(name.charAt(end)) === "") end += 1;
+  return [from[at], end];
 }

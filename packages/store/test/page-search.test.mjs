@@ -101,6 +101,17 @@ test("search ranks the name's start, a word, a tag, then the rest", () => {
   ]);
   assert.deepEqual(matchIn("Pod Player", "PLA"), [4, 7]);
   assert.equal(matchIn("Pod", ""), null);
+  // names whose letters come apart or lose their accents when folded: the part that matches
+  for (const [name, query, part] of [
+    ["한국 TV", "tv", "TV"],
+    ["ガイド Player", "player", "Player"],
+    ["한국 TV", "국", "국"],
+    ["Cafe\u0301 Pod", "cafe", "Cafe\u0301"],
+    ["Cafe\u0301 Pod", "pod", "Pod"],
+    ["Café Pod", "pod", "Pod"],
+    ["İzle TV", "tv", "TV"]
+  ])
+    assert.equal(name.slice(...matchIn(name, query)), part, name + " / " + query);
   assert.equal(applyKey("po", "d"), "pod");
   assert.equal(applyKey("pod", "delete"), "po");
   assert.equal(applyKey("a", "space"), "a ");
