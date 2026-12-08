@@ -1715,6 +1715,9 @@ export function setBackdrop(
   if (onWant) onWant(wanted);
 }
 
+/** The screen lies over a picture (an app page's soft art), not over the ground. */
+export const pictureBehind = (): boolean => wanted?.kind === "soft";
+
 export function Backdrop(): VNode {
   // two fixed slots, the next picture always going into the one not shown: the screen keeps the
   // same layers while focus moves, so nothing around them is drawn again (a layer added or

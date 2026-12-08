@@ -13,6 +13,7 @@
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { pictureBehind } from "./art";
 import { addCss } from "./css";
 import type { Dir, Focus } from "./focus";
 import { t } from "./i18n";
@@ -34,7 +35,7 @@ const BELOW = FOLD + 8;
 const PAGE = '[data-page="1"]';
 
 addCss(
-  ".os-sa-v{position:relative;overflow:hidden}" +
+  ".os-sa-v{position:relative;z-index:0;overflow:hidden}" +
     // 1 px of padding keeps the first and last rows' margins inside the content box
     ".os-sa-c{position:relative;padding:1px 0}" +
     ".os-more{display:none;align-items:center;justify-content:center;height:" +
@@ -45,19 +46,18 @@ addCss(
     ".os-more>*+*{margin-left:8px}" +
     ".os-sa.long>.os-more{display:flex}" +
     // an area with more below fades out over its last 64 px, so the fold never cuts a line of
-    // text through its letters
-    ".os-sa.long>.os-sa-v,.os-sa.fold>.os-sa-v{-webkit-mask-image:linear-gradient(to top,transparent,#000 " +
+    // text through its letters; scrolled, it fades in over its first 64 px too. The fade is the
+    // ground drawn over the edge. A mask looks the same, and a TV draws its gradient as large as
+    // the whole area before the page can change again (100 ms for an app's page), and stands
+    // still for 300 ms the first time it shows one.
+    ".os-sa.long>.os-sa-v:after,.os-sa.fold>.os-sa-v:after,.os-sa-v[data-off]:not([data-off='0']):before{content:'';position:absolute;z-index:1;left:0;right:0;bottom:0;height:" +
     String(FOLD) +
-    "px)}" +
-    // scrolled, it fades in over its first 64 px too: the top edge never cuts a line either
-    ".os-sa-v[data-off]:not([data-off='0']){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 " +
-    String(FOLD) +
-    "px)}" +
-    ".os-sa.long>.os-sa-v[data-off]:not([data-off='0']),.os-sa.fold>.os-sa-v[data-off]:not([data-off='0']){-webkit-mask-image:linear-gradient(to bottom,transparent,#000 " +
-    String(FOLD) +
-    "px,#000 calc(100% - " +
-    String(FOLD) +
-    "px),transparent)}" +
+    "px;background:linear-gradient(to top," +
+    colors.ground +
+    ",transparent)}" +
+    ".os-sa-v:before{top:0;transform:scaleY(-1)}" +
+    // (over a picture the ground would show: a mask there, set in place())
+    "[data-mask]:before,[data-mask]:after{display:none}" +
     ".os-sa-v.pg>.os-sa-c{transition:" +
     move("transform", ev.ms.scroll) +
     "}"
@@ -92,6 +92,20 @@ function place(v: HTMLElement, off: number): void {
   content.style.transform = at ? "translateY(" + String(-at) + "px)" : "";
   const hint = v.nextSibling as HTMLElement | null;
   if (hint) hint.style.visibility = at < room ? "visible" : "hidden";
+  // the page behind is a picture, not the ground: the edges fade by a mask
+  if (pictureBehind()) {
+    const fold = /long|fold/.test(v.parentElement?.className ?? "");
+    const px = String(FOLD) + "px";
+    v.setAttribute("data-mask", "1");
+    v.style.webkitMaskImage =
+      "linear-gradient(" +
+      (at > 0 ? "transparent,#000 " + px : "#000,#000") +
+      (fold ? ",#000 calc(100% - " + px + "),transparent)" : ")");
+  } else if (v.getAttribute("data-mask")) {
+    // (it was the picture of the screen before)
+    v.removeAttribute("data-mask");
+    v.style.webkitMaskImage = "";
+  }
   // a whole page scrolls its top bar away with it
   if (v.matches(PAGE)) setBarHidden(at > 0);
 }
