@@ -2,11 +2,13 @@
 // Settings: health check rows with a fix button where the service offers one.
 
 import { h, type VNode } from "preact";
-import { useMemo, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useState } from "preact/hooks";
 import type { Api, HealthRow } from "../../api";
 import { Button } from "../../kit";
 import { extras } from "../../components/settings-extras";
 import { Note, PaneHead, useAction, Warning } from "../../components/settings-parts";
+import { focus } from "../../focus";
+import { registerDrawn } from "../../focusable";
 import { addStrings, language, t } from "../../i18n";
 import { longDate } from "./certificate";
 import { two } from "../../board-model";
@@ -142,6 +144,26 @@ function Pending(props: { slow: boolean }): VNode {
   );
 }
 
+/** A row's button: the installer renews a certificate, not the store. */
+const fixable = (r: HealthRow): boolean => !!r.fix && r.fix !== "renew-certificate";
+
+/**
+ * The rows came in. The pane may have been entered while they loaded, at "Check again", its only
+ * button then, which they just moved down: the focus goes where entering the pane now would put it.
+ */
+function Arrived(props: { rows: HealthRow[]; then: () => void }): null {
+  useLayoutEffect(() => {
+    if (focus.current() === "set-health-again") {
+      const first = props.rows.find(fixable);
+      registerDrawn();
+      // (already there: the page scrolls to where it is now)
+      if (!first || !focus.set("set-fix-" + first.id)) focus.repeat();
+    }
+    props.then();
+  }, []);
+  return null;
+}
+
 export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNode {
   const api = props.api;
   // the rows with the time they were checked at (`rows`: already checked, for the tests)
@@ -157,6 +179,8 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
   const [message, run] = useAction();
   // removing the shared copy stops TizenBrew Installer: the first press says so, the second removes it
   const [armed, setArmed] = useState(false);
+  // drawn again once the rows are on screen: "Check again" is measured where they moved it
+  const [, setArrived] = useState(false);
   const fix = (row: HealthRow): void => {
     if (row.fix === "refresh-catalog" && api) {
       void run(() => api.refreshCatalog().then(load.reload));
@@ -208,7 +232,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                       {healthText(r)}
                     </span>
                   </div>
-                  {r.fix && r.fix !== "renew-certificate" ? (
+                  {fixable(r) ? (
                     <Button
                       id={"set-fix-" + r.id}
                       group="set-pane"
@@ -216,7 +240,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                       label={
                         r.fix === "remove-shared-copy"
                           ? t(armed ? "myApps.confirmRemove" : "settings.cert.removeCopy")
-                          : t("settings.health.fix." + r.fix)
+                          : t("settings.health.fix." + String(r.fix))
                       }
                       onSelect={() => {
                         fix(r);
@@ -226,6 +250,12 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                 </div>
               ))}
             </div>
+            <Arrived
+              rows={rows}
+              then={() => {
+                setArrived(true);
+              }}
+            />
           </div>
         )}
       </Loading>

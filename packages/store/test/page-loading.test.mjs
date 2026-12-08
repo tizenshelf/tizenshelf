@@ -165,6 +165,8 @@ test("Settings > Health check: named rows while it runs, then the rows; errors a
 
     // checked again: the rows stay, the summary line runs; a failure keeps them, dated
     reply = deferred();
+    assert.equal(focus.current(), "set-fix-catalog", "the rows took the focus up");
+    assert.ok(focus.set("set-health-again"));
     focus.select();
     await sees(t("settings.health.checking"));
     assert.ok(seen("3174 MB"), "the last rows stay");
