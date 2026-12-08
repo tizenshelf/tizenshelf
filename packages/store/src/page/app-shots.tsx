@@ -7,7 +7,7 @@ import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { BASE } from "./api";
-import { pictureOk, requestArt } from "./art";
+import { copyOf, pictureOk, requestArt } from "./art";
 import { addCss } from "./css";
 import { focus } from "./focus";
 import { Focusable } from "./focusable";
@@ -117,13 +117,7 @@ function ShotPic(props: { entry: CatalogEntry; sha: string; id: string }): VNode
             show(img);
           });
         } else {
-          // (the drawn canvas is the cache's: the page shows a copy)
-          const copy = document.createElement("canvas");
-          copy.width = art.width;
-          copy.height = art.height;
-          const c = copy.getContext("2d");
-          if (c) c.drawImage(art, 0, 0);
-          show(copy);
+          show(copyOf(art));
         }
       });
     };

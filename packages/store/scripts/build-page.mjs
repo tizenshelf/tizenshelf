@@ -113,7 +113,7 @@ export async function bundlePage(entry, outfile, names = false) {
 }
 
 /**
- * Writes boot.js, page.js, page.css, overpass.woff2, index.html and lang-*.js into `outDir`;
+ * Writes boot.js, page.js, scale.js, page.css, overpass.woff2, index.html and lang-*.js into `outDir`;
  * returns the file names. `names` keeps the page's function names (smooth.mjs's profiles).
  */
 export async function buildPage(outDir, { names = false } = {}) {
@@ -158,7 +158,12 @@ export async function buildPage(outDir, { names = false } = {}) {
     path.join(root, "..", "runtime", "fonts", "Overpass-latin.woff2"),
     path.join(outDir, "overpass.woff2")
   );
-  copyFileSync(path.join(root, "widget", "index.html"), path.join(outDir, "index.html"));
+  // (scale.js: the thread pictures are scaled on, art.tsx)
+  for (const name of ["index.html", "scale.js"])
+    copyFileSync(path.join(root, "widget", name), path.join(outDir, name));
+  parse(readFileSync(path.join(outDir, "scale.js"), "utf8"), { ecmaVersion: 5 });
   const languages = writeLanguages(outDir);
-  return ["boot.js", "page.js", "page.css", "overpass.woff2", "index.html"].concat(languages);
+  return ["boot.js", "page.js", "scale.js", "page.css", "overpass.woff2", "index.html"].concat(
+    languages
+  );
 }

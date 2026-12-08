@@ -134,8 +134,8 @@ const SHOT_PX = 640;
 
 /**
  * Loads `url` once (with CORS so its colours can be read, else without); `done` gets the result.
- * A picture to draw from is decoded by the browser off the page's thread at `small` px wide where
- * it can (createImageBitmap with a size, Chromium 54 and later): a 1080 px icon drawn as a 278 px
+ * A picture to draw from is decoded and scaled off the page's thread at `small` px wide where
+ * the browser can (createImageBitmap with a size, Chromium 54 and later): a 1080 px icon drawn as a 278 px
  * card, or a 1920 px screenshot read for a veil, is then never decoded whole on the page's thread.
  */
 function loadImage(url: string, done: (loaded: Image_) => void, small?: number): void {
@@ -171,13 +171,75 @@ const tagOf = (small?: number): string =>
 /** A screenshot's copy for the app page's strip, at rest or focused. */
 const strip = (kind: ArtKind): kind is "shot" | "lift" => kind === "shot" || kind === "lift";
 
+type MakeBitmap = (blob: Blob, options: object) => Promise<ImageBitmap>;
+interface Scaling {
+  blob: Blob;
+  px: number;
+  make: MakeBitmap;
+  ok: (img: ImageBitmap) => void;
+  no: (why: unknown) => void;
+}
+/** How long the thread that scales may take to answer for the first time. */
+const SCALER_MS = 3000;
+/** That thread (widget/scale.js); null where there is none, undefined before its first picture. */
+let scaler: Worker | null | undefined;
+let scalings: Record<string, Scaling> = {};
+let lastScaling = 0;
+
+/** No such thread after all: what it was asked for is scaled on the page's own. */
+function noScaler(): void {
+  if (scaler) scaler.terminate();
+  scaler = null;
+  const left = scalings;
+  scalings = {};
+  for (const n of Object.keys(left)) {
+    const s = left[n];
+    s.make(s.blob, { resizeWidth: s.px, resizeQuality: "high" }).then(s.ok, s.no);
+  }
+}
+
+function startScaler(): Worker | null {
+  if (typeof Worker === "undefined") return null;
+  try {
+    const w = new Worker("scale.js");
+    const late = setTimeout(noScaler, SCALER_MS);
+    w.onerror = () => {
+      clearTimeout(late);
+      noScaler();
+    };
+    w.onmessage = (e: MessageEvent) => {
+      clearTimeout(late);
+      const { n, img } = e.data as { n: number; img?: ImageBitmap };
+      const s = scalings[n] as Scaling | undefined;
+      if (!s) return;
+      delete scalings[n];
+      if (img) s.ok(img);
+      else s.no(new Error("not a picture"));
+    };
+    return w;
+  } catch {
+    return null;
+  }
+}
+
+/** The picture decoded at `px` wide, scaled on a thread of its own where there is one. */
+function scaled(blob: Blob, px: number, make: MakeBitmap): Promise<ImageBitmap> {
+  if (scaler === undefined) scaler = startScaler();
+  return new Promise((ok, no) => {
+    lastScaling += 1;
+    scalings[lastScaling] = { blob: blob, px: px, make: make, ok: ok, no: no };
+    if (scaler) scaler.postMessage({ n: lastScaling, blob: blob, px: px });
+    else noScaler();
+  });
+}
+
 function loadOnce(url: string, done: (loaded: Image_) => void, small?: number): void {
   const make = (typeof window === "undefined" ? undefined : window.createImageBitmap) as
-    ((blob: Blob, options: object) => Promise<ImageBitmap>) | undefined;
+    MakeBitmap | undefined;
   if (small && make && typeof fetch !== "undefined") {
     fetch(url)
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-      .then((blob) => make(blob, { resizeWidth: small, resizeQuality: "high" }))
+      .then((blob) => scaled(blob, small, make))
       .then(
         (bitmap) => {
           const id = url + tagOf(small);
@@ -260,10 +322,18 @@ function fitted(img: Pic, w: number, hh: number): Pic | HTMLCanvasElement {
 
 /** A canvas as every TV this page runs on has it: always with a 2D context. */
 interface Canvas2D {
-  getContext(id: "2d"): CanvasRenderingContext2D;
+  getContext(id: "2d", how?: CanvasRenderingContext2DSettings): CanvasRenderingContext2D;
 }
 const ctx = (el: HTMLCanvasElement): CanvasRenderingContext2D =>
-  (el as unknown as Canvas2D).getContext("2d");
+  // (kept in memory, not on the graphics chip: all that is drawn is read back, for its colours or
+  // to encode it, and the page's thread would wait until the chip is free, 150 ms on a TV)
+  (el as unknown as Canvas2D).getContext("2d", { willReadFrequently: true });
+/** A copy of a drawn picture to show: the drawn one is the cache's. */
+export function copyOf(art: HTMLCanvasElement): HTMLCanvasElement {
+  const copy = canvas(art.width, art.height);
+  (copy as unknown as Canvas2D).getContext("2d").drawImage(art, 0, 0);
+  return copy;
+}
 
 /** The icon on its own: the kept picture with rounded corners, or the letter tile. */
 function icon(
@@ -1377,8 +1447,7 @@ export function ArtCanvas(props: {
             });
         });
       } else {
-        const copy = canvas(art.width, art.height);
-        ctx(copy).drawImage(art, 0, 0);
+        const copy = copyOf(art);
         copy.className = on;
         put(copy);
       }
@@ -1457,8 +1526,7 @@ function veilElement(art: Art, then: (el: HTMLElement) => void): void {
       then(img);
     });
   } else {
-    const copy = canvas(art.width, art.height);
-    ctx(copy).drawImage(art, 0, 0);
+    const copy = copyOf(art);
     size(copy);
     then(copy);
   }
