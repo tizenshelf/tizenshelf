@@ -224,7 +224,8 @@ async function benchService() {
     try {
       const ms = await firstState(service);
       return {
-        ms,
+        // the service's own time: the waits for the machine's disk are service.diskMs
+        ms: ms - service.disk(),
         cpu: cpuMs(service.child.pid),
         required: service.required(),
         disk: service.disk()
