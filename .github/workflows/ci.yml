@@ -446,6 +446,13 @@ jobs:
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
         run: node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --art showcase --runs 3 --budget
+      # every run's numbers, for a budget one of them missed
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smooth
+          path: ${{ runner.temp }}/smooth/smooth.json
+          if-no-files-found: ignore
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled, and passes when a path filter skipped one.
