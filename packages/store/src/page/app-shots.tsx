@@ -188,9 +188,10 @@ export function FullShot(props: { shas: string[]; index: number; onClose: () => 
     setBarHidden(true);
     const stop = router.pushBack(() => (props.onClose(), true));
     const onKey = (e: KeyboardEvent): void => {
-      if (e.keyCode !== 37 && e.keyCode !== 39) return;
+      if (e.keyCode < 37 || e.keyCode > 40) return;
       // along the reading direction: Right is the next one in English, the one before in Arabic
-      const step = (e.keyCode === 39) !== isRtl() ? 1 : -1;
+      // (Up and Down stay: there is nothing to see above the picture)
+      const step = e.keyCode % 2 === 0 ? 0 : (e.keyCode === 39) !== isRtl() ? 1 : -1;
       setAt((i) => Math.max(0, Math.min(props.shas.length - 1, i + step)));
       e.stopPropagation();
       e.preventDefault();
