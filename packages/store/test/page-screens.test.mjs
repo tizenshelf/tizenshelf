@@ -511,6 +511,47 @@ test("a TV that refuses the store's connection: Install explains first; a failed
   });
 });
 
+test("Try again repeats the job that failed, and the page says which one it was", async () => {
+  const catalog = {
+    entries: [entry("plain", "reviewed"), entry("mine", "verified")],
+    fetchedAt: "",
+    expires: "",
+    stale: false
+  };
+  const fail = (entryId, kind, code = "SDB_TIMEOUT") =>
+    fake.events().handler({ type: "queue", data: { entryId, kind, step: "failed", code } });
+  for (const [kind, id, words, apps] of [
+    ["install", "plain", "It did not install", []],
+    ["update", "mine", "It did not install", [app("mine", { updateVersion: "2.0.0" })]],
+    ["undo", "mine", "The update was not undone", [app("mine")]],
+    ["remove", "mine", "It was not removed", [app("mine", { updateVersion: "2.0.0" })]]
+  ]) {
+    await refresh({ apps, catalog });
+    await go("app", { id });
+    fail(id, kind);
+    await has(words);
+    await press("app-primary");
+    await posted(["/" + kind, { entryId: id }]);
+    await until(() => !text().includes(words), "the failure is put away");
+    assert.equal(posts().at(-1)[0], "/" + kind);
+  }
+  // the TV refused the store's connection: once it takes it, the same job again
+  replies["/health"] = [{ id: "developer-mode", ok: true, code: "dev-on" }];
+  await refresh({ apps: [app("mine")], catalog });
+  await go("app", { id: "mine" });
+  fail("mine", "remove", "SDB_CLOSED");
+  await has(t("tv.title"));
+  const before = posts().length;
+  await press("app-primary");
+  await until(() => posts().length > before, "asked again");
+  assert.deepEqual(posts().at(-1), ["/remove", { entryId: "mine" }]);
+  // the state the tests below start from
+  await refresh({
+    apps: [app("mine", { packageId: "broken" })],
+    catalog: { ...catalog, entries: [entry("mine", "verified"), entry("plain", "reviewed")] }
+  });
+});
+
 test("the app page names a withdrawn version, its reason and what to do", async () => {
   const before = { ...fake.state };
   await refresh({

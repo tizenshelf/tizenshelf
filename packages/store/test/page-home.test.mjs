@@ -181,13 +181,27 @@ test("an app whose install failed: the hero tries again and says so, its card sa
   const { t } = await import("../build/page/i18n.js");
   const a = entry("a", "verified");
   const s = state([a]);
-  const failed = { ...view(s), failed: { a: "NO_IDENTITY" }, dismiss: () => undefined };
+  const failed = {
+    ...view(s),
+    failed: { a: { kind: "install", code: "NO_IDENTITY" } },
+    dismiss: () => undefined
+  };
   const hero = render(h(Hero, { entry: a, state: s, store: failed }));
   assert.match(hero, new RegExp(t("start.retry")));
   assert.match(hero, new RegExp(t("fail.title")));
   assert.doesNotMatch(render(h(Hero, { entry: a, state: s, store: view(s) })), /hm-fail/);
   const card = (f) =>
     render(h(AllApps, { entries: [a], community: 0, row: -1, onCommunity() {}, failed: f }));
-  assert.match(card({ a: "NO_IDENTITY" }), new RegExp(t("fail.title")));
+  assert.match(card({ a: { kind: "install", code: "NO_IDENTITY" } }), new RegExp(t("fail.title")));
   assert.doesNotMatch(card({}), new RegExp(t("fail.title")));
+  // an app that could not be removed, or put back to its older version, is installed: its button
+  // and its card are as before (the app's page says what failed)
+  const mine = { ...s, apps: [{ entryId: "a", status: "installed", updateVersion: null }] };
+  for (const kind of ["remove", "undo"]) {
+    const f = { a: { kind, code: "SDB_TIMEOUT" } };
+    const still = render(h(Hero, { entry: a, state: mine, store: { ...view(mine), failed: f } }));
+    assert.match(still, new RegExp(t("common.open")));
+    assert.doesNotMatch(still, /hm-fail/);
+    assert.doesNotMatch(card(f), new RegExp(t("fail.title")));
+  }
 });

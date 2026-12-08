@@ -12,6 +12,7 @@ import { addCss } from "./css";
 import { t } from "./i18n";
 import { Icon } from "./icons";
 import { AppIcon, At, Button } from "./kit";
+import { notInstalled } from "./install-problem";
 import { router } from "./router";
 import { ev, move } from "./tokens";
 import type { StoreView } from "./state";
@@ -137,8 +138,9 @@ export function Hero(props: {
   const action = actionFor(props.state, entry.id);
   const api = props.store.api;
   const job = jobOf(props.store, entry.id);
-  // its last job failed: as on the app page, the button tries again and a line says so
-  const failed = action !== "busy" && props.store.failed?.[entry.id] !== undefined;
+  // its install or update failed: as on the app page, the button tries again and a line says so
+  const failed =
+    (action === "install" || action === "update") && notInstalled(props.store.failed?.[entry.id]);
   const primary = (): void => {
     if (failed) props.store.dismiss(entry.id);
     if (api && action === "open") void api.open(entry.id);

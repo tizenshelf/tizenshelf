@@ -27,7 +27,14 @@ import { router } from "./router";
 import { ScrollArea, scrolled } from "./scroll";
 import type { StoreView } from "./state";
 import { DoneNote, Stages, jobOf, jobShare, stepLabel, useJustDone } from "./app-progress";
-import { TvSteps, failText, refusedBy, tvFromRows, withdrawnAdvice } from "./install-problem";
+import {
+  TvSteps,
+  failText,
+  failTitle,
+  refusedBy,
+  tvFromRows,
+  withdrawnAdvice
+} from "./install-problem";
 import { FRAME, ev, type as typeScale } from "./tokens";
 
 addStrings({
@@ -199,7 +206,7 @@ export function AppParts(props: {
   // the TV refuses the store's connection: the first Install says why instead of failing
   const [explain, setExplain] = useState(false);
   const failed = props.store.failed?.[e.id];
-  const problem = busy ? undefined : (failed ?? (explain ? "SDB_UNREACHABLE" : undefined));
+  const problem = busy ? undefined : (failed?.code ?? (explain ? "SDB_UNREACHABLE" : undefined));
   // Back puts a problem away; the primary button is its recovery
   useLayoutEffect(() => {
     if (!problem || view !== "main") return;
@@ -211,7 +218,10 @@ export function AppParts(props: {
   }, [problem, view]);
   const run = (): void => {
     if (!api) return;
-    if (action === "update") void api.update(e.id);
+    // after a failure, the job that failed
+    if (failed?.kind === "remove") void api.remove(e.id);
+    else if (failed?.kind === "undo") void api.undo(e.id);
+    else if (action === "update") void api.update(e.id);
     else if (e.badge === "community") open("confirm");
     else void api.install(e.id);
   };
@@ -343,7 +353,7 @@ export function AppParts(props: {
                     <TvSteps />
                   </Row>
                 ) : (
-                  <Row icon="warn" tone="w" title={t("fail.title")} detail={failText(problem)} />
+                  <Row icon="warn" tone="w" title={failTitle(failed)} detail={failText(problem)} />
                 )}
               </div>
             ) : installed?.withdrawn ? (

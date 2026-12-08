@@ -187,6 +187,25 @@
       "keys": ["Enter"]
     },
     {
+      "name": "undo-failed",
+      "params": {
+        "id": "long-app"
+      },
+      "langs": ["en", "xl", "ar"],
+      "events": [
+        {
+          "type": "queue",
+          "data": {
+            "entryId": "long-app",
+            "kind": "undo",
+            "step": "failed",
+            "code": "SDB_TIMEOUT",
+            "message": "x"
+          }
+        }
+      ]
+    },
+    {
       "name": "install-failed",
       "params": {
         "id": "long-app"
