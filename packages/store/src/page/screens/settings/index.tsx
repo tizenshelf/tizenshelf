@@ -5,7 +5,7 @@
 // The pane follows focus, so moving down the list shows each pane; Right enters it.
 
 import { h, type VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { StoreState } from "../../api";
 import { addCss } from "../../css";
 import { focus } from "../../focus";
@@ -86,7 +86,7 @@ export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
     []
   );
   // Back inside a pane goes up one level, to the pane's row in the list (not to Home)
-  useEffect(
+  useLayoutEffect(
     () =>
       router.pushBack(() => {
         const id = focus.current();

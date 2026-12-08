@@ -173,7 +173,8 @@ export function AppParts(props: {
     focus.set(from);
     setFrom(null);
   }, [view]);
-  useEffect(() => {
+  // (as it is drawn, with its items: a Back pressed at once closes the view, not the page)
+  useLayoutEffect(() => {
     if (view === "main" || view === "shot") return;
     return router.pushBack(() => (back(), true));
   }, [view]);
@@ -188,7 +189,7 @@ export function AppParts(props: {
   const failed = props.store.failed?.[e.id];
   const problem = busy ? undefined : (failed ?? (explain ? "SDB_UNREACHABLE" : undefined));
   // Back puts a problem away; the primary button is its recovery
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!problem || view !== "main") return;
     return router.pushBack(() => {
       if (failed) props.store.dismiss(e.id);

@@ -190,7 +190,7 @@ export function Screenshots(props: {
 /** One screenshot on the whole screen: Left and Right go through them, Back closes. */
 export function FullShot(props: { shas: string[]; index: number; onClose: () => void }): VNode {
   const [at, setAt] = useState(props.index);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setBarHidden(true);
     const stop = router.pushBack(() => (props.onClose(), true));
     const onKey = (e: KeyboardEvent): void => {

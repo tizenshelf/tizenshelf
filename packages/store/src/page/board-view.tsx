@@ -4,7 +4,7 @@
 // the app's actions. The whole screen scrolls with focus, as the app page does.
 
 import { h, type VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { Api, Policy, StoreState } from "./api";
 import { boardRows, boardCounts, type BoardRow, type Filter } from "./board-model";
 import { BoardRowView, inProgress, isOpen, RowIcon, useCurrent, type Primary } from "./board-row";
@@ -243,7 +243,7 @@ export function Sheet(props: {
   const r = props.row;
   const api = props.api;
   const close = props.onClose;
-  useEffect(() => router.pushBack(() => (close(), true)), [close]);
+  useLayoutEffect(() => router.pushBack(() => (close(), true)), [close]);
   // the D-pad stays in the sheet: a move that would leave it is dropped
   useEffect(() => {
     const keys: Partial<Record<number, "left" | "up" | "right" | "down">> = {
