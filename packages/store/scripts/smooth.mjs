@@ -248,14 +248,17 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
   );
   // every visible card shows its art (the icon when kept, else its letter or plate): until then
   const cards = await page.evaluate(VISIBLE_CARDS);
-  // the start's window lasts until the pictures are in (cold: over the link) and drawn
-  const until = Date.now() + (cold ? 30000 : 6000);
-  while (Date.now() < until) {
-    const pins = store.entries.reduce(
-      (n, e) => n + (e.icon ? 1 : 0) + (e.screenshots?.length ?? 0),
-      0
-    );
-    if (!cold || Object.keys(store.arrived).length >= pins) break;
+  // the start's window lasts until the pictures are in (cold: over the link) and drawn: each file
+  // once, however many entries show it, and no new drawing kept for 4 s
+  const files = new Set(
+    store.entries.flatMap((e) =>
+      [e.icon, ...(e.screenshots ?? [])].filter(Boolean).map((pin) => pin.url)
+    )
+  );
+  const until = Date.now() + 30000;
+  while (cold && Date.now() < until) {
+    const last = Math.max(0, ...Object.values(store.arrived), ...store.made.map(([t]) => t));
+    if (Object.keys(store.arrived).length >= files.size && Date.now() - last > 4000) break;
     await page.waitForTimeout(250);
   }
   await page.waitForTimeout(cold ? 4000 : 3000);
