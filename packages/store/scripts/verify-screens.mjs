@@ -57,6 +57,7 @@ import { buildWidget } from "./build-widget.mjs";
 import {
   KEY_ROOM,
   focusRing,
+  focusWalk,
   labelAt,
   liftCut,
   measure,
@@ -1651,6 +1652,20 @@ async function check(page, r) {
   if (shots === "all" || (shots !== "none" && (bad || base))) {
     await show(page, r).then((s) => s.stop());
     await page.screenshot({ path: path.join(outDir, r.file) });
+  }
+  // the arrows lead everywhere: in English, and right to left; on a page of its own, as below
+  if (r.size === 1920 && r.scale === 100 && (r.lang === "en" || r.lang === "ar") && !r.fx.service) {
+    const own = await page.context().newPage();
+    try {
+      own.__refused = [];
+      await show(own, r).then((x) => x.stop());
+      const walk = await own.evaluate(`(${focusWalk.toString()})()`);
+      record(r.name, "arrows reach everything", walk.bad.length === 0, walk.bad.join("; "));
+      if (process.env.WALK_FILES)
+        writeFileSync(path.join(outDir, r.file + ".walk.json"), JSON.stringify(walk, null, 1));
+    } finally {
+      await own.close();
+    }
   }
   // last, as it moves the focus everywhere
   // at the TV's size, in English and in the long pseudo language, whose labels run as marquees

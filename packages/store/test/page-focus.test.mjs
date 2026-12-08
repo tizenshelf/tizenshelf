@@ -318,3 +318,54 @@ test("Up from an item with `up` enters that group (remembered, else first), what
   f.set("card");
   assert.equal(f.move("up"), "b2");
 });
+
+test("in a scroll area Up and Down take every row in turn, also one off to the side", () => {
+  const f = createFocus();
+  const page = {};
+  const add = (id, x, y, w, h, group, area = page) =>
+    f.register(id, { x, y, w, h }, { group, area });
+  add("rail-home", 700, 0, 160, 50, "rail", null);
+  add("install", 96, 300, 440, 78, "acts");
+  add("report", 568, 300, 340, 78, "acts");
+  for (const i of [0, 1, 2, 3]) add("shot-" + i, 96 + i * 585, 560, 560, 315, "shots");
+  add("about", 96, 950, 1100, 300, "about");
+  add("reach", 96, 1300, 800, 400, "lists");
+  add("checks", 1000, 1300, 800, 250, "lists");
+  add("phone", 96, 1780, 300, 78, "end");
+  for (const shot of ["shot-0", "shot-1", "shot-2", "shot-3"]) {
+    f.set(shot);
+    assert.match(f.peek("up"), /^(install|report)$/, "up from " + shot);
+    assert.equal(f.peek("down"), "about", "down from " + shot);
+  }
+  f.set("checks");
+  assert.equal(f.peek("up"), "about");
+  f.set("reach");
+  assert.equal(f.peek("down"), "phone", "not the shorter list beside it");
+  f.set("phone");
+  assert.match(f.peek("up"), /^(reach|checks)$/);
+  f.set("install");
+  assert.equal(f.peek("up"), "rail-home", "past the first row, what is above the area");
+});
+
+test("a list beside a pane: across goes into the pane, down never falls out of it", () => {
+  const f = createFocus();
+  const list = {};
+  const pane = {};
+  f.register("rail-set", { x: 1100, y: 48, w: 80, h: 48 }, { group: "rail" });
+  // (rows that overlap by a rounded pixel are rows, not neighbours)
+  for (const i of [0, 1, 2])
+    f.register("li-" + i, { x: 72, y: 270 + i * 80, w: 460, h: 81 }, { group: "list", area: list });
+  f.set("li-1");
+  assert.equal(f.peek("right"), null, "nothing to focus in the pane: it stays");
+  f.register("li-far", { x: 72, y: 900, w: 460, h: 80 }, { group: "list", area: list });
+  f.register("copy", { x: 1500, y: 600, w: 320, h: 78 }, { group: "pane", area: pane });
+  f.register("again", { x: 680, y: 720, w: 260, h: 78 }, { group: "pane", area: pane });
+  assert.match(f.peek("right"), /^(copy|again)$/);
+  f.set("again");
+  assert.equal(f.peek("up"), "copy");
+  assert.equal(f.peek("right"), null, "a button on another row is not beside it");
+  assert.equal(f.peek("down"), null, "the list's last row is lower, but not below");
+  f.set("copy");
+  assert.equal(f.peek("down"), "again");
+  assert.equal(f.peek("up"), "rail-set");
+});
