@@ -156,6 +156,8 @@ export function SearchView(props: {
   params.q = query;
   params.filter = chosen;
   useEffect(() => {
+    // (opened from its tab, the focus is on the tab and stays there)
+    if (focus.current()?.startsWith("rail-")) return;
     if (!s.at || !focus.set("hit-" + s.at)) focus.restore("kb");
   }, []);
   // a chip applies as soon as it has focus
