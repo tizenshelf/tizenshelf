@@ -220,7 +220,7 @@ function run(host: Host): void {
       kept = {};
     }
     const version = ownVersion();
-    // the same version as before: the update did not happen, or not yet
+    // the same version as before: the update did not happen, or not yet (watch() finds out)
     if (typeof kept.version !== "string" || !version || kept.version === version) return false;
     forget();
     const tag = typeof kept.language === "string" ? kept.language : language();
@@ -379,8 +379,15 @@ function run(host: Host): void {
       setTimeout(watch, 100);
       return;
     }
+    let checked = false;
     const look = (): void => {
-      const job = store.view().jobs[SELF] as StoreView["jobs"][string] | undefined;
+      const view = store.view();
+      const job = view.jobs[SELF] as StoreView["jobs"][string] | undefined;
+      // An update that was begun before this start and is not under way any more never happened.
+      if (!checked && view.state) {
+        checked = true;
+        if (!job && !screen && !view.state.queue.some((item) => item.entryId === SELF)) forget();
+      }
       if (job && job.step !== "queued" && !screen) updateSelf(store, false);
     };
     store.subscribe(look);

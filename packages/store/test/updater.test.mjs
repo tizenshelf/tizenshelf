@@ -197,19 +197,38 @@ test(
   }
 );
 
-test("a store that opens on the version it had starts as always", { skip }, async () => {
-  const context = await browser.newContext();
-  await context.addInitScript(() =>
-    localStorage.setItem(
-      "tizenshelf.updating",
-      JSON.stringify({ version: "1.0.0", language: "en" })
-    )
-  );
-  const { page } = await open({ context });
-  await atHome(page);
-  assert.equal(await page.$(".up"), null);
-  await context.close();
-});
+test(
+  "a store that opens on the version it had starts as always, and forgets an update that never was",
+  { skip },
+  async (t) => {
+    t.after(() => {
+      service.state.queue = [];
+    });
+    const context = await browser.newContext();
+    const started = JSON.stringify({ version: "1.0.0", language: "en" });
+    const kept = (page) => page.evaluate(() => localStorage.getItem("tizenshelf.updating"));
+    await context.addInitScript((value) => {
+      if (!sessionStorage.getItem("set")) localStorage.setItem("tizenshelf.updating", value);
+      sessionStorage.setItem("set", "1");
+    }, started);
+    // still on its way: kept
+    service.state.queue = [
+      { entryId: "tizenshelf", kind: "update", reason: "user", state: "queued" }
+    ];
+    const { page: first } = await open({ context });
+    await atHome(first);
+    assert.equal(await first.$(".up"), null);
+    await first.waitForTimeout(500);
+    assert.equal(await kept(first), started);
+    await first.close();
+    service.state.queue = [];
+    const { page } = await open({ context });
+    await atHome(page);
+    await page.waitForFunction(() => localStorage.getItem("tizenshelf.updating") === null);
+    assert.equal(await page.$(".up"), null);
+    await context.close();
+  }
+);
 
 test(
   "a failed step says why; a held key does not press; Try again starts over",
