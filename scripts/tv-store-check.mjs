@@ -611,7 +611,10 @@ async function main() {
   results.health = (await call("GET", "/health")).body;
   step(
     "health",
-    results.health.map((row) => `${row.id}:${row.ok ? "ok" : "NOT OK (" + row.detail + ")"}`)
+    results.health.map(
+      (row) =>
+        `${row.id}:${row.ok ? "ok" : "NOT OK (" + [row.code, ...Object.values(row.args ?? {})].join(" ") + ")"}`
+    )
   );
   again.close();
 
