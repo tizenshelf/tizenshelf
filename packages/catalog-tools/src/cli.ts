@@ -16,7 +16,7 @@ import {
   type CatalogTrust
 } from "@tizenshelf/core";
 import { checkMedia, downloadArtifact, integrityMatches, unpackArtifact } from "./artifact.js";
-import { publish, resign, stampRollout, type Verification } from "./metadata.js";
+import { publish, resign, stampRollout, type Approvals, type Verification } from "./metadata.js";
 import { discoverCommand } from "./discover.js";
 import { triageCommand } from "./triage.js";
 import { bumpEntry, type Download } from "./bump.js";
@@ -36,8 +36,9 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
   publish      --site DIR --entries DIR --rollout FILE --trust FILE [--revocations FILE]
                [--community FILE] [--under-review FILE]   (signed community list; {"ids":[...]})
                [--verification FILE]   id -> {rebuild, dynamic}: needed for a verified entry
-  stamp-rollout --repo DIR --entries NAME --bot LOGIN --out FILE
-               takes each entry's rollout from the git history, never from the entry
+  stamp-rollout --repo DIR --entries NAME --bot LOGIN --out FILE [--approvals FILE]
+               takes each entry's rollout from the git history, never from the entry;
+               {"since":SHA,"commits":[SHA]}: after that commit, only these were approved
   resign       --site DIR --trust FILE
                re-signs the timestamp, and the targets when they run low
 
@@ -106,6 +107,14 @@ function one(flags: Flags, name: string): string {
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+function readApprovals(file: string): Approvals {
+  const value = JSON.parse(readFileSync(file, "utf8")) as Partial<Approvals>;
+  const isSha = (x: unknown): boolean => typeof x === "string" && /^[0-9a-f]{40}$/.test(x);
+  if (!isSha(value.since) || !Array.isArray(value.commits) || !value.commits.every(isSha))
+    throw new Error("The approvals need a since commit and a list of commits, each a full id");
+  return value as Approvals;
+}
 
 function readTrust(flags: Flags): CatalogTrust {
   return {
@@ -454,7 +463,8 @@ export async function main(
       const stamps = stampRollout({
         repoDir: one(flags, "repo"),
         entriesDir: one(flags, "entries"),
-        bot: one(flags, "bot")
+        bot: one(flags, "bot"),
+        approvals: flags.has("approvals") ? readApprovals(one(flags, "approvals")) : undefined
       });
       writeFileSync(one(flags, "out"), JSON.stringify(stamps, null, 2) + "\n");
       out(`stamped ${String(Object.keys(stamps).length)} entries`);

@@ -394,25 +394,46 @@ export async function resign(options: {
   return result;
 }
 
+/** Which commits of the catalog the owner approved, as GitHub records it (the catalog's publish job asks). */
+export interface Approvals {
+  /** The last commit judged by its author, as all were before approvals were read. */
+  since: string;
+  /** The commits after it that a pull request brought which the owner merged or approved. */
+  commits: string[];
+}
+
 /**
  * Where each entry's rollout comes from: the commit that brought its current version, read from git.
  * That is the oldest commit of the newest run of commits that left what the entry installs
  * unchanged (installedPart: everything but presentation and bookkeeping). Its committer time is
- * `mergedAt`; `approvedBy` is "auto" only when that commit's author is the update bot, otherwise
- * "human". A later commit that changes only how the app is shown (a picture, the description)
- * approves nothing, so it neither turns an auto-merged version into a human one nor restarts its
- * clock; one that changes what is installed is a new version with its own approval.
- * A pull request cannot choose either, because nothing in its own JSON is used.
+ * `mergedAt`. `approvedBy` is "human" when that commit is in `approvals`, else "auto", whoever wrote
+ * it. Commits up to `approvals.since`, and all without `approvals`, keep the rule they were published
+ * under: "auto" when the author is the update bot, otherwise "human". A later commit that changes
+ * only how the app is shown (a picture, the description) approves nothing, so it neither turns an
+ * auto-merged version into a human one nor restarts its clock; one that changes what is installed is a new version with its own approval.
+ * A pull request cannot choose either: nothing in its own JSON is used, and nothing a commit says
+ * about itself (author, committer, message) approves it.
  */
 export function stampRollout(options: {
   repoDir: string;
   entriesDir: string;
   bot: string;
+  approvals?: Approvals;
   /** When the publish runs (now by default): what has reached every TV by then. */
   now?: Date;
 }): Record<string, Rollout> {
   const now = (options.now ?? new Date()).getTime();
   const bot = options.bot.toLowerCase();
+  const { approvals } = options;
+  // Fails when `since` is not a commit here, rather than judge everything by one rule or the other.
+  const judged = new Set(
+    approvals
+      ? execFileSync("git", ["-C", options.repoDir, "rev-list", `${approvals.since}..HEAD`], {
+          encoding: "utf8"
+        }).split("\n")
+      : []
+  );
+  const approved = new Set(approvals?.commits);
   const stamps: Record<string, Rollout> = {};
   for (const name of readdirSync(join(options.repoDir, options.entriesDir)).sort()) {
     if (!name.endsWith(".json")) continue;
@@ -428,6 +449,7 @@ export function stampRollout(options: {
     const commits = (out ? out.split("\n") : []).map((line) => {
       const [hash, committed, author, email] = line.split("\x1f");
       const byBot = author.toLowerCase() === bot || email.toLowerCase().split("@")[0].endsWith(bot);
+      const auto = judged.has(hash) ? !approved.has(hash) : byBot;
       const text = execFileSync("git", ["-C", options.repoDir, "show", `${hash}:${file}`], {
         encoding: "utf8"
       });
@@ -442,7 +464,7 @@ export function stampRollout(options: {
         text,
         installs,
         rollout: {
-          approvedBy: byBot ? ("auto" as const) : ("human" as const),
+          approvedBy: auto ? ("auto" as const) : ("human" as const),
           mergedAt: new Date(committed).toISOString().replace(/\.\d+Z$/, "Z")
         }
       };
