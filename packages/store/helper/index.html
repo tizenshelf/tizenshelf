@@ -3,109 +3,20 @@
   <head>
     <meta charset="utf-8" />
     <title>TizenShelf Updater</title>
+    <link rel="preload" href="overpass.woff2" as="font" type="font/woff2" crossorigin />
     <style>
       html,
       body {
         margin: 0;
-        width: 100%;
         height: 100%;
-        background: #0c1424;
-        color: #ffffff;
-        font-family: "Segoe UI", Arial, sans-serif;
         overflow: hidden;
-      }
-      .updater {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 1040px;
-        box-sizing: border-box;
-        transform: translate(-50%, -50%);
-        padding: 48px;
-        border: 2px solid rgba(255, 255, 255, 0.08);
-        border-radius: 32px;
-        background: #16213a;
-      }
-      .updater-title {
-        font-size: 40px;
-        font-weight: 600;
-        line-height: 1.25;
-      }
-      .updater-subtitle {
-        margin-top: 12px;
-        color: #b7c0d4;
-        font-size: 28px;
-        line-height: 1.45;
-      }
-      .updater-error {
-        color: #ff8a8a;
-      }
-      .updater-track {
-        position: relative;
-        height: 8px;
-        margin-top: 40px;
-        overflow: hidden;
-        border-radius: 4px;
-        background: #243253;
-      }
-      .updater-track-fill {
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        width: 30%;
-        border-radius: 4px;
-        background: #f2f5fb;
-        animation: updater-sweep 1.6s ease-in-out infinite;
-      }
-      .updater-failed .updater-track {
-        display: none;
-      }
-      @keyframes updater-sweep {
-        from {
-          left: -30%;
-        }
-        to {
-          left: 100%;
-        }
-      }
-      .updater-actions {
-        display: none;
-        margin-top: 40px;
-      }
-      /* Not flex gap: Chromium before 84 (Tizen 5.5 to 6.5) ignores it there. */
-      .updater-button + .updater-button {
-        margin-left: 24px;
-      }
-      .updater-failed .updater-actions {
-        display: flex;
-      }
-      .updater-button {
-        padding: 32px 40px;
-        border: 0;
-        border-radius: 999px;
-        background: #243253;
-        color: #ffffff;
-        font: inherit;
-        font-size: 28px;
-        font-weight: 600;
-      }
-      .updater-button.focused {
-        background: #f2f5fb;
-        color: #0c1424;
+        background: #000;
       }
     </style>
     <script type="module" src="wrt.js"></script>
   </head>
   <body>
-    <div class="updater" id="updater" role="status" aria-live="polite">
-      <div class="updater-title" id="title">Updating TizenShelf</div>
-      <div class="updater-subtitle" id="subtitle"></div>
-      <div class="updater-track"><div class="updater-track-fill"></div></div>
-      <div class="updater-actions">
-        <button class="updater-button focused" id="retry" type="button">Try again</button>
-        <button class="updater-button" id="close" type="button">Close</button>
-      </div>
-    </div>
+    <script src="updater.js"></script>
     <script src="page.js"></script>
   </body>
 </html>

@@ -11,6 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "acorn";
 import { build, transformSync } from "esbuild";
+import { words } from "../../runtime/scripts/words.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -21,6 +22,10 @@ const FORBIDDEN_CSS = [
   /backdrop-filter/,
   /position:\s*sticky/
 ];
+
+/** The strings the update screen shows. */
+const UPDATER_WORDS =
+  /^(updater\.|fail\.|app\.step\.(download|verify|pack|sign|install)$|app\.version$|start\.retry$|tv\.title$|notice\.failed$)/;
 
 /**
  * The classes `css` styles that no script names: a rule left behind by a screen that changed. A
@@ -113,7 +118,7 @@ export async function bundlePage(entry, outfile, names = false) {
 }
 
 /**
- * Writes boot.js, page.js, scale.js, page.css, overpass.woff2, index.html and lang-*.js into `outDir`;
+ * Writes boot.js, page.js, updater.js, scale.js, page.css, overpass.woff2, index.html and lang-*.js into `outDir`;
  * returns the file names. `names` keeps the page's function names (smooth.mjs's profiles).
  */
 export async function buildPage(outDir, { names = false } = {}) {
@@ -136,6 +141,26 @@ export async function buildPage(outDir, { names = false } = {}) {
     minify: true
   });
   parse(readFileSync(path.join(outDir, "boot.js"), "utf8"), { ecmaVersion: 5 });
+
+  // The update screen, loaded only when there is one to show (boot.ts), and by the updater app.
+  await build({
+    entryPoints: [path.join(root, "build", "updater", "index.js")],
+    outfile: path.join(outDir, "updater.js"),
+    bundle: true,
+    format: "iife",
+    platform: "browser",
+    target: "es5",
+    charset: "utf8",
+    logLevel: "warning",
+    legalComments: "none",
+    minify: true,
+    define: { TIZENSHELF_WORDS: words((key) => UPDATER_WORDS.test(key)) }
+  });
+  parse(readFileSync(path.join(outDir, "updater.js"), "utf8"), { ecmaVersion: 5 });
+  const { CSS } = require(path.join(root, "build", "updater", "screen.js"));
+  for (const pattern of FORBIDDEN_CSS) {
+    if (pattern.test(CSS)) throw new Error("updater.js styles what Chromium 47 lacks: " + pattern);
+  }
 
   const { pageCss } = require(path.join(root, "build", "page", "css.js"));
   // Every module that adds CSS at load: the screens, and the shell (notice, splash) that wraps them.
@@ -163,7 +188,13 @@ export async function buildPage(outDir, { names = false } = {}) {
     copyFileSync(path.join(root, "widget", name), path.join(outDir, name));
   parse(readFileSync(path.join(outDir, "scale.js"), "utf8"), { ecmaVersion: 5 });
   const languages = writeLanguages(outDir);
-  return ["boot.js", "page.js", "scale.js", "page.css", "overpass.woff2", "index.html"].concat(
-    languages
-  );
+  return [
+    "boot.js",
+    "page.js",
+    "updater.js",
+    "scale.js",
+    "page.css",
+    "overpass.woff2",
+    "index.html"
+  ].concat(languages);
 }

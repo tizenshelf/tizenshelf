@@ -1170,6 +1170,8 @@ var checks = [
         });
         fs.writeFileSync(path.join(helperDir, "icon.png"), new Buffer([1]));
         fs.writeFileSync(path.join(helperDir, "service.js"), "module.exports = {};");
+        fs.writeFileSync(path.join(helperDir, "..", "updater.js"), "");
+        fs.writeFileSync(path.join(helperDir, "..", "overpass.woff2"), "");
         var fixtures = path.join(__dirname, "..", "packages", "core", "test", "fixtures");
         var password = JSON.parse(
           fs.readFileSync(path.join(fixtures, "identities.json"), "utf8")

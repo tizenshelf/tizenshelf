@@ -283,6 +283,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     now: now,
     resultFile: deps.resultFile,
     pendingFile: dir + "/self-update-pending.json",
+    language: function () {
+      return settings.get().language;
+    },
     log: function (event, detail) {
       deps.log(event, detail);
     }

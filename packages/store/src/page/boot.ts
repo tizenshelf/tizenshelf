@@ -4,6 +4,11 @@
 // run and found it silent. A service that answers (anything at all) is left alone; page.js then
 // proves who answered (api.ts). Nothing here may stop the page: every failure is ignored.
 
+//
+// It also loads the update screen (updater.js, a file of its own), when the store starts after it
+// updated itself, when an app's offer opened it, or when its own update begins.
+
+import { asked, hostWindow, SELF, UPDATING } from "./updater-host";
 import { BASE, SERVICE_ID } from "./address";
 
 interface TizenStart {
@@ -37,6 +42,36 @@ function startService(): void {
   } catch {
     // page.js asks again
   }
+}
+
+let loaded = false;
+function loadUpdater(): void {
+  if (loaded) return;
+  loaded = true;
+  const script = document.createElement("script");
+  script.src = "updater.js";
+  document.head.appendChild(script);
+}
+function loadIfAsked(): void {
+  if (asked().packageId) loadUpdater();
+}
+
+const host: NonNullable<ReturnType<typeof hostWindow>["__osHost"]> = {
+  attach: function (store, open) {
+    host.store = store;
+    host.open = open;
+    store.subscribe(function () {
+      if (SELF in store.view().jobs && store.view().jobs[SELF].step !== "queued") loadUpdater();
+    });
+  }
+};
+hostWindow().__osHost = host;
+window.addEventListener("appcontrol", loadIfAsked);
+loadIfAsked();
+try {
+  if (localStorage.getItem(UPDATING)) loadUpdater();
+} catch {
+  // no storage: the usual splash
 }
 
 try {

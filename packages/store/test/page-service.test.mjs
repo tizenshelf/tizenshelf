@@ -249,6 +249,7 @@ function boot(options) {
     send() {}
   }
   globalThis.window = {
+    addEventListener() {},
     tizen: options.noTizen
       ? undefined
       : {

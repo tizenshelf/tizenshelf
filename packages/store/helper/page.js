@@ -1,7 +1,8 @@
 "use strict";
 
 // Ported from the NuvioTVSmart fork (GPL-3.0).
-// The updater page: starts its service, shows the install, offers Try again and Close after a failure.
+// The updater page: starts its service and goes on with the store's update screen (updater.js),
+// four tiles of it on the shelf; after a failure it offers Try again and the old store.
 (function () {
   "use strict";
   var SERVICE_ID = "TizenShlfU.Svc";
@@ -10,56 +11,51 @@
   // is built into both by the store. As a query, not a header, so the
   // request needs no preflight.
   var TOKEN = ""; // @@TOKEN@@
+  // The store's language, "auto" for the TV's.
+  var LANGUAGE = "auto"; // @@LANGUAGE@@
   var RETRY_URL = "http://127.0.0.1:2791/retry?token=" + TOKEN;
-  var CLOSE_URL = "http://127.0.0.1:2791/close?token=" + TOKEN;
   var POLL_MS = 700;
   // While the service does not answer, the next way to start it is
   // tried this often, and the page gives up after the last one.
   var START_RETRY_MS = 4000;
   var START_GIVE_UP_MS = 30000;
-  var strings = {
-    title: "Updating TizenShelf",
-    titleFailed: "The update did not finish",
-    starting: "Getting ready\u2026",
-    installing: "Installing the new version. This takes about a minute.",
-    opening: "Opening TizenShelf\u2026",
-    failed: "The TV refused the update. Try again, or install TizenShelf again from your phone.",
-    retry: "Try again",
-    close: "Close"
-  };
-  var errors = {
-    SERVICE_UNAVAILABLE: "The updater could not start. Try again.",
-    DAMAGED_PACKAGE: "The downloaded update was changed on the way and was not installed.",
-    PLAN_MISSING: "The updater has nothing to install. Close it and update again.",
-    INSTALL_REFUSED_AUTHOR: "The TV says this update was signed by someone else.",
-    INSTALL_REFUSED_CERT: "The TV refused the certificate. Renew it and update again.",
-    INSTALL_STAGING_FAILED: "The TV could not read the update. Free some space and try again."
-  };
-  var root = document.getElementById("updater");
-  var title = document.getElementById("title");
-  var subtitle = document.getElementById("subtitle");
-  var buttons = [document.getElementById("retry"), document.getElementById("close")];
-  var focusIndex = 0;
+  // Longer than the install's own limit: a service that says nothing more by then never will.
+  var STUCK_MS = 240000;
+  var tag = LANGUAGE === "auto" ? navigator.language : LANGUAGE;
+  var words = window.__osUpdater.words(tag);
+  var screen = null;
   var failed = false;
   var startedAt = Date.now();
   var nextStartAt = 0;
   var startIndex = 0;
   var serviceAnswered = false;
+  // The time is the page's own, so a TV that sets its clock meanwhile changes nothing.
+  var waited = 0;
 
-  function text(key) {
-    return strings[key] || "";
+  function draw() {
+    if (screen) screen.remove();
+    failed = false;
+    waited = 0;
+    screen = window.__osUpdater.createScreen({
+      title: words.say("updater.title", "TizenShelf"),
+      line: words.say("app.step.install"),
+      landed: 4,
+      rightToLeft: words.rightToLeft
+    });
   }
 
   function render(state) {
-    failed = state.step === "failed";
-    root.className = "updater" + (failed ? " updater-failed" : "");
-    title.textContent = failed ? text("titleFailed") : text("title");
-    subtitle.className = "updater-subtitle" + (failed ? " updater-error" : "");
-    subtitle.textContent = failed
-      ? errors[state.errorCode] || text("failed")
-      : text(state.step === "done" ? "opening" : state.step) || text("starting");
-    buttons[0].textContent = text("retry");
-    buttons[1].textContent = text("close");
+    if (failed) return;
+    if (state.step === "failed") {
+      failed = true;
+      screen.fail(words.fail(state.errorCode || ""), words.say("updater.failed"), [
+        { label: words.say("start.retry"), act: retry },
+        { label: words.say("updater.store"), act: openStore }
+      ]);
+    } else if (state.step === "opening" || state.step === "done") {
+      screen.tiles(5);
+      screen.line(words.say("updater.opening", "TizenShelf"));
+    }
   }
 
   function tizenVersion() {
@@ -169,51 +165,46 @@
   function poll() {
     request("GET", STATE_URL, function (state) {
       serviceAnswered = Boolean(state);
+      waited += POLL_MS;
       if (state) {
-        render(state);
+        render(
+          state.step !== "failed" && waited > STUCK_MS
+            ? { step: "failed", errorCode: "SERVICE_UNAVAILABLE" }
+            : state
+        );
       } else if (Date.now() - startedAt > START_GIVE_UP_MS) {
-        if (!failed) render({ step: "failed", errorCode: "SERVICE_UNAVAILABLE" });
+        render({ step: "failed", errorCode: "SERVICE_UNAVAILABLE" });
       } else if (Date.now() >= nextStartAt) {
         startNext();
       }
-      if (!state || state.step !== "done") setTimeout(poll, POLL_MS);
+      setTimeout(poll, POLL_MS);
     });
   }
 
-  function focus(index) {
-    focusIndex = Math.max(0, Math.min(buttons.length - 1, index));
-    buttons.forEach(function (button, i) {
-      button.className = "updater-button" + (i === focusIndex ? " focused" : "");
-    });
-  }
-
-  function exit() {
+  function openStore() {
+    function exit() {
+      try {
+        window.tizen.application.getCurrentApplication().exit();
+      } catch (_) {
+        window.close();
+      }
+    }
     try {
-      window.tizen.application.getCurrentApplication().exit();
+      window.tizen.application.launch("TizenShelf.App", exit, exit);
     } catch (_) {
-      window.close();
-    }
-  }
-
-  // Close tells the service first.
-  function close() {
-    if (!serviceAnswered) {
       exit();
-      return;
     }
-    request("POST", CLOSE_URL, exit);
   }
 
-  function activate() {
-    if (focusIndex === 1) {
-      close();
+  function retry() {
+    // A service that never came up is started again, the same ways. One that did is asked first,
+    // so its old failure is not shown again.
+    if (!serviceAnswered) {
+      draw();
+      restartService();
       return;
     }
-    failed = false;
-    render({ step: "starting" });
-    // A service that never came up is started again, the same ways.
-    if (!serviceAnswered) restartService();
-    else request("POST", RETRY_URL, function () {});
+    request("POST", RETRY_URL, draw);
   }
 
   try {
@@ -221,26 +212,6 @@
   } catch (_) {
     // The remote's Back key still works through its default code.
   }
-  document.addEventListener("keydown", function (event) {
-    var key = event.keyCode;
-    // Back (10009) and Escape close only after a failure: closing during
-    // an install would hide the progress of an install that continues.
-    if (key === 10009 || key === 27) {
-      event.preventDefault();
-      if (failed) close();
-    } else if (failed && (key === 37 || key === 39)) {
-      focus(focusIndex + (key === 39 ? 1 : -1));
-    } else if (failed && key === 13) {
-      activate();
-    }
-  });
-  buttons.forEach(function (button, index) {
-    button.addEventListener("click", function () {
-      focus(index);
-      activate();
-    });
-  });
-
-  render({ step: "starting" });
+  draw();
   poll();
 })();

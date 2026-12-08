@@ -10,6 +10,8 @@ import { backToBar, router } from "./router";
 import { followFocus, scrollFirst } from "./scroll";
 import { Shell } from "./shell";
 import { barDown, followBar, trackContent } from "./rail";
+import { hostWindow } from "./updater-host";
+import { sharedStore } from "./state";
 import { FRAME } from "./tokens";
 
 const root = document.getElementById("root");
@@ -39,6 +41,10 @@ if (root) {
   fit();
   window.addEventListener("resize", fit);
   render(<Shell />, root);
+  // The update screen (boot.ts loads it) follows this store.
+  hostWindow().__osHost?.attach(sharedStore(), (id) => {
+    router.push("app", { id: id });
+  });
   // The TV's language arrives asynchronously: draw again once it is known.
   detectTvLocale(() => {
     render(<Shell />, root);

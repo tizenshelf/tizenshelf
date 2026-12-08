@@ -5,6 +5,17 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+### New
+
+- An app looks for its update when you open it and asks once for each version.
+  "Update now" opens the store, which updates the app and opens it again.
+- An update of the store itself shows one animated screen from start to end.
+
+### Fixed
+
+- The notice of an update reaches every app. It missed those that keep their
+  own app name, such as Nuvio.
+
 ## [0.7.0] - 2026-12-08
 
 ### New
