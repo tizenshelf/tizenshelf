@@ -3,12 +3,13 @@
 // pseudo language "xl" whose strings are 40 % longer than English), at 1920x1080 and 1280x720, at
 // text scales 100, 115 and 130 %, on the tv-harness's Chromium. A render whose inputs passed before
 // is skipped (screen-keys.mjs: the verdict cache, --cache file[,more], default
-// node_modules/.cache/tizenshelf/screens.json); --full renders every one (the release sweep), and
-// --screens, --locales (or --lang) and --sizes (or --size) pick the matrix by hand. --no-build uses
+// node_modules/.cache/tizenshelf/screens.json); --full renders every one (the release sweep),
+// --pr part of them (a pull request's sweep: 1920x1080, the smallest and largest text, nine
+// languages), and --screens, --locales (or --lang) and --sizes (or --size) pick the matrix by hand. --no-build uses
 // build/ as it is. Then the phone page's states (phone-shots.mjs) in the same languages, unless
 // --screens leaves "phone" out or --only narrows the sweep.
 //
-//   npm run verify:screens -- [shots-dir] [--full] [--screens home,settings] [--only text]
+//   npm run verify:screens -- [shots-dir] [--full] [--pr] [--screens home,settings] [--only text]
 //       [--locales it,de] [--sizes 1920,1280] [--scale 100,130] [--shard 1/4] [--jobs 8] [--shots fail|all|none] [--no-perf]
 //       [--full-speed] [--calibrate] [--profile tizen-9] [--fixtures dir] [--icons dir] [--key]
 //
@@ -64,7 +65,15 @@ import {
 /** Clear room around a focused, lifted plate (px in the 1920 frame): navigation rule. */
 const PLATE_ROOM = 12;
 import { listenFree, routeService } from "./service-route.mjs";
-import { cssRules, keyParts, loadCache, mergeCaches, renderKey, styleKey } from "./screen-keys.mjs";
+import {
+  cssRules,
+  keyParts,
+  loadCache,
+  matrix,
+  mergeCaches,
+  renderKey,
+  styleKey
+} from "./screen-keys.mjs";
 
 const core = createRequire(import.meta.url)("@tizenshelf/core");
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -289,6 +298,7 @@ if (flag("--key")) {
       [
         path.join(scripts, "verify-screens.mjs"),
         path.join(scripts, "verify-layout.mjs"),
+        path.join(scripts, "screen-keys.mjs"),
         path.join(scripts, "phone-shots.mjs")
       ]
     ]
@@ -795,9 +805,15 @@ const only = option("--only");
 const screens = list("--screens");
 const picked = (s) => (!only || s.id.includes(only)) && (!screens || screens.includes(s.screen));
 const full = flag("--full");
-const langs = list("--locales") ?? list("--lang") ?? LANGUAGES.map((l) => l.code).concat([PSEUDO]);
-const sizes = list("--sizes") ?? list("--size") ?? Object.keys(SIZES).reverse();
-const scales = (list("--scale") ?? SCALES.map(String)).map(Number);
+const sweep = matrix(flag("--pr") && !full, {
+  langs: LANGUAGES.map((l) => l.code),
+  sizes: Object.keys(SIZES).reverse(),
+  scales: SCALES,
+  pseudo: PSEUDO
+});
+const langs = list("--locales") ?? list("--lang") ?? sweep.langs;
+const sizes = list("--sizes") ?? list("--size") ?? sweep.sizes;
+const scales = (list("--scale") ?? sweep.scales).map(Number);
 const [shard, shards] = (option("--shard", "1/1") ?? "1/1").split("/").map(Number);
 const jobs = Number(option("--jobs", String(Math.max(2, cpus().length))));
 const shots = option("--shots", "fail");
@@ -844,6 +860,7 @@ for (const r of all) {
   r.key = renderKey(parts, {
     route: r.fx.route,
     fxJson: JSON.stringify(r.fx),
+    lang: r.lang,
     langFile: langFile(r.lang),
     size: String(r.size),
     scale: String(r.scale)
@@ -1886,9 +1903,16 @@ for (const r of all) {
   cache.verdicts[r.key] = v;
 }
 const keep = Object.keys(cache.verdicts);
-const whole = ["--screens", "--only", "--locales", "--lang", "--sizes", "--size", "--scale"].every(
-  (o) => !args.includes(o)
-);
+const whole = [
+  "--pr",
+  "--screens",
+  "--only",
+  "--locales",
+  "--lang",
+  "--sizes",
+  "--size",
+  "--scale"
+].every((o) => !args.includes(o));
 if (whole)
   for (const k of keep.slice(0, Math.max(0, keep.length - 3 * all.length)))
     delete cache.verdicts[k];
