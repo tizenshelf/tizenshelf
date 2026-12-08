@@ -630,6 +630,13 @@ const heroParts = (root) => {
   return [...all].map((el) => /veil|lit|pic|bg/.exec(el.className)?.[0] ?? "?");
 };
 
+test("under a hero's picture is the ground alone, also when the picture does not load", async () => {
+  for (const shot of ["8".repeat(64), "bad" + "8".repeat(61)]) {
+    const drawn = await new Promise((done) => art.requestArt(entry("ground"), "hero", shot, done));
+    assert.deepEqual([drawn.width, drawn.height], [16, 9], shot.slice(0, 4));
+  }
+});
+
 test("a hero from an icon shows whole: never its colour without the veil over its edge", async () => {
   globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 1);
   const root = doc.createElement("div");
