@@ -1458,13 +1458,13 @@ async function show(page, r) {
   await until(page, ART_IN, 15000);
   // and lands: a picture taken while Home scrolls or a strip slides shows both places at once
   await until(page, STILL, 15000);
-  // (back on a screen: it rises, and its icon flies in)
-  if (r.fx.lands)
-    await until(
-      page,
-      "document.getAnimations().every(function (a) { return !(a.effect.getComputedTiming().endTime < Infinity) || a.playState === 'finished'; })",
-      15000
-    );
+  // a screen rises as it comes in, and an icon may fly in: boxes read on the way are not where a
+  // later screenshot shows them (STILL sees transitions alone)
+  await until(
+    page,
+    "document.getAnimations().every(function (a) { return !(a.effect.getComputedTiming().endTime < Infinity) || a.playState === 'finished'; })",
+    15000
+  );
   await calm(page, "document.fonts.status === 'loaded'");
   return { errors, stop: () => page.off("pageerror", onError) };
 }
