@@ -226,6 +226,42 @@ test("panes on screen: a health check with no service, actions and their failure
     await press("set-fix-catalog"); // no service to refresh with: nothing happens
     preact.render(null, box);
 
+    // entered while it loads, at the only button there is: the answer moves the focus to the
+    // pane's first one, or, with none above, brings the focused one back in view
+    for (const [rows, at, lands] of [
+      [
+        [{ id: "catalog", ok: true, code: "catalog-ok", fix: "refresh-catalog" }],
+        "",
+        "set-fix-catalog"
+      ],
+      [
+        [{ id: "certificate", ok: false, code: "cert-none", fix: "renew-certificate" }],
+        "",
+        "set-health-again"
+      ],
+      [
+        [{ id: "catalog", ok: true, code: "catalog-ok", fix: "refresh-catalog" }],
+        "set-li-health",
+        "set-li-health"
+      ]
+    ]) {
+      let answer;
+      const api = { health: () => new Promise((resolve) => (answer = resolve)) };
+      focus.register("set-li-health", { x: 0, y: 0, w: 1, h: 1 });
+      box = await show(preact.h(HealthPane, { api }));
+      await until(() => focus.set(at || "set-health-again"), "the pane is on screen");
+      const told = [];
+      const stop = focus.onChange((id) => told.push(id));
+      answer(rows);
+      await sees(/of 1 fine/);
+      await settle();
+      assert.equal(focus.current(), lands);
+      assert.equal(told.includes(lands), !at, "the page scrolls to it");
+      stop();
+      preact.render(null, box);
+      focus.unregister("set-li-health");
+    }
+
     // removing the shared copy says what it stops, and needs a second press
     let removed = 0;
     extras.removeSharedCopy = async () => {
