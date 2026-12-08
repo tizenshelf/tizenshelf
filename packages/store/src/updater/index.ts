@@ -196,16 +196,24 @@ function run(host: Host): void {
         }
         // The updater app is coming up. If this page is still in front much later, it did not.
         if (screen) screen.tiles(4);
+        // Back in front after it, it failed: this page is the store again.
+        const shown = (): void => {
+          if (document.hidden) return;
+          backToPage();
+          forget();
+        };
+        document.addEventListener("visibilitychange", shown);
         let waited = 0;
         const timer = setInterval(() => {
           if (!document.hidden) waited += 1;
           if (waited <= LOST_S) return;
-          clearInterval(timer);
+          if (stop) stop();
           stop = null;
           retry("LOST");
         }, 1000);
         stop = () => {
           clearInterval(timer);
+          document.removeEventListener("visibilitychange", shown);
         };
       }
     );
