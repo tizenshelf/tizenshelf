@@ -163,7 +163,8 @@ export function Focusable(props: FocusableProps): VNode {
   });
   // after every render, once it is painted: its box, which may have moved
   useEffect(register);
-  useEffect(
+  // (undone as it was done: a box gone before its first paint leaves no item behind)
+  useLayoutEffect(
     () => () => {
       focus.unregister(props.id);
     },
