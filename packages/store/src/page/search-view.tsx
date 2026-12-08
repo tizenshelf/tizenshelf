@@ -171,7 +171,7 @@ export function SearchView(props: {
   );
   // Back on the chips or the list returns to the key last used; on the keyboard it goes up to the
   // bar, and in the bar it leaves
-  useEffect(
+  useLayoutEffect(
     () =>
       router.pushBack(() => {
         const here = focus.current() ?? "kb-";

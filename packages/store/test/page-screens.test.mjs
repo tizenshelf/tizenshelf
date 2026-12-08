@@ -393,6 +393,14 @@ test("the app page: a community install asks first, Back closes the warning and 
   await until(() => focus.set("app-report-close"), "the report QR is up");
   await key(27);
   await until(() => focus.set("app-report-btn"), "Back returned to the page");
+  // Back in the turn the report is drawn in, before any effect after a paint: it closes the report
+  focus.set("app-report-btn");
+  hit(13);
+  for (let i = 0; i < 50 && !focus.has("app-report-close"); i += 1) await Promise.resolve();
+  assert.ok(focus.has("app-report-close"), "the report is drawn");
+  hit(27);
+  await on("app");
+  await until(() => focus.set("app-report-btn"), "a Back at once returned to the page");
   await press("app-report-btn");
   await press("app-report-close");
   await until(() => focus.set("app-primary"), "app-primary is on screen");
