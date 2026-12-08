@@ -113,7 +113,8 @@ export function marquee(el: HTMLElement): () => void {
 
 export function useFocused(id: string): boolean {
   const [on, setOn] = useState(focus.current() === id);
-  useEffect(() => {
+  // (it listens as soon as it is drawn: the focus a screen opens with shows in its first frame)
+  useLayoutEffect(() => {
     setOn(focus.current() === id);
     return focus.onChange((now) => {
       setOn(now === id);
