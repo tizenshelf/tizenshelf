@@ -11,7 +11,7 @@
   "page.scriptMs": 1200,
   "page.coldMs": 3000,
   "page.warmMs": 2200,
-  "page.keyP95Ms": 200,
+  "page.keyP95Ms": 80,
   "page.longFramesPct": 25,
   "page.heapMB": 3,
   "module.appOpenMs": 1600,
