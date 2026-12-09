@@ -103,6 +103,9 @@ export async function bundlePage(entry, outfile, names = false) {
     // The dictionaries stay out of page.js (i18n.ts loads lang-<file>.js instead).
     define: { TIZENSHELF_PAGE: "true" },
     plugins: [cssOutOfScript],
+    // tsc imports its ES5 helpers (__assign, __awaiter) from tslib (tsconfig.page.json), so the page
+    // holds one copy of each instead of one per module; the ES module build lets esbuild drop the rest.
+    alias: { tslib: require.resolve("tslib/tslib.es6.mjs") },
     // (an entry outside the repo, such as the screen checker's, finds preact here too)
     nodePaths: [path.join(root, "..", "..", "node_modules")],
     logLevel: "warning",
