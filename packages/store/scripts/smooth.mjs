@@ -9,7 +9,10 @@
 //   lift ... tab  the scenarios (smooth-probe.mjs), from Home at rest
 //   update      the store's own update from its card's Update now through its steps; then the
 //               updater app's screen (update-helper) and the new store opening under its screen
-//               (update-open). The TV's own loader between them is not measured
+//               (update-open). The TV's own loader between them is not measured. update-back:
+//               the update refused, Back to the store from its failure. Their frames over 34 ms
+//               are counted by cause: the page's (over34), the headless software compositor's
+//               (over34Compositor, which a TV's GPU does not have)
 // Per line: frame times (the frames the browser showed, from its trace: p50, p95, max, the share
 // over one and over two frames at 60 Hz), the page's animation frames (p95), long tasks (over 50
 // ms) with the function that ran most in them, image decodes, layers and raster tiles, key to focus
@@ -397,13 +400,14 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
  * screen through its steps, the updater app's screen (helper/page.js) until the store opens, then
  * the new store starting under its screen. The TV's own loader between them is not measured.
  */
-async function runUpdate(browser, cpuRate) {
+async function runUpdate(browser, cpuRate, refuse = false) {
   // the card's style, which the widget carries in its runtime folder
   copyFileSync(
     path.join(repo, "packages", "runtime", "dist", "offer.css"),
     path.join(dist, "offer.css")
   );
   const store = await startStore({ dist, ...artDirs });
+  store.control.refuse = refuse;
   // the store's own update waits, and its card asks about it on Home
   store.state.apps = [
     {
@@ -483,25 +487,41 @@ async function runUpdate(browser, cpuRate) {
   await page.waitForTimeout(300);
   await page.keyboard.press("Enter");
   await page.waitForSelector(".up", { timeout: 20000 });
-  await page.waitForTimeout(4000);
-  await probed("update", from);
-  await page.evaluate("localStorage.setItem('smooth.version', '0.8.5')");
-  // (the TV's loader)
-  await page.goto("http://updater.invalid/index.html");
-  await page.waitForSelector(".up", { timeout: 20000 });
-  const helperFrom = await mark("update-helper-start");
-  await page.waitForTimeout(2000);
-  opening = true;
-  await page.waitForTimeout(2000);
-  await probed("update-helper", helperFrom);
-  // (the TV's loader again)
-  await page.goto(store.base + "/index.html");
-  await page.waitForSelector(".up", { timeout: 20000 });
-  const openFrom = await mark("update-open-start");
-  await page.waitForSelector("#f-home-primary.f", { timeout: 60000 });
-  await page.waitForFunction("!document.querySelector('.up')", null, { timeout: 30000 });
-  await page.waitForTimeout(500);
-  await probed("update-open", openFrom);
+  if (refuse) {
+    // refused: the failure's buttons, then Back to the store, the page coming out again
+    await page.waitForSelector(".up-btns.on", { timeout: 20000 });
+    await page.waitForTimeout(1000);
+    const backFrom = await mark("update-back-start");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction("!document.querySelector('.up')", null, { timeout: 20000 });
+    await page.waitForTimeout(500);
+    await probed("update-back", backFrom);
+  } else await updated();
+  async function updated() {
+    await page.waitForTimeout(4000);
+    await probed("update", from);
+    await page.evaluate("localStorage.setItem('smooth.version', '0.8.5')");
+    await opened();
+  }
+  async function opened() {
+    // (the TV's loader)
+    await page.goto("http://updater.invalid/index.html");
+    await page.waitForSelector(".up", { timeout: 20000 });
+    const helperFrom = await mark("update-helper-start");
+    await page.waitForTimeout(2000);
+    opening = true;
+    await page.waitForTimeout(2000);
+    await probed("update-helper", helperFrom);
+    // (the TV's loader again) the new store, with nothing to ask about
+    store.state.apps = [];
+    await page.goto(store.base + "/index.html");
+    await page.waitForSelector(".up", { timeout: 20000 });
+    const openFrom = await mark("update-open-start");
+    await page.waitForSelector("#f-home-primary.f", { timeout: 60000 });
+    await page.waitForFunction("!document.querySelector('.up')", null, { timeout: 30000 });
+    await page.waitForTimeout(500);
+    await probed("update-open", openFrom);
+  }
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   const { profile } = await cdp.send("Profiler.stop");
   await cdp.send("Tracing.end");
@@ -515,8 +535,52 @@ async function runUpdate(browser, cpuRate) {
   return windows.map((w) => ({
     name: w.name,
     ...traceWindow(events, { samples }, traceMark[w.name + "-start"], traceMark[w.name + "-end"]),
-    ...summarizeProbe(w.sm, w.from, w.to)
+    ...summarizeProbe(w.sm, w.from, w.to),
+    ...slowFrames(events, traceMark[w.name + "-start"], traceMark[w.name + "-end"])
   }));
+}
+
+/**
+ * The frames over two at 60 Hz (34 ms), by cause: the page's (its main thread), or the browser's
+ * software compositor drawing (a headless harness has no GPU; a TV composites on its own), told
+ * apart by a draw over a frame long within the frame.
+ */
+function slowFrames(events, from, to) {
+  const draws = events.filter(
+    (e) => e.name === "Display::DrawAndSwap" && e.ph === "X" && e.dur > 16700
+  );
+  const frames = new Map();
+  for (const e of events) {
+    const rep =
+      e.ts >= from &&
+      e.ts <= to &&
+      e.name === "PipelineReporter" &&
+      e.ph === "b" &&
+      (e.args?.frame_reporter || e.args?.chrome_frame_reporter);
+    if (!rep || !rep.state || rep.state === "STATE_NO_UPDATE_DESIRED") continue;
+    const seen = frames.get(rep.frame_sequence);
+    frames.set(rep.frame_sequence, {
+      at: seen?.at ?? e.ts,
+      shown: (seen?.shown ?? false) || rep.state !== "STATE_DROPPED"
+    });
+  }
+  let missed = 0;
+  let pageSlow = 0;
+  let compositorSlow = 0;
+  for (const k of [...frames.keys()].sort((a, b) => a - b)) {
+    const f = frames.get(k);
+    if (!f.shown) {
+      missed += 1;
+      continue;
+    }
+    if (missed >= 2) {
+      const start = f.at - (missed + 1) * 16700;
+      if (draws.some((d) => d.ts + d.dur >= start && d.ts <= f.at)) compositorSlow += 1;
+      else pageSlow += 1;
+    }
+    missed = 0;
+  }
+  return { over34: pageSlow, over34Compositor: compositorSlow };
 }
 
 const browser = await chromium.launch({ headless: true, args: ["--force-device-scale-factor=1"] });
@@ -545,6 +609,7 @@ const all = [];
 let dumped = 0;
 for (let i = 0; i < runs; i += 1) all.push(...(await run(browser, { cold: false, cpuRate })));
 for (let i = 0; i < runs; i += 1) all.push(...(await runUpdate(browser, cpuRate)));
+for (let i = 0; i < runs; i += 1) all.push(...(await runUpdate(browser, cpuRate, true)));
 for (let i = 0; i < runs; i += 1)
   all.push(...(await run(browser, { cold: true, cpuRate, startOnly: true })));
 
@@ -568,7 +633,7 @@ const table = [...byName.entries()]
       const xs = ls.map((l) => l[k]);
       if (Array.isArray(xs[0])) row[k] = ls.map((l) => l[k]).sort((a, b) => b.length - a.length)[0];
       else
-        row[k] = /Max|longest|encodes|pixelReads|newDrawings|Without/.test(k)
+        row[k] = /Max|longest|encodes|pixelReads|newDrawings|Without|over34/.test(k)
           ? worst(xs)
           : median(xs);
     }
