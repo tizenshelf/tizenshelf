@@ -306,9 +306,20 @@ export function useStore(store: Store = sharedStore()): StoreView {
   const [view, setView] = useState(store.view());
   useEffect(() => {
     setView(store.view());
-    return store.subscribe(() => {
-      setView(store.view());
-    });
+    // Under the update screen the page is not drawn: it renders again when the screen leaves.
+    // (some checks render without a window)
+    const page = (typeof window === "undefined" ? {} : window) as Partial<Window> & {
+      __osCovered?: boolean;
+    };
+    const show = (): void => {
+      if (!page.__osCovered) setView(store.view());
+    };
+    page.addEventListener?.("uncovered", show);
+    const off = store.subscribe(show);
+    return () => {
+      off();
+      page.removeEventListener?.("uncovered", show);
+    };
   }, [store]);
   return view;
 }
