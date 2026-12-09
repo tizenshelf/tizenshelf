@@ -188,6 +188,7 @@
   "notice.away": "Wird aktualisiert, gleich wieder da.",
   "notice.failed": "Das hat nicht geklappt. Versuche es gleich noch einmal.",
   "offer.later": "Später",
+  "offer.note": "Du kannst das Update in TizenShelf unter Meine Apps starten.",
   "offer.now": "Jetzt updaten",
   "offer.text": "{name} wird geschlossen, aktualisiert und neu geöffnet.",
   "phone.accessDebug": "Startet mit offenen DevTools in deinem Netzwerk",

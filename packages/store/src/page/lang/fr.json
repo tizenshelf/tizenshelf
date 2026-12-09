@@ -188,6 +188,7 @@
   "notice.away": "Mise à jour, de retour dans un instant.",
   "notice.failed": "Cela n’a pas fonctionné. Réessayez dans un instant.",
   "offer.later": "Plus tard",
+  "offer.note": "Vous pouvez la mettre à jour dans TizenShelf, dans Mes apps.",
   "offer.now": "Mettre à jour",
   "offer.text": "{name} se ferme, se met à jour et se rouvre.",
   "phone.accessDebug": "Démarre avec DevTools ouvert sur votre réseau",

@@ -188,6 +188,7 @@
   "notice.away": "Päivitetään, palataan hetken kuluttua.",
   "notice.failed": "Se ei onnistunut. Yritä hetken päästä uudelleen.",
   "offer.later": "Myöhemmin",
+  "offer.note": "Voit päivittää sen TizenShelfissä kohdassa Omat sovellukset.",
   "offer.now": "Päivitä nyt",
   "offer.text": "{name} sulkeutuu, päivittyy ja avautuu uudelleen.",
   "phone.accessDebug": "Käynnistyy DevTools auki verkossasi",

@@ -188,6 +188,7 @@
   "notice.away": "S'està actualitzant, tornem en un moment.",
   "notice.failed": "No ha funcionat. Torna-ho a provar d'aquí a un moment.",
   "offer.later": "Més tard",
+  "offer.note": "La pots actualitzar a TizenShelf, a Les meves apps.",
   "offer.now": "Actualitza ara",
   "offer.text": "{name} es tanca, s'actualitza i es torna a obrir.",
   "phone.accessDebug": "S'inicia amb DevTools obert a la teva xarxa",

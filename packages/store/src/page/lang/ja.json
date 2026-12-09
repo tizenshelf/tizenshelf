@@ -188,6 +188,7 @@
   "notice.away": "更新中です。まもなく戻ります。",
   "notice.failed": "うまくいきませんでした。しばらくしてからもう一度お試しください。",
   "offer.later": "あとで",
+  "offer.note": "TizenShelfの「マイアプリ」から更新できます。",
   "offer.now": "今すぐ更新",
   "offer.text": "{name}はいったん閉じ、更新後にもう一度開きます。",
   "phone.accessDebug": "ネットワーク上で DevTools を開いた状態で起動",

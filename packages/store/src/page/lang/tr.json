@@ -188,6 +188,7 @@
   "notice.away": "Güncelleniyor, birazdan dönüyoruz.",
   "notice.failed": "İşlem başarısız oldu. Birazdan tekrar deneyin.",
   "offer.later": "Daha sonra",
+  "offer.note": "TizenShelf'te Uygulamalarım bölümünden güncelleyebilirsiniz.",
   "offer.now": "Şimdi güncelle",
   "offer.text": "{name} kapanır, güncellenir ve yeniden açılır.",
   "phone.accessDebug": "Ağınızda DevTools açık olarak başlar",
