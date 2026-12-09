@@ -69,12 +69,22 @@ export function createAsker(options: {
   let skipped = false;
   let up = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  // The card up: the apps it asks about, and what takes it away.
+  let asking: { ids: string[]; away: () => void } | null = null;
 
   const look = (store: Store): void => {
     const view = store.view();
     const state = view.state;
     const api = view.api;
     const router = options.host.router;
+    // An update started elsewhere (from a phone) answers the card: it goes.
+    if (up && asking) {
+      const card = asking;
+      const started = (id: string): boolean =>
+        id in view.jobs || (state?.queue ?? []).some((job) => job.entryId === id);
+      if (!options.free() || card.ids.some(started)) card.away();
+      return;
+    }
     const waiting = state ? state.apps.filter((app) => app.ask) : [];
     if (over || up || !state || !api || !router || waiting.length === 0) return;
     if (
@@ -115,7 +125,7 @@ export function createAsker(options: {
     const kept = single && id !== SELF ? state.icons?.[id] : "";
     const names = about.slice(0, NAMES).map((app) => nameOf(app.entryId));
     const undim = dim();
-    showCard({
+    const away = showCard({
       base: "runtime/",
       icon: kept ? BASE + "/icon/" + kept : "icon.png",
       title: urgent
@@ -138,6 +148,7 @@ export function createAsker(options: {
       keys: pageKeys(),
       done: (now) => {
         up = false;
+        asking = null;
         undim();
         // One after the other, so they are done in this order.
         void about.reduce(
@@ -152,6 +163,7 @@ export function createAsker(options: {
         else if (now && !single) router.push("my-apps");
       }
     });
+    if (up) asking = { ids: about.map((app) => app.entryId), away: away };
   };
 
   return {

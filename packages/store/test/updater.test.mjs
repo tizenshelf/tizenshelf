@@ -419,6 +419,23 @@ test("one update: Later has the focus, and the page gets no key", { skip }, asyn
   assert.equal(await cards(page), 0);
 });
 
+test("an update started elsewhere takes the card about that app away", { skip }, async (t) => {
+  const { page, posts } = await asks(t, [app("nuvio"), app("jellyfin", { ask: null })]);
+  // another app's update leaves it up
+  await play(page, "jellyfin", "download");
+  await page.waitForTimeout(400);
+  assert.equal(await cards(page), 1);
+  // the phone starts this one's
+  await play(page, "nuvio", "download");
+  await gone(page);
+  assert.deepEqual(await sent(page, posts, 1), ["asked nuvio"]);
+  // the keys are the page's again
+  const before = await page.evaluate(() => document.querySelector("#root .f")?.id);
+  await page.waitForTimeout(900);
+  await page.keyboard.press("ArrowDown");
+  await page.waitForFunction((id) => document.querySelector("#root .f")?.id !== id, before);
+});
+
 test("Update now updates the app and shows its page", { skip }, async (t) => {
   const { page, posts } = await asks(t, [app("nuvio")]);
   await page.keyboard.press("ArrowLeft");

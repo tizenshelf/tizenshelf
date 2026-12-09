@@ -55,19 +55,21 @@ function box(parent: HTMLElement, name: string, text?: string): HTMLElement {
 }
 
 // Without its styles there is no card: the page goes on as if nothing had been found.
-function withStyle(card: Card, then: () => void): void {
+function withStyle(card: Card, then: (styled: boolean) => void): void {
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = card.base + "offer.css";
-  link.onload = then;
+  link.onload = function () {
+    then(true);
+  };
   link.onerror = function () {
-    card.keys.free();
-    card.done(false);
+    then(false);
   };
   document.documentElement.appendChild(link);
 }
 
-function draw(card: Card): void {
+// Draws the card; what it returns takes it away as "later", if it is still up.
+function draw(card: Card): () => void {
   const asks = !card.keys.pressed();
   const root = document.createElement("div");
   root.className = "ts-offer" + (card.rightToLeft ? " r" : "");
@@ -111,7 +113,10 @@ function draw(card: Card): void {
   root.getBoundingClientRect();
   plate.className = "ts-plate on";
 
+  let closed = false;
   const close = function (now: boolean): void {
+    if (closed) return;
+    closed = true;
     plate.className = "ts-plate";
     setTimeout(function () {
       if (root.parentNode) root.parentNode.removeChild(root);
@@ -123,7 +128,9 @@ function draw(card: Card): void {
     setTimeout(function () {
       close(false);
     }, NOTE_MS);
-    return;
+    return function () {
+      close(false);
+    };
   }
 
   let awake = false;
@@ -168,10 +175,31 @@ function draw(card: Card): void {
     awake = true;
   }, REST_MS);
   card.keys.hold(onKey);
+  return function () {
+    if (closed) return;
+    release();
+    close(false);
+  };
 }
 
-export function showCard(card: Card): void {
-  withStyle(card, function () {
-    draw(card);
+/** Shows the card. What it returns takes the card away, as "later", when it is no longer the question. */
+export function showCard(card: Card): () => void {
+  let away: (() => void) | null = null;
+  let dropped = false;
+  const drop = function (): void {
+    if (dropped) return;
+    dropped = true;
+    card.keys.free();
+    card.done(false);
+  };
+  withStyle(card, function (styled) {
+    if (dropped) return;
+    if (styled) away = draw(card);
+    else drop();
   });
+  return function () {
+    // (before its styles came, there is nothing to take away yet)
+    if (away) away();
+    else drop();
+  };
 }
