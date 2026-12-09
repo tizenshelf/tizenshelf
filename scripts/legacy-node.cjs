@@ -1189,7 +1189,9 @@ var checks = [
       }).then(function () {
         if (
           commands.join("|") !==
-          "0 vd_appinstall TizenShelf " + staged + "|0 was_execute TizenShelf.App"
+          "0 vd_appinstall TizenShelf " +
+            path.join(dir, "data", "update.wgt") +
+            "|0 was_execute TizenShelf.App"
         ) {
           throw new Error("commands " + commands.join("|") + " " + updater.state().errorCode);
         }
@@ -1229,7 +1231,7 @@ var checks = [
               return new Date("2026-12-01T12:00:00Z");
             }
           })
-          .buildHelper(identity);
+          .buildHelper(identity, 1);
         var names = core.zip.readZip(built).map(function (entry) {
           return entry.name;
         });

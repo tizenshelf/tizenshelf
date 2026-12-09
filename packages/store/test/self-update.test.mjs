@@ -257,9 +257,10 @@ test("the packaged helper service runs the plan the store wrote, on its own", as
   updater.run();
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.deepEqual(commands, [
-    "0 vd_appinstall TizenShelf " + plan.stagedPath,
+    "0 vd_appinstall TizenShelf " + path.join(dir, "data", "update.wgt"),
     "0 was_execute TizenShelf.App"
   ]);
+  assert.ok(plan.stagedPath);
   assert.equal(JSON.parse(readFileSync(path.join(dir, "share", "result.json"), "utf8")).ok, true);
 });
 
@@ -283,27 +284,51 @@ test("with its helper ready an update only starts it; a new store or certificate
   assert.equal(s.commands.length, before + 1, "and only once");
 });
 
-test("a helper of another author is removed before the new one goes in", async () => {
-  let refusals = 1;
-  const s = setup({
-    results: {
-      vd_appinstall: () =>
-        refusals-- > 0
-          ? { ok: false, code: "INSTALL_REFUSED_AUTHOR", line: "no" }
-          : { ok: true, code: null, line: "", output: "", accepted: true }
-    }
+test("a helper the TV will not replace is removed and installed again; its version only rises", async () => {
+  // Another author after a certificate renewal, or a higher version an older store left.
+  for (const code of ["INSTALL_REFUSED_AUTHOR", "INSTALL_FAILED"]) {
+    let refusals = 1;
+    const s = setup({
+      results: {
+        vd_appinstall: () =>
+          refusals-- > 0
+            ? { ok: false, code, line: "no" }
+            : { ok: true, code: null, line: "", output: "", accepted: true }
+      }
+    });
+    s.installed.add("TizenShlfU.App");
+    assert.equal((await s.run()).ok, true, code);
+    assert.deepEqual(
+      s.commands.map((command) => command.split(" ").slice(0, 3).join(" ")),
+      [
+        "0 vd_appinstall TizenShlfU",
+        "0 vd_appuninstall TizenShlfU",
+        "0 vd_appinstall TizenShlfU",
+        "0 was_execute TizenShlfU.App"
+      ],
+      code
+    );
+    assert.deepEqual(readdirSync(s.stageDir).length, 1, "only the update is left staged");
+  }
+  // Not installed at all: the refusal is the answer, nothing is removed.
+  const refused = setup({
+    results: { vd_appinstall: { ok: false, code: "INSTALL_FAILED", line: "no" } }
   });
-  assert.equal((await s.run()).ok, true);
-  assert.deepEqual(
-    s.commands.map((command) => command.split(" ").slice(0, 3).join(" ")),
-    [
-      "0 vd_appinstall TizenShlfU",
-      "0 vd_appuninstall TizenShlfU",
-      "0 vd_appinstall TizenShlfU",
-      "0 was_execute TizenShlfU.App"
-    ]
-  );
-  assert.deepEqual(readdirSync(s.stageDir).length, 1, "only the update is left staged");
+  assert.equal((await refused.run()).code, "INSTALL_FAILED");
+  assert.ok(!refused.commands.some((command) => command.includes("vd_appuninstall")));
+  // Each build counts up from the record, whatever the clock says, and starts again after the last.
+  const s = setup();
+  const version = () =>
+    core.configXml.readConfigXml(text(s.staged.TizenShlfU, "config.xml")).version;
+  await s.selfUpdate.prepare();
+  assert.equal(version(), core.widgetVersionFor(1));
+  writeFileSync(s.helperFile, JSON.stringify({ key: "old", counter: 300 }));
+  await s.selfUpdate.prepare();
+  assert.equal(version(), core.widgetVersionFor(301));
+  assert.equal(JSON.parse(readFileSync(s.helperFile, "utf8")).counter, 301);
+  writeFileSync(s.helperFile, JSON.stringify({ key: "old", counter: 65535 }));
+  await s.selfUpdate.prepare();
+  assert.equal(version(), core.widgetVersionFor(1));
 });
 
 test("the helper installed after a start and the one an update needs are one install", async () => {
@@ -390,7 +415,8 @@ test("only the result of the update this store launched is believed", async () =
     pageAt: planAt + 1000,
     moduleAt: planAt + 1500,
     answeredAt: planAt + 2100,
-    tried: "launch." + (planAt + 1100) + ",wrt.x,<b>.1"
+    tried: "launch." + (planAt + 1100) + ",wrt.x,<b>.1",
+    installFrom: "private"
   };
   writeFileSync(s.resultFile, JSON.stringify(result));
   assert.deepEqual(s.selfUpdate.collectResult(), {
@@ -401,7 +427,8 @@ test("only the result of the update this store launched is believed", async () =
     entryVersion: "v1.2.3"
   });
   // the helper's times, after the plan; what is not a time is -1
-  assert.deepEqual(s.logs.at(-1), [
+  assert.deepEqual(s.logs.at(-1), ["self-update-from", "private"]);
+  assert.deepEqual(s.logs.at(-2), [
     "self-update-times",
     "2000 -1 6000 1000 1500 2100 launch:1100 ? ?"
   ]);
@@ -675,7 +702,7 @@ test("a helper that cannot be installed after a start fails the start's task onl
     results: { vd_appinstall: { ok: false, code: "INSTALL_REFUSED_CERT", line: "no" } }
   });
   await assert.rejects(s.selfUpdate.prepare(), { code: "INSTALL_REFUSED_CERT" });
-  assert.equal(existsSync(s.helperFile), false);
+  assert.equal(JSON.parse(readFileSync(s.helperFile, "utf8")).key, undefined, "not ready");
   assert.deepEqual(readdirSync(s.stageDir), []);
 });
 
