@@ -86,6 +86,8 @@ function keepSeen(seen: Record<string, string>): void {
 
 export function createStore(io: Io): Store {
   const dismiss = (entryId: string): void => {
+    // (a second press, or one after the next job of the app took the failure away)
+    if (!view.failed?.[entryId]) return;
     const failed = { ...view.failed };
     const seen = seenFailures();
     seen[entryId] = failed[entryId].code;

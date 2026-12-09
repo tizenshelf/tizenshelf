@@ -62,6 +62,10 @@ test("a failure from while no page listened shows once, and a dismissed one stay
     assert.deepEqual(store.view().failed, fake.state.failures);
     store.view().dismiss("a");
     assert.deepEqual(store.view().failed, { b: { kind: "update", code: "HASH_MISMATCH" } });
+    // a failure already gone is dismissed again without a fault
+    store.view().dismiss("a");
+    store.view().dismiss("none");
+    assert.deepEqual(store.view().failed, { b: { kind: "update", code: "HASH_MISMATCH" } });
     store.stop();
     // the next page: a stays dismissed; a new try at it forgets the dismissal
     const again = createStore(fake.io);
