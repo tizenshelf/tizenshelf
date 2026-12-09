@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import {
   chmodSync,
@@ -90,6 +91,11 @@ test("safe writes and reads refuse links, big files and missing folders", () => 
   assert.equal(files.readSmallFile(path.join(dir, "missing")), null);
   writeFileSync(path.join(dir, "big"), "x".repeat(70 * 1024));
   assert.equal(files.readSmallFile(path.join(dir, "big")), null);
+  // A FIFO with no writer would block a plain read for ever: it is opened without waiting, refused.
+  execFileSync("mkfifo", [path.join(dir, "fifo")]);
+  assert.equal(files.readSmallFile(path.join(dir, "fifo")), null);
+  writeFileSync(path.join(dir, "small"), "héllo");
+  assert.equal(files.readSmallFile(path.join(dir, "small")), "héllo");
   assert.equal(files.writeSafely(path.join(dir, "ok.txt"), "fine"), true);
   assert.equal(files.readSmallFile(path.join(dir, "ok.txt")), "fine");
   assert.equal(files.writeSafely(path.join(dir, "no", "such", "ok.txt"), "x"), false);
