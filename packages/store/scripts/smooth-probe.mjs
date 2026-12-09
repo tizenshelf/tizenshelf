@@ -103,6 +103,14 @@ export const SCENARIOS = [
     name: "tab",
     setup: [step("up", 800), step("up", 800)],
     keys: [step("end", 1500), step("start", 1500)]
+  },
+  // a quick walk, as a person crosses the shelf: from Home's button down to the first card, then
+  // five cards at 130 ms a key; with the showcase's art three of them have a hero picture, the
+  // last one too, so its picture decodes inside the window
+  {
+    name: "walk-paced",
+    setup: [step("down", 1500), step("down", 1500)],
+    keys: times(5, "end", 130).concat([step(null, 2500)])
   }
 ];
 
