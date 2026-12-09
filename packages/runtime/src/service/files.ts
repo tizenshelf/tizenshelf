@@ -4,6 +4,7 @@
 import * as constants from "constants";
 import * as fs from "fs";
 import * as path from "path";
+import { alloc } from "@tizenshelf/core/dist/buffers";
 
 export const SHARED_DIR = "/home/owner/share/tizenshelf";
 const MAX_READ_BYTES = 64 * 1024;
@@ -63,13 +64,27 @@ export function writeSafely(file: string, text: string): boolean {
   }
 }
 
-/** A small text file, or null when it is missing, large, or not a plain file (a link is refused). */
+/**
+ * A small text file, or null when it is missing, large, or not a plain file. A link is refused,
+ * and a FIFO is opened without waiting for a writer and then refused.
+ */
 export function readSmallFile(file: string): string | null {
+  let fd = -1;
   try {
-    const stat = fs.lstatSync(file);
+    fd = fs.openSync(file, constants.O_RDONLY | constants.O_NONBLOCK | NOFOLLOW);
+    const stat = fs.fstatSync(fd);
     if (!stat.isFile() || stat.size > MAX_READ_BYTES) return null;
-    return fs.readFileSync(file, "utf8");
+    const data = alloc(stat.size);
+    let read = 0;
+    while (read < stat.size) {
+      const got = fs.readSync(fd, data, read, stat.size - read, null);
+      if (got === 0) break;
+      read += got;
+    }
+    return data.toString("utf8", 0, read);
   } catch {
     return null;
+  } finally {
+    if (fd >= 0) fs.closeSync(fd);
   }
 }
