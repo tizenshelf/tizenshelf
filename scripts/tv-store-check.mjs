@@ -247,20 +247,38 @@ async function listed(appId) {
   return answer?.id === appId;
 }
 
+// The packages that stay on the TV after the end, and whether the TV stopped answering.
+const left = [];
+let silent = false;
 /**
  * Uninstalls a package and says when the TV does not say it is gone: what stays behind on the TV
- * must not read like a step that worked. (A package that was not there is gone too.)
+ * must not read like a step that worked. (A package that was not there is gone too.) Once the TV
+ * does not answer at all, the next packages are not asked for again: they are left installed.
  */
 async function uninstall(name, packageId, appId = packageId + ".App") {
-  const answer = await agent("uninstall", { packageId }).catch((e) => ({ error: String(e) }));
-  const status = await fetch(`http://${tv}:8001/api/v2/applications/${appId}`, {
-    signal: AbortSignal.timeout(10000)
-  }).then(
-    (r) => r.status,
-    () => 0
-  );
+  let answered = !silent;
+  const answer = silent
+    ? {}
+    : await agent("uninstall", { packageId }).catch((e) => {
+        answered = false;
+        return { error: String(e) };
+      });
+  const status = silent
+    ? 0
+    : await fetch(`http://${tv}:8001/api/v2/applications/${appId}`, {
+        signal: AbortSignal.timeout(10000)
+      }).then(
+        (r) => r.status,
+        () => 0
+      );
   const refused = answer.error || answer.result?.ok === false;
-  if (status === 200 || (refused && status !== 404)) {
+  if (!answered && status === 0) {
+    silent = true;
+    left.push(packageId);
+    step(`${name}: no answer from the TV`);
+    process.exitCode = 1;
+  } else if (status === 200 || (refused && status !== 404)) {
+    left.push(packageId);
     step(`${name}: STILL INSTALLED, remove ${packageId} on the TV`, answer);
     process.exitCode = 1;
   } else step(name, answer);
@@ -726,5 +744,9 @@ try {
     await closeApp(STORE_APP);
     await uninstall("uninstall the store", STORE_PACKAGE);
   }
+  if (left.length)
+    console.log(
+      (silent ? "the TV did not answer: is it on? " : "") + "Left installed: " + left.join(", ")
+    );
   server.close();
 }
