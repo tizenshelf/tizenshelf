@@ -13,7 +13,7 @@ export function listedPrivileges(entry: { kind: string; privileges: string[] }):
   if (entry.kind === "wgt") return entry.privileges;
   return entry.privileges.concat(
     MODULE_FILE_PRIVILEGES.filter(function (name) {
-      return entry.privileges.indexOf(name) < 0;
+      return !entry.privileges.includes(name);
     })
   );
 }
