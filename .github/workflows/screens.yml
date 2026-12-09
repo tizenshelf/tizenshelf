@@ -127,20 +127,28 @@ jobs:
           KEY: ${{ steps.key.outputs.key }}
         run: echo "::notice title=screens skipped::this sweep already passed on the same page, fixtures, tools, tv-harness and languages ($KEY)"
       - id: playwright
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: steps.passed.outputs.cache-hit != 'true' || strategy.job-index == 1
         working-directory: tv-harness
         run: |
           { echo "version=$(node -p "require('playwright-core/package.json').version")"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
-      - if: steps.passed.outputs.cache-hit != 'true'
+      - if: steps.passed.outputs.cache-hit != 'true' || strategy.job-index == 1
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/ms-playwright
             ~/.cache/browser-debs
           key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
-      - if: steps.passed.outputs.cache-hit != 'true'
+      - if: steps.passed.outputs.cache-hit != 'true' || strategy.job-index == 1
         working-directory: tv-harness
         run: bash ../scripts/browser.sh
+      # The runtime on the tv-harness, held to the TV's rules (runtime/scripts/harness-check.mjs): a
+      # site modification opened cold keeps the update its service names, and a widget's notice
+      # service ends after 30 s of quiet. On one runner, whether its sweep was skipped or not.
+      - if: strategy.job-index == 1
+        name: runtime on the harness
+        env:
+          TV_HARNESS: ${{ github.workspace }}/tv-harness
+        run: node packages/runtime/scripts/harness-check.mjs
       - if: steps.passed.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

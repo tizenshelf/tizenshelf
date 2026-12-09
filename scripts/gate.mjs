@@ -10,7 +10,8 @@
 //    4.4.3, the Android installer's screenshots
 // 3. the affected screens (verify-screens.mjs, whose verdict cache skips every render whose
 //    inputs passed before), alone: they use every core, and a starved render times out. Here in
-//    STRESS_LANGUAGES and any language whose strings changed; CI and --all-languages run all 29
+//    STRESS_LANGUAGES and any language whose strings changed; CI and --all-languages run all 29;
+//    and the packed runtime on the tv-harness (runtime/scripts/harness-check.mjs)
 // 4. the bench, alone, since it times things; its Chromium parts (page, module) only with --bench
 // 5. when the screen selection itself changed: its mutation check (it rewrites build/)
 // 6. when a screen the pictures show changed: the pictures still match (docs/screens/pictures.mjs);
@@ -64,6 +65,12 @@ export const CHECKS = {
     ci: ["screens"],
     phase: 3,
     when: (f) => pkgs(f, /^(core|runtime|store)$/) || f.includes("package-lock.json")
+  },
+  // The packed runtime on the tv-harness, under the TV's rules (runtime/scripts/harness-check.mjs).
+  harness: {
+    ci: ["runtime on the harness"],
+    phase: 3,
+    when: (f) => pkgs(f, /^(core|runtime)$/) || f.includes("package-lock.json")
   },
   selection: {
     ci: [],
@@ -272,6 +279,7 @@ export function plan(files, { since, harness, allLanguages }) {
         ...(langs ? ["--locales", langs.join(",")] : [])
       ]
     ],
+    harness: [["node", "packages/runtime/scripts/harness-check.mjs"]],
     selection: [["node", "packages/store/scripts/selection-check.mjs", "SCRATCH"]],
     fuzz: [["node", "--test", "fuzz/parsers.js"]],
     compat: [
@@ -315,6 +323,7 @@ export function plan(files, { since, harness, allLanguages }) {
   };
   const env = { fuzz: { FUZZ_RUNS: "2000" }, screens: { TV_HARNESS: harness } };
   env.selection = env.screens;
+  env.harness = env.screens;
   env.pictures = env.screens;
   env.smooth = env.screens;
   return Object.entries(CHECKS)
