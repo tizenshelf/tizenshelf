@@ -131,6 +131,44 @@ export function sameVersion(a: string, b: string): boolean {
   return a.replace(/^v/, "") === b.replace(/^v/, "");
 }
 
+function versionNumbers(text: string): number[] {
+  return text
+    .split(/\D+/)
+    .filter(function (part) {
+      return part !== "";
+    })
+    .map(Number);
+}
+
+/** Below zero when `a` comes first, above when `b` does; missing parts count as 0. */
+function compareNumbers(a: number[], b: number[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const difference = (a[i] || 0) - (b[i] || 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+/**
+ * Whether version `a` is a later release than `b`, so worth offering over it: their numbers part by
+ * part, a "v" ignored; a release is later than its own pre-release ("1.2.0" after "1.2.0-beta.2").
+ * Names without numbers cannot be ordered: a different one counts as later.
+ */
+export function laterVersion(a: string, b: string): boolean {
+  const split = function (version: string): { main: number[]; pre: string | null } {
+    const dash = version.indexOf("-");
+    const main = dash < 0 ? version : version.slice(0, dash);
+    return { main: versionNumbers(main), pre: dash < 0 ? null : version.slice(dash + 1) };
+  };
+  const x = split(a);
+  const y = split(b);
+  if (x.main.length === 0 || y.main.length === 0) return !sameVersion(a, b);
+  const order = compareNumbers(x.main, y.main);
+  if (order !== 0) return order > 0;
+  if (x.pre === null) return y.pre !== null;
+  return y.pre !== null && compareNumbers(versionNumbers(x.pre), versionNumbers(y.pre)) > 0;
+}
+
 /**
  * The time limits of a download of at most `maxBytes`: an idle limit, a least speed over each
  * minute and a ceiling by size.
