@@ -2,13 +2,16 @@
 // report itself when the run never starts (startup_failure) or is cut off at its time limit, and a
 // schedule that stopped firing fails nothing at all; so this looks at every workflow's recent runs
 // from the outside. A workflow fails when its latest run that counts failed (for a schedule, its
-// latest two) or its schedule has not succeeded within twice its period. One issue per repository,
-// "Automation status" (label ci-failure), lists what fails: opened when something fails, told when
-// the list grows, reminded at most every 12 hours while it lasts, and closed once nothing fails.
+// latest two) or its schedule has not succeeded within twice its period plus three hours (GitHub
+// starts busy schedules late). One issue per repository, "Automation status" (label ci-failure),
+// lists what fails: opened when something fails, told when the list grows, reminded at most every
+// 12 hours while it lasts, and closed once nothing fails.
 // The same file runs in tizenshelf and tizenshelf-catalog; keep the two copies equal.
 "use strict";
 
 const HOUR = 3600 * 1000;
+// How late GitHub may start a scheduled run when it is busy.
+const SCHEDULE_DELAY_HOURS = 3;
 const LABEL = "ci-failure";
 const TITLE = "Automation status";
 const REMIND_HOURS = 12;
@@ -91,7 +94,9 @@ function verdict(runs, periodHours, now, since = 0) {
   }
   if (periodHours) {
     const success = unattended.find((run) => run.conclusion === "success");
-    const limit = 2 * periodHours;
+    // GitHub starts scheduled runs late when it is busy (hourly ones here often two hours
+    // apart), so a schedule gets that delay on top of its two periods.
+    const limit = 2 * periodHours + SCHEDULE_DELAY_HOURS;
     const from = success ? time(success.created_at) : time(since);
     if (now - from > limit * HOUR) {
       return {

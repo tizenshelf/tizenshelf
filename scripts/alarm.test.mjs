@@ -107,18 +107,21 @@ test("a pull request workflow counts its startup failures and its successes", ()
   );
 });
 
-test("a schedule that has not succeeded within twice its period is stale", () => {
+test("a schedule that has not succeeded within twice its period and three hours is stale", () => {
   const stale = verdict([run(30, "success")], 12, NOW);
   assert.equal(stale.failing, true);
-  assert.match(stale.reason, /every 12 hours.*last 24/);
+  assert.match(stale.reason, /every 12 hours.*last 27/);
   assert.equal(stale.url, "https://example.test/runs/30");
   assert.equal(verdict([run(20, "success")], 12, NOW).failing, false);
   assert.deepEqual(verdict([], 24, NOW), {
     failing: true,
-    reason: "It runs every 24 hours and has not succeeded in the last 48.",
+    reason: "It runs every 24 hours and has not succeeded in the last 51.",
     url: null
   });
   assert.equal(verdict([], null, NOW).failing, false);
+  // An hourly schedule that GitHub starts two and a half hours apart is not stale.
+  assert.equal(verdict([run(2.5, "success")], 1, NOW).failing, false);
+  assert.equal(verdict([run(6, "success")], 1, NOW).failing, true);
   // A new schedule has two periods before it can be stale.
   assert.equal(verdict([], 168, NOW, at(100)).failing, false);
   assert.equal(verdict([], 168, NOW, at(400)).failing, true);
