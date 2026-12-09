@@ -44,8 +44,19 @@ window.tizen = {
   }
 };`;
 
-async function open({ answers = [["ask", "1.2.0", "en"]], width = 1920, locale = "en-US" } = {}) {
+async function open({
+  answers = [["ask", "1.2.0", "en"]],
+  width = 1920,
+  locale = "en-US",
+  clock = false
+} = {}) {
   const page = await browser.newPage({ viewport: { width, height: (width * 9) / 16 }, locale });
+  // (a page's own clock, stopped: its time goes on only as the test says, not with a busy machine)
+  if (clock) {
+    const time = Date.now();
+    await page.clock.install({ time });
+    await page.clock.pauseAt(time + 1000);
+  }
   await page.addInitScript("if (window === top) {" + TIZEN(answers) + "}");
   await page.route("http://app.test/**", (route) => {
     const name = new URL(route.request().url()).pathname;
@@ -113,20 +124,22 @@ test("Update now opens the store and leaves; a refusal keeps the app", { skip },
 });
 
 test("a key held or hammered while it opens answers nothing", { skip }, async () => {
-  const page = await open();
-  await shown(page);
+  const page = await open({ clock: true });
+  // the keys come within the card's rest, however slow the machine
+  for (let i = 0; i < 200 && !(await page.$(".ts-plate.on")); i += 1) await page.clock.runFor(50);
   for (const key of ["ArrowLeft", "Enter"]) {
     for (let i = 0; i < 10; i += 1) {
       await page.keyboard.down(key);
-      await page.waitForTimeout(70);
+      await page.clock.runFor(70);
     }
     await page.keyboard.up(key);
   }
   assert.ok(await page.$(".ts-plate.on"));
   assert.equal((await sent(page)).length, 1);
   // Back means Later.
-  await page.waitForTimeout(700);
+  await page.clock.runFor(700);
   await page.keyboard.press("Escape");
+  await page.clock.resume();
   await gone(page);
   await page.close();
 });
