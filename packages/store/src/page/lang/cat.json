@@ -60,6 +60,7 @@
   "app.step.install": "S'està instal·lant",
   "app.step.pack": "S'està empaquetant per a aquest televisor",
   "app.step.queued": "A la cua",
+  "app.step.remove": "S'està eliminant",
   "app.step.sign": "S'està signant per a aquest televisor",
   "app.step.verify": "S'està comprovant el fitxer",
   "app.support": "Assistència",

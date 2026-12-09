@@ -16,7 +16,7 @@ import { notInstalled } from "./install-problem";
 import { router } from "./router";
 import { ev, move } from "./tokens";
 import type { StoreView } from "./state";
-import { jobOf, stepLabel } from "./app-progress";
+import { JobBar, jobOf, stepLabel } from "./app-progress";
 
 /** Names longer than this many characters are set smaller (96 px fits about 17 in 1000 px). */
 const LONG_NAME = 16;
@@ -51,6 +51,8 @@ addCss(
     ev.text2 +
     "}" +
     ".os-acts{display:flex}.os-acts>*+*{margin-left:22px}" +
+    // while it installs the words change with the percent: a width that holds them
+    ".os-acts>.hm-busy{min-width:440px}" +
     // (room for a lifted button: 12 px clear of the next one, as on the app page)
     ".ev .os-acts>*+*{margin-left:28px}" +
     // the meta line: words with small dots between them, no badges
@@ -88,6 +90,15 @@ export function featured(state: StoreState): CatalogEntry | null {
     (list) => list.length > 0
   );
   return pick.length > 0 ? pick[0][0] : null;
+}
+
+/**
+ * The app Home showed first when it opened (`held`), while the catalog still has it: an install
+ * from Home does not move it out of its place. A new featured app comes the next time Home opens.
+ */
+export function heldFeatured(state: StoreState, held: string): CatalogEntry | null {
+  const kept = held ? (state.catalog?.entries ?? []).find((e) => e.id === held) : undefined;
+  return kept ?? featured(state);
 }
 
 /** "Video · Reviewed · reisxd": what it is, how it was checked, who made it. */
@@ -195,11 +206,14 @@ export function Hero(props: {
           id="home-primary"
           group="home-actions"
           initial
+          class={action === "busy" ? " hm-busy" : ""}
           label={
             action === "busy" ? stepLabel(job) : failed ? t("start.retry") : t("common." + action)
           }
           onSelect={primary}
-        />
+        >
+          {action === "busy" ? <JobBar job={job} /> : null}
+        </Button>
         <Button
           id="home-details"
           group="home-actions"

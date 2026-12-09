@@ -60,6 +60,7 @@
   "app.step.install": "Instaliranje",
   "app.step.pack": "Pakiranje za ovaj TV",
   "app.step.queued": "Čeka u redu",
+  "app.step.remove": "Uklanjanje",
   "app.step.sign": "Potpisivanje za ovaj TV",
   "app.step.verify": "Provjera datoteke",
   "app.support": "Podrška",

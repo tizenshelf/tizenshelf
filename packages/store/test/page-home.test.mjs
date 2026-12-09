@@ -50,6 +50,17 @@ test("featured picks a reviewed app with key art, one not installed first", asyn
   assert.equal(featured(state([entry("c", "verified"), entry("e", "reviewed", { art })])).id, "e");
 });
 
+test("the featured app stays put once installed while Home is open", async () => {
+  const { heldFeatured } = await import("../build/page/home-hero.js");
+  const all = [entry("b", "reviewed"), entry("c", "verified")];
+  // c was featured (b installed); now c is installed too: c stays first
+  const after = state(all, { apps: [{ entryId: "b" }, { entryId: "c" }] });
+  assert.equal(heldFeatured(after, "c").id, "c");
+  // Home opened afresh picks again; an app gone from the catalog is not held
+  assert.equal(heldFeatured(after, "").id, "b");
+  assert.equal(heldFeatured(after, "gone").id, "b");
+});
+
 test("the shelf: reviewed apps, filled to a row of six with the newest others; none under three apps", async () => {
   const { shelfOf, SHELF_MAX } = await import("../build/page/home-tiles.js");
   const ids = (list) => list.map((e) => e.id);

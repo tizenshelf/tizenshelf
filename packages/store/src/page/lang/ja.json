@@ -60,6 +60,7 @@
   "app.step.install": "インストール中",
   "app.step.pack": "このテレビ用にパッケージ中",
   "app.step.queued": "順番待ち",
+  "app.step.remove": "削除中",
   "app.step.sign": "このテレビ用に署名中",
   "app.step.verify": "ファイルを確認中",
   "app.support": "サポート",

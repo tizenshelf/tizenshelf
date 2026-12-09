@@ -27,6 +27,8 @@ test("the button names the step, with the percent while it downloads", () => {
   assert.equal(stepLabel({ kind: "install", step: "sign" }), "Signing for this TV");
   assert.equal(stepLabel({ kind: "install", step: "something-new" }), "Installing");
   assert.equal(stepLabel(undefined), "Waiting in line");
+  // a removal is never called an install, whatever step it reports
+  assert.equal(stepLabel({ kind: "remove", step: "install" }), "Removing");
 });
 
 test("the bar fills with the download, then each step", async () => {

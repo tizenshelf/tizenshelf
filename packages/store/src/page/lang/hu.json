@@ -60,6 +60,7 @@
   "app.step.install": "Telepítés",
   "app.step.pack": "Csomagolás ehhez a tévéhez",
   "app.step.queued": "Sorban áll",
+  "app.step.remove": "Eltávolítás",
   "app.step.sign": "Aláírás ehhez a tévéhez",
   "app.step.verify": "Fájl ellenőrzése",
   "app.support": "Támogatás",

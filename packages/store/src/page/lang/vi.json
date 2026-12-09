@@ -60,6 +60,7 @@
   "app.step.install": "Đang cài đặt",
   "app.step.pack": "Đang đóng gói cho TV này",
   "app.step.queued": "Đang chờ",
+  "app.step.remove": "Đang gỡ bỏ",
   "app.step.sign": "Đang ký cho TV này",
   "app.step.verify": "Đang kiểm tra tệp",
   "app.support": "Hỗ trợ",

@@ -8,13 +8,13 @@
 
 import { Component, h, type ComponentChildren, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { heroAhead, pictureOk, prefetchArt, setBackdrop, useFailedPictures } from "../art";
 import { addCss } from "../css";
 import { communityOf, dayText, entries } from "../entry-info";
 import { focus } from "../focus";
 import { layoutRect } from "../focusable";
-import { Hero, featured } from "../home-hero";
+import { Hero, heldFeatured } from "../home-hero";
 import { AllApps, GRID, Shelf, shelfOf } from "../home-tiles";
 import { addStrings, t } from "../i18n";
 import { Button, Empty, At, iconState } from "../kit";
@@ -102,7 +102,10 @@ function Home(): VNode | null {
   const [refreshing, setRefreshing] = useState(false);
   const shown = useShown(refreshing);
   const state = store.state;
-  const first = state ? featured(state) : null;
+  // the featured app stays while Home is open, or installing it would reorder the shelf under focus
+  const held = useRef("");
+  const first = state ? heldFeatured(state, held.current) : null;
+  held.current = first ? first.id : "";
   const all = entries(state);
   const shelf = first ? shelfOf(all, first) : [];
   const ids = shelf.map((e) => e.id);

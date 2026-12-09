@@ -60,6 +60,7 @@
   "app.step.install": "Instalowanie",
   "app.step.pack": "Pakowanie dla tego telewizora",
   "app.step.queued": "Czeka w kolejce",
+  "app.step.remove": "Usuwanie",
   "app.step.sign": "Podpisywanie dla tego telewizora",
   "app.step.verify": "Sprawdzanie pliku",
   "app.support": "Pomoc",

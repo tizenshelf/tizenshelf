@@ -251,6 +251,7 @@ test("a row's sentence: an install with its percent, an app the catalog dropped"
   const line = (row) => rowLine({ policy: "auto", withdrawn: null, ...row }).replace(/[‪‬]/g, "");
   assert.equal(line({ status: "running", percent: 40.4 }), "Installing, 40 %");
   assert.equal(line({ status: "running" }), "Installing");
+  assert.equal(line({ status: "running", removing: true, to: "2.0" }), "Removing");
   assert.equal(line({ status: "updated", time: "", undoUntil: null }), "Updated.");
   assert.match(line({ status: "unlisted" }), /No longer in the catalog/);
   assert.equal(line({ status: "current", from: "v2.0" }), "Version 2.0. Up to date.");
@@ -281,4 +282,17 @@ test("the store's own row: its own name and mark, nothing to open", () => {
   assert.equal(row.self, true);
   assert.equal(primaryOf(row), null);
   assert.equal(primaryOf({ ...row, canUpdate: true }), "update");
+});
+
+test("a running removal is marked on its row, from the live job or the queue", async () => {
+  const { boardRows } = await import("../build/page/board-model.js");
+  const s = {
+    ...state,
+    queue: [{ entryId: "e", kind: "remove", reason: "user", state: "running" }].concat(state.queue)
+  };
+  const rows = boardRows(s, {}, "all");
+  assert.equal(rows.find((r) => r.id === "e").removing, true);
+  assert.equal(rows.find((r) => r.id === "a").removing, false);
+  const live = boardRows(state, { d: { kind: "remove", step: "install" } }, "all");
+  assert.equal(live.find((r) => r.id === "d").removing, true);
 });

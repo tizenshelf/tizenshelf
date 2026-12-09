@@ -60,6 +60,7 @@
   "app.step.install": "Instalando",
   "app.step.pack": "Empaquetando para esta TV",
   "app.step.queued": "En cola",
+  "app.step.remove": "Quitando",
   "app.step.sign": "Firmando para esta TV",
   "app.step.verify": "Comprobando el archivo",
   "app.support": "Ayuda",

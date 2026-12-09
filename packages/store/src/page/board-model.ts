@@ -23,6 +23,8 @@ export interface BoardRow {
   policy: Policy;
   status: Status;
   percent?: number;
+  /** The running job takes the app off the TV. */
+  removing?: boolean;
   /** The date the kept older package is deleted, while Undo update is possible. */
   undoUntil: string | null;
   canUpdate: boolean;
@@ -70,6 +72,7 @@ export function boardRows(
     const isQueued = !isRunning && (queued.includes(app.entryId) || app.status === "installing");
     const job = state.queue.find((j) => j.entryId === app.entryId);
     const percent = live ? live.percent : job ? job.percent : undefined;
+    const removing = isRunning && (live ? live.kind : job?.kind) === "remove";
     const target = app.next ? app.next.version : (app.updateVersion ?? "");
     let status: Status = "current";
     let from = app.version;
@@ -103,6 +106,7 @@ export function boardRows(
       to: to,
       policy: app.policy,
       status: status,
+      removing: removing,
       percent: percent,
       undoUntil: app.previous ? app.previous.expires : null,
       canUpdate: app.updateVersion !== null && !isRunning && !isQueued,

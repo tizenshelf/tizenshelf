@@ -60,6 +60,7 @@
   "app.step.install": "Asennetaan",
   "app.step.pack": "Paketoidaan tälle televisiolle",
   "app.step.queued": "Odottaa jonossa",
+  "app.step.remove": "Poistetaan",
   "app.step.sign": "Allekirjoitetaan tälle televisiolle",
   "app.step.verify": "Tarkistetaan tiedostoa",
   "app.support": "Tuki",

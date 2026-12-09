@@ -60,6 +60,7 @@
   "app.step.install": "Yükleniyor",
   "app.step.pack": "Bu TV için paketleniyor",
   "app.step.queued": "Sırada bekliyor",
+  "app.step.remove": "Kaldırılıyor",
   "app.step.sign": "Bu TV için imzalanıyor",
   "app.step.verify": "Dosya denetleniyor",
   "app.support": "Destek",
