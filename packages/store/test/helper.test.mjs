@@ -122,6 +122,7 @@ test("the update installs, records the result, opens the store and removes the h
       [result.ok, result.version, result.packageId, result.planId],
       [true, "1.2.3", "TizenShelf", "1-ab12cd34"]
     );
+    assert.deepEqual([result.startedAt, result.installAt, result.at], [1000, 1000, 1000]);
     assert.equal(existsSync(plan.stagedPath), false, "the staged copy is deleted");
   }));
 
@@ -451,7 +452,8 @@ test("the helper page shows the store opening, and an install that never ends as
   ]);
   const stuck = runPage({ version: "9.0", bridge: { Service: true } });
   stuck.answer = { returnValue: true, step: "starting" };
-  stuck.advance(300000);
+  // (the fake answers a poll 100 ms late, which the page does not count)
+  stuck.advance(400000);
   assert.equal(stuck.shown.filter(([what]) => what === "fail").length, 1);
 });
 

@@ -14,10 +14,11 @@
   // The store's language, "auto" for the TV's.
   var LANGUAGE = "auto"; // @@LANGUAGE@@
   var RETRY_URL = "http://127.0.0.1:2791/retry?token=" + TOKEN;
-  var POLL_MS = 700;
-  // While the service does not answer, the next way to start it is
-  // tried this often, and the page gives up after the last one.
-  var START_RETRY_MS = 4000;
+  // A question on the TV's own loopback: asked often, so each step shows as soon as it begins.
+  var POLL_MS = 250;
+  // While the service does not answer, the next way to start it is tried this often (a started
+  // service answers within 2 s on the TV), and the page gives up after the last one.
+  var START_RETRY_MS = 2500;
   var START_GIVE_UP_MS = 30000;
   // Longer than the install's own limit: a service that says nothing more by then never will.
   var STUCK_MS = 240000;
