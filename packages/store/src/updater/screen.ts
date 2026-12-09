@@ -129,9 +129,13 @@ export interface ScreenOptions {
   from?: Spot | null;
   /** An app's update: the mark stays whole, until the app's icon (`icon()`) takes its place. */
   app?: boolean;
+  /** Built out of sight, ready: it comes in at start(). */
+  hold?: boolean;
 }
 
 export interface UpdateScreen {
+  /** A held screen comes in. */
+  start(): void;
   /** The step's words. */
   line(text: string): void;
   title(text: string): void;
@@ -330,7 +334,6 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
       else window.removeEventListener(name, onKey, true);
     });
   };
-  listen(true);
 
   const remove = (): void => {
     if (gone) return;
@@ -350,10 +353,24 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
     rule.classList.add("on");
     if (!options.app) square.classList.add("up-lift");
   }
+  // Held, it waits out of sight, styled at rest, for start(): that then only changes classes, so
+  // nothing has to be laid out at once.
+  if (options.hold) root.style.visibility = "hidden";
   document.body.appendChild(root);
-  root.getBoundingClientRect();
-  root.classList.remove("up-still");
-  if (from) {
+  let started = false;
+  const start = (): void => {
+    if (started || gone) return;
+    started = true;
+    listen(true);
+    root.style.visibility = "";
+    root.classList.remove("up-still");
+    go();
+  };
+  const go = (): void => {
+    if (!from) {
+      pump();
+      return;
+    }
     ground.classList.remove("off");
     mark.style.transform = "";
     // (the ground's fade in has ended)
@@ -373,9 +390,15 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
       busy = false;
       pump();
     });
-  } else pump();
+  };
+  if (!options.hold) {
+    // (a screen not held: its rest state is styled here, before it moves)
+    root.getBoundingClientRect();
+    start();
+  }
 
   return {
+    start: start,
     line: setLine,
     title: setTitle,
     icon: (address) => {
@@ -433,6 +456,11 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
         doze();
         focus(0);
         buttons.classList.add("on");
+      });
+      // Once all that has come in, the page under it is drawn again while nothing moves: going
+      // back to it then only moves the screen away.
+      later(1300, () => {
+        cover(false);
       });
     },
     leave: (to, then) => {

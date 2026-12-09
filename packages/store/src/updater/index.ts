@@ -26,6 +26,10 @@ const LOST_S = 40;
 const CLOSE_TRIES = 15;
 const CLOSE_MS = 500;
 const START_LIMIT_MS = 60000;
+// The store's own screen is built this long after its card came in, when the page is idle.
+const HOLD_MS = 1000;
+// By then the screen's ground hides the veil the card left.
+const VEIL_MS = 600;
 
 interface TizenApps {
   application: {
@@ -150,19 +154,47 @@ function run(host: Host): void {
 
   // ---- the store updates itself ----
 
-  const updateSelf = (store: Store, again: boolean): void => {
-    const tag = language();
+  const selfScreen = (
+    tag: string,
+    bar: ReturnType<typeof barMark>,
+    hold: boolean
+  ): UpdateScreen => {
     const w = wordsFor(TIZENSHELF_WORDS, tag);
-    const bar = again ? null : barMark();
-    close();
-    screen = createScreen({
+    return createScreen({
       title: say(w, "updater.title", NAME),
       line: say(w, "app.step.download"),
       note: say(w, "updater.dark"),
       landed: 0,
       rightToLeft: isRightToLeft(tag),
-      from: bar?.spot
+      from: bar?.spot,
+      hold: hold
     });
+  };
+  // The screen for the store's own update, built out of sight while its card asks: Update now then
+  // only brings it in.
+  let held: { screen: UpdateScreen; tag: string; bar: ReturnType<typeof barMark> } | null = null;
+  const hold = (): void => {
+    if (held || screen) return;
+    const tag = language();
+    const bar = barMark();
+    held = { screen: selfScreen(tag, bar, true), tag: tag, bar: bar };
+  };
+  const dropHeld = (): void => {
+    if (held) held.screen.remove();
+    held = null;
+  };
+
+  /** The screen follows the store's own job; `ask`: this asks the service for it too. */
+  const updateSelf = (store: Store, again: boolean, ask = false): void => {
+    const tag = language();
+    const w = wordsFor(TIZENSHELF_WORDS, tag);
+    const ready = !again && held?.tag === tag ? held : null;
+    if (!ready) dropHeld();
+    held = null;
+    const bar = ready ? ready.bar : again ? null : barMark();
+    close();
+    screen = ready ? ready.screen : selfScreen(tag, bar, false);
+    screen.start();
     if (bar) {
       const element = bar.element;
       element.style.visibility = "hidden";
@@ -180,8 +212,7 @@ function run(host: Host): void {
     }
     const retry = (code: string): void => {
       failed(w, code, true, () => {
-        updateSelf(store, true);
-        begin(store, SELF, retry);
+        updateSelf(store, true, true);
       });
     };
     follow(
@@ -217,6 +248,7 @@ function run(host: Host): void {
         };
       }
     );
+    if (ask) begin(store, SELF, retry);
   };
 
   // ---- the new store opens after an update ----
@@ -271,7 +303,27 @@ function run(host: Host): void {
   const asker = createAsker({
     host: host,
     words: TIZENSHELF_WORDS,
-    free: () => screen === null
+    free: () => screen === null,
+    // (at idle: the card's own coming in has the frames first)
+    asking: () => {
+      setTimeout(() => {
+        const idle = (window as { requestIdleCallback?: (fn: () => void) => void })
+          .requestIdleCallback;
+        if (idle) idle(hold);
+        else hold();
+      }, HOLD_MS);
+    },
+    // The card has gone (its veil still up): the screen comes over the page, the veil goes under it.
+    updateSelf: (veil) => {
+      const store = host.store;
+      if (!store || screen) {
+        veil();
+        return;
+      }
+      updateSelf(store, false, true);
+      setTimeout(veil, VEIL_MS);
+    },
+    later: dropHeld
   });
 
   // ---- an app's offer opened the store ----
