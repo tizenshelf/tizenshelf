@@ -13,6 +13,9 @@
        the rule is the store's own. -->
   <access origin="*" subdomains="true"/>
   <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+  <!-- The service keeps the last plan it ran in its private folder, which needs these. -->
+  <tizen:privilege name="http://tizen.org/privilege/filesystem.read"/>
+  <tizen:privilege name="http://tizen.org/privilege/filesystem.write"/>
   <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
   <tizen:service id="TizenShlfU.Svc" type="ui" auto-restart="false" on-boot="false">
     <tizen:content src="service/service.js"/>
@@ -22,5 +25,5 @@
     <tizen:category name="http://tizen.org/category/service"/>
   </tizen:service>
   <tizen:profile name="tv-samsung"/>
-  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="enable" encryption="disable" install-location="auto"/>
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="enable" encryption="disable" install-location="auto" nodisplay="true"/>
 </widget>

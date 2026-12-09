@@ -284,6 +284,12 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     now: now,
     resultFile: deps.resultFile,
     pendingFile: dir + "/self-update-pending.json",
+    helperFile: dir + "/self-update-helper.json",
+    installed: function (appId) {
+      return deps.tizen.appInfo(appId).then(function (info) {
+        return info !== null;
+      });
+    },
     language: function () {
       return settings.get().language;
     },
@@ -1163,17 +1169,11 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
           void health();
           checkTampered();
           findApps();
-          // What a finished, failed or abandoned update of the store left: the helper app and
-          // the staged package (an update under way has a fresh plan, which keeps them).
-          selfUpdate
-            .cleanup(function (appId) {
-              return deps.tizen.appInfo(appId).then(function (info) {
-                return info !== null;
-              });
-            })
-            .then(undefined, function (error: unknown) {
-              deps.log("self-update-cleanup-failed", String(error));
-            });
+          // What an abandoned update of the store left (an update under way has a fresh plan),
+          // and the helper installed ahead of the next update, so that one need not.
+          selfUpdate.prepare().then(undefined, function (error: unknown) {
+            deps.log("self-update-prepare-failed", String(error));
+          });
         }, startDelay);
         if (checkMs > 0) timers.push(setInterval(check, checkMs));
         return {

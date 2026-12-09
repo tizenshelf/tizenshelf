@@ -1,28 +1,35 @@
-// The store's updater helper service: installs a staged store update, opens the store again, removes itself.
+// The store's updater helper service: installs a staged store update and opens the store again.
 // Ported from the NuvioTVSmart fork (GPL-3.0).
 
 // The store cannot outlive the install of its own package, so it hands the
-// install to this small package: install the staged update, record the
-// result, open the store again, then remove this package. On failure the
-// package stays so the user can try again.
+// install to this small package, which stays installed between updates (out
+// of the TV's app list): the store installs it once, and again only when the
+// store itself changed.
 //
-// Starting the helper puts the store in the background, where the TV freezes
-// its page and its services. The store therefore builds this package with the
-// plan inside it (service/plan.json): which package to install, from which
-// staged file and with which SHA-256, and the token the page built with it
-// sends on /retry and /close. Nothing outside the package can change the plan. The token is
-// not a secret from other apps (the package sits readable in the shared folder while it
-// installs); it only keeps a page that is not ours from driving a retry, which re-runs the
-// same sha-checked install.
+// Per update the store writes a plan into the shared folder (which package to
+// install, from which staged file and with which SHA-256, when it was made and
+// when it expires) and signs it with its author key. Any app can write that
+// folder, so the plan is believed only when its signature checks against the
+// author certificate built into this package, it has not expired, it is newer
+// than the last plan run here (kept in this package's private folder, which no
+// other app can write), and it installs a newer store than the one installed.
+// The staged file is checked against its SHA-256, and the TV itself refuses a
+// package from another author.
+//
+// The page and this service share a token built into both at install. It is
+// not a secret from other apps; it only keeps a page that is not ours from
+// driving a retry, which re-runs the same checked install.
 // The helper's own progress and the result are files under /home/owner/share,
 // which every app of this user can read.
 
+import * as crypto from "crypto";
 import * as fs from "fs";
 import * as http from "http";
 import * as path from "path";
 import { sha256Hex } from "@tizenshelf/core/dist/hash";
 import { packageCommand, type PackageResult, type SdbOptions } from "@tizenshelf/core/dist/sdb";
-import { makeFolders } from "@tizenshelf/runtime/build/service/files";
+import { makeFolders, readSmallFile } from "@tizenshelf/runtime/build/service/files";
+import { findDataDir } from "../service/private-data";
 
 export interface UpdatePlan {
   planId: string;
@@ -30,13 +37,28 @@ export interface UpdatePlan {
   appId: string;
   stagedPath: string;
   stagedSha256: string;
-  token: string;
-  /** The widget version being installed, for the result. */
+  /** The widget version being installed: newer than the installed store's. */
   version: string;
+  /** When the store made the plan and until when it may run, in ms. */
+  createdAt: number;
+  expires: number;
+}
+
+/** What the store builds into this package when it installs it. */
+export interface HelperKeys {
+  token: string;
+  /** The store's author certificate, PEM: plans are signed with its key. */
+  certificate: string;
 }
 
 export interface UpdaterPaths {
+  /** Built into the package: the token and the author certificate. */
+  keys: string;
+  /** In the shared folder: the plan and its signature (base64). */
   plan: string;
+  signature: string;
+  /** In this package's private folder, null when there is none: the last plan it ran. */
+  last: string | null;
   dir: string;
   result: string;
   staging: string;
@@ -53,21 +75,36 @@ export interface UpdaterDeps {
   paths: UpdaterPaths;
   setTimeout: (fn: () => void, ms: number) => unknown;
   now: () => number;
+  /** The installed store's widget version, null when the TV does not say. */
+  storeVersion: () => string | null;
+  /** Ends this service. */
+  exit: () => void;
 }
 
 export const HELPER_PORT = 2791;
 export const HELPER_PACKAGE_ID = "TizenShlfU";
 export const STORE_PACKAGE_ID = "TizenShelf";
-export const DEFAULT_PATHS: UpdaterPaths = {
-  plan: path.join(__dirname, "plan.json"),
-  dir: "/home/owner/share/tizenshelf-updater",
-  result: "/home/owner/share/tizenshelf-updater/result.json",
-  staging: "/home/owner/share/tmp/sdk_tools"
-};
+export const HELPER_DIR = "/home/owner/share/tizenshelf-updater";
+export const PLAN_FILE = HELPER_DIR + "/plan.json";
+export const SIGNATURE_FILE = HELPER_DIR + "/plan.sig";
+/** How long a plan may wait for the helper to run it. */
+export const PLAN_LIFE_MS = 10 * 60 * 1000;
+function defaultPaths(): UpdaterPaths {
+  const data = findDataDir({ packageId: HELPER_PACKAGE_ID });
+  return {
+    keys: path.join(__dirname, "keys.json"),
+    plan: PLAN_FILE,
+    signature: SIGNATURE_FILE,
+    last: data === null ? null : data + "/last-plan.json",
+    dir: HELPER_DIR,
+    result: HELPER_DIR + "/result.json",
+    staging: "/home/owner/share/tmp/sdk_tools"
+  };
+}
 const PACKAGE_TIMEOUT_MS = 180000;
 const LAUNCH_TIMEOUT_MS = 30000;
-// Time for the reopened store to start before this package removes itself.
-const SELF_REMOVE_DELAY_MS = 15000;
+// Nothing asked of the service this long, and no install under way: it ends.
+const IDLE_END_MS = 60000;
 const LOCK_STALE_MS = 15 * 60 * 1000;
 // When the TV loaded this module, for the store's log.
 const moduleAt = new Date().getTime();
@@ -106,22 +143,85 @@ export function validPlan(value: unknown, paths: UpdaterPaths): UpdatePlan | nul
     plan.packageId === STORE_PACKAGE_ID &&
     plan.appId === STORE_PACKAGE_ID + ".App" &&
     /^[0-9a-f]{64}$/.test(text(plan.stagedSha256)) &&
-    /^[0-9a-f]{32}$/.test(text(plan.token)) &&
-    /^[0-9A-Za-z.+-]{1,40}$/.test(text(plan.version)) &&
+    /^[0-9]{1,5}(\.[0-9]{1,5}){0,3}$/.test(text(plan.version)) &&
+    typeof plan.createdAt === "number" &&
+    typeof plan.expires === "number" &&
     staged.startsWith(paths.staging + "/") &&
     /^[A-Za-z0-9._-]+\.wgt$/.test(staged.slice(paths.staging.length + 1));
   return valid ? (plan as unknown as UpdatePlan) : null;
 }
 
-function readJson(file: string): unknown {
+// Any app can leave a link or a FIFO in the shared folder: only a small plain file is read.
+function readJson(file: string | null): unknown {
+  const content = file === null ? null : readSmallFile(file);
   try {
-    // Any app can leave a link or a FIFO where a result was: only a small plain file is read.
-    const stat = fs.lstatSync(file);
-    if (!stat.isFile() || stat.size > 65536) return null;
-    return JSON.parse(fs.readFileSync(file, "utf8"));
+    return content === null ? null : JSON.parse(content);
   } catch {
     return null;
   }
+}
+
+/** Below zero when widget version `a` is older than `b`, above when newer. */
+export function compareVersions(a: string, b: string): number {
+  const x = a.split(".");
+  const y = b.split(".");
+  for (let i = 0; i < Math.max(x.length, y.length); i += 1) {
+    const difference = (Number(x[i]) || 0) - (Number(y[i]) || 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+/** Whether `signature` (base64) is the author key's signature over `content`. */
+export function signedBy(certificate: string, content: string, signature: string): boolean {
+  try {
+    return crypto.createVerify("sha256").update(content).verify(certificate, signature, "base64");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The plan in the shared folder if the store signed it, it is well formed, it has not expired, it
+ * is newer than the last plan this helper ran (or that same plan, which failed: Try again), and it
+ * installs a newer store than the installed one. Otherwise the reason, as a code.
+ */
+export function acceptPlan(
+  keys: HelperKeys,
+  paths: UpdaterPaths,
+  now: number,
+  storeVersion: string | null
+): UpdatePlan | "PLAN_MISSING" | "PLAN_INVALID" | "PLAN_DONE" {
+  const content = readSmallFile(paths.plan);
+  const signature = readSmallFile(paths.signature);
+  if (content === null || signature === null) return "PLAN_MISSING";
+  if (!signedBy(keys.certificate, content, signature.trim())) return "PLAN_INVALID";
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    parsed = null;
+  }
+  const plan = validPlan(parsed, paths);
+  if (!plan || now >= plan.expires || plan.expires - plan.createdAt > PLAN_LIFE_MS) {
+    return "PLAN_INVALID";
+  }
+  const last = readJson(paths.last) as {
+    planId?: unknown;
+    createdAt?: unknown;
+    ok?: unknown;
+  } | null;
+  if (last && typeof last.createdAt === "number") {
+    const again = last.planId === plan.planId && last.createdAt === plan.createdAt;
+    if (again && last.ok === true) return "PLAN_DONE";
+    if (!again && plan.createdAt <= last.createdAt) return "PLAN_INVALID";
+  }
+  // No record where one must be kept: a replayed plan could not be told from a new one.
+  if (paths.last === null) return "PLAN_INVALID";
+  if (storeVersion === null || compareVersions(plan.version, storeVersion) <= 0) {
+    return "PLAN_INVALID";
+  }
+  return plan;
 }
 
 function removeFile(file: string): void {
@@ -147,6 +247,8 @@ function writeShared(file: string, data: string): void {
 export interface Updater {
   handle(request: http.IncomingMessage, response: http.ServerResponse): void;
   run(): void;
+  /** Ends the service after a minute without a question (once started, it keeps watching). */
+  watchIdle(): void;
   state(): UpdaterState;
 }
 
@@ -154,16 +256,38 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   const settings = options ?? {};
   const deps: UpdaterDeps = {
     sdb: settings.sdb ?? { packageCommand: packageCommand },
-    paths: settings.paths ?? DEFAULT_PATHS,
+    paths: settings.paths ?? defaultPaths(),
     setTimeout:
       settings.setTimeout ??
       function (fn, ms) {
-        return setTimeout(fn, ms);
+        // The port it listens on keeps the service up, not a timer.
+        const timer = setTimeout(fn, ms);
+        timer.unref();
+        return timer;
       },
     now:
       settings.now ??
       function () {
         return new Date().getTime();
+      },
+    storeVersion:
+      settings.storeVersion ??
+      function () {
+        // Off the TV there is no tizen global at all: the reference throws.
+        try {
+          return tizen?.application.getAppInfo(STORE_PACKAGE_ID + ".App").version ?? null;
+        } catch {
+          return null;
+        }
+      },
+    exit:
+      settings.exit ??
+      function () {
+        try {
+          tizen?.application.getCurrentApplication().exit();
+        } catch {
+          // Then the TV ends it with the rest.
+        }
       }
   };
   const state: UpdaterState = { step: "starting", errorCode: null, version: null };
@@ -176,7 +300,17 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   let pageAt = 0;
   let tried = "";
   let running = false;
+  let askedAt = startedAt;
   let current: UpdatePlan | null = null;
+  const keysOf = function (): HelperKeys | null {
+    const keys = readJson(deps.paths.keys) as Record<string, unknown> | null;
+    return keys &&
+      /^[0-9a-f]{32}$/.test(text(keys.token)) &&
+      text(keys.certificate).startsWith("-----BEGIN CERTIFICATE-----")
+      ? (keys as unknown as HelperKeys)
+      : null;
+  };
+  const keys = keysOf();
 
   const setStep = function (step: UpdaterState["step"], errorCode?: string): void {
     state.step = step;
@@ -219,11 +353,27 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       // The store then reports the outcome from its own version number.
     }
   };
+  // The last plan run, in the private folder: a plan the same age or older never runs again.
+  const remember = function (plan: UpdatePlan, ok: boolean): void {
+    if (deps.paths.last === null) return;
+    try {
+      makeFolders(path.dirname(deps.paths.last));
+      const temporary = deps.paths.last + ".new";
+      fs.writeFileSync(
+        temporary,
+        JSON.stringify({ planId: plan.planId, createdAt: plan.createdAt, ok: ok })
+      );
+      fs.renameSync(temporary, deps.paths.last);
+    } catch {
+      // Unwritable: the next plan finds the older record, and the version check still holds.
+    }
+  };
   const lockOf = function (plan: UpdatePlan): string {
     return deps.paths.dir + "/run-" + plan.planId + ".lock";
   };
   const fail = function (plan: UpdatePlan, code: string): void {
     running = false;
+    remember(plan, false);
     removeFile(lockOf(plan));
     writeResult(plan, false, code);
     setStep("failed", code);
@@ -236,18 +386,16 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
     }
   };
   const finish = function (plan: UpdatePlan): void {
+    remember(plan, true);
     writeResult(plan, true, null);
     removeFile(plan.stagedPath);
+    removeFile(deps.paths.plan);
+    removeFile(deps.paths.signature);
     removeFile(lockOf(plan));
     setStep("opening");
     command("0 was_execute " + plan.appId, LAUNCH_TIMEOUT_MS, function () {
-      deps.setTimeout(function () {
-        setStep("done");
-        // Removing this package ends this service, so it is the last step.
-        command("0 vd_appuninstall " + HELPER_PACKAGE_ID, PACKAGE_TIMEOUT_MS, function () {
-          // Nothing more to do either way.
-        });
-      }, SELF_REMOVE_DELAY_MS);
+      running = false;
+      setStep("done");
     });
   };
   // Two instances of the service (or an app holding the port) must not install at once: whoever
@@ -270,19 +418,18 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   };
   const run = function (): void {
     if (running) return;
-    const plan = validPlan(readJson(deps.paths.plan), deps.paths);
-    if (!plan) {
-      setStep("failed", "PLAN_MISSING");
-      return;
-    }
-    // The plan is built into this package and stays after it succeeded: run
-    // again (a second start of this service), it would find the staged
-    // package gone and overwrite the good result with a failure.
-    const done = readJson(deps.paths.result) as { ok?: unknown; planId?: unknown } | null;
-    if (done?.ok === true && done.planId === plan.planId) {
+    const accepted = keys
+      ? acceptPlan(keys, deps.paths, deps.now(), deps.storeVersion())
+      : "PLAN_MISSING";
+    if (accepted === "PLAN_DONE") {
       setStep("done");
       return;
     }
+    if (typeof accepted === "string") {
+      setStep("failed", accepted);
+      return;
+    }
+    const plan = accepted;
     if (!acquire(plan)) return;
     running = true;
     current = plan;
@@ -303,9 +450,17 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       }
     );
   };
+  // Ends the service once nobody asked anything for a minute and nothing is being installed.
+  const watchIdle = function (): void {
+    deps.setTimeout(function () {
+      if (!running && deps.now() - askedAt >= IDLE_END_MS) deps.exit();
+      else watchIdle();
+    }, IDLE_END_MS);
+  };
 
   return {
     handle: function (request, response) {
+      askedAt = deps.now();
       const origin = request.headers.origin ?? "";
       if (!isLoopback(request) || /^https?:/i.test(origin)) {
         send(response, 403, { returnValue: false });
@@ -318,7 +473,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       // token, never another app that reaches the port.
       if (
         (route === "/retry" || route === "/close") &&
-        !sameSecret(current ? current.token : "", given ? given[1] : "")
+        !sameSecret(current && keys ? keys.token : "", given ? given[1] : "")
       ) {
         send(response, 403, { returnValue: false });
         return;
@@ -345,6 +500,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       }
     },
     run: run,
+    watchIdle: watchIdle,
     state: function () {
       return state;
     }
@@ -361,12 +517,14 @@ let server: http.Server | null = null;
  * same time.
  */
 export function start(options?: {
-  updater?: Pick<Updater, "run" | "handle">;
+  updater?: Pick<Updater, "run" | "handle"> & Partial<Pick<Updater, "watchIdle">>;
   port?: number;
 }): void {
   const settings = options ?? {};
+  const fresh = updater === null;
   const active = updater ?? settings.updater ?? createUpdater();
   updater = active as Updater;
+  if (fresh && active.watchIdle) active.watchIdle();
   if (server) {
     active.run();
     return;

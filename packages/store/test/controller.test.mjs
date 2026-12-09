@@ -1302,10 +1302,11 @@ test("update all queues every offered update with the store's own last, and the 
     assert.equal((await s.call("POST", "/update-all")).status, 200);
     await s.idle();
     const installs = s.tv.commands.filter((command) => / vd_appinstall /.test(command));
-    assert.deepEqual(
-      installs.map((command) => command.split(" ")[2]),
-      [core.packageIdFor("demo-app"), "TizenShlfU"]
-    );
+    // The helper went in after the start, ahead of the update: the update only starts it.
+    assert.deepEqual(installs.map((command) => command.split(" ")[2]).sort(), [
+      "TizenShlfU",
+      core.packageIdFor("demo-app")
+    ]);
     assert.ok(s.tv.commands.some((command) => command.includes("was_execute TizenShlfU.App")));
     // Asked for on its own, the store's update is not held back by its own running page.
     assert.equal((await s.call("POST", "/update", { entryId: "tizenshelf" })).status, 200);
@@ -1499,7 +1500,8 @@ test("an app found changed outside the store stays flagged in health while the T
     checkMs: 20,
     sdb: {
       packageCommand: async (command, options) => {
-        if (command.includes("vd_appinstall") && (installs += 1) > 1) {
+        // (the updater helper the store installs after its start is not counted)
+        if (/vd_appinstall (?!TizenShlfU)/.test(command) && (installs += 1) > 1) {
           return { ok: false, code: "INSTALL_FAILED", line: "no", output: "", accepted: false };
         }
         return tv.sdb.packageCommand(command, options);
@@ -1936,7 +1938,7 @@ test("a refresh that fails after the store stopped is not tried again", async ()
   assert.equal(asked, before);
 });
 
-test("a failed update of the store is named in the health check, and its helper app is removed", async () => {
+test("a failed update of the store is named in the health check, and its helper app stays", async () => {
   const planId = String(NOW.getTime()) + "-ab12";
   const s = await running({
     prepare: (dataDir, dir, tv) => {
@@ -1952,8 +1954,10 @@ test("a failed update of the store is named in the health check, and its helper 
     }
   });
   try {
-    await s.until(() => !s.tv.installed.has("TizenShlfU.App"));
-    assert.ok(s.tv.commands.includes("0 vd_appuninstall TizenShlfU"));
+    await s.until(() =>
+      s.tv.commands.some((command) => / vd_appinstall TizenShlfU /.test(command))
+    );
+    assert.ok(!s.tv.commands.includes("0 vd_appuninstall TizenShlfU"));
     const row = (await s.call("GET", "/health")).body.find((item) => item.id === "self-update");
     assert.equal(row.ok, false);
     assert.deepEqual(row.args, { version: "0.0.2", why: "SDB_TIMEOUT" });
@@ -1962,7 +1966,7 @@ test("a failed update of the store is named in the health check, and its helper 
   }
 });
 
-test("a store update without a code is named too, and a TV that cannot be asked about the helper is only logged", async () => {
+test("a store update without a code is named too, and a helper the TV refuses after a start is only logged", async () => {
   const planId = String(NOW.getTime()) + "-ab12";
   const s = await running({
     prepare: (dataDir, dir, tv) => {
@@ -1974,17 +1978,17 @@ test("a store update without a code is named too, and a TV that cannot be asked 
         path.join(dir, "result.json"),
         JSON.stringify({ planId, version: "0.0.2", ok: false })
       );
-      const real = tv.appInfo;
-      tv.appInfo = async (appId) => {
-        if (appId === "TizenShlfU.App") throw new Error("the TV stumbled");
-        return real(appId);
-      };
+      const real = tv.sdb.packageCommand;
+      tv.sdb.packageCommand = async (command, options) =>
+        / vd_appinstall TizenShlfU /.test(command)
+          ? { ok: false, code: "INSTALL_FAILED", line: "no", output: "", accepted: false }
+          : real(command, options);
     }
   });
   try {
     const row = (await s.call("GET", "/health")).body.find((item) => item.id === "self-update");
     assert.equal(row.args.why, "INSTALL_FAILED");
-    await s.until(() => s.logs.some(([event]) => event === "self-update-cleanup-failed"));
+    await s.until(() => s.logs.some(([event]) => event === "self-update-prepare-failed"));
   } finally {
     s.store.stop();
   }

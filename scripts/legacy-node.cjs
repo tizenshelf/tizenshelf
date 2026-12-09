@@ -1109,8 +1109,20 @@ var checks = [
   [
     "store self-update helper",
     function () {
+      var crypto = require("crypto");
       var service = path.join(__dirname, "..", "packages", "store", "build");
       var helper = require(path.join(service, "helper", "service.js"));
+      var fixtures = path.join(__dirname, "..", "packages", "core", "test", "fixtures");
+      var password = JSON.parse(
+        fs.readFileSync(path.join(fixtures, "identities.json"), "utf8")
+      ).password;
+      var identity = {
+        author: core.readPkcs12(fs.readFileSync(path.join(fixtures, "author-forge.p12")), password),
+        distributor: core.readPkcs12(
+          fs.readFileSync(path.join(fixtures, "distributor-forge.p12")),
+          password
+        )
+      };
       var dir = tempDir();
       var staging = path.join(dir, "sdk_tools");
       fs.mkdirSync(staging);
@@ -1123,15 +1135,35 @@ var checks = [
         appId: "TizenShelf.App",
         stagedPath: staged,
         stagedSha256: core.hash.sha256Hex(bytes),
-        token: new Array(33).join("a"),
-        version: "1.2.3"
+        version: "1.2.3",
+        createdAt: 1,
+        expires: 1000
       };
-      fs.writeFileSync(path.join(dir, "plan.json"), JSON.stringify(plan));
+      // The store signs the plan with its author key; the helper checks it with the certificate.
+      var text = JSON.stringify(plan);
+      fs.writeFileSync(path.join(dir, "plan.json"), text);
+      fs.writeFileSync(
+        path.join(dir, "plan.sig"),
+        crypto.createSign("sha256").update(text).sign(identity.author.keyPem, "base64")
+      );
+      var certificate =
+        "-----BEGIN CERTIFICATE-----\n" +
+        identity.author.chain[0]
+          .toString("base64")
+          .match(/.{1,64}/g)
+          .join("\n") +
+        "\n-----END CERTIFICATE-----\n";
+      fs.writeFileSync(
+        path.join(dir, "keys.json"),
+        JSON.stringify({ token: new Array(33).join("a"), certificate: certificate })
+      );
       var commands = [];
-      var later = [];
       var updater = helper.createUpdater({
         paths: {
+          keys: path.join(dir, "keys.json"),
           plan: path.join(dir, "plan.json"),
+          signature: path.join(dir, "plan.sig"),
+          last: path.join(dir, "data", "last-plan.json"),
           dir: path.join(dir, "share"),
           result: path.join(dir, "share", "result.json"),
           staging: staging
@@ -1142,12 +1174,14 @@ var checks = [
             return Promise.resolve({ ok: true, code: null });
           }
         },
-        setTimeout: function (fn) {
-          later.push(fn);
-        },
+        setTimeout: function () {},
         now: function () {
-          return 1;
-        }
+          return 5;
+        },
+        storeVersion: function () {
+          return "1.2.2";
+        },
+        exit: function () {}
       });
       updater.run();
       return new Promise(function (resolve) {
@@ -1157,7 +1191,7 @@ var checks = [
           commands.join("|") !==
           "0 vd_appinstall TizenShelf " + staged + "|0 was_execute TizenShelf.App"
         ) {
-          throw new Error("commands " + commands.join("|"));
+          throw new Error("commands " + commands.join("|") + " " + updater.state().errorCode);
         }
         if (
           JSON.parse(fs.readFileSync(path.join(dir, "share", "result.json"), "utf8")).ok !== true
@@ -1177,20 +1211,6 @@ var checks = [
         fs.writeFileSync(path.join(helperDir, "service.js"), "module.exports = {};");
         fs.writeFileSync(path.join(helperDir, "..", "updater.js"), "");
         fs.writeFileSync(path.join(helperDir, "..", "overpass.woff2"), "");
-        var fixtures = path.join(__dirname, "..", "packages", "core", "test", "fixtures");
-        var password = JSON.parse(
-          fs.readFileSync(path.join(fixtures, "identities.json"), "utf8")
-        ).password;
-        var identity = {
-          author: core.readPkcs12(
-            fs.readFileSync(path.join(fixtures, "author-forge.p12")),
-            password
-          ),
-          distributor: core.readPkcs12(
-            fs.readFileSync(path.join(fixtures, "distributor-forge.p12")),
-            password
-          )
-        };
         var built = require(path.join(service, "service", "self-update.js"))
           .createSelfUpdate({
             catalog: {},
@@ -1200,15 +1220,20 @@ var checks = [
             sdb: {},
             stageDir: staging,
             helperDir: helperDir,
+            pendingFile: path.join(dir, "pending.json"),
+            helperFile: path.join(dir, "helper.json"),
+            installed: function () {
+              return Promise.resolve(false);
+            },
             now: function () {
               return new Date("2026-12-01T12:00:00Z");
             }
           })
-          .buildHelper(plan, identity);
+          .buildHelper(identity);
         var names = core.zip.readZip(built).map(function (entry) {
           return entry.name;
         });
-        if (names.indexOf("service/plan.json") < 0 || names.indexOf("signature1.xml") < 0) {
+        if (names.indexOf("service/keys.json") < 0 || names.indexOf("signature1.xml") < 0) {
           throw new Error("helper package: " + names.join());
         }
       });

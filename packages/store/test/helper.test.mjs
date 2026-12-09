@@ -17,10 +17,12 @@ import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 
+import { testIdentity } from "./helpers.mjs";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 const require = createRequire(import.meta.url);
-const { createUpdater, start, onStop } = require("../build/helper/service.js");
+const { createUpdater, start, onStop, PLAN_LIFE_MS } = require("../build/helper/service.js");
 
 const STAGED = Buffer.from("SIGNED TIZENSHELF 1.2.3");
 const TOKEN = "0123456789abcdef0123456789abcdef";
@@ -30,9 +32,30 @@ const basePlan = {
   packageId: "TizenShelf",
   appId: "TizenShelf.App",
   stagedSha256: crypto.createHash("sha256").update(STAGED).digest("hex"),
-  token: TOKEN,
-  version: "1.2.3"
+  version: "1.2.3",
+  createdAt: 1,
+  expires: 1 + PLAN_LIFE_MS
 };
+
+// The store's author key signs plans; the helper carries its certificate.
+const identity = testIdentity();
+const pem = (der) =>
+  "-----BEGIN CERTIFICATE-----\n" +
+  der
+    .toString("base64")
+    .match(/.{1,64}/g)
+    .join("\n") +
+  "\n-----END CERTIFICATE-----\n";
+const sign = (text, keyPem = identity.author.keyPem) =>
+  crypto.createSign("sha256").update(text).sign(keyPem, "base64");
+
+/** Writes a plan and its signature where the helper looks for them. */
+function writePlan(paths, plan, signature) {
+  const text = JSON.stringify(plan);
+  mkdirSync(path.dirname(paths.plan), { recursive: true });
+  writeFileSync(paths.plan, text);
+  writeFileSync(paths.signature, signature ?? sign(text));
+}
 
 function fakeSdb(results = {}) {
   const commands = [];
@@ -45,23 +68,31 @@ function fakeSdb(results = {}) {
   };
 }
 
-// The helper's folders in a temp dir; the plan is built into the package (paths.plan).
+// The helper's folders in a temp dir: its keys built into the package, the signed plan in the
+// shared folder, its record of the last plan in its private folder.
 async function withPlan(plan, run) {
   const root = mkdtempSync(path.join(tmpdir(), "os-helper-"));
   const paths = {
-    plan: path.join(root, "package", "plan.json"),
+    keys: path.join(root, "package", "keys.json"),
+    plan: path.join(root, "share", "plan.json"),
+    signature: path.join(root, "share", "plan.sig"),
+    last: path.join(root, "data", "last-plan.json"),
     dir: path.join(root, "updater"),
     result: path.join(root, "updater", "result.json"),
     staging: path.join(root, "sdk_tools")
   };
-  mkdirSync(path.dirname(paths.plan));
+  mkdirSync(path.dirname(paths.keys));
   mkdirSync(paths.staging);
+  writeFileSync(
+    paths.keys,
+    JSON.stringify({ token: TOKEN, certificate: pem(identity.author.chain[0]) })
+  );
   const resolved = plan && {
     stagedPath: path.join(paths.staging, "TizenShelf-update.wgt"),
     ...plan
   };
   if (resolved) {
-    writeFileSync(paths.plan, JSON.stringify(resolved));
+    writePlan(paths, resolved);
     if (resolved.stagedPath.startsWith(root)) writeFileSync(resolved.stagedPath, STAGED);
   }
   try {
@@ -71,7 +102,9 @@ async function withPlan(plan, run) {
   }
 }
 
-const makeUpdater = (options) => createUpdater({ now: () => 1000, ...options });
+// The installed store is older than the plan's.
+const makeUpdater = (options) =>
+  createUpdater({ now: () => 1000, storeVersion: () => "1.2.2", exit: () => {}, ...options });
 
 // A stand-in for an HTTP request to the helper's service.
 function call(updater, { url, method = "GET", origin, remoteAddress = "127.0.0.1" }) {
@@ -102,21 +135,26 @@ function settle(updater, step) {
   });
 }
 
-test("the update installs, records the result, opens the store and removes the helper", () =>
+test("the update installs, records the result and opens the store; the helper stays", () =>
   withPlan(basePlan, async (paths, plan) => {
     const sdb = fakeSdb();
-    const later = [];
-    const updater = makeUpdater({ sdb, paths, setTimeout: (fn) => later.push(fn) });
+    const updater = makeUpdater({ sdb, paths, setTimeout: () => {} });
     updater.run();
-    await settle(updater, "opening");
-    assert.equal(later.length, 1, "removal waits for the reopened store");
-    later[0]();
     await settle(updater, "done");
     assert.deepEqual(sdb.commands, [
       "0 vd_appinstall TizenShelf " + plan.stagedPath,
-      "0 was_execute TizenShelf.App",
-      "0 vd_appuninstall TizenShlfU"
+      "0 was_execute TizenShelf.App"
     ]);
+    assert.deepEqual(JSON.parse(readFileSync(paths.last, "utf8")), {
+      planId: plan.planId,
+      createdAt: 1,
+      ok: true
+    });
+    assert.equal(
+      existsSync(paths.plan) || existsSync(paths.signature),
+      false,
+      "the plan is used up"
+    );
     const result = JSON.parse(readFileSync(paths.result, "utf8"));
     assert.deepEqual(
       [result.ok, result.version, result.packageId, result.planId],
@@ -171,15 +209,16 @@ test("a missing or unexpected plan is refused before anything reaches sdbd", asy
     { appId: "OtherApp01.Other" },
     { stagedSha256: "" },
     { planId: undefined },
-    { token: undefined },
-    { token: "short" },
-    { version: "1.2.3; reboot" }
+    { version: "1.2.3; reboot" },
+    { version: "v1.2.3" },
+    { createdAt: "1" },
+    { expires: undefined }
   ]) {
     await withPlan({ ...basePlan, ...bad }, async (paths) => {
       const sdb = fakeSdb();
       const updater = makeUpdater({ sdb, paths });
       updater.run();
-      assert.equal(updater.state().errorCode, "PLAN_MISSING", JSON.stringify(bad));
+      assert.equal(updater.state().errorCode, "PLAN_INVALID", JSON.stringify(bad));
       assert.deepEqual(sdb.commands, []);
     });
   }
@@ -193,22 +232,102 @@ test("the result is not written through a link planted in the shared folder", ()
     symlinkSync(victim, paths.result);
     const updater = makeUpdater({ sdb: fakeSdb(), paths, setTimeout: () => {} });
     updater.run();
-    await settle(updater, "opening");
+    await settle(updater, "done");
     assert.equal(readFileSync(victim, "utf8"), "keep");
     assert.equal(JSON.parse(readFileSync(paths.result, "utf8")).ok, true);
   }));
 
 test("a plan that already succeeded is not run again", () =>
   withPlan(basePlan, async (paths, plan) => {
-    mkdirSync(paths.dir);
-    writeFileSync(paths.result, JSON.stringify({ planId: plan.planId, ok: true }));
+    mkdirSync(path.dirname(paths.last));
+    writeFileSync(paths.last, JSON.stringify({ planId: plan.planId, createdAt: 1, ok: true }));
     rmSync(plan.stagedPath, { force: true });
     const sdb = fakeSdb();
     const updater = makeUpdater({ sdb, paths, setTimeout: () => {} });
     updater.run();
     await settle(updater, "done");
     assert.deepEqual(sdb.commands, []);
-    assert.equal(JSON.parse(readFileSync(paths.result, "utf8")).ok, true);
+  }));
+
+test("a forged, stale, replayed or older plan, or one with no private record, installs nothing", async () => {
+  const other = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+  const cases = [
+    // Signed by another key, or the signature of another plan, or a plan changed after signing.
+    ["forged", (paths, plan) => writePlan(paths, plan, sign(JSON.stringify(plan), other))],
+    [
+      "other plan",
+      (paths, plan) => writePlan(paths, plan, sign(JSON.stringify({ ...plan, version: "9.9.9" })))
+    ],
+    [
+      "changed",
+      (paths, plan) => {
+        const signature = sign(JSON.stringify(plan));
+        writePlan(paths, { ...plan, stagedSha256: "0".repeat(64) }, signature);
+      }
+    ],
+    ["no signature", (paths) => rmSync(paths.signature)],
+    // Expired, or made to live longer than a plan may.
+    [
+      "stale",
+      (paths, plan) => writePlan(paths, { ...plan, createdAt: -PLAN_LIFE_MS, expires: 1000 })
+    ],
+    ["long-lived", (paths, plan) => writePlan(paths, { ...plan, expires: 2 + PLAN_LIFE_MS })],
+    // Older than the last plan run here, or the same age as it under another id.
+    [
+      "replayed",
+      (paths) => {
+        mkdirSync(path.dirname(paths.last));
+        writeFileSync(paths.last, JSON.stringify({ planId: "2-cafe", createdAt: 2, ok: false }));
+      }
+    ],
+    [
+      "same age",
+      (paths) => {
+        mkdirSync(path.dirname(paths.last));
+        writeFileSync(paths.last, JSON.stringify({ planId: "1-other", createdAt: 1, ok: true }));
+      }
+    ],
+    ["no private folder", (paths) => ({ ...paths, last: null })],
+    // Not newer than the installed store, or the TV does not say which that is.
+    ["older", null, "1.2.3"],
+    ["much older", null, "1.10.0"],
+    ["unknown store", null, null]
+  ];
+  for (const [name, change, storeVersion = "1.2.2"] of cases) {
+    await withPlan(basePlan, async (paths, plan) => {
+      const used = (change && change(paths, plan)) || paths;
+      const sdb = fakeSdb();
+      const updater = makeUpdater({ sdb, paths: used, storeVersion: () => storeVersion });
+      updater.run();
+      const code = name === "no signature" ? "PLAN_MISSING" : "PLAN_INVALID";
+      assert.equal(updater.state().errorCode, code, name);
+      assert.deepEqual(sdb.commands, [], name);
+      assert.equal(existsSync(paths.result), false, name);
+    });
+  }
+});
+
+test("Try again runs the same failed plan once more, and a newer plan runs after an older one", () =>
+  withPlan(basePlan, async (paths, plan) => {
+    const sdb = fakeSdb({ vd_appinstall: { ok: false, code: "INSTALL_FAILED" } });
+    const updater = makeUpdater({ sdb, paths, setTimeout: () => {} });
+    updater.run();
+    await settle(updater, "failed");
+    assert.equal(JSON.parse(readFileSync(paths.last, "utf8")).ok, false);
+    const next = { ...plan, planId: "5-beef", createdAt: 5, expires: 5 + PLAN_LIFE_MS };
+    writePlan(paths, next);
+    const good = fakeSdb();
+    const later = makeUpdater({ sdb: good, paths, setTimeout: () => {} });
+    later.run();
+    await settle(later, "done");
+    assert.equal(JSON.parse(readFileSync(paths.last, "utf8")).planId, "5-beef");
+    // The older plan, signed and not expired, never runs after the newer one.
+    writePlan(paths, plan);
+    writeFileSync(plan.stagedPath, STAGED);
+    const replay = makeUpdater({ sdb: good, paths });
+    replay.run();
+    assert.equal(replay.state().errorCode, "PLAN_INVALID");
+    assert.equal(good.commands.filter((command) => command.includes("vd_appinstall")).length, 1);
   }));
 
 test("the state answers loopback pages only, and Retry and Close need the page's token", () =>
@@ -261,7 +380,7 @@ test("when the port is taken the plan still runs once, and a second runner is ke
       twin.run();
       assert.equal(twin.state().step, "starting");
       release();
-      await settle(updater, "opening");
+      await settle(updater, "done");
       assert.equal(commands.filter((command) => command.includes("vd_appinstall")).length, 1);
       assert.equal(
         existsSync(path.join(paths.dir, "run-" + basePlan.planId + ".lock")),
@@ -278,7 +397,7 @@ test("the first state question's page times reach the result, odd text does not"
   withPlan(basePlan, async (paths) => {
     const sdb = fakeSdb({ vd_appinstall: { ok: false, code: "INSTALL_FAILED" } });
     let now = 1000;
-    const updater = createUpdater({ sdb, paths, setTimeout: () => {}, now: () => now });
+    const updater = makeUpdater({ sdb, paths, setTimeout: () => {}, now: () => now });
     now = 1700;
     call(updater, { url: "/state?page=900&tried=launch.950,wrt.3450" });
     now = 1900;
@@ -290,7 +409,7 @@ test("the first state question's page times reach the result, odd text does not"
       [result.answeredAt, result.pageAt, result.tried],
       [1700, 900, "launch.950,wrt.3450"]
     );
-    const odd = createUpdater({ sdb, paths, setTimeout: () => {}, now: () => 5 });
+    const odd = makeUpdater({ sdb, paths, setTimeout: () => {}, now: () => 5 });
     call(odd, { url: "/state?page=12x&tried=<b>" });
     odd.run();
     await settle(odd, "failed");
@@ -301,7 +420,7 @@ test("the first state question's page times reach the result, odd text does not"
 test("the page's times reach the result through the service's real port and route", () =>
   withPlan(basePlan, async (paths) => {
     const sdb = fakeSdb({ vd_appinstall: { ok: false, code: "INSTALL_FAILED" } });
-    const updater = createUpdater({ sdb, paths, setTimeout: () => {}, now: () => 1700 });
+    const updater = makeUpdater({ sdb, paths, setTimeout: () => {}, now: () => 1700 });
     const server = http.createServer(updater.handle);
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     try {
@@ -344,11 +463,12 @@ test("a lock another plan left behind does not hold up this one", () =>
       writeFileSync(path.join(paths.dir, name), "");
     const updater = makeUpdater({ sdb: fakeSdb(), paths, setTimeout: () => {} });
     updater.run();
-    await settle(updater, "opening");
+    await settle(updater, "done");
   }));
 
+const inTwenty = Date.now() + 20 * 60 * 1000;
 test("a lock left behind by a crash is taken over after a quarter of an hour", () =>
-  withPlan(basePlan, async (paths) => {
+  withPlan({ ...basePlan, createdAt: inTwenty - 1, expires: inTwenty + 60000 }, async (paths) => {
     mkdirSync(paths.dir);
     writeFileSync(path.join(paths.dir, "run-" + basePlan.planId + ".lock"), "");
     const blocked = makeUpdater({ sdb: fakeSdb(), paths, setTimeout: () => {} });
@@ -359,10 +479,10 @@ test("a lock left behind by a crash is taken over after a quarter of an hour", (
       sdb,
       paths,
       setTimeout: () => {},
-      now: () => Date.now() + 20 * 60 * 1000
+      now: () => inTwenty
     });
     later.run();
-    await settle(later, "opening");
+    await settle(later, "done");
     assert.equal(sdb.commands.length, 2);
   }));
 
@@ -452,8 +572,15 @@ function runPage({ version, bridge = {}, webService = false }) {
       this.start = () => starts.push("class:" + id);
     };
   }
+  const document = {
+    hidden: false,
+    addEventListener: (type, fn) => {
+      if (type === "visibilitychange") page.covered = () => ((document.hidden = true), fn());
+    }
+  };
   vm.runInNewContext(script.replace('var TOKEN = "";', 'var TOKEN = "' + TOKEN + '";'), {
     window,
+    document,
     navigator: { userAgent: "", language: "en-GB" },
     XMLHttpRequest: FakeXhr,
     setTimeout: (fn, ms) => timers.push({ at: clock + ms, fn }),
@@ -515,10 +642,20 @@ test("the helper page shows the store opening, and an install that never ends as
   assert.equal(page.shown.length, 1);
   page.answer = { returnValue: true, step: "opening" };
   page.advance(1500);
-  assert.deepEqual(page.shown.slice(1, 3), [
+  assert.deepEqual(page.shown.slice(1), [
     ["tiles", 5],
     ["line", "updater.opening:TizenShelf"]
   ]);
+  // The helper stays installed: once the store covers it, the page ends.
+  assert.ok(!page.starts.includes("exit"));
+  page.covered();
+  assert.equal(page.starts.at(-1), "exit");
+  const late = runPage({ version: "9.0", bridge: { Service: true } });
+  late.covered();
+  assert.ok(!late.starts.includes("exit"), "covered before the store opens: it stays");
+  late.answer = { returnValue: true, step: "done" };
+  late.advance(500);
+  assert.equal(late.starts.filter((what) => what === "exit").length, 1);
   const stuck = runPage({ version: "9.0", bridge: { Service: true } });
   stuck.answer = { returnValue: true, step: "starting" };
   // (the fake answers a poll 100 ms late, which the page does not count)
@@ -526,27 +663,36 @@ test("the helper page shows the store opening, and an install that never ends as
   assert.equal(stuck.shown.filter(([what]) => what === "fail").length, 1);
 });
 
-test("by default the helper keeps the real clock and waits 15 s for the store before removing itself", () =>
-  withPlan(basePlan, async (paths) => {
+test("by default the helper keeps the real clock, and ends a minute after the last question", () =>
+  withPlan({ ...basePlan, createdAt: Date.now(), expires: Date.now() + 1000 }, async (paths) => {
     const sdb = fakeSdb();
-    const updater = createUpdater({ sdb, paths });
-    const scheduled = [];
-    const realSetTimeout = globalThis.setTimeout;
-    globalThis.setTimeout = (fn, ms) => scheduled.push([fn, ms]);
-    try {
-      updater.run();
-      await settle(updater, "opening");
-      // The launch answer arrives a turn later; the removal is scheduled then.
-      while (!scheduled.length) await new Promise((resolve) => setImmediate(resolve));
-    } finally {
-      globalThis.setTimeout = realSetTimeout;
-    }
-    assert.equal(scheduled[0][1], 15000);
+    const updater = createUpdater({ sdb, paths, storeVersion: () => "1.2.2" });
+    updater.run();
+    await settle(updater, "done");
     const at = JSON.parse(readFileSync(paths.result, "utf8")).at;
     assert.ok(Math.abs(at - Date.now()) < 60000, "the result carries the real time");
-    scheduled[0][0]();
-    await settle(updater, "done");
-    assert.equal(sdb.commands.at(-1), "0 vd_appuninstall TizenShlfU");
+    // Without a TV the service cannot ask which store is installed, nor end itself.
+    assert.equal(createUpdater({ sdb, paths }).state().step, "starting");
+    let now = 0;
+    let ended = 0;
+    const timers = [];
+    const idle = makeUpdater({
+      sdb,
+      paths,
+      now: () => now,
+      setTimeout: (fn, ms) => timers.push([fn, ms]),
+      exit: () => (ended += 1)
+    });
+    idle.watchIdle();
+    now = 30000;
+    call(idle, { url: "/state" });
+    now = 60000;
+    timers.shift()[0]();
+    assert.equal(ended, 0, "asked 30 s ago");
+    now = 90000;
+    timers.shift()[0]();
+    assert.equal(ended, 1);
+    assert.equal(timers[0]?.[1] ?? 60000, 60000);
   }));
 
 test("an install refused without a code, or an sdb that fails, is INSTALL_FAILED", async () => {
@@ -591,6 +737,42 @@ test("a request whose peer address is unknown is not loopback", () =>
     assert.equal(call(updater, { url: "/state", remoteAddress: "::ffff:127.0.0.1" }).status, 200);
   }));
 
+test("the shipped service ends itself through the TV, and asks it which store is installed", async () => {
+  let exited = 0;
+  globalThis.tizen = {
+    application: {
+      getAppInfo: (id) => (id === "TizenShelf.App" ? { version: "1.2.2" } : null),
+      getCurrentApplication: () => ({ exit: () => (exited += 1) })
+    }
+  };
+  try {
+    await withPlan(basePlan, async (paths) => {
+      const timers = [];
+      const updater = createUpdater({
+        sdb: fakeSdb(),
+        paths,
+        now: () => 1000,
+        setTimeout: (fn) => timers.push(fn)
+      });
+      updater.run();
+      await settle(updater, "done");
+      updater.watchIdle();
+      timers[0]();
+      assert.equal(exited, 0, "asked nothing yet, but started less than a minute ago");
+    });
+    globalThis.tizen.application.getAppInfo = () => {
+      throw new Error("NotFoundError");
+    };
+    await withPlan(basePlan, async (paths) => {
+      const updater = createUpdater({ sdb: fakeSdb(), paths, now: () => 1000 });
+      updater.run();
+      assert.equal(updater.state().errorCode, "PLAN_INVALID");
+    });
+  } finally {
+    delete globalThis.tizen;
+  }
+});
+
 test("a run while one is under way does nothing, and Retry before any plan was read is refused", () =>
   withPlan(basePlan, async (paths) => {
     const sdb = fakeSdb();
@@ -599,6 +781,6 @@ test("a run while one is under way does nothing, and Retry before any plan was r
     assert.equal(call(updater, { url: undefined }).status, 404);
     updater.run();
     updater.run();
-    await settle(updater, "opening");
+    await settle(updater, "done");
     assert.equal(sdb.commands.filter((command) => command.includes("vd_appinstall")).length, 1);
   }));
