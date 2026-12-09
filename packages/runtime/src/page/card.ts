@@ -23,6 +23,8 @@ export interface Card {
   icon: string;
   title: string;
   text: string;
+  /** The text instead, when it shows without buttons: nothing happens by itself then. */
+  note?: string;
   /** The buttons' words: what to do, and what does nothing. */
   now: string;
   later: string;
@@ -85,7 +87,7 @@ function draw(card: Card): () => void {
   plate.appendChild(icon);
   const words = box(plate, "ts-words");
   box(words, "ts-title", card.title);
-  box(words, "ts-text", card.text);
+  box(words, "ts-text", asks ? card.text : (card.note ?? card.text));
   const buttons: HTMLElement[] = [];
   if (asks) {
     const row = box(plate, "ts-buttons");

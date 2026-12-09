@@ -188,6 +188,7 @@
   "notice.away": "Frissítés, egy pillanat és visszatérünk.",
   "notice.failed": "Nem sikerült. Próbáld újra egy pillanat múlva.",
   "offer.later": "Később",
+  "offer.note": "A TizenShelf Alkalmazásaim lapján frissítheti.",
   "offer.now": "Frissítés most",
   "offer.text": "A(z) {name} bezárul, frissül, majd újra megnyílik.",
   "phone.accessDebug": "Nyitott DevToolsszal indul a hálózatodon",

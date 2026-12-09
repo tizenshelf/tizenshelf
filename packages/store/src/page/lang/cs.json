@@ -188,6 +188,7 @@
   "notice.away": "Probíhá aktualizace, za chvíli jsme zpět.",
   "notice.failed": "To se nepovedlo. Zkuste to za chvíli znovu.",
   "offer.later": "Později",
+  "offer.note": "Můžete ji aktualizovat v TizenShelf, v sekci Moje aplikace.",
   "offer.now": "Aktualizovat",
   "offer.text": "{name} se zavře, aktualizuje a znovu otevře.",
   "phone.accessDebug": "Spouští se s otevřenými DevTools ve vaší síti",

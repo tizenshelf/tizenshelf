@@ -188,6 +188,7 @@
   "notice.away": "Ažuriranje, vraćamo se za trenutak.",
   "notice.failed": "To nije uspjelo. Pokušajte ponovo za trenutak.",
   "offer.later": "Kasnije",
+  "offer.note": "Možete je ažurirati u aplikaciji TizenShelf, u Mojim aplikacijama.",
   "offer.now": "Ažuriraj sada",
   "offer.text": "{name} se zatvara, ažurira i ponovo otvara.",
   "phone.accessDebug": "Pokreće se s otvorenim DevToolsom na vašoj mreži",

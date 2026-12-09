@@ -15,6 +15,8 @@ addStrings({
   "updater.failed": "The update did not finish",
   "updater.store": "Open TizenShelf",
   "offer.text": "{name} closes, updates and opens again.",
+  // the offer when a key was pressed before it came: it has no buttons, and nothing happens by itself
+  "offer.note": "You can update it in TizenShelf, in My apps.",
   "offer.now": "Update now",
   "offer.later": "Later",
   // the store's own card: two or more updates ({name} is how many), and their button

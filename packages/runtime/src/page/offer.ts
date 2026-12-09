@@ -59,6 +59,7 @@ if (offer) {
     icon: offer.icon,
     title: say(words, "app.ready", offer.name + " " + offer.version.replace(/^v(?=\d)/, "")),
     text: say(words, "offer.text", offer.name),
+    note: say(words, "offer.note"),
     now: say(words, "offer.now"),
     later: say(words, "offer.later"),
     rightToLeft: isRightToLeft(tag),

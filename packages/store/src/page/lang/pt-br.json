@@ -188,6 +188,7 @@
   "notice.away": "Atualizando, já voltamos.",
   "notice.failed": "Não deu certo. Tente de novo em instantes.",
   "offer.later": "Mais tarde",
+  "offer.note": "Você pode atualizar no TizenShelf, em Meus apps.",
   "offer.now": "Atualizar agora",
   "offer.text": "{name} fecha, atualiza e abre de novo.",
   "phone.accessDebug": "Abre com o DevTools aberto na sua rede",

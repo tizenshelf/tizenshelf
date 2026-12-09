@@ -188,6 +188,7 @@
   "notice.away": "جارٍ التحديث، سنعود بعد لحظة.",
   "notice.failed": "لم تنجح العملية. حاول مرة أخرى بعد قليل.",
   "offer.later": "لاحقًا",
+  "offer.note": "يمكنك تحديثه من TizenShelf، في «تطبيقاتي».",
   "offer.now": "حدّث الآن",
   "offer.text": "يُغلق {name} ويُحدَّث ثم يُفتح من جديد.",
   "phone.accessDebug": "يبدأ وأدوات DevTools مفتوحة على شبكتك",

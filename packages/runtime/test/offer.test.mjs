@@ -137,6 +137,11 @@ test("after a key was pressed it says so for six seconds and takes no key", { sk
   await shown(page);
   assert.equal(await page.textContent(".ts-title"), "Demo 1.2.0 ist bereit");
   assert.deepEqual(await page.$$(".ts-button"), []);
+  // nothing happens by itself: it says how to get the update, not that the app closes
+  assert.equal(
+    await page.textContent(".ts-text"),
+    "Du kannst das Update in TizenShelf unter Meine Apps starten."
+  );
   await page.keyboard.press("Enter");
   assert.equal(await seen(page), "keydown40 keyup40 keydown13 keyup13");
   await page.waitForTimeout(4000);

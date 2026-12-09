@@ -188,6 +188,7 @@
   "notice.away": "Updating, back in a moment.",
   "notice.failed": "That did not work. Try again in a moment.",
   "offer.later": "Later",
+  "offer.note": "You can update it in TizenShelf, in My apps.",
   "offer.now": "Update now",
   "offer.text": "{name} closes, updates and opens again.",
   "phone.accessDebug": "Starts with DevTools open on your network",
