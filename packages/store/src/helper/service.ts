@@ -69,6 +69,8 @@ const LAUNCH_TIMEOUT_MS = 30000;
 // Time for the reopened store to start before this package removes itself.
 const SELF_REMOVE_DELAY_MS = 15000;
 const LOCK_STALE_MS = 15 * 60 * 1000;
+// When the TV loaded this module, for the store's log.
+const moduleAt = new Date().getTime();
 
 function isLoopback(request: http.IncomingMessage): boolean {
   const address = (request.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
@@ -168,6 +170,11 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   // For the store's log: when this service started and when it began the install.
   const startedAt = deps.now();
   let installAt = 0;
+  // The first state question answered, and what the page said with it: when its script began and
+  // each way it started this service ("method.time", comma-separated). Plain words only.
+  let answeredAt = 0;
+  let pageAt = 0;
+  let tried = "";
   let running = false;
   let current: UpdatePlan | null = null;
 
@@ -201,6 +208,10 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
           code: code,
           startedAt: startedAt,
           installAt: installAt,
+          moduleAt: moduleAt,
+          pageAt: pageAt,
+          answeredAt: answeredAt,
+          tried: tried,
           at: deps.now()
         })
       );
@@ -313,6 +324,11 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
         return;
       }
       if (route === "/state" && request.method === "GET") {
+        if (!answeredAt) {
+          answeredAt = deps.now();
+          pageAt = Number((/[?&]page=([0-9]{1,15})(&|$)/.exec(url) || [])[1]) || 0;
+          tried = (/[?&]tried=([a-z0-9.,-]{1,200})(&|$)/.exec(url) || [])[1] || "";
+        }
         send(response, 200, {
           returnValue: true,
           step: state.step,
