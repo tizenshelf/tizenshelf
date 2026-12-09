@@ -47,7 +47,7 @@ const APPS = [
  * Starts the service and the page's server. `dist` holds the built page. Returns the service's
  * port, the page's address, the state (frames.mjs changes its apps and queue), `installing(id)`
  * (an install played over the event stream; `installing("tizenshelf", "update")` the store's own
- * update) and `close()`.
+ * update; `control.refuse` refuses it) and `close()`.
  */
 export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) {
   // the pictures by their hash, as the catalog pins them
@@ -151,6 +151,7 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
     ["install"],
     ["done"]
   ];
+  const control = { refuse: false };
   // The store's own update: its steps, then the updater app would take over.
   const selfSteps = [
     ["download", 0],
@@ -160,32 +161,36 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
     ["install"],
     ["done"]
   ];
+  // (`refuse`: the store's own update is refused after its download, as a TV that will not take it)
+  const refused = [["download", 0], ["download", 100], ["failed"]];
   const installing = (entryId, kind = "install") => {
-    (kind === "install" ? steps : selfSteps).forEach(([step, percent], i) =>
-      setTimeout(
-        () => {
-          const done = step === "done";
-          state.queue = done
-            ? []
-            : [{ entryId, kind, reason: "user", state: "running", step, percent }];
-          if (done && kind === "install")
-            state.apps = [
-              {
-                entryId,
-                packageId: entryId + "pkg",
-                version: "1.2.0",
-                counter: 1,
-                status: "installed",
-                policy: "auto",
-                installedAt: new Date().toISOString(),
-                updateVersion: null
-              }
-            ];
-          const data = { entryId, kind, step, percent };
-          stream?.write("event: queue\ndata: " + JSON.stringify(data) + "\n\n");
-        },
-        300 + i * 300
-      )
+    (kind === "install" ? steps : control.refuse ? refused : selfSteps).forEach(
+      ([step, percent], i) =>
+        setTimeout(
+          () => {
+            const done = step === "done" || step === "failed";
+            state.queue = done
+              ? []
+              : [{ entryId, kind, reason: "user", state: "running", step, percent }];
+            if (done && kind === "install")
+              state.apps = [
+                {
+                  entryId,
+                  packageId: entryId + "pkg",
+                  version: "1.2.0",
+                  counter: 1,
+                  status: "installed",
+                  policy: "auto",
+                  installedAt: new Date().toISOString(),
+                  updateVersion: null
+                }
+              ];
+            const data = { entryId, kind, step, percent };
+            if (step === "failed") data.code = "INSTALL_REFUSED_CERT";
+            stream?.write("event: queue\ndata: " + JSON.stringify(data) + "\n\n");
+          },
+          300 + i * 300
+        )
     );
   };
   const cors = {
@@ -285,6 +290,7 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
     state,
     entries,
     installing,
+    control,
     /** When each picture finished downloading (Date.now()), by its address. */
     arrived,
     made,
