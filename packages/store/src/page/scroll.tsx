@@ -242,7 +242,9 @@ function reveal(el: HTMLElement): void {
   const room = v.getAttribute("data-hint") ? BELOW : MARGIN;
   if (v.matches(PAGE) && bottom + room <= v.clientHeight) place(v, 0);
   else if (top - BELOW < off) place(v, top - BELOW);
-  else if (bottom + BELOW > off + v.clientHeight) place(v, bottom + BELOW - v.clientHeight);
+  // (an item nearly as tall as the area keeps its top, its heading, in view before its fold room)
+  else if (bottom + BELOW > off + v.clientHeight)
+    place(v, Math.min(bottom + BELOW - v.clientHeight, top - MARGIN));
 }
 
 /** Keeps the focused item in view; returns the remover. */
