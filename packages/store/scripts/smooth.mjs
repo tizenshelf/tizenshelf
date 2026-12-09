@@ -7,6 +7,9 @@
 //               frame, every visible card's icon, the hero picture
 //   start-cold  the same with nothing kept yet: the pictures come over the link
 //   lift ... tab  the scenarios (smooth-probe.mjs), from Home at rest
+//   update      the store's own update from its card's Update now through its steps; then the
+//               updater app's screen (update-helper) and the new store opening under its screen
+//               (update-open). The TV's own loader between them is not measured
 // Per line: frame times (the frames the browser showed, from its trace: p50, p95, max, the share
 // over one and over two frames at 60 Hz), the page's animation frames (p95), long tasks (over 50
 // ms) with the function that ran most in them, image decodes, layers and raster tiles, key to focus
@@ -389,6 +392,133 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
   return lines;
 }
 
+/**
+ * The store's own update, from its first step to the new store's "updated" leaving: the store's
+ * screen through its steps, the updater app's screen (helper/page.js) until the store opens, then
+ * the new store starting under its screen. The TV's own loader between them is not measured.
+ */
+async function runUpdate(browser, cpuRate) {
+  // the card's style, which the widget carries in its runtime folder
+  copyFileSync(
+    path.join(repo, "packages", "runtime", "dist", "offer.css"),
+    path.join(dist, "offer.css")
+  );
+  const store = await startStore({ dist, ...artDirs });
+  // the store's own update waits, and its card asks about it on Home
+  store.state.apps = [
+    {
+      entryId: "tizenshelf",
+      packageId: "TizenShelf",
+      version: "0.8.4",
+      counter: 1,
+      status: "installed",
+      policy: "auto",
+      installedAt: new Date().toISOString(),
+      updateVersion: "v0.8.5",
+      ask: {}
+    }
+  ];
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  const page = await context.newPage();
+  await routeService(page, store.servicePort);
+  await page.addInitScript(tizenApis("en"));
+  await page.addInitScript(PROBE);
+  // the version the store reads of itself: the new store's is set before it starts
+  await page.addInitScript(
+    "if (window.tizen) window.tizen.application = { getCurrentApplication: function () {" +
+      " return { appInfo: { version: localStorage.getItem('smooth.version') || '0.8.4' } }; } };"
+  );
+  // the updater app, on an origin of its own, and its service's answers
+  const helper = path.join(root, "helper");
+  const files = {
+    "page.js": path.join(helper, "page.js"),
+    "updater.js": path.join(dist, "updater.js")
+  };
+  await page.route("http://updater.invalid/**", (route) => {
+    const name = path.basename(new URL(route.request().url()).pathname);
+    if (name === "index.html")
+      return route.fulfill({
+        contentType: "text/html",
+        body: readFileSync(path.join(helper, "index.html"), "utf8").replace(
+          /<script type="module".*?<\/script>/,
+          ""
+        )
+      });
+    if (!files[name]) return route.fulfill({ status: 404 });
+    return route.fulfill({ contentType: "text/javascript", body: readFileSync(files[name]) });
+  });
+  let opening = false;
+  await page.route("http://127.0.0.1:2791/**", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify({ step: opening ? "opening" : "installing", errorCode: null })
+    })
+  );
+  const cdp = await context.newCDPSession(page);
+  await page.goto(store.base + "/index.html");
+  await page.waitForSelector(".ts-offer .ts-button.f", { state: "attached", timeout: 60000 });
+  await page.waitForTimeout(3000);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
+  const events = [];
+  cdp.on("Tracing.dataCollected", (e) => events.push(...e.value));
+  const ended = new Promise((ok) => cdp.once("Tracing.tracingComplete", ok));
+  await cdp.send("Profiler.enable");
+  await cdp.send("Profiler.setSamplingInterval", { interval: 250 });
+  await cdp.send("Tracing.start", { categories: CATEGORIES, transferMode: "ReportEvents" });
+  await cdp.send("Profiler.start");
+  const mark = (name) => page.evaluate((n) => (performance.mark(n), performance.now()), name);
+  // each page's probe, read before the next page replaces it
+  const windows = [];
+  const probed = async (name, from) =>
+    windows.push({
+      name,
+      from,
+      to: await mark(name + "-end"),
+      sm: await page.evaluate("window.__sm")
+    });
+  const from = await mark("update-start");
+  // Update now (the card has Later in focus)
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(".up", { timeout: 20000 });
+  await page.waitForTimeout(4000);
+  await probed("update", from);
+  await page.evaluate("localStorage.setItem('smooth.version', '0.8.5')");
+  // (the TV's loader)
+  await page.goto("http://updater.invalid/index.html");
+  await page.waitForSelector(".up", { timeout: 20000 });
+  const helperFrom = await mark("update-helper-start");
+  await page.waitForTimeout(2000);
+  opening = true;
+  await page.waitForTimeout(2000);
+  await probed("update-helper", helperFrom);
+  // (the TV's loader again)
+  await page.goto(store.base + "/index.html");
+  await page.waitForSelector(".up", { timeout: 20000 });
+  const openFrom = await mark("update-open-start");
+  await page.waitForSelector("#f-home-primary.f", { timeout: 60000 });
+  await page.waitForFunction("!document.querySelector('.up')", null, { timeout: 30000 });
+  await page.waitForTimeout(500);
+  await probed("update-open", openFrom);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  const { profile } = await cdp.send("Profiler.stop");
+  await cdp.send("Tracing.end");
+  await ended;
+  await context.close();
+  store.close();
+  const traceMark = {};
+  for (const e of events)
+    if (e.cat?.includes("blink.user_timing") && !(e.name in traceMark)) traceMark[e.name] = e.ts;
+  const samples = samplesOf(profile);
+  return windows.map((w) => ({
+    name: w.name,
+    ...traceWindow(events, { samples }, traceMark[w.name + "-start"], traceMark[w.name + "-end"]),
+    ...summarizeProbe(w.sm, w.from, w.to)
+  }));
+}
+
 const browser = await chromium.launch({ headless: true, args: ["--force-device-scale-factor=1"] });
 const reference = await browserReference(browser);
 const cpuRate = throttle(cpu, reference);
@@ -414,6 +544,7 @@ console.log(
 const all = [];
 let dumped = 0;
 for (let i = 0; i < runs; i += 1) all.push(...(await run(browser, { cold: false, cpuRate })));
+for (let i = 0; i < runs; i += 1) all.push(...(await runUpdate(browser, cpuRate)));
 for (let i = 0; i < runs; i += 1)
   all.push(...(await run(browser, { cold: true, cpuRate, startOnly: true })));
 
