@@ -284,7 +284,16 @@ test("only the result of the update this store launched is believed", async () =
   assert.equal(s.selfUpdate.collectResult(), null);
   await s.run();
   const pending = JSON.parse(readFileSync(s.pendingFile, "utf8"));
-  const result = { planId: pending.planId, version: "1.2.3", ok: true, code: null, at: 1 };
+  const planAt = Number(pending.planId.split("-")[0]);
+  const result = {
+    planId: pending.planId,
+    version: "1.2.3",
+    ok: true,
+    code: null,
+    startedAt: planAt + 2000,
+    installAt: "soon",
+    at: planAt + 6000
+  };
   writeFileSync(s.resultFile, JSON.stringify(result));
   assert.deepEqual(s.selfUpdate.collectResult(), {
     ok: true,
@@ -293,6 +302,8 @@ test("only the result of the update this store launched is believed", async () =
     planId: pending.planId,
     entryVersion: "v1.2.3"
   });
+  // the helper's times, after the plan; what is not a time is -1
+  assert.deepEqual(s.logs.at(-1), ["self-update-times", "2000 -1 6000"]);
   assert.equal(existsSync(s.resultFile), false);
   assert.equal(existsSync(s.pendingFile), false, "the pending record is used up");
   assert.equal(s.selfUpdate.collectResult(), null);

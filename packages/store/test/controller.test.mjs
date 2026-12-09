@@ -321,6 +321,16 @@ test("events reach the page: queue steps, then the catalog", async () => {
     );
     assert.match(text, /"step":"install","percent":90/);
     assert.match(text, /"step":"done"/);
+    // the log has each step once, timed from the job's first
+    const steps = s.logs.filter(([event]) => event === "job-step").map(([, d]) => d);
+    assert.deepEqual(
+      steps.map((d) => d.split(" ")[0]),
+      ["download", "verify", "pack", "sign", "install", "done"]
+    );
+    assert.ok(
+      steps.every((d) => /^\w+ \d+$/.test(d)),
+      steps.join()
+    );
   } finally {
     s.store.stop();
   }
