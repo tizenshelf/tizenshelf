@@ -160,8 +160,8 @@ export function SearchView(props: {
     if (focus.current()?.startsWith("rail-")) return;
     if (!s.at || !focus.set("hit-" + s.at)) focus.restore("kb");
   }, []);
-  // a chip applies as soon as it has focus
-  useEffect(
+  // a chip applies as soon as it has focus (listening before the focus lands, as Back puts it)
+  useLayoutEffect(
     () =>
       focus.onChange((id) => {
         const m = /^chip-(.+)$/.exec(id ?? "");

@@ -4,7 +4,7 @@
 // are "rail-*".
 
 import { h, type VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import { dayText } from "./entry-info";
 import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
@@ -112,7 +112,8 @@ export function TopBar(props: {
 }): VNode {
   // focus in the bar: the focused tab is the open one, the only mark
   const [inBar, setInBar] = useState(isBar(focus.current()));
-  useEffect(
+  // (listening before the focus lands, as Back or the first screen puts it)
+  useLayoutEffect(
     () =>
       focus.onChange((id) => {
         setInBar(isBar(id));
