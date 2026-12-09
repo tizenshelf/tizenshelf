@@ -6,6 +6,7 @@
 import { h, type ComponentChildren, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { tvYear } from "@tizenshelf/core/dist/labels";
+import { listedPrivileges } from "@tizenshelf/core/dist/privileges";
 import {
   dayText,
   hostGroups,
@@ -370,7 +371,7 @@ export function accessRows(e: CatalogEntry): AccessRow[] {
       hosts: group.hosts
     });
   });
-  e.privileges.forEach((p) => {
+  listedPrivileges(e).forEach((p) => {
     const row = accessFor(p);
     if (!(groups.length > 0 && row.icon === "globe" && p.includes("internet"))) rows.push(row);
   });

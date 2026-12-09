@@ -55,9 +55,15 @@ test("app page: route line follows the badge, access list is plain words, debug-
   assert.equal(accessFor("http://tizen.org/privilege/internet").title, "The internet");
   assert.equal(accessFor("http://tizen.org/privilege/odd.thing").title, "odd.thing");
   assert.equal(
-    accessRows(entry("n", "verified", { privileges: [], hosts: [] }))[0].title,
+    accessRows(entry("n", "verified", { kind: "wgt", privileges: [], hosts: [] }))[0].title,
     "Nothing special"
   );
+  // A module gets its own folder on the TV, for its service: the list says so.
+  const titles = (kind) =>
+    accessRows(entry("n", "verified", { kind, privileges: [], hosts: [] })).map((row) => row.title);
+  for (const kind of ["tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"]) {
+    assert.deepEqual(titles(kind), ["Read files on the TV", "Save files on the TV"], kind);
+  }
 });
 
 test("only a site mod says what it is; no kind names TizenBrew", async () => {

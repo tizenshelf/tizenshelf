@@ -290,13 +290,14 @@ test("the packed config reads back the store's id and the privileges", () => {
   });
   const read = readConfigXml(text(files, "config.xml"));
   assert.equal(read.packageId, packageIdFor("demo-app"));
-  assert.deepEqual(read.privileges, [
+  // The module's service gets its own private folder; a TV gives none without the file privileges.
+  assert.deepEqual([...read.privileges].sort(), [
     "http://tizen.org/privilege/application.launch",
+    "http://tizen.org/privilege/filesystem.read",
+    "http://tizen.org/privilege/filesystem.write",
     "http://tizen.org/privilege/internet",
     "http://tizen.org/privilege/tv.inputdevice"
   ]);
-  // The pages never read the shared folder: the service delivers the notice.
-  assert.ok(!text(files, "config.xml").includes("filesystem"));
 });
 
 const wgtConfig = `<?xml version="1.0" encoding="UTF-8"?>
