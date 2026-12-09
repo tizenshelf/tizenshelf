@@ -4,7 +4,7 @@
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { appIdOf, type AppRecord, type AppsStore } from "./apps";
-import { entryVersion, sameVersion, type CatalogSync } from "./catalog-sync";
+import { entryVersion, laterVersion, sameVersion, type CatalogSync } from "./catalog-sync";
 import type { Job, JobResult } from "./installer";
 import type { NoticeApp } from "./notice-file";
 import type { Settings } from "./settings";
@@ -54,11 +54,14 @@ export function inQuietHours(now: Date, start: string, end: string): boolean {
   return from < to ? at >= from && at < to : at >= from || at < to;
 }
 
-/** The entry's newer version, when the app is installed and the catalog offers a different one to this TV. */
+/**
+ * The entry's newer version, when the app is installed and the catalog offers this TV a later one.
+ * Never a lower one: going back is the person's own undo.
+ */
 export function offeredUpdate(record: AppRecord, catalog: CatalogSync): CatalogEntry | null {
   if (record.status !== "installed") return null;
   const entry = catalog.entry(record.entryId);
-  if (!entry || sameVersion(entryVersion(entry), record.version)) return null;
+  if (!entry || !laterVersion(entryVersion(entry), record.version)) return null;
   return record.skip !== undefined && sameVersion(entryVersion(entry), record.skip) ? null : entry;
 }
 

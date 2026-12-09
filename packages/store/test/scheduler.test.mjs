@@ -16,7 +16,8 @@ const require = createRequire(import.meta.url);
 const core = require("@tizenshelf/core");
 const { createAppsStore } = require("../build/service/apps.js");
 const { writeNoticeFile } = require("../build/service/notice-file.js");
-const { createScheduler, inQuietHours } = require("../build/service/scheduler.js");
+const { createScheduler, inQuietHours, offeredUpdate } = require("../build/service/scheduler.js");
+const { laterVersion } = require("../build/service/catalog-sync.js");
 const { createSettings, DEFAULT_SETTINGS } = require("../build/service/settings.js");
 const { dueNotice } = require("../../runtime/build/service/notice.js");
 
@@ -64,6 +65,30 @@ function setup({
   });
   return { apps, catalog, enqueued, notices, scheduler, state, dir };
 }
+
+test("only a later version is offered: never a lower or the same one", () => {
+  const offered = (installed, version) => {
+    const entry = { id: "demo", source: { type: "npm", version } };
+    const app = { ...record("demo", "ask", installed), status: "installed" };
+    return offeredUpdate(app, { entry: () => entry }) !== null;
+  };
+  // seen on a TV: after the catalog went back, 4.0.3 was offered over 4.0.8
+  assert.equal(offered("4.0.8", "4.0.3"), false);
+  assert.equal(offered("4.0.8", "v4.0.8"), false);
+  assert.equal(offered("4.0.8", "4.0.10"), true);
+  assert.equal(offered("v1.15.9", "1.16.0"), true);
+  assert.equal(laterVersion("1.2.0", "1.2.0-beta.2"), true);
+  assert.equal(laterVersion("1.2.0-beta.2", "1.2.0"), false);
+  assert.equal(laterVersion("1.2.0-beta.10", "1.2.0-beta.9"), true);
+  assert.equal(laterVersion("1.2.0-beta.2", "1.2.0-beta.2"), false);
+  assert.equal(laterVersion("1.2", "1.2.0"), false);
+  assert.equal(laterVersion("1.2.0.1", "1.2"), true);
+  assert.equal(laterVersion("2026-12-05-0900", "2026-12-04-1941"), true);
+  assert.equal(laterVersion("2026-12-04-1941", "2026-12-05-0900"), false);
+  // Names without numbers cannot be ordered: a different one is offered, as before.
+  assert.equal(laterVersion("stable", "nightly"), true);
+  assert.equal(laterVersion("stable", "stable"), false);
+});
 
 test("quiet hours run across midnight, and a window inside one day works too", () => {
   const night = (h, m) => inQuietHours(at(h, m), "23:30", "07:00");
