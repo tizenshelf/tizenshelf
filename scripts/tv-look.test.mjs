@@ -40,9 +40,11 @@ function answer(expression) {
   return { status: 200, body: null };
 }
 
-async function fakeTv(tv, refuses) {
+// refuses: the TV says no to an uninstall; silent: the TV stops answering at the first uninstall
+async function fakeTv(tv, refuses, silent) {
   const calls = [];
   let gone = false;
+  let off = false;
   const devtools = await startServer({
     host: tv,
     onRequest: (request, response) => {
@@ -67,6 +69,8 @@ async function fakeTv(tv, refuses) {
     request.on("end", () => {
       const route = request.url.slice(1);
       calls.push(route + " " + (JSON.parse(body || "{}").packageId ?? ""));
+      if (route === "uninstall" && silent) off = true;
+      if (off) return request.socket.destroy();
       response.writeHead(200, { "Content-Type": "application/json" });
       if (route === "debug") response.end(JSON.stringify({ output: "port: " + devtools.port }));
       else if (route === "uninstall" && refuses) {
@@ -81,6 +85,7 @@ async function fakeTv(tv, refuses) {
   const listed = { "/api/v2/applications/TizenShelf.App": { id: "TizenShelf.App" } };
   const apps = http.createServer((request, response) => {
     calls.push(request.method + " " + request.url);
+    if (off) return request.socket.destroy();
     const known = !gone && Object.prototype.hasOwnProperty.call(listed, request.url);
     response.writeHead(known ? 200 : 404, { "Content-Type": "application/json" });
     response.end(JSON.stringify(known ? listed[request.url] : {}));
@@ -98,18 +103,25 @@ async function fakeTv(tv, refuses) {
 }
 
 // [signal, its output to a file (as when started in the background) rather than a pipe, a TV that
-// refuses to uninstall]
-for (const [signal, toFile, refuses] of [
+// refuses to uninstall, a TV that does not answer the uninstall]
+for (const [signal, toFile, refuses, silent] of [
   ["SIGTERM", false],
   ["SIGINT", false],
   ["SIGTERM", true],
-  ["SIGTERM", false, true]
+  ["SIGTERM", false, true],
+  ["SIGTERM", false, false, true]
 ]) {
-  const where = toFile ? ", its output in a file" : refuses ? ", and says what stayed" : "";
+  const where = toFile
+    ? ", its output in a file"
+    : refuses
+      ? ", and says what stayed"
+      : silent
+        ? ", and says the TV did not answer"
+        : "";
   test(`tv-store-check --look: ${signal} closes the store and uninstalls it before it ends${where}`, async () => {
     // a loopback address of its own, so the TV's fixed ports are free for this test
     const tv = `127.${1 + Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${2 + Math.floor(Math.random() * 250)}`;
-    const fake = await fakeTv(tv, refuses);
+    const fake = await fakeTv(tv, refuses, silent);
     try {
       const home = tempDir("tizenshelf-look-home-");
       const { password } = JSON.parse(readFileSync(path.join(fixtures, "identities.json"), "utf8"));
@@ -171,13 +183,27 @@ for (const [signal, toFile, refuses] of [
       const code = await ended;
       const after = fake.calls.join("\n");
       output = read();
-      assert.equal(code, refuses ? 1 : 0, output);
+      assert.equal(code, refuses || silent ? 1 : 0, output);
       assert.match(output, new RegExp(signal + ": closing the store"));
       // the process to signal is named, and what it did is in its output, the last step included
       assert.match(output, new RegExp("SIGTERM to process " + child.pid + " "), output);
       const last = refuses
         ? /uninstall the store: STILL INSTALLED, remove TizenShelf on the TV/
         : /uninstall the store \{ ok: true \}/;
+      if (silent) {
+        // one line says why, and names every package left behind; the TV is not asked again
+        const one = core.packageIdFor("one");
+        assert.match(
+          output,
+          new RegExp(
+            `^the TV did not answer: is it on\\? Left installed: ${one}, TizenShelf$`,
+            "m"
+          ),
+          output
+        );
+        assert.ok(!fake.calls.includes("uninstall TizenShelf"), fake.calls.join("\n"));
+        return;
+      }
       assert.match(output, last, output);
       // the app the store installed, the store closed, then the store uninstalled: all before the end
       assert.match(after, new RegExp("^uninstall " + core.packageIdFor("one") + "$", "m"), after);
