@@ -159,9 +159,14 @@ export function createAsker(options: {
       rightToLeft: isRightToLeft(tag),
       urgent: urgent !== undefined,
       keys: pageKeys(),
-      done: (now) => {
+      done: (now, shown) => {
         up = false;
         asking = null;
+        // A card nobody saw asked nothing: the next opening asks again.
+        if (!shown) {
+          undim();
+          return;
+        }
         if (single && id === SELF) {
           if (now) {
             // One move at a time: the card leaves; then the update's screen comes over the page

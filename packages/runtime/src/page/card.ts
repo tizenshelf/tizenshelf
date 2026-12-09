@@ -32,8 +32,11 @@ export interface Card {
   /** "Now" has the focus, not "later". */
   urgent?: boolean;
   keys: Keys;
-  /** The answer: true for "now". Also false when the card goes by itself. */
-  done(now: boolean): void;
+  /**
+   * The answer: true for "now". Also false when the card goes by itself; `shown` is false when it
+   * never showed (its styles did not come, or it was taken away before they did).
+   */
+  done(now: boolean, shown: boolean): void;
 }
 
 const NOTE_MS = 6000;
@@ -123,7 +126,7 @@ function draw(card: Card): () => void {
     setTimeout(function () {
       if (root.parentNode) root.parentNode.removeChild(root);
     }, LEAVE_MS);
-    card.done(now);
+    card.done(now, true);
   };
   if (!asks) {
     card.keys.free();
@@ -192,7 +195,7 @@ export function showCard(card: Card): () => void {
     if (dropped) return;
     dropped = true;
     card.keys.free();
-    card.done(false);
+    card.done(false, false);
   };
   withStyle(card, function (styled) {
     if (dropped) return;

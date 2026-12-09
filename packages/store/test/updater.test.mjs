@@ -94,9 +94,15 @@ async function open(options = {}) {
       const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
       return route.fulfill({ status: 200, headers, contentType: "application/json", body: "{}" });
     });
+  // (the card's styles refused: the card cannot show)
+  const styled = new Promise((resolve) => {
+    if (options.noStyle)
+      page.route("**/offer.css", (route) => (resolve(), route.fulfill({ status: 404 })));
+    else resolve();
+  });
   await page.addInitScript(world(options));
   await page.goto(service.base + "/index.html");
-  return { page, posts, context };
+  return { page, posts, context, styled };
 }
 
 async function openHelper(step, lang = "en") {
@@ -501,6 +507,25 @@ test(
     assert.equal(await cards(page), 0);
     await page.reload();
     await page.waitForSelector(".ts-plate.on");
+  }
+);
+
+test(
+  "a card whose styles did not come asked nothing: the next opening asks",
+  { skip },
+  async (t) => {
+    service.state.apps = [app("nuvio")];
+    t.after(() => (service.state.apps = []));
+    const { page, posts, context, styled } = await open({ noStyle: true });
+    t.after(() => context.close());
+    await styled;
+    await page.waitForTimeout(1000);
+    assert.equal(await cards(page), 0);
+    assert.deepEqual(posts, []);
+    // and the page is not left dimmed
+    const veils = () =>
+      page.$$eval("body > div", (all) => all.filter((d) => d.style.zIndex === "98").length);
+    assert.equal(await veils(), 0);
   }
 );
 
