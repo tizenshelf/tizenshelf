@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Updates the store itself: the install runs from a small helper app, because the store cannot outlive the install of its own package.
 
-// The store signs the new package, stages it where the TV's installer can read
-// it, builds the helper package with the plan inside it (which package, which
-// file, which sha256, and a token for the helper's page), installs the helper
-// and launches it. The helper installs the update, writes a result, opens the
-// store and removes itself. The same flow the Nuvio updater runs on the TV.
+// The helper stays installed (out of the TV's app list): the store installs it
+// once, and again when the store or its certificate changed, in the background
+// after a start. Per update the store signs the new package, stages it where the
+// TV's installer can read it, writes the plan (which package, which file, which
+// sha256, when it expires) with its author signature into the shared folder and
+// launches the helper. The helper checks the plan, installs the update, writes a
+// result and opens the store.
 
 import * as crypto from "crypto";
 import * as fs from "fs";
+import * as path from "path";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
 import { codedError } from "@tizenshelf/core/dist/errors";
@@ -18,7 +21,15 @@ import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import type { PackageResult, SdbOptions } from "@tizenshelf/core/dist/sdb";
 import { signCheckedWgt, signWgt } from "@tizenshelf/core/dist/sign";
 import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/dist/zip";
-import { HELPER_PACKAGE_ID, STORE_PACKAGE_ID, type UpdatePlan } from "../helper/service";
+import { makeFolders } from "@tizenshelf/runtime/build/service/files";
+import {
+  HELPER_PACKAGE_ID,
+  PLAN_FILE,
+  PLAN_LIFE_MS,
+  SIGNATURE_FILE,
+  STORE_PACKAGE_ID,
+  type UpdatePlan
+} from "../helper/service";
 import { entryVersion, type CatalogSync } from "./catalog-sync";
 import type { Job, JobResult, StepEvent } from "./installer";
 import { stageFile, unstage } from "./stage";
@@ -48,6 +59,10 @@ export interface SelfUpdateDeps {
   resultFile?: string;
   /** In the private folder: the plan the store launched, so only its result is believed. */
   pendingFile: string;
+  /** In the private folder: which helper is installed (a digest of what it was built from). */
+  helperFile: string;
+  /** Whether the TV has an app installed. */
+  installed(appId: string): Promise<boolean>;
   log?: (event: string, detail?: unknown) => void;
 }
 
@@ -63,19 +78,18 @@ export interface UpdateResult {
 export interface SelfUpdate {
   /** What the queue runs for the store's own entry. */
   run(job: Job, report: (event: StepEvent) => void): Promise<JobResult>;
-  /** The signed helper package for a plan (exposed for tests). */
-  buildHelper(plan: UpdatePlan, identity: SigningIdentity): Buffer;
+  /** The signed helper package (exposed for tests). */
+  buildHelper(identity: SigningIdentity): Buffer;
   /**
    * The helper's result, deleted once read; null when there is none, or when it is not the
    * result of the update this store launched (any app can write that file, so it is data).
    */
   collectResult(): UpdateResult | null;
   /**
-   * Once no update is under way: deletes what an abandoned plan staged, and removes the helper if
-   * it is still installed (a failed update leaves it, and a successful one may not have removed
-   * itself). `installed` tells whether the TV has an app.
+   * Once no update is under way: deletes what an abandoned plan staged, and installs the helper
+   * when it is missing or was built from another store or certificate, so an update need not.
    */
-  cleanup(installed: (appId: string) => Promise<boolean>): Promise<void>;
+  prepare(): Promise<void>;
 }
 
 interface Pending {
@@ -90,8 +104,25 @@ function scriptLiteral(value: string): string {
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }
 
+function certificatePem(der: Buffer): string {
+  const lines = der.toString("base64").match(/.{1,64}/g) ?? [];
+  return "-----BEGIN CERTIFICATE-----\n" + lines.join("\n") + "\n-----END CERTIFICATE-----\n";
+}
+
+// A file in the shared folder: created fresh with an exclusive open (which refuses a link planted
+// there) and renamed over the target, which replaces a link instead of following it.
+function writeShared(file: string, data: string): void {
+  makeFolders(path.dirname(file));
+  const temporary = file + ".new-" + crypto.randomBytes(4).toString("hex");
+  fs.writeFileSync(temporary, data, { mode: 384, flag: "wx" });
+  fs.renameSync(temporary, file);
+}
+
 export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
   const resultFile = deps.resultFile ?? RESULT_FILE;
+  // Beside the result, in the helper's shared folder.
+  const planFile = path.join(path.dirname(resultFile), path.basename(PLAN_FILE));
+  const signatureFile = path.join(path.dirname(resultFile), path.basename(SIGNATURE_FILE));
   /** Deletes the staged update a plan names, if it is one this store stages. */
   const unstagePlan = function (pending: Pending): void {
     const staged = pending.stagedPath;
@@ -118,19 +149,37 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
     return fs.readFileSync(deps.helperDir + "/" + name);
   };
 
-  const buildHelper = function (plan: UpdatePlan, identity: SigningIdentity): Buffer {
-    // A new version each minute, so a helper left by a failed attempt is replaced, not refused.
+  const language = function (): string {
+    return deps.language ? deps.language() : "auto";
+  };
+  // What the helper is built from: its files, the page's language and the author certificate. A
+  // helper built from anything else is installed again.
+  const helperKey = function (identity: SigningIdentity): string {
+    const hash = crypto.createHash("sha256");
+    ["config.xml", "index.html", "page.js", "wrt.js", "service.js", "../updater.js"].forEach(
+      function (name) {
+        hash.update(helperFile(name));
+      }
+    );
+    hash.update(language());
+    hash.update(identity.author.chain[0]);
+    return hash.digest("hex");
+  };
+  const buildHelper = function (identity: SigningIdentity): Buffer {
+    // A new version each minute: a helper installed earlier is replaced, not refused as a downgrade.
     const counter = 1 + (Math.floor(deps.now().getTime() / 60000) % 65535);
+    const token = crypto.randomBytes(16).toString("hex");
     const config = helperFile("config.xml")
       .toString("utf8")
       .replace("@@VERSION@@", widgetVersionFor(counter));
     const page = helperFile("page.js")
       .toString("utf8")
-      .replace('var TOKEN = ""; // @@TOKEN@@', "var TOKEN = " + scriptLiteral(plan.token) + ";")
+      .replace('var TOKEN = ""; // @@TOKEN@@', "var TOKEN = " + scriptLiteral(token) + ";")
       .replace(
         'var LANGUAGE = "auto"; // @@LANGUAGE@@',
-        () => "var LANGUAGE = " + scriptLiteral(deps.language ? deps.language() : "auto") + ";"
+        () => "var LANGUAGE = " + scriptLiteral(language()) + ";"
       );
+    const keys = { token: token, certificate: certificatePem(identity.author.chain[0]) };
     return signWgt(
       writeZip([
         { name: "config.xml", data: fromString(config) },
@@ -141,7 +190,7 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
         { name: "wrt.js", data: helperFile("wrt.js") },
         { name: "icon.png", data: helperFile("icon.png") },
         { name: "service/service.js", data: helperFile("service.js") },
-        { name: "service/plan.json", data: fromString(JSON.stringify(plan)) }
+        { name: "service/keys.json", data: fromString(JSON.stringify(keys)) }
       ]),
       identity
     );
@@ -166,6 +215,49 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
         result.line || "The TV did not start the updater"
       );
     });
+  };
+
+  const helperReady = function (key: string): Promise<boolean> {
+    const record = readJson<{ key?: unknown } | null>(deps.helperFile, null);
+    if (record?.key !== key) return Promise.resolve(false);
+    return deps.installed(HELPER_PACKAGE_ID + ".App");
+  };
+  // One install at a time: the one after a start and an update's own may meet.
+  let helperJob: Promise<void> | null = null;
+  // Installs the helper unless the one installed was built from the same files and certificate.
+  // A helper of another author (the certificate was renewed) is removed first: the TV refuses to
+  // install over it.
+  const ensureHelper = function (identity: SigningIdentity): Promise<void> {
+    if (helperJob) return helperJob;
+    const key = helperKey(identity);
+    const job = helperReady(key).then(function (ready) {
+      if (ready) return;
+      const staged = stageFile(deps.stageDir, buildHelper(identity));
+      const install = function (): Promise<void> {
+        return command("0 vd_appinstall " + HELPER_PACKAGE_ID + " " + staged);
+      };
+      return install()
+        .then(undefined, function (error: unknown) {
+          if ((error as { code?: unknown }).code !== "INSTALL_REFUSED_AUTHOR") throw error;
+          return command("0 vd_appuninstall " + HELPER_PACKAGE_ID).then(install);
+        })
+        .then(
+          function () {
+            unstage(staged);
+            writeJsonAtomic(deps.helperFile, { key: key });
+          },
+          function (error: unknown) {
+            unstage(staged);
+            throw error;
+          }
+        );
+    });
+    helperJob = job;
+    const done = function (): void {
+      helperJob = null;
+    };
+    job.then(done, done);
+    return job;
   };
 
   const update = function (job: Job, report: (event: StepEvent) => void): Promise<void> {
@@ -203,31 +295,19 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
           throw codedError("NO_IDENTITY", "The TV has no certificate to sign the update with yet");
         }
         return signCheckedWgt(data, identity).then(function (signed) {
-          // Random names, exclusive create, deleted as soon as they have done their work.
+          // A random name, exclusive create; the helper deletes it once it is installed.
           const stagedUpdate = stageFile(deps.stageDir, signed);
-          let stagedHelper: string | null = null;
+          const createdAt = deps.now().getTime();
           const plan: UpdatePlan = {
-            planId: String(deps.now().getTime()) + "-" + crypto.randomBytes(4).toString("hex"),
+            planId: String(createdAt) + "-" + crypto.randomBytes(4).toString("hex"),
             packageId: STORE_PACKAGE_ID,
             appId: STORE_PACKAGE_ID + ".App",
             stagedPath: stagedUpdate,
             stagedSha256: sha256Hex(signed),
-            token: crypto.randomBytes(16).toString("hex"),
-            version: read.version
+            version: read.version,
+            createdAt: createdAt,
+            expires: createdAt + PLAN_LIFE_MS
           };
-          const tidy = function (error: unknown): never {
-            // Only a launch that failed gets here: once the helper started it owns the staged
-            // update and deletes it itself, so it is never removed under it.
-            unstage(stagedUpdate);
-            if (stagedHelper !== null) unstage(stagedHelper);
-            throw error;
-          };
-          try {
-            stagedHelper = stageFile(deps.stageDir, buildHelper(plan, identity));
-          } catch (error) {
-            return tidy(error);
-          }
-          const helperPath = stagedHelper;
           // The result of this plan, and of no other, is what the store believes later.
           writeJsonAtomic(deps.pendingFile, {
             planId: plan.planId,
@@ -236,16 +316,29 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
             stagedPath: stagedUpdate
           });
           report({ step: "install", percent: 0 });
-          return command("0 vd_appinstall " + HELPER_PACKAGE_ID + " " + helperPath)
+          return Promise.resolve(identity)
+            .then(ensureHelper)
             .then(function () {
-              unstage(helperPath);
+              // Signed with the author key the helper carries the certificate of.
+              const text = JSON.stringify(plan);
+              writeShared(planFile, text);
+              writeShared(
+                signatureFile,
+                crypto.createSign("sha256").update(text).sign(identity.author.keyPem, "base64")
+              );
               // The helper takes over: the store is stopped by the install it starts.
               return launch("0 was_execute " + HELPER_PACKAGE_ID + ".App");
             })
             .then(function () {
               report({ step: "install", percent: 100 });
             })
-            .catch(tidy);
+            .then(undefined, function (error: unknown) {
+              // The helper did not start (its install, the plan or the launch failed): once it
+              // started it owns the staged update and deletes it itself, never removed under it.
+              unstage(stagedUpdate);
+              forgetPending();
+              throw error;
+            });
         });
       });
     });
@@ -349,7 +442,7 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
         entryVersion: pending.entryVersion
       };
     },
-    cleanup: function (installed) {
+    prepare: function () {
       const pending = readPending();
       if (pending) {
         const started = Number(String(pending.planId).split("-")[0]);
@@ -358,11 +451,8 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
         unstagePlan(pending);
         forgetPending();
       }
-      return installed(HELPER_PACKAGE_ID + ".App").then(function (there) {
-        // An update that started meanwhile owns the helper.
-        if (!there || readPending()) return;
-        return command("0 vd_appuninstall " + HELPER_PACKAGE_ID);
-      });
+      const identity = deps.identity();
+      return identity ? ensureHelper(identity) : Promise.resolve();
     }
   };
 }

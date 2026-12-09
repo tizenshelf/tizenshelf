@@ -26,6 +26,7 @@
   var words = window.__osUpdater.words(tag);
   var screen = null;
   var failed = false;
+  var opened = false;
   var startedAt = Date.now();
   // For the store's log: when this script began, and each start of the service ("method.time"),
   // sent with every state question until the service has kept them.
@@ -57,9 +58,26 @@
         { label: words.say("updater.store"), act: openStore }
       ]);
     } else if (state.step === "opening" || state.step === "done") {
-      screen.tiles(5);
-      screen.line(words.say("updater.opening", "TizenShelf"));
+      if (!opened) {
+        screen.tiles(5);
+        screen.line(words.say("updater.opening", "TizenShelf"));
+      }
+      opened = true;
+      leaveIfCovered();
     }
+  }
+
+  function exitApp() {
+    try {
+      window.tizen.application.getCurrentApplication().exit();
+    } catch (_) {
+      window.close();
+    }
+  }
+
+  // The helper stays installed between updates; once the store is open over it, it stops running.
+  function leaveIfCovered() {
+    if (opened && document.hidden) exitApp();
   }
 
   function tizenVersion() {
@@ -189,17 +207,10 @@
   }
 
   function openStore() {
-    function exit() {
-      try {
-        window.tizen.application.getCurrentApplication().exit();
-      } catch (_) {
-        window.close();
-      }
-    }
     try {
-      window.tizen.application.launch("TizenShelf.App", exit, exit);
+      window.tizen.application.launch("TizenShelf.App", exitApp, exitApp);
     } catch (_) {
-      exit();
+      exitApp();
     }
   }
 
@@ -219,6 +230,7 @@
   } catch (_) {
     // The remote's Back key still works through its default code.
   }
+  document.addEventListener("visibilitychange", leaveIfCovered);
   draw();
   // The service is started at once: a first question to a service that is not there yet can take
   // seconds to fail on a TV.
