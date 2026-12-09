@@ -33,7 +33,7 @@ export interface SettingsStore {
 export const DEFAULT_SETTINGS: Settings = {
   quietStart: "23:30",
   quietEnd: "07:00",
-  unreviewed: false,
+  unreviewed: true,
   language: "auto",
   earlyGroup: false,
   autolaunch: false,

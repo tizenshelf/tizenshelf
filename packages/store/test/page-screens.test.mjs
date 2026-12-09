@@ -282,7 +282,8 @@ test("a listed app nobody reviewed asks first, from Home and from its page", asy
   const wild = entry("wild", "community");
   await refresh({
     apps: [],
-    catalog: { entries: [wild], fetchedAt: "", expires: "", stale: false }
+    catalog: { entries: [wild], fetchedAt: "", expires: "", stale: false },
+    settings: { quietStart: "23:30", quietEnd: "07:00", language: "en", unreviewed: true }
   });
   const before = posts().length;
   await go("home");

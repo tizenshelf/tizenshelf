@@ -690,6 +690,7 @@ async function pairPhone(s) {
 test("the TV installs a listed community app with the unreviewed switch off", async () => {
   const s = await running({ badge: "community" });
   try {
+    await s.call("POST", "/settings", { unreviewed: false });
     await s.call("POST", "/catalog/refresh");
     assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
     await s.idle();
@@ -703,6 +704,7 @@ test("the TV installs a listed community app with the unreviewed switch off", as
 test("the phone sees and installs community apps only while the unreviewed switch is on", async () => {
   const s = await running({ badge: "community" });
   try {
+    await s.call("POST", "/settings", { unreviewed: false });
     await s.call("POST", "/catalog/refresh");
     const cookie = await pairPhone(s);
     const base = (await s.call("GET", "/state")).body.phone.url;
@@ -948,6 +950,7 @@ test("community apps show and install only with the unreviewed switch on, and ar
     }
   });
   try {
+    await s.call("POST", "/settings", { unreviewed: false });
     await s.call("POST", "/catalog/refresh");
     // Off: the list is not shown and the app cannot be installed, however it is asked for.
     let state = (await s.call("GET", "/state")).body;

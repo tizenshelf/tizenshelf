@@ -11,7 +11,7 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { heroAhead, pictureOk, prefetchArt, setBackdrop, useFailedPictures } from "../art";
 import { addCss } from "../css";
-import { communityOf, dayText, entries } from "../entry-info";
+import { communityOf, dayText, listed } from "../entry-info";
 import { focus } from "../focus";
 import { layoutRect } from "../focusable";
 import { Hero, heldFeatured } from "../home-hero";
@@ -106,7 +106,7 @@ function Home(): VNode | null {
   const held = useRef("");
   const first = state ? heldFeatured(state, held.current) : null;
   held.current = first ? first.id : "";
-  const all = entries(state);
+  const all = listed(state);
   const shelf = first ? shelfOf(all, first) : [];
   const ids = shelf.map((e) => e.id);
   const [app, setApp] = useState(memo.app && ids.includes(memo.app) ? memo.app : (first?.id ?? ""));

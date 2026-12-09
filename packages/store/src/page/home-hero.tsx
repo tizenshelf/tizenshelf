@@ -7,7 +7,7 @@
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
-import { actionFor, installedApp, textsOf } from "./entry-info";
+import { actionFor, installedApp, listed, textsOf } from "./entry-info";
 import { addCss } from "./css";
 import { t } from "./i18n";
 import { Icon } from "./icons";
@@ -82,7 +82,7 @@ addCss(
  * reviewed app, else the first entry. An icon alone is never shown first while such art exists.
  */
 export function featured(state: StoreState): CatalogEntry | null {
-  const all = state.catalog ? state.catalog.entries : [];
+  const all = listed(state);
   const trusted = all.filter((e) => e.badge !== "community");
   const fresh = trusted.filter((e) => !installedApp(state, e.id));
   const art = (e: CatalogEntry): boolean => !!e.art?.hero;
@@ -97,7 +97,7 @@ export function featured(state: StoreState): CatalogEntry | null {
  * from Home does not move it out of its place. A new featured app comes the next time Home opens.
  */
 export function heldFeatured(state: StoreState, held: string): CatalogEntry | null {
-  const kept = held ? (state.catalog?.entries ?? []).find((e) => e.id === held) : undefined;
+  const kept = held ? listed(state).find((e) => e.id === held) : undefined;
   return kept ?? featured(state);
 }
 
