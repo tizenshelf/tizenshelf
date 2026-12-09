@@ -303,6 +303,18 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
         deps.log?.("self-update-result-ignored", "not the result of this store's update");
         return null;
       }
+      // The helper's service start, install start and end, in ms after the plan: the log times the
+      // part of the update the store does not see.
+      const planAt = Number((parsed.planId as string).split("-")[0]);
+      deps.log?.(
+        "self-update-times",
+        [parsed.startedAt, parsed.installAt, parsed.at]
+          .map(function (at) {
+            const ms = typeof at === "number" ? Math.round(at - planAt) : -1;
+            return ms >= 0 && ms < 600000 ? ms : -1;
+          })
+          .join(" ")
+      );
       forgetPending();
       // The helper is done with it either way: a failed update is tried again from the store.
       unstagePlan(pending);

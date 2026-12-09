@@ -870,7 +870,16 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         }
       );
     };
+    // Each step of the running job once, with the ms since its first: the log times every job.
+    let lastStep = "";
+    let firstAt = 0;
     queue.onChange(function (event) {
+      if (event.step !== "queued" && event.step !== lastStep) {
+        const at = Date.now();
+        if (lastStep === "") firstAt = at;
+        deps.log("job-step", event.step + " " + String(at - firstAt));
+        lastStep = event.step === "done" || event.step === "failed" ? "" : event.step;
+      }
       emit({ type: "queue", data: event });
       mirror("job", {
         step: event.step,
@@ -879,7 +888,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         code: "code" in event ? event.code : null
       });
       if (event.step === "done" || event.step === "failed") {
-        deps.log("job-step", event.step);
         tellApps();
         checkTampered();
       }

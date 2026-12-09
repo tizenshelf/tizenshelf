@@ -165,6 +165,9 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       }
   };
   const state: UpdaterState = { step: "starting", errorCode: null, version: null };
+  // For the store's log: when this service started and when it began the install.
+  const startedAt = deps.now();
+  let installAt = 0;
   let running = false;
   let current: UpdatePlan | null = null;
 
@@ -196,6 +199,8 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
           version: plan.version,
           ok: ok,
           code: code,
+          startedAt: startedAt,
+          installAt: installAt,
           at: deps.now()
         })
       );
@@ -277,6 +282,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       fail(plan, "DAMAGED_PACKAGE");
       return;
     }
+    installAt = deps.now();
     command(
       "0 vd_appinstall " + plan.packageId + " " + plan.stagedPath,
       PACKAGE_TIMEOUT_MS,
