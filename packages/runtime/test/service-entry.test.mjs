@@ -100,6 +100,7 @@ function fakeTizen(dir, { resolve = "ok", launchFails = false } = {}) {
     answers: [],
     fronts: [],
     frontFails: false,
+    exits: 0,
     ApplicationControl: function (operation, uri, mime, category, data) {
       this.operation = operation;
       this.data = data;
@@ -122,6 +123,9 @@ function fakeTizen(dir, { resolve = "ok", launchFails = false } = {}) {
       },
       getCurrentApplication() {
         return {
+          exit() {
+            fake.exits += 1;
+          },
           getRequestedAppControl() {
             if (fake.command === "unreadable") throw new Error("no request");
             const data = [{ key: "other", value: ["x"] }];
@@ -263,6 +267,53 @@ test("a page that is relaunched hears of the update with its answer", () => {
   writeUpdates({ TsAAAAAAAA: { version: "1.9.0" } });
   service.onRequest();
   assert.deepEqual(tizen.answers, [[["exit", "stale"]], [["exit", "fresh", "1.9.0", "de"]]]);
+});
+
+// A clock of the test's own (the TV's Node test runner has no mock timers): `tick` moves it on.
+function fakeClock(t) {
+  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
+  let now = 0;
+  let timers = [];
+  globalThis.setTimeout = (fn, ms) => {
+    const timer = { fn, at: now + ms, unref() {} };
+    timers.push(timer);
+    return timer;
+  };
+  globalThis.clearTimeout = (timer) => (timers = timers.filter((other) => other !== timer));
+  t.after(() => Object.assign(globalThis, real));
+  return {
+    tick(ms) {
+      now += ms;
+      const due = timers.filter((timer) => timer.at <= now);
+      timers = timers.filter((timer) => timer.at > now);
+      due.forEach((timer) => timer.fn());
+    }
+  };
+}
+
+test("a widget's notice service ends 30 s after it was last asked; a module's service runs on", (t) => {
+  const clock = fakeClock(t);
+  const tizen = fakeTizen(privateDir(), { resolve: "fails" });
+  const service = load({ ...APP, kind: "wgt", serviceFile: null }, tizen);
+  service.onStart();
+  clock.tick(20000);
+  tizen.command = "start";
+  service.onRequest();
+  clock.tick(29999);
+  assert.equal(tizen.exits, 0, "asked 30 s ago, not yet");
+  clock.tick(1);
+  assert.equal(tizen.exits, 1);
+  // One that cannot end itself says so and stays.
+  const stuck = fakeTizen(privateDir(), { resolve: "fails" });
+  stuck.application.getCurrentApplication = () => {
+    throw new Error("not now");
+  };
+  load({ ...APP, kind: "wgt", serviceFile: null }, stuck).onStart();
+  clock.tick(30000);
+  const module = fakeTizen(privateDir());
+  load(APP, module).onStart();
+  clock.tick(120000);
+  assert.equal(module.exits, 0);
 });
 
 test("a request that cannot be read, or an unknown command, changes nothing", () => {

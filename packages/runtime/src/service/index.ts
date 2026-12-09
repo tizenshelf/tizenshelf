@@ -38,6 +38,27 @@ const sink = createLogSink(function () {
 let config: AppConfig | undefined;
 let relauncher: Relauncher | undefined;
 let moduleService: RunningService | undefined;
+let idleEnd: ReturnType<typeof setTimeout> | undefined;
+
+// A service with nothing of its own to run (a widget's notice service) ends this long after it was
+// last asked, as the store's service does after an app's look (app-check.ts): each one is a Node
+// process held on the TV. The page starts it again with its next question.
+const IDLE_END_MS = 30000;
+
+function endWhenIdle(): void {
+  if (config?.serviceFile !== null || relauncher !== undefined) return;
+  if (idleEnd !== undefined) clearTimeout(idleEnd);
+  idleEnd = setTimeout(function () {
+    sink.log("service-idle-end");
+    try {
+      if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().exit();
+    } catch (error) {
+      sink.log("service-end-failed", String(error));
+    }
+  }, IDLE_END_MS);
+  // The wait alone does not keep a service alive: the TV keeps it, until it ends.
+  idleEnd.unref();
+}
 
 function readConfig(): AppConfig {
   const file = path.join(__dirname, "..", "tizenshelf", "app.json");
@@ -232,6 +253,7 @@ export function onStart(): void {
     config = app;
     sink.log("service-start", { node: process.version, entry: app.entryId });
     relauncher = makeRelauncher(app);
+    endWhenIdle();
     resolvePrivateDir(function (dir) {
       if (dir === null) {
         // No private folder, no module service: it never falls back to a shared one.
@@ -252,6 +274,7 @@ export function onRequest(): void {
   const request = readRequest();
   const command = request?.cmd;
   sink.log("request", { cmd: command ?? null });
+  endWhenIdle();
   if (request && command === "relaunch-debug") {
     if (config !== undefined && relauncher?.isBusy() === true) {
       // A relaunch under way: this request comes from the very page it launched with DevTools (the
