@@ -37,7 +37,9 @@ const STORE_SERVICE = "TizenShelf.Svc";
 const RELAUNCH_FRESH_MS = 45000;
 const SERVICE_WAIT_MS = 1500;
 // How long a page waits for its service's answer to a relaunch request before it steps aside anyway.
-const ANSWER_WAIT_MS = 1500;
+// The TV hands the answer over 1.0 s after the request, 1.9 s when the request starts the service;
+// the answer carries the update to offer next time, so a page that leaves sooner loses it.
+const ANSWER_WAIT_MS = 5000;
 const OK_KEY = 13;
 const SERVICE_OPERATION = "http://tizen.org/appcontrol/operation/service";
 

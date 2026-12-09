@@ -16,6 +16,7 @@ function run({
   launch = {},
   controlFails = false,
   answer = "exit",
+  answerAfterMs = 0,
   onLine = true,
   extra = {}
 } = {}) {
@@ -95,9 +96,14 @@ function run({
           (controlFails ? fail : ok)?.(new Error("x"));
           // The service's answer: a value, no answer item (null), a failed reply, or none at all.
           if (controlFails || !reply || answer === "none") return;
-          if (answer === "reply-fails") reply.onfailure();
-          else
-            reply.onsuccess(answer === null ? [] : [{ key: "answer", value: [].concat(answer) }]);
+          const send = () => {
+            if (answer === "reply-fails") reply.onfailure();
+            else
+              reply.onsuccess(answer === null ? [] : [{ key: "answer", value: [].concat(answer) }]);
+          };
+          // The TV hands the reply over a while after the launch: 1.0 s warm, 1.9 s cold.
+          if (answerAfterMs) timers.push([send, answerAfterMs]);
+          else send();
         },
         getCurrentApplication: () => ({
           exit: () => calls.push(["exit"]),
@@ -158,7 +164,7 @@ test("a page the store started with DevTools stays when its service says it is a
   );
   assert.equal(result.status.textContent, "Starting Demo…");
   assert.equal(result.storage["os.relaunch.TsAAAAAAAA"], undefined);
-  // The launch-success wait (1.5 s) is moot once answered; the 45 s one offers a retry.
+  // The answer wait (5 s) is moot once answered; the 45 s one offers a retry.
   const retry = result.timers.find(([, ms]) => ms === 45000);
   retry[0]();
   assert.equal(result.status.textContent, "Could not start. Press OK to try again.");
@@ -173,12 +179,27 @@ test("a page steps aside when the service answers nothing usable, or not in time
     silent.calls.some(([name]) => name === "exit"),
     false
   );
-  const wait = silent.timers.find(([, ms]) => ms === 1500);
+  const wait = silent.timers.find(([, ms]) => ms === 5000);
   wait[0]();
   assert.deepEqual(silent.calls.at(-1), ["exit"]);
   // A late answer after that changes nothing.
   silent.timers.forEach(([fn]) => fn());
   assert.equal(silent.calls.filter(([name]) => name === "exit").length, 1);
+});
+
+test("a site mod waits for its service's answer as long as a cold start takes, at most 5 s", () => {
+  const result = run({ answer: ["exit", "fresh", "1.9.0", "de"], answerAfterMs: 1900 });
+  // Time passes: each wait in the order it ends. The page is gone once it exits.
+  let keptAtExit;
+  for (const [fn] of [...result.timers].sort((a, b) => a[1] - b[1])) {
+    fn();
+    if (result.calls.some(([name]) => name === "exit")) {
+      keptAtExit = result.storage["os.offer.TsAAAAAAAA"];
+      break;
+    }
+  }
+  assert.equal(keptAtExit, "1.9.0 de", "the answer came before the page left");
+  assert.equal(result.calls.filter(([name]) => name === "exit").length, 1);
 });
 
 test("a stale relaunch flag is an ordinary launch", () => {
