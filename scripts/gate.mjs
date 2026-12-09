@@ -140,6 +140,9 @@ export const CI_ONLY = {
     '# A first push or a force push has no usable "before" commit.'
   ],
   "a second checkout in another folder and time zone": ["reproducible"],
+  "GitHub's auto-merge for Dependabot's pull requests (merges nothing itself)": [
+    'gh pr merge --auto --rebase "$PR_URL"'
+  ],
   "the release bot's identity, main's history and the pull request's labels": [
     "actions/create-github-app-token",
     "orhun/git-cliff-action",
