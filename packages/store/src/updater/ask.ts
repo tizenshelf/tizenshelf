@@ -12,6 +12,8 @@ const NAMES = 4;
 // A store that comes back to the front may come back for an app's offer: that is known by then.
 const BACK_MS = 500;
 const WAIT_MS = 200;
+// How long the card takes to leave (card.ts).
+const GONE_MS = 400;
 
 export interface Asker {
   start(store: Store): void;
@@ -42,15 +44,20 @@ function pageKeys(): Keys {
   };
 }
 
-// The page steps back, so that only the card's button looks focused. Returns what brings it back.
-function dim(): () => void {
+// The page steps back, so that only the card's button looks focused. Returns what brings it back
+// (at once: under something that hides it anyway).
+function dim(): (atOnce?: boolean) => void {
   const veil = document.createElement("div");
   veil.style.cssText =
     "position:fixed;left:0;top:0;width:100%;height:100%;z-index:98;background:#000;opacity:0;transition:opacity 260ms";
   document.body.appendChild(veil);
   veil.getBoundingClientRect();
   veil.style.opacity = ".65";
-  return () => {
+  return (atOnce) => {
+    if (atOnce) {
+      document.body.removeChild(veil);
+      return;
+    }
     veil.style.opacity = "0";
     setTimeout(() => {
       document.body.removeChild(veil);
@@ -63,6 +70,12 @@ export function createAsker(options: {
   words: Record<string, string>;
   /** Whether no update screen is up. */
   free(): boolean;
+  /** The card asks about the store's own update alone. */
+  asking(): void;
+  /** Update now for the store itself, once the card has gone: `veil` takes the card's veil away. */
+  updateSelf(veil: () => void): void;
+  /** Later for the store itself. */
+  later(): void;
 }): Asker {
   // No card from now on, until the store opens anew; `skipped`: this opening is an app's offer's.
   let over = false;
@@ -149,6 +162,20 @@ export function createAsker(options: {
       done: (now) => {
         up = false;
         asking = null;
+        if (single && id === SELF) {
+          if (now) {
+            // One move at a time: the card leaves; then the update's screen comes over the page
+            // and the veil, which goes under it.
+            void api.asked(id);
+            setTimeout(() => {
+              options.updateSelf(() => {
+                undim(true);
+              });
+            }, GONE_MS);
+            return;
+          }
+          options.later();
+        }
         undim();
         // One after the other, so they are done in this order.
         void about.reduce(
@@ -164,6 +191,7 @@ export function createAsker(options: {
       }
     });
     asking = { ids: about.map((app) => app.entryId), away: away };
+    if (single && id === SELF) options.asking();
   };
 
   return {
