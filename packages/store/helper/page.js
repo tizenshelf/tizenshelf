@@ -98,12 +98,13 @@
   }
 
   // The order that worked for the TizenShelf updater: Tizen 5.5 acknowledges a wrt:service
-  // start without starting the service, so it is launched first there,
-  // and the Service class is only used from Tizen 9 on.
+  // start without starting the service, so it is launched first there. Tizen 9 starts a service
+  // by launch in a quarter of a second (measured on a TV, 9 December 2026), so launch comes first
+  // there too and the Service class is the second way.
   function startMethods() {
     var version = tizenVersion();
     if (version.major === 5 && version.minor >= 5) return ["launch", "wrt"];
-    if (hasServiceClass()) return ["wrt", "launch"];
+    if (hasServiceClass()) return ["launch", "wrt"];
     if (webServiceSupported() === true) return ["wrt", "app-control", "launch"];
     return ["wrt", "launch"];
   }
@@ -214,5 +215,8 @@
     // The remote's Back key still works through its default code.
   }
   draw();
+  // The service is started at once: a first question to a service that is not there yet can take
+  // seconds to fail on a TV.
+  startNext();
   poll();
 })();

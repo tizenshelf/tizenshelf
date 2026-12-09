@@ -411,7 +411,7 @@ test("the helper page starts its service in the order that works for each firmwa
   assert.deepEqual(tizen6.starts.slice(0, 2), ["app-control:" + id, "launch:" + id]);
   const tizen9 = runPage({ version: "9.0", bridge: { Service: true } });
   tizen9.advance(5000);
-  assert.deepEqual(tizen9.starts.slice(0, 2), ["class:" + id, "launch:" + id]);
+  assert.deepEqual(tizen9.starts.slice(0, 2), ["launch:" + id, "class:" + id]);
 });
 
 test("Try again starts a service that never answered; the other button opens the store", () => {
