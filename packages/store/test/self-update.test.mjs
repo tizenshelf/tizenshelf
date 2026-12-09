@@ -157,6 +157,8 @@ test("the store signs its update, builds the helper around the plan and starts i
   assert.equal(config.packageId, "TizenShlfU");
   assert.match(text(helper, "config.xml"), /<tizen:service id="TizenShlfU\.Svc"/);
   assert.match(text(helper, "config.xml"), /<tizen:content src="service\/service\.js"\/>/);
+  // The TV lets the page reach its service's port only through an access rule.
+  assert.match(text(helper, "config.xml"), /<access origin="\*" subdomains="true"\/>/);
   // Its page speaks the store's language.
   assert.match(text(helper, "page.js"), /var LANGUAGE = "pt-BR";/);
   // No inline script anywhere in the page.
