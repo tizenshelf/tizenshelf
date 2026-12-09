@@ -220,6 +220,17 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
   line.textContent = options.line;
   note.textContent = options.note ?? "";
 
+  // The page the screen comes over, once hidden, is neither drawn nor rendered again until the screen
+  // leaves: the TV puts one picture together a frame, not two. (A page starting under a screen that
+  // was there at once is left to render, so it is ready when the screen leaves.)
+  const page = document.getElementById("root");
+  const cover = (on: boolean): void => {
+    const flag = window as { __osCovered?: boolean };
+    if (!page || on === Boolean(flag.__osCovered)) return;
+    page.style.setProperty("content-visibility", on ? "hidden" : "");
+    flag.__osCovered = on;
+    if (!on) window.dispatchEvent(new Event("uncovered"));
+  };
   let gone = false;
   const timers: ReturnType<typeof setTimeout>[] = [];
   const later = (ms: number, fn: () => void): void => {
@@ -326,6 +337,7 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
     gone = true;
     listen(false);
     timers.forEach(clearTimeout);
+    cover(false);
     if (root.parentNode) root.parentNode.removeChild(root);
   };
 
@@ -344,6 +356,10 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
   if (from) {
     ground.classList.remove("off");
     mark.style.transform = "";
+    // (the ground's fade in has ended)
+    later(300, () => {
+      cover(true);
+    });
     later(440, () => {
       title.classList.add("on");
       line.classList.add("on");
@@ -421,6 +437,7 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
     },
     leave: (to, then) => {
       listen(false);
+      cover(false);
       [title, line, note, buttons].forEach((element) => {
         element.classList.remove("on");
       });
