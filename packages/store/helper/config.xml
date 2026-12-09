@@ -7,7 +7,10 @@
   <icon src="icon.png"/>
   <name>TizenShelf Updater</name>
   <!-- Without an access rule the TV refuses every request of the page, its own service's port
-       included: the page would never hear how the install goes. -->
+       included: the page would never hear how the install goes. A narrower rule would have to
+       name the port (http://127.0.0.1:2791: the Tizen 3-5 runtime matches scheme, host and port,
+       and a rule without a port means port 80); how the newer runtime matches is not known, so
+       the rule is the store's own. -->
   <access origin="*" subdomains="true"/>
   <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
   <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
