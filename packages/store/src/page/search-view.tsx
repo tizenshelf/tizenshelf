@@ -7,7 +7,7 @@ import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { PhoneLink, StoreState } from "./api";
 import { addCss } from "./css";
-import { communityOf } from "./entry-info";
+import { communityOf, listed, unlisted } from "./entry-info";
 import { focus } from "./focus";
 import { addStrings, t } from "./i18n";
 import { At } from "./kit";
@@ -128,9 +128,7 @@ export function SearchView(props: {
   const s = props.start ?? {};
   const [query, setQuery] = useState(s.query ?? "");
   const [filter, setFilter] = useState(s.filter ?? "all");
-  const all = (props.state.catalog ? props.state.catalog.entries : []).concat(
-    communityOf(props.state)
-  );
+  const all = listed(props.state).concat(communityOf(props.state));
   const found = searchEntries(all, query);
   const counts = filtersOf(found);
   const filters = filtersOf(all).map((f) => ({
@@ -143,9 +141,10 @@ export function SearchView(props: {
   const hidden =
     query.trim() === ""
       ? 0
-      : searchEntries(props.state.catalog?.hidden ?? [], query).filter(
-          (e) => chosen === "all" || e.category === chosen
-        ).length;
+      : searchEntries(
+          unlisted(props.state).concat(props.state.catalog?.hidden ?? []),
+          query
+        ).filter((e) => chosen === "all" || e.category === chosen).length;
   const showHidden = (): void => {
     router.go("settings", { pane: "unreviewed" });
   };

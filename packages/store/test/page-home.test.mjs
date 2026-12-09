@@ -61,6 +61,27 @@ test("the featured app stays put once installed while Home is open", async () =>
   assert.equal(heldFeatured(after, "gone").id, "b");
 });
 
+test("with the unreviewed switch off, Home and Search list only reviewed apps", async () => {
+  const { listed, unlisted } = await import("../build/page/entry-info.js");
+  const all = [entry("a", "community"), entry("b", "reviewed")];
+  const off = state(all, { settings: { unreviewed: false } });
+  assert.deepEqual(
+    listed(off).map((e) => e.id),
+    ["b"]
+  );
+  assert.deepEqual(
+    unlisted(off).map((e) => e.id),
+    ["a"]
+  );
+  assert.deepEqual(listed(state(all, { settings: { unreviewed: true } })).length, 2);
+  // the featured app comes from the listed ones
+  const { featured } = await import("../build/page/home-hero.js");
+  assert.equal(
+    featured(state([entry("a", "community")], { settings: { unreviewed: false } })),
+    null
+  );
+});
+
 test("the shelf: reviewed apps, filled to a row of six with the newest others; none under three apps", async () => {
   const { shelfOf, SHELF_MAX } = await import("../build/page/home-tiles.js");
   const ids = (list) => list.map((e) => e.id);

@@ -639,7 +639,7 @@ const baseState = {
   settings: {
     quietStart: "02:00",
     quietEnd: "06:00",
-    unreviewed: false,
+    unreviewed: true,
     language: "en",
     earlyGroup: false,
     autolaunch: false,

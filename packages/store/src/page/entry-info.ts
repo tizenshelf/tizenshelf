@@ -58,6 +58,17 @@ export function hostGroups(entry: CatalogEntry): HostGroup[] {
 export function entries(state: StoreState | null): CatalogEntry[] {
   return state?.catalog ? state.catalog.entries : [];
 }
+/** Whether Home and Search list an entry: an unreviewed one only while the switch shows them. */
+const shown = (state: StoreState | null, e: CatalogEntry): boolean =>
+  e.badge !== "community" || state?.settings.unreviewed !== false;
+/** The entries Home and Search list. */
+export function listed(state: StoreState | null): CatalogEntry[] {
+  return entries(state).filter((e) => shown(state, e));
+}
+/** The catalog's unreviewed entries the switch hides, for Search to say how many more would match. */
+export function unlisted(state: StoreState | null): CatalogEntry[] {
+  return entries(state).filter((e) => !shown(state, e));
+}
 /** The community rows, which the service sends only while the unreviewed switch is on. */
 export function communityOf(state: StoreState | null): CommunityView[] {
   return state?.catalog?.community ?? [];
