@@ -123,6 +123,8 @@ test("the update installs, records the result, opens the store and removes the h
       [true, "1.2.3", "TizenShelf", "1-ab12cd34"]
     );
     assert.deepEqual([result.startedAt, result.installAt, result.at], [1000, 1000, 1000]);
+    assert.equal(typeof result.moduleAt, "number");
+    assert.deepEqual([result.answeredAt, result.pageAt, result.tried], [0, 0, ""]);
     assert.equal(existsSync(plan.stagedPath), false, "the staged copy is deleted");
   }));
 
@@ -272,6 +274,30 @@ test("when the port is taken the plan still runs once, and a second runner is ke
     }
   }));
 
+test("the first state question's page times reach the result, odd text does not", () =>
+  withPlan(basePlan, async (paths) => {
+    const sdb = fakeSdb({ vd_appinstall: { ok: false, code: "INSTALL_FAILED" } });
+    let now = 1000;
+    const updater = createUpdater({ sdb, paths, setTimeout: () => {}, now: () => now });
+    now = 1700;
+    call(updater, { url: "/state?page=900&tried=launch.950,wrt.3450" });
+    now = 1900;
+    call(updater, { url: "/state?page=1&tried=launch.2" });
+    updater.run();
+    await settle(updater, "failed");
+    const result = JSON.parse(readFileSync(paths.result, "utf8"));
+    assert.deepEqual(
+      [result.answeredAt, result.pageAt, result.tried],
+      [1700, 900, "launch.950,wrt.3450"]
+    );
+    const odd = createUpdater({ sdb, paths, setTimeout: () => {}, now: () => 5 });
+    call(odd, { url: "/state?page=12x&tried=<b>" });
+    odd.run();
+    await settle(odd, "failed");
+    const second = JSON.parse(readFileSync(paths.result, "utf8"));
+    assert.deepEqual([second.answeredAt, second.pageAt, second.tried], [5, 0, ""]);
+  }));
+
 test("a lock another plan left behind does not hold up this one", () =>
   withPlan(basePlan, async (paths) => {
     mkdirSync(paths.dir);
@@ -412,6 +438,11 @@ test("the helper page starts its service in the order that works for each firmwa
   const tizen9 = runPage({ version: "9.0", bridge: { Service: true } });
   tizen9.advance(5000);
   assert.deepEqual(tizen9.starts.slice(0, 2), ["launch:" + id, "class:" + id]);
+  // Each question carries the page's times until the service answers one.
+  assert.match(tizen9.requests.at(-1), /\/state\?page=1000&tried=launch\.1000,wrt\.3[0-9]00$/);
+  tizen9.answer = { step: "installing" };
+  tizen9.advance(600);
+  assert.match(tizen9.requests.at(-1), /\/state$/);
 });
 
 test("Try again starts a service that never answered; the other button opens the store", () => {

@@ -303,16 +303,35 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
         deps.log?.("self-update-result-ignored", "not the result of this store's update");
         return null;
       }
-      // The helper's service start, install start and end, in ms after the plan: the log times the
-      // part of the update the store does not see.
+      // In ms after the plan, the part of the update the store does not see: the helper service's
+      // start, install start and end, its page's script start, its module load, its first state
+      // answer, then each way the page started it ("launch:ms").
       const planAt = Number((parsed.planId as string).split("-")[0]);
+      const after = function (at: unknown): string {
+        const ms = typeof at === "number" ? Math.round(at - planAt) : -1;
+        return String(ms >= 0 && ms < 600000 ? ms : -1);
+      };
       deps.log?.(
         "self-update-times",
-        [parsed.startedAt, parsed.installAt, parsed.at]
-          .map(function (at) {
-            const ms = typeof at === "number" ? Math.round(at - planAt) : -1;
-            return ms >= 0 && ms < 600000 ? ms : -1;
-          })
+        [
+          parsed.startedAt,
+          parsed.installAt,
+          parsed.at,
+          parsed.pageAt,
+          parsed.moduleAt,
+          parsed.answeredAt
+        ]
+          .map(after)
+          .concat(
+            (typeof parsed.tried === "string" ? parsed.tried : "")
+              .split(",")
+              .filter(Boolean)
+              .slice(0, 12)
+              .map(function (start) {
+                const match = /^([a-z-]{1,12})\.([0-9]{1,15})$/.exec(start);
+                return match ? match[1] + ":" + after(Number(match[2])) : "?";
+              })
+          )
           .join(" ")
       );
       forgetPending();

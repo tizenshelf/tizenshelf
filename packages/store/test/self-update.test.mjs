@@ -292,7 +292,11 @@ test("only the result of the update this store launched is believed", async () =
     code: null,
     startedAt: planAt + 2000,
     installAt: "soon",
-    at: planAt + 6000
+    at: planAt + 6000,
+    pageAt: planAt + 1000,
+    moduleAt: planAt + 1500,
+    answeredAt: planAt + 2100,
+    tried: "launch." + (planAt + 1100) + ",wrt.x,<b>.1"
   };
   writeFileSync(s.resultFile, JSON.stringify(result));
   assert.deepEqual(s.selfUpdate.collectResult(), {
@@ -303,7 +307,10 @@ test("only the result of the update this store launched is believed", async () =
     entryVersion: "v1.2.3"
   });
   // the helper's times, after the plan; what is not a time is -1
-  assert.deepEqual(s.logs.at(-1), ["self-update-times", "2000 -1 6000"]);
+  assert.deepEqual(s.logs.at(-1), [
+    "self-update-times",
+    "2000 -1 6000 1000 1500 2100 launch:1100 ? ?"
+  ]);
   assert.equal(existsSync(s.resultFile), false);
   assert.equal(existsSync(s.pendingFile), false, "the pending record is used up");
   assert.equal(s.selfUpdate.collectResult(), null);

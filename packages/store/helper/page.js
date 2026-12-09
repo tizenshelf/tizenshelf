@@ -27,6 +27,9 @@
   var screen = null;
   var failed = false;
   var startedAt = Date.now();
+  // For the store's log: when this script began, and each start of the service ("method.time"),
+  // sent with every state question until the service has kept them.
+  var times = "page=" + startedAt + "&tried=";
   var nextStartAt = 0;
   var startIndex = 0;
   var serviceAnswered = false;
@@ -134,7 +137,9 @@
 
   function startNext() {
     var methods = startMethods();
-    startWith(methods[startIndex % methods.length]);
+    var method = methods[startIndex % methods.length];
+    if (times.length < 200) times += (/=$/.test(times) ? "" : ",") + method + "." + Date.now();
+    startWith(method);
     startIndex += 1;
     nextStartAt = Date.now() + START_RETRY_MS;
   }
@@ -165,7 +170,7 @@
   }
 
   function poll() {
-    request("GET", STATE_URL, function (state) {
+    request("GET", STATE_URL + (serviceAnswered ? "" : "?" + times), function (state) {
       serviceAnswered = Boolean(state);
       waited += POLL_MS;
       if (state) {
