@@ -127,7 +127,7 @@
     if (version.major === 5 && version.minor >= 5) return ["launch", "wrt"];
     if (hasServiceClass()) return ["launch", "wrt"];
     if (webServiceSupported() === true) return ["wrt", "app-control", "launch"];
-    return ["wrt", "launch"];
+    return ["launch", "wrt"];
   }
 
   // One way of starting the service. The poll decides whether it came

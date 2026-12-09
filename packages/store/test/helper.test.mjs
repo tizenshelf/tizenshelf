@@ -650,6 +650,10 @@ test("the helper page starts its service in the order that works for each firmwa
   const tizen6 = runPage({ version: "6.0", bridge: { Service: true }, webService: true });
   tizen6.advance(9000);
   assert.deepEqual(tizen6.starts.slice(0, 2), ["app-control:" + id, "launch:" + id]);
+  // Tizen 9 without the Service class or web.service: wrt starts nothing there, launch does.
+  const bare9 = runPage({ version: "9.0", bridge: { startService: true } });
+  bare9.advance(5000);
+  assert.deepEqual(bare9.starts.slice(0, 2), ["launch:" + id, "wrt:" + id]);
   const tizen9 = runPage({ version: "9.0", bridge: { Service: true } });
   tizen9.advance(5000);
   assert.deepEqual(tizen9.starts.slice(0, 2), ["launch:" + id, "class:" + id]);
