@@ -93,6 +93,7 @@ export function rowLine(r: BoardRow): string {
   if (!r.from && (r.status === "available" || r.status === "current")) return t("myApps.installed");
   switch (r.status) {
     case "running":
+      if (r.removing === true) return t("app.step.remove");
       return r.to
         ? pct === null
           ? t("myApps.line.updating", { to: versionWords(r.to) })

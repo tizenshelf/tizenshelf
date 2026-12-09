@@ -60,6 +60,7 @@
   "app.step.install": "جارٍ التثبيت",
   "app.step.pack": "تجهيز لهذا التلفاز",
   "app.step.queued": "في قائمة الانتظار",
+  "app.step.remove": "جارٍ الإزالة",
   "app.step.sign": "جارٍ التوقيع لهذا التلفاز",
   "app.step.verify": "جارٍ فحص الملف",
   "app.support": "الدعم",

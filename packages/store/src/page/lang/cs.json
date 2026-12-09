@@ -60,6 +60,7 @@
   "app.step.install": "Instalace",
   "app.step.pack": "Balení pro tuto televizi",
   "app.step.queued": "Čeká ve frontě",
+  "app.step.remove": "Odebírání",
   "app.step.sign": "Podepisování pro tuto televizi",
   "app.step.verify": "Kontrola souboru",
   "app.support": "Podpora",

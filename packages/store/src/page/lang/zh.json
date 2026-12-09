@@ -60,6 +60,7 @@
   "app.step.install": "正在安装",
   "app.step.pack": "正在为这台电视打包",
   "app.step.queued": "排队等候",
+  "app.step.remove": "正在移除",
   "app.step.sign": "正在为这台电视签名",
   "app.step.verify": "正在检查文件",
   "app.support": "支援",

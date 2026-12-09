@@ -60,6 +60,7 @@
   "app.step.install": "Installeren",
   "app.step.pack": "Verpakken voor deze tv",
   "app.step.queued": "Wacht in de rij",
+  "app.step.remove": "Verwijderen",
   "app.step.sign": "Ondertekenen voor deze tv",
   "app.step.verify": "Bestand controleren",
   "app.support": "Ondersteuning",

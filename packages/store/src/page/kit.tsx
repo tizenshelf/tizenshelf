@@ -129,6 +129,8 @@ export interface ButtonProps {
   group?: string;
   initial?: boolean;
   onSelect?: () => void;
+  class?: string;
+  children?: ComponentChildren;
 }
 /** A primary button keeps its whole label; a secondary one gives way first in a narrow row. */
 export function Button(props: ButtonProps): VNode {
@@ -138,10 +140,11 @@ export function Button(props: ButtonProps): VNode {
       group={props.group}
       initial={props.initial}
       onSelect={props.onSelect}
-      class={"os-btn" + (props.kind === "secondary" ? "" : " pri")}
+      class={"os-btn" + (props.kind === "secondary" ? "" : " pri") + (props.class ?? "")}
     >
       {props.icon ? <Icon name={props.icon} size={30} /> : null}
       <Label text={props.label} />
+      {props.children}
     </Focusable>
   );
 }

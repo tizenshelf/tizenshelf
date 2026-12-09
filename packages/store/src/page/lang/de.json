@@ -60,6 +60,7 @@
   "app.step.install": "Wird installiert",
   "app.step.pack": "Wird für diesen Fernseher gepackt",
   "app.step.queued": "Wartet in der Schlange",
+  "app.step.remove": "Wird entfernt",
   "app.step.sign": "Wird für diesen Fernseher signiert",
   "app.step.verify": "Datei wird geprüft",
   "app.support": "Hilfe",

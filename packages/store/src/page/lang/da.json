@@ -60,6 +60,7 @@
   "app.step.install": "Installerer",
   "app.step.pack": "Pakker til dette tv",
   "app.step.queued": "Venter i kø",
+  "app.step.remove": "Fjerner",
   "app.step.sign": "Signerer til dette tv",
   "app.step.verify": "Kontrollerer filen",
   "app.support": "Support",

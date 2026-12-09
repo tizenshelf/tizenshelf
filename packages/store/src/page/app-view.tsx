@@ -26,7 +26,7 @@ import { setBarHidden } from "./rail";
 import { router } from "./router";
 import { ScrollArea, scrolled } from "./scroll";
 import type { StoreView } from "./state";
-import { DoneNote, Stages, jobOf, jobShare, stepLabel, useJustDone } from "./app-progress";
+import { DoneNote, JobBar, Stages, jobOf, stepLabel, useJustDone } from "./app-progress";
 import {
   TvSteps,
   failText,
@@ -318,11 +318,7 @@ export function AppParts(props: {
                 onSelect={primary}
               >
                 <Label text={label} />
-                {busy ? (
-                  <span class="ap-bar">
-                    <i style={{ transform: "scaleX(" + String(jobShare(job)) + ")" }} />
-                  </span>
-                ) : null}
+                {busy ? <JobBar job={job} /> : null}
               </Focusable>
               {installed && !busy ? (
                 <Button

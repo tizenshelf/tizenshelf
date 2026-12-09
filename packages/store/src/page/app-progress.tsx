@@ -24,6 +24,7 @@ addStrings({
   "app.step.pack": "Packing for this TV",
   "app.step.sign": "Signing for this TV",
   "app.step.install": "Installing",
+  "app.step.remove": "Removing",
   "app.ready": "{name} is ready",
   "app.readyBody": "It is also in Apps on your TV, with its own tile."
 });
@@ -44,10 +45,20 @@ export function jobOf(view: StoreView, id: string): LiveJob | undefined {
 /** The button's words for the step a job is on. */
 export function stepLabel(job: LiveJob | undefined): string {
   if (!job) return t("app.step.queued");
+  if (job.kind === "remove") return t("app.step.remove");
   if (job.step === "download" && job.percent !== undefined)
     return t("app.step.downloadPct", { n: String(Math.round(job.percent)) });
   const key = "app.step." + job.step;
   return t(key) === key ? t("app.step.install") : t(key);
+}
+
+/** The bar along the bottom edge of a primary button while its app's job runs. */
+export function JobBar(props: { job: LiveJob | undefined }): VNode {
+  return (
+    <span class="ap-bar">
+      <i style={{ transform: "scaleX(" + String(jobShare(props.job)) + ")" }} />
+    </span>
+  );
 }
 
 /** How far the job is, 0 to 1, for the bar on the button: the download's percent, then the steps. */

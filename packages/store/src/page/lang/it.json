@@ -60,6 +60,7 @@
   "app.step.install": "Installazione in corso",
   "app.step.pack": "Preparazione per questa TV",
   "app.step.queued": "In coda",
+  "app.step.remove": "Rimozione in corso",
   "app.step.sign": "Firma per questa TV",
   "app.step.verify": "Controllo del file",
   "app.support": "Assistenza",
