@@ -62,8 +62,8 @@ addCss(
     move("opacity", ev.ms.focus) +
     "}" +
     // the open screen's tab while focus is below the bar: full white words and a short line under
-    // them, no plate, so it never reads as focus
-    ".os-tab:before{content:'';position:absolute;left:50%;bottom:3px;width:24px;height:3px;margin-left:-12px;border-radius:2px;background:" +
+    // them, no plate, so it never reads as focus (centred alike both ways: no right-to-left twin)
+    ".os-tab:before{content:'';position:absolute;left:0;right:0;bottom:3px;width:24px;height:3px;margin:auto;border-radius:2px;background:" +
     ev.text +
     ";opacity:0;transition:" +
     move("opacity", ev.ms.focus) +
@@ -71,6 +71,9 @@ addCss(
     // (the bar hides it while focus is in it: the pill is then the one mark; Search's chips are
     // tabs too, and keep it)
     ".os-tab.on:before{opacity:1}" +
+    // (Arabic's dots below the line reach to the tab's edge: its words are not set down, and the
+    // line goes under the tab, into the track's room)
+    "html[dir=rtl] .os-tab>span:not(.os-rail-ic){top:0}html[dir=rtl] .os-tab:before{bottom:-6px}" +
     ".os-nav.in .os-tab.on:before{opacity:0}" +
     ".os-tab.ic{padding:0 22px}" +
     ".os-tab.on{color:" +
