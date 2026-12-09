@@ -298,6 +298,44 @@ test("the first state question's page times reach the result, odd text does not"
     assert.deepEqual([second.answeredAt, second.pageAt, second.tried], [5, 0, ""]);
   }));
 
+test("the page's times reach the result through the service's real port and route", () =>
+  withPlan(basePlan, async (paths) => {
+    const sdb = fakeSdb({ vd_appinstall: { ok: false, code: "INSTALL_FAILED" } });
+    const updater = createUpdater({ sdb, paths, setTimeout: () => {}, now: () => 1700 });
+    const server = http.createServer(updater.handle);
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      // As the TV's page asks: a file page's origin is "null".
+      const status = await new Promise((resolve, reject) =>
+        http
+          .get(
+            {
+              host: "127.0.0.1",
+              port: server.address().port,
+              path: "/state?page=900&tried=launch.950,wrt.3450",
+              headers: { origin: "null" },
+              agent: false
+            },
+            (response) => {
+              response.resume();
+              response.on("end", () => resolve(response.statusCode));
+            }
+          )
+          .on("error", reject)
+      );
+      assert.equal(status, 200);
+    } finally {
+      server.close();
+    }
+    updater.run();
+    await settle(updater, "failed");
+    const result = JSON.parse(readFileSync(paths.result, "utf8"));
+    assert.deepEqual(
+      [result.answeredAt, result.pageAt, result.tried],
+      [1700, 900, "launch.950,wrt.3450"]
+    );
+  }));
+
 test("a lock another plan left behind does not hold up this one", () =>
   withPlan(basePlan, async (paths) => {
     mkdirSync(paths.dir);

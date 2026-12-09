@@ -6,6 +6,9 @@
   <feature name="http://tizen.org/feature/web.service"/>
   <icon src="icon.png"/>
   <name>TizenShelf Updater</name>
+  <!-- Without an access rule the TV refuses every request of the page, its own service's port
+       included: the page would never hear how the install goes. -->
+  <access origin="*" subdomains="true"/>
   <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
   <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
   <tizen:service id="TizenShlfU.Svc" type="ui" auto-restart="false" on-boot="false">
