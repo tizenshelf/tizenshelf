@@ -123,7 +123,8 @@ function Home(): VNode | null {
   useLayoutEffect(() => {
     setPitch(drawnPitch(allKey.split(",")));
   }, [allKey]);
-  useEffect(() => {
+  // (listening before the focus lands on a card, as Back puts it)
+  useLayoutEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const off = focus.onChange((id) => {
       if (id === null) return;

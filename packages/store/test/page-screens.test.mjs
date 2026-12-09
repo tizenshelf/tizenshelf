@@ -839,6 +839,27 @@ test("a screen is told where Back put the focus: Settings shows the pane of its 
   await until(() => open() === "1", "the pane follows the row the focus came back to");
 });
 
+test("Home is told where Back put the focus, before its first effects", async () => {
+  const picks = ["a", "b", "c"].map((id) => entry(id, "verified"));
+  await refresh({ catalog: { entries: picks, fetchedAt: "", expires: "", stale: false } });
+  await go("home");
+  focus.set("home-card-b");
+  await shows(/Summary of b/);
+  // left from c before c's words came in: Back puts the focus on c
+  focus.set("home-card-c");
+  router.push("app", { id: "gone" });
+  await settle();
+  hit(10009);
+  // drawn, and drawn again by an event of the store, before any effect has run
+  for (let i = 0; i < 5; i += 1) await null;
+  fake
+    .events()
+    .handler({ type: "queue", data: { entryId: "none", kind: "install", step: "done" } });
+  await on("home");
+  await focused("home-card-c");
+  await shows(/Summary of c/);
+});
+
 test("Search: keys first, every app listed, Back returns to the key last used", async () => {
   const many = Array.from({ length: 9 }, (_, i) => entry("v" + i, "verified"));
   await refresh({ catalog: { entries: many, fetchedAt: "", expires: "", stale: false } });
