@@ -163,7 +163,7 @@ export function createAsker(options: {
         else if (now && !single) router.push("my-apps");
       }
     });
-    if (up) asking = { ids: about.map((app) => app.entryId), away: away };
+    asking = { ids: about.map((app) => app.entryId), away: away };
   };
 
   return {
