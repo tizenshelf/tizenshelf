@@ -11,10 +11,11 @@
 // when it expires) and signs it with its author key. Any app can write that
 // folder, so the plan is believed only when its signature checks against the
 // author certificate built into this package, it has not expired, it is newer
-// than the last plan run here (kept in this package's private folder, which no
+// it did not already run here (kept in this package's private folder, which no
 // other app can write), and it installs a newer store than the one installed.
-// The staged file is checked against its SHA-256, and the TV itself refuses a
-// package from another author.
+// The staged file is copied into the private folder, the copy checked against
+// its SHA-256 and installed, and the TV itself refuses a package from another
+// author.
 //
 // The page and this service share a token built into both at install. It is
 // not a secret from other apps; it only keeps a page that is not ours from
@@ -57,7 +58,10 @@ export interface UpdaterPaths {
   /** In the shared folder: the plan and its signature (base64). */
   plan: string;
   signature: string;
-  /** In this package's private folder, null when there is none: the last plan it ran. */
+  /**
+   * In this package's private folder, null when there is none: the last plan it ran, and where
+   * the staged update is copied before it is checked and installed.
+   */
   last: string | null;
   dir: string;
   result: string;
@@ -183,8 +187,8 @@ export function signedBy(certificate: string, content: string, signature: string
 
 /**
  * The plan in the shared folder if the store signed it, it is well formed, it has not expired, it
- * is newer than the last plan this helper ran (or that same plan, which failed: Try again), and it
- * installs a newer store than the installed one. Otherwise the reason, as a code.
+ * did not already run to the end here, and it installs a newer store than the installed one.
+ * Otherwise the reason, as a code.
  */
 export function acceptPlan(
   keys: HelperKeys,
@@ -206,22 +210,23 @@ export function acceptPlan(
   if (!plan || now >= plan.expires || plan.expires - plan.createdAt > PLAN_LIFE_MS) {
     return "PLAN_INVALID";
   }
-  const last = readJson(paths.last) as {
-    planId?: unknown;
-    createdAt?: unknown;
-    ok?: unknown;
-  } | null;
-  if (last && typeof last.createdAt === "number") {
-    const again = last.planId === plan.planId && last.createdAt === plan.createdAt;
-    if (again && last.ok === true) return "PLAN_DONE";
-    if (!again && plan.createdAt <= last.createdAt) return "PLAN_INVALID";
-  }
-  // No record where one must be kept: a replayed plan could not be told from a new one.
-  if (paths.last === null) return "PLAN_INVALID";
+  // A plan this helper already ran to the end is not run again. Plans are not ordered by their
+  // time: a TV clock that was once ahead would hold up every later one. A replayed older plan
+  // fails the version check instead, once the store it installed (or a newer one) is in.
+  const last = readJson(paths.last) as { planId?: unknown; ok?: unknown } | null;
+  if (last?.planId === plan.planId && last.ok === true) return "PLAN_DONE";
   if (storeVersion === null || compareVersions(plan.version, storeVersion) <= 0) {
     return "PLAN_INVALID";
   }
   return plan;
+}
+
+function sha256Of(file: string): string {
+  try {
+    return sha256Hex(fs.readFileSync(file));
+  } catch {
+    return "";
+  }
 }
 
 function removeFile(file: string): void {
@@ -301,6 +306,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   let tried = "";
   let running = false;
   let askedAt = startedAt;
+  let installFrom = "";
   let current: UpdatePlan | null = null;
   const keysOf = function (): HelperKeys | null {
     const keys = readJson(deps.paths.keys) as Record<string, unknown> | null;
@@ -346,6 +352,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
           pageAt: pageAt,
           answeredAt: answeredAt,
           tried: tried,
+          installFrom: installFrom,
           at: deps.now()
         })
       );
@@ -353,16 +360,13 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       // The store then reports the outcome from its own version number.
     }
   };
-  // The last plan run, in the private folder: a plan the same age or older never runs again.
+  // The last plan run, in the private folder: one that ran to the end does not run again.
   const remember = function (plan: UpdatePlan, ok: boolean): void {
     if (deps.paths.last === null) return;
     try {
       makeFolders(path.dirname(deps.paths.last));
       const temporary = deps.paths.last + ".new";
-      fs.writeFileSync(
-        temporary,
-        JSON.stringify({ planId: plan.planId, createdAt: plan.createdAt, ok: ok })
-      );
+      fs.writeFileSync(temporary, JSON.stringify({ planId: plan.planId, ok: ok }));
       fs.renameSync(temporary, deps.paths.last);
     } catch {
       // Unwritable: the next plan finds the older record, and the version check still holds.
@@ -378,14 +382,35 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
     writeResult(plan, false, code);
     setStep("failed", code);
   };
-  const stagedMatches = function (plan: UpdatePlan): boolean {
+  // The staged file sits in a folder other apps can write to: it is read once into this package's
+  // private folder, and the copy that matches the plan's SHA-256 is what gets installed. Null when
+  // it does not match; the shared file itself when there is no private folder to copy into.
+  const checkedCopy = function (plan: UpdatePlan): string | null {
+    let data: Buffer;
     try {
-      return sha256Hex(fs.readFileSync(plan.stagedPath)) === plan.stagedSha256;
+      data = fs.readFileSync(plan.stagedPath);
     } catch {
-      return false;
+      return null;
+    }
+    if (sha256Hex(data) !== plan.stagedSha256) return null;
+    if (deps.paths.last === null) return plan.stagedPath;
+    const copy = path.join(path.dirname(deps.paths.last), "update.wgt");
+    try {
+      makeFolders(path.dirname(copy));
+      removeFile(copy);
+      fs.writeFileSync(copy, data, { mode: 420, flag: "wx" });
+      return copy;
+    } catch {
+      return plan.stagedPath;
     }
   };
+  const install = function (plan: UpdatePlan, file: string, done: (code: string | null) => void) {
+    installFrom = file === plan.stagedPath ? "shared" : "private";
+    command("0 vd_appinstall " + plan.packageId + " " + file, PACKAGE_TIMEOUT_MS, done);
+  };
   const finish = function (plan: UpdatePlan): void {
+    if (deps.paths.last !== null)
+      removeFile(path.join(path.dirname(deps.paths.last), "update.wgt"));
     remember(plan, true);
     writeResult(plan, true, null);
     removeFile(plan.stagedPath);
@@ -417,7 +442,8 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
     }
   };
   const run = function (): void {
-    if (running) return;
+    // A second start after the store opened again finds the plan used up: nothing to show for it.
+    if (running || state.step === "done") return;
     const accepted = keys
       ? acceptPlan(keys, deps.paths, deps.now(), deps.storeVersion())
       : "PLAN_MISSING";
@@ -430,25 +456,40 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       return;
     }
     const plan = accepted;
-    if (!acquire(plan)) return;
+    if (!acquire(plan)) {
+      // Another instance runs it, or something holds its lock: the page shows it.
+      setStep("failed", "BUSY");
+      return;
+    }
     running = true;
     current = plan;
     state.version = plan.version;
     setStep("installing");
-    // The staged file sits in a folder other apps can write to.
-    if (!stagedMatches(plan)) {
+    const file = checkedCopy(plan);
+    if (file === null) {
       fail(plan, "DAMAGED_PACKAGE");
       return;
     }
     installAt = deps.now();
-    command(
-      "0 vd_appinstall " + plan.packageId + " " + plan.stagedPath,
-      PACKAGE_TIMEOUT_MS,
-      function (code) {
-        if (code) fail(plan, code);
-        else finish(plan);
+    install(plan, file, function (code) {
+      if (!code) {
+        finish(plan);
+      } else if (file !== plan.stagedPath && !code.startsWith("INSTALL_REFUSED")) {
+        // Not known yet whether the TV's installer may read this package's private folder: if it
+        // cannot, the shared file is checked again and installed as before.
+        removeFile(file);
+        if (sha256Of(plan.stagedPath) !== plan.stagedSha256) {
+          fail(plan, "DAMAGED_PACKAGE");
+          return;
+        }
+        install(plan, plan.stagedPath, function (again) {
+          if (again) fail(plan, again);
+          else finish(plan);
+        });
+      } else {
+        fail(plan, code);
       }
-    );
+    });
   };
   // Ends the service once nobody asked anything for a minute and nothing is being installed.
   const watchIdle = function (): void {

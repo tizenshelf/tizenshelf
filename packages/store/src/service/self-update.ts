@@ -78,8 +78,8 @@ export interface UpdateResult {
 export interface SelfUpdate {
   /** What the queue runs for the store's own entry. */
   run(job: Job, report: (event: StepEvent) => void): Promise<JobResult>;
-  /** The signed helper package (exposed for tests). */
-  buildHelper(identity: SigningIdentity): Buffer;
+  /** The signed helper package, of version `counter` (exposed for tests). */
+  buildHelper(identity: SigningIdentity, counter: number): Buffer;
   /**
    * The helper's result, deleted once read; null when there is none, or when it is not the
    * result of the update this store launched (any app can write that file, so it is data).
@@ -165,9 +165,10 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
     hash.update(identity.author.chain[0]);
     return hash.digest("hex");
   };
-  const buildHelper = function (identity: SigningIdentity): Buffer {
-    // A new version each minute: a helper installed earlier is replaced, not refused as a downgrade.
-    const counter = 1 + (Math.floor(deps.now().getTime() / 60000) % 65535);
+  const helperRecord = function (): { key?: unknown; counter?: unknown } | null {
+    return readJson<{ key?: unknown; counter?: unknown } | null>(deps.helperFile, null);
+  };
+  const buildHelper = function (identity: SigningIdentity, counter: number): Buffer {
     const token = crypto.randomBytes(16).toString("hex");
     const config = helperFile("config.xml")
       .toString("utf8")
@@ -218,33 +219,38 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
   };
 
   const helperReady = function (key: string): Promise<boolean> {
-    const record = readJson<{ key?: unknown } | null>(deps.helperFile, null);
-    if (record?.key !== key) return Promise.resolve(false);
+    if (helperRecord()?.key !== key) return Promise.resolve(false);
     return deps.installed(HELPER_PACKAGE_ID + ".App");
   };
   // One install at a time: the one after a start and an update's own may meet.
   let helperJob: Promise<void> | null = null;
   // Installs the helper unless the one installed was built from the same files and certificate.
-  // A helper of another author (the certificate was renewed) is removed first: the TV refuses to
-  // install over it.
+  // Each build gets the next version (kept in the record, so it only goes up). A helper the TV
+  // will not replace (another author after a certificate renewal, a higher version left by an
+  // older store) is removed and the new one installed again.
   const ensureHelper = function (identity: SigningIdentity): Promise<void> {
     if (helperJob) return helperJob;
     const key = helperKey(identity);
     const job = helperReady(key).then(function (ready) {
       if (ready) return;
-      const staged = stageFile(deps.stageDir, buildHelper(identity));
+      const last = helperRecord()?.counter;
+      const counter = typeof last === "number" && last >= 1 && last < 65535 ? last + 1 : 1;
+      const staged = stageFile(deps.stageDir, buildHelper(identity, counter));
+      writeJsonAtomic(deps.helperFile, { counter: counter });
       const install = function (): Promise<void> {
         return command("0 vd_appinstall " + HELPER_PACKAGE_ID + " " + staged);
       };
       return install()
         .then(undefined, function (error: unknown) {
-          if ((error as { code?: unknown }).code !== "INSTALL_REFUSED_AUTHOR") throw error;
-          return command("0 vd_appuninstall " + HELPER_PACKAGE_ID).then(install);
+          return deps.installed(HELPER_PACKAGE_ID + ".App").then(function (there) {
+            if (!there) throw error;
+            return command("0 vd_appuninstall " + HELPER_PACKAGE_ID).then(install);
+          });
         })
         .then(
           function () {
             unstage(staged);
-            writeJsonAtomic(deps.helperFile, { key: key });
+            writeJsonAtomic(deps.helperFile, { key: key, counter: counter });
           },
           function (error: unknown) {
             unstage(staged);
@@ -427,6 +433,10 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
           )
           .join(" ")
       );
+      // Where the helper installed the update from: its private copy, or the shared file.
+      if (parsed.installFrom === "private" || parsed.installFrom === "shared") {
+        deps.log?.("self-update-from", parsed.installFrom);
+      }
       forgetPending();
       // The helper is done with it either way: a failed update is tried again from the store.
       unstagePlan(pending);
