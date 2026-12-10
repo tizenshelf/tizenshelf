@@ -5,7 +5,8 @@
 // latest two) or its schedule has not succeeded within twice its period plus three hours (GitHub
 // starts busy schedules late). One issue per repository, "Automation status" (label ci-failure),
 // lists what fails: opened when something fails, told when the list grows, reminded at most every
-// 12 hours while it lasts, and closed once nothing fails.
+// 12 hours while it lasts, and closed once nothing fails. When the catalog's timestamp runs low,
+// every message starts with the time TVs stop installing.
 // The same file runs in tizenshelf and tizenshelf-catalog; keep the two copies equal.
 "use strict";
 
@@ -109,17 +110,22 @@ function verdict(runs, periodHours, now, since = 0) {
   return { failing: false };
 }
 
-/** The live timestamp must keep more than `marginHours`, or TVs soon refuse the catalog. */
+/**
+ * The live timestamp must keep more than `marginHours`, or TVs soon refuse the catalog: a failing
+ * verdict says in `stops` when every TV stops installing, if the expiry can be read.
+ */
 function timestampVerdict(timestamp, now, marginHours) {
   const expires = time(timestamp && timestamp.signed && timestamp.signed.expires);
   const left = (expires - now) / HOUR;
   if (left > marginHours) return { failing: false };
+  if (Number.isNaN(left)) {
+    return { failing: true, reason: "The live timestamp.json has no readable expiry.", url: null };
+  }
   return {
     failing: true,
-    reason: Number.isNaN(left)
-      ? "The live timestamp.json has no readable expiry."
-      : `The live timestamp.json expires in ${left.toFixed(1)} hours (alarm below ${marginHours}).`,
-    url: null
+    reason: `The live timestamp.json expires in ${left.toFixed(1)} hours (alarm below ${marginHours}).`,
+    url: null,
+    stops: expires
   };
 }
 
@@ -131,6 +137,14 @@ const lines = (failing) =>
   failing
     .map(([name, state]) => `- **${name}**: ${state.reason}${state.url ? ` ${state.url}` : ""}`)
     .join("\n");
+
+/** The first line of a message: when TVs stop installing, if that is what fails. */
+function headline(failing) {
+  const stops = failing.map(([, state]) => state.stops).find((value) => value !== undefined);
+  if (stops === undefined) return "";
+  const when = new Date(stops).toISOString().slice(0, 16).replace("T", " ");
+  return `TVs stop installing at ${when} UTC: the catalog's timestamp runs out then.\n\n`;
+}
 
 /**
  * What to do with the issues: `states` maps a name to a verdict; `issues` are the open ones with
@@ -147,7 +161,8 @@ function plan(states, issues, now) {
   }
   const failing = [...states].filter(([, state]) => state.failing);
   const names = failing.map(([name]) => name);
-  const body = `Failing now:\n\n${lines(failing)}\n\nThis issue closes itself once nothing fails.`;
+  const head = headline(failing);
+  const body = `${head}Failing now:\n\n${lines(failing)}\n\nThis issue closes itself once nothing fails.`;
   if (!issue) {
     if (failing.length) steps.push({ kind: "create", title: TITLE, body });
     return steps;
@@ -165,7 +180,7 @@ function plan(states, issues, now) {
     steps.push({
       kind: "comment",
       number: issue.number,
-      body: `Now failing:\n\n${lines(failing.filter(([name]) => added.includes(name)))}`
+      body: `${head}Now failing:\n\n${lines(failing.filter(([name]) => added.includes(name)))}`
     });
   } else if (
     before.length === names.length &&
@@ -174,7 +189,7 @@ function plan(states, issues, now) {
     steps.push({
       kind: "comment",
       number: issue.number,
-      body: `Still failing:\n\n${lines(failing)}`
+      body: `${head}Still failing:\n\n${lines(failing)}`
     });
   }
   return steps;
