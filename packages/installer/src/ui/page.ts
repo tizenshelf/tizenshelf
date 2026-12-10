@@ -290,12 +290,75 @@ function cause(text: string): string {
   return '<p class="cause">' + escapeHtml(text) + "</p>";
 }
 
+/** No TV answered: the causes, likeliest first, each with what to do. */
+function noTvFound(state: InstallerState, busy: boolean): string {
+  // What is known without the network's name: the start every address on it shares.
+  const prefix = state.hostIp ? state.hostIp.replace(/\.\d+$/, ".") : null;
+  return (
+    headline(say(state, "find_none_title")) +
+    cause(prefix ? say(state, "find_none_wifi_at", prefix) : say(state, "find_none_wifi")) +
+    cause(say(state, "find_none_standby")) +
+    cause(say(state, "find_none_vpn")) +
+    cause(say(state, "find_none_router")) +
+    button("sec inline", say(state, "address_title"), { "data-open": "address" }, busy)
+  );
+}
+
+/** The TVs found so far: none yet, one, or a choice of them. */
+function foundTvs(state: InstallerState): string {
+  const count = state.tvs.length;
+  if (count === 0) return headline(say(state, "find_title")) + body(sayHtml(state, "find_body"));
+  if (count === 1) {
+    return (
+      headline(say(state, "find_one_title")) +
+      '<div class="list one">' +
+      tvName(state, state.tvs[0]) +
+      "</div>"
+    );
+  }
+  return (
+    headline(say(state, "find_many_title")) +
+    '<fieldset class="list"><legend class="sr">' +
+    escapeHtml(say(state, "find_tvs")) +
+    "</legend>" +
+    state.tvs
+      .map(
+        (tv, index) =>
+          '<label class="tvrow"><input type="radio" name="tv" value="' +
+          escapeHtml(tv.ip) +
+          '"' +
+          (index === 0 ? " checked" : "") +
+          "><span>" +
+          tvName(state, tv) +
+          "</span></label>"
+      )
+      .join("") +
+    "</fieldset>"
+  );
+}
+
+/** Next, only once there is a TV to go on with. */
+function findNext(state: InstallerState, busy: boolean): string {
+  const count = state.tvs.length;
+  if (count === 0) return "";
+  if (count === 1) {
+    return primary(say(state, "find_next"), { type: "choose", ip: state.tvs[0].ip }, busy);
+  }
+  return button("pri", say(state, "find_next"), { "data-choose": "" }, busy);
+}
+
+/** The search going on, under what it found; a problem other than finding none. */
+function searchStatus(state: InstallerState, searching: boolean): string {
+  const code = state.problem?.code;
+  const other = code && code !== "NO_TV" && code !== "NO_TV_AT_ADDRESS" ? state.problem : null;
+  const looking = say(state, "find_looking");
+  return (searching ? working(looking, looking) : "") + (other ? failure(other.message) : "");
+}
+
 function find(state: InstallerState): Page {
   const code = state.problem?.code;
   const busy = !!state.busy;
-  const searching = busy && !state.busy?.startsWith("Asking the TV at");
   const none = state.tvs.length === 0 && (code === "NO_TV" || code === "NO_TV_AT_ADDRESS");
-  const enter = button("sec", say(state, "find_enter_address"), { "data-open": "address" }, busy);
   const again = (kind: string): string =>
     button(kind, say(state, "find_search_again"), { "data-act": act({ type: "scan" }) }, busy);
   let content: string;
@@ -305,69 +368,24 @@ function find(state: InstallerState): Page {
     content = headline(say(state, "wifi_title")) + body(sayHtml(state, "wifi_body"));
     main = actions("", again("pri"));
   } else if (none) {
-    // Causes, likeliest first, each with what to do. What is known without the network's name:
-    // the start every address on it shares.
-    const prefix = state.hostIp ? state.hostIp.replace(/\.\d+$/, ".") : null;
-    content =
-      headline(say(state, "find_none_title")) +
-      cause(prefix ? say(state, "find_none_wifi_at", prefix) : say(state, "find_none_wifi")) +
-      cause(say(state, "find_none_standby")) +
-      cause(say(state, "find_none_vpn")) +
-      cause(say(state, "find_none_router")) +
-      button("sec inline", say(state, "address_title"), { "data-open": "address" }, busy);
+    content = noTvFound(state, busy);
     main = actions("", again("pri"));
   } else {
-    const count = state.tvs.length;
-    content = headline(
-      say(state, count === 0 ? "find_title" : count === 1 ? "find_one_title" : "find_many_title")
-    );
-    if (count === 0) {
-      content += body(sayHtml(state, "find_body"));
-    } else if (count === 1) {
-      content += '<div class="list one">' + tvName(state, state.tvs[0]) + "</div>";
-    } else {
-      content +=
-        '<fieldset class="list"><legend class="sr">' +
-        escapeHtml(say(state, "find_tvs")) +
-        "</legend>" +
-        state.tvs
-          .map(
-            (tv, index) =>
-              '<label class="tvrow"><input type="radio" name="tv" value="' +
-              escapeHtml(tv.ip) +
-              '"' +
-              (index === 0 ? " checked" : "") +
-              "><span>" +
-              tvName(state, tv) +
-              "</span></label>"
-          )
-          .join("") +
-        "</fieldset>";
-    }
-    // The search says it runs, under what it has found so far.
-    if (searching) {
-      const looking = say(state, "find_looking");
-      content += working(looking, looking);
-    }
-    const other = code && code !== "NO_TV" && code !== "NO_TV_AT_ADDRESS" ? state.problem : null;
-    if (other) content += failure(other.message);
-    // Next only once there is a TV to go on with.
-    const next =
-      count === 0
-        ? ""
-        : count === 1
-          ? primary(say(state, "find_next"), { type: "choose", ip: state.tvs[0].ip }, busy)
-          : button("pri", say(state, "find_next"), { "data-choose": "" }, busy);
+    const searching = busy && !state.busy?.startsWith("Asking the TV at");
+    content = foundTvs(state) + searchStatus(state, searching);
+    const enter = button("sec", say(state, "find_enter_address"), { "data-open": "address" }, busy);
     // Not this TV: both ways to another sit together, after Next.
-    main = actions(enter + (count > 0 && !searching ? again("sec") : ""), next);
+    const another = enter + (state.tvs.length > 0 && !searching ? again("sec") : "");
+    main = actions(another, findNext(state, busy));
   }
+  const autoscan = state.tvs.length === 0 && !busy && !state.problem;
   return {
     art: none || code === "NO_HOST_IP" ? "no-tv" : "found",
     description: say(state, "art_find"),
     // The content changes with what was found; the sheet and the actions keep their places.
     words:
       '<div class="content"' +
-      (state.tvs.length === 0 && !busy && !state.problem ? " data-autoscan" : "") +
+      (autoscan ? " data-autoscan" : "") +
       ">" +
       content +
       "</div>" +
@@ -405,68 +423,73 @@ function waitLine(state: InstallerState, checking: boolean): string {
   );
 }
 
+/** The drawing: the TV's wrong address, a restart, the setting, or Developer Mode itself. */
+function developerArt(
+  state: InstallerState,
+  code: string | null
+): Pick<Page, "art" | "description"> {
+  const hostIp = state.hostIp ?? "";
+  if (code === "HOST_IP_OTHER" || code === "HOST_IP_LOCAL") {
+    return { art: "address-wrong", description: say(state, "art_address_wrong") };
+  }
+  if (code === "TV_CLOSES" || code === "TV_NOT_RESTARTED" || code === "TV_SILENT") {
+    return { art: "restart", description: say(state, "art_restart", hostIp) };
+  }
+  if (code === "TV_NO_ANSWER") return { art: "set", description: say(state, "art_set", hostIp) };
+  return { art: "developer", description: say(state, "art_developer", hostIp) };
+}
+
+/** A problem that stops the wait: what is wrong, and Try again. */
+function developerProblem(state: InstallerState, code: string): string {
+  let content: string;
+  if (code === "HOST_IP_OTHER" || code === "HOST_IP_LOCAL") {
+    // Name the TV's wrong number only when the engine read it.
+    const has = tvAddress(state);
+    content =
+      headline(say(state, "problem_address_title")) +
+      body(
+        has ? sayHtml(state, "problem_address_has", has) : sayHtml(state, "problem_address_unknown")
+      ) +
+      addressBox(state, state.hostIp ?? "");
+  } else if (code === "TV_NO_ANSWER") {
+    // The heading says it; the line under it, where to look.
+    content =
+      headline(say(state, "problem_network_title")) + failure(say(state, "problem_network_body"));
+  } else if (code === "NO_HOST_IP") {
+    content = headline(say(state, "wifi_title")) + body(sayHtml(state, "wifi_body"));
+  } else {
+    content = headline(say(state, "problem_generic_title")) + failure(state.problem?.message ?? "");
+  }
+  return (
+    '<div class="content">' +
+    content +
+    "</div>" +
+    actions(
+      code === "NO_HOST_IP" ? "" : help(state),
+      primary(say(state, "try_again"), { type: "check" }, !!state.busy)
+    )
+  );
+}
+
+/** The line under the restart act when the TV says that act is the one left. */
+function restartHint(state: InstallerState, code: string | null): string | null {
+  if (code === "TV_NOT_RESTARTED" || code === "TV_CLOSES") return say(state, "dev_hint_restart");
+  if (code === "TV_SILENT") return say(state, "dev_hint_silent");
+  return null;
+}
+
 function developerMode(state: InstallerState): Page {
   const code = state.problem?.code ?? null;
   const hostIp = state.hostIp ?? "";
   const checking = !!state.busy;
   const wrong = code === "HOST_IP_OTHER" || code === "HOST_IP_LOCAL";
-  const restart = code === "TV_CLOSES" || code === "TV_NOT_RESTARTED" || code === "TV_SILENT";
-  const art: Art = wrong
-    ? "address-wrong"
-    : restart
-      ? "restart"
-      : code === "TV_NO_ANSWER"
-        ? "set"
-        : "developer";
-  const description = wrong
-    ? say(state, "art_address_wrong")
-    : restart
-      ? say(state, "art_restart", hostIp)
-      : code === "TV_NO_ANSWER"
-        ? say(state, "art_set", hostIp)
-        : say(state, "art_developer", hostIp);
-  const page = { art, address: wrong ? (tvAddress(state) ?? "") : hostIp, description };
+  const page = {
+    ...developerArt(state, code),
+    address: wrong ? (tvAddress(state) ?? "") : hostIp
+  };
   if (code && DEVELOPER_PROBLEMS.includes(code)) {
-    let content: string;
-    if (wrong) {
-      // Name the TV's wrong number only when the engine read it.
-      const has = tvAddress(state);
-      content =
-        headline(say(state, "problem_address_title")) +
-        body(
-          has
-            ? sayHtml(state, "problem_address_has", has)
-            : sayHtml(state, "problem_address_unknown")
-        ) +
-        addressBox(state, hostIp);
-    } else if (code === "TV_NO_ANSWER") {
-      // The heading says it; the line under it, where to look.
-      content =
-        headline(say(state, "problem_network_title")) + failure(say(state, "problem_network_body"));
-    } else if (code === "NO_HOST_IP") {
-      content = headline(say(state, "wifi_title")) + body(sayHtml(state, "wifi_body"));
-    } else {
-      content =
-        headline(say(state, "problem_generic_title")) + failure(state.problem?.message ?? "");
-    }
-    return {
-      ...page,
-      words:
-        '<div class="content">' +
-        content +
-        "</div>" +
-        actions(
-          code === "NO_HOST_IP" ? "" : help(state),
-          primary(say(state, "try_again"), { type: "check" }, checking)
-        )
-    };
+    return { ...page, words: developerProblem(state, code) };
   }
-  const attention =
-    code === "TV_NOT_RESTARTED" || code === "TV_CLOSES"
-      ? say(state, "dev_hint_restart")
-      : code === "TV_SILENT"
-        ? say(state, "dev_hint_silent")
-        : null;
   return {
     ...page,
     words:
@@ -476,7 +499,7 @@ function developerMode(state: InstallerState): Page {
       step(sayHtml(state, "dev_step_apps")) +
       step(keys(say(state, "dev_step_keys"))) +
       step(sayHtml(state, "dev_step_switch"), addressBox(state, hostIp)) +
-      step(sayHtml(state, "dev_step_restart"), "", attention) +
+      step(sayHtml(state, "dev_step_restart"), "", restartHint(state, code)) +
       "</ol>" +
       // Shown by the page after three minutes without an answer.
       mini(say(state, "dev_still_waiting"), " if-still") +
@@ -575,14 +598,9 @@ function signInLink(
   );
 }
 
-function signIn(state: InstallerState): Page {
-  const asking = !!state.busy;
-  const code = state.problem?.code ?? null;
-  const url = state.signInUrl;
-  // The answer cannot come by itself, or did not fit: the paste field stays open.
-  const pasteOpen = code === "CALLBACK_PORT_BUSY" || code === "BAD_ANSWER";
-  let content = headline(say(state, "sign_in_title"));
-  if (asking) content += working(state.busy ?? "", state.busy ?? "");
+/** What the sign-in step says under its headline: the wait, the note or what Samsung refused. */
+function signInLines(state: InstallerState, code: string | null): string {
+  let content = state.busy ? working(state.busy, state.busy) : "";
   if (code === null) {
     content +=
       body(sayHtml(state, "sign_in_body"), " if-answer") +
@@ -598,45 +616,53 @@ function signIn(state: InstallerState): Page {
     // What Samsung did, without its status codes; the line under it says what is kept.
     content += failure(say(state, "sign_in_refused_body"), say(state, "sign_in_refused_title"));
   }
-  for (const notice of state.notices) content += mini(notice);
+  return content + state.notices.map((notice) => mini(notice)).join("");
+}
+
+/** The sign-in's actions: one row while the answer may come by itself, one after it did not. */
+function signInActions(state: InstallerState, code: string | null, pasteOpen: boolean): string {
+  const url = state.signInUrl;
+  if (state.busy) return actions("", "");
+  if (!url) return actions("", primary(say(state, "try_again"), { type: "check" }));
   const refused = code !== null && code !== "CALLBACK_PORT_BUSY" && code !== "BAD_ANSWER";
-  let main: string;
-  if (asking) main = actions("", "");
-  else if (!url) main = actions("", primary(say(state, "try_again"), { type: "check" }));
-  else {
-    main =
-      actions(
-        pasteOpen
-          ? ""
-          : button("sec", say(state, "sign_in_paste_instead"), { "data-open": "paste" }),
-        // With the paste field open, Send is the one main button.
-        signInLink(
-          state,
-          say(state, refused ? "try_again" : "sign_in_go"),
-          url,
-          pasteOpen ? "ton" : "pri"
-        ),
-        " if-answer"
-      ) +
-      actions(
-        signInLink(state, say(state, "sign_in_again"), url, "sec"),
-        button("pri", say(state, "sign_in_paste"), { "data-open": "paste" }),
-        " if-noanswer"
-      );
-  }
+  return (
+    actions(
+      pasteOpen ? "" : button("sec", say(state, "sign_in_paste_instead"), { "data-open": "paste" }),
+      // With the paste field open, Send is the one main button.
+      signInLink(
+        state,
+        say(state, refused ? "try_again" : "sign_in_go"),
+        url,
+        pasteOpen ? "ton" : "pri"
+      ),
+      " if-answer"
+    ) +
+    actions(
+      signInLink(state, say(state, "sign_in_again"), url, "sec"),
+      button("pri", say(state, "sign_in_paste"), { "data-open": "paste" }),
+      " if-noanswer"
+    )
+  );
+}
+
+function signIn(state: InstallerState): Page {
+  const code = state.problem?.code ?? null;
+  // The answer cannot come by itself, or did not fit: the paste field stays open.
+  const pasteOpen = code === "CALLBACK_PORT_BUSY" || code === "BAD_ANSWER";
+  const main = '<div class="own">' + signInActions(state, code, pasteOpen) + "</div>";
+  const idle = !state.busy && code === null;
   return {
     art: "sign-in",
     description: say(state, "art_sign_in"),
     words:
       '<div class="content"' +
-      (!asking && code === null ? " data-idle" : "") +
+      (idle ? " data-idle" : "") +
       ">" +
-      content +
+      headline(say(state, "sign_in_title")) +
+      signInLines(state, code) +
       "</div>" +
       // Open by itself, the paste field comes after the sign-in it follows.
-      (pasteOpen
-        ? '<div class="own">' + main + "</div>" + pasteSheet(state, pasteOpen)
-        : pasteSheet(state, pasteOpen) + '<div class="own">' + main + "</div>")
+      (pasteOpen ? main + pasteSheet(state, pasteOpen) : pasteSheet(state, pasteOpen) + main)
   };
 }
 
@@ -672,98 +698,117 @@ const STOPPABLE = [
   "Sending TizenShelf to the TV"
 ];
 
-function install(state: InstallerState, extras: ViewExtras): Page {
-  const code = state.problem?.code ?? null;
-  const failed = code !== null && !state.busy;
-  if (code === "INSTALL_CANCELLED" && !state.busy) {
-    // The person's own choice, not a failure: the TV as it was, still trusting this computer.
-    return {
-      art: "trusted",
-      description: say(state, "art_trusted"),
-      words:
-        '<div class="content">' +
-        headline(say(state, "fail_cancelled_title")) +
-        body(sayHtml(state, "fail_cancelled_body")) +
-        "</div>" +
-        actions(help(state), primary(say(state, "install_again"), { type: "install" }))
-    };
-  }
-  const page = {
-    // The question about the other TizenShelf is not a failure: no alert on the drawing.
-    art: (failed && code !== "INSTALL_REFUSED_AUTHOR" ? "install-failed" : "installing") as Art,
-    description: say(state, "art_installing_desc")
+/** The person stopped the install: their own choice, not a failure. */
+function cancelled(state: InstallerState): Page {
+  // The TV as it was, still trusting this computer.
+  return {
+    art: "trusted",
+    description: say(state, "art_trusted"),
+    words:
+      '<div class="content">' +
+      headline(say(state, "fail_cancelled_title")) +
+      body(sayHtml(state, "fail_cancelled_body")) +
+      "</div>" +
+      actions(help(state), primary(say(state, "install_again"), { type: "install" }))
   };
-  if (failed) {
-    const known = FAILURES[code];
-    const title = say(state, known ? known[0] : "fail_generic_title");
-    // The engine's own words for what it did not foresee, and then the one thing to do.
-    const remedy = known?.[1]
-      ? say(state, known[1])
-      : (state.problem?.message ?? "") + (known ? "" : " " + say(state, "fail_generic_body"));
-    const content =
-      code === "INSTALL_REFUSED_AUTHOR"
-        ? // A question, not a failure: what happens, then what it costs.
-          body(escapeHtml(remedy)) +
-          note(say(state, "replace_lost_title"), say(state, "replace_lost_body"))
-        : failure(remedy);
-    const main =
-      code === "INSTALL_REFUSED_CERT" || code === "HANDOFF_CONTESTED"
-        ? primary(say(state, "new_certificate"), { type: "new-certificate" })
-        : code === "INSTALL_REFUSED_AUTHOR"
-          ? primary(say(state, "replace_action"), { type: "replace" })
-          : code === "REMOVE_FAILED"
-            ? primary(say(state, "try_again"), { type: "replace" })
-            : primary(say(state, "try_again"), {
-                type: state.step === "handoff" ? "handoff" : "install"
-              });
-    return {
-      ...page,
-      words:
-        '<div class="content">' + headline(title) + content + "</div>" + actions(help(state), main)
-    };
+}
+
+/** The one thing to do after a failed install. */
+function failureAction(state: InstallerState, code: string): string {
+  if (code === "INSTALL_REFUSED_CERT" || code === "HANDOFF_CONTESTED") {
+    return primary(say(state, "new_certificate"), { type: "new-certificate" });
   }
-  const progress = state.progress && state.progress.total > 0 ? state.progress : null;
-  const phase = installPhase(state);
+  if (code === "INSTALL_REFUSED_AUTHOR") {
+    return primary(say(state, "replace_action"), { type: "replace" });
+  }
+  if (code === "REMOVE_FAILED") return primary(say(state, "try_again"), { type: "replace" });
+  return primary(say(state, "try_again"), {
+    type: state.step === "handoff" ? "handoff" : "install"
+  });
+}
+
+function installFailure(state: InstallerState, code: string): string {
+  const known = FAILURES[code];
+  const title = say(state, known ? known[0] : "fail_generic_title");
+  // The engine's own words for what it did not foresee, and then the one thing to do.
+  const remedy = known?.[1]
+    ? say(state, known[1])
+    : (state.problem?.message ?? "") + (known ? "" : " " + say(state, "fail_generic_body"));
+  const content =
+    code === "INSTALL_REFUSED_AUTHOR"
+      ? // A question, not a failure: what happens, then what it costs.
+        body(escapeHtml(remedy)) +
+        note(say(state, "replace_lost_title"), say(state, "replace_lost_body"))
+      : failure(remedy);
+  return (
+    '<div class="content">' +
+    headline(title) +
+    content +
+    "</div>" +
+    actions(help(state), failureAction(state, code))
+  );
+}
+
+/** Signing, sending, installing: done, now or later. */
+function phaseList(state: InstallerState, phase: number): string {
   const phases = [
     say(state, phase > 0 ? "install_phase_signed" : "install_phase_signing"),
     say(state, phase > 1 ? "install_phase_sent" : "install_phase_send"),
     say(state, "install_phase_install")
   ];
+  return (
+    '<ol class="phases">' +
+    phases
+      .map(
+        (text, index) =>
+          '<li class="' +
+          (index < phase ? "done" : index === phase ? "now" : "later") +
+          '">' +
+          (index < phase ? icon(CHECK) : "<i></i>") +
+          escapeHtml(text) +
+          "</li>"
+      )
+      .join("") +
+    "</ol>"
+  );
+}
+
+function installProgress(state: InstallerState, extras: ViewExtras): string {
+  const progress = state.progress && state.progress.total > 0 ? state.progress : null;
+  const phase = installPhase(state);
+  return (
+    '<div class="content">' +
+    headline(say(state, "install_title")) +
+    // Only the sending has a number; signing and installing show as going on, never as a share.
+    working(
+      phase < 0 ? (state.busy ?? "") : "",
+      state.busy ?? say(state, "install_title"),
+      progress ? progress.sent / progress.total : null,
+      progress ? say(state, "install_sent", size(progress.sent), size(progress.total)) : ""
+    ) +
+    phaseList(state, phase) +
+    mini(say(state, "install_keep_on")) +
+    // The TV fetches the certificate from this computer: the first time, the system may ask.
+    (extras.firewall && state.step === "handoff" && state.busy
+      ? mini(say(state, "install_firewall"))
+      : "") +
+    "</div>" +
+    // Until the TV installs, stopping leaves it as it was (install.ts, cancel).
+    (state.step === "install" && state.busy && STOPPABLE.includes(state.busy)
+      ? actions("", secondary(say(state, "install_stop"), { type: "cancel" }))
+      : "")
+  );
+}
+
+function install(state: InstallerState, extras: ViewExtras): Page {
+  const code = state.problem?.code ?? null;
+  if (code === "INSTALL_CANCELLED" && !state.busy) return cancelled(state);
+  const failed = code !== null && !state.busy;
   return {
-    ...page,
-    words:
-      '<div class="content">' +
-      headline(say(state, "install_title")) +
-      // Only the sending has a number; signing and installing show as going on, never as a share.
-      working(
-        phase < 0 ? (state.busy ?? "") : "",
-        state.busy ?? say(state, "install_title"),
-        progress ? progress.sent / progress.total : null,
-        progress ? say(state, "install_sent", size(progress.sent), size(progress.total)) : ""
-      ) +
-      '<ol class="phases">' +
-      phases
-        .map(
-          (text, index) =>
-            '<li class="' +
-            (index < phase ? "done" : index === phase ? "now" : "later") +
-            '">' +
-            (index < phase ? icon(CHECK) : "<i></i>") +
-            escapeHtml(text) +
-            "</li>"
-        )
-        .join("") +
-      "</ol>" +
-      mini(say(state, "install_keep_on")) +
-      // The TV fetches the certificate from this computer: the first time, the system may ask.
-      (extras.firewall && state.step === "handoff" && state.busy
-        ? mini(say(state, "install_firewall"))
-        : "") +
-      "</div>" +
-      // Until the TV installs, stopping leaves it as it was (install.ts, cancel).
-      (state.step === "install" && state.busy && STOPPABLE.includes(state.busy)
-        ? actions("", secondary(say(state, "install_stop"), { type: "cancel" }))
-        : "")
+    // The question about the other TizenShelf is not a failure: no alert on the drawing.
+    art: failed && code !== "INSTALL_REFUSED_AUTHOR" ? "install-failed" : "installing",
+    description: say(state, "art_installing_desc"),
+    words: failed ? installFailure(state, code) : installProgress(state, extras)
   };
 }
 
