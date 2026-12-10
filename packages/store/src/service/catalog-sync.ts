@@ -197,7 +197,9 @@ export function createFetch(ca?: string | string[]): Fetch {
     return httpFetch(url, maxBytes, {
       ...fetchLimits(maxBytes),
       ca: ca,
-      onBytes: onBytes
+      onBytes: onBytes,
+      // a dropped download goes on from where it stopped; the hash check judges the result
+      resume: true
     });
   };
 }

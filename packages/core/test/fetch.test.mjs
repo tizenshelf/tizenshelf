@@ -142,6 +142,71 @@ test("each piece of a slow download is counted as it arrives", async () => {
   await server.close();
 });
 
+// Serves `versions[n]` to the n-th request (the last one after that), cutting the first answer
+// off at 80 %; a Range request gets the rest as 206 unless `ignoreRange`.
+async function dropping(versions, { ignoreRange = false, ranges = true } = {}) {
+  const asked = [];
+  const server = await serve((request, response) => {
+    const body = versions[Math.min(asked.length, versions.length - 1)];
+    asked.push(request.headers.range ?? null);
+    const range = /^bytes=(\d+)-$/.exec(request.headers.range ?? "");
+    const head = { "content-length": body.length, ...(ranges ? { "accept-ranges": "bytes" } : {}) };
+    if (range && !ignoreRange) {
+      const from = Number(range[1]);
+      response.writeHead(206, {
+        ...head,
+        "content-length": body.length - from,
+        "content-range": `bytes ${from}-${body.length - 1}/${body.length}`
+      });
+      response.end(body.subarray(from));
+      return;
+    }
+    response.writeHead(200, head);
+    if (asked.length > 1) {
+      response.end(body);
+      return;
+    }
+    response.write(body.subarray(0, Math.floor(body.length * 0.8)), () =>
+      setTimeout(() => response.socket.destroy(), 20)
+    );
+  });
+  return { server, asked };
+}
+
+test("a download dropped at 80 % goes on from there once, when the server takes ranges", async () => {
+  const body = Buffer.alloc(50000, 7);
+  body.write("start");
+  const { server, asked } = await dropping([body]);
+  const data = await httpFetch(server.base + "/app.wgt", 100000, { resume: true });
+  assert.ok(data.equals(body));
+  assert.deepEqual(asked, [null, "bytes=40000-"]);
+  // without `resume` the drop fails as before
+  const again = await dropping([body]);
+  await assert.rejects(httpFetch(again.server.base + "/app.wgt", 100000), { code: "FETCH_FAILED" });
+  // a server that never said it takes ranges is not asked for one
+  const plain = await dropping([body], { ranges: false });
+  await assert.rejects(httpFetch(plain.server.base + "/app.wgt", 100000, { resume: true }), {
+    code: "FETCH_FAILED"
+  });
+  assert.equal(plain.asked.length, 1);
+  await Promise.all([server.close(), again.server.close(), plain.server.close()]);
+});
+
+test("a server that ignores the range starts over; a file changed between tries is not mended", async () => {
+  const body = Buffer.alloc(50000, 7);
+  const { server, asked } = await dropping([body], { ignoreRange: true });
+  const data = await httpFetch(server.base + "/app.wgt", 100000, { resume: true });
+  assert.ok(data.equals(body), "the whole file once, nothing appended twice");
+  assert.equal(asked.length, 2);
+  // the rest of another file: the bytes are what arrived; the caller's hash check judges them
+  const other = Buffer.alloc(50000, 9);
+  const changed = await dropping([body, other]);
+  const mixed = await httpFetch(changed.server.base + "/app.wgt", 100000, { resume: true });
+  assert.equal(mixed.length, body.length);
+  assert.ok(!mixed.equals(body) && !mixed.equals(other));
+  await Promise.all([server.close(), changed.server.close()]);
+});
+
 test("a trickle slower than the least speed is cut off; a slow link above it is not", async () => {
   // A mirror sending a byte now and then never goes quiet for the idle limit, and held the
   // one-at-a-time install queue until the size ceiling, for hours with a large app.
