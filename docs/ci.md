@@ -26,9 +26,10 @@ whether the `main` ruleset requires it. The ruleset requires four checks:
 
 The `changes` job of `ci` reads the changed files first.
 
-- Text alone (Markdown, `docs/`, the site's pages): `changes` checks the
-  formatting and the site's links itself. `codeql` passes without an
-  analysis.
+- Text alone (Markdown, pictures under `docs/`, the site's pages; the list
+  is `scripts/text-only.txt`): `changes` checks the formatting and the
+  site's links itself. `codeql` passes without an analysis. Scripts under
+  `docs/` are code.
 - Code: everything in the table, but only the installers whose sources
   changed, and only the screen renders whose inputs changed since they last
   passed.

@@ -6,12 +6,11 @@
 # checkout of the merge commit with its first parent (fetch-depth 2).
 set -euo pipefail
 : "${RELEASE:?}" "${EVENT:?}" "${GITHUB_OUTPUT:?}"
-text='\.md$|^docs/|^site/[^/]*\.(html|txt)$'
 if [ "$RELEASE" = true ]; then
   args=--full
 elif [ "$EVENT" != pull_request ] && { [ "$EVENT" != push ] || git log -1 --format=%s | grep -q '^chore(release): '; }; then
   args=
-elif [ "$EVENT" = push ] || git diff --name-only HEAD^1 HEAD | grep -Evq "$text"; then
+elif [ "$EVENT" = push ] || git diff --name-only HEAD^1 HEAD | grep -Evqf scripts/text-only.txt; then
   args=--pr
 else
   echo "skip=true" >> "$GITHUB_OUTPUT"
