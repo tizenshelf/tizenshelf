@@ -63,6 +63,8 @@ export interface InstallerDeps {
   defaultPolicy?: () => "auto" | "ask" | "manual";
   /** The app's own icon for its home-screen tile, checked against the entry's pin; null for the mark. */
   icon?: (entry: CatalogEntry) => Promise<Buffer | null>;
+  /** Free bytes on the TV's app storage; a TV that cannot say installs as before. */
+  freeSpace?: () => Promise<number>;
   /** Waits (tests make it instant). */
   sleep?: (ms: number) => Promise<void>;
   /** How often and how many times to ask the TV whether an install it took has landed. */
@@ -446,6 +448,31 @@ export function createInstaller(deps: InstallerDeps): Installer {
       });
   };
 
+  /**
+   * Fails before the download when the TV has too little room for the package, its staged copy
+   * and the kept one. A TV that cannot say (no answer within a few seconds, or 0 for no storage
+   * listed) goes on: staging still fails on a full disk, with the same sentence.
+   */
+  const roomFor = function (size: number): Promise<void> {
+    const ask = deps.freeSpace;
+    if (!ask) return Promise.resolve();
+    return new Promise<void>(function (resolve, reject) {
+      const timer = setTimeout(resolve, 3000);
+      ask().then(
+        function (free) {
+          clearTimeout(timer);
+          if (free > 0 && free < 3 * size) {
+            reject(codedError("INSTALL_STAGING_FAILED", "The TV has too little free space"));
+          } else resolve();
+        },
+        function () {
+          clearTimeout(timer);
+          resolve();
+        }
+      );
+    });
+  };
+
   const build = function (
     entry: CatalogEntry,
     before: AppRecord | null,
@@ -520,21 +547,25 @@ export function createInstaller(deps: InstallerDeps): Installer {
       if (!identity) {
         throw codedError("NO_IDENTITY", "The TV has no certificate to sign apps with yet");
       }
-      return build(entry, before, identity, report).then(function (built) {
-        return installSigned(
-          {
-            entryId: entry.id,
-            packageId: packageId,
-            version: entryVersion(entry),
-            counter: built.counter,
-            signed: built.signed,
-            mode: job.kind === "update" ? "update" : "install",
-            // Nobody reviewed a community app: its updates are only ever offered, never applied quietly.
-            policy: entry.badge === "community" ? "ask" : undefined
-          },
-          report
-        );
-      });
+      return roomFor(entry.artifact.size)
+        .then(function () {
+          return build(entry, before, identity, report);
+        })
+        .then(function (built) {
+          return installSigned(
+            {
+              entryId: entry.id,
+              packageId: packageId,
+              version: entryVersion(entry),
+              counter: built.counter,
+              signed: built.signed,
+              mode: job.kind === "update" ? "update" : "install",
+              // Nobody reviewed a community app: its updates are only ever offered, never applied quietly.
+              policy: entry.badge === "community" ? "ask" : undefined
+            },
+            report
+          );
+        });
     });
   };
 

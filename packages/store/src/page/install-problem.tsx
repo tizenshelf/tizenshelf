@@ -51,6 +51,8 @@ addStrings({
 
 /** Codes that share one sentence. */
 const SAME: Record<string, string> = {
+  ENOSPC: "INSTALL_STAGING_FAILED",
+  STAGE_FAILED: "INSTALL_STAGING_FAILED",
   FETCH_FAILED: "download",
   FETCH_TIMEOUT: "download",
   HASH_MISMATCH: "integrity",

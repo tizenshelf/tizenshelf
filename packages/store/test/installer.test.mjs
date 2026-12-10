@@ -48,6 +48,28 @@ const widgetVersion = (signed) =>
       .toString("utf8")
   )[1];
 
+test("too little free space fails before the download; a TV that cannot say installs as before", async () => {
+  const size = moduleArtifact("demo-app", "1.0.0").entry.artifact.size;
+  const run = async (freeSpace) => {
+    const s = setup({ deps: { freeSpace } });
+    let fetched = 0;
+    const artifact = s.catalog.artifact;
+    s.catalog.artifact = (...args) => {
+      fetched += 1;
+      return artifact(...args);
+    };
+    const result = await s.queue.enqueue(job("install"));
+    return { result, fetched };
+  };
+  const low = await run(async () => 3 * size - 1);
+  assert.equal(low.result.code, "INSTALL_STAGING_FAILED");
+  assert.equal(low.fetched, 0, "nothing downloaded");
+  assert.equal((await run(async () => 3 * size)).result.ok, true);
+  assert.equal((await run(async () => Promise.reject(new Error("no systeminfo")))).result.ok, true);
+  // no storage unit listed reads as 0: unknown, not full
+  assert.equal((await run(async () => 0)).result.ok, true);
+});
+
 test("an install runs download, verify, pack, sign and install in order, with the TV's percent", async () => {
   const s = setup();
   const result = await s.queue.enqueue(job("install"));
