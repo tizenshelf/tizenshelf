@@ -8,16 +8,13 @@ name: screens
 # alone, and its `required` job waits for it. A render whose inputs (the page, its style, the fixture, the language, the size and
 # the checker) passed before is skipped: the verdicts are kept in the Actions cache (the newest
 # `screens-verdicts-` entry; the verdicts job saves the merge of every shard's). A release (the
-# release pull request, release-next, or a pull request labelled `release`) sweeps everything with
-# --full, and its first runner also runs the frame budget (packages/store/scripts/frames.mjs). A
+# release pull request, release-next, or a pull request labelled `release`, from its next push)
+# sweeps everything with --full, and its first runner also runs the frame budget (packages/store/scripts/frames.mjs). A
 # sweep that already passed on the same key (verify:screens --key) is skipped; the marker is written
 # only once every shard of a sweep passed.
 
 on:
-  # Labelling a pull request `release` starts its full sweep; ci.yml runs every other sweep.
-  pull_request:
-    types: [labeled]
-  # ci.yml passes the sweep its changes job chose (scripts/screens-mode.sh), so no mode job runs.
+  # ci.yml passes the sweep its changes job chose (scripts/changes.sh).
   workflow_call:
     inputs:
       args:
@@ -30,39 +27,8 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request replaces its running check. Adding a label is a run of its own, so
-# labelling a pull request never cancels its check; only `release` does anything. The group is
-# named, not github.workflow: called from ci.yml, that would be ci's own group.
-concurrency:
-  group: screens-${{ github.ref }}${{ github.event.action == 'labeled' && format('-{0}', github.event.label.name) || '' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  # Which sweep: none for a text-only pull request (as ci.yml), the full one for a release.
-  mode:
-    name: mode
-    if: inputs.shards == '' && (github.event.action != 'labeled' || github.event.label.name == 'release')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      args: ${{ steps.mode.outputs.args }}
-      shards: ${{ steps.mode.outputs.shards }}
-      skip: ${{ steps.mode.outputs.skip }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - id: mode
-        name: mode
-        env:
-          RELEASE: ${{ github.head_ref == 'release-next' || contains(github.event.pull_request.labels.*.name, 'release') }}
-          EVENT: ${{ github.event_name }}
-        run: bash scripts/screens-mode.sh
-
   screens:
-    needs: mode
-    if: ${{ !cancelled() && (inputs.shards != '' || (needs.mode.result == 'success' && needs.mode.outputs.skip != 'true')) }}
     name: screens ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -72,10 +38,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.shards || needs.mode.outputs.shards) }}
+        shard: ${{ fromJSON(inputs.shards) }}
     env:
       # (--full, --pr or nothing: every language and size)
-      SWEEP_ARGS: ${{ inputs.shards != '' && inputs.args || needs.mode.outputs.args }}
+      SWEEP_ARGS: ${{ inputs.args }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

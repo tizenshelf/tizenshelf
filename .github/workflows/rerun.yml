@@ -8,7 +8,7 @@ name: rerun
 # annotations.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] no checkout, no artifacts: ids and annotations only
-    workflows: [ci, commits, screens]
+    workflows: [ci, commits]
     types: [completed]
 
 permissions: {}
