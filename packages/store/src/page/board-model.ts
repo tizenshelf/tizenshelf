@@ -55,6 +55,81 @@ const RANK: Record<Status, number> = {
   unlisted: 5
 };
 
+function rowStatus(app: AppView, isRunning: boolean, isQueued: boolean): Status {
+  if (isRunning) return "running";
+  if (isQueued) return "waiting";
+  if (app.previous) return "updated";
+  if (app.updateVersion !== null) return "available";
+  if (app.unlisted === true) return "unlisted";
+  return "current";
+}
+
+/** The versions the row shows: the one running, and the one coming or the one it came from. */
+function rowVersions(app: AppView, status: Status): { from: string; to: string } {
+  if (status === "updated" && app.previous) return { from: app.previous.version, to: app.version };
+  if (status === "running" || status === "waiting" || status === "available") {
+    return { from: app.version, to: app.next ? app.next.version : (app.updateVersion ?? "") };
+  }
+  return { from: app.version, to: "" };
+}
+
+function rowTime(status: Status, queued: string[], id: string): TimeKind {
+  if (status === "running") return "now";
+  if (status === "waiting") return queued.indexOf(id) === 0 ? "next" : "later";
+  if (status === "updated") return "time";
+  return "none";
+}
+
+function rowName(app: AppView, known: { name: string } | undefined): string {
+  if (app.entryId === SELF_ID) return "TizenShelf";
+  return (app.dev === true ? "DEV " : "") + (known ? known.name : (app.name ?? app.entryId));
+}
+
+/** What the rows share: the catalog's names, the live steps and the queue's order. */
+interface BoardFacts {
+  state: StoreState;
+  jobs: Record<string, LiveJob>;
+  names: Record<string, { name: string; category: string }>;
+  queued: string[];
+  running: string[];
+}
+
+function boardRow(facts: BoardFacts, app: AppView): BoardRow {
+  const live = facts.jobs[app.entryId] as LiveJob | undefined;
+  const isRunning = live !== undefined || facts.running.includes(app.entryId);
+  const isQueued =
+    !isRunning && (facts.queued.includes(app.entryId) || app.status === "installing");
+  const job = facts.state.queue.find((j) => j.entryId === app.entryId);
+  const status = rowStatus(app, isRunning, isQueued);
+  const versions = rowVersions(app, status);
+  const known = facts.names[app.entryId] as { name: string; category: string } | undefined;
+  const timeKind = rowTime(status, facts.queued, app.entryId);
+  return {
+    id: app.entryId,
+    name: rowName(app, known),
+    category: known ? known.category : "tools",
+    packageId: app.packageId,
+    timeKind: timeKind,
+    time: timeKind === "time" ? clock(app.installedAt) : "",
+    from: versions.from,
+    to: versions.to,
+    policy: app.policy,
+    status: status,
+    removing: isRunning && (live ? live.kind : job?.kind) === "remove",
+    percent: live ? live.percent : job ? job.percent : undefined,
+    undoUntil: app.previous ? app.previous.expires : null,
+    canUpdate: app.updateVersion !== null && !isRunning && !isQueued,
+    withdrawn: app.withdrawn ?? null,
+    self: app.entryId === SELF_ID
+  };
+}
+
+function inFilter(filter: Filter, status: Status): boolean {
+  if (filter === "updates") return status === "available" || status === "updated";
+  if (filter === "installing") return status === "running" || status === "waiting";
+  return true;
+}
+
 export function boardRows(
   state: StoreState,
   jobs: Record<string, LiveJob>,
@@ -64,64 +139,16 @@ export function boardRows(
   (state.catalog ? state.catalog.entries : []).forEach((e) => {
     names[e.id] = { name: e.name, category: e.category };
   });
-  const queued = state.queue.filter((j) => j.state === "queued").map((j) => j.entryId);
-  const running = state.queue.filter((j) => j.state === "running").map((j) => j.entryId);
-  const rows = state.apps.map((app: AppView): BoardRow => {
-    const live = jobs[app.entryId] as LiveJob | undefined;
-    const isRunning = live !== undefined || running.includes(app.entryId);
-    const isQueued = !isRunning && (queued.includes(app.entryId) || app.status === "installing");
-    const job = state.queue.find((j) => j.entryId === app.entryId);
-    const percent = live ? live.percent : job ? job.percent : undefined;
-    const removing = isRunning && (live ? live.kind : job?.kind) === "remove";
-    const target = app.next ? app.next.version : (app.updateVersion ?? "");
-    let status: Status = "current";
-    let from = app.version;
-    let to = "";
-    if (isRunning) status = "running";
-    else if (isQueued) status = "waiting";
-    else if (app.previous) status = "updated";
-    else if (app.updateVersion !== null) status = "available";
-    else if (app.unlisted === true) status = "unlisted";
-    if (status === "running" || status === "waiting" || status === "available") to = target;
-    if (status === "updated" && app.previous) {
-      from = app.previous.version;
-      to = app.version;
-    }
-    const known = names[app.entryId] as { name: string; category: string } | undefined;
-    let timeKind: TimeKind = "none";
-    if (status === "running") timeKind = "now";
-    else if (status === "waiting") timeKind = queued.indexOf(app.entryId) === 0 ? "next" : "later";
-    else if (status === "updated") timeKind = "time";
-    return {
-      id: app.entryId,
-      name:
-        app.entryId === SELF_ID
-          ? "TizenShelf"
-          : (app.dev === true ? "DEV " : "") + (known ? known.name : (app.name ?? app.entryId)),
-      category: known ? known.category : "tools",
-      packageId: app.packageId,
-      timeKind: timeKind,
-      time: timeKind === "time" ? clock(app.installedAt) : "",
-      from: from,
-      to: to,
-      policy: app.policy,
-      status: status,
-      removing: removing,
-      percent: percent,
-      undoUntil: app.previous ? app.previous.expires : null,
-      canUpdate: app.updateVersion !== null && !isRunning && !isQueued,
-      withdrawn: app.withdrawn ?? null,
-      self: app.entryId === SELF_ID
-    };
-  });
-  const kept = rows.filter((r) =>
-    filter === "updates"
-      ? r.status === "available" || r.status === "updated"
-      : filter === "installing"
-        ? r.status === "running" || r.status === "waiting"
-        : true
-  );
-  return kept
+  const facts: BoardFacts = {
+    state: state,
+    jobs: jobs,
+    names: names,
+    queued: state.queue.filter((j) => j.state === "queued").map((j) => j.entryId),
+    running: state.queue.filter((j) => j.state === "running").map((j) => j.entryId)
+  };
+  return state.apps
+    .map((app) => boardRow(facts, app))
+    .filter((r) => inFilter(filter, r.status))
     .map((r, i) => ({ r: r, i: i }))
     .sort((a, b) => RANK[a.r.status] - RANK[b.r.status] || a.i - b.i)
     .map((x) => x.r);
