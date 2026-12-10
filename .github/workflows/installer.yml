@@ -33,7 +33,7 @@ env:
 # A newer run for the same branch or pull request replaces this one. The group is named, not
 # github.workflow: called from release.yml, that would be the caller's group (which calls it twice).
 concurrency:
-  group: installer-${{ github.ref }}-${{ inputs.targets }}
+  group: installer-${{ github.event_name == 'pull_request' && github.ref || github.sha }}-${{ inputs.targets }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
