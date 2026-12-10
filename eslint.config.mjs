@@ -2,6 +2,7 @@ import js from "@eslint/js";
 import compat from "eslint-plugin-compat";
 import prettier from "eslint-config-prettier";
 import globals from "globals";
+import sonarjs from "eslint-plugin-sonarjs";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
@@ -35,6 +36,18 @@ export default tseslint.config(
       "@typescript-eslint/no-deprecated": "off",
       "@typescript-eslint/prefer-nullish-coalescing": "off",
       "@typescript-eslint/prefer-for-of": "off"
+    }
+  },
+  {
+    // Size and branching limits, so each function reads top to bottom. A limit only goes down.
+    files: ["packages/*/src/**/*.{ts,tsx}"],
+    plugins: { sonarjs },
+    rules: {
+      complexity: ["error", 60],
+      "sonarjs/cognitive-complexity": ["error", 91],
+      "max-depth": ["error", 5],
+      "max-lines-per-function": ["error", { max: 931, skipBlankLines: true, skipComments: true }],
+      "max-lines": ["error", { max: 1347, skipBlankLines: true, skipComments: true }]
     }
   },
   {
