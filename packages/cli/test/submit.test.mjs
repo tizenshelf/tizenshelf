@@ -76,6 +76,58 @@ test("an update of the same app keeps its source check and passes the file's blo
   assert.equal(put.body.branch, "tizenshelf/update-demo-app");
 });
 
+test("an update keeps every curated field and changes only the version", async () => {
+  const curated = {
+    id: "demo-app",
+    name: "Demo Player",
+    summary: "Plays demos",
+    category: "video",
+    kind: "tizenbrew-mods",
+    source: { type: "npm", package: "demo-app", version: "0.9.0", maintainers: ["dev"] },
+    artifact: { url: "https://registry.invalid/o.tgz", sha256: "a".repeat(64), size: 1 },
+    author: { name: "Demo Team", github: "demo", confirmed: true, url: "https://demo.invalid" },
+    badge: "reviewed",
+    privileges: [],
+    hosts: ["api.demo.invalid"],
+    siteHosts: ["www.demo.invalid"],
+    minTizen: "5.5",
+    debugStart: true,
+    rollout: { approvedBy: "human", mergedAt: "2026-12-01T00:00:00Z" },
+    icon: { url: "https://demo.invalid/icon.png", sha256: "b".repeat(64), size: 10 },
+    description: "A longer text.",
+    license: "MIT",
+    links: { homepage: "https://demo.invalid" },
+    tags: ["demo"],
+    listed: "2026-01-02",
+    released: "2026-11-01",
+    changes: "Old notes.",
+    urgent: { version: "0.9.0", reason: "Old fix" },
+    requires: ["account"],
+    languages: ["en"]
+  };
+  const { deps, calls } = setup({ existing: curated });
+  const { code } = await run(["submit", "npm/demo-app"], deps);
+  assert.equal(code, 0);
+  const put = calls.find((c) => c.method === "PUT");
+  const entry = JSON.parse(Buffer.from(put.body.content, "base64").toString("utf8"));
+  const kept = { ...curated };
+  // What describes the old version goes; the rest stays as the catalog has it.
+  delete kept.released;
+  delete kept.changes;
+  delete kept.urgent;
+  assert.deepEqual(
+    { ...entry, source: undefined, artifact: undefined },
+    { ...kept, source: undefined, artifact: undefined }
+  );
+  assert.equal(entry.source.version, "1.0.0");
+  assert.equal(entry.artifact.url, "https://registry.invalid/demo-app.tgz");
+  assert.equal(put.body.branch, "tizenshelf/update-demo-app");
+
+  const listed = { ...curated, source: { ...curated.source, version: "1.0.0" } };
+  const again = await run(["submit", "npm/demo-app"], setup({ existing: listed }).deps);
+  assert.match(again.errors, /already lists version 1\.0\.0/);
+});
+
 const writes = (calls) => calls.filter((c) => c.method !== "GET");
 
 test("forks, branches, commits the entry and opens a pull request with the report", async () => {

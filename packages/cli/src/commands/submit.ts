@@ -109,6 +109,7 @@ async function entryFor(spec: string, flags: Map<string, string>, deps: SubmitDe
     next.source.type === "npm" ? next.source.maintainers[0] : next.source.repo.split("/")[0];
   return {
     files,
+    next,
     entry: validateEntry({
       ...made,
       summary: flags.get("summary") ?? made.summary,
@@ -131,6 +132,27 @@ const sameSource = (a: CatalogEntry["source"], b: CatalogEntry["source"]) =>
       (a as { package?: string }).package === (b as { package?: string }).package
     : a.repo.toLowerCase() === b.repo.toLowerCase();
 
+const versionOf = (entry: CatalogEntry) =>
+  entry.source.type === "npm" ? entry.source.version : entry.source.tag;
+
+/**
+ * A listed app's entry for the new version: what people curated stays, as when the update bot
+ * bumps it; only the version pins and what describes the old version change.
+ */
+function updated(previous: CatalogEntry, next: CatalogEntry): CatalogEntry {
+  if (versionOf(previous) === versionOf(next)) {
+    throw new Error(`The catalog already lists version ${versionOf(next)} of ${previous.id}`);
+  }
+  return validateEntry({
+    ...previous,
+    source: next.source,
+    artifact: next.artifact,
+    released: next.released,
+    changes: next.changes,
+    urgent: undefined
+  });
+}
+
 export async function submitCommand(
   args: string[],
   out: (line: string) => void,
@@ -143,7 +165,9 @@ export async function submitCommand(
   if (!token && !deps.github) throw new Error("Set GITHUB_TOKEN to your GitHub token");
   const github = deps.github ?? githubWith(token ?? "");
   const catalog = parsed.flags.get("catalog") ?? DEFAULT_CATALOG;
-  const { entry, files } = await entryFor(spec, parsed.flags, deps);
+  const drafted = await entryFor(spec, parsed.flags, deps);
+  const files = drafted.files;
+  let entry = drafted.entry;
   const path = `apps/${entry.id}.json`;
 
   // An id that exists under another source is refused before any fork or pull request.
@@ -163,6 +187,7 @@ export async function submitCommand(
         `The id "${entry.id}" already belongs to another app in the catalog; pass --id with another one`
       );
     }
+    entry = updated(previous, drafted.next);
   } else if (existing.status !== 404) {
     throw new Error(`GitHub could not say whether ${path} exists (${String(existing.status)})`);
   }
