@@ -37,11 +37,13 @@ test("trust sentences: who checked it, the strongest access first, the TV signs 
   const words = (e) => trustSentences(e).map((s) => (s.warn ? "! " : "") + s.text);
   const signed = "Your TV signs it when it installs.";
   const person = "A person checked this version on Nov 28.";
-  // reviewed, and a community row a person approved: the same words
+  const nobody = "Not checked by a person.";
   assert.deepEqual(words(entry("a", "reviewed")), [person, signed]);
-  assert.deepEqual(words(entry("c", "community")), [person, signed]);
+  // a person approved the listing of a community app, not its package: the install
+  // confirmation says "Nobody has reviewed this app", and this sentence must agree
+  assert.deepEqual(words(entry("c", "community")), [nobody, signed]);
   const auto = { rollout: { approvedBy: "auto", mergedAt: "2026-11-28T10:00:00Z" } };
-  assert.deepEqual(words(entry("u", "community", auto)), ["Not checked by a person.", signed]);
+  assert.deepEqual(words(entry("u", "reviewed", auto)), [nobody, signed]);
   // one sentence of access: the debugger warns, else the strongest privilege, else any site
   const priv = (name) => ({ privileges: ["http://tizen.org/privilege/" + name], hosts: [] });
   const first = (extra) => words(entry("s", "reviewed", extra))[0];
