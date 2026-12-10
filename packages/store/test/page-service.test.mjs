@@ -36,9 +36,42 @@ test("the store shows starting, then ready; events refresh and reconnect with ba
   });
   assert.equal(store.view().jobs.x.percent, 40);
   fake.events().handler({ type: "queue", data: { entryId: "x", kind: "install", step: "done" } });
-  assert.equal(store.view().jobs.x, undefined);
+  // the live step stays until the state is read again after the end
+  await until(() => store.view().jobs.x === undefined, "the ended job is dropped");
   fake.events().onError();
   await until(() => fake.opens() === 2, "the events reopen");
+  store.stop();
+});
+
+test("job steps reach the screens once per frame; only the end of a job reads the state again", async () => {
+  const fake = fakeIo();
+  // a job the state lists: its steps need no new state
+  fake.state.queue = [{ entryId: "x", kind: "install", reason: "user", state: "running" }];
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  let told = 0;
+  store.subscribe(() => (told += 1));
+  const reads = () => fake.log.requests.filter((r) => r[1] === "/state").length;
+  const before = reads();
+  const step = (data) =>
+    fake.events().handler({ type: "queue", data: { entryId: "x", kind: "install", ...data } });
+  step({ step: "download", percent: 10 });
+  step({ step: "download", percent: 20 });
+  step({ step: "failed", code: "HASH_MISMATCH" });
+  // the view is current at once, the failure between two steps included
+  assert.deepEqual(store.view().failed.x, { kind: "install", code: "HASH_MISMATCH" });
+  assert.equal(told, 0);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(told, 1, "one notice for the three steps");
+  step({ step: "download", percent: 30 });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  // the failure read the state again; a download step does not
+  assert.equal(reads(), before + 1);
+  // a job the state does not list yet (the phone's, the night's update) is read once
+  fake.events().handler({ type: "queue", data: { entryId: "y", kind: "update", step: "sign" } });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(reads(), before + 2);
   store.stop();
 });
 
