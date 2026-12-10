@@ -231,7 +231,7 @@ test("a clock set back while the page runs holds no picture up", async () => {
 test("an icon beside a name shows its sized copy: one made since the start, or the store's file", async () => {
   const render = require("preact-render-to-string");
   const { AppIcon } = require("../build/page/kit.js");
-  const { pictureUrl } = require("../build/page/app-shots.js");
+  const { pictureUrl } = require("../build/page/picture.js");
   const shown = (id) => /url\(([^)]*)\)/.exec(render(h(AppIcon, { id, name: id, size: 96 })))[1];
   const whole = pictureUrl("1".repeat(64));
   const kept = pictureUrl("2".repeat(64));

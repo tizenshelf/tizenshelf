@@ -13,7 +13,7 @@ import {
   useAction
 } from "../../components/settings-parts";
 import { addStrings, t } from "../../i18n";
-import { two } from "../../board-model";
+import { two } from "../../entry-info";
 import type { Api } from "../../api";
 
 addStrings({

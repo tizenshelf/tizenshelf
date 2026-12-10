@@ -3,6 +3,7 @@
 // Pure functions over the /state snapshot and the live queue steps, so they are tested without a DOM.
 
 import type { AppView, Policy, StoreState } from "./api";
+import { two } from "./entry-info";
 import type { LiveJob } from "./state";
 
 export type Filter = "all" | "updates" | "installing";
@@ -37,10 +38,6 @@ export interface BoardRow {
 /** The store's own catalog id (the service's STORE_ENTRY_ID). */
 export const SELF_ID = "tizenshelf";
 
-/** Two digits, without a branch on the value (ES5: no padStart). */
-export function two(n: number): string {
-  return ("0" + String(n)).slice(-2);
-}
 export function clock(iso: string): string {
   const d = new Date(iso);
   return isNaN(d.getTime()) ? "" : two(d.getHours()) + ":" + two(d.getMinutes());
