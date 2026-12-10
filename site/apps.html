@@ -111,6 +111,101 @@
 
       <ul id="apps" class="apps" aria-label="Apps"></ul>
       <p id="empty" class="apps-empty" hidden></p>
+
+      <section class="get" aria-labelledby="get-h">
+        <div id="download" class="download">
+          <h2 id="get-h">Download the installer</h2>
+          <!-- downloads -->
+          <div class="dl">
+            <ul>
+              <li>
+                <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+                  <path d="M10.5 18.5h3" />
+                </svg>
+                <span class="dl-name">Android phone</span>
+                <span class="dl-get">
+                  <a
+                    href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk"
+                    >Download</a
+                  >
+                </span>
+              </li>
+              <li>
+                <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="2.5" y="3.5" width="19" height="13" rx="2" />
+                  <path d="M12 3.5v13M2.5 10h19M8 20.5h8" />
+                </svg>
+                <span class="dl-name">Windows</span>
+                <span class="dl-get">
+                  <a
+                    href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.exe"
+                    >Most PCs</a
+                  >
+                  <a
+                    href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.exe"
+                    >Arm</a
+                  >
+                </span>
+              </li>
+              <li>
+                <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="4.5" y="4.5" width="15" height="10.5" rx="1.5" />
+                  <path d="M2 18.5h20" />
+                </svg>
+                <span class="dl-name">Mac</span>
+                <span class="dl-get">
+                  <a
+                    href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.tar.gz"
+                    >Apple silicon</a
+                  >
+                  <a
+                    href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.tar.gz"
+                    >Intel</a
+                  >
+                </span>
+              </li>
+              <li>
+                <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="2.5" y="4" width="19" height="16" rx="2" />
+                  <path d="M6.5 9.5l3 2.5-3 2.5M12 15h5" />
+                </svg>
+                <span class="dl-name">Linux</span>
+                <span class="dl-get">
+                  <a
+                    href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.tar.gz"
+                    >Most PCs</a
+                  >
+                  <a
+                    href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.tar.gz"
+                    >Arm</a
+                  >
+                </span>
+              </li>
+            </ul>
+            <details class="dl-files">
+              <summary>Which file is this?</summary>
+              <p>
+                Every download comes from the latest release on GitHub. For Windows and Linux, Most
+                PCs is right unless the computer has an Arm processor. On a Mac, About This Mac in
+                the Apple menu shows Chip (Apple silicon) or Processor (Intel). On a Mac or Linux,
+                unpack the file and run the program inside it.
+              </p>
+              <ul>
+                <li>Android phone: tizenshelf-installer-android.apk</li>
+                <li>Windows, most PCs: tizenshelf-installer-windows-x64.exe</li>
+                <li>Windows, Arm: tizenshelf-installer-windows-arm64.exe</li>
+                <li>Mac, Apple silicon: tizenshelf-installer-macos-arm64.tar.gz</li>
+                <li>Mac, Intel: tizenshelf-installer-macos-x64.tar.gz</li>
+                <li>Linux, most PCs: tizenshelf-installer-linux-x64.tar.gz</li>
+                <li>Linux, Arm: tizenshelf-installer-linux-arm64.tar.gz</li>
+              </ul>
+            </details>
+          </div>
+          <!-- /downloads -->
+          <p class="small">Then follow the <a href="./#install">four steps</a>.</p>
+        </div>
+      </section>
     </main>
 
     <footer class="wrap foot">
