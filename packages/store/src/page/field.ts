@@ -89,6 +89,98 @@ export interface Field {
   box: number[];
 }
 
+/** What one pass over an icon's opaque pixels finds: sums of colours, and the icon's box. */
+interface IconRead {
+  /** The outline's colours, summed, and how many. */
+  line: number[];
+  lines: number;
+  /** The colours weighed by their chroma (a grey pixel weighs nothing), and the weight. */
+  strong: number[];
+  weight: number;
+  /** All the colours, and how many. */
+  all: number[];
+  count: number;
+  /** [left, top, right, bottom], in pixels. */
+  box: number[];
+}
+
+/** How far the nearest transparency, or the frame, is from a pixel; reach + 1 when farther. */
+function edgeDistance(
+  opaque: (x: number, y: number) => boolean,
+  x: number,
+  y: number,
+  reach: number
+): number {
+  let depth = reach + 1;
+  for (let dy = -reach; dy <= reach; dy += 1)
+    for (let dx = -reach; dx <= reach; dx += 1)
+      if (!opaque(x + dx, y + dy)) depth = Math.min(depth, Math.max(Math.abs(dx), Math.abs(dy)));
+  return depth;
+}
+
+function addPixel(read: IconRead, rgb: number[], x: number, y: number, outline: boolean): void {
+  read.count += 1;
+  read.box[0] = Math.min(read.box[0], x);
+  read.box[1] = Math.min(read.box[1], y);
+  read.box[2] = Math.max(read.box[2], x + 1);
+  read.box[3] = Math.max(read.box[3], y + 1);
+  for (let k = 0; k < 3; k += 1) read.all[k] += rgb[k];
+  const w = (Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2])) / 255;
+  read.weight += w;
+  for (let k = 0; k < 3; k += 1) read.strong[k] += rgb[k] * w;
+  if (!outline) return;
+  for (let k = 0; k < 3; k += 1) read.line[k] += rgb[k];
+  read.lines += 1;
+}
+
+function readIcon(pixels: ArrayLike<number>, n: number): IconRead {
+  const opaque = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x < n && y < n && pixels[(y * n + x) * 4 + 3] > 200;
+  // the outline: a band from 2 to 4 % of the icon's size in from its silhouette (past the seam
+  // where the icon blends into what is around it, at any size; the screen check measures the same)
+  const near = Math.max(1, Math.round(n / 48));
+  const reach = Math.max(near + 1, Math.round(n / 24));
+  const read: IconRead = {
+    line: [0, 0, 0],
+    lines: 0,
+    strong: [0, 0, 0],
+    weight: 0,
+    all: [0, 0, 0],
+    count: 0,
+    box: [n, n, 0, 0]
+  };
+  for (let y = 0; y < n; y += 1)
+    for (let x = 0; x < n; x += 1) {
+      if (!opaque(x, y)) continue;
+      const i = (y * n + x) * 4;
+      const depth = edgeDistance(opaque, x, y, reach);
+      addPixel(
+        read,
+        [pixels[i], pixels[i + 1], pixels[i + 2]],
+        x,
+        y,
+        depth >= near && depth <= reach
+      );
+    }
+  return read;
+}
+
+/** The least move of the lightness from `start`, in steps of a point, darker first, that is ok. */
+function leastMove(start: number, ok: (l: number) => boolean): number | null {
+  for (let step = 0; step <= 100; step += 1)
+    for (const dir of [-1, 1]) {
+      const l = start + (dir * step) / 100;
+      if (ok(l)) return l;
+    }
+  return null;
+}
+
+/** The least darker lightness from `start` that is ok. */
+function leastDarker(start: number, ok: (l: number) => boolean): number | null {
+  for (let step = 0; step <= 100; step += 1) if (ok(start - step / 100)) return start - step / 100;
+  return null;
+}
+
 /**
  * The field for an icon from its pixels: `n` x `n` RGBA, the icon drawn in its rounded shape (the
  * corners transparent). Its hue is the icon's strongest colour, its lightness that colour's inside
@@ -102,52 +194,16 @@ export interface Field {
 export function fieldOf(pixels: ArrayLike<number> | null, n: number, fallback: number[]): Field {
   const whole = [0, 0, 1, 1];
   if (!pixels) return { rgb: fallback, ratio: 0, box: whole };
-  const opaque = (x: number, y: number): boolean =>
-    x >= 0 && y >= 0 && x < n && y < n && pixels[(y * n + x) * 4 + 3] > 200;
-  // the outline: a band from 2 to 4 % of the icon's size in from its silhouette (past the seam
-  // where the icon blends into what is around it, at any size; the screen check measures the same)
-  const near = Math.max(1, Math.round(n / 48));
-  const reach = Math.max(near + 1, Math.round(n / 24));
-  const line = [0, 0, 0];
-  let lines = 0;
-  // the strong colour: the icon's pixels weighed by their chroma (a grey pixel weighs nothing)
-  const strong = [0, 0, 0];
-  let weight = 0;
-  const all = [0, 0, 0];
-  let count = 0;
-  const box = [n, n, 0, 0];
-  for (let y = 0; y < n; y += 1)
-    for (let x = 0; x < n; x += 1) {
-      const i = (y * n + x) * 4;
-      const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]];
-      if (!opaque(x, y)) continue;
-      count += 1;
-      box[0] = Math.min(box[0], x);
-      box[1] = Math.min(box[1], y);
-      box[2] = Math.max(box[2], x + 1);
-      box[3] = Math.max(box[3], y + 1);
-      for (let k = 0; k < 3; k += 1) all[k] += rgb[k];
-      const w = (Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2])) / 255;
-      weight += w;
-      for (let k = 0; k < 3; k += 1) strong[k] += rgb[k] * w;
-      // on the outline: the nearest transparency, or the frame, from `near` to `reach` away
-      let depth = reach + 1;
-      for (let dy = -reach; dy <= reach; dy += 1)
-        for (let dx = -reach; dx <= reach; dx += 1)
-          if (!opaque(x + dx, y + dy))
-            depth = Math.min(depth, Math.max(Math.abs(dx), Math.abs(dy)));
-      if (depth >= near && depth <= reach) {
-        for (let k = 0; k < 3; k += 1) line[k] += rgb[k];
-        lines += 1;
-      }
-    }
-  if (count === 0 || lines === 0) return { rgb: fallback, ratio: 0, box: whole };
-  const shares = box.map((v) => v / n);
-  const outline = luminance(line.map((v) => v / lines));
+  const read = readIcon(pixels, n);
+  if (read.count === 0 || read.lines === 0) return { rgb: fallback, ratio: 0, box: whole };
+  const shares = read.box.map((v) => v / n);
+  const outline = luminance(read.line.map((v) => v / read.lines));
   // the hue: the strong colour, so a shelf of dark plates still reads as many colours; a grey
   // icon has none to carry (its mean, nearly grey)
-  const coloured = weight > count * 0.04;
-  const base = coloured ? strong.map((v) => v / weight) : all.map((v) => v / count);
+  const coloured = read.weight > read.count * 0.04;
+  const base = coloured
+    ? read.strong.map((v) => v / read.weight)
+    : read.all.map((v) => v / read.count);
   const hsl = toHsl(base[0], base[1], base[2]);
   const sat = Math.min(hsl[1], FIELD_SAT);
   // the lightness starts at the strong colour's, inside the band
@@ -155,21 +211,13 @@ export function fieldOf(pixels: ArrayLike<number> | null, n: number, fallback: n
   const at = (l: number): number[] => fromHsl(hsl[0], sat, l);
   const ratioAt = (l: number): number => contrast(outline, luminance(at(l)));
   const ok = (l: number): boolean => l >= 0 && l <= 1 && ratioAt(l) >= FIELD_CONTRAST;
-  const field = (l: number): Field => ({ rgb: at(l), ratio: ratioAt(l), box: shares });
-  // the least move that reaches the contrast, in steps of a point of lightness, inside the band
-  for (let step = 0; step <= 100; step += 1)
-    for (const dir of [-1, 1]) {
-      const l = start + (dir * step) / 100;
-      if (l >= FIELD_BAND[0] && l <= FIELD_BAND[1] && ok(l)) return field(l);
-    }
-  // past it, the least move again, but never darker than FIELD_FLOOR (a letter tile or a dark
-  // plate would sink into a field near black): then lighter, or darker for an outline too light
-  for (let step = 0; step <= 100; step += 1)
-    for (const dir of [-1, 1]) {
-      const l = start + (dir * step) / 100;
-      if (l >= FIELD_FLOOR && ok(l)) return field(l);
-    }
-  for (let step = 0; step <= 100; step += 1)
-    if (ok(start - step / 100)) return field(start - step / 100);
-  return field(0);
+  // the least move that reaches the contrast inside the band; past it, the least move again, but
+  // never darker than FIELD_FLOOR (a letter tile or a dark plate would sink into a field near
+  // black); then darker, for an outline too light
+  const l =
+    leastMove(start, (v) => v >= FIELD_BAND[0] && v <= FIELD_BAND[1] && ok(v)) ??
+    leastMove(start, (v) => v >= FIELD_FLOOR && ok(v)) ??
+    leastDarker(start, ok) ??
+    0;
+  return { rgb: at(l), ratio: ratioAt(l), box: shares };
 }
