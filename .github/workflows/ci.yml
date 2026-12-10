@@ -358,9 +358,11 @@ jobs:
     # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
     uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
     with:
-      # GitHub's Apple-silicon runners can sit queued for hours: pull requests and pushes build the
-      # other five; the weekly run and releases build all six.
-      targets: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '["linux-x64","linux-arm64","macos-x64","windows-x64","windows-arm64"]' || '' }}
+      # GitHub's macOS runners can sit queued for hours, or never come (2026-12-10: no Intel Mac
+      # for over an hour, every push run red). A pull request that changes the installer builds
+      # five, with the Intel Mac; a push builds the four that always get a runner; the weekly run
+      # and releases build all six.
+      targets: ${{ github.event_name == 'pull_request' && '["linux-x64","linux-arm64","macos-x64","windows-x64","windows-arm64"]' || github.event_name == 'push' && '["linux-x64","linux-arm64","windows-x64","windows-arm64"]' || '' }}
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
       skip-android: ${{ needs.changes.outputs.android != 'true' }}
 
