@@ -3,7 +3,7 @@
 // which, asks.ts). One card an opening, on Home, and none once the person has moved on.
 
 import { showCard, type Keys } from "@tizenshelf/runtime/build/page/card";
-import { isRightToLeft, say, wordsFor } from "@tizenshelf/runtime/build/page/words";
+import { isRightToLeft, say, wordsFor, type Words } from "@tizenshelf/runtime/build/page/words";
 import { BASE } from "../page/address";
 import type { Store } from "../page/state";
 import { SELF, type Host } from "../page/updater-host";
@@ -65,7 +65,13 @@ function dim(): (atOnce?: boolean) => void {
   };
 }
 
-export function createAsker(options: {
+type View = ReturnType<Store["view"]>;
+type State = NonNullable<View["state"]>;
+type App = State["apps"][number];
+type Api = NonNullable<View["api"]>;
+type Router = NonNullable<Host["router"]>;
+
+interface AskerOptions {
   host: Host;
   words: Record<string, string>;
   /** Whether no update screen is up. */
@@ -76,7 +82,60 @@ export function createAsker(options: {
   updateSelf(veil: () => void): void;
   /** Later for the store itself. */
   later(): void;
-}): Asker {
+}
+
+/** Whether Home is on the screen and nothing covers it, so a card may come. */
+function homeShown(free: boolean, view: View, state: State, router: Router): boolean {
+  return (
+    free &&
+    !document.hidden &&
+    !view.away &&
+    state.catalogLoading !== true &&
+    router.current().name === "home" &&
+    !!document.querySelector("#root .os-scr")
+  );
+}
+
+/** The apps the card asks about: an urgent one alone, else all, the store's own last (it ends the store). */
+function appsToAsk(waiting: App[]): { about: App[]; urgent: App | undefined } {
+  const urgent = waiting.find((app) => app.ask?.why);
+  const about = (urgent ? [urgent] : waiting).sort(
+    (a, b) => Number(a.entryId === SELF) - Number(b.entryId === SELF)
+  );
+  return { about: about, urgent: urgent };
+}
+
+/** The card's title and text. */
+function cardWords(
+  w: Words,
+  about: App[],
+  urgent: App | undefined,
+  nameOf: (id: string) => string
+): { title: string; text: string } {
+  const first = about[0];
+  const name = nameOf(first.entryId);
+  if (urgent) {
+    // (the reason is English, and is set apart from a sentence's direction)
+    return {
+      title: say(w, "ask.urgent", name),
+      text: "⁨" + (urgent.ask?.why ?? "") + "⁩"
+    };
+  }
+  if (about.length > 1) {
+    const names = about.slice(0, NAMES).map((app) => nameOf(app.entryId));
+    return {
+      title: say(w, "ask.several", String(about.length)),
+      text: names.join(", ") + (about.length > NAMES ? "…" : "")
+    };
+  }
+  const version = (first.updateVersion ?? "").replace(/^v(?=\d)/, "");
+  return {
+    title: say(w, "app.ready", name + " " + version),
+    text: first.entryId === SELF ? say(w, "offer.text", name) : say(w, "ask.later")
+  };
+}
+
+export function createAsker(options: AskerOptions): Asker {
   // No card from now on, until the store opens anew; `skipped`: this opening is an app's offer's.
   let over = false;
   let skipped = false;
@@ -85,118 +144,104 @@ export function createAsker(options: {
   // The card up: the apps it asks about, and what takes it away.
   let asking: { ids: string[]; away: () => void } | null = null;
 
-  const look = (store: Store): void => {
-    const view = store.view();
-    const state = view.state;
-    const api = view.api;
-    const router = options.host.router;
-    // An update started elsewhere (from a phone) answers the card: it goes.
-    if (up && asking) {
-      const card = asking;
-      const started = (id: string): boolean =>
-        id in view.jobs || (state?.queue ?? []).some((job) => job.entryId === id);
-      if (!options.free() || card.ids.some(started)) card.away();
-      return;
-    }
-    const waiting = state ? state.apps.filter((app) => app.ask) : [];
-    if (over || up || !state || !api || !router || waiting.length === 0) return;
-    if (
-      !options.free() ||
-      document.hidden ||
-      view.away ||
-      state.catalogLoading === true ||
-      router.current().name !== "home" ||
-      !document.querySelector("#root .os-scr")
-    ) {
-      // Home is on its way.
-      if (timer === null)
-        timer = setTimeout(() => {
-          timer = null;
-          look(store);
-        }, WAIT_MS);
-      return;
-    }
-    const urgent = waiting.find((app) => app.ask?.why);
-    // The store's own update comes last: it ends the store.
-    const about = (urgent ? [urgent] : waiting).sort(
-      (a, b) => Number(a.entryId === SELF) - Number(b.entryId === SELF)
-    );
-    over = true;
-    up = true;
+  // An update started elsewhere (from a phone) answers the card: it goes.
+  const answeredElsewhere = (view: View, card: { ids: string[]; away: () => void }): void => {
+    const started = (id: string): boolean =>
+      id in view.jobs || (view.state?.queue ?? []).some((job) => job.entryId === id);
+    if (!options.free() || card.ids.some(started)) card.away();
+  };
 
+  // Home is on its way.
+  const lookSoon = (store: Store): void => {
+    if (timer !== null) return;
+    timer = setTimeout(() => {
+      timer = null;
+      look(store);
+    }, WAIT_MS);
+  };
+
+  const ask = (state: State, api: Api, router: Router, waiting: App[]): void => {
+    const { about, urgent } = appsToAsk(waiting);
     const tag = document.documentElement.lang || "en";
     const w = wordsFor(options.words, tag);
     const nameOf = (id: string): string =>
       id === SELF
         ? "TizenShelf"
         : (state.catalog?.entries.find((entry) => entry.id === id)?.name ?? id);
-    const first = about[0];
-    const id = first.entryId;
+    const id = about[0].entryId;
     const single = about.length === 1;
-    const name = nameOf(id);
-    const version = (first.updateVersion ?? "").replace(/^v(?=\d)/, "");
     const kept = single && id !== SELF ? state.icons?.[id] : "";
-    const names = about.slice(0, NAMES).map((app) => nameOf(app.entryId));
     const undim = dim();
+
+    const answered = (now: boolean, shown: boolean): void => {
+      up = false;
+      asking = null;
+      // A card nobody saw asked nothing: the next opening asks again.
+      if (!shown) {
+        undim();
+        return;
+      }
+      if (single && id === SELF) {
+        if (now) {
+          // One move at a time: the card leaves; then the update's screen comes over the page
+          // and the veil, which goes under it.
+          void api.asked(id);
+          setTimeout(() => {
+            options.updateSelf(() => {
+              undim(true);
+            });
+          }, GONE_MS);
+          return;
+        }
+        options.later();
+      }
+      undim();
+      // One after the other, so they are done in this order.
+      void about.reduce(
+        (before, app) =>
+          before
+            .then(() => api.asked(app.entryId))
+            .then(() => (now ? api.update(app.entryId) : undefined)),
+        Promise.resolve()
+      );
+      // Where an update shows how far it is; the store's own covers the page by itself.
+      if (now && single && id !== SELF) router.push("app", { id: id });
+      else if (now && !single) router.push("my-apps");
+    };
+
     const away = showCard({
       base: "runtime/",
       icon: kept ? BASE + "/icon/" + kept : "icon.png",
-      title: urgent
-        ? say(w, "ask.urgent", name)
-        : single
-          ? say(w, "app.ready", name + " " + version)
-          : say(w, "ask.several", String(about.length)),
-      // (the reason is English, and is set apart from a sentence's direction)
-      text: urgent
-        ? "⁨" + (urgent.ask?.why ?? "") + "⁩"
-        : !single
-          ? names.join(", ") + (about.length > NAMES ? "…" : "")
-          : id === SELF
-            ? say(w, "offer.text", name)
-            : say(w, "ask.later"),
+      ...cardWords(w, about, urgent, nameOf),
       now: say(w, single ? "offer.now" : "ask.all"),
       later: say(w, "offer.later"),
       rightToLeft: isRightToLeft(tag),
       urgent: urgent !== undefined,
       keys: pageKeys(),
-      done: (now, shown) => {
-        up = false;
-        asking = null;
-        // A card nobody saw asked nothing: the next opening asks again.
-        if (!shown) {
-          undim();
-          return;
-        }
-        if (single && id === SELF) {
-          if (now) {
-            // One move at a time: the card leaves; then the update's screen comes over the page
-            // and the veil, which goes under it.
-            void api.asked(id);
-            setTimeout(() => {
-              options.updateSelf(() => {
-                undim(true);
-              });
-            }, GONE_MS);
-            return;
-          }
-          options.later();
-        }
-        undim();
-        // One after the other, so they are done in this order.
-        void about.reduce(
-          (before, app) =>
-            before
-              .then(() => api.asked(app.entryId))
-              .then(() => (now ? api.update(app.entryId) : undefined)),
-          Promise.resolve()
-        );
-        // Where an update shows how far it is; the store's own covers the page by itself.
-        if (now && single && id !== SELF) router.push("app", { id: id });
-        else if (now && !single) router.push("my-apps");
-      }
+      done: answered
     });
     asking = { ids: about.map((app) => app.entryId), away: away };
     if (single && id === SELF) options.asking();
+  };
+
+  const look = (store: Store): void => {
+    const view = store.view();
+    const state = view.state;
+    if (up && asking) {
+      answeredElsewhere(view, asking);
+      return;
+    }
+    const api = view.api;
+    const router = options.host.router;
+    const waiting = state ? state.apps.filter((app) => app.ask) : [];
+    if (over || up || !state || !api || !router || waiting.length === 0) return;
+    if (!homeShown(options.free(), view, state, router)) {
+      lookSoon(store);
+      return;
+    }
+    over = true;
+    up = true;
+    ask(state, api, router, waiting);
   };
 
   return {
