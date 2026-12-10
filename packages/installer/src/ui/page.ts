@@ -6,26 +6,17 @@
 import type { InstallerState } from "../engine/types";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { installerText, type InstallerString } from "@tizenshelf/core/dist/installer-strings";
-import { tvBody, tvScreen, type Art } from "./art";
+import { escapeHtml, tvBody, tvScreen, type Art } from "./art";
 import { stylesheet } from "./style";
 import { CLIENT_SCRIPT } from "./client";
+
+export { escapeHtml };
 
 export interface ViewExtras {
   /** A newer installer, from the releases check, or null. */
   update: { version: string; url: string } | null;
   /** Whether this system asks before it lets the TV connect to this computer (Windows, macOS). */
   firewall?: boolean;
-}
-
-export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, function (character) {
-    return (
-      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as Record<
-        string,
-        string
-      >
-    )[character];
-  });
 }
 
 const HELP_URL = "https://tizenshelf.github.io/tizenshelf/docs/troubleshooting.html";
