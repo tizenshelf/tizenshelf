@@ -3,6 +3,12 @@
 All notable changes to this project are written here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+Each version lists what is new, what is fixed and the known problems. Its heading links to its
+release page, where the downloads are; the newest is
+[the latest release](https://github.com/tizenshelf/tizenshelf/releases/latest).
+
+Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#060---2026-12-05) · [0.5.2](#052---2026-12-04) · [0.5.1](#051---2026-12-04) · [0.5.0](#050---2026-12-04) · [0.4.0](#040---2026-12-02) · [0.3.0](#030---2026-12-02) · [0.2.0](#020---2026-12-02) · [0.1.0](#010---2026-12-02)
+
 ## [Unreleased]
 
 ## [0.8.0] - 2026-12-09
@@ -325,3 +331,14 @@ Not published. Its changes are part of 0.5.2.
   settings, and the rule that decides what may merge without a reviewer.
 - Community discovery, report triage, and a watch on upstreams that stop
   matching their entry.
+
+[0.8.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.8.0
+[0.7.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.7.0
+[0.6.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.6.0
+[0.5.2]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.5.2
+[0.5.1]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.5.1
+[0.5.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.5.0
+[0.4.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.4.0
+[0.3.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.3.0
+[0.2.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.2.0
+[0.1.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.1.0
