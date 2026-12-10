@@ -23,9 +23,9 @@ import { ev } from "./tokens";
 /** Before an indicator shows. */
 export const WAIT_MS = 200;
 /** An indicator, once shown, stays at least this long. */
-export const MIN_MS = 600;
+const MIN_MS = 600;
 /** The crossfade from the skeleton to the content. */
-export const FADE_MS = 240;
+const FADE_MS = 240;
 /** A read still running after this long is called slow ("taking longer than usual"). */
 export const SLOW_MS = 12000;
 

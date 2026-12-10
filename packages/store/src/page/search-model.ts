@@ -5,7 +5,7 @@
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 
 /** Lower case without accents: "Café" finds "cafe" and the other way round. */
-export function fold(text: string): string {
+function fold(text: string): string {
   return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -17,7 +17,7 @@ export function fold(text: string): string {
  * starting with it, then a word of the name, then a tag or the author, then every word of the
  * query somewhere in the name, id, summary, tags or author.
  */
-export function rankOf(entry: CatalogEntry, q: string): number {
+function rankOf(entry: CatalogEntry, q: string): number {
   const name = fold(entry.name);
   if (name.startsWith(q)) return 0;
   if (name.split(/[^a-z0-9]+/).some((w) => w !== "" && w.startsWith(q))) return 1;

@@ -73,7 +73,7 @@ function Value(props: { id: PaneId; state: StoreState }): VNode | null {
   return null;
 }
 
-export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
+function SettingsScreen(props: { pane?: PaneId }): VNode | null {
   const store = useStore();
   const [pane, setPane] = useState<PaneId>(props.pane ?? "updates");
   const paneRef = useRef(pane);

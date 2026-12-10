@@ -38,7 +38,7 @@ export interface BoardRow {
 /** The store's own catalog id (the service's STORE_ENTRY_ID). */
 export const SELF_ID = "tizenshelf";
 
-export function clock(iso: string): string {
+function clock(iso: string): string {
   const d = new Date(iso);
   return isNaN(d.getTime()) ? "" : two(d.getHours()) + ":" + two(d.getMinutes());
 }

@@ -52,7 +52,7 @@ export function layoutRect(el: HTMLElement): Rect {
 const MARQUEE = { rest: 1000, speed: 100, ramp: 400, fade: 32 };
 
 /** Starts the marquee of one label if its text does not fit; returns the stopper. */
-export function marquee(el: HTMLElement): () => void {
+function marquee(el: HTMLElement): () => void {
   const span = el.firstElementChild as HTMLElement | null;
   const box = el.clientWidth;
   if (!span || el.scrollWidth - box <= 1) return () => undefined;
@@ -124,7 +124,7 @@ export function focusAt(): string | null {
   return coming ?? focus.current();
 }
 
-export function useFocused(id: string): boolean {
+function useFocused(id: string): boolean {
   const [on, setOn] = useState(focusAt() === id);
   // (it listens as soon as it is drawn: the focus a screen opens with shows in its first frame)
   useLayoutEffect(() => {

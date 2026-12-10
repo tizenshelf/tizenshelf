@@ -27,7 +27,7 @@ addStrings({
   "app.close": "Close"
 });
 
-export const REPORT_FORM =
+const REPORT_FORM =
   "https://github.com/tizenshelf/tizenshelf-catalog/issues/new?template=report-app.yml";
 
 /** The prefilled issue form of the catalog's report-app.yml (its fields are `app` and `version`). */

@@ -179,7 +179,7 @@ export function setBarHidden(hidden: boolean): void {
 
 const isBar = (id: string | null): boolean => id?.startsWith("rail-") === true;
 /** How long focus rests on a tab before its screen opens: a held key passes tabs by. */
-export const BAR_REST_MS = 150;
+const BAR_REST_MS = 150;
 let lastContent: string | null = null;
 /** The tab a screen change from the bar keeps the focus on (the Shell takes it once). */
 let barKeep: string | null = null;

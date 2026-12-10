@@ -7,7 +7,7 @@
 /** The contrast the field keeps, with room for the surface shade and the picture's encoding. */
 export const FIELD_CONTRAST = 3.3;
 /** The field's lightness when the contrast allows it: no tile shouts, none sinks into the ground. */
-export const FIELD_BAND = [0.22, 0.46];
+const FIELD_BAND = [0.22, 0.46];
 /** No field is darker than this lightness while a lighter one reaches the contrast. */
 export const FIELD_FLOOR = 0.12;
 /** Its saturation at most. */
