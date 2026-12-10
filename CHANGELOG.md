@@ -11,6 +11,22 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
 
 ## [Unreleased]
 
+### New
+
+- The Install button shows how much of the download is done.
+- A download that the network drops goes on from where it stopped.
+- Apps that nobody has reviewed are shown unless you turn them off in Settings.
+  When they are off, Home and Search do not list them.
+- The Home button of an app shows the progress of its install, and an app that
+  is being removed says "Removing".
+
+### Fixed
+
+- A full disk is reported before the download starts, with what to do.
+- Opening the store downloads only the catalog entries that changed.
+- The progress bar and the note that an app is ready move smoothly.
+- The row on Home stays in place while an app's page is open.
+
 ## [0.8.0] - 2026-12-09
 
 ### New
