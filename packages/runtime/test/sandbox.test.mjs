@@ -7,6 +7,7 @@ import {
   truncateSync,
   writeFileSync
 } from "node:fs";
+import { createHash } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
 import { createRequire } from "node:module";
@@ -532,7 +533,18 @@ const CHILD = `
   poll();
 `;
 
+// @foxreis/tizentube 1.15.2 as npm serves it (GPL-3.0-only, by reisxd), checked against the
+// registry's integrity: the test runs a real module service, unchanged.
+const TIZENTUBE = path.join(here, "fixtures", "foxreis-tizentube-1.15.2.tgz");
+const TIZENTUBE_SHA512 =
+  "sha512-0nUrGh0TFV4PkE5nX9ZT6uZ3KwSqN4gxCVqlqnOoBUtcj+Wtnv66w4f5K2WEX83VQovVMR7H6weFO+D7dZR70w==";
+
 test("TizenTube 1.15.2's real service starts in the guarded sandbox and listens", async () => {
+  const tgz = readFileSync(TIZENTUBE);
+  assert.equal("sha512-" + createHash("sha512").update(tgz).digest("base64"), TIZENTUBE_SHA512);
+  const files = require("@tizenshelf/core").readTarGz(tgz, { maxBytes: 4 * 1024 * 1024 });
+  const serviceFile = path.join(tempDir("os-tt-"), "service.js");
+  writeFileSync(serviceFile, files.get("dist/service.js"));
   const port = await new Promise((resolve) => {
     const s = net.createServer();
     s.listen(0, "127.0.0.1", () => {
@@ -548,7 +560,7 @@ test("TizenTube 1.15.2's real service starts in the guarded sandbox and listens"
         "-e",
         CHILD,
         path.join(here, "..", "build", "service", "sandbox.js"),
-        path.join(here, "fixtures", "tizentube", "service.js"),
+        serviceFile,
         String(port)
       ],
       { timeout: 30000 },
