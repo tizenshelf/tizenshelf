@@ -1,9 +1,10 @@
 name: dependabot
 
-# Turns on GitHub's auto-merge for Dependabot's pull requests, so one approval by the owner merges
-# them once every required check passes and the branch is up to date: the organization's shared
-# workflow (tizenshelf/.github), pinned by its commit. It approves nothing and merges nothing by
-# itself, and runs no code of the pull request.
+# Turns on auto-merge for Dependabot's pull requests through the organization's shared workflow
+# (tizenshelf/.github, pinned by its commit). It approves and merges nothing by itself, and runs no
+# code of the pull request.
+# When it is red: the shared workflow failed; its log says why. The pull request can still be
+# merged by hand once its checks pass.
 on:
   pull_request:
     types: [opened, reopened, synchronize]

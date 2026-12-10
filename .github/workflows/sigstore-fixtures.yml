@@ -1,11 +1,10 @@
 name: sigstore-fixtures
 
-# Run by hand: signs our own test payloads with Sigstore keyless signing exactly as the catalog's
-# workflows do (cosign sign-blob --new-bundle-format from a job with id-token: write; this
-# workflow's OIDC token, a Fulcio certificate, a Rekor v1 entry) and uploads the bundles, plus a
-# small catalog site signed through the same publish code, as an artifact. Committed to
-# packages/core/test/fixtures/sigstore/, they become the real-bundle fixtures of the verifier
-# tests, with this workflow on main as the signer.
+# Run by hand: signs test payloads with Sigstore keyless signing as the catalog's workflows do,
+# and a small catalog site through the same publish code, and uploads them as an artifact.
+# Committed to packages/core/test/fixtures/sigstore/, they are the verifier tests' real bundles,
+# with this workflow on main as the signer.
+# When it is red: the log names the step; cosign or Sigstore's services failed. Run it again later.
 on:
   workflow_dispatch:
 

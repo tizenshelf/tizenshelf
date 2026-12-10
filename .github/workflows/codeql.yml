@@ -2,6 +2,8 @@ name: codeql
 
 # CodeQL code scanning of the JavaScript and the workflows: on each pull request (text alone
 # passes at once), each push to main and every Monday. Its `analyze` job is a required check.
+# When it is red: the Security tab, Code scanning, lists the finding with its path; fix the code.
+# Untrusted text (an address, a catalog field) must be bounded and never become markup.
 on:
   push:
     branches: [main]

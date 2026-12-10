@@ -2,6 +2,8 @@ name: installer
 
 # Builds the desktop and Android installers: called by ci.yml when their sources changed and by
 # release.yml for a tag, or run by hand.
+# When it is red: reproduce with npm ci && npm run build && npm run build:installer on the same
+# system, or npm run build:installer-android (needs JDK 21 and the Android SDK).
 on:
   workflow_dispatch:
   # ci.yml builds the installers through this workflow (on a pull request only when their sources
