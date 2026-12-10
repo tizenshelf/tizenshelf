@@ -136,6 +136,7 @@ In tests, LAN addresses use `192.0.2.x`. Fixtures are never named `*.wgt` or
 ## Where the rest is
 
 - [docs/architecture.md](docs/architecture.md): which package does what.
+- [docs/flows/](docs/flows/install-an-app.md): three flows, one function at a time.
 - [docs/developers.md](docs/developers.md): the CLI, packing and submitting an
   app.
 - [docs/ci.md](docs/ci.md): each CI check, and how a release goes out.
