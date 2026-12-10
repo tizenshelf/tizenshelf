@@ -15,10 +15,21 @@ import { readTarGzChecked } from "@tizenshelf/core/dist/tar";
 import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/dist/zip";
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import { stageFile, unstage } from "./stage";
-import { appIdOf, type AppRecord, type AppsStore } from "./apps";
+import { appIdOf, type AppRecord, type AppsStore, type PreviousVersion } from "./apps";
 import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
 import { entryVersion, type CatalogSync } from "./catalog-sync";
 import { withPackageKind } from "./community";
+import {
+  currentFile,
+  findTampered,
+  forget,
+  keptFile,
+  purgeKept,
+  reconcile,
+  reconcileOne,
+  unlinkQuietly,
+  type Tampered
+} from "./records";
 
 export interface Job {
   kind: "install" | "update" | "undo" | "remove" | "repair";
@@ -96,12 +107,6 @@ export interface Installer {
   keptFile(packageId: string): string;
 }
 
-export interface Tampered {
-  entryId: string;
-  expected: string;
-  found: string;
-}
-
 export const KEEP_DAYS = 7;
 const PACKAGE_TIMEOUT_MS = 180000;
 const PERCENT = /installing\[(\d+)\]/g;
@@ -115,14 +120,6 @@ function failure(job: Job, error: unknown): JobResult {
     code: typeof coded.code === "string" ? coded.code : "INSTALL_FAILED",
     message: typeof coded.message === "string" ? coded.message : "The install failed"
   };
-}
-
-function unlinkQuietly(file: string): void {
-  try {
-    fs.unlinkSync(file);
-  } catch {
-    // Already gone.
-  }
 }
 
 /** The files of a widget archive, by name, once the archive is known to be safe. */
@@ -164,22 +161,6 @@ export function withVersion(archive: Buffer, version: string): Promise<Buffer> {
   });
 }
 
-function parseVersion(version: string): number[] | null {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
-  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
-}
-
-/** Whether the TV's version is lower than the expected one, or not a version at all. */
-function lowerOrUnknown(found: string, expected: string): boolean {
-  const have = parseVersion(found);
-  const want = parseVersion(expected);
-  if (!have || !want) return true;
-  for (let i = 0; i < 3; i += 1) {
-    if (have[i] !== want[i]) return have[i] < want[i];
-  }
-  return false;
-}
-
 /** The application id the packed app will have: a widget keeps its own name after the store's package id. */
 function packedAppId(entry: CatalogEntry, files: Map<string, Buffer>): string {
   const config = entry.kind === "wgt" ? files.get("config.xml") : undefined;
@@ -218,462 +199,485 @@ export function download(
   });
 }
 
-export function createInstaller(deps: InstallerDeps): Installer {
-  const currentFile = function (packageId: string): string {
-    return deps.packagesDir + "/current/" + packageId + ".wgt";
-  };
-  const keptFile = function (packageId: string): string {
-    return deps.packagesDir + "/kept/" + packageId + ".wgt";
-  };
+type Report = (event: StepEvent) => void;
 
-  /**
-   * The state of one app after an install that may or may not have happened. It looks at the
-   * record again when the TV has answered, and leaves it alone when something else changed it
-   * meanwhile (a job finished, the app was removed). A TV answer that is an error, not "no such
-   * app", changes nothing: the next reconcile asks again.
-   */
-  const reconcileOne = function (snapshot: AppRecord): Promise<void> {
-    return deps.appInfo(appIdOf(snapshot)).then(function (info) {
-      const record = deps.apps.get(snapshot.entryId);
-      const next = record?.next;
-      if (record?.status !== "installing" || next?.counter !== snapshot.next?.counter) {
-        return;
-      }
-      const landed = next !== undefined && info?.version === widgetVersionFor(next.counter);
-      // What the TV has after a first install that did not land is not what the store sent.
-      if (!info || (record.counter === 0 && !landed)) {
-        deps.apps.remove(record.entryId);
-        unlinkQuietly(currentFile(record.packageId));
-        return;
-      }
-      const settled: AppRecord = { ...record, status: "installed" };
-      if (next !== undefined && landed) {
-        settled.version = next.version;
-        settled.counter = next.counter;
-        // The install finished without the store seeing it: the files it keeps no longer match.
-        delete settled.sha256;
-        delete settled.previous;
-        unlinkQuietly(currentFile(record.packageId));
-        unlinkQuietly(keptFile(record.packageId));
-      }
-      delete settled.next;
-      deps.apps.put(settled);
+function sleepFor(ms: number): Promise<void> {
+  return new Promise<void>(function (resolve) {
+    setTimeout(resolve, ms);
+  });
+}
+
+/** A coded error as a rejected promise (the checks below throw them). */
+function rejected(error: unknown): Promise<never> {
+  const coded = error as Error;
+  return Promise.reject(coded);
+}
+
+function signingIdentity(d: InstallerDeps): SigningIdentity {
+  const identity = d.identity();
+  if (!identity) throw codedError("NO_IDENTITY", "The TV has no certificate to sign apps with yet");
+  return identity;
+}
+
+/** After a timeout or a cut connection the TV may still be installing: ask until it lands or the time is up. */
+function waitUntilLanded(
+  d: InstallerDeps,
+  appId: string,
+  counter: number,
+  tries: number
+): Promise<boolean> {
+  if (tries <= 0) return Promise.resolve(false);
+  const askAgain = function (): Promise<boolean> {
+    return (d.sleep ?? sleepFor)(d.settleMs ?? 5000).then(function () {
+      return waitUntilLanded(d, appId, counter, tries - 1);
     });
   };
+  return d.appInfo(appId).then(function (info) {
+    return info?.version === widgetVersionFor(counter) ? true : askAgain();
+  }, askAgain);
+}
 
-  const sleep =
-    deps.sleep ??
-    function (ms: number): Promise<void> {
-      return new Promise<void>(function (resolve) {
-        setTimeout(resolve, ms);
-      });
+function firstPolicy(d: InstallerDeps, input: SignedInstall): "auto" | "ask" | "manual" {
+  return input.policy ?? (d.defaultPolicy ? d.defaultPolicy() : "auto");
+}
+
+/** The record while an install runs: the version before it, and the one being installed as `next`. */
+function installingRecord(d: InstallerDeps, input: SignedInstall, before: AppRecord | null) {
+  const record: AppRecord = {
+    entryId: input.entryId,
+    packageId: input.packageId,
+    version: before ? before.version : "",
+    counter: before ? before.counter : 0,
+    status: "installing",
+    policy: before ? before.policy : firstPolicy(d, input),
+    installedAt: before ? before.installedAt : d.now().toISOString(),
+    next: { version: input.version, counter: input.counter }
+  };
+  const appId = appIdIn(input.signed) ?? before?.appId;
+  if (appId !== undefined) record.appId = appId;
+  if (before) {
+    if (before.sha256 !== undefined) record.sha256 = before.sha256;
+    if (before.previous) record.previous = before.previous;
+  }
+  return record;
+}
+
+/** Reads the TV installer's percent lines ("installing[42]") as they come. */
+function installProgress(report: Report): (text: string) => void {
+  let seen = "";
+  return function (text) {
+    seen += text;
+    const found = seen.match(PERCENT);
+    if (!found) return;
+    const last = /\[(\d+)\]/.exec(found[found.length - 1]);
+    if (last) report({ step: "install", percent: Math.min(100, Number(last[1])) });
+    seen = seen.slice(seen.lastIndexOf("installing["));
+  };
+}
+
+// The TV took the package and gave no verdict: a timeout, a dropped link, or an answer it
+// ended before the result line.
+function uncertain(result: PackageResult): boolean {
+  return (
+    result.accepted &&
+    (result.code === "SDB_TIMEOUT" || result.code === "SDB_CLOSED" || result.noResult === true)
+  );
+}
+
+/** Resolves once the TV's answer says the package is installed; rejects with its reason. */
+function confirmInstall(
+  d: InstallerDeps,
+  result: PackageResult,
+  started: AppRecord,
+  counter: number
+): Promise<void> {
+  if (result.ok) return Promise.resolve();
+  if (!uncertain(result)) {
+    return rejected(
+      codedError(result.code ?? "INSTALL_FAILED", result.line || "The TV refused the install")
+    );
+  }
+  // The TV took the package and went quiet: it may still be installing. Keep the record
+  // and the staged file, and wait for the version to show up before anything else runs.
+  return waitUntilLanded(d, appIdOf(started), counter, d.settleTries ?? 120).then(function (done) {
+    // Its own code, not the connection's: SDB_CLOSED alone means the TV refused the
+    // store's connection (the Host PC IP), and this TV took the package.
+    if (!done) {
+      throw codedError(
+        "INSTALL_UNCONFIRMED",
+        "The TV took the package but did not confirm the install"
+      );
+    }
+  });
+}
+
+function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): Promise<void> {
+  const before = d.apps.get(input.entryId);
+  const started = installingRecord(d, input, before);
+  d.apps.put(started);
+  const digest = sha256Hex(input.signed);
+  report({ step: "install", percent: 0 });
+  let staged: string | null = null;
+  const unstageAny = function (): void {
+    if (staged !== null) unstage(staged);
+  };
+  const fail = function (error: unknown): Promise<never> {
+    unstageAny();
+    // Whatever the TV says, its own record decides what is installed now.
+    const rethrow = function (): never {
+      throw error;
     };
+    return reconcileOne(d, started).then(rethrow, rethrow);
+  };
+  return Promise.resolve()
+    .then(function () {
+      // The staging folder is writable by other apps: random name, exclusive create, and one
+      // more check of the content right before the install.
+      staged = stageFile(d.stageDir, input.signed);
+      verifySha256(fs.readFileSync(staged), digest);
+      return d.sdb.packageCommand("0 vd_appinstall " + input.packageId + " " + staged, {
+        timeoutMs: PACKAGE_TIMEOUT_MS,
+        onOutput: installProgress(report)
+      });
+    })
+    .then(function (result) {
+      return confirmInstall(d, result, started, input.counter);
+    })
+    .then(function () {
+      unstageAny();
+      report({ step: "install", percent: 100 });
+      commit(d, input, digest, before);
+    }, fail);
+}
 
-  /** After a timeout or a cut connection the TV may still be installing: ask until it lands or the time is up. */
-  const landed = function (appId: string, counter: number, tries: number): Promise<boolean> {
-    if (tries <= 0) return Promise.resolve(false);
-    return deps.appInfo(appId).then(
-      function (info) {
-        if (info?.version === widgetVersionFor(counter)) return true;
-        return sleep(deps.settleMs ?? 5000).then(function () {
-          return landed(appId, counter, tries - 1);
-        });
+/** Writes a file; false when it cannot (a full disk), leaving nothing behind. */
+function writeQuietly(file: string, data: Buffer): boolean {
+  try {
+    fs.writeFileSync(file, data);
+    return true;
+  } catch {
+    unlinkQuietly(file);
+    return false;
+  }
+}
+
+/** The version an install can be undone to, moving the current package to kept/ for an update. */
+function previousAfter(
+  d: InstallerDeps,
+  input: SignedInstall,
+  before: AppRecord | null
+): PreviousVersion | undefined {
+  const current = currentFile(d, input.packageId);
+  const kept = keptFile(d, input.packageId);
+  const previousSha = before ? before.sha256 : undefined;
+  if (input.mode === "update" && before && previousSha !== undefined && fs.existsSync(current)) {
+    unlinkQuietly(kept);
+    fs.renameSync(current, kept);
+    return {
+      version: before.version,
+      counter: before.counter,
+      sha256: previousSha,
+      expires: new Date(d.now().getTime() + KEEP_DAYS * 86400000).toISOString()
+    };
+  }
+  // The same version again: what can be undone to stays.
+  if (input.mode === "repair" && before?.previous) return before.previous;
+  // A first install, a reinstall and an undo leave nothing to undo to.
+  unlinkQuietly(kept);
+  return undefined;
+}
+
+/** Moves the files and the record to what a finished install means. */
+function commit(
+  d: InstallerDeps,
+  input: SignedInstall,
+  digest: string,
+  before: AppRecord | null
+): void {
+  makeFolders(d.packagesDir + "/current");
+  makeFolders(d.packagesDir + "/kept");
+  const record: AppRecord = {
+    entryId: input.entryId,
+    packageId: input.packageId,
+    version: input.version,
+    counter: input.counter,
+    status: "installed",
+    policy: before ? before.policy : firstPolicy(d, input),
+    installedAt: d.now().toISOString(),
+    sha256: digest
+  };
+  const appId = appIdIn(input.signed) ?? before?.appId;
+  if (appId !== undefined) record.appId = appId;
+  // An undone version is not offered again (and not re-applied in quiet hours) until another comes.
+  if (input.mode === "undo" && before) record.skip = before.version;
+  const current = currentFile(d, input.packageId);
+  // The TV has the new version already: a copy that cannot be saved (a full disk) costs the
+  // repair of this version, never the install. It is written before anything is moved.
+  const fresh = current + ".new";
+  const saved = writeQuietly(fresh, input.signed);
+  const previous = previousAfter(d, input, before);
+  if (previous) record.previous = previous;
+  if (saved) {
+    fs.renameSync(fresh, current);
+  } else {
+    unlinkQuietly(current);
+    delete record.sha256;
+  }
+  d.apps.put(record);
+}
+
+/**
+ * The install counter of a first install. Without a record the TV may still have the app, from
+ * before the store was reinstalled: the package must count on from that one. A TV that cannot be
+ * asked decides by itself.
+ */
+function firstCounter(d: InstallerDeps, appId: string): Promise<number> {
+  return d
+    .appInfo(appId)
+    .then(undefined, function () {
+      return null;
+    })
+    .then(function (info) {
+      if (!info) return 1;
+      const there = counterOf(info.version ?? "");
+      if (there === null) {
+        throw codedError("INSTALL_REFUSED_AUTHOR", "The TV has this app from somewhere else");
+      }
+      return d.isRunning(appId).then(function (open) {
+        if (open) throw codedError("BUSY_APP_RUNNING", "Close the app first");
+        return there + 1;
+      });
+    });
+}
+
+/**
+ * Fails before the download when the TV has too little room for the package, its staged copy
+ * and the kept one. A TV that cannot say (no answer within a few seconds, or 0 for no storage
+ * listed) goes on: staging still fails on a full disk, with the same sentence.
+ */
+function roomFor(d: InstallerDeps, size: number): Promise<void> {
+  const ask = d.freeSpace;
+  if (!ask) return Promise.resolve();
+  return new Promise<void>(function (resolve, reject) {
+    const timer = setTimeout(resolve, 3000);
+    ask().then(
+      function (free) {
+        clearTimeout(timer);
+        if (free > 0 && free < 3 * size) {
+          reject(codedError("INSTALL_STAGING_FAILED", "The TV has too little free space"));
+        } else resolve();
       },
       function () {
-        return sleep(deps.settleMs ?? 5000).then(function () {
-          return landed(appId, counter, tries - 1);
-        });
+        clearTimeout(timer);
+        resolve();
       }
     );
-  };
+  });
+}
 
-  const firstPolicy = function (input: SignedInstall): "auto" | "ask" | "manual" {
-    return input.policy ?? (deps.defaultPolicy ? deps.defaultPolicy() : "auto");
-  };
-
-  const installSigned = function (
-    input: SignedInstall,
-    report: (event: StepEvent) => void
-  ): Promise<void> {
-    const before = deps.apps.get(input.entryId);
-    const started: AppRecord = {
-      entryId: input.entryId,
-      packageId: input.packageId,
-      version: before ? before.version : "",
-      counter: before ? before.counter : 0,
-      status: "installing",
-      policy: before ? before.policy : firstPolicy(input),
-      installedAt: before ? before.installedAt : deps.now().toISOString(),
-      next: { version: input.version, counter: input.counter }
+/** The module or widget packed for the TV under the store's package id, with its icon. */
+function pack(
+  d: InstallerDeps,
+  entry: CatalogEntry,
+  files: Map<string, Buffer>,
+  counter: number
+): Promise<Map<string, Buffer>> {
+  const icon = entry.kind === "wgt" || !d.icon ? Promise.resolve(null) : d.icon(entry);
+  return icon.then(function (image) {
+    const input = {
+      entry: withPackageKind(entry, files),
+      files: files,
+      counter: counter,
+      runtime: d.runtime(),
+      icon: image ?? undefined
     };
-    const appId = appIdIn(input.signed) ?? before?.appId;
-    if (appId !== undefined) started.appId = appId;
-    if (before) {
-      if (before.sha256 !== undefined) started.sha256 = before.sha256;
-      if (before.previous) started.previous = before.previous;
-    }
-    deps.apps.put(started);
-    const digest = sha256Hex(input.signed);
-    report({ step: "install", percent: 0 });
-    let seen = "";
-    let staged: string | null = null;
-    // The TV took the package and gave no verdict: a timeout, a dropped link, or an answer it
-    // ended before the result line.
-    const uncertain = function (result: PackageResult): boolean {
-      return (
-        result.accepted &&
-        (result.code === "SDB_TIMEOUT" || result.code === "SDB_CLOSED" || result.noResult === true)
-      );
-    };
-    const finish = function (error: unknown): Promise<never> {
-      if (staged !== null) unstage(staged);
-      // Whatever the TV says, its own record decides what is installed now.
-      return reconcileOne(started).then(
-        function () {
-          throw error;
-        },
-        function () {
-          throw error;
-        }
-      );
-    };
-    return Promise.resolve()
-      .then(function () {
-        // The staging folder is writable by other apps: random name, exclusive create, and one
-        // more check of the content right before the install.
-        staged = stageFile(deps.stageDir, input.signed);
-        verifySha256(fs.readFileSync(staged), digest);
-        return deps.sdb.packageCommand("0 vd_appinstall " + input.packageId + " " + staged, {
-          timeoutMs: PACKAGE_TIMEOUT_MS,
-          onOutput: function (text) {
-            seen += text;
-            const found = seen.match(PERCENT);
-            if (found) {
-              const last = /\[(\d+)\]/.exec(found[found.length - 1]);
-              if (last) report({ step: "install", percent: Math.min(100, Number(last[1])) });
-              seen = seen.slice(seen.lastIndexOf("installing["));
-            }
-          }
-        });
-      })
-      .then(function (result) {
-        if (result.ok) return;
-        if (!uncertain(result)) {
-          throw codedError(
-            result.code ?? "INSTALL_FAILED",
-            result.line || "The TV refused the install"
-          );
-        }
-        // The TV took the package and went quiet: it may still be installing. Keep the record
-        // and the staged file, and wait for the version to show up before anything else runs.
-        return landed(appIdOf(started), input.counter, deps.settleTries ?? 120).then(
-          function (done) {
-            // Its own code, not the connection's: SDB_CLOSED alone means the TV refused the
-            // store's connection (the Host PC IP), and this TV took the package.
-            if (!done) {
-              throw codedError(
-                "INSTALL_UNCONFIRMED",
-                "The TV took the package but did not confirm the install"
-              );
-            }
-          }
-        );
-      })
-      .then(function () {
-        if (staged !== null) unstage(staged);
-        report({ step: "install", percent: 100 });
-        commit(input, digest, before);
-      }, finish);
-  };
+    return entry.kind === "wgt" ? repackWgt(input) : packModule(input);
+  });
+}
 
-  /** Moves the files and the record to what a finished install means. */
-  const commit = function (input: SignedInstall, digest: string, before: AppRecord | null): void {
-    makeFolders(deps.packagesDir + "/current");
-    makeFolders(deps.packagesDir + "/kept");
-    const record: AppRecord = {
-      entryId: input.entryId,
-      packageId: input.packageId,
-      version: input.version,
-      counter: input.counter,
-      status: "installed",
-      policy: before ? before.policy : firstPolicy(input),
-      installedAt: deps.now().toISOString(),
-      sha256: digest
-    };
-    const appId = appIdIn(input.signed) ?? before?.appId;
-    if (appId !== undefined) record.appId = appId;
-    // An undone version is not offered again (and not re-applied in quiet hours) until another comes.
-    if (input.mode === "undo" && before) record.skip = before.version;
-    const current = currentFile(input.packageId);
-    const kept = keptFile(input.packageId);
-    // The TV has the new version already: a copy that cannot be saved (a full disk) costs the
-    // repair of this version, never the install. It is written before anything is moved.
-    const fresh = current + ".new";
-    let saved = true;
-    try {
-      fs.writeFileSync(fresh, input.signed);
-    } catch {
-      unlinkQuietly(fresh);
-      saved = false;
-    }
-    const previousSha = before ? before.sha256 : undefined;
-    if (input.mode === "update" && before && previousSha !== undefined && fs.existsSync(current)) {
-      unlinkQuietly(kept);
-      fs.renameSync(current, kept);
-      record.previous = {
-        version: before.version,
-        counter: before.counter,
-        sha256: previousSha,
-        expires: new Date(deps.now().getTime() + KEEP_DAYS * 86400000).toISOString()
-      };
-    } else if (input.mode === "repair" && before?.previous) {
-      // The same version again: what can be undone to stays.
-      record.previous = before.previous;
-    } else {
-      // A first install, a reinstall and an undo leave nothing to undo to.
-      unlinkQuietly(kept);
-    }
-    if (saved) {
-      fs.renameSync(fresh, current);
-    } else {
-      unlinkQuietly(current);
-      delete record.sha256;
-    }
-    deps.apps.put(record);
-  };
-
-  /**
-   * The install counter of a first install. Without a record the TV may still have the app, from
-   * before the store was reinstalled: the package must count on from that one. A TV that cannot be
-   * asked decides by itself.
-   */
-  const firstCounter = function (appId: string): Promise<number> {
-    return deps
-      .appInfo(appId)
-      .then(undefined, function () {
-        return null;
-      })
-      .then(function (info) {
-        if (!info) return 1;
-        const there = counterOf(info.version ?? "");
-        if (there === null) {
-          throw codedError("INSTALL_REFUSED_AUTHOR", "The TV has this app from somewhere else");
-        }
-        return deps.isRunning(appId).then(function (open) {
-          if (open) throw codedError("BUSY_APP_RUNNING", "Close the app first");
-          return there + 1;
-        });
-      });
-  };
-
-  /**
-   * Fails before the download when the TV has too little room for the package, its staged copy
-   * and the kept one. A TV that cannot say (no answer within a few seconds, or 0 for no storage
-   * listed) goes on: staging still fails on a full disk, with the same sentence.
-   */
-  const roomFor = function (size: number): Promise<void> {
-    const ask = deps.freeSpace;
-    if (!ask) return Promise.resolve();
-    return new Promise<void>(function (resolve, reject) {
-      const timer = setTimeout(resolve, 3000);
-      ask().then(
-        function (free) {
-          clearTimeout(timer);
-          if (free > 0 && free < 3 * size) {
-            reject(codedError("INSTALL_STAGING_FAILED", "The TV has too little free space"));
-          } else resolve();
-        },
-        function () {
-          clearTimeout(timer);
-          resolve();
-        }
-      );
-    });
-  };
-
-  const build = function (
-    entry: CatalogEntry,
-    before: AppRecord | null,
-    identity: SigningIdentity,
-    report: (event: StepEvent) => void
-  ): Promise<{ signed: Buffer; counter: number }> {
-    return download(deps.catalog, entry, report).then(function (data) {
+/** Download, verify, pack and sign: the package to install, and its install counter. */
+function build(
+  d: InstallerDeps,
+  entry: CatalogEntry,
+  before: AppRecord | null,
+  identity: SigningIdentity,
+  report: Report
+): Promise<{ signed: Buffer; counter: number }> {
+  return download(d.catalog, entry, report)
+    .then(function (data) {
       report({ step: "verify" });
       verifySha256(data, entry.artifact.sha256);
       report({ step: "pack" });
-      const unpack: Promise<Map<string, Buffer>> =
-        entry.kind === "wgt" ? unzipWidget(data) : Promise.resolve(readTarGzChecked(data));
-      return unpack.then(function (files) {
-        const count = before
-          ? Promise.resolve(before.counter + 1)
-          : firstCounter(packedAppId(entry, files));
-        return count.then(function (counter) {
-          const icon =
-            entry.kind === "wgt" || !deps.icon ? Promise.resolve(null) : deps.icon(entry);
-          return icon
-            .then(function (image) {
-              const input = {
-                entry: withPackageKind(entry, files),
-                files: files,
-                counter: counter,
-                runtime: deps.runtime(),
-                icon: image ?? undefined
-              };
-              return entry.kind === "wgt" ? repackWgt(input) : packModule(input);
-            })
-            .then(function (packed) {
-              report({ step: "sign" });
-              // The packed files are the store's own, in memory: signed as they are, not zipped,
-              // checked and unzipped again first.
-              return signFiles(packed, identity);
-            })
-            .then(function (signed) {
-              return { signed: signed, counter: counter };
-            });
+      return entry.kind === "wgt" ? unzipWidget(data) : readTarGzChecked(data);
+    })
+    .then(function (files) {
+      const counted = before
+        ? Promise.resolve(before.counter + 1)
+        : firstCounter(d, packedAppId(entry, files));
+      return counted.then(function (counter) {
+        return pack(d, entry, files, counter).then(function (packed) {
+          report({ step: "sign" });
+          // The packed files are the store's own, in memory: signed as they are, not zipped,
+          // checked and unzipped again first.
+          return { signed: signFiles(packed, identity), counter: counter };
         });
       });
     });
-  };
+}
 
-  const install = function (job: Job, report: (event: StepEvent) => void): Promise<void> {
-    // Community rows are installable only for a first install: they are never updated by the store.
-    const entry = deps.catalog.installable(job.entryId, job.kind === "install");
-    if (!entry) return Promise.reject(codedError("UNKNOWN_ENTRY", "The catalog has no such app"));
-    if (!deps.catalog.usable()) {
-      return Promise.reject(
-        codedError(
-          "CATALOG_EXPIRED",
-          "The catalog is out of date: connect the TV to the internet first"
-        )
-      );
-    }
-    const before = deps.apps.get(job.entryId);
-    if (job.kind === "update" && !before) {
-      return Promise.reject(codedError("NOT_INSTALLED", "That app is not installed"));
-    }
-    if (job.kind === "install" && before) {
-      return Promise.reject(codedError("JOB_RUNNING", "That app is already installed"));
-    }
-    const packageId = packageIdFor(entry.id);
-    const running = before ? deps.isRunning(appIdOf(before)) : Promise.resolve(false);
-    return running.then(function (busy) {
-      if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first, then update it");
-      // Asked before the download: a locked or missing certificate costs no download.
-      const identity = deps.identity();
-      if (!identity) {
-        throw codedError("NO_IDENTITY", "The TV has no certificate to sign apps with yet");
+/** The entry to install and the record it replaces; throws why it cannot be installed. */
+function checkInstall(
+  d: InstallerDeps,
+  job: Job
+): { entry: CatalogEntry; before: AppRecord | null } {
+  // Community rows are installable only for a first install: they are never updated by the store.
+  const entry = d.catalog.installable(job.entryId, job.kind === "install");
+  if (!entry) throw codedError("UNKNOWN_ENTRY", "The catalog has no such app");
+  if (!d.catalog.usable()) {
+    throw codedError(
+      "CATALOG_EXPIRED",
+      "The catalog is out of date: connect the TV to the internet first"
+    );
+  }
+  const before = d.apps.get(job.entryId);
+  if (job.kind === "update" && !before) {
+    throw codedError("NOT_INSTALLED", "That app is not installed");
+  }
+  if (job.kind === "install" && before) {
+    throw codedError("JOB_RUNNING", "That app is already installed");
+  }
+  return { entry: entry, before: before };
+}
+
+function install(d: InstallerDeps, job: Job, report: Report): Promise<void> {
+  let checked: { entry: CatalogEntry; before: AppRecord | null };
+  try {
+    checked = checkInstall(d, job);
+  } catch (error) {
+    return rejected(error);
+  }
+  const entry = checked.entry;
+  const before = checked.before;
+  const running = before ? d.isRunning(appIdOf(before)) : Promise.resolve(false);
+  return running.then(function (busy) {
+    if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first, then update it");
+    // Asked before the download: a locked or missing certificate costs no download.
+    const identity = signingIdentity(d);
+    return roomFor(d, entry.artifact.size)
+      .then(function () {
+        return build(d, entry, before, identity, report);
+      })
+      .then(function (built) {
+        return installSigned(
+          d,
+          {
+            entryId: entry.id,
+            packageId: packageIdFor(entry.id),
+            version: entryVersion(entry),
+            counter: built.counter,
+            signed: built.signed,
+            mode: job.kind === "update" ? "update" : "install",
+            // Nobody reviewed a community app: its updates are only ever offered, never applied quietly.
+            policy: entry.badge === "community" ? "ask" : undefined
+          },
+          report
+        );
+      });
+  });
+}
+
+function uninstall(d: InstallerDeps, packageId: string): Promise<void> {
+  return d.sdb
+    .packageCommand("0 vd_appuninstall " + packageId, { timeoutMs: PACKAGE_TIMEOUT_MS })
+    .then(function (result) {
+      if (!result.ok) {
+        throw codedError(result.code ?? "UNINSTALL_FAILED", result.line || "The TV refused");
       }
-      return roomFor(entry.artifact.size)
-        .then(function () {
-          return build(entry, before, identity, report);
-        })
-        .then(function (built) {
-          return installSigned(
-            {
-              entryId: entry.id,
-              packageId: packageId,
-              version: entryVersion(entry),
-              counter: built.counter,
-              signed: built.signed,
-              mode: job.kind === "update" ? "update" : "install",
-              // Nobody reviewed a community app: its updates are only ever offered, never applied quietly.
-              policy: entry.badge === "community" ? "ask" : undefined
-            },
-            report
-          );
-        });
     });
-  };
+}
 
-  const remove = function (job: Job): Promise<void> {
-    const before = deps.apps.get(job.entryId);
-    if (!before) return Promise.reject(codedError("NOT_INSTALLED", "That app is not installed"));
-    return deps.isRunning(appIdOf(before)).then(function (busy) {
+function remove(d: InstallerDeps, job: Job): Promise<void> {
+  const before = d.apps.get(job.entryId);
+  if (!before) return rejected(codedError("NOT_INSTALLED", "That app is not installed"));
+  return d
+    .isRunning(appIdOf(before))
+    .then(function (busy) {
       if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first, then remove it");
-      const forget = function (): void {
-        deps.apps.remove(job.entryId);
-        unlinkQuietly(currentFile(before.packageId));
-        unlinkQuietly(keptFile(before.packageId));
-      };
+      return d.appInfo(appIdOf(before));
+    })
+    .then(function (info) {
       // Already uninstalled from the TV's own menu: nothing to uninstall, only the record to drop.
-      return deps.appInfo(appIdOf(before)).then(function (info) {
-        if (info === null) {
-          forget();
-          return undefined;
-        }
-        return deps.sdb
-          .packageCommand("0 vd_appuninstall " + before.packageId, {
-            timeoutMs: PACKAGE_TIMEOUT_MS
-          })
-          .then(function (result) {
-            if (!result.ok) {
-              throw codedError(result.code ?? "UNINSTALL_FAILED", result.line || "The TV refused");
-            }
-            forget();
-          });
+      return info === null ? undefined : uninstall(d, before.packageId);
+    })
+    .then(function () {
+      forget(d, before);
+    });
+}
+
+/** The signed package the store kept of the installed version, checked against the record. */
+function readKeptCopy(d: InstallerDeps, record: AppRecord, sha: string): Buffer {
+  let kept: Buffer;
+  try {
+    kept = fs.readFileSync(currentFile(d, record.packageId));
+  } catch {
+    throw codedError("HASH_MISMATCH", "The store's copy of the package is missing");
+  }
+  if (sha256Hex(kept) !== sha) {
+    throw codedError("HASH_MISMATCH", "The store's copy of the package was changed on disk");
+  }
+  // A copy the catalog has since withdrawn is flagged, not put back.
+  const listed = d.catalog.knownEntry(record.entryId);
+  if (listed && d.catalog.revoked(listed, record.version)) {
+    throw codedError("UNDO_REVOKED", "That version has been withdrawn: update the app instead");
+  }
+  return kept;
+}
+
+/** Installs the recorded version again from the signed package the store kept, for the next counter. */
+function repair(d: InstallerDeps, job: Job, report: Report): Promise<void> {
+  const record = d.apps.get(job.entryId);
+  const sha = record?.sha256;
+  if (record?.status !== "installed" || sha === undefined) {
+    return rejected(codedError("NOT_INSTALLED", "There is nothing recorded to reinstall"));
+  }
+  return d.isRunning(appIdOf(record)).then(function (busy) {
+    if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first");
+    const identity = signingIdentity(d);
+    const kept = readKeptCopy(d, record, sha);
+    const counter = record.counter + 1;
+    report({ step: "sign" });
+    return withVersion(kept, widgetVersionFor(counter))
+      .then(function (archive) {
+        return signCheckedWgt(archive, identity);
+      })
+      .then(function (signed) {
+        const again: SignedInstall = {
+          entryId: record.entryId,
+          packageId: record.packageId,
+          version: record.version,
+          counter: counter,
+          signed: signed,
+          mode: "repair"
+        };
+        return installSigned(d, again, report);
       });
-    });
-  };
+  });
+}
 
-  /** Installs the recorded version again from the signed package the store kept, for the next counter. */
-  const repair = function (job: Job, report: (event: StepEvent) => void): Promise<void> {
-    const record = deps.apps.get(job.entryId);
-    const sha = record?.sha256;
-    if (record?.status !== "installed" || sha === undefined) {
-      return Promise.reject(codedError("NOT_INSTALLED", "There is nothing recorded to reinstall"));
-    }
-    return deps.isRunning(appIdOf(record)).then(function (busy) {
-      if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first");
-      const identity = deps.identity();
-      if (!identity)
-        throw codedError("NO_IDENTITY", "The TV has no certificate to sign apps with yet");
-      let kept: Buffer;
-      try {
-        kept = fs.readFileSync(currentFile(record.packageId));
-      } catch {
-        throw codedError("HASH_MISMATCH", "The store's copy of the package is missing");
-      }
-      if (sha256Hex(kept) !== sha) {
-        throw codedError("HASH_MISMATCH", "The store's copy of the package was changed on disk");
-      }
-      // A copy the catalog has since withdrawn is flagged, not put back.
-      const listed = deps.catalog.knownEntry(record.entryId);
-      if (listed && deps.catalog.revoked(listed, record.version)) {
-        throw codedError("UNDO_REVOKED", "That version has been withdrawn: update the app instead");
-      }
-      const counter = record.counter + 1;
-      report({ step: "sign" });
-      return withVersion(kept, widgetVersionFor(counter))
-        .then(function (archive) {
-          return signCheckedWgt(archive, identity);
-        })
-        .then(function (signed) {
-          return installSigned(
-            {
-              entryId: record.entryId,
-              packageId: record.packageId,
-              version: record.version,
-              counter: counter,
-              signed: signed,
-              mode: "repair"
-            },
-            report
-          );
-        });
-    });
-  };
+const RUNS: Record<Job["kind"], (d: InstallerDeps, job: Job, report: Report) => Promise<void>> = {
+  install: install,
+  update: install,
+  remove: remove,
+  repair: repair,
+  undo: function () {
+    return rejected(codedError("UNSUPPORTED", "Undo runs through its own module"));
+  }
+};
 
+export function createInstaller(deps: InstallerDeps): Installer {
   return {
     run: function (job, report) {
-      const done =
-        job.kind === "remove"
-          ? remove(job)
-          : job.kind === "undo"
-            ? Promise.reject(codedError("UNSUPPORTED", "Undo runs through its own module"))
-            : job.kind === "repair"
-              ? repair(job, report)
-              : install(job, report);
-      return done.then(
+      return RUNS[job.kind](deps, job, report).then(
         function () {
           return { entryId: job.entryId, kind: job.kind, ok: true };
         },
@@ -682,68 +686,23 @@ export function createInstaller(deps: InstallerDeps): Installer {
         }
       );
     },
-    installSigned: installSigned,
+    installSigned: function (input, report) {
+      return installSigned(deps, input, report);
+    },
     reconcile: function () {
-      const pending = deps.apps.list().filter(function (record) {
-        return record.status === "installing";
-      });
-      return pending
-        .reduce(function (chain, record) {
-          return chain.then(function () {
-            return reconcileOne(record);
-          });
-        }, Promise.resolve())
-        .then(function () {
-          return undefined;
-        });
+      return reconcile(deps);
     },
     findTampered: function () {
-      const found: Tampered[] = [];
-      const checks = deps.apps.list().filter(function (record) {
-        // The store's own record has no counter of its own; apps that are being installed are reconcile's.
-        return record.status === "installed" && record.counter > 0;
-      });
-      return checks
-        .reduce(function (chain: Promise<void>, record) {
-          return chain.then(function () {
-            return deps.appInfo(appIdOf(record)).then(
-              function (info) {
-                const expected = widgetVersionFor(record.counter);
-                if (info === null) {
-                  // Uninstalled outside the store: forget it, so no update brings it back.
-                  deps.apps.remove(record.entryId);
-                  unlinkQuietly(currentFile(record.packageId));
-                  unlinkQuietly(keptFile(record.packageId));
-                } else if (lowerOrUnknown(info.version ?? "", expected)) {
-                  found.push({
-                    entryId: record.entryId,
-                    expected: expected,
-                    found: info.version ?? ""
-                  });
-                }
-              },
-              function () {
-                // The TV did not answer: nothing is claimed about this app.
-              }
-            );
-          });
-        }, Promise.resolve())
-        .then(function () {
-          return found;
-        });
+      return findTampered(deps);
     },
     purgeKept: function () {
-      deps.apps.list().forEach(function (record) {
-        const previous = record.previous;
-        if (previous && Date.parse(previous.expires) <= deps.now().getTime()) {
-          unlinkQuietly(keptFile(record.packageId));
-          const rest: AppRecord = { ...record };
-          delete rest.previous;
-          deps.apps.put(rest);
-        }
-      });
+      purgeKept(deps);
     },
-    currentFile: currentFile,
-    keptFile: keptFile
+    currentFile: function (packageId) {
+      return currentFile(deps, packageId);
+    },
+    keptFile: function (packageId) {
+      return keptFile(deps, packageId);
+    }
   };
 }

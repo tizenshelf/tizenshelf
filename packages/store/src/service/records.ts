@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Keeps the store's records true to the TV: installs that may or may not have landed, apps changed
+// or removed outside the store, and the packages it keeps of each app (current/ and kept/).
+
+import * as fs from "fs";
+import { widgetVersionFor } from "@tizenshelf/core/dist/package-id";
+import { appIdOf, type AppRecord, type AppsStore } from "./apps";
+
+export interface RecordsDeps {
+  apps: AppsStore;
+  /** `<private>/packages`, which holds current/ and kept/. */
+  packagesDir: string;
+  /** The TV's own record of an installed app, or null when it is not installed. */
+  appInfo: (appId: string) => Promise<{ version?: string } | null>;
+  now: () => Date;
+}
+
+export interface Tampered {
+  entryId: string;
+  expected: string;
+  found: string;
+}
+
+export function unlinkQuietly(file: string): void {
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    // Already gone.
+  }
+}
+
+function parseVersion(version: string): number[] | null {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
+}
+
+/** Whether the TV's version is lower than the expected one, or not a version at all. */
+function lowerOrUnknown(found: string, expected: string): boolean {
+  const have = parseVersion(found);
+  const want = parseVersion(expected);
+  if (!have || !want) return true;
+  for (let i = 0; i < 3; i += 1) {
+    if (have[i] !== want[i]) return have[i] < want[i];
+  }
+  return false;
+}
+
+export function currentFile(d: RecordsDeps, packageId: string): string {
+  return d.packagesDir + "/current/" + packageId + ".wgt";
+}
+
+export function keptFile(d: RecordsDeps, packageId: string): string {
+  return d.packagesDir + "/kept/" + packageId + ".wgt";
+}
+
+/** Drops an app's record and the packages the store keeps of it. */
+export function forget(d: RecordsDeps, record: AppRecord): void {
+  d.apps.remove(record.entryId);
+  unlinkQuietly(currentFile(d, record.packageId));
+  unlinkQuietly(keptFile(d, record.packageId));
+}
+
+/**
+ * The state of one app after an install that may or may not have happened. It looks at the
+ * record again when the TV has answered, and leaves it alone when something else changed it
+ * meanwhile (a job finished, the app was removed). A TV answer that is an error, not "no such
+ * app", changes nothing: the next reconcile asks again.
+ */
+export function reconcileOne(d: RecordsDeps, snapshot: AppRecord): Promise<void> {
+  return d.appInfo(appIdOf(snapshot)).then(function (info) {
+    const record = d.apps.get(snapshot.entryId);
+    const next = record?.next;
+    if (record?.status !== "installing" || next?.counter !== snapshot.next?.counter) return;
+    const landed = next !== undefined && info?.version === widgetVersionFor(next.counter);
+    // What the TV has after a first install that did not land is not what the store sent.
+    if (!info || (record.counter === 0 && !landed)) {
+      d.apps.remove(record.entryId);
+      unlinkQuietly(currentFile(d, record.packageId));
+      return;
+    }
+    const settled: AppRecord = { ...record, status: "installed" };
+    if (next !== undefined && landed) {
+      settled.version = next.version;
+      settled.counter = next.counter;
+      // The install finished without the store seeing it: the files it keeps no longer match.
+      delete settled.sha256;
+      delete settled.previous;
+      unlinkQuietly(currentFile(d, record.packageId));
+      unlinkQuietly(keptFile(d, record.packageId));
+    }
+    delete settled.next;
+    d.apps.put(settled);
+  });
+}
+
+export function reconcile(d: RecordsDeps): Promise<void> {
+  return d.apps
+    .list()
+    .filter(function (record) {
+      return record.status === "installing";
+    })
+    .reduce(function (chain, record) {
+      return chain.then(function () {
+        return reconcileOne(d, record);
+      });
+    }, Promise.resolve());
+}
+
+/** Whether the TV still has the app at the recorded version; forgets an app uninstalled outside the store. */
+function checkInstalled(d: RecordsDeps, record: AppRecord, found: Tampered[]): Promise<void> {
+  return d.appInfo(appIdOf(record)).then(
+    function (info) {
+      const expected = widgetVersionFor(record.counter);
+      if (info === null) {
+        // Uninstalled outside the store: forget it, so no update brings it back.
+        forget(d, record);
+        return;
+      }
+      if (lowerOrUnknown(info.version ?? "", expected)) {
+        found.push({ entryId: record.entryId, expected: expected, found: info.version ?? "" });
+      }
+    },
+    function () {
+      // The TV did not answer: nothing is claimed about this app.
+    }
+  );
+}
+
+export function findTampered(d: RecordsDeps): Promise<Tampered[]> {
+  const found: Tampered[] = [];
+  return d.apps
+    .list()
+    .filter(function (record) {
+      // The store's own record has no counter of its own; apps that are being installed are reconcile's.
+      return record.status === "installed" && record.counter > 0;
+    })
+    .reduce(function (chain: Promise<void>, record) {
+      return chain.then(function () {
+        return checkInstalled(d, record, found);
+      });
+    }, Promise.resolve())
+    .then(function () {
+      return found;
+    });
+}
+
+export function purgeKept(d: RecordsDeps): void {
+  d.apps.list().forEach(function (record) {
+    const previous = record.previous;
+    if (!previous || Date.parse(previous.expires) > d.now().getTime()) return;
+    unlinkQuietly(keptFile(d, record.packageId));
+    const rest: AppRecord = { ...record };
+    delete rest.previous;
+    d.apps.put(rest);
+  });
+}

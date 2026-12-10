@@ -6,7 +6,8 @@
 import type { AppRecord, AppsStore } from "./apps";
 import type { CatalogSync } from "./catalog-sync";
 import { checkHealth, type HealthDeps, type HealthRow } from "./health";
-import type { Installer, Job, Tampered } from "./installer";
+import type { Installer, Job } from "./installer";
+import type { Tampered } from "./records";
 import type { Queue } from "./queue";
 import type { StatusMirror } from "./test-status";
 
