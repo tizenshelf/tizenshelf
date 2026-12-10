@@ -104,6 +104,149 @@ function pinnedVersion(entry: CatalogEntry): string {
   return entry.source.type === "npm" ? entry.source.version : entry.source.tag;
 }
 
+type NpmSource = Extract<CatalogEntry["source"], { type: "npm" }>;
+type RepoSource = Exclude<CatalogEntry["source"], NpmSource>;
+
+/** The entry's own facts against the approved entry, for two npm sources. */
+function npmEntryChecks(a: NpmSource, b: NpmSource): IdentityCheck[] {
+  return [
+    { what: "npm package", before: a.package, after: b.package, ok: a.package === b.package },
+    {
+      what: "npm maintainers in the entry",
+      before: sorted(a.maintainers),
+      after: sorted(b.maintainers),
+      ok: sorted(a.maintainers) === sorted(b.maintainers)
+    }
+  ];
+}
+
+/** The entry's own facts against the approved entry, for two GitHub sources of one type. */
+function repoEntryChecks(a: RepoSource, b: RepoSource): IdentityCheck[] {
+  const checks: IdentityCheck[] = [
+    { what: "repository", before: a.repo, after: b.repo, ok: a.repo === b.repo },
+    {
+      what: "owner id in the entry",
+      before: String(a.ownerId),
+      after: String(b.ownerId),
+      ok: a.ownerId === b.ownerId
+    }
+  ];
+  if (a.type === "github-tag" && b.type === "github-tag" && a.tag === b.tag) {
+    checks.push({
+      what: "commit of the same tag",
+      before: a.commit,
+      after: b.commit,
+      ok: a.commit === b.commit
+    });
+  }
+  return checks;
+}
+
+/** What npm says now against the entry, and against the approved entry when it was npm too. */
+function npmRegistryChecks(
+  entry: CatalogEntry,
+  a: CatalogEntry["source"],
+  b: NpmSource,
+  resolved: ResolvedFacts,
+  integrity?: "ok" | "mismatch"
+): IdentityCheck[] {
+  const registry = sorted(resolved.maintainers ?? []);
+  const checks: IdentityCheck[] = [
+    {
+      what: "npm tarball address on the registry",
+      before: entry.artifact.url,
+      after: resolved.tarballUrl ?? "none",
+      ok: resolved.tarballUrl === entry.artifact.url
+    },
+    {
+      what: "npm maintainers on the registry",
+      before: sorted(b.maintainers),
+      after: registry,
+      ok: registry === sorted(b.maintainers)
+    },
+    {
+      what: "npm integrity of the downloaded file",
+      before: "ok",
+      after: integrity ?? "not checked",
+      ok: integrity === "ok"
+    }
+  ];
+  if (a.type === "npm") {
+    checks.push({
+      what: "npm maintainers since the last version",
+      before: sorted(a.maintainers),
+      after: registry,
+      ok: sorted(a.maintainers) === registry
+    });
+  }
+  return checks;
+}
+
+/** What GitHub says now against the entry, and against the approved entry when it was GitHub too. */
+function githubChecks(
+  entry: CatalogEntry,
+  a: CatalogEntry["source"],
+  b: RepoSource,
+  resolved: ResolvedFacts
+): IdentityCheck[] {
+  const owner = String(resolved.ownerId ?? "unknown");
+  const checks: IdentityCheck[] = [
+    {
+      what: "owner id on GitHub",
+      before: String(b.ownerId),
+      after: owner,
+      ok: resolved.ownerId === b.ownerId
+    }
+  ];
+  if (a.type !== "npm") {
+    checks.push({
+      what: "owner id since the last version",
+      before: String(a.ownerId),
+      after: owner,
+      ok: resolved.ownerId === a.ownerId
+    });
+  }
+  if (b.type === "github-tag") {
+    checks.push({
+      what: "commit the tag points at now",
+      before: b.commit,
+      after: resolved.commit ?? "unknown",
+      ok: resolved.commit === b.commit
+    });
+    return checks;
+  }
+  checks.push(
+    {
+      what: "release file address on GitHub",
+      before: entry.artifact.url,
+      after: resolved.assetUrl ?? "none",
+      ok: resolved.assetUrl === entry.artifact.url
+    },
+    {
+      what: "release file digest on GitHub",
+      before: entry.artifact.sha256,
+      after: resolved.assetSha256 ?? "none listed",
+      ok: resolved.assetSha256 === entry.artifact.sha256
+    }
+  );
+  return checks;
+}
+
+/** The entry's source facts against the approved entry's: same package or repository and owner. */
+function entryChecks(entry: CatalogEntry, previous: CatalogEntry): IdentityCheck[] {
+  const a = previous.source;
+  const b = entry.source;
+  const checks: IdentityCheck[] = [
+    { what: "app id", before: previous.id, after: entry.id, ok: previous.id === entry.id },
+    { what: "source type", before: a.type, after: b.type, ok: a.type === b.type }
+  ];
+  if (a.type === "npm" && b.type === "npm") return checks.concat(npmEntryChecks(a, b));
+  if (a.type !== "npm" && b.type !== "npm" && a.type === b.type) {
+    return checks.concat(repoEntryChecks(a, b));
+  }
+  return checks;
+}
+
 /**
  * The facts that say the update comes from the same people as the approved
  * version: the entry against the previous entry, and against what GitHub and
@@ -116,113 +259,13 @@ export function identityChecks(
   resolved: ResolvedFacts | null,
   integrity?: "ok" | "mismatch"
 ): IdentityCheck[] {
-  const a = previous.source;
+  const checks = entryChecks(entry, previous);
+  if (!resolved) return checks;
   const b = entry.source;
-  const checks: IdentityCheck[] = [
-    { what: "app id", before: previous.id, after: entry.id, ok: previous.id === entry.id },
-    { what: "source type", before: a.type, after: b.type, ok: a.type === b.type }
-  ];
-  const same = a.type === b.type;
-  if (a.type === "npm" && b.type === "npm") {
-    checks.push(
-      { what: "npm package", before: a.package, after: b.package, ok: a.package === b.package },
-      {
-        what: "npm maintainers in the entry",
-        before: sorted(a.maintainers),
-        after: sorted(b.maintainers),
-        ok: sorted(a.maintainers) === sorted(b.maintainers)
-      }
-    );
-  } else if (a.type !== "npm" && b.type !== "npm" && same) {
-    checks.push(
-      { what: "repository", before: a.repo, after: b.repo, ok: a.repo === b.repo },
-      {
-        what: "owner id in the entry",
-        before: String(a.ownerId),
-        after: String(b.ownerId),
-        ok: a.ownerId === b.ownerId
-      }
-    );
-    if (a.type === "github-tag" && b.type === "github-tag" && a.tag === b.tag) {
-      checks.push({
-        what: "commit of the same tag",
-        before: a.commit,
-        after: b.commit,
-        ok: a.commit === b.commit
-      });
-    }
+  if (b.type === "npm") {
+    return checks.concat(npmRegistryChecks(entry, previous.source, b, resolved, integrity));
   }
-  if (resolved) {
-    if (b.type === "npm") {
-      checks.push(
-        {
-          what: "npm tarball address on the registry",
-          before: entry.artifact.url,
-          after: resolved.tarballUrl ?? "none",
-          ok: resolved.tarballUrl === entry.artifact.url
-        },
-        {
-          what: "npm maintainers on the registry",
-          before: sorted(b.maintainers),
-          after: sorted(resolved.maintainers ?? []),
-          ok: sorted(resolved.maintainers ?? []) === sorted(b.maintainers)
-        },
-        {
-          what: "npm integrity of the downloaded file",
-          before: "ok",
-          after: integrity ?? "not checked",
-          ok: integrity === "ok"
-        }
-      );
-      if (a.type === "npm") {
-        checks.push({
-          what: "npm maintainers since the last version",
-          before: sorted(a.maintainers),
-          after: sorted(resolved.maintainers ?? []),
-          ok: sorted(a.maintainers) === sorted(resolved.maintainers ?? [])
-        });
-      }
-    } else {
-      checks.push({
-        what: "owner id on GitHub",
-        before: String(b.ownerId),
-        after: String(resolved.ownerId ?? "unknown"),
-        ok: resolved.ownerId === b.ownerId
-      });
-      if (a.type !== "npm") {
-        checks.push({
-          what: "owner id since the last version",
-          before: String(a.ownerId),
-          after: String(resolved.ownerId ?? "unknown"),
-          ok: resolved.ownerId === a.ownerId
-        });
-      }
-      if (b.type === "github-tag") {
-        checks.push({
-          what: "commit the tag points at now",
-          before: b.commit,
-          after: resolved.commit ?? "unknown",
-          ok: resolved.commit === b.commit
-        });
-      } else {
-        checks.push(
-          {
-            what: "release file address on GitHub",
-            before: entry.artifact.url,
-            after: resolved.assetUrl ?? "none",
-            ok: resolved.assetUrl === entry.artifact.url
-          },
-          {
-            what: "release file digest on GitHub",
-            before: entry.artifact.sha256,
-            after: resolved.assetSha256 ?? "none listed",
-            ok: resolved.assetSha256 === entry.artifact.sha256
-          }
-        );
-      }
-    }
-  }
-  return checks;
+  return checks.concat(githubChecks(entry, previous.source, b, resolved));
 }
 
 // Every field but the version pins and the version's own facts must be what the approved entry had.
@@ -250,6 +293,233 @@ function changedFields(entry: CatalogEntry, previous: CatalogEntry): string[] {
 
 const list = (values: string[]) => values.map(q).join(", ");
 
+/** A merge rule: the reasons the input may not merge alone, none when it passes. */
+type Rule = (input: MergeInput) => string[];
+
+/** A rule that only applies to an update of an app already in the catalog. */
+function onUpdate(rule: (input: MergeInput, previous: CatalogEntry) => string[]): Rule {
+  return (input) => (input.previous ? rule(input, input.previous) : []);
+}
+
+const reasonIf = (failed: boolean, reason: string): string[] => (failed ? [reason] : []);
+
+function newApp(input: MergeInput): string[] {
+  return reasonIf(!input.previous, "This is a new app, so a person has to review it first.");
+}
+
+function notApproved(input: MergeInput): string[] {
+  return reasonIf(!input.humanApprovedBefore, "No person has approved this app before.");
+}
+
+function notTheBot(input: MergeInput): string[] {
+  const bot = !!input.prAuthor && !!input.botLogin && input.prAuthor === input.botLogin;
+  return reasonIf(!bot, "Only the update bot's pull requests can merge on their own.");
+}
+
+function unknownScannedCommit(input: MergeInput): string[] {
+  const recorded = !!input.scannedSha && /^[0-9a-f]{40}$/.test(input.scannedSha);
+  return reasonIf(!recorded, "The commit that was scanned is not recorded.");
+}
+
+function dynamicRun({ dynamic, entry }: MergeInput): string[] {
+  if (!dynamic) return ["The dynamic run did not happen, so what the package does is unknown."];
+  if (dynamic.entryId !== entry.id || dynamic.artifactSha256 !== entry.artifact.sha256) {
+    return ["The dynamic result is about another entry or file than this one."];
+  }
+  const everyClock =
+    dynamic.perClock.map((clock) => clock.offsetDays).join() === CLOCK_DAYS.join() &&
+    dynamic.perClock.every((clock) => clock.loaded);
+  if (!everyClock) return ["The dynamic run did not load the app at every clock setting."];
+  if (dynamic.clean) return [];
+  const found = dynamic.findings.map((item) => `${item.kind} at +${String(item.offsetDays)} days`);
+  return [`The dynamic run found: ${list([...new Set(found)])}.`];
+}
+
+// People are shown the hosts the entry lists as observed: the run may not reach beyond them.
+function unlistedHosts({ dynamic, entry }: MergeInput): string[] {
+  const unshown = dynamic ? unshownHosts(dynamic, entry) : [];
+  return reasonIf(
+    unshown.length > 0,
+    `The dynamic run reached hosts observedHosts does not list: ${list(unshown)}.`
+  );
+}
+
+function yaraMatches({ yara }: MergeInput): string[] {
+  if (!yara) return ["YARA could not scan the package."];
+  const known = new Set(yara.previousHits);
+  const fresh = yara.hits.filter((hit) => !known.has(hit));
+  const rules = [...new Set(fresh.map((hit) => hit.split("\t")[0]))];
+  return reasonIf(
+    fresh.length > 0,
+    `YARA matched ${String(fresh.length)} new file(s): rules ${list(rules)}.`
+  );
+}
+
+function rebuildFromSource({ entry, rebuild }: MergeInput): string[] {
+  const rebuilt = rebuild?.status === "equal";
+  if (entry.badge === "verified") {
+    return [
+      ...reasonIf(!rebuilt, "The verified badge needs the rebuild from source to match."),
+      ...reasonIf(
+        !rebuild?.authorConfirmed,
+        "The verified badge needs the author's confirmation file in the source."
+      )
+    ];
+  }
+  return reasonIf(
+    !!entry.build && !rebuilt,
+    "The rebuild from source does not match the published file."
+  );
+}
+
+function unresolvedSource(input: MergeInput): string[] {
+  return reasonIf(
+    !input.resolved,
+    "GitHub or npm could not be asked about this source, so its facts are unconfirmed."
+  );
+}
+
+function urgent({ entry }: MergeInput): string[] {
+  return reasonIf(!!entry.urgent, "Only a person may call a version urgent.");
+}
+
+function revokedByList({ entry, revocations }: MergeInput): string[] {
+  if (!revocations) return ["The list of revoked versions was not checked."];
+  const pinned = pinnedVersion(entry);
+  return reasonIf(
+    isRevoked(entry, pinned, revocations),
+    `It pins ${q(pinned)}, a version revocations.json revokes.`
+  );
+}
+
+function revokedByEntry({ entry }: MergeInput): string[] {
+  const pinned = pinnedVersion(entry);
+  return reasonIf(
+    !!entry.revoked?.versions.includes(pinned),
+    `It pins ${q(pinned)}, a version the entry itself revokes.`
+  );
+}
+
+function changedEntryFields({ entry }: MergeInput, previous: CatalogEntry): string[] {
+  const fields = changedFields(entry, previous);
+  return reasonIf(
+    fields.length > 0,
+    `These entry fields changed (only the version pins may): ${list(fields)}.`
+  );
+}
+
+function revocationsShrank({ entry }: MergeInput, previous: CatalogEntry): string[] {
+  const now = entry.revoked?.versions ?? [];
+  const lost = (previous.revoked?.versions ?? []).some((version) => !now.includes(version));
+  return reasonIf(lost, "The list of revoked versions lost a version; it may only grow.");
+}
+
+function pinsRevokedBefore({ entry }: MergeInput, previous: CatalogEntry): string[] {
+  const pinned = pinnedVersion(entry);
+  return reasonIf(
+    !!previous.revoked?.versions.includes(pinned),
+    `It pins ${q(pinned)}, a version that was revoked.`
+  );
+}
+
+// A partner privilege is never granted, so an update that keeps asking for one needs a person too.
+function partnerPrivileges({ scan }: MergeInput): string[] {
+  const partner = scan.privileges.filter((name) => !isPublicPrivilege(name));
+  return reasonIf(
+    partner.length > 0,
+    `It asks for privileges above the public level: ${list(partner)}.`
+  );
+}
+
+function newPrivileges({ scan, previousScan }: MergeInput, previous: CatalogEntry): string[] {
+  const privileges = added(scan.privileges, previousScan?.privileges ?? previous.privileges);
+  return reasonIf(privileges.length > 0, `It asks for new privileges: ${list(privileges)}.`);
+}
+
+function newHosts({ scan, previousScan }: MergeInput, previous: CatalogEntry): string[] {
+  const hosts = added(scan.hosts, previousScan?.hosts ?? previous.hosts);
+  return reasonIf(hosts.length > 0, `It talks to new hosts: ${list(hosts)}.`);
+}
+
+function newScanFindings({ scan, previousScan }: MergeInput): string[] {
+  const findings = newFindings(scan, previousScan);
+  const rules = [...new Set(findings.map((finding) => finding.rule))];
+  return reasonIf(
+    findings.length > 0,
+    `The scan found ${String(findings.length)} new finding(s): ${list(rules)}.`
+  );
+}
+
+function changedManifest({ scan, previousScan }: MergeInput): string[] {
+  const manifest = scan.manifest ?? {};
+  const earlier = previousScan?.manifest ?? {};
+  const moved = [...new Set([...Object.keys(manifest), ...Object.keys(earlier)])]
+    .filter((key) => manifest[key] !== earlier[key])
+    .sort();
+  return reasonIf(moved.length > 0, `The module's package.json changed: ${list(moved)}.`);
+}
+
+function otherPeople(input: MergeInput, previous: CatalogEntry): string[] {
+  return identityChecks(input.entry, previous, input.resolved, input.integrity)
+    .filter((check) => !check.ok)
+    .map((check) => `The ${check.what} is ${q(check.after)}, not ${q(check.before)}.`);
+}
+
+// A widget's declared privileges are what its own config.xml asks for.
+function widgetPrivileges({ entry, scan }: MergeInput): string[] {
+  const declared = [...entry.privileges].sort();
+  return reasonIf(
+    entry.kind === "wgt" && scan.privileges.join(",") !== declared.join(","),
+    `The entry's privileges ${list(declared)} are not the widget's own ${list(scan.privileges)}.`
+  );
+}
+
+function clamav({ external }: MergeInput): string[] {
+  if (external.clamav === "clean") return [];
+  return [
+    external.clamav === "infected"
+      ? "ClamAV reports an infection."
+      : "ClamAV could not scan the package."
+  ];
+}
+
+function osv({ external }: MergeInput): string[] {
+  if (external.osv === "clean") return [];
+  return [
+    external.osv === "vulnerable"
+      ? "OSV reports a known vulnerability in its dependencies."
+      : "OSV could not check the dependencies."
+  ];
+}
+
+/** The rules in the order their reasons are listed. */
+const RULES: Rule[] = [
+  newApp,
+  notApproved,
+  notTheBot,
+  unknownScannedCommit,
+  dynamicRun,
+  unlistedHosts,
+  yaraMatches,
+  rebuildFromSource,
+  unresolvedSource,
+  urgent,
+  revokedByList,
+  revokedByEntry,
+  onUpdate(changedEntryFields),
+  onUpdate(revocationsShrank),
+  onUpdate(pinsRevokedBefore),
+  onUpdate(partnerPrivileges),
+  onUpdate(newPrivileges),
+  onUpdate(newHosts),
+  onUpdate(newScanFindings),
+  onUpdate(changedManifest),
+  onUpdate(otherPeople),
+  widgetPrivileges,
+  clamav,
+  osv
+];
+
 /**
  * Whether an update of a listed app may merge alone, and why not. It may when:
  * a person approved the app, the pull request is the update bot's, GitHub and
@@ -259,132 +529,6 @@ const list = (values: string[]) => values.map(q).join(", ");
  * failed condition adds one reason, in plain English.
  */
 export function decideMerge(input: MergeInput): MergeDecision {
-  const { entry, previous, scan, previousScan, external } = input;
-  const reasons: string[] = [];
-  if (!previous) reasons.push("This is a new app, so a person has to review it first.");
-  if (!input.humanApprovedBefore) reasons.push("No person has approved this app before.");
-  if (!input.prAuthor || !input.botLogin || input.prAuthor !== input.botLogin) {
-    reasons.push("Only the update bot's pull requests can merge on their own.");
-  }
-  if (!input.scannedSha || !/^[0-9a-f]{40}$/.test(input.scannedSha)) {
-    reasons.push("The commit that was scanned is not recorded.");
-  }
-  if (!input.dynamic) {
-    reasons.push("The dynamic run did not happen, so what the package does is unknown.");
-  } else if (
-    input.dynamic.entryId !== entry.id ||
-    input.dynamic.artifactSha256 !== entry.artifact.sha256
-  ) {
-    reasons.push("The dynamic result is about another entry or file than this one.");
-  } else if (
-    input.dynamic.perClock.map((clock) => clock.offsetDays).join() !== CLOCK_DAYS.join() ||
-    !input.dynamic.perClock.every((clock) => clock.loaded)
-  ) {
-    reasons.push("The dynamic run did not load the app at every clock setting.");
-  } else if (!input.dynamic.clean) {
-    const found = input.dynamic.findings.map(
-      (item) => `${item.kind} at +${String(item.offsetDays)} days`
-    );
-    reasons.push(`The dynamic run found: ${list([...new Set(found)])}.`);
-  }
-  if (input.dynamic) {
-    // People are shown the hosts the entry lists as observed: the run may not reach beyond them.
-    const unshown = unshownHosts(input.dynamic, entry);
-    if (unshown.length)
-      reasons.push(`The dynamic run reached hosts observedHosts does not list: ${list(unshown)}.`);
-  }
-  if (!input.yara) {
-    reasons.push("YARA could not scan the package.");
-  } else {
-    const known = new Set(input.yara.previousHits);
-    const fresh = input.yara.hits.filter((hit) => !known.has(hit));
-    if (fresh.length) {
-      const rules = [...new Set(fresh.map((hit) => hit.split("\t")[0]))];
-      reasons.push(`YARA matched ${String(fresh.length)} new file(s): rules ${list(rules)}.`);
-    }
-  }
-  const rebuilt = input.rebuild?.status === "equal";
-  if (entry.badge === "verified") {
-    if (!rebuilt) reasons.push("The verified badge needs the rebuild from source to match.");
-    if (!input.rebuild?.authorConfirmed) {
-      reasons.push("The verified badge needs the author's confirmation file in the source.");
-    }
-  } else if (entry.build && !rebuilt) {
-    reasons.push("The rebuild from source does not match the published file.");
-  }
-  if (!input.resolved) {
-    reasons.push(
-      "GitHub or npm could not be asked about this source, so its facts are unconfirmed."
-    );
-  }
-  if (entry.urgent) reasons.push("Only a person may call a version urgent.");
-  const pinned = pinnedVersion(entry);
-  if (!input.revocations) {
-    reasons.push("The list of revoked versions was not checked.");
-  } else if (isRevoked(entry, pinned, input.revocations)) {
-    reasons.push(`It pins ${q(pinned)}, a version revocations.json revokes.`);
-  }
-  if (entry.revoked?.versions.includes(pinned)) {
-    reasons.push(`It pins ${q(pinned)}, a version the entry itself revokes.`);
-  }
-  if (previous) {
-    const fields = changedFields(entry, previous);
-    if (fields.length)
-      reasons.push(`These entry fields changed (only the version pins may): ${list(fields)}.`);
-    const before = previous.revoked?.versions ?? [];
-    const now = entry.revoked?.versions ?? [];
-    if (before.some((version) => !now.includes(version))) {
-      reasons.push("The list of revoked versions lost a version; it may only grow.");
-    }
-    if (previous.revoked?.versions.includes(pinned)) {
-      reasons.push(`It pins ${q(pinned)}, a version that was revoked.`);
-    }
-    // A partner privilege is never granted, so an update that keeps asking for one needs a person too.
-    const partner = scan.privileges.filter((name) => !isPublicPrivilege(name));
-    if (partner.length)
-      reasons.push(`It asks for privileges above the public level: ${list(partner)}.`);
-    const privileges = added(scan.privileges, previousScan?.privileges ?? previous.privileges);
-    if (privileges.length) reasons.push(`It asks for new privileges: ${list(privileges)}.`);
-    const hosts = added(scan.hosts, previousScan?.hosts ?? previous.hosts);
-    if (hosts.length) reasons.push(`It talks to new hosts: ${list(hosts)}.`);
-    const findings = newFindings(scan, previousScan);
-    if (findings.length) {
-      const rules = [...new Set(findings.map((finding) => finding.rule))];
-      reasons.push(`The scan found ${String(findings.length)} new finding(s): ${list(rules)}.`);
-    }
-    const manifest = scan.manifest ?? {};
-    const earlier = previousScan?.manifest ?? {};
-    const moved = [...new Set([...Object.keys(manifest), ...Object.keys(earlier)])]
-      .filter((key) => manifest[key] !== earlier[key])
-      .sort();
-    if (moved.length) reasons.push(`The module's package.json changed: ${list(moved)}.`);
-    for (const check of identityChecks(entry, previous, input.resolved, input.integrity)) {
-      if (!check.ok)
-        reasons.push(`The ${check.what} is ${q(check.after)}, not ${q(check.before)}.`);
-    }
-  }
-  // A widget's declared privileges are what its own config.xml asks for.
-  if (
-    entry.kind === "wgt" &&
-    scan.privileges.join(",") !== [...entry.privileges].sort().join(",")
-  ) {
-    reasons.push(
-      `The entry's privileges ${list([...entry.privileges].sort())} are not the widget's own ${list(scan.privileges)}.`
-    );
-  }
-  if (external.clamav !== "clean") {
-    reasons.push(
-      external.clamav === "infected"
-        ? "ClamAV reports an infection."
-        : "ClamAV could not scan the package."
-    );
-  }
-  if (external.osv !== "clean") {
-    reasons.push(
-      external.osv === "vulnerable"
-        ? "OSV reports a known vulnerability in its dependencies."
-        : "OSV could not check the dependencies."
-    );
-  }
+  const reasons = RULES.flatMap((rule) => rule(input));
   return { auto: reasons.length === 0, reasons };
 }
