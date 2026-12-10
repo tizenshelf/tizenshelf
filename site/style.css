@@ -501,7 +501,42 @@ section {
   margin-top: 14px;
 }
 
+/* A short list beside a picture says more than a paragraph. */
+.head .rows {
+  margin-top: 24px;
+}
+
+.head .rows + p {
+  margin-top: 22px;
+}
+
 /* ---- install ---- */
+
+/* What you need: three things in one line, each with its icon. */
+.needs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 40px;
+  margin: -16px 0 56px;
+  padding: 0;
+  list-style: none;
+}
+
+.needs li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hair);
+}
+
+.needs .dl-icon {
+  flex: none;
+}
+
+.needs b {
+  display: block;
+}
 
 .install {
   display: grid;
@@ -1198,6 +1233,14 @@ button.btn {
   .credits ul {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  .needs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-bottom: 40px;
   }
 }
 

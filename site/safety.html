@@ -108,10 +108,7 @@
     <main id="main" class="wrap">
       <div class="page-head">
         <h1>How your TV stays safe</h1>
-        <p class="lede">
-          An app reaches your TV along one line. In the catalog it is pinned, scanned, reviewed and
-          signed. Then your TV checks it again before it installs anything.
-        </p>
+        <p class="lede">Every app passes four checks in the catalog. Your TV checks it again.</p>
       </div>
 
       <div class="line">
@@ -124,16 +121,13 @@
             ></span>
             <div class="stage-copy">
               <h3 id="pinned-h">Pinned</h3>
-              <p>
-                Each app in the catalog is one JSON file. It names one version of the app, and the
-                file that the TV may install. A file with a different size or hash is refused.
-              </p>
+              <p>Each app is one JSON file. The TV refuses a file with another size or hash.</p>
             </div>
             <ul class="rows">
-              <li>The exact version and its download address</li>
-              <li>The size of the file, in bytes</li>
-              <li>The SHA-256 hash of the file</li>
-              <li>The author's account, by its numeric id, or the npm maintainers</li>
+              <li>The version and its download address</li>
+              <li>The file's size, in bytes</li>
+              <li>The file's SHA-256 hash</li>
+              <li>The author's account by its numeric id, or the npm maintainers</li>
             </ul>
           </article>
 
@@ -143,25 +137,16 @@
             ></span>
             <div class="stage-copy">
               <h3 id="scanned-h">Scanned</h3>
-              <p>
-                Every pull request to the catalog is scanned, with no secrets. The scan downloads
-                the file and checks its size and hash first.
-              </p>
+              <p>Every pull request is scanned, with no secrets.</p>
             </div>
             <ul class="rows">
               <li><b>Malware scanners</b>: ClamAV, OSV-Scanner and YARA</li>
               <li>
-                <b>A static scan</b> of every file: privileges, hosts, <code>eval</code>, remote
-                scripts, obfuscated code and native binaries
+                <b>A static scan</b> for privileges, hosts, <code>eval</code>, remote scripts,
+                obfuscated code and binaries
               </li>
-              <li>
-                <b>A run in a TV emulator</b> with the clock at now, +30, +90 and +365 days. A
-                request to a host that the entry does not declare is a finding.
-              </li>
-              <li>
-                <b>A check of the source</b> with GitHub and npm directly, never from the pull
-                request
-              </li>
+              <li><b>A TV emulator run</b> up to a year ahead. An undeclared site is a finding.</li>
+              <li><b>A source check</b> with GitHub and npm directly</li>
             </ul>
           </article>
 
@@ -171,15 +156,8 @@
             ></span>
             <div class="stage-copy">
               <h3 id="reviewed-h">Reviewed</h3>
-              <p>
-                A person reads the apps marked Reviewed. The others are scanned, marked Community
-                and installed only after a warning. One maintainer merges every change to the
-                catalog.
-              </p>
-              <p>
-                Each app shows its badge on the TV before you install it.
-                <a href="apps.html">See every app with its badge</a>
-              </p>
+              <p>The TV shows the badge before you install. One maintainer merges every change.</p>
+              <p><a href="apps.html">See every app</a></p>
             </div>
             <ul class="rows badges">
               <li>
@@ -187,8 +165,8 @@
                   ><svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg>Verified</span
                 >
                 <p>
-                  Rebuilt from its source and identical, clean in the emulator, and confirmed by its
-                  author. No app has this badge yet.
+                  Rebuilt identical from source, clean in the emulator, confirmed by its author.
+                  None yet.
                 </p>
               </li>
               <li>
@@ -196,16 +174,13 @@
                   ><svg class="icon" aria-hidden="true"><use href="#i-shield-o" /></svg
                   >Reviewed</span
                 >
-                <p>Scanned, and a person read the package and its entry.</p>
+                <p>A person read the package and its entry.</p>
               </li>
               <li>
                 <span class="badge community"
                   ><svg class="icon" aria-hidden="true"><use href="#i-eye" /></svg>Community</span
                 >
-                <p>
-                  Scanned, but nobody read its code. Installed only after a warning, and updated
-                  only when you say so.
-                </p>
+                <p>Nobody read its code. Installed after a warning, updated only when you say.</p>
               </li>
             </ul>
           </article>
@@ -217,19 +192,14 @@
             <div class="stage-copy">
               <h3 id="signed-h">Signed</h3>
               <p>
-                Nobody holds a key that signs the catalog. The catalog's own
-                <code>publish</code> and <code>timestamp</code> workflows sign it with Sigstore
-                keyless signing, and only on <code>main</code>.
+                No person holds a signing key. The catalog's workflows sign it on
+                <code>main</code> only.
               </p>
             </div>
             <ol class="rows">
               <li>GitHub gives the workflow an identity token.</li>
-              <li>
-                Sigstore's Fulcio gives it a certificate for ten minutes, for that workflow only.
-              </li>
-              <li>
-                The signature goes into Sigstore's public <b>Rekor</b> log, where anyone can see it.
-              </li>
+              <li>Sigstore's Fulcio gives it a certificate for ten minutes.</li>
+              <li>The signature goes into Sigstore's public <b>Rekor</b> log.</li>
             </ol>
           </article>
         </section>
@@ -243,17 +213,14 @@
             ></span>
             <div class="stage-copy">
               <h3 id="checked-h">Checked</h3>
-              <p>
-                The store has Sigstore's trusted root built in. Before it installs or updates
-                anything, it checks on the TV, with no network access:
-              </p>
+              <p>Before each install or update, the store checks offline:</p>
             </div>
             <ul class="rows">
               <li>The signature is from the catalog's workflow on <code>main</code></li>
-              <li>Rekor recorded the signature, and its proof is correct</li>
-              <li>The catalog is not older than the newest one the TV saw, and not stale</li>
-              <li>The file's size and SHA-256 match the catalog, before the store unpacks it</li>
-              <li>The app gets only the access and the sites that its entry declares</li>
+              <li>Rekor recorded the signature</li>
+              <li>The catalog is fresh and not rolled back</li>
+              <li>The file's size and SHA-256 match the catalog</li>
+              <li>The app gets only the access and sites its entry declares</li>
             </ul>
           </article>
 
@@ -263,21 +230,17 @@
             ></span>
             <div class="stage-copy">
               <h3 id="revoked-h">Revoked</h3>
+              <p>An unsafe version goes on the signed revocations list, which only grows.</p>
               <p>
-                A version that proves unsafe goes on the revocations list. The list is a signed part
-                of the catalog, and it can only grow.
-              </p>
-              <p>
-                To report an app, use <b>Report this app</b> on its page on the TV, or the form in
-                the
+                Report an app with <b>Report this app</b> on the TV, or in the
                 <a href="https://github.com/tizenshelf/tizenshelf-catalog/issues"
                   >catalog's issues</a
-                >. People look at every report first.
+                >.
               </p>
             </div>
             <ul class="rows">
-              <li>The store never offers a revoked version again, as an update or as an undo</li>
-              <li>A revoked version cannot be pinned in the catalog again</li>
+              <li>The store never offers it again</li>
+              <li>The catalog never pins it again</li>
             </ul>
           </article>
 
@@ -288,8 +251,7 @@
             <div class="stage-copy">
               <h3 id="undo-h">Undo</h3>
               <p>
-                If an update breaks an app, press <b>Undo update</b> in My apps within seven days.
-                You get the previous version back, with the app's data. Before an undo, the TV
+                <b>Undo update</b> brings the previous version back for seven days. First the TV
                 checks:
               </p>
             </div>
@@ -305,7 +267,7 @@
       <section class="verify" aria-labelledby="verify-h">
         <h2 id="verify-h">Check it yourself</h2>
         <p>
-          The catalog's signature can be checked as the TV does, with
+          Check the signature as the TV does, with
           <a href="https://docs.sigstore.dev/cosign/system_config/installation/">cosign</a>:
         </p>
         <pre
@@ -325,21 +287,19 @@
         <h2 id="limits-h">What these checks cannot stop</h2>
         <ul class="rows">
           <li>
-            <b>Whoever can change <code>main</code> of the catalog can sign.</b> Branch protection
-            on <code>main</code> is the signing control.
+            <b>Whoever can change the catalog's <code>main</code> can sign.</b> Branch protection
+            guards it.
           </li>
           <li>
-            <b>Sigstore and GitHub are trusted.</b> If one of them were attacked, a bad signature
-            could pass, but it would be public in Rekor.
+            <b>Sigstore and GitHub are trusted.</b> An attack there would still show in Rekor.
           </li>
           <li>
-            <b>Sigstore's keys change.</b> New keys reach the TV in a store update. A store that
-            does not update stops refreshing the catalog.
+            <b>Sigstore's keys change.</b> A store without updates stops refreshing the catalog.
           </li>
-          <li><b>A review is not a proof.</b> A person and the scans can miss bad code.</li>
+          <li><b>A review is not a proof.</b> People and scans can miss bad code.</li>
         </ul>
         <p class="read-more">
-          Read more: <a href="docs/trust.html">Catalog and trust</a>, the
+          More: <a href="docs/trust.html">Catalog and trust</a>, the
           <a href="https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/review.md"
             >catalog's review rules</a
           >, and the

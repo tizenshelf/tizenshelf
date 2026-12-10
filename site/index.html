@@ -69,8 +69,8 @@
         <div class="hero">
           <h1>Open-source apps for your Samsung TV</h1>
           <p class="lede">
-            Set TizenShelf up once from a computer or an Android phone. After that you browse,
-            install and update apps with the remote.
+            Set TizenShelf up once from a computer or an Android phone. Then install and update apps
+            with the remote.
           </p>
           <div class="actions">
             <a id="get" class="btn primary" href="#download">Download the installer</a>
@@ -102,10 +102,8 @@
           <div class="head">
             <h2 id="catalog-h">What is in the catalog</h2>
             <p>
-              <span id="counts"
-                >Every app is pinned and scanned, and a person reads the ones marked Reviewed.</span
-              >
-              The others are marked Community, and the TV warns you before it installs one.
+              <span id="counts">Every app is pinned and scanned.</span>
+              Community apps install only after a warning.
             </p>
           </div>
           <ul id="shelf" class="shelf">
@@ -120,14 +118,31 @@
 
         <section id="install" aria-labelledby="install-h">
           <div class="head">
-            <h2 id="install-h">Install from a phone or computer</h2>
-            <p>
-              You need a Samsung TV with Tizen 3.0 or newer, a computer or Android phone on the same
-              network as the TV, and a free Samsung account: the installer uses it once, to make the
-              certificate your TV needs before it accepts apps from you. TizenShelf is tested on a
-              Tizen 9 TV; Tizen 3.0 to 6.5 are not tested on real TVs yet.
-            </p>
+            <h2 id="install-h">Install once from a computer or phone</h2>
           </div>
+          <ul class="needs" aria-label="What you need">
+            <li>
+              <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="2.5" y="4" width="19" height="13" rx="2.5" />
+                <path d="M8 21h8" />
+              </svg>
+              <span><b>A Samsung TV</b> with Tizen 3.0 or newer</span>
+            </li>
+            <li>
+              <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+                <path d="M10.5 18.5h3" />
+              </svg>
+              <span><b>A computer or Android phone</b> on the same network as the TV</span>
+            </li>
+            <li>
+              <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
+              </svg>
+              <span><b>A free Samsung account</b> used once, for your TV's certificate</span>
+            </li>
+          </ul>
 
           <div class="install">
             <div id="download" class="download">
@@ -220,40 +235,30 @@
                 </details>
               </div>
               <!-- /downloads -->
-              <p class="small">
-                On a Mac or Linux, unpack the file and run the program inside it. See
-                <a href="docs/getting-started.html#when-the-system-warns-you"
-                  >what to do when your system warns about the download</a
-                >.
-              </p>
             </div>
 
             <ol class="steps">
               <li>
-                <h3>Download and open the installer</h3>
-                <p>Take the file for your phone or computer, open it and choose your TV.</p>
+                <h3>Open the installer</h3>
+                <p>Open the file and choose your TV.</p>
               </li>
               <li>
                 <h3>Turn on Developer Mode</h3>
                 <p>
                   On the TV, open <b>Apps</b> and press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>
-                  <kbd>4</kbd> <kbd>5</kbd>. Turn Developer mode on, enter the address the installer
-                  shows as the Host PC IP, and restart the TV.
+                  <kbd>4</kbd> <kbd>5</kbd>. Set Host PC IP to the address the installer shows.
+                  Restart the TV.
                 </p>
               </li>
               <li>
                 <h3>Sign in to Samsung</h3>
-                <p>
-                  The installer makes a certificate for your TV, signs TizenShelf with it and
-                  installs it.
-                </p>
+                <p>The installer makes your TV's certificate and installs TizenShelf.</p>
               </li>
               <li>
                 <h3>Point Developer Mode back at the TV</h3>
                 <p>
-                  Set the Host PC IP back to <code>127.0.0.1</code> and restart the TV. The
-                  installer sees the change and finishes. From now on, only the TV itself can
-                  install apps.
+                  Set Host PC IP to <code>127.0.0.1</code> and restart the TV. Now only the TV
+                  installs apps.
                 </p>
               </li>
             </ol>
@@ -271,21 +276,20 @@
             />
           </figure>
           <p class="aside">
-            The installer always makes a new certificate. Apps that TizenBrew installed keep
-            working, and the store updates them once you install them again through TizenShelf.
-            <a href="docs/getting-started.html">Getting started</a> has every step.
+            Every step, and what to do when your system warns:
+            <a href="docs/getting-started.html">Getting started</a>.
           </p>
         </section>
 
         <section id="use" class="split" aria-labelledby="use-h">
           <div class="head">
             <h2 id="use-h">Updates at night, or when you say</h2>
-            <p>
-              Open TizenShelf from the TV's home screen, choose an app and press <b>Install</b>. My
-              apps lists what the store installed, with each app's update setting. Automatic updates
-              run only inside your quiet hours, and never while an app from the store is running.
-              <b>Undo update</b> brings back the previous version for seven days.
-            </p>
+            <ul class="rows">
+              <li>Each app has its own update setting.</li>
+              <li>Automatic updates run only in your quiet hours.</li>
+              <li>Updates never stop a running app.</li>
+              <li><b>Undo update</b> brings the previous version back for seven days.</li>
+            </ul>
             <p><a href="docs/using-the-store.html">Using the store</a></p>
           </div>
           <figure class="shot tv-shot">
@@ -304,12 +308,12 @@
         <section id="safety" class="split flip" aria-labelledby="safety-h">
           <div class="head">
             <h2 id="safety-h">How apps are checked</h2>
-            <p>
-              Each app page shows who made the app, where its source is, the one version the catalog
-              pins, and every site the app may reach. Before it installs anything, the TV checks the
-              catalog's Sigstore signature, the file's SHA-256 hash and the list of revoked
-              versions.
-            </p>
+            <ol class="rows">
+              <li><a href="safety.html#pinned">Pinned</a> to one version and one file</li>
+              <li><a href="safety.html#scanned">Scanned</a> for malware and undeclared sites</li>
+              <li><a href="safety.html#signed">Signed</a> in public with Sigstore</li>
+              <li><a href="safety.html#checked">Checked</a> again by your TV</li>
+            </ol>
             <p><a href="safety.html">How your TV stays safe</a></p>
           </div>
           <figure class="shot tv-shot">
@@ -329,19 +333,16 @@
           <div id="tizenbrew">
             <h2>If you use TizenBrew</h2>
             <p>
-              <a href="https://github.com/reisxd/TizenBrew">TizenBrew</a> by reisxd opened Samsung
-              TVs to homebrew. TizenShelf reads the same module format and installs each module from
-              the catalog as its own app. TizenBrew and the apps it installed keep working, and
-              TizenBrew stays installed until you remove it.
+              TizenShelf installs each TizenBrew module as its own app. TizenBrew and its apps keep
+              working.
             </p>
             <p><a href="docs/tizenbrew.html">TizenBrew modules</a></p>
           </div>
           <div id="developers">
             <h2>Add your app</h2>
             <p>
-              Your TizenBrew module works as it is. The <code>tizenshelf</code> command runs the
-              catalog's checks on your computer, so you see the result before a person reviews it,
-              and opens the pull request for you.
+              Your module works as it is. The <code>tizenshelf</code> command checks it and opens
+              the pull request.
             </p>
             <p><a href="docs/developers.html">For developers</a></p>
           </div>
@@ -355,8 +356,8 @@
             <details>
               <summary>Does it cost anything?</summary>
               <p>
-                No. TizenShelf is free software under the GPL-3.0, and so is the tooling that checks
-                and signs the catalog.
+                No. TizenShelf and the tools that check the catalog are free software under the
+                GPL-3.0.
               </p>
             </details>
             <details>
@@ -369,37 +370,35 @@
             <details>
               <summary>Do I need a Samsung account?</summary>
               <p>
-                Yes, a free one, once: the installer uses it to make a certificate for your TV.
-                TizenShelf does not use a certificate that TizenBrew Installer made.
+                Yes, a free one, once. The installer uses it to make your TV's certificate. It does
+                not use a certificate from TizenBrew Installer.
               </p>
             </details>
             <details>
-              <summary>Do I need a computer for every install?</summary>
+              <summary>What about apps that TizenBrew installed?</summary>
               <p>
-                No. You need the computer or phone once, for the first install. After that, the
-                store installs and updates apps on the TV.
+                They keep working. The store updates them after you install them again through
+                TizenShelf.
               </p>
             </details>
             <details>
               <summary>What if an update breaks an app?</summary>
               <p>
-                Press Undo update in My apps. You get the previous version back with the app's data,
-                for seven days after the update. A version that the catalog revoked cannot come
-                back.
+                Press Undo update in My apps within seven days. You get the previous version back,
+                with the app's data. A revoked version cannot come back.
               </p>
             </details>
             <details>
               <summary>Will it slow my TV down?</summary>
               <p>
-                No. The store and its service run only while the store is open, and your apps do not
-                need the store to run.
+                No. The store runs only while it is open. Your apps do not need the store to run.
               </p>
             </details>
             <details>
               <summary>Does it track me?</summary>
               <p>
-                No. The store sends no telemetry and has no sign-in of its own, and this site has no
-                cookies and no tracking.
+                No. The store sends no telemetry and has no sign-in. This site has no cookies and no
+                tracking.
               </p>
             </details>
           </div>
@@ -416,19 +415,16 @@
             <li>
               <a href="https://github.com/reisxd/TizenBrew">TizenBrew</a> and
               <a href="https://github.com/reisxd/TizenBrewInstaller">TizenBrew Installer</a> by
-              reisxd. The module format comes from here.
+              reisxd: the module format.
             </li>
+            <li><a href="https://github.com/reisxd/TizenTube">TizenTube</a> by reisxd.</li>
             <li>
-              <a href="https://github.com/reisxd/TizenTube">TizenTube</a> by reisxd. It showed what
-              a module can do.
-            </li>
-            <li>
-              <a href="https://github.com/NuvioMedia/NuvioTVSmart">NuvioTVSmart</a> by NuvioMedia.
-              The signing and install engine builds on its code.
+              <a href="https://github.com/NuvioMedia/NuvioTVSmart">NuvioTVSmart</a> by NuvioMedia:
+              the base of the signing and install engine.
             </li>
           </ul>
           <p class="small">
-            App icons belong to their authors. What is real and what is staged in these pictures:
+            App icons belong to their authors. Real and staged parts of the pictures:
             <a
               href="https://github.com/tizenshelf/tizenshelf/blob/main/site/assets/screens/PROVENANCE.md"
               >PROVENANCE.md</a
