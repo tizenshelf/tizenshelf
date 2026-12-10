@@ -565,9 +565,18 @@ async function benchAttach() {
   put("module.attachOverheadMs", median(runs), "ms");
 }
 
+// TizenTube 1.15.2's real service, from the npm tarball the runtime's tests also run.
+const tizenTubeService = () =>
+  core
+    .readTarGz(readFileSync(pkg("runtime", "test", "fixtures", "foxreis-tizentube-1.15.2.tgz")), {
+      maxBytes: 4 * 1024 * 1024
+    })
+    .get("dist/service.js");
+
 async function benchModuleService() {
   const sandbox = pkg("runtime", "build", "service", "sandbox.js");
-  const fixture = pkg("runtime", "test", "fixtures", "tizentube", "service.js");
+  const fixture = path.join(work, "tizentube-service.js");
+  writeFileSync(fixture, tizenTubeService());
   const code = `
     const { runModuleService } = require(${JSON.stringify(sandbox)});
     const code = require("fs").readFileSync(${JSON.stringify(fixture)}, "utf8").replace(/8085/g, "0");
@@ -626,7 +635,7 @@ function tarGz(entries) {
 
 async function benchInstall() {
   // TizenTube's shape: its service (1.3 MB) and a user script, as an npm tarball.
-  const service = readFileSync(pkg("runtime", "test", "fixtures", "tizentube", "service.js"));
+  const service = tizenTubeService();
   const userScript = Buffer.from(
     Array.from({ length: 12000 }, (_, i) => "function f" + i + "(a){return a+" + i + ";}\n").join(
       ""
