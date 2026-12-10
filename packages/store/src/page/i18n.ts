@@ -35,8 +35,24 @@ const loading: Record<string, boolean> = {};
 const arrived: (() => void)[] = [];
 let shownOnce = false;
 
+/**
+ * page-rtl.css, the twins of page.css's rules that name a side: the TV page loads it with its first
+ * right-to-left language. A right-to-left language is shown only once its rules are there, and then
+ * <html> turns right to left: no frame has its words without its layout. (Anywhere else the
+ * stylesheet has the twins already.)
+ */
+let rtlRules: "none" | "loading" | "here" =
+  typeof TIZENSHELF_PAGE === "undefined" || !TIZENSHELF_PAGE ? "here" : "none";
+
 function dictOf(lang: Language): Record<string, string> | undefined {
+  if (lang.rtl && rtlRules !== "here") return undefined;
   return lang.dict ?? loaded[lang.file];
+}
+
+function showDirection(): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = current.code;
+  document.documentElement.dir = current.rtl && rtlRules === "here" ? "rtl" : "ltr";
 }
 
 function receive(file: string, dict: Record<string, string>): void {
@@ -46,7 +62,25 @@ function receive(file: string, dict: Record<string, string>): void {
   });
 }
 
+function loadRtlRules(): void {
+  if (rtlRules !== "none") return;
+  rtlRules = "loading";
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "page-rtl.css";
+  // A file that does not load leaves the layout as it is, never a page that waits for good.
+  link.onload = link.onerror = function () {
+    rtlRules = "here";
+    showDirection();
+    arrived.slice().forEach(function (fn) {
+      fn();
+    });
+  };
+  document.head.appendChild(link);
+}
+
 function load(lang: Language): void {
+  if (lang.rtl) loadRtlRules();
   if (dictOf(lang) || loading[lang.file]) return;
   loading[lang.file] = true;
   if (typeof TIZENSHELF_PAGE === "undefined" || !TIZENSHELF_PAGE) {
@@ -115,16 +149,14 @@ export function setLanguage(tag: string): void {
   // pickLanguage only gives codes of LANGUAGES
   for (const lang of LANGUAGES) if (lang.code === code) current = lang;
   load(current);
-  if (typeof document !== "undefined") {
-    document.documentElement.lang = code;
-    document.documentElement.dir = current.rtl ? "rtl" : "ltr";
-  }
+  showDirection();
 }
 export function language(): string {
   return current.code;
 }
+/** Whether the page is right to left now (see rtlRules). */
 export function isRtl(): boolean {
-  return current.rtl;
+  return current.rtl && rtlRules === "here";
 }
 /** Uses a saved setting: "auto" is the TV's language, anything else a code. */
 export function applyLanguage(setting: string): void {

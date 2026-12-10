@@ -2,6 +2,7 @@
   "size.pageJsKB": 190,
   "size.pageJsGzipKB": 62,
   "size.pageCssKB": 35,
+  "size.pageRtlCssKB": 3.7,
   "size.storeServiceKB": 347,
   "size.appServiceKB": 75,
   "size.shimKB": 8,

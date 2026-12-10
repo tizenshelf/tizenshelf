@@ -198,15 +198,30 @@ export function repeatedTwins(css: string): string[] {
 }
 
 /**
- * The whole stylesheet, followed by its right-to-left twins. Only <html> takes a dir="rtl"
- * (i18n.ts), so the twins name it by the attribute alone: 4 bytes less in each.
+ * The whole stylesheet (page.css), without the right-to-left twins. Only <html> takes a dir="rtl"
+ * (i18n.ts), so a rule written for right to left names it by the attribute alone: 4 bytes less.
  */
 export function pageCss(): string {
+  return (
+    shared(
+      base
+        .concat(extra)
+        .join("\n")
+        .replace(/html\[dir=rtl\] /g, "[dir=rtl] ")
+    ) + "\n"
+  );
+}
+
+/**
+ * The right-to-left twins of the stylesheet (page-rtl.css, which i18n.ts loads only for a
+ * right-to-left language, after page.css), named the same way.
+ */
+export function rtlCss(): string {
   const css = base.concat(extra).join("\n");
   const twice = repeatedTwins(css);
   if (twice.length > 0)
     throw new Error("right-to-left rules the build already makes: " + twice.join(", "));
-  return shared((css + "\n" + mirrored(css)).replace(/html\[dir=rtl\] /g, "[dir=rtl] ")) + "\n";
+  return shared(mirrored(css).replace(/html\[dir=rtl\] /g, "[dir=rtl] ")) + "\n";
 }
 
 /**

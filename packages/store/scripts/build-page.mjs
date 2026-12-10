@@ -2,7 +2,8 @@
 // Bundles the store page (tsc has lowered src/page to ES5 in build/esm, as ES modules, so esbuild
 // joins them in one scope, renames what is private to the page and drops what nothing uses; the
 // tests load the CommonJS copy in build/page) into dist: boot.js (starts
-// the service first thing) and page.js as external IIFEs, page.css from the tokens, the font and the mark, and each language's strings as
+// the service first thing) and page.js as external IIFEs, page.css and page-rtl.css (its
+// right-to-left twins) from the tokens, the font and the mark, and each language's strings as
 // lang-<file>.js, which the page loads for the language it shows (i18n.ts). The build fails when a
 // script is not ES5 or the stylesheet uses what Chromium 47 lacks.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -121,7 +122,7 @@ export async function bundlePage(entry, outfile, names = false) {
 }
 
 /**
- * Writes boot.js, page.js, updater.js, scale.js, page.css, overpass.woff2, index.html and lang-*.js into `outDir`;
+ * Writes boot.js, page.js, updater.js, scale.js, page.css, page-rtl.css, overpass.woff2, index.html and lang-*.js into `outDir`;
  * returns the file names. `names` keeps the page's function names (smooth.mjs's profiles).
  */
 export async function buildPage(outDir, { names = false } = {}) {
@@ -165,23 +166,32 @@ export async function buildPage(outDir, { names = false } = {}) {
     if (pattern.test(CSS)) throw new Error("updater.js styles what Chromium 47 lacks: " + pattern);
   }
 
-  const { pageCss } = require(path.join(root, "build", "page", "css.js"));
+  const { pageCss, rtlCss } = require(path.join(root, "build", "page", "css.js"));
   // Every module that adds CSS at load: the screens, and the shell (notice, splash) that wraps them.
   require(path.join(root, "build", "page", "screens", "index.js"));
   require(path.join(root, "build", "page", "shell.js"));
+  // page.css, and page-rtl.css with the twins of its rules for a right-to-left language (i18n.ts),
   // minified for the oldest engine the store runs on: no colour or syntax Chromium 47 lacks
-  const css = transformSync(pageCss(), { loader: "css", minify: true, target: "chrome47" }).code;
-  for (const pattern of FORBIDDEN_CSS) {
-    if (pattern.test(css)) throw new Error("page.css uses something Chromium 47 lacks: " + pattern);
-  }
+  const sheets = { "page.css": pageCss(), "page-rtl.css": rtlCss() };
   const scripts = ["page.js", "boot.js"].map((f) => readFileSync(path.join(outDir, f), "utf8"));
-  const unused = unusedClasses(
-    css,
-    scripts.join("\n") + readFileSync(path.join(root, "widget", "index.html"), "utf8")
-  );
-  if (unused.length > 0)
-    throw new Error("page.css styles classes no script uses: " + unused.join(" "));
-  writeFileSync(path.join(outDir, "page.css"), css);
+  for (const name in sheets) {
+    const css = transformSync(sheets[name], {
+      loader: "css",
+      minify: true,
+      target: "chrome47"
+    }).code;
+    for (const pattern of FORBIDDEN_CSS) {
+      if (pattern.test(css))
+        throw new Error(name + " uses something Chromium 47 lacks: " + pattern);
+    }
+    const unused = unusedClasses(
+      css,
+      scripts.join("\n") + readFileSync(path.join(root, "widget", "index.html"), "utf8")
+    );
+    if (unused.length > 0)
+      throw new Error(name + " styles classes no script uses: " + unused.join(" "));
+    writeFileSync(path.join(outDir, name), css);
+  }
   copyFileSync(
     path.join(root, "..", "runtime", "fonts", "Overpass-latin.woff2"),
     path.join(outDir, "overpass.woff2")
@@ -197,6 +207,7 @@ export async function buildPage(outDir, { names = false } = {}) {
     "updater.js",
     "scale.js",
     "page.css",
+    "page-rtl.css",
     "overpass.woff2",
     "index.html"
   ].concat(languages);
