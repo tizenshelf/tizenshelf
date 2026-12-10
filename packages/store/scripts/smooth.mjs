@@ -20,6 +20,12 @@
 //
 //   node packages/store/scripts/smooth.mjs [out-dir] [--art dir] [--runs 3] [--cpu 6] [--mbit 10]
 //       [--rtt 80] [--only name] [--calibrate recording.json] [--budget] [--dump name,name]
+//       [--part warm,update,back,cold] [--merge dir,dir]
+//
+// --part measures only the named groups (warm: the warm start and the scenarios; update; back:
+// update-back; cold: start-cold), so CI can run them on runners side by side. --merge measures
+// nothing: it joins the smooth.json of each part's out-dir and makes the table and the budget
+// check from all of them, so the medians and the budget are those of one whole run.
 //
 // --dump writes the named windows' traces to out-dir, to see what runs in their frames.
 // --art takes <dir>/icons/<id>.png and <dir>/pics/<id>, or "showcase": the showcase's icons and
@@ -71,16 +77,22 @@ const runs = Math.min(3, Number(option("--runs", "3")));
 const cpu = Number(option("--cpu", "6"));
 const link = { mbit: Number(option("--mbit", "10")), rttMs: Number(option("--rtt", "80")) };
 const only = option("--only");
+const parts = new Set(option("--part", "warm,update,back,cold").split(","));
+const merged = option("--merge")
+  ?.split(",")
+  .map((dir) => JSON.parse(readFileSync(path.join(dir, "smooth.json"), "utf8")));
 const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
-const { chromium } = createRequire(path.join(harness, "package.json"))("playwright-core");
-const { summarizeRender } = await import(
-  pathToFileURL(path.join(harness, "src", "render.mjs")).href
-);
+const { chromium } = merged
+  ? {}
+  : createRequire(path.join(harness, "package.json"))("playwright-core");
+const { summarizeRender } = merged
+  ? {}
+  : await import(pathToFileURL(path.join(harness, "src", "render.mjs")).href);
 
 mkdirSync(outDir, { recursive: true });
 const dist = path.join(outDir, "dist");
-await buildPage(dist, { names: true });
-const artDir = art === "showcase" ? await showcaseArt(path.join(outDir, "art")) : art;
+if (!merged) await buildPage(dist, { names: true });
+const artDir = art === "showcase" && !merged ? await showcaseArt(path.join(outDir, "art")) : art;
 const artDirs = artDir
   ? { iconDir: path.join(artDir, "icons"), pictureDir: path.join(artDir, "pics") }
   : {};
@@ -583,9 +595,11 @@ function slowFrames(events, from, to) {
   return { over34: pageSlow, over34Compositor: compositorSlow };
 }
 
-const browser = await chromium.launch({ headless: true, args: ["--force-device-scale-factor=1"] });
-const reference = await browserReference(browser);
-const cpuRate = throttle(cpu, reference);
+const browser = merged
+  ? null
+  : await chromium.launch({ headless: true, args: ["--force-device-scale-factor=1"] });
+const reference = merged ? null : await browserReference(browser);
+const cpuRate = merged ? merged[0].cpuRate : throttle(cpu, reference);
 // 6x matches a QN90C's start (first Home frame within 2 %) and its keys (within a frame); one
 // throttle cannot match its app-back too, which this profile shows about twice as slow. The link
 // is not calibrated: no TV recording has a start with nothing kept.
@@ -607,11 +621,17 @@ console.log(
 );
 const all = [];
 let dumped = 0;
-for (let i = 0; i < runs; i += 1) all.push(...(await run(browser, { cold: false, cpuRate })));
-for (let i = 0; i < runs; i += 1) all.push(...(await runUpdate(browser, cpuRate)));
-for (let i = 0; i < runs; i += 1) all.push(...(await runUpdate(browser, cpuRate, true)));
-for (let i = 0; i < runs; i += 1)
-  all.push(...(await run(browser, { cold: true, cpuRate, startOnly: true })));
+for (const part of merged ?? []) all.push(...part.all);
+const group = async (name, measure) => {
+  if (merged || !parts.has(name)) return;
+  const started = Date.now();
+  for (let i = 0; i < runs; i += 1) all.push(...(await measure()));
+  console.log(name + ": " + Math.round((Date.now() - started) / 1000) + " s");
+};
+await group("warm", () => run(browser, { cold: false, cpuRate }));
+await group("update", () => runUpdate(browser, cpuRate));
+await group("back", () => runUpdate(browser, cpuRate, true));
+await group("cold", () => run(browser, { cold: true, cpuRate, startOnly: true }));
 
 // one line per scenario: the median of its runs for each number, the worst for the maxima
 const byName = new Map();
@@ -761,7 +781,7 @@ if (args.includes("--calibrate")) {
     );
   }
 }
-await browser.close();
+await browser?.close();
 
 if (args.includes("--budget")) {
   // smooth.<scenario>.<number> in the repository's budgets, beside the bench's own

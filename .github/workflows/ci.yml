@@ -419,13 +419,19 @@ jobs:
 
   # How smooth the page is on the TV profile (one core, the CPU throttled to the reference
   # machine's 6x), with the showcase's icons: the facts and counts that hold on a noisy runner,
-  # against the smooth.* budgets. A job of its own: nothing else may run beside it.
-  smooth:
-    name: smooth
+  # against the smooth.* budgets. Each part on a runner of its own (nothing else may run beside
+  # it), side by side: the warm start and the scenarios, and the update and the cold start; the
+  # smooth job joins them and holds the whole to the budgets.
+  smooth-part:
+    name: smooth ${{ matrix.part }}
     needs: changes
     if: needs.changes.outputs.pictures == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [warm, "update,back,cold"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -461,7 +467,34 @@ jobs:
       - name: smooth
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
-        run: node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --art showcase --runs 3 --budget
+          PART: ${{ matrix.part }}
+        run: node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --art showcase --runs 3 --part "$PART"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smooth-part-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/smooth/smooth.json
+          retention-days: 1
+
+  smooth:
+    name: smooth
+    needs: smooth-part
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: bash scripts/retry.sh npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: smooth-part-*
+          path: ${{ runner.temp }}/parts
+      - name: smooth
+        run: node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --merge "$RUNNER_TEMP/parts/smooth-part-0,$RUNNER_TEMP/parts/smooth-part-1" --budget
       # every run's numbers, for a budget one of them missed
       - if: always()
         # (a report: GitHub's storage timing out is no defect of the change)
@@ -476,7 +509,8 @@ jobs:
   # or was cancelled, and passes when a path filter skipped one.
   required:
     name: required
-    needs: [changes, check, bench, static, floors, installers, screens, pictures, smooth]
+    needs:
+      [changes, check, bench, static, floors, installers, screens, pictures, smooth-part, smooth]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
