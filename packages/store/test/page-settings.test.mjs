@@ -252,6 +252,8 @@ test("panes on screen: a health check with no service, actions and their failure
       await until(() => focus.set(at || "set-health-again"), "the pane is on screen");
       const told = [];
       const stop = focus.onChange((id) => told.push(id));
+      // the pane asks for the checks in an effect after it is drawn: wait for the request itself
+      await until(() => answer !== undefined, "the checks were asked for");
       answer(rows);
       await sees(/of 1 fine/);
       await settle();
