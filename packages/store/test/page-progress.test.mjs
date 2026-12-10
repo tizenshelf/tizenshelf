@@ -39,3 +39,11 @@ test("the bar fills with the download, then each step", async () => {
     jobShare({ kind: "install", step: "sign" }) < jobShare({ kind: "install", step: "install" })
   );
 });
+
+test("a full disk, a failed staging and too little room all say to free some space", async () => {
+  const { failText } = await import("../build/page/install-problem.js");
+  const { t } = await import("../build/page/i18n.js");
+  for (const code of ["ENOSPC", "STAGE_FAILED", "INSTALL_STAGING_FAILED"]) {
+    assert.equal(failText(code), t("fail.INSTALL_STAGING_FAILED"), code);
+  }
+});

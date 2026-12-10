@@ -266,6 +266,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     sdb: deps.sdb,
     isRunning: isRunning,
     appInfo: deps.tizen.appInfo,
+    freeSpace: deps.tizen.freeSpace,
     stageDir: deps.stageDir,
     packagesDir: dir + "/packages",
     now: now,
