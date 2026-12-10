@@ -51,6 +51,21 @@ export default tseslint.config(
     }
   },
   {
+    // Read best whole, each with a comment that says why: the QR symbol's drawing, the tar and XML
+    // state machines, and the CLDR plural switch. Their own limits, which only go down.
+    files: [
+      "packages/store/src/page/qr.ts",
+      "packages/core/src/tar.ts",
+      "packages/core/src/xml.ts",
+      "packages/store/src/page/i18n.ts"
+    ],
+    rules: {
+      complexity: ["error", 45],
+      "sonarjs/cognitive-complexity": ["error", 91],
+      "max-depth": ["error", 5]
+    }
+  },
+  {
     // The page keeps id-keyed maps (focus items, memory, jobs): deleting a computed key is the intent.
     files: ["packages/store/src/page/**/*.{ts,tsx}"],
     rules: {

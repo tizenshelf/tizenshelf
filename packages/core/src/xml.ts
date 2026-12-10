@@ -87,6 +87,8 @@ function decode(raw: string): string {
   );
 }
 
+// A state machine over the text: it reads best whole, in the order of the grammar it follows (and
+// core takes no parser from outside: it has no runtime dependencies).
 /** The elements of `text` in document order; the first is the root. */
 export function parseXml(text: string): XmlElement[] {
   if (FORBIDDEN.test(text)) throw bad("it holds a character XML does not allow");

@@ -104,6 +104,8 @@ function paxRecords(data: Buffer, global: boolean): Pax {
   return found;
 }
 
+// A state machine over the 512-byte blocks: it reads best whole, next to the format it follows (and
+// core takes no parser from outside: it has no runtime dependencies).
 function parseTar(tar: Buffer, limits: TarLimits): Map<string, Buffer> {
   const maxFiles = limits.maxFiles ?? DEFAULT_MAX_FILES;
   const maxBytes = limits.maxBytes ?? DEFAULT_MAX_BYTES;

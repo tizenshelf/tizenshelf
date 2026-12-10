@@ -204,7 +204,8 @@ export function detectTvLocale(done?: () => void): void {
   known(browser);
 }
 
-// CLDR plural categories for whole numbers.
+// CLDR plural categories for whole numbers: one flat switch over the rule names, as CLDR lists
+// them, each case one rule side by side.
 function category(rule: Language["plural"], n: number): string {
   const m10 = n % 10;
   const m100 = n % 100;
