@@ -188,18 +188,12 @@ export interface Io {
   nonce(): string;
 }
 
-/** What /tizenbrew finds. */
-export interface TizenbrewConfig {
-  modules: { id: string; name: string; source: string; autolaunch: boolean }[];
-}
-
 export interface Api {
   state(): Promise<StoreState>;
   /** Gives the store a drawing of a kept picture to keep (art.tsx). */
   keepArt(name: string, data: Blob): Promise<void>;
   install(entryId: string): Promise<void>;
   update(entryId: string): Promise<void>;
-  updateAll(): Promise<void>;
   /** Tells the service that the person was asked about the app's update. */
   asked(entryId: string): Promise<void>;
   undo(entryId: string): Promise<void>;
@@ -212,16 +206,11 @@ export interface Api {
   open(entryId: string): Promise<void>;
   /** Arms the phone download of the certificate backup; resolves with the passphrase to show. */
   armBackup(): Promise<string>;
-  lockCertificate(pin: string): Promise<void>;
-  unlockCertificate(pin: string): Promise<void>;
   removeSharedCopy(): Promise<void>;
-  tizenbrew(): Promise<TizenbrewConfig | null>;
   /** Removes every development app. */
   devRemoveAll(): Promise<void>;
   /** Tells the service For developers is open, so a paired computer may install for a while. */
   devWindow(): Promise<void>;
-  /** DevTools on or off for one app; on lasts an hour. */
-  setDevtools(entryId: string, on: boolean): Promise<void>;
   /** Subscribes to the event stream (reconnects with backoff); returns the unsubscriber. */
   events(listener: (event: StoreEvent) => void, onBreak?: () => void): () => void;
 }
@@ -261,7 +250,6 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     keepArt: (name, data) => post("/icon/" + name, data),
     install: (entryId) => post("/install", { entryId: entryId }),
     update: (entryId) => post("/update", { entryId: entryId }),
-    updateAll: () => post("/update-all"),
     asked: (entryId) => post("/asked", { entryId: entryId }),
     undo: (entryId) => post("/undo", { entryId: entryId }),
     remove: (entryId) => post("/remove", { entryId: entryId }),
@@ -272,13 +260,9 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     open: (entryId) => post("/open", { entryId: entryId }),
     armBackup: () =>
       call("POST", "/certificate/backup").then((r) => (r as { passphrase: string }).passphrase),
-    lockCertificate: (pin) => post("/certificate/lock", { pin: pin }),
-    unlockCertificate: (pin) => post("/certificate/unlock", { pin: pin }),
     removeSharedCopy: () => post("/certificate/remove-shared"),
-    tizenbrew: () => call("GET", "/tizenbrew") as Promise<TizenbrewConfig | null>,
     devRemoveAll: () => post("/dev/remove-all"),
     devWindow: () => post("/dev/window"),
-    setDevtools: (entryId, on) => post("/dev/devtools", { entryId: entryId, on: on }),
     events: function (listener, onBreak) {
       let closed = false;
       let pause = 500;

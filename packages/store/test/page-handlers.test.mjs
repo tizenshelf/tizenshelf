@@ -147,14 +147,12 @@ test("every store api call goes to its route", async () => {
   await api.state();
   await api.install("a");
   await api.update("a");
-  await api.updateAll();
   await assert.rejects(api.undo("a"), /Too late/);
   await api.remove("a");
   await api.setPolicy("a", "ask");
   await api.setSettings({ unreviewed: true });
   await api.refreshCatalog();
   await api.devRemoveAll();
-  await api.setDevtools("a", true);
   await api.health();
   assert.deepEqual(
     f.log.requests.map((r) => r[0] + " " + r[1]),
@@ -162,14 +160,12 @@ test("every store api call goes to its route", async () => {
       "GET /state",
       "POST /install",
       "POST /update",
-      "POST /update-all",
       "POST /undo",
       "POST /remove",
       "POST /policy",
       "POST /settings",
       "POST /catalog/refresh",
       "POST /dev/remove-all",
-      "POST /dev/devtools",
       "GET /health"
     ].map((x) => x)
   );
@@ -381,19 +377,13 @@ test("the certificate, TizenBrew and open calls go to their routes", async () =>
   const api = createApi(f.io, "tok");
   await api.open("a");
   await api.armBackup();
-  await api.lockCertificate("1234");
-  await api.unlockCertificate("1234");
   await api.removeSharedCopy();
-  await api.tizenbrew();
   assert.deepEqual(
     f.log.requests.map((r) => [r[0] + " " + r[1], r[3]]),
     [
       ["POST /open", { entryId: "a" }],
       ["POST /certificate/backup", undefined],
-      ["POST /certificate/lock", { pin: "1234" }],
-      ["POST /certificate/unlock", { pin: "1234" }],
-      ["POST /certificate/remove-shared", undefined],
-      ["GET /tizenbrew", undefined]
+      ["POST /certificate/remove-shared", undefined]
     ]
   );
 });
