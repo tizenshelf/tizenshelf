@@ -23,7 +23,8 @@ import {
   entryVersion,
   MIRRORS,
   sameVersion,
-  type CatalogSync
+  type CatalogSync,
+  type CatalogView
 } from "./catalog-sync";
 import { createAsks } from "./asks";
 import { checkHealth, type HealthRow } from "./health";
@@ -685,10 +686,16 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   let tellApps = function (): void {
     // not yet: the scheduler writes it as it starts
   };
-  // The page hears of a refresh at once, and again once new icons are kept, to show them.
-  const catalogRefreshed = function (view: { fetchedAt: string; stale: boolean }): void {
+  // What the page last heard of the catalog, but for the time of the refresh.
+  let lastView = "";
+  // The page hears of a refresh that changed what it shows, and again once new icons are kept.
+  // A refresh that found nothing new costs it no new state.
+  const catalogRefreshed = function (view: CatalogView): void {
     const data = { fetchedAt: view.fetchedAt, stale: view.stale };
-    emit({ type: "catalog", data: data });
+    const seen = JSON.stringify({ ...view, fetchedAt: "" });
+    const changed = seen !== lastView;
+    lastView = seen;
+    if (changed) emit({ type: "catalog", data: data });
     if (!view.stale) refreshedAt = deps.now().getTime();
     tellApps();
     findApps();
@@ -697,7 +704,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     const tell = function (): void {
       emit({ type: "catalog", data: data });
     };
-    void icons.sync(shown(), tell).then(tell);
+    void icons.sync(shown(), tell).then(function () {
+      if (changed) tell();
+    });
   };
   // True while the first download of a session runs with no saved catalog: the page keeps its
   // splash instead of showing "no apps" for the moment before the catalog arrives.

@@ -205,6 +205,31 @@ function hashesOf(targets: Record<string, TargetInfo>, names: string[]): Record<
   return out;
 }
 
+/** `fetch` with at most `most` requests open at once; the others wait their turn, untimed. */
+export function limitFetch(fetch: Fetch, most: number): Fetch {
+  let open = 0;
+  const waiting: (() => void)[] = [];
+  const start = function (url: string, maxBytes: number): Promise<Buffer | null> {
+    open += 1;
+    const done = function (): void {
+      open -= 1;
+      const next = waiting.shift();
+      if (next) next();
+    };
+    const answer = fetch(url, maxBytes);
+    answer.then(done, done);
+    return answer;
+  };
+  return function (url, maxBytes) {
+    if (open < most) return start(url, maxBytes);
+    return new Promise(function (resolve) {
+      waiting.push(function () {
+        resolve(start(url, maxBytes));
+      });
+    });
+  };
+}
+
 function bundledRoot(): object {
   return JSON.parse(JSON.stringify(trusted)) as object;
 }
@@ -294,17 +319,29 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     }).then(function (catalog) {
       deps.verified?.(Date.parse(catalog.timestampExpires));
       const names = Object.keys(catalog.targets);
+      // A target the signed list names by the same hash as the saved copy is that copy: not
+      // fetched again. The rest come at most three at a time: an old TV's handshakes are slow.
+      const same = function (name: string): boolean {
+        return saved?.hashes?.[name] === catalog.targets[name].hashes.sha256;
+      };
+      const fetch = limitFetch(deps.fetch, 3);
+      const target = function (name: string): Promise<Buffer> {
+        return fetchTarget({ mirrors: deps.mirrors, fetch: fetch, catalog: catalog, path: name });
+      };
       const reads = names
         .filter(function (name) {
           return name.endsWith(".json") && name !== REVOCATIONS_TARGET && name !== COMMUNITY_TARGET;
         })
         .map(function (name) {
-          return fetchTarget({
-            mirrors: deps.mirrors,
-            fetch: deps.fetch,
-            catalog: catalog,
-            path: name
-          }).then(
+          const id = name.replace(/\.json$/, "");
+          // The saved entry as signed, not as this TV resolves it: its staged version stays.
+          const kept = same(name)
+            ? (saved?.entries ?? []).filter(function (entry) {
+                return entry.id === id;
+              })
+            : [];
+          if (kept.length) return Promise.resolve<CatalogEntry | null>(kept[0]);
+          return target(name).then(
             function (data) {
               try {
                 const entry = validateEntry(JSON.parse(data.toString("utf8")));
@@ -318,11 +355,8 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
               // A target that does not match its signed hash is an attack, not a gap: the refresh fails.
               const code = (error as { code?: unknown }).code;
               if (code === "HASH_MISMATCH" || code === "LENGTH_MISMATCH") throw error;
-              // One target neither mirror has (or that lags) keeps the copy from the last refresh,
-              // but only when the signed list still names those bytes: never an old entry under
-              // a new signature. Otherwise that entry is left out until the mirrors have it.
-              const id = name.replace(/\.json$/, "");
-              if (saved?.hashes?.[name] === catalog.targets[name].hashes.sha256) return known(id);
+              // A changed target neither mirror has (or that lags) is left out until they have it:
+              // never an old entry under a new signature.
               // A download that failed (a slow or broken link) says nothing about the entry: the
               // refresh fails and the last good view stays, rather than one without the app.
               if (code !== "NOT_FOUND") throw error;
@@ -330,25 +364,20 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
             }
           );
         });
-      const revocations: Promise<RevocationList> = contains(names, REVOCATIONS_TARGET)
-        ? fetchTarget({
-            mirrors: deps.mirrors,
-            fetch: deps.fetch,
-            catalog: catalog,
-            path: REVOCATIONS_TARGET
-          }).then(readRevocations)
-        : Promise.resolve({ revoked: [] });
+      const revocations: Promise<RevocationList> = !contains(names, REVOCATIONS_TARGET)
+        ? Promise.resolve({ revoked: [] })
+        : same(REVOCATIONS_TARGET) && saved?.revocations
+          ? Promise.resolve(saved.revocations)
+          : target(REVOCATIONS_TARGET).then(readRevocations);
       // A damaged or missing list is an empty one: it must never stop the catalog from refreshing.
-      const community: Promise<CommunityRow[]> = contains(names, COMMUNITY_TARGET)
-        ? fetchTarget({
-            mirrors: deps.mirrors,
-            fetch: deps.fetch,
-            catalog: catalog,
-            path: COMMUNITY_TARGET
-          }).then(readCommunity, function () {
-            return [];
-          })
-        : Promise.resolve([]);
+      // (So an empty saved list may be one that failed: it is fetched again.)
+      const community: Promise<CommunityRow[]> = !contains(names, COMMUNITY_TARGET)
+        ? Promise.resolve([])
+        : same(COMMUNITY_TARGET) && saved?.community?.length
+          ? Promise.resolve(saved.community)
+          : target(COMMUNITY_TARGET).then(readCommunity, function () {
+              return [];
+            });
       return Promise.all([Promise.all(reads), revocations, community]).then(function (results) {
         const fresh: Saved = {
           entries: results[0].filter(function (entry): entry is CatalogEntry {

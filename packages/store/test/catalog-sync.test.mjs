@@ -336,6 +336,49 @@ test("a changed entry whose download failed fails the refresh: the app is not sh
   assert.equal(slow.knownEntry("beta-app").id, "beta-app");
 });
 
+test("a refresh fetches only the entries whose signed hash changed, at most three at a time", async () => {
+  const ids = ["a-app", "b-app", "c-app", "d-app", "e-app"];
+  const site = await catalogSite(Object.fromEntries(ids.map((id) => [id, {}])));
+  const stateDir = path.join(tempDir(), "catalog");
+  let open = 0;
+  let most = 0;
+  const slow = {
+    ...site,
+    fetch: async (url, max) => {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      open -= 1;
+      return site.fetch(url, max);
+    }
+  };
+  const targets = () => site.requests.filter((url) => /\/targets\//.test(url));
+  await sync(slow, stateDir).refresh();
+  assert.equal(targets().length, ids.length);
+  assert.ok(most <= 3, "at most three at once, saw " + most);
+  // nothing changed: the signed metadata only
+  site.requests.length = 0;
+  const same = await sync(site, stateDir).refresh();
+  assert.deepEqual(targets(), []);
+  assert.deepEqual(
+    same.entries.map((entry) => entry.id),
+    ids
+  );
+  // one entry changed: only that one is fetched
+  const viewFile = path.join(stateDir, "view.json");
+  const kept = JSON.parse(readFileSync(viewFile, "utf8"));
+  kept.hashes["c-app.json"] = "0".repeat(64);
+  writeFileSync(viewFile, JSON.stringify(kept));
+  site.requests.length = 0;
+  const one = await sync(site, stateDir).refresh();
+  assert.equal(targets().length, 1);
+  assert.match(targets()[0], /c-app\.json$/);
+  assert.deepEqual(
+    one.entries.map((entry) => entry.id),
+    ids
+  );
+});
+
 test("an entry this store cannot read, or one signed under another app's name, hides only itself", async () => {
   const site = await catalogSite({ "alpha-app": {}, "beta-app": {}, "gamma-app": {} });
   const real = coreCatalog.validateEntry;
@@ -537,8 +580,14 @@ test("an auto-merged update stays staged: the app keeps its listed version until
   assert.deepEqual(versions(await early.refresh()), ["staged-app v2.0.0"]);
   assert.equal(entryVersion(early.knownEntry("staged-app")), "v2.0.0");
   let clock = NOW;
-  const later = sync(site, path.join(tempDir(), "catalog"), { now: () => clock });
+  const laterDir = path.join(tempDir(), "catalog");
+  const later = sync(site, laterDir, { now: () => clock });
   await later.refresh();
+  // a second refresh keeps the saved entry as signed, its staged version with it
+  await sync(site, laterDir, { now: () => clock }).refresh();
   clock = new Date("2026-12-03T06:00:00Z");
   assert.deepEqual(versions(later.current()), ["staged-app v2.0.0"]);
+  assert.deepEqual(versions(sync(site, laterDir, { now: () => clock }).current()), [
+    "staged-app v2.0.0"
+  ]);
 });
