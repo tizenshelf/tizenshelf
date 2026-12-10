@@ -17,7 +17,15 @@ on:
   # Labelling a pull request `release` starts its full sweep; ci.yml runs every other sweep.
   pull_request:
     types: [labeled]
+  # ci.yml passes the sweep its changes job chose (scripts/screens-mode.sh), so no mode job runs.
   workflow_call:
+    inputs:
+      args:
+        type: string
+        default: ""
+      shards:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -33,7 +41,7 @@ jobs:
   # Which sweep: none for a text-only pull request (as ci.yml), the full one for a release.
   mode:
     name: mode
-    if: github.event.action != 'labeled' || github.event.label.name == 'release'
+    if: inputs.shards == '' && (github.event.action != 'labeled' || github.event.label.name == 'release')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -50,27 +58,11 @@ jobs:
         env:
           RELEASE: ${{ github.head_ref == 'release-next' || contains(github.event.pull_request.labels.*.name, 'release') }}
           EVENT: ${{ github.event_name }}
-        run: |
-          text='\.md$|^docs/|^site/[^/]*\.(html|txt)$'
-          if [ "$RELEASE" = true ]; then
-            echo "args=--full" >> "$GITHUB_OUTPUT"
-          elif [ "$EVENT" != pull_request ] && { [ "$EVENT" != push ] || git log -1 --format=%s | grep -q '^chore(release): '; }; then
-            echo "args=" >> "$GITHUB_OUTPUT"
-          elif [ "$EVENT" = push ]; then
-            echo "args=--pr" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only HEAD^1 HEAD | grep -Evq "$text"; then
-            echo "args=--pr" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
-          # (a part sweep on seven, at most two of the throttled measurements on each)
-          if grep -qx 'args=--pr' "$GITHUB_OUTPUT"; then n=7; else n=8; fi
-          echo "shards=$(seq "$n" | jq -sc --arg n "$n" 'map("\(.)/" + $n)')" >> "$GITHUB_OUTPUT"
-          cat "$GITHUB_OUTPUT"
+        run: bash scripts/screens-mode.sh
 
   screens:
     needs: mode
-    if: needs.mode.outputs.skip != 'true'
+    if: ${{ !cancelled() && (inputs.shards != '' || (needs.mode.result == 'success' && needs.mode.outputs.skip != 'true')) }}
     name: screens ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -80,7 +72,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.mode.outputs.shards) }}
+        shard: ${{ fromJSON(inputs.shards || needs.mode.outputs.shards) }}
+    env:
+      # (--full, --pr or nothing: every language and size)
+      SWEEP_ARGS: ${{ inputs.shards != '' && inputs.args || needs.mode.outputs.args }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,7 +105,7 @@ jobs:
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
           # a marker stands for its own sweep alone: a pull request's never skips main's or a release's
-          SWEEP: ${{ needs.mode.outputs.args == '--full' && 'full' || needs.mode.outputs.args == '--pr' && 'part' || 'all' }}
+          SWEEP: ${{ env.SWEEP_ARGS == '--full' && 'full' || env.SWEEP_ARGS == '--pr' && 'part' || 'all' }}
         run: |
           set -o pipefail
           hash=$(npm run verify:screens --silent -- "$RUNNER_TEMP/screens" --no-build --key | tail -n 1 | cut -d' ' -f3)
@@ -159,7 +154,7 @@ jobs:
         name: screens
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
-          ARGS: ${{ needs.mode.outputs.args }}
+          ARGS: ${{ env.SWEEP_ARGS }}
           SHARD: ${{ matrix.shard }}
           OUT: verdicts-out/screens-${{ strategy.job-index }}.json
         run: npm run verify:screens -- "$RUNNER_TEMP/screens" --no-build --shard "$SHARD" --jobs 6 --cache "$OUT,verdicts/screens.json" ${ARGS:+"$ARGS"}
@@ -174,7 +169,7 @@ jobs:
           if-no-files-found: ignore
       # A release also has every transition's frames measured at 6x CPU throttling (focus, shelf,
       # Home to App and back, install to done, top bar); the best of three runs must stay in budget.
-      - if: steps.passed.outputs.cache-hit != 'true' && needs.mode.outputs.args == '--full' && strategy.job-index == 0
+      - if: steps.passed.outputs.cache-hit != 'true' && env.SWEEP_ARGS == '--full' && strategy.job-index == 0
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
         run: node packages/store/scripts/frames.mjs "$RUNNER_TEMP/frames" --runs 3 --budget
@@ -186,27 +181,12 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # Every shard passed: the marker that lets the same sweep be skipped next time.
-  passed:
-    name: passed
-    needs: screens
-    if: needs.screens.outputs.passed != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - env:
-          KEY: ${{ needs.screens.outputs.key }}
-        run: mkdir screens-passed && echo "$KEY" > screens-passed/key
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: screens-passed
-          key: ${{ needs.screens.outputs.key }}
-
-  # The verdicts of every shard, merged, for the next run to skip what passed (screen-keys.mjs).
+  # The verdicts of every shard, merged, for the next run to skip what passed (screen-keys.mjs);
+  # and when every shard passed, the marker that lets the same sweep be skipped next time.
   verdicts:
     name: verdicts
     needs: screens
-    if: ${{ !cancelled() && needs.screens.outputs.passed != 'true' }}
+    if: ${{ !cancelled() && needs.screens.result != 'skipped' && needs.screens.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -225,3 +205,12 @@ jobs:
         with:
           path: verdicts
           key: screens-verdicts-${{ github.run_id }}-${{ github.run_attempt }}
+      - if: needs.screens.result == 'success'
+        env:
+          KEY: ${{ needs.screens.outputs.key }}
+        run: mkdir screens-passed && echo "$KEY" > screens-passed/key
+      - if: needs.screens.result == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: screens-passed
+          key: ${{ needs.screens.outputs.key }}

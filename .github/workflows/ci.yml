@@ -21,16 +21,19 @@ concurrency:
 jobs:
   # Which parts a pull request needs (its merge commit against its base): text alone (Markdown,
   # docs/, the site's pages) needs no build, tests or installers, and an installer is built only
-  # when something it is made of changed. Every other run needs everything.
+  # when something it is made of changed. Every other run needs everything. Text alone is checked
+  # here (the formatting of its files and the site's links), so it waits for no second job.
   changes:
     name: changes
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     outputs:
       code: ${{ steps.paths.outputs.code }}
       installer: ${{ steps.paths.outputs.installer }}
       android: ${{ steps.paths.outputs.android }}
       pictures: ${{ steps.paths.outputs.pictures }}
+      sweep: ${{ steps.mode.outputs.args }}
+      shards: ${{ steps.mode.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,25 +55,24 @@ jobs:
           shown='^(docs/screens/|packages/store/src/|packages/store/scripts/(verify-screens|smooth|smooth-probe|bench-store)\.mjs$|scripts/bench-budgets\.json$|packages/installer-android/android-src/screenshots/|site/assets/(screens/|og\.jpg$)|\.github/workflows/ci\.yml$)'
           if changed "$shown"; then echo "pictures=true" >> "$GITHUB_OUTPUT"; fi
           cat "$GITHUB_OUTPUT"
-
-  # A text-only pull request: the formatting of its files and the site's links.
-  docs:
-    name: docs
-    needs: changes
-    if: needs.changes.outputs.code != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # The screen sweep screens.yml runs (scripts/screens-mode.sh).
+      - id: mode
+        name: mode
+        env:
+          RELEASE: ${{ github.head_ref == 'release-next' || contains(github.event.pull_request.labels.*.name, 'release') }}
+          EVENT: ${{ github.event_name }}
+        run: bash scripts/screens-mode.sh
+      - if: steps.paths.outputs.code != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
-      - run: bash scripts/retry.sh npm ci --ignore-scripts
-      - run: npm run format:check
-      - run: npm run docs
+      - if: steps.paths.outputs.code != 'true'
+        run: bash scripts/retry.sh npm ci --ignore-scripts
+      - if: steps.paths.outputs.code != 'true'
+        run: npm run format:check
+      - if: steps.paths.outputs.code != 'true'
+        run: npm run docs
 
   check:
     name: check
@@ -365,6 +367,9 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/screens.yml # zizmor: ignore[self-repository]
+    with:
+      args: ${{ needs.changes.outputs.sweep }}
+      shards: ${{ needs.changes.outputs.shards }}
 
   # The pictures of the site and the READMEs are made from the showcase renders and the installer's
   # screenshots (docs/screens/pictures.mjs): a change to what they show fails here until they are
@@ -471,7 +476,7 @@ jobs:
   # or was cancelled, and passes when a path filter skipped one.
   required:
     name: required
-    needs: [changes, docs, check, bench, static, floors, installers, screens, pictures, smooth]
+    needs: [changes, check, bench, static, floors, installers, screens, pictures, smooth]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
