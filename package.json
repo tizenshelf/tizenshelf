@@ -18,7 +18,7 @@
     "build:installer-android": "node packages/installer-android/scripts/android.mjs --apk",
     "format:check": "prettier --check --cache --cache-strategy content .",
     "docs": "node scripts/build-docs.mjs",
-    "lint": "npm run build:test && node scripts/lint.mjs",
+    "lint": "npm run build:test && npm run format:check && eslint --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ .",
     "coverage": "npm run build:test && c8 npm run test:run"
   },
   "devDependencies": {
