@@ -330,7 +330,7 @@ test("right to left: the top bar and the start screen mirror, translated", async
 });
 
 test("the stylesheet gets a right-to-left twin for every rule that names a side", async () => {
-  const { mirrored, pageCss, repeatedTwins, shared } = await import("../build/page/css.js");
+  const { mirrored, pageCss, repeatedTwins, rtlCss, shared } = await import("../build/page/css.js");
   // rules alike become one, unless a rule between them sets one of their properties
   assert.equal(
     shared(
@@ -356,9 +356,10 @@ test("the stylesheet gets a right-to-left twin for every rule that names a side"
       "html[dir=rtl] .h{right:0;left:auto}"
     ].join("\n")
   );
-  // the page names <html> by its attribute alone; the frame-wide .i needs no twin
-  assert.match(pageCss(), /\n\[dir=rtl\] \.os-btn>\*\+\*\{margin-right:14px;margin-left:0\}/);
-  assert.doesNotMatch(pageCss(), /html\[dir=rtl\]/);
+  // the twins are a stylesheet of their own, which names <html> by its attribute alone
+  assert.match(rtlCss(), /(^|\n)\[dir=rtl\] \.os-btn>\*\+\*\{margin-right:14px;margin-left:0\}/);
+  assert.doesNotMatch(pageCss(), /margin-right:14px;margin-left:0/);
+  assert.doesNotMatch(pageCss() + rtlCss(), /html\[dir=rtl\]/);
 });
 
 // A copy of i18n.js of its own, as the TV page has it (TIZENSHELF_PAGE set by the page build), so
@@ -414,6 +415,42 @@ test("the TV page loads only the strings it shows, in English until they arrive"
     stop();
     globalThis.__osStrings("fr", {});
     assert.equal(draws, 2);
+  } finally {
+    delete globalThis.TIZENSHELF_PAGE;
+    delete globalThis.window;
+    delete globalThis.document;
+    delete globalThis.__osStrings;
+  }
+});
+
+test("the TV page turns right to left only once the right-to-left rules are there", () => {
+  const added = [];
+  globalThis.TIZENSHELF_PAGE = true;
+  globalThis.window = globalThis;
+  const html = {};
+  globalThis.document = {
+    documentElement: html,
+    head: { appendChild: (el) => added.push(el) },
+    createElement: () => ({})
+  };
+  try {
+    const i18n = pageI18n();
+    i18n.addStrings({ "x.hello": "Hello" });
+    i18n.setLanguage("ar");
+    assert.deepEqual(
+      added.map((el) => el.href ?? el.src),
+      ["page-rtl.css", "lang-ar-sa.js"]
+    );
+    globalThis.__osStrings("ar-sa", { "x.hello": "مرحبا" });
+    // the words wait for the layout: English, left to right, the first screen held
+    assert.equal(i18n.t("x.hello"), "Hello");
+    assert.equal(html.dir, "ltr");
+    assert.equal(i18n.isRtl(), false);
+    assert.equal(i18n.stringsPending(), true);
+    added[0].onload();
+    assert.equal(i18n.t("x.hello"), "مرحبا");
+    assert.equal(html.dir, "rtl");
+    assert.equal(i18n.stringsPending(), false);
   } finally {
     delete globalThis.TIZENSHELF_PAGE;
     delete globalThis.window;
