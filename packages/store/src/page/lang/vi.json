@@ -101,6 +101,7 @@
   "community.warnTitle": "Chưa ai duyệt ứng dụng này",
   "fail.BUSY_APP_RUNNING": "Ứng dụng đang mở trên TV. Hãy đóng nó rồi thử lại.",
   "fail.CATALOG_EXPIRED": "Danh mục đã cũ. Hãy kết nối TV với internet rồi thử lại.",
+  "fail.CATALOG_LATE": "Danh sách ứng dụng chưa được cập nhật. TizenShelf sẽ tự thử lại.",
   "fail.INSTALL_REFUSED_AUTHOR": "TV đã có ứng dụng này được ký bằng chứng chỉ khác. Hãy xóa nó trên TV (Apps, giữ OK trên ứng dụng), rồi cài đặt ở đây.",
   "fail.INSTALL_REFUSED_CERT": "TV đã từ chối chứng chỉ của TizenShelf. Hãy chạy lại trình cài đặt trên điện thoại hoặc máy tính.",
   "fail.INSTALL_REFUSED_PLATFORM": "Phần mềm của TV này không chấp nhận ứng dụng. Hãy cập nhật TV rồi thử lại.",

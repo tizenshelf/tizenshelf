@@ -54,6 +54,7 @@ The main button then tries again.
 | ------------------------ | ---- | -------------------------------------- |
 | `UNKNOWN_ENTRY`          | 3    | The catalog does not have the app.     |
 | `CATALOG_EXPIRED`        | 4    | The catalog is out of date.            |
+| `CATALOG_LATE`           | 4    | The catalog site serves a late list.   |
 | `NO_IDENTITY`            | 4    | The TV has no certificate yet.         |
 | `INSTALL_STAGING_FAILED` | 4, 6 | The TV has too little free space.      |
 | `HASH_MISMATCH`          | 5    | The download is not the pinned file.   |

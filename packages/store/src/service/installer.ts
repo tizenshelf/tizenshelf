@@ -17,7 +17,7 @@ import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import { stageFile, unstage } from "./stage";
 import { appIdOf, type AppRecord, type AppsStore, type PreviousVersion } from "./apps";
 import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
-import { entryVersion, type CatalogSync } from "./catalog-sync";
+import { entryVersion, outOfDate, type CatalogSync } from "./catalog-sync";
 import { withPackageKind } from "./community";
 import {
   currentFile,
@@ -534,10 +534,7 @@ function checkInstall(
   const entry = d.catalog.installable(job.entryId, job.kind === "install");
   if (!entry) throw codedError("UNKNOWN_ENTRY", "The catalog has no such app");
   if (!d.catalog.usable()) {
-    throw codedError(
-      "CATALOG_EXPIRED",
-      "The catalog is out of date: connect the TV to the internet first"
-    );
+    throw outOfDate(d.catalog, "The catalog is out of date: connect the TV to the internet first");
   }
   const before = d.apps.get(job.entryId);
   if (job.kind === "update" && !before) {

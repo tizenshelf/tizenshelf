@@ -141,6 +141,7 @@ export function fakeCatalog(...artifacts) {
     expired: false,
     stale: false,
     usable: () => !catalog.expired,
+    late: () => false,
     fresh: () => !catalog.stale,
     revokedVersions: new Set(),
     revoked: (entry, version) => catalog.revokedVersions.has(entry.id + "@" + version),

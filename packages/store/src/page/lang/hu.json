@@ -101,6 +101,7 @@
   "community.warnTitle": "Ezt az alkalmazást senki sem vizsgálta felül",
   "fail.BUSY_APP_RUNNING": "Az alkalmazás meg van nyitva a tévén. Zárd be, majd próbáld újra.",
   "fail.CATALOG_EXPIRED": "A katalógus elavult. Csatlakoztasd a tévét az internethez, majd próbáld újra.",
+  "fail.CATALOG_LATE": "Az alkalmazáslista elavult. A TizenShelf magától újrapróbálja.",
   "fail.INSTALL_REFUSED_AUTHOR": "A tévén már megvan ez az alkalmazás egy másik tanúsítvánnyal aláírva. Töröld a tévén (Apps, tartsd lenyomva rajta az OK gombot), majd telepítsd itt.",
   "fail.INSTALL_REFUSED_CERT": "A tévé elutasította a TizenShelf tanúsítványát. Futtassa újra a telepítőt a telefonján vagy a számítógépén.",
   "fail.INSTALL_REFUSED_PLATFORM": "A tévé szoftvere nem fogadja el az alkalmazást. Frissítsd a tévét, majd próbáld újra.",
