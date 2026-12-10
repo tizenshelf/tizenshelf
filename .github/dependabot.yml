@@ -1,7 +1,8 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /
+    # The root workspace and the documentation site, which has its own lock file.
+    directories: ["/", "/site-docs"]
     schedule:
       interval: weekly
     # A release gets a week in the wild before it is proposed here.

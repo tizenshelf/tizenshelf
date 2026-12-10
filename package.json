@@ -17,7 +17,8 @@
     "build:installer": "node scripts/build-sea.mjs",
     "build:installer-android": "node packages/installer-android/scripts/android.mjs --apk",
     "format:check": "prettier --check --cache --cache-strategy content .",
-    "docs": "node scripts/build-docs.mjs",
+    "docs": "node -e \"process.exit(+!require('fs').existsSync('site-docs/node_modules'))\" || npm ci --prefix site-docs --ignore-scripts && node site-docs/node_modules/astro/bin/astro.mjs build --root site-docs --silent && node scripts/build-docs.mjs",
+    "docs:dev": "node -e \"process.exit(+!require('fs').existsSync('site-docs/node_modules'))\" || npm ci --prefix site-docs --ignore-scripts && node site-docs/node_modules/astro/bin/astro.mjs dev --root site-docs",
     "lint": "npm run build:test && npm run format:check && eslint --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ .",
     "coverage": "npm run build:test && c8 npm run test:run"
   },

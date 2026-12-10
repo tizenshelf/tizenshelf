@@ -18,7 +18,8 @@ privately, as [SECURITY.md](SECURITY.md) says.
 - **Test on your TV model.** Install the store, try an install and an update,
   and tell us the result in an issue. Tizen 3.0 to 6.5 are not tested on real
   TVs yet.
-- **Improve the documents.** Each page in [docs/](docs) is Markdown.
+- **Improve the documents.** Each page in [docs/](docs) is Markdown. To see
+  a page as on the website while you write, run `npm run docs:dev`.
 
 ## Find something to work on
 

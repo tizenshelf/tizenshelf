@@ -50,16 +50,22 @@ jobs:
         run: |
           bash scripts/changes.sh
           cat "$GITHUB_OUTPUT"
-      - if: steps.changes.outputs.code != 'true'
+      - if: steps.changes.outputs.site == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            site-docs/package-lock.json
       - if: steps.changes.outputs.code != 'true'
         run: bash scripts/retry.sh npm ci --ignore-scripts
       - if: steps.changes.outputs.code != 'true'
         run: npm run format:check
-      - if: steps.changes.outputs.code != 'true'
+      # The documentation site has its own packages: only this job and pages.yml install them.
+      - if: steps.changes.outputs.site == 'true'
+        run: bash scripts/retry.sh npm ci --prefix site-docs --ignore-scripts
+      - if: steps.changes.outputs.site == 'true'
         run: npm run docs
       - if: failure()
         run: echo "::error::Reproduce with npm ci, then npm run format:check and npm run docs"
@@ -124,6 +130,8 @@ jobs:
       # Development dependencies cannot reach users, so their advisories wait for the weekly run.
       - if: github.event_name == 'schedule'
         run: npm audit --audit-level=moderate
+      - if: github.event_name == 'schedule'
+        run: npm audit --prefix site-docs --audit-level=moderate
       # (a report: GitHub's storage timing out is no defect of the change)
       - continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
