@@ -336,6 +336,29 @@ test("events reach the page: queue steps, then the catalog", async () => {
   }
 });
 
+test("a refresh that found nothing new sends the page no catalog event", async () => {
+  const s = await running();
+  try {
+    const seen = [];
+    const request = http.get(
+      { host: "127.0.0.1", port: s.store.api.port, path: "/events?token=" + s.token() },
+      (response) => response.on("data", (chunk) => seen.push(String(chunk)))
+    );
+    await new Promise((resolve) => request.on("response", resolve));
+    const count = () => seen.join("").split("event: catalog").length - 1;
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => count() > 0);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const first = count();
+    await s.call("POST", "/catalog/refresh");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    request.destroy();
+    assert.equal(count(), first);
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("a second start of the service finds the port taken and leaves the token alone", async () => {
   const s = await running();
   try {
