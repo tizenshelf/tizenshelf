@@ -14,6 +14,8 @@ name: release-pr
 # request, for when the pull request cannot be used; it too refuses a main whose ci is not green.
 # The tag, the branch and the pull request are written with the TizenShelf GitHub App's token: the
 # default token may not open pull requests, and a tag it pushed would not start release.yml.
+# When it is red: tv-pass is red until the TV pass label is set, by design. Any other job prints
+# the reason; scripts/release.sh holds the decisions (its tests: node --test scripts/release.test.mjs).
 on:
   push:
     branches: [main]

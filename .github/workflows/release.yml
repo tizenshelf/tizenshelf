@@ -10,6 +10,8 @@ name: release
 # for the owner's "Approve and deploy" in the `release` environment (one approval covers both).
 # The macOS arm64 installer is built apart and added after publishing (late), so a shortage of
 # those runners never holds the release back.
+# When it is red: the job's log names the step. A scan finding or a signing failure stops the
+# release; fix the cause on main and release a new version. Never re-tag.
 on:
   push:
     tags: ["v*"]

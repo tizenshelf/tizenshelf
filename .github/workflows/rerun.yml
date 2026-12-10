@@ -1,11 +1,9 @@
 name: rerun
 
-# When a check run fails only because an outside service kept refusing (scripts/retry.sh ends
-# such a step with an error titled "outside service", after about 10 minutes of tries), its failed
-# jobs are run once more, a while later. Only the first attempt of a run is ever re-run, so a
-# service that is down for longer fails the second attempt and stays failed; a job that failed
-# for any other reason is never re-run. Nothing from the run is checked out or read but its jobs'
-# annotations.
+# When a ci or commits run fails only because an outside service kept refusing (scripts/retry.sh
+# marks such a step "outside service"), its failed jobs run once more, a few minutes later. Only a
+# run's first attempt is re-run; any other failure is left as it is. It reads only annotations.
+# When it is red: the GitHub API failed; re-run the failed jobs of the original run by hand.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] no checkout, no artifacts: ids and annotations only
     workflows: [ci, commits]

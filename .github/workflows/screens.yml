@@ -1,20 +1,15 @@
 name: screens
 
-# Every store screen state rendered and checked for layout (npm run verify:screens) on the tv-
-# harness's Chromium, split over eight runners (seven for a pull request): on a release
-# commit on main, and every week (canary.yml), in every language, both sizes and every text size; on a pull request and any other
-# push to main, so that it ends within minutes and leaves runners free for others, at 1920x1080 in
-# nine languages and two text sizes (--pr). ci.yml calls it for every change that is not text
-# alone, and its `required` job waits for it. A render whose inputs (the page, its style, the fixture, the language, the size and
-# the checker) passed before is skipped: the verdicts are kept in the Actions cache (the newest
-# `screens-verdicts-` entry; ci's required job saves the merge of every shard's). A release (the
-# release pull request, release-next, or a pull request labelled `release`, from its next push)
-# sweeps everything with --full, and its first runner also runs the frame budget (packages/store/scripts/frames.mjs). A
-# sweep that already passed on the same key (verify:screens --key) is skipped; the marker is written
-# only once every shard of a sweep passed.
-
+# Every store screen state rendered and checked for layout (npm run verify:screens) on the
+# tv-harness's Chromium, split over runners. Called by ci.yml, which chooses the sweep
+# (scripts/changes.sh): --pr (1920x1080, nine languages, two text sizes) for a pull request or a
+# push, --full for a release, every language and size for the weekly run. A render whose inputs
+# passed before is skipped (the verdicts are in the Actions cache; ci's required job saves them),
+# and so is a whole sweep that passed on the same key.
+# When a shard is red: open its log for the state and the fault, or download its screens-N
+# artifact; reproduce with npm run verify:screens -- --screens <name> (needs TV_HARNESS, see
+# CONTRIBUTING.md).
 on:
-  # ci.yml passes the sweep its changes job chose (scripts/changes.sh).
   workflow_call:
     inputs:
       args:
@@ -45,7 +40,6 @@ jobs:
       matrix:
         shard: ${{ fromJSON(inputs.shards) }}
     env:
-      # (--full, --pr or nothing: every language and size)
       SWEEP_ARGS: ${{ inputs.args }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -107,9 +101,7 @@ jobs:
       - if: steps.passed.outputs.cache-hit != 'true' || strategy.job-index == 1
         working-directory: tv-harness
         run: bash ../scripts/browser.sh
-      # The runtime on the tv-harness, held to the TV's rules (runtime/scripts/harness-check.mjs): a
-      # site modification opened cold keeps the update its service names, and a widget's notice
-      # service ends after 30 s of quiet. On one runner, whether its sweep was skipped or not.
+      # The packed runtime on the tv-harness under the TV's rules, on one runner, sweep or not.
       - if: strategy.job-index == 1
         name: runtime on the harness
         env:
@@ -138,8 +130,7 @@ jobs:
           path: verdicts-out
           retention-days: 1
           if-no-files-found: ignore
-      # A release also has every transition's frames measured at 6x CPU throttling (focus, shelf,
-      # Home to App and back, install to done, top bar); the best of three runs must stay in budget.
+      # A release also holds every transition's frames to their budget.
       - if: steps.passed.outputs.cache-hit != 'true' && env.SWEEP_ARGS == '--full' && strategy.job-index == 0
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
@@ -151,3 +142,8 @@ jobs:
           path: ${{ runner.temp }}/screens/*.*
           retention-days: 7
           if-no-files-found: ignore
+      - if: failure()
+        env:
+          SHARD: ${{ matrix.shard }}
+          ARGS: ${{ env.SWEEP_ARGS }}
+        run: echo "::error::Reproduce with npm run build && npm run verify:screens -- --shard $SHARD $ARGS (needs TV_HARNESS), or --screens <name> for one screen"

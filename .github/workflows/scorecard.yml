@@ -2,6 +2,7 @@ name: scorecard
 
 # OpenSSF Scorecard: on each push to main and every Tuesday; results go to code scanning and the
 # public Scorecard API. Kept in this repository: the API checks the workflow file that ran it.
+# When it is red: the log names the failed step; a low score is not red, it is in code scanning.
 on:
   push:
     branches: [main]

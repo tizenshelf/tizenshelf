@@ -2,6 +2,9 @@ name: commits
 
 # Commit subjects (commitlint) and commit identities (scripts/check-authors.sh): on each pull
 # request and each push to main. Its `commitlint` job is a required check.
+# When it is red: reword the commit (git rebase -i, reword) to "type(scope): lower case subject",
+# at most 60 characters, and push again. Check one message locally with
+# npx commitlint --from origin/main.
 on:
   push:
     branches: [main]

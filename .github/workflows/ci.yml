@@ -1,7 +1,10 @@
 name: ci
 
-# The gate of every change: on each pull request and each push to main, and every week through
-# canary.yml. Its `required` job is the check the main ruleset asks for.
+# The check of every change: each pull request, each push to main, and every week with nothing
+# changed (all six installers, and npm audit of the development dependencies too), so a broken
+# registry, runner or download shows up before a release needs it. The `required` job is the check
+# the main ruleset asks for. When it is red, its summary names the failed job; that job's last
+# step prints the command that reproduces it. docs/ci.md lists the jobs.
 on:
   push:
     branches: [main]
@@ -10,7 +13,6 @@ on:
     - cron: "37 2 * * 0"
   workflow_dispatch:
 
-# Read the code, nothing else; jobs that need more say so.
 permissions:
   contents: read
 
@@ -59,6 +61,8 @@ jobs:
         run: npm run format:check
       - if: steps.changes.outputs.code != 'true'
         run: npm run docs
+      - if: failure()
+        run: echo "::error::Reproduce with npm ci, then npm run format:check and npm run docs"
 
   check:
     name: check
@@ -81,8 +85,7 @@ jobs:
           path: node_modules/.cache/prettier
           key: lint-${{ runner.os }}-node22-${{ github.sha }}
           restore-keys: lint-${{ runner.os }}-node22-
-      # The emulator tests need a browser. Its download is cached per
-      # playwright-core version (which pins the browser build); the system packages (apt) are kept beside it.
+      # The emulator tests need a browser; its build is pinned by playwright-core's version.
       - id: playwright
         run: |
           { echo "version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
@@ -97,14 +100,10 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run lint
       - run: npm run typecheck
-      # The same tests as npm test, once, under c8 and its floors (.c8rc.json).
+      # The same tests as npm test, under c8 and its floors (.c8rc.json).
       - run: npm run coverage
-      # Every released store must read what the catalog tools write now: a store that cannot read
-      # the catalog cannot fetch its own fix. Each release tag's catalog reader, over a catalog
-      # these tools publish (scripts/catalog-compat.mjs). And the state each released store left
-      # on the TV must read in this one, as after a self-update (scripts/state-compat.mjs).
-      # Each tag's build is kept between runs (scripts/tag-build.mjs), named by the tags, the
-      # lockfile and the build script: a tag never changes, so only a new one is built.
+      # A released store that cannot read today's catalog, or its own state after a self-update,
+      # cannot fetch its own fix. Each tag's build is cached: a tag never changes.
       - id: tags
         name: release tags
         run: |
@@ -114,7 +113,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/tags
           key: tags-${{ runner.os }}-${{ hashFiles('package-lock.json', 'scripts/tag-build.mjs') }}-${{ steps.tags.outputs.key }}
-          # (a new tag: the builds of the others)
           restore-keys: tags-${{ runner.os }}-${{ hashFiles('package-lock.json', 'scripts/tag-build.mjs') }}-
       - name: release compatibility
         env:
@@ -133,10 +131,11 @@ jobs:
           name: coverage
           path: coverage/lcov.info
           retention-days: 7
+      - if: failure()
+        run: echo "::error::Reproduce with npm ci, then npm run lint, npm run typecheck and npm run coverage (or the failed step's command)"
 
-  # How long the store, a packed app and an install take at the TV's speed, against the budgets
-  # in scripts/bench-budgets.json: a change that makes the TV slower fails here. A job of its own,
-  # so its minute runs beside the tests instead of after them.
+  # Size and speed at the TV's pace against scripts/bench-budgets.json, then the pictures. A job
+  # of its own because it times things.
   bench:
     name: bench
     needs: changes
@@ -174,11 +173,7 @@ jobs:
           name: bench
           path: bench.json
           if-no-files-found: ignore
-      # The pictures of the site and the READMEs are made from the showcase renders and the
-      # installer's screenshots (docs/screens/pictures.mjs): a change to what they show fails here
-      # until they are made again with `node docs/screens/pictures.mjs` and committed. After the
-      # bench, which needs the runner to itself, and here rather than on a runner of their own. They
-      # render on the tv-harness's own browser.
+      # After the bench, which needs the runner to itself.
       - if: needs.changes.outputs.pictures == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -207,6 +202,8 @@ jobs:
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
         run: node docs/screens/pictures.mjs --check
+      - if: failure()
+        run: echo "::error::Reproduce with npm run build && npm run bench. Stale pictures - node docs/screens/pictures.mjs (needs TV_HARNESS), then commit them"
 
   # What needs no Node: secrets in the history, private notes and the old name, and the workflows'
   # own lint. It starts without waiting for changes.
@@ -268,10 +265,11 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/zizmor"
           bash scripts/retry.sh "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --require-hashes --only-binary :all: -r "$RUNNER_TEMP/zizmor.txt"
           bash scripts/retry.sh "$RUNNER_TEMP/zizmor/bin/zizmor" --persona pedantic --no-progress --format github .
+      - if: failure()
+        run: echo "::error::Reproduce with bash scripts/check-markers.sh, or actionlint and zizmor --persona pedantic . (the failed step names which)"
 
-  # A built tree and then, one after the other: a second build elsewhere, the fuzzers, Sigstore
-  # signing, and the TV's older Nodes. No dependency cache: this job signs, and npm ci takes
-  # seconds without one.
+  # A second build elsewhere, the fuzzers, Sigstore signing, and the TV's older Nodes. No
+  # dependency cache: this job signs.
   floors:
     name: floors
     needs: changes
@@ -301,21 +299,18 @@ jobs:
       - run: |
           bash scripts/retry.sh npm ci --ignore-scripts
           npm run build
-      # The store widget must come out byte for byte the same from the same commit, whatever the
-      # folder or the time zone, so anyone can rebuild a release and compare its sha256.
+      # So anyone can rebuild a release and compare its sha256.
       - name: reproducible
         run: |
           (cd ../second/elsewhere && bash scripts/retry.sh npm ci --ignore-scripts && TZ=Pacific/Chatham npm run build)
           sha256sum packages/store/out/tizenshelf-unsigned.bin ../second/elsewhere/packages/store/out/tizenshelf-unsigned.bin
           cmp packages/store/out/tizenshelf-unsigned.bin ../second/elsewhere/packages/store/out/tizenshelf-unsigned.bin
-      # About a minute: fresh inputs on every run, so a long tail of runs keeps looking.
       - name: fuzz
         run: npm run fuzz
         env:
           FUZZ_RUNS: "50000"
-      # Signs a throwaway catalog with Sigstore keyless signing as the catalog's workflows do (this
-      # workflow's OIDC token, a Fulcio certificate, a Rekor entry, through cosign), then reads it
-      # back with the TV's client on Node 22 and on 4.4.3. Pull requests from forks get no token.
+      # Signs a throwaway catalog as the catalog's workflows do, then reads it back with the TV's
+      # client on Node 22 and on 4.4.3. Pull requests from forks get no signing token.
       - if: env.SIGN == 'true'
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
@@ -325,7 +320,7 @@ jobs:
         run: |
           bash scripts/retry.sh node scripts/sigstore-e2e.mjs "$RUNNER_TEMP/site"
           node scripts/sigstore-e2e-verify.cjs "$RUNNER_TEMP/site"
-      # The TV's service runtime is Node 18.18.2: the TV-facing tests on exactly that.
+      # The TV's service runtime is Node 18.18.2.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 18.18.2
@@ -341,11 +336,11 @@ jobs:
       - if: env.SIGN == 'true'
         name: sigstore on 4.4.3
         run: node scripts/sigstore-e2e-verify.cjs "$RUNNER_TEMP/site"
+      - if: failure()
+        run: echo "::error::Reproduce after npm run build - npm run fuzz; tv-node - node scripts/test-tmp.mjs <tests> on Node 18.18.2; legacy - node scripts/legacy-node.cjs on Node 4.4.3"
     env:
       SIGN: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
-  # The desktop and Android installers (installer.yml), on a pull request only when their sources
-  # changed (see changes).
   installers:
     name: installers
     needs: changes
@@ -361,8 +356,6 @@ jobs:
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
       skip-android: ${{ needs.changes.outputs.android != 'true' }}
 
-  # Every store screen state the change can reach (screens.yml; a pull request in part of the
-  # languages and sizes): renders whose inputs passed before are skipped.
   screens:
     name: screens
     needs: changes
@@ -374,11 +367,8 @@ jobs:
       args: ${{ needs.changes.outputs.sweep }}
       shards: ${{ needs.changes.outputs.shards }}
 
-  # How smooth the page is on the TV profile (one core, the CPU throttled to the reference
-  # machine's 6x), with the showcase's icons: the facts and counts that hold on a noisy runner,
-  # against the smooth.* budgets. Each part on a runner of its own (nothing else may run beside
-  # it), side by side: the warm start and the scenarios, and the update and the cold start; the
-  # smooth job joins them and holds the whole to the budgets.
+  # How smooth the page is on the TV profile, in two parts on runners of their own (nothing else
+  # may run beside a measurement); required joins them and holds them to the smooth.* budgets.
   smooth-part:
     name: smooth ${{ matrix.part }}
     needs: changes
@@ -431,6 +421,8 @@ jobs:
           name: smooth-part-${{ strategy.job-index }}
           path: ${{ runner.temp }}/smooth/smooth.json
           retention-days: 1
+      - if: failure()
+        run: echo "::error::Reproduce with npm run build && node packages/store/scripts/smooth.mjs --art showcase --budget (needs TV_HARNESS)"
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled, and passes when a path filter skipped one. It also keeps the screens'
@@ -483,7 +475,7 @@ jobs:
         run: |
           bad=$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "- \(.key): \(.value.result)"' <<< "$NEEDS")
           [ -z "$bad" ] && exit 0
-          { echo "### Not passed"; echo; echo "$bad"; echo; echo "Open the job above for its first error."; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Not passed"; echo; echo "$bad"; echo; echo "Open the job above; its last step prints the command that reproduces it."; } >> "$GITHUB_STEP_SUMMARY"
           echo "::error::Not passed: $(tr '\n' ' ' <<< "$bad")"
           exit 1
       - if: needs.smooth-part.result == 'success'
@@ -505,7 +497,6 @@ jobs:
             { echo "### Not passed"; echo; echo "- smooth: a budget (the step's log names it)"; } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
-      # every run's numbers, for a budget one of them missed
       - if: always() && needs.smooth-part.result == 'success'
         # (a report: GitHub's storage timing out is no defect of the change)
         continue-on-error: true
