@@ -25,6 +25,8 @@ export interface HttpFetchOptions {
   ca?: string | string[];
   /** How many redirects to follow; default 3. 0 makes any redirect a failure. */
   maxRedirects?: number;
+  /** Told the bytes of the body so far, after each piece. */
+  onBytes?: (received: number) => void;
 }
 
 const MAX_REDIRECTS = 3;
@@ -149,6 +151,7 @@ export function httpFetch(
             return;
           }
           chunks.push(chunk);
+          if (options?.onBytes) options.onBytes(received);
         });
         response.on("end", function () {
           finish(null, Buffer.concat(chunks));

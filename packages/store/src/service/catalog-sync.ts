@@ -85,8 +85,8 @@ export interface CatalogSync {
   usable(): boolean;
   /** The last successful refresh is less than a day old: undo needs this (revocations must be recent). */
   fresh(): boolean;
-  /** The artifact's bytes, checked against the entry's size and sha256. */
-  artifact(entry: CatalogEntry): Promise<Buffer>;
+  /** The artifact's bytes, checked against the entry's size and sha256; `onBytes` hears each piece. */
+  artifact(entry: CatalogEntry, onBytes?: (received: number) => void): Promise<Buffer>;
 }
 
 export interface CatalogSyncDeps {
@@ -193,10 +193,11 @@ export function fetchLimits(maxBytes: number): {
 
 /** The bounded fetch over https (see `fetchLimits`); `ca` adds trusted roots for old TVs. */
 export function createFetch(ca?: string | string[]): Fetch {
-  return function (url, maxBytes) {
+  return function (url, maxBytes, onBytes) {
     return httpFetch(url, maxBytes, {
       ...fetchLimits(maxBytes),
-      ca: ca
+      ca: ca,
+      onBytes: onBytes
     });
   };
 }
@@ -465,8 +466,8 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
       // An app the catalog no longer lists is still named by the signed revocation list.
       return revocationReason(listed ?? { id: entryId }, version, saved.revocations);
     },
-    artifact: function (entry) {
-      return deps.fetch(entry.artifact.url, entry.artifact.size + 1).then(function (data) {
+    artifact: function (entry, onBytes) {
+      return deps.fetch(entry.artifact.url, entry.artifact.size + 1, onBytes).then(function (data) {
         if (data === null) throw codedError("NOT_FOUND", entry.id + " has no download");
         if (data.length !== entry.artifact.size) {
           throw codedError("LENGTH_MISMATCH", entry.id + " does not have its listed size");

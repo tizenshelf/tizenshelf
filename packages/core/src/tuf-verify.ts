@@ -23,7 +23,11 @@ import { trimSlashes } from "./module-source";
 import { verifyBundle, type SignerPolicy } from "./sigstore";
 
 /** Fetches `url`, reading at most about `maxBytes`; null means 404. */
-export type Fetch = (url: string, maxBytes: number) => Promise<Buffer | null>;
+export type Fetch = (
+  url: string,
+  maxBytes: number,
+  onBytes?: (received: number) => void
+) => Promise<Buffer | null>;
 
 /** What the client trusts: Sigstore's roots and the catalog's signing workflows. Ships with the store. */
 export interface CatalogTrust {
