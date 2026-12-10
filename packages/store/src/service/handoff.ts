@@ -17,8 +17,10 @@ import * as urlModule from "url";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import { codedError, type CodedError } from "@tizenshelf/core/dist/errors";
 import { httpFetch } from "@tizenshelf/core/dist/fetch";
+import type { HealthRow } from "./health";
 import type { IdentityStore } from "./identity-store";
 import { readUntrusted } from "./state";
+import type { StatusMirror } from "./test-status";
 
 export const HANDOFF_POINTER = "tizenshelf-handoff.json";
 export const POLL_MS = 200;
@@ -268,4 +270,44 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
         };
       });
   });
+}
+
+export interface HandoffWatchDeps {
+  take: Omit<HandoffDeps, "cancelled">;
+  /** True once the service is stopping. */
+  stopped: () => boolean;
+  log: (event: string, detail?: unknown) => void;
+  mirror: StatusMirror;
+  /** The health rows the service keeps: "handoff" is set here, and cleared by a handoff that worked. */
+  notes: Record<string, HealthRow | undefined>;
+}
+
+/**
+ * The look for the installer's handoff (files only, no sdb), once at start and again whenever the
+ * page starts the service, so a retry of the installer finds it. One look at a time.
+ */
+export function createHandoffWatch(d: HandoffWatchDeps): () => void {
+  let looking = false;
+  const noteResult = function (result: HandoffResult): void {
+    looking = false;
+    d.log("handoff", { state: result.state, code: result.code ?? null });
+    d.mirror("handoff", { state: result.state, code: result.code ?? null });
+    if (result.state === "failed" || result.ackFailed) {
+      // a failed or unacknowledged handoff always says why
+      d.notes.handoff = {
+        id: "handoff",
+        ok: false,
+        code: "handoff",
+        args: { why: String(result.message) }
+      };
+    } else {
+      // A later handoff that worked answers the earlier failure.
+      delete d.notes.handoff;
+    }
+  };
+  return function () {
+    if (looking || d.stopped() || d.take.identity.status().present) return;
+    looking = true;
+    void takeHandoff({ ...d.take, cancelled: d.stopped }).then(noteResult);
+  };
 }

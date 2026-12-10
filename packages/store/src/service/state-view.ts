@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Everything /state shows: the apps with their offered updates, the queue, the catalog, the
+// pictures, the settings, the certificate and the last health check.
+
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import type { AppRecord, AppsStore } from "./apps";
+import type { Asks } from "./asks";
+import { entryVersion, type CatalogSync, type CatalogView } from "./catalog-sync";
+import type { DevApps } from "./dev-apps";
+import type { IconCache } from "./icons";
+import type { IdentityStore } from "./identity-store";
+import type { PhoneServer } from "./phone-server";
+import type { Queue } from "./queue";
+import { offeredUpdate } from "./scheduler";
+import { STORE_ENTRY_ID } from "./self-update";
+import type { SettingsStore } from "./settings";
+import type { StoreHealth } from "./store-health";
+
+declare const TIZENSHELF_RELEASE_BUILD: boolean | undefined;
+
+export interface StateDeps {
+  catalog: CatalogSync;
+  apps: AppsStore;
+  queue: Queue;
+  asks: Asks;
+  devApps: DevApps;
+  settings: SettingsStore;
+  icons: IconCache;
+  identity: IdentityStore;
+  health: StoreHealth;
+  phone: () => PhoneServer | null;
+  /** True while the first download runs with no saved catalog. */
+  loading: () => boolean;
+  /** Every app the store can show. */
+  shown: () => CatalogEntry[];
+}
+
+function phoneView(phone: PhoneServer | null): unknown {
+  return phone?.url ? { url: phone.url, code: phone.code, paired: phone.paired } : null;
+}
+
+function catalogView(view: CatalogView | null, unreviewed: boolean): unknown {
+  if (!view) return null;
+  return {
+    entries: view.entries,
+    fetchedAt: view.fetchedAt,
+    version: view.version,
+    expires: view.expires,
+    stale: view.stale,
+    community: unreviewed ? view.community : [],
+    // while they are off, only for Search to say how many more would match
+    hidden: unreviewed ? [] : view.community
+  };
+}
+
+export function createStateView(d: StateDeps): () => unknown {
+  const listed = function (entryId: string): boolean {
+    return (
+      entryId === STORE_ENTRY_ID ||
+      !!d.catalog.knownEntry(entryId) ||
+      !!d.catalog.installable(entryId, true)
+    );
+  };
+  const appView = function (record: AppRecord, view: CatalogView | null): unknown {
+    const next = offeredUpdate(record, d.catalog);
+    return {
+      ...record,
+      updateVersion: next ? entryVersion(next) : null,
+      // Set when the page is to ask about it.
+      ask: next && !d.queue.active(record.entryId) ? d.asks.ask(record, next) : null,
+      // Gone from the catalog and the community list (the saved copies, switch or not).
+      unlisted: !!view && record.dev !== true && !listed(record.entryId),
+      // The catalog withdrew the version installed: why, or null.
+      withdrawn: d.health.withdrawn(record)
+    };
+  };
+
+  return function () {
+    const view = d.catalog.current();
+    return {
+      // The page keeps its splash instead of showing "no apps" before the first catalog arrives.
+      catalogLoading: !view && d.loading(),
+      phone: phoneView(d.phone()),
+      apps: d.apps.list().map(function (record) {
+        return appView(record, view);
+      }),
+      queue: d.queue.list(),
+      // The last failure per app, until it is tried again: also for a page that was not listening.
+      failures: d.queue.failures(),
+      devtools: d.devApps.devtools(),
+      catalog: catalogView(view, d.settings.get().unreviewed),
+      icons: d.icons.kept(d.shown()),
+      screenshots: d.icons.screenshots(d.shown()),
+      made: d.icons.made(),
+      settings: d.settings.get(),
+      // Built from a release tag: anything else is a test build, and Settings says so.
+      release: typeof TIZENSHELF_RELEASE_BUILD !== "undefined" && TIZENSHELF_RELEASE_BUILD,
+      certificate: d.identity.status(),
+      health: d.health.summary()
+    };
+  };
+}

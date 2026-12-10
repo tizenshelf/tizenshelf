@@ -1,7 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The questions the store asks the TV through the Tizen web API.
 
-import type { TizenFacade } from "./controller";
+/** What the service needs from the TV's Tizen API. */
+export interface TizenFacade {
+  runningApps: () => Promise<string[]>;
+  /** The app's private data folder as Tizen names it (`wgt-private`), or null; creates it on a first start. */
+  privateDir: () => Promise<string | null>;
+  /** The TV's local time. */
+  localNow: () => Date;
+  appInfo: (appId: string) => Promise<{ version?: string } | null>;
+  /** Every app on the TV that has a tile. */
+  installedApps: () => Promise<{ id: string; packageId?: string }[]>;
+  freeSpace: () => Promise<number>;
+  /** Starts an app by its app id. */
+  launch: (appId: string) => Promise<void>;
+  /** Sends a command to an app's service ("cmd" app control data), starting the service if needed. */
+  command: (serviceId: string, cmd: string) => Promise<void>;
+}
 
 interface StorageUnit {
   type?: string;
