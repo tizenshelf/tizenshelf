@@ -6,7 +6,7 @@
 // 100 %) and fails when a render whose output changed was not selected, that is, would
 // have been skipped as passed before. A mutation that changes no render fails too (the sample
 // would prove nothing). Renders that differ between five identical runs (a clock on screen) are
-// left out. About four minutes; the gate runs it when the selection's code changed (scripts/gate.mjs).
+// left out. About four minutes; run it by hand after a change to screen-keys.mjs or to this file.
 //
 //   node packages/store/scripts/selection-check.mjs [work-dir]
 import { execFileSync } from "node:child_process";

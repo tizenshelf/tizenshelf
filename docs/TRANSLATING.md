@@ -62,7 +62,7 @@ A file maps a key to the text shown on the TV:
 1. Edit the value in the language file.
 2. Run `npm run build`, then `node packages/store/scripts/translate-missing.mjs`. It lists the keys each
    file still lacks (and exits 1 while any language is incomplete).
-3. `npm run check:changed` runs the key-parity test: every file has every key of `en.json`, no unknown keys, same
+3. `npm test` runs the key-parity test: every file has every key of `en.json`, no unknown keys, same
    placeholders.
 
 When a screen gains new English strings, run
