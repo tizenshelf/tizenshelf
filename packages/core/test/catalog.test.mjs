@@ -527,7 +527,8 @@ test("the public-level privileges beyond the first list pass", () => {
     "http://tizen.org/privilege/bluetooth",
     "http://tizen.org/privilege/volume.set",
     "http://tizen.org/privilege/websetting",
-    "http://tizen.org/privilege/mediacapture"
+    "http://tizen.org/privilege/mediacapture",
+    "http://tizen.org/privilege/recorder"
   ];
   assert.deepEqual(validateEntry({ ...base, privileges }).privileges, privileges);
 });

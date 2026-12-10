@@ -194,6 +194,7 @@ export const PUBLIC_PRIVILEGES: string[] = [
   "notification",
   "package.info",
   "power",
+  "recorder",
   "system",
   "tv.audio",
   "tv.channel",
