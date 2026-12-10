@@ -125,15 +125,13 @@ its network to the hosts that its catalog entry declares.
 
 ## Build from source
 
-Node 18 or newer builds and tests everything. The CLI and the catalog tools
-need Node 22. The emulator needs Node 20. The code that runs on the TV
-compiles to ES5. It must also run on Node 4.4.3, the runtime of Tizen 5.5
-services. [Volta](https://volta.sh) fetches that version for the legacy check.
+Use Node 22 or newer. The code that runs on the TV compiles to ES5. It must
+also run on Node 4.4.3, the runtime of Tizen 5.5 services. CI checks that.
 
 ```sh
 npm ci
-npm run check:changed             # format, lint, types, tests and coverage of what you changed
-FULL=1 npm run check              # everything CI checks: also docs, all tests, Node 4.4.3
+npm test                          # build, then every test
+npm run lint                      # formatting and ESLint
 npm run build:installer           # one installer file for this system
 npm run build:installer-android   # the Android installer (needs an Android SDK)
 node packages/cli/dist/cli.js help
@@ -163,7 +161,7 @@ TypeScript is pinned to 5.9.x, because later versions drop `target: ES5`.
 
 These pages are the Markdown files in `docs/`. `npm run docs` renders them
 into `site/docs/` for the website and checks every link and anchor. It fails
-on a broken link. The full check (`FULL=1 npm run check`, and CI) runs it too.
+on a broken link. CI runs it too.
 
 ## Contributing
 

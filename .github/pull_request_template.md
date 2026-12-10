@@ -4,7 +4,7 @@
 
 ## Checks
 
-- [ ] `npm run check:changed` passes (CI runs the full check)
+- [ ] `npm test` and `npm run lint` pass
 - [ ] Conventional Commits with a scope and a lower-case subject, one concern per commit
 - [ ] A test that fails without the change, or a screenshot for a screen change
 - [ ] Code on the TV runs on Node 4.4.3 (see CONTRIBUTING.md)

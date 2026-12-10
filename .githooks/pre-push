@@ -1,3 +1,0 @@
-#!/bin/sh
-# Installed by `npm ci` (prepare: npm run hooks:install): the gate, for what this push changes.
-exec npm run --silent gate
