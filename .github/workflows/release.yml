@@ -241,12 +241,12 @@ jobs:
         with:
           cosign-release: v2.5.3
       - run: bash scripts/retry.sh cosign sign-blob --yes --new-bundle-format --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
-      # The notes: this version's New, Fixed and Known problems from CHANGELOG.md, written for
-      # people rather than generated from commit subjects, then how to install.
+      # The notes: a download row for each installer in dist, then this version's New, Fixed and
+      # Known problems from CHANGELOG.md, written for people rather than from commit subjects.
       - id: notes
         env:
           TAG: ${{ github.ref_name }}
-        run: bash scripts/release-notes.sh "$TAG" > "$RUNNER_TEMP/notes.md" && echo "changelog=$RUNNER_TEMP/notes.md" >> "$GITHUB_OUTPUT"
+        run: (cd dist && printf '%s\n' *) | node scripts/release-notes.mjs "$TAG" > "$RUNNER_TEMP/notes.md" && echo "changelog=$RUNNER_TEMP/notes.md" >> "$GITHUB_OUTPUT"
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -276,7 +276,7 @@ jobs:
       id-token: write # sign its provenance with this run's identity
       attestations: write # store the provenance with the repository
     steps:
-      # The ClamAV script only.
+      # The ClamAV script and the notes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -311,3 +311,12 @@ jobs:
           # The list changed, so its signature is made again.
           bash scripts/retry.sh cosign sign-blob --yes --new-bundle-format --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
           bash scripts/retry.sh gh release upload "$TAG" --repo "$REPO" --clobber dist/*
+      # The notes again, now with a download link for the Apple silicon installer.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          bash scripts/retry.sh gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/assets"
+          node scripts/release-notes.mjs "$TAG" < "$RUNNER_TEMP/assets" > "$RUNNER_TEMP/notes.md"
+          bash scripts/retry.sh gh release edit "$TAG" --repo "$REPO" --notes-file "$RUNNER_TEMP/notes.md"

@@ -5,14 +5,9 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { tempDir } from "../packages/core/test/temp-dir.mjs";
+import { LIMIT, body } from "./release-notes.mjs";
 
-const script = fileURLToPath(new URL("release-notes.sh", import.meta.url));
-
-function notes(tag, changelog) {
-  const dir = tempDir("notes-");
-  writeFileSync(path.join(dir, "CHANGELOG.md"), changelog);
-  return spawnSync("bash", [script, tag], { cwd: dir, encoding: "utf8" });
-}
+const script = fileURLToPath(new URL("release-notes.mjs", import.meta.url));
 
 const changelog = `# Changelog
 
@@ -22,72 +17,131 @@ const changelog = `# Changelog
 
 ### New
 
-- Newer thing.
+- One.
+- Two, on
+  two lines.
+- Three.
+- Four.
+- Five.
+- Six.
 
 ### Fixed
 
 - Mended thing.
+
+### Known problems
+
+- A known problem.
 
 ## [0.1.0] - 2026-12-02
 
 - Older thing.
 `;
 
+const installers = [
+  "tizenshelf-installer-android.apk",
+  "tizenshelf-installer-windows-x64.exe",
+  "tizenshelf-installer-windows-arm64.exe",
+  "tizenshelf-installer-macos-arm64.tar.gz",
+  "tizenshelf-installer-macos-x64.tar.gz",
+  "tizenshelf-installer-linux-x64.tar.gz",
+  "tizenshelf-installer-linux-arm64.tar.gz"
+];
 const download = "https://github.com/tizenshelf/tizenshelf/releases/download/v0.2.0/";
 
-test("notes follow the outline: new, fixed, install, then checks", () => {
-  const result = notes("v0.2.0", changelog);
-  assert.equal(result.status, 0, result.stderr);
-  const out = result.stdout;
-  assert.match(out, /^## New\n\n- Newer thing\.\n\n## Fixed\n\n- Mended thing\.\n\n## Install\n/);
-  for (const file of [
-    "tizenshelf-installer-android.apk",
-    "tizenshelf-installer-windows-x64.exe",
-    "tizenshelf-installer-windows-arm64.exe",
-    "tizenshelf-installer-macos-arm64.tar.gz",
-    "tizenshelf-installer-macos-x64.tar.gz",
-    "tizenshelf-installer-linux-x64.tar.gz",
-    "tizenshelf-installer-linux-arm64.tar.gz"
-  ]) {
-    assert.ok(out.includes("](" + download + file + ")"), file);
+test("downloads come first, then highlights, then the rest", () => {
+  const out = body("v0.2.0", changelog, [...installers, "SHA256SUMS"]);
+  assert.match(out, /^## Download\n\n\| System \| Download \|\n/);
+  for (const file of installers) assert.ok(out.includes("](" + download + file + ")"), file);
+  for (const name of ["android", "windows", "macos", "linux", "tv"]) {
+    assert.match(
+      out,
+      new RegExp(`<img src="[^"]+/platform/${name}\\.svg" width="20" height="20" alt="\\w`)
+    );
   }
-  // Plain names a person picks from, the same as on the website; the file names stay in the links.
-  assert.match(out, /- \*\*Android phone\*\*: \[Download\]\(/);
-  assert.match(out, /- \*\*Windows\*\*: \[Most PCs\]\(.*\) or \[Arm\]\(/);
-  assert.match(out, /- \*\*Mac\*\*: \[Apple silicon\]\(.*\) or \[Intel\]\(/);
-  assert.match(out, /- \*\*Linux\*\*: \[Most PCs\]\(.*\) or \[Arm\]\(/);
-  assert.match(out, /Already have TizenShelf\? It updates itself on the TV\./);
+  assert.match(out, /> \*\*Windows\*\* \| \[Most PCs\]\(.*\) · \[Arm\]\(/);
+  assert.match(out, /> \*\*TV\*\* \| Already have TizenShelf\? It updates itself\. \|/);
+  const highlights = out.slice(out.indexOf("## Highlights"), out.indexOf("<details>"));
+  assert.match(highlights, /- Two, on two lines\.\n/);
+  assert.match(highlights, /- Five\.\n/);
+  assert.doesNotMatch(highlights, /Six/);
+  const folded = out.slice(out.indexOf("<summary>All changes"), out.indexOf("</details>"));
+  assert.match(folded, /### New\n\n- One\.[\s\S]*- Six\.\n\n### Fixed\n\n- Mended thing\./);
+  assert.ok(out.indexOf("## Known problems") > out.indexOf("</details>"));
   assert.doesNotMatch(out, /Older thing/);
-  // Everything a verifier needs, after what a person needs and folded away.
-  const checks = out.indexOf("<summary>Check the files");
-  assert.ok(checks > out.indexOf("## Install"));
-  assert.match(out, /sha256sum --check --ignore-missing SHA256SUMS/);
-  assert.match(out, /gh attestation verify <file> --repo tizenshelf\/tizenshelf/);
+  assert.ok(out.indexOf("<summary>Check the files") > out.indexOf("## Known problems"));
   assert.match(out, /sha=\$\(git rev-parse 'v0\.2\.0\^\{commit\}'\)/);
-  assert.match(out, /--certificate-github-workflow-sha "\$sha"/);
   assert.match(out, /<\/details>\n$/);
 });
 
+test("a file missing from the release leaves no dead link", () => {
+  const out = body(
+    "v0.2.0",
+    changelog,
+    installers.filter((f) => !/macos-arm64|android/.test(f))
+  );
+  assert.doesNotMatch(out, /macos-arm64\.tar\.gz|android\.apk|Android phone/);
+  assert.match(out, /> \*\*Mac\*\* \| \[Intel\]\([^)]+\) \|/);
+  const none = body("v0.2.0", changelog, ["SHA256SUMS"]);
+  assert.doesNotMatch(none, /\| System \||\*\*TV\*\*/);
+  assert.match(none, /not in this release yet/);
+});
+
+test("notes over GitHub's limit are cut at a line", () => {
+  const long = changelog.replace("- Mended thing.", "- A long line of text.\n".repeat(8000));
+  const out = body("v0.2.0", long, installers);
+  assert.ok(out.length <= LIMIT, String(out.length));
+  assert.match(
+    out,
+    /- A long line of text\.\n\nThe list is cut here\. \[CHANGELOG\.md\]\(https:\/\/github\.com\/tizenshelf\/tizenshelf\/blob\/v0\.2\.0\/CHANGELOG\.md\)/
+  );
+  assert.match(out, /## Known problems[\s\S]*<\/details>\n$/);
+});
+
 test("a list outside the outline stops the release", () => {
-  const result = notes("v0.2.0", changelog.replace("### Fixed", "### Store on the TV"));
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /only the lists New, Fixed and Known problems/);
+  assert.throws(
+    () => body("v0.2.0", changelog.replace("### Fixed", "### Store on the TV"), []),
+    /only the lists New, Fixed and Known problems/
+  );
 });
 
 test("text before the first list stops the release", () => {
-  const result = notes("v0.2.0", changelog.replace("### New", "A calmer store.\n\n### New"));
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /only the lists New, Fixed and Known problems/);
+  assert.throws(
+    () => body("v0.2.0", changelog.replace("### New", "A calmer store.\n\n### New"), []),
+    /only the lists/
+  );
 });
 
-test("an empty section stops the release", () => {
-  const result = notes("v0.2.0", changelog.replace(/### New[\s\S]*?(?=## \[0\.1\.0\])/, ""));
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /no section for 0\.2\.0/);
+test("an empty or missing section stops the release", () => {
+  const empty = changelog.replace(/### New[\s\S]*?(?=## \[0\.1\.0\])/, "");
+  assert.throws(() => body("v0.2.0", empty, []), /no section for 0\.2\.0/);
+  assert.throws(() => body("v0.3.0", changelog, []), /no section for 0\.3\.0/);
 });
 
-test("a version with no changelog section stops the release", () => {
-  const result = notes("v0.3.0", changelog);
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /no section for 0\.3\.0/);
+test("the command reads asset names and the changelog", () => {
+  const dir = tempDir("notes-");
+  writeFileSync(path.join(dir, "CHANGELOG.md"), changelog);
+  const run = (tag) =>
+    spawnSync("node", [script, tag], {
+      cwd: dir,
+      encoding: "utf8",
+      input: installers.join("\n") + "\n"
+    });
+  const ok = run("v0.2.0");
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.ok(ok.stdout.includes(download + "tizenshelf-installer-linux-arm64.tar.gz"));
+  const bad = run("v0.3.0");
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /no section for 0\.3\.0/);
+  assert.equal(run("main").status, 2);
+});
+
+test("an older page keeps its own lists, folded", () => {
+  const older = changelog.replace("- Older thing.", "Calmer.\n\n### Store\n\n- Older thing.");
+  const out = body("v0.1.0", older, installers, true);
+  assert.match(
+    out,
+    /## Highlights\n\nCalmer\.\n\n<details>\n<summary>All changes<\/summary>\n\n### Store\n\n- Older thing\.\n/
+  );
+  assert.throws(() => body("v0.1.0", older, installers), /only the lists/);
 });
