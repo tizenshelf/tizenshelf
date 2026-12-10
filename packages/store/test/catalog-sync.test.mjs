@@ -379,6 +379,19 @@ test("a refresh fetches only the entries whose signed hash changed, at most thre
   );
 });
 
+test("entries saved by another store version are read again once, then kept", async () => {
+  const site = await catalogSite({ "a-app": {}, "b-app": {} });
+  const stateDir = path.join(tempDir(), "catalog");
+  const targets = () => site.requests.filter((url) => /\/targets\//.test(url));
+  await sync(site, stateDir, { version: "0.6.0" }).refresh();
+  site.requests.length = 0;
+  await sync(site, stateDir, { version: "0.7.0" }).refresh();
+  assert.equal(targets().length, 2, "an update may read fields the old store dropped");
+  site.requests.length = 0;
+  await sync(site, stateDir, { version: "0.7.0" }).refresh();
+  assert.deepEqual(targets(), []);
+});
+
 test("an entry this store cannot read, or one signed under another app's name, hides only itself", async () => {
   const site = await catalogSite({ "alpha-app": {}, "beta-app": {}, "gamma-app": {} });
   const real = coreCatalog.validateEntry;
