@@ -12,7 +12,7 @@
     <title>TizenShelf, an open-source app store for Samsung TVs</title>
     <meta
       name="description"
-      content="TizenShelf is a free, open-source app store for Samsung TVs with Tizen. Set it up once from a computer or an Android phone, then install and update apps with the remote. Pinned, scanned and signed in public."
+      content="A free, open-source app store for Samsung TVs. Set it up once from a computer or Android phone, then install and update apps with the remote."
     />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#0d0c0b" media="(prefers-color-scheme: dark)" />
@@ -34,6 +34,90 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://tizenshelf.github.io/tizenshelf/assets/og.jpg" />
+    <!-- What search engines show for the store and its questions; the FAQ text matches the page. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "TizenShelf",
+            "description": "A free, open-source app store for Samsung TVs with Tizen.",
+            "url": "https://tizenshelf.github.io/tizenshelf/",
+            "operatingSystem": "Tizen",
+            "applicationCategory": "UtilitiesApplication",
+            "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+            "downloadUrl": "https://github.com/tizenshelf/tizenshelf/releases/latest",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Does it cost anything?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. TizenShelf and the tools that check the catalog are free software under the GPL-3.0."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Which TVs does it support?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Samsung TVs with Tizen 3.0 or newer. It is tested on a Tizen 9 TV. Tizen 3.0 to 6.5 are not tested on real TVs yet."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Do I need a Samsung account?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes, a free one, once. The installer uses it to make your TV's certificate. It does not use a certificate from TizenBrew Installer."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What about apps that TizenBrew installed?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "They keep working. The store updates them after you install them again through TizenShelf."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What if an update breaks an app?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Press Undo update in My apps within seven days. You get the previous version back, with the app's data. A revoked version cannot come back."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Will it slow my TV down?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. The store runs only while it is open. Your apps do not need the store to run."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does it track me?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. The store sends no telemetry and has no sign-in. This site has no cookies and no tracking."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
     <link
       rel="preload"

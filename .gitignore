@@ -14,3 +14,4 @@ packages/installer-android/www/
 packages/installer-android/out/
 site/docs/
 packages/core/build/
+site/sitemap.xml

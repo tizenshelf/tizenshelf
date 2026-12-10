@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Renders docs/*.md into site/docs/*.html for the website, then checks every link and anchor
+// Renders docs/*.md into site/docs/*.html and writes site/sitemap.xml, then checks every link and anchor
 // of the site. Exits 1 on a broken link, a page missing from the navigation, or a script or
 // inline style in a docs page (the pages must work without scripts and under a strict CSP).
 // Usage: node scripts/build-docs.mjs
@@ -16,6 +16,7 @@ import {
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
+import { lastCommitDay, sitemap } from "./sitemap.mjs";
 import { stripTags } from "./strip-tags.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -23,7 +24,8 @@ const DOCS = join(ROOT, "docs");
 const SITE = join(ROOT, "site");
 const OUT = join(SITE, "docs");
 const REPO = "https://github.com/tizenshelf/tizenshelf";
-const BASE = "https://tizenshelf.github.io/tizenshelf/docs/";
+const SITE_URL = "https://tizenshelf.github.io/tizenshelf/";
+const BASE = SITE_URL + "docs/";
 
 // The navigation, in reading order. A listed file that does not exist yet is left out; a file in
 // docs/ that is not listed fails the build, so no page goes missing from the navigation.
@@ -55,6 +57,14 @@ const problems = [];
 
 const escapeHtml = (text) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** At most 155 characters, cut at a word: longer descriptions are cut by search engines. */
+const clip = (text) =>
+  text.length <= 155
+    ? text
+    : text
+        .slice(0, 154)
+        .replace(/\s+\S*$/, "")
+        .replace(/[,;:]$/, "") + "…";
 /** GitHub's heading anchors, so a link works on GitHub and on the site alike. */
 const slug = (text) =>
   text
@@ -147,7 +157,7 @@ function render(file, source) {
       return `<div class="table" tabindex="0"><table>${rows}</table></div>`;
     });
   const lead = marked.lexer(source).find((token) => token.type === "paragraph");
-  const description = lead ? stripTags(marked.parseInline(lead.text)) : "";
+  const description = lead ? clip(stripTags(marked.parseInline(lead.text))) : "";
   if (!title) problems.push(`docs/${file}: no "# " title`);
   return { title, description, outline, body };
 }
@@ -215,6 +225,14 @@ function template(page, pages) {
 <meta name="theme-color" content="#0d0c0b" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#faf8f6" media="(prefers-color-scheme: light)" />
 <link rel="canonical" href="${BASE}${isIndex ? "" : page.out}" />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="${BASE}${isIndex ? "" : page.out}" />
+<meta property="og:title" content="${escapeHtml(fullTitle)}" />
+<meta property="og:description" content="${escapeHtml(page.description)}" />
+<meta property="og:image" content="${SITE_URL}assets/og.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
 <link rel="icon" href="../assets/mark.svg" type="image/svg+xml" />
 <link rel="preload" href="../assets/fonts/Overpass-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="../assets/docs.css" />
@@ -300,6 +318,21 @@ for (const page of pages) {
   if (/<script|\sstyle=/i.test(html)) problems.push(`docs/${page.file}: a script or inline style`);
   writeFileSync(join(OUT, page.out), html);
 }
+// The sitemap lists every page a search engine should find; the 404 page is not one.
+writeFileSync(
+  join(SITE, "sitemap.xml"),
+  sitemap([
+    ...["index.html", "apps.html", "safety.html"].map((name) => ({
+      loc: SITE_URL + (name === "index.html" ? "" : name),
+      lastmod: lastCommitDay(join("site", name), ROOT)
+    })),
+    ...pages.map((page) => ({
+      loc: BASE + (page.file === "index.md" ? "" : page.out),
+      lastmod: lastCommitDay(join("docs", page.file), ROOT)
+    }))
+  ])
+);
+
 checkLinks([
   join(SITE, "index.html"),
   join(SITE, "apps.html"),
