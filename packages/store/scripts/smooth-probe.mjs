@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// What smooth.mjs (the page in the harness) and tv-smooth-record.mjs (the page on a TV) both do and
+// What smooth.mjs (the page in the harness) and a recorder of the page on a TV both do and
 // read: the scenarios as keys, and a probe put into the page that writes down, in the page's own
 // clock (performance.now), every animation frame, every key, every focus change, each hero picture
 // (or its icon's colour) shown (under its veil, in the backdrop's slot that shows) and each card's art shown. Both sides
