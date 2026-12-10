@@ -8,6 +8,7 @@ on:
     paths:
       - "site/**"
       - "docs/**"
+      - "site-docs/**"
       - "scripts/build-docs.mjs"
       - "package-lock.json"
       - ".github/workflows/pages.yml"
@@ -37,9 +38,9 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      # Install scripts stay off: rendering the docs needs only the pinned Markdown library.
-      - run: bash scripts/retry.sh npm ci --ignore-scripts
-      # Renders docs/*.md into site/docs and fails on a broken link or anchor.
+      # Only the documentation site's packages (site-docs/); install scripts stay off.
+      - run: bash scripts/retry.sh npm ci --prefix site-docs --ignore-scripts
+      # Starlight renders docs/**/*.md into site/docs; fails on a broken link or anchor.
       - run: npm run docs
       # The README's badge reads this file. Only the installers count: the checksum, signature and
       # store files are fetched by scans and by TVs that update, not by a person who installs.

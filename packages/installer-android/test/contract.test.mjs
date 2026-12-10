@@ -75,7 +75,7 @@ test("no build logs the bridge: plugin calls carry Samsung's token and the certi
 
 test("every help link opens a part of the troubleshooting page that exists", () => {
   const docs = read(path.join(packages, "..", "docs", "troubleshooting.md"));
-  // The site's anchors are GitHub's heading slugs (scripts/build-docs.mjs).
+  // The site's anchors are GitHub's heading slugs (Starlight makes them the same way).
   const slugs = all(docs, /^#{2,3} (.+)$/gm).map((heading) =>
     heading
       .toLowerCase()

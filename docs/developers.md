@@ -159,9 +159,18 @@ TypeScript is pinned to 5.9.x, because later versions drop `target: ES5`.
 
 ### The documentation
 
-These pages are the Markdown files in `docs/`. `npm run docs` renders them
-into `site/docs/` for the website and checks every link and anchor. It fails
-on a broken link. CI runs it too.
+These pages are the Markdown files in `docs/`. To see them as on the
+website while you write, run `npm run docs:dev` and open the address that it
+shows. The page reloads when you save a file.
+
+`npm run docs` builds the website's pages into `site/docs/` with
+[Starlight](https://starlight.astro.build) and checks every link and anchor.
+It fails on a broken link. CI runs it too. The sidebar is in
+`site-docs/astro.config.mjs`: add a new page there, or the build fails.
+
+The site has its own packages in `site-docs/`, so the store does not need
+them. Both commands install them the first time. After a change to
+`site-docs/package-lock.json`, run `npm ci --prefix site-docs` again.
 
 ## Contributing
 

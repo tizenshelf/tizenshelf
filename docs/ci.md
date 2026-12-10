@@ -26,7 +26,8 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 `scripts/changes.sh` reads the changed files first.
 
 - Text alone (Markdown, pictures under `docs/`, the site's pages): the
-  `changes` job checks the formatting and the site's links. `codeql` passes
+  `changes` job checks the formatting, builds the documents with
+  `npm run docs` and checks the site's links. `codeql` passes
   without an analysis. Scripts under `docs/` are code.
 - Code: every job, but only the installers whose sources changed, the
   smoothness parts only for a page change, and only the screen renders whose

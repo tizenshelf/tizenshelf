@@ -16,3 +16,4 @@ site/docs/
 packages/core/build/
 site/sitemap.xml
 !packages/runtime/test/fixtures/*.tgz
+.astro/
