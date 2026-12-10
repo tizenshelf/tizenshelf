@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The queue and what runs each kind of job: installs, updates and removals (installer.ts), the
+// store's own update (self-update.ts), undo (undo.ts) and development apps (dev-apps.ts).
+
+import { codedError } from "@tizenshelf/core/dist/errors";
+import type { RuntimeFiles } from "@tizenshelf/core/dist/packer";
+import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
+import type { PackageResult, SdbOptions } from "@tizenshelf/core/dist/sdb";
+import type { AppsStore } from "./apps";
+import type { Asks } from "./asks";
+import type { CatalogSync } from "./catalog-sync";
+import { createDevApps, type DevApps } from "./dev-apps";
+import type { IconCache } from "./icons";
+import { createInstaller, type Installer, type Job, type JobResult } from "./installer";
+import { createQueue, type Queue } from "./queue";
+import { createSelfUpdate, STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
+import type { SettingsStore } from "./settings";
+import type { TizenFacade } from "./tizen-facade";
+import { createUndo, type Undo } from "./undo";
+
+export interface Sdb {
+  packageCommand: (command: string, options?: SdbOptions) => Promise<PackageResult>;
+  sdbShell: (command: string, options: { timeoutMs: number }) => Promise<string>;
+}
+
+export interface JobsDeps {
+  dataDir: string;
+  widgetDir: string;
+  stageDir: string;
+  /** Where the update helper leaves its result (tests). */
+  resultFile?: string;
+  catalog: CatalogSync;
+  apps: AppsStore;
+  settings: SettingsStore;
+  icons: IconCache;
+  asks: Asks;
+  identity: () => SigningIdentity | null;
+  runtime: () => RuntimeFiles;
+  sdb: Sdb;
+  tizen: Pick<TizenFacade, "runningApps" | "appInfo" | "freeSpace">;
+  /** The store's clock. */
+  now: () => Date;
+  log: (event: string, detail?: unknown) => void;
+}
+
+export interface Jobs {
+  queue: Queue;
+  installer: Installer;
+  selfUpdate: SelfUpdate;
+  undo: Undo;
+  devApps: DevApps;
+  /** Queues a job; its result is logged. */
+  begin: (job: Job) => void;
+  /** One job at a time per app: a request for another kind of job on a busy app is refused, not lost. */
+  submit: (job: Job) => Promise<void>;
+}
+
+export function createJobs(d: JobsDeps): Jobs {
+  const isRunning = function (appId: string): Promise<boolean> {
+    return d.tizen.runningApps().then(function (running) {
+      return running.some(function (id) {
+        return id === appId;
+      });
+    });
+  };
+  const installer = createInstaller({
+    icon: function (entry) {
+      return d.icons.iconOf(entry);
+    },
+    catalog: d.catalog,
+    apps: d.apps,
+    identity: d.identity,
+    runtime: d.runtime,
+    sdb: d.sdb,
+    isRunning: isRunning,
+    appInfo: d.tizen.appInfo,
+    freeSpace: d.tizen.freeSpace,
+    stageDir: d.stageDir,
+    packagesDir: d.dataDir + "/packages",
+    now: d.now,
+    defaultPolicy: function () {
+      return d.settings.get().defaultPolicy;
+    }
+  });
+  const selfUpdate = createSelfUpdate({
+    catalog: d.catalog,
+    identity: d.identity,
+    sdb: d.sdb,
+    stageDir: d.stageDir,
+    helperDir: d.widgetDir + "/helper",
+    now: d.now,
+    resultFile: d.resultFile,
+    pendingFile: d.dataDir + "/self-update-pending.json",
+    helperFile: d.dataDir + "/self-update-helper.json",
+    installed: function (appId) {
+      return d.tizen.appInfo(appId).then(function (info) {
+        return info !== null;
+      });
+    },
+    language: function () {
+      return d.settings.get().language;
+    },
+    log: d.log
+  });
+  const queue = createQueue({
+    run: function (job, report) {
+      if (job.kind === "update") d.asks.trying(job.entryId);
+      if (job.kind === "undo") return undo.run(job, report);
+      if (job.kind === "install" && devApps.owns(job.entryId)) return devApps.run(job, report);
+      if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report);
+      return installer.run(job, report);
+    }
+  });
+  const undo = createUndo({
+    apps: d.apps,
+    catalog: d.catalog,
+    installer: installer,
+    identity: d.identity,
+    isRunning: isRunning,
+    now: d.now
+  });
+  const begin = function (job: Job): void {
+    void queue.enqueue(job).then(function (result: JobResult) {
+      d.log("job", {
+        kind: job.kind,
+        entry: job.entryId,
+        ok: result.ok,
+        code: result.code ?? null
+      });
+    });
+  };
+  const submit = function (job: Job): Promise<void> {
+    const active = queue.active(job.entryId);
+    if (active && active.kind !== job.kind) {
+      return Promise.reject(
+        codedError("JOB_RUNNING", "Another job for that app is already waiting or running")
+      );
+    }
+    begin(job);
+    return Promise.resolve();
+  };
+  const devApps = createDevApps({
+    apps: d.apps,
+    installer: installer,
+    identity: d.identity,
+    runtime: d.runtime,
+    isRunning: isRunning,
+    sdbShell: d.sdb.sdbShell,
+    submit: submit,
+    now: d.now,
+    log: d.log
+  });
+  return {
+    queue: queue,
+    installer: installer,
+    selfUpdate: selfUpdate,
+    undo: undo,
+    devApps: devApps,
+    begin: begin,
+    submit: submit
+  };
+}
