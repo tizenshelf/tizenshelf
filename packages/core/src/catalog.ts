@@ -158,6 +158,7 @@ export const PUBLIC_PRIVILEGES: string[] = [
   "alarm",
   "application.info",
   "application.launch",
+  "bluetooth",
   "content.read",
   "content.write",
   "display",
