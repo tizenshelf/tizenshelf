@@ -43,7 +43,7 @@ const NAV = [
   },
   {
     group: "Build and contribute",
-    files: ["developers.md", "architecture.md", "TRANSLATING.md", "handoff.md"]
+    files: ["developers.md", "architecture.md", "ci.md", "TRANSLATING.md", "handoff.md"]
   },
   { group: "Security", files: ["threat-model.md"] }
 ];
