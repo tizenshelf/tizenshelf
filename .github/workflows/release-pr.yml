@@ -95,7 +95,7 @@ jobs:
               echo "::error::$version is already tagged"
               exit 1
             fi
-            GH_TOKEN=$ACTIONS_TOKEN bash scripts/ci-green.sh "$GITHUB_SHA"
+            GH_TOKEN=$ACTIONS_TOKEN bash scripts/release.sh green "$GITHUB_SHA"
             gh api "repos/$REPO/git/refs" -f ref="refs/tags/$version" -f sha="$GITHUB_SHA" --silent
             echo "Tagged main ($GITHUB_SHA) as $version: release.yml takes it from here." >> "$GITHUB_STEP_SUMMARY"
             echo "mode=done" >> "$GITHUB_OUTPUT"
@@ -111,7 +111,7 @@ jobs:
           # The release commit of this version is merged and waits for ci on it before job tag
           # tags it: no new pull request for the same version meanwhile.
           # One whose ci is over and not green stops here with an error.
-          waiting=$(GH_TOKEN=$ACTIONS_TOKEN bash scripts/release-waits.sh "$bumped" "$range")
+          waiting=$(GH_TOKEN=$ACTIONS_TOKEN bash scripts/release.sh waits "$bumped" "$range")
           if [ -n "$waiting" ]; then
             echo "$bumped is merged and is tagged once ci finishes green on $waiting." >> "$GITHUB_STEP_SUMMARY"
             echo "mode=wait" >> "$GITHUB_OUTPUT"
@@ -220,7 +220,7 @@ jobs:
         env:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          version=$(bash scripts/release-version.sh "$SHA")
+          version=$(bash scripts/release.sh version "$SHA")
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - id: app
         if: steps.release.outputs.version != ''
@@ -242,7 +242,7 @@ jobs:
             echo "$version is already tagged." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          bash scripts/ci-green.sh "$SHA"
+          bash scripts/release.sh green "$SHA"
           GH_TOKEN=$APP_TOKEN gh api "repos/$REPO/git/refs" -f ref="refs/tags/$version" -f sha="$SHA" --silent
           echo "ci is green on $SHA: tagged it $version. release.yml takes it from here." >> "$GITHUB_STEP_SUMMARY"
 
