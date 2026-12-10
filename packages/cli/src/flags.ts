@@ -18,11 +18,14 @@ export class UsageError extends CliError {}
 export interface Parsed {
   positional: string[];
   flags: Map<string, string>;
+  /** Every value of each option, in order, for the options that may be given more than once. */
+  lists: Map<string, string[]>;
 }
 
 export function parseArgs(args: string[]): Parsed {
   const positional: string[] = [];
   const flags = new Map<string, string>();
+  const lists = new Map<string, string[]>();
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (!arg.startsWith("--")) {
@@ -37,9 +40,10 @@ export function parseArgs(args: string[]): Parsed {
     const value = args[i + 1] as string | undefined;
     if (value === undefined) throw new UsageError(`--${name} needs a value`);
     flags.set(name, value);
+    lists.set(name, [...(lists.get(name) ?? []), value]);
     i += 1;
   }
-  return { positional, flags };
+  return { positional, flags, lists };
 }
 
 export function target(parsed: Parsed, command: string): string {

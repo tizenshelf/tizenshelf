@@ -134,7 +134,7 @@ test("forks, branches, commits the entry and opens a pull request with the repor
   const { deps, calls } = setup();
   const { code, text } = await run(["submit", "npm/demo-app"], deps);
   assert.equal(code, 0);
-  assert.equal(text, "https://github.invalid/pull/7");
+  assert.match(text, /^https:\/\/github\.invalid\/pull\/7\nNext: /);
   const put = calls.find((c) => c.method === "PUT");
   assert.equal(put.path, "/repos/dev/fork/contents/apps/demo-app.json");
   assert.equal(put.body.branch, "tizenshelf/add-demo-app");
@@ -199,6 +199,86 @@ test("a pinned version, a url module and a missing token are refused", async () 
     const none = await run(["submit", "npm/demo-app"], { ...deps, github: undefined });
     assert.match(none.errors, /GITHUB_TOKEN/);
   } finally {
+    Object.assign(process.env, saved);
+  }
+});
+
+function png(side) {
+  const data = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(data);
+  data.writeUInt32BE(13, 8);
+  data.write("IHDR", 12, "ascii");
+  data.writeUInt32BE(side, 16);
+  data.writeUInt32BE(side, 20);
+  return data;
+}
+
+const entryOf = (text) => JSON.parse(text.slice(0, text.indexOf("\n}\n") + 2));
+
+test("--description, --host and --icon fill a new entry, checked as the catalog checks them", async () => {
+  const { deps } = setup();
+  const icon = png(512);
+  const package_ = await deps.fetchBytes();
+  const asked = [];
+  const fetchBytes = async (url, max) => {
+    asked.push(max);
+    return url.endsWith(".png") ? icon : package_;
+  };
+  const args = ["submit", "npm/demo-app", "--dry-run", "--description", "What it does."];
+  const hosts = ["--host", "api.demo.invalid", "--host", "cdn.demo.invalid"];
+  const { code, text } = await run([...args, ...hosts, "--icon", "https://demo.invalid/i.png"], {
+    ...deps,
+    fetchBytes
+  });
+  assert.equal(code, 0);
+  const entry = entryOf(text);
+  assert.equal(entry.description, "What it does.");
+  assert.deepEqual(entry.hosts, ["api.demo.invalid", "cdn.demo.invalid"]);
+  assert.deepEqual(entry.icon, {
+    url: "https://demo.invalid/i.png",
+    sha256: createHash("sha256").update(icon).digest("hex"),
+    size: icon.length
+  });
+  assert.match(text, /\nNext: run it again without --dry-run/);
+  assert.equal(asked.at(-1), 256 * 1024 + 1);
+
+  const refused = async (extra, pattern, bytes = icon) => {
+    const get = async (url) => (url.endsWith(".png") ? bytes : package_);
+    const result = await run([...args, ...extra], { ...deps, fetchBytes: get });
+    assert.equal(result.code, 2);
+    assert.match(result.errors, pattern);
+  };
+  await refused(["--description", "x".repeat(4001)], /longer than 4000/);
+  await refused(["--host", "<b>.invalid"], /is not a host name/);
+  await refused(["--host", "a".repeat(250) + ".com"], /is not a host name/);
+  await refused(["--icon", "http://demo.invalid/i.png"], /https address/);
+  await refused(["--icon", "https://demo.invalid/" + "i".repeat(2048) + ".png"], /https address/);
+  await refused(["--icon", "https://demo.invalid/i.png"], /at least 512/, png(117));
+});
+
+test("--dry-run needs no token and says what it could not check", async () => {
+  const { deps } = setup();
+  const saved = { ...process.env };
+  const originalFetch = globalThis.fetch;
+  delete process.env.GITHUB_TOKEN;
+  delete process.env.GH_TOKEN;
+  const seen = [];
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url, authorization: init.headers.authorization });
+    return new Response(JSON.stringify({ message: "API rate limit exceeded" }), { status: 403 });
+  };
+  try {
+    const { code, text } = await run(["submit", "npm/demo-app", "--dry-run"], {
+      ...deps,
+      github: undefined
+    });
+    assert.equal(code, 0);
+    assert.equal(entryOf(text).id, "demo-app");
+    assert.match(text, /Not checked: whether the catalog lists demo-app already\. .*403/);
+    assert.equal(seen[0].url, `https://api.github.com/repos/${CATALOG}`);
+    assert.equal(seen[0].authorization, undefined);
+  } finally {
+    globalThis.fetch = originalFetch;
     Object.assign(process.env, saved);
   }
 });
