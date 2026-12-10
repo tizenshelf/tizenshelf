@@ -1,5 +1,7 @@
 name: installer
 
+# Builds the desktop and Android installers: called by ci.yml when their sources changed and by
+# release.yml for a tag, or run by hand.
 on:
   workflow_dispatch:
   # ci.yml builds the installers through this workflow (on a pull request only when their sources
