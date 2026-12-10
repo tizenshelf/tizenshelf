@@ -18,10 +18,10 @@ import type { StoreEvent } from "./api";
 // Not 2712: other TV apps serve their own phone pages there (Nuvio's certificate sign-in does).
 export const PHONE_PORT = 2792;
 export const CODE_TTL_MS = 10 * 60 * 1000;
-export const MAX_WRONG = 5;
-export const WINDOW_MS = 60 * 1000;
+const MAX_WRONG = 5;
+const WINDOW_MS = 60 * 1000;
 /** Wrong codes from all addresses together in a minute before pairing stops for everyone. */
-export const MAX_WRONG_ALL = 20;
+const MAX_WRONG_ALL = 20;
 const COOKIE = "os_phone";
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 symbols: no I and O, no 0 and 1
 const MAX_BODY_BYTES = 2048;

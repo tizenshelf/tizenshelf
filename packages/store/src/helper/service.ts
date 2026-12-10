@@ -88,7 +88,7 @@ export interface UpdaterDeps {
 export const HELPER_PORT = 2791;
 export const HELPER_PACKAGE_ID = "TizenShlfU";
 export const STORE_PACKAGE_ID = "TizenShelf";
-export const HELPER_DIR = "/home/owner/share/tizenshelf-updater";
+const HELPER_DIR = "/home/owner/share/tizenshelf-updater";
 export const PLAN_FILE = HELPER_DIR + "/plan.json";
 export const SIGNATURE_FILE = HELPER_DIR + "/plan.sig";
 /** How long a plan may wait for the helper to run it. */
@@ -166,7 +166,7 @@ function readJson(file: string | null): unknown {
 }
 
 /** Below zero when widget version `a` is older than `b`, above when newer. */
-export function compareVersions(a: string, b: string): number {
+function compareVersions(a: string, b: string): number {
   const x = a.split(".");
   const y = b.split(".");
   for (let i = 0; i < Math.max(x.length, y.length); i += 1) {
@@ -190,7 +190,7 @@ export function signedBy(certificate: string, content: string, signature: string
  * did not already run to the end here, and it installs a newer store than the installed one.
  * Otherwise the reason, as a code.
  */
-export function acceptPlan(
+function acceptPlan(
   keys: HelperKeys,
   paths: UpdaterPaths,
   now: number,

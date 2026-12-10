@@ -17,7 +17,7 @@ interface Saved {
 }
 
 /** The folder of one TV below `root`; the address is the only thing in its name. */
-export function tvDir(root: string, ip: string): string {
+function tvDir(root: string, ip: string): string {
   return path.join(root, "tv-" + ip.replace(/[^0-9a-f:.]/gi, "_").replace(/[:.]/g, "-"));
 }
 

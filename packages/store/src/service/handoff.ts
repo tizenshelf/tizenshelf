@@ -23,8 +23,8 @@ import { readUntrusted } from "./state";
 import type { StatusMirror } from "./test-status";
 
 export const HANDOFF_POINTER = "tizenshelf-handoff.json";
-export const POLL_MS = 200;
-export const WINDOW_MS = 2 * 60 * 1000;
+const POLL_MS = 200;
+const WINDOW_MS = 2 * 60 * 1000;
 const MAX_DESCRIPTOR_BYTES = 4 * 1024;
 const MAX_SEALED_BYTES = 64 * 1024;
 const NETWORK_TIMEOUT_MS = 10000;

@@ -16,7 +16,7 @@ const SHA256 = /^[0-9a-f]{64}$/;
  */
 // (the kinds and their formats as the page names them, art.tsx madeName: a card says how its icon
 // fills it; the number is the version of how they are drawn; l or r the page's direction)
-export const MADE =
+const MADE =
   /^([0-9a-f]{64})\.(?:(?:card[0-9]{1,3}-(?:square|rounded|logo)|lit[0-9]{1,3}|icon[0-9]{1,3}|veil[0-9]{1,3}[lr])\.png|(?:hero[0-9]{1,3}[lr]|soft[0-9]{1,3}|(?:shot|lift)[0-9]{1,3})\.jpg)$/;
 /** The largest drawing kept (a card or a veil is tens of KB). */
 export const MADE_MAX = 512 * 1024;

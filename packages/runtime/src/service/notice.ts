@@ -5,7 +5,7 @@ import * as path from "path";
 import { isFresh, pendingNotice, type PendingNotice } from "../page/notice";
 import { readSmallFile, SHARED_DIR, writeSafely } from "./files";
 
-export const NOTICE_FILE = SHARED_DIR + "/updates.json";
+const NOTICE_FILE = SHARED_DIR + "/updates.json";
 
 function askedFile(packageId: string, noticeFile: string): string {
   return path.join(path.dirname(noticeFile), "asked-" + packageId + ".json");

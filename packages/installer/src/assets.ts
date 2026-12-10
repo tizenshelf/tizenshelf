@@ -14,8 +14,6 @@ export interface Assets {
   distributorCa: string;
 }
 
-export const ASSET_NAMES = ["widget", "author-ca", "distributor-ca"] as const;
-
 function seaAsset(name: string): Buffer | null {
   try {
     // node:sea exists from Node 22; before that, or outside an executable, there are no assets.

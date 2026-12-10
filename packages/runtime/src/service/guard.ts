@@ -39,7 +39,7 @@ export interface GuardOptions {
 type AnyFunction = (...args: unknown[]) => unknown;
 
 /** Ports a module never reaches, on any host: the TV's debug bridge and the store's API. */
-export const FORBIDDEN_PORTS = [26101, 2790];
+const FORBIDDEN_PORTS = [26101, 2790];
 const LOCAL_HOSTS = ["127.0.0.1", "localhost", "::1"];
 // Core modules that are safe as they are.
 const PLAIN_MODULES = [

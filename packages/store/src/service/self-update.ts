@@ -36,7 +36,7 @@ import { stageFile, unstage } from "./stage";
 import { readUntrusted, writeJsonAtomic, readJson } from "./state";
 
 export const STORE_ENTRY_ID = "tizenshelf";
-export const RESULT_FILE = "/home/owner/share/tizenshelf-updater/result.json";
+const RESULT_FILE = "/home/owner/share/tizenshelf-updater/result.json";
 const PACKAGE_TIMEOUT_MS = 180000;
 // A plan with no result this long after it started was abandoned (the helper never ran or died).
 const ABANDONED_MS = 60 * 60 * 1000;

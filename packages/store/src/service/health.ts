@@ -40,7 +40,7 @@ export interface HealthDeps {
 }
 
 export const MIN_FREE_BYTES = 100 * 1024 * 1024;
-export const CERTIFICATE_WARNING_DAYS = 14;
+const CERTIFICATE_WARNING_DAYS = 14;
 const PROBE_TIMEOUT_MS = 3000;
 // A TV that is busy (just started, an install running) gets one more, longer try before the
 // check says its install service does not answer: that row makes the page say the TV refuses.

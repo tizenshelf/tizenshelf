@@ -15,7 +15,7 @@ import { thisDevice, type Context, type Device, type HandoffServer } from "./typ
 
 export const SDK_TOOLS = "/home/owner/share/tmp/sdk_tools/";
 export const POINTER_PATH = SDK_TOOLS + "tizenshelf-handoff.json";
-export const STORE_APP_ID = "TizenShelf.App";
+const STORE_APP_ID = "TizenShelf.App";
 const PUSH_TIMEOUT_MS = 30000;
 const LAUNCH_TIMEOUT_MS = 30000;
 const HEX_ID_BYTES = 16;
@@ -23,7 +23,7 @@ const PUSH_ATTEMPTS = 4;
 
 // The store installs and updates through the TV's own sdbd at 127.0.0.1, which answers only when the Host PC IP
 // is 127.0.0.1 (the store's health check says the same). Until then the store cannot install anything.
-export function addressMessage(device: Device): string {
+function addressMessage(device: Device): string {
   const here = thisDevice(device);
   return (
     thisDevice(device, true) +
@@ -32,7 +32,7 @@ export function addressMessage(device: Device): string {
     " to the same router as the TV, without a VPN, and try again."
   );
 }
-export const CONTESTED_MESSAGE = "Someone else may have taken the certificate. Create a new one.";
+const CONTESTED_MESSAGE = "Someone else may have taken the certificate. Create a new one.";
 
 /** The store has its certificate: it leaves the temp folder, and Developer Mode goes back to the TV (lock.ts). */
 export function finish(ctx: Context): void {

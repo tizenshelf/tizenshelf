@@ -15,7 +15,7 @@ import { draftEntry, placeholderEntry } from "../draft.js";
 import { parseArgs, target } from "../flags.js";
 import { readArchive } from "../load.js";
 
-export const DEFAULT_CATALOG = "tizenshelf/tizenshelf-catalog";
+const DEFAULT_CATALOG = "tizenshelf/tizenshelf-catalog";
 
 export interface Reply {
   status: number;

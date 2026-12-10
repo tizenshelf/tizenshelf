@@ -13,7 +13,7 @@ const PROBE_TIMEOUT_MS = 4000;
  * What to tell the person when the TV's sdb port does not answer this device: from the TV's REST
  * answer and how the connection failed (`failure`, the core's error code).
  */
-export function explain(
+function explain(
   live: Tv | null,
   hostIp: string,
   device: Device = "computer",

@@ -9,7 +9,7 @@ import { codedError } from "@tizenshelf/core/dist/errors";
 import type { SigningIdentity, SigningKey } from "@tizenshelf/core/dist/pkcs12";
 import { readJson, writeJsonAtomic } from "./state";
 
-export const TIZENBREW_INSTALLER_FILE = "/home/owner/share/tizenbrewInstallerConfig.json";
+const TIZENBREW_INSTALLER_FILE = "/home/owner/share/tizenbrewInstallerConfig.json";
 
 export interface IdentityStatus {
   /** ISO time the certificate stops working, or null without one. */
@@ -66,7 +66,7 @@ interface Stored {
 }
 
 const PBKDF2_ROUNDS = 200000;
-export const MIN_PASSPHRASE = 12;
+const MIN_PASSPHRASE = 12;
 const IV_BYTES_EXPECTED = 12;
 const TAG_BYTES_EXPECTED = 16;
 const KEY_BYTES = 32;
