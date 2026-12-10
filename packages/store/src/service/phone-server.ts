@@ -189,356 +189,411 @@ function answerQueued(response: http.ServerResponse, queued: Promise<void>): voi
   );
 }
 
+// A connection that is already gone has no address: it counts as "undefined".
+function ipOf(request: http.IncomingMessage): string {
+  return String(request.socket.remoteAddress);
+}
+
+function within(times: number[], now: number): number[] {
+  return times
+    .filter(function (time) {
+      return now - time < WINDOW_MS;
+    })
+    .concat([now]);
+}
+
+/** The pairing code the TV shows, and the count of wrong codes and paths that locks guessers out. */
+interface Pairing {
+  /** The code now valid: a fresh one once the last expired. */
+  code(): string;
+  /** A fresh code: the last one was used, or too many were wrong. */
+  renew(now: number): void;
+  /**
+   * Counts a wrong code or path; the fifth inside a minute locks that address for a minute. The
+   * twentieth wrong code from all addresses together locks pairing for everyone.
+   */
+  wrong(ip: string, isCode: boolean): void;
+  /** Whether that address, or everyone, may not guess now. */
+  locked(ip: string): boolean;
+}
+
+function createPairing(now: () => number): Pairing {
+  const failures: Record<string, { times: number[]; lockedUntil: number }> = {};
+  // Every address together: a network that claims many addresses still gets few codes.
+  const everyone = { times: [] as number[], lockedUntil: 0 };
+  let code = randomCode();
+  let codeAt = now();
+
+  const pairing: Pairing = {
+    code: function () {
+      if (now() - codeAt >= CODE_TTL_MS) pairing.renew(now());
+      return code;
+    },
+    renew: function (at) {
+      code = randomCode();
+      codeAt = at;
+    },
+    wrong: function (ip, isCode) {
+      const at = now();
+      const entry = failures[ip] ?? { times: [], lockedUntil: 0 };
+      entry.times = within(entry.times, at);
+      if (entry.times.length >= MAX_WRONG) {
+        entry.lockedUntil = at + WINDOW_MS;
+        entry.times = [];
+      }
+      failures[ip] = entry;
+      if (!isCode) return;
+      everyone.times = within(everyone.times, at);
+      if (everyone.times.length >= MAX_WRONG_ALL) {
+        // Pairing stops for a minute and the code changes, so nothing learnt about it is worth keeping.
+        everyone.lockedUntil = at + WINDOW_MS;
+        everyone.times = [];
+        pairing.renew(at);
+      }
+    },
+    locked: function (ip) {
+      const at = now();
+      const entry = failures[ip] as { lockedUntil: number } | undefined;
+      return (entry !== undefined && entry.lockedUntil > at) || everyone.lockedUntil > at;
+    }
+  };
+  return pairing;
+}
+
+/** What one start of the phone server keeps. */
+interface PhoneRun {
+  deps: PhoneDeps;
+  /** "/<six digits>/" */
+  base: string;
+  /** The session cookies of paired phones. */
+  sessions: Record<string, true>;
+  pairing: Pairing;
+  streams: http.ServerResponse[];
+  paired: number;
+  /** The certificate backup the TV armed, until the phone takes it. */
+  backup: Buffer | null;
+}
+
+/** Answers 429 and returns true while that address, or everyone, may not guess. */
+function refuseWhileLocked(
+  run: PhoneRun,
+  request: http.IncomingMessage,
+  response: http.ServerResponse
+): boolean {
+  if (!run.pairing.locked(ipOf(request))) return false;
+  send(response, 429, { code: "TOO_MANY" }, { "Retry-After": "60" });
+  return true;
+}
+
+function pair(
+  run: PhoneRun,
+  request: http.IncomingMessage,
+  response: http.ServerResponse,
+  body: Record<string, unknown>
+): void {
+  const now = run.deps.now();
+  if (refuseWhileLocked(run, request, response)) return;
+  const given = typeof body.code === "string" ? body.code.toUpperCase() : "";
+  if (given.length !== 4 || given !== run.pairing.code()) {
+    run.pairing.wrong(ipOf(request), true);
+    fail(response, 403, "BAD_CODE");
+    return;
+  }
+  // One pairing per code: the next phone needs the code the TV shows after this one.
+  run.pairing.renew(now);
+  const token = crypto.randomBytes(16).toString("hex");
+  run.sessions[token] = true;
+  run.paired += 1;
+  run.deps.log("phone-paired", run.paired);
+  send(
+    response,
+    200,
+    { ok: true },
+    { "Set-Cookie": COOKIE + "=" + token + "; Path=" + run.base + "; HttpOnly; SameSite=Strict" }
+  );
+}
+
+/** The store's state trimmed to what the phone page shows. */
+function phoneView(stateNow: unknown, backupArmed: boolean): unknown {
+  const state = (stateNow ?? {}) as {
+    apps?: { entryId: string; status: string; version: string; updateVersion?: string | null }[];
+    queue?: unknown[];
+    catalog?: { entries?: unknown[] } | null;
+    icons?: Record<string, string>;
+  };
+  return {
+    apps: (state.apps ?? []).map(function (app) {
+      return {
+        entryId: app.entryId,
+        status: app.status,
+        version: app.version,
+        updateVersion: app.updateVersion ?? null
+      };
+    }),
+    queue: state.queue ?? [],
+    catalog: state.catalog ? { entries: state.catalog.entries ?? [] } : null,
+    icons: state.icons ?? {},
+    backup: backupArmed
+  };
+}
+
+/** The queue events, as Server-Sent Events. */
+function openStream(run: PhoneRun, response: http.ServerResponse): void {
+  response.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-store",
+    Connection: "keep-alive"
+  });
+  response.write(": ready\n\n");
+  run.streams.push(response);
+  const unsubscribe = run.deps.subscribe(function (event) {
+    if (event.type !== "queue") return;
+    response.write("event: queue\ndata: " + JSON.stringify(event.data) + "\n\n");
+  });
+  const keepalive = setInterval(function () {
+    response.write(": ping\n\n");
+  }, KEEPALIVE_MS);
+  // `end()` (a stop) emits "finish", not "close": either way nothing may write to it again.
+  const release = function (): void {
+    clearInterval(keepalive);
+    unsubscribe();
+    const at = run.streams.indexOf(response);
+    if (at >= 0) run.streams.splice(at, 1);
+  };
+  response.on("close", release);
+  response.on("finish", release);
+}
+
+/** `name` is one of FILES (the router only sends those). */
+function serveFile(widgetDir: string, response: http.ServerResponse, name: string): void {
+  let data: Buffer;
+  try {
+    data = fs.readFileSync(widgetDir + "/phone/" + name);
+  } catch {
+    response.writeHead(404);
+    response.end();
+    return;
+  }
+  response.writeHead(200, {
+    "Content-Type": FILES[name],
+    "Cache-Control": "no-cache",
+    "Content-Security-Policy": CSP,
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff"
+  });
+  response.end(data);
+}
+
+function sendIcon(data: Buffer | null, response: http.ServerResponse): void {
+  if (!data) {
+    notFound(response);
+    return;
+  }
+  response.writeHead(200, {
+    "Content-Type": "image/png",
+    "Cache-Control": "max-age=31536000, immutable",
+    "X-Content-Type-Options": "nosniff"
+  });
+  response.end(data);
+}
+
+/** The certificate backup the TV armed, once; then it is gone. */
+function sendBackup(run: PhoneRun, response: http.ServerResponse): void {
+  if (run.backup === null) {
+    fail(response, 404, "NO_BACKUP");
+    return;
+  }
+  const blob = run.backup;
+  run.backup = null;
+  response.writeHead(200, {
+    "Content-Type": "application/octet-stream",
+    "Content-Disposition": 'attachment; filename="tizenshelf-certificate-backup.json"',
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff"
+  });
+  response.end(blob);
+}
+
+function install(
+  deps: PhoneDeps,
+  request: http.IncomingMessage,
+  response: http.ServerResponse
+): void {
+  const queued = readBody(request).then(function (body) {
+    const id = body.entryId;
+    if (typeof id !== "string" || !ENTRY_ID.test(id)) {
+      throw codedError("BAD_REQUEST", "entryId must be a catalog id");
+    }
+    return deps.install(id);
+  });
+  answerQueued(response, queued);
+}
+
+function devInstall(
+  deps: PhoneDeps,
+  request: http.IncomingMessage,
+  response: http.ServerResponse
+): void {
+  if (!deps.devInstall) {
+    fail(response, 404, "NOT_FOUND");
+    return;
+  }
+  if (deps.devAllowed && !deps.devAllowed()) {
+    fail(response, 403, "DEV_CLOSED");
+    return;
+  }
+  const installDev = deps.devInstall.bind(deps);
+  // A connection that is already gone matches no devUrl ("undefined" is not an address).
+  const remote = String(request.socket.remoteAddress).replace(/^::ffff:/, "");
+  const queued = readBody(request).then(function (body) {
+    // The dev server must be on the machine that asks: nobody installs a page from elsewhere.
+    if (typeof body.devUrl !== "string" || !body.devUrl.startsWith("http://" + remote + ":")) {
+      throw codedError("BAD_REQUEST", "devUrl must be on the machine that asks");
+    }
+    return installDev(body);
+  });
+  answerQueued(response, queued);
+}
+
+/** What a paired phone may ask, by "<method> <route>". */
+function servePaired(
+  run: PhoneRun,
+  key: string,
+  request: http.IncomingMessage,
+  response: http.ServerResponse
+): void {
+  switch (key) {
+    case "GET state":
+      send(response, 200, phoneView(run.deps.state(), run.backup !== null));
+      return;
+    case "GET events":
+      openStream(run, response);
+      return;
+    case "GET backup":
+      sendBackup(run, response);
+      return;
+    case "POST install":
+      install(run.deps, request, response);
+      return;
+    case "POST dev/install":
+      devInstall(run.deps, request, response);
+      return;
+    default:
+      fail(response, 404, "NOT_FOUND");
+  }
+}
+
+/** `route` is the path after the base. */
+function serveRoute(
+  run: PhoneRun,
+  request: http.IncomingMessage,
+  response: http.ServerResponse,
+  route: string,
+  session: boolean
+): void {
+  if (request.method === "GET" && (route === "" || has(FILES, route))) {
+    serveFile(run.deps.widgetDir, response, route === "" ? "index.html" : route);
+    return;
+  }
+  if (request.method === "POST" && route === "pair") {
+    readBody(request).then(
+      function (body) {
+        pair(run, request, response, body);
+      },
+      function () {
+        fail(response, 400, "BAD_REQUEST");
+      }
+    );
+    return;
+  }
+  if (!session) {
+    fail(response, 401, "NOT_PAIRED");
+    return;
+  }
+  const icon = /^icon\/([0-9a-f]{64})$/.exec(route);
+  if (request.method === "GET" && icon) {
+    sendIcon(run.deps.icon ? run.deps.icon(icon[1]) : null, response);
+    return;
+  }
+  servePaired(run, String(request.method) + " " + route, request, response);
+}
+
+/** A path outside the base: the address without its last slash, or a guess. */
+function outsideBase(
+  run: PhoneRun,
+  request: http.IncomingMessage,
+  response: http.ServerResponse,
+  path: string
+): void {
+  if (path === run.base.slice(0, -1)) {
+    // the address as the TV shows it, without the last slash
+    response.writeHead(301, { Location: run.base });
+    response.end();
+    return;
+  }
+  // a path of digits is a guess at this one (a browser's own asks, like the icon, are not)
+  if (/^\/[0-9]/.test(path)) run.pairing.wrong(ipOf(request), false);
+  notFound(response);
+}
+
+/** Whether the request is for this host and, when it says, from this page's origin. */
+function fromThisPage(request: http.IncomingMessage, host: string): boolean {
+  const origin = request.headers.origin;
+  return request.headers.host === host && (origin === undefined || origin === "http://" + host);
+}
+
 export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
   const address = deps.address ?? lanAddress();
   if (address === null) {
     deps.log("phone-no-network");
     return null;
   }
-  // digits type on a phone's keyboard next to the address's own; a million of them, at most five
-  // guesses a minute from one address
-  const base = "/" + sixDigits() + "/";
-  const sessions: Record<string, true> = {};
-  const failures: Record<string, { times: number[]; lockedUntil: number }> = {};
-  // Every address together: a network that claims many addresses still gets few codes.
-  const everyone = { times: [] as number[], lockedUntil: 0 };
-  const streams: http.ServerResponse[] = [];
-  let paired = 0;
-  let code = randomCode();
-  let codeAt = deps.now();
-  let backup: Buffer | null = null;
+  const run: PhoneRun = {
+    deps: deps,
+    // digits type on a phone's keyboard next to the address's own; a million of them, at most five
+    // guesses a minute from one address
+    base: "/" + sixDigits() + "/",
+    sessions: {},
+    pairing: createPairing(function () {
+      return deps.now();
+    }),
+    streams: [],
+    paired: 0,
+    backup: null
+  };
   let listening = false;
   let closed = false;
   let settle!: (ok: boolean) => void;
 
-  const currentCode = function (): string {
-    if (deps.now() - codeAt >= CODE_TTL_MS) {
-      code = randomCode();
-      codeAt = deps.now();
-    }
-    return code;
-  };
   const hostHeader = function (): string {
     // Only asked while the server listens (a request, or the url once listening).
     return address + ":" + String((server.address() as { port: number }).port);
-  };
-  /**
-   * Counts a wrong code or path; the fifth inside a minute locks that address for a minute. The
-   * twentieth wrong code from all addresses together locks pairing for everyone.
-   */
-  const wrong = function (ip: string, isCode: boolean): void {
-    const now = deps.now();
-    const entry = failures[ip] ?? { times: [], lockedUntil: 0 };
-    entry.times = entry.times
-      .filter(function (time) {
-        return now - time < WINDOW_MS;
-      })
-      .concat([now]);
-    if (entry.times.length >= MAX_WRONG) {
-      entry.lockedUntil = now + WINDOW_MS;
-      entry.times = [];
-    }
-    failures[ip] = entry;
-    if (!isCode) return;
-    everyone.times = everyone.times
-      .filter(function (time) {
-        return now - time < WINDOW_MS;
-      })
-      .concat([now]);
-    if (everyone.times.length >= MAX_WRONG_ALL) {
-      // Pairing stops for a minute and the code changes, so nothing learnt about it is worth keeping.
-      everyone.lockedUntil = now + WINDOW_MS;
-      everyone.times = [];
-      code = randomCode();
-      codeAt = now;
-    }
-  };
-
-  // A connection that is already gone has no address: it counts as "undefined".
-  const ipOf = function (request: http.IncomingMessage): string {
-    return String(request.socket.remoteAddress);
-  };
-  /** Answers 429 and returns true while that address, or everyone, may not guess. */
-  const locked = function (request: http.IncomingMessage, response: http.ServerResponse): boolean {
-    const now = deps.now();
-    const entry = failures[ipOf(request)] as { lockedUntil: number } | undefined;
-    if (!((entry && entry.lockedUntil > now) || everyone.lockedUntil > now)) return false;
-    send(response, 429, { code: "TOO_MANY" }, { "Retry-After": "60" });
-    return true;
-  };
-
-  const pair = function (
-    request: http.IncomingMessage,
-    response: http.ServerResponse,
-    body: Record<string, unknown>
-  ): void {
-    const ip = ipOf(request);
-    const now = deps.now();
-    if (locked(request, response)) return;
-    const given = typeof body.code === "string" ? body.code.toUpperCase() : "";
-    if (given.length !== 4 || given !== currentCode()) {
-      wrong(ip, true);
-      fail(response, 403, "BAD_CODE");
-      return;
-    }
-    // One pairing per code: the next phone needs the code the TV shows after this one.
-    code = randomCode();
-    codeAt = now;
-    const token = crypto.randomBytes(16).toString("hex");
-    sessions[token] = true;
-    paired += 1;
-    deps.log("phone-paired", paired);
-    send(
-      response,
-      200,
-      { ok: true },
-      { "Set-Cookie": COOKIE + "=" + token + "; Path=" + base + "; HttpOnly; SameSite=Strict" }
-    );
-  };
-
-  const view = function (): unknown {
-    const state = (deps.state() ?? {}) as {
-      apps?: { entryId: string; status: string; version: string; updateVersion?: string | null }[];
-      queue?: unknown[];
-      catalog?: { entries?: unknown[] } | null;
-      icons?: Record<string, string>;
-    };
-    return {
-      apps: (state.apps ?? []).map(function (app) {
-        return {
-          entryId: app.entryId,
-          status: app.status,
-          version: app.version,
-          updateVersion: app.updateVersion ?? null
-        };
-      }),
-      queue: state.queue ?? [],
-      catalog: state.catalog ? { entries: state.catalog.entries ?? [] } : null,
-      icons: state.icons ?? {},
-      backup: backup !== null
-    };
-  };
-
-  const openStream = function (response: http.ServerResponse): void {
-    response.writeHead(200, {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-store",
-      Connection: "keep-alive"
-    });
-    response.write(": ready\n\n");
-    streams.push(response);
-    const unsubscribe = deps.subscribe(function (event) {
-      if (event.type !== "queue") return;
-      response.write("event: queue\ndata: " + JSON.stringify(event.data) + "\n\n");
-    });
-    const keepalive = setInterval(function () {
-      response.write(": ping\n\n");
-    }, KEEPALIVE_MS);
-    // `end()` (a stop) emits "finish", not "close": either way nothing may write to it again.
-    const release = function (): void {
-      clearInterval(keepalive);
-      unsubscribe();
-      const at = streams.indexOf(response);
-      if (at >= 0) streams.splice(at, 1);
-    };
-    response.on("close", release);
-    response.on("finish", release);
-  };
-
-  /** `name` is one of FILES (the router only sends those). */
-  const serveFile = function (response: http.ServerResponse, name: string): void {
-    let data: Buffer;
-    try {
-      data = fs.readFileSync(deps.widgetDir + "/phone/" + name);
-    } catch {
-      response.writeHead(404);
-      response.end();
-      return;
-    }
-    response.writeHead(200, {
-      "Content-Type": FILES[name],
-      "Cache-Control": "no-cache",
-      "Content-Security-Policy": CSP,
-      "Referrer-Policy": "no-referrer",
-      "X-Content-Type-Options": "nosniff"
-    });
-    response.end(data);
-  };
-
-  const sendIcon = function (response: http.ServerResponse, sha256: string): void {
-    const data = deps.icon ? deps.icon(sha256) : null;
-    if (!data) {
-      notFound(response);
-      return;
-    }
-    response.writeHead(200, {
-      "Content-Type": "image/png",
-      "Cache-Control": "max-age=31536000, immutable",
-      "X-Content-Type-Options": "nosniff"
-    });
-    response.end(data);
-  };
-
-  /** The certificate backup the TV armed, once; then it is gone. */
-  const sendBackup = function (response: http.ServerResponse): void {
-    if (backup === null) {
-      fail(response, 404, "NO_BACKUP");
-      return;
-    }
-    const blob = backup;
-    backup = null;
-    response.writeHead(200, {
-      "Content-Type": "application/octet-stream",
-      "Content-Disposition": 'attachment; filename="tizenshelf-certificate-backup.json"',
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff"
-    });
-    response.end(blob);
-  };
-
-  const install = function (request: http.IncomingMessage, response: http.ServerResponse): void {
-    const queued = readBody(request).then(function (body) {
-      const id = body.entryId;
-      if (typeof id !== "string" || !ENTRY_ID.test(id)) {
-        throw codedError("BAD_REQUEST", "entryId must be a catalog id");
-      }
-      return deps.install(id);
-    });
-    answerQueued(response, queued);
-  };
-
-  const devInstall = function (request: http.IncomingMessage, response: http.ServerResponse): void {
-    if (!deps.devInstall) {
-      fail(response, 404, "NOT_FOUND");
-      return;
-    }
-    if (deps.devAllowed && !deps.devAllowed()) {
-      fail(response, 403, "DEV_CLOSED");
-      return;
-    }
-    const devInstall = deps.devInstall.bind(deps);
-    // A connection that is already gone matches no devUrl ("undefined" is not an address).
-    const remote = String(request.socket.remoteAddress).replace(/^::ffff:/, "");
-    const queued = readBody(request).then(function (body) {
-      // The dev server must be on the machine that asks: nobody installs a page from elsewhere.
-      if (typeof body.devUrl !== "string" || !body.devUrl.startsWith("http://" + remote + ":")) {
-        throw codedError("BAD_REQUEST", "devUrl must be on the machine that asks");
-      }
-      return devInstall(body);
-    });
-    answerQueued(response, queued);
-  };
-
-  // What a paired phone may ask, by "<method> <route>".
-  const servePaired = function (
-    key: string,
-    request: http.IncomingMessage,
-    response: http.ServerResponse
-  ): void {
-    switch (key) {
-      case "GET state":
-        send(response, 200, view());
-        return;
-      case "GET events":
-        openStream(response);
-        return;
-      case "GET backup":
-        sendBackup(response);
-        return;
-      case "POST install":
-        install(request, response);
-        return;
-      case "POST dev/install":
-        devInstall(request, response);
-        return;
-      default:
-        fail(response, 404, "NOT_FOUND");
-    }
-  };
-
-  /** `route` is the path after the base. */
-  const serveRoute = function (
-    request: http.IncomingMessage,
-    response: http.ServerResponse,
-    route: string,
-    session: boolean
-  ): void {
-    if (request.method === "GET" && (route === "" || has(FILES, route))) {
-      serveFile(response, route === "" ? "index.html" : route);
-      return;
-    }
-    if (request.method === "POST" && route === "pair") {
-      readBody(request).then(
-        function (body) {
-          pair(request, response, body);
-        },
-        function () {
-          fail(response, 400, "BAD_REQUEST");
-        }
-      );
-      return;
-    }
-    if (!session) {
-      fail(response, 401, "NOT_PAIRED");
-      return;
-    }
-    const icon = /^icon\/([0-9a-f]{64})$/.exec(route);
-    if (request.method === "GET" && icon) {
-      sendIcon(response, icon[1]);
-      return;
-    }
-    servePaired(String(request.method) + " " + route, request, response);
-  };
-
-  /** A path outside the base: the address without its last slash, or a guess. */
-  const outsideBase = function (
-    request: http.IncomingMessage,
-    response: http.ServerResponse,
-    path: string
-  ): void {
-    if (path === base.slice(0, -1)) {
-      // the address as the TV shows it, without the last slash
-      response.writeHead(301, { Location: base });
-      response.end();
-      return;
-    }
-    // a path of digits is a guess at this one (a browser's own asks, like the icon, are not)
-    if (/^\/[0-9]/.test(path)) wrong(ipOf(request), false);
-    notFound(response);
-  };
-
-  /** Whether the request is for this host and, when it says, from this page's origin. */
-  const fromThisPage = function (request: http.IncomingMessage): boolean {
-    const origin = request.headers.origin;
-    return (
-      request.headers.host === hostHeader() &&
-      (origin === undefined || origin === "http://" + hostHeader())
-    );
   };
 
   const server = http.createServer(function (request, response) {
     const path = String(request.url).split("?")[0];
     // A page from another origin, or for another host: nothing to see.
-    if (!fromThisPage(request)) {
+    if (!fromThisPage(request, hostHeader())) {
       notFound(response);
       return;
     }
     // A paired phone goes on; anyone else is locked out as for wrong codes, the right path or not.
-    const session = has(sessions, cookieOf(request));
-    if (!(session && path.startsWith(base)) && locked(request, response)) return;
-    if (path.startsWith(base)) serveRoute(request, response, path.substring(base.length), session);
-    else outsideBase(request, response, path);
+    const inBase = path.startsWith(run.base);
+    const session = has(run.sessions, cookieOf(request));
+    if (!(session && inBase) && refuseWhileLocked(run, request, response)) return;
+    if (inBase) serveRoute(run, request, response, path.substring(run.base.length), session);
+    else outsideBase(run, request, response, path);
   });
 
   const phone: PhoneServer = {
     get url() {
-      return listening ? "http://" + hostHeader() + base : "";
+      return listening ? "http://" + hostHeader() + run.base : "";
     },
     get code() {
-      return currentCode();
+      return run.pairing.code();
     },
     get paired() {
-      return paired;
+      return run.paired;
     },
     get port() {
       return (server.address() as { port: number } | null)?.port ?? 0;
@@ -567,14 +622,14 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
       // Not listening yet: ready answers false now.
       settle(false);
       listening = false;
-      backup = null;
-      streams.forEach(function (stream) {
+      run.backup = null;
+      run.streams.forEach(function (stream) {
         stream.end();
       });
       server.close();
     },
     armBackup: function (blob) {
-      backup = blob;
+      run.backup = blob;
     }
   };
   return phone;
