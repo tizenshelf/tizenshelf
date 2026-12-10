@@ -1,17 +1,18 @@
 # TizenShelf
 
-![The TizenShelf store on a Samsung TV, showing its apps as a grid. A phone beside it shows the installer's last step.](https://raw.githubusercontent.com/tizenshelf/tizenshelf/main/site/assets/screens/lockup-1600.jpg)
+<img src="https://raw.githubusercontent.com/tizenshelf/tizenshelf/main/site/assets/screens/lockup-1600.jpg" width="640" alt="The TizenShelf store on a Samsung TV, showing its apps as a grid. A phone beside it shows the installer's last step.">
 
+A free, open-source app store for Samsung Tizen TVs: install it once from a
+phone or a computer, then choose apps with the remote.
+
+[![CI](https://img.shields.io/github/actions/workflow/status/tizenshelf/tizenshelf/ci.yml?branch=main&label=CI)](https://github.com/tizenshelf/tizenshelf/actions/workflows/ci.yml)
+[![CodeQL](https://img.shields.io/github/actions/workflow/status/tizenshelf/tizenshelf/codeql.yml?branch=main&label=CodeQL)](https://github.com/tizenshelf/tizenshelf/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/tizenshelf/tizenshelf?label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/tizenshelf/tizenshelf)
 [![Latest release](https://img.shields.io/github/v/release/tizenshelf/tizenshelf?label=release)](https://github.com/tizenshelf/tizenshelf/releases/latest)
-[![Licence](https://img.shields.io/github/license/tizenshelf/tizenshelf?label=licence)](LICENSE)
-
-TizenShelf is a free app store for Samsung TVs. You install it once, from an
-Android phone or a computer, and from then on you choose apps with the
-remote. Each app gets its own tile on the TV's home screen, and you decide
-per app whether updates install by themselves at night or wait for you. The
-TV checks every app against the signed
-[catalog](https://github.com/tizenshelf/tizenshelf-catalog) before it
-installs it. There is no TizenShelf account and no telemetry.
+[![Installer downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Ftizenshelf.github.io%2Ftizenshelf%2Fdownloads.json)](https://github.com/tizenshelf/tizenshelf/releases)
+[![Licence: GPL-3.0](https://img.shields.io/github/license/tizenshelf/tizenshelf?label=licence)](LICENSE)
+[![Signed with Sigstore](https://img.shields.io/badge/signed-Sigstore-informational)](docs/trust.md)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-informational)](https://www.conventionalcommits.org/en/v1.0.0/)
 
 ## Install
 
@@ -19,19 +20,34 @@ You need a Samsung TV with Tizen 3.0 or newer, your Samsung account, and a
 phone or computer on the same network as the TV. Download the installer for
 the device you will use:
 
-- **Android phone**: [Download](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk)
-- **Windows**: [Most PCs](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.exe) or
-  [Arm](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.exe)
-- **Mac**: [Apple silicon](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.tar.gz) or
-  [Intel](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.tar.gz)
-- **Linux**: [Most PCs](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.tar.gz) or
-  [Arm](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.tar.gz)
+| System                                                                                        | Download                                          |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| <img src="docs/assets/platform/android.svg" width="20" alt="Android phone"> **Android phone** | [Download][android]                               |
+| <img src="docs/assets/platform/windows.svg" width="20" alt="Windows"> **Windows**             | [Most PCs][windows-x64] · [Arm][windows-arm64]    |
+| <img src="docs/assets/platform/macos.svg" width="20" alt="Mac"> **Mac**                       | [Apple silicon][macos-arm64] · [Intel][macos-x64] |
+| <img src="docs/assets/platform/linux.svg" width="20" alt="Linux"> **Linux**                   | [Most PCs][linux-x64] · [Arm][linux-arm64]        |
+
+[android]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk
+[windows-x64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.exe
+[windows-arm64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.exe
+[macos-arm64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.tar.gz
+[macos-x64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.tar.gz
+[linux-x64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.tar.gz
+[linux-arm64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.tar.gz
 
 On a Mac or Linux, unpack the file and run the program inside it. The
 installer then takes you through Developer Mode on the TV and a Samsung
 sign-in, and installs the store in about a minute.
 [Getting started](docs/getting-started.md) shows each step, and what to do
 when Windows or macOS warns about the download.
+
+## What it does
+
+Each app gets its own tile on the TV's home screen, and you decide per app
+whether updates install by themselves at night or wait for you. The TV
+checks every app against the signed
+[catalog](https://github.com/tizenshelf/tizenshelf-catalog) before it
+installs it. There is no TizenShelf account and no telemetry.
 
 Already using TizenBrew? Keep it. Your TizenBrew apps go on working, and
 [TizenBrew modules](docs/tizenbrew.md) explains how to bring them over.
