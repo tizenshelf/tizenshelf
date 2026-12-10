@@ -30,7 +30,7 @@
 // --dump writes the named windows' traces to out-dir, to see what runs in their frames.
 // --art takes <dir>/icons/<id>.png and <dir>/pics/<id>, or "showcase": the showcase's icons and
 // three of the site's pictures, as CI measures. --calibrate compares a TV recording
-// (tv-smooth-record.mjs) with the harness, per scenario, and finds the CPU throttle (and, for a
+// (the same probe, read on a TV over DevTools) with the harness, per scenario, and finds the CPU throttle (and, for a
 // cold start, the link) that makes the harness match it. --budget holds the results to the
 // smooth.<scenario>.<number> budgets in scripts/bench-budgets.json. Runs on one core: it starts
 // itself again under taskset. The page is built with its functions' names kept (build-page.mjs), so a profile names them; nothing else differs.
