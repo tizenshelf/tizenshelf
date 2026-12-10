@@ -27,7 +27,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { changedFiles } from "./check-changed.mjs";
 
 const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const TEXT = /\.md$|^docs\/|^site\/[^/]*\.(html|txt)$/; // as ci.yml's changes job
+// What a pull request of text alone may change, as ci.yml's changes job reads it.
+const TEXT = new RegExp(
+  readFileSync(path.join(repo, "scripts", "text-only.txt"), "utf8")
+    .trim()
+    .split("\n")
+    .join("|")
+);
 const GITLEAKS = {
   version: "8.30.1",
   sha256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"

@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   # Which parts a pull request needs (its merge commit against its base): text alone (Markdown,
-  # docs/, the site's pages) needs no build, tests or installers, and an installer is built only
+  # pictures under docs/, the site's pages) needs no build, tests or installers, and an installer is built only
   # when something it is made of changed. Every other run needs everything. Text alone is checked
   # here (the formatting of its files and the site's links), so it waits for no second job.
   changes:
@@ -49,8 +49,8 @@ jobs:
           changed() {
             [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -Eq "$1"
           }
-          text='\.md$|^docs/|^site/[^/]*\.(html|txt)$'
-          if [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -Evq "$text"; then echo "code=true" >> "$GITHUB_OUTPUT"; fi
+          # (scripts/text-only.txt: Markdown, pictures under docs/, the site's pages)
+          if [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -Evqf scripts/text-only.txt; then echo "code=true" >> "$GITHUB_OUTPUT"; fi
           both='^(packages/(core|runtime|installer|store/scripts)/|scripts/retry\.sh$|package(-lock)?\.json$|\.github/workflows/(ci|installer)\.yml$)'
           if changed "$both|^(packages/cli/|scripts/build-sea\.mjs$)"; then echo "installer=true" >> "$GITHUB_OUTPUT"; fi
           if changed "$both|^packages/installer-android/"; then echo "android=true" >> "$GITHUB_OUTPUT"; fi
