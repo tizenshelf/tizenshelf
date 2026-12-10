@@ -6,8 +6,9 @@ on:
   push:
     branches: [main]
   pull_request:
-  # canary.yml runs the whole of it every week.
-  workflow_call:
+  schedule:
+    - cron: "37 2 * * 0"
+  workflow_dispatch:
 
 # Read the code, nothing else; jobs that need more say so.
 permissions:
@@ -122,6 +123,9 @@ jobs:
           node scripts/catalog-compat.mjs
           node scripts/state-compat.mjs
       - run: npm audit --omit=dev --audit-level=moderate
+      # Development dependencies cannot reach users, so their advisories wait for the weekly run.
+      - if: github.event_name == 'schedule'
+        run: npm audit --audit-level=moderate
       # (a report: GitHub's storage timing out is no defect of the change)
       - continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -351,9 +355,8 @@ jobs:
     # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
     uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
     with:
-      # GitHub's Apple-silicon runners can sit queued for hours, and a queued job never ends, so
-      # pull requests and main pushes build the other five; the weekly canary builds all six, and
-      # releases build macos-arm64 on their own (release.yml, installers-late).
+      # GitHub's Apple-silicon runners can sit queued for hours: pull requests and pushes build the
+      # other five; the weekly run and releases build all six.
       targets: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '["linux-x64","linux-arm64","macos-x64","windows-x64","windows-arm64"]' || '' }}
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
       skip-android: ${{ needs.changes.outputs.android != 'true' }}
