@@ -101,7 +101,9 @@ tizenshelf submit <npm/name|gh/owner/repo> [--asset FILE.wgt] [--id ID] [--summa
 Proposes your app to the catalog:
 
 1. It finds the newest version on npm or GitHub. It makes the catalog entry,
-   with the size and the hash of the package.
+   with the size and the hash of the package. The lowest Tizen version comes
+   from `--min-tizen`, else from `required_version` in the package's
+   `config.xml`, else it is 3.0. The output says which one it used.
 2. It runs the same check as `tizenshelf check`.
 3. It forks the catalog, adds `apps/<id>.json` on a branch and opens a pull
    request with the check report.

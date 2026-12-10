@@ -62,7 +62,8 @@ gh/OWNER/REPO. For a listed app, only the version changes.
   --host NAME           a host the app's service talks to; repeat it
   --category NAME       video, audio, photos, tools, games or developers
   --author NAME         the author's name
-  --min-tizen X.Y       the lowest Tizen version it runs on
+  --min-tizen X.Y       the lowest Tizen version it runs on; without it,
+                        the required_version in the package's config.xml
   --catalog OWNER/REPO  the catalog to propose it to
   --dry-run             print the entry and the report, open nothing;
                         needs no token`

@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { createRequire } from "node:module";
 import { moduleDir, run, tarball } from "./helpers.mjs";
+
+const { zip } = createRequire(import.meta.url)("@tizenshelf/core");
 
 const CATALOG = "tizenshelf/tizenshelf-catalog";
 
@@ -281,4 +284,49 @@ test("--dry-run needs no token and says what it could not check", async () => {
     globalThis.fetch = originalFetch;
     Object.assign(process.env, saved);
   }
+});
+
+/** A widget released on GitHub whose config.xml says `required` when it is given. */
+function widget(required) {
+  const config =
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"' +
+    ' id="https://demo.invalid/w" version="1.0.0">\n' +
+    '  <tizen:application id="Abc123defg.Demo" package="Abc123defg"' +
+    (required ? ` required_version="${required}"` : "") +
+    "/>\n" +
+    "  <name>Demo Widget</name>\n</widget>\n";
+  const bytes = zip.writeZip([
+    { name: "config.xml", data: Buffer.from(config) },
+    { name: "index.html", data: Buffer.from("<p>hi</p>") }
+  ]);
+  const source = {
+    type: "github-release",
+    repo: "dev/demo-widget",
+    ownerId: 7,
+    tag: "v1.0.0",
+    asset: "demo.wgt"
+  };
+  const url = "https://github.invalid/dev/demo-widget/releases/download/v1.0.0/demo.wgt";
+  const resolver = {
+    latest: async () => ({ source, artifactUrl: url }),
+    resolve: async () => ({ ownerId: 7, assetUrl: url, assetSize: bytes.length })
+  };
+  return { ...setup().deps, resolver, fetchBytes: async () => bytes };
+}
+
+test("a widget's minTizen comes from its config.xml, and --min-tizen still wins", async () => {
+  const args = ["submit", "gh/dev/demo-widget", "--asset", "demo.wgt", "--dry-run"];
+  const stated = await run(args, widget("6.0"));
+  assert.equal(stated.code, 0, stated.errors);
+  assert.equal(entryOf(stated.text).minTizen, "6.0");
+  assert.match(stated.text, /minTizen 6\.0: from required_version in the package's config\.xml/);
+
+  const given = await run([...args, "--min-tizen", "5.5"], widget("6.0"));
+  assert.equal(entryOf(given.text).minTizen, "5.5");
+  assert.match(given.text, /minTizen 5\.5: from --min-tizen/);
+
+  const silent = await run(args, widget());
+  assert.equal(entryOf(silent.text).minTizen, "3.0");
+  assert.match(silent.text, /minTizen 3\.0: not stated by the package/);
 });
