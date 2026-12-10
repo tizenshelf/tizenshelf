@@ -180,7 +180,8 @@ export const PUBLIC_PRIVILEGES: string[] = [
   "tv.display",
   "tv.inputdevice",
   "tv.window",
-  "unlimitedstorage"
+  "unlimitedstorage",
+  "volume.set"
 ]
   .map((name) => TIZEN + name)
   .concat(
