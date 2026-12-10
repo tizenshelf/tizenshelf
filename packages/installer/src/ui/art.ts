@@ -3,8 +3,18 @@
 // phone installer draws it (installer-android/android-src/Art.kt), with this computer in place
 // of the phone. Drawn in 380 x 240 units; the TV body stays put while its screen changes.
 
-import { escapeHtml } from "./page";
 import { tv } from "./tokens";
+
+export function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, function (character) {
+    return (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as Record<
+        string,
+        string
+      >
+    )[character];
+  });
+}
 
 /** What the TV shows. */
 export type Art =
