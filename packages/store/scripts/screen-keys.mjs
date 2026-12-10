@@ -12,7 +12,7 @@
 //     any screen), so this, not the module graph, decides which style changes a render sees.
 // The classes come from the cache: a state with none recorded has no key and is always rendered.
 // Anything the graph cannot read (a require that is not a plain string) makes every key new.
-//   node screen-keys.mjs merge out.json in.json...   one cache from several (screens.yml)
+//   node screen-keys.mjs merge out.json in.json...   one cache from several (ci.yml, job required)
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
