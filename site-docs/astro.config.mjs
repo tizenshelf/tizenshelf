@@ -26,7 +26,16 @@ const NAV = {
     "troubleshooting",
     "glossary"
   ],
-  "Build and contribute": ["developers", "architecture", "ci", "translating", "handoff"],
+  "Build and contribute": [
+    "developers",
+    "architecture",
+    "flows/install-an-app",
+    "flows/update-the-store",
+    "flows/catalog-check",
+    "ci",
+    "translating",
+    "handoff"
+  ],
   Security: ["security/threat-model", "security/trust-recovery"]
 };
 const LABEL = { index: "Overview", handoff: "Certificate handoff" };
