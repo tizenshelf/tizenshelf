@@ -135,9 +135,13 @@ jobs:
           NOTES: ${{ steps.notes.outputs.changelog }}
         run: |
           # The changelog: the Unreleased lines now sit under the new version.
-          awk -v heading="## [${VERSION#v}] - $(date -u +%Y-%m-%d)" '
+          # The version's heading, its place in the line of versions on top, and the link from its
+          # heading to its release page.
+          awk -v v="${VERSION#v}" -v day="$(date -u +%Y-%m-%d)" -v repo="$REPO" '
+            /^Versions: / && !toc { a = v; gsub(/\./, "", a); sub(/^Versions: /, "Versions: [" v "](#" a "---" day ") · "); toc = 1 }
+            /^\[[0-9]+\.[0-9]+\.[0-9]+[^]]*\]: / && !link { print "[" v "]: https://github.com/" repo "/releases/tag/v" v; link = 1 }
             { print }
-            /^## \[Unreleased\]$/ && !done { print ""; print heading; done = 1 }
+            /^## \[Unreleased\]$/ && !done { print ""; print "## [" v "] - " day; done = 1 }
             END { if (!done) exit 1 }' CHANGELOG.md > "$RUNNER_TEMP/CHANGELOG.md"
           # One commit on top of main, made through the API (GitHub signs it), and the branch
           # moved onto it, so the pull request is always up to date with main.
