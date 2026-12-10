@@ -48,26 +48,102 @@ export interface Engine {
   stop(): void;
 }
 
+/** Where a start goes on from what the last run saved. */
+function restored(deps: Deps): InstallerState {
+  const state = initialState(deps.device);
+  const saved = resume(deps.dir);
+  if (!saved) return state;
+  // Whatever step it was at, the TV is asked again first: the address of this computer may have
+  // changed, and the certificate and the TV's id are read again by the steps that follow.
+  const hostIp = deps.hostIpFor(saved.tv.ip);
+  // The store is on the TV and has its certificate: only Developer Mode is left, and it needs no address here.
+  if (saved.step === "lock") {
+    return { ...state, step: "lock", tv: saved.tv, hostIp, duid: saved.duid ?? null };
+  }
+  if (hostIp) {
+    return { ...state, step: "developer-mode", tv: saved.tv, hostIp, duid: saved.duid ?? null };
+  }
+  return { ...state, problem: { code: "NO_HOST_IP", message: noAddressMessage(state.device) } };
+}
+
+/** The check by hand: of the lock on its step, else of Developer Mode, then the sign-in starts. */
+async function checkNow(context: Context): Promise<void> {
+  if (context.state().step === "lock") await checkLocked(context);
+  else if (await checkDeveloperMode(context)) startIdentity(context);
+}
+
+/** An install that went through goes on to the handoff, when that is the step now. */
+async function thenHandoff(context: Context, installed: Promise<boolean>): Promise<void> {
+  if ((await installed) && context.state().step === "handoff") await handoff(context);
+}
+
+function goBack(context: Context): void {
+  const step = previousStep(context.state().step);
+  if (!step) return;
+  context.set({
+    step,
+    problem: null,
+    signInUrl: null,
+    notices: [],
+    paused: step === "developer-mode"
+  });
+}
+
+/** The work of one action. Cancel is not here: it is for the work that runs now. */
+async function perform(
+  context: Context,
+  action: Exclude<Action, { type: "cancel" }>
+): Promise<void> {
+  switch (action.type) {
+    case "scan":
+      await scan(context);
+      return;
+    case "choose":
+      choose(context, action.ip);
+      return;
+    case "address":
+      await chooseAddress(context, action.ip);
+      return;
+    case "check":
+      await checkNow(context);
+      return;
+    case "locked":
+      lockedByHand(context);
+      return;
+    case "answer":
+      await submitAnswer(context, action.text);
+      return;
+    case "install":
+      await thenHandoff(context, install(context));
+      return;
+    case "replace":
+      await thenHandoff(context, replace(context));
+      return;
+    case "handoff":
+      await handoff(context);
+      return;
+    case "back":
+      goBack(context);
+      return;
+    case "sign-in-blocked":
+      signInBlocked(context);
+      return;
+    case "new-certificate":
+      newCertificate(context);
+  }
+}
+
+function showFailure(context: Context, error: unknown): void {
+  context.set({
+    busy: null,
+    problem: { code: "FAILED", message: error instanceof Error ? error.message : String(error) }
+  });
+}
+
 export function createEngine(deps: Deps): Engine {
-  let state: InstallerState = initialState(deps.device);
   const listeners = new Set<(state: InstallerState) => void>();
   cleanOld(deps.dir, deps.now().getTime());
-  const saved = resume(deps.dir);
-  if (saved) {
-    // Whatever step it was at, the TV is asked again first: the address of this computer may have
-    // changed, and the certificate and the TV's id are read again by the steps that follow.
-    const hostIp = deps.hostIpFor(saved.tv.ip);
-    // The store is on the TV and has its certificate: only Developer Mode is left, and it needs no address here.
-    state =
-      saved.step === "lock"
-        ? { ...state, step: "lock", tv: saved.tv, hostIp, duid: saved.duid ?? null }
-        : hostIp
-          ? { ...state, step: "developer-mode", tv: saved.tv, hostIp, duid: saved.duid ?? null }
-          : {
-              ...state,
-              problem: { code: "NO_HOST_IP", message: noAddressMessage(state.device) }
-            };
-  }
+  let state = restored(deps);
   // Only a change of step, TV or address is written; progress ticks are not.
   let written = "";
 
@@ -142,6 +218,24 @@ export function createEngine(deps: Deps): Engine {
     }
   };
 
+  /** The work of an action, once a background check has ended; none when its step has gone. */
+  async function runNow(
+    action: Exclude<Action, { type: "cancel" }>,
+    step: InstallerState["step"]
+  ): Promise<void> {
+    if (polling) await polling;
+    if (state.step !== step) return;
+    // Anything the person does after a back is them going on: the background check may resume.
+    if (state.paused && action.type !== "back") context.set({ paused: false });
+    if (action.type === "check" && poller) {
+      // Checked by hand: the repeat starts over from its shortest wait.
+      clearTimeout(poller);
+      poller = null;
+      pollMs = deps.pollMs;
+    }
+    await perform(context, action);
+  }
+
   const engine: Engine = {
     state: () => state,
     subscribe: function (listener) {
@@ -166,51 +260,9 @@ export function createEngine(deps: Deps): Engine {
       acting += 1;
       running = action.type;
       try {
-        // A check in the background ends first; a click made for a step that has gone does nothing.
-        if (polling) await polling;
-        if (state.step !== step) return;
-        // Anything the person does after a back is them going on: the background check may resume.
-        if (state.paused && action.type !== "back") context.set({ paused: false });
-        if (action.type === "check" && poller) {
-          // Checked by hand: the repeat starts over from its shortest wait.
-          clearTimeout(poller);
-          poller = null;
-          pollMs = deps.pollMs;
-        }
-        if (action.type === "scan") await scan(context);
-        else if (action.type === "choose") choose(context, action.ip);
-        else if (action.type === "address") await chooseAddress(context, action.ip);
-        else if (action.type === "check") {
-          if (state.step === "lock") await checkLocked(context);
-          else if (await checkDeveloperMode(context)) startIdentity(context);
-        } else if (action.type === "locked") lockedByHand(context);
-        else if (action.type === "answer") await submitAnswer(context, action.text);
-        else if (action.type === "install") {
-          if ((await install(context)) && state.step === "handoff") await handoff(context);
-        } else if (action.type === "replace") {
-          if ((await replace(context)) && state.step === "handoff") await handoff(context);
-        } else if (action.type === "handoff") await handoff(context);
-        else if (action.type === "back") {
-          const step = previousStep(state.step);
-          if (step) {
-            context.set({
-              step,
-              problem: null,
-              signInUrl: null,
-              notices: [],
-              paused: step === "developer-mode"
-            });
-          }
-        } else if (action.type === "sign-in-blocked") signInBlocked(context);
-        else newCertificate(context);
+        await runNow(action, step);
       } catch (error) {
-        context.set({
-          busy: null,
-          problem: {
-            code: "FAILED",
-            message: error instanceof Error ? error.message : String(error)
-          }
-        });
+        showFailure(context, error);
       } finally {
         acting -= 1;
         running = null;
