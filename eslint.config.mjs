@@ -46,7 +46,7 @@ export default tseslint.config(
       complexity: ["error", 60],
       "sonarjs/cognitive-complexity": ["error", 91],
       "max-depth": ["error", 5],
-      "max-lines-per-function": ["error", { max: 931, skipBlankLines: true, skipComments: true }],
+      "max-lines-per-function": ["error", { max: 385, skipBlankLines: true, skipComments: true }],
       "max-lines": ["error", { max: 1347, skipBlankLines: true, skipComments: true }]
     }
   },
