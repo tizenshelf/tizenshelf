@@ -196,15 +196,13 @@ function entryIdOf(body: Body): string {
   return id;
 }
 
-/** The routes that change something: each reads the body and calls one action. */
-function postRoute(actions: StoreActions, route: string, body: Body): Promise<unknown> | null {
+/** The routes about one app: each reads its entryId and calls one action. */
+function appRoute(actions: StoreActions, route: string, body: Body): Promise<unknown> | null {
   switch (route) {
     case "/install":
       return actions.install(entryIdOf(body));
     case "/update":
       return actions.update(entryIdOf(body));
-    case "/update-all":
-      return actions.updateAll();
     case "/asked":
       return actions.asked(entryIdOf(body));
     case "/undo":
@@ -220,6 +218,19 @@ function postRoute(actions: StoreActions, route: string, body: Body): Promise<un
     }
     case "/open":
       return actions.open(entryIdOf(body));
+    case "/dev/devtools":
+      if (typeof body.on !== "boolean") throw codedError("BAD_REQUEST", "on must be true or false");
+      return actions.setDevtools(entryIdOf(body), body.on);
+    default:
+      return null;
+  }
+}
+
+/** The routes about the store itself: its updates, certificate, settings and development apps. */
+function storeRoute(actions: StoreActions, route: string, body: Body): Promise<unknown> | null {
+  switch (route) {
+    case "/update-all":
+      return actions.updateAll();
     case "/certificate/backup":
       return actions.certBackup();
     case "/certificate/lock":
@@ -242,12 +253,14 @@ function postRoute(actions: StoreActions, route: string, body: Body): Promise<un
       return actions.devRemoveAll();
     case "/dev/window":
       return actions.devWindow();
-    case "/dev/devtools":
-      if (typeof body.on !== "boolean") throw codedError("BAD_REQUEST", "on must be true or false");
-      return actions.setDevtools(entryIdOf(body), body.on);
     default:
       return null;
   }
+}
+
+/** The routes that change something: each reads the body and calls one action. */
+function postRoute(actions: StoreActions, route: string, body: Body): Promise<unknown> | null {
+  return appRoute(actions, route, body) ?? storeRoute(actions, route, body);
 }
 
 /** An icon or screenshot by its hash, or a drawing of one by its name. */
