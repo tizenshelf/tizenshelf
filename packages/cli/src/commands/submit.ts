@@ -2,20 +2,30 @@
 // tizenshelf submit: fork the catalog, add the app's entry on a branch and open a pull request.
 
 import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
 import {
   bumpEntry,
+  checkMedia,
   liveResolver,
   httpsFetch,
   type FetchBytes,
   type SourceResolver
 } from "@tizenshelf/catalog-tools";
-import { parseModuleSpec, validateEntry, type CatalogEntry } from "@tizenshelf/core";
+import {
+  catalog as schema,
+  parseModuleSpec,
+  validateEntry,
+  type CatalogEntry,
+  type ImagePin
+} from "@tizenshelf/core";
 import { runCheck } from "./check.js";
 import { draftEntry, placeholderEntry } from "../draft.js";
-import { parseArgs, target } from "../flags.js";
+import { parseArgs, target, UsageError, type Parsed } from "../flags.js";
 import { readArchive } from "../load.js";
 
 const DEFAULT_CATALOG = "tizenshelf/tizenshelf-catalog";
+const MAX_HOST = 253;
+const MAX_ADDRESS = 2048;
 
 export interface Reply {
   status: number;
@@ -32,13 +42,14 @@ export interface SubmitDeps {
   sleep?: (ms: number) => Promise<void>;
 }
 
-function githubWith(token: string): Github {
+/** GitHub with the developer's token; without one, reads of public data only. */
+function githubWith(token: string | undefined): Github {
   return async (method, path, body) => {
     const response = await fetch("https://api.github.com" + path, {
       method,
       headers: {
         accept: "application/vnd.github+json",
-        authorization: `Bearer ${token}`,
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
         "user-agent": "tizenshelf-cli",
         ...(body === undefined ? {} : { "content-type": "application/json" })
       },
@@ -112,13 +123,10 @@ async function entryFor(spec: string, flags: Map<string, string>, deps: SubmitDe
     next,
     entry: validateEntry({
       ...made,
-      summary: flags.get("summary") ?? made.summary,
-      category: flags.get("category") ?? made.category,
-      minTizen: flags.get("min-tizen") ?? made.minTizen,
       source: next.source,
       artifact: next.artifact,
       author: {
-        name: flags.get("author") ?? owner,
+        name: owner,
         ...(next.source.type === "npm" ? {} : { github: owner }),
         confirmed: false
       }
@@ -153,6 +161,84 @@ function updated(previous: CatalogEntry, next: CatalogEntry): CatalogEntry {
   });
 }
 
+async function iconPin(url: string, fetchBytes: FetchBytes): Promise<ImagePin> {
+  if (url.length > MAX_ADDRESS || !url.startsWith("https://")) {
+    throw new UsageError(
+      `--icon takes an https address of at most ${String(MAX_ADDRESS)} characters`
+    );
+  }
+  const bytes = await fetchBytes(url, schema.ICON_MAX_BYTES + 1);
+  const pin = { url, sha256: createHash("sha256").update(bytes).digest("hex"), size: bytes.length };
+  // The catalog's own picture check: format, bytes and pixel size.
+  await checkMedia(validateEntry({ ...placeholderEntry({ id: "icon-check" }), icon: pin }), () =>
+    Promise.resolve(bytes)
+  );
+  return pin;
+}
+
+/** The entry with what the author gave on the command line, checked as the catalog's schema checks it. */
+async function described(
+  entry: CatalogEntry,
+  parsed: Parsed,
+  fetchBytes: FetchBytes
+): Promise<CatalogEntry> {
+  const { flags } = parsed;
+  const result: CatalogEntry = { ...entry, author: { ...entry.author } };
+  const text: [keyof CatalogEntry, string][] = [
+    ["summary", "summary"],
+    ["category", "category"],
+    ["minTizen", "min-tizen"],
+    ["description", "description"]
+  ];
+  for (const [field, flag] of text) {
+    const value = flags.get(flag);
+    if (value !== undefined) (result as unknown as Record<string, string>)[field] = value;
+  }
+  const author = flags.get("author");
+  if (author !== undefined) result.author.name = author;
+  const hosts = parsed.lists.get("host");
+  for (const host of hosts ?? []) {
+    try {
+      if (host.length > MAX_HOST) throw new Error();
+      // The schema's rule for a host name, as it checks the hosts the catalog saw.
+      validateEntry({ ...result, observedHosts: [host] });
+    } catch {
+      throw new UsageError(
+        `--host ${host.slice(0, 80)} is not a host name such as api.example.com`
+      );
+    }
+  }
+  if (hosts) result.hosts = hosts;
+  const icon = flags.get("icon");
+  if (icon !== undefined) result.icon = await iconPin(icon, fetchBytes);
+  return validateEntry(result);
+}
+
+interface Listed {
+  branch: string;
+  previous?: CatalogEntry;
+  blob?: string;
+}
+
+/** The catalog's default branch and, when the catalog lists the id, its entry and the file's blob. */
+async function readListed(github: Github, catalog: string, path: string): Promise<Listed> {
+  const base = await must(github("GET", `/repos/${catalog}`), "read the catalog");
+  const branch = String(base.default_branch);
+  const existing = await github("GET", `/repos/${catalog}/contents/${path}?ref=${branch}`);
+  if (existing.status === 404) return { branch };
+  if (existing.status !== 200) {
+    throw new Error(`GitHub could not say whether ${path} exists (${String(existing.status)})`);
+  }
+  const file = obj(existing.body);
+  return {
+    branch,
+    previous: validateEntry(
+      JSON.parse(Buffer.from(String(file.content), "base64").toString("utf8"))
+    ),
+    blob: String(file.sha)
+  };
+}
+
 export async function submitCommand(
   args: string[],
   out: (line: string) => void,
@@ -162,8 +248,12 @@ export async function submitCommand(
   const spec = target(parsed, "submit");
   const dryRun = parsed.flags.has("dry-run");
   const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
-  if (!token && !deps.github) throw new Error("Set GITHUB_TOKEN to your GitHub token");
-  const github = deps.github ?? githubWith(token ?? "");
+  if (!token && !deps.github && !dryRun) {
+    throw new UsageError(
+      "Set GITHUB_TOKEN to your GitHub token to open the pull request; --dry-run needs none"
+    );
+  }
+  const github = deps.github ?? githubWith(token);
   const catalog = parsed.flags.get("catalog") ?? DEFAULT_CATALOG;
   const drafted = await entryFor(spec, parsed.flags, deps);
   const files = drafted.files;
@@ -171,26 +261,27 @@ export async function submitCommand(
   const path = `apps/${entry.id}.json`;
 
   // An id that exists under another source is refused before any fork or pull request.
-  const base = await must(github("GET", `/repos/${catalog}`), "read the catalog");
-  const branch = String(base.default_branch);
-  const existing = await github("GET", `/repos/${catalog}/contents/${path}?ref=${branch}`);
-  let previous: CatalogEntry | undefined;
-  let blob: string | undefined;
-  if (existing.status === 200) {
-    const file = obj(existing.body);
-    previous = validateEntry(
-      JSON.parse(Buffer.from(String(file.content), "base64").toString("utf8"))
+  let listed: Listed;
+  const notChecked: string[] = [];
+  try {
+    listed = await readListed(github, catalog, path);
+  } catch (error) {
+    if (!dryRun) throw error;
+    listed = { branch: "main" };
+    notChecked.push(
+      `Not checked: whether the catalog lists ${entry.id} already. ${(error as Error).message}`
     );
-    blob = String(file.sha);
+  }
+  const { branch, previous, blob } = listed;
+  if (previous) {
     if (!sameSource(previous.source, entry.source)) {
       throw new Error(
         `The id "${entry.id}" already belongs to another app in the catalog; pass --id with another one`
       );
     }
     entry = updated(previous, drafted.next);
-  } else if (existing.status !== 404) {
-    throw new Error(`GitHub could not say whether ${path} exists (${String(existing.status)})`);
   }
+  entry = await described(entry, parsed, deps.fetchBytes ?? httpsFetch);
 
   const result = await runCheck({
     files,
@@ -201,6 +292,10 @@ export async function submitCommand(
   const content = JSON.stringify(entry, null, 2) + "\n";
   if (dryRun) {
     out(content + "\n" + result.report);
+    for (const line of notChecked) out(line);
+    out(
+      "Next: run it again without --dry-run, with GITHUB_TOKEN set to a classic token with the public_repo scope."
+    );
     return 0;
   }
 
@@ -252,5 +347,6 @@ export async function submitCommand(
     "open the pull request"
   );
   out(String(pull.html_url));
+  out(`Next: the catalog scans the pull request and answers on it; fix what it asks on ${work}.`);
   return 0;
 }

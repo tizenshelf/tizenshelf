@@ -94,7 +94,8 @@ Limits:
 
 ```text
 tizenshelf submit <npm/name|gh/owner/repo> [--asset FILE.wgt] [--id ID] [--summary TEXT]
-  [--category NAME] [--author NAME] [--min-tizen X.Y] [--catalog OWNER/REPO] [--dry-run]
+  [--category NAME] [--description TEXT] [--icon URL] [--host NAME]... [--author NAME]
+  [--min-tizen X.Y] [--catalog OWNER/REPO] [--dry-run]
 ```
 
 Proposes your app to the catalog:
@@ -105,11 +106,28 @@ Proposes your app to the catalog:
 3. It forks the catalog, adds `apps/<id>.json` on a branch and opens a pull
    request with the check report.
 
-Set `GITHUB_TOKEN` (or `GH_TOKEN`) to a GitHub token first. `--dry-run` prints
-the entry and the report and changes nothing on GitHub. The categories are
-`video`, `audio`, `photos`, `tools`, `games` and `developers`. If the id
-already belongs to another app, the command stops: pass `--id` with another
-id.
+Start with `--dry-run`. It prints the entry and the report, changes nothing on
+GitHub and needs no token. If GitHub does not answer a read without a token,
+the dry run says what it could not check. To open the pull request, set
+`GITHUB_TOKEN` (or `GH_TOKEN`) to a classic GitHub token with the
+`public_repo` scope.
+
+The package cannot tell the catalog everything. Give these yourself:
+
+- `--summary`: one sentence about the app.
+- `--category`: `video`, `audio`, `photos`, `tools`, `games` or
+  `developers`.
+- `--description`: a few paragraphs, at most 4,000 characters.
+- `--icon`: the https address of a PNG icon, 512 to 2048 pixels a side and at
+  most 256 KB. The command downloads it and pins its hash.
+- `--host`: a host that your app's service talks to, such as
+  `api.example.com`. Give it once for each host. The TV blocks every other
+  host.
+
+If the id already belongs to another app, the command stops: pass `--id` with
+another id. If the catalog already lists your app, the command proposes the
+new version and keeps everything else in the entry as it is. Options that you
+give replace those fields.
 
 The catalog's
 [entries document](https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/entries.md)

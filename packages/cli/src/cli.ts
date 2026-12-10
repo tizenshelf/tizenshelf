@@ -51,16 +51,21 @@ shows its address and code in Settings > For developers.
 
 Forks the catalog with your GITHUB_TOKEN and opens a pull request for the
 app's newest version, with the check report. APP is npm/NAME or
-gh/OWNER/REPO.
+gh/OWNER/REPO. For a listed app, only the version changes.
 
   --asset FILE          the release file to list, such as app.wgt
   --id ID               the app's id
   --summary TEXT        one sentence about the app
+  --description TEXT    a few paragraphs about the app
+  --icon URL            the app's icon: an https address of a PNG,
+                        512 to 2048 pixels a side
+  --host NAME           a host the app's service talks to; repeat it
   --category NAME       video, audio, photos, tools, games or developers
   --author NAME         the author's name
   --min-tizen X.Y       the lowest Tizen version it runs on
   --catalog OWNER/REPO  the catalog to propose it to
-  --dry-run             print the entry and the report, open nothing`
+  --dry-run             print the entry and the report, open nothing;
+                        needs no token`
 };
 
 /** The newest release in the changelog: the CLI runs from a clone, not from a package. */
