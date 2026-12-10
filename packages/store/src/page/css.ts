@@ -47,7 +47,6 @@ const base = [
     "!important}",
   ".sr-row .os-appicon{transform-origin:0 50%;transition:" + move("transform", ev.ms.focus) + "}",
   "html[dir=rtl] .sr-row .os-appicon{transform-origin:100% 50%}",
-  ".os-row.f .os-label{color:" + ev.mutedLit + "}",
   // facts set side by side: a 1 px hairline, 24 px clear on each side, in place of a dot
   ".os-sep{display:inline-block;width:1px;height:20px;margin:0 24px;vertical-align:middle;background:" +
     ev.sep +
