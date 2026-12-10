@@ -1,38 +1,60 @@
 # Continuous integration
 
-Each workflow in `.github/workflows/`, what starts it, what it guards, and
-whether the `main` ruleset requires it. The ruleset requires four checks:
-`required`, `analyze`, `commitlint` and `tv-pass`.
+Each workflow in `.github/workflows/`: what it checks, when it runs, the local
+command that does the same, and what to do when it is red. The `main` ruleset
+requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
+`commitlint` (from `commits`) and `tv-pass` (from `release-pr`).
 
-| Workflow            | Starts on                                             | Guards                                                                                                                                 | Required              |
-| ------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `ci`                | pull request, push to `main`, weekly through `canary` | format, lint, types, tests and coverage, bench budgets, smoothness budgets, screens, pictures, installers, reproducible build, secrets | yes: job `required`   |
-| `screens`           | called by `ci`; the `release` label                   | every store screen state renders without layout faults                                                                                 | through `ci`          |
-| `installer`         | called by `ci` and `release`; by hand                 | the desktop and Android installers build and start                                                                                     | through `ci`          |
-| `codeql`            | pull request, push to `main`, weekly                  | code scanning of the JavaScript and the workflows                                                                                      | yes: job `analyze`    |
-| `commits`           | pull request, push to `main`                          | commit subjects and commit identities                                                                                                  | yes: job `commitlint` |
-| `release-pr`        | push to `main`, pull request, after `ci`              | the release pull request; a release merges only after the TV pass                                                                      | yes: job `tv-pass`    |
-| `release`           | a `v*` tag                                            | the published release, its sums, SBOM and provenance                                                                                   | no                    |
-| `pages`             | push to `main` that changes the site, daily           | the site builds and agrees with the signed catalog                                                                                     | no                    |
-| `canary`            | weekly                                                | the whole of `ci` with nothing changed                                                                                                 | no                    |
-| `audit`             | weekly                                                | advisories in every dependency                                                                                                         | no                    |
-| `alarm`             | hourly                                                | one "Automation status" issue for any failed unattended run                                                                            | no                    |
-| `rerun`             | after a failed `ci`, `commits` or `screens`           | runs a job again once when an outside service failed it                                                                                | no                    |
-| `dependabot`        | Dependabot's pull requests                            | turns on auto-merge; the ruleset still decides                                                                                         | no                    |
-| `scorecard`         | push to `main`, weekly                                | the OpenSSF Scorecard                                                                                                                  | no                    |
-| `sigstore-fixtures` | by hand                                               | the signed test bundles the tests read                                                                                                 | no                    |
+| Workflow            | What it checks                                                                                | When                                        | Locally                                                                           | When it is red                                                                             |
+| ------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `ci`                | format, lint, types, tests and coverage, TV Node floors, bench, smoothness, pictures, secrets | pull request, push to `main`, weekly        | `npm test`, `npm run lint`, `npm run typecheck`                                   | The `required` summary names the job. The job's last step prints its command.              |
+| `screens`           | every store screen state renders without layout faults (called by `ci`)                       | with `ci`                                   | `npm run verify:screens -- --screens <name>` (needs tv-harness, see CONTRIBUTING) | The shard's log names the screen and the fault; its `screens-N` artifact has the pictures. |
+| `installer`         | the desktop and Android installers build and start (called by `ci` and `release`)             | installer sources changed; a tag; by hand   | `npm run build && npm run build:installer`                                        | Build on the same system. Android needs JDK 21 and the Android SDK.                        |
+| `codeql`            | code scanning of the JavaScript and the workflows                                             | pull request, push to `main`, weekly        | none                                                                              | Security tab, Code scanning: fix the finding in the code.                                  |
+| `commits`           | commit subjects and commit identities                                                         | pull request, push to `main`                | `npx commitlint --from origin/main`                                               | Reword the commit to `type(scope): lower case subject`, at most 60 characters.             |
+| `release-pr`        | the release pull request; a release merges only after the TV pass                             | push to `main`, pull request, after `ci`    | `node --test scripts/release.test.mjs`                                            | `tv-pass` is red until the owner sets the label. Other jobs print the reason.              |
+| `release`           | the published release, its sums, SBOM, provenance and virus scan                              | a `v*` tag                                  | none                                                                              | The log names the step. Fix the cause on `main` and release a new version.                 |
+| `pages`             | the site builds and agrees with the signed catalog                                            | push to `main` that changes the site, daily | `npm run docs`                                                                    | The log names the broken link or the file that differs.                                    |
+| `alarm`             | one "Automation status" issue for any failed unattended run                                   | hourly                                      | `node --test scripts/alarm.test.mjs`                                              | The next hour's run reports it.                                                            |
+| `rerun`             | runs a job again once when an outside service failed it                                       | after a failed `ci` or `commits`            | none                                                                              | Re-run the failed jobs of the original run by hand.                                        |
+| `dependabot`        | turns on auto-merge for Dependabot; the ruleset still decides                                 | Dependabot's pull requests                  | none                                                                              | Merge by hand once the checks pass.                                                        |
+| `scorecard`         | the OpenSSF Scorecard                                                                         | push to `main`, weekly                      | none                                                                              | The log names the step. A low score is in Code scanning, not a red run.                    |
+| `sigstore-fixtures` | makes the signed test bundles the tests read                                                  | by hand                                     | none                                                                              | Sigstore or cosign failed. Run it again later.                                             |
 
 ## What a pull request runs
 
-The `changes` job of `ci` reads the changed files first.
+`scripts/changes.sh` reads the changed files first.
 
-- Text alone (Markdown, pictures under `docs/`, the site's pages; the list
-  is `scripts/text-only.txt`): `changes` checks the formatting and the
-  site's links itself. `codeql` passes without an analysis. Scripts under
-  `docs/` are code.
-- Code: everything in the table, but only the installers whose sources
-  changed, and only the screen renders whose inputs changed since they last
-  passed.
+- Text alone (Markdown, pictures under `docs/`, the site's pages): the
+  `changes` job checks the formatting and the site's links. `codeql` passes
+  without an analysis. Scripts under `docs/` are code.
+- Code: every job, but only the installers whose sources changed, the
+  smoothness parts only for a page change, and only the screen renders whose
+  inputs changed since they last passed.
+- A pull request labelled `release` gets the full screen sweep from its next
+  push.
 
-When `required` fails, the run's summary names the jobs that failed. Open
-that job for its first error.
+The weekly run of `ci` changes nothing. It builds all six installers and
+audits the development dependencies too, so a broken registry, runner or
+download shows before a release needs it.
+
+## How a release goes out
+
+Nobody tags by hand. A bot keeps one pull request open, "chore(release):
+vX.Y.Z", while `main` has changes that no release carries. It takes the
+version from the commit types. It moves the "Unreleased" lines of the
+changelog under that version.
+
+1. The owner installs the build of the release pull request on a real TV,
+   checks it there, and sets the label `tv-pass`. The pull request cannot
+   merge without it. A new commit on the pull request takes the label off.
+2. A maintainer approves the pull request. It merges once every check passes.
+3. `ci` runs again on the merged commit on `main`. Only when it finishes
+   green does the bot tag that commit.
+4. The tag starts `release`. It checks again that the tagged commit is on
+   `main` and passed `ci`, then builds everything. It waits for a maintainer
+   to approve the `release` environment before it signs and publishes.
+
+"Run workflow" on `release-pr` tags `main` without the pull request, but only
+when `ci` passed on that exact commit. A tag pushed by hand stops at the same
+check. No tag is ever moved or deleted.

@@ -139,7 +139,7 @@ export function relevantCss(rules, classes) {
 export function keyParts({ root, buildDir, dist, routes, harnessCommit, extraFiles }) {
   const { edges, dynamic } = requireGraph(buildDir);
   const screenFiles = new Set(Object.values(routes));
-  // a source map comment draws nothing: a build with maps (the gate's coverage build) and one
+  // a source map comment draws nothing: a build with maps (the coverage build) and one
   // without key the same
   const read = (f) =>
     !existsSync(f)
