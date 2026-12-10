@@ -8,13 +8,13 @@
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import type { StoreState } from "./api";
+import type { AppView, StoreState } from "./api";
 import { CommunityConfirm, PhoneView, RemoveConfirm, ReportView, linksOf } from "./app-extra";
 import { About, ChecksList, NewIn, Needs, ReachList, Ribbon, Row } from "./app-parts";
 import { pictureOk, setBackdrop, sizeIcon, useFailedPictures } from "./art";
 import { FullShot, Screenshots } from "./app-shots";
 import "./community";
-import { actionFor, installedApp, textsOf, versionOf } from "./entry-info";
+import { actionFor, installedApp, textsOf, versionOf, type Action } from "./entry-info";
 import { addCss } from "./css";
 import { flipArrive, flipLeave } from "./flip";
 import { focus } from "./focus";
@@ -25,7 +25,7 @@ import { AppIcon, At, Button, Label, iconState } from "./kit";
 import { setBarHidden } from "./rail";
 import { router } from "./router";
 import { ScrollArea, scrolled } from "./scroll";
-import type { StoreView } from "./state";
+import type { Failure, LiveJob, StoreView } from "./state";
 import { DoneNote, JobBar, Stages, jobOf, stepLabel, useJustDone } from "./app-progress";
 import {
   TvSteps,
@@ -130,48 +130,19 @@ function sentence(text: string): string {
 
 type View = "main" | "confirm" | "report" | "phone" | "remove" | "shot";
 
-export function AppParts(props: {
-  entry: CatalogEntry;
-  state: StoreState;
-  store: StoreView;
-  /** Draw the header first and the rest a frame later: opening the page then fits in a frame. */
-  staged?: boolean;
-  /** Opened to install an unreviewed app: its warning shows first. */
-  ask?: boolean;
-}): VNode {
-  const e = props.entry;
-  const [rest, setRest] = useState(props.staged !== true);
-  // the icon comes from the tile it was opened from, and goes back to it
-  useLayoutEffect(() => {
-    flipArrive(e.id, document.querySelector(".ap-hd .os-appicon"));
-    return () => {
-      flipLeave(e.id);
-    };
-  }, [e.id]);
-  useEffect(() => {
-    setRest(true);
-  }, []);
-  const [view, setView] = useState<View>(
-    props.ask && e.badge === "community" && actionFor(props.state, e.id) === "install"
-      ? "confirm"
-      : "main"
-  );
-  const [shot, setShot] = useState(0);
-  const [aboutOpen, setAboutOpen] = useState(false);
-  const shots = props.state.screenshots?.[e.id] ?? [];
-  // the art prepared for the store, softened so the page reads over it; else (none, or it would
-  // not load) the plain ground
-  useFailedPictures();
-  const heroArt = [e.art?.hero?.sha256].find(pictureOk);
-  useEffect(() => {
-    setBackdrop(heroArt ? e : null, "soft", heroArt);
-  }, [e.id, heroArt]);
-  // (an app reached from a list of rows: its icon's sized copy is made on the first visit)
-  useEffect(() => {
-    sizeIcon(e);
-  }, [e.id, iconState(e.id)]);
-  // a view opened from an item gives focus back to that item when it closes, and the page is
-  // where it was scrolled to: both as it is drawn, so no other button lights up on the way
+/**
+ * The page's views: a view opened from an item gives focus back to that item when it closes, and
+ * the page is where it was scrolled to: both as it is drawn, so no other button lights up on the
+ * way.
+ */
+function useViews(first: View): {
+  view: View;
+  open: (next: View) => void;
+  back: () => void;
+  /** Where the page was scrolled to when a view opened. */
+  off: { current: number };
+} {
+  const [view, setView] = useState<View>(first);
   const from = useRef<string | null>(null);
   const off = useRef(0);
   const open = (next: View): void => {
@@ -197,230 +168,379 @@ export function AppParts(props: {
     if (view === "main" || view === "shot") return;
     return router.pushBack(() => (back(), true));
   }, [view]);
+  return { view: view, open: open, back: back, off: off };
+}
+
+/** What the primary button acts on. */
+interface Primary {
+  entry: CatalogEntry;
+  props: { state: StoreState; store: StoreView };
+  action: Action;
+  problem: string | undefined;
+  failed: Failure | undefined;
+  open: (next: View) => void;
+  setExplain: (on: boolean) => void;
+}
+
+/** Runs the app's job again: after a failure, the job that failed; else install or update. */
+function runJob(p: Primary): void {
+  const api = p.props.store.api;
+  const id = p.entry.id;
+  if (!api) return;
+  if (p.failed?.kind === "remove") void api.remove(id);
+  else if (p.failed?.kind === "undo") void api.undo(id);
+  else if (p.action === "update") void api.update(id);
+  else if (p.entry.badge === "community") p.open("confirm");
+  else void api.install(id);
+}
+
+function pressPrimary(p: Primary): void {
+  const api = p.props.store.api;
+  const dismiss = (): void => {
+    if (p.failed) p.props.store.dismiss(p.entry.id);
+  };
+  if (p.problem && refusedBy(p.problem)) {
+    // checked again: once the TV takes the store's connection, the install runs
+    if (!api) return;
+    api.health().then(
+      (rows) => {
+        if (!tvFromRows(rows)) return;
+        dismiss();
+        p.setExplain(false);
+        runJob(p);
+      },
+      () => undefined
+    );
+    return;
+  }
+  if (p.problem) {
+    dismiss();
+    runJob(p);
+    return;
+  }
+  // the TV refuses the store's connection: the first Install says why instead of failing
+  if ((p.action === "install" || p.action === "update") && p.props.state.health?.tv === false) {
+    p.setExplain(true);
+    return;
+  }
+  // The service opens it (a debugger-start mod through its own service, in one launch).
+  if (api && p.action === "open") void api.open(p.entry.id);
+  else if (p.action === "busy") router.push("my-apps");
+  else runJob(p);
+}
+
+/** A view that takes the page until it closes; null for the page itself. */
+function otherView(
+  views: ReturnType<typeof useViews>,
+  e: CatalogEntry,
+  store: StoreView,
+  installed: AppView | null,
+  shots: { list: string[]; at: number }
+): VNode | null {
+  const api = store.api;
+  const back = views.back;
+  switch (views.view) {
+    case "confirm":
+      return (
+        <CommunityConfirm
+          entry={e}
+          onCancel={back}
+          onInstall={() => {
+            back();
+            if (api) void api.install(e.id);
+          }}
+        />
+      );
+    case "report":
+      return (
+        <ReportView
+          entry={e}
+          version={installed ? installed.version : versionOf(e)}
+          onClose={back}
+        />
+      );
+    case "phone":
+      return <PhoneView entry={e} onClose={back} />;
+    case "remove":
+      return (
+        <RemoveConfirm
+          entry={e}
+          onCancel={back}
+          onRemove={() => {
+            back();
+            if (api) void api.remove(e.id);
+          }}
+        />
+      );
+    case "shot":
+      return <FullShot shas={shots.list} index={shots.at} onClose={back} />;
+    default:
+      return null;
+  }
+}
+
+function primaryLabel(
+  busy: boolean,
+  job: LiveJob | undefined,
+  problem: string | undefined,
+  action: Action
+): string {
+  if (busy) return stepLabel(job);
+  if (problem) return t(refusedBy(problem) ? "settings.health.again" : "start.retry");
+  return t("common." + action);
+}
+
+function appHeader(e: CatalogEntry): VNode {
+  return (
+    <div class="ap-hd">
+      <AppIcon id={e.id} name={e.name} size={ICON} />
+      <div class="ap-tx">
+        <h2 class="os-clamp" data-trunc="1">
+          <bdi>{e.name}</bdi>
+        </h2>
+        <Maker entry={e} />
+        <div class="tag os-clamp" data-trunc="1">
+          <bdi>{textsOf(e).summary}</bdi>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A problem with the last job, or a version the catalog withdrew: a row under the buttons. */
+function appWarning(
+  problem: string | undefined,
+  failed: Failure | undefined,
+  installed: AppView | null,
+  action: Action
+): VNode | null {
+  if (problem) {
+    return (
+      <div class="ap-warn" role="alert">
+        {refusedBy(problem) ? (
+          <Row icon="warn" tone="w" title={t("tv.title")} detail={t("tv.body")}>
+            <TvSteps />
+          </Row>
+        ) : (
+          <Row icon="warn" tone="w" title={failTitle(failed)} detail={failText(problem)} />
+        )}
+      </div>
+    );
+  }
+  if (!installed?.withdrawn) return null;
+  return (
+    <div class="ap-warn" role="alert">
+      <Row
+        icon="warn"
+        tone="w"
+        title={t("withdrawn.title")}
+        detail={
+          <bdi>{sentence(installed.withdrawn) + " " + withdrawnAdvice(action === "update")}</bdi>
+        }
+      />
+    </div>
+  );
+}
+
+/** The second screen: screenshots, needs, what is new, about, reach and checks, the end buttons. */
+function appSections(
+  e: CatalogEntry,
+  installed: AppView | null,
+  shots: string[],
+  about: { open: boolean; show: () => void },
+  open: (next: View) => void,
+  openShot: (index: number) => void
+): VNode[] {
+  return [
+    <Screenshots key="s" entry={e} shas={shots} onOpen={openShot} />,
+    <Needs key="n" entry={e} />,
+    <NewIn key="w" entry={e} updateReady={installed?.updateVersion != null} now={Date.now()} />,
+    <About key="a" entry={e} open={about.open} onOpen={about.show} />,
+    <div key="l" class="ap-two">
+      <ReachList entry={e} />
+      <ChecksList entry={e} installedAt={installed?.installedAt} />
+    </div>,
+    <div key="e" class="ap-acts ap-end">
+      {linksOf(e).length > 0 ? (
+        <Button
+          id="app-phone"
+          group="app-end"
+          kind="secondary"
+          label={t("app.phone")}
+          onSelect={() => {
+            open("phone");
+          }}
+        />
+      ) : null}
+      <Button
+        id="app-report-end"
+        group="app-end"
+        kind="secondary"
+        label={t("settings.about.report")}
+        onSelect={() => {
+          open("report");
+        }}
+      />
+    </div>
+  ];
+}
+
+/**
+ * The last job's failure, or the TV refusing the store's connection (`setExplain`): Back puts it
+ * away; the primary button is its recovery.
+ */
+function useProblem(
+  store: StoreView,
+  id: string,
+  busy: boolean,
+  view: View
+): { failed: Failure | undefined; problem: string | undefined; setExplain: (on: boolean) => void } {
+  // the TV refuses the store's connection: the first Install says why instead of failing
+  const [explain, setExplain] = useState(false);
+  const failed = store.failed?.[id];
+  const problem = busy ? undefined : (failed?.code ?? (explain ? "SDB_UNREACHABLE" : undefined));
+  useLayoutEffect(() => {
+    if (!problem || view !== "main") return;
+    return router.pushBack(() => {
+      if (failed) store.dismiss(id);
+      setExplain(false);
+      return true;
+    });
+  }, [problem, view]);
+  return { failed: failed, problem: problem, setExplain: setExplain };
+}
+
+/** The buttons under the header: the primary with its job's bar, Remove, Report. */
+function appActions(
+  installed: AppView | null,
+  busy: boolean,
+  job: LiveJob | undefined,
+  label: string,
+  onPrimary: () => void,
+  open: (next: View) => void
+): VNode {
+  return (
+    <div class="ap-acts">
+      <Focusable
+        id="app-primary"
+        group="app-actions"
+        initial
+        class="os-btn pri ap-pri"
+        onSelect={onPrimary}
+      >
+        <Label text={label} />
+        {busy ? <JobBar job={job} /> : null}
+      </Focusable>
+      {installed && !busy ? (
+        <Button
+          id="app-remove"
+          group="app-actions"
+          kind="secondary"
+          label={t("common.remove")}
+          onSelect={() => {
+            open("remove");
+          }}
+        />
+      ) : null}
+      <Button
+        id="app-report-btn"
+        group="app-actions"
+        kind="secondary"
+        label={t("settings.about.report")}
+        onSelect={() => {
+          open("report");
+        }}
+      />
+    </div>
+  );
+}
+
+export function AppParts(props: {
+  entry: CatalogEntry;
+  state: StoreState;
+  store: StoreView;
+  /** Draw the header first and the rest a frame later: opening the page then fits in a frame. */
+  staged?: boolean;
+  /** Opened to install an unreviewed app: its warning shows first. */
+  ask?: boolean;
+}): VNode {
+  const e = props.entry;
+  const [rest, setRest] = useState(props.staged !== true);
+  // the icon comes from the tile it was opened from, and goes back to it
+  useLayoutEffect(() => {
+    flipArrive(e.id, document.querySelector(".ap-hd .os-appicon"));
+    return () => {
+      flipLeave(e.id);
+    };
+  }, [e.id]);
+  useEffect(() => {
+    setRest(true);
+  }, []);
+  const views = useViews(
+    props.ask && e.badge === "community" && actionFor(props.state, e.id) === "install"
+      ? "confirm"
+      : "main"
+  );
+  const [shot, setShot] = useState(0);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const shots = props.state.screenshots?.[e.id] ?? [];
+  // the art prepared for the store, softened so the page reads over it; else (none, or it would
+  // not load) the plain ground
+  useFailedPictures();
+  const heroArt = [e.art?.hero?.sha256].find(pictureOk);
+  useEffect(() => {
+    setBackdrop(heroArt ? e : null, "soft", heroArt);
+  }, [e.id, heroArt]);
+  // (an app reached from a list of rows: its icon's sized copy is made on the first visit)
+  useEffect(() => {
+    sizeIcon(e);
+  }, [e.id, iconState(e.id)]);
   const installed = installedApp(props.state, e.id);
   const action = actionFor(props.state, e.id);
   const job = jobOf(props.store, e.id);
   const busy = action === "busy";
   const justDone = useJustDone(busy, installed !== null);
-  const api = props.store.api;
-  // the TV refuses the store's connection: the first Install says why instead of failing
-  const [explain, setExplain] = useState(false);
-  const failed = props.store.failed?.[e.id];
-  const problem = busy ? undefined : (failed?.code ?? (explain ? "SDB_UNREACHABLE" : undefined));
-  // Back puts a problem away; the primary button is its recovery
-  useLayoutEffect(() => {
-    if (!problem || view !== "main") return;
-    return router.pushBack(() => {
-      if (failed) props.store.dismiss(e.id);
-      setExplain(false);
-      return true;
-    });
-  }, [problem, view]);
-  const run = (): void => {
-    if (!api) return;
-    // after a failure, the job that failed
-    if (failed?.kind === "remove") void api.remove(e.id);
-    else if (failed?.kind === "undo") void api.undo(e.id);
-    else if (action === "update") void api.update(e.id);
-    else if (e.badge === "community") open("confirm");
-    else void api.install(e.id);
+  const { failed, problem, setExplain } = useProblem(props.store, e.id, busy, views.view);
+  const other = otherView(views, e, props.store, installed, { list: shots, at: shot });
+  if (other) return other;
+  const open = views.open;
+  const primary = { entry: e, props, action, problem, failed, open, setExplain };
+  const about = {
+    open: aboutOpen,
+    show: () => {
+      setAboutOpen(true);
+    }
   };
-  const primary = (): void => {
-    if (problem && refusedBy(problem)) {
-      // checked again: once the TV takes the store's connection, the install runs
-      if (!api) return;
-      api.health().then(
-        (rows) => {
-          if (!tvFromRows(rows)) return;
-          if (failed) props.store.dismiss(e.id);
-          setExplain(false);
-          run();
-        },
-        () => undefined
-      );
-      return;
-    }
-    if (problem) {
-      if (failed) props.store.dismiss(e.id);
-      run();
-      return;
-    }
-    if ((action === "install" || action === "update") && props.state.health?.tv === false) {
-      setExplain(true);
-      return;
-    }
-    // The service opens it (a debugger-start mod through its own service, in one launch).
-    if (api && action === "open") void api.open(e.id);
-    else if (action === "busy") router.push("my-apps");
-    else run();
+  const openShot = (i: number): void => {
+    setShot(i);
+    open("shot");
   };
-  if (view === "confirm") {
-    return (
-      <CommunityConfirm
-        entry={e}
-        onCancel={back}
-        onInstall={() => {
-          back();
-          if (api) void api.install(e.id);
-        }}
-      />
-    );
-  }
-  if (view === "report") {
-    return (
-      <ReportView entry={e} version={installed ? installed.version : versionOf(e)} onClose={back} />
-    );
-  }
-  if (view === "phone") return <PhoneView entry={e} onClose={back} />;
-  if (view === "remove") {
-    return (
-      <RemoveConfirm
-        entry={e}
-        onCancel={back}
-        onRemove={() => {
-          back();
-          if (api) void api.remove(e.id);
-        }}
-      />
-    );
-  }
-  if (view === "shot") return <FullShot shas={shots} index={shot} onClose={back} />;
-  const label = busy
-    ? stepLabel(job)
-    : problem
-      ? t(refusedBy(problem) ? "settings.health.again" : "start.retry")
-      : t("common." + action);
-  const links = linksOf(e).length > 0;
   return (
     <div>
       {justDone ? <DoneNote entry={e} /> : null}
       <At x={0} y={PAGE_TOP} w={1920}>
-        <ScrollArea max={ev.safe.bottom - PAGE_TOP} page start={off.current} hint=".ap-sec h3">
+        <ScrollArea
+          max={ev.safe.bottom - PAGE_TOP}
+          page
+          start={views.off.current}
+          hint=".ap-sec h3"
+        >
           <div class="ap">
-            <div class="ap-hd">
-              <AppIcon id={e.id} name={e.name} size={ICON} />
-              <div class="ap-tx">
-                <h2 class="os-clamp" data-trunc="1">
-                  <bdi>{e.name}</bdi>
-                </h2>
-                <Maker entry={e} />
-                <div class="tag os-clamp" data-trunc="1">
-                  <bdi>{textsOf(e).summary}</bdi>
-                </div>
-              </div>
-            </div>
-            <div class="ap-acts">
-              <Focusable
-                id="app-primary"
-                group="app-actions"
-                initial
-                class="os-btn pri ap-pri"
-                onSelect={primary}
-              >
-                <Label text={label} />
-                {busy ? <JobBar job={job} /> : null}
-              </Focusable>
-              {installed && !busy ? (
-                <Button
-                  id="app-remove"
-                  group="app-actions"
-                  kind="secondary"
-                  label={t("common.remove")}
-                  onSelect={() => {
-                    open("remove");
-                  }}
-                />
-              ) : null}
-              <Button
-                id="app-report-btn"
-                group="app-actions"
-                kind="secondary"
-                label={t("settings.about.report")}
-                onSelect={() => {
-                  open("report");
-                }}
-              />
-            </div>
+            {appHeader(e)}
+            {appActions(
+              installed,
+              busy,
+              job,
+              primaryLabel(busy, job, problem, action),
+              () => {
+                pressPrimary(primary);
+              },
+              open
+            )}
             {busy ? <Stages job={job} /> : null}
-            {problem ? (
-              <div class="ap-warn" role="alert">
-                {refusedBy(problem) ? (
-                  <Row icon="warn" tone="w" title={t("tv.title")} detail={t("tv.body")}>
-                    <TvSteps />
-                  </Row>
-                ) : (
-                  <Row icon="warn" tone="w" title={failTitle(failed)} detail={failText(problem)} />
-                )}
-              </div>
-            ) : installed?.withdrawn ? (
-              <div class="ap-warn" role="alert">
-                <Row
-                  icon="warn"
-                  tone="w"
-                  title={t("withdrawn.title")}
-                  detail={
-                    <bdi>
-                      {sentence(installed.withdrawn) + " " + withdrawnAdvice(action === "update")}
-                    </bdi>
-                  }
-                />
-              </div>
-            ) : null}
+            {appWarning(problem, failed, installed, action)}
             <Ribbon entry={e} version={installed?.version} />
-            {rest
-              ? [
-                  <Screenshots
-                    key="s"
-                    entry={e}
-                    shas={shots}
-                    onOpen={(i) => {
-                      setShot(i);
-                      open("shot");
-                    }}
-                  />,
-                  <Needs key="n" entry={e} />,
-                  <NewIn
-                    key="w"
-                    entry={e}
-                    updateReady={installed?.updateVersion != null}
-                    now={Date.now()}
-                  />,
-                  <About
-                    key="a"
-                    entry={e}
-                    open={aboutOpen}
-                    onOpen={() => {
-                      setAboutOpen(true);
-                    }}
-                  />,
-                  <div key="l" class="ap-two">
-                    <ReachList entry={e} />
-                    <ChecksList entry={e} installedAt={installed?.installedAt} />
-                  </div>,
-                  <div key="e" class="ap-acts ap-end">
-                    {links ? (
-                      <Button
-                        id="app-phone"
-                        group="app-end"
-                        kind="secondary"
-                        label={t("app.phone")}
-                        onSelect={() => {
-                          open("phone");
-                        }}
-                      />
-                    ) : null}
-                    <Button
-                      id="app-report-end"
-                      group="app-end"
-                      kind="secondary"
-                      label={t("settings.about.report")}
-                      onSelect={() => {
-                        open("report");
-                      }}
-                    />
-                  </div>
-                ]
-              : null}
+            {rest ? appSections(e, installed, shots, about, open, openShot) : null}
           </div>
         </ScrollArea>
       </At>
