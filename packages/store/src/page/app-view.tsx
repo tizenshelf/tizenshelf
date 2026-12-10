@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { AppView, StoreState } from "./api";
 import { CommunityConfirm, PhoneView, RemoveConfirm, ReportView, linksOf } from "./app-extra";
+import { Trust } from "./app-trust";
 import { About, ChecksList, NewIn, Needs, ReachList, Ribbon, Row } from "./app-parts";
 import { pictureOk, setBackdrop, sizeIcon, useFailedPictures } from "./art";
 import { FullShot, Screenshots } from "./app-shots";
@@ -302,6 +303,7 @@ function appHeader(e: CatalogEntry): VNode {
         <div class="tag os-clamp" data-trunc="1">
           <bdi>{textsOf(e).summary}</bdi>
         </div>
+        <Trust entry={e} />
       </div>
     </div>
   );

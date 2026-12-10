@@ -26,7 +26,6 @@ import { ev, type as typeScale } from "./tokens";
 
 addStrings({
   "app.category": "Category",
-  "app.checked": "Checked",
   "app.version": "Version",
   "app.updated": "Updated",
   "app.size": "Size",
@@ -158,7 +157,6 @@ addCss(
     "}" +
     ".ap-rib b{display:flex;align-items:center;font-weight:600;white-space:nowrap}" +
     ".ap-rib b>bdi,.ap-rib b>span{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
-    ".ap-rib b svg{flex:none;margin-right:10px}" +
     ".ap-ribw.small{margin-top:8px}" +
     // the app's own facts: each as wide as its words, the language list shortened when needed
     ".ap-rib.small>div{flex:none;max-width:100%}" +
@@ -191,21 +189,10 @@ export function worksOn(minTizen: string): string {
     : t("app.tvYear", { year: String(year) });
 }
 
-/** Category, how it was checked, version, when it was released, size and the TVs it runs on. */
+/** Category, version, when it was released, size and the TVs it runs on. */
 export function Ribbon(props: { entry: CatalogEntry; version?: string }): VNode {
   const e = props.entry;
-  // the shield sits beside the word, as a flex item of the cell's value (never above it)
-  const checked =
-    e.badge === "community"
-      ? [<span key="w">{t("common.community")}</span>]
-      : [
-          <Icon key="i" name={e.badge === "verified" ? "shieldok" : "shield"} size={30} />,
-          <span key="w">{t(e.badge === "verified" ? "common.verified" : "common.reviewed")}</span>
-        ];
-  const facts: Fact[] = [
-    [t("app.category"), t("common." + e.category)],
-    [t("app.checked"), checked]
-  ];
+  const facts: Fact[] = [[t("app.category"), t("common." + e.category)]];
   // "" is an app found on the TV, whose version nobody knows
   const version = props.version ?? versionOf(e);
   if (version) facts.push([t("app.version"), <bdi key="v">{versionWords(version)}</bdi>]);
