@@ -146,6 +146,49 @@ function cookieOf(request: http.IncomingMessage): string {
   return "";
 }
 
+function send(response: http.ServerResponse, status: number, value: unknown, extra?: object): void {
+  response.writeHead(
+    status,
+    Object.assign(
+      {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff"
+      },
+      extra
+    )
+  );
+  response.end(JSON.stringify(value));
+}
+
+function fail(response: http.ServerResponse, status: number, code: string): void {
+  send(response, status, { code: code });
+}
+
+function notFound(response: http.ServerResponse): void {
+  response.writeHead(404);
+  response.end();
+}
+
+function has(table: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(table, key);
+}
+
+/** Answers a request that queues a job: 409 while another runs, 500 for the unexpected, else 400. */
+function answerQueued(response: http.ServerResponse, queued: Promise<void>): void {
+  queued.then(
+    function () {
+      send(response, 200, { ok: true });
+    },
+    function (error: unknown) {
+      const known = (error as { code?: unknown }).code;
+      const text = typeof known === "string" ? known : "INTERNAL";
+      const status = text === "JOB_RUNNING" ? 409 : text === "INTERNAL" ? 500 : 400;
+      fail(response, status, text);
+    }
+  );
+}
+
 export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
   const address = deps.address ?? lanAddress();
   if (address === null) {
@@ -179,29 +222,6 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     // Only asked while the server listens (a request, or the url once listening).
     return address + ":" + String((server.address() as { port: number }).port);
   };
-  const send = function (
-    response: http.ServerResponse,
-    status: number,
-    value: unknown,
-    extra?: object
-  ): void {
-    response.writeHead(
-      status,
-      Object.assign(
-        {
-          "Content-Type": "application/json",
-          "Cache-Control": "no-store",
-          "X-Content-Type-Options": "nosniff"
-        },
-        extra
-      )
-    );
-    response.end(JSON.stringify(value));
-  };
-  const fail = function (response: http.ServerResponse, status: number, code2: string): void {
-    send(response, status, { code: code2 });
-  };
-
   /**
    * Counts a wrong code or path; the fifth inside a minute locks that address for a minute. The
    * twentieth wrong code from all addresses together locks pairing for everyone.
@@ -345,39 +365,105 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     response.end(data);
   };
 
-  const server = http.createServer(function (request, response) {
-    const path = String(request.url).split("?")[0];
-    const origin = request.headers.origin;
-    // A page from another origin, or for another host: nothing to see.
-    if (
-      request.headers.host !== hostHeader() ||
-      (origin !== undefined && origin !== "http://" + hostHeader())
-    ) {
-      response.writeHead(404);
-      response.end();
+  const sendIcon = function (response: http.ServerResponse, sha256: string): void {
+    const data = deps.icon ? deps.icon(sha256) : null;
+    if (!data) {
+      notFound(response);
       return;
     }
-    // A paired phone goes on; anyone else is locked out as for wrong codes, the right path or not.
-    const session = Object.prototype.hasOwnProperty.call(sessions, cookieOf(request));
-    if (!(session && path.startsWith(base)) && locked(request, response)) return;
-    if (path === base.slice(0, -1)) {
-      // the address as the TV shows it, without the last slash
-      response.writeHead(301, { Location: base });
-      response.end();
+    response.writeHead(200, {
+      "Content-Type": "image/png",
+      "Cache-Control": "max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff"
+    });
+    response.end(data);
+  };
+
+  /** The certificate backup the TV armed, once; then it is gone. */
+  const sendBackup = function (response: http.ServerResponse): void {
+    if (backup === null) {
+      fail(response, 404, "NO_BACKUP");
       return;
     }
-    if (!path.startsWith(base)) {
-      // a path of digits is a guess at this one (a browser's own asks, like the icon, are not)
-      if (/^\/[0-9]/.test(path)) wrong(ipOf(request), false);
-      response.writeHead(404);
-      response.end();
+    const blob = backup;
+    backup = null;
+    response.writeHead(200, {
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": 'attachment; filename="tizenshelf-certificate-backup.json"',
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    });
+    response.end(blob);
+  };
+
+  const install = function (request: http.IncomingMessage, response: http.ServerResponse): void {
+    const queued = readBody(request).then(function (body) {
+      const id = body.entryId;
+      if (typeof id !== "string" || !ENTRY_ID.test(id)) {
+        throw codedError("BAD_REQUEST", "entryId must be a catalog id");
+      }
+      return deps.install(id);
+    });
+    answerQueued(response, queued);
+  };
+
+  const devInstall = function (request: http.IncomingMessage, response: http.ServerResponse): void {
+    if (!deps.devInstall) {
+      fail(response, 404, "NOT_FOUND");
       return;
     }
-    const route = path.substring(base.length);
-    if (
-      request.method === "GET" &&
-      (route === "" || Object.prototype.hasOwnProperty.call(FILES, route))
-    ) {
+    if (deps.devAllowed && !deps.devAllowed()) {
+      fail(response, 403, "DEV_CLOSED");
+      return;
+    }
+    const devInstall = deps.devInstall.bind(deps);
+    // A connection that is already gone matches no devUrl ("undefined" is not an address).
+    const remote = String(request.socket.remoteAddress).replace(/^::ffff:/, "");
+    const queued = readBody(request).then(function (body) {
+      // The dev server must be on the machine that asks: nobody installs a page from elsewhere.
+      if (typeof body.devUrl !== "string" || !body.devUrl.startsWith("http://" + remote + ":")) {
+        throw codedError("BAD_REQUEST", "devUrl must be on the machine that asks");
+      }
+      return devInstall(body);
+    });
+    answerQueued(response, queued);
+  };
+
+  // What a paired phone may ask, by "<method> <route>".
+  const servePaired = function (
+    key: string,
+    request: http.IncomingMessage,
+    response: http.ServerResponse
+  ): void {
+    switch (key) {
+      case "GET state":
+        send(response, 200, view());
+        return;
+      case "GET events":
+        openStream(response);
+        return;
+      case "GET backup":
+        sendBackup(response);
+        return;
+      case "POST install":
+        install(request, response);
+        return;
+      case "POST dev/install":
+        devInstall(request, response);
+        return;
+      default:
+        fail(response, 404, "NOT_FOUND");
+    }
+  };
+
+  /** `route` is the path after the base. */
+  const serveRoute = function (
+    request: http.IncomingMessage,
+    response: http.ServerResponse,
+    route: string,
+    session: boolean
+  ): void {
+    if (request.method === "GET" && (route === "" || has(FILES, route))) {
       serveFile(response, route === "" ? "index.html" : route);
       return;
     }
@@ -398,93 +484,50 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     }
     const icon = /^icon\/([0-9a-f]{64})$/.exec(route);
     if (request.method === "GET" && icon) {
-      const data = deps.icon ? deps.icon(icon[1]) : null;
-      if (!data) {
-        response.writeHead(404);
-        response.end();
-        return;
-      }
-      response.writeHead(200, {
-        "Content-Type": "image/png",
-        "Cache-Control": "max-age=31536000, immutable",
-        "X-Content-Type-Options": "nosniff"
-      });
-      response.end(data);
-    } else if (request.method === "GET" && route === "state") {
-      send(response, 200, view());
-    } else if (request.method === "GET" && route === "events") {
-      openStream(response);
-    } else if (request.method === "GET" && route === "backup") {
-      if (backup === null) {
-        fail(response, 404, "NO_BACKUP");
-        return;
-      }
-      const blob = backup;
-      backup = null;
-      response.writeHead(200, {
-        "Content-Type": "application/octet-stream",
-        "Content-Disposition": 'attachment; filename="tizenshelf-certificate-backup.json"',
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff"
-      });
-      response.end(blob);
-    } else if (
-      request.method === "POST" &&
-      route === "dev/install" &&
-      deps.devInstall &&
-      deps.devAllowed &&
-      !deps.devAllowed()
-    ) {
-      fail(response, 403, "DEV_CLOSED");
-    } else if (request.method === "POST" && route === "dev/install" && deps.devInstall) {
-      const devInstall = deps.devInstall.bind(deps);
-      // A connection that is already gone matches no devUrl ("undefined" is not an address).
-      const remote = String(request.socket.remoteAddress).replace(/^::ffff:/, "");
-      readBody(request)
-        .then(function (body) {
-          // The dev server must be on the machine that asks: nobody installs a page from elsewhere.
-          if (
-            typeof body.devUrl !== "string" ||
-            !body.devUrl.startsWith("http://" + remote + ":")
-          ) {
-            throw codedError("BAD_REQUEST", "devUrl must be on the machine that asks");
-          }
-          return devInstall(body);
-        })
-        .then(
-          function () {
-            send(response, 200, { ok: true });
-          },
-          function (error: unknown) {
-            const known = (error as { code?: unknown }).code;
-            const text = typeof known === "string" ? known : "INTERNAL";
-            const status = text === "JOB_RUNNING" ? 409 : text === "INTERNAL" ? 500 : 400;
-            fail(response, status, text);
-          }
-        );
-    } else if (request.method === "POST" && route === "install") {
-      readBody(request)
-        .then(function (body) {
-          const id = body.entryId;
-          if (typeof id !== "string" || !ENTRY_ID.test(id)) {
-            throw codedError("BAD_REQUEST", "entryId must be a catalog id");
-          }
-          return deps.install(id);
-        })
-        .then(
-          function () {
-            send(response, 200, { ok: true });
-          },
-          function (error: unknown) {
-            const known = (error as { code?: unknown }).code;
-            const text = typeof known === "string" ? known : "INTERNAL";
-            const status = text === "JOB_RUNNING" ? 409 : text === "INTERNAL" ? 500 : 400;
-            fail(response, status, text);
-          }
-        );
-    } else {
-      fail(response, 404, "NOT_FOUND");
+      sendIcon(response, icon[1]);
+      return;
     }
+    servePaired(String(request.method) + " " + route, request, response);
+  };
+
+  /** A path outside the base: the address without its last slash, or a guess. */
+  const outsideBase = function (
+    request: http.IncomingMessage,
+    response: http.ServerResponse,
+    path: string
+  ): void {
+    if (path === base.slice(0, -1)) {
+      // the address as the TV shows it, without the last slash
+      response.writeHead(301, { Location: base });
+      response.end();
+      return;
+    }
+    // a path of digits is a guess at this one (a browser's own asks, like the icon, are not)
+    if (/^\/[0-9]/.test(path)) wrong(ipOf(request), false);
+    notFound(response);
+  };
+
+  /** Whether the request is for this host and, when it says, from this page's origin. */
+  const fromThisPage = function (request: http.IncomingMessage): boolean {
+    const origin = request.headers.origin;
+    return (
+      request.headers.host === hostHeader() &&
+      (origin === undefined || origin === "http://" + hostHeader())
+    );
+  };
+
+  const server = http.createServer(function (request, response) {
+    const path = String(request.url).split("?")[0];
+    // A page from another origin, or for another host: nothing to see.
+    if (!fromThisPage(request)) {
+      notFound(response);
+      return;
+    }
+    // A paired phone goes on; anyone else is locked out as for wrong codes, the right path or not.
+    const session = has(sessions, cookieOf(request));
+    if (!(session && path.startsWith(base)) && locked(request, response)) return;
+    if (path.startsWith(base)) serveRoute(request, response, path.substring(base.length), session);
+    else outsideBase(request, response, path);
   });
 
   const phone: PhoneServer = {
