@@ -222,10 +222,7 @@ jobs:
         run: node docs/screens/pictures.mjs --check
 
   # What needs no Node: secrets in the history, private notes and the old name, and the workflows'
-  # own lint. Then, for code, check's steps on Node 20, the oldest Node the tools support: it has
-  # no browser, so the emulator tests skip there and the coverage floors leave room for that. Here
-  # and not in a job of its own, which would hold one more of the organization's runners: this
-  # job starts without waiting for changes and still ends before check.
+  # own lint. It starts without waiting for changes.
   static:
     name: static
     runs-on: ubuntu-latest
@@ -284,36 +281,6 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/zizmor"
           bash scripts/retry.sh "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --require-hashes --only-binary :all: -r "$RUNNER_TEMP/zizmor.txt"
           bash scripts/retry.sh "$RUNNER_TEMP/zizmor/bin/zizmor" --persona pedantic --no-progress --format github .
-      # (as changes decides: the same list of text)
-      - id: paths
-        name: paths
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -Evqf scripts/text-only.txt; then echo "code=true" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.paths.outputs.code == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 20
-          cache: npm
-      - if: steps.paths.outputs.code == 'true'
-        run: bash scripts/retry.sh npm ci --ignore-scripts
-      - if: steps.paths.outputs.code == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules/.cache/prettier
-          key: lint-${{ runner.os }}-node20-${{ github.sha }}
-          restore-keys: lint-${{ runner.os }}-node20-
-      - if: steps.paths.outputs.code == 'true'
-        run: npm run format:check
-      - if: steps.paths.outputs.code == 'true'
-        run: npm run lint
-      - if: steps.paths.outputs.code == 'true'
-        run: npm run typecheck
-      - if: steps.paths.outputs.code == 'true'
-        run: npm run coverage
-      - if: steps.paths.outputs.code == 'true'
-        run: npm audit --omit=dev --audit-level=moderate
 
   # A built tree and then, one after the other: a second build elsewhere, the fuzzers, Sigstore
   # signing, and the TV's older Nodes. No dependency cache: this job signs, and npm ci takes
