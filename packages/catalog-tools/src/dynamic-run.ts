@@ -195,12 +195,15 @@ export async function dynamicRun(input: DynamicRunInput): Promise<DynamicResult>
   // Loaded only here: the signing and bump jobs import this package and must not need a browser library.
   const { launchTv } = await import("@tizenshelf/tizen-emulator");
   const runMs = Math.min(input.durationMs ?? DEFAULT_RUN_MS, MAX_RUN_MS);
-  const dir = writeWidget(input.widgetFiles);
   const siteMod = siteModOf(input.entry, input.widgetFiles);
-  const findings: DynamicFinding[] = [];
-  const perClock: DynamicClock[] = [];
-  try {
-    for (const offsetDays of CLOCK_DAYS) {
+
+  // One clock setting: its own copy of the widget, its own emulator, its own full watch.
+  const watch = async (
+    offsetDays: number
+  ): Promise<{ findings: DynamicFinding[]; clock: DynamicClock }> => {
+    const findings: DynamicFinding[] = [];
+    const dir = writeWidget(input.widgetFiles);
+    try {
       let tv;
       try {
         tv = await launchTv({
@@ -218,8 +221,7 @@ export async function dynamicRun(input: DynamicRunInput): Promise<DynamicResult>
           offsetDays,
           detail: launchFailure((error as Error).message)
         });
-        perClock.push({ offsetDays, hosts: [], cpuMs: 0, loaded: false });
-        continue;
+        return { findings, clock: { offsetDays, hosts: [], cpuMs: 0, loaded: false } };
       }
       // What loading the page cost is not "the app burning CPU": the share counts from here.
       const baseline = await tv.sampleCpu();
@@ -243,11 +245,17 @@ export async function dynamicRun(input: DynamicRunInput): Promise<DynamicResult>
         });
       }
       const loaded = !tv.logs().some((line) => line.includes("could not open the site"));
-      perClock.push({ offsetDays, hosts: verdict.hosts, cpuMs, loaded });
+      return { findings, clock: { offsetDays, hosts: verdict.hosts, cpuMs, loaded } };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  };
+
+  // The four watches wait on time, not on work, so they run at once: the run takes one watch's
+  // time instead of four. The CPU share is measured per emulator, so each clock keeps its own.
+  const runs = await Promise.all(CLOCK_DAYS.map(watch));
+  const findings = runs.flatMap((run) => run.findings);
+  const perClock = runs.map((run) => run.clock);
   return {
     entryId: input.entry.id,
     artifactSha256: input.entry.artifact.sha256,
