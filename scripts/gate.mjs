@@ -134,7 +134,7 @@ export const CI_ONLY = {
     "sweep key",
     "release tags",
     "verdicts",
-    'echo "$RESULTS"',
+    "required",
     'echo "::notice title=screens skipped::this sweep already passed on the same page, fixtures, tools, tv-harness and languages ($KEY)"',
     'mkdir screens-passed && echo "$KEY" > screens-passed/key',
     '# A first push or a force push has no usable "before" commit.'
