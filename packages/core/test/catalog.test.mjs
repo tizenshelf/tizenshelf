@@ -521,12 +521,13 @@ test("a minimum Tizen version reads as a TV model year", () => {
   assert.equal(tvYear("10.0"), null);
 });
 
-test("the public-level privileges beyond the first list pass: bluetooth, volume.set, websetting", () => {
+test("the public-level privileges beyond the first list pass", () => {
   const privileges = [
     "http://tizen.org/privilege/internet",
     "http://tizen.org/privilege/bluetooth",
     "http://tizen.org/privilege/volume.set",
-    "http://tizen.org/privilege/websetting"
+    "http://tizen.org/privilege/websetting",
+    "http://tizen.org/privilege/mediacapture"
   ];
   assert.deepEqual(validateEntry({ ...base, privileges }).privileges, privileges);
 });
