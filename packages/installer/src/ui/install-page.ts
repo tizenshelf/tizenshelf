@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The install step's page: signing, sending and installing with their progress, the failures
+// with the one thing to do for each, and a stop the person chose.
+
+import type { InstallerState } from "../engine/types";
+import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
+import { escapeHtml } from "./art";
+import {
+  CHECK,
+  actions,
+  body,
+  failure,
+  headline,
+  help,
+  icon,
+  mini,
+  note,
+  primary,
+  say,
+  sayHtml,
+  secondary,
+  size,
+  type Page,
+  type ViewExtras,
+  working
+} from "./parts";
+
+/** Signing, sending, then installing and the hand-off, from the engine's own busy lines; -1 before. */
+function installPhase(state: InstallerState): number {
+  const busy = state.busy;
+  if (state.step === "handoff" || busy === "Installing on the TV") return 2;
+  if (state.progress || busy === "Sending TizenShelf to the TV") return 1;
+  if (!busy || busy === "Signing TizenShelf for your TV") return 0;
+  return -1;
+}
+
+/** A known failure: its statement and, when the engine's words are not enough, the remedy. */
+const FAILURES: Partial<Record<string, [InstallerString, InstallerString | null]>> = {
+  SDB_TIMEOUT: ["fail_timeout_title", "fail_timeout_body"],
+  SDB_CLOSED: ["fail_closed_title", "fail_closed_body"],
+  SDB_UNREACHABLE: ["fail_unreachable_title", "fail_unreachable_body"],
+  INSTALL_STAGING_FAILED: ["fail_space_title", "fail_space_body"],
+  INSTALL_REFUSED_AUTHOR: ["fail_other_cert_title", "fail_other_cert_body"],
+  REMOVE_FAILED: ["fail_remove_title", "fail_remove_body"],
+  INSTALL_REFUSED_CERT: ["fail_cert_title", "fail_cert_body"],
+  INSTALL_REFUSED_PLATFORM: ["fail_platform_title", "fail_platform_body"],
+  HANDOFF_CONTESTED: ["fail_contested_title", "fail_contested_body"],
+  HANDOFF_TIMEOUT: ["fail_handoff_title", null],
+  HANDOFF_FAILED: ["fail_handoff_title", "fail_handoff_body"],
+  HANDOFF_ADDRESS: ["fail_handoff_title", null]
+};
+
+/** The busy lines during which the install can still stop with nothing on the TV. */
+const STOPPABLE = [
+  "Looking at what the TV has installed",
+  "Signing TizenShelf for your TV",
+  "Sending TizenShelf to the TV"
+];
+
+/** The person stopped the install: their own choice, not a failure. */
+function cancelled(state: InstallerState): Page {
+  // The TV as it was, still trusting this computer.
+  return {
+    art: "trusted",
+    description: say(state, "art_trusted"),
+    words:
+      '<div class="content">' +
+      headline(say(state, "fail_cancelled_title")) +
+      body(sayHtml(state, "fail_cancelled_body")) +
+      "</div>" +
+      actions(help(state), primary(say(state, "install_again"), { type: "install" }))
+  };
+}
+
+/** The one thing to do after a failed install. */
+function failureAction(state: InstallerState, code: string): string {
+  if (code === "INSTALL_REFUSED_CERT" || code === "HANDOFF_CONTESTED") {
+    return primary(say(state, "new_certificate"), { type: "new-certificate" });
+  }
+  if (code === "INSTALL_REFUSED_AUTHOR") {
+    return primary(say(state, "replace_action"), { type: "replace" });
+  }
+  if (code === "REMOVE_FAILED") return primary(say(state, "try_again"), { type: "replace" });
+  return primary(say(state, "try_again"), {
+    type: state.step === "handoff" ? "handoff" : "install"
+  });
+}
+
+function installFailure(state: InstallerState, code: string): string {
+  const known = FAILURES[code];
+  const title = say(state, known ? known[0] : "fail_generic_title");
+  // The engine's own words for what it did not foresee, and then the one thing to do.
+  const remedy = known?.[1]
+    ? say(state, known[1])
+    : (state.problem?.message ?? "") + (known ? "" : " " + say(state, "fail_generic_body"));
+  const content =
+    code === "INSTALL_REFUSED_AUTHOR"
+      ? // A question, not a failure: what happens, then what it costs.
+        body(escapeHtml(remedy)) +
+        note(say(state, "replace_lost_title"), say(state, "replace_lost_body"))
+      : failure(remedy);
+  return (
+    '<div class="content">' +
+    headline(title) +
+    content +
+    "</div>" +
+    actions(help(state), failureAction(state, code))
+  );
+}
+
+/** Signing, sending, installing: done, now or later. */
+function phaseList(state: InstallerState, phase: number): string {
+  const phases = [
+    say(state, phase > 0 ? "install_phase_signed" : "install_phase_signing"),
+    say(state, phase > 1 ? "install_phase_sent" : "install_phase_send"),
+    say(state, "install_phase_install")
+  ];
+  return (
+    '<ol class="phases">' +
+    phases
+      .map(
+        (text, index) =>
+          '<li class="' +
+          (index < phase ? "done" : index === phase ? "now" : "later") +
+          '">' +
+          (index < phase ? icon(CHECK) : "<i></i>") +
+          escapeHtml(text) +
+          "</li>"
+      )
+      .join("") +
+    "</ol>"
+  );
+}
+
+function installProgress(state: InstallerState, extras: ViewExtras): string {
+  const progress = state.progress && state.progress.total > 0 ? state.progress : null;
+  const phase = installPhase(state);
+  return (
+    '<div class="content">' +
+    headline(say(state, "install_title")) +
+    // Only the sending has a number; signing and installing show as going on, never as a share.
+    working(
+      phase < 0 ? (state.busy ?? "") : "",
+      state.busy ?? say(state, "install_title"),
+      progress ? progress.sent / progress.total : null,
+      progress ? say(state, "install_sent", size(progress.sent), size(progress.total)) : ""
+    ) +
+    phaseList(state, phase) +
+    mini(say(state, "install_keep_on")) +
+    // The TV fetches the certificate from this computer: the first time, the system may ask.
+    (extras.firewall && state.step === "handoff" && state.busy
+      ? mini(say(state, "install_firewall"))
+      : "") +
+    "</div>" +
+    // Until the TV installs, stopping leaves it as it was (install.ts, cancel).
+    (state.step === "install" && state.busy && STOPPABLE.includes(state.busy)
+      ? actions("", secondary(say(state, "install_stop"), { type: "cancel" }))
+      : "")
+  );
+}
+
+export function install(state: InstallerState, extras: ViewExtras): Page {
+  const code = state.problem?.code ?? null;
+  if (code === "INSTALL_CANCELLED" && !state.busy) return cancelled(state);
+  const failed = code !== null && !state.busy;
+  return {
+    // The question about the other TizenShelf is not a failure: no alert on the drawing.
+    art: failed && code !== "INSTALL_REFUSED_AUTHOR" ? "install-failed" : "installing",
+    description: say(state, "art_installing_desc"),
+    words: failed ? installFailure(state, code) : installProgress(state, extras)
+  };
+}

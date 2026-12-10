@@ -4,254 +4,44 @@
 // drawing on the left, the step's words and its actions on the right.
 
 import type { InstallerState } from "../engine/types";
-import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
-import { installerText, type InstallerString } from "@tizenshelf/core/dist/installer-strings";
-import { escapeHtml, tvBody, tvScreen, type Art } from "./art";
+import { escapeHtml, tvBody, tvScreen } from "./art";
+import { install } from "./install-page";
+import {
+  BACK,
+  EXTERNAL,
+  HELP_URL,
+  act,
+  actions,
+  addressBox,
+  body,
+  button,
+  cause,
+  failure,
+  headline,
+  help,
+  icon,
+  keys,
+  mini,
+  note,
+  primary,
+  say,
+  sayHtml,
+  secondary,
+  step,
+  tvAddress,
+  tvName,
+  type Page,
+  type ViewExtras,
+  wave,
+  working
+} from "./parts";
 import { stylesheet } from "./style";
 import { CLIENT_SCRIPT } from "./client";
 
 export { escapeHtml };
-
-export interface ViewExtras {
-  /** A newer installer, from the releases check, or null. */
-  update: { version: string; url: string } | null;
-  /** Whether this system asks before it lets the TV connect to this computer (Windows, macOS). */
-  firewall?: boolean;
-}
-
-const HELP_URL = "https://tizenshelf.github.io/tizenshelf/docs/troubleshooting.html";
-
-/** Material Symbols, as the phone installer draws them; only these few. */
-function icon(path: string, extra = ""): string {
-  return (
-    '<svg class="ic' +
-    extra +
-    '" viewBox="0 0 24 24" aria-hidden="true"><path d="' +
-    path +
-    '"/></svg>'
-  );
-}
-const BACK = "M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z";
-const COPY =
-  "M9 18q-.8 0-1.4-.6T7 16V4q0-.8.6-1.4T9 2h9q.8 0 1.4.6T20 4v12q0 .8-.6 1.4T18 18zm0-2h9V4H9zm-4 6q-.8 0-1.4-.6T3 20V6h2v14h11v2z";
-const CHECK = "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z";
-const ERROR =
-  "M12 17q.4 0 .7-.3t.3-.7-.3-.7-.7-.3-.7.3-.3.7.3.7.7.3zm-1-4h2V7h-2zm1 9a10 10 0 1 1 0-20 10 10 0 0 1 0 20z";
-const EXTERNAL =
-  "M5 21q-.8 0-1.4-.6T3 19V5q0-.8.6-1.4T5 3h7v2H5v14h14v-7h2v7q0 .8-.6 1.4T19 21zm4.7-5.3-1.4-1.4L17.6 5H14V3h7v7h-2V6.4z";
-
-/** A string of the installers' one table, for the device the page runs on, as plain text. */
-function say(state: InstallerState, key: InstallerString, ...values: string[]): string {
-  return installerText(key, state.device, ...values);
-}
-
-/** The same as markup: the table's own <b> stays, everything else is escaped. */
-function sayHtml(state: InstallerState, key: InstallerString, ...values: string[]): string {
-  return escapeHtml(say(state, key, ...values)).replace(/&lt;(\/?b)&gt;/g, "<$1>");
-}
-
-function act(action: Record<string, unknown>): string {
-  return escapeHtml(JSON.stringify(action));
-}
-
-// ---- Parts --------------------------------------------------------------------------------
-
-/** The step's headline; the page moves focus to it when the step changes. */
-function headline(text: string): string {
-  return '<h1 class="hl" tabindex="-1">' + escapeHtml(text) + "</h1>";
-}
-
-/** A paragraph; `html` is trusted markup written here, never text from the TV or the network. */
-function body(html: string, extra = ""): string {
-  return '<p class="body' + extra + '">' + html + "</p>";
-}
-
-/** A small line: what the screen adds beyond its acts. */
-function mini(text: string, extra = ""): string {
-  return '<p class="mini' + extra + '">' + escapeHtml(text) + "</p>";
-}
-
-/** A note in the flow of the words, not a box: a title and its text. */
-function note(title: string, text: string, extra = ""): string {
-  return (
-    '<div class="note' +
-    extra +
-    '"><p class="nt">' +
-    escapeHtml(title) +
-    "</p><p>" +
-    escapeHtml(text) +
-    "</p></div>"
-  );
-}
-
-/** A failure, stated once with the error mark; `title` when the statement and the remedy split. */
-function failure(text: string, title: string | null = null): string {
-  return (
-    '<div class="err" role="alert">' +
-    icon(ERROR) +
-    "<div>" +
-    (title ? '<p class="nt">' + escapeHtml(title) + "</p>" : "") +
-    "<p>" +
-    escapeHtml(text) +
-    "</p></div></div>"
-  );
-}
-
-type Attrs = Record<string, string | null>;
-
-function attrs(extra: Attrs): string {
-  let out = "";
-  for (const key of Object.keys(extra)) {
-    const value = extra[key];
-    if (value !== null) out += " " + key + (value === "" ? "" : '="' + value + '"');
-  }
-  return out;
-}
-
-function button(kind: string, label: string, extra: Attrs, disabled = false): string {
-  return (
-    '<button type="button" class="btn ' +
-    kind +
-    '"' +
-    (disabled ? " disabled" : attrs(extra)) +
-    ">" +
-    escapeHtml(label) +
-    "</button>"
-  );
-}
-
-function primary(label: string, action: Record<string, unknown>, disabled = false): string {
-  return button("pri", label, { "data-act": act(action) }, disabled);
-}
-
-function secondary(label: string, action: Record<string, unknown>, disabled = false): string {
-  return button("sec", label, { "data-act": act(action) }, disabled);
-}
-
-function help(state: InstallerState): string {
-  return (
-    '<a class="btn sec" href="' +
-    HELP_URL +
-    '" target="_blank" rel="noopener noreferrer">' +
-    escapeHtml(say(state, "get_help")) +
-    "</a>"
-  );
-}
-
-/**
- * The step's actions, under the words they confirm: the main one first, at the text's left edge,
- * then the quiet ones.
- */
-function actions(quiet: string, main: string, extra = ""): string {
-  return '<div class="acts' + extra + '">' + main + quiet + "</div>";
-}
-
-/**
- * The installer's one progress indicator, the wave: determinate only when `share` is real. The
- * client sets the share as --p from data-p, as the page may carry no inline style.
- */
-function wave(share: number | null, label: string): string {
-  return share === null
-    ? '<div class="wave busy" role="progressbar" aria-label="' +
-        escapeHtml(label) +
-        '"><i></i></div>'
-    : '<div class="wave' +
-        (share > 0.1 && share < 0.95 ? "" : " flat") +
-        '" role="progressbar" aria-label="' +
-        escapeHtml(label) +
-        '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
-        String(Math.round(share * 100)) +
-        '" data-p="' +
-        share.toFixed(3) +
-        '"><i></i></div>';
-}
-
-/** Work going on: the wave, and under it what is happening; `amount` at the end when known. */
-function working(text: string, spoken: string, share: number | null = null, amount = ""): string {
-  return (
-    '<div class="working">' +
-    wave(share, spoken) +
-    '<p role="status"><span>' +
-    escapeHtml(text) +
-    "</span>" +
-    (amount ? "<span>" + escapeHtml(amount) + "</span>" : "") +
-    "</p></div>"
-  );
-}
-
-/**
- * "[1][2]" in a line: each bracket a key cap, as on the remote. Caps that follow each other stay on
- * one line, with the word or stop that ends them.
- */
-function keys(text: string): string {
-  return escapeHtml(text).replace(/(\[[^\]]+\])+\.?/g, function (run) {
-    return '<span class="nw">' + run.replace(/\[([^\]]+)\]/g, "<kbd>$1</kbd>") + "</span>";
-  });
-}
-
-/** A numbered act; `attention` is a line under it when the TV says this act is the one left. */
-function step(html: string, extra = "", attention: string | null = null): string {
-  return (
-    "<li><div>" +
-    html +
-    "</div>" +
-    extra +
-    (attention ? '<p class="att" role="status">' + escapeHtml(attention) + "</p>" : "") +
-    "</li>"
-  );
-}
-
-/** This computer's address, large, with the clipboard one click away. */
-function addressBox(state: InstallerState, address: string): string {
-  const label = say(state, "dev_address_label");
-  return (
-    '<div class="addr"><div><p class="lbl">' +
-    escapeHtml(label) +
-    '</p><p class="ip">' +
-    escapeHtml(address) +
-    '</p></div><button type="button" class="icon" data-copy="' +
-    escapeHtml(address) +
-    '" aria-label="' +
-    escapeHtml(say(state, "copy_address")) +
-    '">' +
-    icon(COPY, " c0") +
-    icon(CHECK, " c1") +
-    '</button><span class="sr" role="status"></span></div>'
-  );
-}
-
-function size(bytes: number): string {
-  return (bytes / 1e6).toFixed(1) + " MB";
-}
+export type { ViewExtras };
 
 // ---- The pages ----------------------------------------------------------------------------
-
-interface Page {
-  art: Art;
-  address?: string;
-  description: string;
-  /** Markup of the words and actions. */
-  words: string;
-}
-
-/** The TV's Host PC IP when the engine could read it and it is not this computer's. */
-function tvAddress(state: InstallerState): string | null {
-  if (state.problem?.code === "HOST_IP_LOCAL") return "127.0.0.1";
-  const found = (
-    state.problem?.code === "LOCK_NOT_SET" ? /still ([0-9.]+)\./ : /another address: ([0-9.]+)\./
-  ).exec(state.problem?.message ?? "");
-  return found ? found[1] : null;
-}
-
-function tvName(state: InstallerState, tv: Tv): string {
-  return (
-    '<span class="tvn">' +
-    escapeHtml(tv.name) +
-    '</span><span class="tvm">' +
-    escapeHtml(say(state, "tv_model", tv.model)) +
-    "</span>"
-  );
-}
 
 /** The address entry: open when the person asks for it, in place of the step's own actions. */
 function addressSheet(state: InstallerState): string {
@@ -283,11 +73,6 @@ function addressSheet(state: InstallerState): string {
     ) +
     "</form>"
   );
-}
-
-/** A possible cause and what to do about it: a plain line, not a numbered act. */
-function cause(text: string): string {
-  return '<p class="cause">' + escapeHtml(text) + "</p>";
 }
 
 /** No TV answered: the causes, likeliest first, each with what to do. */
@@ -663,152 +448,6 @@ function signIn(state: InstallerState): Page {
       "</div>" +
       // Open by itself, the paste field comes after the sign-in it follows.
       (pasteOpen ? main + pasteSheet(state, pasteOpen) : pasteSheet(state, pasteOpen) + main)
-  };
-}
-
-/** Signing, sending, then installing and the hand-off, from the engine's own busy lines; -1 before. */
-function installPhase(state: InstallerState): number {
-  const busy = state.busy;
-  if (state.step === "handoff" || busy === "Installing on the TV") return 2;
-  if (state.progress || busy === "Sending TizenShelf to the TV") return 1;
-  if (!busy || busy === "Signing TizenShelf for your TV") return 0;
-  return -1;
-}
-
-/** A known failure: its statement and, when the engine's words are not enough, the remedy. */
-const FAILURES: Partial<Record<string, [InstallerString, InstallerString | null]>> = {
-  SDB_TIMEOUT: ["fail_timeout_title", "fail_timeout_body"],
-  SDB_CLOSED: ["fail_closed_title", "fail_closed_body"],
-  SDB_UNREACHABLE: ["fail_unreachable_title", "fail_unreachable_body"],
-  INSTALL_STAGING_FAILED: ["fail_space_title", "fail_space_body"],
-  INSTALL_REFUSED_AUTHOR: ["fail_other_cert_title", "fail_other_cert_body"],
-  REMOVE_FAILED: ["fail_remove_title", "fail_remove_body"],
-  INSTALL_REFUSED_CERT: ["fail_cert_title", "fail_cert_body"],
-  INSTALL_REFUSED_PLATFORM: ["fail_platform_title", "fail_platform_body"],
-  HANDOFF_CONTESTED: ["fail_contested_title", "fail_contested_body"],
-  HANDOFF_TIMEOUT: ["fail_handoff_title", null],
-  HANDOFF_FAILED: ["fail_handoff_title", "fail_handoff_body"],
-  HANDOFF_ADDRESS: ["fail_handoff_title", null]
-};
-
-/** The busy lines during which the install can still stop with nothing on the TV. */
-const STOPPABLE = [
-  "Looking at what the TV has installed",
-  "Signing TizenShelf for your TV",
-  "Sending TizenShelf to the TV"
-];
-
-/** The person stopped the install: their own choice, not a failure. */
-function cancelled(state: InstallerState): Page {
-  // The TV as it was, still trusting this computer.
-  return {
-    art: "trusted",
-    description: say(state, "art_trusted"),
-    words:
-      '<div class="content">' +
-      headline(say(state, "fail_cancelled_title")) +
-      body(sayHtml(state, "fail_cancelled_body")) +
-      "</div>" +
-      actions(help(state), primary(say(state, "install_again"), { type: "install" }))
-  };
-}
-
-/** The one thing to do after a failed install. */
-function failureAction(state: InstallerState, code: string): string {
-  if (code === "INSTALL_REFUSED_CERT" || code === "HANDOFF_CONTESTED") {
-    return primary(say(state, "new_certificate"), { type: "new-certificate" });
-  }
-  if (code === "INSTALL_REFUSED_AUTHOR") {
-    return primary(say(state, "replace_action"), { type: "replace" });
-  }
-  if (code === "REMOVE_FAILED") return primary(say(state, "try_again"), { type: "replace" });
-  return primary(say(state, "try_again"), {
-    type: state.step === "handoff" ? "handoff" : "install"
-  });
-}
-
-function installFailure(state: InstallerState, code: string): string {
-  const known = FAILURES[code];
-  const title = say(state, known ? known[0] : "fail_generic_title");
-  // The engine's own words for what it did not foresee, and then the one thing to do.
-  const remedy = known?.[1]
-    ? say(state, known[1])
-    : (state.problem?.message ?? "") + (known ? "" : " " + say(state, "fail_generic_body"));
-  const content =
-    code === "INSTALL_REFUSED_AUTHOR"
-      ? // A question, not a failure: what happens, then what it costs.
-        body(escapeHtml(remedy)) +
-        note(say(state, "replace_lost_title"), say(state, "replace_lost_body"))
-      : failure(remedy);
-  return (
-    '<div class="content">' +
-    headline(title) +
-    content +
-    "</div>" +
-    actions(help(state), failureAction(state, code))
-  );
-}
-
-/** Signing, sending, installing: done, now or later. */
-function phaseList(state: InstallerState, phase: number): string {
-  const phases = [
-    say(state, phase > 0 ? "install_phase_signed" : "install_phase_signing"),
-    say(state, phase > 1 ? "install_phase_sent" : "install_phase_send"),
-    say(state, "install_phase_install")
-  ];
-  return (
-    '<ol class="phases">' +
-    phases
-      .map(
-        (text, index) =>
-          '<li class="' +
-          (index < phase ? "done" : index === phase ? "now" : "later") +
-          '">' +
-          (index < phase ? icon(CHECK) : "<i></i>") +
-          escapeHtml(text) +
-          "</li>"
-      )
-      .join("") +
-    "</ol>"
-  );
-}
-
-function installProgress(state: InstallerState, extras: ViewExtras): string {
-  const progress = state.progress && state.progress.total > 0 ? state.progress : null;
-  const phase = installPhase(state);
-  return (
-    '<div class="content">' +
-    headline(say(state, "install_title")) +
-    // Only the sending has a number; signing and installing show as going on, never as a share.
-    working(
-      phase < 0 ? (state.busy ?? "") : "",
-      state.busy ?? say(state, "install_title"),
-      progress ? progress.sent / progress.total : null,
-      progress ? say(state, "install_sent", size(progress.sent), size(progress.total)) : ""
-    ) +
-    phaseList(state, phase) +
-    mini(say(state, "install_keep_on")) +
-    // The TV fetches the certificate from this computer: the first time, the system may ask.
-    (extras.firewall && state.step === "handoff" && state.busy
-      ? mini(say(state, "install_firewall"))
-      : "") +
-    "</div>" +
-    // Until the TV installs, stopping leaves it as it was (install.ts, cancel).
-    (state.step === "install" && state.busy && STOPPABLE.includes(state.busy)
-      ? actions("", secondary(say(state, "install_stop"), { type: "cancel" }))
-      : "")
-  );
-}
-
-function install(state: InstallerState, extras: ViewExtras): Page {
-  const code = state.problem?.code ?? null;
-  if (code === "INSTALL_CANCELLED" && !state.busy) return cancelled(state);
-  const failed = code !== null && !state.busy;
-  return {
-    // The question about the other TizenShelf is not a failure: no alert on the drawing.
-    art: failed && code !== "INSTALL_REFUSED_AUTHOR" ? "install-failed" : "installing",
-    description: say(state, "art_installing_desc"),
-    words: failed ? installFailure(state, code) : installProgress(state, extras)
   };
 }
 
