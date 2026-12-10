@@ -154,7 +154,8 @@ function render(file, source) {
 
 // The download list, one component for the home page and the docs. A docs page marks the place
 // with <!-- downloads --> ... <!-- /downloads --> around a Markdown list for GitHub's view; the
-// home page carries a copy between the same markers, and the build fails when it differs.
+// home, Safety and Apps pages carry a copy between the same markers, and the build fails when one
+// differs.
 const DOWNLOADS = readFileSync(join(ROOT, "scripts", "downloads.html"), "utf8").trim();
 {
   const squash = (text) =>
@@ -162,10 +163,12 @@ const DOWNLOADS = readFileSync(join(ROOT, "scripts", "downloads.html"), "utf8").
       .replace(/\s*([<>])\s*/g, "$1")
       .replace(/\s+/g, " ")
       .trim();
-  const home = readFileSync(join(SITE, "index.html"), "utf8");
-  const copy = /<!-- downloads -->([\s\S]*?)<!-- \/downloads -->/.exec(home);
-  if (!copy || squash(copy[1]) !== squash(DOWNLOADS))
-    problems.push("site/index.html: the download list differs from scripts/downloads.html");
+  for (const name of ["index.html", "safety.html", "apps.html"]) {
+    const html = readFileSync(join(SITE, name), "utf8");
+    const copy = /<!-- downloads -->([\s\S]*?)<!-- \/downloads -->/.exec(html);
+    if (!copy || squash(copy[1]) !== squash(DOWNLOADS))
+      problems.push(`site/${name}: the download list differs from scripts/downloads.html`);
+  }
 }
 
 // The mark is the site's own file: an <img> keeps the page free of inline styles and ids.

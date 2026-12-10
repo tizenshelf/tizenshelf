@@ -866,6 +866,20 @@ ol.rows li::before {
   color: var(--muted);
 }
 
+/* The download at the end of a page: the home page's card, on its own. */
+.get {
+  max-width: 560px;
+  padding-top: 112px;
+}
+
+.get h2 {
+  font-size: 26px;
+}
+
+.get .small {
+  margin-top: 4px;
+}
+
 /* ---- apps page: the live catalog, one row per app ---- */
 
 .apps-head {
@@ -1331,7 +1345,8 @@ button.btn {
   }
 
   .verify,
-  .limits {
+  .limits,
+  .get {
     padding-top: 80px;
   }
 
