@@ -37,8 +37,8 @@ else
   echo "skip=true" >> "$GITHUB_OUTPUT"
   exit 0
 fi
-# (a part sweep on seven runners, at most two of the throttled measurements on each)
-if [ "$args" = --pr ]; then n=7; else n=8; fi
+# (a part sweep on five runners: fewer jobs wait for one of the organization's 20)
+if [ "$args" = --pr ]; then n=5; else n=8; fi
 {
   echo "args=$args"
   echo "shards=$(seq "$n" | jq -sc --arg n "$n" 'map("\(.)/" + $n)')"
