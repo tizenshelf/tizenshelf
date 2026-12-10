@@ -32,6 +32,29 @@ const state = (entries, extra = {}) => ({
 });
 const view = (s) => ({ status: "ready", state: s, jobs: {}, api: null });
 
+test("trust sentences: who checked it, the strongest access first, the TV signs it", async () => {
+  const { trustSentences } = await import("../build/page/app-trust.js");
+  const words = (e) => trustSentences(e).map((s) => (s.warn ? "! " : "") + s.text);
+  const signed = "Your TV signs it when it installs.";
+  const person = "A person checked this version on Nov 28.";
+  // reviewed, and a community row a person approved: the same words
+  assert.deepEqual(words(entry("a", "reviewed")), [person, signed]);
+  assert.deepEqual(words(entry("c", "community")), [person, signed]);
+  const auto = { rollout: { approvedBy: "auto", mergedAt: "2026-11-28T10:00:00Z" } };
+  assert.deepEqual(words(entry("u", "community", auto)), ["Not checked by a person.", signed]);
+  // one sentence of access: the debugger warns, else the strongest privilege, else any site
+  const priv = (name) => ({ privileges: ["http://tizen.org/privilege/" + name], hosts: [] });
+  const first = (extra) => words(entry("s", "reviewed", extra))[0];
+  assert.equal(
+    first({ debugStart: true, ...priv("systemsettings") }),
+    "! Its debugger is open to your home network while it runs."
+  );
+  assert.equal(first(priv("systemsettings")), "It can change the TV's settings.");
+  assert.equal(first(priv("application.launch")), "It can open other apps.");
+  assert.equal(first(priv("filesystem.write")), "It can save files on the TV.");
+  assert.equal(first({ privileges: [], hosts: ["*"] }), "It can reach any site.");
+});
+
 test("app page: route line follows the badge, access list is plain words, debug-start warns", async () => {
   const { AppParts } = await import("../build/page/app-view.js");
   const { accessFor } = await import("../build/page/privileges.js");
@@ -41,7 +64,7 @@ test("app page: route line follows the badge, access list is plain words, debug-
     h(AppParts, { entry: reviewed, state: state([reviewed]), store: view(state([reviewed])) })
   );
   assert.match(html, /How it was checked/);
-  assert.match(html, /Reviewed/);
+  assert.match(html, /Its debugger is open to your home network while it runs\./);
   assert.match(html, /Starts with its debugger open/);
   assert.match(html, /2\.4 MB/);
   // an author nobody confirmed is named as the catalog has it, with who listed the app
