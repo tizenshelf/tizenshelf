@@ -7,7 +7,7 @@ name: screens
 # nine languages and two text sizes (--pr). ci.yml calls it for every change that is not text
 # alone, and its `required` job waits for it. A render whose inputs (the page, its style, the fixture, the language, the size and
 # the checker) passed before is skipped: the verdicts are kept in the Actions cache (the newest
-# `screens-verdicts-` entry; the verdicts job saves the merge of every shard's). A release (the
+# `screens-verdicts-` entry; ci's required job saves the merge of every shard's). A release (the
 # release pull request, release-next, or a pull request labelled `release`, from its next push)
 # sweeps everything with --full, and its first runner also runs the frame budget (packages/store/scripts/frames.mjs). A
 # sweep that already passed on the same key (verify:screens --key) is skipped; the marker is written
@@ -23,6 +23,11 @@ on:
       shards:
         type: string
         required: true
+    outputs:
+      key:
+        value: ${{ jobs.screens.outputs.key }}
+      passed:
+        value: ${{ jobs.screens.outputs.passed }}
 
 permissions:
   contents: read
@@ -146,37 +151,3 @@ jobs:
           path: ${{ runner.temp }}/screens/*.*
           retention-days: 7
           if-no-files-found: ignore
-
-  # The verdicts of every shard, merged, for the next run to skip what passed (screen-keys.mjs);
-  # and when every shard passed, the marker that lets the same sweep be skipped next time.
-  verdicts:
-    name: verdicts
-    needs: screens
-    if: ${{ !cancelled() && needs.screens.result != 'skipped' && needs.screens.outputs.passed != 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: packages/store/scripts
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: verdicts-*
-          path: in
-          merge-multiple: true
-      - name: verdicts
-        run: node packages/store/scripts/screen-keys.mjs merge verdicts/screens.json in/*.json
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: verdicts
-          key: screens-verdicts-${{ github.run_id }}-${{ github.run_attempt }}
-      - if: needs.screens.result == 'success'
-        env:
-          KEY: ${{ needs.screens.outputs.key }}
-        run: mkdir screens-passed && echo "$KEY" > screens-passed/key
-      - if: needs.screens.result == 'success'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: screens-passed
-          key: ${{ needs.screens.outputs.key }}

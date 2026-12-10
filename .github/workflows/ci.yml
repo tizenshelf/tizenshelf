@@ -433,9 +433,9 @@ jobs:
           retention-days: 1
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
-  # or was cancelled, and passes when a path filter skipped one. When the smooth parts ran, it then
-  # joins them and holds the whole to the smooth budgets (a few seconds, after every other job, so
-  # here rather than on a runner of its own).
+  # or was cancelled, and passes when a path filter skipped one. It also keeps the screens'
+  # verdicts for the next run, and holds the smooth parts to the smooth.* budgets. When it is red,
+  # its summary names the failed job.
   required:
     name: required
     needs: [changes, check, bench, static, floors, installers, screens, smooth-part]
@@ -444,8 +444,40 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    env:
+      VERDICTS: ${{ needs.screens.result != 'skipped' && needs.screens.result != 'cancelled' && needs.screens.outputs.passed != 'true' }}
     steps:
-      - name: required
+      - if: env.VERDICTS == 'true' || needs.smooth-part.result == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Every shard's verdicts, merged, so the next run skips what passed; and when every shard
+      # passed, the marker that skips the same sweep next time.
+      - if: env.VERDICTS == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: verdicts-*
+          path: in
+          merge-multiple: true
+      - if: env.VERDICTS == 'true'
+        name: verdicts
+        run: node packages/store/scripts/screen-keys.mjs merge verdicts/screens.json in/*.json
+      - if: env.VERDICTS == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: verdicts
+          key: screens-verdicts-${{ github.run_id }}-${{ github.run_attempt }}
+      - if: env.VERDICTS == 'true' && needs.screens.result == 'success'
+        env:
+          KEY: ${{ needs.screens.outputs.key }}
+        run: mkdir screens-passed && echo "$KEY" > screens-passed/key
+      - if: env.VERDICTS == 'true' && needs.screens.result == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: screens-passed
+          key: ${{ needs.screens.outputs.key }}
+      - if: always()
+        name: required
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
@@ -454,10 +486,6 @@ jobs:
           { echo "### Not passed"; echo; echo "$bad"; echo; echo "Open the job above for its first error."; } >> "$GITHUB_STEP_SUMMARY"
           echo "::error::Not passed: $(tr '\n' ' ' <<< "$bad")"
           exit 1
-      - if: needs.smooth-part.result == 'success'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - if: needs.smooth-part.result == 'success'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
