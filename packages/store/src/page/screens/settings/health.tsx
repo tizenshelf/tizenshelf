@@ -11,7 +11,8 @@ import { focus } from "../../focus";
 import { registerDrawn } from "../../focusable";
 import { addStrings, language, t } from "../../i18n";
 import { longDate } from "./certificate";
-import { SELF_ID, two } from "../../board-model";
+import { SELF_ID } from "../../board-model";
+import { two } from "../../entry-info";
 import { Icon } from "../../icons";
 import { Bone, Loading, RunLine, useLoad, useShown } from "../../loading";
 

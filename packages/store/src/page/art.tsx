@@ -41,7 +41,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { addCss } from "./css";
 import { iconSource, iconState, letterGradient, setIconSmall } from "./kit";
-import { pictureUrl, whenDecoded } from "./app-shots";
+import { pictureUrl, whenDecoded } from "./picture";
 import { artColor } from "./entry-info";
 import { type Field, contrast, fieldOf, heroColor, heroGround, luminance } from "./field";
 import { ev, FRAME, move } from "./tokens";

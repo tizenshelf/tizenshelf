@@ -6,7 +6,11 @@ import { versionParts } from "@tizenshelf/core/dist/labels";
 import type { AppView, CommunityView, StoreState } from "./api";
 import { lines } from "./tokens";
 import { addStrings, language, t } from "./i18n";
-import { two } from "./board-model";
+
+/** Two digits, without a branch on the value (ES5: no padStart). */
+export function two(n: number): string {
+  return ("0" + String(n)).slice(-2);
+}
 
 /* eslint-disable @typescript-eslint/restrict-plus-operands -- numbers join into display text */
 

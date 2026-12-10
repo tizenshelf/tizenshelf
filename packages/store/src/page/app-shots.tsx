@@ -6,7 +6,6 @@
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { BASE } from "./api";
 import { copyOf, pictureOk, requestArt } from "./art";
 import { addCss } from "./css";
 import { focus } from "./focus";
@@ -14,6 +13,7 @@ import { Focusable, focusAt } from "./focusable";
 import { isRtl } from "./i18n";
 import { At } from "./kit";
 import { setBarHidden } from "./rail";
+import { pictureUrl, whenDecoded } from "./picture";
 import { router } from "./router";
 import { ev, move } from "./tokens";
 
@@ -63,28 +63,6 @@ addCss(
     ".ap-shot.f:before{opacity:1}" +
     ".ap-full{background:#000 center/contain no-repeat}"
 );
-
-/** Where the service serves a kept picture. */
-export function pictureUrl(sha256: string): string {
-  return BASE + "/icon/" + sha256;
-}
-
-/**
- * Calls `show` once `img` (its address set) is decoded: off the page's thread before it is shown
- * where the engine can (decode(), Chromium 64 and later), so no frame waits on a decode; else
- * once it is loaded. A loaded picture the engine would not decode ahead is shown all the same
- * (decoded in its frame, as a background was); a broken one never is.
- */
-export function whenDecoded(img: HTMLImageElement, show: () => void): void {
-  const loaded = (): boolean => img.complete && img.naturalWidth > 0;
-  if (typeof (img as Partial<HTMLImageElement>).decode === "function")
-    img.decode().then(show, () => {
-      if (loaded()) show();
-    });
-  // (loaded already: no load event comes again)
-  else if (loaded()) show();
-  else img.onload = show;
-}
 
 /**
  * A screenshot in the strip: copies of it at the strip's sizes, which the store keeps once they
