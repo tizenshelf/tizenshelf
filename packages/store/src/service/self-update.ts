@@ -31,7 +31,7 @@ import {
   STORE_PACKAGE_ID,
   type UpdatePlan
 } from "../helper/service";
-import { entryVersion, type CatalogSync } from "./catalog-sync";
+import { entryVersion, outOfDate, type CatalogSync } from "./catalog-sync";
 import { download, type Job, type JobResult, type StepEvent } from "./installer";
 import { stageFile, unstage } from "./stage";
 import { readUntrusted, writeJsonAtomic, readJson } from "./state";
@@ -380,10 +380,7 @@ function updateStore(
   if (!entry) return Promise.reject(codedError("UNKNOWN_ENTRY", "The catalog has no store update"));
   if (!deps.catalog.usable()) {
     return Promise.reject(
-      codedError(
-        "CATALOG_EXPIRED",
-        "The catalog is out of date: connect the TV to the internet first"
-      )
+      outOfDate(deps.catalog, "The catalog is out of date: connect the TV to the internet first")
     );
   }
   return download(deps.catalog, entry, report).then(function (data) {

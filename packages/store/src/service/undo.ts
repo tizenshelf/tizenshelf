@@ -8,7 +8,7 @@ import { widgetVersionFor } from "@tizenshelf/core/dist/package-id";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { signCheckedWgt } from "@tizenshelf/core/dist/sign";
 import { appIdOf, type AppRecord, type AppsStore, type PreviousVersion } from "./apps";
-import type { CatalogSync } from "./catalog-sync";
+import { outOfDate, type CatalogSync } from "./catalog-sync";
 import { withVersion, type Installer, type Job, type JobResult, type StepEvent } from "./installer";
 
 export interface UndoDeps {
@@ -43,8 +43,8 @@ export function createUndo(deps: UndoDeps): Undo {
     }
     // Revocations must be recent: an old frozen catalog cannot say what was withdrawn since.
     if (!deps.catalog.usable() || !deps.catalog.fresh()) {
-      throw codedError(
-        "CATALOG_EXPIRED",
+      throw outOfDate(
+        deps.catalog,
         "Connect the TV to the internet to refresh the catalog, then undo"
       );
     }

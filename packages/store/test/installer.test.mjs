@@ -621,6 +621,14 @@ test("an expired catalog installs and updates nothing", async () => {
   assert.deepEqual(s.tv.commands, []);
 });
 
+test("a catalog that is late online is not told as a TV off the internet", async () => {
+  const s = setup();
+  s.catalog.expired = true;
+  s.catalog.late = () => true;
+  assert.equal((await s.queue.enqueue(job("install"))).code, "CATALOG_LATE");
+  assert.deepEqual(s.tv.commands, []);
+});
+
 test("a request of another kind for a busy app is refused, not dropped", async () => {
   const s = setup();
   const events = [];

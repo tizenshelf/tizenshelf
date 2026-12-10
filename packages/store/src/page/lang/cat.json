@@ -101,6 +101,7 @@
   "community.warnTitle": "Ningú no ha revisat aquesta aplicació",
   "fail.BUSY_APP_RUNNING": "L'app és oberta al televisor. Tanca-la i torna-ho a provar.",
   "fail.CATALOG_EXPIRED": "El catàleg no està al dia. Connecta el televisor a internet i torna-ho a provar.",
+  "fail.CATALOG_LATE": "La llista d'apps no està al dia. TizenShelf ho torna a provar sol.",
   "fail.INSTALL_REFUSED_AUTHOR": "El televisor ja té aquesta app signada amb un altre certificat. Esborra-la al televisor (Apps, mantén premut OK a sobre) i després instal·la-la aquí.",
   "fail.INSTALL_REFUSED_CERT": "El televisor ha rebutjat el certificat de TizenShelf. Torna a executar l'instal·lador al telèfon o a l'ordinador.",
   "fail.INSTALL_REFUSED_PLATFORM": "El programari d'aquest televisor no accepta l'app. Actualitza el televisor i torna-ho a provar.",

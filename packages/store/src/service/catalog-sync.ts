@@ -85,6 +85,11 @@ export interface CatalogSync {
   usable(): boolean;
   /** The last successful refresh is less than a day old: undo needs this (revocations must be recent). */
   fresh(): boolean;
+  /**
+   * The last refresh reached the catalog site and its signed metadata had run out: the TV is
+   * online, the list is late, and the store tries again by itself.
+   */
+  late(): boolean;
   /** The artifact's bytes, checked against the entry's size and sha256; `onBytes` hears each piece. */
   artifact(entry: CatalogEntry, onBytes?: (received: number) => void): Promise<Buffer>;
 }
@@ -126,6 +131,13 @@ interface Saved {
 }
 
 /** The version a catalog entry offers: the npm version or the tag. */
+/** Why a job cannot use the catalog: late on the catalog site, or the TV did not reach it. */
+export function outOfDate(catalog: CatalogSync, message: string): Error {
+  return catalog.late()
+    ? codedError("CATALOG_LATE", "The catalog site serves an out-of-date list")
+    : codedError("CATALOG_EXPIRED", message);
+}
+
 export function entryVersion(entry: CatalogEntry): string {
   return entry.source.type === "npm" ? entry.source.version : entry.source.tag;
 }
@@ -259,6 +271,7 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
   // A view fetched under another root (a test catalog, then a release) is not this build's to use.
   if (saved && saved.rootDigest !== rootDigest) saved = null;
   let failed = false;
+  let late = false;
   let running: Promise<CatalogView> | null = null;
 
   const revoked = function (entry: CatalogEntry, version: string): boolean {
@@ -407,6 +420,7 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
         writeJsonAtomic(viewFile, fresh);
         saved = fresh;
         failed = false;
+        late = false;
         return viewOf(fresh);
       });
     });
@@ -423,6 +437,7 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
         function (error: unknown) {
           running = null;
           failed = true;
+          late = (error as { code?: string } | null)?.code === "EXPIRED";
           const view = current();
           if (view) return view;
           throw error;
@@ -455,6 +470,9 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     },
     fresh: function () {
       return saved !== null && !failed && recent(saved, FRESH_MS);
+    },
+    late: function () {
+      return late;
     },
     knownEntry: known,
     revoked: revoked,

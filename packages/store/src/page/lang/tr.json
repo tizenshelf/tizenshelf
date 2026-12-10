@@ -101,6 +101,7 @@
   "community.warnTitle": "Bu uygulamayı kimse incelemedi",
   "fail.BUSY_APP_RUNNING": "Uygulama televizörde açık. Kapatın ve yeniden deneyin.",
   "fail.CATALOG_EXPIRED": "Katalog güncel değil. Televizörü internete bağlayın ve yeniden deneyin.",
+  "fail.CATALOG_LATE": "Uygulama listesi güncel değil. TizenShelf kendisi yeniden dener.",
   "fail.INSTALL_REFUSED_AUTHOR": "Televizörde bu uygulama zaten başka bir sertifikayla imzalı olarak var. Televizörde silin (Apps, üzerinde OK'ye basılı tutun), sonra buradan yükleyin.",
   "fail.INSTALL_REFUSED_CERT": "Televizyon TizenShelf'in sertifikasını reddetti. Yükleyiciyi telefonunuzda veya bilgisayarınızda yeniden çalıştırın.",
   "fail.INSTALL_REFUSED_PLATFORM": "Bu televizörün yazılımı uygulamayı kabul etmiyor. Televizörü güncelleyin ve yeniden deneyin.",

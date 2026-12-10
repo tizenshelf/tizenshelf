@@ -101,6 +101,7 @@
   "community.warnTitle": "Šios programos niekas neperžiūrėjo",
   "fail.BUSY_APP_RUNNING": "Programėlė atidaryta televizoriuje. Uždarykite ją ir bandykite dar kartą.",
   "fail.CATALOG_EXPIRED": "Katalogas pasenęs. Prijunkite televizorių prie interneto ir bandykite dar kartą.",
+  "fail.CATALOG_LATE": "Programų sąrašas pasenęs. TizenShelf pats bandys dar kartą.",
   "fail.INSTALL_REFUSED_AUTHOR": "Televizoriuje jau yra ši programėlė, pasirašyta kitu sertifikatu. Ištrinkite ją televizoriuje (Apps, laikykite ant jos nuspaudę OK), tada įdiekite čia.",
   "fail.INSTALL_REFUSED_CERT": "Televizorius atmetė TizenShelf sertifikatą. Dar kartą paleiskite diegimo programą telefone ar kompiuteryje.",
   "fail.INSTALL_REFUSED_PLATFORM": "Šio televizoriaus programinė įranga nepriima programėlės. Atnaujinkite televizorių ir bandykite dar kartą.",

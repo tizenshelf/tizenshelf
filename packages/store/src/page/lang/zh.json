@@ -101,6 +101,7 @@
   "community.warnTitle": "沒有人審查過這個應用程式",
   "fail.BUSY_APP_RUNNING": "這個 App 正在電視上開著。請關閉後再試一次。",
   "fail.CATALOG_EXPIRED": "目錄已過期。請將電視連上網際網路後再試一次。",
+  "fail.CATALOG_LATE": "應用程式清單不是最新的。TizenShelf 會自動重試。",
   "fail.INSTALL_REFUSED_AUTHOR": "電視上已有以另一張憑證簽署的這個 App。請先在電視上刪除（Apps，在它上面長按 OK），再從這裡安裝。",
   "fail.INSTALL_REFUSED_CERT": "電視拒絕了 TizenShelf 的憑證。請在手機或電腦上再執行一次安裝程式。",
   "fail.INSTALL_REFUSED_PLATFORM": "這台電視的軟體不接受這個 App。請更新電視後再試一次。",

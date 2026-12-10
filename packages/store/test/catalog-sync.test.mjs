@@ -195,6 +195,24 @@ test("an artifact is checked against the entry's size and sha256", async () => {
   });
 });
 
+test("a refresh that reaches a late catalog says so; one that reaches nothing does not", async () => {
+  const site = await catalogSite({ "alpha-app": {} });
+  const stateDir = path.join(tempDir(), "catalog");
+  await sync(site, stateDir).refresh();
+  // Two days on, the catalog site still serves the same timestamp: it ran out a day ago.
+  const later = { now: () => new Date(NOW.getTime() + 2.1 * 86400000) };
+  const late = sync(site, stateDir, later);
+  await late.refresh();
+  assert.deepEqual([late.usable(), late.late()], [false, true]);
+  const offline = sync(
+    { ...site, fetch: () => Promise.reject(new Error("offline")) },
+    stateDir,
+    later
+  );
+  await offline.refresh();
+  assert.deepEqual([offline.usable(), offline.late()], [false, false]);
+});
+
 test("an old catalog is browsable but not usable: installs need a refresh within two days, undo within one", async () => {
   const site = await catalogSite({ "alpha-app": {} });
   const stateDir = path.join(tempDir(), "catalog");

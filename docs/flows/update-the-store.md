@@ -53,6 +53,7 @@ in [ask.ts](../../packages/store/src/updater/ask.ts)). The person selects
 | Code                  | Step | Cause                                       |
 | --------------------- | ---- | ------------------------------------------- |
 | `CATALOG_EXPIRED`     | 3    | The catalog is out of date.                 |
+| `CATALOG_LATE`        | 3    | The catalog site serves a late list.        |
 | `HASH_MISMATCH`       | 3    | The download is not the pinned file.        |
 | `SELF_UPDATE_INVALID` | 3    | The file is not a package of the store.     |
 | `NO_IDENTITY`         | 3    | The TV has no certificate yet.              |

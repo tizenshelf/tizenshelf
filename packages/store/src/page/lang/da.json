@@ -101,6 +101,7 @@
   "community.warnTitle": "Ingen har gennemgået denne app",
   "fail.BUSY_APP_RUNNING": "Appen er åben på tv'et. Luk den, og prøv igen.",
   "fail.CATALOG_EXPIRED": "Kataloget er forældet. Forbind tv'et til internettet, og prøv igen.",
+  "fail.CATALOG_LATE": "Applisten er forældet. TizenShelf prøver igen af sig selv.",
   "fail.INSTALL_REFUSED_AUTHOR": "Tv'et har allerede denne app signeret med et andet certifikat. Slet den på tv'et (Apps, hold OK nede på den), og installer den så her.",
   "fail.INSTALL_REFUSED_CERT": "Tv'et afviste TizenShelfs certifikat. Kør installationsprogrammet igen på din telefon eller computer.",
   "fail.INSTALL_REFUSED_PLATFORM": "Dette tv's software accepterer ikke appen. Opdater tv'et, og prøv igen.",

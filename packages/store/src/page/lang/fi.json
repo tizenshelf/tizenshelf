@@ -101,6 +101,7 @@
   "community.warnTitle": "Kukaan ei ole tarkastanut tätä sovellusta",
   "fail.BUSY_APP_RUNNING": "Sovellus on auki televisiossa. Sulje se ja yritä uudelleen.",
   "fail.CATALOG_EXPIRED": "Luettelo on vanhentunut. Yhdistä televisio internetiin ja yritä uudelleen.",
+  "fail.CATALOG_LATE": "Sovellusluettelo ei ole ajan tasalla. TizenShelf yrittää itse uudelleen.",
   "fail.INSTALL_REFUSED_AUTHOR": "Televisiossa on jo tämä sovellus toisella varmenteella allekirjoitettuna. Poista se televisiosta (Apps, pidä OK painettuna sen kohdalla) ja asenna se sitten täältä.",
   "fail.INSTALL_REFUSED_CERT": "Televisio hylkäsi TizenShelfin varmenteen. Suorita asennusohjelma uudelleen puhelimessa tai tietokoneessa.",
   "fail.INSTALL_REFUSED_PLATFORM": "Tämän television ohjelmisto ei hyväksy sovellusta. Päivitä televisio ja yritä uudelleen.",

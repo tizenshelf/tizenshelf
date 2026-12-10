@@ -101,6 +101,7 @@
   "community.warnTitle": "このアプリは誰も審査していません",
   "fail.BUSY_APP_RUNNING": "アプリがテレビで開いています。閉じてから、もう一度お試しください。",
   "fail.CATALOG_EXPIRED": "カタログが古くなっています。テレビをインターネットに接続してから、もう一度お試しください。",
+  "fail.CATALOG_LATE": "アプリの一覧が最新ではありません。TizenShelf が自動で再試行します。",
   "fail.INSTALL_REFUSED_AUTHOR": "テレビには別の証明書で署名されたこのアプリがすでにあります。テレビで削除してから（Apps で、アプリの上で OK を長押し）、ここでインストールしてください。",
   "fail.INSTALL_REFUSED_CERT": "テレビが TizenShelf の証明書を拒否しました。スマートフォンかパソコンでインストーラーをもう一度実行してください。",
   "fail.INSTALL_REFUSED_PLATFORM": "このテレビのソフトウェアはこのアプリを受け付けません。テレビをアップデートしてから、もう一度お試しください。",

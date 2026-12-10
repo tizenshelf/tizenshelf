@@ -101,6 +101,7 @@
   "community.warnTitle": "Tuto aplikaci nikdo nezkontroloval",
   "fail.BUSY_APP_RUNNING": "Aplikace je na televizoru otevřená. Zavřete ji a zkuste to znovu.",
   "fail.CATALOG_EXPIRED": "Katalog je zastaralý. Připojte televizor k internetu a zkuste to znovu.",
+  "fail.CATALOG_LATE": "Seznam aplikací není aktuální. TizenShelf to sám zkusí znovu.",
   "fail.INSTALL_REFUSED_AUTHOR": "Televizor už tuto aplikaci má, podepsanou jiným certifikátem. Smažte ji v televizoru (Apps, podržte na ní OK) a pak ji nainstalujte tady.",
   "fail.INSTALL_REFUSED_CERT": "Televize odmítla certifikát TizenShelf. Znovu spusťte instalátor v telefonu nebo počítači.",
   "fail.INSTALL_REFUSED_PLATFORM": "Software tohoto televizoru aplikaci nepřijímá. Aktualizujte televizor a zkuste to znovu.",

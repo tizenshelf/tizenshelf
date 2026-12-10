@@ -101,6 +101,7 @@
   "community.warnTitle": "Nadie ha revisado esta app",
   "fail.BUSY_APP_RUNNING": "La app está abierta en la tele. Ciérrala y vuelve a intentarlo.",
   "fail.CATALOG_EXPIRED": "El catálogo está desactualizado. Conecta la tele a internet y vuelve a intentarlo.",
+  "fail.CATALOG_LATE": "La lista de apps no está al día. TizenShelf lo vuelve a intentar solo.",
   "fail.INSTALL_REFUSED_AUTHOR": "La tele ya tiene esta app firmada con otro certificado. Bórrala en la tele (Apps, mantén pulsado OK sobre ella) y luego instálala aquí.",
   "fail.INSTALL_REFUSED_CERT": "El televisor rechazó el certificado de TizenShelf. Vuelve a ejecutar el instalador en tu teléfono o tu ordenador.",
   "fail.INSTALL_REFUSED_PLATFORM": "El software de esta tele no acepta la app. Actualiza la tele y vuelve a intentarlo.",
