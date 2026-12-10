@@ -516,8 +516,12 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+      - name: required
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "$RESULTS"
-          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac
+          bad=$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "- \(.key): \(.value.result)"' <<< "$NEEDS")
+          [ -z "$bad" ] && exit 0
+          { echo "### Not passed"; echo; echo "$bad"; echo; echo "Open the job above for its first error."; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Not passed: $(tr '\n' ' ' <<< "$bad")"
+          exit 1
