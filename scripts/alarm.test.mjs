@@ -132,6 +132,40 @@ test("the timestamp alarms below its margin", () => {
   assert.equal(timestampVerdict(expiring(11), NOW, 10).failing, false);
   assert.match(timestampVerdict(expiring(9.5), NOW, 10).reason, /expires in 9\.5 hours/);
   assert.match(timestampVerdict(null, NOW, 10).reason, /no readable expiry/);
+  assert.equal(timestampVerdict(null, NOW, 10).stops, undefined);
+});
+
+test("a low timestamp puts the time TVs stop installing first", () => {
+  const low = timestampVerdict({ signed: { expires: "2026-12-06T03:17:00Z" } }, NOW, 20);
+  const other = { failing: true, reason: "Broke.", url: null };
+  const first =
+    "TVs stop installing at 2026-12-06 03:17 UTC: the catalog's timestamp runs out then.";
+  const [create] = plan(
+    new Map([
+      ["publish", other],
+      ["timestamp expiry", low]
+    ]),
+    [],
+    NOW
+  );
+  assert.equal(create.body.split("\n")[0], first);
+  assert.match(
+    create.body,
+    /^- \*\*timestamp expiry\*\*: The live timestamp\.json expires in 15\.3/m
+  );
+  const issue = { number: 1, title: "Automation status", body: create.body, updated_at: at(13) };
+  const [remind] = plan(
+    new Map([
+      ["publish", other],
+      ["timestamp expiry", low]
+    ]),
+    [issue],
+    NOW
+  );
+  assert.equal(remind.body.split("\n")[0], first);
+  // Without it, nothing changes.
+  const [plain] = plan(new Map([["publish", other]]), [], NOW);
+  assert.match(plain.body, /^Failing now:/);
 });
 
 test("one issue lists what fails", () => {
@@ -256,6 +290,8 @@ test("the sweep reads every workflow and the timestamp, then acts on the issues"
     fetchJson: async () => ({ signed: { expires: at(-5) } })
   });
   const listed = [
+    "TVs stop installing at 2026-12-05 17:00 UTC: the catalog's timestamp runs out then.",
+    "",
     "Failing now:",
     "",
     "- **timestamp**: The latest push run ended failure. https://example.test/runs/30",
