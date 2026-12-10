@@ -225,7 +225,15 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       }
     }
   });
+  // The store's own version, from its own config.xml at every start, never from a shared file.
+  let widget = "";
+  try {
+    widget = readConfigXml(fs.readFileSync(deps.widgetDir + "/config.xml", "utf8")).version;
+  } catch {
+    widget = "";
+  }
   const catalog = createCatalogSync({
+    version: widget,
     mirrors: deps.mirrors ?? MIRRORS,
     fetch: deps.fetch,
     stateDir: dir + "/catalog",
@@ -987,14 +995,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     };
     if (pageStreams === 0) armIdle();
 
-    // The store's own record, so the store is updated like any other app. Its version comes from its
-    // own config.xml at every start, mapped to the catalog's name for it, never from a shared file.
-    let widget = "";
-    try {
-      widget = readConfigXml(fs.readFileSync(deps.widgetDir + "/config.xml", "utf8")).version;
-    } catch {
-      widget = "";
-    }
+    // The store's own record, so the store is updated like any other app: its version (`widget`)
+    // mapped to the catalog's name for it.
     const outcome = selfUpdate.collectResult();
     if (outcome) {
       deps.log("self-update-result", { ok: outcome.ok, code: outcome.code });

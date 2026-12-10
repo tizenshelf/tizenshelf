@@ -90,6 +90,8 @@ export interface CatalogSync {
 }
 
 export interface CatalogSyncDeps {
+  /** The store's own version: entries saved by another version are read again, not kept. */
+  version?: string;
   mirrors: [string, string];
   fetch: Fetch;
   /** `<private>/catalog`. */
@@ -119,6 +121,8 @@ interface Saved {
   hashes?: Record<string, string>;
   /** The trusted root this view was fetched under. */
   rootDigest?: string;
+  /** The store version that read the entries: another may read fields this one does not. */
+  by?: string;
 }
 
 /** The version a catalog entry offers: the npm version or the tag. */
@@ -319,10 +323,14 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     }).then(function (catalog) {
       deps.verified?.(Date.parse(catalog.timestampExpires));
       const names = Object.keys(catalog.targets);
-      // A target the signed list names by the same hash as the saved copy is that copy: not
-      // fetched again. The rest come at most three at a time: an old TV's handshakes are slow.
+      // A target the signed list names by the same hash as the saved copy, read by this same store
+      // version, is that copy: not fetched again. The rest come at most three at a time: an old TV's handshakes are slow.
       const same = function (name: string): boolean {
-        return saved?.hashes?.[name] === catalog.targets[name].hashes.sha256;
+        return (
+          saved !== null &&
+          saved.by === deps.version &&
+          saved.hashes?.[name] === catalog.targets[name].hashes.sha256
+        );
       };
       const fetch = limitFetch(deps.fetch, 3);
       const target = function (name: string): Promise<Buffer> {
@@ -389,7 +397,8 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
           version: catalog.state.targetsVersion,
           expires: catalog.expires,
           hashes: hashesOf(catalog.targets, names),
-          rootDigest: rootDigest
+          rootDigest: rootDigest,
+          by: deps.version
         };
         writeJsonAtomic(trustFile, { ...catalog.state, rootDigest: rootDigest });
         writeJsonAtomic(viewFile, fresh);
