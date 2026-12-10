@@ -27,6 +27,12 @@ export interface HttpFetchOptions {
   maxRedirects?: number;
   /** Told the bytes of the body so far, after each piece. */
   onBytes?: (received: number) => void;
+  /**
+   * A body cut off (the link dropped, or it went silent for `idleMs`) is asked for once more from
+   * where it stopped, when the server said it takes ranges. A server that answers the whole file
+   * instead starts it over. The bytes are not checked here: the caller's hash judges them.
+   */
+  resume?: boolean;
 }
 
 const MAX_REDIRECTS = 3;
@@ -89,12 +95,31 @@ export function httpFetch(
       if (options?.idleMs === undefined || finished) return;
       if (idle) clearTimeout(idle);
       idle = setTimeout(function () {
-        finish(
+        dropped(
           codedError("FETCH_TIMEOUT", "Nothing arrived for " + String(options.idleMs) + " ms")
         );
       }, options.idleMs);
     };
-    const get = function (address: string, redirects: number): void {
+    // The body so far, the address it came from, and whether that server takes ranges.
+    let chunks: Buffer[] = [];
+    let received = 0;
+    let from = "";
+    let ranges = false;
+    let resumed = false;
+    const dropped = function (error: Error): void {
+      if (finished) return;
+      if (!options?.resume || !ranges || resumed || received === 0) {
+        finish(error);
+        return;
+      }
+      resumed = true;
+      // (cleared first: the old request's own events, the abort's among them, are ignored)
+      const old = current;
+      current = null;
+      if (old) old.abort();
+      get(from, 0, received);
+    };
+    const get = function (address: string, redirects: number, offset?: number): void {
       const parsed = urlModule.parse(address);
       const secure = parsed.protocol === "https:";
       if (!secure && parsed.protocol !== "http:") {
@@ -105,10 +130,13 @@ export function httpFetch(
         hostname: parsed.hostname,
         port: parsed.port,
         path: parsed.path,
+        ...(offset ? { headers: { Range: "bytes=" + String(offset) + "-" } } : {}),
         ...(options?.ca ? { ca: options.ca } : {})
       };
       alive();
-      current = (secure ? https : http).get(settings, function (response) {
+      const request = (secure ? https : http).get(settings, function (response) {
+        // (an aborted request's late events are not this download's any more)
+        if (request !== current) return;
         alive();
         const status = response.statusCode ?? 0;
         if (
@@ -132,15 +160,30 @@ export function httpFetch(
           finish(null, null);
           return;
         }
-        if (status !== 200) {
+        // The rest from exactly where it stopped, or the whole file again from its start.
+        const rest =
+          status === 206 &&
+          offset !== undefined &&
+          String(response.headers["content-range"]).startsWith("bytes " + String(offset) + "-");
+        if (status !== 200 && !rest) {
           response.resume();
           finish(codedError("FETCH_FAILED", address + " answered " + String(status)));
           return;
         }
-        const chunks: Buffer[] = [];
-        let received = 0;
-        watchRate(address);
+        if (!rest) {
+          chunks = [];
+          received = 0;
+        }
+        from = address;
+        ranges = response.headers["accept-ranges"] === "bytes";
+        const length = Number(response.headers["content-length"]);
+        const start = received;
+        if (!rate) watchRate(address);
+        response.on("aborted", function () {
+          if (request === current) dropped(codedError("FETCH_FAILED", address + " was cut off"));
+        });
         response.on("data", function (chunk: Buffer) {
+          if (request !== current) return;
           alive();
           received += chunk.length;
           windowBytes += chunk.length;
@@ -154,14 +197,21 @@ export function httpFetch(
           if (options?.onBytes) options.onBytes(received);
         });
         response.on("end", function () {
+          if (request !== current) return;
+          // (an old server ends a body that was cut off as if it were whole)
+          if (length >= 0 && received - start < length) {
+            dropped(codedError("FETCH_FAILED", address + " was cut off"));
+            return;
+          }
           finish(null, Buffer.concat(chunks));
         });
         response.on("error", function (error: Error) {
-          finish(codedError("FETCH_FAILED", error.message));
+          if (request === current) dropped(codedError("FETCH_FAILED", error.message));
         });
       });
-      current.on("error", function (error: Error) {
-        finish(codedError("FETCH_FAILED", error.message));
+      current = request;
+      request.on("error", function (error: Error) {
+        if (request === current) dropped(codedError("FETCH_FAILED", error.message));
       });
     };
     get(url, 0);
