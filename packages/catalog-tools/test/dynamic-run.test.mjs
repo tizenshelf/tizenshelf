@@ -19,9 +19,9 @@ const skip = findChromium()
 
 const DAY = 86400 * 1000;
 
-// Each emulator test starts a browser four times and waits; one after the other they took 87 s.
-// They share nothing, so the tests of this file are collected here and run side by side below,
-// one browser for every two cores (four at least).
+// Each emulator test starts four browsers at once (one per clock setting) and waits. The tests
+// share nothing, so they are collected here and run side by side below, about one browser for
+// every two cores.
 const tests = [];
 const test = (...args) => tests.push(args);
 
@@ -126,6 +126,8 @@ fetch("https://tracker.test/b").catch(function () {});`;
 test("a time bomb that waits 60 days shows itself at +90 and +365 only", { skip }, async () => {
   const app = `if (Date.now() > ${String(Date.now() + 60 * DAY)}) fetch("https://bomb.test/x").catch(function () {});`;
   const result = await run(widget(app));
+  // A finding at any one clock setting is enough to fail the run.
+  assert.equal(result.clean, false);
   assert.deepEqual(
     result.findings.map((finding) => [finding.kind, finding.offsetDays]),
     [
@@ -149,6 +151,21 @@ test(
     const result = await run(widget(app));
     assert.equal(kinds(result).length, 4);
     assert.ok(result.findings.every((finding) => finding.detail.startsWith("sniffer.test")));
+  }
+);
+
+test(
+  "the four clock settings are watched at the same time, each for its full time",
+  { skip },
+  async () => {
+    const durationMs = 4000;
+    const started = Date.now();
+    const result = await run(widget("document.title = 'ok';"), { durationMs });
+    const elapsed = Date.now() - started;
+    assert.equal(result.perClock.length, 4);
+    // One after the other would take at least four watches (16 s); side by side, one plus start-up.
+    assert.ok(elapsed >= durationMs, String(elapsed));
+    assert.ok(elapsed < 3 * durationMs, String(elapsed));
   }
 );
 
@@ -539,6 +556,10 @@ test("a site module whose own files do not describe a site still runs, as a plai
   }
 });
 
-describe("dynamic run", { concurrency: Math.max(4, availableParallelism() / 2) }, () => {
-  for (const args of tests) nodeTest(...args);
-});
+describe(
+  "dynamic run",
+  { concurrency: Math.max(1, Math.floor(availableParallelism() / 8)) },
+  () => {
+    for (const args of tests) nodeTest(...args);
+  }
+);
