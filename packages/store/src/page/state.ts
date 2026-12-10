@@ -7,8 +7,9 @@
 // is retried by the event stream, the last snapshot stays on screen). On the way it can be
 // "impostor", "port" (another program holds the service's port) or "silent" (no answer for 30 s);
 // `retry()` goes back to "starting" and asks the service again. `state` is the /state
-// snapshot, refreshed on every event (debounced 150 ms); `jobs` maps entryId to the live queue
-// step ({ step, percent }) from "queue" events so progress bars move without a refetch; `api` runs
+// snapshot, refreshed on every event but a job's step (debounced 150 ms); `jobs` maps entryId to the
+// live queue step ({ step, percent }) from "queue" events, told to the screens once per frame, so
+// progress bars move without a refetch; `api` runs
 // actions (install, update, undo...), each followed by a refresh.
 
 import { useEffect, useState } from "preact/hooks";
@@ -121,13 +122,22 @@ export function createStore(io: Io): Store {
       listener();
     });
   };
+  // jobs that ended since the state was last read
+  const ended: Record<string, true> = {};
   const refresh = (api: Api, wait = 150): void => {
     if (timer !== null) return;
     timer = setTimeout(() => {
       timer = null;
       api.state().then(
         (state) => {
-          if (!stopped) set({ state: state, away: false });
+          if (stopped) return;
+          // an ended job's last step goes with the state that was read after its end
+          const jobs = { ...view.jobs };
+          Object.keys(ended).forEach((id) => {
+            delete jobs[id];
+            delete ended[id];
+          });
+          set({ state: state, away: false, jobs: jobs });
         },
         (error: unknown) => {
           // Service restarting: keep the last snapshot and ask again until it answers.
@@ -158,8 +168,11 @@ export function createStore(io: Io): Store {
       };
       const jobs = { ...view.jobs };
       const failed = { ...view.failed };
-      if (data.step === "done" || data.step === "failed") delete jobs[data.entryId];
-      else jobs[data.entryId] = { kind: data.kind, step: data.step, percent: data.percent };
+      // (an ended job keeps its last step until the state is read again: no flash of the old button)
+      if (data.step !== "done" && data.step !== "failed") {
+        jobs[data.entryId] = { kind: data.kind, step: data.step, percent: data.percent };
+        delete ended[data.entryId];
+      } else if (data.entryId in jobs) ended[data.entryId] = true;
       if (data.step === "failed")
         failed[data.entryId] = { kind: data.kind, code: data.code ?? "INSTALL_FAILED" };
       else delete failed[data.entryId];
@@ -169,10 +182,28 @@ export function createStore(io: Io): Store {
         delete seen[data.entryId];
         keepSeen(seen);
       }
-      set({ jobs: jobs, failed: failed });
+      // The view is current at once; the screens hear of it once per frame, however many steps
+      // came in it. The state is read again for a job it does not list yet and at a job's end;
+      // a step in between is all in `jobs`.
+      view = { ...view, jobs: jobs, failed: failed };
+      soon();
+      const listed = view.state?.queue.some((j) => j.entryId === data.entryId);
+      if (listed && data.step !== "done" && data.step !== "failed") return;
     }
     // (a kept picture is shown at once: a burst of them arrives within a few tens of ms)
     refresh(api, event.type === "catalog" ? 30 : 150);
+  };
+  let frame = false;
+  const soon = (): void => {
+    if (frame) return;
+    frame = true;
+    const tell = (): void => {
+      frame = false;
+      set({});
+    };
+    // (tests run without a window)
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(tell);
+    else setTimeout(tell, 16);
   };
   return {
     view: () => view,
