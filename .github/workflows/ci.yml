@@ -82,17 +82,13 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        node: [20, 22]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 22
           cache: npm
       - run: bash scripts/retry.sh npm ci --ignore-scripts
       # Prettier's and ESLint's caches, by content: a file unchanged since the last run is not
@@ -103,31 +99,26 @@ jobs:
           path: |
             node_modules/.cache/prettier
             node_modules/.cache/eslint
-          key: lint-${{ runner.os }}-node${{ matrix.node }}-${{ github.sha }}
-          restore-keys: lint-${{ runner.os }}-node${{ matrix.node }}-
+          key: lint-${{ runner.os }}-node22-${{ github.sha }}
+          restore-keys: lint-${{ runner.os }}-node22-
       # The emulator tests need a browser. Its download is cached per
       # playwright-core version (which pins the browser build); the system packages (apt) are kept beside it.
-      - if: matrix.node == 22
-        id: playwright
+      - id: playwright
         run: |
           { echo "version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
-      - if: matrix.node == 22
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/ms-playwright
             ~/.cache/browser-debs
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
-      - if: matrix.node == 22
-        run: bash scripts/browser.sh
+      - run: bash scripts/browser.sh
       # Ubuntu 24.04 blocks unprivileged user namespaces; the dynamic run isolates packages with them.
-      - if: matrix.node == 22
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
-      # The same tests as npm test, once, under c8 and its floors (.c8rc.json). Node 20 has no
-      # browser, so the emulator and dynamic-run tests skip there; the floors leave room for that.
+      # The same tests as npm test, once, under c8 and its floors (.c8rc.json).
       - run: npm run coverage
       # Every released store must read what the catalog tools write now: a store that cannot read
       # the catalog cannot fetch its own fix. Each release tag's catalog reader, over a catalog
@@ -135,30 +126,26 @@ jobs:
       # on the TV must read in this one, as after a self-update (scripts/state-compat.mjs).
       # Each tag's build is kept between runs (scripts/tag-build.mjs), named by the tags, the
       # lockfile and the build script: a tag never changes, so only a new one is built.
-      - if: matrix.node == 22
-        id: tags
+      - id: tags
         name: release tags
         run: |
           git fetch --no-tags --depth=1 origin "+refs/tags/v*:refs/tags/v*"
           echo "key=$(git show-ref --tags | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - if: matrix.node == 22
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/tags
           key: tags-${{ runner.os }}-${{ hashFiles('package-lock.json', 'scripts/tag-build.mjs') }}-${{ steps.tags.outputs.key }}
           # (a new tag: the builds of the others)
           restore-keys: tags-${{ runner.os }}-${{ hashFiles('package-lock.json', 'scripts/tag-build.mjs') }}-
-      - if: matrix.node == 22
-        name: release compatibility
+      - name: release compatibility
         env:
           TAG_BUILDS: ${{ runner.temp }}/tags
         run: |
           node scripts/catalog-compat.mjs
           node scripts/state-compat.mjs
       - run: npm audit --omit=dev --audit-level=moderate
-      - if: matrix.node == 22
-        # (a report: GitHub's storage timing out is no defect of the change)
-        continue-on-error: true
+      # (a report: GitHub's storage timing out is no defect of the change)
+      - continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
@@ -205,13 +192,49 @@ jobs:
           name: bench
           path: bench.json
           if-no-files-found: ignore
+      # The pictures of the site and the READMEs are made from the showcase renders and the
+      # installer's screenshots (docs/screens/pictures.mjs): a change to what they show fails here
+      # until they are made again with `node docs/screens/pictures.mjs` and committed. After the
+      # bench, which needs the runner to itself, and here rather than on a runner of their own. They
+      # render on the tv-harness's own browser.
+      - if: needs.changes.outputs.pictures == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tizenshelf/tv-harness
+          path: tv-harness
+          persist-credentials: false
+      - if: needs.changes.outputs.pictures == 'true'
+        id: harness
+        name: harness
+        working-directory: tv-harness
+        run: |
+          bash ../scripts/retry.sh npm ci --ignore-scripts --omit=dev
+          { echo "version=$(node -p "require('playwright-core/package.json').version")"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
+      - if: needs.changes.outputs.pictures == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/browser-debs
+          key: playwright-chromium-${{ runner.os }}-${{ steps.harness.outputs.version }}-${{ steps.harness.outputs.image }}
+      - if: needs.changes.outputs.pictures == 'true'
+        working-directory: tv-harness
+        run: bash ../scripts/browser.sh
+      - if: needs.changes.outputs.pictures == 'true'
+        name: pictures
+        env:
+          TV_HARNESS: ${{ github.workspace }}/tv-harness
+        run: node docs/screens/pictures.mjs --check
 
   # What needs no Node: secrets in the history, private notes and the old name, and the workflows'
-  # own lint.
+  # own lint. Then, for code, check's steps on Node 20, the oldest Node the tools support: it has
+  # no browser, so the emulator tests skip there and the coverage floors leave room for that. Here
+  # and not in a job of its own, which would hold one more of the organization's runners: this
+  # job starts without waiting for changes and still ends before check.
   static:
     name: static
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions:
       contents: read
     steps:
@@ -266,6 +289,38 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/zizmor"
           bash scripts/retry.sh "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --require-hashes --only-binary :all: -r "$RUNNER_TEMP/zizmor.txt"
           bash scripts/retry.sh "$RUNNER_TEMP/zizmor/bin/zizmor" --persona pedantic --no-progress --format github .
+      # (as changes decides: the same list of text)
+      - id: paths
+        name: paths
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -Evqf scripts/text-only.txt; then echo "code=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.paths.outputs.code == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 20
+          cache: npm
+      - if: steps.paths.outputs.code == 'true'
+        run: bash scripts/retry.sh npm ci --ignore-scripts
+      - if: steps.paths.outputs.code == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules/.cache/prettier
+            node_modules/.cache/eslint
+          key: lint-${{ runner.os }}-node20-${{ github.sha }}
+          restore-keys: lint-${{ runner.os }}-node20-
+      - if: steps.paths.outputs.code == 'true'
+        run: npm run format:check
+      - if: steps.paths.outputs.code == 'true'
+        run: npm run lint
+      - if: steps.paths.outputs.code == 'true'
+        run: npm run typecheck
+      - if: steps.paths.outputs.code == 'true'
+        run: npm run coverage
+      - if: steps.paths.outputs.code == 'true'
+        run: npm audit --omit=dev --audit-level=moderate
 
   # A built tree and then, one after the other: a second build elsewhere, the fuzzers, Sigstore
   # signing, and the TV's older Nodes. No dependency cache: this job signs, and npm ci takes
@@ -373,52 +428,6 @@ jobs:
       args: ${{ needs.changes.outputs.sweep }}
       shards: ${{ needs.changes.outputs.shards }}
 
-  # The pictures of the site and the READMEs are made from the showcase renders and the installer's
-  # screenshots (docs/screens/pictures.mjs): a change to what they show fails here until they are
-  # made again with `node docs/screens/pictures.mjs` and committed.
-  pictures:
-    name: pictures
-    needs: changes
-    if: needs.changes.outputs.pictures == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: tizenshelf/tv-harness
-          path: tv-harness
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            tv-harness/package-lock.json
-      - run: |
-          bash scripts/retry.sh npm ci --ignore-scripts
-          (cd tv-harness && bash ../scripts/retry.sh npm ci --ignore-scripts --omit=dev)
-      - id: playwright
-        working-directory: tv-harness
-        run: |
-          { echo "version=$(node -p "require('playwright-core/package.json').version")"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cache/ms-playwright
-            ~/.cache/browser-debs
-          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
-      - working-directory: tv-harness
-        run: bash ../scripts/browser.sh
-      - run: npm run build
-      - name: pictures
-        env:
-          TV_HARNESS: ${{ github.workspace }}/tv-harness
-        run: node docs/screens/pictures.mjs --check
-
   # How smooth the page is on the TV profile (one core, the CPU throttled to the reference
   # machine's 6x), with the showcase's icons: the facts and counts that hold on a noisy runner,
   # against the smooth.* budgets. Each part on a runner of its own (nothing else may run beside
@@ -477,46 +486,18 @@ jobs:
           path: ${{ runner.temp }}/smooth/smooth.json
           retention-days: 1
 
-  smooth:
-    name: smooth
-    needs: smooth-part
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: bash scripts/retry.sh npm ci --ignore-scripts
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: smooth-part-*
-          path: ${{ runner.temp }}/parts
-      - name: smooth
-        run: node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --merge "$RUNNER_TEMP/parts/smooth-part-0,$RUNNER_TEMP/parts/smooth-part-1" --budget
-      # every run's numbers, for a budget one of them missed
-      - if: always()
-        # (a report: GitHub's storage timing out is no defect of the change)
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: smooth
-          path: ${{ runner.temp }}/smooth/smooth.json
-          if-no-files-found: ignore
-
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
-  # or was cancelled, and passes when a path filter skipped one.
+  # or was cancelled, and passes when a path filter skipped one. When the smooth parts ran, it then
+  # joins them and holds the whole to the smooth budgets (a few seconds, after every other job, so
+  # here rather than on a runner of its own).
   required:
     name: required
-    needs:
-      [changes, check, bench, static, floors, installers, screens, pictures, smooth-part, smooth]
+    needs: [changes, check, bench, static, floors, installers, screens, smooth-part]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - name: required
         env:
@@ -527,3 +508,35 @@ jobs:
           { echo "### Not passed"; echo; echo "$bad"; echo; echo "Open the job above for its first error."; } >> "$GITHUB_STEP_SUMMARY"
           echo "::error::Not passed: $(tr '\n' ' ' <<< "$bad")"
           exit 1
+      - if: needs.smooth-part.result == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: needs.smooth-part.result == 'success'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - if: needs.smooth-part.result == 'success'
+        run: bash scripts/retry.sh npm ci --ignore-scripts
+      - if: needs.smooth-part.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: smooth-part-*
+          path: ${{ runner.temp }}/parts
+      - if: needs.smooth-part.result == 'success'
+        name: smooth
+        run: |
+          node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --merge "$RUNNER_TEMP/parts/smooth-part-0,$RUNNER_TEMP/parts/smooth-part-1" --budget || {
+            { echo "### Not passed"; echo; echo "- smooth: a budget (the step's log names it)"; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      # every run's numbers, for a budget one of them missed
+      - if: always() && needs.smooth-part.result == 'success'
+        # (a report: GitHub's storage timing out is no defect of the change)
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smooth
+          path: ${{ runner.temp }}/smooth/smooth.json
+          if-no-files-found: ignore
