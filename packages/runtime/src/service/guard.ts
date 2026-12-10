@@ -152,32 +152,44 @@ export function isAllowedCore(name: string): boolean {
   );
 }
 
-export function createGuard(options: GuardOptions): (id: string) => unknown {
-  const refuse = function (what: string): never {
-    options.log("guard: " + what + " refused");
-    throw guardError(what);
-  };
+/** Logs the refusal and throws the error the module sees. */
+type Refuse = (what: string) => never;
+/** Hands a server or socket the module started to `onServer`; returns it. */
+type Track = (server: unknown) => unknown;
+type Constructor = new (...args: unknown[]) => unknown;
 
-  // --- files: the real path decides ---
-  const realOf = function (target: string): string {
-    // The real path of the nearest part that exists, with the rest added back.
-    let current = path.resolve(target);
-    const rest: string[] = [];
-    for (;;) {
-      try {
-        return path.join(fs.realpathSync(current), ...rest.reverse());
-      } catch {
-        const parent = path.dirname(current);
-        /* c8 ignore next 2 -- unreachable: realpath of the root always succeeds, so the walk stops there */
-        if (parent === current) return path.resolve(target);
-        rest.push(path.basename(current));
-        current = parent;
-      }
+// --- files: the real path decides ---
+
+/** The real path of the nearest part that exists, with the rest added back. */
+function realOf(target: string): string {
+  let current = path.resolve(target);
+  const rest: string[] = [];
+  for (;;) {
+    try {
+      return path.join(fs.realpathSync(current), ...rest.reverse());
+    } catch {
+      const parent = path.dirname(current);
+      /* c8 ignore next 2 -- unreachable: realpath of the root always succeeds, so the walk stops there */
+      if (parent === current) return path.resolve(target);
+      rest.push(path.basename(current));
+      current = parent;
     }
-  };
-  const inside = function (dir: string, target: string): boolean {
-    return target === dir || target.startsWith(dir + path.sep);
-  };
+  }
+}
+
+function inside(dir: string, target: string): boolean {
+  return target === dir || target.startsWith(dir + path.sep);
+}
+
+/** What a path may be used for: read in the data and module folders, written in the data folder. */
+interface PathRules {
+  checkRead: (name: string, value: unknown) => void;
+  checkWrite: (name: string, value: unknown) => void;
+  /** Read or write by the open flags in the arguments (args[flagsAt], or a `flag` option). */
+  checkByFlags: (name: string, args: unknown[], flagsAt?: number) => void;
+}
+
+function createPathRules(options: GuardOptions, refuse: Refuse): PathRules {
   const toPath = function (value: unknown, what: string): string {
     let text: string | undefined;
     if (typeof value === "string") text = value;
@@ -208,153 +220,214 @@ export function createGuard(options: GuardOptions): (id: string) => unknown {
     });
     (readOnlyFlags(flags) ? checkRead : checkWrite)(name, args[0]);
   };
+  return { checkRead: checkRead, checkWrite: checkWrite, checkByFlags: checkByFlags };
+}
 
+/** The file descriptors the module opened itself: the only ones it may use. */
+interface Descriptors {
+  opened: (fd: number) => void;
+  check: (name: string, fd: unknown) => void;
+  forget: (fd: unknown) => void;
+}
+
+function createDescriptors(refuse: Refuse): Descriptors {
   const fds: number[] = [];
-  const forget = function (fd: unknown): void {
-    const at = fds.indexOf(fd as number);
-    if (at >= 0) fds.splice(at, 1);
+  return {
+    opened: function (fd) {
+      fds.push(fd);
+    },
+    check: function (name, fd) {
+      if (typeof fd !== "number" || !fds.some((open) => open === fd))
+        refuse("fs." + name + " on a descriptor the module did not open");
+    },
+    forget: function (fd) {
+      const at = fds.indexOf(fd as number);
+      if (at >= 0) fds.splice(at, 1);
+    }
   };
-  const checkDescriptor = function (name: string, fd: unknown): void {
-    if (typeof fd !== "number" || !fds.some((open) => open === fd))
-      refuse("fs." + name + " on a descriptor the module did not open");
-  };
+}
 
-  // The same rules for fs and fs.promises (`base` names the function without Sync).
-  const guardFunction = function (
-    name: string,
-    original: AnyFunction,
-    owner: object,
-    promise: boolean
-  ): AnyFunction | undefined {
-    const base = name.replace(/Sync$/, "");
-    const sync = base !== name;
-    if (base === "open") {
-      return function (...args: unknown[]): unknown {
-        checkByFlags(name, args, 1);
-        if (promise) return original.apply(owner, args);
-        if (sync) {
-          const fd = original.apply(owner, args) as number;
-          fds.push(fd);
-          return fd;
-        }
-        const last = args.length - 1;
-        const done = args[last];
-        if (typeof done === "function") {
-          args[last] = function (error: unknown, fd: unknown): unknown {
-            if (!error) fds.push(fd as number);
-            return (done as AnyFunction)(error, fd);
-          };
-        }
-        return original.apply(owner, args);
-      };
-    }
-    if (contains(FS_READ, base)) {
-      return function (...args: unknown[]): unknown {
-        if (base === "createReadStream") checkByFlags(name, args);
-        else if (base === "readFile") checkByFlags(name, args);
-        else checkRead(name, args[0]);
-        return original.apply(owner, args);
-      };
-    }
-    if (contains(FS_WRITE, base)) {
-      return function (...args: unknown[]): unknown {
-        checkWrite(name, args[0]);
-        return original.apply(owner, args);
-      };
-    }
-    if (contains(FS_TWO_PATHS_WRITE, base)) {
-      return function (...args: unknown[]): unknown {
-        checkWrite(name, args[0]);
-        checkWrite(name, args[1]);
-        return original.apply(owner, args);
-      };
-    }
-    if (base === "copyFile" || base === "cp") {
-      return function (...args: unknown[]): unknown {
-        checkRead(name, args[0]);
-        checkWrite(name, args[1]);
-        return original.apply(owner, args);
-      };
-    }
-    if (!promise && contains(FS_DESCRIPTOR, base)) {
-      return function (...args: unknown[]): unknown {
-        checkDescriptor(name, args[0]);
-        if (base === "close") forget(args[0]);
-        return original.apply(owner, args);
-      };
-    }
-    return undefined;
-  };
+/** What both guards of the fs functions need. */
+interface FileGuard {
+  rules: PathRules;
+  descriptors: Descriptors;
+  refuse: Refuse;
+}
 
-  const guardFs = function (): Record<string, unknown> {
-    const real = fs as unknown as Record<string, unknown>;
-    const guarded: Record<string, unknown> = {};
-    Object.keys(real).forEach(function (name) {
-      const value = real[name];
-      if (name === "promises" || name === "constants") return;
-      if (typeof value !== "function") {
-        guarded[name] = value;
-        return;
-      }
-      guarded[name] =
-        guardFunction(name, value as AnyFunction, fs, false) ||
-        function (): never {
-          return refuse("fs." + name);
-        };
-    });
-    guarded.constants = fs.constants;
-    // Read-only classes that hold no file.
-    ["Stats", "Dirent"].forEach(function (name) {
-      guarded[name] = real[name];
-    });
-    // Streams made with `new` go through the same check as the functions that make them.
-    const stream = function (
-      Real: new (...a: unknown[]) => unknown,
-      check: (name: string, args: unknown[]) => void,
-      label: string
-    ): unknown {
-      const Guarded = function (this: unknown, ...args: unknown[]): unknown {
-        check(label, args);
-        return new Real(...args);
+/** open: checked by its flags, and the descriptor it gives is remembered. */
+function guardOpen(
+  files: FileGuard,
+  name: string,
+  original: AnyFunction,
+  owner: object,
+  promise: boolean
+): AnyFunction {
+  const sync = name.endsWith("Sync");
+  return function (...args: unknown[]): unknown {
+    files.rules.checkByFlags(name, args, 1);
+    if (promise) return original.apply(owner, args);
+    if (sync) {
+      const fd = original.apply(owner, args) as number;
+      files.descriptors.opened(fd);
+      return fd;
+    }
+    const last = args.length - 1;
+    const done = args[last];
+    if (typeof done === "function") {
+      args[last] = function (error: unknown, fd: unknown): unknown {
+        if (!error) files.descriptors.opened(fd as number);
+        return (done as AnyFunction)(error, fd);
       };
-      (Guarded as { prototype: unknown }).prototype = Real.prototype as unknown;
-      return Guarded;
+    }
+    return original.apply(owner, args);
+  };
+}
+
+/** The checks to run before an fs function by its name without Sync; null for none it allows. */
+function checksFor(
+  files: FileGuard,
+  base: string,
+  promise: boolean
+): ((name: string, args: unknown[]) => void) | null {
+  const rules = files.rules;
+  if (base === "createReadStream" || base === "readFile") return rules.checkByFlags;
+  if (contains(FS_READ, base)) {
+    return function (name, args) {
+      rules.checkRead(name, args[0]);
     };
-    guarded.ReadStream = stream(
-      fs.ReadStream as unknown as new (...a: unknown[]) => unknown,
-      function (name, args) {
-        checkByFlags(name, args);
-      },
-      "ReadStream"
-    );
-    guarded.WriteStream = stream(
-      fs.WriteStream as unknown as new (...a: unknown[]) => unknown,
-      function (name, args) {
-        checkWrite(name, args[0]);
-        checkByFlags(name, args);
-      },
-      "WriteStream"
-    );
-    guarded.FileReadStream = guarded.ReadStream;
-    guarded.FileWriteStream = guarded.WriteStream;
-    const promises = (fs as unknown as { promises?: Record<string, unknown> }).promises;
-    if (promises) {
-      const guardedPromises: Record<string, unknown> = {};
-      Object.keys(promises).forEach(function (name) {
-        const value = promises[name];
-        if (typeof value !== "function") return;
-        guardedPromises[name] =
-          guardFunction(name, value as AnyFunction, promises, true) ||
-          function (): never {
-            return refuse("fs.promises." + name);
-          };
-      });
-      guarded.promises = guardedPromises;
-    }
-    return guarded;
-  };
+  }
+  if (contains(FS_WRITE, base)) {
+    return function (name, args) {
+      rules.checkWrite(name, args[0]);
+    };
+  }
+  if (contains(FS_TWO_PATHS_WRITE, base)) {
+    return function (name, args) {
+      rules.checkWrite(name, args[0]);
+      rules.checkWrite(name, args[1]);
+    };
+  }
+  if (base === "copyFile" || base === "cp") {
+    return function (name, args) {
+      rules.checkRead(name, args[0]);
+      rules.checkWrite(name, args[1]);
+    };
+  }
+  if (!promise && contains(FS_DESCRIPTOR, base)) {
+    return function (name, args) {
+      files.descriptors.check(name, args[0]);
+      if (base === "close") files.descriptors.forget(args[0]);
+    };
+  }
+  return null;
+}
 
-  // --- the network ---
+/** The same rules for fs and fs.promises; a function no rule allows is refused when called. */
+function guardFunction(
+  files: FileGuard,
+  name: string,
+  original: AnyFunction,
+  owner: object,
+  promise: boolean,
+  label: string
+): AnyFunction {
+  const base = name.replace(/Sync$/, "");
+  if (base === "open") return guardOpen(files, name, original, owner, promise);
+  const check = checksFor(files, base, promise);
+  if (!check) {
+    return function (): never {
+      return files.refuse(label);
+    };
+  }
+  return function (...args: unknown[]): unknown {
+    check(name, args);
+    return original.apply(owner, args);
+  };
+}
+
+/** Streams made with `new` go through the same check as the functions that make them. */
+function guardStream(
+  Real: Constructor,
+  check: (name: string, args: unknown[]) => void,
+  label: string
+): unknown {
+  const Guarded = function (this: unknown, ...args: unknown[]): unknown {
+    check(label, args);
+    return new Real(...args);
+  };
+  (Guarded as { prototype: unknown }).prototype = Real.prototype as unknown;
+  return Guarded;
+}
+
+function guardPromises(
+  files: FileGuard,
+  promises: Record<string, unknown>
+): Record<string, unknown> {
+  const guarded: Record<string, unknown> = {};
+  Object.keys(promises).forEach(function (name) {
+    const value = promises[name];
+    if (typeof value !== "function") return;
+    guarded[name] = guardFunction(
+      files,
+      name,
+      value as AnyFunction,
+      promises,
+      true,
+      "fs.promises." + name
+    );
+  });
+  return guarded;
+}
+
+function guardFs(files: FileGuard): Record<string, unknown> {
+  const real = fs as unknown as Record<string, unknown>;
+  const guarded: Record<string, unknown> = {};
+  Object.keys(real).forEach(function (name) {
+    const value = real[name];
+    if (name === "promises" || name === "constants") return;
+    guarded[name] =
+      typeof value === "function"
+        ? guardFunction(files, name, value as AnyFunction, fs, false, "fs." + name)
+        : value;
+  });
+  guarded.constants = fs.constants;
+  // Read-only classes that hold no file.
+  ["Stats", "Dirent"].forEach(function (name) {
+    guarded[name] = real[name];
+  });
+  guarded.ReadStream = guardStream(
+    fs.ReadStream as unknown as Constructor,
+    function (name, args) {
+      files.rules.checkByFlags(name, args);
+    },
+    "ReadStream"
+  );
+  guarded.WriteStream = guardStream(
+    fs.WriteStream as unknown as Constructor,
+    function (name, args) {
+      files.rules.checkWrite(name, args[0]);
+      files.rules.checkByFlags(name, args);
+    },
+    "WriteStream"
+  );
+  guarded.FileReadStream = guarded.ReadStream;
+  guarded.FileWriteStream = guarded.WriteStream;
+  const promises = (fs as unknown as { promises?: Record<string, unknown> }).promises;
+  if (promises) guarded.promises = guardPromises(files, promises);
+  return guarded;
+}
+
+// --- the network ---
+
+/** Where a connection or request may go: the declared hosts and the TV, never the forbidden ports. */
+interface NetRules {
+  /** net.connect's arguments: options, or a port and a host. */
+  connectTarget: (what: string, args: unknown[]) => void;
+  /** http.request's arguments: a URL, options, or both. */
+  requestTarget: (what: string, args: unknown[], secure: boolean) => void;
+}
+
+function createNetRules(options: GuardOptions, refuse: Refuse): NetRules {
   const hostAllowed = function (host: string): boolean {
     const name = host.toLowerCase().replace(/^\[|\]$/g, "");
     return (
@@ -411,98 +484,122 @@ export function createGuard(options: GuardOptions): (id: string) => unknown {
       }
     });
   };
+  return { connectTarget: connectTarget, requestTarget: requestTarget };
+}
 
-  const track = function (server: unknown): unknown {
+function guardNet(rules: NetRules, track: Track): Record<string, unknown> {
+  const guarded = copyOf(net);
+  const connect = function (...args: unknown[]): unknown {
+    rules.connectTarget("net.connect", args);
+    return track((net.connect as AnyFunction).apply(net, args));
+  };
+  guarded.connect = connect;
+  guarded.createConnection = connect;
+  guarded.createServer = function (...args: unknown[]): unknown {
+    return track((net.createServer as AnyFunction).apply(net, args));
+  };
+  // A Socket whose connect is checked; instanceof net.Socket still holds.
+  const GuardedSocket = function (this: unknown, ...args: unknown[]): unknown {
+    const socket = new (net.Socket as unknown as new (...a: unknown[]) => net.Socket)(...args);
+    const original = (socket as unknown as Record<string, AnyFunction>).connect;
+    (socket as unknown as Record<string, unknown>).connect = function (
+      ...connectArgs: unknown[]
+    ): unknown {
+      rules.connectTarget("net.Socket.connect", connectArgs);
+      return original.apply(socket, connectArgs);
+    };
+    return track(socket);
+  };
+  GuardedSocket.prototype = net.Socket.prototype;
+  guarded.Socket = GuardedSocket;
+  return guarded;
+}
+
+function guardHttp(
+  module: typeof http | typeof https,
+  secure: boolean,
+  rules: NetRules,
+  track: Track
+): object {
+  const label = secure ? "https" : "http";
+  const guarded = copyOf(module);
+  const request = function (original: AnyFunction, name: string): AnyFunction {
+    return function (...args: unknown[]): unknown {
+      rules.requestTarget(label + "." + name, args, secure);
+      return original.apply(module, args);
+    };
+  };
+  guarded.request = request(module.request as unknown as AnyFunction, "request");
+  guarded.get = request(module.get as unknown as AnyFunction, "get");
+  // The agents hold the real socket maker, and a request class would skip the check above.
+  guarded.ClientRequest = undefined;
+  guarded.Agent = undefined;
+  guarded.globalAgent = undefined;
+  guarded.createServer = function (...args: unknown[]): unknown {
+    return track(
+      (module as unknown as Record<string, AnyFunction>).createServer.apply(module, args)
+    );
+  };
+  return guarded;
+}
+
+// UDP (DIAL's discovery) is allowed; the sockets are tracked so stop() can close them.
+function guardDgram(track: Track): Record<string, unknown> {
+  const guarded = copyOf(dgram);
+  guarded.createSocket = function (...args: unknown[]): unknown {
+    return track((dgram.createSocket as unknown as AnyFunction).apply(dgram, args));
+  };
+  return guarded;
+}
+
+// Name resolution, but no way to change the resolver.
+function guardDns(): Record<string, unknown> {
+  const guarded: Record<string, unknown> = {};
+  ["lookup", "resolve", "resolve4", "resolve6"].forEach(function (name) {
+    const original = (dns as unknown as Record<string, AnyFunction | undefined>)[name];
+    if (original) {
+      guarded[name] = function (...args: unknown[]): unknown {
+        return original.apply(dns, args);
+      };
+    }
+  });
+  return guarded;
+}
+
+export function createGuard(options: GuardOptions): (id: string) => unknown {
+  const refuse: Refuse = function (what) {
+    options.log("guard: " + what + " refused");
+    throw guardError(what);
+  };
+  const track: Track = function (server) {
     if (options.onServer && server && typeof (server as { close?: unknown }).close === "function")
       options.onServer(server as { close(): void });
     return server;
   };
-
-  const guardNet = function (): Record<string, unknown> {
-    const guarded = copyOf(net);
-    const connect = function (...args: unknown[]): unknown {
-      connectTarget("net.connect", args);
-      return track((net.connect as AnyFunction).apply(net, args));
-    };
-    guarded.connect = connect;
-    guarded.createConnection = connect;
-    guarded.createServer = function (...args: unknown[]): unknown {
-      return track((net.createServer as AnyFunction).apply(net, args));
-    };
-    // A Socket whose connect is checked; instanceof net.Socket still holds.
-    const GuardedSocket = function (this: unknown, ...args: unknown[]): unknown {
-      const socket = new (net.Socket as unknown as new (...a: unknown[]) => net.Socket)(...args);
-      const original = (socket as unknown as Record<string, AnyFunction>).connect;
-      (socket as unknown as Record<string, unknown>).connect = function (
-        ...connectArgs: unknown[]
-      ): unknown {
-        connectTarget("net.Socket.connect", connectArgs);
-        return original.apply(socket, connectArgs);
-      };
-      return track(socket);
-    };
-    GuardedSocket.prototype = net.Socket.prototype;
-    guarded.Socket = GuardedSocket;
-    return guarded;
+  const files: FileGuard = {
+    rules: createPathRules(options, refuse),
+    descriptors: createDescriptors(refuse),
+    refuse: refuse
   };
-
-  const guardHttp = function (module: typeof http | typeof https, secure: boolean): object {
-    const label = secure ? "https" : "http";
-    const guarded = copyOf(module);
-    const request = function (original: AnyFunction, name: string): AnyFunction {
-      return function (...args: unknown[]): unknown {
-        requestTarget(label + "." + name, args, secure);
-        return original.apply(module, args);
-      };
-    };
-    guarded.request = request(module.request as unknown as AnyFunction, "request");
-    guarded.get = request(module.get as unknown as AnyFunction, "get");
-    // The agents hold the real socket maker, and a request class would skip the check above.
-    guarded.ClientRequest = undefined;
-    guarded.Agent = undefined;
-    guarded.globalAgent = undefined;
-    guarded.createServer = function (...args: unknown[]): unknown {
-      return track(
-        (module as unknown as Record<string, AnyFunction>).createServer.apply(module, args)
-      );
-    };
-    return guarded;
-  };
-
-  // UDP (DIAL's discovery) is allowed; the sockets are tracked so stop() can close them.
-  const guardDgram = function (): Record<string, unknown> {
-    const guarded = copyOf(dgram);
-    guarded.createSocket = function (...args: unknown[]): unknown {
-      return track((dgram.createSocket as unknown as AnyFunction).apply(dgram, args));
-    };
-    return guarded;
-  };
-
-  // Name resolution, but no way to change the resolver.
-  const guardDns = function (): Record<string, unknown> {
-    const guarded: Record<string, unknown> = {};
-    ["lookup", "resolve", "resolve4", "resolve6"].forEach(function (name) {
-      const original = (dns as unknown as Record<string, AnyFunction | undefined>)[name];
-      if (original) {
-        guarded[name] = function (...args: unknown[]): unknown {
-          return original.apply(dns, args);
-        };
-      }
-    });
-    return guarded;
-  };
+  const netRules = createNetRules(options, refuse);
 
   const made: Record<string, object> = {};
   const makers: Record<string, () => object> = {
-    fs: guardFs,
-    net: guardNet,
+    fs: function () {
+      return guardFs(files);
+    },
+    net: function () {
+      return guardNet(netRules, track);
+    },
     http: function () {
-      return guardHttp(http, false);
+      return guardHttp(http, false, netRules, track);
     },
     https: function () {
-      return guardHttp(https, true);
+      return guardHttp(https, true, netRules, track);
     },
-    dgram: guardDgram,
+    dgram: function () {
+      return guardDgram(track);
+    },
     dns: guardDns,
     // Only the question whether a descriptor is a terminal; never a terminal stream.
     tty: function () {
