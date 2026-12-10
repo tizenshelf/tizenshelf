@@ -1,5 +1,7 @@
 name: audit
 
+# Every week: npm audit of every dependency, development ones included (ci.yml holds the shipped
+# ones on each change). An advisory shows up here before it blocks a release.
 on:
   schedule:
     - cron: "23 6 * * 3"

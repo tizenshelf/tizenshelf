@@ -1,5 +1,7 @@
 name: pages
 
+# Builds and deploys the site to GitHub Pages: on a push to main that changes it and once a day
+# (the download count), then checks that the live pages agree with the signed catalog.
 on:
   push:
     branches: [main]

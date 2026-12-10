@@ -1,5 +1,7 @@
 name: codeql
 
+# CodeQL code scanning of the JavaScript and the workflows: on each pull request (text alone
+# passes at once), each push to main and every Monday. Its `analyze` job is a required check.
 on:
   push:
     branches: [main]
