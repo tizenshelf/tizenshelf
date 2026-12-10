@@ -136,6 +136,7 @@ export const CI_ONLY = {
     `{ echo "version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"`,
     `{ echo "version=$(node -p "require('playwright-core/package.json').version")"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"`,
     "paths",
+    "harness",
     "mode",
     "sweep key",
     "release tags",
