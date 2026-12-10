@@ -508,3 +508,11 @@ test("a minimum Tizen version reads as a TV model year", () => {
   assert.equal(tvYear("9.0"), 2025);
   assert.equal(tvYear("10.0"), null);
 });
+
+test("bluetooth is a public-level privilege: it lets the app scan for and connect to Bluetooth devices", () => {
+  const privileges = [
+    "http://tizen.org/privilege/internet",
+    "http://tizen.org/privilege/bluetooth"
+  ];
+  assert.deepEqual(validateEntry({ ...base, privileges }).privileges, privileges);
+});
