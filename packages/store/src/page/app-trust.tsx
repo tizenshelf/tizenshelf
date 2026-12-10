@@ -43,7 +43,7 @@ function accessSentence(e: CatalogEntry): { key: string; warn: boolean } | null 
 export function trustSentences(e: CatalogEntry): { text: string; warn: boolean }[] {
   const access = accessSentence(e);
   const checked =
-    e.rollout.approvedBy === "human"
+    e.badge !== "community" && e.rollout.approvedBy === "human"
       ? t("trust.person", { date: dayText(e.rollout.mergedAt) })
       : t("trust.nobody");
   const out = access ? [{ text: t(access.key), warn: access.warn }] : [];
