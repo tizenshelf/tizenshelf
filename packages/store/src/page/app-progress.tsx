@@ -109,12 +109,14 @@ export function useJustDone(busy: boolean, installed: boolean): boolean {
 export function DoneNote(props: { entry: CatalogEntry }): VNode {
   return (
     <At x={1824 - 620} y={64} w={620} class="ap-note" layer>
-      <AppIcon id={props.entry.id} name={props.entry.name} size={88} />
-      <div>
-        <b>
-          <bdi>{t("app.ready", { name: props.entry.name })}</bdi>
-        </b>
-        <span>{t("app.readyBody")}</span>
+      <div class="ap-in">
+        <AppIcon id={props.entry.id} name={props.entry.name} size={88} />
+        <div>
+          <b>
+            <bdi>{t("app.ready", { name: props.entry.name })}</bdi>
+          </b>
+          <span>{t("app.readyBody")}</span>
+        </div>
       </div>
     </At>
   );
@@ -122,22 +124,24 @@ export function DoneNote(props: { entry: CatalogEntry }): VNode {
 
 addCss(
   [
-    // the note: its own small layer that only fades and rises
-    ".ap-note{display:flex;align-items:center;padding:26px 30px;border-radius:" +
+    // the note: its own small layer that only fades and rises. One animation per element (the
+    // panel comes in, its holder goes out): two on one element are not run by the compositor.
+    ".ap-in{display:flex;align-items:center;padding:26px 30px;border-radius:" +
       String(ev.radius.panel) +
-      "px;background:rgba(38,35,33,.94);box-shadow:0 30px 70px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.07);animation:ap-note-in " +
+      "px;background:rgba(38,35,33,.94);box-shadow:0 30px 70px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.07);animation:ap-i " +
       String(ev.ms.card) +
       "ms " +
       ev.ease +
-      " both,ap-note-out " +
+      " both}",
+    ".ap-note{animation:ap-o " +
       String(ev.ms.card) +
       "ms " +
       ev.ease +
       " " +
       String(NOTE_MS) +
       "ms forwards}",
-    "@keyframes ap-note-out{0%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}",
-    ".ap-note>div{min-width:0;margin-left:24px}",
+    "@keyframes ap-o{0%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}",
+    ".ap-in>div{min-width:0;margin-left:24px}",
     ".ap-note b{display:block;font-size:" +
       String(typeScale.body) +
       "px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
@@ -165,8 +169,8 @@ addCss(
     "html[dir=rtl] .ap-bar>i{transform-origin:100% 0}",
     ".os-btn.f .ap-bar{background:rgba(21,20,19,.18)}",
     ".os-btn.f .ap-bar>i{background:" + ev.ink + "}",
-    "@keyframes ap-note-in{0%{opacity:0;transform:translateY(-16px)}100%{opacity:1;transform:none}}",
-    "@media (prefers-reduced-motion:reduce){.ap-note{animation:ap-note-out 1ms linear " +
+    "@keyframes ap-i{0%{opacity:0;transform:translateY(-16px)}100%{opacity:1;transform:none}}",
+    "@media (prefers-reduced-motion:reduce){.ap-in{animation:none}.ap-note{animation:ap-o 1ms linear " +
       String(NOTE_MS) +
       "ms forwards}}"
   ].join("\n")
