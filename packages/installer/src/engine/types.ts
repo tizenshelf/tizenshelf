@@ -20,16 +20,6 @@ export function thisDevice(device: Device, start = false): string {
 export type StepId =
   "find" | "developer-mode" | "sign-in" | "install" | "handoff" | "lock" | "done";
 
-export const STEPS: readonly StepId[] = [
-  "find",
-  "developer-mode",
-  "sign-in",
-  "install",
-  "handoff",
-  "lock",
-  "done"
-];
-
 /** The step a back press returns to, or null where back leaves the installer. */
 export function previousStep(step: StepId): StepId | null {
   if (step === "developer-mode") return "find";

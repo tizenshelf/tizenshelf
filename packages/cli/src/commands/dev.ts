@@ -13,7 +13,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { readModuleManifest } from "@tizenshelf/core";
 import { parseArgs, target, UsageError } from "../flags.js";
 
-export const DEBOUNCE_MS = 300;
+const DEBOUNCE_MS = 300;
 const FIRST_FETCH_MS = 30000;
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",

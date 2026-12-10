@@ -13,10 +13,10 @@ const INSTALL_TIMEOUT_MS = 180000;
 const PROGRESS_EVERY_MS = 250;
 const LIST_TIMEOUT_MS = 15000;
 
-export const SIGNING = "Signing TizenShelf for your TV";
-export const SENDING = "Sending TizenShelf to the TV";
+const SIGNING = "Signing TizenShelf for your TV";
+const SENDING = "Sending TizenShelf to the TV";
 const LOOKING = "Looking at what the TV has installed";
-export const CANCELLED_MESSAGE = "Stopped before anything was installed. The TV is as it was.";
+const CANCELLED_MESSAGE = "Stopped before anything was installed. The TV is as it was.";
 
 /**
  * Stops the install while that leaves the TV as it was: while looking at the TV's list, while signing (nothing on the TV yet) and
@@ -43,7 +43,7 @@ function stopIfCancelled(ctx: Context): void {
  * Said before the old TizenShelf is removed. What goes is what the store keeps in its own folder
  * on the TV (packages/store, controller.ts): settings, apps.json, identity.json, the kept packages.
  */
-export const REPLACE_MESSAGE =
+const REPLACE_MESSAGE =
   "TizenShelf is already on the TV, installed with another certificate, and the TV takes the new one only once that copy is removed. Removing it deletes what it keeps on the TV: its settings, its list of the apps it installed and the copies kept to undo updates. Those apps stay on the TV.";
 
 const REFUSALS: Record<string, string> = {

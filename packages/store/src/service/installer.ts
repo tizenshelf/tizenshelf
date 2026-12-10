@@ -123,7 +123,7 @@ function failure(job: Job, error: unknown): JobResult {
 }
 
 /** The files of a widget archive, by name, once the archive is known to be safe. */
-export function unzipWidget(data: Buffer): Promise<Map<string, Buffer>> {
+function unzipWidget(data: Buffer): Promise<Map<string, Buffer>> {
   return checkArchive(data).then(function () {
     const files = new Map<string, Buffer>();
     readZip(data).forEach(function (entry) {
@@ -133,7 +133,7 @@ export function unzipWidget(data: Buffer): Promise<Map<string, Buffer>> {
   });
 }
 
-export function toArchive(files: Map<string, Buffer>): Buffer {
+function toArchive(files: Map<string, Buffer>): Buffer {
   const inputs: { name: string; data: Buffer }[] = [];
   files.forEach(function (data, name) {
     inputs.push({ name: name, data: data });

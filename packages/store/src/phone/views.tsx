@@ -68,7 +68,7 @@ const KNOWN_ACCESS: Record<string, { icon: IconName; key: string }> = {
 };
 
 /** What the entry can reach, one line each: its hosts, known privileges, the DevTools warning. */
-export function accessLines(
+function accessLines(
   entry: CatalogEntry
 ): { icon: IconName; text: string; warn?: boolean; hosts?: string[] }[] {
   const lines: { icon: IconName; text: string; warn?: boolean; hosts?: string[] }[] = [];
