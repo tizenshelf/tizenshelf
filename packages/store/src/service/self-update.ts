@@ -31,7 +31,7 @@ import {
   type UpdatePlan
 } from "../helper/service";
 import { entryVersion, type CatalogSync } from "./catalog-sync";
-import type { Job, JobResult, StepEvent } from "./installer";
+import { download, type Job, type JobResult, type StepEvent } from "./installer";
 import { stageFile, unstage } from "./stage";
 import { readUntrusted, writeJsonAtomic, readJson } from "./state";
 
@@ -281,9 +281,7 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
         )
       );
     }
-    report({ step: "download", bytes: 0, total: entry.artifact.size });
-    return deps.catalog.artifact(entry).then(function (data) {
-      report({ step: "download", bytes: data.length, total: entry.artifact.size });
+    return download(deps.catalog, entry, report).then(function (data) {
       report({ step: "verify" });
       verifySha256(data, entry.artifact.sha256);
       return checkArchive(data).then(function () {

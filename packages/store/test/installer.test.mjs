@@ -77,9 +77,9 @@ test("an install runs download, verify, pack, sign and install in order, with th
   const steps = s.events.map((event) =>
     event.step === "install" ? "install:" + String(event.percent) : event.step
   );
-  assert.deepEqual(steps, [
+  const downloads = steps.filter((step) => step === "download").length;
+  assert.deepEqual(steps.slice(0, 2).concat(steps.slice(1 + downloads)), [
     "queued",
-    "download",
     "download",
     "verify",
     "pack",
@@ -91,10 +91,14 @@ test("an install runs download, verify, pack, sign and install in order, with th
     "install:100",
     "done"
   ]);
-  assert.deepEqual(
-    s.events.filter((event) => event.step === "download").map((event) => event.bytes),
-    [0, s.catalog.byId.get("demo-app").data.length]
-  );
+  // the bar moves with the download, in steps of 2 % at the least, from 0 to 100
+  const percents = s.events
+    .filter((event) => event.step === "download")
+    .map((event) => event.percent);
+  assert.equal(percents[0], 0);
+  assert.equal(percents[percents.length - 1], 100);
+  assert.ok(percents.length > 10 && percents.length <= 51, String(percents.length));
+  percents.slice(1).forEach((p, i) => assert.ok(p >= percents[i] + 2, String(percents)));
   assert.equal(s.tv.commands.length, 1);
   assert.match(s.tv.commands[0], new RegExp("^0 vd_appinstall " + PACKAGE_ID + " "));
   const record = s.apps.get("demo-app");
@@ -1185,10 +1189,10 @@ test("an app the TV already has is downloaded, packed and signed once", async ()
     fixture.tv.installed.set(appId, { version: core.widgetVersionFor(7) });
     assert.equal((await run()).ok, true);
     assert.equal(packed, 1);
-    // (a download reports its start and its end)
+    // (a download reports its start and how far it is)
     assert.deepEqual(
-      steps.filter((step) => step !== "install"),
-      ["download", "download", "verify", "pack", "sign"]
+      steps.filter((step, i) => step !== "install" && step !== steps[i - 1]),
+      ["download", "verify", "pack", "sign"]
     );
     assert.equal(fixture.tv.installed.get(appId).version, core.widgetVersionFor(8));
     assert.equal(apps.get(id).counter, 8);

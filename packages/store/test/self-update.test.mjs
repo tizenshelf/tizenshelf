@@ -154,7 +154,11 @@ test("the store signs its update, installs its helper, writes the signed plan an
   const s = setup();
   const result = await s.run();
   assert.deepEqual(result, { entryId: "tizenshelf", kind: "update", ok: true });
-  assert.deepEqual(s.events, ["download", "download", "verify", "sign", "install", "install"]);
+  assert.deepEqual(
+    s.events.filter((step, i) => step !== "download" || s.events[i - 1] !== "download"),
+    ["download", "verify", "sign", "install", "install"]
+  );
+  assert.ok(s.events.filter((step) => step === "download").length > 10, "the bar moves");
   assert.deepEqual(s.commands, [
     "0 vd_appinstall TizenShlfU " + s.stagedFiles[0],
     "0 was_execute TizenShlfU.App"

@@ -434,7 +434,9 @@ test("the store's fetch reads a mirror over the network up to the limit it is gi
   const base = "http://127.0.0.1:" + server.address().port;
   try {
     const fetch = createFetch();
-    assert.equal((await fetch(base + "/small", 50)).toString(), "hello");
+    const seen = [];
+    assert.equal((await fetch(base + "/small", 50, (n) => seen.push(n))).toString(), "hello");
+    assert.deepEqual(seen, [5]);
     await assert.rejects(fetch(base + "/big", 50));
   } finally {
     server.close();

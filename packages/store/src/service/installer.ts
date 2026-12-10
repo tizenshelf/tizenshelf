@@ -38,11 +38,8 @@ export type Step = "download" | "verify" | "pack" | "sign" | "install";
 
 export interface StepEvent {
   step: Step;
-  /** 0 to 100, for the install step. */
+  /** 0 to 100, for the download and install steps. */
   percent?: number;
-  /** Bytes so far and in all, for the download step. */
-  bytes?: number;
-  total?: number;
 }
 
 export interface InstallerDeps {
@@ -198,6 +195,27 @@ function appIdIn(signed: Buffer): string | undefined {
     return entry.name === "config.xml";
   });
   return config ? readConfigXml(inflateEntry(config).toString("utf8")).appId : undefined;
+}
+
+/**
+ * Downloads `entry`'s package, telling `report` how far it is in percent of the signed size: from
+ * 0, then each time it moved 2 % or more, so a large package does not flood the page.
+ */
+export function download(
+  catalog: Pick<CatalogSync, "artifact">,
+  entry: CatalogEntry,
+  report: (event: StepEvent) => void
+): Promise<Buffer> {
+  let shown = 0;
+  report({ step: "download", percent: 0 });
+  return catalog.artifact(entry, function (received) {
+    // A body longer than the signed size fails the size check after; the bar stops at 100.
+    const percent = Math.min(100, Math.floor((received * 100) / Math.max(1, entry.artifact.size)));
+    if (percent >= shown + 2) {
+      shown = percent;
+      report({ step: "download", percent: percent });
+    }
+  });
 }
 
 export function createInstaller(deps: InstallerDeps): Installer {
@@ -479,9 +497,7 @@ export function createInstaller(deps: InstallerDeps): Installer {
     identity: SigningIdentity,
     report: (event: StepEvent) => void
   ): Promise<{ signed: Buffer; counter: number }> {
-    report({ step: "download", bytes: 0, total: entry.artifact.size });
-    return deps.catalog.artifact(entry).then(function (data) {
-      report({ step: "download", bytes: data.length, total: entry.artifact.size });
+    return download(deps.catalog, entry, report).then(function (data) {
       report({ step: "verify" });
       verifySha256(data, entry.artifact.sha256);
       report({ step: "pack" });

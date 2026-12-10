@@ -880,7 +880,8 @@ var checks = [
       });
       var percents = [];
       queue.onChange(function (event) {
-        if (event.percent !== undefined) percents.push(event.percent);
+        // the TV's own install percents (the download reports its own)
+        if (event.step === "install" && event.percent !== undefined) percents.push(event.percent);
       });
       var first = queue.enqueue({ kind: "install", entryId: "demo-app", reason: "user" });
       var second = queue.enqueue({ kind: "install", entryId: "demo-app", reason: "user" });

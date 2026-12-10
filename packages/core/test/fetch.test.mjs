@@ -116,6 +116,32 @@ test("a slow but steady download outlives the idle limit; a stalled one is cut o
   await server.close();
 });
 
+test("each piece of a slow download is counted as it arrives", async () => {
+  const server = await serve((request, response) => {
+    let pieces = 0;
+    const timer = setInterval(() => {
+      response.write(Buffer.alloc(1000, 1));
+      pieces += 1;
+      if (pieces === 4) {
+        clearInterval(timer);
+        response.end();
+      }
+    }, 30);
+  });
+  const seen = [];
+  const data = await httpFetch(server.base + "/slow", 10000, {
+    onBytes: (received) => seen.push(received)
+  });
+  assert.equal(data.length, 4000);
+  assert.ok(seen.length >= 2, "progress before the end");
+  assert.equal(seen[seen.length - 1], 4000);
+  assert.deepEqual(
+    seen,
+    [...seen].sort((a, b) => a - b)
+  );
+  await server.close();
+});
+
 test("a trickle slower than the least speed is cut off; a slow link above it is not", async () => {
   // A mirror sending a byte now and then never goes quiet for the idle limit, and held the
   // one-at-a-time install queue until the size ceiling, for hours with a large app.

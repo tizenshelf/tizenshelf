@@ -144,9 +144,11 @@ export function fakeCatalog(...artifacts) {
     fresh: () => !catalog.stale,
     revokedVersions: new Set(),
     revoked: (entry, version) => catalog.revokedVersions.has(entry.id + "@" + version),
-    artifact: async (entry) => {
+    artifact: async (entry, onBytes) => {
       const found = byId.get(entry.id);
       if (!found) throw Object.assign(new Error("no such file"), { code: "NOT_FOUND" });
+      // arrives in a hundred pieces, as a download over the network does
+      for (let i = 1; onBytes && i <= 100; i++) onBytes(Math.floor((found.data.length * i) / 100));
       return found.data;
     },
     publish: (item) => byId.set(item.entry.id, item)
