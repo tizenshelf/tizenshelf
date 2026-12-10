@@ -18,7 +18,7 @@ addStrings({
 });
 
 /** The row of a community entry, or undefined for any other entry. */
-export function asCommunity(entry: CatalogEntry): CommunityView | undefined {
+function asCommunity(entry: CatalogEntry): CommunityView | undefined {
   return entry.badge === "community" && "scan" in entry ? (entry as CommunityView) : undefined;
 }
 

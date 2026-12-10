@@ -15,7 +15,7 @@ addStrings({
   "search.clear": "Clear"
 });
 
-export const KEY_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
+const KEY_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const KEY = 62;
 const GAP = 8;
 /** Ten keys and nine gaps. */

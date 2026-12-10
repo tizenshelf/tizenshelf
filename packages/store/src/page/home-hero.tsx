@@ -24,10 +24,10 @@ const LONG_NAME = 16;
 const LONG_NAME_ICON = 13;
 
 /** The meta line's colour (4.5:1 or more on every app's wash: field.ts). */
-export const META = "rgba(245,245,247,.78)";
+const META = "rgba(245,245,247,.78)";
 
 /** Where the hero's words end and its buttons start. */
-export const HERO = { textBottom: 446, buttons: 474 };
+const HERO = { textBottom: 446, buttons: 474 };
 
 addCss(
   ".hm-tx{will-change:opacity;transition:" +

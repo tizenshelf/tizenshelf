@@ -14,7 +14,7 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { BASE, SERVICE_ID } from "./address";
 import { hmacSha256Hex } from "./hmac";
 
-export { BASE, SERVICE_ID };
+export { BASE };
 const TOKEN_TRIES = 10;
 const TOKEN_PAUSE_MS = 300;
 const MAX_PAUSE_MS = 2000;

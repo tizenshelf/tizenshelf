@@ -32,7 +32,7 @@ addStrings({
 });
 
 /** A row: a 96 px icon with 14 px above and below. */
-export const ROW_H = 124;
+const ROW_H = 124;
 /** The list starts at y 224 and shows six whole rows, "More below" under them. */
 export const LIST_TOP = 224;
 const ROWS = 6;
