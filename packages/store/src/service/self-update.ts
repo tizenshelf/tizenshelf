@@ -13,6 +13,7 @@ import * as crypto from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 import { fromString } from "@tizenshelf/core/dist/buffers";
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { sha256Hex, verifySha256 } from "@tizenshelf/core/dist/hash";
@@ -118,37 +119,72 @@ function writeShared(file: string, data: string): void {
   fs.renameSync(temporary, file);
 }
 
-export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
-  const resultFile = deps.resultFile ?? RESULT_FILE;
-  // Beside the result, in the helper's shared folder.
-  const planFile = path.join(path.dirname(resultFile), path.basename(PLAN_FILE));
-  const signatureFile = path.join(path.dirname(resultFile), path.basename(SIGNATURE_FILE));
-  /** Deletes the staged update a plan names, if it is one this store stages. */
-  const unstagePlan = function (pending: Pending): void {
-    const staged = pending.stagedPath;
-    const prefix = deps.stageDir + "/";
-    if (
-      typeof staged === "string" &&
-      staged.startsWith(prefix) &&
-      STAGED_NAME.test(staged.slice(prefix.length))
-    ) {
-      unstage(staged);
+/** The helper's shared folder: its result, and the plan and its signature the store writes. */
+interface SharedFiles {
+  result: string;
+  plan: string;
+  signature: string;
+}
+
+function readPending(deps: SelfUpdateDeps): Pending | null {
+  return readJson<Pending | null>(deps.pendingFile, null);
+}
+
+function forgetPending(deps: SelfUpdateDeps): void {
+  try {
+    fs.unlinkSync(deps.pendingFile);
+  } catch {
+    // The next start finds it done.
+  }
+}
+
+/** Deletes the staged update a plan names, if it is one this store stages. */
+function unstagePlan(deps: SelfUpdateDeps, pending: Pending): void {
+  const staged = pending.stagedPath;
+  const prefix = deps.stageDir + "/";
+  if (
+    typeof staged === "string" &&
+    staged.startsWith(prefix) &&
+    STAGED_NAME.test(staged.slice(prefix.length))
+  ) {
+    unstage(staged);
+  }
+}
+
+function packageCommand(deps: SelfUpdateDeps, line: string): Promise<void> {
+  return deps.sdb.packageCommand(line, { timeoutMs: PACKAGE_TIMEOUT_MS }).then(function (result) {
+    if (!result.ok) {
+      throw codedError(result.code ?? "INSTALL_FAILED", result.line || "The TV refused");
     }
-  };
-  const readPending = function (): Pending | null {
-    return readJson<Pending | null>(deps.pendingFile, null);
-  };
-  const forgetPending = function (): void {
-    try {
-      fs.unlinkSync(deps.pendingFile);
-    } catch {
-      // The next start finds it done.
-    }
-  };
+  });
+}
+
+// A launch is not a package command: the helper coming to the front pauses this service and can
+// cut the answer short, and `was_execute` prints no "spend time" line. Once sdbd took the command
+// the helper has the plan; only a failure the TV printed means it did not start.
+function launchHelper(deps: SelfUpdateDeps): Promise<void> {
+  const line = "0 was_execute " + HELPER_PACKAGE_ID + ".App";
+  return deps.sdb.packageCommand(line, { timeoutMs: PACKAGE_TIMEOUT_MS }).then(function (result) {
+    const failed = /launch failed|not installed|error/i.test(result.output || "");
+    if (result.ok || (result.accepted && !failed)) return;
+    throw codedError(
+      result.code && result.code !== "INSTALL_FAILED" ? result.code : "LAUNCH_FAILED",
+      result.line || "The TV did not start the updater"
+    );
+  });
+}
+
+interface Helper {
+  /** The signed helper package, of version `counter`. */
+  build: (identity: SigningIdentity, counter: number) => Buffer;
+  /** Installs the helper unless the one installed was built from the same files and certificate. */
+  ensure: (identity: SigningIdentity) => Promise<void>;
+}
+
+function createHelper(deps: SelfUpdateDeps): Helper {
   const helperFile = function (name: string): Buffer {
     return fs.readFileSync(deps.helperDir + "/" + name);
   };
-
   const language = function (): string {
     return deps.language ? deps.language() : "auto";
   };
@@ -168,7 +204,12 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
   const helperRecord = function (): { key?: unknown; counter?: unknown } | null {
     return readJson<{ key?: unknown; counter?: unknown } | null>(deps.helperFile, null);
   };
-  const buildHelper = function (identity: SigningIdentity, counter: number): Buffer {
+  const helperReady = function (key: string): Promise<boolean> {
+    if (helperRecord()?.key !== key) return Promise.resolve(false);
+    return deps.installed(HELPER_PACKAGE_ID + ".App");
+  };
+
+  const build = function (identity: SigningIdentity, counter: number): Buffer {
     const token = crypto.randomBytes(16).toString("hex");
     const config = helperFile("config.xml")
       .toString("utf8")
@@ -197,66 +238,43 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
     );
   };
 
-  const command = function (line: string): Promise<void> {
-    return deps.sdb.packageCommand(line, { timeoutMs: PACKAGE_TIMEOUT_MS }).then(function (result) {
-      if (!result.ok) {
-        throw codedError(result.code ?? "INSTALL_FAILED", result.line || "The TV refused");
-      }
-    });
-  };
-  // A launch is not a package command: the helper coming to the front pauses this service and can
-  // cut the answer short, and `was_execute` prints no "spend time" line. Once sdbd took the command
-  // the helper has the plan; only a failure the TV printed means it did not start.
-  const launch = function (line: string): Promise<void> {
-    return deps.sdb.packageCommand(line, { timeoutMs: PACKAGE_TIMEOUT_MS }).then(function (result) {
-      const failed = /launch failed|not installed|error/i.test(result.output || "");
-      if (result.ok || (result.accepted && !failed)) return;
-      throw codedError(
-        result.code && result.code !== "INSTALL_FAILED" ? result.code : "LAUNCH_FAILED",
-        result.line || "The TV did not start the updater"
-      );
-    });
-  };
-
-  const helperReady = function (key: string): Promise<boolean> {
-    if (helperRecord()?.key !== key) return Promise.resolve(false);
-    return deps.installed(HELPER_PACKAGE_ID + ".App");
-  };
-  // One install at a time: the one after a start and an update's own may meet.
-  let helperJob: Promise<void> | null = null;
-  // Installs the helper unless the one installed was built from the same files and certificate.
   // Each build gets the next version (kept in the record, so it only goes up). A helper the TV
   // will not replace (another author after a certificate renewal, a higher version left by an
   // older store) is removed and the new one installed again.
-  const ensureHelper = function (identity: SigningIdentity): Promise<void> {
+  const install = function (identity: SigningIdentity, key: string): Promise<void> {
+    const last = helperRecord()?.counter;
+    const counter = typeof last === "number" && last >= 1 && last < 65535 ? last + 1 : 1;
+    const staged = stageFile(deps.stageDir, build(identity, counter));
+    writeJsonAtomic(deps.helperFile, { counter: counter });
+    const installStaged = function (): Promise<void> {
+      return packageCommand(deps, "0 vd_appinstall " + HELPER_PACKAGE_ID + " " + staged);
+    };
+    return installStaged()
+      .then(undefined, function (error: unknown) {
+        return deps.installed(HELPER_PACKAGE_ID + ".App").then(function (there) {
+          if (!there) throw error;
+          return packageCommand(deps, "0 vd_appuninstall " + HELPER_PACKAGE_ID).then(installStaged);
+        });
+      })
+      .then(
+        function () {
+          unstage(staged);
+          writeJsonAtomic(deps.helperFile, { key: key, counter: counter });
+        },
+        function (error: unknown) {
+          unstage(staged);
+          throw error;
+        }
+      );
+  };
+
+  // One install at a time: the one after a start and an update's own may meet.
+  let helperJob: Promise<void> | null = null;
+  const ensure = function (identity: SigningIdentity): Promise<void> {
     if (helperJob) return helperJob;
     const key = helperKey(identity);
     const job = helperReady(key).then(function (ready) {
-      if (ready) return;
-      const last = helperRecord()?.counter;
-      const counter = typeof last === "number" && last >= 1 && last < 65535 ? last + 1 : 1;
-      const staged = stageFile(deps.stageDir, buildHelper(identity, counter));
-      writeJsonAtomic(deps.helperFile, { counter: counter });
-      const install = function (): Promise<void> {
-        return command("0 vd_appinstall " + HELPER_PACKAGE_ID + " " + staged);
-      };
-      return install()
-        .then(undefined, function (error: unknown) {
-          return deps.installed(HELPER_PACKAGE_ID + ".App").then(function (there) {
-            if (!there) throw error;
-            return command("0 vd_appuninstall " + HELPER_PACKAGE_ID).then(install);
-          });
-        })
-        .then(
-          function () {
-            unstage(staged);
-            writeJsonAtomic(deps.helperFile, { key: key, counter: counter });
-          },
-          function (error: unknown) {
-            unstage(staged);
-            throw error;
-          }
-        );
+      if (!ready) return install(identity, key);
     });
     helperJob = job;
     const done = function (): void {
@@ -266,91 +284,238 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
     return job;
   };
 
-  const update = function (job: Job, report: (event: StepEvent) => void): Promise<void> {
-    if (job.kind !== "update") {
-      return Promise.reject(codedError("UNSUPPORTED", "The store can only update itself"));
-    }
-    const entry = deps.catalog.entry(STORE_ENTRY_ID);
-    if (!entry)
-      return Promise.reject(codedError("UNKNOWN_ENTRY", "The catalog has no store update"));
-    if (!deps.catalog.usable()) {
-      return Promise.reject(
-        codedError(
-          "CATALOG_EXPIRED",
-          "The catalog is out of date: connect the TV to the internet first"
-        )
+  return { build: build, ensure: ensure };
+}
+
+/** The store's version in a downloaded package; throws when it is not the store's package. */
+function storeVersionIn(data: Buffer): string {
+  const config = readZip(data).filter(function (item) {
+    return item.name === "config.xml";
+  });
+  if (!config.length) throw codedError("SELF_UPDATE_INVALID", "The update has no config.xml");
+  const read = readConfigXml(inflateEntry(config[0]).toString("utf8"));
+  if (read.packageId !== STORE_PACKAGE_ID) {
+    throw codedError("SELF_UPDATE_INVALID", "The update is not for the store");
+  }
+  return read.version;
+}
+
+function newPlan(
+  createdAt: number,
+  stagedPath: string,
+  signed: Buffer,
+  version: string
+): UpdatePlan {
+  return {
+    planId: String(createdAt) + "-" + crypto.randomBytes(4).toString("hex"),
+    packageId: STORE_PACKAGE_ID,
+    appId: STORE_PACKAGE_ID + ".App",
+    stagedPath: stagedPath,
+    stagedSha256: sha256Hex(signed),
+    version: version,
+    createdAt: createdAt,
+    expires: createdAt + PLAN_LIFE_MS
+  };
+}
+
+/**
+ * Stages the signed update, writes the plan with its author signature into the shared folder and
+ * launches the helper, which takes over: the store is stopped by the install it starts.
+ */
+function handOver(
+  deps: SelfUpdateDeps,
+  helper: Helper,
+  shared: SharedFiles,
+  entry: CatalogEntry,
+  update: { signed: Buffer; version: string; identity: SigningIdentity },
+  report: (event: StepEvent) => void
+): Promise<void> {
+  // A random name, exclusive create; the helper deletes it once it is installed.
+  const stagedUpdate = stageFile(deps.stageDir, update.signed);
+  const plan = newPlan(deps.now().getTime(), stagedUpdate, update.signed, update.version);
+  // The result of this plan, and of no other, is what the store believes later.
+  writeJsonAtomic(deps.pendingFile, {
+    planId: plan.planId,
+    version: plan.version,
+    entryVersion: entryVersion(entry),
+    stagedPath: stagedUpdate
+  });
+  report({ step: "install", percent: 0 });
+  return Promise.resolve(update.identity)
+    .then(helper.ensure)
+    .then(function () {
+      // Signed with the author key the helper carries the certificate of.
+      const text = JSON.stringify(plan);
+      writeShared(shared.plan, text);
+      writeShared(
+        shared.signature,
+        crypto.createSign("sha256").update(text).sign(update.identity.author.keyPem, "base64")
       );
-    }
-    return download(deps.catalog, entry, report).then(function (data) {
-      report({ step: "verify" });
-      verifySha256(data, entry.artifact.sha256);
-      return checkArchive(data).then(function () {
-        const config = readZip(data).filter(function (item) {
-          return item.name === "config.xml";
-        });
-        if (!config.length) throw codedError("SELF_UPDATE_INVALID", "The update has no config.xml");
-        const read = readConfigXml(inflateEntry(config[0]).toString("utf8"));
-        if (read.packageId !== STORE_PACKAGE_ID) {
-          throw codedError("SELF_UPDATE_INVALID", "The update is not for the store");
-        }
-        report({ step: "sign" });
-        const identity = deps.identity();
-        if (!identity) {
-          throw codedError("NO_IDENTITY", "The TV has no certificate to sign the update with yet");
-        }
-        return signCheckedWgt(data, identity).then(function (signed) {
-          // A random name, exclusive create; the helper deletes it once it is installed.
-          const stagedUpdate = stageFile(deps.stageDir, signed);
-          const createdAt = deps.now().getTime();
-          const plan: UpdatePlan = {
-            planId: String(createdAt) + "-" + crypto.randomBytes(4).toString("hex"),
-            packageId: STORE_PACKAGE_ID,
-            appId: STORE_PACKAGE_ID + ".App",
-            stagedPath: stagedUpdate,
-            stagedSha256: sha256Hex(signed),
-            version: read.version,
-            createdAt: createdAt,
-            expires: createdAt + PLAN_LIFE_MS
-          };
-          // The result of this plan, and of no other, is what the store believes later.
-          writeJsonAtomic(deps.pendingFile, {
-            planId: plan.planId,
-            version: plan.version,
-            entryVersion: entryVersion(entry),
-            stagedPath: stagedUpdate
-          });
-          report({ step: "install", percent: 0 });
-          return Promise.resolve(identity)
-            .then(ensureHelper)
-            .then(function () {
-              // Signed with the author key the helper carries the certificate of.
-              const text = JSON.stringify(plan);
-              writeShared(planFile, text);
-              writeShared(
-                signatureFile,
-                crypto.createSign("sha256").update(text).sign(identity.author.keyPem, "base64")
-              );
-              // The helper takes over: the store is stopped by the install it starts.
-              return launch("0 was_execute " + HELPER_PACKAGE_ID + ".App");
-            })
-            .then(function () {
-              report({ step: "install", percent: 100 });
-            })
-            .then(undefined, function (error: unknown) {
-              // The helper did not start (its install, the plan or the launch failed): once it
-              // started it owns the staged update and deletes it itself, never removed under it.
-              unstage(stagedUpdate);
-              forgetPending();
-              throw error;
-            });
-        });
+      return launchHelper(deps);
+    })
+    .then(function () {
+      report({ step: "install", percent: 100 });
+    })
+    .then(undefined, function (error: unknown) {
+      // The helper did not start (its install, the plan or the launch failed): once it
+      // started it owns the staged update and deletes it itself, never removed under it.
+      unstage(stagedUpdate);
+      forgetPending(deps);
+      throw error;
+    });
+}
+
+/** Downloads, checks and signs the store's update, then hands it to the helper. */
+function updateStore(
+  deps: SelfUpdateDeps,
+  helper: Helper,
+  shared: SharedFiles,
+  job: Job,
+  report: (event: StepEvent) => void
+): Promise<void> {
+  if (job.kind !== "update") {
+    return Promise.reject(codedError("UNSUPPORTED", "The store can only update itself"));
+  }
+  const entry = deps.catalog.entry(STORE_ENTRY_ID);
+  if (!entry) return Promise.reject(codedError("UNKNOWN_ENTRY", "The catalog has no store update"));
+  if (!deps.catalog.usable()) {
+    return Promise.reject(
+      codedError(
+        "CATALOG_EXPIRED",
+        "The catalog is out of date: connect the TV to the internet first"
+      )
+    );
+  }
+  return download(deps.catalog, entry, report).then(function (data) {
+    report({ step: "verify" });
+    verifySha256(data, entry.artifact.sha256);
+    return checkArchive(data).then(function () {
+      const version = storeVersionIn(data);
+      report({ step: "sign" });
+      const identity = deps.identity();
+      if (!identity) {
+        throw codedError("NO_IDENTITY", "The TV has no certificate to sign the update with yet");
+      }
+      return signCheckedWgt(data, identity).then(function (signed) {
+        const update = { signed: signed, version: version, identity: identity };
+        return handOver(deps, helper, shared, entry, update, report);
       });
     });
+  });
+}
+
+type HelperResult = Record<string, unknown> & { planId: string; version: string; ok: boolean };
+
+function wellFormed(parsed: Record<string, unknown>): parsed is HelperResult {
+  return (
+    typeof parsed.planId === "string" &&
+    /^[A-Za-z0-9._-]{1,80}$/.test(parsed.planId) &&
+    typeof parsed.version === "string" &&
+    /^[0-9A-Za-z.+-]{1,40}$/.test(parsed.version) &&
+    typeof parsed.ok === "boolean"
+  );
+}
+
+/** Whether the result is of the plan this store launched. */
+function ofPendingPlan(
+  parsed: HelperResult,
+  pending: Pending | null
+): pending is Pending & { entryVersion: string } {
+  return (
+    pending !== null &&
+    pending.planId === parsed.planId &&
+    pending.version === parsed.version &&
+    typeof pending.entryVersion === "string"
+  );
+}
+
+// In ms after the plan, the part of the update the store does not see: the helper service's
+// start, install start and end, its page's script start, its module load, its first state
+// answer, then each way the page started it ("launch:ms").
+function helperTimes(parsed: HelperResult): string {
+  const planAt = Number(parsed.planId.split("-")[0]);
+  const after = function (at: unknown): string {
+    const ms = typeof at === "number" ? Math.round(at - planAt) : -1;
+    return String(ms >= 0 && ms < 600000 ? ms : -1);
   };
+  const tried = (typeof parsed.tried === "string" ? parsed.tried : "")
+    .split(",")
+    .filter(Boolean)
+    .slice(0, 12)
+    .map(function (start) {
+      const match = /^([a-z-]{1,12})\.([0-9]{1,15})$/.exec(start);
+      return match ? match[1] + ":" + after(Number(match[2])) : "?";
+    });
+  return [
+    parsed.startedAt,
+    parsed.installAt,
+    parsed.at,
+    parsed.pageAt,
+    parsed.moduleAt,
+    parsed.answeredAt
+  ]
+    .map(after)
+    .concat(tried)
+    .join(" ");
+}
+
+function parseResult(deps: SelfUpdateDeps, raw: Buffer): Record<string, unknown> | null {
+  try {
+    return JSON.parse(raw.toString("utf8")) as Record<string, unknown>;
+  } catch {
+    deps.log?.("self-update-result-ignored", "not json");
+    return null;
+  }
+}
+
+function collectResult(deps: SelfUpdateDeps, resultFile: string): UpdateResult | null {
+  const raw = readUntrusted(resultFile, 4096);
+  // Whatever it was (a link, a FIFO, a bad file), it is removed: it must not block the next start.
+  try {
+    fs.unlinkSync(resultFile);
+  } catch {
+    // Not there.
+  }
+  const pending = readPending(deps);
+  if (raw === null) return null;
+  const parsed = parseResult(deps, raw);
+  if (parsed === null) return null;
+  if (!wellFormed(parsed) || !ofPendingPlan(parsed, pending)) {
+    deps.log?.("self-update-result-ignored", "not the result of this store's update");
+    return null;
+  }
+  deps.log?.("self-update-times", helperTimes(parsed));
+  // Where the helper installed the update from: its private copy, or the shared file.
+  if (parsed.installFrom === "private" || parsed.installFrom === "shared") {
+    deps.log?.("self-update-from", parsed.installFrom);
+  }
+  forgetPending(deps);
+  // The helper is done with it either way: a failed update is tried again from the store.
+  unstagePlan(deps, pending);
+  return {
+    ok: parsed.ok,
+    // Shown in the health check: only a plain code like the store's own is kept.
+    code:
+      typeof parsed.code === "string" && /^[A-Z0-9_]{1,40}$/.test(parsed.code) ? parsed.code : null,
+    version: parsed.version,
+    planId: parsed.planId,
+    entryVersion: pending.entryVersion
+  };
+}
+
+export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
+  const resultFile = deps.resultFile ?? RESULT_FILE;
+  // The plan and its signature are beside the result, in the helper's shared folder.
+  const shared: SharedFiles = {
+    result: resultFile,
+    plan: path.join(path.dirname(resultFile), path.basename(PLAN_FILE)),
+    signature: path.join(path.dirname(resultFile), path.basename(SIGNATURE_FILE))
+  };
+  const helper = createHelper(deps);
 
   return {
     run: function (job, report) {
-      return update(job, report).then(
+      return updateStore(deps, helper, shared, job, report).then(
         function () {
           return { entryId: job.entryId, kind: job.kind, ok: true };
         },
@@ -366,101 +531,21 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
         }
       );
     },
-    buildHelper: buildHelper,
+    buildHelper: helper.build,
     collectResult: function () {
-      const raw = readUntrusted(resultFile, 4096);
-      // Whatever it was (a link, a FIFO, a bad file), it is removed: it must not block the next start.
-      try {
-        fs.unlinkSync(resultFile);
-      } catch {
-        // Not there.
-      }
-      const pending = readPending();
-      if (raw === null) return null;
-      let parsed: Record<string, unknown>;
-      try {
-        parsed = JSON.parse(raw.toString("utf8")) as Record<string, unknown>;
-      } catch {
-        deps.log?.("self-update-result-ignored", "not json");
-        return null;
-      }
-      const valid =
-        typeof parsed.planId === "string" &&
-        /^[A-Za-z0-9._-]{1,80}$/.test(parsed.planId) &&
-        typeof parsed.version === "string" &&
-        /^[0-9A-Za-z.+-]{1,40}$/.test(parsed.version) &&
-        typeof parsed.ok === "boolean";
-      if (
-        !valid ||
-        !pending ||
-        pending.planId !== parsed.planId ||
-        pending.version !== parsed.version ||
-        typeof pending.entryVersion !== "string"
-      ) {
-        deps.log?.("self-update-result-ignored", "not the result of this store's update");
-        return null;
-      }
-      // In ms after the plan, the part of the update the store does not see: the helper service's
-      // start, install start and end, its page's script start, its module load, its first state
-      // answer, then each way the page started it ("launch:ms").
-      const planAt = Number((parsed.planId as string).split("-")[0]);
-      const after = function (at: unknown): string {
-        const ms = typeof at === "number" ? Math.round(at - planAt) : -1;
-        return String(ms >= 0 && ms < 600000 ? ms : -1);
-      };
-      deps.log?.(
-        "self-update-times",
-        [
-          parsed.startedAt,
-          parsed.installAt,
-          parsed.at,
-          parsed.pageAt,
-          parsed.moduleAt,
-          parsed.answeredAt
-        ]
-          .map(after)
-          .concat(
-            (typeof parsed.tried === "string" ? parsed.tried : "")
-              .split(",")
-              .filter(Boolean)
-              .slice(0, 12)
-              .map(function (start) {
-                const match = /^([a-z-]{1,12})\.([0-9]{1,15})$/.exec(start);
-                return match ? match[1] + ":" + after(Number(match[2])) : "?";
-              })
-          )
-          .join(" ")
-      );
-      // Where the helper installed the update from: its private copy, or the shared file.
-      if (parsed.installFrom === "private" || parsed.installFrom === "shared") {
-        deps.log?.("self-update-from", parsed.installFrom);
-      }
-      forgetPending();
-      // The helper is done with it either way: a failed update is tried again from the store.
-      unstagePlan(pending);
-      return {
-        ok: parsed.ok === true,
-        // Shown in the health check: only a plain code like the store's own is kept.
-        code:
-          typeof parsed.code === "string" && /^[A-Z0-9_]{1,40}$/.test(parsed.code)
-            ? parsed.code
-            : null,
-        version: parsed.version as string,
-        planId: parsed.planId as string,
-        entryVersion: pending.entryVersion
-      };
+      return collectResult(deps, shared.result);
     },
     prepare: function () {
-      const pending = readPending();
+      const pending = readPending(deps);
       if (pending) {
         const started = Number(String(pending.planId).split("-")[0]);
         // A plan without a result may still be running: the helper is left alone for now.
         if (deps.now().getTime() - started < ABANDONED_MS) return Promise.resolve();
-        unstagePlan(pending);
-        forgetPending();
+        unstagePlan(deps, pending);
+        forgetPending(deps);
       }
       const identity = deps.identity();
-      return identity ? ensureHelper(identity) : Promise.resolve();
+      return identity ? helper.ensure(identity) : Promise.resolve();
     }
   };
 }
