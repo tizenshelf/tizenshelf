@@ -26,9 +26,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
-      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      # A pull request of text alone (as ci.yml's changes job) has no code to analyze: the check
+      # passes without the two minutes of analysis. Every push and schedule analyzes.
+      - id: paths
+        name: paths
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          text='\.md$|^docs/|^site/[^/]*\.(html|txt)$'
+          if [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -Evq "$text"; then echo "code=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.paths.outputs.code == 'true'
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: actions, javascript-typescript
           config-file: ./.github/codeql/codeql-config.yml
-      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - if: steps.paths.outputs.code == 'true'
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
