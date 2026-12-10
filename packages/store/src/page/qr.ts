@@ -159,6 +159,8 @@ export function qrModules(text: string): boolean[][] {
       });
 
   const n = version * 4 + 17;
+  // One pass over the symbol, as the QR standard draws it: read whole, it matches the standard's
+  // order; split, each part would need the matrix and the module counts passed around.
   const draw = (test: boolean, mask: number): boolean[][] => {
     const m: (boolean | null)[][] = [];
     for (let r = 0; r < n; r += 1) {
