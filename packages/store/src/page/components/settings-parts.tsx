@@ -8,6 +8,7 @@ import { Focusable } from "../focusable";
 import { addCss } from "../css";
 import { Icon } from "../icons";
 import { Label } from "../kit";
+import { two } from "../board-model";
 import { ev, type as typeScale } from "../tokens";
 
 /** Runs an action (none before the service answers); `message` shows its failure or its answer. */
@@ -87,6 +88,15 @@ export function Segmented(props: {
 }
 
 /** A value changed by two buttons (the remote has no keyboard): minus, the value, plus. */
+/** "HH:MM" moved by `delta` minutes, around midnight. */
+export function shiftTime(time: string, delta: number): string {
+  const parts = time.split(":");
+  const total = (Number(parts[0]) * 60 + Number(parts[1]) + delta + 1440) % 1440;
+  const hh = Math.floor(total / 60);
+  const mm = total % 60;
+  return two(hh) + ":" + two(mm);
+}
+
 export function Stepper(props: {
   id: string;
   label: string;

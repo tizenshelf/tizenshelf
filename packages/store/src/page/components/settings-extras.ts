@@ -3,7 +3,12 @@
 // (`extras.backup = () => ...`). A member is missing only before the service answers.
 
 import type { Api, Policy } from "../api";
-import { t } from "../i18n";
+import { addStrings, t } from "../i18n";
+
+addStrings({
+  "settings.cert.backupReady":
+    "On your phone, open the address in Search and download the backup. Keep this passphrase with it: {pass}"
+});
 
 export interface Extras {
   /** Resolves with a line to show: where to download it and the passphrase. */

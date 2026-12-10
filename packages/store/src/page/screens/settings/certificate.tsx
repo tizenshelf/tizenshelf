@@ -18,7 +18,6 @@ import {
 import { addStrings, language, t } from "../../i18n";
 
 addStrings({
-  "settings.cert": "Certificate",
   "settings.cert.lead":
     "Every app TizenShelf installs is signed with this certificate, made for this TV with your Samsung account. Without it the TV refuses installs and updates.",
   "settings.cert.valid": "Valid until {date}",
@@ -32,8 +31,6 @@ addStrings({
   "settings.cert.backup": "Back up to your phone",
   "settings.cert.renewHow": "To renew, run the installer on your phone or computer again.",
   "settings.cert.getHow": "To get one, run the installer on your phone or computer.",
-  "settings.cert.backupReady":
-    "On your phone, open the address in Search and download the backup. Keep this passphrase with it: {pass}",
   "settings.cert.sharedTitle": "A copy is kept for other apps",
   "settings.cert.shared":
     "TizenBrew Installer and apps that update themselves sign their installs with a copy in the TV's shared folder, which any app on this TV can read.",

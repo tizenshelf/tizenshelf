@@ -60,7 +60,6 @@ addStrings({
   "settings.about.catalogDay": "Updated {date} at {time}",
   "settings.about.catalogNone": "Not loaded yet",
   "settings.about.website": "Website",
-  "settings.about.report": "Report a problem",
   "settings.about.credits": "Credits",
   "settings.about.by": "by {name}",
   "settings.about.test": "Test build, not a release"

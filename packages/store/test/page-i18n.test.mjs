@@ -143,7 +143,7 @@ test("every key the screens name has an English text", () => {
   const keys = Object.keys(englishStrings());
   const spaces = new Set(keys.map((key) => key.split(".")[0]));
   // strings that start as a key does and are not one: a privilege's name, a file's
-  const OTHER = ["tv.inputdevice", "updater.js"];
+  const OTHER = ["tv.inputdevice", "updater.js", "settings.js"];
   const wrong = [];
   let seen = 0;
   for (const dir of ["page", "phone", "updater"]) {

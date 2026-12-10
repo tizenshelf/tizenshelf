@@ -8,16 +8,15 @@ import {
   Note,
   PaneHead,
   Segmented,
+  shiftTime,
   Stepper,
   Toggle,
   useAction
 } from "../../components/settings-parts";
 import { addStrings, t } from "../../i18n";
-import { two } from "../../board-model";
 import type { Api } from "../../api";
 
 addStrings({
-  "settings.updates": "Updates and quiet hours",
   "settings.updates.lead":
     "Automatic updates run only inside quiet hours, so nothing changes while you watch.",
   "settings.updates.from": "From",
@@ -28,15 +27,6 @@ addStrings({
 });
 
 const STEP_MIN = 30;
-/** "HH:MM" moved by `delta` minutes, around midnight. */
-export function shiftTime(time: string, delta: number): string {
-  const parts = time.split(":");
-  const total = (Number(parts[0]) * 60 + Number(parts[1]) + delta + 1440) % 1440;
-  const hh = Math.floor(total / 60);
-  const mm = total % 60;
-  return two(hh) + ":" + two(mm);
-}
-
 export function UpdatesPane(props: { state: StoreState; api: Api | null }): VNode {
   const s = props.state.settings;
   const [message, run] = useAction();

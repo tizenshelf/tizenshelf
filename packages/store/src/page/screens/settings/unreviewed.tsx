@@ -7,7 +7,6 @@ import { PaneHead, Toggle } from "../../components/settings-parts";
 import { addStrings, t } from "../../i18n";
 
 addStrings({
-  "settings.unreviewed": "Unreviewed apps",
   "settings.unreviewed.risk":
     "Nobody has checked these apps. Install one only if you trust who made it.",
   "settings.unreviewed.switch": "Show unreviewed apps"

@@ -16,7 +16,6 @@ import { Icon } from "../../icons";
 import { Bone, Loading, RunLine, useLoad, useShown } from "../../loading";
 
 addStrings({
-  "settings.health": "Health check",
   "settings.health.sum": "{ok} of {all} fine. Checked at {time}.",
   "settings.health.checking": "Checking…",
   "settings.health.slow": "Still checking. This is taking longer than usual.",
@@ -65,7 +64,6 @@ addStrings({
     "TizenShelf {found} is older than {expected}, which already ran on this TV: something installed an older copy.",
   "health.handoff":
     "The installer could not hand over the certificate. Run the installer again if the store has none.",
-  "settings.health.again": "Check again",
   "settings.health.toFix": "{n} to fix"
 });
 

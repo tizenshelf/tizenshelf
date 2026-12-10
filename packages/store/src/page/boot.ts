@@ -7,7 +7,7 @@
 //
 // It also loads the update screen (updater.js, a file of its own), when the store starts after it
 // updated itself, when an app's offer opened it, when its own update begins, or when there is an
-// update to ask about.
+// update to ask about; and, for page.js, the panes of Settings (settings.js) when Settings opens.
 
 import { asked, hostWindow, SELF, UPDATING } from "./updater-host";
 import { BASE, SERVICE_ID } from "./address";
@@ -45,19 +45,28 @@ function startService(): void {
   }
 }
 
-let loaded = false;
-function loadUpdater(): void {
-  if (loaded) return;
-  loaded = true;
+const loaded: Record<string, boolean> = {};
+function load(file: string, done?: () => void, failed?: () => void): void {
+  if (loaded[file]) return;
+  loaded[file] = true;
   const script = document.createElement("script");
-  script.src = "updater.js";
+  script.src = file;
+  if (done) script.onload = done;
+  script.onerror = function () {
+    loaded[file] = false;
+    if (failed) failed();
+  };
   document.head.appendChild(script);
+}
+function loadUpdater(): void {
+  load("updater.js");
 }
 function loadIfAsked(): void {
   if (asked().packageId) loadUpdater();
 }
 
 const host: NonNullable<ReturnType<typeof hostWindow>["__osHost"]> = {
+  load: load,
   attach: function (store, router) {
     host.store = store;
     host.router = router;

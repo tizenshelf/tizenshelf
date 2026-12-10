@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What the page's scripts leave each other on the window: boot.js makes it, page.js puts its store
-// in, updater.js (loaded when there is something to show) reads it.
+// in, updater.js (loaded when there is something to show) reads it. settings.js (loaded when
+// Settings opens) takes page.js's modules from it and leaves its panes in it.
 
 import type { Router } from "./router";
 import type { Store } from "./state";
+import type { Panes, SHARED } from "./screens/settings/index";
 
 export interface Host {
   store?: Store;
@@ -12,6 +14,12 @@ export interface Host {
   moved?: boolean;
   /** page.js, once: its store and its router. */
   attach(store: Store, router: Router): void;
+  /** Runs one of the page's own scripts, once; a script that failed to load may be asked again. */
+  load(file: string, done?: () => void, failed?: () => void): void;
+  /** page.js: the modules settings.js uses, by their path. */
+  shared?: typeof SHARED;
+  /** settings.js: the panes of Settings. */
+  panes?: Panes;
 }
 
 /** The store's own entry in the catalog. */

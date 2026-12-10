@@ -31,7 +31,7 @@ const state = {
 };
 
 test("quiet hours step by half an hour around midnight", async () => {
-  const { shiftTime } = await import("../build/page/screens/settings/updates.js");
+  const { shiftTime } = await import("../build/page/components/settings-parts.js");
   assert.equal(shiftTime("23:30", 30), "00:00");
   assert.equal(shiftTime("00:00", -30), "23:30");
   assert.equal(shiftTime("07:00", 30), "07:30");
@@ -167,7 +167,8 @@ test("panes on screen: a health check with no service, actions and their failure
   const { t } = require("../build/page/i18n.js");
   const { DeveloperPane } = require("../build/page/screens/settings/developer.js");
   const { HealthPane } = require("../build/page/screens/settings/health.js");
-  const { LanguagePane, languageName } = require("../build/page/screens/settings/language.js");
+  const { LanguagePane } = require("../build/page/screens/settings/language.js");
+  const { languageName } = require("../build/page/screens/settings/index.js");
   const { UpdatesPane } = require("../build/page/screens/settings/updates.js");
   const { CertificatePane } = require("../build/page/screens/settings/certificate.js");
   const settle = () => new Promise((r) => setTimeout(r, 60));

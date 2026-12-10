@@ -7,8 +7,9 @@
 // Every timing is the median of --runs runs (5 by default), judged as on the machine the budgets
 // were set on (scripts/calibrate.mjs): Chromium's CPU slowdown is scaled by its reference time
 // here, and a Node timing by the Node reference's (calibration.* in the output):
-//   size     the bytes the TV loads: the store page's script (raw and gzip), its stylesheet and its
-//            right-to-left twins, the store service, an app's runtime service and page shim.
+//   size     the bytes the TV loads: the store page's script (raw and gzip), the Settings panes'
+//            script (gzip), the page's stylesheet and its right-to-left twins, the store
+//            service, an app's runtime service and page shim.
 //   service  the store service's cold start: process start to the first /state (with a catalog of
 //            40 entries on disk), how long requiring its bundle takes, and how much of the start
 //            the disk took (no budget: it says why a start was slow).
@@ -802,6 +803,11 @@ function benchSize() {
   put(
     "size.pageJsGzipKB",
     zlib.gzipSync(readFileSync(path.join(widgetDir, "page.js"))).length / 1024,
+    "KB"
+  );
+  put(
+    "size.settingsJsGzipKB",
+    zlib.gzipSync(readFileSync(path.join(widgetDir, "settings.js"))).length / 1024,
     "KB"
   );
   put("size.pageCssKB", size(path.join(widgetDir, "page.css")), "KB");

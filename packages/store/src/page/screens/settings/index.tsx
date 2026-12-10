@@ -5,37 +5,142 @@
 // The pane follows focus, so moving down the list shows each pane; Right enters it.
 
 import { h, type VNode } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { StoreState } from "../../api";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { Api, StoreState } from "../../api";
+import { SELF_ID, two } from "../../board-model";
+import { extras } from "../../components/settings-extras";
+import {
+  Facts,
+  Note,
+  PaneHead,
+  Segmented,
+  shiftTime,
+  StateLine,
+  Stepper,
+  Toggle,
+  useAction,
+  Warning
+} from "../../components/settings-parts";
 import { addCss } from "../../css";
+import { dayText, timeText } from "../../entry-info";
 import { focus } from "../../focus";
-import { Focusable } from "../../focusable";
-import { addStrings, t } from "../../i18n";
+import { Focusable, registerDrawn } from "../../focusable";
+import { addStrings, applyLanguage, language, pickLanguage, t } from "../../i18n";
 import { Icon } from "../../icons";
-import { At, Label } from "../../kit";
+import { At, Button, Label } from "../../kit";
+import { LANGUAGES } from "../../lang";
+import { Bone, Loading, RunLine, useLoad, useShown } from "../../loading";
 import { ScrollArea } from "../../scroll";
+import { Qr } from "../../search-qr";
+import { Address, addressOf, phoneOf } from "../../search-view";
 import { registerScreen, router } from "../../router";
 import { useStore } from "../../state";
 import { FRAME, TOP, colors, colX, ev, spanW, type as typeScale } from "../../tokens";
-import { AboutPane } from "./about";
-import { CertificatePane } from "./certificate";
-import { DeveloperPane } from "./developer";
-import { HealthPane } from "./health";
-import { LanguagePane, languageName } from "./language";
-import { UnreviewedPane } from "./unreviewed";
-import { UpdatesPane } from "./updates";
+import { hostWindow } from "../../updater-host";
 
 addStrings({
   "settings.title": "Settings",
+  "settings.updates": "Updates and quiet hours",
+  "settings.cert": "Certificate",
+  "settings.health": "Health check",
+  "settings.language": "Language",
+  "settings.unreviewed": "Unreviewed apps",
+  "settings.language.tv": "TV language",
   "settings.hidden": "Hidden",
   "settings.shown": "Shown",
   "settings.health.toFix": "{n} to fix",
   "settings.dev": "For developers",
-  "settings.about": "About TizenShelf"
+  "settings.about": "About TizenShelf",
+  // (also on the app page, Home and first run)
+  "settings.health.again": "Check again",
+  "settings.about.report": "Report a problem"
 });
 
 const PANES = ["updates", "cert", "health", "language", "unreviewed", "dev", "about"] as const;
 type PaneId = (typeof PANES)[number];
+
+export interface PaneProps {
+  state: StoreState;
+  api: Api | null;
+}
+export type Panes = Record<PaneId, (props: PaneProps) => VNode>;
+
+/**
+ * What page.js lends settings.js (panes.tsx): each name the panes import from outside their
+ * folder, under its module's path. build-page.mjs fails when a pane imports one that is not here.
+ */
+export const SHARED = {
+  preact: { h },
+  "preact/hooks": { useEffect, useLayoutEffect, useMemo, useState },
+  "board-model": { SELF_ID, two },
+  "components/settings-extras": { extras },
+  "components/settings-parts": {
+    Facts,
+    Note,
+    PaneHead,
+    Segmented,
+    shiftTime,
+    StateLine,
+    Stepper,
+    Toggle,
+    useAction,
+    Warning
+  },
+  css: { addCss },
+  "entry-info": { dayText, timeText },
+  focus: { focus },
+  focusable: { Focusable, registerDrawn },
+  i18n: { addStrings, applyLanguage, language, pickLanguage, t },
+  icons: { Icon },
+  kit: { Button, Label },
+  lang: { LANGUAGES },
+  loading: { Bone, Loading, RunLine, useLoad, useShown },
+  "search-qr": { Qr },
+  "search-view": { Address, addressOf, phoneOf },
+  tokens: { ev, type: typeScale },
+  "updater-host": { hostWindow }
+};
+
+declare const TIZENSHELF_PAGE: boolean | undefined;
+/** The panes: at once where the page is not one bundle (the tests), else once settings.js ran. */
+let panes: Panes | undefined;
+if (typeof TIZENSHELF_PAGE === "undefined" || !TIZENSHELF_PAGE) {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  panes = (require("./panes") as typeof import("./panes")).PANES;
+}
+
+/** Runs settings.js (by boot.js's loader, as updater.js) and gives its panes. */
+function loadPanes(): Promise<Panes> {
+  return new Promise((resolve, reject) => {
+    const host = hostWindow().__osHost;
+    if (!host) {
+      reject(new Error("no boot.js"));
+      return;
+    }
+    host.shared = SHARED;
+    host.load(
+      "settings.js",
+      () => {
+        panes = host.panes;
+        if (panes) resolve(panes);
+        else reject(new Error("settings.js has no panes"));
+      },
+      () => {
+        reject(new Error("settings.js did not load"));
+      }
+    );
+  });
+}
+
+/** The language's own name for the list row's value; "auto" is the TV's language (one short line). */
+export function languageName(code: string): string {
+  if (!code || code === "auto") return t("settings.language.tv");
+  // pickLanguage only gives codes of LANGUAGES
+  const picked = pickLanguage(code);
+  let name = picked;
+  for (const l of LANGUAGES) if (l.code === picked) name = l.name;
+  return name;
+}
 const TITLES: Record<PaneId, string> = {
   updates: "settings.updates",
   cert: "settings.cert",
@@ -96,8 +201,10 @@ export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
       }),
     []
   );
+  const load = useLoad(panes ? null : loadPanes, panes);
   const state = store.state;
   if (!state) return null;
+  const Pane = load.value?.[pane];
   return (
     <div>
       <At x={colX(0)} y={TOP} grid>
@@ -131,13 +238,17 @@ export function SettingsScreen(props: { pane?: PaneId }): VNode | null {
       <At x={colX(4)} y={BODY} w={spanW(8)} grid>
         <ScrollArea key={pane} max={FRAME.h - FRAME.safeY - BODY} bleed={40}>
           <div class="os-pane">
-            {pane === "updates" ? <UpdatesPane state={state} api={store.api} /> : null}
-            {pane === "cert" ? <CertificatePane state={state} /> : null}
-            {pane === "health" ? <HealthPane api={store.api} /> : null}
-            {pane === "language" ? <LanguagePane state={state} api={store.api} /> : null}
-            {pane === "unreviewed" ? <UnreviewedPane state={state} api={store.api} /> : null}
-            {pane === "dev" ? <DeveloperPane state={state} api={store.api} /> : null}
-            {pane === "about" ? <AboutPane state={state} /> : null}
+            {Pane ? <Pane state={state} api={store.api} /> : null}
+            {load.failed ? (
+              <Warning tone="err" title={t("notice.failed")} body="">
+                <Button
+                  id="set-panes-again"
+                  group="set-pane"
+                  label={t("start.retry")}
+                  onSelect={load.reload}
+                />
+              </Warning>
+            ) : null}
           </div>
         </ScrollArea>
       </At>

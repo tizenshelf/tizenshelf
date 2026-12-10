@@ -11,21 +11,9 @@ import { Icon } from "../../icons";
 import { Label } from "../../kit";
 
 addStrings({
-  "settings.language": "Language",
   "settings.language.auto": "Automatic (TV language)",
-  "settings.language.tv": "TV language",
   "settings.language.lead": "The store changes at once. Apps keep their own language."
 });
-
-/** The language's own name for the list row's value; "auto" is the TV's language (one short line). */
-export function languageName(code: string): string {
-  if (!code || code === "auto") return t("settings.language.tv");
-  // pickLanguage only gives codes of LANGUAGES
-  const picked = pickLanguage(code);
-  let name = picked;
-  for (const l of LANGUAGES) if (l.code === picked) name = l.name;
-  return name;
-}
 
 /** The shipped languages by their own names, in the order of those names. */
 function byName(): { code: string; name: string }[] {

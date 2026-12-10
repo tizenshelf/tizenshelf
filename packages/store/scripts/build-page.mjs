@@ -2,8 +2,9 @@
 // Bundles the store page (tsc has lowered src/page to ES5 in build/esm, as ES modules, so esbuild
 // joins them in one scope, renames what is private to the page and drops what nothing uses; the
 // tests load the CommonJS copy in build/page) into dist: boot.js (starts
-// the service first thing) and page.js as external IIFEs, page.css and page-rtl.css (its
-// right-to-left twins) from the tokens, the font and the mark, and each language's strings as
+// the service first thing), page.js and settings.js (the panes of Settings, loaded when it opens)
+// as external IIFEs, page.css and page-rtl.css (its right-to-left twins) from the tokens, the font
+// and the mark, and each language's strings as
 // lang-<file>.js, which the page loads for the language it shows (i18n.ts). The build fails when a
 // script is not ES5 or the stylesheet uses what Chromium 47 lacks.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -88,6 +89,64 @@ const cssOutOfScript = {
 };
 
 /**
+ * settings.js takes page.js's modules instead of copies of its own: every import that leaves the
+ * panes' folder (screens/settings, but for its index) becomes what page.js lends under that path in
+ * SHARED (screens/settings/index.tsx). One instance of preact, the focus and the words for both.
+ * The build fails on a name a pane imports that SHARED does not lend.
+ */
+function fromPageJs(shared) {
+  const esm = path.join(root, "build", "esm");
+  const panes = path.join(esm, "screens", "settings");
+  const own = (file) => path.dirname(file) === panes && path.basename(file) !== "index.js";
+  const keyOf = (file) =>
+    file.startsWith(esm) ? path.relative(esm, file).split(path.sep).join("/") : file;
+  return {
+    name: "from-page-js",
+    setup(b) {
+      b.onLoad({ filter: /\.js$/ }, (args) => {
+        if (!own(args.path)) return undefined;
+        const text = readFileSync(args.path, "utf8");
+        const errors = [];
+        for (const node of parse(text, { ecmaVersion: 2015, sourceType: "module" }).body) {
+          if (node.type !== "ImportDeclaration" || node.source.value === "tslib") continue;
+          const from = node.source.value;
+          const file = from.startsWith(".") ? path.resolve(path.dirname(args.path), from) : from;
+          if (own(file + ".js")) continue;
+          const lent = shared[keyOf(file)] ?? {};
+          for (const spec of node.specifiers) {
+            const name = spec.type === "ImportSpecifier" ? spec.imported.name : "*";
+            if (!(name in lent))
+              errors.push({
+                text: keyOf(file) + " " + name + " is not in SHARED (" + args.path + ")"
+              });
+          }
+        }
+        return errors.length > 0 ? { errors } : undefined;
+      });
+      b.onResolve({ filter: /.*/ }, (args) => {
+        if (args.kind === "entry-point" || args.path === "tslib") return undefined;
+        const file = args.path.startsWith(".")
+          ? path.resolve(args.resolveDir, args.path)
+          : args.path;
+        if (own(file + ".js")) return undefined;
+        return { path: keyOf(file), namespace: "page-js" };
+      });
+      // (each name a variable of its own, so the panes call `h(...)`, not `shared.preact.h(...)`)
+      b.onLoad({ filter: /.*/, namespace: "page-js" }, (args) => ({
+        contents:
+          "var lent = window.__osHost.shared[" +
+          JSON.stringify(args.path) +
+          "];\n" +
+          Object.keys(shared[args.path])
+            .map((name) => "export var " + name + " = lent." + name + ";\n")
+            .join(""),
+        loader: "js"
+      }));
+    }
+  };
+}
+
+/**
  * Bundles the page from `entry` (the page's own build/esm/index.js, or a module that imports it)
  * into `outfile` as shipped: ES5, minified, without the stylesheet. Returns the modules it holds.
  */
@@ -122,7 +181,7 @@ export async function bundlePage(entry, outfile, names = false) {
 }
 
 /**
- * Writes boot.js, page.js, updater.js, scale.js, page.css, page-rtl.css, overpass.woff2, index.html and lang-*.js into `outDir`;
+ * Writes boot.js, page.js, settings.js, updater.js, scale.js, page.css, page-rtl.css, overpass.woff2, index.html and lang-*.js into `outDir`;
  * returns the file names. `names` keeps the page's function names (smooth.mjs's profiles).
  */
 export async function buildPage(outDir, { names = false } = {}) {
@@ -132,6 +191,25 @@ export async function buildPage(outDir, { names = false } = {}) {
     path.join(outDir, "page.js"),
     names
   );
+  // The panes of Settings, loaded when Settings opens (screens/settings/panes.tsx).
+  const { SHARED } = require(path.join(root, "build", "page", "screens", "settings", "index.js"));
+  await build({
+    entryPoints: [path.join(root, "build", "esm", "screens", "settings", "panes.js")],
+    outfile: path.join(outDir, "settings.js"),
+    bundle: true,
+    format: "iife",
+    platform: "browser",
+    target: "es5",
+    define: { TIZENSHELF_PAGE: "true" },
+    plugins: [fromPageJs(SHARED), cssOutOfScript],
+    alias: { tslib: require.resolve("tslib/tslib.es6.mjs") },
+    logLevel: "warning",
+    legalComments: "none",
+    minifyWhitespace: true,
+    minifySyntax: true,
+    minifyIdentifiers: !names
+  });
+  parse(readFileSync(path.join(outDir, "settings.js"), "utf8"), { ecmaVersion: 5 });
   // The first script: starts the service while page.js is still being read (boot.ts).
   await build({
     entryPoints: [path.join(root, "build", "esm", "boot.js")],
@@ -170,10 +248,13 @@ export async function buildPage(outDir, { names = false } = {}) {
   // Every module that adds CSS at load: the screens, and the shell (notice, splash) that wraps them.
   require(path.join(root, "build", "page", "screens", "index.js"));
   require(path.join(root, "build", "page", "shell.js"));
+  require(path.join(root, "build", "page", "screens", "settings", "panes.js"));
   // page.css, and page-rtl.css with the twins of its rules for a right-to-left language (i18n.ts),
   // minified for the oldest engine the store runs on: no colour or syntax Chromium 47 lacks
   const sheets = { "page.css": pageCss(), "page-rtl.css": rtlCss() };
-  const scripts = ["page.js", "boot.js"].map((f) => readFileSync(path.join(outDir, f), "utf8"));
+  const scripts = ["page.js", "boot.js", "settings.js"].map((f) =>
+    readFileSync(path.join(outDir, f), "utf8")
+  );
   for (const name in sheets) {
     const css = transformSync(sheets[name], {
       loader: "css",
@@ -204,6 +285,7 @@ export async function buildPage(outDir, { names = false } = {}) {
   return [
     "boot.js",
     "page.js",
+    "settings.js",
     "updater.js",
     "scale.js",
     "page.css",
