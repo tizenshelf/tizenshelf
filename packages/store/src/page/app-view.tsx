@@ -36,6 +36,7 @@ import {
   tvFromRows,
   withdrawnAdvice
 } from "./install-problem";
+import { FailureReport } from "./report-failure";
 import { FRAME, ev, type as typeScale } from "./tokens";
 
 addStrings({
@@ -129,7 +130,7 @@ function sentence(text: string): string {
   return /[.!?]$/.test(text) ? text : text + ".";
 }
 
-type View = "main" | "confirm" | "report" | "phone" | "remove" | "shot";
+type View = "main" | "confirm" | "report" | "failure" | "phone" | "remove" | "shot";
 
 /**
  * The page's views: a view opened from an item gives focus back to that item when it closes, and
@@ -236,7 +237,8 @@ function otherView(
   e: CatalogEntry,
   store: StoreView,
   installed: AppView | null,
-  shots: { list: string[]; at: number }
+  shots: { list: string[]; at: number },
+  failed: Failure | undefined
 ): VNode | null {
   const api = store.api;
   const back = views.back;
@@ -260,6 +262,16 @@ function otherView(
           onClose={back}
         />
       );
+    case "failure":
+      return failed && store.state ? (
+        <FailureReport
+          entry={e}
+          state={store.state}
+          failed={failed}
+          version={installed ? installed.version : versionOf(e)}
+          onClose={back}
+        />
+      ) : null;
     case "phone":
       return <PhoneView entry={e} onClose={back} />;
     case "remove":
@@ -419,7 +431,8 @@ function appActions(
   job: LiveJob | undefined,
   label: string,
   onPrimary: () => void,
-  open: (next: View) => void
+  open: (next: View) => void,
+  failed: Failure | undefined
 ): VNode {
   return (
     <div class="ap-acts">
@@ -448,9 +461,9 @@ function appActions(
         id="app-report-btn"
         group="app-actions"
         kind="secondary"
-        label={t("settings.about.report")}
+        label={t(failed ? "report.title" : "settings.about.report")}
         onSelect={() => {
-          open("report");
+          open(failed ? "failure" : "report");
         }}
       />
     </div>
@@ -503,7 +516,7 @@ export function AppParts(props: {
   const busy = action === "busy";
   const justDone = useJustDone(busy, installed !== null);
   const { failed, problem, setExplain } = useProblem(props.store, e.id, busy, views.view);
-  const other = otherView(views, e, props.store, installed, { list: shots, at: shot });
+  const other = otherView(views, e, props.store, installed, { list: shots, at: shot }, failed);
   if (other) return other;
   const open = views.open;
   const primary = { entry: e, props, action, problem, failed, open, setExplain };
@@ -537,7 +550,9 @@ export function AppParts(props: {
               () => {
                 pressPrimary(primary);
               },
-              open
+              open,
+              // the failure shows (not while the job runs again)
+              problem ? failed : undefined
             )}
             {busy ? <Stages job={job} /> : null}
             {appWarning(problem, failed, installed, action)}

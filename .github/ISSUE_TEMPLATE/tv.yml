@@ -1,0 +1,49 @@
+name: Problem on the TV
+description: The store's report code filled this in. Check the facts, then say what you did.
+title: "Problem on the TV"
+labels: [bug]
+# The store's report code (packages/store/src/page/report-failure.tsx) fills the fields below
+# through the address, by their ids. Keep the ids short: they count against the code's size.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The TV filled in the facts below. Remove anything you do not want to share before you submit.
+  - type: input
+    id: m
+    attributes:
+      label: TV model
+      description: Settings > Support > About This TV, if it is empty.
+  - type: input
+    id: f
+    attributes:
+      label: TV software
+      description: The software version, on the same screen.
+  - type: input
+    id: v
+    attributes:
+      label: TizenShelf version
+      description: Settings > About TizenShelf.
+    validations:
+      required: true
+  - type: input
+    id: e
+    attributes:
+      label: Error code
+  - type: input
+    id: s
+    attributes:
+      label: Step
+      description: install, update, remove or undo.
+  - type: input
+    id: a
+    attributes:
+      label: App
+  - type: input
+    id: w
+    attributes:
+      label: App version
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do just before?

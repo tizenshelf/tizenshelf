@@ -48,7 +48,12 @@ paired phone can also start an install. Then the flow starts at step 3.
 The app page shows the failure under the buttons (`appWarning` in
 app-view.tsx, words from `failText` in
 [install-problem.tsx](../../packages/store/src/page/install-problem.tsx)).
-The main button then tries again.
+The main button then tries again. The report button then reads **Report this
+failure**: its QR code opens a new issue with the
+[tv.yml](../../.github/ISSUE_TEMPLATE/tv.yml) form, filled in with the TV
+model and software, the store version, the code, the step and the app
+(`failureReportUrl` in
+[report-failure.tsx](../../packages/store/src/page/report-failure.tsx)).
 
 | Code                     | Step | Cause                                  |
 | ------------------------ | ---- | -------------------------------------- |
