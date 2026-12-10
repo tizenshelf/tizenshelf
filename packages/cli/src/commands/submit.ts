@@ -19,7 +19,7 @@ import {
   type ImagePin
 } from "@tizenshelf/core";
 import { runCheck } from "./check.js";
-import { draftEntry, placeholderEntry } from "../draft.js";
+import { draftEntry, placeholderEntry, statedMinTizen } from "../draft.js";
 import { parseArgs, target, UsageError, type Parsed } from "../flags.js";
 import { readArchive } from "../load.js";
 
@@ -214,6 +214,18 @@ async function described(
   return validateEntry(result);
 }
 
+/** Where the entry's minTizen came from, for the person who submits it. */
+function minTizenLine(entry: CatalogEntry, parsed: Parsed, listed: boolean, stated?: string) {
+  const origin = parsed.flags.has("min-tizen")
+    ? "from --min-tizen"
+    : listed
+      ? "kept from the catalog's entry"
+      : stated
+        ? "from required_version in the package's config.xml"
+        : "not stated by the package; pass --min-tizen if it needs a newer TV";
+  return `minTizen ${entry.minTizen}: ${origin}.`;
+}
+
 interface Listed {
   branch: string;
   previous?: CatalogEntry;
@@ -290,8 +302,15 @@ export async function submitCommand(
     resolver: deps.resolver ?? liveResolver()
   });
   const content = JSON.stringify(entry, null, 2) + "\n";
+  const origin = minTizenLine(
+    entry,
+    parsed,
+    previous !== undefined,
+    entry.kind === "wgt" ? statedMinTizen(files) : undefined
+  );
   if (dryRun) {
     out(content + "\n" + result.report);
+    out(origin);
     for (const line of notChecked) out(line);
     out(
       "Next: run it again without --dry-run, with GITHUB_TOKEN set to a classic token with the public_repo scope."
@@ -348,5 +367,6 @@ export async function submitCommand(
   );
   out(String(pull.html_url));
   out(`Next: the catalog scans the pull request and answers on it; fix what it asks on ${work}.`);
+  out(origin);
   return 0;
 }

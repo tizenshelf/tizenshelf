@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The catalog entry a package would get, as far as the package itself says.
 
-import { configXml, readModuleManifest, validateEntry, type CatalogEntry } from "@tizenshelf/core";
+import {
+  attributeOf,
+  configXml,
+  parseXml,
+  readModuleManifest,
+  validateEntry,
+  type CatalogEntry
+} from "@tizenshelf/core";
 import { scanPackage } from "@tizenshelf/catalog-tools";
 
 function slug(text: string): string {
@@ -14,12 +21,29 @@ function slug(text: string): string {
 }
 
 /**
+ * The lowest Tizen version a widget's config.xml asks for (`required_version` on
+ * tizen:application), as X.Y; undefined
+ * when the package has no config.xml or says nothing the catalog can use.
+ */
+export function statedMinTizen(files: Map<string, Buffer>): string | undefined {
+  const config = files.get("config.xml");
+  if (!config) return undefined;
+  // On tizen:application, under any prefix, as readConfigXml finds it.
+  const application = parseXml(config.toString("utf8")).find(
+    (element) => element.local === "application"
+  );
+  const stated = application && attributeOf(application, "required_version");
+  return stated ? /^(\d{1,2}\.\d{1,2})(?:\.\d+)?$/.exec(stated.trim())?.[1] : undefined;
+}
+
+/**
  * An entry made from the package's own files: a TizenBrew module (package.json
  * with a packageType) or a widget (config.xml). The source, artifact and author
  * are placeholders; `submit` replaces them with what GitHub and npm say.
  */
 export function draftEntry(files: Map<string, Buffer>, id?: string): CatalogEntry {
   const scan = scanPackage(files);
+  let minTizen: string | undefined;
   const packageJson = files.get("package.json");
   const config = files.get("config.xml");
   let name: string;
@@ -37,6 +61,7 @@ export function draftEntry(files: Map<string, Buffer>, id?: string): CatalogEntr
     name = read.appName;
     kind = "wgt";
     fallbackId = read.appName;
+    minTizen = statedMinTizen(files);
   } else {
     throw new Error(
       "Not an app: it has neither a package.json with a packageType nor a config.xml"
@@ -51,7 +76,8 @@ export function draftEntry(files: Map<string, Buffer>, id?: string): CatalogEntr
     privileges: kind === "wgt" ? scan.privileges : [],
     // What the package declares; every address in its code is a reviewer's hint, not a declaration.
     hosts: scan.declaredHosts,
-    debugStart
+    debugStart,
+    ...(minTizen ? { minTizen } : {})
   });
 }
 
