@@ -43,8 +43,8 @@ export default tseslint.config(
     files: ["packages/*/src/**/*.{ts,tsx}"],
     plugins: { sonarjs },
     rules: {
-      complexity: ["error", 45],
-      "sonarjs/cognitive-complexity": ["error", 91],
+      complexity: ["error", 25],
+      "sonarjs/cognitive-complexity": ["error", 37],
       "max-depth": ["error", 5],
       "max-lines-per-function": ["error", { max: 385, skipBlankLines: true, skipComments: true }],
       "max-lines": ["error", { max: 1347, skipBlankLines: true, skipComments: true }]
