@@ -1,5 +1,6 @@
-// release-version.sh names the version a commit of main releases, a merge commit's too;
-// release-waits.sh tells a release that still waits for ci from one that waits for nothing.
+// release.sh: `green` passes a commit only when ci finished green on main for exactly it;
+// `version` names the version a commit of main releases, a merge commit's too; `waits` tells a
+// release that still waits for ci from one that waits for nothing.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -8,11 +9,11 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-const script = (name) => fileURLToPath(new URL(name, import.meta.url));
+const script = fileURLToPath(new URL("release.sh", import.meta.url));
 
 /** A repository with one commit, and a stand-in for gh that answers with `runs`. */
 function setup(t) {
-  const dir = mkdtempSync(path.join(tmpdir(), "release-commit-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "release-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const who = { NAME: "t", EMAIL: "t@example.invalid" };
   const env = {
@@ -36,8 +37,8 @@ function setup(t) {
   const runs = path.join(dir, "runs.json");
   writeFileSync(path.join(dir, "gh"), `#!/bin/sh\ncat "${runs}"\n`);
   chmodSync(path.join(dir, "gh"), 0o755);
-  const sh = (name, args, extra) =>
-    spawnSync("bash", [script(name), ...args], {
+  const sh = (args, extra) =>
+    spawnSync("bash", [script, ...args], {
       cwd: dir,
       encoding: "utf8",
       env: { ...env, ...extra }
@@ -46,10 +47,14 @@ function setup(t) {
     git,
     commit,
     first,
-    version: (sha) => sh("release-version.sh", [sha]).stdout.trim(),
+    version: (sha) => sh(["version", sha]).stdout.trim(),
     waits: (head, list, version = "v1.2.0") => {
       writeFileSync(runs, JSON.stringify({ workflow_runs: list }));
-      return sh("release-waits.sh", [version, first + "..HEAD"], { GITHUB_SHA: head });
+      return sh(["waits", version, first + "..HEAD"], { GITHUB_SHA: head });
+    },
+    green: (sha, list) => {
+      writeFileSync(runs, JSON.stringify({ workflow_runs: list }));
+      return sh(["green", sha]);
     }
   };
 }
@@ -118,4 +123,24 @@ test("a release whose ci is red, was cancelled or never ran fails loudly", (t) =
     assert.equal(r.stdout, "");
     assert.match(r.stderr, new RegExp("::error::v1.2.0 is merged as " + release));
   }
+});
+
+test("a green run on main for exactly the commit passes, nothing else does", (t) => {
+  const { green, first } = setup(t);
+  const other = "b".repeat(40);
+  assert.equal(green(first, [run(first, { conclusion: "failure" }), run(first, {})]).status, 0);
+  for (const list of [
+    [],
+    [run(first, { conclusion: "failure" })],
+    [run(first, { conclusion: "cancelled" })],
+    [run(first, { status: "in_progress", conclusion: null })],
+    [run(other, {})],
+    [run(first, { head_branch: "release-next" })],
+    [run(first, { event: "pull_request" })]
+  ]) {
+    const r = green(first, list);
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /::error::ci has not finished green/);
+  }
+  assert.equal(green("main", []).status, 2, "not a commit id");
 });

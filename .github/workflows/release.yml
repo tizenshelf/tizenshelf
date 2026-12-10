@@ -60,7 +60,7 @@ jobs:
           fi
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci-green.sh "$GITHUB_SHA"
+        run: bash scripts/release.sh green "$GITHUB_SHA"
 
   installers:
     name: installers
