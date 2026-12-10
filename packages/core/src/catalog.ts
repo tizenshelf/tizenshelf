@@ -168,6 +168,7 @@ export const PUBLIC_PRIVILEGES: string[] = [
   "fullscreen",
   "ime",
   "internet",
+  "mediacapture",
   "mediastorage",
   "network.get",
   "notification",
