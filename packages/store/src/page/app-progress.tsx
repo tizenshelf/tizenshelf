@@ -56,7 +56,13 @@ export function stepLabel(job: LiveJob | undefined): string {
 export function JobBar(props: { job: LiveJob | undefined }): VNode {
   return (
     <span class="ap-bar">
-      <i style={{ transform: "scaleX(" + String(jobShare(props.job)) + ")" }} />
+      <i
+        style={{
+          transform: "scaleX(" + String(jobShare(props.job)) + ")",
+          // the download's percents come as fast as the bytes: each is drawn as it is, not chased
+          transition: props.job?.step === "download" ? "none" : undefined
+        }}
+      />
     </span>
   );
 }
