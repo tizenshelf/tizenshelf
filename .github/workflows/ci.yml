@@ -91,14 +91,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: bash scripts/retry.sh npm ci --ignore-scripts
-      # Prettier's and ESLint's caches, by content: a file unchanged since the last run is not
-      # checked again. ESLint's folder is named by the types its files see (scripts/lint.mjs), so a
-      # changed export starts it afresh. Nothing this job makes is released.
+      # Prettier's cache, by content. ESLint starts without one: its typed rules read other files.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            node_modules/.cache/prettier
-            node_modules/.cache/eslint
+          path: node_modules/.cache/prettier
           key: lint-${{ runner.os }}-node22-${{ github.sha }}
           restore-keys: lint-${{ runner.os }}-node22-
       # The emulator tests need a browser. Its download is cached per
@@ -115,7 +111,6 @@ jobs:
       - run: bash scripts/browser.sh
       # Ubuntu 24.04 blocks unprivileged user namespaces; the dynamic run isolates packages with them.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
       # The same tests as npm test, once, under c8 and its floors (.c8rc.json).
@@ -306,9 +301,7 @@ jobs:
       - if: steps.paths.outputs.code == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            node_modules/.cache/prettier
-            node_modules/.cache/eslint
+          path: node_modules/.cache/prettier
           key: lint-${{ runner.os }}-node20-${{ github.sha }}
           restore-keys: lint-${{ runner.os }}-node20-
       - if: steps.paths.outputs.code == 'true'
