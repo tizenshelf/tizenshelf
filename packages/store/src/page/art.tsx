@@ -236,8 +236,9 @@ function scaled(blob: Blob, px: number, make: MakeBitmap): Promise<ImageBitmap> 
 }
 
 function loadOnce(url: string, done: (loaded: Image_) => void, small?: number): void {
-  const make = (typeof window === "undefined" ? undefined : window.createImageBitmap) as
-    MakeBitmap | undefined;
+  // (Chromium 54 and later: undefined on the oldest TVs)
+  let make: MakeBitmap | undefined;
+  if (typeof window !== "undefined") make = window.createImageBitmap;
   if (small && make && typeof fetch !== "undefined") {
     fetch(url)
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))

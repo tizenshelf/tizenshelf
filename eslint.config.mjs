@@ -1,4 +1,5 @@
 import js from "@eslint/js";
+import compat from "eslint-plugin-compat";
 import prettier from "eslint-config-prettier";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -43,6 +44,14 @@ export default tseslint.config(
       "@typescript-eslint/no-dynamic-delete": "off",
       "@typescript-eslint/unbound-method": "off"
     }
+  },
+  {
+    // The page and the updater run in the TV's browser, Chromium 47 on the oldest TV: an API it
+    // lacks (Web or ES, such as Object.values) fails here, not on the TV.
+    files: ["packages/store/src/page/**/*.{ts,tsx}", "packages/store/src/updater/**/*.{ts,tsx}"],
+    plugins: { compat },
+    settings: { browsers: ["chrome >= 47"], lintAllEsApis: true },
+    rules: { "compat/compat": "error" }
   },
   {
     files: [
