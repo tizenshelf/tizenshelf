@@ -250,29 +250,182 @@ function postRoute(actions: StoreActions, route: string, body: Body): Promise<un
   }
 }
 
+/** An icon or screenshot by its hash, or a drawing of one by its name. */
+const ICON_ROUTE = /^\/icon\/([0-9a-f]{64}(?:\.[a-z0-9-]{1,24}\.(?:png|jpg))?)$/;
+
+type Headers = Record<string, string>;
+
+function send(response: http.ServerResponse, status: number, value: unknown, extra?: object): void {
+  response.writeHead(
+    status,
+    Object.assign({ "Content-Type": "application/json", "Cache-Control": "no-store" }, extra)
+  );
+  response.end(JSON.stringify(value));
+}
+
+function fail(response: http.ServerResponse, error: unknown, headers: object): void {
+  const coded = error as Partial<CodedError>;
+  const code = typeof coded.code === "string" ? coded.code : "INTERNAL";
+  const status = statusFor(code);
+  const message = status === 500 ? "The store could not do that" : String(coded.message);
+  send(response, status, { code: code, message: message }, headers);
+}
+
+function notFound(response: http.ServerResponse, cors: Headers): void {
+  send(response, 404, { code: "NOT_FOUND", message: "No such route" }, cors);
+}
+
+function denied(response: http.ServerResponse): void {
+  response.writeHead(403);
+  response.end();
+}
+
+/** Only the store page (a file: or null origin) on this TV's loopback may call. */
+function fromStorePage(request: http.IncomingMessage, port: number): boolean {
+  const origin = request.headers.origin;
+  return (
+    (origin === undefined || allowedOrigin(origin)) && allowedHost(request.headers.host ?? "", port)
+  );
+}
+
+function corsHeaders(origin: string | undefined): Headers {
+  if (origin === undefined) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Headers": "X-TizenShelf-Token, Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    Vary: "Origin"
+  };
+}
+
+/**
+ * The page asks this before it sends the token anywhere: an impostor that took the port first has
+ * no token, so it cannot answer.
+ */
+function answerWhoami(
+  token: string,
+  response: http.ServerResponse,
+  nonce: unknown,
+  cors: Headers
+): void {
+  if (typeof nonce !== "string" || !/^[0-9a-f]{16,64}$/.test(nonce)) {
+    send(
+      response,
+      400,
+      { code: "BAD_REQUEST", message: "nonce must be 16 to 64 hex digits" },
+      cors
+    );
+    return;
+  }
+  send(response, 200, { proof: proveToken(token, nonce) }, cors);
+}
+
+/**
+ * An <img> cannot send the token. An icon or screenshot is public catalog art, checked against its
+ * pin and named by its hash, so it is served without one; nothing here downloads anything.
+ */
+function serveIcon(
+  data: Buffer | null,
+  name: string,
+  response: http.ServerResponse,
+  cors: Headers
+): void {
+  if (!data) {
+    response.writeHead(404, cors);
+    response.end();
+    return;
+  }
+  // a kept picture is a PNG or, for a screenshot, a JPEG (checked when it was kept); a drawing is
+  // what its name says (also checked when it was kept)
+  const jpeg = name.length > 64 ? name.endsWith(".jpg") : data[0] === 0xff;
+  response.writeHead(
+    200,
+    Object.assign(
+      {
+        "Content-Type": jpeg ? "image/jpeg" : "image/png",
+        "Cache-Control": "max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff"
+      },
+      cors
+    )
+  );
+  response.end(data);
+}
+
+/** EventSource cannot set headers, so the event stream also takes the token as a query. */
+function carriesToken(
+  token: string,
+  request: http.IncomingMessage,
+  route: string,
+  query: urlModule.UrlWithParsedQuery["query"]
+): boolean {
+  const queryToken = route === "/events" ? query.token : undefined;
+  const given = request.headers["x-tizenshelf-token"] ?? queryToken;
+  return typeof given === "string" && sameSecret(token, given);
+}
+
+/** A drawing the page made of a kept picture, as it is (not JSON): kept for the next start. */
+function keepDrawing(
+  keep: (name: string, data: Buffer) => boolean,
+  name: string,
+  request: http.IncomingMessage,
+  response: http.ServerResponse,
+  cors: Headers
+): void {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  request.on("data", function (chunk: Buffer) {
+    // (past the cap the rest is read and dropped: only the token's holder can send one)
+    size += chunk.length;
+    if (size <= MADE_MAX) chunks.push(chunk);
+  });
+  request.on("end", function () {
+    if (size > MADE_MAX) {
+      send(response, 413, { code: "BAD_REQUEST", message: "The drawing is too large" }, cors);
+      return;
+    }
+    const ok = keep(name, Buffer.concat(chunks));
+    send(response, ok ? 200 : 400, { ok: ok }, cors);
+  });
+}
+
+function answerPost(
+  actions: StoreActions,
+  route: string,
+  request: http.IncomingMessage,
+  response: http.ServerResponse,
+  cors: Headers
+): void {
+  readBody(request)
+    .then(function (body) {
+      const done = postRoute(actions, route, body);
+      if (done === null) {
+        notFound(response, cors);
+        return;
+      }
+      return done.then(function (result) {
+        const extra = typeof result === "object" && result !== null ? result : {};
+        send(response, 200, Object.assign({ ok: true }, extra), cors);
+      });
+    })
+    .catch(function (error: unknown) {
+      fail(response, error, cors);
+    });
+}
+
+function answerLater(response: http.ServerResponse, work: Promise<unknown>, cors: Headers): void {
+  work.then(
+    function (value) {
+      send(response, 200, value, cors);
+    },
+    function (error: unknown) {
+      fail(response, error, cors);
+    }
+  );
+}
+
 export function startApi(deps: ApiDeps): RunningApi {
   const streams: http.ServerResponse[] = [];
-
-  function send(
-    response: http.ServerResponse,
-    status: number,
-    value: unknown,
-    extra?: object
-  ): void {
-    response.writeHead(
-      status,
-      Object.assign({ "Content-Type": "application/json", "Cache-Control": "no-store" }, extra)
-    );
-    response.end(JSON.stringify(value));
-  }
-
-  function fail(response: http.ServerResponse, error: unknown, headers: object): void {
-    const coded = error as Partial<CodedError>;
-    const code = typeof coded.code === "string" ? coded.code : "INTERNAL";
-    const status = statusFor(code);
-    const message = status === 500 ? "The store could not do that" : String(coded.message);
-    send(response, status, { code: code, message: message }, headers);
-  }
 
   function openStream(response: http.ServerResponse, headers: object): void {
     response.writeHead(
@@ -305,157 +458,72 @@ export function startApi(deps: ApiDeps): RunningApi {
     response.on("finish", release);
   }
 
+  /** The routes behind the token. */
+  function serveWithToken(
+    request: http.IncomingMessage,
+    response: http.ServerResponse,
+    route: string,
+    icon: RegExpExecArray | null,
+    cors: Headers
+  ): void {
+    if (request.method === "POST" && icon && deps.keepMade) {
+      keepDrawing(deps.keepMade, icon[1], request, response, cors);
+      return;
+    }
+    if (request.method === "POST") {
+      answerPost(deps.actions, route, request, response, cors);
+      return;
+    }
+    if (request.method !== "GET") {
+      notFound(response, cors);
+      return;
+    }
+    switch (route) {
+      case "/state":
+        send(response, 200, deps.state(), cors);
+        return;
+      case "/events":
+        openStream(response, cors);
+        return;
+      case "/tizenbrew":
+        answerLater(response, deps.actions.tizenbrew(), cors);
+        return;
+      case "/health":
+        answerLater(response, deps.actions.health(), cors);
+        return;
+      default:
+        notFound(response, cors);
+    }
+  }
+
   const server = http.createServer(function (request, response) {
     // Node's parser only lets through a path, "*" or an absolute URL: there is always a path name.
     const parsed = urlModule.parse(String(request.url), true);
     const route = String(parsed.pathname);
-    const origin = request.headers.origin;
-    const denied = function (): void {
-      response.writeHead(403);
-      response.end();
-    };
-    if (
-      (origin !== undefined && !allowedOrigin(origin)) ||
-      !allowedHost(request.headers.host ?? "", api.port)
-    ) {
-      denied();
+    if (!fromStorePage(request, api.port)) {
+      denied(response);
       return;
     }
-    const cors: Record<string, string> =
-      origin === undefined
-        ? {}
-        : {
-            "Access-Control-Allow-Origin": origin,
-            "Access-Control-Allow-Headers": "X-TizenShelf-Token, Content-Type",
-            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-            Vary: "Origin"
-          };
+    const cors = corsHeaders(request.headers.origin);
     if (request.method === "OPTIONS") {
       response.writeHead(204, cors);
       response.end();
       return;
     }
-    // The page asks this before it sends the token anywhere: an impostor that took the
-    // port first has no token, so it cannot answer.
     if (route === "/whoami" && request.method === "GET") {
-      const nonce = parsed.query.nonce;
-      if (typeof nonce !== "string" || !/^[0-9a-f]{16,64}$/.test(nonce)) {
-        send(
-          response,
-          400,
-          { code: "BAD_REQUEST", message: "nonce must be 16 to 64 hex digits" },
-          cors
-        );
-        return;
-      }
-      send(response, 200, { proof: proveToken(deps.token(), nonce) }, cors);
+      answerWhoami(deps.token(), response, parsed.query.nonce, cors);
       return;
     }
-    // An <img> cannot send the token. An icon or screenshot is public catalog art, checked against its pin and
-    // named by its hash, so it is served without one; nothing here downloads anything.
-    const icon = /^\/icon\/([0-9a-f]{64}(?:\.[a-z0-9-]{1,24}\.(?:png|jpg))?)$/.exec(route);
+    const icon = ICON_ROUTE.exec(route);
     if (icon && request.method === "GET") {
-      const data = deps.icon ? deps.icon(icon[1]) : null;
-      if (!data) {
-        response.writeHead(404, cors);
-        response.end();
-        return;
-      }
-      response.writeHead(
-        200,
-        Object.assign(
-          {
-            // a kept picture is a PNG or, for a screenshot, a JPEG (checked when it was kept); a
-            // drawing is what its name says (also checked when it was kept)
-            "Content-Type": (icon[1].length > 64 ? icon[1].endsWith(".jpg") : data[0] === 0xff)
-              ? "image/jpeg"
-              : "image/png",
-            "Cache-Control": "max-age=31536000, immutable",
-            "X-Content-Type-Options": "nosniff"
-          },
-          cors
-        )
-      );
-      response.end(data);
+      serveIcon(deps.icon ? deps.icon(icon[1]) : null, icon[1], response, cors);
       return;
     }
-    // EventSource cannot set headers, so the event stream also takes the token as a query.
-    const queryToken = route === "/events" ? parsed.query.token : undefined;
-    const given = request.headers["x-tizenshelf-token"] ?? queryToken;
-    if (typeof given !== "string" || !sameSecret(deps.token(), given)) {
-      denied();
+    if (!carriesToken(deps.token(), request, route, parsed.query)) {
+      denied(response);
       return;
     }
-
-    if (request.method === "GET") {
-      if (route === "/state") {
-        send(response, 200, deps.state(), cors);
-        return;
-      }
-      if (route === "/events") {
-        openStream(response, cors);
-        return;
-      }
-      if (route === "/tizenbrew") {
-        deps.actions.tizenbrew().then(
-          function (found) {
-            send(response, 200, found, cors);
-          },
-          function (error: unknown) {
-            fail(response, error, cors);
-          }
-        );
-        return;
-      }
-      if (route === "/health") {
-        deps.actions.health().then(
-          function (rows) {
-            send(response, 200, rows, cors);
-          },
-          function (error: unknown) {
-            fail(response, error, cors);
-          }
-        );
-        return;
-      }
-    } else if (request.method === "POST" && icon && deps.keepMade) {
-      // a drawing the page made of a kept picture, as it is (not JSON): kept for the next start
-      const keep = deps.keepMade;
-      const chunks: Buffer[] = [];
-      let size = 0;
-      request.on("data", function (chunk: Buffer) {
-        // (past the cap the rest is read and dropped: only the token's holder can send one)
-        size += chunk.length;
-        if (size <= MADE_MAX) chunks.push(chunk);
-      });
-      request.on("end", function () {
-        if (size > MADE_MAX) {
-          send(response, 413, { code: "BAD_REQUEST", message: "The drawing is too large" }, cors);
-          return;
-        }
-        const ok = keep(icon[1], Buffer.concat(chunks));
-        send(response, ok ? 200 : 400, { ok: ok }, cors);
-      });
-      return;
-    } else if (request.method === "POST") {
-      readBody(request)
-        .then(function (body) {
-          const done = postRoute(deps.actions, route, body);
-          if (done === null) {
-            send(response, 404, { code: "NOT_FOUND", message: "No such route" }, cors);
-            return;
-          }
-          return done.then(function (result) {
-            const extra = typeof result === "object" && result !== null ? result : {};
-            send(response, 200, Object.assign({ ok: true }, extra), cors);
-          });
-        })
-        .catch(function (error: unknown) {
-          fail(response, error, cors);
-        });
-      return;
-    }
-    send(response, 404, { code: "NOT_FOUND", message: "No such route" }, cors);
+    serveWithToken(request, response, route, icon, cors);
   });
 
   const api: RunningApi = {
