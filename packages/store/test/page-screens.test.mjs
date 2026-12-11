@@ -552,6 +552,13 @@ test("Try again repeats the job that failed, and the page says which one it was"
   await press("app-primary");
   await until(() => posts().length > before, "asked again");
   assert.deepEqual(posts().at(-1), ["/remove", { entryId: "mine" }]);
+  // a removal from the page: the focus goes to the main button, which shows it and then is Install
+  await refresh({ apps: [app("mine")], catalog });
+  await go("app", { id: "mine" });
+  await press("app-remove");
+  await press("app-remove-yes");
+  await posted(["/remove", { entryId: "mine" }]);
+  await focused("app-primary");
   // the state the tests below start from
   await refresh({
     apps: [app("mine", { packageId: "broken" })],
