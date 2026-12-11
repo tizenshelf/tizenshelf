@@ -124,9 +124,10 @@ jobs:
           persist-credentials: false
       # No dependency cache: what this job builds is released. setup-node caches on request, and
       # on its own when package.json names a packageManager: both stay off.
+      # Capacitor's command line, which makes the Gradle project, needs Node 24.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           package-manager-cache: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -144,7 +145,7 @@ jobs:
         with:
           path: |
             ~/.gradle/caches/modules-2
-            ~/.gradle/caches/8.14.3
+            ~/.gradle/caches/9.8.2
           key: gradle-${{ runner.os }}-${{ hashFiles('packages/installer-android/android-src/**/*.gradle', 'packages/installer-android/android-src/gradle/verification-metadata.xml', 'packages/installer-android/scripts/android.mjs', 'package-lock.json') }}
           restore-keys: gradle-${{ runner.os }}-
       # Gradle fetches its distribution and the Android dependencies, Maven Central's from Google's
@@ -164,7 +165,7 @@ jobs:
         with:
           path: |
             ~/.gradle/caches/modules-2
-            ~/.gradle/caches/8.14.3
+            ~/.gradle/caches/9.8.2
           key: ${{ steps.gradle.outputs.cache-primary-key }}
       - if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

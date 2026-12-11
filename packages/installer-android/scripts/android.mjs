@@ -42,12 +42,14 @@ rmSync(path.join(root, "www"), { recursive: true, force: true });
 await buildWeb(path.join(root, "www"), widget.file);
 
 if (!existsSync(path.join(root, "android"))) run(npx, ["cap", "add", "android"], root);
-// The generated project says 1.0 (code 1): the APK carries the release's version instead.
+// The generated project says 1.0 (code 1): the APK carries the release's version instead. The
+// release is not shrunk: R8 turns on only together with a run of the app on a device.
 const version = androidVersion();
 const gradleFile = path.join(root, "android", "app", "build.gradle");
 let appGradle = readFileSync(gradleFile, "utf8")
   .replace(/versionCode \d+/, "versionCode " + version.code)
-  .replace(/versionName "[^"]*"/, 'versionName "' + version.name + '"');
+  .replace(/versionName "[^"]*"/, 'versionName "' + version.name + '"')
+  .replace(/minifyEnabled true/, "minifyEnabled false");
 const javaDir = path.join(
   root,
   "android",
@@ -72,7 +74,8 @@ for (const name of readdirSync(path.join(root, "android-src"))) {
 const testDir = javaDir.replace(path.join("src", "main"), path.join("src", "test"));
 rmSync(testDir, { recursive: true, force: true });
 cpSync(path.join(root, "android-src", "test"), testDir, { recursive: true });
-// The screens are Compose: Kotlin and its Compose compiler join the generated Gradle project.
+// The screens are Compose: the Compose compiler joins the generated Gradle project. Android's Gradle
+// plugin compiles Kotlin itself, with the Kotlin plugin it finds on the classpath.
 const KOTLIN = "2.4.21";
 const ROBORAZZI = "1.81.0";
 const rootGradle = path.join(root, "android", "build.gradle");
@@ -104,7 +107,7 @@ if (!appGradle.includes("kotlin.plugin.compose")) {
   appGradle = appGradle
     .replace(
       "apply plugin: 'com.android.application'",
-      "apply plugin: 'com.android.application'\napply plugin: 'org.jetbrains.kotlin.android'\napply plugin: 'org.jetbrains.kotlin.plugin.compose'"
+      "apply plugin: 'com.android.application'\napply plugin: 'org.jetbrains.kotlin.plugin.compose'"
     )
     .replace(/\nandroid \{\n/, "\nandroid {\n    buildFeatures {\n        compose true\n    }\n")
     .replace(
@@ -179,8 +182,8 @@ writeFileSync(manifest, xml);
 // compileDebugUnitTestSources verifyRoborazziDebug` after a Capacitor, Kotlin or floor change),
 // and no Google services plugin, which the app does not use.
 const GRADLE = {
-  url: "https\\://services.gradle.org/distributions/gradle-8.14.3-all.zip",
-  sha256: "ed1a8d686605fd7c23bdf62c7fc7add1c5b23b2bbc3721e661934ef4a4911d7c"
+  url: "https\\://services.gradle.org/distributions/gradle-9.8.2-all.zip",
+  sha256: "a1bb7e9651ef09e4cd9a62d471564e0ee23b5757e5f21fd7358d7cfc21018fdf"
 };
 const wrapper = path.join(root, "android", "gradle", "wrapper", "gradle-wrapper.properties");
 let properties = readFileSync(wrapper, "utf8");
