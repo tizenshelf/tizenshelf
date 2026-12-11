@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What a run of ci.yml (and codeql.yml) needs, from the changed files. Writes to $GITHUB_OUTPUT:
-# code, installer, android, pictures, site (true or nothing), and the screen sweep: args and
+# code, installer, android, mac, pictures, site (true or nothing), and the screen sweep: args and
 # shards, or skip. A pull request is read as its merge commit against its base, so check out
 # with fetch-depth 2. Every other event needs everything.
 # Environment: EVENT (github.event_name), RELEASE (true for a release pull request).
@@ -22,6 +22,8 @@ fi
 both='^(packages/(core|runtime|installer|store/scripts)/|scripts/retry\.sh$|package(-lock)?\.json$|\.github/workflows/(ci|installer)\.yml$)'
 if changed "$both|^(packages/cli/|scripts/build-sea\.mjs$)"; then echo "installer=true" >> "$GITHUB_OUTPUT"; fi
 if changed "$both|^packages/installer-android/"; then echo "android=true" >> "$GITHUB_OUTPUT"; fi
+# What only a Mac shows (codesign, the Mach-O segment, the other architecture's Node).
+if changed '^(scripts/build-sea\.mjs|\.github/workflows/installer\.yml)$'; then echo "mac=true" >> "$GITHUB_OUTPUT"; fi
 shown='^(docs/screens/|packages/store/src/|packages/store/scripts/(verify-screens|smooth|smooth-probe|bench-store)\.mjs$|scripts/bench-budgets\.json$|packages/installer-android/android-src/screenshots/|site/assets/(screens/|og\.jpg$)|\.github/workflows/ci\.yml$)'
 if changed "$shown"; then echo "pictures=true" >> "$GITHUB_OUTPUT"; fi
 # The documentation site (site-docs/ builds docs/): built and its links checked in the changes job.
