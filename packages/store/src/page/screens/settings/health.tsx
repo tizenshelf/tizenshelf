@@ -182,24 +182,34 @@ function Arrived(props: { rows: HealthRow[]; then: () => void }): null {
 
 export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNode {
   const api = props.api;
-  // the catalog row's Refresh: the catalog is downloaded, then the check runs again and the
-  // summary line says how the download went, also when it failed
+  // the catalog row's Refresh: the catalog is downloaded, then the check runs again; the row
+  // says so where the focus is, and then how the download went, also when it failed
   const refresh = useRef(false);
+  const [phase, setPhase] = useState<"" | "refresh" | "check">("");
   // the rows with the time they were checked at (`rows`: already checked, for the tests)
   const read = useMemo(
     () =>
       api
         ? () => {
             const refreshed = refresh.current;
+            refresh.current = false;
             const done = (): Promise<HealthRow[]> => {
-              refresh.current = false;
+              if (refreshed) setPhase("check");
               return api.health();
             };
-            return (refreshed ? api.refreshCatalog().then(done, done) : done()).then((r) => ({
-              rows: r,
-              at: clock(new Date()),
-              refreshed: refreshed
-            }));
+            const ended = (): void => {
+              if (refreshed) setPhase("");
+            };
+            return (refreshed ? api.refreshCatalog().then(done, done) : done()).then(
+              (r) => {
+                ended();
+                return { rows: r, at: clock(new Date()), refreshed: refreshed };
+              },
+              (e: unknown) => {
+                ended();
+                throw e;
+              }
+            );
           }
         : null,
     [api]
@@ -229,6 +239,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
     if (row.fix === "refresh-catalog" && api) {
       if (load.busy) return;
       refresh.current = true;
+      setPhase("refresh");
       load.reload();
     } else if (row.fix === "update-store" && api) {
       void run(() => api.update(SELF_ID).then(load.reload));
@@ -242,7 +253,8 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
     }
   };
   const good = rows ? rows.filter((r) => r.ok).length : 0;
-  const catalog = load.value?.refreshed ? rows?.find((r) => r.id === "catalog") : undefined;
+  // the catalog row after Refresh: it says how the download went in the summary line's words
+  const refreshed = load.value?.refreshed === true;
   const start = rows && startAt(rows);
   return (
     <div>
@@ -257,17 +269,11 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
         ) : (
           <div>
             {again !== "hidden" ? (
-              <Running slow={load.slow} refresh={refresh.current} />
+              <Running slow={load.slow} refresh={phase === "refresh"} />
             ) : load.failed ? (
               <div class="os-sum err">
                 <Icon name="cross" size={26} />
                 <span>{t("settings.health.stale", { time: at })}</span>
-              </div>
-            ) : catalog ? (
-              // after Refresh: how it went, where the summary stands
-              <div class={"os-sum" + (catalog.ok ? "" : " err")}>
-                {catalog.ok ? null : <Icon name="cross" size={26} />}
-                <span>{healthText(catalog)}</span>
               </div>
             ) : (
               <div class="os-sum">
@@ -282,9 +288,15 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                   </span>
                   <div class="tx">
                     <b>{healthTitle(r.id)}</b>
-                    <span class="d os-clamp" data-trunc="1">
-                      {healthText(r)}
-                    </span>
+                    {phase && r.id === "catalog" ? (
+                      <Running slow={false} refresh={phase === "refresh"} />
+                    ) : refreshed && r.id === "catalog" ? (
+                      <div class={"os-sum" + (r.ok ? "" : " err")}>{healthText(r)}</div>
+                    ) : (
+                      <span class="d os-clamp" data-trunc="1">
+                        {healthText(r)}
+                      </span>
+                    )}
                   </div>
                   {fixable(r) ? (
                     <Button
