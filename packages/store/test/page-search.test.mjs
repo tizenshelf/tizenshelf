@@ -164,7 +164,22 @@ test("a result row ends in its state, not in a button's verb", async () => {
   const { t } = await import("../build/page/i18n.js");
   const search = render(h(SearchView, { state, phone: null }));
   const row = (id) => search.split('id="f-hit-' + id + '"')[1].split('id="f-hit-')[0];
-  assert.match(row("d"), new RegExp('class="st up">' + t("common.updateAvailable") + "<"));
+  assert.match(row("d"), new RegExp('class="st due">' + t("common.updateAvailable") + "<"));
+  // The update screen's style sheet is on the same page: a class it styles would move the text
+  // to the screen's corner (seen on a TV, where `up` was pinned by `.up{position:fixed}`).
+  const { CSS } = await import("../build/updater/screen.js");
+  // only a class that starts a selector can match by itself
+  const taken = new Set(
+    CSS.match(/(?:^|[},])\.[a-z][\w-]*/g).map((name) => name.replace(/^.?\./, ""))
+  );
+  const used = search
+    .match(/class="[^"]*"/g)
+    .join(" ")
+    .match(/[a-z][\w-]*/g);
+  assert.deepEqual(
+    used.filter((name) => name !== "class" && taken.has(name)),
+    []
+  );
   assert.match(row("e"), new RegExp('class="st">' + t("common.installed") + "<"));
 });
 

@@ -144,7 +144,7 @@ function Name(props: { name: string; query: string }): VNode {
  */
 function StateOf(props: { state: StoreState; entry: CatalogEntry }): VNode {
   const action = actionFor(props.state, props.entry.id);
-  if (action === "update") return <span class="st up">{t("common.updateAvailable")}</span>;
+  if (action === "update") return <span class="st due">{t("common.updateAvailable")}</span>;
   if (action === "open") return <span class="st">{t("common.installed")}</span>;
   const b = props.entry.badge;
   return (
@@ -280,7 +280,7 @@ addCss(
       ev.muted +
       "}",
     ".sr-row .st svg{margin-right:8px}",
-    ".sr-row .st.up{color:" + ev.attention + "}",
+    ".sr-row .st.due{color:" + ev.attention + "}",
     ".sr-none h3{margin:24px 0 0;font-size:" +
       String(typeScale.head) +
       "px;line-height:1.2;font-weight:600}",
