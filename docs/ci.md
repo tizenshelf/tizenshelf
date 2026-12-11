@@ -49,6 +49,20 @@ The weekly run of `ci` changes nothing. It builds all six installers and
 audits the development dependencies too, so a broken registry, runner or
 download shows before a release needs it.
 
+## How a maintainer merges
+
+A pull request merges when the four required checks pass. `required` fails
+when any job of `ci` failed or was cancelled, also a job inside `installers`
+or `screens`, such as a Mac that never got a runner. To wait for the checks
+from a shell, use:
+
+```sh
+gh pr checks <number> --required --watch --fail-fast && gh pr merge <number> --rebase
+```
+
+Without `--required`, `gh pr checks --watch` ends as passed when a job was
+cancelled, not failed. Only the required checks decide.
+
 ## How a release goes out
 
 Nobody tags by hand. A bot keeps one pull request open, "chore(release):
