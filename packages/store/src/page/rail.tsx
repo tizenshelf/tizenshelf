@@ -112,7 +112,7 @@ export function TopBar(props: {
   selected?: RailItem;
   updates: number;
   brandOnly?: boolean;
-  /** The catalog's download time, when the last download failed or it expired. */
+  /** The catalog's download time, when the store could not update it for a day. */
   staleSince?: string;
 }): VNode {
   // focus in the bar: the focused tab is the open one, the only mark
