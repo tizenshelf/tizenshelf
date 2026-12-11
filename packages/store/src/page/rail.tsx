@@ -50,7 +50,9 @@ addCss(
     // focus plate keeps)
     ".os-nav{display:inline-flex;padding:12px;border-radius:40px;background:" +
     ev.bar +
-    ";box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}" +
+    ";box-shadow:inset 0 0 0 1px " +
+    ev.hair +
+    "}" +
     ".os-tab{position:relative;display:flex;align-items:center;height:48px;padding:0 30px;border-radius:24px;font-weight:600;white-space:nowrap;color:" +
     ev.muted +
     ";z-index:0}" +
