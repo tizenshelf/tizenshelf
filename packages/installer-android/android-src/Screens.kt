@@ -170,6 +170,9 @@ private const val LOCAL_IP = "127.0.0.1"
 /** The wait checks by itself: a button to check appears only once it has run this long. */
 private const val LATE_MS = 30 * 1000L
 
+/** A search shows only once it has run this long: one that ends sooner changes nothing on the screen. */
+private const val SEARCH_HOLD_MS = 400L
+
 /** After this long on Developer Mode without an answer, the screen says what usually went wrong. */
 private const val STILL_WAITING_MS = 3 * 60 * 1000L
 
@@ -206,8 +209,8 @@ class Memory {
     var noAnswer by mutableStateOf(false)
     /** The phone's address when the Developer Mode step opened, to tell when it changes. */
     var firstHostIp by mutableStateOf<String?>(null)
-    /** "Search again" was pressed on "No TV found": that screen stays until a TV answers. */
-    var searchAgain by mutableStateOf(false)
+    /** What the find step shows (findState), held while a search has run less than SEARCH_HOLD_MS. */
+    var find by mutableStateOf<Int?>(null)
 }
 
 fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
@@ -220,9 +223,12 @@ fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
     else -> Page.DONE
 }
 
-/** Nothing found: neither the scan nor a typed address gave a TV, and a search again has not yet. */
-private fun noTv(state: EngineState, memory: Memory): Boolean =
-    state.tvs.isEmpty() && (state.problem?.code == "NO_TV" || state.problem?.code == "NO_TV_AT_ADDRESS" || memory.searchAgain)
+/** The find step's state: 2 no Wi-Fi, 1 no TV found by the scan or at a typed address, 0 looking or found. */
+private fun findState(state: EngineState): Int = when {
+    state.problem?.code == "NO_HOST_IP" -> 2
+    state.tvs.isEmpty() && (state.problem?.code == "NO_TV" || state.problem?.code == "NO_TV_AT_ADDRESS") -> 1
+    else -> 0
+}
 
 /** The problems the Developer Mode step shows as a problem screen rather than while waiting. */
 private val developerProblems = setOf("HOST_IP_OTHER", "HOST_IP_LOCAL", "TV_NO_ANSWER", "NO_HOST_IP", "FAILED")
@@ -500,7 +506,7 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
     val hostIp = state.hostIp ?: memory.firstHostIp ?: ""
     return when (page) {
         Page.FIND -> {
-            val none = noTv(state, memory) || code == "NO_HOST_IP"
+            val none = (memory.find ?: findState(state)) != 0
             ArtSpec(if (none) Art.NO_TV else Art.FOUND, "", stringResource(R.string.art_find))
         }
         Page.DEVELOPER -> {
@@ -916,18 +922,16 @@ private fun FindPage(state: EngineState, memory: Memory) {
     val context = LocalContext.current
     val searching = state.step == "find" && state.busy != null && !memory.addressOpen
     val code = state.problem?.code
-    // Held from the press until the search ends, and at least 600 ms, so a search that ends at once
-    // still shows that the press was taken, and the screen does not flash the searching one.
-    val busy by rememberUpdatedState(state.busy != null)
-    LaunchedEffect(memory.searchAgain) {
-        if (memory.searchAgain) {
-            delay(600)
-            snapshotFlow { busy }.first { !it }
-            memory.searchAgain = false
-        }
+    // A search started from another state shows after SEARCH_HOLD_MS; until then the actions are
+    // greyed, so the press was taken, and a search that ends sooner does not flash the searching screen.
+    val target = findState(state)
+    LaunchedEffect(target) {
+        if (target == 0 && state.busy != null && (memory.find ?: 0) != 0) delay(SEARCH_HOLD_MS)
+        memory.find = target
     }
-    val none = noTv(state, memory)
-    val noWifi = code == "NO_HOST_IP"
+    val shown = memory.find ?: target
+    val none = shown == 1
+    val noWifi = shown == 2
     val chosen = memory.chosenIp?.takeIf { ip -> state.tvs.any { it.ip == ip } } ?: state.tvs.firstOrNull()?.ip
     StepFrame(
         actions = {
@@ -940,11 +944,8 @@ private fun FindPage(state: EngineState, memory: Memory) {
                 } else if (retry) {
                     Primary(
                         stringResource(R.string.find_search_again),
-                        {
-                            memory.searchAgain = true
-                            Engine.act("scan")
-                        },
-                        enabled = state.busy == null && !memory.searchAgain,
+                        { Engine.act("scan") },
+                        enabled = state.busy == null,
                     )
                 } else if (chosen != null) {
                     // Next only once there is a TV to go on with.
@@ -954,11 +955,7 @@ private fun FindPage(state: EngineState, memory: Memory) {
         },
     ) {
         AnimatedContent(
-            when {
-                noWifi -> 2
-                none -> 1
-                else -> 0
-            },
+            shown,
             transitionSpec = { fadeThrough() },
             label = "find state",
         ) { variant ->
@@ -977,7 +974,7 @@ private fun FindPage(state: EngineState, memory: Memory) {
                         Cause(stringResource(R.string.find_none_standby))
                         Cause(stringResource(R.string.find_none_vpn))
                         Cause(stringResource(R.string.find_none_router))
-                        InlineAction(stringResource(R.string.address_title), enabled = state.busy == null && !memory.searchAgain) { memory.addressOpen = true }
+                        InlineAction(stringResource(R.string.address_title), enabled = state.busy == null) { memory.addressOpen = true }
                     }
                     else -> {
                         // One TV is the answer; choosing only when there is a choice.
