@@ -51,6 +51,15 @@ test("trust sentences: who checked it, the strongest access first, the TV signs 
     first({ debugStart: true, ...priv("systemsettings") }),
     "! Its debugger is open to your home network while it runs."
   );
+  // the camera and recording warn as the debugger does, and lead
+  assert.equal(
+    first({
+      privileges: ["http://tizen.org/privilege/recorder", ...priv("systemsettings").privileges],
+      hosts: []
+    }),
+    "! It can record sound and video."
+  );
+  assert.equal(first(priv("mediacapture")), "! It can use the TV's camera and microphone.");
   assert.equal(first(priv("systemsettings")), "It can change the TV's settings.");
   assert.equal(first(priv("application.launch")), "It can open other apps.");
   assert.equal(first(priv("filesystem.write")), "It can save files on the TV.");
@@ -83,6 +92,7 @@ test("app page: route line follows the badge, access list is plain words, debug-
     accessFor("http://developer.samsung.com/privilege/productinfo").detail,
     "It can read the TV's model and its ID."
   );
+  assert.equal(accessFor("http://tizen.org/privilege/recorder").warn, true);
   assert.equal(
     accessRows(entry("n", "verified", { kind: "wgt", privileges: [], hosts: [] }))[0].title,
     "Nothing special"

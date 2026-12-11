@@ -9,6 +9,8 @@ export interface Access {
   icon: IconName;
   title: string;
   detail: string;
+  /** What a person is warned of, as of an open debugger. */
+  warn?: boolean;
 }
 
 const ICONS: Record<string, IconName> = {
@@ -20,7 +22,9 @@ const ICONS: Record<string, IconName> = {
   "filesystem.read": "down",
   systemsettings: "gear",
   power: "power",
-  productinfo: "info"
+  productinfo: "info",
+  mediacapture: "warn",
+  recorder: "warn"
 };
 
 addStrings({
@@ -42,6 +46,10 @@ addStrings({
   "priv.power.detail": "It can stop the screen from sleeping while it plays.",
   "priv.productinfo.title": "TV model and ID",
   "priv.productinfo.detail": "It can read the TV's model and its ID.",
+  "priv.mediacapture.title": "Camera and microphone",
+  "priv.mediacapture.detail": "It can use the TV's camera and microphone.",
+  "priv.recorder.title": "Record sound and video",
+  "priv.recorder.detail": "It can record sound and video.",
   "priv.unknown.detail": "TizenShelf has no plain description for this access yet."
 });
 
@@ -54,6 +62,7 @@ export function accessFor(privilege: string): Access {
   return {
     icon: ICONS[name],
     title: t("priv." + name + ".title"),
-    detail: t("priv." + name + ".detail")
+    detail: t("priv." + name + ".detail"),
+    warn: ICONS[name] === "warn"
   };
 }
