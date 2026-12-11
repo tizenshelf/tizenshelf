@@ -259,6 +259,13 @@ function isSignatureFile(name: string): boolean {
 // Elements the repack takes away whatever their prefix: it declares its own privileges and
 // access, and an app may not hook other apps' launches (app-control).
 const STRIPPED = ["privilege", "access", "allow-navigation", "app-control"];
+// Any of these puts a widget in the TV's policy mode. Without a policy of its own, that mode
+// refuses inline scripts and styles, so the repack keeps the mode the author chose.
+const POLICY_MODE = [
+  "allow-navigation",
+  "content-security-policy",
+  "content-security-policy-report-only"
+];
 // Samsung metadata that starts the app in the background before anyone opens it.
 const BACKGROUND_METADATA = /prelaunch|preview/i;
 
@@ -310,6 +317,9 @@ function rewriteConfig(
   // Exactly one application element under any prefix, read the way the TV reads it.
   const old = readConfigXml(text).packageId;
   const keep: string[] = entry.background ?? [];
+  const policyMode = parseXml(text).some(function (element) {
+    return contains(POLICY_MODE, element.local);
+  });
   // Every privilege, access, allow-navigation and app-control element goes, with what it holds,
   // and so does prelaunch or preview metadata, unless the entry's `background` keeps them.
   let strippedUntil = -1;
@@ -376,7 +386,7 @@ function rewriteConfig(
         return `  <access origin="${htmlEscape(origin)}" subdomains="true"/>\n`;
       })
     );
-  if (origins.length) {
+  if (policyMode) {
     added.push(
       `  <tizen:allow-navigation>${htmlEscape(origins.join(" "))}</tizen:allow-navigation>\n`
     );
@@ -395,7 +405,7 @@ function rewriteConfig(
   );
   edits.push({ start: root.closeStart, end: root.closeStart, text: added.join("") });
   xml = edited(xml, edits);
-  checkRewritten(xml, packageId, allowed, origins);
+  checkRewritten(xml, packageId, allowed, origins, policyMode);
   return xml;
 }
 
@@ -405,7 +415,8 @@ function checkRewritten(
   xml: string,
   packageId: string,
   allowed: string[],
-  origins: string[]
+  origins: string[],
+  policyMode: boolean
 ): void {
   const elements = parseXml(xml);
   const values = function (local: string, attribute: string): string[] {
@@ -434,7 +445,7 @@ function checkRewritten(
     foreignPackage ||
     !same(values("privilege", "name"), allowed) ||
     !same(values("access", "origin"), origins) ||
-    !same(navigation, origins.length ? [origins.join(" ")] : [])
+    !same(navigation, policyMode ? [origins.join(" ")] : [])
   ) {
     throw invalid("The rewritten config.xml still names another package or undeclared access");
   }
