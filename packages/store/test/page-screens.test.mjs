@@ -493,12 +493,15 @@ test("a TV that refuses the store's connection: Install explains first; a failed
   // the app's server answered with an error: the TV's connection is not to blame
   fail({ step: "failed", code: "SERVER_ERROR" });
   await has(t("fail.SERVER_ERROR"));
-  // the main button is the recovery while a failure shows; Back puts the failure away
+  // the main button is the recovery while a failure shows; Back leaves the page, and the failure
+  // is there to report when the page opens again
   await focused("app-primary");
   await has(t("start.retry"));
   await key(10009);
-  await until(() => !text().includes(t("fail.INSTALL_UNCONFIRMED")), "dismissed");
-  await on("app");
+  await until(() => router.current().name !== "app", "Back left the page");
+  await go("app", { id: "plain" });
+  await has(t("fail.SERVER_ERROR"));
+  await has(t("report.title"));
   fail({ step: "failed" });
   await has(t("notice.failed"));
   fail({ step: "queued" });
