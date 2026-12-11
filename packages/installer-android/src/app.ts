@@ -177,6 +177,14 @@ async function start(): Promise<void> {
     if (action.type === "cancel") void engine.act(action);
     else void refresh().then(() => engine.act(action));
   };
+  // The phone joined or left a network: on the find step the search starts again by itself.
+  void Tcp.addListener("network", () => {
+    const before = interfaces.map((entry) => entry.address).join();
+    void refresh().then(() => {
+      const changed = interfaces.map((entry) => entry.address).join() !== before;
+      if (changed && engine.state().step === "find") void engine.act({ type: "scan" });
+    });
+  });
   // Samsung's redirect comes back to the phone itself: the plugin listens on localhost while the step waits.
   let listening = "";
   void Tcp.addListener("signin", (payload) => {

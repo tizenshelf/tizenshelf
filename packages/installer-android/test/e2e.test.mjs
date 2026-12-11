@@ -147,6 +147,8 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
     (emit.handlers[event] ?? []).forEach((handler) => handler(payload));
   let served = null;
   let hostPcIp = PHONE_IP;
+  // The phone opens the installer on mobile data, then joins the TV's Wi-Fi.
+  let onWifi = false;
   const tv = await fakeTv((command) => {
     if (command === "0 getduid") return "TESTDUID123\n";
     if (command === "0 vd_applist") return "get app list...\n";
@@ -201,7 +203,9 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
     },
     interfaces: () =>
       Promise.resolve({
-        list: [{ family: "IPv4", internal: false, address: PHONE_IP, netmask: "255.255.255.0" }]
+        list: onWifi
+          ? [{ family: "IPv4", internal: false, address: PHONE_IP, netmask: "255.255.255.0" }]
+          : []
       }),
     httpGet: ({ url }) =>
       Promise.resolve(
@@ -271,6 +275,9 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
 
   await until((state) => state.step === "find", "the first state");
   act({ type: "scan" });
+  await until((state) => state.problem?.code === "NO_HOST_IP", "the request for Wi-Fi");
+  onWifi = true;
+  send("network", {});
   await until((state) => state.tvs.length === 1 && !state.busy, "the TV in the list");
   assert.equal(last().tvs[0].ip, TV_IP);
   act({ type: "choose", ip: TV_IP });

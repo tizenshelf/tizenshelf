@@ -10,6 +10,8 @@ import { startUiServer, watchSignIn, whenFinished } from "./ui/server";
 import { checkForUpdate, type Latest } from "./update-check";
 import { findRunning, markRunning, privateTempDir, productionDeps } from "./wire";
 
+const NETWORK_POLL_MS = 2000;
+
 function openInBrowser(url: string): void {
   const command =
     process.platform === "win32"
@@ -41,7 +43,8 @@ export async function main(argv: string[]): Promise<number> {
     if (!argv.includes("--no-browser")) openInBrowser(running);
     return 0;
   }
-  const engine = createEngine(productionDeps(dir, assets));
+  const deps = productionDeps(dir, assets);
+  const engine = createEngine(deps);
   let latest: Latest | null = null;
   // The self-check touches no network: no update look either.
   if (!selfCheck) {
@@ -71,6 +74,14 @@ export async function main(argv: string[]): Promise<number> {
     return ok ? 0 : 1;
   }
   const callback = watchSignIn(engine);
+  // The computer joined or left a network: on the find step the search starts again by itself.
+  let addresses = deps.addresses().join();
+  const networks = setInterval(function () {
+    const now = deps.addresses().join();
+    if (now === addresses) return;
+    addresses = now;
+    if (engine.state().step === "find") void engine.act({ type: "scan" });
+  }, NETWORK_POLL_MS);
   const unmark = markRunning(dir, ui.url);
   process.stdout.write(
     "TizenShelf Installer is open in your browser.\nIf it is not, open " + ui.url + "\n"
@@ -84,6 +95,7 @@ export async function main(argv: string[]): Promise<number> {
     }),
     whenFinished(engine, ui)
   ]);
+  clearInterval(networks);
   unmark();
   await ui.close();
   await callback.close();
