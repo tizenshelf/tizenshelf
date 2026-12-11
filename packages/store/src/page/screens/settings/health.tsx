@@ -2,7 +2,7 @@
 // Settings: health check rows with a fix button where the service offers one.
 
 import { h, type VNode } from "preact";
-import { useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import type { Api, HealthRow } from "../../api";
 import { Button } from "../../kit";
 import { extras } from "../../components/settings-extras";
@@ -187,6 +187,14 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
   const [message, run] = useAction();
   // removing the shared copy stops TizenBrew Installer: the first press says so, the second removes it
   const [armed, setArmed] = useState(false);
+  // armed only while the focus stays on it: an OK much later must not remove the copy
+  useEffect(
+    () =>
+      focus.onChange((now) => {
+        if (now !== "set-fix-shared-copy") setArmed(false);
+      }),
+    []
+  );
   // drawn again once the rows are on screen: "Check again" is measured where they moved it
   const [, setArrived] = useState(false);
   const fix = (row: HealthRow): void => {

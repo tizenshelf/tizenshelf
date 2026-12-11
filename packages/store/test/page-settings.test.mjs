@@ -289,6 +289,16 @@ test("panes on screen: a health check with no service, actions and their failure
       "the second press removes"
     );
     assert.equal(removed, 0);
+    // the focus leaves and comes back: disarmed, so the next OK only arms it again
+    focus.set("set-health-again");
+    await until(
+      () =>
+        box.querySelector('[id="f-set-fix-shared-copy"]').textContent ===
+        t("settings.cert.removeCopy"),
+      "disarmed once the focus left"
+    );
+    await press("set-fix-shared-copy");
+    assert.equal(removed, 0);
     await press("set-fix-shared-copy");
     await until(() => removed === 1, "the copy was removed");
     delete extras.removeSharedCopy; // a page without the call: both presses do nothing
