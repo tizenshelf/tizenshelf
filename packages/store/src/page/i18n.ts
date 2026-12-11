@@ -313,6 +313,9 @@ addStrings({
   "common.install": "Install",
   "common.open": "Open",
   "common.update": "Update",
+  // one app's state, in a row: not a button, not a heading of many apps
+  "common.installed": "Installed",
+  "common.updateAvailable": "Update available",
   "common.details": "Details",
   // the hint under a scroll region while more of it is below
   "common.moreBelow": "More below",

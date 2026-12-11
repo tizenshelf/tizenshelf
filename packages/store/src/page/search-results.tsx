@@ -138,11 +138,14 @@ function Name(props: { name: string; query: string }): VNode {
   );
 }
 
-/** What the row says at its end: an update, installed, or how the app was checked. */
+/**
+ * What the row says at its end: a state, never a button's verb (OK on the row opens the app's
+ * page). An update waiting, installed, or how the app was checked.
+ */
 function StateOf(props: { state: StoreState; entry: CatalogEntry }): VNode {
   const action = actionFor(props.state, props.entry.id);
-  if (action === "update") return <span class="st up">{t("common.update")}</span>;
-  if (action === "open") return <span class="st">{t("myApps.installed")}</span>;
+  if (action === "update") return <span class="st up">{t("common.updateAvailable")}</span>;
+  if (action === "open") return <span class="st">{t("common.installed")}</span>;
   const b = props.entry.badge;
   return (
     <span class="st">

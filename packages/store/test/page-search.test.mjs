@@ -158,6 +158,16 @@ test("search shows every app, the phone's address and code, and no title", async
   assert.ok(inGames.includes(t("search.elsewhere", { n: 2 })));
 });
 
+test("a result row ends in its state, not in a button's verb", async () => {
+  await import("../build/page/screens/index.js");
+  const { SearchView } = await import("../build/page/search-view.js");
+  const { t } = await import("../build/page/i18n.js");
+  const search = render(h(SearchView, { state, phone: null }));
+  const row = (id) => search.split('id="f-hit-' + id + '"')[1].split('id="f-hit-')[0];
+  assert.match(row("d"), new RegExp('class="st up">' + t("common.updateAvailable") + "<"));
+  assert.match(row("e"), new RegExp('class="st">' + t("common.installed") + "<"));
+});
+
 // Drives the handlers: renders once while recording every vnode, then calls each item's onSelect.
 async function press(vnodeRoot, ids) {
   const { options } = require("preact");
