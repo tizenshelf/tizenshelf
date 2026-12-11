@@ -138,7 +138,9 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
       signsApps: true,
       present: true
     },
-    health: { ok: true, problems: 0 }
+    health: { ok: true, problems: 0 },
+    // the phone page is on, as on a TV: Search draws its code
+    phone: { url: "http://tv.example:2792/", code: "482913", paired: 0 }
   };
   // An install as the service plays it: the queue steps over the event stream (each one also in
   // /state), then the app in place.

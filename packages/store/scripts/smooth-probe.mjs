@@ -112,12 +112,14 @@ export const SCENARIOS = [
     setup: [step("down", 1500), step("down", 1500)],
     keys: times(5, "end", 130).concat([step(null, 2500)])
   },
-  // Settings opened from the top bar for the first time: its panes come with it
+  // Search opened from the top bar for the first time: its keyboard and the phone's code come with it
   {
-    name: "settings",
-    setup: times(3, "up", 800).concat(times(2, "end", 1500)),
+    name: "search",
+    setup: times(3, "up", 800).concat([step("end", 1500)]),
     keys: [step("end", 2500)]
-  }
+  },
+  // Settings opened from the top bar for the first time: its panes come with it
+  { name: "settings", keys: [step("end", 2500)] }
 ];
 
 const pct = (xs, p) => {
