@@ -227,8 +227,13 @@ test("panes on screen: a health check with no service, actions and their failure
     preact.render(null, box);
 
     // entered while it loads, at the only button there is: the answer moves the focus to the
-    // pane's first one, or, with none above, brings the focused one back in view
+    // pane's first one that removes nothing, or, with none above, brings the focused one back in view
     for (const [rows, at, lands] of [
+      [
+        [{ id: "shared-copy", ok: false, code: "shared", fix: "remove-shared-copy" }],
+        "",
+        "set-health-again"
+      ],
       [
         [{ id: "catalog", ok: true, code: "catalog-ok", fix: "refresh-catalog" }],
         "",
@@ -276,6 +281,7 @@ test("panes on screen: a health check with no service, actions and their failure
       })
     );
     assert.match(box.textContent, new RegExp(t("settings.cert.removeCopy")));
+    assert.equal(focus.restore("set-pane", true), "set-health-again", "entered off the removal");
     await press("set-fix-shared-copy");
     await sees(t("settings.cert.removeWarn"));
     await until(
