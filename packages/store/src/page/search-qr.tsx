@@ -2,6 +2,7 @@
 // The phone QR: modules drawn as one SVG path on a light plate (qr.ts).
 
 import { h, type VNode } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { qrModules } from "./qr";
 import { ev } from "./tokens";
 
@@ -18,11 +19,29 @@ export function qrPath(text: string): { d: string; n: number } {
   return { d: d, n: n };
 }
 
-/** `size` px plate, quiet zone of 4 modules inside it. */
+/** The last code drawn: Search opened again shows it at once. */
+let kept: { text: string; d: string; n: number } | null = null;
+
+/**
+ * `size` px plate, quiet zone of 4 modules inside it. The modules are worked out after the screen's
+ * first frame (tens of milliseconds on a TV), not in it: until then the plate is empty.
+ */
 export function Qr(props: { text: string; size: number }): VNode {
-  const q = qrPath(props.text);
+  const q = kept?.text === props.text ? kept : null;
+  const [, drawn] = useState(0);
+  useEffect(() => {
+    if (kept?.text === props.text) return undefined;
+    // (a task of its own, not one more part of the screen's first effects)
+    const later = setTimeout(() => {
+      kept = { text: props.text, ...qrPath(props.text) };
+      drawn((n) => n + 1);
+    }, 0);
+    return () => {
+      clearTimeout(later);
+    };
+  }, [props.text]);
   const pad = 4;
-  const box = q.n + pad * 2;
+  const box = (q ? q.n : 0) + pad * 2;
   return (
     <svg
       width={props.size}
@@ -31,11 +50,13 @@ export function Qr(props: { text: string; size: number }): VNode {
       shape-rendering="crispEdges"
       style={{ display: "block", borderRadius: ev.radius.card, background: ev.text }}
     >
-      <path
-        transform={"translate(" + String(pad) + " " + String(pad) + ")"}
-        d={q.d}
-        fill={ev.ink}
-      />
+      {q ? (
+        <path
+          transform={"translate(" + String(pad) + " " + String(pad) + ")"}
+          d={q.d}
+          fill={ev.ink}
+        />
+      ) : null}
     </svg>
   );
 }
