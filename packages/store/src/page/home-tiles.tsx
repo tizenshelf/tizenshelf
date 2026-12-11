@@ -200,6 +200,7 @@ function Card(props: {
       id={props.id}
       group={props.group}
       up={props.up}
+      column
       class={"hm-card" + (props.far ? " far" : "")}
       onSelect={() => {
         flipLeave(e.id);
@@ -292,6 +293,7 @@ export function AllApps(props: {
           <Focusable
             id="home-community"
             group="home-all"
+            column
             class={"hm-card" + (far(props.entries.length) ? " far" : "")}
             onSelect={props.onCommunity}
           >

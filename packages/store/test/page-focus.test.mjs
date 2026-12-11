@@ -44,6 +44,21 @@ test("focus moves by overlap first, remembers rows, recovers from a lost item", 
   assert.equal(f.move("down"), null);
 });
 
+test("Up and Down between card rows keep the column, not the row's remembered card", () => {
+  const f = createFocus();
+  for (let i = 0; i < 3; i += 1) {
+    f.register("shelf" + i, rect(i * 200, 0), { group: "shelf", column: true });
+    f.register("all" + i, rect(i * 200, 200), { group: "all", column: true });
+  }
+  f.set("shelf0");
+  f.move("down");
+  f.move("right");
+  assert.equal(f.move("right"), "all2");
+  assert.equal(f.move("up"), "shelf2");
+  f.move("left");
+  assert.equal(f.move("down"), "all1");
+});
+
 test("a rect update does not steal focus; initial wins on first registration", () => {
   const f = createFocus();
   f.register("rail", rect(0, 0));
