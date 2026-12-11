@@ -86,21 +86,10 @@ jobs:
         env:
           KEY: ${{ steps.key.outputs.key }}
         run: echo "::notice title=screens skipped::this sweep already passed on the same page, fixtures, tools, tv-harness and languages ($KEY)"
-      - id: playwright
-        if: steps.passed.outputs.cache-hit != 'true' || strategy.job-index == 1
-        working-directory: tv-harness
-        run: |
-          { echo "version=$(node -p "require('playwright-core/package.json').version")"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
       - if: steps.passed.outputs.cache-hit != 'true' || strategy.job-index == 1
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/chromium # zizmor: ignore[self-repository] (actionlint 1.7.12 does not read $/)
         with:
-          path: |
-            ~/.cache/ms-playwright
-            ~/.cache/browser-debs
-          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
-      - if: steps.passed.outputs.cache-hit != 'true' || strategy.job-index == 1
-        working-directory: tv-harness
-        run: bash ../scripts/browser.sh
+          dir: tv-harness
       # The packed runtime on the tv-harness under the TV's rules, on one runner, sweep or not.
       - if: strategy.job-index == 1
         name: runtime on the harness

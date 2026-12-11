@@ -1,0 +1,26 @@
+name: chromium
+# Playwright's Chromium and the system packages it needs (scripts/browser.sh), for the
+# playwright-core in the folder given, cached for each of its versions and each runner image.
+# When it is red: the mirror or Playwright's download failed; the log names which.
+description: Installs Playwright's Chromium for the playwright-core in a folder
+inputs:
+  dir:
+    description: The folder whose node_modules holds playwright-core
+    default: .
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      working-directory: ${{ inputs.dir }}
+      run: |
+        { echo "version=$(node -p "require('playwright-core/package.json').version")"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/browser-debs
+        key: playwright-${{ runner.os }}-${{ steps.version.outputs.version }}-${{ steps.version.outputs.image }}
+    - shell: bash
+      working-directory: ${{ inputs.dir }}
+      run: bash "$GITHUB_WORKSPACE/scripts/browser.sh"
