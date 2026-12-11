@@ -31,6 +31,8 @@ export interface FocusOptions {
   area?: object | null;
   /** The group Up enters from here, whatever lies above (its remembered item, else its first). */
   up?: string;
+  /** Up and Down between two items that have it keep the column: the item lined up, not the row's remembered one. */
+  column?: boolean;
 }
 export interface Focus {
   /** Registers or updates an item (call again when its rect changes). */
@@ -233,7 +235,8 @@ export function createFocus(): Focus {
       return topOf(among.filter((item) => item.options.area === other)).id;
     }
     const group = target.options.group;
-    if (group !== undefined && group !== from.options.group) {
+    const column = vertical && from.options.column === true && target.options.column === true;
+    if (group !== undefined && group !== from.options.group && !column) {
       const remembered = Object.prototype.hasOwnProperty.call(memory, group)
         ? items[memory[group]]
         : undefined;

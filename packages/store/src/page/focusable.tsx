@@ -22,6 +22,8 @@ export interface FocusableProps {
   remembered?: boolean;
   /** The group Up enters from this item (focus.ts). */
   up?: string;
+  /** Up and Down keep the column between items that have it (focus.ts). */
+  column?: boolean;
   onSelect?: () => void;
   class: string;
   /** The item is the open or chosen one of its list (a pane's row, the open tab): it never wears
@@ -163,6 +165,7 @@ export function Focusable(props: FocusableProps): VNode {
         initial: props.initial,
         remembered: props.remembered,
         up: props.up,
+        column: props.column,
         area: ref.current.closest('[data-scroll="1"]'),
         onSelect: () => {
           if (select.current) select.current();
