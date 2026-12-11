@@ -110,6 +110,7 @@
   "fail.INSTALL_UNCONFIRMED": "The TV took the app but did not confirm it. Check Apps on the TV, or try again.",
   "fail.NO_IDENTITY": "TizenShelf has no certificate on this TV yet. Run the installer on your phone again.",
   "fail.SDB_TIMEOUT": "The TV did not answer in time. Try again in a minute.",
+  "fail.SERVER_ERROR": "The app's server did not answer. Try again later.",
   "fail.download": "The download did not finish. Check the TV's internet connection, then try again.",
   "fail.integrity": "The download is not the file the catalog checked, so nothing was installed. Try again later.",
   "fail.remove": "It was not removed",

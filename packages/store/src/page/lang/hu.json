@@ -110,6 +110,7 @@
   "fail.INSTALL_UNCONFIRMED": "A tévé átvette az alkalmazást, de nem erősítette meg. Nézze meg az Apps menüt a tévén, vagy próbálja újra.",
   "fail.NO_IDENTITY": "A TizenShelfnek még nincs tanúsítványa ezen a tévén. Futtasd újra a telepítőt a telefonodon.",
   "fail.SDB_TIMEOUT": "A tévé nem válaszolt időben. Próbáld újra egy perc múlva.",
+  "fail.SERVER_ERROR": "Az alkalmazás szervere nem válaszolt. Próbáld újra később.",
   "fail.download": "A letöltés nem fejeződött be. Ellenőrizd a tévé internetkapcsolatát, majd próbáld újra.",
   "fail.integrity": "A letöltött fájl nem az, amelyet a katalógus ellenőrzött, ezért semmi sem települt. Próbáld újra később.",
   "fail.remove": "Nem sikerült eltávolítani",

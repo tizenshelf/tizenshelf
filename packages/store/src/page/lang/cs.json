@@ -110,6 +110,7 @@
   "fail.INSTALL_UNCONFIRMED": "Televize aplikaci přijala, ale instalaci nepotvrdila. Zkontrolujte Apps v televizi nebo to zkuste znovu.",
   "fail.NO_IDENTITY": "TizenShelf zatím nemá v tomto televizoru certifikát. Spusťte znovu instalátor v telefonu.",
   "fail.SDB_TIMEOUT": "Televizor neodpověděl včas. Zkuste to znovu za minutu.",
+  "fail.SERVER_ERROR": "Server aplikace neodpověděl. Zkuste to později.",
   "fail.download": "Stahování nedoběhlo. Zkontrolujte připojení televizoru k internetu a zkuste to znovu.",
   "fail.integrity": "Stažený soubor není ten, který katalog ověřil, takže se nic nenainstalovalo. Zkuste to později.",
   "fail.remove": "Neodebralo se",

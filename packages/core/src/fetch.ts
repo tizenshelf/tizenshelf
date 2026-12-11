@@ -41,8 +41,9 @@ const MAX_REDIRECTS = 3;
  * Fetches `url` and resolves with its bytes, or null for a 404. Rejects with
  * TOO_LARGE as soon as more than `maxBytes` arrive (the request is aborted, the
  * rest is never read), FETCH_TIMEOUT when the time is up or the server stays
- * silent for `idleMs`, and FETCH_FAILED for
- * any other status or a network error. Matches the `Fetch` of the catalog client.
+ * silent for `idleMs`, SERVER_ERROR when the server answers with a 5xx status,
+ * and FETCH_FAILED for any other status or a network error. Matches the `Fetch`
+ * of the catalog client.
  */
 export function httpFetch(
   url: string,
@@ -167,7 +168,12 @@ export function httpFetch(
           String(response.headers["content-range"]).startsWith("bytes " + String(offset) + "-");
         if (status !== 200 && !rest) {
           response.resume();
-          finish(codedError("FETCH_FAILED", address + " answered " + String(status)));
+          finish(
+            codedError(
+              status >= 500 ? "SERVER_ERROR" : "FETCH_FAILED",
+              address + " answered " + String(status)
+            )
+          );
           return;
         }
         if (!rest) {
