@@ -106,6 +106,8 @@ export interface Deps {
   probeTv(ip: string): Promise<Tv | null>;
   /** This computer's address as the TV at `tvIp` sees it. */
   hostIpFor(tvIp: string): string | null;
+  /** This device's addresses on the networks a TV can share with it: none from mobile data. */
+  addresses(): string[];
   /** Runs one command on the TV's sdbd (the core's sdbShell). */
   sdbShell(
     command: string,

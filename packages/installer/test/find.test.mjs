@@ -56,6 +56,23 @@ test("a TV that was not found cannot be chosen, nor one without a shared network
   assert.equal(engine.state().step, "find");
 });
 
+test("a scan with only mobile data asks for Wi-Fi and looks for no TV", async () => {
+  let looked = false;
+  const engine = createEngine(
+    fakeDeps({
+      addresses: () => ["100.64.3.9", "127.0.0.1", "fe80::1"],
+      discover: () => {
+        looked = true;
+        return Promise.resolve([TV]);
+      }
+    })
+  );
+  await engine.act({ type: "scan" });
+  assert.equal(engine.state().problem.code, "NO_HOST_IP");
+  assert.equal(looked, false);
+  engine.stop();
+});
+
 test("a failing scan becomes a problem, not a crash", async () => {
   const engine = createEngine(
     fakeDeps({ discover: () => Promise.reject(new Error("no network")) })

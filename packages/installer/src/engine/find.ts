@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Step 1: find the TV on the local network and choose one.
 
+import { privateLan } from "./lan";
 import { thisDevice, type Context, type Device } from "./types";
 
 export function noAddressMessage(device: Device): string {
@@ -11,6 +12,15 @@ export function noAddressMessage(device: Device): string {
 }
 
 export async function scan(ctx: Context): Promise<void> {
+  // Without a home-network address (mobile data only) no TV can answer: the person needs Wi-Fi.
+  if (!ctx.deps.addresses().some(privateLan)) {
+    ctx.set({
+      tvs: [],
+      busy: null,
+      problem: { code: "NO_HOST_IP", message: noAddressMessage(ctx.state().device) }
+    });
+    return;
+  }
   ctx.set({ busy: "Looking for Samsung TVs on your network", problem: null });
   const tvs = await ctx.deps.discover();
   ctx.set({

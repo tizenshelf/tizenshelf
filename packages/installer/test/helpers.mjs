@@ -39,6 +39,7 @@ export function fakeDeps(overrides = {}) {
     handoffAckMs: 400,
     now: () => new Date("2026-12-01T10:00:00Z"),
     hostIpFor: () => "192.0.2.18",
+    addresses: () => ["10.0.2.18"],
     pollMs: 0,
     ...overrides
   };

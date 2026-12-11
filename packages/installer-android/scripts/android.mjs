@@ -166,6 +166,7 @@ xml = xml
     '<uses-permission android:name="android.permission.INTERNET" />',
     [
       "INTERNET",
+      "ACCESS_NETWORK_STATE",
       "FOREGROUND_SERVICE",
       "FOREGROUND_SERVICE_DATA_SYNC",
       "POST_NOTIFICATIONS",
