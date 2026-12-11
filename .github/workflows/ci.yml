@@ -94,17 +94,8 @@ jobs:
           path: node_modules/.cache/prettier
           key: lint-${{ runner.os }}-node22-${{ github.sha }}
           restore-keys: lint-${{ runner.os }}-node22-
-      # The emulator tests need a browser; its build is pinned by playwright-core's version.
-      - id: playwright
-        run: |
-          { echo "version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cache/ms-playwright
-            ~/.cache/browser-debs
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
-      - run: bash scripts/browser.sh
+      # The emulator tests need a browser.
+      - uses: ./.github/actions/chromium # zizmor: ignore[self-repository] (actionlint 1.7.12 does not read $/)
       # Ubuntu 24.04 blocks unprivileged user namespaces; the dynamic run isolates packages with them.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run lint
@@ -145,8 +136,8 @@ jobs:
       - if: failure()
         run: echo "::error::Reproduce with npm ci, then npm run lint, npm run typecheck and npm run coverage (or the failed step's command)"
 
-  # Size and speed at the TV's pace against scripts/bench-budgets.json, then the pictures. A job
-  # of its own because it times things.
+  # Size and speed at the TV's pace against scripts/bench-budgets.json. A job of its own because
+  # it times things.
   bench:
     name: bench
     needs: changes
@@ -162,16 +153,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: bash scripts/retry.sh npm ci --ignore-scripts
-      - id: playwright
-        run: |
-          { echo "version=$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cache/ms-playwright
-            ~/.cache/browser-debs
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
-      - run: bash scripts/browser.sh
+      - uses: ./.github/actions/chromium # zizmor: ignore[self-repository] (actionlint 1.7.12 does not read $/)
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run build
       - name: bench
@@ -184,37 +166,8 @@ jobs:
           name: bench
           path: bench.json
           if-no-files-found: ignore
-      # After the bench, which needs the runner to itself.
-      - if: needs.changes.outputs.pictures == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: tizenshelf/tv-harness
-          path: tv-harness
-          persist-credentials: false
-      - if: needs.changes.outputs.pictures == 'true'
-        id: harness
-        name: harness
-        working-directory: tv-harness
-        run: |
-          bash ../scripts/retry.sh npm ci --ignore-scripts --omit=dev
-          { echo "version=$(node -p "require('playwright-core/package.json').version")"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
-      - if: needs.changes.outputs.pictures == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cache/ms-playwright
-            ~/.cache/browser-debs
-          key: playwright-chromium-${{ runner.os }}-${{ steps.harness.outputs.version }}-${{ steps.harness.outputs.image }}
-      - if: needs.changes.outputs.pictures == 'true'
-        working-directory: tv-harness
-        run: bash ../scripts/browser.sh
-      - if: needs.changes.outputs.pictures == 'true'
-        name: pictures
-        env:
-          TV_HARNESS: ${{ github.workspace }}/tv-harness
-        run: node docs/screens/pictures.mjs --check
       - if: failure()
-        run: echo "::error::Reproduce with npm run build && npm run bench. Stale pictures - node docs/screens/pictures.mjs (needs TV_HARNESS), then commit them"
+        run: echo "::error::Reproduce with npm run build && npm run bench"
 
   # What needs no Node: secrets in the history, private notes and the old name, and the workflows'
   # own lint. It starts without waiting for changes.
@@ -383,6 +336,7 @@ jobs:
 
   # How smooth the page is on the TV profile, in two parts on runners of their own (nothing else
   # may run beside a measurement); required joins them and holds them to the smooth.* budgets.
+  # The second part then checks the site's pictures against fresh renders.
   smooth-part:
     name: smooth ${{ matrix.part }}
     needs: changes
@@ -412,18 +366,9 @@ jobs:
       - run: |
           bash scripts/retry.sh npm ci --ignore-scripts
           (cd tv-harness && bash ../scripts/retry.sh npm ci --ignore-scripts --omit=dev)
-      - id: playwright
-        working-directory: tv-harness
-        run: |
-          { echo "version=$(node -p "require('playwright-core/package.json').version")"; echo "image=$ImageOS-$ImageVersion"; } >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/chromium # zizmor: ignore[self-repository] (actionlint 1.7.12 does not read $/)
         with:
-          path: |
-            ~/.cache/ms-playwright
-            ~/.cache/browser-debs
-          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image }}
-      - working-directory: tv-harness
-        run: bash ../scripts/browser.sh
+          dir: tv-harness
       - run: npm run build
       - name: smooth
         env:
@@ -435,8 +380,14 @@ jobs:
           name: smooth-part-${{ strategy.job-index }}
           path: ${{ runner.temp }}/smooth/smooth.json
           retention-days: 1
+      # After the measurement, which needs the runner to itself.
+      - if: strategy.job-index == 1
+        name: pictures
+        env:
+          TV_HARNESS: ${{ github.workspace }}/tv-harness
+        run: node docs/screens/pictures.mjs --check
       - if: failure()
-        run: echo "::error::Reproduce with npm run build && node packages/store/scripts/smooth.mjs --art showcase --budget (needs TV_HARNESS)"
+        run: echo "::error::Reproduce with npm run build && node packages/store/scripts/smooth.mjs --art showcase --budget (needs TV_HARNESS). Stale pictures - node docs/screens/pictures.mjs, then commit them"
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled (a job inside installers or screens too), and passes when a path filter
