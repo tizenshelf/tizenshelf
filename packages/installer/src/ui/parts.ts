@@ -254,8 +254,3 @@ export function tvName(state: InstallerState, tv: Tv): string {
     "</span>"
   );
 }
-
-/** A possible cause and what to do about it: a plain line, not a numbered act. */
-export function cause(text: string): string {
-  return '<p class="cause">' + escapeHtml(text) + "</p>";
-}

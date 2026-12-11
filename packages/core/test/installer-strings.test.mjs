@@ -6,8 +6,8 @@ test("names the device and fills the values", () => {
   assert.equal(installerText("ready_title", "computer"), "Your TV trusts this computer");
   assert.equal(installerText("dev_address_label", "phone"), "This phone's address");
   assert.equal(
-    installerText("find_body", "phone"),
-    "Turn the TV on. It needs to be on the same Wi-Fi as this phone."
+    installerText("find_none_body", "phone"),
+    "Turn the TV on, and put it on the same Wi-Fi as this phone."
   );
   assert.equal(installerText("step_of", "phone", "2", "5"), "Step 2 of 5");
 });

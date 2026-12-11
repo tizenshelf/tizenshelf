@@ -19,6 +19,8 @@ export interface UiOptions {
   /** The random part of every address; only the opened page knows it. */
   token: string;
   update(): ViewExtras["update"];
+  /** Opens the system's network settings, for "Connect to Wi-Fi". */
+  openNetworkSettings(): void;
   port?: number;
 }
 
@@ -111,12 +113,17 @@ export function startUiServer(options: UiOptions): Promise<UiServer> {
       else send(response, 404, "text/plain", "not found");
       return;
     }
+    const origin = request.headers.origin;
+    if (origin !== undefined && !ownHosts().includes(origin.replace(/^http:\/\//, ""))) {
+      send(response, 403, "text/plain", "forbidden");
+      return;
+    }
+    if (request.method === "POST" && route === "network-settings") {
+      options.openNetworkSettings();
+      send(response, 202, "text/plain", "accepted");
+      return;
+    }
     if (request.method === "POST" && route === "act") {
-      const origin = request.headers.origin;
-      if (origin !== undefined && !ownHosts().includes(origin.replace(/^http:\/\//, ""))) {
-        send(response, 403, "text/plain", "forbidden");
-        return;
-      }
       let body = "";
       let tooBig = false;
       request.setEncoding("utf8");

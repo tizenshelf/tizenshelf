@@ -12,21 +12,28 @@ import { findRunning, markRunning, privateTempDir, productionDeps } from "./wire
 
 const NETWORK_POLL_MS = 2000;
 
-function openInBrowser(url: string): void {
-  const command =
-    process.platform === "win32"
-      ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
-      : process.platform === "darwin"
-        ? ["open", [url]]
-        : ["xdg-open", [url]];
-  const child = spawn(command[0] as string, command[1] as string[], {
-    stdio: "ignore",
-    detached: true
-  });
+/** Starts a program and leaves it running; nothing happens when the system does not have it. */
+function launch(command: string, args: string[]): void {
+  const child = spawn(command, args, { stdio: "ignore", detached: true });
   child.on("error", function () {
-    // no browser to open: the address is printed
+    // not there: the page or the person carries on without it
   });
   child.unref();
+}
+
+/** Opens an address with what the system has for it: a page in the browser, a settings pane. */
+function open(url: string): void {
+  if (process.platform === "win32") launch("rundll32", ["url.dll,FileProtocolHandler", url]);
+  else if (process.platform === "darwin") launch("open", [url]);
+  else launch("xdg-open", [url]);
+}
+
+function openNetworkSettings(): void {
+  if (process.platform === "win32") open("ms-settings:network");
+  else if (process.platform === "darwin")
+    open("x-apple.systempreferences:com.apple.preference.network");
+  // Linux has no address for its settings: GNOME's open; other desktops get none for now.
+  else launch("gnome-control-center", ["wifi"]);
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -40,7 +47,7 @@ export async function main(argv: string[]): Promise<number> {
         running +
         "\n"
     );
-    if (!argv.includes("--no-browser")) openInBrowser(running);
+    if (!argv.includes("--no-browser")) open(running);
     return 0;
   }
   const deps = productionDeps(dir, assets);
@@ -58,7 +65,8 @@ export async function main(argv: string[]): Promise<number> {
   const ui = await startUiServer({
     engine,
     token: crypto.randomBytes(16).toString("hex"),
-    update: () => latest
+    update: () => latest,
+    openNetworkSettings
   });
   if (selfCheck) {
     // Used by the build to prove the single file works: no browser, no network.
@@ -86,7 +94,7 @@ export async function main(argv: string[]): Promise<number> {
   process.stdout.write(
     "TizenShelf Installer is open in your browser.\nIf it is not, open " + ui.url + "\n"
   );
-  if (!argv.includes("--no-browser")) openInBrowser(ui.url);
+  if (!argv.includes("--no-browser")) open(ui.url);
   // Ended by the person (Ctrl-C, the window closed) or by itself once TizenShelf is on the TV.
   await Promise.race([
     new Promise<void>(function (resolve) {

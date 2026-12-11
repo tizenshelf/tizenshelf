@@ -107,7 +107,6 @@ b{font-weight:${font.strong};color:var(--on)}
 .err .ic{fill:var(--err);margin-top:${px(size.space1 / 4)}}
 #app:not([data-late]) .if-late,#app[data-late] .if-early,#app:not([data-still]) .if-still,#app[data-still] .if-waiting,#app:not([data-noanswer]) .if-noanswer,#app[data-noanswer] .if-answer{display:none}
 
-.cause{margin-bottom:${px(size.space2)};max-width:65ch;text-wrap:pretty}
 .steps{list-style:none;margin:0 0 ${px(size.space1)};padding:0;counter-reset:s}
 .steps>li{counter-increment:s;position:relative;padding-left:${px(size.stepBadge + size.space2)};margin-bottom:${px(size.space2)}}
 .steps>li::before{content:counter(s);position:absolute;left:0;top:-${px(size.space1 / 4)};width:${px(size.stepBadge)};height:${px(size.stepBadge)};border-radius:50%;background:var(--schh);display:grid;place-items:center;font-size:${px(size.small)};font-weight:${font.strong}}

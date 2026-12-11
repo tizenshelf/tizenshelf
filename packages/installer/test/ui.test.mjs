@@ -28,7 +28,7 @@ const at = (step, patch = {}) => ({
 
 test("every step renders its words and its drawing of the TV", () => {
   const find = renderView(initialState(), NO_UPDATE);
-  assert.match(find, /<h1 class="hl" tabindex="-1">Find your TV<\/h1>/);
+  assert.match(find, /<h1 class="hl" tabindex="-1">Looking for your TV<\/h1>/);
   assert.match(find, /data-art="found"/);
   // Nothing found yet and nothing running: the page starts the search by itself.
   assert.match(find, /data-autoscan/);
@@ -156,10 +156,10 @@ test("the wave is the one progress, determinate only while bytes are counted", (
   );
   assert.match(searching, /<main class="stage" data-step="find">/);
   assert.match(searching, /class="wave busy" role="progressbar"/);
-  assert.match(searching, /role="status"><span>Looking for TVs on this network/);
+  assert.match(searching, /role="progressbar" aria-label="Looking for your TV"/);
   assert.doesNotMatch(searching, />Next</, "no Next before there is a TV");
-  // The action stays in place while the search runs, so nothing on the page jumps.
-  assert.match(searching, /class="btn sec" disabled>Enter address/);
+  // The address can be typed while the search runs.
+  assert.match(searching, /class="btn sec" data-open="address">Enter address/);
 
   const signing = renderView(at("install", { busy: "Signing TizenShelf for your TV" }), NO_UPDATE);
   assert.equal(signing.match(/role="progressbar"/g).length, 1);
@@ -230,7 +230,7 @@ test("a TV the search does not reach can be typed in by its address", () => {
     NO_UPDATE
   );
   assert.match(none, /No TV found/);
-  assert.match(none, /most likely starts with 192\.0\.2\./);
+  assert.match(none, /Turn the TV on, and put it on the same Wi-Fi as this computer\./);
   assert.match(none, /data-open="address">Enter the TV&#39;s address/);
   assert.match(none, /<form class="sheet" data-form="address"/);
   const wrong = renderView(
