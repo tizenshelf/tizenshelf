@@ -439,9 +439,9 @@ jobs:
         run: echo "::error::Reproduce with npm run build && node packages/store/scripts/smooth.mjs --art showcase --budget (needs TV_HARNESS)"
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
-  # or was cancelled, and passes when a path filter skipped one. It also keeps the screens'
-  # verdicts for the next run, and holds the smooth parts to the smooth.* budgets. When it is red,
-  # its summary names the failed job.
+  # or was cancelled (a job inside installers or screens too), and passes when a path filter
+  # skipped one. It also keeps the screens' verdicts for the next run, and holds the smooth parts
+  # to the smooth.* budgets. When it is red, its summary names the failed job.
   required:
     name: required
     needs: [changes, check, bench, static, floors, installers, screens, smooth-part]
@@ -450,6 +450,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read # this run's jobs: a cancelled one inside a called workflow
     env:
       VERDICTS: ${{ needs.screens.result != 'skipped' && needs.screens.result != 'cancelled' && needs.screens.outputs.passed != 'true' }}
     steps:
@@ -486,8 +487,14 @@ jobs:
         name: required
         env:
           NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs
         run: |
           bad=$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "- \(.key): \(.value.result)"' <<< "$NEEDS")
+          # A called workflow reports success when one of its jobs was cancelled (a Mac that never
+          # got a runner): those are read from the run itself. The Apple silicon Mac may fail.
+          inner=$(gh api "$JOBS" --paginate --jq '.jobs[] | select(.conclusion == "cancelled" and .name != "installers / macos-arm64") | "- \(.name): cancelled"')
+          bad=$(printf '%s\n%s' "$bad" "$inner" | sed '/^$/d')
           [ -z "$bad" ] && exit 0
           { echo "### Not passed"; echo; echo "$bad"; echo; echo "Open the job above; its last step prints the command that reproduces it."; } >> "$GITHUB_STEP_SUMMARY"
           echo "::error::Not passed: $(tr '\n' ' ' <<< "$bad")"
