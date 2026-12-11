@@ -172,6 +172,22 @@
       ]
     },
     {
+      "name": "art-all",
+      "entries": [
+        {
+          "id": "tizentube",
+          "art": {
+            "hero": {
+              "url": "https://example.com/tizentube-hero.jpg",
+              "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "size": 200000
+            }
+          }
+        }
+      ],
+      "keys": ["ArrowDown", "ArrowDown", "ArrowDown"]
+    },
+    {
       "name": "art-missing",
       "entries": [
         {
