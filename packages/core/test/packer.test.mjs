@@ -351,6 +351,11 @@ test("a catalog widget keeps its files, gets the store's id and version and lose
   assert.ok(!config.includes("systemsettings"));
   assert.ok(!config.includes('origin="*"'));
   assert.match(config, /<access origin="https:\/\/api\.example\.com"/);
+  // The widget declared allow-navigation, so it keeps the TV's policy mode, with the store's list.
+  assert.match(
+    config,
+    /<tizen:allow-navigation>https:\/\/api\.example\.com<\/tizen:allow-navigation>/
+  );
   assert.match(config, /<content src="web\/index.html"\/>/);
   assert.match(config, /<tizen:profile name="tv-samsung"\/>/);
   assert.deepEqual(readConfigXml(text(files, "config.xml")).privileges.sort(), [
@@ -377,6 +382,43 @@ test("a catalog widget keeps its files, gets the store's id and version and lose
   assert.match(
     page,
     /<head><script src="\.\.\/tizenshelf\/shim\.js" data-mode="notice" data-package="[^"]+" data-service="[^"]+" data-name="Demo &lt;App&gt;" data-version="9\.9\.9" data-icon="\.\.\/icon\.png"><\/script>\n<\/head><body><p>hi/
+  );
+});
+
+test("a repacked widget keeps the policy mode its author chose", () => {
+  const entry = entryFor("demo-wgt", "wgt", { hosts: ["api.example.com"], privileges: [] });
+  const repack = (elements) =>
+    text(
+      repackWgt({
+        entry,
+        files: new Map([
+          [
+            "config.xml",
+            Buffer.from(
+              wgtConfig.replace("  <tizen:allow-navigation>*</tizen:allow-navigation>\n", elements)
+            )
+          ],
+          ["web/index.html", Buffer.from("<html><head></head><body></body></html>")]
+        ]),
+        counter: 1,
+        runtime
+      }),
+      "config.xml"
+    );
+  // Without a policy element the TV keeps the widget in the access-list mode: inline scripts run.
+  const plain = repack("");
+  assert.ok(!plain.includes("allow-navigation"));
+  assert.ok(!plain.includes("content-security-policy"));
+  assert.match(plain, /<access origin="https:\/\/api\.example\.com" subdomains="true"\/>/);
+  // A policy of its own stays, and the navigation list is the store's.
+  const policy = "default-src 'self'";
+  const strict = repack(
+    `  <tizen:content-security-policy-report-only>${policy}</tizen:content-security-policy-report-only>\n`
+  );
+  assert.ok(strict.includes(`report-only>${policy}<`));
+  assert.match(
+    strict,
+    /<tizen:allow-navigation>https:\/\/api\.example\.com<\/tizen:allow-navigation>/
   );
 });
 
@@ -494,11 +536,13 @@ test("privileges and access in every form XML allows are removed, and nothing hi
     "externalstorage",
     'origin="*"',
     "other.example",
-    "evil.example",
-    "allow-navigation"
+    "evil.example"
   ]) {
     assert.ok(!out.includes(gone), gone);
   }
+  // Its allow-navigation is replaced by the store's list, which is empty for an entry without hosts.
+  assert.equal(out.match(/allow-navigation/g).length, 2);
+  assert.match(out, /<tizen:allow-navigation><\/tizen:allow-navigation>/);
   // CDATA is text: its markup is no element for any XML parser.
   const elements = core.xml.parseXml(out);
   assert.deepEqual(
