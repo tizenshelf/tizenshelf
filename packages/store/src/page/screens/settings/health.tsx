@@ -2,7 +2,7 @@
 // Settings: health check rows with a fix button where the service offers one.
 
 import { h, type VNode } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Api, HealthRow } from "../../api";
 import { Button } from "../../kit";
 import { extras } from "../../components/settings-extras";
@@ -116,12 +116,20 @@ const CHECKS = [
 /** Detail widths of the skeleton rows, near the length of a typical answer. */
 const DETAIL_W = [300, 180, 150, 330, 200, 420];
 
-/** "Checking…" with the run line: the summary line while a check runs. */
-function Running(props: { slow: boolean }): VNode {
+/** "Checking…" with the run line: the summary line while a check runs (after a refresh, if asked). */
+function Running(props: { slow: boolean; refresh?: boolean }): VNode {
   return (
     <div class="os-sum run">
       <RunLine width={120} />
-      <span>{t(props.slow ? "settings.health.slow" : "settings.health.checking")}</span>
+      <span>
+        {t(
+          props.refresh
+            ? "home.refreshing"
+            : props.slow
+              ? "settings.health.slow"
+              : "settings.health.checking"
+        )}
+      </span>
     </div>
   );
 }
@@ -174,12 +182,32 @@ function Arrived(props: { rows: HealthRow[]; then: () => void }): null {
 
 export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNode {
   const api = props.api;
+  // the catalog row's Refresh: the catalog is downloaded, then the check runs again and the
+  // summary line says how the download went, also when it failed
+  const refresh = useRef(false);
   // the rows with the time they were checked at (`rows`: already checked, for the tests)
   const read = useMemo(
-    () => (api ? () => api.health().then((r) => ({ rows: r, at: clock(new Date()) })) : null),
+    () =>
+      api
+        ? () => {
+            const refreshed = refresh.current;
+            const done = (): Promise<HealthRow[]> => {
+              refresh.current = false;
+              return api.health();
+            };
+            return (refreshed ? api.refreshCatalog().then(done, done) : done()).then((r) => ({
+              rows: r,
+              at: clock(new Date()),
+              refreshed: refreshed
+            }));
+          }
+        : null,
     [api]
   );
-  const load = useLoad(read, props.rows ? { rows: props.rows, at: clock(new Date()) } : undefined);
+  const load = useLoad(
+    read,
+    props.rows ? { rows: props.rows, at: clock(new Date()), refreshed: false } : undefined
+  );
   const rows = load.value?.rows;
   const at = load.value ? load.value.at : "";
   // a check run again keeps the last rows; only the summary line says it runs
@@ -199,7 +227,9 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
   const [, setArrived] = useState(false);
   const fix = (row: HealthRow): void => {
     if (row.fix === "refresh-catalog" && api) {
-      void run(() => api.refreshCatalog().then(load.reload));
+      if (load.busy) return;
+      refresh.current = true;
+      load.reload();
     } else if (row.fix === "update-store" && api) {
       void run(() => api.update(SELF_ID).then(load.reload));
     } else if (row.fix === "remove-shared-copy") {
@@ -212,6 +242,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
     }
   };
   const good = rows ? rows.filter((r) => r.ok).length : 0;
+  const catalog = load.value?.refreshed ? rows?.find((r) => r.id === "catalog") : undefined;
   const start = rows && startAt(rows);
   return (
     <div>
@@ -226,11 +257,17 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
         ) : (
           <div>
             {again !== "hidden" ? (
-              <Running slow={load.slow} />
+              <Running slow={load.slow} refresh={refresh.current} />
             ) : load.failed ? (
               <div class="os-sum err">
                 <Icon name="cross" size={26} />
                 <span>{t("settings.health.stale", { time: at })}</span>
+              </div>
+            ) : catalog ? (
+              // after Refresh: how it went, where the summary stands
+              <div class={"os-sum" + (catalog.ok ? "" : " err")}>
+                {catalog.ok ? null : <Icon name="cross" size={26} />}
+                <span>{healthText(catalog)}</span>
               </div>
             ) : (
               <div class="os-sum">

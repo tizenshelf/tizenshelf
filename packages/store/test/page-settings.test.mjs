@@ -269,6 +269,28 @@ test("panes on screen: a health check with no service, actions and their failure
       focus.unregister("set-li-health");
     }
 
+    // Refresh on the catalog row downloads the catalog, then checks again and says how it went,
+    // also when the download failed
+    const staleRow = {
+      id: "catalog",
+      ok: false,
+      code: "catalog-stale",
+      args: { date: "2026-12-11" },
+      fix: "refresh-catalog"
+    };
+    const asked = [];
+    const failing = {
+      health: async () => (asked.push("health"), [staleRow]),
+      refreshCatalog: async () => (asked.push("refresh"), undefined)
+    };
+    box = await show(preact.h(HealthPane, { api: failing }));
+    await sees(/of 1 fine/);
+    await press("set-fix-catalog");
+    await until(() => !seen(/of 1 fine/), "the summary line says how it went");
+    assert.deepEqual(asked, ["health", "refresh", "health"]);
+    assert.match(box.querySelector(".os-sum").textContent, /could not be refreshed/);
+    preact.render(null, box);
+
     // removing the shared copy says what it stops, and needs a second press
     let removed = 0;
     extras.removeSharedCopy = async () => {
