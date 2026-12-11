@@ -19,6 +19,16 @@ test("a failure report address holds each fact bounded, plain, and fits a readab
     FORM +
       "&m=QE55QN90CATXXU&f=T-PTMAKUC-2140.3&v=0.9.0&e=INSTALL_REFUSED_CERT&s=install&a=nuvio&w=1.5.6"
   );
+  // the TV's software keeps its end, where the firmware is named
+  assert.match(
+    failureReportUrl({
+      software: "TIZEN-TRUNK2025-PontusM-OSU-2023-HOTFIX-RELEASE_20260319.1",
+      code: "E",
+      kind: "install",
+      app: "a"
+    }),
+    /&f=OTFIX-RELEASE_20260319\.1&/
+  );
   // a fact the TV did not give is left out: the form asks for it
   assert.equal(
     failureReportUrl({ code: "SDB_TIMEOUT", kind: "update", app: "jellyfin" }),

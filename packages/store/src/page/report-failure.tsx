@@ -47,13 +47,14 @@ export interface ReportFacts {
 }
 
 /**
- * The form's field ids, in order, with the longest value each may carry. With every field at its
- * longest the address is 242 characters: a QR code of version 11 at most, which a phone reads
- * from across the room on the 560 px plate.
+ * The form's field ids, in order, with the longest value each may carry (the TV's software keeps
+ * its end, which names the firmware). With every field at its longest the address is 242
+ * characters: a QR code of version 11 at most, which a phone reads from across the room on the
+ * 560 px plate.
  */
 const FIELDS: [keyof ReportFacts, string, number][] = [
   ["model", "m", 16],
-  ["software", "f", 24],
+  ["software", "f", -24],
   ["store", "v", 16],
   ["code", "e", 32],
   ["kind", "s", 10],
@@ -63,10 +64,12 @@ const FIELDS: [keyof ReportFacts, string, number][] = [
 
 /**
  * A value as the address carries it: only letters, digits, dot, dash and underscore (characters
- * that need no encoding, so the bound holds for the address too), cut to `most`.
+ * that need no encoding, so the bound holds for the address too), cut to `most` (its end when
+ * negative).
  */
 function bounded(value: string | undefined, most: number): string {
-  return (value ?? "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, most);
+  const plain = (value ?? "").replace(/[^A-Za-z0-9._-]/g, "");
+  return most < 0 ? plain.slice(most) : plain.slice(0, most);
 }
 
 /** The address of the prefilled form; a fact that is missing or empty is left for the form to ask. */
@@ -143,7 +146,7 @@ export function FailureReport(props: {
   });
   const rows: [string, string | undefined][] = [
     [t("report.model"), bounded(facts.model, 16)],
-    [t("report.software"), bounded(facts.software, 24)],
+    [t("report.software"), bounded(facts.software, -24)],
     [t("report.store"), bounded(facts.store, 16)],
     [t("report.error"), bounded(facts.code, 32)],
     [t("report.step"), step]
