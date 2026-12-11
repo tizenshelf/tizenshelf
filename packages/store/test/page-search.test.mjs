@@ -252,6 +252,11 @@ test("the phone's code is worked out after Search's first frame, and kept for th
     delete globalThis.document;
   }
   assert.match(render(qr), /<path[^>]*d="M0 0h1v1h-1z/, "opened again: drawn at once");
+  // worked out while Home rested: Search's first frame has it
+  const { keepQr } = await import("../build/page/search-qr.js");
+  keepQr("http://192.0.2.14:2792/#111111");
+  const rested = h(Qr, { text: "http://192.0.2.14:2792/#111111", size: 200 });
+  assert.match(render(rested), /<path[^>]*d="M0 0h1v1h-1z/);
 });
 
 test("a query longer than its line shows its end after an ellipsis", async () => {

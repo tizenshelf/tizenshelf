@@ -23,6 +23,7 @@ import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
 import { sharedStore, useStore } from "../state";
 import { ev, FRAME, move } from "../tokens";
+import { useKeptQr } from "../search-qr";
 import { warmOnRest } from "../warm-text";
 
 addStrings({
@@ -218,6 +219,8 @@ function Home(): VNode | null {
   }, []);
   // (so are the fonts the app page's language names need)
   useEffect(warmOnRest, []);
+  // and the phone's code Search shows
+  useKeptQr(state?.phone);
   useEffect(
     () => () => {
       setBarHidden(false);
