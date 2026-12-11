@@ -38,6 +38,7 @@ jobs:
       pictures: ${{ steps.changes.outputs.pictures }}
       sweep: ${{ steps.changes.outputs.args }}
       shards: ${{ steps.changes.outputs.shards }}
+      signing: ${{ steps.changes.outputs.signing }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,6 +49,7 @@ jobs:
         env:
           RELEASE: ${{ github.head_ref == 'release-next' || contains(github.event.pull_request.labels.*.name, 'release') }}
           EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
         run: |
           bash scripts/changes.sh
           cat "$GITHUB_OUTPUT"
@@ -277,8 +279,8 @@ jobs:
       - if: failure()
         run: echo "::error::Reproduce with bash scripts/check-markers.sh, or actionlint and zizmor --persona pedantic . (the failed step names which)"
 
-  # A second build elsewhere, the fuzzers, Sigstore signing, and the TV's older Nodes. No
-  # dependency cache: this job signs.
+  # A second build elsewhere, the fuzzers, the TV's older Nodes, and live Sigstore signing when the
+  # changes job asks for it (scripts/changes.sh, signing). No dependency cache: this job signs.
   floors:
     name: floors
     needs: changes
@@ -348,7 +350,7 @@ jobs:
       - if: failure()
         run: echo "::error::Reproduce after npm run build - npm run fuzz; tv-node - node scripts/test-tmp.mjs <tests> on Node 18.18.2; legacy - node scripts/legacy-node.cjs on Node 4.4.3"
     env:
-      SIGN: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+      SIGN: ${{ needs.changes.outputs.signing == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
 
   installers:
     name: installers

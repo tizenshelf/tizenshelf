@@ -38,6 +38,12 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
   The weekly run and every release build both Mac installers.
 - A pull request labelled `release` gets the full screen sweep from its next
   push.
+- Live signing with Sigstore's public services (in `floors`) runs only when
+  the signing code, the TV's Sigstore verifier, the trusted root or the cosign
+  pin changed (`signing` in `scripts/changes.sh`). Every other run checks the
+  same code on recorded bundles, so an outage at Sigstore does not make it
+  red. The weekly run, a run by hand and the release commit always sign. The
+  release signs `SHA256SUMS` for real too.
 
 The weekly run of `ci` changes nothing. It builds all six installers and
 audits the development dependencies too, so a broken registry, runner or
