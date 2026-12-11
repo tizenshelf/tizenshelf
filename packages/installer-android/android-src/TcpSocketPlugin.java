@@ -5,6 +5,10 @@
 // on the TV's ports, and Samsung's certificate service over https.
 package io.github.tizenshelf.tizenshelf.installer;
 
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -28,8 +32,10 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -632,11 +638,23 @@ public class TcpSocketPlugin extends Plugin {
   }
 
   // The phone's IPv4 addresses with their netmasks, so the page can tell which one the TV can reach.
+  // Mobile data is left out: a carrier's network often has a home-network address (10.x), and no
+  // TV is on it.
   @PluginMethod
   public void interfaces(PluginCall call) {
     JSArray list = new JSArray();
     try {
+      Set<String> mobile = new HashSet<>();
+      ConnectivityManager connectivity = getContext().getSystemService(ConnectivityManager.class);
+      for (Network network : connectivity.getAllNetworks()) {
+        NetworkCapabilities capabilities = connectivity.getNetworkCapabilities(network);
+        LinkProperties link = connectivity.getLinkProperties(network);
+        if (capabilities != null && link != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+          mobile.add(link.getInterfaceName());
+        }
+      }
       for (NetworkInterface network : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+        if (mobile.contains(network.getName())) continue;
         for (InterfaceAddress entry : network.getInterfaceAddresses()) {
           if (!(entry.getAddress() instanceof Inet4Address)) continue;
           int prefix = entry.getNetworkPrefixLength();

@@ -48,6 +48,10 @@ export function productionDeps(dir: string, assets: Assets): Deps {
     discover: () => discoverTvs(),
     probeTv,
     hostIpFor: (tvIp) => hostIpFor(tvIp, os.networkInterfaces()),
+    addresses: () =>
+      Object.values(os.networkInterfaces()).flatMap((list) =>
+        (list ?? []).map((entry) => entry.address)
+      ),
     sdbShell: (command, options) => sdbShell(command, options),
     sdbPush: (data, remote, options) => sdbPush(data, remote, options),
     packageCommand: (command, options) => packageCommand(command, options),
