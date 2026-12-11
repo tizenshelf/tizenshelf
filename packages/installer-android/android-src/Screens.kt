@@ -461,6 +461,16 @@ private fun sharedAxis(forward: Boolean, axis: Int): ContentTransform {
         )
 }
 
+/**
+ * A change of state on one screen: the old words fade out quickly, the new ones in after. Nothing
+ * grows or slides, and the height follows at once; the words' column animates it.
+ */
+private fun fadeThrough() = ContentTransform(
+    fadeIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing)),
+    fadeOut(tween(90, easing = FastOutLinearInEasing)),
+    sizeTransform = null,
+)
+
 /** What the TV drawing shows for a step, worked out once so one drawing serves every step. */
 private class ArtSpec(val art: Art, val address: String, val description: String)
 
@@ -707,7 +717,7 @@ private fun ActionRow(modifier: Modifier = Modifier, actions: @Composable FlowRo
 
 @Composable
 private fun Headline(text: String) {
-    AnimatedContent(text, transitionSpec = { fadeIn(tween(220, 90)) togetherWith fadeOut(tween(90)) }, label = "headline") { shown ->
+    AnimatedContent(text, transitionSpec = { fadeThrough() }, label = "headline") { shown ->
         Text(
             shown,
             style = MaterialTheme.typography.headlineLarge,
@@ -912,7 +922,7 @@ private fun FindPage(state: EngineState, memory: Memory) {
             // With no TV found, the address is the last line of the causes, not an action here.
             if (!none) Secondary(stringResource(R.string.find_enter_address), { memory.addressOpen = true }, enabled = state.busy == null)
             Spacer(Modifier.weight(1f))
-            AnimatedContent(none || noWifi, label = "find action") { retry ->
+            AnimatedContent(none || noWifi, transitionSpec = { fadeThrough() }, label = "find action") { retry ->
                 if (retry && noWifi) {
                     Primary(stringResource(R.string.wifi_settings), { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
                 } else if (retry) {
@@ -930,7 +940,7 @@ private fun FindPage(state: EngineState, memory: Memory) {
                 none -> 1
                 else -> 0
             },
-            transitionSpec = { fadeIn(tween(220, 90)) + scaleIn(tween(220, 90), 0.96f) togetherWith fadeOut(tween(90)) },
+            transitionSpec = { fadeThrough() },
             label = "find state",
         ) { variant ->
             Column {
@@ -1059,7 +1069,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
     val checking = state.busy != null
     StepFrame(
         actions = {
-            AnimatedContent(problem, transitionSpec = { fadeIn(tween(220, 90)) togetherWith fadeOut(tween(90)) }, label = "dev actions", modifier = Modifier.weight(1f)) { isProblem ->
+            AnimatedContent(problem, transitionSpec = { fadeThrough() }, label = "dev actions", modifier = Modifier.weight(1f)) { isProblem ->
                 ActionRow(Modifier.fillMaxWidth()) {
                     if (isProblem) {
                         if (code == "NO_HOST_IP") {
@@ -1082,7 +1092,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
     ) {
         AnimatedContent(
             if (problem) code else null,
-            transitionSpec = { fadeIn(tween(220, 90)) + scaleIn(tween(220, 90), 0.96f) togetherWith fadeOut(tween(90)) },
+            transitionSpec = { fadeThrough() },
             label = "dev state",
         ) { shownCode ->
             Column {
@@ -1198,7 +1208,7 @@ private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Uni
     }
     StepFrame(
         actions = {
-            AnimatedContent(asking, transitionSpec = { fadeIn(tween(220, 90)) togetherWith fadeOut(tween(90)) }, label = "sign-in actions", modifier = Modifier.weight(1f)) { busy ->
+            AnimatedContent(asking, transitionSpec = { fadeThrough() }, label = "sign-in actions", modifier = Modifier.weight(1f)) { busy ->
                 ActionRow(Modifier.fillMaxWidth()) {
                     if (busy) {
                         Spacer(Modifier.height(48.dp))
@@ -1319,7 +1329,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
             }
         },
     ) {
-        AnimatedContent(failed, transitionSpec = { fadeIn(tween(220, 90)) + scaleIn(tween(220, 90), 0.96f) togetherWith fadeOut(tween(90)) }, label = "install state") { isFailed ->
+        AnimatedContent(failed, transitionSpec = { fadeThrough() }, label = "install state") { isFailed ->
             Column {
                 if (isFailed) {
                     // A known failure: one statement, then what to do. Otherwise the engine's own words.
