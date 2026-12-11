@@ -10,6 +10,7 @@ import type { StoreState } from "./api";
 import { ScrollArea } from "./scroll";
 import { addCss } from "./css";
 import { SELF_ID } from "./board-model";
+import { versionWords } from "./entry-info";
 import { addStrings, t } from "./i18n";
 import { At, Button } from "./kit";
 import { Qr } from "./search-qr";
@@ -142,7 +143,7 @@ export function FailureReport(props: {
     version: props.version
   };
   const step = t("report.step." + props.failed.kind, {
-    app: props.entry.name + " " + props.version
+    app: props.entry.name + " " + versionWords(props.version)
   });
   const rows: [string, string | undefined][] = [
     [t("report.model"), bounded(facts.model, 16)],
