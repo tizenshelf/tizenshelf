@@ -48,7 +48,12 @@ export const PROBE = `(function () {
     }
     if (has(el, "os-art") && has(el, "on")) {
       var card = el.parentNode && el.parentNode.parentNode && el.parentNode.parentNode.parentNode;
-      if (card && card.id) (sm.art[card.id] = sm.art[card.id] || []).push(t);
+      var stamp = function (at) { (sm.art[card.id] = sm.art[card.id] || []).push(at); };
+      // (an image put in before its file is in shows once the file is)
+      if (card && card.id) {
+        if (el.localName === "img" && !el.complete) el.addEventListener("load", function () { stamp(now()); });
+        else stamp(t);
+      }
     }
   };
   var watch = function () {
