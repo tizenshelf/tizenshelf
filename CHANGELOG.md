@@ -32,6 +32,8 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
   instead of telling you to check the TV's internet connection.
 - Back on an app's page after a failed install leaves the page. The failure stays, so you can
   still report it.
+- After you remove an app from its page, the focus is on the main button, which then reads
+  Install.
 - The health check never opens with the focus on "Remove copy".
 - "Remove copy" in the health check asks again once the focus has left it.
 

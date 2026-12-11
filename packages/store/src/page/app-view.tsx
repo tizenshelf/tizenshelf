@@ -140,7 +140,7 @@ type View = "main" | "confirm" | "report" | "failure" | "phone" | "remove" | "sh
 function useViews(first: View): {
   view: View;
   open: (next: View) => void;
-  back: () => void;
+  back: (to?: string) => void;
   /** Where the page was scrolled to when a view opened. */
   off: { current: number };
 } {
@@ -154,7 +154,9 @@ function useViews(first: View): {
     setBarHidden(false);
     setView(next);
   };
-  const back = (): void => {
+  /** `to`: the item that gets the focus instead of the one the view was opened from. */
+  const back = (to?: string): void => {
+    if (to) from.current = to;
     focusComing(from.current);
     setView("main");
   };
@@ -280,7 +282,8 @@ function otherView(
           entry={e}
           onCancel={back}
           onRemove={() => {
-            back();
+            // Remove goes while the app is removed: the main button shows it, then is Install
+            back("app-primary");
             if (api) void api.remove(e.id);
           }}
         />
