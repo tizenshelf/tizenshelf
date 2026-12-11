@@ -230,7 +230,7 @@ test("a TV the search does not reach can be typed in by its address", () => {
     NO_UPDATE
   );
   assert.match(none, /No TV found/);
-  assert.match(none, /Turn the TV on, and put it on the same Wi-Fi as this computer\./);
+  assert.match(none, /Turn the TV on, and put it on the same network as this computer\./);
   assert.match(none, /data-open="address">Enter the TV&#39;s address/);
   assert.match(none, /<form class="sheet" data-form="address"/);
   const wrong = renderView(

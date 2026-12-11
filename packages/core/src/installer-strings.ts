@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The installer's words, for the page on a computer (packages/installer/src/ui/page.ts) and the
 // Android app, whose installer_strings.xml is written from this table at build time
-// (packages/installer-android/scripts/android.mjs). {here}, {Here} and {network} name the device
-// the installer runs on and its network; {1} and {2} are values. Markup in <b> is bold; [x] is a key
+// (packages/installer-android/scripts/android.mjs). {here}, {Here}, {network} and {theNetwork}
+// name the device the installer runs on and its network; {1} and {2} are values. Markup in <b> is bold; [x] is a key
 // on the remote.
 
 export type InstallerDevice = "computer" | "phone";
 
 const DEVICE_WORDS: Record<InstallerDevice, Record<string, string>> = {
-  computer: { here: "this computer", Here: "This computer", network: "network" },
-  phone: { here: "this phone", Here: "This phone", network: "Wi-Fi" }
+  computer: {
+    here: "this computer",
+    Here: "This computer",
+    network: "network",
+    theNetwork: "the network"
+  },
+  phone: { here: "this phone", Here: "This phone", network: "Wi-Fi", theNetwork: "Wi-Fi" }
 };
 
 export const INSTALLER_STRINGS = {
@@ -59,9 +64,10 @@ export const INSTALLER_STRINGS = {
   find_enter_address: "Enter address",
   find_next: "Next",
   find_none_title: "No TV found",
-  find_none_body: "Turn the TV on, and put it on the same Wi-Fi as {here}.",
-  find_wifi_title: "Connect to Wi-Fi",
-  find_wifi_body: "Use the Wi-Fi your TV is on. The search starts by itself when {here} connects.",
+  find_none_body: "Turn the TV on, and put it on the same {network} as {here}.",
+  find_wifi_title: "Connect to {theNetwork}",
+  find_wifi_body:
+    "Use the {network} your TV is on. The search starts by itself when {here} connects.",
   network_settings: "Network settings",
   address_title: "Enter the TV's address",
   address_where: "On the TV: Settings, General, Network, Network status, IP settings.",
@@ -226,9 +232,12 @@ export type InstallerString = keyof typeof INSTALLER_STRINGS;
  */
 export function deviceString(key: InstallerString, device: InstallerDevice): string {
   const words = DEVICE_WORDS[device];
-  return INSTALLER_STRINGS[key].replace(/\{(here|Here|network)\}/g, function (_, name: string) {
-    return words[name];
-  });
+  return INSTALLER_STRINGS[key].replace(
+    /\{(here|Here|network|theNetwork)\}/g,
+    function (_, name: string) {
+      return words[name];
+    }
+  );
 }
 
 /** The string for `device` with its values in place, as plain text. */
