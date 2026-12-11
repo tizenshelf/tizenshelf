@@ -40,9 +40,11 @@ function watch(page) {
     await page.evaluate(
       "Promise.all(document.getAnimations().filter(function (a) { return a.effect.getComputedTiming().iterations !== Infinity; }).map(function (a) { return a.finished; }))"
     );
-    // a looping animation (the search caret's blink) is held at its start, so two runs match
+    // a looping animation (the search caret's blink) is taken off its element, so the element
+    // shows its own style, and the shot waits for the frame after it: a pause alone left the
+    // caret dark in one of three renders on a busy machine
     await page.evaluate(
-      "document.getAnimations().forEach(function (a) { if (a.effect.getComputedTiming().iterations === Infinity) { a.pause(); a.currentTime = 0; } })"
+      "document.getAnimations().forEach(function (a) { if (a.effect.getComputedTiming().iterations === Infinity) a.effect.target.style.animation = 'none'; }); new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); })"
     );
     const png = await shot(options);
     if (options?.path) writeFileSync(options.path + ".text.json", await page.evaluate(TALLEST));
