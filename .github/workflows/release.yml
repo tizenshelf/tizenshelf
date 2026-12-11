@@ -242,7 +242,12 @@ jobs:
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v2.5.3
-      - run: bash scripts/retry.sh cosign sign-blob --yes --new-bundle-format --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+      - run: |
+          bash scripts/retry.sh cosign sign-blob --yes --new-bundle-format --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+          # Read back as a person checks it (the release notes): this workflow, this tag's commit.
+          cosign verify-blob dist/SHA256SUMS --bundle dist/SHA256SUMS.sigstore.json --new-bundle-format \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF" --certificate-github-workflow-sha "$GITHUB_SHA"
       # The notes: a download row for each installer in dist, then this version's New, Fixed and
       # Known problems from CHANGELOG.md, written for people rather than from commit subjects.
       - id: notes
@@ -312,6 +317,10 @@ jobs:
           sort -u -k2 "$RUNNER_TEMP/SHA256SUMS" -o dist/SHA256SUMS
           # The list changed, so its signature is made again.
           bash scripts/retry.sh cosign sign-blob --yes --new-bundle-format --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+          # Read back as a person checks it (the release notes): this workflow, this tag's commit.
+          cosign verify-blob dist/SHA256SUMS --bundle dist/SHA256SUMS.sigstore.json --new-bundle-format \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF" --certificate-github-workflow-sha "$GITHUB_SHA"
           bash scripts/retry.sh gh release upload "$TAG" --repo "$REPO" --clobber dist/*
       # The notes again, now with a download link for the Apple silicon installer.
       - env:
