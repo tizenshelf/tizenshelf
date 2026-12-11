@@ -19,7 +19,8 @@ const ICONS: Record<string, IconName> = {
   "filesystem.write": "down",
   "filesystem.read": "down",
   systemsettings: "gear",
-  power: "power"
+  power: "power",
+  productinfo: "info"
 };
 
 addStrings({
@@ -39,6 +40,8 @@ addStrings({
   "priv.systemsettings.detail": "It can read or change system settings.",
   "priv.power.title": "Keep the TV awake",
   "priv.power.detail": "It can stop the screen from sleeping while it plays.",
+  "priv.productinfo.title": "TV model and ID",
+  "priv.productinfo.detail": "It can read the TV's model and its ID.",
   "priv.unknown.detail": "TizenShelf has no plain description for this access yet."
 });
 

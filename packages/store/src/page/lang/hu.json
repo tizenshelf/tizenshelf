@@ -243,6 +243,8 @@
   "priv.network.get.title": "Hálózati állapot",
   "priv.power.detail": "Megakadályozhatja, hogy a képernyő lejátszás közben elaludjon.",
   "priv.power.title": "A tévé ébren tartása",
+  "priv.productinfo.detail": "Olvashatja a tévé típusát és azonosítóját.",
+  "priv.productinfo.title": "A tévé típusa és azonosítója",
   "priv.systemsettings.detail": "Olvashatja vagy módosíthatja a rendszerbeállításokat.",
   "priv.systemsettings.title": "Tévébeállítások",
   "priv.tv.inputdevice.detail": "Lejátszás, szünet, tekerés vissza és előre.",

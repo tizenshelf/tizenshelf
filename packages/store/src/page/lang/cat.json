@@ -243,6 +243,8 @@
   "priv.network.get.title": "Estat de la xarxa",
   "priv.power.detail": "Pot evitar que la pantalla s'apagui mentre reprodueix.",
   "priv.power.title": "Mantenir el televisor encès",
+  "priv.productinfo.detail": "Pot llegir el model i l'ID del televisor.",
+  "priv.productinfo.title": "Model i ID del televisor",
   "priv.systemsettings.detail": "Pot llegir o canviar la configuració del sistema.",
   "priv.systemsettings.title": "Configuració del televisor",
   "priv.tv.inputdevice.detail": "Reproduir, pausar, rebobinar i avançar.",

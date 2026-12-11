@@ -243,6 +243,8 @@
   "priv.network.get.title": "حالة الشبكة",
   "priv.power.detail": "يمكنه منع الشاشة من الدخول في السكون أثناء التشغيل.",
   "priv.power.title": "إبقاء التلفاز مستيقظًا",
+  "priv.productinfo.detail": "يمكنه قراءة طراز التلفاز ومعرّفه.",
+  "priv.productinfo.title": "طراز التلفاز ومعرّفه",
   "priv.systemsettings.detail": "يمكنه قراءة إعدادات النظام أو تغييرها.",
   "priv.systemsettings.title": "إعدادات التلفاز",
   "priv.tv.inputdevice.detail": "تشغيل وإيقاف مؤقت وترجيع وتقديم سريع.",

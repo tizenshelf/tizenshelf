@@ -243,6 +243,8 @@
   "priv.network.get.title": "Netværksstatus",
   "priv.power.detail": "Den kan forhindre skærmen i at gå i dvale under afspilning.",
   "priv.power.title": "Holde tv'et vågent",
+  "priv.productinfo.detail": "Den kan læse tv'ets model og id.",
+  "priv.productinfo.title": "Tv'ets model og id",
   "priv.systemsettings.detail": "Den kan læse eller ændre systemindstillinger.",
   "priv.systemsettings.title": "Tv-indstillinger",
   "priv.tv.inputdevice.detail": "Afspil, pause, spol tilbage og frem.",

@@ -243,6 +243,8 @@
   "priv.network.get.title": "Netzwerkstatus",
   "priv.power.detail": "Sie kann verhindern, dass der Bildschirm beim Abspielen abschaltet.",
   "priv.power.title": "Fernseher wach halten",
+  "priv.productinfo.detail": "Sie kann das Modell und die ID des Fernsehers lesen.",
+  "priv.productinfo.title": "Modell und ID des Fernsehers",
   "priv.systemsettings.detail": "Sie kann Systemeinstellungen lesen oder ändern.",
   "priv.systemsettings.title": "TV-Einstellungen",
   "priv.tv.inputdevice.detail": "Wiedergabe, Pause, Zurückspulen und Vorspulen.",

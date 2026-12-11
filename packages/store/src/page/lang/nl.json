@@ -243,6 +243,8 @@
   "priv.network.get.title": "Netwerkstatus",
   "priv.power.detail": "Kan voorkomen dat het scherm in slaap valt tijdens het afspelen.",
   "priv.power.title": "De tv wakker houden",
+  "priv.productinfo.detail": "Kan het model en de ID van de tv lezen.",
+  "priv.productinfo.title": "Model en ID van de tv",
   "priv.systemsettings.detail": "Kan systeeminstellingen lezen of wijzigen.",
   "priv.systemsettings.title": "Tv-instellingen",
   "priv.tv.inputdevice.detail": "Afspelen, pauzeren, terugspoelen en vooruitspoelen.",

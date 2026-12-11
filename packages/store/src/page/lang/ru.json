@@ -243,6 +243,8 @@
   "priv.network.get.title": "Состояние сети",
   "priv.power.detail": "Может не давать экрану гаснуть во время воспроизведения.",
   "priv.power.title": "Не давать телевизору засыпать",
+  "priv.productinfo.detail": "Может читать модель и ID телевизора.",
+  "priv.productinfo.title": "Модель и ID телевизора",
   "priv.systemsettings.detail": "Может читать и менять системные настройки.",
   "priv.systemsettings.title": "Настройки телевизора",
   "priv.tv.inputdevice.detail": "Воспроизведение, пауза, перемотка назад и вперёд.",

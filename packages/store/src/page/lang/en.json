@@ -243,6 +243,8 @@
   "priv.network.get.title": "Network status",
   "priv.power.detail": "It can stop the screen from sleeping while it plays.",
   "priv.power.title": "Keep the TV awake",
+  "priv.productinfo.detail": "It can read the TV's model and its ID.",
+  "priv.productinfo.title": "TV model and ID",
   "priv.systemsettings.detail": "It can read or change system settings.",
   "priv.systemsettings.title": "TV settings",
   "priv.tv.inputdevice.detail": "Play, pause, rewind and fast forward.",

@@ -243,6 +243,8 @@
   "priv.network.get.title": "Stan sieci",
   "priv.power.detail": "Może nie dopuścić do wygaszenia ekranu podczas odtwarzania.",
   "priv.power.title": "Nie usypiaj telewizora",
+  "priv.productinfo.detail": "Może odczytać model i ID telewizora.",
+  "priv.productinfo.title": "Model i ID telewizora",
   "priv.systemsettings.detail": "Może odczytywać i zmieniać ustawienia systemu.",
   "priv.systemsettings.title": "Ustawienia telewizora",
   "priv.tv.inputdevice.detail": "Odtwarzanie, pauza, przewijanie wstecz i do przodu.",

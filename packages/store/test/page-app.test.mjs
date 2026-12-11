@@ -80,6 +80,10 @@ test("app page: route line follows the badge, access list is plain words, debug-
   assert.equal(accessFor("http://tizen.org/privilege/internet").title, "The internet");
   assert.equal(accessFor("http://tizen.org/privilege/odd.thing").title, "odd.thing");
   assert.equal(
+    accessFor("http://developer.samsung.com/privilege/productinfo").detail,
+    "It can read the TV's model and its ID."
+  );
+  assert.equal(
     accessRows(entry("n", "verified", { kind: "wgt", privileges: [], hosts: [] }))[0].title,
     "Nothing special"
   );

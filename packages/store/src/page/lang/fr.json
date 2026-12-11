@@ -243,6 +243,8 @@
   "priv.network.get.title": "État du réseau",
   "priv.power.detail": "Elle peut empêcher la mise en veille de l’écran pendant la lecture.",
   "priv.power.title": "Garder la TV allumée",
+  "priv.productinfo.detail": "Elle peut lire le modèle et l'ID du téléviseur.",
+  "priv.productinfo.title": "Modèle et ID de la TV",
   "priv.systemsettings.detail": "Elle peut lire ou modifier les réglages système.",
   "priv.systemsettings.title": "Réglages de la TV",
   "priv.tv.inputdevice.detail": "Lecture, pause, retour rapide et avance rapide.",
