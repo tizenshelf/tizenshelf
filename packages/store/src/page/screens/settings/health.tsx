@@ -151,6 +151,10 @@ function Pending(props: { slow: boolean }): VNode {
 /** A row's button: the installer renews a certificate, not the store. */
 const fixable = (r: HealthRow): boolean => !!r.fix && r.fix !== "renew-certificate";
 
+/** Where the pane is entered: the first fix that removes nothing, else Check again. */
+const startAt = (rows: HealthRow[]): HealthRow | undefined =>
+  rows.find((r) => fixable(r) && r.fix !== "remove-shared-copy");
+
 /**
  * The rows came in. The pane may have been entered while they loaded, at "Check again", its only
  * button then, which they just moved down: the focus goes where entering the pane now would put it.
@@ -158,7 +162,7 @@ const fixable = (r: HealthRow): boolean => !!r.fix && r.fix !== "renew-certifica
 function Arrived(props: { rows: HealthRow[]; then: () => void }): null {
   useLayoutEffect(() => {
     if (focus.current() === "set-health-again") {
-      const first = props.rows.find(fixable);
+      const first = startAt(props.rows);
       registerDrawn();
       // (already there: the page scrolls to where it is now)
       if (!first || !focus.set("set-fix-" + first.id)) focus.repeat();
@@ -200,6 +204,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
     }
   };
   const good = rows ? rows.filter((r) => r.ok).length : 0;
+  const start = rows && startAt(rows);
   return (
     <div>
       <PaneHead title={t("settings.health")} />
@@ -241,6 +246,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                       id={"set-fix-" + r.id}
                       group="set-pane"
                       kind={r.ok ? "secondary" : "primary"}
+                      remembered={r === start}
                       label={
                         r.fix === "remove-shared-copy"
                           ? t(armed ? "common.remove" : "settings.cert.removeCopy")
@@ -269,6 +275,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
           group="set-pane"
           kind="secondary"
           icon="refresh"
+          remembered={!start}
           label={t("settings.health.again")}
           onSelect={() => {
             // pressed while a check runs: that check's answer is the one wanted

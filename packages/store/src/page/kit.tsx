@@ -128,6 +128,7 @@ export interface ButtonProps {
   icon?: IconName;
   group?: string;
   initial?: boolean;
+  remembered?: boolean;
   onSelect?: () => void;
   class?: string;
   children?: ComponentChildren;
@@ -139,6 +140,7 @@ export function Button(props: ButtonProps): VNode {
       id={props.id}
       group={props.group}
       initial={props.initial}
+      remembered={props.remembered}
       onSelect={props.onSelect}
       class={"os-btn" + (props.kind === "secondary" ? "" : " pri") + (props.class ?? "")}
     >

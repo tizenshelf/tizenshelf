@@ -26,6 +26,7 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
 - Opening the store downloads only the catalog entries that changed.
 - The progress bar and the note that an app is ready move smoothly.
 - The row on Home stays in place while an app's page is open.
+- The health check never opens with the focus on "Remove copy".
 
 ## [0.8.0] - 2026-12-09
 
