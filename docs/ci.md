@@ -54,14 +54,15 @@ download shows before a release needs it.
 A pull request merges when the four required checks pass. `required` fails
 when any job of `ci` failed or was cancelled, also a job inside `installers`
 or `screens`, such as a Mac that never got a runner. To wait for the checks
-from a shell, use:
+from a shell, watch the `ci` run of the pull request's last commit:
 
 ```sh
-gh pr checks <number> --required --watch --fail-fast && gh pr merge <number> --rebase
+run=$(gh run list --workflow ci --commit <sha> --json databaseId --jq '.[0].databaseId')
+gh run watch "$run" --exit-status && gh pr merge <number> --rebase
 ```
 
-Without `--required`, `gh pr checks --watch` ends as passed when a job was
-cancelled, not failed. Only the required checks decide.
+`gh pr checks --watch` is not enough: it ends before `required` exists (that
+job starts last), and right after a push it reads the previous commit.
 
 ## How a release goes out
 
