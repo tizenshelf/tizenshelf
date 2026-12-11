@@ -400,27 +400,18 @@ function appSections(
 }
 
 /**
- * The last job's failure, or the TV refusing the store's connection (`setExplain`): Back puts it
- * away; the primary button is its recovery.
+ * The last job's failure, or the TV refusing the store's connection (`setExplain`): it stays, so
+ * the failure can still be reported, until the job runs again; the primary button is its recovery.
  */
 function useProblem(
   store: StoreView,
   id: string,
-  busy: boolean,
-  view: View
+  busy: boolean
 ): { failed: Failure | undefined; problem: string | undefined; setExplain: (on: boolean) => void } {
   // the TV refuses the store's connection: the first Install says why instead of failing
   const [explain, setExplain] = useState(false);
   const failed = store.failed?.[id];
   const problem = busy ? undefined : (failed?.code ?? (explain ? "SDB_UNREACHABLE" : undefined));
-  useLayoutEffect(() => {
-    if (!problem || view !== "main") return;
-    return router.pushBack(() => {
-      if (failed) store.dismiss(id);
-      setExplain(false);
-      return true;
-    });
-  }, [problem, view]);
   return { failed: failed, problem: problem, setExplain: setExplain };
 }
 
@@ -515,7 +506,7 @@ export function AppParts(props: {
   const job = jobOf(props.store, e.id);
   const busy = action === "busy";
   const justDone = useJustDone(busy, installed !== null);
-  const { failed, problem, setExplain } = useProblem(props.store, e.id, busy, views.view);
+  const { failed, problem, setExplain } = useProblem(props.store, e.id, busy);
   const other = otherView(views, e, props.store, installed, { list: shots, at: shot }, failed);
   if (other) return other;
   const open = views.open;
