@@ -9,6 +9,7 @@ import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -116,8 +117,37 @@ public class TcpSocketPlugin extends Plugin {
     notifyListeners(event, payload);
   }
 
+  private ConnectivityManager.NetworkCallback networks;
+
+  // A network that comes, goes or changes its addresses is reported as "network": on the find step
+  // the page searches again, so joining Wi-Fi is all the person has to do. Local-only Wi-Fi counts.
+  @Override
+  public void load() {
+    networks = new ConnectivityManager.NetworkCallback() {
+      @Override
+      public void onAvailable(Network network) {
+        notifyListeners("network", new JSObject());
+      }
+
+      @Override
+      public void onLost(Network network) {
+        notifyListeners("network", new JSObject());
+      }
+
+      @Override
+      public void onLinkPropertiesChanged(Network network, LinkProperties link) {
+        notifyListeners("network", new JSObject());
+      }
+    };
+    getContext().getSystemService(ConnectivityManager.class).registerNetworkCallback(
+      new NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),
+      networks
+    );
+  }
+
   @Override
   protected void handleOnDestroy() {
+    getContext().getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networks);
     for (Conn conn : sockets.values()) conn.shutdown();
     sockets.clear();
     for (Serve serve : servers.values()) serve.stop();

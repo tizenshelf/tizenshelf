@@ -43,7 +43,16 @@ export interface TcpPlugin {
   }): Promise<{ status: number; body: string }>;
   interfaces(): Promise<{ list: NetworkInterfaceInfo[] }>;
   addListener(
-    event: "data" | "close" | "error" | "fetched" | "acked" | "contested" | "notneeded" | "signin",
+    event:
+      | "data"
+      | "close"
+      | "error"
+      | "fetched"
+      | "acked"
+      | "contested"
+      | "notneeded"
+      | "signin"
+      | "network",
     handler: (payload: { id: number; data?: string; code?: string; message?: string }) => void
   ): Promise<PluginListenerHandle>;
 }
