@@ -286,9 +286,11 @@ test("panes on screen: a health check with no service, actions and their failure
     box = await show(preact.h(HealthPane, { api: failing }));
     await sees(/of 1 fine/);
     await press("set-fix-catalog");
-    await until(() => !seen(/of 1 fine/), "the summary line says how it went");
+    // (the catalog row, where the focus is, says it: the summary line may be out of view)
+    const result = () => box.querySelector(".tx").querySelector(".err");
+    await until(result, "the row says how it went");
     assert.deepEqual(asked, ["health", "refresh", "health"]);
-    assert.match(box.querySelector(".os-sum").textContent, /could not be refreshed/);
+    assert.match(result().textContent, /could not be refreshed/);
     preact.render(null, box);
 
     // removing the shared copy says what it stops, and needs a second press
