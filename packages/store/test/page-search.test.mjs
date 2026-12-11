@@ -4,7 +4,7 @@ import test from "node:test";
 import { applyKey } from "../build/page/search-keyboard.js";
 import { filtersOf, matchIn, searchEntries } from "../build/page/search-model.js";
 import { qrPath } from "../build/page/search-qr.js";
-import { fakeDocument } from "./page-fake.mjs";
+import { fakeDocument, until } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
 const { h } = require("preact");
@@ -139,7 +139,6 @@ test("search shows every app, the phone's address and code, and no title", async
   assert.equal(codeText("482913"), "482 913");
   assert.match(search, /482 913/);
   assert.doesNotMatch(search, /http:\/\/192/);
-  assert.match(search, /<path[^>]*d="M0 0h1v1h-1z/);
   for (const name of ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"])
     assert.match(search, new RegExp(name));
   assert.match(search, /chip-all/);
@@ -234,6 +233,25 @@ test("search handlers: keys type, a result opens and keeps the query", async () 
   ]);
   assert.deepEqual(router.current(), { name: "settings", params: { pane: "unreviewed" } });
   router.go("home");
+});
+
+test("the phone's code is worked out after Search's first frame, and kept for the next visit", async () => {
+  const { Qr } = await import("../build/page/search-qr.js");
+  const preact = require("preact");
+  const qr = h(Qr, { text: "http://192.0.2.14:2792/#482913", size: 200 });
+  assert.doesNotMatch(render(qr), /<path/, "the first frame has the plate only");
+  globalThis.document = fakeDocument();
+  try {
+    const box = globalThis.document.createElement("div");
+    preact.render(qr, box);
+    const path = () => box.firstChild.firstChild;
+    await until(() => path(), "the code is drawn");
+    assert.match(path().getAttribute("d"), /^M0 0h1v1h-1z/);
+    preact.render(null, box);
+  } finally {
+    delete globalThis.document;
+  }
+  assert.match(render(qr), /<path[^>]*d="M0 0h1v1h-1z/, "opened again: drawn at once");
 });
 
 test("a query longer than its line shows its end after an ellipsis", async () => {
