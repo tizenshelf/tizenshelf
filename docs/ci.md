@@ -32,6 +32,10 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 - Code: every job, but only the installers whose sources changed, the
   smoothness parts only for a page change, and only the screen renders whose
   inputs changed since they last passed.
+- The Mac installer builds only when a pull request changes how it is built
+  (`scripts/build-sea.mjs` or `installer.yml`). GitHub's Mac runners can
+  fail to come, and a missing runner must not make an unrelated change red.
+  The weekly run and every release build both Mac installers.
 - A pull request labelled `release` gets the full screen sweep from its next
   push.
 

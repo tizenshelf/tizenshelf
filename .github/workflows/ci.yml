@@ -34,6 +34,7 @@ jobs:
       code: ${{ steps.changes.outputs.code }}
       installer: ${{ steps.changes.outputs.installer }}
       android: ${{ steps.changes.outputs.android }}
+      mac: ${{ steps.changes.outputs.mac }}
       pictures: ${{ steps.changes.outputs.pictures }}
       sweep: ${{ steps.changes.outputs.args }}
       shards: ${{ steps.changes.outputs.shards }}
@@ -358,11 +359,12 @@ jobs:
     # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
     uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
     with:
-      # GitHub's macOS runners can sit queued for hours, or never come (2026-12-10: no Intel Mac
-      # for over an hour, every push run red). A pull request that changes the installer builds
-      # five, with the Intel Mac; a push builds the four that always get a runner; the weekly run
-      # and releases build all six.
-      targets: ${{ github.event_name == 'pull_request' && '["linux-x64","linux-arm64","macos-x64","windows-x64","windows-arm64"]' || github.event_name == 'push' && '["linux-x64","linux-arm64","windows-x64","windows-arm64"]' || '' }}
+      # GitHub's macOS runners can sit queued for hours, or never come (on 10 and 11 December no
+      # Intel Mac came for 27 of 150 jobs; on 11 December no Apple silicon Mac came either). A pull
+      # request builds the Intel Mac only when it changes how it is built (scripts/changes.sh,
+      # mac), so a missing runner fails only a change that needs it; a push builds the four that
+      # always get a runner; the weekly run and releases build all six.
+      targets: ${{ github.event_name == 'pull_request' && needs.changes.outputs.mac == 'true' && '["linux-x64","linux-arm64","macos-x64","windows-x64","windows-arm64"]' || contains(fromJSON('["pull_request","push"]'), github.event_name) && '["linux-x64","linux-arm64","windows-x64","windows-arm64"]' || '' }}
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
       skip-android: ${{ needs.changes.outputs.android != 'true' }}
 
