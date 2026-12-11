@@ -1450,22 +1450,22 @@ export function ArtCanvas(props: {
       if (typeof art === "string") {
         // an image element, not a box's background: Chromium composites a lone image directly,
         // as the picture it is, so it is never painted into tiles again (decorative: no alt
-        // text). It joins the page only once decoded: a frame never waits on its decode (the
-        // first Home frame shows before the pictures)
+        // text)
         const img = document.createElement("img");
         img.alt = "";
-        img.className = cls;
         img.src = art;
-        whenDecoded(img, () => {
-          if (!live) return;
-          put(img);
-          // (a frame without, then the fade in; none for one shown before)
-          if (on.endsWith(" now")) img.className = on;
-          else
+        // a kept one joins at once and shows in the frame after its decode, not after the page's
+        // other work; a new one joins once decoded (a frame without, then the fade in)
+        img.className = sync ? on : cls;
+        if (sync) put(img);
+        else
+          whenDecoded(img, () => {
+            if (!live) return;
+            put(img);
             requestAnimationFrame(() => {
               img.className = on;
             });
-        });
+          });
       } else {
         const copy = copyOf(art);
         copy.className = on;
