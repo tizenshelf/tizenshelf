@@ -508,12 +508,15 @@ export function repackWgt(input: PackInput): Map<string, Buffer> {
     return element.parent === 0 && element.local === "icon";
   });
   const iconFile = icon && attributeOf(icon, "src");
+  const original = readConfigXml(configText);
   const attrs: Record<string, string> = {
     mode: "notice",
     package: packageId,
     service: `${packageId}.TsNotice`,
     name: entry.name,
-    version: readConfigXml(configText).version
+    version: original.version,
+    // The id the widget's own scripts know: the shim maps it to the store's id when they launch.
+    "old-package": original.packageId
   };
   if (iconFile && files.has(iconFile)) attrs.icon = relativeToRoot(start) + encodeURI(iconFile);
   const tag = `<script src="${relativeToRoot(start)}tizenshelf/shim.js" ${Object.keys(attrs)

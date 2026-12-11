@@ -18,6 +18,7 @@ function run({
   answer = "exit",
   answerAfterMs = 0,
   onLine = true,
+  frozen = false,
   extra = {}
 } = {}) {
   const calls = [];
@@ -105,6 +106,7 @@ function run({
           if (answerAfterMs) timers.push([send, answerAfterMs]);
           else send();
         },
+        launch: (appId) => calls.push(["launch", appId]),
         getCurrentApplication: () => ({
           exit: () => calls.push(["exit"]),
           getRequestedAppControl: () => ({
@@ -117,8 +119,9 @@ function run({
       tvinputdevice: { registerKeyBatch: (keys) => calls.push(["keys", keys.join(",")]) }
     }
   };
+  if (frozen) Object.freeze(sandbox.tizen.application);
   vm.runInNewContext(bundle, sandbox, { filename: "shim.js" });
-  return { calls, timers, listeners, status, storage, root, window };
+  return { calls, timers, listeners, status, storage, root, window, tizen: sandbox.tizen };
 }
 
 const serviceCalls = (result) =>
@@ -321,5 +324,31 @@ test("a site mod keeps the update it hears of as it leaves, and offers it when i
   for (const world of [{ onLine: false }, { extra: { "data-version": "2.0.0" } }]) {
     const kept = { "os.offer.TsAAAAAAAA": "2.0.0 de" };
     assert.equal(run({ storage: kept, ...world }).window.__tizenshelfOffer, undefined);
+  }
+});
+
+test("a catalog widget's scripts reach their own services by the package id they were written with", () => {
+  for (const frozen of [false, true]) {
+    const { calls, tizen } = run({
+      mode: "notice",
+      debugStart: false,
+      frozen,
+      extra: { "data-old-package": "OldPkg1234" }
+    });
+    tizen.application.launch("OldPkg1234.Service");
+    tizen.application.launch("OldPkg1234Other.App");
+    tizen.application.launch("Another.App");
+    tizen.application.launchAppControl({ data: [] }, "OldPkg1234.Helper");
+    const ids = calls
+      .filter(([, id]) => /\.(Service|App|Helper)$/.test(id))
+      .map(([name, id]) => name + " " + id);
+    // A TV whose API cannot be changed keeps the app as it was.
+    const own = frozen ? "OldPkg1234" : "TsAAAAAAAA";
+    assert.deepEqual(ids, [
+      `launch ${own}.Service`,
+      "launch OldPkg1234Other.App",
+      "launch Another.App",
+      `launchAppControl ${own}.Helper`
+    ]);
   }
 });
