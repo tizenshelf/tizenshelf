@@ -3,8 +3,11 @@
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import type { PhoneLink } from "./api";
+import { keysRest } from "./art";
 import { qrModules } from "./qr";
 import { ev } from "./tokens";
+import { WARM_AFTER_MS } from "./warm-text";
 
 /** The SVG path of the dark modules of `text`, and the module count per side. */
 export function qrPath(text: string): { d: string; n: number } {
@@ -19,8 +22,36 @@ export function qrPath(text: string): { d: string; n: number } {
   return { d: d, n: n };
 }
 
-/** The last code drawn: Search opened again shows it at once. */
+/** The last code worked out: Search shows it at once. */
 let kept: { text: string; d: string; n: number } | null = null;
+
+/** What the phone's code holds: the phone page's address with its pairing code. */
+export const phoneText = (p: PhoneLink): string => p.url + "#" + p.code;
+
+/** Works out the code of `text` now, unless it is kept already (Home calls it while it rests). */
+export function keepQr(text: string): void {
+  if (kept?.text !== text) kept = { text: text, ...qrPath(text) };
+}
+
+/**
+ * Home: works out the code of the phone page once the remote has rested (tens of milliseconds on
+ * a TV), so Search opens with it.
+ */
+export function useKeptQr(phone: PhoneLink | null | undefined): void {
+  const text = phone ? phoneText(phone) : "";
+  useEffect(() => {
+    if (!text) return undefined;
+    const step = (): void => {
+      const wait = keysRest();
+      if (wait > 0) timer = setTimeout(step, wait);
+      else keepQr(text);
+    };
+    let timer = setTimeout(step, WARM_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [text]);
+}
 
 /**
  * `size` px plate, quiet zone of 4 modules inside it. The modules are worked out after the screen's
@@ -31,9 +62,10 @@ export function Qr(props: { text: string; size: number }): VNode {
   const [, drawn] = useState(0);
   useEffect(() => {
     if (kept?.text === props.text) return undefined;
-    // (a task of its own, not one more part of the screen's first effects)
+    // (Search opened before Home rested: a task of its own, not one more part of the screen's
+    // first effects)
     const later = setTimeout(() => {
-      kept = { text: props.text, ...qrPath(props.text) };
+      keepQr(props.text);
       drawn((n) => n + 1);
     }, 0);
     return () => {

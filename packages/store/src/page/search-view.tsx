@@ -14,7 +14,7 @@ import { At } from "./kit";
 import { router } from "./router";
 import { Keyboard, KB_W } from "./search-keyboard";
 import { filtersOf, searchEntries } from "./search-model";
-import { Qr } from "./search-qr";
+import { phoneText, Qr } from "./search-qr";
 import { Chips, HiddenRow, LIST_TOP, NoMatch, Results } from "./search-results";
 import { ev, type as typeScale } from "./tokens";
 
@@ -95,7 +95,7 @@ function PhoneBlock(props: { phone: PhoneLink }): VNode {
   const address = addressOf(p.url);
   return (
     <div class="sr-ph">
-      <Qr text={p.url + "#" + p.code} size={200} />
+      <Qr text={phoneText(p)} size={200} />
       {p.paired > 0 ? (
         <div class="sr-ph-t">
           <b>{t("search.phoneOn")}</b>
