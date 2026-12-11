@@ -139,7 +139,8 @@ addCss(
       "ms " +
       ev.ease +
       " both}",
-    ".ap-note{animation:ap-o " +
+    // above the top bar, which comes later in the page: an overlay, the pill's end under it
+    ".ap-note{z-index:1;animation:ap-o " +
       String(ev.ms.card) +
       "ms " +
       ev.ease +
