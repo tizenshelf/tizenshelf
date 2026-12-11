@@ -15,7 +15,6 @@ import {
   addressBox,
   body,
   button,
-  cause,
   failure,
   headline,
   help,
@@ -75,25 +74,9 @@ function addressSheet(state: InstallerState): string {
   );
 }
 
-/** No TV answered: the causes, likeliest first, each with what to do. */
-function noTvFound(state: InstallerState, busy: boolean): string {
-  // What is known without the network's name: the start every address on it shares.
-  const prefix = state.hostIp ? state.hostIp.replace(/\.\d+$/, ".") : null;
-  return (
-    headline(say(state, "find_none_title")) +
-    cause(prefix ? say(state, "find_none_wifi_at", prefix) : say(state, "find_none_wifi")) +
-    cause(say(state, "find_none_standby")) +
-    cause(say(state, "find_none_vpn")) +
-    cause(say(state, "find_none_router")) +
-    button("sec inline", say(state, "address_title"), { "data-open": "address" }, busy)
-  );
-}
-
-/** The TVs found so far: none yet, one, or a choice of them. */
+/** The TVs found: one, or a choice of them. */
 function foundTvs(state: InstallerState): string {
-  const count = state.tvs.length;
-  if (count === 0) return headline(say(state, "find_title")) + body(sayHtml(state, "find_body"));
-  if (count === 1) {
+  if (state.tvs.length === 1) {
     return (
       headline(say(state, "find_one_title")) +
       '<div class="list one">' +
@@ -122,50 +105,55 @@ function foundTvs(state: InstallerState): string {
   );
 }
 
-/** Next, only once there is a TV to go on with. */
+/** Next on the TV found, or on the one chosen from several. */
 function findNext(state: InstallerState, busy: boolean): string {
-  const count = state.tvs.length;
-  if (count === 0) return "";
-  if (count === 1) {
+  if (state.tvs.length === 1) {
     return primary(say(state, "find_next"), { type: "choose", ip: state.tvs[0].ip }, busy);
   }
   return button("pri", say(state, "find_next"), { "data-choose": "" }, busy);
 }
 
-/** The search going on, under what it found; a problem other than finding none. */
-function searchStatus(state: InstallerState, searching: boolean): string {
-  const code = state.problem?.code;
-  const other = code && code !== "NO_TV" && code !== "NO_TV_AT_ADDRESS" ? state.problem : null;
-  const looking = say(state, "find_looking");
-  return (searching ? working(looking, looking) : "") + (other ? failure(other.message) : "");
-}
-
+/** The four states of the step, each said in one line: no Wi-Fi, looking, none found, found. */
 function find(state: InstallerState): Page {
   const code = state.problem?.code;
   const busy = !!state.busy;
-  const none = state.tvs.length === 0 && (code === "NO_TV" || code === "NO_TV_AT_ADDRESS");
+  const scanning = state.busy === "Looking for Samsung TVs on your network";
   const again = (kind: string): string =>
     button(kind, say(state, "find_search_again"), { "data-act": act({ type: "scan" }) }, busy);
+  // A problem the four states do not name (a failed scan, a TV gone from the list) shows as is.
+  const other =
+    state.problem && !["NO_TV", "NO_TV_AT_ADDRESS", "NO_HOST_IP"].includes(state.problem.code)
+      ? failure(state.problem.message)
+      : "";
   let content: string;
   let main: string;
-  if (code === "NO_HOST_IP") {
-    // The heading says what to do; the line under it, only what is wrong.
-    content = headline(say(state, "wifi_title")) + body(sayHtml(state, "wifi_body"));
-    main = actions("", again("pri"));
-  } else if (none) {
-    content = noTvFound(state, busy);
-    main = actions("", again("pri"));
+  let art: "no-tv" | "found" = "found";
+  if (scanning || (state.tvs.length === 0 && !state.problem)) {
+    content =
+      headline(say(state, "find_looking")) +
+      body(sayHtml(state, "find_body")) +
+      (scanning ? wave(null, say(state, "find_looking")) : "");
+    // The address can be typed while the search runs; it is asked once the search ends.
+    main = actions(button("sec", say(state, "find_enter_address"), { "data-open": "address" }), "");
+  } else if (code === "NO_HOST_IP") {
+    art = "no-tv";
+    content = headline(say(state, "find_wifi_title")) + body(sayHtml(state, "find_wifi_body"));
+    main = actions("", button("pri", say(state, "network_settings"), { "data-settings": "" }));
+  } else if (state.tvs.length > 0) {
+    content = foundTvs(state) + other;
+    main = actions(again("sec"), findNext(state, busy));
   } else {
-    const searching = busy && !state.busy?.startsWith("Asking the TV at");
-    content = foundTvs(state) + searchStatus(state, searching);
-    const enter = button("sec", say(state, "find_enter_address"), { "data-open": "address" }, busy);
-    // Not this TV: both ways to another sit together, after Next.
-    const another = enter + (state.tvs.length > 0 && !searching ? again("sec") : "");
-    main = actions(another, findNext(state, busy));
+    art = "no-tv";
+    content =
+      headline(say(state, "find_none_title")) +
+      body(sayHtml(state, "find_none_body")) +
+      other +
+      button("sec inline", say(state, "address_title"), { "data-open": "address" }, busy);
+    main = actions("", again("pri"));
   }
   const autoscan = state.tvs.length === 0 && !busy && !state.problem;
   return {
-    art: none || code === "NO_HOST_IP" ? "no-tv" : "found",
+    art,
     description: say(state, "art_find"),
     // The content changes with what was found; the sheet and the actions keep their places.
     words:

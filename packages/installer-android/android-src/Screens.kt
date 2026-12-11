@@ -223,10 +223,12 @@ fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
     else -> Page.DONE
 }
 
-/** The find step's state: 2 no Wi-Fi, 1 no TV found by the scan or at a typed address, 0 looking or found. */
+/** The find step's state: 0 looking, 1 no TV found, 2 no Wi-Fi, 3 TVs found. */
 private fun findState(state: EngineState): Int = when {
+    state.busy == "Looking for Samsung TVs on your network" -> 0
     state.problem?.code == "NO_HOST_IP" -> 2
-    state.tvs.isEmpty() && (state.problem?.code == "NO_TV" || state.problem?.code == "NO_TV_AT_ADDRESS") -> 1
+    state.tvs.isNotEmpty() -> 3
+    state.problem != null -> 1
     else -> 0
 }
 
@@ -506,7 +508,7 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
     val hostIp = state.hostIp ?: memory.firstHostIp ?: ""
     return when (page) {
         Page.FIND -> {
-            val none = (memory.find ?: findState(state)) != 0
+            val none = (memory.find ?: findState(state)) in setOf(1, 2)
             ArtSpec(if (none) Art.NO_TV else Art.FOUND, "", stringResource(R.string.art_find))
         }
         Page.DEVELOPER -> {
@@ -920,8 +922,6 @@ private fun Working(text: String, modifier: Modifier = Modifier, progress: Float
 @Composable
 private fun FindPage(state: EngineState, memory: Memory) {
     val context = LocalContext.current
-    val searching = state.step == "find" && state.busy != null && !memory.addressOpen
-    val code = state.problem?.code
     // A search started from another state shows after SEARCH_HOLD_MS; until then the actions are
     // greyed, so the press was taken, and a search that ends sooner does not flash the searching screen.
     val target = findState(state)
@@ -930,77 +930,61 @@ private fun FindPage(state: EngineState, memory: Memory) {
         memory.find = target
     }
     val shown = memory.find ?: target
-    val none = shown == 1
-    val noWifi = shown == 2
+    val idle = state.busy == null
     val chosen = memory.chosenIp?.takeIf { ip -> state.tvs.any { it.ip == ip } } ?: state.tvs.firstOrNull()?.ip
+    // A problem the four states do not name (a failed scan, a TV gone from the list) shows as is.
+    val other = state.problem?.takeIf { it.code !in setOf("NO_TV", "NO_TV_AT_ADDRESS", "NO_HOST_IP") }
     StepFrame(
         actions = {
-            // With no TV found, the address is the last line of the causes, not an action here.
-            if (!none) Secondary(stringResource(R.string.find_enter_address), { memory.addressOpen = true }, enabled = state.busy == null)
-            Spacer(Modifier.weight(1f))
-            AnimatedContent(none || noWifi, transitionSpec = { fadeThrough() }, label = "find action") { retry ->
-                if (retry && noWifi) {
-                    Primary(stringResource(R.string.wifi_settings), { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
-                } else if (retry) {
-                    Primary(
-                        stringResource(R.string.find_search_again),
-                        { Engine.act("scan") },
-                        enabled = state.busy == null,
-                    )
-                } else if (chosen != null) {
-                    // Next only once there is a TV to go on with.
-                    Primary(stringResource(R.string.find_next), { Engine.act("choose", "ip" to chosen) }, enabled = state.busy == null)
+            AnimatedContent(shown, transitionSpec = { fadeThrough() }, label = "find actions", modifier = Modifier.weight(1f)) { variant ->
+                ActionRow(Modifier.fillMaxWidth()) {
+                    when (variant) {
+                        0 -> {
+                            Secondary(stringResource(R.string.find_enter_address), { memory.addressOpen = true })
+                            Spacer(Modifier.weight(1f))
+                        }
+                        1 -> {
+                            Spacer(Modifier.weight(1f))
+                            Primary(stringResource(R.string.find_search_again), { Engine.act("scan") }, enabled = idle)
+                        }
+                        2 -> {
+                            Spacer(Modifier.weight(1f))
+                            Primary(stringResource(R.string.wifi_settings), { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
+                        }
+                        else -> {
+                            Secondary(stringResource(R.string.find_search_again), { Engine.act("scan") }, enabled = idle)
+                            Spacer(Modifier.weight(1f))
+                            if (chosen != null) Primary(stringResource(R.string.find_next), { Engine.act("choose", "ip" to chosen) }, enabled = idle)
+                        }
+                    }
                 }
             }
         },
     ) {
-        AnimatedContent(
-            shown,
-            transitionSpec = { fadeThrough() },
-            label = "find state",
-        ) { variant ->
+        AnimatedContent(shown, transitionSpec = { fadeThrough() }, label = "find state") { variant ->
             Column {
                 when (variant) {
-                    2 -> {
-                        Headline(stringResource(R.string.wifi_title))
-                        Body(stringResource(R.string.wifi_body))
+                    0 -> {
+                        Headline(stringResource(R.string.find_looking))
+                        Body(stringResource(R.string.find_body))
+                        if (state.busy == "Looking for Samsung TVs on your network") {
+                            Working("", Modifier.padding(top = 16.dp), spoken = stringResource(R.string.find_looking))
+                        }
                     }
                     1 -> {
                         Headline(stringResource(R.string.find_none_title))
-                        // Causes, not acts: plain lines, likeliest first, each with what to do. What is known
-                        // without the network's name is the start every address on it shares.
-                        val prefix = state.hostIp?.substringBeforeLast('.', "")?.takeIf { it.isNotEmpty() }
-                        Cause(if (prefix != null) stringResource(R.string.find_none_wifi_at, "$prefix.") else stringResource(R.string.find_none_wifi))
-                        Cause(stringResource(R.string.find_none_standby))
-                        Cause(stringResource(R.string.find_none_vpn))
-                        Cause(stringResource(R.string.find_none_router))
-                        InlineAction(stringResource(R.string.address_title), enabled = state.busy == null) { memory.addressOpen = true }
+                        Body(stringResource(R.string.find_none_body))
+                        if (other != null) ErrorCard(stringResource(R.string.problem_generic_title), other.message)
+                        InlineAction(stringResource(R.string.address_title), enabled = idle) { memory.addressOpen = true }
+                    }
+                    2 -> {
+                        Headline(stringResource(R.string.find_wifi_title))
+                        Body(stringResource(R.string.find_wifi_body))
                     }
                     else -> {
-                        // One TV is the answer; choosing only when there is a choice.
-                        Headline(
-                            stringResource(
-                                when (state.tvs.size) {
-                                    0 -> R.string.find_title
-                                    1 -> R.string.find_one_title
-                                    else -> R.string.find_many_title
-                                },
-                            ),
-                        )
-                        when (state.tvs.size) {
-                            0 -> Body(stringResource(R.string.find_body))
-                            1 -> OneTv(state.tvs.first())
-                            else -> TvList(state.tvs, chosen) { memory.chosenIp = it }
-                        }
-                        // The search says it runs, under what it has found so far.
-                        AnimatedVisibility(searching, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                            Working(stringResource(R.string.find_looking), Modifier.padding(top = 4.dp, bottom = 16.dp))
-                        }
-                        val other = state.problem?.takeIf { it.code != "NO_TV" && it.code != "NO_TV_AT_ADDRESS" }
+                        Headline(stringResource(if (state.tvs.size == 1) R.string.find_one_title else R.string.find_many_title))
+                        if (state.tvs.size == 1) OneTv(state.tvs.first()) else TvList(state.tvs, chosen) { memory.chosenIp = it }
                         if (other != null) ErrorCard(stringResource(R.string.problem_generic_title), other.message)
-                        if (state.tvs.isNotEmpty() && !searching) {
-                            InlineAction(stringResource(R.string.find_search_again), enabled = state.busy == null) { Engine.act("scan") }
-                        }
                     }
                 }
             }

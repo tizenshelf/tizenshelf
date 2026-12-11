@@ -61,7 +61,6 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "find-searching" to Shot(state("find") { put("busy", "Looking for Samsung TVs on your network") }),
     "find-one" to Shot(state("find") { put("tvs", JSONArray().put(TV)) }),
     "find-none" to Shot(state("find") { problem("NO_TV", "No Samsung TV answered.") }),
-    "find-wrong-network" to Shot(state("find") { put("hostIp", "192.0.2.24").problem("NO_TV", "No Samsung TV answered.") }),
     "find-no-wifi" to Shot(state("find") { problem("NO_HOST_IP", "No address on the network.") }),
     "dev" to Shot(state("developer-mode") { atTv() }),
     "dev-late" to Shot(state("developer-mode") { atTv() }, waitMs = 31_000),

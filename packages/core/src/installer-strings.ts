@@ -50,9 +50,8 @@ export const INSTALLER_STRINGS = {
   art_done: "TizenShelf among the apps on the TV",
 
   // 1. Find your TV
-  find_title: "Find your TV",
-  find_body: "Turn the TV on. It needs to be on the same {network} as {here}.",
-  find_looking: "Looking for TVs on this {network}",
+  find_looking: "Looking for your TV",
+  find_body: "Turn the TV on if it is off.",
   find_tvs: "Your TVs",
   find_one_title: "Is this your TV?",
   find_many_title: "Which TV?",
@@ -60,13 +59,10 @@ export const INSTALLER_STRINGS = {
   find_enter_address: "Enter address",
   find_next: "Next",
   find_none_title: "No TV found",
-  // Likeliest first, each with the thing to do.
-  find_none_wifi: "Put {here} on the TV's {network}, not on a guest network.",
-  find_none_wifi_at:
-    "Put the TV on the same {network} as {here}, not on a guest network. Its address then most likely starts with {1}",
-  find_none_standby: "Wake the TV with its remote. In standby it does not answer.",
-  find_none_vpn: "Turn VPN off on {here}.",
-  find_none_router: "Some routers keep devices apart. Then enter the TV's address.",
+  find_none_body: "Turn the TV on, and put it on the same Wi-Fi as {here}.",
+  find_wifi_title: "Connect to Wi-Fi",
+  find_wifi_body: "Use the Wi-Fi your TV is on. The search starts by itself when {here} connects.",
+  network_settings: "Network settings",
   address_title: "Enter the TV's address",
   address_where: "On the TV: Settings, General, Network, Network status, IP settings.",
   address_label: "TV address",
