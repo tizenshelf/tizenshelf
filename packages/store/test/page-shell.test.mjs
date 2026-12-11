@@ -75,7 +75,7 @@ test("the shell keeps the splash until the first real data can render", async ()
   store.stop();
 });
 
-test("a catalog the store could not update says so in the top bar, with its date", async () => {
+test("a catalog the store could not update for a day says so in the top bar, with its date", async () => {
   const { Shell } = await import("../build/page/shell.js");
   const fake = fakeIo();
   const store = createStore(fake.io);
@@ -93,6 +93,9 @@ test("a catalog the store could not update says so in the top bar, with its date
   const stale = shown({ ...catalog, stale: true });
   assert.match(stale, /class="os-stale[^"]*"/);
   assert.match(stale, /<span>Catalog not updated since Dec 5<\/span>/);
+  // one refresh that failed an hour after the last good one: Health check says so, not every screen
+  const hourOld = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  assert.doesNotMatch(shown({ ...catalog, fetchedAt: hourOld, stale: true }), /os-stale/);
   store.stop();
 });
 

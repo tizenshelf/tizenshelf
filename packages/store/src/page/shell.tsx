@@ -81,6 +81,18 @@ export function StartScreen(props: { problem?: StartProblem; onRetry?: () => voi
   );
 }
 
+/** A copy older than this, that the store could not update, is named in the top bar. */
+const STALE_MS = 24 * 60 * 60 * 1000;
+/**
+ * The catalog's download time, when the last update failed and that copy is a day old or more:
+ * a refresh that failed once is told in Settings > Health check, not on every screen.
+ */
+function staleSince(catalog: { stale: boolean; fetchedAt: string } | null): string | undefined {
+  return catalog?.stale && Date.now() - Date.parse(catalog.fetchedAt) >= STALE_MS
+    ? catalog.fetchedAt
+    : undefined;
+}
+
 export function Shell(props: { store?: Store }): VNode {
   const source = props.store ?? sharedStore();
   const store = useStore(source);
@@ -189,7 +201,7 @@ export function Shell(props: { store?: Store }): VNode {
             selected={screen?.rail}
             updates={updates}
             brandOnly={screen?.scene}
-            staleSince={store.state.catalog?.stale ? store.state.catalog.fetchedAt : undefined}
+            staleSince={staleSince(store.state.catalog)}
           />
         </div>
       )}
