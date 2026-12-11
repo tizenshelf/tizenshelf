@@ -102,7 +102,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
 private val LONGEST = listOf("dev", "dev-problem", "lock")
 
 /** Robolectric knows only the manifest's activities: the compose rule's empty one joins them. */
-private object EmptyActivity : TestRule {
+internal object EmptyActivity : TestRule {
     override fun apply(base: Statement, description: Description) = object : Statement() {
         override fun evaluate() {
             val app = RuntimeEnvironment.getApplication()
