@@ -324,7 +324,9 @@ export function parsePackageOutput(output: string): PackageResult {
   } else if (/install failed\s*\[\s*(?:118019|118\s*,\s*-?19)\s*\]/i.test(failedLine)) {
     code = "INSTALL_REFUSED_PLATFORM";
   } else if (
-    /install failed\s*\[\s*(?:118012|118(?:\s*,[^\]]*)?)\s*\]/i.test(failedLine) ||
+    // Certificate refusals seen on TVs and the emulator: -2 certificate format, -3 chain,
+    // -12 untrusted root. Other 118 codes, such as -4 for an unreadable config.xml, are not.
+    /install failed\s*\[\s*(?:118012|118\s*,\s*-?(?:2|3|12))\s*\]/i.test(failedLine) ||
     /check certificate error|invalid certificate chain|author/i.test(failedLine)
   ) {
     code = "INSTALL_REFUSED_CERT";

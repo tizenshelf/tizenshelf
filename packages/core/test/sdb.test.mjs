@@ -233,6 +233,13 @@ test("package command output is read like the installer reads it", () => {
     "INSTALL_REFUSED_AUTHOR"
   );
   assert.equal(parsePackageOutput("install failed[118, -19]\n").code, "INSTALL_REFUSED_PLATFORM");
+  // A config.xml the TV cannot read is not a certificate refusal (Tizen 10 emulator).
+  assert.equal(
+    parsePackageOutput(
+      "app_id[TsFQVK73HQ] install failed[118, -4], reason: Load archive info fail :\n"
+    ).code,
+    "INSTALL_FAILED"
+  );
   assert.equal(parsePackageOutput("download failed[16]\n").code, "INSTALL_STAGING_FAILED");
   assert.equal(parsePackageOutput("check certificate error\n").code, "INSTALL_REFUSED_CERT");
   assert.equal(parsePackageOutput("install failed[1]\n").code, "INSTALL_FAILED");
