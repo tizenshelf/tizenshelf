@@ -206,6 +206,8 @@ class Memory {
     var noAnswer by mutableStateOf(false)
     /** The phone's address when the Developer Mode step opened, to tell when it changes. */
     var firstHostIp by mutableStateOf<String?>(null)
+    /** "Search again" was pressed on "No TV found": that screen stays until a TV answers. */
+    var searchAgain by mutableStateOf(false)
 }
 
 fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
@@ -218,9 +220,9 @@ fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
     else -> Page.DONE
 }
 
-/** Nothing found: neither the scan nor a typed address gave a TV. */
-private fun noTv(state: EngineState): Boolean =
-    state.tvs.isEmpty() && (state.problem?.code == "NO_TV" || state.problem?.code == "NO_TV_AT_ADDRESS")
+/** Nothing found: neither the scan nor a typed address gave a TV, and a search again has not yet. */
+private fun noTv(state: EngineState, memory: Memory): Boolean =
+    state.tvs.isEmpty() && (state.problem?.code == "NO_TV" || state.problem?.code == "NO_TV_AT_ADDRESS" || memory.searchAgain)
 
 /** The problems the Developer Mode step shows as a problem screen rather than while waiting. */
 private val developerProblems = setOf("HOST_IP_OTHER", "HOST_IP_LOCAL", "TV_NO_ANSWER", "NO_HOST_IP", "FAILED")
@@ -498,7 +500,7 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
     val hostIp = state.hostIp ?: memory.firstHostIp ?: ""
     return when (page) {
         Page.FIND -> {
-            val none = noTv(state) || code == "NO_HOST_IP"
+            val none = noTv(state, memory) || code == "NO_HOST_IP"
             ArtSpec(if (none) Art.NO_TV else Art.FOUND, "", stringResource(R.string.art_find))
         }
         Page.DEVELOPER -> {
@@ -914,7 +916,17 @@ private fun FindPage(state: EngineState, memory: Memory) {
     val context = LocalContext.current
     val searching = state.step == "find" && state.busy != null && !memory.addressOpen
     val code = state.problem?.code
-    val none = noTv(state)
+    // Held from the press until the search ends, and at least 600 ms, so a search that ends at once
+    // still shows that the press was taken, and the screen does not flash the searching one.
+    val busy by rememberUpdatedState(state.busy != null)
+    LaunchedEffect(memory.searchAgain) {
+        if (memory.searchAgain) {
+            delay(600)
+            snapshotFlow { busy }.first { !it }
+            memory.searchAgain = false
+        }
+    }
+    val none = noTv(state, memory)
     val noWifi = code == "NO_HOST_IP"
     val chosen = memory.chosenIp?.takeIf { ip -> state.tvs.any { it.ip == ip } } ?: state.tvs.firstOrNull()?.ip
     StepFrame(
@@ -926,7 +938,14 @@ private fun FindPage(state: EngineState, memory: Memory) {
                 if (retry && noWifi) {
                     Primary(stringResource(R.string.wifi_settings), { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
                 } else if (retry) {
-                    Primary(stringResource(R.string.find_search_again), { Engine.act("scan") }, enabled = state.busy == null)
+                    Primary(
+                        stringResource(R.string.find_search_again),
+                        {
+                            memory.searchAgain = true
+                            Engine.act("scan")
+                        },
+                        enabled = state.busy == null && !memory.searchAgain,
+                    )
                 } else if (chosen != null) {
                     // Next only once there is a TV to go on with.
                     Primary(stringResource(R.string.find_next), { Engine.act("choose", "ip" to chosen) }, enabled = state.busy == null)
@@ -958,7 +977,7 @@ private fun FindPage(state: EngineState, memory: Memory) {
                         Cause(stringResource(R.string.find_none_standby))
                         Cause(stringResource(R.string.find_none_vpn))
                         Cause(stringResource(R.string.find_none_router))
-                        InlineAction(stringResource(R.string.address_title), enabled = state.busy == null) { memory.addressOpen = true }
+                        InlineAction(stringResource(R.string.address_title), enabled = state.busy == null && !memory.searchAgain) { memory.addressOpen = true }
                     }
                     else -> {
                         // One TV is the answer; choosing only when there is a choice.
