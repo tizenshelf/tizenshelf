@@ -90,7 +90,7 @@ export function rowLine(r: BoardRow): string {
   const pct = r.percent === undefined ? null : String(Math.round(r.percent));
   if (pulled(r)) return t("myApps.line.pulled", { reason: sentence(r.withdrawn ?? "") });
   // found on the TV: which version it is, nobody knows
-  if (!r.from && (r.status === "available" || r.status === "current")) return t("myApps.installed");
+  if (!r.from && (r.status === "available" || r.status === "current")) return t("common.installed");
   switch (r.status) {
     case "running":
       if (r.removing === true) return t("app.step.remove");
