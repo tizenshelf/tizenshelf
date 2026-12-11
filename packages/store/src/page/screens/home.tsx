@@ -184,10 +184,8 @@ function Home(): VNode | null {
   const shotOf = (e: CatalogEntry): string | undefined => [e.art?.hero?.sha256].find(pictureOk);
   const shot = hero ? shotOf(hero) : undefined;
   useEffect(() => {
-    // with All apps focused the art steps back: its soft copy, without the lit icon (softened
-    // only from art prepared for the store; else the plain ground)
-    if (down) setBackdrop(shot ? hero : null, "soft", shot);
-    else setBackdrop(hero, "hero", shot);
+    // with All apps focused the art goes: the cards stand on the plain ground
+    setBackdrop(down ? null : hero, "hero", shot);
   }, [hero?.id, shot, down]);
   // the other shelf apps' key art, drawn while nothing else happens
   useEffect(() => {
@@ -198,7 +196,7 @@ function Home(): VNode | null {
       drawable.filter((e) => !shotOf(e)),
       ["lit"]
     );
-    // the soft copy only from art prepared for the store: without it the ground is plain
+    // the app page's soft copy, only from art prepared for the store: without it the ground is plain
     prefetchArt(
       shelf.filter((e) => e.art?.hero),
       ["soft"]
