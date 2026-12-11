@@ -381,7 +381,7 @@ test("a catalog widget keeps its files, gets the store's id and version and lose
   const page = text(files, "web/index.html");
   assert.match(
     page,
-    /<head><script src="\.\.\/tizenshelf\/shim\.js" data-mode="notice" data-package="[^"]+" data-service="[^"]+" data-name="Demo &lt;App&gt;" data-version="9\.9\.9" data-icon="\.\.\/icon\.png"><\/script>\n<\/head><body><p>hi/
+    /<head><script src="\.\.\/tizenshelf\/shim\.js" data-mode="notice" data-package="[^"]+" data-service="[^"]+" data-name="Demo &lt;App&gt;" data-version="9\.9\.9" data-old-package="OldPkg1234" data-icon="\.\.\/icon\.png"><\/script>\n<\/head><body><p>hi/
   );
 });
 

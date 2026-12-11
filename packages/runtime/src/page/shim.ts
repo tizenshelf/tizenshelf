@@ -28,6 +28,7 @@ interface Settings {
   keys: string[];
   base: string;
   icon: string;
+  oldPackage: string;
 }
 
 // The page asks its service again this long after each answer, while the store looks: 20 s in all.
@@ -73,7 +74,8 @@ function readSettings(script: HTMLScriptElement): Settings {
     debugStart: get("debug-start") === "1",
     keys: get("keys") ? get("keys").split(",") : [],
     base: base,
-    icon: icon.href
+    icon: icon.href,
+    oldPackage: get("old-package")
   };
 }
 
@@ -342,11 +344,38 @@ function isDebugRun(settings: Settings): boolean {
   return stamp > 0 && new Date().getTime() - stamp < RELAUNCH_FRESH_MS;
 }
 
+// A catalog widget's scripts may start its own services by the package id it was written with;
+// the repack moved them to the store's id. Only these two calls are mapped. A TV whose API cannot
+// be changed keeps the calls as they were.
+function mapOldPackage(settings: Settings): void {
+  if (!settings.oldPackage || typeof tizen === "undefined") return;
+  const prefix = settings.oldPackage + ".";
+  const wrap = function (app: Record<string, unknown>, name: string, at: number): void {
+    const original = app[name];
+    if (typeof original !== "function") return;
+    const call = original as (...args: unknown[]) => unknown;
+    app[name] = function (...args: unknown[]): unknown {
+      const id = args[at];
+      if (typeof id === "string" && id.startsWith(prefix))
+        args[at] = settings.packageId + id.slice(settings.oldPackage.length);
+      return call.apply(app, args);
+    };
+  };
+  try {
+    const app = tizen.application as unknown as Record<string, unknown>;
+    wrap(app, "launch", 0);
+    wrap(app, "launchAppControl", 1);
+  } catch {
+    // frozen or missing on this TV
+  }
+}
+
 function main(): void {
   const script = ownScript();
   if (!script) return;
   const settings = readSettings(script);
   if (settings.mode === "notice") {
+    mapOldPackage(settings);
     lookForUpdate(settings);
     return;
   }
