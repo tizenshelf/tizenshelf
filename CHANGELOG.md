@@ -35,6 +35,8 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
 - After you remove an app from its page, the focus is on the main button, which then reads
   Install.
 - An app that reads the TV's model and ID says so in plain words before you install it.
+- An app that can use the TV's camera and microphone, or record sound and video, gets a
+  warning before you install it, as an app with an open debugger does.
 - The health check never opens with the focus on "Remove copy".
 - "Remove copy" in the health check asks again once the focus has left it.
 

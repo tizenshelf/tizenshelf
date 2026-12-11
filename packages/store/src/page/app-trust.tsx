@@ -10,6 +10,7 @@ import { dayText } from "./entry-info";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
+import { accessFor } from "./privileges";
 import { ev } from "./tokens";
 
 addStrings({
@@ -30,13 +31,18 @@ const STRONG: [string, string][] = [
   ["filesystem.write", "trust.files"]
 ];
 
-/** The access sentence: the debugger (a warning), else the strongest access the entry asks for. */
-function accessSentence(e: CatalogEntry): { key: string; warn: boolean } | null {
-  if (e.debugStart) return { key: "trust.debugger", warn: true };
+/**
+ * The access sentence: the debugger or a warned access (camera, recording) as a warning, else the
+ * strongest access the entry asks for.
+ */
+function accessSentence(e: CatalogEntry): { text: string; warn: boolean } | null {
+  if (e.debugStart) return { text: t("trust.debugger"), warn: true };
+  const warned = e.privileges.map(accessFor).find((access) => access.warn);
+  if (warned) return { text: warned.detail, warn: true };
   const names = e.privileges.map((p) => p.replace(/^.*\/privilege\//, ""));
   const strong = STRONG.find(([name]) => names.includes(name));
-  if (strong) return { key: strong[1], warn: false };
-  return e.hosts.includes("*") ? { key: "trust.anySite", warn: false } : null;
+  if (strong) return { text: t(strong[1]), warn: false };
+  return e.hosts.includes("*") ? { text: t("trust.anySite"), warn: false } : null;
 }
 
 /** The sentences in order; `warn` marks the one shown as a warning. */
@@ -46,7 +52,7 @@ export function trustSentences(e: CatalogEntry): { text: string; warn: boolean }
     e.badge !== "community" && e.rollout.approvedBy === "human"
       ? t("trust.person", { date: dayText(e.rollout.mergedAt) })
       : t("trust.nobody");
-  const out = access ? [{ text: t(access.key), warn: access.warn }] : [];
+  const out = access ? [access] : [];
   return out.concat([
     { text: checked, warn: false },
     { text: t("trust.signed"), warn: false }

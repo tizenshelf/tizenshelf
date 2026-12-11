@@ -574,8 +574,12 @@ const ENTRIES = [
       "systemsettings",
       "power",
       "tv.audio",
-      "download"
-    ].map((p) => "http://tizen.org/privilege/" + p),
+      "download",
+      "mediacapture",
+      "recorder"
+    ]
+      .map((p) => "http://tizen.org/privilege/" + p)
+      .concat("http://developer.samsung.com/privilege/productinfo"),
     hosts: Array.from(
       { length: 60 },
       (_, i) =>
