@@ -33,7 +33,7 @@ app does not check GitHub for a newer installer.
 
 ## Building
 
-Needs Node 22, JDK 21 and an Android SDK with platform 36
+Needs Node 24, JDK 21 and an Android SDK with platform 37
 (`ANDROID_HOME`).
 
 ```sh
