@@ -96,3 +96,21 @@ test("while a failure shows, the app page's report button reports the failure", 
     /Report this failure/
   );
 });
+
+test("the report names a dated build as the app page does", async () => {
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const { h } = require("preact");
+  const { render } = require("preact-render-to-string");
+  const { FailureReport } = await import("../build/page/report-failure.js");
+  const html = render(
+    h(FailureReport, {
+      entry: { id: "jellyfin", name: "Jellyfin" },
+      state: { apps: [] },
+      failed: { kind: "install", code: "FETCH_FAILED" },
+      version: "2026-12-09-0043",
+      onClose: () => undefined
+    })
+  );
+  assert.match(html, /Install of Jellyfin Build of Dec 9/);
+});
