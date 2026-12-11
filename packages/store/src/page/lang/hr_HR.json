@@ -243,6 +243,8 @@
   "priv.network.get.title": "Status mreže",
   "priv.power.detail": "Može spriječiti gašenje zaslona tijekom reprodukcije.",
   "priv.power.title": "Drži TV budnim",
+  "priv.productinfo.detail": "Može čitati model i ID televizora.",
+  "priv.productinfo.title": "Model i ID TV-a",
   "priv.systemsettings.detail": "Može čitati ili mijenjati postavke sustava.",
   "priv.systemsettings.title": "Postavke TV-a",
   "priv.tv.inputdevice.detail": "Reprodukcija, pauza, premotavanje unatrag i unaprijed.",

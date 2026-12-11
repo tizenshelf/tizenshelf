@@ -243,6 +243,8 @@
   "priv.network.get.title": "Stav sítě",
   "priv.power.detail": "Může bránit uspání obrazovky při přehrávání.",
   "priv.power.title": "Nechat televizi vzhůru",
+  "priv.productinfo.detail": "Může číst model a ID televizoru.",
+  "priv.productinfo.title": "Model a ID televize",
   "priv.systemsettings.detail": "Může číst nebo měnit systémová nastavení.",
   "priv.systemsettings.title": "Nastavení televize",
   "priv.tv.inputdevice.detail": "Přehrát, pozastavit, přetočit zpět a vpřed.",

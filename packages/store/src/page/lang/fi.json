@@ -243,6 +243,8 @@
   "priv.network.get.title": "Verkon tila",
   "priv.power.detail": "Se voi estää näyttöä siirtymästä lepotilaan toiston aikana.",
   "priv.power.title": "Television pitäminen hereillä",
+  "priv.productinfo.detail": "Se voi lukea television mallin ja tunnuksen.",
+  "priv.productinfo.title": "Television malli ja tunnus",
   "priv.systemsettings.detail": "Se voi lukea tai muuttaa järjestelmäasetuksia.",
   "priv.systemsettings.title": "Television asetukset",
   "priv.tv.inputdevice.detail": "Toisto, tauko, taakse- ja eteenpäinkelaus.",

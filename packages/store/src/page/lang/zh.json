@@ -243,6 +243,8 @@
   "priv.network.get.title": "網路狀態",
   "priv.power.detail": "播放時可以防止螢幕進入休眠。",
   "priv.power.title": "讓電視保持喚醒",
+  "priv.productinfo.detail": "可以讀取電視的型號與 ID。",
+  "priv.productinfo.title": "電視型號與 ID",
   "priv.systemsettings.detail": "可以讀取或變更系統設定。",
   "priv.systemsettings.title": "電視設定",
   "priv.tv.inputdevice.detail": "播放、暫停、倒轉和快轉。",

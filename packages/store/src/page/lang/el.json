@@ -243,6 +243,8 @@
   "priv.network.get.title": "Κατάσταση δικτύου",
   "priv.power.detail": "Μπορεί να εμποδίζει την οθόνη να κοιμηθεί κατά την αναπαραγωγή.",
   "priv.power.title": "Διατήρηση της τηλεόρασης ξύπνιας",
+  "priv.productinfo.detail": "Μπορεί να διαβάζει το μοντέλο και το ID της τηλεόρασης.",
+  "priv.productinfo.title": "Μοντέλο και ID τηλεόρασης",
   "priv.systemsettings.detail": "Μπορεί να διαβάζει ή να αλλάζει ρυθμίσεις συστήματος.",
   "priv.systemsettings.title": "Ρυθμίσεις τηλεόρασης",
   "priv.tv.inputdevice.detail": "Αναπαραγωγή, παύση, γρήγορη κίνηση πίσω και μπροστά.",

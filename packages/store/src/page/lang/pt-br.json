@@ -243,6 +243,8 @@
   "priv.network.get.title": "Status da rede",
   "priv.power.detail": "Pode impedir que a tela entre em repouso durante a reprodução.",
   "priv.power.title": "Manter a TV ligada",
+  "priv.productinfo.detail": "Pode ler o modelo e o ID da TV.",
+  "priv.productinfo.title": "Modelo e ID da TV",
   "priv.systemsettings.detail": "Pode ler ou alterar as configurações do sistema.",
   "priv.systemsettings.title": "Configurações da TV",
   "priv.tv.inputdevice.detail": "Reproduzir, pausar, retroceder e avançar.",

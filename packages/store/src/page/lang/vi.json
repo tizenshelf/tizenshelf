@@ -243,6 +243,8 @@
   "priv.network.get.title": "Trạng thái mạng",
   "priv.power.detail": "Có thể giữ màn hình không tắt khi đang phát.",
   "priv.power.title": "Giữ TV luôn bật",
+  "priv.productinfo.detail": "Có thể đọc mẫu và ID của TV.",
+  "priv.productinfo.title": "Mẫu và ID của TV",
   "priv.systemsettings.detail": "Có thể đọc hoặc thay đổi cài đặt hệ thống.",
   "priv.systemsettings.title": "Cài đặt TV",
   "priv.tv.inputdevice.detail": "Phát, tạm dừng, tua lại và tua nhanh.",

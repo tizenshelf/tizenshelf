@@ -243,6 +243,8 @@
   "priv.network.get.title": "Tinklo būsena",
   "priv.power.detail": "Gali neleisti ekranui užmigti, kol groja.",
   "priv.power.title": "Laikyti televizorių įjungtą",
+  "priv.productinfo.detail": "Gali skaityti televizoriaus modelį ir ID.",
+  "priv.productinfo.title": "Televizoriaus modelis ir ID",
   "priv.systemsettings.detail": "Gali skaityti arba keisti sistemos nustatymus.",
   "priv.systemsettings.title": "Televizoriaus nustatymai",
   "priv.tv.inputdevice.detail": "Leisti, pristabdyti, atsukti atgal ir persukti pirmyn.",

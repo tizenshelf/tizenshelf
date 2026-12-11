@@ -243,6 +243,8 @@
   "priv.network.get.title": "Ağ durumu",
   "priv.power.detail": "Oynatma sırasında ekranın uykuya geçmesini engelleyebilir.",
   "priv.power.title": "TV'yi uyanık tut",
+  "priv.productinfo.detail": "TV'nin modelini ve kimliğini okuyabilir.",
+  "priv.productinfo.title": "TV modeli ve kimliği",
   "priv.systemsettings.detail": "Sistem ayarlarını okuyabilir veya değiştirebilir.",
   "priv.systemsettings.title": "TV ayarları",
   "priv.tv.inputdevice.detail": "Oynat, duraklat, geri sar ve ileri sar.",

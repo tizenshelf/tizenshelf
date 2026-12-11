@@ -243,6 +243,8 @@
   "priv.network.get.title": "สถานะเครือข่าย",
   "priv.power.detail": "ป้องกันไม่ให้หน้าจอดับขณะเล่นได้",
   "priv.power.title": "ไม่ให้ทีวีหลับ",
+  "priv.productinfo.detail": "อ่านรุ่นและ ID ของทีวีได้",
+  "priv.productinfo.title": "รุ่นและ ID ของทีวี",
   "priv.systemsettings.detail": "อ่านหรือเปลี่ยนการตั้งค่าระบบได้",
   "priv.systemsettings.title": "การตั้งค่าทีวี",
   "priv.tv.inputdevice.detail": "เล่น หยุดชั่วคราว กรอกลับ และกรอไปข้างหน้า",
