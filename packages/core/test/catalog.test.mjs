@@ -508,3 +508,8 @@ test("a minimum Tizen version reads as a TV model year", () => {
   assert.equal(tvYear("9.0"), 2025);
   assert.equal(tvYear("10.0"), null);
 });
+
+test("recorder is a public-level privilege: it lets the app record video and audio", () => {
+  const privileges = ["http://tizen.org/privilege/internet", "http://tizen.org/privilege/recorder"];
+  assert.deepEqual(validateEntry({ ...base, privileges }).privileges, privileges);
+});
