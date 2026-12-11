@@ -110,6 +110,7 @@
   "fail.INSTALL_UNCONFIRMED": "TV đã nhận ứng dụng nhưng không xác nhận cài đặt. Hãy kiểm tra Apps trên TV hoặc thử lại.",
   "fail.NO_IDENTITY": "TizenShelf chưa có chứng chỉ trên TV này. Hãy chạy lại trình cài đặt trên điện thoại.",
   "fail.SDB_TIMEOUT": "TV không trả lời kịp. Hãy thử lại sau một phút.",
+  "fail.SERVER_ERROR": "Máy chủ của ứng dụng không phản hồi. Hãy thử lại sau.",
   "fail.download": "Tải xuống chưa xong. Hãy kiểm tra kết nối internet của TV rồi thử lại.",
   "fail.integrity": "Tệp đã tải không phải tệp mà danh mục đã kiểm tra, nên không có gì được cài đặt. Hãy thử lại sau.",
   "fail.remove": "Chưa gỡ được",

@@ -110,6 +110,7 @@
   "fail.INSTALL_UNCONFIRMED": "A TV recebeu a app, mas não confirmou a instalação. Verifique Apps na TV ou tente novamente.",
   "fail.NO_IDENTITY": "O TizenShelf ainda não tem um certificado nesta TV. Execute novamente o instalador no telemóvel.",
   "fail.SDB_TIMEOUT": "A TV não respondeu a tempo. Tente novamente dentro de um minuto.",
+  "fail.SERVER_ERROR": "O servidor da app não respondeu. Tente novamente mais tarde.",
   "fail.download": "A transferência não terminou. Verifique a ligação à internet da TV e tente novamente.",
   "fail.integrity": "A transferência não é o ficheiro que o catálogo verificou, por isso nada foi instalado. Tente novamente mais tarde.",
   "fail.remove": "Não foi removida",

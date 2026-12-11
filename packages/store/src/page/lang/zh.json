@@ -110,6 +110,7 @@
   "fail.INSTALL_UNCONFIRMED": "电视已收到该应用，但没有确认安装。请在电视的 Apps 中查看，或重试。",
   "fail.NO_IDENTITY": "TizenShelf 在這台電視上還沒有憑證。請在手機上再次執行安裝程式。",
   "fail.SDB_TIMEOUT": "電視沒有及時回應。請過一分鐘再試一次。",
+  "fail.SERVER_ERROR": "應用程式的伺服器沒有回應。請稍後再試。",
   "fail.download": "下載沒有完成。請檢查電視的網路連線後再試一次。",
   "fail.integrity": "下載的檔案不是目錄檢查過的檔案，因此沒有安裝任何東西。請稍後再試。",
   "fail.remove": "沒有移除",

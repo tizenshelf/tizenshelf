@@ -110,6 +110,7 @@
   "fail.INSTALL_UNCONFIRMED": "De tv heeft de app ontvangen maar niet bevestigd. Kijk bij Apps op de tv, of probeer het opnieuw.",
   "fail.NO_IDENTITY": "TizenShelf heeft nog geen certificaat op deze tv. Voer het installatieprogramma op je telefoon opnieuw uit.",
   "fail.SDB_TIMEOUT": "De tv antwoordde niet op tijd. Probeer het over een minuut opnieuw.",
+  "fail.SERVER_ERROR": "De server van de app reageerde niet. Probeer het later opnieuw.",
   "fail.download": "De download is niet voltooid. Controleer de internetverbinding van de tv en probeer het opnieuw.",
   "fail.integrity": "De download is niet het bestand dat de catalogus controleerde, dus er is niets geïnstalleerd. Probeer het later opnieuw.",
   "fail.remove": "Niet verwijderd",

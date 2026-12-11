@@ -490,6 +490,9 @@ test("a TV that refuses the store's connection: Install explains first; a failed
   fail({ step: "failed", code: "INSTALL_UNCONFIRMED" });
   await has(t("fail.INSTALL_UNCONFIRMED"));
   assert.doesNotMatch(text(), new RegExp(t("tv.title")));
+  // the app's server answered with an error: the TV's connection is not to blame
+  fail({ step: "failed", code: "SERVER_ERROR" });
+  await has(t("fail.SERVER_ERROR"));
   // the main button is the recovery while a failure shows; Back puts the failure away
   await focused("app-primary");
   await has(t("start.retry"));

@@ -27,6 +27,7 @@ addStrings({
   "fail.SDB_TIMEOUT": "The TV did not answer in time. Try again in a minute.",
   "fail.download":
     "The download did not finish. Check the TV's internet connection, then try again.",
+  "fail.SERVER_ERROR": "The app's server did not answer. Try again later.",
   "fail.integrity":
     "The download is not the file the catalog checked, so nothing was installed. Try again later.",
   "fail.INSTALL_REFUSED_AUTHOR":
