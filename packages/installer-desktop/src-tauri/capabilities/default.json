@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "The page hears the socket events of the host.",
+  "description": "The page hears the socket events of the host and closes its window when done.",
   "windows": ["main"],
-  "permissions": ["core:event:default"]
+  "permissions": ["core:event:default", "core:window:allow-close"]
 }
