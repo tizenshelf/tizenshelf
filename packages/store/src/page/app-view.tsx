@@ -15,7 +15,7 @@ import { About, ChecksList, NewIn, Needs, ReachList, Ribbon, Row } from "./app-p
 import { pictureOk, setBackdrop, sizeIcon, useFailedPictures } from "./art";
 import { FullShot, Screenshots } from "./app-shots";
 import "./community";
-import { actionFor, installedApp, textsOf, versionOf, type Action } from "./entry-info";
+import { actionFor, installedApp, isPreview, textsOf, versionOf, type Action } from "./entry-info";
 import { addCss } from "./css";
 import { flipArrive, flipLeave } from "./flip";
 import { focus } from "./focus";
@@ -118,7 +118,7 @@ function Maker(props: { entry: CatalogEntry }): VNode {
           {e.author.confirmed ? <Icon name="check" size={30} /> : null}
           <bdi>{e.author.confirmed ? e.author.name : t("app.madeBy", { name: e.author.name })}</bdi>
         </span>
-        {e.author.confirmed ? null : <span class="it">{t("app.listedBy")}</span>}
+        {e.author.confirmed || isPreview(e) ? null : <span class="it">{t("app.listedBy")}</span>}
         {kind ? <span class="it">{kind}</span> : null}
       </div>
     </div>
@@ -389,15 +389,17 @@ function appSections(
           }}
         />
       ) : null}
-      <Button
-        id="app-report-end"
-        group="app-end"
-        kind="secondary"
-        label={t("settings.about.report")}
-        onSelect={() => {
-          open("report");
-        }}
-      />
+      {isPreview(e) ? null : (
+        <Button
+          id="app-report-end"
+          group="app-end"
+          kind="secondary"
+          label={t("settings.about.report")}
+          onSelect={() => {
+            open("report");
+          }}
+        />
+      )}
     </div>
   ];
 }
@@ -426,7 +428,8 @@ function appActions(
   label: string,
   onPrimary: () => void,
   open: (next: View) => void,
-  failed: Failure | undefined
+  failed: Failure | undefined,
+  preview: boolean
 ): VNode {
   return (
     <div class="ap-acts">
@@ -451,15 +454,17 @@ function appActions(
           }}
         />
       ) : null}
-      <Button
-        id="app-report-btn"
-        group="app-actions"
-        kind="secondary"
-        label={t(failed ? "report.title" : "settings.about.report")}
-        onSelect={() => {
-          open(failed ? "failure" : "report");
-        }}
-      />
+      {preview ? null : (
+        <Button
+          id="app-report-btn"
+          group="app-actions"
+          kind="secondary"
+          label={t(failed ? "report.title" : "settings.about.report")}
+          onSelect={() => {
+            open(failed ? "failure" : "report");
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -546,7 +551,8 @@ export function AppParts(props: {
               },
               open,
               // the failure shows (not while the job runs again)
-              problem ? failed : undefined
+              problem ? failed : undefined,
+              isPreview(e)
             )}
             {busy ? <Stages job={job} /> : null}
             {appWarning(problem, failed, installed, action)}

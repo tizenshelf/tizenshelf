@@ -739,8 +739,9 @@ test("the top bar: the screen follows the focused tab, OK goes into the open scr
   await key(13);
   await settle();
   assert.equal(router.current().name, "settings");
-  // (to the screen's own first item, which had the focus before the bar kept it)
-  assert.equal(focus.current(), "set-li-updates");
+  // (to the screen's own item, which had the focus before the bar kept it: the pane's in the list
+  // that Settings opened on, the one last used)
+  assert.match(focus.current(), /^set-li-/);
 });
 
 test("from an app's page the Home tab goes Home, pressed or rested on", async (t) => {

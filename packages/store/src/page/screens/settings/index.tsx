@@ -73,16 +73,21 @@ function Value(props: { id: PaneId; state: StoreState }): VNode | null {
   return null;
 }
 
+/** The pane open last: Settings opens on it again, until the store restarts. */
+let lastPane: PaneId = "updates";
+
 function SettingsScreen(props: { pane?: PaneId }): VNode | null {
   const store = useStore();
-  const [pane, setPane] = useState<PaneId>(props.pane ?? "updates");
+  // the pane it opens on, fixed while it is open: the focus starts there
+  const [opened] = useState<PaneId>(props.pane ?? lastPane);
+  const [pane, setPane] = useState<PaneId>(opened);
   const paneRef = useRef(pane);
   paneRef.current = pane;
   // (listening before the focus lands on the list, as Back puts it)
   useLayoutEffect(
     () =>
       focus.onChange((id) => {
-        if (id?.startsWith("set-li-") === true) setPane(id.slice(7) as PaneId);
+        if (id?.startsWith("set-li-") === true) setPane((lastPane = id.slice(7) as PaneId));
       }),
     []
   );
@@ -112,7 +117,7 @@ function SettingsScreen(props: { pane?: PaneId }): VNode | null {
               key={id}
               id={"set-li-" + id}
               group="set-list"
-              initial={id === (props.pane ?? "updates")}
+              initial={id === opened}
               class={"os-row os-li" + (pane === id ? " on" : "")}
               open={pane === id}
               remembered={pane === id}
@@ -232,7 +237,7 @@ addCss(
     ".os-hr .warn{color:" + ev.attention + ";display:flex;flex:none}",
     ".os-hr.w b{color:" + ev.attention + "}",
     // a command to type on a computer: its own line, never wrapped
-    ".os-cmd{display:block;margin-top:12px;font-weight:600;white-space:nowrap}",
+    ".os-cmd{display:block;margin-top:12px;font-weight:600}",
     ".os-gap-s{margin-top:16px}",
     ".os-gap-s>.os-label{display:block}",
     ".os-dev{margin-top:16px;font-weight:600}",

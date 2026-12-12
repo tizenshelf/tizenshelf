@@ -14,6 +14,7 @@ import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
 import { notInstalled } from "./install-problem";
 import { Label } from "./kit";
+import { isPreview } from "./entry-info";
 import { flipLeave } from "./flip";
 import { router } from "./router";
 import type { Failure } from "./state";
@@ -21,6 +22,7 @@ import { ev, move, type as typeScale } from "./tokens";
 
 addStrings({
   "home.mixed": "Reviewed, then the newest",
+  "home.preview": "Preview, then reviewed",
   "home.all": "All apps"
 });
 
@@ -214,8 +216,8 @@ function Card(props: {
       </div>
       <div class="lab">
         <Label text={e.name} isolate />
-        {props.failed ? (
-          <Label class="cat warn" text={t("fail.title")} />
+        {props.failed || isPreview(e) ? (
+          <Label class="cat warn" text={t(props.failed ? "fail.title" : "preview.not")} />
         ) : (
           <Label class="cat" text={t("common." + (unreviewed(e) ? "community" : e.category))} />
         )}
@@ -238,7 +240,15 @@ export function Shelf(props: {
     i * pitch < off || i * pitch - off + CARD.w > 1920 - 2 * ev.safe.x;
   return (
     <div class="hm-row">
-      <h4>{props.entries.some(unreviewed) ? t("home.mixed") : t("common.reviewed")}</h4>
+      <h4>
+        {t(
+          props.entries.some(isPreview)
+            ? "home.preview"
+            : props.entries.some(unreviewed)
+              ? "home.mixed"
+              : "common.reviewed"
+        )}
+      </h4>
       <div class="hm-clip">
         <div class="hm-strip" style={shift(off)}>
           {props.entries.map((e, i) => (

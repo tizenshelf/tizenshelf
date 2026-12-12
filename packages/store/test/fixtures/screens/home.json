@@ -426,6 +426,41 @@
       "keys": ["ArrowDown", "ArrowDown", "ArrowEnd", "Enter", "Escape"],
       "focus": "home-all-nuvio",
       "lands": true
+    },
+    {
+      "name": "preview",
+      "state": {
+        "previews": [
+          {
+            "id": "preview-lumen",
+            "name": "Lumen",
+            "summary": "Internet radio with a sleep timer",
+            "category": "audio",
+            "kind": "wgt",
+            "source": {
+              "type": "github-release",
+              "repo": "lumen-dev/lumen",
+              "ownerId": 1,
+              "tag": "v0.4.0",
+              "asset": "Lumen.wgt"
+            },
+            "artifact": {
+              "url": "https://github.com/lumen-dev/lumen/releases/download/v0.4.0/Lumen.wgt",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 2516582
+            },
+            "author": { "name": "lumen-dev", "confirmed": false },
+            "badge": "community",
+            "privileges": ["http://tizen.org/privilege/internet"],
+            "hosts": ["example.com"],
+            "minTizen": "3.0",
+            "debugStart": false,
+            "rollout": { "approvedBy": "auto", "mergedAt": "2026-12-12T09:00:00Z" },
+            "preview": true,
+            "pull": 212
+          }
+        ]
+      }
     }
   ]
 }

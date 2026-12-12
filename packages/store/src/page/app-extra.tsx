@@ -5,6 +5,7 @@
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { ReachList } from "./app-parts";
+import { isPreview } from "./entry-info";
 import { ScrollArea } from "./scroll";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
@@ -13,6 +14,8 @@ import { Qr } from "./search-qr";
 import { FRAME, colX, ev, spanW, type } from "./tokens";
 
 addStrings({
+  "preview.warnTitle": "This app is not in the catalog",
+  "preview.warn": "Nobody checked it. Install it only to test it, and remove it when you are done.",
   "app.report": "Report this app",
   "app.phone": "Open on your phone",
   "app.phoneLead": "Scan a code with your phone's camera.",
@@ -77,13 +80,14 @@ export function CommunityConfirm(props: {
   onInstall: () => void;
   onCancel: () => void;
 }): VNode {
+  const warn = isPreview(props.entry) ? "preview.warn" : "community.warn";
   return (
     <div>
       <At x={colX(0)} y={TOP} w={spanW(8)} grid>
         <ScrollArea max={COLUMN} bleed={40}>
           <AppIcon id={props.entry.id} name={props.entry.name} size={144} />
-          <div class="ax-t ax-cw">{t("community.warnTitle")}</div>
-          <div class="ax-p">{t("community.warn")}</div>
+          <div class="ax-t ax-cw">{t(warn + "Title")}</div>
+          <div class="ax-p">{t(warn)}</div>
           <div class="os-acts ax-a">
             <Button
               id="app-confirm-cancel"

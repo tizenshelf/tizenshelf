@@ -27,6 +27,7 @@ import {
 import { iconAddresses } from "./entry-info";
 import { setIconSources } from "./kit";
 import { setArtKeeper, setMade } from "./art";
+import { router } from "./router";
 
 export interface LiveJob {
   kind: string;
@@ -124,6 +125,7 @@ export function createStore(io: Io): Store {
   };
   // jobs that ended since the state was last read
   const ended: Record<string, true> = {};
+  let show = "";
   const refresh = (api: Api, wait = 150): void => {
     if (timer !== null) return;
     timer = setTimeout(() => {
@@ -138,6 +140,9 @@ export function createStore(io: Io): Store {
             delete ended[id];
           });
           set({ state: state, away: false, jobs: jobs });
+          // an entry a computer sent is shown at once: the developer looks at the TV
+          if (show && state.previews?.some((e) => e.id === show)) router.push("app", { id: show });
+          show = "";
         },
         (error: unknown) => {
           // Service restarting: keep the last snapshot and ask again until it answers.
@@ -158,6 +163,8 @@ export function createStore(io: Io): Store {
     }, 1000);
   };
   const onEvent = (api: Api, event: StoreEvent): void => {
+    const sent = event.data as { id?: string; open?: boolean } | null;
+    if (event.type === "preview" && sent?.open) show = sent.id ?? "";
     if (event.type === "queue") {
       const data = event.data as {
         entryId: string;

@@ -7,7 +7,7 @@
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
-import { actionFor, installedApp, listed, textsOf } from "./entry-info";
+import { actionFor, installedApp, isPreview, listed, textsOf } from "./entry-info";
 import { addCss } from "./css";
 import { t } from "./i18n";
 import { Icon } from "./icons";
@@ -73,6 +73,8 @@ addCss(
     "}" +
     ".hm-meta .ok{color:" +
     ev.passed +
+    "}.hm-meta .w{color:" +
+    ev.attention +
     "}"
 );
 
@@ -104,20 +106,24 @@ export function heldFeatured(state: StoreState, held: string): CatalogEntry | nu
 /** "Video · Reviewed · reisxd": what it is, how it was checked, who made it. */
 export function MetaWords(props: { entry: CatalogEntry; author?: boolean }): VNode {
   const e = props.entry;
-  const checked =
-    e.badge === "verified" ? (
-      <span class="ok">
-        <Icon name="shieldok" size={26} />
-        {t("common.verified")}
-      </span>
-    ) : e.badge === "reviewed" ? (
-      <span>
-        <Icon name="shield" size={26} />
-        {t("common.reviewed")}
-      </span>
-    ) : (
-      <span>{t("common.community")}</span>
-    );
+  const checked = isPreview(e) ? (
+    <span class="w">
+      <Icon name="warn" size={26} />
+      {t("preview.not")}
+    </span>
+  ) : e.badge === "verified" ? (
+    <span class="ok">
+      <Icon name="shieldok" size={26} />
+      {t("common.verified")}
+    </span>
+  ) : e.badge === "reviewed" ? (
+    <span>
+      <Icon name="shield" size={26} />
+      {t("common.reviewed")}
+    </span>
+  ) : (
+    <span>{t("common.community")}</span>
+  );
   return (
     <div class="hm-meta">
       <span>{t("common." + e.category)}</span>
