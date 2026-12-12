@@ -46,6 +46,19 @@ const esm = {
   }
 };
 
+/** The third-party code and font in the widget, for its licence notices (scripts/notices.mjs). */
+export function thirdParty() {
+  return [
+    ...npmPackages(["packages/store"]),
+    {
+      name: "Overpass font",
+      licence: "OFL-1.1",
+      dir: path.join(root, "..", "runtime", "fonts"),
+      files: ["OFL.txt"]
+    }
+  ];
+}
+
 export const PACKAGE_ID = "TizenShelf";
 export const PRIVILEGES = [
   "http://tizen.org/privilege/internet",
@@ -208,15 +221,7 @@ export async function buildWidget(options = {}) {
   // The licences of the third-party code and the font in the widget.
   writeFileSync(
     path.join(stage, "THIRD-PARTY-NOTICES.txt"),
-    notices("The TizenShelf store includes the following third-party software.", [
-      ...npmPackages(["packages/store"]),
-      {
-        name: "Overpass font",
-        licence: "OFL-1.1",
-        dir: path.join(root, "..", "runtime", "fonts"),
-        files: ["OFL.txt"]
-      }
-    ])
+    notices("The TizenShelf store includes the following third-party software.", thirdParty())
   );
 
   const files = [];

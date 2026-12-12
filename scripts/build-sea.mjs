@@ -15,7 +15,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { buildWidget } from "../packages/store/scripts/build-widget.mjs";
+import { buildWidget, thirdParty } from "../packages/store/scripts/build-widget.mjs";
+import { notices } from "./notices.mjs";
 
 const require = createRequire(import.meta.url);
 const { inject } = require("postject");
@@ -174,6 +175,24 @@ export async function buildSea(outDir, env = process.env) {
 
   const arch = env.TIZENSHELF_SEA_ARCH || process.arch;
   const node = arch === process.arch ? process.execPath : await nodeFor(arch, work);
+  // Node.js and the store's packages, with their licences, beside the file (a release puts it in
+  // the archive, or next to the Windows file). Node's LICENSE is in its install folder: next to
+  // node.exe on Windows, one folder above bin/node elsewhere.
+  const nodeDir = path.dirname(node);
+  writeFileSync(
+    path.join(outDir, "THIRD-PARTY-NOTICES.txt"),
+    notices("The TizenShelf installer includes the following third-party software.", [
+      {
+        name: "Node.js",
+        version: process.version,
+        licence: "MIT and the licences in its text",
+        source: "https://github.com/nodejs/node",
+        dir: process.platform === "win32" ? nodeDir : path.dirname(nodeDir),
+        files: ["LICENSE"]
+      },
+      ...thirdParty()
+    ])
+  );
   const target = path.join(outDir, executableName(process.platform, arch));
   rmSync(target, { force: true });
   copyFileSync(node, target);
