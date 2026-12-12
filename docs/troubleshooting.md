@@ -122,7 +122,9 @@ TV, then try again.
 certificate is on the TV. The TV takes the new copy only once the old one is
 removed. **Remove and install** removes it first. This deletes the store's
 settings, its list of the apps it installed and the copies kept to undo
-updates. The apps themselves stay on the TV.
+updates. The apps stay on the TV, but the new TizenShelf cannot update them.
+To update one, delete it and install it again. This deletes the app's data,
+such as its sign-ins.
 
 **"The TV kept the old TizenShelf."** On the TV, open **Apps**, hold **OK** on
 TizenShelf and delete it. Then try again.

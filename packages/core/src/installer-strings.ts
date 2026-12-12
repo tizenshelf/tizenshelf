@@ -190,7 +190,7 @@ export const INSTALLER_STRINGS = {
     "It was installed with another certificate, and the TV takes the new one only once that copy is removed.",
   replace_lost_title: "What removing it deletes on the TV",
   replace_lost_body:
-    "TizenShelf's settings, its list of the apps it installed and the copies kept to undo updates. The apps themselves stay on the TV.",
+    "TizenShelf's settings, its list of the apps it installed and the copies kept to undo updates. The apps stay on the TV, but the new TizenShelf cannot update them. To update one, delete it and install it again: this deletes the app's data, such as its sign-ins.",
   replace_action: "Remove and install",
   fail_remove_title: "The TV kept the old TizenShelf",
   fail_remove_body: "Delete it on the TV (Apps, hold OK on TizenShelf), then try again.",
