@@ -198,7 +198,9 @@ export function linkedRepos(markdown: string): string[] {
   for (const match of markdown.matchAll(
     /https?:\/\/github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})/g
   )) {
-    const repo = `${match[1]}/${match[2].replace(/\.git$/, "").replace(/[.]+$/, "")}`;
+    let name = match[2].replace(/\.git$/, "");
+    while (name.endsWith(".")) name = name.slice(0, -1);
+    const repo = `${match[1]}/${name}`;
     if (GITHUB_NAME.test(repo) && !/^(topics|orgs|sponsors|apps|features)\//.test(repo))
       found.add(repo);
   }
@@ -324,7 +326,7 @@ async function searchNpm(now: Date, deps: RosterDeps): Promise<Found[]> {
     let manifest: Json;
     try {
       manifest = obj(
-        await deps.get(`https://registry.npmjs.org/${name.replace("/", "%2f")}/latest`)
+        await deps.get(`https://registry.npmjs.org/${name.replaceAll("/", "%2f")}/latest`)
       );
     } catch (error) {
       deps.log(`${name}: ${String(error)}`);
