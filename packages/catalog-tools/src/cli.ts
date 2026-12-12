@@ -401,7 +401,6 @@ async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> 
     resolved,
     integrity,
     // A listed app was approved by a person only when its badge says someone reviewed it.
-    humanApprovedBefore: previous?.badge === "reviewed" || previous?.badge === "verified",
     prAuthor: flags.get("pr-author")?.[0],
     botLogin: flags.get("bot")?.[0],
     dynamic,

@@ -37,8 +37,6 @@ export interface MergeInput {
   scan: ScanResult;
   previousScan?: ScanResult;
   external: ExternalResults;
-  /** Whether a person approved this app: a reviewed or verified badge on the earlier entry. */
-  humanApprovedBefore: boolean;
   /** What GitHub and npm say about the entry's source; null when they could not be asked. */
   resolved: ResolvedFacts | null;
   /** For an npm package: whether the downloaded file matches the registry's integrity string. */
@@ -317,10 +315,6 @@ function newApp(input: MergeInput): string[] {
   return reasonIf(!input.previous, "This is a new app, so a person has to review it first.");
 }
 
-function notApproved(input: MergeInput): string[] {
-  return reasonIf(!input.humanApprovedBefore, "No person has approved this app before.");
-}
-
 function notTheBot(input: MergeInput): string[] {
   const bot = !!input.prAuthor && !!input.botLogin && input.prAuthor === input.botLogin;
   return reasonIf(!bot, "Only the update bot's pull requests can merge on their own.");
@@ -505,7 +499,6 @@ function osv({ external }: MergeInput): string[] {
 /** The rules in the order their reasons are listed. */
 const RULES: Rule[] = [
   newApp,
-  notApproved,
   notTheBot,
   unknownScannedCommit,
   dynamicRun,
@@ -532,7 +525,8 @@ const RULES: Rule[] = [
 
 /**
  * Whether an update of a listed app may merge alone, and why not. It may when:
- * a person approved the app, the pull request is the update bot's, GitHub and
+ * the app is listed (the owner approved it when it was added, whatever its
+ * badge), the pull request is the update bot's, GitHub and
  * npm confirm the source facts the entry states, every field but the version
  * pins is unchanged, nothing it asks for or talks to grew and no scan finding
  * is new, no scanner objects, and the entry's revocations only grew. Each
