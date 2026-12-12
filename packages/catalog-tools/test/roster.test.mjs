@@ -13,6 +13,7 @@ const {
   refreshDisplay,
   gitBlobId,
   imageAddresses,
+  linkedRepos,
   oneLine
 } = require("../dist/index.js");
 
@@ -227,6 +228,13 @@ test("image addresses resolve inside the repository at the commit read, other ho
       `https://raw.githubusercontent.com/o/r/${c}/x.png`,
       `https://raw.githubusercontent.com/o/r/${c}/top.jpg`
     ]
+  );
+});
+
+test("a repository link loses .git and the dots that end a sentence", () => {
+  assert.deepEqual(
+    linkedRepos("See https://github.com/own/tv-app.git and https://github.com/own/other..."),
+    ["own/tv-app", "own/other"]
   );
 });
 
