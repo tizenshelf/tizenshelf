@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod tcp;
+mod update;
 
 use std::collections::HashMap;
 use std::process::Command;
@@ -178,6 +179,34 @@ fn open_network_settings() {
     }
 }
 
+#[tauri::command]
+async fn update_latest() -> Result<String, String> {
+    off_window(update::latest).await
+}
+
+#[tauri::command]
+async fn update_checks(tag: String, file: String) -> Result<String, String> {
+    off_window(move || update::checks(&tag, &file)).await
+}
+
+#[tauri::command]
+fn update_package() -> String {
+    update::package()
+}
+
+/// Downloads this system's package of `tag`, checks its hash against `sha256` from the signed
+/// list, and hands it to what installs it. On Windows and macOS the app ends for it.
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle, tag: String, sha256: String) -> Result<(), String> {
+    let restart =
+        off_window(move || update::download(&tag, &sha256).and_then(|file| update::install(&file)))
+            .await?;
+    if restart {
+        app.exit(0);
+    }
+    Ok(())
+}
+
 /// The page drew its first view. A run with --self-check (the packages' check in CI) ends here.
 #[tauri::command]
 fn page_ready(app: tauri::AppHandle) {
@@ -279,7 +308,11 @@ fn main() {
             tcp_http_post,
             tcp_interfaces,
             open_network_settings,
-            page_ready
+            page_ready,
+            update_latest,
+            update_checks,
+            update_package,
+            update_install
         ])
         .run(tauri::generate_context!())
         .expect("the installer window opens");

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The part of Node's crypto that the engine calls in the page, built on @noble (audited) and des.js:
 // hashes, PBKDF2, random bytes, AES-GCM, AES-CBC and 3DES-CBC (signing keys in PKCS#12 files),
-// and RSA-SHA512 signatures (widget signatures and the certificate request). Anything else throws.
+// RSA-SHA512 signatures (widget signatures and the certificate request), and ECDSA P-256 and
+// P-384 checks (the Sigstore signature of the desktop installer's updates). Anything else throws.
 
 import { cbc, gcm } from "@noble/ciphers/aes.js";
+import { p256, p384 } from "@noble/curves/nist.js";
 import { sha1 } from "@noble/hashes/legacy.js";
 import { pbkdf2 } from "@noble/hashes/pbkdf2.js";
-import { sha256, sha512 } from "@noble/hashes/sha2.js";
+import { sha256, sha384, sha512 } from "@noble/hashes/sha2.js";
 import * as des from "des.js";
 
 type Data = string | Uint8Array;
@@ -23,6 +25,7 @@ function output(out: Uint8Array, encoding?: BufferEncoding): Buffer | string {
 const HASHES: Partial<Record<string, typeof sha1 | typeof sha256 | typeof sha512>> = {
   sha1,
   sha256,
+  sha384,
   sha512
 };
 
@@ -241,4 +244,30 @@ class Sign {
 
 export function createSign(algorithm: string): Sign {
   return new Sign(algorithm);
+}
+
+// The curve OIDs as they stand in a SubjectPublicKeyInfo, and the length of the curve's point.
+const P256_OID = Buffer.from("06082a8648ce3d030107", "hex");
+const P384_OID = Buffer.from("06052b81040022", "hex");
+
+class Verify {
+  private readonly chunks: Buffer[] = [];
+  constructor(private readonly algorithm: string) {}
+  update(data: Data, encoding?: BufferEncoding): this {
+    this.chunks.push(bytes(data, encoding));
+    return this;
+  }
+  /** An ECDSA check: `keyPem` is a P-256 or P-384 public key, `signature` DER. */
+  verify(keyPem: string, signature: Uint8Array): boolean {
+    const spki = Buffer.from(keyPem.replace(/-----[A-Z ]+-----|\s/g, ""), "base64");
+    const curve = spki.includes(P256_OID) ? p256 : spki.includes(P384_OID) ? p384 : null;
+    if (!curve) throw new Error("Only P-256 and P-384 keys are checked");
+    const point = spki.subarray(spki.length - (curve === p256 ? 65 : 97));
+    const digest = hashFor(this.algorithm)(Buffer.concat(this.chunks));
+    return curve.verify(signature, digest, point, { prehash: false, format: "der", lowS: false });
+  }
+}
+
+export function createVerify(algorithm: string): Verify {
+  return new Verify(algorithm);
 }

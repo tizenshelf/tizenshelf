@@ -9,7 +9,12 @@ import { escapeHtml, type Art } from "./art";
 
 export interface ViewExtras {
   /** A newer installer, from the releases check, or null. */
-  update: { version: string; url: string } | null;
+  update: {
+    version: string;
+    url: string;
+    /** An app that updates itself: ready, at work, or failed (then the link is shown). */
+    install?: "ready" | "busy" | "failed";
+  } | null;
   /** Whether this system asks before it lets the TV connect to this computer (Windows, macOS). */
   firewall?: boolean;
 }

@@ -10,7 +10,7 @@
 // release gives them. --flatpak also makes the Flatpak bundle on Linux; it needs flatpak and the
 // GNOME runtime (README.md).
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,11 @@ export function engineOptions(outfile) {
   options.minify = true;
   // The update check compares the releases with this version (update-check.ts).
   options.define["process.env.TIZENSHELF_VERSION"] = JSON.stringify(widgetVersion());
+  // A test build trusts the root of a local fake release (README.md, "Test an update").
+  if (process.env.TIZENSHELF_TEST_ROOT) {
+    const root = readFileSync(process.env.TIZENSHELF_TEST_ROOT, "utf8");
+    options.define.TIZENSHELF_TEST_ROOT = JSON.stringify(root);
+  }
   return options;
 }
 

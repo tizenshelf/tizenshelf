@@ -10,6 +10,7 @@
     "@tizenshelf/installer-android": "0.0.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.0"
+    "@tauri-apps/cli": "2.13.0",
+    "@tizenshelf/catalog-tools": "0.0.0"
   }
 }
