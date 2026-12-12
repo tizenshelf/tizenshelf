@@ -25,6 +25,8 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
   single-file installers are in this release for the last time.
 - The store, the Android installer and the installer for a computer carry the
   licences of the third-party software in them, in THIRD-PARTY-NOTICES.txt.
+- The documents have a privacy page, with each host that the store and the
+  installers contact and what they keep, and a page on versions and support.
 
 ### Fixed
 
