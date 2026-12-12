@@ -1393,12 +1393,15 @@ private fun Phase(index: Int, current: Int, text: String) {
                     0 -> Icon(Icons.check, null, tint = LocalExtra.current.ok, modifier = Modifier.size(22.dp))
                     // Now: a still dot. The wave above is the only thing that moves.
                     1 -> Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                    else -> Box(Modifier.size(16.dp).drawWithContent {
-                        drawCircle(
-                            Color.Gray, size.minDimension / 2 - 1.dp.toPx(),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.3.dp.toPx()))),
-                        )
-                    })
+                    else -> {
+                        val ring = MaterialTheme.colorScheme.outline
+                        Box(Modifier.size(16.dp).drawWithContent {
+                            drawCircle(
+                                ring, size.minDimension / 2 - 1.dp.toPx(),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.3.dp.toPx()))),
+                            )
+                        })
+                    }
                 }
             }
         }
