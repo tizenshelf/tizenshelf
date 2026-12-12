@@ -20,3 +20,15 @@ export function testConfig(): TestConfig | null {
   if (!isTestBuild() || typeof TIZENSHELF_TEST_CONFIG !== "string") return null;
   return JSON.parse(TIZENSHELF_TEST_CONFIG) as TestConfig;
 }
+
+/**
+ * The rule for an entry's artifact address in a test build: https, or the throwaway catalog's own
+ * first mirror. The emulator check serves store packages built on the laptop from that mirror over
+ * http, because the TV trusts no https host on the laptop. Any other http address is refused.
+ */
+export function testArtifactUrl(): RegExp | undefined {
+  const config = testConfig();
+  if (!config) return undefined;
+  const mirror = config.mirrors[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp("^(?:https://|" + mirror + ')[^\\s"<>]+$');
+}

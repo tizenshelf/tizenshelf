@@ -238,6 +238,13 @@ test("a test build mirrors by default and reads the catalog it was built for", (
     assert.equal(testConfig(), null, "a test build without a config file uses the real catalog");
     globalThis.TIZENSHELF_TEST_CONFIG = JSON.stringify(config);
     assert.deepEqual(testConfig(), config);
+    // Packages may come over http from that mirror only.
+    const { testArtifactUrl } = require("../build/service/test-config.js");
+    const rule = testArtifactUrl();
+    assert.match("http://10.0.0.2:8080/store-0.9.0.wgt", rule);
+    assert.match("https://github.com/a/b/releases/download/v1/x.wgt", rule);
+    assert.doesNotMatch("http://10.0.0.3:8080/store.wgt", rule);
+    assert.doesNotMatch("http://10.0.0.2:8080.evil.example/store.wgt", rule);
     const dir = path.join(tempDir("os-status-"), "test-status");
     createStatusMirror("TizenShelf", () => new Date(7), undefined, dir)("start");
     assert.equal(readFileSync(path.join(dir, "TizenShelf.jsonl"), "utf8"), '{"t":7,"e":"start"}\n');

@@ -445,8 +445,11 @@ function readSource(value: unknown): Source {
   };
 }
 
-/** Returns the entry if it is well formed; otherwise throws `ENTRY_INVALID` naming the field. */
-export function validateEntry(value: unknown): CatalogEntry {
+/**
+ * Returns the entry if it is well formed; otherwise throws `ENTRY_INVALID` naming the field.
+ * `artifactUrl` is the rule for `artifact.url`: https only, except in a store test build.
+ */
+export function validateEntry(value: unknown, artifactUrl: RegExp = HTTPS_URL): CatalogEntry {
   const entry = object(value, "entry");
   const artifact = object(entry.artifact, "artifact");
   const author = object(entry.author, "author");
@@ -459,7 +462,7 @@ export function validateEntry(value: unknown): CatalogEntry {
     kind: oneOf(entry.kind, "kind", KINDS) as Kind,
     source: readSource(entry.source),
     artifact: {
-      url: text(artifact.url, "artifact.url", HTTPS_URL),
+      url: text(artifact.url, "artifact.url", artifactUrl),
       sha256: text(artifact.sha256, "artifact.sha256", /^[0-9a-f]{64}$/),
       size: integer(artifact.size, "artifact.size")
     },

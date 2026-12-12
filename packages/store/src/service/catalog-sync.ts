@@ -28,7 +28,10 @@ import {
 import * as trusted from "./trusted-root.json";
 import { COMMUNITY_TARGET, readCommunity, type CommunityRow } from "./community";
 import { readJson, writeJsonAtomic } from "./state";
+import { testArtifactUrl } from "./test-config";
 import { contains } from "./util";
+
+declare const TIZENSHELF_TEST_BUILD: boolean | undefined;
 
 export const MIRRORS: [string, string] = [
   "https://tizenshelf.github.io/tizenshelf-catalog/",
@@ -368,7 +371,15 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
           return target(name).then(
             function (data) {
               try {
-                const entry = validateEntry(JSON.parse(data.toString("utf8")));
+                let artifactUrl: RegExp | undefined;
+                // Only a test build ships this statement: build-widget.mjs drops the label in any other.
+                TEST_BUILD_ONLY: if (
+                  typeof TIZENSHELF_TEST_BUILD !== "undefined" &&
+                  TIZENSHELF_TEST_BUILD
+                ) {
+                  artifactUrl = testArtifactUrl();
+                }
+                const entry = validateEntry(JSON.parse(data.toString("utf8")), artifactUrl);
                 return name === entry.id + ".json" ? entry : null;
               } catch {
                 // One damaged entry never hides the others.
