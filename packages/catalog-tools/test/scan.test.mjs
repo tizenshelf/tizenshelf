@@ -447,3 +447,19 @@ test("import( is a finding when it loads code, not when it names a method", () =
     [3, 3]
   );
 });
+
+test("a server on the TV is a finding that shows the interface it binds", () => {
+  // DuoBeam 0.8.9's service takes frames from a phone on the home network.
+  const result = scanPackage(
+    pkg({
+      "service.js":
+        "var ingest = net.createServer(function (c) {\n" +
+        "  try { ingest.listen(IN_PORT, '0.0.0.0'); out.listen(OUT_PORT, '0.0.0.0'); } catch (e) {}\n" +
+        "emitter.addListener('x', f);"
+    })
+  );
+  assert.deepEqual(
+    result.findings.filter((f) => f.rule === "server").map((f) => f.line),
+    [1, 2, 2]
+  );
+});

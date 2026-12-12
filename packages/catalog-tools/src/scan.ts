@@ -19,6 +19,7 @@ export type Rule =
   | "child-process"
   | "dynamic-require"
   | "websocket"
+  | "server"
   | "shared-folder"
   | "sdbd"
   | "loopback"
@@ -112,6 +113,11 @@ const LINE_RULES: { rule: Rule; pattern: RegExp }[] = [
     pattern: /\brequire\s*\(\s*(?:[^"'`\s)]|(?:"[^"]*"|'[^']*'|`[^`]*`)\s*\+)/g
   },
   { rule: "websocket", pattern: /\bnew\s+WebSocket\b|\bwss?:\/\//g },
+  // A server on the TV: other devices, or other apps, can reach it. The quote shows the interface.
+  {
+    rule: "server",
+    pattern: /\bcreate(?:Server|Socket)\s*\(|\bSocketsManager\s*\.\s*listen\b|\.listen\s*\(/g
+  },
   { rule: "shared-folder", pattern: /\/home\/owner\/share/g },
   // The debug bridge: its port, its protocol words and the TV's install commands.
   {
