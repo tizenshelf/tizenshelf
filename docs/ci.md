@@ -35,7 +35,10 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 - The Mac installer builds only when a pull request changes how it is built
   (`scripts/build-sea.mjs` or `installer.yml`). GitHub's Mac runners can
   fail to come, and a missing runner must not make an unrelated change red.
-  The weekly run and every release build both Mac installers.
+  The weekly run and every release build both Mac installers. Both are
+  built on GitHub's Apple silicon runner, because its Intel Mac runners are
+  often too busy to get one. The Intel Mac files start under Rosetta 2 for
+  their self-check.
 - A pull request labelled `release` gets the full screen sweep from its next
   push.
 - Live signing with Sigstore's public services (in `floors`) runs only when

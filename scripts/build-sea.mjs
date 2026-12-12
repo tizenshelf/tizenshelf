@@ -5,8 +5,8 @@
 //   node scripts/build-sea.mjs [outDir]
 //
 // Run `npm run build` first. The result is outDir/tizenshelf-installer-<os>-<arch>[.exe].
-// TIZENSHELF_SEA_ARCH=arm64 on an Intel Mac builds the Apple silicon file from the official Node
-// of the same version, checked against nodejs.org's SHASUMS256.txt: GitHub's Apple silicon runners
+// TIZENSHELF_SEA_ARCH=x64 on an Apple silicon Mac builds the Intel Mac file from the official Node
+// of the same version, checked against nodejs.org's SHASUMS256.txt: GitHub's Intel Mac runners
 // are often too busy to get one.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";

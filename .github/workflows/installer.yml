@@ -45,11 +45,12 @@ jobs:
     if: ${{ !inputs.skip-single-file }}
     name: ${{ matrix.target }}
     # zizmor reads a literal JSON map as obfuscation; it is the plain runner for each target.
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15-intel","macos-x64":"macos-15-intel","windows-x64":"windows-latest","windows-arm64":"windows-11-arm"}')[matrix.target] }} # zizmor: ignore[obfuscation]
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-15","macos-x64":"macos-15","windows-x64":"windows-latest","windows-arm64":"windows-11-arm"}')[matrix.target] }} # zizmor: ignore[obfuscation]
     timeout-minutes: 40
-    # GitHub's macOS arm64 runners are often too busy to get one: the Apple silicon file is built on
-    # an Intel Mac from the official arm64 Node (build-sea.mjs). If it still fails, the run goes on
-    # without it and a release adds it later (release.yml, late).
+    # GitHub's Intel Mac runners are often too busy to get one: both Mac files are built on Apple
+    # silicon, the Intel file from the official x64 Node (build-sea.mjs). The macOS arm64 file may
+    # still fail without a runner: the run goes on without it and a release adds it later
+    # (release.yml, late).
     continue-on-error: ${{ matrix.target == 'macos-arm64' }}
     strategy:
       fail-fast: false
@@ -70,7 +71,7 @@ jobs:
       - run: npm run build
       - run: node scripts/build-sea.mjs out
         env:
-          TIZENSHELF_SEA_ARCH: ${{ matrix.target == 'macos-arm64' && 'arm64' || '' }}
+          TIZENSHELF_SEA_ARCH: ${{ matrix.target == 'macos-x64' && 'x64' || '' }}
       # The Windows file carries TizenShelf's name and icon instead of Node.js's (build-sea.mjs,
       # brandWindows), read back as Windows reads them, with the program still in it.
       - if: runner.os == 'Windows'
@@ -96,10 +97,11 @@ jobs:
             # runner clears its temp folder.
             Remove-Item $cert.PSPath
           }
-      # The file starts, finds what it carries and serves its page, without a browser or a TV. An
-      # Intel Mac cannot start the Apple silicon file: macos-x64 checks the same program.
-      - if: matrix.target != 'macos-arm64'
-        run: |
+      # The file starts, finds what it carries and serves its page, without a browser or a TV. The
+      # Intel Mac file starts under Rosetta 2, which the image may not have.
+      - if: matrix.target == 'macos-x64'
+        run: arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
+      - run: |
           for file in out/tizenshelf-installer-*; do "./$file" --self-check; done
         shell: bash
       # A zip made by upload-artifact drops the executable bit: Linux and macOS get a tar.gz that keeps it.
@@ -188,17 +190,17 @@ jobs:
 
   # The native desktop app (packages/installer-desktop): its packages for each system, each started
   # once with --self-check (it ends when its page drew the first view), and a picture of its window
-  # for review. Linux also checks and tests the Rust host. One Intel Mac makes both .dmg files.
+  # for review. Linux also checks and tests the Rust host. One Apple silicon Mac makes both .dmg files.
   desktop:
     name: desktop ${{ matrix.target }}
     if: ${{ !inputs.skip-desktop }}
     # zizmor reads a literal JSON map as obfuscation; it is the plain runner for each target.
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","macos":"macos-15-intel","windows-x64":"windows-latest","windows-arm64":"windows-11-arm"}')[matrix.target] }} # zizmor: ignore[obfuscation]
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","macos":"macos-15","windows-x64":"windows-latest","windows-arm64":"windows-11-arm"}')[matrix.target] }} # zizmor: ignore[obfuscation]
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        # The Mac builds only where the single files' Intel Mac builds (see ci.yml, targets).
+        # The Mac builds only where the single files' macos-x64 builds (see ci.yml, targets).
         target: ${{ fromJSON((inputs.targets == '' || contains(inputs.targets, 'macos-x64')) && '["linux-x64","linux-arm64","macos","windows-x64","windows-arm64"]' || '["linux-x64","linux-arm64","windows-x64","windows-arm64"]') }}
     defaults:
       run:
@@ -252,7 +254,7 @@ jobs:
           node packages/installer-desktop/scripts/build.mjs --bundle --target x86_64-apple-darwin
       - run: ls -l packages/installer-desktop/out/tizenshelf-installer-*
       # Each package starts and draws its first view: installed as a person installs it on Linux,
-      # the program the package carries elsewhere (an Intel Mac cannot start the Apple silicon one).
+      # the program the package carries elsewhere (the Intel Mac one under Rosetta 2).
       # The runner has no screen, no graphics card and no desktop session: a virtual screen, the
       # software renderer, and a session bus of its own (single instance and Flatpak use D-Bus).
       - if: runner.os == 'Linux'
@@ -282,14 +284,19 @@ jobs:
             echo "== $core"
             sudo gdb -q -batch -ex "info threads" -ex "thread apply all bt 40" "$(command -v tizenshelf-installer)" "$core" 2>&1 | grep -v "^warning" | head -600
           done
-      # The app as a person gets it: from the .dmg, so its name and menu are the bundle's.
+      # The app as a person gets it: from the .dmg, so its name and menu are the bundle's. The
+      # Apple silicon one goes in last: the picture below is of it.
       - if: matrix.target == 'macos'
         run: |
-          echo Y | PAGER="cat" hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" packages/installer-desktop/out/tizenshelf-installer-macos-x64.dmg
-          cp -R "$RUNNER_TEMP/dmg/TizenShelf Installer.app" /Applications/
-          hdiutil detach "$RUNNER_TEMP/dmg"
-          "/Applications/TizenShelf Installer.app/Contents/MacOS/tizenshelf-installer" --self-check
-          test -s "/Applications/TizenShelf Installer.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+          arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
+          for arch in x64 arm64; do
+            echo Y | PAGER="cat" hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "packages/installer-desktop/out/tizenshelf-installer-macos-$arch.dmg"
+            rm -rf "/Applications/TizenShelf Installer.app"
+            cp -R "$RUNNER_TEMP/dmg/TizenShelf Installer.app" /Applications/
+            hdiutil detach "$RUNNER_TEMP/dmg"
+            "/Applications/TizenShelf Installer.app/Contents/MacOS/tizenshelf-installer" --self-check
+            test -s "/Applications/TizenShelf Installer.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+          done
       - if: runner.os == 'Windows'
         run: packages/installer-desktop/src-tauri/target/release/tizenshelf-installer.exe --self-check
       # A picture of the window on this system, for review; never part of a release.
