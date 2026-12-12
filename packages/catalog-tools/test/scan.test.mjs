@@ -97,14 +97,15 @@ test("each risky pattern is found with its file and line", () => {
   assert.ok(result.hosts.includes("cdn.example.invalid"));
 });
 
-test("only real hosts count: dotted names, localhost and addresses", () => {
+test("only real internet hosts count: dotted names, never the TV itself", () => {
   const result = scanPackage(
     pkg({
       "a.js":
         '"http://." "http://..." "https://a" "http://localhost:8080/x" "http://127.0.0.1/y" "https://-bad-/x" "https://a.b.example.invalid."'
     })
   );
-  assert.deepEqual(result.hosts, ["127.0.0.1", "localhost"]);
+  // The TV itself is not a host it talks to; the loopback finding shows where it is used.
+  assert.deepEqual(result.hosts, []);
 });
 
 test("words that merely contain a pattern are not findings", () => {
@@ -402,4 +403,31 @@ test("a package directory is read into the same map", () => {
     scanPackage(files).findings.map((f) => f.rule),
     ["sdbd"]
   );
+});
+
+test("a host in a link or a document is text; one in code is a host the app talks to", () => {
+  // OpenIPTV 2.1.2's privacy page (privacy.html, line 124), cut short.
+  const privacy =
+    '<p>Hosted on GitHub Pages, under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">its statement</a>. ' +
+    'Google Play handles information under <a href="https://policies.google.com/privacy">Google\'s privacy policy</a>.</p>';
+  const result = scanPackage(
+    pkg({
+      "privacy.html": privacy,
+      "README.md": "Report bugs at https://issues.example.invalid/",
+      "app.js": 'fetch("https://api.example.invalid/x"); var u = "https://policies.google.com/x";'
+    })
+  );
+  assert.deepEqual(result.hosts, ["api.example.invalid", "policies.google.com"]);
+  assert.deepEqual(result.linkHosts, ["docs.github.com", "issues.example.invalid"]);
+});
+
+test("home network addresses are their own list, apart from internet hosts", () => {
+  const result = scanPackage(
+    pkg({
+      "a.js":
+        '"http://172.16.5.20:8080/" "http://nas.local/" "http://10.0.0.1/" "https://cdn.example.invalid/"'
+    })
+  );
+  assert.deepEqual(result.hosts, ["cdn.example.invalid"]);
+  assert.deepEqual(result.homeNetwork, ["10.0.0.1", "172.16.5.20", "nas.local"]);
 });

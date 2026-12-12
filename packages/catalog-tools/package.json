@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@tizenshelf/core": "0.0.0",
+    "@tizenshelf/runtime": "0.0.0",
     "@tizenshelf/tizen-emulator": "0.0.0",
-    "@tizenshelf/runtime": "0.0.0"
+    "tldts": "7.6.7"
   }
 }

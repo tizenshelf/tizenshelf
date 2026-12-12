@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { attributeOf, isPublicPrivilege, parseXml } from "@tizenshelf/core";
+import { isHomeNetwork, isLoopback } from "./hosts.js";
 
 export type Rule =
   | "eval"
@@ -39,8 +40,15 @@ export interface Finding {
 
 export interface ScanResult {
   privileges: string[];
-  /** Every host named anywhere in the files: a hint for reviewers, never what people are shown. */
+  /**
+   * Every internet host the code names: in code, data or config.xml. Not the TV itself, not the
+   * home network (homeNetwork), and not a host named only in a link or a document (linkHosts).
+   */
   hosts: string[];
+  /** Hosts named only in a link (`href`) or in a document (a readme, a licence, a text file). */
+  linkHosts: string[];
+  /** Addresses and names of the home network the files name (a private address, `.local`). */
+  homeNetwork: string[];
   /** The hosts the package itself declares: its config.xml's access origins. */
   declaredHosts: string[];
   findings: Finding[];
@@ -60,6 +68,11 @@ const MANIFEST_FIELDS = [
   "scripts",
   "bin"
 ];
+// A document is read by people: the app does not open the addresses in it.
+const DOCUMENT =
+  /(?:^|\/)(?:readme|licen[cs]e|copying|notice|changelog|authors)[^/]*$|\.(?:md|markdown|txt|rst)$/i;
+// A link a person clicks: on the TV the repacked app may open only the entry's own hosts.
+const LINK_BEFORE = /\bhref\s*=\s*["']?$/i;
 // Namespace identifiers that are not hosts the code talks to.
 const NAMESPACE_HOSTS = ["www.w3.org"];
 const LONG_LINE = 2000;
@@ -214,6 +227,7 @@ function manifestFacts(text: string): Record<string, string> | undefined {
 export function scanPackage(files: Map<string, Buffer>): ScanResult {
   const privileges: string[] = [];
   const hosts: string[] = [];
+  const linkHosts: string[] = [];
   const declaredHosts: string[] = [];
   const findings: Finding[] = [];
   let manifest: Record<string, string> | undefined;
@@ -254,6 +268,7 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
       continue;
     }
     if (name === "package.json") manifest = manifestFacts(text);
+    const document = DOCUMENT.test(name);
     text.split(LINE_BREAK).forEach((line, index) => {
       for (const { rule, pattern } of LINE_RULES) {
         let count = 0;
@@ -273,13 +288,19 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
         const before = match.index > 0 ? line[match.index - 1] : "";
         if (!/^(?:https?|wss?):/i.test(match[0]) && !/["'`(=]/.test(before)) continue;
         const host = hostOf(match[0]);
-        if (host && !NAMESPACE_HOSTS.includes(host)) hosts.push(host);
+        if (!host || NAMESPACE_HOSTS.includes(host)) continue;
+        const link =
+          document || LINK_BEFORE.test(line.slice(Math.max(0, match.index - 12), match.index));
+        (link ? linkHosts : hosts).push(host);
       }
     });
   }
+  const internet = (host: string) => host === "*" || (!isLoopback(host) && !isHomeNetwork(host));
   return {
     privileges: sortedUnique(privileges),
-    hosts: sortedUnique(hosts),
+    hosts: sortedUnique(hosts.filter(internet)),
+    linkHosts: sortedUnique(linkHosts.filter((host) => internet(host) && !hosts.includes(host))),
+    homeNetwork: sortedUnique(hosts.filter(isHomeNetwork)),
     declaredHosts: sortedUnique(declaredHosts),
     findings,
     ...(manifest ? { manifest } : {})

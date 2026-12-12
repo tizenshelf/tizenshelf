@@ -200,6 +200,14 @@ export function renderReport(input: ReportInput): string {
   } else {
     lines.push("**Needs a person.**", "", ...decision.reasons.map((reason) => `- ${reason}`));
   }
+  if (decision.notes.length) {
+    lines.push(
+      "",
+      "Seen, and not a reason to wait:",
+      "",
+      ...decision.notes.map((note) => `- ${note}`)
+    );
+  }
   lines.push("", `App: ${q(entry.id)} (${q(entry.badge)})`, "");
   lines.push(
     "## Privileges",

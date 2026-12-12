@@ -31,6 +31,8 @@ const bumped = {
 const scan = {
   privileges: [INTERNET],
   hosts: ["api.example.invalid"],
+  linkHosts: [],
+  homeNetwork: [],
   findings: [
     { rule: "eval", file: "app.js", fileHash: "1111111111111111", line: 3, excerpt: "eval(code)" }
   ]
@@ -74,7 +76,7 @@ function input(changes = {}) {
 }
 
 test("a clean bump from the update bot, confirmed by GitHub, could merge alone", () => {
-  assert.deepEqual(decideMerge(input()), { auto: true, reasons: [] });
+  assert.deepEqual(decideMerge(input()), { auto: true, reasons: [], notes: [] });
 });
 
 test("only a person calls a version urgent; the next version's update may drop the word", () => {
@@ -210,7 +212,7 @@ test("the dynamic run, YARA and the scanned commit each have to be clean and pre
   const reached = clocks().map((clock) => ({ ...clock, hosts: ["api.new.test", "localhost"] }));
   one(
     input({ dynamic: dynamicFor(bumped, { perClock: reached }) }),
-    /reached hosts observedHosts does not list: `api\.new\.test`/
+    /reached hosts whose domains observedHosts does not list: `api\.new\.test`/
   );
   const shown = { ...bumped, observedHosts: ["new.test"] };
   const before = { ...previous, observedHosts: ["new.test"] };
@@ -218,7 +220,7 @@ test("the dynamic run, YARA and the scanned commit each have to be clean and pre
     decideMerge(
       input({ entry: shown, previous: before, dynamic: dynamicFor(shown, { perClock: reached }) })
     ),
-    { auto: true, reasons: [] }
+    { auto: true, reasons: [], notes: [] }
   );
   one(input({ yara: null }), /YARA could not scan/);
   const hit = "crypto_miner\tjs/a.js\t" + "1".repeat(16);
@@ -455,8 +457,8 @@ test("scanner results, new privileges, hosts and findings, and a changed manifes
     /new privileges: `http:\/\/tizen\.org\/privilege\/tv\.inputdevice`/
   );
   one(
-    input({ scan: { ...scan, hosts: [...scan.hosts, "evil.example.invalid"] } }),
-    /new hosts: `evil\.example\.invalid`/
+    input({ scan: { ...scan, hosts: [...scan.hosts, "evil.invalid"] } }),
+    /new domains: `evil\.invalid`/
   );
   one(
     input({
@@ -489,7 +491,7 @@ test("an update of a listed community app merges like a reviewed one", () => {
     entry: { ...bumped, badge: "community" },
     previous: { ...previous, badge: "community" }
   });
-  assert.deepEqual(decideMerge(community), { auto: true, reasons: [] });
+  assert.deepEqual(decideMerge(community), { auto: true, reasons: [], notes: [] });
 });
 
 test("a finding is its quote: a renamed chunk is not new, a changed binary is", () => {
@@ -550,13 +552,74 @@ test("a quote copied to a second place is a new finding", () => {
   );
 });
 
+test("a new host of a known domain is a note; a new domain, even under a shared suffix, waits", () => {
+  const withHosts = (hosts) => ({ ...scan, hosts });
+  const same = decideMerge(input({ scan: withHosts([...scan.hosts, "cdn.example.invalid"]) }));
+  assert.equal(same.auto, true);
+  assert.deepEqual(same.notes, ["New hosts of domains it already used: `cdn.example.invalid`."]);
+  // An update that starts to fetch from a domain of its own waits.
+  one(
+    input({ scan: withHosts([...scan.hosts, "collect.invalid"]) }),
+    /new domains: `collect\.invalid`/
+  );
+  // Anyone can register under github.io: a.github.io says nothing about b.github.io.
+  one(
+    input({
+      previousScan: withHosts(["a.github.io"]),
+      scan: withHosts(["a.github.io", "b.github.io"])
+    }),
+    /new domains: `b\.github\.io`/
+  );
+  // A host that was only a link and now is in code waits like any new domain.
+  one(
+    input({
+      previousScan: { ...scan, linkHosts: ["policies.google.com"] },
+      scan: withHosts([...scan.hosts, "policies.google.com"])
+    }),
+    /new domains: `policies\.google\.com`/
+  );
+  // OpenIPTV 2.1.2: hosts only in links of its privacy page are notes.
+  const links = decideMerge(
+    input({ scan: { ...scan, linkHosts: ["docs.github.com", "policies.google.com"] } })
+  );
+  assert.equal(links.auto, true);
+  assert.match(links.notes.join(), /only in links or documents: `docs\.github\.com`/);
+});
+
+test("an update that starts reaching the home network waits, unless its page says so", () => {
+  // PadThru and PC Stream look for a gaming PC on 10.0.0.x; DuoBeam reached 0.0.0.0.
+  const lan = clocks().map((clock) => ({ ...clock, hosts: ["10.0.0.1", "10.0.0.254", "0.0.0.0"] }));
+  one(
+    input({ dynamic: dynamicFor(bumped, { perClock: lan }) }),
+    /starts reaching the home network \(`0\.0\.0\.0`, `10\.0\.0\.1`, `10\.0\.0\.254`\)/
+  );
+  one(
+    input({ scan: { ...scan, homeNetwork: ["172.16.5.20"] } }),
+    /starts reaching the home network/
+  );
+  // Nuvio shows a private server address as a hint in both versions: not a start.
+  const hint = { ...scan, homeNetwork: ["172.16.0.10"] };
+  assert.equal(decideMerge(input({ previousScan: hint, scan: hint })).auto, true);
+  const pc = { ...bumped, requires: ["gaming-pc"] };
+  assert.deepEqual(
+    decideMerge(
+      input({
+        entry: pc,
+        previous: { ...previous, requires: ["gaming-pc"] },
+        dynamic: dynamicFor(pc, { perClock: lan })
+      })
+    ),
+    { auto: true, reasons: [], notes: [] }
+  );
+});
+
 test("without an earlier scan, the previous entry's lists are the baseline", () => {
   one(
     input({
       previousScan: undefined,
-      scan: { ...scan, hosts: ["api.example.invalid", "new.example.invalid"] }
+      scan: { ...scan, hosts: ["api.example.invalid", "new.invalid"] }
     }),
-    /new hosts: `new\.example\.invalid`/
+    /new domains: `new\.invalid`/
   );
 });
 
