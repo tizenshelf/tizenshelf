@@ -319,7 +319,8 @@ jobs:
       # Intel Mac came for 27 of 150 jobs; on 12 December no Apple silicon Mac came for 40 minutes).
       # A pull request builds the Macs only when it changes what they build (scripts/changes.sh,
       # mac), so an unrelated change never waits for one. Main, the weekly run and releases build
-      # all six; a Mac that did not come there is red, and the alarm reports it.
+      # all six. A Mac that got no runner on the re-run is "not run" on a pull request or main;
+      # the weekly run stays red for it, and the alarm reports it.
       targets: ${{ github.event_name == 'pull_request' && (needs.changes.outputs.mac == 'true' && '["linux-x64","linux-arm64","macos-x64","windows-x64","windows-arm64"]' || '["linux-x64","linux-arm64","windows-x64","windows-arm64"]') || '' }}
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
       skip-android: ${{ needs.changes.outputs.android != 'true' }}
@@ -393,7 +394,7 @@ jobs:
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled (a job inside installers or screens too), and passes when a path filter
-  # skipped one. On a pull request, a job that got no runner on the re-run too (rerun.yml) is
+  # skipped one. Outside the weekly run, a job that got no runner on the re-run too (rerun.yml) is
   # listed as not run, with the reason, and does not fail it: no runner is no defect of the change.
   # It also keeps the screens' verdicts for the next run, and holds the smooth parts to the
   # smooth.* budgets. When it is red, its summary names the failed job.
@@ -457,7 +458,7 @@ jobs:
           while IFS=$'\t' read -r id name; do
             [ -n "$id" ] || continue
             notes=""
-            if [ "$EVENT" = pull_request ] && [ "$ATTEMPT" -gt 1 ]; then
+            if [ "$EVENT" != schedule ] && [ "$ATTEMPT" -gt 1 ]; then
               notes=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')
             fi
             if [[ "$notes" == *"not acquired by Runner"* ]]; then
