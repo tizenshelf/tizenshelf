@@ -168,6 +168,38 @@ export const CLIENT_SCRIPT = `(function () {
       send(JSON.parse(start.getAttribute("data-act")));
     }
   }
+  // A new step or a new headline is a fade through: the old words fade out, then the new ones
+  // fade in. A redraw within the same words changes only what differs.
+  var leaving = 0;
+  var pending = "";
+  var drawn = "";
+  function part(pattern, html) {
+    var found = pattern.exec(html);
+    return found ? found[1] : "";
+  }
+  function moved(html) {
+    var step = /data-step="([a-z-]+)"/;
+    var title = /<h1 class="hl"[^>]*>([^<]*)</;
+    return drawn && (part(step, html) !== part(step, drawn) || part(title, html) !== part(title, drawn));
+  }
+  function draw(html) {
+    var sameStep = part(/data-step="([a-z-]+)"/, html) === app.getAttribute("data-step");
+    var fade = moved(html);
+    drawn = html;
+    paint(app, html, ${String(motion.enterWindow)});
+    if (fade && sameStep) enter();
+    settle(false);
+  }
+  function show(html) {
+    pending = html;
+    if (leaving) return;
+    if (!moved(html)) return draw(html);
+    app.classList.add("out");
+    leaving = setTimeout(function () {
+      leaving = 0;
+      draw(pending);
+    }, ${String(motion.fadeOut)});
+  }
   function refresh() {
     fetch(base + "view", { cache: "no-store" })
       .then(function (r) {
@@ -179,8 +211,7 @@ export const CLIENT_SCRIPT = `(function () {
         app.removeAttribute("data-offline");
         if (html === last) return;
         last = html;
-        paint(app, html, ${String(motion.enterWindow)});
-        settle(false);
+        show(html);
       })
       .catch(function () {
         // Three misses in a row: the installer is not running any more, and the page says so.
@@ -275,6 +306,8 @@ export const CLIENT_SCRIPT = `(function () {
   });
   if (!(window.CSS && CSS.registerProperty)) document.documentElement.classList.add("plain");
   setInterval(refresh, 1000);
+  // A host that runs the engine in this page says when its state changed.
+  window.addEventListener("tizenshelf-state", refresh);
   settle(true);
   refresh();
 })();`;
