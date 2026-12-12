@@ -442,12 +442,13 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
     }
   };
   const run = function (): void {
-    // A second start after the store opened again finds the plan used up: nothing to show for it.
-    if (running || state.step === "done") return;
+    if (running) return;
     const accepted = keys
       ? acceptPlan(keys, deps.paths, deps.now(), deps.storeVersion())
       : "PLAN_MISSING";
-    if (accepted === "PLAN_DONE") {
+    // The TV can keep this service running between two updates: a new plan runs, and a start
+    // after the store opened again finds the plan used up, with nothing to show for it.
+    if (accepted === "PLAN_DONE" || (accepted === "PLAN_MISSING" && state.step === "done")) {
       setStep("done");
       return;
     }

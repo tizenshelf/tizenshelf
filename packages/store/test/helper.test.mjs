@@ -253,6 +253,32 @@ test("a plan that already succeeded is not run again", () =>
     assert.deepEqual(sdb.commands, []);
   }));
 
+test("a helper still running after one update installs the next plan", () =>
+  withPlan(basePlan, async (paths, plan) => {
+    let installed = "1.2.2";
+    const sdb = fakeSdb();
+    const updater = makeUpdater({
+      sdb,
+      paths,
+      storeVersion: () => installed,
+      setTimeout: () => {}
+    });
+    updater.run();
+    await settle(updater, "done");
+    installed = "1.2.3";
+    // A start with no new plan has nothing to do: the finished update stays shown.
+    updater.run();
+    assert.equal(updater.state().step, "done");
+    // The TV keeps the service alive; the store hands it the next update.
+    const next = { ...plan, planId: "2-ef56ab78", version: "1.2.4", createdAt: 2 };
+    writePlan(paths, next);
+    writeFileSync(next.stagedPath, STAGED);
+    updater.run();
+    await settle(updater, "done");
+    assert.equal(sdb.commands.filter((command) => command.includes("vd_appinstall")).length, 2);
+    assert.equal(JSON.parse(readFileSync(paths.result, "utf8")).planId, "2-ef56ab78");
+  }));
+
 test("a forged, stale or older plan installs nothing", async () => {
   const other = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
   const cases = [
