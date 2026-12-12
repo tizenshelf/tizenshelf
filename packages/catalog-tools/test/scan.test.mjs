@@ -431,3 +431,19 @@ test("home network addresses are their own list, apart from internet hosts", () 
   assert.deepEqual(result.hosts, ["cdn.example.invalid"]);
   assert.deepEqual(result.homeNetwork, ["10.0.0.1", "172.16.5.20", "nas.local"]);
 });
+
+test("import( is a finding when it loads code, not when it names a method", () => {
+  const result = scanPackage(
+    pkg({
+      // Nuvio 1.5.7's app.bundle.js defines and calls methods named import.
+      "app.js":
+        "r},import(e,t={}){let r=rr(t);return r},project(e={}){return sp.importFeaturePayload(rr(t),e)}\n" +
+        "return sp.import(rr(t),e)\n" +
+        'const m = await import("./mod.js"); import(url).then(run);'
+    })
+  );
+  assert.deepEqual(
+    result.findings.filter((f) => f.rule === "remote-script").map((f) => f.line),
+    [3, 3]
+  );
+});
