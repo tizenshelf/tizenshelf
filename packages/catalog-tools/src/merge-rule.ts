@@ -68,10 +68,16 @@ export interface MergeDecision {
 const BINARY_RULES: Finding["rule"][] = ["native-binary", "binary-data"];
 
 // A minifier renames short names (`Bp`, `qf`) in every build. Where a rule's meaning is the
-// literal it quotes (an address, a script tag, a socket), such names in the code are
+// literal it quotes (an address, a script tag, a socket, a server), such names in the code are
 // noise and compare as one. Strings and addresses compare exactly. The rules about running code
 // (eval and its kin) compare the exact quote: there the name is the data.
-const LITERAL_RULES: Finding["rule"][] = ["loopback", "remote-script", "websocket", "obfuscation"];
+const LITERAL_RULES: Finding["rule"][] = [
+  "loopback",
+  "remote-script",
+  "websocket",
+  "server",
+  "obfuscation"
+];
 const SHORT_NAME = /(?<![\w$])[A-Za-z_$][\w$]{0,2}(?![\w$])/g;
 // Text that is never collapsed: a string (one that the excerpt cuts off runs to its end) and an
 // address outside a string (an unquoted src). A template's ${...} is code again.
