@@ -49,6 +49,19 @@ const installers = [
 ];
 const download = "https://github.com/tizenshelf/tizenshelf/releases/download/v0.2.0/";
 
+test("the packages come first, and the single files say they go", () => {
+  const packages = [
+    "tizenshelf-installer-windows-x64.msi",
+    "tizenshelf-installer-macos-x64.dmg",
+    "tizenshelf-installer-linux-x64.deb",
+    "tizenshelf-installer-linux-x64.flatpak"
+  ];
+  const out = body("v0.2.0", changelog, [...installers, ...packages]);
+  for (const file of [...installers, ...packages]) assert.ok(out.includes(download + file), file);
+  assert.match(out, /\*\*Windows\*\* \| \[Most PCs\]\([^)]+\.msi\) · \[Single file, Most PCs\]\(/);
+  assert.match(out, /single files are in this release for the last time/);
+});
+
 test("downloads come first, then highlights, then the rest", () => {
   const out = body("v0.2.0", changelog, [...installers, "SHA256SUMS"]);
   assert.match(out, /^## Download\n\n\| System \| Download \|\n/);

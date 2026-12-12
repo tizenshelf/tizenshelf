@@ -16,11 +16,17 @@ export const LIMIT = 125000;
 const LISTS = ["New", "Fixed", "Known problems"];
 
 // One row per system; a file that is not in the release has no link, a system with none no row.
+// The native packages come first; next to them the single files are named as such, for this one
+// release, after which they go.
 const SYSTEMS = [
-  ["android", "Android phone", [["Download", "tizenshelf-installer-android.apk"]]],
+  ["android", "Android phone", [], [["Download", "tizenshelf-installer-android.apk"]]],
   [
     "windows",
     "Windows",
+    [
+      ["Most PCs", "tizenshelf-installer-windows-x64.msi"],
+      ["Arm", "tizenshelf-installer-windows-arm64.msi"]
+    ],
     [
       ["Most PCs", "tizenshelf-installer-windows-x64.exe"],
       ["Arm", "tizenshelf-installer-windows-arm64.exe"]
@@ -30,6 +36,10 @@ const SYSTEMS = [
     "macos",
     "Mac",
     [
+      ["Apple silicon", "tizenshelf-installer-macos-arm64.dmg"],
+      ["Intel", "tizenshelf-installer-macos-x64.dmg"]
+    ],
+    [
       ["Apple silicon", "tizenshelf-installer-macos-arm64.tar.gz"],
       ["Intel", "tizenshelf-installer-macos-x64.tar.gz"]
     ]
@@ -37,6 +47,14 @@ const SYSTEMS = [
   [
     "linux",
     "Linux",
+    [
+      ["Debian, Ubuntu", "tizenshelf-installer-linux-x64.deb"],
+      ["Fedora", "tizenshelf-installer-linux-x64.rpm"],
+      ["Flatpak", "tizenshelf-installer-linux-x64.flatpak"],
+      ["Arm: Debian, Ubuntu", "tizenshelf-installer-linux-arm64.deb"],
+      ["Arm: Fedora", "tizenshelf-installer-linux-arm64.rpm"],
+      ["Arm: Flatpak", "tizenshelf-installer-linux-arm64.flatpak"]
+    ],
     [
       ["Most PCs", "tizenshelf-installer-linux-x64.tar.gz"],
       ["Arm", "tizenshelf-installer-linux-arm64.tar.gz"]
@@ -96,7 +114,11 @@ export function body(tag, changelog, assets, old = false) {
   const have = new Set(assets);
   const dl = `${REPO}/releases/download/${tag}/`;
   const rows = [];
-  for (const [name, label, files] of SYSTEMS) {
+  const packaged = SYSTEMS.some(([, , packages]) => packages.some(([, file]) => have.has(file)));
+  for (const [name, label, packages, singles] of SYSTEMS) {
+    const files = packaged
+      ? [...packages, ...singles.map(([words, file]) => ["Single file, " + words, file])]
+      : singles;
     const links = files.filter(([, file]) => have.has(file));
     if (!links.length) continue;
     const cell = links.map(([words, file]) => `[${words}](${dl}${file})`).join(" · ");
@@ -111,7 +133,9 @@ export function body(tag, changelog, assets, old = false) {
   }
   out.push(
     "",
-    `On a Mac or Linux, unpack the file and run the program inside it. [Getting started](${DOCS}docs/getting-started.html) explains each step.`,
+    packaged
+      ? `Install the package for your system and open TizenShelf Installer. The single files are in this release for the last time: on a Mac or Linux, unpack one and run the program inside it. [Getting started](${DOCS}docs/getting-started.html) explains each step.`
+      : `On a Mac or Linux, unpack the file and run the program inside it. [Getting started](${DOCS}docs/getting-started.html) explains each step.`,
     "",
     `Every file is listed in \`SHA256SUMS\`, signed with Sigstore: [check a download](${DOCS}docs/trust.html#check-a-release-yourself).`
   );
