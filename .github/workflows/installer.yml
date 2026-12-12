@@ -156,6 +156,8 @@ jobs:
       # mirror first (android-src/gradle/mirror.gradle): Maven Central refuses shared runners with
       # 429. Every file is checked against gradle/verification-metadata.xml.
       - run: bash scripts/retry.sh npm run build:installer-android
+      # The licence notices ship in the APK.
+      - run: unzip -l packages/installer-android/out/tizenshelf-installer-android-debug.apk | grep assets/THIRD-PARTY-NOTICES.txt
       # The test-time downloads on their own, retried: Robolectric's Android jars (330 MB) and the
       # unit tests' classpath. The check below then finds them in Gradle's cache and is never
       # retried itself.

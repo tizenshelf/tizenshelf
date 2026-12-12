@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { buildWidget } from "../../store/scripts/build-widget.mjs";
 import { androidStringsXml } from "../../core/dist/installer-strings.js";
 import { androidVersion, buildWeb } from "./bundle.mjs";
+import { notices, npmPackages } from "../../../scripts/notices.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -119,11 +120,18 @@ if (!appGradle.includes("kotlin.plugin.compose")) {
       "\ndependencies {\n" + COMPOSE_LIBS.map((lib) => "    implementation " + lib + "\n").join("")
     );
 }
-if (!appGradle.includes("screenshots.gradle")) appGradle += "\napply from: 'screenshots.gradle'\n";
+for (const script of ["screenshots.gradle", "notices.gradle"]) {
+  if (!appGradle.includes(script)) appGradle += "\napply from: '" + script + "'\n";
+  copyFileSync(path.join(root, "android-src", script), path.join(root, "android", "app", script));
+}
 writeFileSync(gradleFile, appGradle);
-copyFileSync(
-  path.join(root, "android-src", "screenshots.gradle"),
-  path.join(root, "android", "app", "screenshots.gradle")
+// The JavaScript part of the APK's licence notices; notices.gradle adds the Maven modules.
+writeFileSync(
+  path.join(root, "android", "app", "third-party-notices-npm.txt"),
+  notices(
+    "The TizenShelf Android installer includes the following third-party software.",
+    npmPackages(["packages/installer-android"])
+  )
 );
 // The generated manifest is hardened: no backups (the page keeps a certificate in local storage), no cleartext.
 // The theme (window and splash in the screens' surface, light or dark) and the icon replace the generated ones.

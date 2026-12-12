@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// THIRD-PARTY-NOTICES.txt in the APK's assets: the notices of the JavaScript packages
+// (third-party-notices-npm.txt, written by scripts/android.mjs) and the licences of the Maven
+// modules in the release APK, read from each module's POM (or its parent's). The texts come from
+// LICENSES/ at the root of the repository. A module whose licence is not in LICENCES stops the
+// build: read its licence, add a pattern for it below and its text to LICENSES/<SPDX name>.txt.
+
+// SPDX name: pattern for the name or address of the licence in a POM.
+def LICENCES = [
+    'Apache-2.0': ~/(?i)apache.*2\.0|licenses\/LICENSE-2\.0/,
+    'MIT': ~/(?i)\bMIT\b|opensource\.org\/licenses\/mit/,
+    'BSD-3-Clause': ~/(?i)BSD.3|licenses\/BSD-3-Clause/
+]
+def licenceTexts = rootProject.file('../../../LICENSES')
+def npmNotices = file('third-party-notices-npm.txt')
+def outDir = layout.buildDirectory.dir('generated/notices').get().asFile
+// Made by the Android plugin after this script runs: looked up when the task runs.
+def runtime = provider { configurations.getByName('releaseRuntimeClasspath') }
+def deps = dependencies
+
+def notices = tasks.register('thirdPartyNotices') {
+    inputs.file(npmNotices)
+    inputs.dir(licenceTexts)
+    inputs.property('modules', runtime.map { it.incoming.resolutionResult.allComponents*.id*.displayName.sort() })
+    outputs.dir(outDir)
+    doLast {
+        def pomOf = { String group, String name, String version ->
+            def result = deps.createArtifactResolutionQuery()
+                .forModule(group, name, version)
+                .withArtifacts(MavenModule, MavenPomArtifact)
+                .execute()
+            def artifact = result.resolvedComponents*.getArtifacts(MavenPomArtifact).flatten()
+                .find { it instanceof ResolvedArtifactResult }
+            if (artifact == null) throw new GradleException("No POM for $group:$name:$version")
+            new groovy.xml.XmlSlurper().parse(artifact.file)
+        }
+        // The licences of a module: its POM's, else its parent's, and so on up.
+        def licencesOf
+        licencesOf = { String group, String name, String version ->
+            def pom = pomOf(group, name, version)
+            def found = pom.licenses.license.collect { "${it.name.text()} ${it.url.text()}".trim() }
+            if (found || pom.parent.isEmpty()) return found
+            licencesOf(pom.parent.groupId.text(), pom.parent.artifactId.text(), pom.parent.version.text())
+        }
+        def byLicence = new TreeMap<String, List<String>>()
+        def unknown = []
+        runtime.get().incoming.resolutionResult.allComponents
+            .collect { it.id }
+            .findAll { it instanceof ModuleComponentIdentifier }
+            .each { id ->
+                def names = licencesOf(id.group, id.module, id.version)
+                // "A or B" lists each in the POM: the first one that has a text is enough.
+                def spdx = names.collect { name -> LICENCES.find { it.value.matcher(name).find() }?.key }
+                    .find { it != null }
+                if (spdx == null) unknown << "$id.displayName (${names.join(', ') ?: 'no licence in its POM'})"
+                else byLicence.computeIfAbsent(spdx) { [] } << id.displayName
+            }
+        if (unknown) throw new GradleException('No licence text for ' + unknown.join('; ') + ': see notices.gradle')
+        def rule = '\n\n' + '-' * 72 + '\n\n'
+        def maven = byLicence.collect { spdx, modules ->
+            def text = new File(licenceTexts, spdx + '.txt').text.trim()
+                .replaceFirst(/(?m)^Copyright \(c\) <year> <[^>]+>\.?[ \t]*$/, 'Copyright (c) the authors of each module above')
+            modules.sort().join('\n') + '\n\n' + text
+        }
+        def out = new File(outDir, 'THIRD-PARTY-NOTICES.txt')
+        out.parentFile.mkdirs()
+        out.text = npmNotices.text.trim() + rule +
+            'The Android installer also includes the following Maven modules.' + rule +
+            maven.join(rule) + '\n'
+    }
+}
+
+android.sourceSets.main.assets.srcDir(outDir)
+tasks.named('preBuild') { dependsOn notices }

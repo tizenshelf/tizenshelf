@@ -23,6 +23,8 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
   your system (.msi, .dmg, .deb, .rpm or Flatpak) and it opens in its own
   window. Close the window to stop it. The
   single-file installers are in this release for the last time.
+- The store, the Android installer and the installer for a computer carry the
+  licences of the third-party software in them, in THIRD-PARTY-NOTICES.txt.
 
 ### Fixed
 
