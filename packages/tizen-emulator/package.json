@@ -11,7 +11,7 @@
     "profiles"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
     "playwright-core": "1.65.2"

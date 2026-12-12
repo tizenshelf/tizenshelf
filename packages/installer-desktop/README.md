@@ -39,7 +39,7 @@ window, or press Done on the last screen, the program stops.
 
 ## Building
 
-Needs Node 24 and Rust (stable, from <https://rustup.rs>). On Linux, it also
+Needs Node.js 22 or newer and Rust (stable, from <https://rustup.rs>). On Linux, it also
 needs the WebKitGTK 4.1 development files: on Debian and Ubuntu,
 `sudo apt install libwebkit2gtk-4.1-dev`; on Fedora,
 `sudo dnf install webkit2gtk4.1-devel`.
