@@ -99,6 +99,9 @@ test("the widget renders, its service starts and every request is recorded", { s
       )
     );
     assert.ok(ahead(await tv.page.evaluate("Date.now()")));
+    await tv.page.evaluate(
+      'new Worker(URL.createObjectURL(new Blob(["0"], { type: "text/javascript" })))'
+    );
     await waitFor(() => tv.requests().some((r) => r.host === "service-host.test"));
     await waitFor(() => tv.requests().some((r) => r.host === "page-host.test"));
     const page = tv.requests().find((r) => r.host === "page-host.test");
@@ -111,6 +114,11 @@ test("the widget renders, its service starts and every request is recorded", { s
     // The page's own files and the emulator's control calls are not "the network".
     assert.ok(tv.requests().some((r) => r.url.endsWith("/app.js")));
     assert.ok(!tv.requests().some((r) => r.url.includes("/__tv/")));
+    // A worker started from a blob: address is not the network (Nuvio 1.5.7 showed an empty host).
+    assert.ok(
+      !tv.requests().some((r) => r.host === ""),
+      JSON.stringify(tv.requests().map((r) => r.url))
+    );
     await waitFor(() => tv.cpuMs() > 100);
   } finally {
     await tv.close();
