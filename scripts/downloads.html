@@ -21,11 +21,11 @@
       <span class="dl-name">Windows</span>
       <span class="dl-get">
         <a
-          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.exe"
+          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.msi"
           >Most PCs</a
         >
         <a
-          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.exe"
+          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.msi"
           >Arm</a
         >
       </span>
@@ -38,11 +38,11 @@
       <span class="dl-name">Mac</span>
       <span class="dl-get">
         <a
-          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.tar.gz"
+          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.dmg"
           >Apple silicon</a
         >
         <a
-          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.tar.gz"
+          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.dmg"
           >Intel</a
         >
       </span>
@@ -55,12 +55,16 @@
       <span class="dl-name">Linux</span>
       <span class="dl-get">
         <a
-          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.tar.gz"
-          >Most PCs</a
+          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.deb"
+          >Ubuntu</a
         >
         <a
-          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.tar.gz"
-          >Arm</a
+          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.rpm"
+          >Fedora</a
+        >
+        <a
+          href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.flatpak"
+          >Flatpak</a
         >
       </span>
     </li>
@@ -68,19 +72,24 @@
   <details class="dl-files">
     <summary>Which file is this?</summary>
     <p>
-      Every download comes from the latest release on GitHub. For Windows and Linux, Most PCs is
-      right unless the computer has an Arm processor. On a Mac, About This Mac in the Apple menu
-      shows Chip (Apple silicon) or Processor (Intel). On a Mac or Linux, unpack the file and run
-      the program inside it.
+      Every download comes from the latest release on GitHub. Arm is only for a computer with an Arm
+      processor. On a Mac, About This Mac in the Apple menu shows Chip (Apple silicon) or Processor
+      (Intel). On Linux, take the package of your system: .deb for Ubuntu and Debian, .rpm for
+      Fedora, or Flatpak for any other. For Linux on Arm, take the file named below from
+      <a href="https://github.com/tizenshelf/tizenshelf/releases/latest">the latest release</a>.
     </p>
     <ul>
       <li>Android phone: tizenshelf-installer-android.apk</li>
-      <li>Windows, most PCs: tizenshelf-installer-windows-x64.exe</li>
-      <li>Windows, Arm: tizenshelf-installer-windows-arm64.exe</li>
-      <li>Mac, Apple silicon: tizenshelf-installer-macos-arm64.tar.gz</li>
-      <li>Mac, Intel: tizenshelf-installer-macos-x64.tar.gz</li>
-      <li>Linux, most PCs: tizenshelf-installer-linux-x64.tar.gz</li>
-      <li>Linux, Arm: tizenshelf-installer-linux-arm64.tar.gz</li>
+      <li>Windows, most PCs: tizenshelf-installer-windows-x64.msi</li>
+      <li>Windows, Arm: tizenshelf-installer-windows-arm64.msi</li>
+      <li>Mac, Apple silicon: tizenshelf-installer-macos-arm64.dmg</li>
+      <li>Mac, Intel: tizenshelf-installer-macos-x64.dmg</li>
+      <li>Linux, Debian and Ubuntu: tizenshelf-installer-linux-x64.deb</li>
+      <li>Linux, Fedora: tizenshelf-installer-linux-x64.rpm</li>
+      <li>Linux, Flatpak: tizenshelf-installer-linux-x64.flatpak</li>
+      <li>Linux on Arm, Debian and Ubuntu: tizenshelf-installer-linux-arm64.deb</li>
+      <li>Linux on Arm, Fedora: tizenshelf-installer-linux-arm64.rpm</li>
+      <li>Linux on Arm, Flatpak: tizenshelf-installer-linux-arm64.flatpak</li>
     </ul>
   </details>
 </div>

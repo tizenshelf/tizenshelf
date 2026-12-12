@@ -11,16 +11,27 @@ Take the installer for the phone or computer you will use. It is free.
 <!-- downloads -->
 
 - **Android phone**: [Download](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk)
-- **Windows**: [Most PCs](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.exe) or
-  [Arm](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.exe)
-- **Mac**: [Apple silicon](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.tar.gz) or
-  [Intel](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.tar.gz)
-- **Linux**: [Most PCs](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.tar.gz) or
-  [Arm](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.tar.gz)
+- **Windows**: [Most PCs](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.msi) or
+  [Arm](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.msi)
+- **Mac**: [Apple silicon](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.dmg) or
+  [Intel](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.dmg)
+- **Linux**: [Debian, Ubuntu](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.deb),
+  [Fedora](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.rpm) or
+  [Flatpak](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.flatpak)
+- **Linux on Arm**: [Debian, Ubuntu](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.deb),
+  [Fedora](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.rpm) or
+  [Flatpak](https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.flatpak)
 
 <!-- /downloads -->
 
-On a Mac or Linux, unpack the file and run the program inside it.
+Install the package, then open **TizenShelf Installer**:
+
+- **Windows**: open the `.msi` file.
+- **Mac**: open the `.dmg` file and drag **TizenShelf Installer** to **Applications**.
+- **Linux**: open the `.deb` or `.rpm` file in your software app, or run
+  `sudo apt install ./tizenshelf-installer-linux-*.deb` or
+  `sudo dnf install ./tizenshelf-installer-linux-*.rpm`. For the Flatpak, run
+  `flatpak install --user tizenshelf-installer-linux-*.flatpak`.
 
 ### When the system warns you
 
@@ -33,8 +44,8 @@ first, then:
 - **Mac** says the file "cannot be opened" or that Apple "could not verify"
   it. Open **System Settings** > **Privacy & Security**, scroll down and
   choose **Open Anyway** next to the installer's name. Or run
-  `xattr -d com.apple.quarantine tizenshelf-installer-macos-*` in Terminal,
-  in the folder of the file.
+  `xattr -d com.apple.quarantine "/Applications/TizenShelf Installer.app"` in
+  Terminal.
 - **Android** asks to allow installs from your browser or file app. Allow it
   for this install, then turn it off again.
 
@@ -68,8 +79,7 @@ through the TV itself.
 
 ## The first install
 
-On a computer, the installer opens a page in your browser. On an Android phone, it is an app.
-Both show the same five steps.
+On a computer and on an Android phone, the installer is an app. Both show the same five steps.
 
 ![Three steps of the Android installer: turn on Developer Mode, installing TizenShelf, and pointing Developer Mode back at the TV.](../site/assets/screens/install-1600.jpg)
 

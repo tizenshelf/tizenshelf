@@ -68,9 +68,10 @@ TizenShelfCatalog.load()
     return;
   }
   button.textContent = "Download for " + (name === "Android phone" ? "Android" : name);
-  // A Mac's browser does not tell Apple silicon from Intel: the button leads to the choice.
-  if (name === "Mac") return;
-  // Windows and Linux browsers on Arm still say x64, so Most PCs is the guess, said as one.
+  // A Mac's browser does not tell Apple silicon from Intel, nor a Linux one Debian from Fedora:
+  // the button leads to the choice.
+  if (name === "Mac" || name === "Linux") return;
+  // Windows browsers on Arm still say x64, so Most PCs is the guess, said as one.
   button.href = list.firstElementChild.querySelector(".dl-get a").href;
   note.textContent =
     name === "Android phone"
