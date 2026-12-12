@@ -294,7 +294,7 @@ function otherView(
         />
       );
     case "shot":
-      return <FullShot shas={shots.list} index={shots.at} onClose={back} />;
+      return <FullShot entry={e} shas={shots.list} index={shots.at} onClose={back} />;
     default:
       return null;
   }

@@ -911,6 +911,279 @@
       },
       "keys": ["Enter"],
       "focus": "app-confirm-cancel"
+    },
+    {
+      "name": "shots-mixed",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "screenshots": {
+          "tizentube": [
+            "2222222222222222222222222222222222222222222222222222222222222222",
+            "3333333333333333333333333333333333333333333333333333333333333333",
+            "4444444444444444444444444444444444444444444444444444444444444444",
+            "5555555555555555555555555555555555555555555555555555555555555555"
+          ]
+        },
+        "queue": []
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "screenshots": [
+            {
+              "url": "https://example.com/2222.png",
+              "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "size": 100000,
+              "by": "project"
+            },
+            {
+              "url": "https://example.com/3333.png",
+              "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+              "size": 100000,
+              "by": "project"
+            },
+            {
+              "url": "https://example.com/4444.png",
+              "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "size": 100000,
+              "by": "tizenshelf"
+            },
+            {
+              "url": "https://example.com/5555.png",
+              "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+              "size": 100000,
+              "by": "tizenshelf"
+            }
+          ]
+        }
+      ],
+      "keys": ["ArrowDown"]
+    },
+    {
+      "name": "shots-loading",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "screenshots": {
+          "tizentube": [
+            "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          ]
+        },
+        "queue": []
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "screenshots": [
+            {
+              "url": "https://example.com/1111.png",
+              "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "size": 100000,
+              "by": "project"
+            },
+            {
+              "url": "https://example.com/1111.png",
+              "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "size": 100000,
+              "by": "project"
+            },
+            {
+              "url": "https://example.com/1111.png",
+              "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "size": 100000,
+              "by": "project"
+            }
+          ]
+        }
+      ],
+      "keys": ["ArrowDown"]
+    },
+    {
+      "name": "shots-failed",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "screenshots": {
+          "tizentube": [
+            "2222222222222222222222222222222222222222222222222222222222222222",
+            "0000000000000000000000000000000000000000000000000000000000000000",
+            "4444444444444444444444444444444444444444444444444444444444444444"
+          ]
+        },
+        "queue": []
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "screenshots": [
+            {
+              "url": "https://example.com/2222.png",
+              "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "size": 100000,
+              "by": "project"
+            },
+            {
+              "url": "https://example.com/0000.png",
+              "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+              "size": 100000,
+              "by": "project"
+            },
+            {
+              "url": "https://example.com/4444.png",
+              "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "size": 100000,
+              "by": "project"
+            }
+          ]
+        }
+      ],
+      "keys": ["ArrowDown"]
+    },
+    {
+      "name": "shots-full-ours",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "screenshots": {
+          "tizentube": [
+            "4444444444444444444444444444444444444444444444444444444444444444",
+            "5555555555555555555555555555555555555555555555555555555555555555",
+            "6666666666666666666666666666666666666666666666666666666666666666"
+          ]
+        },
+        "queue": []
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "screenshots": [
+            {
+              "url": "https://example.com/4444.png",
+              "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+              "size": 100000,
+              "by": "tizenshelf"
+            },
+            {
+              "url": "https://example.com/5555.png",
+              "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+              "size": 100000,
+              "by": "tizenshelf"
+            },
+            {
+              "url": "https://example.com/6666.png",
+              "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+              "size": 100000,
+              "by": "tizenshelf"
+            }
+          ]
+        }
+      ],
+      "keys": ["ArrowDown", "Enter"]
+    },
+    {
+      "name": "shots-badge",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "queue": [],
+        "screenshots": {
+          "tizentube": [
+            "9999999999999999999999999999999999999999999999999999999999999999",
+            "5555555555555555555555555555555555555555555555555555555555555555",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        }
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "screenshots": [
+            {
+              "url": "https://example.com/9999.png",
+              "sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+              "size": 100000,
+              "by": "tizenshelf"
+            },
+            {
+              "url": "https://example.com/5555.png",
+              "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+              "size": 100000,
+              "by": "tizenshelf"
+            },
+            {
+              "url": "https://example.com/aaaa.png",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 100000,
+              "by": "project"
+            },
+            {
+              "url": "https://example.com/bbbb.png",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "size": 100000,
+              "by": "tizenshelf"
+            }
+          ]
+        }
+      ],
+      "keys": ["ArrowDown"]
+    },
+    {
+      "name": "shots-badge-second",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "queue": [],
+        "screenshots": {
+          "tizentube": [
+            "9999999999999999999999999999999999999999999999999999999999999999",
+            "5555555555555555555555555555555555555555555555555555555555555555",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        }
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "screenshots": [
+            {
+              "url": "https://example.com/9999.png",
+              "sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+              "size": 100000,
+              "by": "tizenshelf"
+            },
+            {
+              "url": "https://example.com/5555.png",
+              "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+              "size": 100000,
+              "by": "tizenshelf"
+            },
+            {
+              "url": "https://example.com/aaaa.png",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 100000,
+              "by": "project"
+            },
+            {
+              "url": "https://example.com/bbbb.png",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "size": 100000,
+              "by": "tizenshelf"
+            }
+          ]
+        }
+      ],
+      "keys": ["ArrowDown", "ArrowRight"]
     }
   ]
 }
