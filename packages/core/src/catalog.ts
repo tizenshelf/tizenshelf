@@ -20,6 +20,14 @@ export interface ImagePin {
   size: number;
 }
 
+/** Who made a screenshot: the project itself, or TizenShelf from its own run of the app. */
+export type ScreenshotBy = "project" | "tizenshelf";
+
+/** A screenshot's pin; without `by` it is the project's own. */
+export interface ScreenshotPin extends ImagePin {
+  by?: ScreenshotBy;
+}
+
 /** Text in one more language, keyed by a language tag such as "it" or "pt-BR". */
 export interface LocalizedText {
   summary?: string;
@@ -71,7 +79,7 @@ export interface CatalogEntry {
   /** The app's own icon: a PNG of at most ICON_MAX_BYTES, 512 to 2048 pixels a side. */
   icon?: ImagePin;
   /** Pictures of the app at work, each a PNG or JPEG of at most SCREENSHOT_MAX_BYTES. */
-  screenshots?: ImagePin[];
+  screenshots?: ScreenshotPin[];
   /** A few paragraphs about the app, in English like the summary. */
   description?: string;
   /** The summary and description in other languages. */
@@ -146,6 +154,7 @@ const TAG = /^[A-Za-z0-9_][A-Za-z0-9._+\/-]*$/;
 const CATEGORIES = ["video", "audio", "photos", "tools", "games", "developers"];
 const KINDS = ["wgt", "tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"];
 const BADGES = ["verified", "reviewed", "community"];
+const SCREENSHOT_BY = ["project", "tizenshelf"];
 
 const TIZEN = "http://tizen.org/privilege/";
 const SAMSUNG = "http://developer.samsung.com/privilege/";
@@ -321,7 +330,11 @@ function readDescription(entry: Obj, result: CatalogEntry): void {
     if (shots.length > MAX_SCREENSHOTS)
       throw invalid("screenshots", "has more than " + String(MAX_SCREENSHOTS));
     result.screenshots = shots.map(function (shot, index) {
-      return imagePin(shot, "screenshots[" + String(index) + "]", SCREENSHOT_MAX_BYTES);
+      const path = "screenshots[" + String(index) + "]";
+      const pin: ScreenshotPin = imagePin(shot, path, SCREENSHOT_MAX_BYTES);
+      const by = (shot as Obj).by;
+      if (by !== undefined) pin.by = oneOf(by, path + ".by", SCREENSHOT_BY) as ScreenshotBy;
+      return pin;
     });
   }
   if (entry.description !== undefined)
