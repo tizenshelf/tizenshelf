@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Makes the Android project: the engine's page for the hidden WebView, the Capacitor project, the
-// native screens (Kotlin, Compose) and the plugin; optionally the APK.
+// native screens (Kotlin, Compose) and the plugin (Kotlin); optionally the APK.
 //
 //   node packages/installer-android/scripts/android.mjs [--apk [--release]]
 //
@@ -66,13 +66,17 @@ const javaDir = path.join(
 rmSync(javaDir, { recursive: true, force: true });
 mkdirSync(javaDir, { recursive: true });
 for (const name of readdirSync(path.join(root, "android-src"))) {
-  if (/\.(java|kt)$/.test(name)) {
+  if (name.endsWith(".kt")) {
     copyFileSync(path.join(root, "android-src", name), path.join(javaDir, name));
   }
 }
-// The JVM screenshot tests (android-src/screenshots.gradle) sit beside the app's sources.
+// The JVM screenshot tests (android-src/screenshots.gradle) sit beside the app's sources. The
+// template's example tests (Java) go: nothing of the app is tested by them.
 const testDir = javaDir.replace(path.join("src", "main"), path.join("src", "test"));
 rmSync(testDir, { recursive: true, force: true });
+for (const example of [path.join("test", "java", "com"), "androidTest"]) {
+  rmSync(path.join(root, "android", "app", "src", example), { recursive: true, force: true });
+}
 cpSync(path.join(root, "android-src", "test"), testDir, { recursive: true });
 // The screens are Compose: the Compose compiler joins the generated Gradle project. Android's Gradle
 // plugin compiles Kotlin itself, with the Kotlin plugin it finds on the classpath.
