@@ -16,6 +16,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -274,7 +275,11 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     // What follows the engine by itself: the scan on open, the install once the certificate is there.
     LaunchedEffect(state.step) {
         if (state.step == "find" || state.step == "developer-mode") acked = false
-        if (state.step == "find" && state.tvs.isEmpty() && state.busy == null && state.problem == null) Engine.act("scan")
+        if (state.step == "find" && state.tvs.isEmpty() && state.busy == null && state.problem == null &&
+            !LocalNetwork.missing(context)
+        ) {
+            Engine.act("scan")
+        }
     }
     LaunchedEffect(page, state.busy, state.problem, state.progress) {
         if (page == Page.INSTALL && state.step == "install" && state.busy == null && state.problem == null && state.progress == null) {
@@ -908,7 +913,17 @@ private fun Working(text: String, modifier: Modifier = Modifier, progress: Float
 @Composable
 private fun FindPage(state: EngineState, memory: Memory) {
     val context = LocalContext.current
-    val shown = findState(state)
+    // Android 17 asks before the app may reach the TV: the find step asks when it opens.
+    val activity = LocalActivity.current
+    val localNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        LocalNetwork.answered(activity, it)
+    }
+    LaunchedEffect(Unit) { if (LocalNetwork.missing(context) && !LocalNetwork.refused) localNetwork.launch(LocalNetwork.PERMISSION) }
+    LifecycleResumeEffect(Unit) {
+        LocalNetwork.recheck(context)
+        onPauseOrDispose {}
+    }
+    val shown = if (LocalNetwork.refused) 4 else findState(state)
     val idle = state.busy == null
     val chosen = memory.chosenIp?.takeIf { ip -> state.tvs.any { it.ip == ip } } ?: state.tvs.firstOrNull()?.ip
     // A problem the four states do not name (a failed scan, a TV gone from the list) shows as is.
@@ -929,6 +944,14 @@ private fun FindPage(state: EngineState, memory: Memory) {
                         2 -> {
                             Spacer(Modifier.weight(1f))
                             Primary(stringResource(R.string.wifi_settings), { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
+                        }
+                        4 -> {
+                            Spacer(Modifier.weight(1f))
+                            if (LocalNetwork.settingsOnly) {
+                                Primary(stringResource(R.string.find_local_settings), { LocalNetwork.openSettings(context) })
+                            } else {
+                                Primary(stringResource(R.string.find_local_allow), { localNetwork.launch(LocalNetwork.PERMISSION) })
+                            }
                         }
                         else -> {
                             Secondary(stringResource(R.string.find_search_again), { Engine.act("scan") }, enabled = idle)
@@ -959,6 +982,10 @@ private fun FindPage(state: EngineState, memory: Memory) {
                     2 -> {
                         Headline(stringResource(R.string.find_wifi_title))
                         Body(stringResource(R.string.find_wifi_body))
+                    }
+                    4 -> {
+                        Headline(stringResource(R.string.find_local_title))
+                        Body(stringResource(R.string.find_local_body))
                     }
                     else -> {
                         Headline(stringResource(if (state.tvs.size == 1) R.string.find_one_title else R.string.find_many_title))
