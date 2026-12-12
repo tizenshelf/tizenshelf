@@ -40,9 +40,10 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 - GitHub's Mac runners sometimes do not come. A job that got no runner is
   run again once by `rerun.yml`. If it gets no runner again, `required`
   lists it under "Not run" with the reason and a warning, and does not fail
-  the pull request: a missing runner is no defect of the change. On `main`
-  the same job fails `required`, and the "Automation status" issue reports
-  it. A release does not publish before its Intel Mac installer passed.
+  the pull request or `main`: a missing runner is no defect of the change.
+  In the weekly run the same job fails `required`, and the "Automation
+  status" issue reports it. A release does not publish before its Intel Mac
+  installer passed.
 - A pull request labelled `release` gets the full screen sweep from its next
   push.
 - Live signing with Sigstore's public services (in `floors`) runs only when
@@ -60,8 +61,8 @@ download shows before a release needs it.
 
 A pull request merges when the four required checks pass. `required` fails
 when any job of `ci` failed or was cancelled, also a job inside `installers`
-or `screens`. The one exception is a job that got no runner on a pull
-request's re-run: it is "not run", see above. To wait for the checks
+or `screens`. The one exception is a job that got no runner on its re-run,
+outside the weekly run: it is "not run", see above. To wait for the checks
 from a shell, watch the `ci` run of the pull request's last commit:
 
 ```sh
