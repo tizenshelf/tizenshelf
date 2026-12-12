@@ -260,9 +260,23 @@ jobs:
         run: |
           cd packages/installer-desktop/out
           bash ../../../scripts/retry.sh sudo apt-get install -y ./tizenshelf-installer-linux-*.deb
+          # A crash leaves its core in /tmp for the step after a failure.
+          sudo sysctl -q -w kernel.core_pattern=/tmp/core.%e.%p
+          ulimit -c unlimited
           xvfb-run -a dbus-run-session -- tizenshelf-installer --self-check
           flatpak install --user -y --noninteractive ./tizenshelf-installer-linux-*.flatpak
           xvfb-run -a dbus-run-session -- flatpak run io.github.tizenshelf.installer --self-check
+      # The start sometimes ends with SIGABRT (exit 134) after "self-check ok", about one cold start
+      # in fifteen, and it did not come back in 400 starts on purpose: the backtrace of each thread
+      # is the evidence the next time.
+      - if: failure() && runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -q gdb > /dev/null
+          for core in /tmp/core.*; do
+            [ -e "$core" ] || continue
+            echo "== $core"
+            sudo gdb -q -batch -ex "info threads" -ex "thread apply all bt 40" "$(command -v tizenshelf-installer)" "$core" 2>&1 | grep -v "^warning" | head -600
+          done
       # The app as a person gets it: from the .dmg, so its name and menu are the bundle's.
       - if: matrix.target == 'macos'
         run: |
