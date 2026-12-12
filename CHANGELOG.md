@@ -60,6 +60,8 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
 
 ## [0.8.0] - 2026-12-09
 
+Not published. Its changes are part of 0.9.0.
+
 ### New
 
 - An app looks for its update when you open it and asks once for each version.
