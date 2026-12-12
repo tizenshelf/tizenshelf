@@ -319,25 +319,31 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
   };
 }
 
-async function readTokenWithRetry(io: Io): Promise<string | null> {
-  for (let i = 0; i < TOKEN_TRIES; i += 1) {
-    const token = await io.readToken();
+function readTokenWithRetry(io: Io, tries = TOKEN_TRIES): Promise<string | null> {
+  return io.readToken().then((token) => {
     if (token !== null && token !== "") return token;
-    await io.wait(TOKEN_PAUSE_MS);
-  }
-  return null;
+    const later = io.wait(TOKEN_PAUSE_MS);
+    return tries > 1 ? later.then(() => readTokenWithRetry(io, tries - 1)) : later.then(() => null);
+  });
 }
 
 /** Asks /whoami with a nonce, no token: "twin" when the proof is HMAC-SHA256(token, nonce). */
-async function whoAnswers(io: Io, token: string): Promise<"twin" | "impostor" | "silent"> {
+function whoAnswers(io: Io, token: string): Promise<"twin" | "impostor" | "silent"> {
   const nonce = io.nonce();
-  try {
-    const reply = await io.request("GET", "/whoami?nonce=" + nonce, "");
-    const proof = (reply.body as { proof?: unknown } | null)?.proof;
-    return reply.status === 200 && proof === hmacSha256Hex(token, nonce) ? "twin" : "impostor";
-  } catch {
-    return "silent";
-  }
+  return Promise.resolve()
+    .then(() => io.request("GET", "/whoami?nonce=" + nonce, ""))
+    .then(
+      (reply) => {
+        const proof = (reply.body as { proof?: unknown } | null)?.proof;
+        return reply.status === 200 && proof === hmacSha256Hex(token, nonce) ? "twin" : "impostor";
+      },
+      () => "silent"
+    );
+}
+
+interface Proved {
+  who: "twin" | "impostor" | "silent";
+  token: string;
 }
 
 /**
@@ -345,35 +351,46 @@ async function whoAnswers(io: Io, token: string): Promise<"twin" | "impostor" | 
  * token: a service that has just restarted takes the port a moment before it writes its new token,
  * and proves the new one to a page that read the old.
  */
-async function prove(
-  io: Io,
-  token: string
-): Promise<{ who: "twin" | "impostor" | "silent"; token: string }> {
-  const who = await whoAnswers(io, token);
-  if (who !== "impostor") return { who: who, token: token };
-  const now = await io.readToken();
-  if (now === null || now === "" || now === token) return { who: who, token: token };
-  return { who: await whoAnswers(io, now), token: now };
+function prove(io: Io, token: string): Promise<Proved> {
+  return whoAnswers(io, token).then((who) =>
+    who !== "impostor"
+      ? { who: who, token: token }
+      : io
+          .readToken()
+          .then((now) =>
+            now === null || now === "" || now === token
+              ? { who: who, token: token }
+              : whoAnswers(io, now).then((again): Proved => ({ who: again, token: now }))
+          )
+  );
 }
 
 /** The token again, proved again; null when it is unreadable, throws for an impostor. */
-async function renewToken(io: Io): Promise<string | null> {
-  const read = await readTokenWithRetry(io);
-  if (read === null) return null;
-  const { who, token } = await prove(io, read);
-  if (who === "impostor") throw apiError("IMPOSTOR", "Another program answered", 0);
-  return who === "twin" ? token : null;
+function renewToken(io: Io): Promise<string | null> {
+  return readTokenWithRetry(io).then((read) =>
+    read === null
+      ? null
+      : prove(io, read).then(({ who, token }) => {
+          if (who === "impostor") throw apiError("IMPOSTOR", "Another program answered", 0);
+          return who === "twin" ? token : null;
+        })
+  );
 }
 
 /** Whether the service wrote, recently, that another program holds its port. */
-async function portHeld(io: Io): Promise<boolean> {
-  try {
-    const note = JSON.parse(String(await io.readPortNote())) as { at: string };
-    return Date.now() - Date.parse(note.at) < PORT_NOTE_MS;
-  } catch {
-    // No note ("null" parses to null, which has no `at`), or not JSON.
-    return false;
-  }
+function portHeld(io: Io): Promise<boolean> {
+  return io.readPortNote().then(
+    (text) => {
+      try {
+        const note = JSON.parse(String(text)) as { at: string };
+        return Date.now() - Date.parse(note.at) < PORT_NOTE_MS;
+      } catch {
+        // No note ("null" parses to null, which has no `at`), or not JSON.
+        return false;
+      }
+    },
+    () => false
+  );
 }
 
 /**
@@ -382,7 +399,7 @@ async function portHeld(io: Io): Promise<boolean> {
  * the service over. A stale token (the service restarted and wrote a new one) is handled by reading
  * the token again on every attempt.
  */
-export async function connect(
+export function connect(
   io: Io,
   onStatus?: (status: ConnectStatus, retry: () => void) => void
 ): Promise<Api> {
@@ -392,60 +409,73 @@ export async function connect(
     waited = 0;
     started = false;
   };
-  for (;;) {
-    const read = await io.readToken();
-    let token = read !== null && read !== "" ? read : null;
-    let impostor = false;
-    if (token !== null) {
+  // An Api once the token is proved and /state answers; else whether an impostor answered.
+  const once = (): Promise<Api | boolean> =>
+    io.readToken().then((read) => {
+      if (read === null || read === "") return false;
       // The token goes nowhere until whoever answers has proved it holds it.
-      const proved = await prove(io, token);
-      const answer = proved.who;
-      token = proved.token;
-      if (answer === "twin") {
-        const api = createApi(io, token, () => renewToken(io));
-        try {
-          const first = await api.state();
-          // The caller's first state() reuses this answer: one request on the way in, not two.
-          let fresh = true;
-          return {
-            ...api,
-            state: () => {
-              if (!fresh) return api.state();
-              fresh = false;
-              return Promise.resolve(first);
-            }
-          };
-        } catch {
+      return prove(io, read).then((proved) => {
+        if (proved.who !== "twin") return proved.who === "impostor";
+        const api = createApi(io, proved.token, () => renewToken(io));
+        return api.state().then(
+          (first): Api => {
+            // The caller's first state() reuses this answer: one request on the way in, not two.
+            let fresh = true;
+            return {
+              ...api,
+              state: () => {
+                if (!fresh) return api.state();
+                fresh = false;
+                return Promise.resolve(first);
+              }
+            };
+          },
           // Not answering or a stale token: start the service and look again.
+          () => false
+        );
+      });
+    });
+  const pause = (impostor: boolean): Promise<void> =>
+    (onStatus ? portHeld(io) : Promise.resolve(false))
+      .then((held) => {
+        if (onStatus) {
+          onStatus(
+            held ? "port" : impostor ? "impostor" : waited >= GIVE_UP_MS ? "silent" : "starting",
+            retry
+          );
         }
-      }
-      impostor = answer === "impostor";
-    }
-    if (onStatus) {
-      const status = (await portHeld(io))
-        ? "port"
-        : impostor
-          ? "impostor"
-          : waited >= GIVE_UP_MS
-            ? "silent"
-            : "starting";
-      onStatus(status, retry);
-    }
-    // The first failed attempt starts the service at once; a cold start takes ~5 s on the TV.
-    if (!started) {
-      started = true;
-      try {
-        await io.startService();
-      } catch {
-        // The service may already be starting; keep waiting.
-      }
-    }
-    // Poll fast while it boots, then back off (and ask again) so a dead service costs little.
-    const pause = waited < FAST_WINDOW_MS ? FAST_POLL_MS : SLOW_POLL_MS;
-    await io.wait(pause);
-    waited += pause;
-    if (waited >= FAST_WINDOW_MS && waited % (SLOW_POLL_MS * 4) < SLOW_POLL_MS) started = false;
-  }
+        // The first failed attempt starts the service at once; a cold start takes ~5 s on the TV.
+        if (started) return undefined;
+        started = true;
+        // (the service may already be starting: keep waiting)
+        return Promise.resolve()
+          .then(() => io.startService())
+          .then(
+            () => undefined,
+            () => undefined
+          );
+      })
+      .then(() => {
+        // Poll fast while it boots, then back off (and ask again) so a dead service costs little.
+        const ms = waited < FAST_WINDOW_MS ? FAST_POLL_MS : SLOW_POLL_MS;
+        return io.wait(ms).then(() => {
+          waited += ms;
+          if (waited >= FAST_WINDOW_MS && waited % (SLOW_POLL_MS * 4) < SLOW_POLL_MS)
+            started = false;
+        });
+      });
+  // (each attempt starts from here, so a long wait builds no chain of promises)
+  return new Promise((resolve, reject) => {
+    const attempt = (): void => {
+      once()
+        .then((got) => {
+          if (typeof got !== "boolean") resolve(got);
+          else return pause(got).then(attempt);
+        })
+        .catch(reject);
+    };
+    attempt();
+  });
 }
 
 // ---- The real Io (browser and Tizen) ----

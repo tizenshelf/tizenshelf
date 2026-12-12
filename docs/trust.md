@@ -69,6 +69,10 @@ so every app in the catalog today has an entry.
   website itself.
 - The access that the app asks for, in plain words. For example
   **Media keys on the remote** or **Save files on the TV**.
+- **What it does on your TV**: what the catalog's scan found that the access
+  list does not say. For example, the app is open to your home network, or
+  it starts when the TV turns on. An app that any device on your Wi-Fi can
+  reach asks before it installs, also when a person reviewed it.
 - **From source to your TV**: the source, the pinned version and the badge.
 
 The store writes each app's `config.xml` with only the access and the sites

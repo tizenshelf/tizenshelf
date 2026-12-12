@@ -686,6 +686,231 @@
           }
         ]
       }
+    },
+    {
+      "name": "effects-top",
+      "params": {
+        "id": "hearth"
+      },
+      "entries": [
+        {
+          "id": "hearth",
+          "name": "Hearth",
+          "category": "tools",
+          "badge": "community",
+          "summary": "A home screen for the TV that also shows your phone's screen.",
+          "author": {
+            "name": "hearth-dev",
+            "confirmed": false
+          },
+          "rollout": {
+            "approvedBy": "auto",
+            "mergedAt": "2026-12-12T09:00:00Z"
+          },
+          "source": {
+            "type": "github-release",
+            "repo": "hearth-dev/hearth",
+            "ownerId": 1,
+            "tag": "v1.2.0",
+            "asset": "x"
+          },
+          "kind": "wgt",
+          "hosts": ["*"],
+          "privileges": [
+            "http://tizen.org/privilege/application.info",
+            "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/internet",
+            "http://developer.samsung.com/privilege/network.public"
+          ],
+          "effects": ["listens", "home-network", "comes-forward", "service"],
+          "background": ["service-start"]
+        }
+      ],
+      "state": {
+        "apps": [],
+        "queue": []
+      }
+    },
+    {
+      "name": "effects-section",
+      "params": {
+        "id": "hearth"
+      },
+      "entries": [
+        {
+          "id": "hearth",
+          "name": "Hearth",
+          "category": "tools",
+          "badge": "community",
+          "summary": "A home screen for the TV that also shows your phone's screen.",
+          "author": {
+            "name": "hearth-dev",
+            "confirmed": false
+          },
+          "rollout": {
+            "approvedBy": "auto",
+            "mergedAt": "2026-12-12T09:00:00Z"
+          },
+          "source": {
+            "type": "github-release",
+            "repo": "hearth-dev/hearth",
+            "ownerId": 1,
+            "tag": "v1.2.0",
+            "asset": "x"
+          },
+          "kind": "wgt",
+          "hosts": ["*"],
+          "privileges": [
+            "http://tizen.org/privilege/application.info",
+            "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/internet",
+            "http://developer.samsung.com/privilege/network.public"
+          ],
+          "effects": ["listens", "home-network", "comes-forward", "service"],
+          "background": ["service-start"]
+        }
+      ],
+      "state": {
+        "apps": [],
+        "queue": []
+      },
+      "keys": ["ArrowDown"]
+    },
+    {
+      "name": "effects-confirm",
+      "params": {
+        "id": "hearth"
+      },
+      "entries": [
+        {
+          "id": "hearth",
+          "name": "Hearth",
+          "category": "tools",
+          "badge": "community",
+          "summary": "A home screen for the TV that also shows your phone's screen.",
+          "author": {
+            "name": "hearth-dev",
+            "confirmed": false
+          },
+          "rollout": {
+            "approvedBy": "auto",
+            "mergedAt": "2026-12-12T09:00:00Z"
+          },
+          "source": {
+            "type": "github-release",
+            "repo": "hearth-dev/hearth",
+            "ownerId": 1,
+            "tag": "v1.2.0",
+            "asset": "x"
+          },
+          "kind": "wgt",
+          "hosts": ["*"],
+          "privileges": [
+            "http://tizen.org/privilege/application.info",
+            "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/internet",
+            "http://developer.samsung.com/privilege/network.public"
+          ],
+          "effects": ["listens", "home-network", "comes-forward", "service"],
+          "background": ["service-start"]
+        }
+      ],
+      "state": {
+        "apps": [],
+        "queue": []
+      },
+      "keys": ["Enter"]
+    },
+    {
+      "name": "effects-confirm-scrolled",
+      "params": {
+        "id": "hearth"
+      },
+      "entries": [
+        {
+          "id": "hearth",
+          "name": "Hearth",
+          "category": "tools",
+          "badge": "community",
+          "summary": "A home screen for the TV that also shows your phone's screen.",
+          "author": {
+            "name": "hearth-dev",
+            "confirmed": false
+          },
+          "rollout": {
+            "approvedBy": "auto",
+            "mergedAt": "2026-12-12T09:00:00Z"
+          },
+          "source": {
+            "type": "github-release",
+            "repo": "hearth-dev/hearth",
+            "ownerId": 1,
+            "tag": "v1.2.0",
+            "asset": "x"
+          },
+          "kind": "wgt",
+          "hosts": ["*"],
+          "privileges": [
+            "http://tizen.org/privilege/application.info",
+            "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/internet",
+            "http://developer.samsung.com/privilege/network.public"
+          ],
+          "effects": ["listens", "home-network", "comes-forward", "service"],
+          "background": ["service-start"]
+        }
+      ],
+      "state": {
+        "apps": [],
+        "queue": []
+      },
+      "keys": ["Enter", "ArrowDown"]
+    },
+    {
+      "name": "effects-reviewed-confirm",
+      "params": {
+        "id": "hearth"
+      },
+      "entries": [
+        {
+          "id": "hearth",
+          "name": "Hearth",
+          "category": "tools",
+          "badge": "verified",
+          "summary": "A home screen for the TV that also shows your phone's screen.",
+          "author": {
+            "name": "hearth-dev",
+            "confirmed": true
+          },
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-12T09:00:00Z"
+          },
+          "source": {
+            "type": "github-release",
+            "repo": "hearth-dev/hearth",
+            "ownerId": 1,
+            "tag": "v1.2.0",
+            "asset": "x"
+          },
+          "kind": "wgt",
+          "hosts": ["*"],
+          "privileges": [
+            "http://tizen.org/privilege/application.info",
+            "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/internet",
+            "http://developer.samsung.com/privilege/network.public"
+          ],
+          "effects": ["listens", "home-network", "comes-forward", "service"],
+          "background": ["service-start"]
+        }
+      ],
+      "state": {
+        "apps": [],
+        "queue": []
+      },
+      "keys": ["Enter"],
+      "focus": "app-confirm-cancel"
     }
   ]
 }

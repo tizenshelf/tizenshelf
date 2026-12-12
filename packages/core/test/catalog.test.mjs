@@ -242,6 +242,14 @@ test("background lists only the start features the store can keep, each once", (
   assert.throws(() => validateEntry({ ...base, background: "preview" }), /background/);
 });
 
+test("effects list only the effects the store can tell, each once", () => {
+  assert.equal("effects" in validateEntry(base), false);
+  const all = ["listens", "home-network", "comes-forward", "service"];
+  assert.deepEqual(validateEntry({ ...base, effects: all }).effects, all);
+  assert.throws(() => validateEntry({ ...base, effects: ["reboots"] }), /effects\[0\]/);
+  assert.throws(() => validateEntry({ ...base, effects: ["listens", "listens"] }), /effects/);
+});
+
 test("siteHosts belong to site modifications only", () => {
   const mods = { ...base, kind: "tizenbrew-mods", siteHosts: ["googlevideo.com"] };
   assert.deepEqual(validateEntry(mods).siteHosts, ["googlevideo.com"]);

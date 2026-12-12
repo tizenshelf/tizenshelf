@@ -4,7 +4,7 @@
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { ReachList } from "./app-parts";
+import { Effects, ReachList } from "./app-parts";
 import { isPreview } from "./entry-info";
 import { ScrollArea } from "./scroll";
 import { addCss } from "./css";
@@ -80,14 +80,19 @@ export function CommunityConfirm(props: {
   onInstall: () => void;
   onCancel: () => void;
 }): VNode {
-  const warn = isPreview(props.entry) ? "preview.warn" : "community.warn";
+  // (a reviewed app asks only because any device on the Wi-Fi can reach it)
+  const [title, lead] = isPreview(props.entry)
+    ? ["preview.warnTitle", "preview.warn"]
+    : props.entry.badge === "community"
+      ? ["community.warnTitle", "community.warn"]
+      : ["app.fx.listens", "app.fx.listensDetail"];
   return (
     <div>
       <At x={colX(0)} y={TOP} w={spanW(8)} grid>
         <ScrollArea max={COLUMN} bleed={40}>
           <AppIcon id={props.entry.id} name={props.entry.name} size={144} />
-          <div class="ax-t ax-cw">{t(warn + "Title")}</div>
-          <div class="ax-p">{t(warn)}</div>
+          <div class="ax-t ax-cw">{t(title)}</div>
+          <div class="ax-p">{t(lead)}</div>
           <div class="os-acts ax-a">
             <Button
               id="app-confirm-cancel"
@@ -106,6 +111,7 @@ export function CommunityConfirm(props: {
             />
           </div>
           <div class="ax-acc">
+            <Effects entry={props.entry} />
             <ReachList entry={props.entry} />
           </div>
         </ScrollArea>

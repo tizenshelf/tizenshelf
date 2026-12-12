@@ -37,8 +37,12 @@ const STRONG: [string, string][] = [
  */
 function accessSentence(e: CatalogEntry): { text: string; warn: boolean } | null {
   if (e.debugStart) return { text: t("trust.debugger"), warn: true };
+  if (e.effects?.includes("listens")) return { text: t("app.fx.listensDetail"), warn: true };
   const warned = e.privileges.map(accessFor).find((access) => access.warn);
   if (warned) return { text: warned.detail, warn: true };
+  if (e.effects?.includes("comes-forward")) {
+    return { text: t("app.fx.comes-forwardDetail"), warn: false };
+  }
   const names = e.privileges.map((p) => p.replace(/^.*\/privilege\//, ""));
   const strong = STRONG.find(([name]) => names.includes(name));
   if (strong) return { text: t(strong[1]), warn: false };
