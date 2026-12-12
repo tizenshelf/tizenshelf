@@ -315,7 +315,7 @@ export function installerLanguage(locale: string): { code: string; rtl: boolean 
   return ENGLISH;
 }
 
-// ponytail: one language for the whole process, set by the page before it draws (a page shows
+// One language for the whole process, set by the page before it draws (a page shows
 // one language at a time); pass the language through every call if two ever draw at once.
 let current: Translation = ENGLISH.strings;
 
