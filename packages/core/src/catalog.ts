@@ -108,6 +108,8 @@ export interface CatalogEntry {
    * app-control hooks, Smart Hub preview, prelaunch, and a service that starts with the TV.
    */
   background?: BackgroundFeature[];
+  /** What the app does to the TV beyond its privileges, as the catalog's scan found it. */
+  effects?: Effect[];
   /**
    * A newer version on its way out: the catalog keeps the version everyone is offered at the top,
    * so a store that knows nothing of staging (every store up to 0.5.2) still lists the app, and
@@ -124,6 +126,14 @@ export const BACKGROUND_FEATURES: BackgroundFeature[] = [
   "prelaunch",
   "service-start"
 ];
+
+/**
+ * What an app does to the TV that its privileges do not say, as the catalog's scan found it: it
+ * listens for other devices on the home network, reaches devices there, comes back to the front
+ * when another app closes, or keeps a service running.
+ */
+export type Effect = "listens" | "home-network" | "comes-forward" | "service";
+export const EFFECTS: Effect[] = ["listens", "home-network", "comes-forward", "service"];
 
 export const ICON_MAX_BYTES = 256 * 1024;
 export const SCREENSHOT_MAX_BYTES = 1024 * 1024;
@@ -245,13 +255,14 @@ function oneOf(value: unknown, path: string, allowed: string[]): string {
   return value;
 }
 
-function background(value: unknown): BackgroundFeature[] {
-  const list = strings(value, "background");
+/** A list of names from `allowed`, each once. */
+function namesOf(value: unknown, field: string, allowed: string[]): string[] {
+  const list = strings(value, field);
   list.forEach(function (name, index) {
-    oneOf(name, "background[" + String(index) + "]", BACKGROUND_FEATURES);
-    if (list.indexOf(name) !== index) throw invalid("background", "lists " + name + " twice");
+    oneOf(name, field + "[" + String(index) + "]", allowed);
+    if (list.indexOf(name) !== index) throw invalid(field, "lists " + name + " twice");
   });
-  return list as BackgroundFeature[];
+  return list;
 }
 
 function publicPrivileges(value: unknown): string[] {
@@ -456,7 +467,16 @@ export function validateEntry(value: unknown): CatalogEntry {
   };
   if (author.github !== undefined) result.author.github = text(author.github, "author.github");
   if (author.url !== undefined) result.author.url = text(author.url, "author.url", HTTPS_URL);
-  if (entry.background !== undefined) result.background = background(entry.background);
+  if (entry.background !== undefined) {
+    result.background = namesOf(
+      entry.background,
+      "background",
+      BACKGROUND_FEATURES
+    ) as BackgroundFeature[];
+  }
+  if (entry.effects !== undefined) {
+    result.effects = namesOf(entry.effects, "effects", EFFECTS) as Effect[];
+  }
   if (entry.siteHosts !== undefined) {
     if (result.kind !== "tizenbrew-mods")
       throw invalid("siteHosts", "only a site modification has them");
