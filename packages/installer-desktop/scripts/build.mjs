@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { buildWidget, widgetVersion } from "../../store/scripts/build-widget.mjs";
 import { bundleOptions } from "../../installer-android/scripts/bundle.mjs";
+import { cargoPackages, notices, npmPackages } from "../../../scripts/notices.mjs";
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -73,6 +74,7 @@ const GNOME = "51";
 /** The packages each system makes, by Tauri's name for them. */
 const KINDS = { linux: ["deb", "rpm"], darwin: ["dmg"], win32: ["msi"] };
 const SYSTEMS = { linux: "linux", darwin: "macos", win32: "windows" };
+const NOTICES = "THIRD-PARTY-NOTICES.txt";
 
 /** A package's name in a release: tizenshelf-installer-<system>-<arch>.<kind>. */
 export function packageName(platform, arch, kind) {
@@ -90,7 +92,21 @@ export function archOf(target, machine = process.arch) {
 /** Builds this system's packages and copies them to out/ under their release names. */
 function bundle(target) {
   const kinds = KINDS[process.platform];
-  const config = { version: widgetVersion() };
+  // The licences of the JavaScript packages and Rust crates in the program, next to it.
+  const noticesFile = path.join(root, "out", NOTICES);
+  mkdirSync(path.dirname(noticesFile), { recursive: true });
+  writeFileSync(
+    noticesFile,
+    notices("TizenShelf Installer includes the following third-party software.", [
+      ...npmPackages(["packages/installer-desktop"]),
+      ...cargoPackages(path.join(root, "src-tauri"), target)
+    ])
+  );
+  // Tauri reads the source relative to src-tauri.
+  const config = {
+    version: widgetVersion(),
+    bundle: { resources: { ["../out/" + NOTICES]: NOTICES } }
+  };
   tauri(
     ["build", "--bundles", kinds.join(","), "--config", JSON.stringify(config)].concat(
       target ? ["--target", target] : []
@@ -119,6 +135,9 @@ function flatpak(binary, arch) {
   const files = path.join(app, "files");
   mkdirSync(path.join(files, "bin"), { recursive: true });
   copyFileSync(binary, path.join(files, "bin", BINARY));
+  const licences = path.join(files, "share", "licenses", ID);
+  mkdirSync(licences, { recursive: true });
+  copyFileSync(path.join(root, "out", NOTICES), path.join(licences, NOTICES));
   const icons = path.join(files, "share", "icons", "hicolor", "128x128", "apps");
   mkdirSync(icons, { recursive: true });
   copyFileSync(path.join(root, "src-tauri", "icons", "128x128.png"), path.join(icons, ID + ".png"));
