@@ -17,6 +17,8 @@ export interface ViewExtras {
   } | null;
   /** Whether this system asks before it lets the TV connect to this computer (Windows, macOS). */
   firewall?: boolean;
+  /** Whether the page is the app's own window, which its Done button closes. */
+  quits?: boolean;
 }
 
 export const HELP_URL = "https://tizenshelf.github.io/tizenshelf/docs/troubleshooting.html";

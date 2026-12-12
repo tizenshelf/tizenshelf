@@ -492,8 +492,8 @@ function lock(state: InstallerState): Page {
   };
 }
 
-/** The plain last screen: where the app is, and only what the engine adds. */
-function done(state: InstallerState): Page {
+/** The plain last screen: where the app is, and only what the engine adds; Done closes an app. */
+function done(state: InstallerState, extras: ViewExtras): Page {
   return {
     art: "done",
     description: say(state, "art_done"),
@@ -502,9 +502,10 @@ function done(state: InstallerState): Page {
       headline(say(state, "done_title")) +
       body(sayHtml(state, "done_body")) +
       state.notices.map((text) => mini(text)).join("") +
-      // The installer ends by itself a moment after this (server.ts, whenFinished).
-      mini(say(state, "done_finished")) +
-      "</div>"
+      // In a browser the installer ends by itself a moment after this (server.ts, whenFinished).
+      (extras.quits ? "" : mini(say(state, "done_finished"))) +
+      "</div>" +
+      (extras.quits ? actions("", button("pri", say(state, "done"), { "data-quit": "" })) : "")
   };
 }
 
@@ -514,7 +515,7 @@ function work(state: InstallerState, extras: ViewExtras): Page {
   if (state.step === "sign-in") return signIn(state);
   if (state.step === "install" || state.step === "handoff") return install(state, extras);
   if (state.step === "lock") return lock(state);
-  return done(state);
+  return done(state, extras);
 }
 
 /** Whether the step opens on "Your TV trusts this computer" until the person continues. */

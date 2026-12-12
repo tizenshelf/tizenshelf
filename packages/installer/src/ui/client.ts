@@ -234,7 +234,7 @@ export const CLIENT_SCRIPT = `(function () {
     if (opener) opener.focus();
   }
   document.addEventListener("click", function (event) {
-    var target = event.target.closest("[data-copy],[data-settings],[data-update],[data-open],[data-close],[data-back],[data-ack],[data-choose],[data-signin],[data-act]");
+    var target = event.target.closest("[data-copy],[data-quit],[data-settings],[data-update],[data-open],[data-close],[data-back],[data-ack],[data-choose],[data-signin],[data-act]");
     if (!target || target.disabled) return;
     if (target.hasAttribute("data-copy")) {
       if (navigator.clipboard) navigator.clipboard.writeText(target.getAttribute("data-copy"));
@@ -245,6 +245,10 @@ export const CLIENT_SCRIPT = `(function () {
     }
     if (target.hasAttribute("data-update")) {
       fetch(base + "update", { method: "POST" });
+      return;
+    }
+    if (target.hasAttribute("data-quit")) {
+      fetch(base + "quit", { method: "POST" });
       return;
     }
     if (target.hasAttribute("data-settings")) {

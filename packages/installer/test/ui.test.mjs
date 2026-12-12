@@ -26,6 +26,15 @@ const at = (step, patch = {}) => ({
   ...patch
 });
 
+test("Done closes the app's own window; in a browser the page says the installer has finished", () => {
+  const app = renderView(at("done"), { ...NO_UPDATE, quits: true });
+  assert.match(app, /<button type="button" class="btn pri" data-quit>Done<\/button>/);
+  assert.doesNotMatch(app, /close this window/);
+  const browser = renderView(at("done"), NO_UPDATE);
+  assert.doesNotMatch(browser, /data-quit/);
+  assert.match(browser, /You can close this window\./);
+});
+
 test("every step renders its words and its drawing of the TV", () => {
   const find = renderView(initialState(), NO_UPDATE);
   assert.match(find, /<h1 class="hl" tabindex="-1">Looking for your TV<\/h1>/);

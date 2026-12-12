@@ -4,6 +4,7 @@
 // Node program's server; here the same requests are answered in the page, with no server.
 
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Action } from "@tizenshelf/installer/build/engine/index";
 import type { InstallerState } from "@tizenshelf/installer/build/engine/types";
 import { renderView, type ViewExtras } from "@tizenshelf/installer/build/ui/page";
@@ -16,7 +17,8 @@ export const HOLD_MS = 400;
 
 const extras: ViewExtras = {
   update: null,
-  firewall: /Windows|Macintosh/.test(navigator.userAgent)
+  firewall: /Windows|Macintosh/.test(navigator.userAgent),
+  quits: true
 };
 
 /** The page draws again now instead of at its next look. */
@@ -85,6 +87,11 @@ window.fetch = async (input, init) => {
         changed();
       }
     );
+    return new Response("accepted", { status: 202 });
+  }
+  if (route === "/quit") {
+    // The last window closed ends the app, as the window's own close button does.
+    void getCurrentWindow().close();
     return new Response("accepted", { status: 202 });
   }
   if (route === "/network-settings") {

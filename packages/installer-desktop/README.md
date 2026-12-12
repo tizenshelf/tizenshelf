@@ -4,7 +4,7 @@ The installer as a native app for Linux, macOS and Windows. It is one window.
 The page and the engine are the ones of `packages/installer`. They run in the
 web view of the system: WebKitGTK on Linux, WebKit on macOS, WebView2 on
 Windows. There is no local server and no browser tab. When you close the
-window, the program stops.
+window, or press Done on the last screen, the program stops.
 
 - `src/app.ts` starts the engine in the page. The page's script
   (`packages/installer/src/ui/client.ts`) asks for `view` and sends to `act`.
