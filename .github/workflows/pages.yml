@@ -51,7 +51,7 @@ jobs:
           # Downloads up to 2026-12-05 were the project's own checks: every installer of a release
           # had the same count. They are left out.
           OWN_CHECKS: 62
-          ASSETS: '.[].assets[] | select(.name | test("^tizenshelf-installer-.*\\.(apk|exe|tar\\.gz)$")) | .download_count'
+          ASSETS: '.[].assets[] | select(.name | test("^tizenshelf-installer-.*\\.(apk|exe|tar\\.gz|msi|dmg|deb|rpm|flatpak)$")) | .download_count'
         run: |
           # Retried as a whole, so a failed try's output never reaches the file.
           bash scripts/retry.sh bash -c 'gh api --paginate "repos/$REPO/releases" --jq "$ASSETS" > "$RUNNER_TEMP/counts"'
