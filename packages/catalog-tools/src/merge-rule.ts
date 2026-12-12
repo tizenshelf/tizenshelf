@@ -83,9 +83,19 @@ export function removed(now: string[], before: string[]): string[] {
   return added(before, now);
 }
 
+/** Each earlier finding excuses one finding with its key: a quote copied to a second place is new. */
 export function newFindings(scan: ScanResult, previousScan?: ScanResult): Finding[] {
-  const known = new Set((previousScan?.findings ?? []).map(findingKey));
-  return scan.findings.filter((finding) => !known.has(findingKey(finding)));
+  const known = new Map<string, number>();
+  for (const finding of previousScan?.findings ?? []) {
+    const key = findingKey(finding);
+    known.set(key, (known.get(key) ?? 0) + 1);
+  }
+  return scan.findings.filter((finding) => {
+    const key = findingKey(finding);
+    const left = known.get(key) ?? 0;
+    known.set(key, left - 1);
+    return left <= 0;
+  });
 }
 
 /** Text from outside, as a Markdown code span on one line: safe in a comment and in a reason. */

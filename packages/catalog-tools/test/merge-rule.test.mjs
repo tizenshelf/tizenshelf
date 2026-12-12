@@ -533,6 +533,23 @@ test("a finding is its quote: a renamed chunk is not new, a changed binary is", 
   );
 });
 
+test("a quote copied to a second place is a new finding", () => {
+  const call = (file) => ({
+    rule: "remote-script",
+    file,
+    fileHash: "0",
+    line: 1,
+    excerpt: "import(u)"
+  });
+  one(
+    input({
+      previousScan: { ...scan, findings: [call("a.js")] },
+      scan: { ...scan, findings: [call("a.js"), call("b.js")] }
+    }),
+    /1 new finding\(s\): `remote-script`/
+  );
+});
+
 test("without an earlier scan, the previous entry's lists are the baseline", () => {
   one(
     input({
