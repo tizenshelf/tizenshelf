@@ -87,7 +87,19 @@ function defaultWatch(dir: string, onChange: () => void): FSWatcher {
   return watch(dir, { recursive: true }, onChange);
 }
 
-function defaultPost(
+/** The phone page's address from `--tv`, as Settings > For developers shows it. */
+export function phonePageOf(tv: string): string {
+  const base = "http://" + tv.replace(/^http:\/\//, "").replace(/\/?$/, "/");
+  // six digits; a store before 0.8 shows /p/ and sixteen hex digits
+  if (!/^http:\/\/[^/]+\/([0-9]{6}|p\/[0-9a-f]+)\/$/.test(base)) {
+    throw new Error(
+      "--tv needs the address Settings > For developers shows, such as 192.0.2.7:2792/381504"
+    );
+  }
+  return base;
+}
+
+export function defaultPost(
   url: string,
   body: object,
   cookie?: string
@@ -136,13 +148,7 @@ export async function startDev(
   const id = options.id ?? slug(manifest.name);
   const host = options.host ?? (deps.hostAddress ?? lanAddress)();
   if (!host) throw new Error("No network address found for this computer: give --host IP");
-  const tvBase = "http://" + options.tv.replace(/^http:\/\//, "").replace(/\/?$/, "/");
-  // six digits; a store before 0.8 shows /p/ and sixteen hex digits
-  if (!/^http:\/\/[^/]+\/([0-9]{6}|p\/[0-9a-f]+)\/$/.test(tvBase)) {
-    throw new Error(
-      "--tv needs the address Settings > For developers shows, such as 192.0.2.7:2792/381504"
-    );
-  }
+  const tvBase = phonePageOf(options.tv);
 
   const streams = new Set<ServerResponse>();
   let reloads = 0;
