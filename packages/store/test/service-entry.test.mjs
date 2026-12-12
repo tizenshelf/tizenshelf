@@ -216,12 +216,15 @@ test("a stop while the store is starting stops it as soon as it is up", async ()
   assert.equal(starts.length, 2);
 });
 
-test("on Node 4 the catalog's https uses the roots the widget brings", async (t) => {
+test("on Node 4 the catalog's https gets each root on its own", async (t) => {
   t.after(() => Object.defineProperty(process, "version", { value: realVersion }));
   const dir = dataDir();
   found = () => dir;
   mkdirSync(path.join(widgetDir, "ca"), { recursive: true });
-  writeFileSync(path.join(widgetDir, "ca", "roots.pem"), "ROOTS");
+  // Node 4 reads only the first certificate of a `ca` string: each root must go on its own.
+  const one = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----";
+  const two = "-----BEGIN CERTIFICATE-----\nBBBB\n-----END CERTIFICATE-----";
+  writeFileSync(path.join(widgetDir, "ca", "roots.pem"), one + "\n" + two + "\n");
   for (const version of ["v4.4.3", "unknown"]) {
     Object.defineProperty(process, "version", { value: version });
     const service = load();
@@ -233,7 +236,7 @@ test("on Node 4 the catalog's https uses the roots the widget brings", async (t)
   await turn();
   assert.deepEqual(
     fetchCa,
-    ["ROOTS", "ROOTS", undefined],
+    [[one, two], [one, two], undefined],
     "a widget without roots uses Node's own"
   );
 });
