@@ -9,8 +9,8 @@ never shown.
   as JSON to the screens on every change (`Engine.kt`), and runs the actions
   the screens send back. `test/contract.test.mjs` checks the names on both
   sides.
-- `src/shims` and a small Java plugin replace Node's `net`, `fs`, `os` and
-  the HTTP calls. The plugin is `android-src/TcpSocketPlugin.java`.
+- `src/shims` and a small Kotlin plugin replace Node's `net`, `fs`, `os` and
+  the HTTP calls. The plugin is `android-src/TcpSocketPlugin.kt`.
 - The plugin gives the engine raw TCP to the TV's debug bridge (sdbd), a
   one-shot server for the certificate handoff, plain HTTP calls without CORS,
   and the phone's network addresses.
