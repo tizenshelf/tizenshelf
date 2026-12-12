@@ -58,8 +58,7 @@ export async function runCheck(options: {
     previous,
     scan,
     external,
-    resolved,
-    humanApprovedBefore: previous?.badge === "reviewed" || previous?.badge === "verified"
+    resolved
   });
   const report = renderReport({ entry, previous, scan, external, decision, resolved });
   const hints = options.entry ? entryHints(entry, resolved) : [];

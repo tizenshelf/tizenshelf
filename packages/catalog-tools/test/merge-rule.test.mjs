@@ -62,7 +62,6 @@ function input(changes = {}) {
     scan,
     previousScan: scan,
     external: clean,
-    humanApprovedBefore: true,
     resolved: resolvedFor(bumped),
     prAuthor: BOT,
     botLogin: BOT,
@@ -167,13 +166,9 @@ const one = (change, pattern) => {
   return decision;
 };
 
-test("a new app, an unapproved one and a pull request that is not the bot's go to a person", () => {
+test("a new app and a pull request that is not the bot's go to a person", () => {
   assert.equal(
     one(input({ previous: undefined, previousScan: undefined }), /new app/).reasons.length,
-    1
-  );
-  assert.equal(
-    one(input({ humanApprovedBefore: false }), /No person has approved/).reasons.length,
     1
   );
   assert.equal(one(input({ prAuthor: "someone" }), /update bot's pull requests/).reasons.length, 1);
@@ -488,6 +483,15 @@ test("scanner results, new privileges, hosts and findings, and a changed manifes
   );
 });
 
+test("an update of a listed community app merges like a reviewed one", () => {
+  // Jellyfin is listed with the community badge: the owner approved it when it was added.
+  const community = input({
+    entry: { ...bumped, badge: "community" },
+    previous: { ...previous, badge: "community" }
+  });
+  assert.deepEqual(decideMerge(community), { auto: true, reasons: [] });
+});
+
 test("a finding is its quote: a renamed chunk is not new, a changed binary is", () => {
   // Jellyfin 2026-12-09-0043 to 2026-12-12-0318: the same chunk under a new content-hashed name.
   const chunk = (file, fileHash) => ({
@@ -568,7 +572,7 @@ test("a finding in an unchanged file stays known; a changed file's findings are 
 
 test("several failed conditions each add a reason", () => {
   const decision = decideMerge(
-    input({ humanApprovedBefore: false, external: { clamav: "infected", osv: "error" } })
+    input({ prAuthor: "someone", external: { clamav: "infected", osv: "error" } })
   );
   assert.equal(decision.reasons.length, 3);
 });
