@@ -11,7 +11,7 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { AppView, StoreState } from "./api";
 import { CommunityConfirm, PhoneView, RemoveConfirm, ReportView, linksOf } from "./app-extra";
 import { Trust } from "./app-trust";
-import { About, ChecksList, NewIn, Needs, ReachList, Ribbon, Row } from "./app-parts";
+import { About, ChecksList, Effects, Needs, NewIn, ReachList, Ribbon, Row } from "./app-parts";
 import { pictureOk, setBackdrop, sizeIcon, useFailedPictures } from "./art";
 import { FullShot, Screenshots } from "./app-shots";
 import "./community";
@@ -130,6 +130,11 @@ function sentence(text: string): string {
   return /[.!?]$/.test(text) ? text : text + ".";
 }
 
+/** An app nobody reviewed, or one that any device on the Wi-Fi can reach, asks before it installs. */
+function asksFirst(e: CatalogEntry): boolean {
+  return e.badge === "community" || e.effects?.includes("listens") === true;
+}
+
 type View = "main" | "confirm" | "report" | "failure" | "phone" | "remove" | "shot";
 
 /**
@@ -194,7 +199,7 @@ function runJob(p: Primary): void {
   if (p.failed?.kind === "remove") void api.remove(id);
   else if (p.failed?.kind === "undo") void api.undo(id);
   else if (p.action === "update") void api.update(id);
-  else if (p.entry.badge === "community") p.open("confirm");
+  else if (asksFirst(p.entry)) p.open("confirm");
   else void api.install(id);
 }
 
@@ -370,6 +375,7 @@ function appSections(
 ): VNode[] {
   return [
     <Screenshots key="s" entry={e} shas={shots} onOpen={openShot} />,
+    <Effects key="d" entry={e} />,
     <Needs key="n" entry={e} />,
     <NewIn key="w" entry={e} updateReady={installed?.updateVersion != null} now={Date.now()} />,
     <About key="a" entry={e} open={about.open} onOpen={about.show} />,
@@ -491,9 +497,7 @@ export function AppParts(props: {
     setRest(true);
   }, []);
   const views = useViews(
-    props.ask && e.badge === "community" && actionFor(props.state, e.id) === "install"
-      ? "confirm"
-      : "main"
+    props.ask && asksFirst(e) && actionFor(props.state, e.id) === "install" ? "confirm" : "main"
   );
   const [shot, setShot] = useState(0);
   const [aboutOpen, setAboutOpen] = useState(false);
