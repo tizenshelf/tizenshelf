@@ -4,6 +4,7 @@
 import type { CatalogEntry, Source } from "@tizenshelf/core";
 import {
   added,
+  effectsFound,
   identityChecks,
   newFindings,
   q,
@@ -172,6 +173,14 @@ export function renderCard(input: ReportInput): string {
     glance(input),
     ""
   );
+  const effects = effectsFound(input);
+  if (effects.length) {
+    const fresh = input.previous ? added(effects, input.previous.effects ?? []) : [];
+    lines.push(
+      `Effects on the TV: ${items(effects)}${fresh.length ? ` (**new: ${items(fresh)}**)` : ""}`,
+      ""
+    );
+  }
   const links = [
     ...sourceLinks(entry, previous),
     ...link("homepage", entry.links?.homepage),

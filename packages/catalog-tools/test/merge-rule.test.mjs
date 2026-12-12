@@ -35,7 +35,8 @@ const scan = {
   homeNetwork: [],
   findings: [
     { rule: "eval", file: "app.js", fileHash: "1111111111111111", line: 3, excerpt: "eval(code)" }
-  ]
+  ],
+  effects: []
 };
 const clean = { clamav: "clean", osv: "clean" };
 const noRevocations = { revoked: [] };
@@ -600,12 +601,12 @@ test("an update that starts reaching the home network waits, unless its page say
   // Nuvio shows a private server address as a hint in both versions: not a start.
   const hint = { ...scan, homeNetwork: ["172.16.0.10"] };
   assert.equal(decideMerge(input({ previousScan: hint, scan: hint })).auto, true);
-  const pc = { ...bumped, requires: ["gaming-pc"] };
+  const pc = { ...bumped, requires: ["gaming-pc"], effects: ["home-network"] };
   assert.deepEqual(
     decideMerge(
       input({
         entry: pc,
-        previous: { ...previous, requires: ["gaming-pc"] },
+        previous: { ...previous, requires: ["gaming-pc"], effects: ["home-network"] },
         dynamic: dynamicFor(pc, { perClock: lan })
       })
     ),
@@ -971,5 +972,42 @@ test("the card and report say when the dynamic run found something and whether t
   assert.match(
     renderReport({ ...missing, decision: decideMerge(missing) }),
     /- Author confirmation in the source: missing/
+  );
+});
+
+test("the entry lists the effects the scan found, and a new effect waits for the owner", () => {
+  const serving = { ...scan, effects: ["listens", "service"] };
+  one(
+    input({
+      scan: serving,
+      previousScan: serving,
+      previous: { ...previous, effects: ["listens", "service"] }
+    }),
+    /^The entry's effects \(none\) are not what the scan found: set "effects" to \["listens","service"\]\.$/
+  );
+  const listed = { ...bumped, effects: ["listens", "service"] };
+  assert.deepEqual(
+    decideMerge(
+      input({
+        entry: listed,
+        previous: { ...previous, effects: ["listens", "service"] },
+        scan: serving,
+        previousScan: serving,
+        dynamic: dynamicFor(listed)
+      })
+    ),
+    { auto: true, reasons: [], notes: [] }
+  );
+  const reasons = decideMerge(
+    input({ entry: listed, scan: serving, dynamic: dynamicFor(listed) })
+  ).reasons;
+  assert.ok(
+    reasons.includes("It has new effects on the TV: `listens`, `service`."),
+    reasons.join("\n")
+  );
+  const shown = input({ entry: listed, scan: serving, dynamic: dynamicFor(listed) });
+  assert.match(
+    renderCard({ ...shown, decision: decideMerge(shown) }),
+    /Effects on the TV: `listens`, `service` \(\*\*new: `listens`, `service`\*\*\)/
   );
 });
