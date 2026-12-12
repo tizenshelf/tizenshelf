@@ -41,7 +41,7 @@ export interface DevAppsDeps {
 
 export interface DevApps {
   /** Checks a request and queues the install. */
-  request(body: Record<string, unknown>): Promise<void>;
+  request: (body: Record<string, unknown>) => Promise<void>;
   /** Whether the entry id is a development app with an install waiting. */
   owns(entryId: string): boolean;
   run(job: Job, report: (event: StepEvent) => void): Promise<JobResult>;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The queue and what runs each kind of job: installs, updates and removals (installer.ts), the
-// store's own update (self-update.ts), undo (undo.ts) and development apps (dev-apps.ts).
+// store's own update (self-update.ts), undo (undo.ts), development apps (dev-apps.ts) and
+// previews (previews.ts), which install as a catalog entry does and are kept as development apps.
 
 import { codedError } from "@tizenshelf/core/dist/errors";
 import type { RuntimeFiles } from "@tizenshelf/core/dist/packer";
@@ -12,6 +13,7 @@ import type { CatalogSync } from "./catalog-sync";
 import { createDevApps, type DevApps } from "./dev-apps";
 import type { IconCache } from "./icons";
 import { createInstaller, type Installer, type Job, type JobResult } from "./installer";
+import type { Previews } from "./previews";
 import { createQueue, type Queue } from "./queue";
 import { createSelfUpdate, STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
 import type { SettingsStore } from "./settings";
@@ -30,6 +32,7 @@ export interface JobsDeps {
   /** Where the update helper leaves its result (tests). */
   resultFile?: string;
   catalog: CatalogSync;
+  previews: Pick<Previews, "get">;
   apps: AppsStore;
   settings: SettingsStore;
   icons: IconCache;
@@ -67,7 +70,13 @@ export function createJobs(d: JobsDeps): Jobs {
     icon: function (entry) {
       return d.icons.iconOf(entry);
     },
-    catalog: d.catalog,
+    // a preview installs from its own entry, never from the catalog's
+    catalog: {
+      ...d.catalog,
+      installable: function (id, community) {
+        return d.previews.get(id) ?? d.catalog.installable(id, community);
+      }
+    },
     apps: d.apps,
     identity: d.identity,
     runtime: d.runtime,
@@ -108,7 +117,16 @@ export function createJobs(d: JobsDeps): Jobs {
       if (job.kind === "undo") return undo.run(job, report);
       if (job.kind === "install" && devApps.owns(job.entryId)) return devApps.run(job, report);
       if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report);
-      return installer.run(job, report);
+      const preview = job.kind === "install" ? d.previews.get(job.entryId) : null;
+      if (!preview) return installer.run(job, report);
+      return installer.run(job, report).then(function (result) {
+        const record = d.apps.get(job.entryId);
+        // never updated by the store; removed with the other development apps
+        if (result.ok && record) {
+          d.apps.put({ ...record, dev: true, name: preview.name, policy: "manual" });
+        }
+        return result;
+      });
     }
   });
   const undo = createUndo({

@@ -12,7 +12,8 @@ export const API_PORT = 2790;
 export type Policy = "auto" | "ask" | "manual";
 
 export interface StoreEvent {
-  type: "queue" | "catalog" | "notice";
+  /** "preview": an entry to preview arrived (`open`: from a computer, so the page shows it). */
+  type: "queue" | "catalog" | "notice" | "preview";
   data: unknown;
 }
 
@@ -42,6 +43,10 @@ export interface StoreActions {
   devRemoveAll(): Promise<void>;
   /** For developers is open on the TV: a paired computer may install development apps for a while. */
   devWindow(): Promise<void>;
+  /** Previews: the pull requests waiting for review, one shown, all forgotten. */
+  devPulls(): Promise<void>;
+  devPreview(pull: number): Promise<void>;
+  devPreviewClear(): Promise<void>;
   setDevtools(entryId: string, on: boolean): Promise<void>;
 }
 
@@ -68,7 +73,7 @@ export interface RunningApi {
 
 const MAX_BODY_BYTES = 16 * 1024;
 const KEEPALIVE_MS = 15000;
-const ENTRY_ID = /^[a-z0-9-]{3,40}$/;
+const ENTRY_ID = /^[a-z0-9-]{3,48}$/;
 const POLICIES = ["auto", "ask", "manual"];
 const CONFLICTS = [
   "BUSY_APP_RUNNING",
@@ -82,9 +87,11 @@ const CONFLICTS = [
   "IDENTITY_OTHER_TV",
   "IDENTITY_EXPIRED",
   "UNSUPPORTED_IDENTITY_FORMAT",
-  "BAD_PASSWORD"
+  "BAD_PASSWORD",
+  "PULL_NOT_ENTRY",
+  "PULL_NOT_SCANNED"
 ];
-const BAD_REQUESTS = ["UNKNOWN_ENTRY", "BAD_REQUEST"];
+const BAD_REQUESTS = ["UNKNOWN_ENTRY", "BAD_REQUEST", "PREVIEW_INVALID"];
 
 type Body = Record<string, unknown>;
 
@@ -253,6 +260,15 @@ function storeRoute(actions: StoreActions, route: string, body: Body): Promise<u
       return actions.devRemoveAll();
     case "/dev/window":
       return actions.devWindow();
+    case "/dev/pulls":
+      return actions.devPulls();
+    case "/dev/preview":
+      if (typeof body.pull !== "number" || !(body.pull > 0 && body.pull % 1 === 0)) {
+        throw codedError("BAD_REQUEST", "pull must be a pull request number");
+      }
+      return actions.devPreview(body.pull);
+    case "/dev/preview/clear":
+      return actions.devPreviewClear();
     default:
       return null;
   }

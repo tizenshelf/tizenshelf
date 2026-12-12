@@ -2,6 +2,7 @@
 // Puts the store service together: state files, catalog, queue, scheduler, certificate, health and the local API.
 
 import * as fs from "fs";
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { RuntimeFiles } from "@tizenshelf/core/dist/packer";
 import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
 import type { Fetch } from "@tizenshelf/core/dist/tuf-verify";
@@ -15,12 +16,13 @@ import { createCatalogSync, MIRRORS, type CatalogSync } from "./catalog-sync";
 import { createClock } from "./clock";
 import { findApps } from "./found-apps";
 import { createHandoffWatch, type HandoffDeps } from "./handoff";
-import { createIconCache } from "./icons";
+import { createIconCache, type IconCache } from "./icons";
 import { createIdentityStore, type IdentityStore } from "./identity-store";
 import { createJobs, type Sdb } from "./jobs";
 import { writeNoticeFile } from "./notice-file";
 import { settleOwnVersion } from "./own-version";
 import { createPhoneWindow, PHONE_IDLE_MS } from "./phone-window";
+import { createPreviews } from "./previews";
 import { claimPort, listenFailed } from "./port";
 import { PACKAGE_ID, loadToken } from "./private-data";
 import type { JobEvent, Queue } from "./queue";
@@ -96,7 +98,6 @@ export interface RunningStore {
   stop(): void;
 }
 
-const DEV_WINDOW_MS = 10 * 60 * 1000;
 const CHECK_MS = 10 * 60 * 1000;
 const START_DELAY_MS = 3000;
 const PORT_RETRY_MS = 30000;
@@ -124,6 +125,22 @@ function readWidgetVersion(widgetDir: string): string {
 }
 
 /** Starts the service: the API first, so a second start of the service finds the port taken and does nothing. */
+/** A preview arrived or went: its pictures are fetched, and the page reads the state again. */
+function previewTold(
+  emit: (event: StoreEvent) => void,
+  icons: IconCache,
+  shown: () => CatalogEntry[]
+): (id: string | null, open: boolean) => void {
+  return function (id, open) {
+    emit({ type: "preview", data: { id: id, open: open } });
+    if (id) {
+      void icons.sync(shown(), function () {
+        emit({ type: "catalog", data: null });
+      });
+    }
+  };
+}
+
 export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const dir = deps.dataDir;
   const log = function (event: string, detail?: unknown): void {
@@ -173,11 +190,13 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     root: deps.root
   });
   const icons = createIconCache({ dir: dir + "/icons", fetch: deps.fetch });
-  // Every app the store can show: the offered entries and the community rows.
-  const shown = function () {
+  const previews = createPreviews({ fetch: deps.fetch, now: now });
+  // Every app the store can show: the offered entries, the community rows and the previews.
+  const shown = function (): CatalogEntry[] {
     const view = catalog.current();
-    return view ? view.entries.concat(view.community) : [];
+    return (view ? view.entries.concat(view.community) : []).concat(previews.list());
   };
+  const previewed = previewTold(emit, icons, shown);
   const asks = createAsks({
     file: dir + "/asks.json",
     noticeFile: deps.noticeFile,
@@ -192,6 +211,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     stageDir: deps.stageDir,
     resultFile: deps.resultFile,
     catalog: catalog,
+    previews: previews,
     apps: apps,
     settings: settings,
     icons: icons,
@@ -258,9 +278,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     retryMs: deps.refreshRetryMs ?? REFRESH_RETRY_MS
   });
 
-  // Development apps load code from a computer: one installs only while someone opened For
-  // developers on the TV in the last few minutes, never because a guest's phone paired once.
-  let devOpenUntil = 0;
   const actions = createActions({
     catalog: catalog,
     apps: apps,
@@ -268,6 +285,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     asks: asks,
     undo: jobs.undo,
     devApps: devApps,
+    previews: previews,
+    previewed: previewed,
     identity: identity,
     tizen: deps.tizen,
     submit: jobs.submit,
@@ -282,9 +301,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     phone: function () {
       return phoneWindow.current();
     },
-    openDevWindow: function () {
-      devOpenUntil = now().getTime() + DEV_WINDOW_MS;
-    },
+    now: now,
     tizenbrewFile: deps.tizenbrewFile
   });
   const state = createStateView({
@@ -293,6 +310,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     queue: queue,
     asks: asks,
     devApps: devApps,
+    previews: previews,
     settings: settings,
     icons: icons,
     identity: identity,
@@ -321,12 +339,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     install: function (entryId) {
       return actions.install(entryId, "phone");
     },
-    devInstall: function (body) {
-      return devApps.request(body);
-    },
-    devAllowed: function () {
-      return now().getTime() < devOpenUntil;
-    },
+    devInstall: devApps.request,
+    devPreview: actions.preview,
+    devAllowed: actions.devAllowed,
     log: log
   });
 
