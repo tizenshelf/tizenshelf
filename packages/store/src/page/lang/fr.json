@@ -30,8 +30,6 @@
   "app.madeBy": "Créée par {name}",
   "app.needs": "Il vous faut",
   "app.newIn": "Nouveautés de {v}",
-  "app.nothing": "Rien de particulier",
-  "app.nothingDetail": "Elle ne demande aucun accès, hormis l’affichage de son propre écran.",
   "app.phone": "Ouvrir sur votre téléphone",
   "app.phoneLead": "Scannez un code avec l'appareil photo de votre téléphone.",
   "app.pinned": "Un fichier précis",

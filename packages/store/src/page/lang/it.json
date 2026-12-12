@@ -30,8 +30,6 @@
   "app.madeBy": "Creata da {name}",
   "app.needs": "Ti serve",
   "app.newIn": "Novità in {v}",
-  "app.nothing": "Niente di particolare",
-  "app.nothingDetail": "Non chiede alcun accesso oltre a mostrare la propria schermata.",
   "app.phone": "Apri sul telefono",
   "app.phoneLead": "Inquadra un codice con la fotocamera del telefono.",
   "app.pinned": "Un unico file esatto",

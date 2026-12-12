@@ -93,15 +93,15 @@ test("app page: route line follows the badge, access list is plain words, debug-
     "It can read the TV's model and its ID."
   );
   assert.equal(accessFor("http://tizen.org/privilege/recorder").warn, true);
-  assert.equal(
-    accessRows(entry("n", "verified", { kind: "wgt", privileges: [], hosts: [] }))[0].title,
-    "Nothing special"
-  );
-  // A module gets its own folder on the TV, for its service: the list says so.
-  const titles = (kind) =>
-    accessRows(entry("n", "verified", { kind, privileges: [], hosts: [] })).map((row) => row.title);
-  for (const kind of ["tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"]) {
-    assert.deepEqual(titles(kind), ["Read files on the TV", "Save files on the TV"], kind);
+  // What the packer adds for each kind is listed too.
+  const added = await import("@tizenshelf/core/dist/privileges.js");
+  for (const kind of ["wgt", "tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"]) {
+    const given = kind === "wgt" ? added.REPACK_PRIVILEGES : added.RUNTIME_PRIVILEGES;
+    assert.deepEqual(
+      accessRows(entry("n", "verified", { kind, privileges: [], hosts: [] })),
+      given.map(accessFor),
+      kind
+    );
   }
 });
 

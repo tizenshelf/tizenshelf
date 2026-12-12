@@ -8,11 +8,21 @@ export const MODULE_FILE_PRIVILEGES = [
   "http://tizen.org/privilege/filesystem.write"
 ];
 
-/** The privileges an app's page lists: its entry's, and for a module its own folder. */
+/** What the packer gives every module, on top of its entry's. */
+export const RUNTIME_PRIVILEGES = [
+  "http://tizen.org/privilege/internet",
+  "http://tizen.org/privilege/application.launch",
+  "http://tizen.org/privilege/tv.inputdevice"
+].concat(MODULE_FILE_PRIVILEGES);
+
+/** A repacked widget gets only what its page and the notice service need to talk to each other. */
+export const REPACK_PRIVILEGES = ["http://tizen.org/privilege/application.launch"];
+
+/** The privileges an app's page lists: its entry's, and what the packer adds for its kind. */
 export function listedPrivileges(entry: { kind: string; privileges: string[] }): string[] {
-  if (entry.kind === "wgt") return entry.privileges;
+  const added = entry.kind === "wgt" ? REPACK_PRIVILEGES : RUNTIME_PRIVILEGES;
   return entry.privileges.concat(
-    MODULE_FILE_PRIVILEGES.filter(function (name) {
+    added.filter(function (name) {
       return !entry.privileges.includes(name);
     })
   );

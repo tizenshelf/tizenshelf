@@ -30,8 +30,6 @@
   "app.madeBy": "製作者：{name}",
   "app.needs": "您需要",
   "app.newIn": "{v} 新功能",
-  "app.nothing": "無特殊權限",
-  "app.nothingDetail": "除了顯示自己的畫面，不要求任何存取權限。",
   "app.phone": "在手機上開啟",
   "app.phoneLead": "用手機相機掃描代碼。",
   "app.pinned": "單一確切檔案",

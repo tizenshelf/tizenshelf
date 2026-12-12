@@ -30,8 +30,6 @@
   "app.madeBy": "Gemaakt door {name}",
   "app.needs": "Je hebt nodig",
   "app.newIn": "Nieuw in {v}",
-  "app.nothing": "Niets bijzonders",
-  "app.nothingDetail": "Vraagt om geen toegang, behalve het tonen van het eigen scherm.",
   "app.phone": "Openen op je telefoon",
   "app.phoneLead": "Scan een code met de camera van je telefoon.",
   "app.pinned": "Eén exact bestand",

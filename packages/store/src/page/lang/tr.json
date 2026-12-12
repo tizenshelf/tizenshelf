@@ -30,8 +30,6 @@
   "app.madeBy": "Yapan: {name}",
   "app.needs": "Gerekenler",
   "app.newIn": "{v} sürümündeki yenilikler",
-  "app.nothing": "Özel bir şey yok",
-  "app.nothingDetail": "Kendi ekranını göstermenin ötesinde erişim istemez.",
   "app.phone": "Telefonunda aç",
   "app.phoneLead": "Telefonunun kamerasıyla bir kodu tara.",
   "app.pinned": "Tek ve belirli bir dosya",

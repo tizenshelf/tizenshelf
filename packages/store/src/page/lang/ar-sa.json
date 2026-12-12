@@ -30,8 +30,6 @@
   "app.madeBy": "من إنشاء {name}",
   "app.needs": "تحتاج إلى",
   "app.newIn": "الجديد في {v}",
-  "app.nothing": "لا شيء مميز",
-  "app.nothingDetail": "لا يطلب أي وصول سوى عرض شاشته.",
   "app.phone": "افتحه على هاتفك",
   "app.phoneLead": "امسح رمزًا بكاميرا هاتفك.",
   "app.pinned": "ملف واحد محدد",

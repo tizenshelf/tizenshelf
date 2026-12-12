@@ -30,8 +30,6 @@
   "app.madeBy": "Készítette: {name}",
   "app.needs": "Szükséges",
   "app.newIn": "Újdonságok: {v}",
-  "app.nothing": "Semmi különös",
-  "app.nothingDetail": "Nem kér hozzáférést a saját képernyőjének megjelenítésén túl.",
   "app.phone": "Megnyitás a telefonon",
   "app.phoneLead": "Olvasson be egy kódot a telefon kamerájával.",
   "app.pinned": "Egyetlen pontos fájl",
