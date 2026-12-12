@@ -23,8 +23,14 @@ window, the program stops.
   sign-in callback.
 - Work that ends within 400 ms does not change the page (`HOLD_MS` in
   `src/app.ts`). A new step fades out and in; nothing slides or grows.
-- Once a day the app asks GitHub for the latest release, and the page links to
-  a newer installer.
+- Once a day the app asks GitHub for the latest release. "Update to ..."
+  updates the app itself (`src/update.ts`, `src-tauri/src/update.rs`): the
+  release's `SHA256SUMS` must carry a Sigstore signature by the release
+  workflow of that tag, checked as the store checks its catalog, and the
+  package must have the hash that list gives. Then Windows runs the new `.msi`,
+  macOS replaces the app from the `.dmg` and starts it again, and on Linux the
+  system's software app installs the `.deb`, `.rpm` or Flatpak. When a check
+  fails, the page links to the release instead.
 - "Network settings" opens the settings of the system: on Linux, those of
   GNOME or KDE, else the help page.
 - A second start brings the open window to the front.
@@ -67,6 +73,19 @@ run the program with `--self-check`: it prints `self-check ok` and stops
 when the page shows its first view, or fails after 60 seconds.
 
 The packages are not signed yet. macOS and Windows ask before the first start.
+
+## Test an update
+
+A test build trusts a fake release instead of GitHub's: set
+`TIZENSHELF_TEST_ROOT` to a Sigstore trusted root file (for the page) and
+`TIZENSHELF_TEST_RELEASES` to the address of the fake release, for example
+`http://127.0.0.1:48731/` (for the Rust host, at compile time). The fake
+release has `latest.json` (GitHub's answer, with `tag_name`) and
+`download/<tag>/` with the package, `SHA256SUMS` and
+`SHA256SUMS.sigstore.json`. `localSigstore()` of `packages/catalog-tools`
+makes the trusted root and signs the list, with the identity
+`https://github.com/tizenshelf/tizenshelf/.github/workflows/release.yml@refs/tags/<tag>`.
+A release build sets neither variable.
 
 ## Tests
 

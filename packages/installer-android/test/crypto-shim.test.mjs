@@ -162,6 +162,27 @@ test("the crypto shim gives the bytes of Node's crypto", async (t) => {
     assert.throws(() => shim.createSign("RSA-SHA256"));
   });
 
+  await t.test("ECDSA checks as Node's, on P-256 and P-384", () => {
+    for (const [curve, hash] of [
+      ["prime256v1", "sha256"],
+      ["secp384r1", "sha384"]
+    ]) {
+      const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: curve });
+      const pem = publicKey.export({ type: "spki", format: "pem" });
+      for (const input of inputs) {
+        const signature = crypto.createSign(hash).update(input).sign(privateKey);
+        assert.equal(shim.createVerify(hash).update(input).verify(pem, signature), true);
+        assert.equal(
+          shim
+            .createVerify(hash)
+            .update(input + "x")
+            .verify(pem, signature),
+          false
+        );
+      }
+    }
+  });
+
   await t.test("random bytes", () => {
     const one = shim.randomBytes(32);
     assert.equal(one.length, 32);

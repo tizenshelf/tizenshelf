@@ -18,6 +18,7 @@ const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixtures = path.join(here, "..", "..", "core", "test", "fixtures");
 const core = require("@tizenshelf/core");
+const { localSigstore } = require("@tizenshelf/catalog-tools");
 const { saveIdentity } = require("@tizenshelf/installer/build/engine/store.js");
 const { POINTER_PATH, SDK_TOOLS } = require("@tizenshelf/installer/build/engine/handoff.js");
 
@@ -124,7 +125,29 @@ function hostCommands() {
 test("the desktop page's engine finds the TV, installs TizenShelf and hands over the certificate", async () => {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? "/tmp"), "os-e2e-"));
   const out = path.join(dir, "engine.js");
+  // A test build that trusts a throw-away Sigstore, which signs the fake release v99.0.0.
+  const sigstore = localSigstore();
+  const rootFile = path.join(dir, "root.json");
+  fs.writeFileSync(rootFile, JSON.stringify(sigstore.trustedRoot));
+  process.env.TIZENSHELF_TEST_ROOT = rootFile;
   await build(engineOptions(out));
+  delete process.env.TIZENSHELF_TEST_ROOT;
+  const PACKAGE = "tizenshelf-installer-linux-x64.flatpak";
+  const sums =
+    "ab".repeat(32) +
+    "  tizenshelf-installer-linux-x64.deb\n" +
+    "cd".repeat(32) +
+    "  " +
+    PACKAGE +
+    "\n";
+  const release = "https://github.com/tizenshelf/tizenshelf";
+  const signed = sigstore.sign(Buffer.from(sums), {
+    identity: release + "/.github/workflows/release.yml@refs/tags/v99.0.0",
+    issuer: "https://token.actions.githubusercontent.com",
+    repository: release,
+    ref: "refs/tags/v99.0.0"
+  });
+  let installed = null;
 
   // The certificate a sign-in would have left, in the files the page keeps in localStorage.
   const identity = {
@@ -225,6 +248,16 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
     tcp_listen_sign_in: () => undefined,
     tcp_stop_sign_in: () => undefined,
     open_network_settings: () => undefined,
+    update_latest: () =>
+      JSON.stringify({ tag_name: "v99.0.0", html_url: release + "/releases/tag/v99.0.0" }),
+    update_checks: ({ tag, file }) => {
+      assert.equal(tag, "v99.0.0");
+      return file === "SHA256SUMS" ? sums : JSON.stringify(signed);
+    },
+    update_package: () => PACKAGE,
+    update_install: ({ tag, sha256 }) => {
+      installed = { tag, sha256 };
+    },
     page_ready: () => undefined
   };
   const called = new Set();
@@ -268,17 +301,6 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
     Promise,
     crypto: globalThis.crypto,
     fetch: (url) => {
-      // The releases have a newer installer than this one.
-      if (url === "https://api.github.com/repos/tizenshelf/tizenshelf/releases/latest") {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              tag_name: "v99.0.0",
-              html_url: "https://github.com/tizenshelf/tizenshelf/releases/tag/v99.0.0"
-            })
-        });
-      }
       assert.equal(url, "widget.bin");
       return Promise.resolve({ arrayBuffer: () => Promise.resolve(new Uint8Array(widget).buffer) });
     },
@@ -310,7 +332,11 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   const step = (name) => (html) => html.includes('class="stage" data-step="' + name + '"');
 
   await until(step("find"), "the first view");
-  await until((html) => html.includes("v99.0.0"), "the newer installer named");
+  // A newer release: the app checks its signed list and installs its own package of it.
+  await until((html) => html.includes("Update to v99.0.0"), "the update offered");
+  assert.equal((await context.fetch("update", { method: "POST" })).status, 202);
+  await until(() => installed !== null, "the package handed over");
+  assert.deepEqual(installed, { tag: "v99.0.0", sha256: "cd".repeat(32) });
   // The computer joins the TV's network: the find step searches by itself.
   online = true;
   send("network", { id: 0 });

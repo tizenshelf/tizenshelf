@@ -8,7 +8,7 @@
   "app": {
     "windows": [],
     "security": {
-      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://api.github.com; form-action 'none'; base-uri 'none'"
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; form-action 'none'; base-uri 'none'"
     }
   },
   "bundle": {

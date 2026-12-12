@@ -33,6 +33,8 @@ export const INSTALLER_STRINGS = {
   new_certificate: "New certificate",
   step_of: "Step {1} of {2}",
   update_out: "Installer {1} is out",
+  update_now: "Update to {1}",
+  update_busy: "Updating to {1}",
   offline: "TizenShelf Installer has closed. Open it again to carry on.",
 
   // What the TV shows in the drawings
