@@ -79,6 +79,7 @@ jobs:
     with:
       targets: '["macos-arm64"]'
       skip-android: true
+      skip-desktop: true
 
   store:
     name: store
