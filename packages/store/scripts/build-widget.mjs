@@ -17,6 +17,7 @@ import { parse } from "acorn";
 import { build } from "esbuild";
 import { buildPage } from "./build-page.mjs";
 import { buildPhone } from "./build-phone.mjs";
+import { notices, npmPackages } from "../../../scripts/notices.mjs";
 
 const require = createRequire(import.meta.url);
 const core = require("@tizenshelf/core");
@@ -199,6 +200,20 @@ export async function buildWidget(options = {}) {
       csp: CSP,
       service: { id: PACKAGE_ID + ".Svc", src: "service/service.js", name: "TizenShelf Service" }
     })
+  );
+
+  // The licences of the third-party code and the font in the widget.
+  writeFileSync(
+    path.join(stage, "THIRD-PARTY-NOTICES.txt"),
+    notices("The TizenShelf store includes the following third-party software.", [
+      ...npmPackages(["packages/store"]),
+      {
+        name: "Overpass font",
+        licence: "OFL-1.1",
+        dir: path.join(root, "..", "runtime", "fonts"),
+        files: ["OFL.txt"]
+      }
+    ])
   );
 
   const files = [];
