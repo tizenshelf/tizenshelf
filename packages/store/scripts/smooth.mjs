@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // How smooth the store page is on a TV profile: one core, the CPU throttled (6x), the pictures
 // downloaded by the store over a slow link (10 Mbit/s, 80 ms round trip) when they are not kept
-// yet. Plays the scenarios of smooth-probe.mjs on the page as shipped (bench-store.mjs), with the
-// store's real catalog art when given, and prints one table:
+// yet. The page reaches the store's service on loopback with the browser's cache on, as on a TV (a
+// proxy setting of the browser, not a page.route: a route turns the cache off and passes every
+// request through this script). Plays the scenarios of smooth-probe.mjs on the page as shipped
+// (bench-store.mjs), with the store's real catalog art when given, and prints one table:
 //   start-warm  the store's start with its pictures kept and in the browser's cache: the first Home
 //               frame, every visible card's icon, the hero picture
 //   start-cold  the same with nothing kept yet: the pictures come over the link
@@ -45,7 +47,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { startStore, tizenApis } from "./bench-store.mjs";
 import { buildPage } from "./build-page.mjs";
-import { routeService } from "./service-route.mjs";
 import {
   KEYS,
   PROBE,
@@ -231,14 +232,30 @@ function samplesOf(profile) {
 }
 
 /**
+ * A browser context whose page reaches the store's service at the TV's address (127.0.0.1:2790)
+ * through a proxy setting that sends it to the service's own port, as a TV's page talks to its
+ * service on loopback: with the browser's cache on, and with no hop through this script (a
+ * page.route would turn the cache off and pass each request through Playwright one by one).
+ */
+function storeContext(store) {
+  return browser.newContext({
+    viewport: { width: 1920, height: 1080 },
+    proxy: {
+      server: "http://127.0.0.1:" + String(store.servicePort),
+      // (the page's own server is reached directly; "<-loopback>" lets loopback use the proxy)
+      bypass: "<-loopback>," + new URL(store.base).host
+    }
+  });
+}
+
+/**
  * One run: the store started (cold: nothing kept, the pictures over the link) on a fresh browser
  * context, then, unless `startOnly`, the scenarios. Returns a line per scenario.
  */
 async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
   const store = await startStore({ dist, ...artDirs, link: cold ? linkOf : undefined });
-  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  const context = await storeContext(store);
   const page = await context.newPage();
-  await routeService(page, store.servicePort);
   await page.addInitScript(tizenApis("en"));
   await page.addInitScript(PROBE);
   const cdp = await context.newCDPSession(page);
@@ -434,9 +451,8 @@ async function runUpdate(browser, cpuRate, refuse = false) {
       ask: {}
     }
   ];
-  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  const context = await storeContext(store);
   const page = await context.newPage();
-  await routeService(page, store.servicePort);
   await page.addInitScript(tizenApis("en"));
   await page.addInitScript(PROBE);
   // the version the store reads of itself: the new store's is set before it starts
