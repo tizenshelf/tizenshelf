@@ -4,6 +4,7 @@
 // drawing on the left, the step's words and its actions on the right.
 
 import type { InstallerState } from "../engine/types";
+import { installerLanguage, useInstallerLanguage } from "@tizenshelf/core/dist/installer-strings";
 import { escapeHtml, tvBody, tvScreen } from "./art";
 import { install } from "./install-page";
 import {
@@ -544,14 +545,14 @@ function position(state: InstallerState, number: number, extra = ""): string {
   );
 }
 
-function bar(state: InstallerState, extras: ViewExtras, first: boolean): string {
+function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: string): string {
   const back =
     state.step === "developer-mode" ||
     state.step === "sign-in" ||
     (state.step === "install" && !state.busy && (!!state.problem || first));
   const left = back
     ? '<button type="button" class="btn back" data-back>' +
-      icon(BACK) +
+      icon(BACK, " flip") +
       escapeHtml(say(state, "nav_back")) +
       "</button>"
     : '<span class="brand"><svg viewBox="0 0 64 64" aria-hidden="true">' +
@@ -590,7 +591,9 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean): string 
         escapeHtml(say(state, "nav_help")) +
         "</a>";
   return (
-    '<header class="bar">' +
+    '<header class="bar"' +
+    lang +
+    ">" +
     left +
     place +
     '<span class="fill"></span>' +
@@ -602,6 +605,10 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean): string 
 
 /** What goes inside the page: the bar, the TV drawing and the step's words. */
 export function renderView(state: InstallerState, extras: ViewExtras): string {
+  // The language of the system the installer runs on (the web view's, or Node's from LANG).
+  const language = installerLanguage(extras.lang ?? Intl.DateTimeFormat().resolvedOptions().locale);
+  useInstallerLanguage(language.code);
+  const lang = ' lang="' + language.code + '"' + (language.rtl ? ' dir="rtl"' : "");
   const first = readyFirst(state);
   const page = work(state, extras);
   const pages = first ? [ready(state), page] : [page];
@@ -627,10 +634,13 @@ export function renderView(state: InstallerState, extras: ViewExtras): string {
     )
     .join("");
   return (
-    bar(state, extras, first) +
-    '<main class="stage" data-step="' +
+    bar(state, extras, first, lang) +
+    "<main" +
+    lang +
+    ' class="stage" data-step="' +
     state.step +
-    '"><div class="art">' +
+    // The drawing is of the TV, laid out as the TV shows it: never mirrored.
+    '"><div class="art" dir="ltr">' +
     tvBody() +
     art +
     "</div>" +
@@ -641,6 +651,8 @@ export function renderView(state: InstallerState, extras: ViewExtras): string {
 
 /** The whole page; its script and stylesheet are served next to it. */
 export function renderPage(state: InstallerState, extras: ViewExtras): string {
+  // First: the view picks the language the title and the offline line use too.
+  const view = renderView(state, extras);
   return (
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
@@ -652,7 +664,7 @@ export function renderPage(state: InstallerState, extras: ViewExtras): string {
     '<div id="app" data-step="' +
     state.step +
     '">' +
-    renderView(state, extras) +
+    view +
     "</div>" +
     // Outside the redraw: shown by the page when the installer stops answering.
     '<p class="offline" role="alert">' +

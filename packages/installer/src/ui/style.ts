@@ -75,6 +75,7 @@ p{margin:0}
 b{font-weight:${font.strong};color:var(--on)}
 .sr{position:absolute;width:${px(size.hairline)};height:${px(size.hairline)};overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ic{width:${px(size.icon)};height:${px(size.icon)};fill:currentColor;flex:none;display:block}
+[dir=rtl] .flip{transform:scaleX(-1)}
 
 .bar{height:${px(size.bar)};flex:none;display:flex;align-items:center;gap:${px(size.space1)};width:100%;max-width:${px(size.page)};margin:0 auto;padding:0 ${px(size.space4)}}
 .fill{flex:1}
