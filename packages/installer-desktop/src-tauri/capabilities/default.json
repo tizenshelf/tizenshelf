@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The page hears the socket events of the host.",
+  "windows": ["main"],
+  "permissions": ["core:event:default"]
+}

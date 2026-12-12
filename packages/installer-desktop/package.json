@@ -1,0 +1,15 @@
+{
+  "name": "@tizenshelf/installer-desktop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The TizenShelf installer for a computer as a native app: the installer's page and engine in the system's web view, with raw TCP to the TV's sdbd from a small Rust host.",
+  "license": "GPL-3.0-only",
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "@tizenshelf/installer": "0.0.0",
+    "@tizenshelf/installer-android": "0.0.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

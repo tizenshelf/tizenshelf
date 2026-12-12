@@ -79,6 +79,11 @@ You do not need a Samsung TV for most changes.
 
   A render whose inputs passed before is skipped.
 
+The desktop installer is a native app with a small Rust part. To change it,
+you need Rust and, on Linux, the WebKitGTK 4.1 development files:
+[packages/installer-desktop/README.md](packages/installer-desktop/README.md)
+tells how to build and test it.
+
 A change to the install, the certificate or the debug bridge needs a real TV.
 Say so in the pull request. A maintainer tests it on a TV.
 

@@ -1,0 +1,30 @@
+[package]
+name = "tizenshelf-installer"
+version = "0.0.0"
+description = "The TizenShelf installer for a computer"
+license = "GPL-3.0-only"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+base64 = "0.22"
+form_urlencoded = "1"
+hmac = "0.12"
+if-addrs = "0.13"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+# rustls with its own roots: no system TLS library to name in each package.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+# Small packages: the installer is a few screens and a few sockets.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
