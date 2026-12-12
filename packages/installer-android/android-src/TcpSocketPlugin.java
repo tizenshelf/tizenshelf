@@ -445,6 +445,7 @@ public class TcpSocketPlugin extends Plugin {
   // Samsung's sign-in comes back to http://localhost:4794/<path> as a form post with the answer in `code`
   // (or as an address with the answer in its query). One answer, on the path with the nonce, on the loopback only.
   private final java.util.List<ServerSocket> signIn = new java.util.concurrent.CopyOnWriteArrayList<>();
+  private final java.util.List<java.util.concurrent.Future<?>> signInLoops = new java.util.concurrent.CopyOnWriteArrayList<>();
 
   private void closeSignIn() {
     for (ServerSocket socket : signIn) {
@@ -453,7 +454,16 @@ public class TcpSocketPlugin extends Plugin {
       } catch (Exception ignored) {
       }
     }
+    // The port is free only once the accept() blocked on it has returned, a moment after the
+    // close: wait for it, or a listen that follows at once finds the port taken.
+    for (java.util.concurrent.Future<?> loop : signInLoops) {
+      try {
+        loop.get(1, java.util.concurrent.TimeUnit.SECONDS);
+      } catch (Exception ignored) {
+      }
+    }
     signIn.clear();
+    signInLoops.clear();
   }
 
   @PluginMethod
@@ -482,7 +492,7 @@ public class TcpSocketPlugin extends Plugin {
         continue;
       }
       signIn.add(socket);
-      workers.execute(() -> {
+      signInLoops.add(workers.submit(() -> {
         while (!socket.isClosed()) {
           try {
             final Socket client = socket.accept();
@@ -491,7 +501,7 @@ public class TcpSocketPlugin extends Plugin {
             return;
           }
         }
-      });
+      }));
     }
     call.resolve();
   }
