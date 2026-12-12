@@ -18,6 +18,15 @@ window, the program stops.
   `localhost:4794` and the network addresses of the computer. It connects only
   to private network addresses on the TV's ports, and to Samsung's
   certificate service over https.
+- `packages/installer-android/src/host.ts` starts the engine for both apps:
+  the network addresses, a new search when the network changes, and the
+  sign-in callback.
+- Work that ends within 400 ms does not change the page (`HOLD_MS` in
+  `src/app.ts`). A new step fades out and in; nothing slides or grows.
+- Once a day the app asks GitHub for the latest release, and the page links to
+  a newer installer.
+- "Network settings" opens the settings of the system: on Linux, those of
+  GNOME or KDE, else the help page.
 - A second start brings the open window to the front.
 - Links to other sites, such as Samsung's sign-in, open in the browser of the
   person.
@@ -39,11 +48,25 @@ The last step:
 
 1. bundles the page and the engine (`www/`);
 2. makes the icons from `packages/installer/assets/mark.svg`;
-3. compiles the Rust host with the page in it, and makes the package.
+3. compiles the Rust host with the page in it, and makes the packages of this
+   system: `.deb` and `.rpm` on Linux, `.dmg` on macOS, `.msi` on Windows.
 
-The package is in `src-tauri/target/release/bundle/`. To start the app from
-the sources, run `npx tauri dev` in this folder after the first two steps
-(`node scripts/build.mjs`).
+The packages are in `out/`, with the names of the release. The version is
+`TIZENSHELF_VERSION` (0.0.1 when it is not set). Other arguments of
+`scripts/build.mjs`:
+
+- `--target <Rust target>` builds for another processor, for example
+  `--target x86_64-apple-darwin` on an Apple silicon Mac.
+- `--flatpak` also makes a Flatpak bundle (Linux). It needs `flatpak` and the
+  GNOME 51 runtime:
+  `flatpak install flathub org.gnome.Platform//51`.
+
+To start the app from the sources, run `npx tauri dev` in this folder after
+the first two steps (`node scripts/build.mjs`). To check that a build starts,
+run the program with `--self-check`: it prints `self-check ok` and stops
+when the page shows its first view, or fails after 60 seconds.
+
+The packages are not signed yet. macOS and Windows ask before the first start.
 
 ## Tests
 
@@ -51,6 +74,9 @@ the sources, run `npx tauri dev` in this folder after the first two steps
   the globals of a web view exist, from finding the TV to done. A fake TV
   answers. The Rust host is replaced by functions with the names and arguments
   of the commands in `src-tauri/src/main.rs`; the test reads them there.
+- `test/frames.test.mjs` opens the built page in Chromium and records each
+  frame while "Search again" runs, once quick and once slow. Without Chromium
+  it is skipped: `npx playwright-core install chromium`.
 - `cargo test` in `src-tauri/` tests the host: the address rules, a socket,
   the handoff server and the sign-in callback. Run `node scripts/build.mjs`
   before, because the program carries the page.

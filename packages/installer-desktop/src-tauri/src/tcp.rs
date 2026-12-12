@@ -653,7 +653,7 @@ impl Tcp {
 pub struct Interface {
     family: &'static str,
     internal: bool,
-    address: String,
+    pub address: String,
     netmask: String,
 }
 
