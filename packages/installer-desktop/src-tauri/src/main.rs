@@ -8,6 +8,7 @@ mod update;
 
 use std::collections::HashMap;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{Emitter, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
@@ -207,12 +208,17 @@ async fn update_install(app: tauri::AppHandle, tag: String, sha256: String) -> R
     Ok(())
 }
 
-/// The page drew its first view. A run with --self-check (the packages' check in CI) ends here.
+/// The page drew its first view. A run with --self-check (the packages' check in CI) ends here,
+/// once, as Done does: it closes the window, and the app ends when the web view is gone. Ending
+/// with the web view alive, or a second time while it ends, sometimes aborted on Linux.
 #[tauri::command]
 fn page_ready(app: tauri::AppHandle) {
-    if std::env::args().any(|arg| arg == "--self-check") {
+    static ENDING: AtomicBool = AtomicBool::new(false);
+    if std::env::args().any(|arg| arg == "--self-check") && !ENDING.swap(true, Ordering::SeqCst) {
         println!("self-check ok");
-        app.exit(0);
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.close();
+        }
     }
 }
 
