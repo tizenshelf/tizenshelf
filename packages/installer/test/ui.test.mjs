@@ -16,7 +16,7 @@ const { parseAction, startUiServer, watchSignIn, whenFinished } = require("../bu
 const { privateTempDir, hostIpFor, findRunning, markRunning } = require("../build/wire.js");
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const NO_UPDATE = { update: null };
+const NO_UPDATE = { update: null, lang: "en" };
 
 const at = (step, patch = {}) => ({
   ...initialState(),
@@ -163,7 +163,7 @@ test("the wave is the one progress, determinate only while bytes are counted", (
     { ...initialState(), busy: "Looking for Samsung TVs on your network" },
     NO_UPDATE
   );
-  assert.match(searching, /<main class="stage" data-step="find">/);
+  assert.match(searching, /<main lang="en" class="stage" data-step="find">/);
   assert.match(searching, /class="wave busy" role="progressbar"/);
   assert.match(searching, /role="progressbar" aria-label="Looking for your TV"/);
   assert.doesNotMatch(searching, />Next</, "no Next before there is a TV");
@@ -669,4 +669,17 @@ test("the installer ends after Done once its page is gone, or after a grace, and
   }
   // The page says the work is over and the window can go.
   assert.match(renderView(at("done"), NO_UPDATE), /You can close this window/);
+});
+
+test("the page speaks the system's language where the store has it, else English", () => {
+  const italian = renderView(initialState(), { ...NO_UPDATE, lang: "it-IT" });
+  assert.match(italian, /<main lang="it" class="stage"/);
+  assert.doesNotMatch(italian, /Looking for your TV/);
+  const arabic = renderView(at("developer-mode"), { ...NO_UPDATE, lang: "ar-EG" });
+  assert.match(arabic, /<header class="bar" lang="ar" dir="rtl">/);
+  // The device is named in the language too: no English words in its place.
+  assert.doesNotMatch(arabic, /this computer|\{here\}/);
+  const serbian = renderView(initialState(), { ...NO_UPDATE, lang: "sr-Latn-RS" });
+  assert.match(serbian, /lang="sr-Latn"/);
+  assert.match(renderView(initialState(), { ...NO_UPDATE, lang: "xx" }), /Looking for your TV/);
 });
