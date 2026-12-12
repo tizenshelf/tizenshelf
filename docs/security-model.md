@@ -52,6 +52,25 @@ An update from the update bot can merge without a reviewer only when every
 rule of the merge rule passes. Automatic merging is switched off today.
 Code: `packages/catalog-tools/src/merge-rule.ts`.
 
+### Previews are outside the catalog
+
+**Settings** > **For developers** can show a catalog entry before a person
+approves it: from an open pull request to the catalog, or from an entry file
+that `tizenshelf preview` sends from a paired computer. The catalog did not
+sign a preview, and nobody reviewed the app. The store:
+
+- shows it only while **For developers** was open in the last 10 minutes
+  (for an entry file), or when the person selects the pull request;
+- checks it with the catalog's own validation, and for a pull request also
+  the `needs-review` label and a passed `review-card` check;
+- marks it "Not in the catalog" on Home and on the app page, and asks before
+  the install;
+- installs it as a development app, with its own package id, so it never
+  replaces or updates an app from the catalog;
+- keeps it in memory only, at most 3, until the TV restarts.
+
+Code: `packages/store/src/service/previews.ts`.
+
 ## 4. Sigstore keyless signing
 
 Nobody holds a key that signs the catalog. The catalog's `publish` and
