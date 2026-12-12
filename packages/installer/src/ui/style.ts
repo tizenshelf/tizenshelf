@@ -194,8 +194,8 @@ input:not([type=radio]):focus,textarea:focus{outline:${focus};outline-offset:-${
 .help{font-size:${px(size.small)};color:var(--onv);margin-top:${px(size.space1)}}
 .help.bad{color:var(--err)}
 
-.in .words{animation:axis ${ms(motion.axis)} ${motion.emphasized} var(--since,0ms) both,fadein ${ms(motion.axisFade)} linear calc(var(--since,0ms) + ${ms(motion.axisDelay)}) both}
-@keyframes axis{from{transform:translateX(${px(size.axisTravel)})}}
+.out .words{opacity:0;transition:opacity ${ms(motion.fadeOut)} linear}
+.in .words{animation:fadein ${ms(motion.fadeIn)} linear var(--since,0ms) both}
 @keyframes fadein{from{opacity:0}}
 @keyframes pulse{from{opacity:0.45}to{opacity:0}}
 @keyframes draw{from{stroke-dashoffset:1}}

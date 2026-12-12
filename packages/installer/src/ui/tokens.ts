@@ -145,8 +145,6 @@ export const size = {
   focus: 2,
   hairline: 1,
   words: 520,
-  /** Material's shared axis: how far a step's words travel as they come in. */
-  axisTravel: 30,
   /** How far the new app falls onto the TV's shelf, in drawing units. */
   dropRise: 36,
   page: 1360,
@@ -173,15 +171,15 @@ export const font = {
 } as const;
 
 /**
- * Milliseconds and curves: Material's shared axis between steps, the drawing's crossfade, and the
+ * Milliseconds and curves: a fade through between steps, the drawing's crossfade, and the
  * wave's two loops. Nothing else moves.
  */
 export const motion = {
-  axis: 300,
-  axisFade: 210,
-  axisDelay: 90,
+  /** A new step is a fade through: the old words fade out, then the new ones fade in. */
+  fadeOut: 90,
+  fadeIn: 210,
   /** How long after a step change a redraw still belongs to its entrance. */
-  enterWindow: 300,
+  enterWindow: 210,
   art: 300,
   state: 150,
   waveCycle: 1000,
@@ -189,7 +187,6 @@ export const motion = {
   share: 500,
   pulse: 1200,
   draw: 700,
-  emphasized: "cubic-bezier(0.2, 0, 0, 1)",
   decelerate: "cubic-bezier(0.05, 0.7, 0.1, 1)",
   glideCurve: "cubic-bezier(0.4, 0, 0.2, 1)",
   /** A soft spring, for the app that lands on the TV's shelf. */
