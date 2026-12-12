@@ -133,6 +133,7 @@ async function start(): Promise<Pick<Engine, "state" | "act">> {
       return text === null ? null : parseTv(ip, text);
     },
     hostIpFor: (tvIp) => hostIpFor(tvIp, { all: interfaces }),
+    addresses: () => interfaces.map((entry) => entry.address),
     sdbShell: async (command, options) => {
       await refresh();
       return sdbShell(command, options);
