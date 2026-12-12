@@ -36,6 +36,10 @@ test("the built widget names the store's app, service and privileges", async () 
   // Kept icons and screenshots are served by the service: the page may load images from it.
   assert.match(xml, /img-src &apos;self&apos; data: blob: http:\/\/127\.0\.0\.1:2790 /);
   assert.doesNotMatch(path.basename(file), /\.(wgt|zip)$/);
+  // The licences of preact and the font ship with them.
+  const notices = entryText(archive, "THIRD-PARTY-NOTICES.txt");
+  assert.match(notices, /^preact \d+\.\d+\.\d+ \(MIT\)/m);
+  assert.match(notices, /SIL OPEN FONT LICENSE Version 1\.1/);
 });
 
 test("the service bundle parses as ES5 and exports what Tizen calls", async () => {
