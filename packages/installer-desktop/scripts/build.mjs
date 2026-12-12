@@ -128,6 +128,28 @@ function flatpak(binary, arch) {
       ID +
       "\nCategories=Utility;\n"
   );
+  // The name and summary software centres and `flatpak list` show.
+  const metainfo = path.join(files, "share", "metainfo");
+  mkdirSync(metainfo, { recursive: true });
+  writeFileSync(
+    path.join(metainfo, ID + ".metainfo.xml"),
+    '<?xml version="1.0" encoding="UTF-8"?>\n<component type="desktop-application">\n' +
+      `  <id>${ID}</id>\n  <name>TizenShelf Installer</name>\n` +
+      "  <summary>Installs the TizenShelf store on a Samsung TV</summary>\n" +
+      "  <description><p>Finds your Samsung TV on the network, installs the TizenShelf store on it" +
+      " and signs it for the TV.</p></description>\n" +
+      "  <metadata_license>CC0-1.0</metadata_license>\n  <project_license>GPL-3.0-only</project_license>\n" +
+      `  <launchable type="desktop-id">${ID}.desktop</launchable>\n</component>\n`
+  );
+  // Composed as flatpak-builder does, so `flatpak list` and the software app read it.
+  run("appstreamcli", [
+    "compose",
+    "--prefix=/",
+    "--origin=" + ID,
+    "--result-root=" + files,
+    "--data-dir=" + path.join(files, "share", "app-info", "xmls"),
+    files
+  ]);
   run("flatpak", [
     "build-finish",
     app,
