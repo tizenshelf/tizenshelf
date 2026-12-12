@@ -6,8 +6,11 @@ import { createHash } from "node:crypto";
 import {
   bumpEntry,
   checkMedia,
+  draftEntry,
   liveResolver,
   httpsFetch,
+  placeholderEntry,
+  statedMinTizen,
   type FetchBytes,
   type SourceResolver
 } from "@tizenshelf/catalog-tools";
@@ -19,7 +22,6 @@ import {
   type ImagePin
 } from "@tizenshelf/core";
 import { runCheck } from "./check.js";
-import { draftEntry, placeholderEntry, statedMinTizen } from "../draft.js";
 import { parseArgs, target, UsageError, type Parsed } from "../flags.js";
 import { readArchive } from "../load.js";
 
