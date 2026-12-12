@@ -38,7 +38,7 @@ async function stateOnceListening() {
   throw new Error("the helper never answered on its port");
 }
 
-test("the helper answers on its own port, a second start reruns the plan, and exit frees the port", async (t) => {
+test("the helper answers on its own port, a second start or launch reruns the plan, and exit frees the port", async (t) => {
   if (!(await portFree(helper.HELPER_PORT))) return t.skip("port 2791 is taken on this machine");
   helper.onStop();
   helper.onStart();
@@ -52,6 +52,9 @@ test("the helper answers on its own port, a second start reruns the plan, and ex
     errorCode: "PLAN_MISSING"
   });
   helper.onStart();
+  assert.equal((await get("/state")).body.errorCode, "PLAN_MISSING");
+  // Launched again while it runs: Tizen calls onRequest, and the plan is read again too.
+  helper.onRequest();
   assert.equal((await get("/state")).body.errorCode, "PLAN_MISSING");
   helper.onExit();
   await assert.rejects(get("/state"), { code: "ECONNREFUSED" });
