@@ -70,9 +70,13 @@ for (const name of readdirSync(path.join(root, "android-src"))) {
     copyFileSync(path.join(root, "android-src", name), path.join(javaDir, name));
   }
 }
-// The JVM screenshot tests (android-src/screenshots.gradle) sit beside the app's sources.
+// The JVM screenshot tests (android-src/screenshots.gradle) sit beside the app's sources. The
+// template's example tests (Java) go: nothing of the app is tested by them.
 const testDir = javaDir.replace(path.join("src", "main"), path.join("src", "test"));
 rmSync(testDir, { recursive: true, force: true });
+for (const example of [path.join("test", "java", "com"), "androidTest"]) {
+  rmSync(path.join(root, "android", "app", "src", example), { recursive: true, force: true });
+}
 cpSync(path.join(root, "android-src", "test"), testDir, { recursive: true });
 // The screens are Compose: the Compose compiler joins the generated Gradle project. Android's Gradle
 // plugin compiles Kotlin itself, with the Kotlin plugin it finds on the classpath.
