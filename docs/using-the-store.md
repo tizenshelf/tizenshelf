@@ -138,6 +138,37 @@ The app must be closed. The TV removes the app and its data. If you already
 removed the app from the TV's own menu, the store only removes it from
 **My apps**.
 
+## Remove TizenShelf
+
+Do these steps in this sequence: **My apps** goes with the store.
+
+1. **The apps (optional).** The apps that the store installed stay on the TV
+   when you remove the store, but nothing updates them after that. To remove
+   them too, remove each one in **My apps** first (see
+   [Remove an app](#remove-an-app)).
+2. **The store.** On the TV, open **Apps**, hold **OK** on TizenShelf and
+   delete it. The TV deletes the store, its certificate and its other data.
+   A certificate backup that you made stays on your phone. Delete that file
+   on the phone if you do not need it.
+
+One small part stays: the updater, `TizenShlfU`. It installs the store's own
+updates. It is not in the TV's app list and does nothing while the store is
+not on the TV. You cannot delete it with the remote. To delete it, use `sdb`
+from the Tizen tools on a computer:
+
+1. In Developer Mode on the TV, set the Host PC IP to the computer's address
+   and restart the TV.
+2. On the computer, run `sdb connect <TV address>`, then
+   `sdb shell 0 vd_appuninstall TizenShlfU`.
+3. Set the Host PC IP back to `127.0.0.1`.
+
+The store also leaves two small folders in the TV's shared folder,
+`tizenshelf` and `tizenshelf-updater`. They hold the update notice for the
+apps and the updater's last result. They contain no personal data. You
+cannot delete them with the remote.
+
+To install TizenShelf again later, run the installer again.
+
 ## Search from your phone
 
 ![Search on the TV: a QR code for the phone and the pairing code.](../site/assets/screens/phone-1600.jpg)

@@ -203,6 +203,11 @@ revoked.
 **"The earlier version has been withdrawn."** The catalog revoked the previous
 version. The store does not install a revoked version.
 
+**The updater is still on the TV after I removed the store.** The updater,
+`TizenShlfU`, is not in the TV's app list, so the remote cannot delete it.
+Delete it with `sdb`, see
+[Remove TizenShelf](using-the-store.md#remove-tizenshelf).
+
 ## The certificate
 
 **"The certificate is for another TV."** Each certificate is made for one TV.
