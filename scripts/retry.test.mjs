@@ -53,3 +53,15 @@ test("GitHub's token service answering text instead of a token is an outside ser
   const none = retry('echo "error fetching ID token: no providers available"; exit 1');
   assert.doesNotMatch(none.stdout, /trying again|outside service/);
 });
+
+test("Gradle's distribution server refusing with 403 is an outside service", () => {
+  const r = retry(
+    'echo "Server returned HTTP response code: 403 for URL: https://services.gradle.org/distributions/gradle-9.8.2-all.zip"; exit 1'
+  );
+  assert.match(r.stdout, /::error title=outside service::.* failed 3 times/);
+  // a 403 from anywhere else is no outside failure: a missing permission stays one
+  const other = retry(
+    'echo "Server returned HTTP response code: 403 for URL: https://example.test/"; exit 1'
+  );
+  assert.doesNotMatch(other.stdout, /trying again|outside service/);
+});

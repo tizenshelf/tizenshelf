@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs a command that talks to an outside service (npm ci, Gradle's downloads, browser and tool
-# downloads) and tries it again when it failed the way an outside service fails: refused (429),
-# broken (5xx), unreachable or timed out. Waits about 30 s, 1, 2 and 4 minutes, each with up to
+# downloads) and tries it again when it failed the way an outside service fails: refused (429,
+# or 403 from Gradle's distribution server, which refuses busy runners so), broken (5xx), unreachable or timed out. Waits about 30 s, 1, 2 and 4 minutes, each with up to
 # half again of random jitter so parallel jobs do not come back together, or longer when the
 # answer named a Retry-After; about 8 to 12 minutes in all. A failure of any other kind (a
 # compile error, a failing test) is not tried again. When the outside service still fails at the
@@ -10,7 +10,7 @@
 #   bash scripts/retry.sh npm ci
 # RETRY_WAITS replaces the waits (seconds, space-separated), for the tests.
 set -uo pipefail
-TRANSIENT='(status code|HTTP|response code|code:?) ?(429|5[0-9][0-9])|Too Many Requests|Service Unavailable|Bad Gateway|Gateway Time-?out|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|ENETUNREACH|socket hang up|Connection (reset|refused|timed out)|timed out|Could not (GET|HEAD) |Temporary failure in name resolution|TLS handshake|unexpected EOF|Remote end closed|npm error code E(429|5[0-9][0-9])|Failed to fetch|Temporary failure resolving|Could not connect to|i/o timeout|deadline exceeded|no such host|error sending request|request error while accessing|fetching ambient OIDC credentials: invalid character'
+TRANSIENT='(status code|HTTP|response code|code:?) ?(429|5[0-9][0-9])|Too Many Requests|Service Unavailable|Bad Gateway|Gateway Time-?out|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|ENETUNREACH|socket hang up|Connection (reset|refused|timed out)|timed out|Could not (GET|HEAD) |Temporary failure in name resolution|TLS handshake|unexpected EOF|Remote end closed|npm error code E(429|5[0-9][0-9])|Failed to fetch|Temporary failure resolving|Could not connect to|i/o timeout|deadline exceeded|no such host|error sending request|request error while accessing|fetching ambient OIDC credentials: invalid character|response code: 403 for URL: https://services\.gradle\.org/'
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 read -r -a waits <<< "${RETRY_WAITS:-30 60 120 240}"
