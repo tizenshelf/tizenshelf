@@ -3,6 +3,7 @@
 //
 //   npm run bench -- [--runs 3] [--only page,service,module,install,size] [--json out.json]
 //                    [--service-node path/to/node] [--widget other/out/widget] [--no-budgets]
+//                    [--against main.json]
 //
 // Every timing is the median of --runs runs (5 by default), judged as on the machine the budgets
 // were set on (scripts/calibrate.mjs): Chromium's CPU slowdown is scaled by its reference time
@@ -25,7 +26,10 @@
 //   install  each step of a TizenTube-sized install (download over the loopback, verify, pack, sign,
 //            stage for the TV's installer, which is a fake that answers at once), and the push of
 //            the signed package over sdb (a fake sdbd with a 1 ms round trip) as a laptop sends it.
-// The budgets are in scripts/bench-budgets.json; --no-budgets only reports. Sizes are exact.
+// The budgets are in scripts/bench-budgets.json; --no-budgets only reports. Sizes are exact and
+// have no budget: a size is judged by what it does to the timings and to smoothness (smooth.mjs),
+// which keep their budgets. --against takes another run's --json (CI: main's last) and prints
+// each size's change against it.
 import { spawn } from "node:child_process";
 import { browserReference, NODE_REFERENCE_MS, nodeReference, throttle } from "./calibrate.mjs";
 import { createHash } from "node:crypto";
@@ -843,6 +847,16 @@ try {
 
 const budgets = JSON.parse(readFileSync(path.join(root, "scripts", "bench-budgets.json"), "utf8"));
 let over = 0;
+const against =
+  option("--against") && existsSync(option("--against"))
+    ? JSON.parse(readFileSync(option("--against"), "utf8"))
+    : {};
+const change = (name, value) => {
+  const before = against[name]?.value;
+  if (!name.startsWith("size.") || typeof before !== "number") return "";
+  const d = Math.round((value - before) * 100) / 100;
+  return "  " + (d > 0 ? "+" : "") + String(d) + " against main";
+};
 for (const [name, { value, unit }] of Object.entries(results)) {
   const budget = budgets[name];
   const bad = !flag("--no-budgets") && budget !== undefined && !(value <= budget);
@@ -853,7 +867,8 @@ for (const [name, { value, unit }] of Object.entries(results)) {
       String(value).padStart(9) +
       " " +
       unit.padEnd(3) +
-      (budget === undefined ? "" : "  budget " + budget)
+      (budget === undefined ? "" : "  budget " + budget) +
+      change(name, value)
   );
 }
 if (option("--json")) writeFileSync(option("--json"), JSON.stringify(results, null, 2) + "\n");

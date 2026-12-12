@@ -137,14 +137,17 @@ jobs:
       - if: failure()
         run: echo "::error::Reproduce with npm ci, then npm run lint, npm run typecheck and npm run coverage (or the failed step's command)"
 
-  # Size and speed at the TV's pace against scripts/bench-budgets.json. A job of its own because
-  # it times things.
+  # Speed at the TV's pace against scripts/bench-budgets.json, and the sizes with their change
+  # against main's last run (sizes have no budget). A job of its own because it times things.
   bench:
     name: bench
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # main's last bench.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -157,8 +160,16 @@ jobs:
       - uses: ./.github/actions/chromium # zizmor: ignore[self-repository] (actionlint 1.7.12 does not read $/)
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run build
+      - name: main's last bench
+        # (only to print the sizes' change: without it the sizes are printed alone)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" --name bench --dir main-bench
       - name: bench
-        run: npm run bench -- --json bench.json
+        run: npm run bench -- --json bench.json --against main-bench/bench.json
       - if: always()
         # (a report: GitHub's storage timing out is no defect of the change)
         continue-on-error: true

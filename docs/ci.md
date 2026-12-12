@@ -53,6 +53,11 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
   red. The weekly run, a run by hand and the release commit always sign. The
   release signs `SHA256SUMS` for real too.
 
+`bench` fails when a timing is over its budget in `scripts/bench-budgets.json`.
+The sizes (page script, stylesheets, services) have no budget. The job prints
+each size with its change against the last `bench` of `main`. A size is judged
+by what it does to the timings and to smoothness, which keep their budgets.
+
 The weekly run of `ci` changes nothing. It builds all six installers and
 audits the development dependencies too, so a broken registry, runner or
 download shows before a release needs it.
