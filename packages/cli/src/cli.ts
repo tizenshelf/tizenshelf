@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { checkCommand, type Deps } from "./commands/check.js";
 import { devCommand, type DevDeps } from "./commands/dev.js";
 import { packCommand } from "./commands/pack.js";
+import { previewCommand, type PreviewDeps } from "./commands/preview.js";
 import { submitCommand, type SubmitDeps } from "./commands/submit.js";
 import { CliError, UsageError } from "./flags.js";
 
@@ -14,6 +15,7 @@ const USAGE = `Usage: tizenshelf <command> [options]
   check   Scan an app as the catalog does.
   pack    Make a TV app file from a module or a widget.
   dev     Serve a module to the TV and reload it on every save.
+  preview Show a catalog entry file on the TV before it is in the catalog.
   submit  Propose an app to the catalog in a pull request.
 
 Run tizenshelf <command> --help for its options.`;
@@ -47,6 +49,15 @@ shows its address and code in Settings > For developers.
   --id ID       the app's id, when the package does not give one
   --port N      the port to serve on
   --host IP     this computer's address, when it has more than one`,
+  preview: `Usage: tizenshelf preview ENTRY --tv ADDRESS [--code CODE]
+
+Shows the catalog entry in the file ENTRY on the TV, as the catalog would
+show it, until the TV restarts. Open Settings > For developers on the TV
+first: it shows the address and the code. The TV is remembered, so the
+next run needs no code while the store stays open.
+
+  --tv ADDRESS  the TV's address
+  --code CODE   the code the TV shows (the first run on a TV)`,
   submit: `Usage: tizenshelf submit APP [options]
 
 Forks the catalog with your GITHUB_TOKEN and opens a pull request for the
@@ -81,7 +92,7 @@ function version(): string {
 
 const wantsHelp = (args: string[]) => args.includes("--help") || args.includes("-h");
 
-export type CliDeps = Deps & SubmitDeps & DevDeps & { stop?: Promise<void> };
+export type CliDeps = Deps & SubmitDeps & DevDeps & PreviewDeps & { stop?: Promise<void> };
 
 export async function main(
   args: string[],
@@ -109,6 +120,7 @@ export async function main(
     if (command === "check") return await checkCommand(rest, out, deps);
     if (command === "pack") return await packCommand(rest, out, deps);
     if (command === "dev") return await devCommand(rest, out, deps);
+    if (command === "preview") return await previewCommand(rest, out, deps);
     return await submitCommand(rest, out, deps);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
