@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url);
 const {
   buildRoster,
   proposalBody,
+  refreshDisplay,
   gitBlobId,
   imageAddresses,
   oneLine
@@ -252,4 +253,46 @@ test("the pull request text carries no markup from outside", () => {
   assert.match(body, /\| Static scan \| `eval` \|/);
   assert.match(body, /!\[1: made by TizenShelf in the emulator\]\(https:\/\/x\.invalid\/1\.png\)/);
   assert.equal(oneLine(`a${String.fromCharCode(0x2028)}b\u0000c`, 10), "a b c");
+});
+
+test("a thin entry gets the display fields it lacks; what it installs and what a person wrote stay", async () => {
+  const icon = png(512, 512);
+  const shots = [png(1920, 1080, 41), png(1920, 1080, 42)];
+  const pkg = Buffer.from("package");
+  const thin = {
+    ...entry("thin-tv", { description: "Written by a person." }),
+    artifact: { url: "https://example.invalid/thin.wgt", sha256: sha(pkg), size: pkg.length },
+    screenshots: [{ url: "https://example.invalid/own.png", sha256: "d".repeat(64), size: 9 }]
+  };
+  const c = "c".repeat(40);
+  const served = {
+    [thin.artifact.url]: pkg,
+    "https://raw.githubusercontent.com/example/thin-tv/v1.0.0/icon.png": icon,
+    [`https://raw.githubusercontent.com/example/thin-tv/${c}/a.png`]: shots[0],
+    [`https://raw.githubusercontent.com/example/thin-tv/${c}/b.png`]: shots[1]
+  };
+  const out = await refreshDisplay(thin, {
+    get: async (url) => {
+      if (url.endsWith("/commits?per_page=1")) return [{ sha: c }];
+      if (url.endsWith("/readme"))
+        return {
+          content: Buffer.from("![a](a.png) ![b](b.png)").toString("base64"),
+          path: "README.md"
+        };
+      if (url.includes("/git/trees/"))
+        return { tree: [{ type: "blob", path: "icon.png", sha: "x", size: icon.length }] };
+      if (url.endsWith("/repos/example/thin-tv")) return { license: { spdx_id: "GPL-3.0" } };
+      throw new Error(`${url} answered 404`);
+    },
+    getBytes: async (url) => served[url],
+    unpack: async () => new Map([["config.xml", Buffer.from(config)]])
+  });
+  assert.deepEqual(out.artifact, thin.artifact);
+  assert.equal(out.description, "Written by a person.");
+  assert.equal(out.license, "GPL-3.0-only");
+  assert.equal(out.icon.sha256, sha(icon));
+  assert.deepEqual(
+    out.screenshots.map((s) => s.url.split("/").pop()),
+    ["own.png", "a.png", "b.png"]
+  );
 });

@@ -29,6 +29,7 @@ import {
   buildRoster,
   liveGraphql,
   proposalBody,
+  refreshDisplay,
   type CatalogPull,
   type ProposalFacts,
   type Roster,
@@ -100,6 +101,9 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
   add-frames   --entry ENTRY.json --frames FILE.json --out DIR --base-url URL
                adds the usable frames to the entry as screenshots by "tizenshelf" (up to 3 in
                all) and writes them as DIR/ID/N.jpg, to be served at URL/ID/N.jpg
+  refresh      --entry ENTRY.json
+               fills the display fields an entry lacks (icon, the project's screenshots up to 3,
+               description, licence) in place; pins, hosts and privileges stay as they are
   proposal-body --entry ENTRY.json --facts FILE.json
                prints the pull request text for a proposed entry
   triage       --repo OWNER/NAME --entries DIR --out FILE [--trusted LOGIN,LOGIN]
@@ -597,6 +601,20 @@ function addFramesCommand(flags: Flags, { out }: Run): Promise<number> {
   return Promise.resolve(0);
 }
 
+async function refreshCommand(flags: Flags, { out }: Run): Promise<number> {
+  const path = one(flags, "entry");
+  const before = readEntry(path);
+  const after = await refreshDisplay(before, {
+    get: httpJson,
+    getBytes: httpsFetch,
+    unpack: unpackToFiles
+  });
+  const changed = JSON.stringify(after) !== JSON.stringify(before);
+  if (changed) writeFileSync(path, JSON.stringify(after, null, 2) + "\n");
+  out(`${changed ? "refreshed" : "unchanged"} ${before.id}`);
+  return 0;
+}
+
 function proposalBodyCommand(flags: Flags, { out }: Run): Promise<number> {
   out(proposalBody(readEntry(one(flags, "entry")), readJson(flags, "facts") as ProposalFacts));
   return Promise.resolve(0);
@@ -631,6 +649,7 @@ const COMMANDS = new Map<string, Command>([
   ["roster", rosterCommand],
   ["frames", framesCommand],
   ["add-frames", addFramesCommand],
+  ["refresh", refreshCommand],
   ["proposal-body", proposalBodyCommand],
   ["triage", triageCommandOf]
 ]);

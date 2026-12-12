@@ -699,3 +699,41 @@ export async function liveGraphql(query: string): Promise<unknown> {
   if (!("data" in body)) throw new Error("GraphQL sent no data");
   return body.data;
 }
+
+/**
+ * An entry with the display fields it lacks filled the way a proposal fills them: the icon, the
+ * project's screenshots up to WANTED (3), the description and the licence. What a person already
+ * wrote stays, and nothing that is installed changes: the pins, hosts and privileges are kept.
+ * Returns the entry unchanged when there is nothing to add.
+ */
+export async function refreshDisplay(
+  entry: CatalogEntry,
+  deps: PictureDeps & { unpack: (data: Buffer) => Promise<Map<string, Buffer>> }
+): Promise<CatalogEntry> {
+  if (entry.source.type === "npm") return entry;
+  const repo = entry.source.repo;
+  const shots = entry.screenshots ?? [];
+  if (entry.icon && entry.description && entry.license && shots.length >= 3) return entry;
+  const data = await deps.getBytes(entry.artifact.url, entry.artifact.size + 1);
+  if (createHash("sha256").update(data).digest("hex") !== entry.artifact.sha256)
+    throw new Error(`${entry.id}: the package does not match its pin`);
+  const files = await deps.unpack(data);
+  const latest = { source: entry.source, artifactUrl: entry.artifact.url };
+  const shown = await pictures(repo, latest, files, deps);
+  const seen = new Set(shots.map((shot) => shot.sha256));
+  const added = shown.screenshots.filter((shot) => !seen.has(shot.sha256));
+  let license = entry.license;
+  if (!license) {
+    const spdx = obj(obj(await deps.get(`https://api.github.com/repos/${repo}`)).license).spdx_id;
+    license = openLicense(typeof spdx === "string" ? spdx : undefined);
+  }
+  const next = validateEntry({
+    ...entry,
+    ...(entry.icon || !shown.icon ? {} : { icon: shown.icon }),
+    ...(shots.length < 3 && added.length
+      ? { screenshots: [...shots, ...added].slice(0, Math.max(3, shots.length)) }
+      : {}),
+    ...(license ? { license } : {})
+  });
+  return entry.description ? next : validateEntry({ ...next, description: factsDescription(next) });
+}
