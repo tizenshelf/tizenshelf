@@ -70,6 +70,10 @@ export const INSTALLER_STRINGS = {
   find_wifi_title: "Connect to {theNetwork}",
   find_wifi_body:
     "Use the {network} your TV is on. The search starts by itself when {here} connects.",
+  find_local_title: "Allow access to nearby devices",
+  find_local_body: "The installer needs it to find the TV on your {network}.",
+  find_local_allow: "Allow",
+  find_local_settings: "Open settings",
   network_settings: "Network settings",
   address_title: "Enter the TV's address",
   address_where: "On the TV: Settings, General, Network, Network status, IP settings.",

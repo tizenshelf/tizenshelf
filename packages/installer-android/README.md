@@ -24,6 +24,11 @@ never shown.
 The phone and the TV must be on the same Wi-Fi. In Developer Mode, set the
 TV's Host PC IP to the phone's address. The app shows the address.
 
+From Android 17, an app can reach devices on the Wi-Fi only with the
+"Nearby devices" permission (`ACCESS_LOCAL_NETWORK`). The find step asks
+for it when it opens (`android-src/LocalNetwork.kt`). Without it, every
+connection to the TV times out.
+
 Samsung's sign-in opens in a Custom Tab and sends it back to
 `localhost:4794`. The plugin listens there, on 127.0.0.1 and ::1, only while
 the sign-in step waits. It takes the form post with the answer and brings
