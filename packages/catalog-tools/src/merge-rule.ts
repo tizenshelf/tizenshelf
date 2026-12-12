@@ -94,7 +94,7 @@ function collapseCode(excerpt: string): string {
   for (const match of excerpt.matchAll(TEXT)) {
     out += collapseNames(excerpt.slice(last, match.index));
     out += match[0].startsWith("`")
-      ? match[0].replace(/\$\{([^}`]*)\}/g, (_, code: string) => `\${${collapseNames(code)}}`)
+      ? match[0].replace(/\$\{([^${}`]*)\}/g, (_, code: string) => `\${${collapseNames(code)}}`)
       : match[0];
     last = match.index + match[0].length;
   }
