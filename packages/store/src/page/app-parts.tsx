@@ -46,6 +46,18 @@ addStrings({
   "app.signed": "Signed when you install",
   "app.installedOn": "Installed {date}",
   "app.access": "What it can reach",
+  "app.effects": "What it does on your TV",
+  "app.fx.listens": "Open to your home network",
+  "app.fx.listensDetail": "While it runs, any phone or computer on your Wi-Fi can connect to it.",
+  "app.fx.home-network": "Connects to devices in your home",
+  "app.fx.home-networkDetail":
+    "It talks to devices on your network, such as a PC or a media server.",
+  "app.fx.comes-forward": "Comes back by itself",
+  "app.fx.comes-forwardDetail": "When you close another app, it opens again in front.",
+  "app.fx.service-start": "Starts when the TV turns on",
+  "app.fx.service-startDetail": "It runs before you open it.",
+  "app.fx.service": "Keeps running after you leave it",
+  "app.fx.serviceDetail": "A part of it stays on in the background until the TV turns off.",
   "app.devtools": "Starts with its debugger open",
   "app.devtoolsDetail": "Anyone on your home network could look inside it while it runs.",
   "app.needs": "You need",
@@ -364,6 +376,38 @@ export function accessRows(e: CatalogEntry): AccessRow[] {
     if (!(groups.length > 0 && row.icon === "globe" && p.includes("internet"))) rows.push(row);
   });
   return rows;
+}
+
+const FX_ICONS: Record<string, IconName> = {
+  listens: "warn",
+  "home-network": "home",
+  "comes-forward": "undo",
+  "service-start": "power",
+  service: "refresh"
+};
+/** What the app does to the TV, from the entry: its effects, and a service that starts with the TV. */
+export function effectsOf(e: CatalogEntry): string[] {
+  const all: string[] = (e.effects ?? []).concat();
+  if (e.background?.includes("service-start")) all.push("service-start");
+  return Object.keys(FX_ICONS).filter((name) => all.includes(name));
+}
+
+export function Effects(props: { entry: CatalogEntry }): VNode | null {
+  const list = effectsOf(props.entry);
+  if (list.length === 0) return null;
+  return (
+    <Section id="app-effects" title={t("app.effects")}>
+      {list.map((name) => (
+        <Row
+          key={name}
+          icon={FX_ICONS[name]}
+          tone={name === "listens" ? "w" : undefined}
+          title={t("app.fx." + name)}
+          detail={t("app.fx." + name + "Detail")}
+        />
+      ))}
+    </Section>
+  );
 }
 
 /** What the app can reach, as ruled rows. */
