@@ -54,8 +54,11 @@ private fun JSONObject.problem(code: String, message: String = ""): JSONObject =
 
 private fun JSONObject.signed(): JSONObject = atTv().put("duid", "D").put("identity", JSONObject())
 
-/** A state as the engine sends it; [tap] is what the person presses first, [waitMs] how long passes. */
-class Shot(val json: String, val tap: String? = null, val waitMs: Long = 0)
+/**
+ * A state as the engine sends it; [tap] is what the person presses first, [waitMs] how long passes,
+ * [localNetworkRefused] whether the person said no to Android's nearby devices dialog.
+ */
+class Shot(val json: String, val tap: String? = null, val waitMs: Long = 0, val localNetworkRefused: Boolean = false)
 
 /** The states the screens draw differently; the same list the phone sweep fakes. */
 val STATES: Map<String, Shot> = linkedMapOf(
@@ -63,6 +66,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "find-one" to Shot(state("find") { put("tvs", JSONArray().put(TV)) }),
     "find-none" to Shot(state("find") { problem("NO_TV", "No Samsung TV answered.") }),
     "find-no-wifi" to Shot(state("find") { problem("NO_HOST_IP", "No address on the network.") }),
+    "find-not-allowed" to Shot(state("find"), localNetworkRefused = true),
     "dev" to Shot(state("developer-mode") { atTv() }),
     "dev-late" to Shot(state("developer-mode") { atTv() }, waitMs = 31_000),
     "dev-paused" to Shot(state("developer-mode") { atTv().put("paused", true) }),
@@ -140,6 +144,7 @@ abstract class ScreenshotTest(private val colour: String) {
             for (name in names) {
                 val it = STATES.getValue(name)
                 compose.runOnUiThread {
+                    LocalNetwork.refused = it.localNetworkRefused
                     Engine.inject(it.json)
                     scale = size
                     shot++
