@@ -229,83 +229,87 @@ export function createStore(io: Io): Store {
         again = retry;
         if (view.status !== "ready" && view.status !== status) set({ status: status });
       }).then(
-        async (api) => {
+        (api) => {
           if (stopped) return;
-          const state = await api.state().catch(() => null);
-          // Actions refresh right after they return, so the screen shows their result.
-          const wrapped: Api = { ...api };
-          const keys = Object.keys(api) as (keyof Api)[];
-          keys.forEach((key) => {
-            if (READS.includes(key)) return;
-            const original = api[key] as (...args: unknown[]) => Promise<unknown>;
-            (wrapped as unknown as Record<string, unknown>)[key] = (
-              ...args: unknown[]
-            ): Promise<unknown> =>
-              original(...args).then(
-                (result) => {
-                  refresh(api);
-                  return result;
-                },
-                (error: unknown) => {
-                  const notify = (): void => {
-                    set({ notice: (error as { code?: string }).code ?? "FAILED" });
-                    if (noticeTimer !== null) clearTimeout(noticeTimer);
-                    noticeTimer = setTimeout(() => {
-                      set({ notice: "" });
-                    }, 6000);
-                  };
-                  if (!unanswered(error)) {
-                    refresh(api);
-                    notify();
-                    return;
-                  }
-                  // No answer: a failure only if the service is there; else it is restarting.
-                  return api.state().then(
-                    (state) => {
-                      if (!stopped) set({ state: state, away: false });
-                      notify();
+          return api
+            .state()
+            .catch(() => null)
+            .then((state) => {
+              // Actions refresh right after they return, so the screen shows their result.
+              const wrapped: Api = { ...api };
+              const keys = Object.keys(api) as (keyof Api)[];
+              keys.forEach((key) => {
+                if (READS.includes(key)) return;
+                const original = api[key] as (...args: unknown[]) => Promise<unknown>;
+                (wrapped as unknown as Record<string, unknown>)[key] = (
+                  ...args: unknown[]
+                ): Promise<unknown> =>
+                  original(...args).then(
+                    (result) => {
+                      refresh(api);
+                      return result;
                     },
-                    () => {
-                      if (!stopped) away(api);
+                    (error: unknown) => {
+                      const notify = (): void => {
+                        set({ notice: (error as { code?: string }).code ?? "FAILED" });
+                        if (noticeTimer !== null) clearTimeout(noticeTimer);
+                        noticeTimer = setTimeout(() => {
+                          set({ notice: "" });
+                        }, 6000);
+                      };
+                      if (!unanswered(error)) {
+                        refresh(api);
+                        notify();
+                        return;
+                      }
+                      // No answer: a failure only if the service is there; else it is restarting.
+                      return api.state().then(
+                        (state) => {
+                          if (!stopped) set({ state: state, away: false });
+                          notify();
+                        },
+                        () => {
+                          if (!stopped) away(api);
+                        }
+                      );
                     }
                   );
+              });
+              unsubscribe = api.events(
+                (event) => {
+                  onEvent(api, event);
+                },
+                () => {
+                  // the stream broke: the service may be gone; /state says whether it is
+                  refresh(api);
                 }
               );
-          });
-          unsubscribe = api.events(
-            (event) => {
-              onEvent(api, event);
-            },
-            () => {
-              // the stream broke: the service may be gone; /state says whether it is
-              refresh(api);
-            }
-          );
-          wireExtras(wrapped);
-          // what the page draws once from a kept picture, the store keeps for the next start
-          setArtKeeper((name, data) => {
-            api.keepArt(name, data).catch(() => undefined);
-          });
-          // A failure while no page listened (closed, the phone's install, a night update) is
-          // shown once now, unless the person already dismissed it.
-          const failed: Record<string, Failure> = {};
-          const seen = seenFailures();
-          const failures = state?.failures ?? {};
-          Object.keys(failures).forEach((id) => {
-            if (seen[id] !== failures[id].code) failed[id] = failures[id];
-          });
-          set({
-            status: "ready",
-            state: state,
-            api: wrapped,
-            failed: { ...failed, ...view.failed }
-          });
-          // The pairing code rotates without an event, and a failed first /state is retried here.
-          poll = setInterval(() => {
-            refresh(api);
-          }, 30000);
-          // Node (tests) must not wait for it; browsers have no unref.
-          (poll as unknown as { unref?: () => void }).unref?.();
+              wireExtras(wrapped);
+              // what the page draws once from a kept picture, the store keeps for the next start
+              setArtKeeper((name, data) => {
+                api.keepArt(name, data).catch(() => undefined);
+              });
+              // A failure while no page listened (closed, the phone's install, a night update) is
+              // shown once now, unless the person already dismissed it.
+              const failed: Record<string, Failure> = {};
+              const seen = seenFailures();
+              const failures = state?.failures ?? {};
+              Object.keys(failures).forEach((id) => {
+                if (seen[id] !== failures[id].code) failed[id] = failures[id];
+              });
+              set({
+                status: "ready",
+                state: state,
+                api: wrapped,
+                failed: { ...failed, ...view.failed }
+              });
+              // The pairing code rotates without an event, and a failed first /state is retried here.
+              poll = setInterval(() => {
+                refresh(api);
+              }, 30000);
+              // Node (tests) must not wait for it; browsers have no unref.
+              (poll as unknown as { unref?: () => void }).unref?.();
+            });
         },
         () => {
           // stopped while waiting for the service
