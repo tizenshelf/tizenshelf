@@ -32,10 +32,17 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 - Code: every job, but only the installers whose sources changed, the
   smoothness parts only for a page change, and only the screen renders whose
   inputs changed since they last passed.
-- The Mac installer builds only when a pull request changes how it is built
-  (`scripts/build-sea.mjs` or `installer.yml`). GitHub's Mac runners can
-  fail to come, and a missing runner must not make an unrelated change red.
-  The weekly run and every release build both Mac installers.
+- The Mac installers build on a pull request only when it changes what they
+  build: `scripts/build-sea.mjs`, `installer.yml`, or the desktop app's
+  `src-tauri/` and `scripts/build.mjs`. A pull request that changes only the
+  store page never shows a Mac job. Every push to `main`, the weekly run and
+  every release build all six installers.
+- GitHub's Mac runners sometimes do not come. A job that got no runner is
+  run again once by `rerun.yml`. If it gets no runner again, `required`
+  lists it under "Not run" with the reason and a warning, and does not fail
+  the pull request: a missing runner is no defect of the change. On `main`
+  the same job fails `required`, and the "Automation status" issue reports
+  it. A release does not publish before its Intel Mac installer passed.
 - A pull request labelled `release` gets the full screen sweep from its next
   push.
 - Live signing with Sigstore's public services (in `floors`) runs only when
@@ -53,7 +60,8 @@ download shows before a release needs it.
 
 A pull request merges when the four required checks pass. `required` fails
 when any job of `ci` failed or was cancelled, also a job inside `installers`
-or `screens`, such as a Mac that never got a runner. To wait for the checks
+or `screens`. The one exception is a job that got no runner on a pull
+request's re-run: it is "not run", see above. To wait for the checks
 from a shell, watch the `ci` run of the pull request's last commit:
 
 ```sh

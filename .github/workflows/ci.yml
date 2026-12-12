@@ -316,11 +316,11 @@ jobs:
     uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
     with:
       # GitHub's macOS runners can sit queued for hours, or never come (on 10 and 11 December no
-      # Intel Mac came for 27 of 150 jobs; on 11 December no Apple silicon Mac came either). A pull
-      # request builds the Intel Mac only when it changes how it is built (scripts/changes.sh,
-      # mac), so a missing runner fails only a change that needs it; a push builds the four that
-      # always get a runner; the weekly run and releases build all six.
-      targets: ${{ github.event_name == 'pull_request' && needs.changes.outputs.mac == 'true' && '["linux-x64","linux-arm64","macos-x64","windows-x64","windows-arm64"]' || contains(fromJSON('["pull_request","push"]'), github.event_name) && '["linux-x64","linux-arm64","windows-x64","windows-arm64"]' || '' }}
+      # Intel Mac came for 27 of 150 jobs; on 12 December no Apple silicon Mac came for 40 minutes).
+      # A pull request builds the Macs only when it changes what they build (scripts/changes.sh,
+      # mac), so an unrelated change never waits for one. Main, the weekly run and releases build
+      # all six; a Mac that did not come there is red, and the alarm reports it.
+      targets: ${{ github.event_name == 'pull_request' && (needs.changes.outputs.mac == 'true' && '["linux-x64","linux-arm64","macos-x64","windows-x64","windows-arm64"]' || '["linux-x64","linux-arm64","windows-x64","windows-arm64"]') || '' }}
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
       skip-android: ${{ needs.changes.outputs.android != 'true' }}
       skip-desktop: ${{ needs.changes.outputs.desktop != 'true' }}
@@ -393,8 +393,10 @@ jobs:
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled (a job inside installers or screens too), and passes when a path filter
-  # skipped one. It also keeps the screens' verdicts for the next run, and holds the smooth parts
-  # to the smooth.* budgets. When it is red, its summary names the failed job.
+  # skipped one. On a pull request, a job that got no runner on the re-run too (rerun.yml) is
+  # listed as not run, with the reason, and does not fail it: no runner is no defect of the change.
+  # It also keeps the screens' verdicts for the next run, and holds the smooth parts to the
+  # smooth.* budgets. When it is red, its summary names the failed job.
   required:
     name: required
     needs: [changes, check, bench, static, floors, installers, screens, smooth-part]
@@ -404,6 +406,7 @@ jobs:
     permissions:
       contents: read
       actions: read # this run's jobs: a cancelled one inside a called workflow
+      checks: read # a cancelled job's annotations: did it get no runner
     env:
       VERDICTS: ${{ needs.screens.result != 'skipped' && needs.screens.result != 'cancelled' && needs.screens.outputs.passed != 'true' }}
     steps:
@@ -442,11 +445,31 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           GH_TOKEN: ${{ github.token }}
           JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
           bad=$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "- \(.key): \(.value.result)"' <<< "$NEEDS")
           # A called workflow reports success when one of its jobs was cancelled (a Mac that never
           # got a runner): those are read from the run itself. The Apple silicon Mac may fail.
-          inner=$(gh api "$JOBS" --paginate --jq '.jobs[] | select(.conclusion == "cancelled" and .name != "installers / macos-arm64") | "- \(.name): cancelled"')
+          inner=""
+          notrun=""
+          while IFS=$'\t' read -r id name; do
+            [ -n "$id" ] || continue
+            notes=""
+            if [ "$EVENT" = pull_request ] && [ "$ATTEMPT" -gt 1 ]; then
+              notes=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')
+            fi
+            if [[ "$notes" == *"not acquired by Runner"* ]]; then
+              notrun+="- $name: no runner came, on the re-run either"$'\n'
+            else
+              inner+="- $name: cancelled"$'\n'
+            fi
+          done < <(gh api "$JOBS" --paginate --jq '.jobs[] | select(.conclusion == "cancelled" and .name != "installers / macos-arm64") | "\(.id)\t\(.name)"')
+          if [ -n "$notrun" ]; then
+            { echo "### Not run"; echo; echo "$notrun"; echo "GitHub had no runner for these. Main and the release build them again."; } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=not run::$(tr '\n' ' ' <<< "$notrun")"
+          fi
           bad=$(printf '%s\n%s' "$bad" "$inner" | sed '/^$/d')
           [ -z "$bad" ] && exit 0
           { echo "### Not passed"; echo; echo "$bad"; echo; echo "Open the job above; its last step prints the command that reproduces it."; } >> "$GITHUB_STEP_SUMMARY"
