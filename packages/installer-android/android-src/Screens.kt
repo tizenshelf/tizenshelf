@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The installer's screens: one per step, drawn from the engine's state, with Material's shared-axis
-// motion between steps and predictive back between them.
+// The installer's screens: one per step, drawn from the engine's state, with a fade through
+// between steps (as the installer's page on a computer) and predictive back between them.
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.Manifest
@@ -35,13 +35,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -423,9 +418,8 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
         }
     }
 
-    val axis = with(LocalDensity.current) { 30.dp.roundToPx() }
     val frame: @Composable (Page, Boolean) -> Unit = { shownPage, animated ->
-        Stack(shownPage, state, memory, open, leave, back, onAck = { acked = true }, animated = animated && !committed, axis = axis)
+        Stack(shownPage, state, memory, open, leave, back, onAck = { acked = true }, animated = animated && !committed)
     }
     Box(Modifier.fillMaxSize()) {
         val under = behind
@@ -459,20 +453,8 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     if (memory.pasteOpen && state.step == "sign-in") PasteSheet(state, memory)
 }
 
-/** Material's shared axis X: 30 dp of travel, the old step fades out quickly, the new one in after. */
-private fun sharedAxis(forward: Boolean, axis: Int): ContentTransform {
-    val sign = if (forward) 1 else -1
-    return (
-        slideInHorizontally(tween(300, easing = Emphasized)) { sign * axis } +
-            fadeIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing))
-        ) togetherWith (
-        slideOutHorizontally(tween(300, easing = Emphasized)) { -sign * axis } +
-            fadeOut(tween(90, easing = FastOutLinearInEasing))
-        )
-}
-
 /**
- * A change of state on one screen: the old words fade out quickly, the new ones in after. Nothing
+ * A change of step or of state: the old words fade out quickly, the new ones in after. Nothing
  * grows or slides, and the height follows at once; the words' column animates it.
  */
 private fun fadeThrough() = ContentTransform(
@@ -588,7 +570,7 @@ private fun topFor(page: Page, state: EngineState, back: (() -> Unit)?, leave: (
 /**
  * A whole step: app bar, the TV drawing and the step's words with its actions under the thumb. The
  * app bar and the drawing stay put from step to step (the drawing crossfades what the TV shows);
- * only the words move, along Material's shared axis. On a wide window the drawing goes left.
+ * only the words change, through a fade. On a wide window the drawing goes left.
  */
 @Composable
 private fun Stack(
@@ -600,7 +582,6 @@ private fun Stack(
     back: (() -> Unit)?,
     onAck: () -> Unit,
     animated: Boolean,
-    axis: Int,
 ) {
     val top = topFor(page, state, back, leave)
     val spec = artFor(page, state, memory)
@@ -625,7 +606,7 @@ private fun Stack(
             if (animated) {
                 AnimatedContent(
                     targetState = page,
-                    transitionSpec = { sharedAxis(targetState.ordinal > initialState.ordinal, axis) using SizeTransform(clip = false) },
+                    transitionSpec = { fadeThrough() using SizeTransform(clip = false) },
                     label = "steps",
                 ) { words(it) }
             } else {
@@ -793,7 +774,7 @@ private fun AddressBox(label: String, address: String, indent: Dp) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 AnimatedContent(
                     address,
-                    transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) },
+                    transitionSpec = { fadeThrough() },
                     label = "address",
                 ) { Text(it, style = AddressStyle) }
             }
@@ -1388,7 +1369,7 @@ private fun Phase(index: Int, current: Int, text: String) {
     val now = index == current
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-            AnimatedContent(if (done) 0 else if (now) 1 else 2, transitionSpec = { scaleIn(tween(250, easing = EmphasizedDecelerate)) + fadeIn() togetherWith fadeOut(tween(90)) }, label = "phase") { kind ->
+            AnimatedContent(if (done) 0 else if (now) 1 else 2, transitionSpec = { fadeThrough() }, label = "phase") { kind ->
                 when (kind) {
                     0 -> Icon(Icons.check, null, tint = LocalExtra.current.ok, modifier = Modifier.size(22.dp))
                     // Now: a still dot. The wave above is the only thing that moves.
