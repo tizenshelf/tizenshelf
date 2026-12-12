@@ -35,7 +35,9 @@ the same work.
 
 ## Set up
 
-You need Node.js 22 or newer and git. Nothing else for most changes.
+You need Node.js 22 or newer and git. Nothing else for most changes. The
+Android installer needs Node.js 24, because Capacitor's command line asks for
+it.
 
 ```sh
 git clone https://github.com/<you>/tizenshelf.git
