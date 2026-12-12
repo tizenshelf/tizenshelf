@@ -193,6 +193,14 @@ fn own_page(url: &Url) -> bool {
 }
 
 fn main() {
+    // GDK_BACKEND=x11 without an X display (the Flatpak on Wayland gets none) stops GTK before a
+    // window opens. GTK then picks the display there is.
+    if cfg!(target_os = "linux")
+        && std::env::var_os("DISPLAY").is_none()
+        && std::env::var_os("GDK_BACKEND").is_some()
+    {
+        std::env::remove_var("GDK_BACKEND");
+    }
     tauri::Builder::default()
         // A second start brings the running installer to the front: two would fight for the TV's
         // single sdb connection and the sign-in port.

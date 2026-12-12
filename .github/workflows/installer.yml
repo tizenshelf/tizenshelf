@@ -215,7 +215,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           bash scripts/retry.sh sudo apt-get update
-          bash scripts/retry.sh sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev flatpak xvfb xauth imagemagick
+          bash scripts/retry.sh sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev flatpak appstream appstream-compose xvfb xauth imagemagick
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           bash scripts/retry.sh flatpak install --user -y --noninteractive flathub org.gnome.Platform//51
       # The Windows Arm runner has no Rust: the official installer for Arm.
@@ -263,8 +263,13 @@ jobs:
           xvfb-run -a dbus-run-session -- tizenshelf-installer --self-check
           flatpak install --user -y --noninteractive ./tizenshelf-installer-linux-*.flatpak
           xvfb-run -a dbus-run-session -- flatpak run io.github.tizenshelf.installer --self-check
+      # The app as a person gets it: from the .dmg, so its name and menu are the bundle's.
       - if: matrix.target == 'macos'
-        run: packages/installer-desktop/src-tauri/target/x86_64-apple-darwin/release/tizenshelf-installer --self-check
+        run: |
+          echo Y | PAGER="cat" hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" packages/installer-desktop/out/tizenshelf-installer-macos-x64.dmg
+          cp -R "$RUNNER_TEMP/dmg/TizenShelf Installer.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          "/Applications/TizenShelf Installer.app/Contents/MacOS/tizenshelf-installer" --self-check
       - if: runner.os == 'Windows'
         run: packages/installer-desktop/src-tauri/target/release/tizenshelf-installer.exe --self-check
       # A picture of the window on this system, for review; never part of a release.
@@ -276,10 +281,10 @@ jobs:
           xvfb-run -a -s "-screen 0 1100x760x24" dbus-run-session -- bash -c 'tizenshelf-installer & sleep 8; import -window root window.png; kill %1'
       - if: ${{ !startsWith(github.ref, 'refs/tags/') && matrix.target == 'macos' }}
         run: |
-          packages/installer-desktop/src-tauri/target/x86_64-apple-darwin/release/tizenshelf-installer &
+          open "/Applications/TizenShelf Installer.app"
           sleep 8
           screencapture -x window.png
-          kill %1
+          osascript -e 'quit app "TizenShelf Installer"'
       - if: ${{ !startsWith(github.ref, 'refs/tags/') && runner.os == 'Windows' }}
         shell: pwsh
         run: |
