@@ -15,6 +15,9 @@ data class Problem(val code: String, val message: String)
 
 data class Progress(val sent: Long, val total: Long)
 
+/** A newer installer than this one: its tag and its release page on github.com (src/app.ts). */
+data class Release(val version: String, val url: String)
+
 /** The engine's InstallerState (packages/installer/src/engine/types.ts), the fields the screens use. */
 data class EngineState(
     val step: String = "find",
@@ -31,6 +34,7 @@ data class EngineState(
     val notices: List<String> = emptyList(),
     /** Back on Developer mode from a TV that answered: the engine checks only when asked. */
     val paused: Boolean = false,
+    val update: Release? = null,
 ) {
     /** The install is writing to the TV: leaving now would leave it half done. */
     val writing: Boolean
@@ -50,6 +54,7 @@ data class EngineState(
             val progress = json.optJSONObject("progress")
             val problem = json.optJSONObject("problem")
             val notices = json.optJSONArray("notices") ?: JSONArray()
+            val update = json.optJSONObject("update")
             return EngineState(
                 step = json.optString("step", "find"),
                 tv = tv(json.optJSONObject("tv")),
@@ -64,6 +69,7 @@ data class EngineState(
                 problem = problem?.let { Problem(it.optString("code"), it.optString("message")) },
                 notices = (0 until notices.length()).map { notices.optString(it) },
                 paused = json.optBoolean("paused"),
+                update = update?.let { Release(it.optString("version"), it.optString("url")) },
             )
         }
     }

@@ -44,12 +44,12 @@ the store, the TV deletes this folder.
 
 The installer on a computer and the Android installer contact:
 
-| Host                           | When                                                 | What it gets                                                                                             |
-| ------------------------------ | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `account.samsung.com`          | When you sign in to Samsung, in your browser         | Your Samsung sign-in. Your password goes only to Samsung.                                                |
-| `svdca.samsungqbe.com`         | After the sign-in                                    | The TV's device ID, the email of your Samsung account and Samsung's sign-in token, to make a certificate |
-| Your TV, on your home network  | During the setup                                     | The store, signed with the new certificate                                                               |
-| `api.github.com`, `github.com` | The installer on a computer only: at most once a day | A request for the latest release, without a sign-in                                                      |
+| Host                           | When                                         | What it gets                                                                                             |
+| ------------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `account.samsung.com`          | When you sign in to Samsung, in your browser | Your Samsung sign-in. Your password goes only to Samsung.                                                |
+| `svdca.samsungqbe.com`         | After the sign-in                            | The TV's device ID, the email of your Samsung account and Samsung's sign-in token, to make a certificate |
+| Your TV, on your home network  | During the setup                             | The store, signed with the new certificate                                                               |
+| `api.github.com`, `github.com` | At most once a day                           | A request for the latest release, without a sign-in                                                      |
 
 The store is inside the installer. The installer does not download it.
 
@@ -58,8 +58,8 @@ The store is inside the installer. The installer does not download it.
 Both installers keep the progress of the setup and the new certificate, and
 delete them 6 hours after the last step. On a computer they are in the
 system's temporary folder. On Android they are in the app's own data, which
-Android does not back up. The installer on a computer also keeps the answer
-of its last update check, to ask at most once a day.
+Android does not back up. Both also keep the answer of their last update
+check, to ask at most once a day.
 
 ## The `tizenshelf` command
 

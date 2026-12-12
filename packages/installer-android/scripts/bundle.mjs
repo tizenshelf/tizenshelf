@@ -70,7 +70,12 @@ export function bundleOptions(entry, outfile) {
     legalComments: "none",
     alias: aliases(),
     inject: [shim("globals.ts")],
-    define: { global: "globalThis", "process.env.NODE_ENV": '"production"' },
+    define: {
+      global: "globalThis",
+      "process.env.NODE_ENV": '"production"',
+      // The update check compares the latest release with the APK's own version.
+      "process.env.TIZENSHELF_VERSION": JSON.stringify(widgetVersion())
+    },
     loader: { ".cer": "text", ".crt": "text" }
   };
 }

@@ -64,6 +64,12 @@ class Shot(val json: String, val tap: String? = null, val waitMs: Long = 0, val 
 val STATES: Map<String, Shot> = linkedMapOf(
     "find-searching" to Shot(state("find") { put("busy", "Looking for Samsung TVs on your network") }),
     "find-one" to Shot(state("find") { put("tvs", JSONArray().put(TV)) }),
+    "find-update" to Shot(
+        state("find") {
+            put("tvs", JSONArray().put(TV))
+                .put("update", JSONObject().put("version", "v0.9.1").put("url", "https://github.com/tizenshelf/tizenshelf/releases/tag/v0.9.1"))
+        },
+    ),
     "find-none" to Shot(state("find") { problem("NO_TV", "No Samsung TV answered.") }),
     "find-no-wifi" to Shot(state("find") { problem("NO_HOST_IP", "No address on the network.") }),
     "find-not-allowed" to Shot(state("find"), localNetworkRefused = true),

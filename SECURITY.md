@@ -32,6 +32,5 @@ how to check a release or a catalog signature yourself.
 ## Supported versions
 
 Only the latest release gets security fixes. The store updates itself from
-the catalog, and the desktop installer says when a newer one is out. The
-Android installer does not check, so download it again from the latest
-release.
+the catalog, and the desktop and Android installers say when a newer one is
+out.
