@@ -303,6 +303,14 @@ jobs:
           hdiutil detach "$RUNNER_TEMP/dmg"
           "/Applications/TizenShelf Installer.app/Contents/MacOS/tizenshelf-installer" --self-check
           test -s "/Applications/TizenShelf Installer.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+      # The .msi carries the licence notices: unpacked without installing.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = Get-Item packages/installer-desktop/out/tizenshelf-installer-windows-*.msi
+          $dir = Join-Path $env:RUNNER_TEMP msi
+          Start-Process msiexec -ArgumentList '/a', $msi.FullName, '/qn', "TARGETDIR=$dir" -Wait
+          if (-not (Get-ChildItem $dir -Recurse -Filter THIRD-PARTY-NOTICES.txt)) { exit 1 }
       - if: runner.os == 'Windows'
         run: packages/installer-desktop/src-tauri/target/release/tizenshelf-installer.exe --self-check
       # A picture of the window on this system, for review; never part of a release.
