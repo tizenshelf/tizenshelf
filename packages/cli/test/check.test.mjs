@@ -88,7 +88,7 @@ test("a new host against the current catalog entry is listed as added", async ()
   const { code, text } = await run(["check", dir, "--previous", previous]);
   assert.equal(code, 0);
   assert.match(text, /## Hosts\n\n- Added: `tracker\.example`/);
-  assert.match(text, /It talks to new hosts/);
+  assert.match(text, /It talks to new domains: `tracker\.example`/);
 });
 
 test("not an app and a bad command", async () => {

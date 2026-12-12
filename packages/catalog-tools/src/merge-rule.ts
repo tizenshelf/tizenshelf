@@ -14,7 +14,8 @@ import {
   type CatalogEntry,
   type RevocationList
 } from "@tizenshelf/core";
-import { CLOCK_DAYS, unshownHosts, type DynamicResult } from "./dynamic-run.js";
+import { CLOCK_DAYS, homeNetworkOf, unshownHosts, type DynamicResult } from "./dynamic-run.js";
+import { domainOf } from "./hosts.js";
 import type { RebuildResult } from "./rebuild.js";
 import type { ResolvedFacts } from "./resolve.js";
 import type { Finding, ScanResult } from "./scan.js";
@@ -59,6 +60,8 @@ export interface MergeInput {
 export interface MergeDecision {
   auto: boolean;
   reasons: string[];
+  /** What changed but does not stop a merge, for the card. */
+  notes: string[];
 }
 
 // A binary file has no code to quote, so its content is the finding: a changed or added one is new.
@@ -349,12 +352,41 @@ function dynamicRun({ dynamic, entry }: MergeInput): string[] {
   return [`The dynamic run found: ${list([...new Set(found)])}.`];
 }
 
-// People are shown the hosts the entry lists as observed: the run may not reach beyond them.
+/** Hosts of a domain the list already has: the same owner's (domainOf). */
+function sameOwner(hosts: string[], known: string[]): string[] {
+  const domains = new Set(known.filter((host) => host !== "*").map(domainOf));
+  return hosts.filter((host) => domains.has(domainOf(host)));
+}
+
+// People are shown the hosts the entry lists as observed: the run may reach only their domains.
 function unlistedHosts({ dynamic, entry }: MergeInput): string[] {
   const unshown = dynamic ? unshownHosts(dynamic, entry) : [];
+  const other = added(unshown, sameOwner(unshown, entry.observedHosts ?? []));
   return reasonIf(
-    unshown.length > 0,
-    `The dynamic run reached hosts observedHosts does not list: ${list(unshown)}.`
+    other.length > 0,
+    `The dynamic run reached hosts whose domains observedHosts does not list: ${list(other)}.`
+  );
+}
+
+// The home network (a NAS, a router, a PC) is a reach of its own. An app that needs a server or a
+// PC of the person's own says so on its page (requires); an update that starts reaching the home
+// network without that waits for a person. A new app always waits; its card shows the reach.
+const HOME_REQUIREMENTS = ["own-server", "gaming-pc"];
+function homeReached({ scan, dynamic }: MergeInput): string[] {
+  const reached = [...new Set([...scan.homeNetwork, ...(dynamic ? homeNetworkOf(dynamic) : [])])];
+  return reached
+    .slice(0, 5)
+    .concat(reached.length > 5 ? [`${String(reached.length - 5)} more`] : []);
+}
+const saysHomeNetwork = (entry: CatalogEntry) =>
+  (entry.requires ?? []).some((need) => HOME_REQUIREMENTS.includes(need));
+
+function startsHomeNetwork(input: MergeInput, previous: CatalogEntry): string[] {
+  const reached = homeReached(input);
+  const before = (input.previousScan?.homeNetwork ?? []).length > 0 || saysHomeNetwork(previous);
+  return reasonIf(
+    reached.length > 0 && !before && !saysHomeNetwork(input.entry),
+    `It starts reaching the home network (${list(reached)}), and its page does not say it needs a server or a PC there (requires).`
   );
 }
 
@@ -450,9 +482,18 @@ function newPrivileges({ scan, previousScan }: MergeInput, previous: CatalogEntr
   return reasonIf(privileges.length > 0, `It asks for new privileges: ${list(privileges)}.`);
 }
 
-function newHosts({ scan, previousScan }: MergeInput, previous: CatalogEntry): string[] {
-  const hosts = added(scan.hosts, previousScan?.hosts ?? previous.hosts);
-  return reasonIf(hosts.length > 0, `It talks to new hosts: ${list(hosts)}.`);
+// The hosts the approved version named, declared and was seen to reach.
+function knownHosts({ previousScan }: MergeInput, previous: CatalogEntry): string[] {
+  return [...(previousScan?.hosts ?? []), ...previous.hosts, ...(previous.observedHosts ?? [])];
+}
+
+// A new host of a domain the app already used belongs to the same owner: a note. A new domain is
+// someone new the app talks to.
+function newHosts(input: MergeInput, previous: CatalogEntry): string[] {
+  const known = knownHosts(input, previous);
+  const fresh = added(input.scan.hosts, known);
+  const other = added(fresh, sameOwner(fresh, known));
+  return reasonIf(other.length > 0, `It talks to new domains: ${list(other)}.`);
 }
 
 function newScanFindings({ scan, previousScan }: MergeInput): string[] {
@@ -525,6 +566,7 @@ const RULES: Rule[] = [
   onUpdate(partnerPrivileges),
   onUpdate(newPrivileges),
   onUpdate(newHosts),
+  onUpdate(startsHomeNetwork),
   onUpdate(newScanFindings),
   onUpdate(changedManifest),
   onUpdate(otherPeople),
@@ -544,5 +586,26 @@ const RULES: Rule[] = [
  */
 export function decideMerge(input: MergeInput): MergeDecision {
   const reasons = RULES.flatMap((rule) => rule(input));
-  return { auto: reasons.length === 0, reasons };
+  return { auto: reasons.length === 0, reasons, notes: notesOf(input) };
+}
+
+/** New hosts that do not stop a merge: same-owner hosts, and hosts named only in links. */
+function notesOf(input: MergeInput): string[] {
+  const { scan, previousScan, previous, dynamic, entry } = input;
+  const notes: string[] = [];
+  if (previous) {
+    const known = knownHosts(input, previous);
+    const same = sameOwner(added(scan.hosts, known), known);
+    if (same.length) notes.push(`New hosts of domains it already used: ${list(same)}.`);
+    const links = added(scan.linkHosts, [...known, ...(previousScan?.linkHosts ?? [])]);
+    if (links.length) notes.push(`New hosts named only in links or documents: ${list(links)}.`);
+  }
+  if (!previous && homeReached(input).length) {
+    notes.push(`It reaches the home network: ${list(homeReached(input))}.`);
+  }
+  const unshown = dynamic ? unshownHosts(dynamic, entry) : [];
+  const seen = sameOwner(unshown, entry.observedHosts ?? []);
+  if (seen.length)
+    notes.push(`The dynamic run reached new hosts of listed domains: ${list(seen)}.`);
+  return notes;
 }

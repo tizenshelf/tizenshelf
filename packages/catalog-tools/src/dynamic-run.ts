@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { zip, type CatalogEntry } from "@tizenshelf/core";
 import type { RecordedRequest } from "@tizenshelf/tizen-emulator";
+import { isHomeNetwork, isLoopback } from "./hosts.js";
 
 export type DynamicKind = "undeclared-host" | "remote-script" | "cpu-hog" | "sdbd" | "crash";
 
@@ -71,23 +72,28 @@ const DEFAULT_RUN_MS = 30 * 1000;
 // Above this share of one core, averaged over the run, an app is a CPU hog.
 const CPU_SHARE = 0.5;
 const SDBD_PORT = 26101;
-const LOOPBACK = /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?)$/;
 function declares(hosts: string[], host: string): boolean {
   return hosts.some((name) => name === "*" || host === name || host.endsWith("." + name));
 }
 
 /**
- * What the entry's `observedHosts` should say after this run: every host it reached at any clock
- * setting, without the website's own (`siteHosts`, shown on their own) and without loopback.
+ * What the entry's `observedHosts` should say after this run: every internet host it reached at
+ * any clock setting, without the website's own (`siteHosts`, shown on their own), the TV itself
+ * and the home network (homeNetworkOf).
  */
 export function observedHostsOf(result: DynamicResult, entry: CatalogEntry): string[] {
   const site = entry.siteHosts ?? [];
   const all = new Set<string>();
   for (const clock of result.perClock) {
     for (const host of clock.hosts)
-      if (!LOOPBACK.test(host) && !declares(site, host)) all.add(host);
+      if (!isLoopback(host) && !isHomeNetwork(host) && !declares(site, host)) all.add(host);
   }
   return [...all].sort();
+}
+
+/** The home network addresses the run reached, at any clock setting. */
+export function homeNetworkOf(result: DynamicResult): string[] {
+  return [...new Set(result.perClock.flatMap((clock) => clock.hosts.filter(isHomeNetwork)))].sort();
 }
 
 /** The hosts this run saw that the entry's `observedHosts` (or its `siteHosts`) do not cover. */
@@ -168,8 +174,8 @@ export function judgeRequests(
       add("sdbd", `${actual}:${String(request.port)}`);
       continue;
     }
-    if (LOOPBACK.test(request.host) && LOOPBACK.test(actual)) continue;
-    const name = LOOPBACK.test(request.host) ? actual : request.host;
+    if (isLoopback(request.host) && isLoopback(actual)) continue;
+    const name = isLoopback(request.host) ? actual : request.host;
     request.host = name;
     hosts.add(name);
     // What the module's own script started (not what the website's scripts did) must stay in `hosts`.
