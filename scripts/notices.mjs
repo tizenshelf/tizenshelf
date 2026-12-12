@@ -90,7 +90,7 @@ export function cargoPackages(dir, target) {
       version: crate.version,
       licence: crate.license,
       source: crate.repository ?? crate.homepage,
-      authors: crate.authors.map((author) => author.replace(/\s*<[^>]*>/, "")),
+      authors: crate.authors,
       dir: path.dirname(crate.manifest_path)
     }));
 }

@@ -266,6 +266,9 @@ jobs:
           xvfb-run -a dbus-run-session -- tizenshelf-installer --self-check
           flatpak install --user -y --noninteractive ./tizenshelf-installer-linux-*.flatpak
           xvfb-run -a dbus-run-session -- flatpak run io.github.tizenshelf.installer --self-check
+          # The licence notices ship in each package.
+          dpkg-deb -c ./tizenshelf-installer-linux-*.deb | grep THIRD-PARTY-NOTICES.txt
+          flatpak run --command=test io.github.tizenshelf.installer -s /app/share/licenses/io.github.tizenshelf.installer/THIRD-PARTY-NOTICES.txt
       # The start sometimes ends with SIGABRT (exit 134) after "self-check ok", about one cold start
       # in fifteen, and it did not come back in 400 starts on purpose: the backtrace of each thread
       # is the evidence the next time.
@@ -284,6 +287,7 @@ jobs:
           cp -R "$RUNNER_TEMP/dmg/TizenShelf Installer.app" /Applications/
           hdiutil detach "$RUNNER_TEMP/dmg"
           "/Applications/TizenShelf Installer.app/Contents/MacOS/tizenshelf-installer" --self-check
+          test -s "/Applications/TizenShelf Installer.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
       - if: runner.os == 'Windows'
         run: packages/installer-desktop/src-tauri/target/release/tizenshelf-installer.exe --self-check
       # A picture of the window on this system, for review; never part of a release.
