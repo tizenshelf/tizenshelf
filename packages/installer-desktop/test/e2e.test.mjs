@@ -343,7 +343,7 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   await until((html) => html.includes("Living room"), "the TV in the list");
   await act({ type: "choose", ip: TV_IP });
   await until(step("developer-mode"), "Developer Mode");
-  assert.match(await view(), new RegExp(COMPUTER_IP.replace(/\./g, "\\.")));
+  assert.ok((await view()).includes(COMPUTER_IP));
   await act({ type: "check" });
   // The certificate kept from the sign-in is used: the step goes straight to the install.
   await until(step("install"), "the install step");
