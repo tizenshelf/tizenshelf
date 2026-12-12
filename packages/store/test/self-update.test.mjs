@@ -72,7 +72,12 @@ function storeRelease(version, packageId = "TizenShelf") {
   return { entry, data };
 }
 
-function setup({ identity = testIdentity(), release = storeRelease("1.2.3"), results = {} } = {}) {
+function setup({
+  identity = testIdentity(),
+  release = storeRelease("1.2.3"),
+  results = {},
+  ownVersion = "1.2.2"
+} = {}) {
   const dir = tempDir("os-self-");
   const stageDir = path.join(dir, "sdk_tools");
   const commands = [];
@@ -109,6 +114,7 @@ function setup({ identity = testIdentity(), release = storeRelease("1.2.3"), res
     },
     stageDir,
     helperDir,
+    ownVersion,
     language: () => "pt-BR",
     now: () => NOW,
     resultFile,
@@ -365,6 +371,13 @@ test("nothing is staged or started when the update cannot be trusted", async () 
   assert.equal((await bad.run()).code, "HASH_MISMATCH");
   assert.deepEqual(bad.commands, []);
 
+  // The helper would refuse a plan for the installed version or an older one.
+  for (const ownVersion of ["1.2.3", "1.3.0"]) {
+    const same = setup({ ownVersion });
+    assert.equal((await same.run()).code, "SELF_UPDATE_NOT_NEWER");
+    assert.deepEqual(same.commands, []);
+  }
+
   const install = setup();
   assert.equal((await install.run("install")).code, "UNSUPPORTED");
   const missing = createSelfUpdate({
@@ -373,6 +386,7 @@ test("nothing is staged or started when the update cannot be trusted", async () 
     sdb: { packageCommand: async () => assert.fail("no command") },
     stageDir: tempDir(),
     helperDir,
+    ownVersion: "1.2.2",
     now: () => NOW,
     pendingFile: path.join(tempDir(), "pending.json"),
     helperFile: path.join(tempDir(), "helper.json"),
@@ -576,6 +590,7 @@ test("an update without config.xml, a helper that cannot be built, or sdb failin
     sdb: { packageCommand: async () => assert.fail("no command") },
     stageDir,
     helperDir: path.join(dir, "no-helper"),
+    ownVersion: "1.2.2",
     now: () => NOW,
     pendingFile: path.join(dir, "pending.json"),
     helperFile: path.join(tempDir(), "helper.json"),
@@ -591,6 +606,7 @@ test("an update without config.xml, a helper that cannot be built, or sdb failin
     sdb: { packageCommand: () => Promise.reject("sdbd went away") },
     stageDir: path.join(dir, "odd"),
     helperDir,
+    ownVersion: "1.2.2",
     now: () => NOW,
     pendingFile: path.join(dir, "pending.json"),
     helperFile: path.join(tempDir(), "helper.json"),
@@ -637,6 +653,7 @@ test("a store without a log ignores a bad result quietly", () => {
     sdb: { packageCommand: async () => assert.fail("no command") },
     stageDir: dir,
     helperDir,
+    ownVersion: "1.2.2",
     now: () => NOW,
     resultFile,
     pendingFile: path.join(dir, "pending.json"),

@@ -4,7 +4,6 @@
 import * as fs from "fs";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { RuntimeFiles } from "@tizenshelf/core/dist/packer";
-import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
 import type { Fetch } from "@tizenshelf/core/dist/tuf-verify";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import { createActions } from "./actions";
@@ -18,7 +17,7 @@ import { findApps } from "./found-apps";
 import { createHandoffWatch, type HandoffDeps } from "./handoff";
 import { createIconCache, type IconCache } from "./icons";
 import { createIdentityStore, type IdentityStore } from "./identity-store";
-import { createJobs, type Sdb } from "./jobs";
+import { createJobs, readWidgetVersion, type Sdb } from "./jobs";
 import { writeNoticeFile } from "./notice-file";
 import { settleOwnVersion } from "./own-version";
 import { createPhoneWindow, PHONE_IDLE_MS } from "./phone-window";
@@ -112,15 +111,6 @@ function readAuthorCert(widgetDir: string): Buffer | null {
     return match ? fromString(match[1].replace(/\s+/g, ""), "base64") : null;
   } catch {
     return null;
-  }
-}
-
-/** The store's own version, from its own config.xml at every start, never from a shared file. */
-function readWidgetVersion(widgetDir: string): string {
-  try {
-    return readConfigXml(fs.readFileSync(widgetDir + "/config.xml", "utf8")).version;
-  } catch {
-    return "";
   }
 }
 

@@ -31,7 +31,7 @@ import {
   STORE_PACKAGE_ID,
   type UpdatePlan
 } from "../helper/service";
-import { entryVersion, outOfDate, type CatalogSync } from "./catalog-sync";
+import { entryVersion, laterVersion, outOfDate, type CatalogSync } from "./catalog-sync";
 import { download, type Job, type JobResult, type StepEvent } from "./installer";
 import { stageFile, unstage } from "./stage";
 import { readUntrusted, writeJsonAtomic, readJson } from "./state";
@@ -54,6 +54,8 @@ export interface SelfUpdateDeps {
    * The update screen (updater.js) and the font are the store page's own, one folder up.
    */
   helperDir: string;
+  /** The running store's version, from its own config.xml. */
+  ownVersion: string;
   /** The language setting: a code of the page's languages, or "auto" for the TV's. */
   language?: () => string;
   now(): Date;
@@ -388,6 +390,10 @@ function updateStore(
     verifySha256(data, entry.artifact.sha256);
     return checkArchive(data).then(function () {
       const version = storeVersionIn(data);
+      // The helper installs only a newer store: a plan it must refuse would end in a failed update.
+      if (!laterVersion(version, deps.ownVersion)) {
+        throw codedError("SELF_UPDATE_NOT_NEWER", "The store is already at this version or newer");
+      }
       report({ step: "sign" });
       const identity = deps.identity();
       if (!identity) {
