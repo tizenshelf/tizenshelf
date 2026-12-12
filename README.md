@@ -16,8 +16,9 @@ phone or a computer, then choose apps with the remote.
 
 ## Install
 
-You need a Samsung TV with Tizen 3.0 or newer, your Samsung account, and a
-phone or computer on the same network as the TV. Download the installer for
+You need a Samsung TV with Tizen 5.0 or newer (Tizen 5.5 is under test, see
+[which TVs work](docs/compatibility.md)), your Samsung account, and a phone or
+computer on the same network as the TV. Download the installer for
 the device you will use:
 
 | System                                                                                        | Download                                          |
@@ -52,7 +53,8 @@ installs it. There is no TizenShelf account and no telemetry.
 Already using TizenBrew? Keep it. Your TizenBrew apps go on working, and
 [TizenBrew modules](docs/tizenbrew.md) explains how to bring them over.
 
-TizenShelf is tested on a Tizen 9 TV. If you have an older one, a
+TizenShelf is tested on a Tizen 9 TV and in Samsung's TV emulator, see
+[which TVs work](docs/compatibility.md). A
 [TV test report](https://github.com/tizenshelf/tizenshelf/issues/new?template=tv-test.yml)
 helps more than anything else, even when everything works.
 

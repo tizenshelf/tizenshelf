@@ -19,7 +19,8 @@ Before 1.0.0, a minor version can also contain a change that stops something.
 The changelog tells it in the same way.
 
 Each release is tested on a real TV before it is published. The steps are in
-[CI and releases](ci.md#how-a-release-goes-out).
+[CI and releases](ci.md#how-a-release-goes-out). Which Tizen versions are
+tested, and how, is in [which TVs work](compatibility.md).
 
 ## The catalog and older stores
 
