@@ -63,8 +63,18 @@ export interface MergeDecision {
   reasons: string[];
 }
 
+// A binary file has no code to quote, so its content is the finding: a changed or added one is new.
+const BINARY_RULES: Finding["rule"][] = ["native-binary", "binary-data"];
+
+/**
+ * A finding is the code it quotes, wherever it is: the same quote in a renamed or rebuilt file
+ * (a bundle's hashed chunk names change with every release) is the finding the approved version
+ * already had. New code that a rule matches quotes new code, so it is new.
+ */
 export function findingKey(finding: Finding): string {
-  return `${finding.rule}|${finding.file}|${finding.fileHash}|${finding.excerpt}`;
+  return BINARY_RULES.includes(finding.rule)
+    ? `${finding.rule}|${finding.fileHash}`
+    : `${finding.rule}|${finding.excerpt}`;
 }
 
 export function added(now: string[], before: string[]): string[] {

@@ -488,6 +488,47 @@ test("scanner results, new privileges, hosts and findings, and a changed manifes
   );
 });
 
+test("a finding is its quote: a renamed chunk is not new, a changed binary is", () => {
+  // Jellyfin 2026-12-09-0043 to 2026-12-12-0318: the same chunk under a new content-hashed name.
+  const chunk = (file, fileHash) => ({
+    rule: "obfuscation",
+    file,
+    fileHash,
+    line: 1,
+    excerpt: '"use strict";(self.webpackChunk=self.webpackChunk||[]).push([[40544],{6062:funct'
+  });
+  const before = {
+    ...scan,
+    findings: [chunk("www/user-settings.44f134673b9c168689f8.chunk.js", "c33c911622a8fd90")]
+  };
+  const after = {
+    ...scan,
+    findings: [chunk("www/user-settings.172b3e74c6af7443b00c.chunk.js", "38d5bd4567d1a08d")]
+  };
+  assert.equal(decideMerge(input({ previousScan: before, scan: after })).auto, true);
+  // Nuvio 1.5.6 to 1.5.7: one wasm module the same, one rebuilt.
+  const wasm = (file, fileHash) => ({
+    rule: "binary-data",
+    file,
+    fileHash,
+    excerpt: "not text and not a known media type"
+  });
+  const same = wasm("assets/libs/quickjs-mvp.wasm", "78feb781f833aca3");
+  one(
+    input({
+      previousScan: {
+        ...scan,
+        findings: [same, wasm("services/tizen/runtime/dts/ffmpeg-core.wasm", "a329ccec61ae77b8")]
+      },
+      scan: {
+        ...scan,
+        findings: [same, wasm("services/tizen/runtime/dts/ffmpeg-core.wasm", "3b1924ddd70511e0")]
+      }
+    }),
+    /1 new finding\(s\): `binary-data`/
+  );
+});
+
 test("without an earlier scan, the previous entry's lists are the baseline", () => {
   one(
     input({

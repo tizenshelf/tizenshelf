@@ -31,7 +31,7 @@ export type Rule =
 export interface Finding {
   rule: Rule;
   file: string;
-  /** The first 16 hex digits of the file's SHA-256: a changed file's findings are all new. */
+  /** The first 16 hex digits of the file's SHA-256: what identifies a binary file's finding. */
   fileHash: string;
   line?: number;
   excerpt: string;
