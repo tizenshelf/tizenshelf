@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "module": "es2015",
+    "moduleResolution": "node",
     "outDir": "build/esm",
     "tsBuildInfoFile": "../../node_modules/.cache/tsbuild/core-esm.tsbuildinfo"
   }

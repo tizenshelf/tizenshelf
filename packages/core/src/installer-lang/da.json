@@ -1,0 +1,249 @@
+{
+  "page_title": "TizenShelf-installationsprogram",
+  "nav_close": "Luk",
+  "nav_back": "Tilbage",
+  "nav_help": "Hjælp",
+  "get_help": "Få hjælp",
+  "try_again": "Prøv igen",
+  "continue_": "Fortsæt",
+  "cancel": "Annuller",
+  "done": "Færdig",
+  "copy_address": "Kopiér adresse",
+  "tv_model": "Samsung {1}",
+  "new_certificate": "Nyt certifikat",
+  "step_of": "Trin {1} af {2}",
+  "update_out": "Installationsprogram {1} er klar",
+  "update_now": "Opdater til {1}",
+  "update_busy": "Opdaterer til {1}",
+  "offline": "TizenShelf-installationsprogrammet er lukket. Åbn det igen for at fortsætte.",
+  "art_developer_mode": "Udviklertilstand",
+  "art_host_pc_ip": "Host PC IP",
+  "art_apps": "Apps",
+  "art_find": {
+    "computer": "Et tv, og denne computer der leder efter det",
+    "phone": "Et tv, og denne telefon der leder efter det"
+  },
+  "art_developer": {
+    "computer": "Tv'ets skærm Udviklertilstand, stadig slået fra; adressen på denne computer, {1}, skal i Host PC IP",
+    "phone": "Tv'ets skærm Udviklertilstand, stadig slået fra; adressen på denne telefon, {1}, skal i Host PC IP"
+  },
+  "art_set": {
+    "computer": "Tv'ets skærm Udviklertilstand, slået til, med adressen på denne computer, {1}",
+    "phone": "Tv'ets skærm Udviklertilstand, slået til, med adressen på denne telefon, {1}"
+  },
+  "art_restart": {
+    "computer": "Tv'ets skærm Udviklertilstand, slået til, med adressen på denne computer, {1}; tv'et skal genstartes",
+    "phone": "Tv'ets skærm Udviklertilstand, slået til, med adressen på denne telefon, {1}; tv'et skal genstartes"
+  },
+  "art_address_wrong": "Tv'ets skærm Udviklertilstand med en forkert adresse",
+  "art_trusted": {
+    "computer": "Tv'et viser et flueben: forbundet til denne computer",
+    "phone": "Tv'et viser et flueben: forbundet til denne telefon"
+  },
+  "art_sign_in": "Et certifikat fra Samsung til dit tv",
+  "art_installing_desc": "Tv'et, hvor TizenShelf bliver installeret",
+  "art_lock": "Tv'ets skærm Udviklertilstand, slået til, med Host PC IP 127.0.0.1",
+  "art_lock_restart": "Tv'ets skærm Udviklertilstand, slået til, med Host PC IP 127.0.0.1; tv'et skal genstartes",
+  "art_done": "TizenShelf blandt apps på tv'et",
+  "find_looking": "Leder efter dit tv",
+  "find_body": "Tænd tv'et, hvis det er slukket.",
+  "find_tvs": "Dine tv",
+  "find_one_title": "Er det dit tv?",
+  "find_many_title": "Hvilket tv?",
+  "find_search_again": "Søg igen",
+  "find_enter_address": "Indtast adresse",
+  "find_next": "Næste",
+  "find_none_title": "Intet tv fundet",
+  "find_none_body": {
+    "computer": "Tænd tv'et, og sæt det på samme netværk som denne computer.",
+    "phone": "Tænd tv'et, og sæt det på samme Wi-Fi som denne telefon."
+  },
+  "find_wifi_title": {
+    "computer": "Opret forbindelse til netværket",
+    "phone": "Opret forbindelse til Wi-Fi"
+  },
+  "find_wifi_body": {
+    "computer": "Brug det netværk, dit tv er på. Søgningen starter af sig selv, når denne computer har forbindelse.",
+    "phone": "Brug det Wi-Fi, dit tv er på. Søgningen starter af sig selv, når denne telefon har forbindelse."
+  },
+  "find_local_title": "Giv adgang til enheder i nærheden",
+  "find_local_body": {
+    "computer": "Installationsprogrammet har brug for det for at finde tv'et på dit netværk.",
+    "phone": "Installationsprogrammet har brug for det for at finde tv'et på dit Wi-Fi."
+  },
+  "find_local_allow": "Tillad",
+  "find_local_settings": "Åbn indstillinger",
+  "network_settings": "Netværksindstillinger",
+  "address_title": "Indtast tv'ets adresse",
+  "address_where": "På tv'et: Indstillinger, Generelt, Netværk, Netværksstatus, IP-indstillinger.",
+  "address_label": "Tv'ets adresse",
+  "address_go": "Opret forbindelse",
+  "wifi_title": {
+    "computer": "Forbind denne computer til tv'ets netværk",
+    "phone": "Forbind denne telefon til tv'ets Wi-Fi"
+  },
+  "wifi_body": {
+    "computer": "Denne computer har ingen adresse på tv'ets netværk.",
+    "phone": "Denne telefon har ingen adresse på tv'ets Wi-Fi."
+  },
+  "wifi_settings": "Wi-Fi-indstillinger",
+  "dev_title": "Slå Udviklertilstand til",
+  "dev_step_apps": "Åbn <b>Apps</b> på tv'et.",
+  "dev_step_keys": "Tryk [1][2][3][4][5] på fjernbetjeningen. Ingen taltaster? Tryk [123] for at vise dem på skærmen.",
+  "dev_step_switch": "Slå <b>Udviklertilstand</b> til. Indtast som Host PC IP:",
+  "dev_address_label": {
+    "computer": "Adressen på denne computer",
+    "phone": "Adressen på denne telefon"
+  },
+  "dev_step_restart": "Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder.",
+  "dev_waiting": "Venter på dit tv",
+  "dev_checking": "Tjekker tv'et",
+  "dev_late": "Venter stadig. Er Udviklertilstand slået til, og er tv'et genstartet?",
+  "dev_check_now": "Tjek nu",
+  "check_again": "Tjek igen",
+  "dev_hint_restart": "Tv'et har den rigtige adresse. Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder.",
+  "dev_hint_silent": "Tv'et svarer ikke. Det er normalt, mens det genstarter.",
+  "dev_address_changed": {
+    "computer": "Denne computer har en ny adresse. Indtast den nye på tv'et.",
+    "phone": "Denne telefon har en ny adresse. Indtast den nye på tv'et."
+  },
+  "dev_still_waiting": "Stadig intet svar. Oftest er der en tastefejl i adressen på tv'et, eller tænd/sluk-knappen blev ikke holdt nede i cirka 5 sekunder.",
+  "problem_address_title": "Tjek tv'ets adresse",
+  "problem_address_has": {
+    "computer": "Tv'et har {1} som Host PC IP. Ret den til adressen på denne computer. Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder.",
+    "phone": "Tv'et har {1} som Host PC IP. Ret den til adressen på denne telefon. Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder."
+  },
+  "problem_address_unknown": {
+    "computer": "Tv'et accepterede ikke denne computer. Sæt Host PC IP til præcis adressen på denne computer. Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder.",
+    "phone": "Tv'et accepterede ikke denne telefon. Sæt Host PC IP til præcis adressen på denne telefon. Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder."
+  },
+  "problem_network_title": {
+    "computer": "Tv'et svarer ikke denne computer",
+    "phone": "Tv'et svarer ikke denne telefon"
+  },
+  "problem_network_body": {
+    "computer": "Tv'et har tillid til denne computer, så det er netværk der er i vejen. Tjek, at begge er på samme netværk, ikke et gæstenetværk, og prøv igen.",
+    "phone": "Tv'et har tillid til denne telefon, så det er Wi-Fi der er i vejen. Tjek, at begge er på samme Wi-Fi, ikke et gæstenetværk, og prøv igen."
+  },
+  "problem_generic_title": "Det virkede ikke",
+  "ready_title": {
+    "computer": "Dit tv har tillid til denne computer",
+    "phone": "Dit tv har tillid til denne telefon"
+  },
+  "ready_body": {
+    "computer": "Du kan lægge fjernbetjeningen fra dig. Resten sker på denne computer.",
+    "phone": "Du kan lægge fjernbetjeningen fra dig. Resten sker på denne telefon."
+  },
+  "ready_cert_until": {
+    "computer": "Denne computer har allerede et certifikat til dette tv, gyldigt til {1}. TizenShelf bliver installeret med det.",
+    "phone": "Denne telefon har allerede et certifikat til dette tv, gyldigt til {1}. TizenShelf bliver installeret med det."
+  },
+  "ready_cert": {
+    "computer": "Denne computer har allerede et certifikat til dette tv. TizenShelf bliver installeret med det.",
+    "phone": "Denne telefon har allerede et certifikat til dette tv. TizenShelf bliver installeret med det."
+  },
+  "sign_in_title": "Log ind hos Samsung",
+  "sign_in_body": {
+    "computer": "Samsung laver det certifikat, dit tv tjekker apps mod. Din adgangskode går kun til Samsung; certifikatet bliver på denne computer og på dit tv.",
+    "phone": "Samsung laver det certifikat, dit tv tjekker apps mod. Din adgangskode går kun til Samsung; certifikatet bliver på denne telefon og på dit tv."
+  },
+  "sign_in_paste_instead": "Indsæt i stedet",
+  "sign_in_go": "Log ind",
+  "sign_in_opens": "åbner Samsungs side",
+  "sign_in_again": "Log ind igen",
+  "sign_in_paste": "Indsæt svar",
+  "sign_in_no_answer_title": "Samsungs svar kom ikke frem",
+  "sign_in_no_answer_body": "Hvis du blev færdig med at logge ind, så kopiér adressen på den sidste side, browseren viste, og indsæt den her. Hvis ikke, så log ind igen.",
+  "sign_in_refused_title": "Samsung gav ikke et certifikat",
+  "sign_in_refused_body": "Dine fremskridt er gemt. Samsungs tjeneste har måske travlt: prøv igen om nogle minutter.",
+  "sign_in_port_title": "Indsæt Samsungs svar, når du har logget ind",
+  "sign_in_port_body": {
+    "computer": "Installationsprogrammet kan ikke hente Samsungs svar selv: en anden app på denne computer bruger måske dets port, og den app kan se dit login.",
+    "phone": "Installationsprogrammet kan ikke hente Samsungs svar selv: en anden app på denne telefon bruger måske dets port, og den app kan se dit login."
+  },
+  "sign_in_waiting_title": "Venter på login hos Samsung",
+  "sign_in_waiting_text": "Log ind færdigt. Installationsprogrammet henter selv Samsungs svar.",
+  "paste_title": "Indsæt Samsungs svar",
+  "paste_body": "Når du har logget ind, har Samsungs side en adresse. Kopiér hele adressen, og indsæt den her.",
+  "paste_from_clipboard": "Indsæt fra udklipsholder",
+  "paste_field": "Samsungs svar",
+  "paste_send": "Send",
+  "install_title": "Installerer TizenShelf",
+  "install_sending_to": "Sender til {1}",
+  "install_sent": "{1} af {2}",
+  "install_phase_signing": "Signerer",
+  "install_phase_signed": "Signeret",
+  "install_phase_send": "Sender til tv'et",
+  "install_phase_sent": "Sendt til tv'et",
+  "install_phase_install": "Installerer på tv'et",
+  "install_leave": "Du kan forlade denne skærm. En notifikation viser, når det er færdigt.",
+  "install_keep_on": "Lad tv'et være tændt. Det tager cirka et minut.",
+  "install_firewall": {
+    "computer": "Hvis denne computer spørger, om indgående forbindelser skal tillades, så tillad dem: tv'et henter sit certifikat herfra.",
+    "phone": "Hvis denne telefon spørger, om indgående forbindelser skal tillades, så tillad dem: tv'et henter sit certifikat herfra."
+  },
+  "install_back_tv_installs": "Tv'et installerer TizenShelf og kan ikke stoppes nu. Tilbage virker igen, når det er færdigt.",
+  "install_back_removing": "Tv'et fjerner det gamle TizenShelf og kan ikke stoppes nu. Tilbage virker igen, når det er færdigt.",
+  "install_back_handoff": "TizenShelf er på tv'et og sætter sig selv op. Tilbage virker igen, når det er færdigt.",
+  "install_stop": "Stop",
+  "install_again": "Installer igen",
+  "install_channel": "Installationsforløb",
+  "install_stopped": "Installationen stoppede",
+  "fail_cancelled_title": "Stoppet",
+  "fail_cancelled_body": "Der blev ikke installeret noget. Tv'et er som før.",
+  "fail_generic_title": "TizenShelf er ikke på tv'et endnu",
+  "fail_generic_body": "Genstart tv'et, og prøv igen.",
+  "fail_unreachable_title": {
+    "computer": "Tv'et svarer ikke denne computer mere",
+    "phone": "Tv'et svarer ikke denne telefon mere"
+  },
+  "fail_unreachable_body": {
+    "computer": "Sørg for, at tv'et er tændt, og at denne computer stadig er på samme netværk, og prøv igen.",
+    "phone": "Sørg for, at tv'et er tændt, og at denne telefon stadig er på samme Wi-Fi, og prøv igen."
+  },
+  "fail_timeout_title": "Tv'et var for længe om at svare",
+  "fail_timeout_body": {
+    "computer": "Lad tv'et være tændt, og prøv igen. Sker det igen, så kom denne computer tættere på Wi-Fi-routeren.",
+    "phone": "Lad tv'et være tændt, og prøv igen. Sker det igen, så kom denne telefon tættere på Wi-Fi-routeren."
+  },
+  "fail_closed_title": "Tv'et lukkede forbindelsen",
+  "fail_closed_body": "Hvis en anden app eller computer er forbundet til tv'et, for eksempel Tizen Studio eller et andet installationsprogram, så luk den, og prøv igen.",
+  "fail_space_title": "Tv'et har ikke plads",
+  "fail_space_body": "Slet en app, du ikke bruger mere, på tv'et, og prøv igen.",
+  "fail_other_cert_title": "TizenShelf er allerede på tv'et",
+  "fail_other_cert_body": "Det blev installeret med et andet certifikat, og tv'et tager først imod det nye, når den kopi er fjernet.",
+  "replace_lost_title": "Hvad fjernelsen sletter på tv'et",
+  "replace_lost_body": "TizenShelfs indstillinger, listen over de apps, det har installeret, og kopierne, der gemmes for at fortryde opdateringer. Apps bliver på tv'et, men det nye TizenShelf kan ikke opdatere dem. For at opdatere en skal du slette den og installere den igen: det sletter appens data, for eksempel dens logins.",
+  "replace_action": "Fjern og installer",
+  "fail_remove_title": "Tv'et beholdt det gamle TizenShelf",
+  "fail_remove_body": "Slet det på tv'et (Apps, hold OK nede på TizenShelf), og prøv igen.",
+  "fail_cert_title": "Tv'et afviste certifikatet",
+  "fail_cert_body": "Det kan være udløbet eller høre til et andet tv. Lav et nyt: det kræver, at du logger ind hos Samsung igen.",
+  "fail_platform_title": "Tv'ets software er for gammel",
+  "fail_platform_body": "Opdater tv'ets software, og prøv igen.",
+  "fail_contested_title": "Andre har måske certifikatet",
+  "fail_contested_body": "En anden enhed på dit netværk har måske hentet certifikatet, der var tiltænkt dit tv, så det er ikke længere sikkert. Lav et nyt: det kræver, at du logger ind hos Samsung igen.",
+  "fail_handoff_title": "TizenShelf på tv'et fik ikke sit certifikat",
+  "fail_handoff_body": "Forbindelsen blev afbrudt under overdragelsen. Lad tv'et være tændt, og prøv igen.",
+  "lock_title": "Peg Udviklertilstand tilbage mod tv'et",
+  "lock_body": "En sidste ændring, så tv'et selv kan opdatere apps.",
+  "lock_step_address": "Lad <b>Udviklertilstand</b> være slået til, og indtast <b>127.0.0.1</b> som Host PC IP.",
+  "lock_hint_off": "Udviklertilstand er slået fra. Slå den til igen: TizenShelf installerer apps gennem den.",
+  "lock_hint_not_set": "Tv'et har {1} som Host PC IP. Ret den til 127.0.0.1.",
+  "lock_hint_still_here": {
+    "computer": "Tv'et har stadig adressen på denne computer. Ret den til 127.0.0.1.",
+    "phone": "Tv'et har stadig adressen på denne telefon. Ret den til 127.0.0.1."
+  },
+  "lock_hint_restart": "Tv'et har 127.0.0.1. Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder.",
+  "lock_still_waiting": {
+    "computer": "Tv'et har ikke svaret i 3 minutter, så denne computer kan ikke se, om det tog imod 127.0.0.1. Hvis du har gjort alle fire trin, så vælg Færdig på tv'et. TizenShelf på tv'et tjekker det også, under Indstillinger, Systemtjek.",
+    "phone": "Tv'et har ikke svaret i 3 minutter, så denne telefon kan ikke se, om det tog imod 127.0.0.1. Hvis du har gjort alle fire trin, så vælg Færdig på tv'et. TizenShelf på tv'et tjekker det også, under Indstillinger, Systemtjek."
+  },
+  "lock_by_hand": "Færdig på tv'et",
+  "lock_notification_title": "Et trin mere på tv'et",
+  "lock_notification": "Sæt Host PC IP tilbage til 127.0.0.1, og genstart tv'et, så TizenShelf kan installere apps.",
+  "done_title": "TizenShelf er på dit tv",
+  "done_body": "Åbn det fra <b>Apps</b> på tv'et. Fra nu af installerer og opdaterer du alt dér, med fjernbetjeningen.",
+  "done_notification": "Åbn det fra Apps på tv'et.",
+  "done_finished": "Installationsprogrammet er færdigt. Du kan lukke dette vindue."
+}

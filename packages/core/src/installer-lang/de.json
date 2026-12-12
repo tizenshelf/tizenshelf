@@ -1,0 +1,249 @@
+{
+  "page_title": "TizenShelf-Installer",
+  "nav_close": "Schließen",
+  "nav_back": "Zurück",
+  "nav_help": "Hilfe",
+  "get_help": "Hilfe holen",
+  "try_again": "Nochmal versuchen",
+  "continue_": "Weiter",
+  "cancel": "Abbrechen",
+  "done": "Fertig",
+  "copy_address": "Adresse kopieren",
+  "tv_model": "Samsung {1}",
+  "new_certificate": "Neues Zertifikat",
+  "step_of": "Schritt {1} von {2}",
+  "update_out": "Installer {1} ist da",
+  "update_now": "Auf {1} aktualisieren",
+  "update_busy": "Aktualisiere auf {1}",
+  "offline": "Der TizenShelf-Installer wurde beendet. Öffne ihn erneut, um weiterzumachen.",
+  "art_developer_mode": "Entwicklermodus",
+  "art_host_pc_ip": "Host PC IP",
+  "art_apps": "Apps",
+  "art_find": {
+    "computer": "Ein Fernseher, und Dieser Computer sucht ihn",
+    "phone": "Ein Fernseher, und Dieses Smartphone sucht ihn"
+  },
+  "art_developer": {
+    "computer": "Der Bildschirm Entwicklermodus des Fernsehers, noch aus; die Adresse dieses Computers, {1}, kommt in Host PC IP",
+    "phone": "Der Bildschirm Entwicklermodus des Fernsehers, noch aus; die Adresse dieses Smartphones, {1}, kommt in Host PC IP"
+  },
+  "art_set": {
+    "computer": "Der Bildschirm Entwicklermodus des Fernsehers, an, mit der Adresse dieses Computers, {1}",
+    "phone": "Der Bildschirm Entwicklermodus des Fernsehers, an, mit der Adresse dieses Smartphones, {1}"
+  },
+  "art_restart": {
+    "computer": "Der Bildschirm Entwicklermodus des Fernsehers, an, mit der Adresse dieses Computers, {1}; der Fernseher braucht einen Neustart",
+    "phone": "Der Bildschirm Entwicklermodus des Fernsehers, an, mit der Adresse dieses Smartphones, {1}; der Fernseher braucht einen Neustart"
+  },
+  "art_address_wrong": "Der Bildschirm Entwicklermodus des Fernsehers mit einer falschen Adresse",
+  "art_trusted": {
+    "computer": "Der Fernseher zeigt ein Häkchen: mit diesem Computer verbunden",
+    "phone": "Der Fernseher zeigt ein Häkchen: mit diesem Smartphone verbunden"
+  },
+  "art_sign_in": "Ein Zertifikat von Samsung für deinen Fernseher",
+  "art_installing_desc": "Der Fernseher, auf dem TizenShelf installiert wird",
+  "art_lock": "Der Bildschirm Entwicklermodus des Fernsehers, an, mit Host PC IP 127.0.0.1",
+  "art_lock_restart": "Der Bildschirm Entwicklermodus des Fernsehers, an, mit Host PC IP 127.0.0.1; der Fernseher braucht einen Neustart",
+  "art_done": "TizenShelf unter den Apps auf dem Fernseher",
+  "find_looking": "Suche nach deinem Fernseher",
+  "find_body": "Schalte den Fernseher ein, falls er aus ist.",
+  "find_tvs": "Deine Fernseher",
+  "find_one_title": "Ist das dein Fernseher?",
+  "find_many_title": "Welcher Fernseher?",
+  "find_search_again": "Erneut suchen",
+  "find_enter_address": "Adresse eingeben",
+  "find_next": "Weiter",
+  "find_none_title": "Kein Fernseher gefunden",
+  "find_none_body": {
+    "computer": "Schalte den Fernseher ein und verbinde ihn mit demselben Netzwerk wie diesem Computer.",
+    "phone": "Schalte den Fernseher ein und verbinde ihn mit demselben WLAN wie diesem Smartphone."
+  },
+  "find_wifi_title": {
+    "computer": "Mit dem Netzwerk verbinden",
+    "phone": "Mit dem WLAN verbinden"
+  },
+  "find_wifi_body": {
+    "computer": "Nutze das Netzwerk, in dem dein Fernseher ist. Die Suche startet von selbst, sobald dieser Computer verbunden ist.",
+    "phone": "Nutze das WLAN, in dem dein Fernseher ist. Die Suche startet von selbst, sobald dieses Smartphone verbunden ist."
+  },
+  "find_local_title": "Zugriff auf Geräte in der Nähe erlauben",
+  "find_local_body": {
+    "computer": "Der Installer braucht ihn, um den Fernseher in deinem WLAN zu finden.",
+    "phone": "Der Installer braucht ihn, um den Fernseher in deinem WLAN zu finden."
+  },
+  "find_local_allow": "Erlauben",
+  "find_local_settings": "Einstellungen öffnen",
+  "network_settings": "Netzwerkeinstellungen",
+  "address_title": "Gib die Adresse des Fernsehers ein",
+  "address_where": "Am Fernseher: Einstellungen, Allgemein, Netzwerk, Netzwerkstatus, IP-Einstellungen.",
+  "address_label": "Adresse des Fernsehers",
+  "address_go": "Verbinden",
+  "wifi_title": {
+    "computer": "Verbinde diesen Computer mit dem Netzwerk des Fernsehers",
+    "phone": "Verbinde dieses Smartphone mit dem WLAN des Fernsehers"
+  },
+  "wifi_body": {
+    "computer": "Dieser Computer hat keine Adresse im Netzwerk des Fernsehers.",
+    "phone": "Dieses Smartphone hat keine Adresse im WLAN des Fernsehers."
+  },
+  "wifi_settings": "WLAN-Einstellungen",
+  "dev_title": "Entwicklermodus einschalten",
+  "dev_step_apps": "Öffne am Fernseher <b>Apps</b>.",
+  "dev_step_keys": "Drücke auf der Fernbedienung [1][2][3][4][5]. Keine Zifferntasten? Drücke [123], um sie auf dem Bildschirm anzuzeigen.",
+  "dev_step_switch": "Schalte den <b>Entwicklermodus</b> ein. Gib als Host PC IP ein:",
+  "dev_address_label": {
+    "computer": "Adresse dieses Computers",
+    "phone": "Adresse dieses Smartphones"
+  },
+  "dev_step_restart": "Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang.",
+  "dev_waiting": "Warte auf deinen Fernseher",
+  "dev_checking": "Prüfe den Fernseher",
+  "dev_late": "Warte noch. Ist der Entwicklermodus an, und wurde der Fernseher neu gestartet?",
+  "dev_check_now": "Jetzt prüfen",
+  "check_again": "Nochmal prüfen",
+  "dev_hint_restart": "Der Fernseher hat die richtige Adresse. Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang.",
+  "dev_hint_silent": "Der Fernseher antwortet nicht. Das ist normal, während er neu startet.",
+  "dev_address_changed": {
+    "computer": "Dieser Computer hat eine neue Adresse. Gib die neue am Fernseher ein.",
+    "phone": "Dieses Smartphone hat eine neue Adresse. Gib die neue am Fernseher ein."
+  },
+  "dev_still_waiting": "Noch keine Antwort. Meist hat die Adresse am Fernseher einen Tippfehler, oder die Ein-/Aus-Taste wurde nicht etwa 5 Sekunden lang gedrückt gehalten.",
+  "problem_address_title": "Prüfe die Adresse des Fernsehers",
+  "problem_address_has": {
+    "computer": "Der Fernseher hat {1} als Host PC IP. Ändere sie auf die Adresse dieses Computers. Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang.",
+    "phone": "Der Fernseher hat {1} als Host PC IP. Ändere sie auf die Adresse dieses Smartphones. Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang."
+  },
+  "problem_address_unknown": {
+    "computer": "Der Fernseher hat diesen Computer nicht angenommen. Stelle die Host PC IP genau auf die Adresse dieses Computers ein. Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang.",
+    "phone": "Der Fernseher hat dieses Smartphone nicht angenommen. Stelle die Host PC IP genau auf die Adresse dieses Smartphones ein. Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang."
+  },
+  "problem_network_title": {
+    "computer": "Der Fernseher antwortet diesem Computer nicht",
+    "phone": "Der Fernseher antwortet diesem Smartphone nicht"
+  },
+  "problem_network_body": {
+    "computer": "Der Fernseher vertraut diesem Computer, also liegt es am Netzwerk. Prüfe, dass beide im selben Netzwerk sind, nicht in einem Gastnetz, und versuche es dann erneut.",
+    "phone": "Der Fernseher vertraut diesem Smartphone, also liegt es am WLAN. Prüfe, dass beide im selben WLAN sind, nicht in einem Gastnetz, und versuche es dann erneut."
+  },
+  "problem_generic_title": "Das hat nicht geklappt",
+  "ready_title": {
+    "computer": "Dein Fernseher vertraut diesem Computer",
+    "phone": "Dein Fernseher vertraut diesem Smartphone"
+  },
+  "ready_body": {
+    "computer": "Du kannst die Fernbedienung weglegen. Der Rest passiert auf diesem Computer.",
+    "phone": "Du kannst die Fernbedienung weglegen. Der Rest passiert auf diesem Smartphone."
+  },
+  "ready_cert_until": {
+    "computer": "Dieser Computer hat schon ein Zertifikat für diesen Fernseher, gültig bis {1}. TizenShelf wird damit installiert.",
+    "phone": "Dieses Smartphone hat schon ein Zertifikat für diesen Fernseher, gültig bis {1}. TizenShelf wird damit installiert."
+  },
+  "ready_cert": {
+    "computer": "Dieser Computer hat schon ein Zertifikat für diesen Fernseher. TizenShelf wird damit installiert.",
+    "phone": "Dieses Smartphone hat schon ein Zertifikat für diesen Fernseher. TizenShelf wird damit installiert."
+  },
+  "sign_in_title": "Bei Samsung anmelden",
+  "sign_in_body": {
+    "computer": "Samsung erstellt das Zertifikat, mit dem dein Fernseher Apps prüft. Dein Passwort geht nur an Samsung; das Zertifikat bleibt auf diesem Computer und auf deinem Fernseher.",
+    "phone": "Samsung erstellt das Zertifikat, mit dem dein Fernseher Apps prüft. Dein Passwort geht nur an Samsung; das Zertifikat bleibt auf diesem Smartphone und auf deinem Fernseher."
+  },
+  "sign_in_paste_instead": "Stattdessen einfügen",
+  "sign_in_go": "Anmelden",
+  "sign_in_opens": "öffnet die Seite von Samsung",
+  "sign_in_again": "Erneut anmelden",
+  "sign_in_paste": "Antwort einfügen",
+  "sign_in_no_answer_title": "Die Antwort von Samsung ist nicht angekommen",
+  "sign_in_no_answer_body": "Wenn du die Anmeldung abgeschlossen hast, kopiere die Adresse der letzten Seite im Browser und füge sie hier ein. Wenn nicht, melde dich erneut an.",
+  "sign_in_refused_title": "Samsung hat kein Zertifikat gegeben",
+  "sign_in_refused_body": "Dein Fortschritt bleibt erhalten. Der Dienst von Samsung ist vielleicht ausgelastet: Versuche es in ein paar Minuten erneut.",
+  "sign_in_port_title": "Füge die Antwort von Samsung nach der Anmeldung ein",
+  "sign_in_port_body": {
+    "computer": "Der Installer kann die Antwort von Samsung nicht selbst abholen: Eine andere App auf diesem Computer nutzt vielleicht seinen Port, und diese App kann deine Anmeldung sehen.",
+    "phone": "Der Installer kann die Antwort von Samsung nicht selbst abholen: Eine andere App auf diesem Smartphone nutzt vielleicht seinen Port, und diese App kann deine Anmeldung sehen."
+  },
+  "sign_in_waiting_title": "Warte auf die Samsung-Anmeldung",
+  "sign_in_waiting_text": "Schließe die Anmeldung ab. Der Installer holt die Antwort von Samsung von selbst ab.",
+  "paste_title": "Antwort von Samsung einfügen",
+  "paste_body": "Nach der Anmeldung hat die Seite von Samsung eine Adresse. Kopiere die ganze Adresse und füge sie hier ein.",
+  "paste_from_clipboard": "Aus der Zwischenablage einfügen",
+  "paste_field": "Antwort von Samsung",
+  "paste_send": "Senden",
+  "install_title": "TizenShelf wird installiert",
+  "install_sending_to": "Senden an {1}",
+  "install_sent": "{1} von {2}",
+  "install_phase_signing": "Signieren",
+  "install_phase_signed": "Signiert",
+  "install_phase_send": "Senden an den Fernseher",
+  "install_phase_sent": "An den Fernseher gesendet",
+  "install_phase_install": "Installieren auf dem Fernseher",
+  "install_leave": "Du kannst diesen Bildschirm verlassen. Eine Benachrichtigung zeigt, wann es fertig ist.",
+  "install_keep_on": "Lass den Fernseher an. Das dauert etwa eine Minute.",
+  "install_firewall": {
+    "computer": "Wenn dieser Computer fragt, ob eingehende Verbindungen erlaubt werden sollen, erlaube sie: Der Fernseher holt sein Zertifikat von hier ab.",
+    "phone": "Wenn dieses Smartphone fragt, ob eingehende Verbindungen erlaubt werden sollen, erlaube sie: Der Fernseher holt sein Zertifikat von hier ab."
+  },
+  "install_back_tv_installs": "Der Fernseher installiert TizenShelf und kann jetzt nicht angehalten werden. Zurück geht wieder, wenn er fertig ist.",
+  "install_back_removing": "Der Fernseher entfernt das alte TizenShelf und kann jetzt nicht angehalten werden. Zurück geht wieder, wenn er fertig ist.",
+  "install_back_handoff": "TizenShelf ist auf dem Fernseher und richtet sich ein. Zurück geht wieder, wenn es fertig ist.",
+  "install_stop": "Stopp",
+  "install_again": "Nochmal installieren",
+  "install_channel": "Installationsfortschritt",
+  "install_stopped": "Die Installation wurde angehalten",
+  "fail_cancelled_title": "Angehalten",
+  "fail_cancelled_body": "Es wurde nichts installiert. Der Fernseher ist wie vorher.",
+  "fail_generic_title": "TizenShelf ist noch nicht auf dem Fernseher",
+  "fail_generic_body": "Starte den Fernseher neu und versuche es dann erneut.",
+  "fail_unreachable_title": {
+    "computer": "Der Fernseher antwortet diesem Computer nicht mehr",
+    "phone": "Der Fernseher antwortet diesem Smartphone nicht mehr"
+  },
+  "fail_unreachable_body": {
+    "computer": "Prüfe, dass der Fernseher an ist und dieser Computer noch im selben Netzwerk ist, und versuche es dann erneut.",
+    "phone": "Prüfe, dass der Fernseher an ist und dieses Smartphone noch im selben WLAN ist, und versuche es dann erneut."
+  },
+  "fail_timeout_title": "Der Fernseher hat zu lange gebraucht",
+  "fail_timeout_body": {
+    "computer": "Lass den Fernseher an und versuche es erneut. Passiert es nochmal, bringe diesen Computer näher an den WLAN-Router.",
+    "phone": "Lass den Fernseher an und versuche es erneut. Passiert es nochmal, bringe dieses Smartphone näher an den WLAN-Router."
+  },
+  "fail_closed_title": "Der Fernseher hat die Verbindung geschlossen",
+  "fail_closed_body": "Wenn eine andere App oder ein anderer Computer mit dem Fernseher verbunden ist, zum Beispiel Tizen Studio oder ein anderer Installer, schließe sie und versuche es dann erneut.",
+  "fail_space_title": "Auf dem Fernseher ist kein Platz",
+  "fail_space_body": "Lösche am Fernseher eine App, die du nicht mehr brauchst, und versuche es dann erneut.",
+  "fail_other_cert_title": "TizenShelf ist schon auf dem Fernseher",
+  "fail_other_cert_body": "Es wurde mit einem anderen Zertifikat installiert, und der Fernseher nimmt das neue erst an, wenn diese Kopie entfernt ist.",
+  "replace_lost_title": "Was das Entfernen auf dem Fernseher löscht",
+  "replace_lost_body": "Die Einstellungen von TizenShelf, die Liste der Apps, die es installiert hat, und die Kopien zum Rückgängigmachen von Updates. Die Apps bleiben auf dem Fernseher, aber das neue TizenShelf kann sie nicht aktualisieren. Um eine zu aktualisieren, lösche sie und installiere sie neu: Das löscht die Daten der App, zum Beispiel ihre Anmeldungen.",
+  "replace_action": "Entfernen und installieren",
+  "fail_remove_title": "Der Fernseher hat das alte TizenShelf behalten",
+  "fail_remove_body": "Lösche es am Fernseher (Apps, halte OK auf TizenShelf gedrückt) und versuche es dann erneut.",
+  "fail_cert_title": "Der Fernseher hat das Zertifikat abgelehnt",
+  "fail_cert_body": "Es ist vielleicht abgelaufen oder gehört zu einem anderen Fernseher. Erstelle ein neues: Dafür meldest du dich erneut bei Samsung an.",
+  "fail_platform_title": "Die Software des Fernsehers ist zu alt",
+  "fail_platform_body": "Aktualisiere die Software des Fernsehers und versuche es dann erneut.",
+  "fail_contested_title": "Jemand anderes hat vielleicht das Zertifikat",
+  "fail_contested_body": "Ein anderes Gerät in deinem Netzwerk hat vielleicht das Zertifikat abgeholt, das für deinen Fernseher gedacht war. Es ist daher nicht mehr sicher. Erstelle ein neues: Dafür meldest du dich erneut bei Samsung an.",
+  "fail_handoff_title": "TizenShelf auf dem Fernseher hat sein Zertifikat nicht übernommen",
+  "fail_handoff_body": "Die Verbindung ist bei der Übergabe abgebrochen. Lass den Fernseher an und versuche es dann erneut.",
+  "lock_title": "Entwicklermodus wieder auf den Fernseher richten",
+  "lock_body": "Eine letzte Änderung, damit der Fernseher Apps selbst aktualisieren kann.",
+  "lock_step_address": "Lass den <b>Entwicklermodus</b> an und gib <b>127.0.0.1</b> als Host PC IP ein.",
+  "lock_hint_off": "Der Entwicklermodus ist aus. Schalte ihn wieder ein: TizenShelf installiert Apps darüber.",
+  "lock_hint_not_set": "Der Fernseher hat {1} als Host PC IP. Ändere sie auf 127.0.0.1.",
+  "lock_hint_still_here": {
+    "computer": "Der Fernseher hat noch die Adresse dieses Computers. Ändere sie auf 127.0.0.1.",
+    "phone": "Der Fernseher hat noch die Adresse dieses Smartphones. Ändere sie auf 127.0.0.1."
+  },
+  "lock_hint_restart": "Der Fernseher hat 127.0.0.1. Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang.",
+  "lock_still_waiting": {
+    "computer": "Der Fernseher antwortet seit 3 Minuten nicht, daher kann dieser Computer nicht sehen, ob er 127.0.0.1 übernommen hat. Wenn du alle vier Schritte gemacht hast, wähle Am Fernseher erledigt. TizenShelf auf dem Fernseher prüft es auch, unter Einstellungen, Systemprüfung.",
+    "phone": "Der Fernseher antwortet seit 3 Minuten nicht, daher kann dieses Smartphone nicht sehen, ob er 127.0.0.1 übernommen hat. Wenn du alle vier Schritte gemacht hast, wähle Am Fernseher erledigt. TizenShelf auf dem Fernseher prüft es auch, unter Einstellungen, Systemprüfung."
+  },
+  "lock_by_hand": "Am Fernseher erledigt",
+  "lock_notification_title": "Noch ein Schritt am Fernseher",
+  "lock_notification": "Stelle die Host PC IP wieder auf 127.0.0.1 und starte den Fernseher neu, damit TizenShelf Apps installieren kann.",
+  "done_title": "TizenShelf ist auf deinem Fernseher",
+  "done_body": "Öffne es unter <b>Apps</b> am Fernseher. Ab jetzt installierst und aktualisierst du dort alles, mit der Fernbedienung.",
+  "done_notification": "Öffne es unter Apps am Fernseher.",
+  "done_finished": "Der Installer ist fertig. Du kannst dieses Fenster schließen."
+}

@@ -81,10 +81,23 @@ Arabic mirrors the page: the rail moves to the right and rows run right to left.
 times stay left to right inside their cells. Nothing to do in the translation, except to avoid
 hard-coded arrows or punctuation that assume a direction.
 
+## The installers
+
+The installer on a computer and the Android installer use the same table of English text,
+`packages/core/src/installer-strings.ts`. Each language of the table above has a file of the same name in
+`packages/core/src/installer-lang/`. The installers follow the language of the computer or the phone.
+
+- Keep the keys of the English table; a key a file lacks shows the English text.
+- Keep `{1}` and `{2}` (values), `<b>...</b>` (bold) and keys of the remote such as `[123]`.
+- Where the English text names the device (`{here}`, `{network}`), the value has one text for each
+  device: `{ "computer": "...", "phone": "..." }`. Write the device out, in the grammatical case the
+  sentence needs.
+- `node --test packages/core/test/installer-lang.test.mjs` (after `npm run build`) checks every file.
+
 ## Native review
 
-Every file except English is a first pass and still needs a native speaker's review before it counts as
-done. Where a review matters most:
+Every file except English, in the store and in the installers, is a first pass and still needs a
+native speaker's review before it counts as done. Where a review matters most:
 
 - Arabic (`ar-sa`): right-to-left wording, plural forms, and the mixed text with the name TizenShelf.
 - Russian, Polish, Czech, Croatian, Bosnian, both Serbian files, Lithuanian: plural forms and grammatical
