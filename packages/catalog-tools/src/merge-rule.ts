@@ -18,7 +18,7 @@ import { CLOCK_DAYS, homeNetworkOf, unshownHosts, type DynamicResult } from "./d
 import { domainOf } from "./hosts.js";
 import type { RebuildResult } from "./rebuild.js";
 import type { ResolvedFacts } from "./resolve.js";
-import type { Finding, ScanResult } from "./scan.js";
+import type { Effect, Finding, ScanResult } from "./scan.js";
 
 export interface ExternalResults {
   clamav: "clean" | "infected" | "error";
@@ -417,6 +417,31 @@ function homeReached({ scan, dynamic }: MergeInput): string[] {
 const saysHomeNetwork = (entry: CatalogEntry) =>
   (entry.requires ?? []).some((need) => HOME_REQUIREMENTS.includes(need));
 
+/** The effects this version has: the scan's, and the home network when the dynamic run reached it. */
+export function effectsFound({ scan, dynamic }: Pick<MergeInput, "scan" | "dynamic">): Effect[] {
+  const found = new Set(scan.effects);
+  // The TV's wildcard address names no device.
+  if (dynamic && homeNetworkOf(dynamic).some((host) => host !== "0.0.0.0"))
+    found.add("home-network");
+  return [...found].sort();
+}
+
+// The store shows `effects` to people, so the entry says exactly what the scan found.
+function effectsAsFound(input: MergeInput): string[] {
+  const found = effectsFound(input);
+  const listed = [...(input.entry.effects ?? [])].sort();
+  return reasonIf(
+    found.join() !== listed.join(),
+    `The entry's effects (${list(listed) || "none"}) are not what the scan found: set "effects" to ${JSON.stringify(found)}.`
+  );
+}
+
+// A new effect is a new thing the app does to the TV: the owner sees it before it reaches anyone.
+function newEffects(input: MergeInput, previous: CatalogEntry): string[] {
+  const fresh = added(effectsFound(input), previous.effects ?? []);
+  return reasonIf(fresh.length > 0, `It has new effects on the TV: ${list(fresh)}.`);
+}
+
 function startsHomeNetwork(input: MergeInput, previous: CatalogEntry): string[] {
   const reached = homeReached(input);
   const before = (input.previousScan?.homeNetwork ?? []).length > 0 || saysHomeNetwork(previous);
@@ -609,6 +634,8 @@ const RULES: Rule[] = [
   onUpdate(newPrivileges),
   onUpdate(newHosts),
   onUpdate(startsHomeNetwork),
+  effectsAsFound,
+  onUpdate(newEffects),
   onUpdate(newScanFindings),
   onUpdate(changedManifest),
   onUpdate(otherPeople),
