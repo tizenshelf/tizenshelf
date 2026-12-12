@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Makes the Android project: the engine's page for the hidden WebView, the Capacitor project, the
-// native screens (Kotlin, Compose) and the plugin; optionally the APK.
+// native screens (Kotlin, Compose) and the plugin (Kotlin); optionally the APK.
 //
 //   node packages/installer-android/scripts/android.mjs [--apk [--release]]
 //
@@ -66,7 +66,7 @@ const javaDir = path.join(
 rmSync(javaDir, { recursive: true, force: true });
 mkdirSync(javaDir, { recursive: true });
 for (const name of readdirSync(path.join(root, "android-src"))) {
-  if (/\.(java|kt)$/.test(name)) {
+  if (name.endsWith(".kt")) {
     copyFileSync(path.join(root, "android-src", name), path.join(javaDir, name));
   }
 }

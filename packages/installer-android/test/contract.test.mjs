@@ -20,9 +20,10 @@ const sources = (dir) =>
     .filter((name) => name.endsWith(".ts"))
     .map((name) => read(path.join(dir, name)))
     .join("\n");
+// The screens only: the plugin (TcpSocketPlugin.kt) speaks to the page, not to the engine's state.
 const kotlin = fs
   .readdirSync(path.join(here, "..", "android-src"))
-  .filter((name) => name.endsWith(".kt"))
+  .filter((name) => name.endsWith(".kt") && name !== "TcpSocketPlugin.kt")
   .map((name) => read(path.join(here, "..", "android-src", name)))
   .join("\n");
 const engine = sources(path.join(packages, "installer", "src", "engine"));
