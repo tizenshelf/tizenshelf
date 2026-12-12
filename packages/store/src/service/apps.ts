@@ -38,6 +38,8 @@ export interface AppRecord {
   previous?: PreviousVersion;
   /** The version the person undid: not offered again until the catalog offers another. */
   skip?: string;
+  /** The store's version that did not start and was put back: quiet hours do not try it again. */
+  rolledBack?: string;
   /** A development app installed from a PC: marked DEV, never updated by the store. */
   dev?: boolean;
   /** The tile name, kept for development apps (the catalog has no entry for them). */

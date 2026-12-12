@@ -112,7 +112,12 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
           !sameVersion(last.version, entryVersion(item.entry)) ||
           now.getTime() - last.at >= RETRY_AFTER_MS;
         // An app found on the TV (no known version) waits for the person's first update.
-        return item.record.policy === "auto" && item.record.version !== "" && retry;
+        const rolledBack = item.record.rolledBack;
+        const failedToStart =
+          rolledBack !== undefined && sameVersion(rolledBack, entryVersion(item.entry));
+        return (
+          item.record.policy === "auto" && item.record.version !== "" && retry && !failedToStart
+        );
       })
       .map(function (item) {
         return item;

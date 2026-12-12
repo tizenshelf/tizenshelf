@@ -144,6 +144,15 @@ test("inside the quiet hours only auto apps with an offered update are queued", 
   assert.equal(s.notices.length, 1);
 });
 
+test("a version that was rolled back is not tried again in the quiet hours", async () => {
+  const s = setup();
+  s.apps.put({ ...record("auto-app", "auto"), rolledBack: "1.1.0" });
+  await s.scheduler.tick(at(23, 45));
+  assert.deepEqual(s.enqueued, []);
+  // The person may still ask: it is offered.
+  assert.notEqual(offeredUpdate(s.apps.get("auto-app"), s.catalog), null);
+});
+
 test("an update that is not rolled out, or already installed, is not queued", async () => {
   const s = setup({ offer: ["ask-app"] });
   await s.scheduler.tick(at(1, 0));

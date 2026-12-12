@@ -60,7 +60,12 @@ export function settleOwnVersion(d: OwnVersionDeps): void {
   if (d.outcome) reportSelfUpdate(d, d.outcome);
   const widget = d.widget;
   if (!widget) return;
-  const known = d.apps.get(STORE_ENTRY_ID);
+  let known = d.apps.get(STORE_ENTRY_ID);
+  if (known && d.outcome?.code === "UPDATE_ROLLED_BACK") {
+    // A version that did not start is not tried again from quiet hours; the person may still ask.
+    known = { ...known, rolledBack: d.outcome.entryVersion };
+    d.apps.put(known);
+  }
   if (!known) {
     // The store is updated by the person asking ("ask"), never from quiet hours over a film.
     d.apps.put({

@@ -2003,6 +2003,40 @@ test("a failed update of the store is named in the health check, and its helper 
   }
 });
 
+test("a rolled-back store version is kept in the store's record", async () => {
+  const planId = String(NOW.getTime()) + "-ab12";
+  let appsFile;
+  const s = await running({
+    prepare: (dataDir, dir) => {
+      appsFile = path.join(dataDir, "apps.json");
+      const own = {
+        entryId: "tizenshelf",
+        packageId: "TizenShelf",
+        version: "v0.0.1",
+        widget: "0.0.1",
+        counter: 0,
+        status: "installed",
+        policy: "auto"
+      };
+      writeFileSync(appsFile, JSON.stringify({ apps: { tizenshelf: own } }));
+      writeFileSync(
+        path.join(dataDir, "self-update-pending.json"),
+        JSON.stringify({ planId, version: "0.0.2", entryVersion: "v0.0.2" })
+      );
+      writeFileSync(
+        path.join(dir, "result.json"),
+        JSON.stringify({ planId, version: "0.0.2", ok: false, code: "UPDATE_ROLLED_BACK" })
+      );
+    }
+  });
+  try {
+    const own = JSON.parse(readFileSync(appsFile, "utf8")).apps.tizenshelf;
+    assert.equal(own.rolledBack, "v0.0.2");
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("a store update without a code is named too, and a helper the TV refuses after a start is only logged", async () => {
   const planId = String(NOW.getTime()) + "-ab12";
   const s = await running({
