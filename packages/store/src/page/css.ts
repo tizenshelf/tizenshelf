@@ -32,6 +32,10 @@ const base = [
   // a block of text cut to a number of lines (-webkit-line-clamp, set where it is used)
   ".os-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}",
   ".os-label{font-size:" + String(type.secondary) + "px;font-weight:600;color:" + c.muted + "}",
+  // words in the attention colour, one rule for every screen's
+  ".hm-meta .w,.ap-r .g.w,.ma-l.warn,.ma-row.x .ma-l.warn,.sr-row .st.due,.os-stline.warn,.os-li em.warn,.os-sum.err,.os-hr.w b{color:" +
+    ev.attention +
+    "}",
   // Focus, one recipe per kind. A row (a list line, a setting) takes a translucent plate, its
   // icon lifts and its text brightens; only buttons and keys turn white, so the one white thing
   // on screen is always small. Only the icon's transform animates.

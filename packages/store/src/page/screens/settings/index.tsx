@@ -16,7 +16,7 @@ import { At, Label } from "../../kit";
 import { ScrollArea } from "../../scroll";
 import { registerScreen, router } from "../../router";
 import { sharedStore, useStore } from "../../state";
-import { FRAME, TOP, colors, colX, ev, spanW, type as typeScale } from "../../tokens";
+import { FRAME, TOP, colX, ev, spanW, type as typeScale } from "../../tokens";
 import { AboutPane } from "./about";
 import { CertificatePane } from "./certificate";
 import { DeveloperPane } from "./developer";
@@ -208,7 +208,6 @@ addCss(
       "}",
     ".os-li em>.os-mq{min-width:0}",
     ".os-li em svg{flex:none;margin-right:8px}",
-    ".os-li em.warn{color:" + ev.attention + "}",
     ".os-pane .os-label{color:" + muted + "}",
     ".os-gap{margin-top:40px}",
     // a pane with nothing to press is focused as a whole (About): the row's light fill, inset
@@ -233,7 +232,6 @@ addCss(
     // the summary line while a check runs (the run line, then "Checking…") or after it failed
     ".os-sum.run,.os-sum.err{display:flex;align-items:center;min-height:34px}",
     ".os-sum>*+*{margin-left:18px}",
-    ".os-sum.err{color:" + colors.err + "}",
     // the checks: icon, the name over its detail, the fix at the row's end; ruled, no plates
     ".os-hc{margin-top:24px}",
     ".os-hr{display:flex;align-items:center;min-height:84px;padding:14px 0;border-top:2px solid " +
@@ -251,7 +249,6 @@ addCss(
     ".os-hr>.os-btn{flex:none}",
     ".os-hr .ok{display:flex;flex:none}",
     ".os-hr .warn{color:" + ev.attention + ";display:flex;flex:none}",
-    ".os-hr.w b{color:" + ev.attention + "}",
     // a command to type on a computer: its own line, never wrapped
     ".os-cmd{display:block;margin-top:12px;font-weight:600}",
     ".os-gap-s{margin-top:16px}",

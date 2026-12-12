@@ -217,7 +217,6 @@ addCss(
       ev.muted +
       ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     ".ma-row.x .ma-l{color:" + ev.mutedLit + "}",
-    ".ma-l.warn,.ma-row.x .ma-l.warn{color:" + ev.attention + "}",
     ".ma-bar{flex:none;margin-left:32px;width:180px;height:6px;border-radius:3px;overflow:hidden;background:" +
       ev.hair +
       "}",

@@ -73,8 +73,6 @@ addCss(
     "}" +
     ".hm-meta .ok{color:" +
     ev.passed +
-    "}.hm-meta .w{color:" +
-    ev.attention +
     "}"
 );
 
