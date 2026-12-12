@@ -487,13 +487,15 @@ export async function launchTv(options: LaunchOptions): Promise<TvSession> {
     if (options.record.network) {
       const own = host.origin + "/__tv/";
       session.on("Network.requestWillBeSent", (event) => {
-        if (event.request.url.startsWith(own) || event.request.url.startsWith("data:")) return;
+        if (event.request.url.startsWith(own)) return;
         let parsed: URL;
         try {
           parsed = new URL(event.request.url);
         } catch {
           return;
         }
+        // blob: and other local schemes have no host; only the network counts.
+        if (!/^(https?|wss?):$/.test(parsed.protocol)) return;
         const entry: RecordedRequest = {
           url: event.request.url,
           host: parsed.hostname,
