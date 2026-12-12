@@ -3,7 +3,7 @@
 // The tizenshelf-catalog command: publish and re-sign the catalog, and the review tools.
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -15,9 +15,26 @@ import {
   type CatalogEntry,
   type CatalogTrust
 } from "@tizenshelf/core";
-import { checkMedia, downloadArtifact, integrityMatches, unpackArtifact } from "./artifact.js";
+import {
+  checkMedia,
+  downloadArtifact,
+  httpsFetch,
+  integrityMatches,
+  unpackArtifact
+} from "./artifact.js";
 import { publish, resign, stampRollout, type Approvals, type Verification } from "./metadata.js";
-import { discoverCommand } from "./discover.js";
+import { discoverCommand, unpackToFiles } from "./discover.js";
+import { addFrames, captureFrames, WANTED_SCREENSHOTS } from "./frames.js";
+import {
+  buildRoster,
+  liveGraphql,
+  proposalBody,
+  refreshDisplay,
+  type CatalogPull,
+  type ProposalFacts,
+  type Roster,
+  type RosterDeps
+} from "./roster.js";
 import { triageCommand } from "./triage.js";
 import { bumpEntry, type Download } from "./bump.js";
 import { dynamicRun, validateDynamicResult, type DynamicResult } from "./dynamic-run.js";
@@ -25,7 +42,7 @@ import { decideMerge, type YaraResult } from "./merge-rule.js";
 import { dockerRunner, rebuild, type BuildRunner, type RebuildResult } from "./rebuild.js";
 import { renderCard, renderReport } from "./report.js";
 import { watchEntries } from "./watch.js";
-import { liveResolver, type ResolvedFacts, type SourceResolver } from "./resolve.js";
+import { httpJson, liveResolver, type ResolvedFacts, type SourceResolver } from "./resolve.js";
 import { readPackageDir, scanPackage } from "./scan.js";
 import { cosignSigner } from "./signer.js";
 
@@ -75,6 +92,20 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
 
   discover     --entries DIR [--previous community.json] [--deny deny.json] --out FILE
                finds community apps (GitHub topics, npm keyword), scans them, writes the list
+  roster       --entries DIR --pulls FILE --refused FILE --out DIR [--previous roster.json] [--max N]
+               runs every search for new apps and writes DIR/roster.json, a verdict for each app
+               found, and DIR/proposals/ID/{entry,facts}.json for at most N (5) to propose;
+               --pulls: [{"number","open","id","upstream"?}], --refused: {"owner/repo": "reason"}
+  frames       --entry ENTRY.json --dir DIR --out FILE.json|-
+               starts the package in the emulator and takes screenshots (run it in a jail)
+  add-frames   --entry ENTRY.json --frames FILE.json --out DIR --base-url URL
+               adds the usable frames to the entry as screenshots by "tizenshelf" (up to 3 in
+               all) and writes them as DIR/ID/N.jpg, to be served at URL/ID/N.jpg
+  refresh      --entry ENTRY.json
+               fills the display fields an entry lacks (icon, the project's screenshots up to 3,
+               description, licence) in place; pins, hosts and privileges stay as they are
+  proposal-body --entry ENTRY.json --facts FILE.json
+               prints the pull request text for a proposed entry
   triage       --repo OWNER/NAME --entries DIR --out FILE [--trusted LOGIN,LOGIN]
                counts open report issues and writes {"ids":[entries under review]}
 
@@ -140,8 +171,9 @@ export interface Deps {
   resolver?: SourceResolver;
   /** Fetches an artifact for the bot; a test stands in for the network. */
   download?: Download;
-  /** Stand-ins for the community search and the report list. */
+  /** Stand-ins for the community search, the roster's network and the report list. */
   discover?: Parameters<typeof discoverCommand>[2];
+  roster?: Partial<RosterDeps>;
   reports?: Parameters<typeof triageCommand>[2];
   /** Runs a rebuild; Docker and git unless a test stands in. */
   runner?: BuildRunner;
@@ -274,20 +306,23 @@ function runIsolated(args: string[]): number {
   }
 }
 
+/** The package in DIR as a TV installs it: apps are packed first. */
+async function widgetFilesOf(entry: CatalogEntry, dir: string): Promise<Map<string, Buffer>> {
+  const files = readPackageDir(dir);
+  return entry.kind === "wgt"
+    ? files
+    : packModule({
+        entry,
+        files,
+        counter: 1,
+        runtime: (await import("@tizenshelf/runtime")).runtimeFiles()
+      });
+}
+
 async function dynamicRunCommand(flags: Flags, { args, out }: Run): Promise<number> {
   const entry = readEntry(one(flags, "entry"));
   if (flags.has("isolate")) return runIsolated(args);
-  const files = readPackageDir(one(flags, "dir"));
-  // Apps are packed first, as installed.
-  const widgetFiles =
-    entry.kind === "wgt"
-      ? files
-      : packModule({
-          entry,
-          files,
-          counter: 1,
-          runtime: (await import("@tizenshelf/runtime")).runtimeFiles()
-        });
+  const widgetFiles = await widgetFilesOf(entry, one(flags, "dir"));
   const result = await dynamicRun({
     entry,
     widgetFiles,
@@ -486,6 +521,105 @@ async function discoverCommandOf(flags: Flags, { out, deps }: Run): Promise<numb
   return 0;
 }
 
+async function rosterCommand(flags: Flags, { out, deps }: Run): Promise<number> {
+  const dir = one(flags, "out");
+  const previous = flags.has("previous") ? (readJson(flags, "previous") as Roster) : undefined;
+  const { roster, proposals } = await buildRoster(
+    {
+      entriesDir: one(flags, "entries"),
+      pulls: readJson(flags, "pulls") as CatalogPull[],
+      refused: readJson(flags, "refused") as Record<string, string>,
+      ...(previous?.version === 1 && Array.isArray(previous.rows) ? { previous } : {}),
+      now: nowOf(flags),
+      maxProposals: flags.has("max") ? Number(one(flags, "max")) : 5
+    },
+    {
+      get: httpJson,
+      graphql: liveGraphql,
+      getBytes: httpsFetch,
+      resolver: deps.resolver ?? liveResolver(),
+      unpack: unpackToFiles,
+      sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+      log: (line) => {
+        console.error(line);
+      },
+      ...deps.roster
+    }
+  );
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "roster.json"), JSON.stringify(roster, null, 2) + "\n");
+  for (const { entry, facts } of proposals) {
+    mkdirSync(join(dir, "proposals", entry.id), { recursive: true });
+    writeFileSync(
+      join(dir, "proposals", entry.id, "entry.json"),
+      JSON.stringify(entry, null, 2) + "\n"
+    );
+    writeFileSync(join(dir, "proposals", entry.id, "facts.json"), JSON.stringify(facts) + "\n");
+  }
+  const count = (verdict: string) => roster.rows.filter((row) => row.verdict === verdict).length;
+  out(
+    `roster: ${String(roster.searched.hits)} hits, ${String(roster.rows.length)} apps: ` +
+      `propose ${String(count("propose"))}, no ${String(count("no"))}, later ${String(count("later"))}, ` +
+      `open ${String(count("open"))}, listed ${String(count("listed"))}`
+  );
+  return 0;
+}
+
+async function framesCommand(flags: Flags, { out }: Run): Promise<number> {
+  const entry = readEntry(one(flags, "entry"));
+  const result = await captureFrames({
+    entry,
+    widgetFiles: await widgetFilesOf(entry, one(flags, "dir")),
+    count: WANTED_SCREENSHOTS + 1
+  });
+  const text = JSON.stringify(result) + "\n";
+  // As dynamic-run: the frames leave through the caller's pipe, after the package's processes are gone.
+  const summary = `${String(result.frames.length)} frames of ${entry.id}`;
+  if (one(flags, "out") === "-") {
+    process.stdout.write(text);
+    console.error(summary);
+  } else {
+    writeFileSync(one(flags, "out"), text);
+    out(summary);
+  }
+  return 0;
+}
+
+function addFramesCommand(flags: Flags, { out }: Run): Promise<number> {
+  const path = one(flags, "entry");
+  const { entry, files } = addFrames(
+    readEntry(path),
+    readJson(flags, "frames"),
+    one(flags, "base-url")
+  );
+  for (const file of files) {
+    mkdirSync(join(one(flags, "out"), entry.id), { recursive: true });
+    writeFileSync(join(one(flags, "out"), file.name), file.data);
+  }
+  writeFileSync(path, JSON.stringify(entry, null, 2) + "\n");
+  out(`${String(files.length)} frames added to ${entry.id}`);
+  return Promise.resolve(0);
+}
+
+async function refreshCommand(flags: Flags, { out }: Run): Promise<number> {
+  const path = one(flags, "entry");
+  const before = readEntry(path);
+  const after = await refreshDisplay(before, {
+    get: httpJson,
+    getBytes: httpsFetch,
+    unpack: unpackToFiles
+  });
+  const changed = JSON.stringify(after) !== JSON.stringify(before);
+  if (changed) writeFileSync(path, JSON.stringify(after, null, 2) + "\n");
+  out(`${changed ? "refreshed" : "unchanged"} ${before.id}`);
+  return 0;
+}
+
+function proposalBodyCommand(flags: Flags, { out }: Run): Promise<number> {
+  out(proposalBody(readEntry(one(flags, "entry")), readJson(flags, "facts") as ProposalFacts));
+  return Promise.resolve(0);
+}
+
 async function triageCommandOf(flags: Flags, { out, deps }: Run): Promise<number> {
   await triageCommand(
     {
@@ -512,6 +646,11 @@ const COMMANDS = new Map<string, Command>([
   ["watch", watchCommand],
   ["bump", bumpCommand],
   ["discover", discoverCommandOf],
+  ["roster", rosterCommand],
+  ["frames", framesCommand],
+  ["add-frames", addFramesCommand],
+  ["refresh", refreshCommand],
+  ["proposal-body", proposalBodyCommand],
   ["triage", triageCommandOf]
 ]);
 

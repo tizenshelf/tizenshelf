@@ -34,6 +34,8 @@ export type {
   CatalogEntry,
   Category,
   ImagePin,
+  ScreenshotPin,
+  ScreenshotBy,
   Kind,
   Requirement,
   RevocationList,

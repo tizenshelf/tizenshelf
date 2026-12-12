@@ -330,7 +330,10 @@ test("the facts that describe an app to people are read and checked", () => {
   const described = {
     ...base,
     icon: { url: "https://example.invalid/icon.png", sha256: "c".repeat(64), size: 4096 },
-    screenshots: [{ url: "https://example.invalid/1.jpg", sha256: "d".repeat(64), size: 90000 }],
+    screenshots: [
+      { url: "https://example.invalid/1.jpg", sha256: "d".repeat(64), size: 90000 },
+      { url: "https://example.invalid/2.jpg", sha256: "e".repeat(64), size: 9, by: "tizenshelf" }
+    ],
     description: "A longer text.\n\nIn two paragraphs.",
     localized: { it: { summary: "Mostra una voce." }, "pt-BR": { description: "Texto." } },
     license: "GPL-3.0-only OR MIT",
@@ -347,6 +350,7 @@ test("the facts that describe an app to people are read and checked", () => {
     ["screenshots", described.screenshots[0], /^screenshots: must be a list/],
     ["screenshots", Array(9).fill(described.screenshots[0]), /^screenshots:/],
     ["screenshots", [{ ...described.screenshots[0], size: 2e6 }], /^screenshots\[0\]\.size:/],
+    ["screenshots", [{ ...described.screenshots[0], by: "someone" }], /^screenshots\[0\]\.by:/],
     ["description", "x".repeat(4001), /^description:/],
     ["localized", { "not a tag": { summary: "x" } }, /^localized\.not a tag:/],
     ["localized", { it: { summary: "" } }, /^localized\.it\.summary:/],

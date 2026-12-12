@@ -216,7 +216,7 @@ export function liveFinder(get: JsonGet = httpJson): Finder {
   };
 }
 
-async function unpackToFiles(data: Buffer): Promise<Map<string, Buffer>> {
+export async function unpackToFiles(data: Buffer): Promise<Map<string, Buffer>> {
   const dir = mkdtempSync(join(tmpdir(), "tizenshelf-discover-"));
   try {
     // unpackArtifact has already removed a tarball's first folder (npm's package/).

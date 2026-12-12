@@ -110,7 +110,7 @@ interface SiteMod {
 }
 
 // A packed site modification: the website it opens and the script it injects there (tizenshelf/app.json).
-function siteModOf(entry: CatalogEntry, files: Map<string, Buffer>): SiteMod | undefined {
+export function siteModOf(entry: CatalogEntry, files: Map<string, Buffer>): SiteMod | undefined {
   if (entry.kind !== "tizenbrew-mods") return undefined;
   try {
     const app = JSON.parse(files.get("tizenshelf/app.json")?.toString("utf8") ?? "") as {
@@ -136,7 +136,7 @@ function withoutRelaunch(data: Buffer): Buffer {
   }
 }
 
-function writeWidget(files: Map<string, Buffer>): string {
+export function writeWidget(files: Map<string, Buffer>): string {
   const dir = mkdtempSync(join(tmpdir(), "tizenshelf-dynamic-"));
   for (const [name, data] of files) {
     if (!zip.isSafeEntryName(name)) {
