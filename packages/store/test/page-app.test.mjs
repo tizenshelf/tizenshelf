@@ -47,20 +47,16 @@ test("trust sentences: who checked it, the strongest access first, the TV signs 
   // one sentence of access: the debugger warns, else the strongest privilege, else any site
   const priv = (name) => ({ privileges: ["http://tizen.org/privilege/" + name], hosts: [] });
   const first = (extra) => words(entry("s", "reviewed", extra))[0];
+  const billing = ["http://developer.samsung.com/privilege/billing"];
   assert.equal(
-    first({ debugStart: true, ...priv("systemsettings") }),
+    first({ debugStart: true, privileges: billing, hosts: [] }),
     "! Its debugger is open to your home network while it runs."
   );
-  // the camera and recording warn as the debugger does, and lead
+  // money and your own files warn as the debugger does, and lead
   assert.equal(
-    first({
-      privileges: ["http://tizen.org/privilege/recorder", ...priv("systemsettings").privileges],
-      hosts: []
-    }),
-    "! It can record sound and video."
+    first({ privileges: billing.concat(priv("application.launch").privileges), hosts: [] }),
+    "! It can ask you to pay through Samsung and see what you bought."
   );
-  assert.equal(first(priv("mediacapture")), "! It can use the TV's camera and microphone.");
-  assert.equal(first(priv("systemsettings")), "It can change the TV's settings.");
   assert.equal(first(priv("application.launch")), "It can open other apps.");
   assert.equal(first(priv("filesystem.write")), "It can save files on the TV.");
   assert.equal(first({ privileges: [], hosts: ["*"] }), "It can reach any site.");
@@ -92,7 +88,6 @@ test("app page: route line follows the badge, access list is plain words, debug-
     accessFor("http://developer.samsung.com/privilege/productinfo").detail,
     "It can read the TV's model and its ID."
   );
-  assert.equal(accessFor("http://tizen.org/privilege/recorder").warn, true);
   // What the packer adds for each kind is listed too.
   const added = await import("@tizenshelf/core/dist/privileges.js");
   for (const kind of ["wgt", "tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"]) {
@@ -103,6 +98,18 @@ test("app page: route line follows the badge, access list is plain words, debug-
       kind
     );
   }
+});
+
+test("every privilege an app can carry has plain words", async () => {
+  const { accessFor } = await import("../build/page/privileges.js");
+  const { PUBLIC_PRIVILEGES } = await import("@tizenshelf/core");
+  const added = await import("@tizenshelf/core/dist/privileges.js");
+  const unknown = accessFor("http://tizen.org/privilege/odd.thing").detail;
+  const all = PUBLIC_PRIVILEGES.concat(added.RUNTIME_PRIVILEGES, added.REPACK_PRIVILEGES);
+  assert.deepEqual(
+    all.filter((name) => accessFor(name).detail === unknown),
+    []
+  );
 });
 
 test("only a site mod says what it is; no kind names TizenBrew", async () => {

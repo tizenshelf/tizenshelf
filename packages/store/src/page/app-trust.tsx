@@ -15,7 +15,6 @@ import { ev } from "./tokens";
 
 addStrings({
   "trust.debugger": "Its debugger is open to your home network while it runs.",
-  "trust.settings": "It can change the TV's settings.",
   "trust.launch": "It can open other apps.",
   "trust.files": "It can save files on the TV.",
   "trust.anySite": "It can reach any site.",
@@ -26,13 +25,12 @@ addStrings({
 
 /** The strong access a person is told first, strongest first: a privilege name and its sentence. */
 const STRONG: [string, string][] = [
-  ["systemsettings", "trust.settings"],
   ["application.launch", "trust.launch"],
   ["filesystem.write", "trust.files"]
 ];
 
 /**
- * The access sentence: the debugger or a warned access (camera, recording) as a warning, else the
+ * The access sentence: the debugger or a warned access (money, your own files) as a warning, else the
  * strongest access the entry asks for.
  */
 function accessSentence(e: CatalogEntry): { text: string; warn: boolean } | null {

@@ -564,22 +564,7 @@ const ENTRIES = [
       asset: "x"
     },
     artifact: { url: "u", sha256: "s", size: 123456789 },
-    privileges: [
-      "internet",
-      "network.get",
-      "tv.inputdevice",
-      "application.launch",
-      "filesystem.write",
-      "filesystem.read",
-      "systemsettings",
-      "power",
-      "tv.audio",
-      "download",
-      "mediacapture",
-      "recorder"
-    ]
-      .map((p) => "http://tizen.org/privilege/" + p)
-      .concat("http://developer.samsung.com/privilege/productinfo"),
+    privileges: core.PUBLIC_PRIVILEGES,
     hosts: Array.from(
       { length: 60 },
       (_, i) =>
