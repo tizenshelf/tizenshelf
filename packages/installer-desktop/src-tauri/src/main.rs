@@ -6,11 +6,16 @@
 mod tcp;
 
 use std::collections::HashMap;
+use std::process::Command;
 use std::sync::Arc;
+use std::time::Duration;
 use tauri::{Emitter, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
 use tcp::{Failure, Interface, Payload, Tcp};
 
 type Host<'a> = State<'a, Arc<Tcp>>;
+
+const NETWORK_POLL: Duration = Duration::from_secs(2);
+const SELF_CHECK_WAIT: Duration = Duration::from_secs(60);
 
 /// The blocking socket work runs beside the window, never on it.
 async fn off_window<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
@@ -108,23 +113,78 @@ fn tcp_interfaces() -> Vec<Interface> {
     tcp::interfaces()
 }
 
-/// Samsung's sign-in, the help pages and the releases open in the person's own browser.
-fn open_in_browser(url: &Url) {
-    if !matches!(url.scheme(), "https" | "http") {
-        return;
-    }
-    let url = url.as_str();
-    let command = if cfg!(windows) {
-        std::process::Command::new("rundll32")
-            .args(["url.dll,FileProtocolHandler", url])
+/// Opens an address with what the system has for it: a page in the browser, a settings pane.
+/// Nothing happens when there is nothing to open it with.
+fn open(target: &str) {
+    let _ = if cfg!(windows) {
+        Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", target])
             .spawn()
     } else if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg(url).spawn()
+        Command::new("open").arg(target).spawn()
     } else {
-        std::process::Command::new("xdg-open").arg(url).spawn()
+        Command::new("xdg-open").arg(target).spawn()
     };
-    // No browser to open: the page keeps its paste field for Samsung's answer.
-    let _ = command;
+}
+
+/// Samsung's sign-in, the help pages and the releases open in the person's own browser.
+fn open_in_browser(url: &Url) {
+    if matches!(url.scheme(), "https" | "http") {
+        open(url.as_str());
+    }
+}
+
+const HELP_URL: &str = "https://tizenshelf.github.io/tizenshelf/docs/troubleshooting.html";
+
+/// The system's network settings, for "Network settings" on the find step. A Linux desktop has no
+/// common address for them: GNOME's and KDE's open, any other gets the help page.
+#[tauri::command]
+fn open_network_settings() {
+    if cfg!(windows) {
+        open("ms-settings:network");
+    } else if cfg!(target_os = "macos") {
+        open("x-apple.systempreferences:com.apple.preference.network");
+    } else {
+        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        let opened = if desktop.contains("GNOME") {
+            // By D-Bus, so it works from the Flatpak too (--talk-name=org.gnome.Settings).
+            Command::new("gdbus")
+                .args([
+                    "call",
+                    "--session",
+                    "--dest",
+                    "org.gnome.Settings",
+                    "--object-path",
+                    "/org/gnome/Settings",
+                    "--method",
+                    "org.freedesktop.Application.ActivateAction",
+                    "launch-panel",
+                    "[<('wifi', @av [])>]",
+                    "{}",
+                ])
+                .status()
+                .is_ok_and(|status| status.success())
+        } else if desktop.contains("KDE") {
+            Command::new("systemsettings")
+                .arg("kcm_networkmanagement")
+                .spawn()
+                .is_ok()
+        } else {
+            false
+        };
+        if !opened {
+            open(HELP_URL);
+        }
+    }
+}
+
+/// The page drew its first view. A run with --self-check (the packages' check in CI) ends here.
+#[tauri::command]
+fn page_ready(app: tauri::AppHandle) {
+    if std::env::args().any(|arg| arg == "--self-check") {
+        println!("self-check ok");
+        app.exit(0);
+    }
 }
 
 /// The page's own address: tauri://localhost, or http://tauri.localhost on Windows.
@@ -153,6 +213,32 @@ fn main() {
                     }
                 }
             });
+            // The computer joined or left a network: the page searches again on the find step.
+            let network = emit.clone();
+            std::thread::spawn(move || {
+                let addresses = || {
+                    tcp::interfaces()
+                        .iter()
+                        .map(|entry| entry.address.clone())
+                        .collect::<Vec<_>>()
+                };
+                let mut before = addresses();
+                loop {
+                    std::thread::sleep(NETWORK_POLL);
+                    let now = addresses();
+                    if now != before {
+                        before = now;
+                        network("network", Payload::default());
+                    }
+                }
+            });
+            if std::env::args().any(|arg| arg == "--self-check") {
+                std::thread::spawn(|| {
+                    std::thread::sleep(SELF_CHECK_WAIT);
+                    eprintln!("self-check failed: no view after {SELF_CHECK_WAIT:?}");
+                    std::process::exit(1);
+                });
+            }
             app.manage(Arc::new(Tcp::new(emit)));
             WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("TizenShelf Installer")
@@ -183,7 +269,9 @@ fn main() {
             tcp_stop_sign_in,
             tcp_http_get,
             tcp_http_post,
-            tcp_interfaces
+            tcp_interfaces,
+            open_network_settings,
+            page_ready
         ])
         .run(tauri::generate_context!())
         .expect("the installer window opens");

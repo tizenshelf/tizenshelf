@@ -111,9 +111,10 @@ function hostCommands() {
   const commands = new Map();
   for (const name of list.filter(Boolean)) {
     const signature = new RegExp("fn " + name + "\\(([^)]*)\\)").exec(main)[1];
-    const names = [...signature.matchAll(/(\w+): /g)]
+    // Tauri gives the host's own arguments (its state, the app); the page gives the others.
+    const names = [...signature.matchAll(/(\w+): ([^,]+)/g)]
+      .filter((match) => !/Host<|AppHandle/.test(match[2]))
       .map((match) => match[1])
-      .filter((arg) => arg !== "tcp")
       .map((arg) => arg.replace(/_(\w)/g, (_, letter) => letter.toUpperCase()));
     commands.set(name, names.sort());
   }
@@ -159,6 +160,7 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   };
   let served = null;
   let hostPcIp = COMPUTER_IP;
+  let online = false;
   const tv = await fakeTv((command) => {
     if (command === "0 getduid") return "TESTDUID123\n";
     if (command === "0 vd_applist") return "get app list...\n";
@@ -197,9 +199,10 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
     tcp_write: ({ id, data }) => void sockets.get(id).write(Buffer.from(data, "base64")),
     tcp_end: ({ id }) => void sockets.get(id)?.end(),
     tcp_close: ({ id }) => void sockets.get(id)?.destroy(),
-    tcp_interfaces: () => [
-      { family: "IPv4", internal: false, address: COMPUTER_IP, netmask: "255.255.255.0" }
-    ],
+    tcp_interfaces: () =>
+      online
+        ? [{ family: "IPv4", internal: false, address: COMPUTER_IP, netmask: "255.255.255.0" }]
+        : [{ family: "IPv4", internal: true, address: "127.0.0.1", netmask: "255.0.0.0" }],
     tcp_http_get: ({ url }) =>
       url === "http://" + TV_IP + ":8001/api/v2/"
         ? {
@@ -220,7 +223,9 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
     },
     tcp_stop_serving: () => undefined,
     tcp_listen_sign_in: () => undefined,
-    tcp_stop_sign_in: () => undefined
+    tcp_stop_sign_in: () => undefined,
+    open_network_settings: () => undefined,
+    page_ready: () => undefined
   };
   const called = new Set();
   const internals = {
@@ -263,6 +268,17 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
     Promise,
     crypto: globalThis.crypto,
     fetch: (url) => {
+      // The releases have a newer installer than this one.
+      if (url === "https://api.github.com/repos/tizenshelf/tizenshelf/releases/latest") {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              tag_name: "v99.0.0",
+              html_url: "https://github.com/tizenshelf/tizenshelf/releases/tag/v99.0.0"
+            })
+        });
+      }
       assert.equal(url, "widget.bin");
       return Promise.resolve({ arrayBuffer: () => Promise.resolve(new Uint8Array(widget).buffer) });
     },
@@ -272,6 +288,8 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
     }
   });
   context.window = context;
+  context.dispatchEvent = () => true;
+  context.Event = class {};
   vm.runInContext(fs.readFileSync(out, "utf8"), context);
 
   // As the page's script does: the view by "view", the person's actions by "act".
@@ -292,7 +310,10 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   const step = (name) => (html) => html.includes('class="stage" data-step="' + name + '"');
 
   await until(step("find"), "the first view");
-  await act({ type: "scan" });
+  await until((html) => html.includes("v99.0.0"), "the newer installer named");
+  // The computer joins the TV's network: the find step searches by itself.
+  online = true;
+  send("network", { id: 0 });
   await until((html) => html.includes("Living room"), "the TV in the list");
   await act({ type: "choose", ip: TV_IP });
   await until(step("developer-mode"), "Developer Mode");
