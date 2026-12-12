@@ -463,3 +463,48 @@ test("a server on the TV is a finding that shows the interface it binds", () => 
     [1, 2, 2]
   );
 });
+
+test("effects: a server open to the network, the home network, a service and a launch from it", () => {
+  const withService = `<?xml version="1.0"?>
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://x.invalid/a" version="1.0.0">
+  <tizen:application id="TsDemo0001.App" package="TsDemo0001" required_version="2.3"/>
+  <name>Demo</name>
+  <tizen:service id="TsDemo0001.Watch"><tizen:content src="./service/index.js"/></tizen:service>
+</widget>`;
+  const effects = (files) => scanPackage(pkg(files)).effects;
+  // As Skylight's watch: it brings the app back to the front, and its server is for this TV alone.
+  assert.deepEqual(
+    effects({
+      "config.xml": withService,
+      "service/index.js":
+        "tizen.application.launch(SKYLIGHT, done);\nserver.listen(PORT, '127.0.0.1', ready);"
+    }),
+    ["comes-forward", "service"]
+  );
+  // As DuoBeam's receiver: servers on every interface; a launch in the page is not one.
+  assert.deepEqual(
+    effects({
+      "config.xml": withService,
+      "service/index.js":
+        "var ingest = net.createServer(take);\ningest.listen(IN_PORT, '0.0.0.0');",
+      "js/app.js": "tizen.application.launch(OTHER);"
+    }),
+    ["listens", "service"]
+  );
+  assert.deepEqual(effects({ "js/app.js": 'fetch("http://nas.local:8096/System/Info")' }), [
+    "home-network"
+  ]);
+  assert.deepEqual(
+    effects({ "package.json": '{"packageType":"service","serviceFile":"svc.js"}', "svc.js": "" }),
+    ["service"]
+  );
+  // A page cannot serve: a router's listen( is not a server; nor is a commented example.
+  assert.deepEqual(effects({ "js/app.js": "var a = 1; history.listen(onRoute);" }), []);
+  assert.deepEqual(
+    effects({
+      "config.xml": withService,
+      "service/index.js": " *    http.createServer(app).listen(80);"
+    }),
+    ["service"]
+  );
+});

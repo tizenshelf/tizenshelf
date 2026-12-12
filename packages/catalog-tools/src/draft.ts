@@ -76,6 +76,7 @@ export function draftEntry(files: Map<string, Buffer>, id?: string): CatalogEntr
     privileges: kind === "wgt" ? scan.privileges : [],
     // What the package declares; every address in its code is a reviewer's hint, not a declaration.
     hosts: scan.declaredHosts,
+    ...(scan.effects.length ? { effects: scan.effects } : {}),
     debugStart,
     ...(minTizen ? { minTizen } : {})
   });

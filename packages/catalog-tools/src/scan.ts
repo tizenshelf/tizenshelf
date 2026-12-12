@@ -8,8 +8,11 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { attributeOf, isPublicPrivilege, parseXml } from "@tizenshelf/core";
+import { attributeOf, isPublicPrivilege, parseXml, type CatalogEntry } from "@tizenshelf/core";
 import { isHomeNetwork, isLoopback } from "./hosts.js";
+
+/** One of an entry's `effects`. */
+export type Effect = NonNullable<CatalogEntry["effects"]>[number];
 
 export type Rule =
   | "eval"
@@ -55,6 +58,8 @@ export interface ScanResult {
   findings: Finding[];
   /** The behaviour-relevant fields of the root package.json, as text, when there is one. */
   manifest?: Record<string, string>;
+  /** What the app does to the TV beyond its privileges (the entry's `effects`), sorted. */
+  effects: Effect[];
 }
 
 const MEDIA =
@@ -194,6 +199,7 @@ function configFacts(xml: string): {
   privileges: string[];
   hosts: string[];
   background: string[];
+  services: string[];
 } {
   const elements = parseXml(xml);
   const values = (local: string, attribute: string): string[] =>
@@ -206,6 +212,15 @@ function configFacts(xml: string): {
     hosts: values("access", "origin").map((origin) =>
       origin === "*" ? "*" : (hostOf(origin) ?? origin)
     ),
+    // The code of each tizen:service: its content's src.
+    services: elements.flatMap((element) => {
+      const parent = elements[element.parent] as (typeof elements)[number] | undefined;
+      const src =
+        element.local === "content" && parent?.local === "service"
+          ? attributeOf(element, "src")
+          : undefined;
+      return src ? [src.replace(/^\.?\//, "")] : [];
+    }),
     // What starts the app without anyone opening it (the store's repack takes these away).
     background: elements.flatMap((element) => {
       if (element.local === "app-control") return ["app-control"];
@@ -238,6 +253,7 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
   const linkHosts: string[] = [];
   const declaredHosts: string[] = [];
   const findings: Finding[] = [];
+  const services: string[] = [];
   let manifest: Record<string, string> | undefined;
   for (const [name, data] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const fileHash = createHash("sha256").update(data).digest("hex").slice(0, 16);
@@ -263,6 +279,7 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
           if (!isPublicPrivilege(name)) found("partner-privilege", name);
         }
         for (const what of facts.background) found("background-start", what);
+        services.push(...facts.services);
         hosts.push(...facts.hosts);
         declaredHosts.push(...facts.hosts);
       } catch (error) {
@@ -311,8 +328,50 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
     homeNetwork: sortedUnique(hosts.filter(isHomeNetwork)),
     declaredHosts: sortedUnique(declaredHosts),
     findings,
-    ...(manifest ? { manifest } : {})
+    ...(manifest ? { manifest } : {}),
+    effects: effectsOf(files, findings, hosts.filter(isHomeNetwork), services, manifest)
   };
+}
+
+// A launch of an app (this one, brought back to the front) from code that runs without a page.
+const LAUNCH = /\btizen\s*\.\s*application\s*\.\s*launch(?:AppControl)?\s*\(/;
+// A server bound to this TV alone: other devices cannot reach it.
+const LOOPBACK_BIND = /127\.0\.0\.1|["'`]localhost["'`]|::1/;
+
+function effectsOf(
+  files: Map<string, Buffer>,
+  findings: Finding[],
+  home: string[],
+  services: string[],
+  manifest: Record<string, string> | undefined
+): Effect[] {
+  const serviceFile = manifest?.serviceFile
+    ? (JSON.parse(manifest.serviceFile) as unknown)
+    : undefined;
+  if (typeof serviceFile === "string") services.push(serviceFile.replace(/^\.?\//, ""));
+  const effects: Effect[] = [];
+  // Only a service runs Node, so only its code can serve: its entry files and a services folder.
+  const serviceCode = (file: string) =>
+    services.includes(file) || file.split("/").some((part) => /^services?$/i.test(part));
+  // listen( with no address, or any address but this TV's own, is open to the home network. A
+  // commented example (a bundled library's documentation) serves nothing.
+  const listens = findings.some(
+    (finding) =>
+      finding.rule === "server" &&
+      serviceCode(finding.file) &&
+      /\.listen\s*\(/.test(finding.excerpt) &&
+      !/^\s*(?:\*|\/\/)/.test(finding.excerpt) &&
+      !LOOPBACK_BIND.test(finding.excerpt)
+  );
+  if (listens) effects.push("listens");
+  // The TV's wildcard address names no device; a server's bind is judged above.
+  if (home.some((host) => host !== "0.0.0.0")) effects.push("home-network");
+  const comesForward = services.some((path) =>
+    LAUNCH.test(decode(files.get(path) ?? Buffer.alloc(0)) ?? "")
+  );
+  if (comesForward) effects.push("comes-forward");
+  if (services.length > 0 || manifest?.packageType === '"service"') effects.push("service");
+  return effects.sort();
 }
 
 /** Reads every file under `dir`; a link or special file is refused, as the unpacker never makes one. */
