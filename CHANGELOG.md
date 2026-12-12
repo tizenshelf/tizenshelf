@@ -26,6 +26,8 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
 
 ### Fixed
 
+- On older TVs whose apps run on Node 4, the store loads the catalog again.
+  Before, each catalog download failed with a certificate error.
 - A full disk is reported before the download starts, with what to do.
 - Opening the store downloads only the catalog entries that changed.
 - The progress bar and the note that an app is ready move smoothly.

@@ -23,10 +23,14 @@ let starting = false;
 let stopped = false;
 
 // Node 4's own root list is from 2016: the service brings its own for the catalog's https.
-function legacyCa(widgetDir: string): string | undefined {
+// Node 4 reads only the first certificate of a `ca` string, so each root goes on its own.
+function legacyCa(widgetDir: string): string[] | undefined {
   if (Number(/^v?(\d+)/.exec(process.version)?.[1] ?? "0") >= 8) return undefined;
   try {
-    return fs.readFileSync(path.join(widgetDir, "ca", "roots.pem"), "utf8");
+    const roots = fs.readFileSync(path.join(widgetDir, "ca", "roots.pem"), "utf8");
+    return (
+      roots.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? undefined
+    );
   } catch {
     return undefined;
   }
