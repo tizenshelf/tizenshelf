@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// "Search again" on "No TV found". A search that ends at once changes the screen only at the press
-// (the actions grey out) and at its end (back as before). A longer one shows after 400 ms.
+// Work that starts shows only after 400 ms, as on the page on a computer: "Search again" on
+// "No TV found", where a search that ends at once changes nothing on the screen, and "Check now"
+// on Developer Mode.
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.graphics.Bitmap
@@ -83,12 +84,32 @@ class SearchAgainTest {
             if (frame == 4) compose.onRoot().captureRoboImage("$dir/find-search-again-pressed.png")
             screen()
         }
-        // The pressed screen while the search runs, then the screen at rest, and nothing else.
-        val held = pressed.indexOfFirst { it == rest }
-        assertTrue("never back at rest", held >= 1)
-        pressed.forEachIndexed { index, frame ->
-            assertTrue("frame ${index + 1} moves", frame == (if (index < held) pressed[0] else rest))
+        // The screen at rest in every frame: only the button shows the press.
+        pressed.forEachIndexed { index, frame -> assertTrue("frame ${index + 1} moves", frame == rest) }
+    }
+
+    @Test
+    fun checkNowShowsItsWorkAfter400Ms() {
+        val tv = JSONObject().put("ip", "192.0.2.31").put("name", "Living room").put("model", "QE55QN90C")
+        fun dev(build: JSONObject.() -> Unit): String =
+            JSONObject().put("device", "phone").put("step", "developer-mode").put("tv", tv).put("tvs", JSONArray().put(tv))
+                .put("hostIp", "192.0.2.24").put("rows", JSONArray()).put("notices", JSONArray()).apply(build).toString()
+        val checkNow = app.getString(R.string.dev_check_now)
+        compose.runOnUiThread { Engine.inject(dev { put("paused", true) }) }
+        compose.setContent { InstallerApp(open = {}, leave = {}) }
+        compose.waitForIdle()
+        button = compose.onNodeWithText(checkNow).getBoundsInRoot()
+        val rest = screen()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText(checkNow).performClick()
+        compose.runOnUiThread { Engine.inject(dev { put("busy", "Checking the TV") }) }
+        // The hold counts from the frame that took the press, a little before this clock's start.
+        (1..6).forEach { frame ->
+            compose.mainClock.advanceTimeBy(50)
+            assertTrue("moved ${frame * 50} ms after the check started", screen() == rest)
         }
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText(app.getString(R.string.dev_checking)).assertIsDisplayed()
     }
 
     @Test
