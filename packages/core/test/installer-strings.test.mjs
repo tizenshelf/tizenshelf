@@ -21,4 +21,7 @@ test("writes android resources the build accepts", () => {
   assert.match(xml, /name="problem_address_title">Check the TV\\'s address</);
   assert.match(xml, /name="dev_step_apps">On the TV, open &lt;b>Apps&lt;\/b>\.</);
   assert.doesNotMatch(xml, /\{(here|Here|network|1|2)\}/);
+  const italian = androidStringsXml("it");
+  assert.doesNotMatch(italian, /Looking for your TV|\{(here|Here|network|1|2)\}/);
+  assert.match(italian, /<string name="find_looking">/);
 });

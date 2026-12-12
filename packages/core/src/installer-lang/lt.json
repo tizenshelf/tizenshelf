@@ -1,0 +1,249 @@
+{
+  "page_title": "TizenShelf diegimo programa",
+  "nav_close": "Uždaryti",
+  "nav_back": "Atgal",
+  "nav_help": "Pagalba",
+  "get_help": "Gauti pagalbos",
+  "try_again": "Bandyti dar kartą",
+  "continue_": "Tęsti",
+  "cancel": "Atšaukti",
+  "done": "Atlikta",
+  "copy_address": "Kopijuoti adresą",
+  "tv_model": "Samsung {1}",
+  "new_certificate": "Naujas sertifikatas",
+  "step_of": "{1} žingsnis iš {2}",
+  "update_out": "Išleista diegimo programa {1}",
+  "update_now": "Atnaujinti į {1}",
+  "update_busy": "Atnaujinama į {1}",
+  "offline": "TizenShelf diegimo programa užsidarė. Atidarykite ją iš naujo, kad tęstumėte.",
+  "art_developer_mode": "Kūrėjo režimas",
+  "art_host_pc_ip": "Host PC IP",
+  "art_apps": "Apps",
+  "art_find": {
+    "computer": "Televizorius ir jo ieškantis kompiuteris",
+    "phone": "Televizorius ir jo ieškantis telefonas"
+  },
+  "art_developer": {
+    "computer": "Televizoriaus kūrėjo režimo ekranas, dar išjungtas; šio kompiuterio adresas {1} įrašomas į Host PC IP",
+    "phone": "Televizoriaus kūrėjo režimo ekranas, dar išjungtas; šio telefono adresas {1} įrašomas į Host PC IP"
+  },
+  "art_set": {
+    "computer": "Televizoriaus kūrėjo režimo ekranas, įjungtas, su šio kompiuterio adresu {1}",
+    "phone": "Televizoriaus kūrėjo režimo ekranas, įjungtas, su šio telefono adresu {1}"
+  },
+  "art_restart": {
+    "computer": "Televizoriaus kūrėjo režimo ekranas, įjungtas, su šio kompiuterio adresu {1}; televizorių reikia paleisti iš naujo",
+    "phone": "Televizoriaus kūrėjo režimo ekranas, įjungtas, su šio telefono adresu {1}; televizorių reikia paleisti iš naujo"
+  },
+  "art_address_wrong": "Televizoriaus kūrėjo režimo ekranas su neteisingu adresu",
+  "art_trusted": {
+    "computer": "Televizorius rodo varnelę: jis prijungtas prie šio kompiuterio",
+    "phone": "Televizorius rodo varnelę: jis prijungtas prie šio telefono"
+  },
+  "art_sign_in": "Samsung sertifikatas jūsų televizoriui",
+  "art_installing_desc": "Televizorius, į kurį diegiama TizenShelf",
+  "art_lock": "Televizoriaus kūrėjo režimo ekranas, įjungtas, su Host PC IP 127.0.0.1",
+  "art_lock_restart": "Televizoriaus kūrėjo režimo ekranas, įjungtas, su Host PC IP 127.0.0.1; televizorių reikia paleisti iš naujo",
+  "art_done": "TizenShelf tarp televizoriaus programų",
+  "find_looking": "Ieškome jūsų televizoriaus",
+  "find_body": "Įjunkite televizorių, jei jis išjungtas.",
+  "find_tvs": "Jūsų televizoriai",
+  "find_one_title": "Ar tai jūsų televizorius?",
+  "find_many_title": "Kuris televizorius?",
+  "find_search_again": "Ieškoti dar kartą",
+  "find_enter_address": "Įvesti adresą",
+  "find_next": "Toliau",
+  "find_none_title": "Televizoriaus nerasta",
+  "find_none_body": {
+    "computer": "Įjunkite televizorių ir prijunkite jį prie to paties tinklo kaip šis kompiuteris.",
+    "phone": "Įjunkite televizorių ir prijunkite jį prie to paties Wi-Fi tinklo kaip šis telefonas."
+  },
+  "find_wifi_title": {
+    "computer": "Prisijunkite prie tinklo",
+    "phone": "Prisijunkite prie Wi-Fi"
+  },
+  "find_wifi_body": {
+    "computer": "Naudokite tinklą, prie kurio prijungtas televizorius. Paieška prasidės pati, kai šis kompiuteris prisijungs.",
+    "phone": "Naudokite Wi-Fi tinklą, prie kurio prijungtas televizorius. Paieška prasidės pati, kai šis telefonas prisijungs."
+  },
+  "find_local_title": "Leiskite pasiekti netoliese esančius įrenginius",
+  "find_local_body": {
+    "computer": "Diegimo programai to reikia, kad rastų televizorių jūsų tinkle.",
+    "phone": "Diegimo programai to reikia, kad rastų televizorių jūsų Wi-Fi tinkle."
+  },
+  "find_local_allow": "Leisti",
+  "find_local_settings": "Atidaryti nustatymus",
+  "network_settings": "Tinklo nustatymai",
+  "address_title": "Įveskite televizoriaus adresą",
+  "address_where": "Televizoriuje: Nustatymai, Bendra, Tinklas, Tinklo būsena, IP nustatymai.",
+  "address_label": "Televizoriaus adresas",
+  "address_go": "Prisijungti",
+  "wifi_title": {
+    "computer": "Prijunkite šį kompiuterį prie televizoriaus tinklo",
+    "phone": "Prijunkite šį telefoną prie televizoriaus Wi-Fi tinklo"
+  },
+  "wifi_body": {
+    "computer": "Šis kompiuteris neturi adreso televizoriaus tinkle.",
+    "phone": "Šis telefonas neturi adreso televizoriaus Wi-Fi tinkle."
+  },
+  "wifi_settings": "Wi-Fi nustatymai",
+  "dev_title": "Įjunkite kūrėjo režimą",
+  "dev_step_apps": "Televizoriuje atidarykite <b>Apps</b>.",
+  "dev_step_keys": "Nuotolinio valdymo pulte paspauskite [1][2][3][4][5]. Nėra skaičių mygtukų? Paspauskite [123], kad jie būtų rodomi ekrane.",
+  "dev_step_switch": "Įjunkite <b>Kūrėjo režimą</b>. Kaip Host PC IP įveskite:",
+  "dev_address_label": {
+    "computer": "Šio kompiuterio adresas",
+    "phone": "Šio telefono adresas"
+  },
+  "dev_step_restart": "Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes.",
+  "dev_waiting": "Laukiame jūsų televizoriaus",
+  "dev_checking": "Tikriname televizorių",
+  "dev_late": "Vis dar laukiame. Ar kūrėjo režimas įjungtas ir ar televizorius paleistas iš naujo?",
+  "dev_check_now": "Tikrinti dabar",
+  "check_again": "Tikrinti dar kartą",
+  "dev_hint_restart": "Televizoriuje nustatytas tinkamas adresas. Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes.",
+  "dev_hint_silent": "Televizorius neatsako. Tai normalu, kol jis paleidžiamas iš naujo.",
+  "dev_address_changed": {
+    "computer": "Šis kompiuteris turi naują adresą. Įveskite naują adresą televizoriuje.",
+    "phone": "Šis telefonas turi naują adresą. Įveskite naują adresą televizoriuje."
+  },
+  "dev_still_waiting": "Vis dar nėra atsakymo. Dažniausiai televizoriuje įvestas adresas turi klaidą arba maitinimo mygtukas nebuvo laikomas apie 5 sekundes.",
+  "problem_address_title": "Patikrinkite televizoriaus adresą",
+  "problem_address_has": {
+    "computer": "Televizoriuje kaip Host PC IP nustatytas {1}. Pakeiskite jį į šio kompiuterio adresą. Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes.",
+    "phone": "Televizoriuje kaip Host PC IP nustatytas {1}. Pakeiskite jį į šio telefono adresą. Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes."
+  },
+  "problem_address_unknown": {
+    "computer": "Televizorius nepriėmė šio kompiuterio adreso. Nustatykite Host PC IP lygiai tokį, koks yra šio kompiuterio adresas. Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes.",
+    "phone": "Televizorius nepriėmė šio telefono adreso. Nustatykite Host PC IP lygiai tokį, koks yra šio telefono adresas. Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes."
+  },
+  "problem_network_title": {
+    "computer": "Televizorius neatsako šiam kompiuteriui",
+    "phone": "Televizorius neatsako šiam telefonui"
+  },
+  "problem_network_body": {
+    "computer": "Televizorius šiuo kompiuteriu pasitiki, todėl trukdo tinklas. Patikrinkite, ar abu įrenginiai yra tame pačiame tinkle, o ne svečių, ir bandykite dar kartą.",
+    "phone": "Televizorius šiuo telefonu pasitiki, todėl trukdo Wi-Fi tinklas. Patikrinkite, ar abu įrenginiai yra tame pačiame Wi-Fi tinkle, o ne svečių, ir bandykite dar kartą."
+  },
+  "problem_generic_title": "Nepavyko",
+  "ready_title": {
+    "computer": "Televizorius pasitiki šiuo kompiuteriu",
+    "phone": "Televizorius pasitiki šiuo telefonu"
+  },
+  "ready_body": {
+    "computer": "Nuotolinio valdymo pultą galite padėti. Likusi dalis vyksta šiame kompiuteryje.",
+    "phone": "Nuotolinio valdymo pultą galite padėti. Likusi dalis vyksta šiame telefone."
+  },
+  "ready_cert_until": {
+    "computer": "Šiame kompiuteryje jau yra šio televizoriaus sertifikatas, galiojantis iki {1}. TizenShelf bus įdiegta su juo.",
+    "phone": "Šiame telefone jau yra šio televizoriaus sertifikatas, galiojantis iki {1}. TizenShelf bus įdiegta su juo."
+  },
+  "ready_cert": {
+    "computer": "Šiame kompiuteryje jau yra šio televizoriaus sertifikatas. TizenShelf bus įdiegta su juo.",
+    "phone": "Šiame telefone jau yra šio televizoriaus sertifikatas. TizenShelf bus įdiegta su juo."
+  },
+  "sign_in_title": "Prisijunkite prie Samsung",
+  "sign_in_body": {
+    "computer": "Samsung išduoda sertifikatą, pagal kurį televizorius tikrina programas. Slaptažodis keliauja tik Samsung; sertifikatas lieka šiame kompiuteryje ir televizoriuje.",
+    "phone": "Samsung išduoda sertifikatą, pagal kurį televizorius tikrina programas. Slaptažodis keliauja tik Samsung; sertifikatas lieka šiame telefone ir televizoriuje."
+  },
+  "sign_in_paste_instead": "Įklijuoti ranka",
+  "sign_in_go": "Prisijungti",
+  "sign_in_opens": "atidaro Samsung puslapį",
+  "sign_in_again": "Prisijungti dar kartą",
+  "sign_in_paste": "Įklijuoti atsakymą",
+  "sign_in_no_answer_title": "Samsung atsakymas nepasiekė",
+  "sign_in_no_answer_body": "Jei prisijungimą baigėte, nukopijuokite paskutinio naršyklės puslapio adresą ir įklijuokite jį čia. Jei ne, prisijunkite dar kartą.",
+  "sign_in_refused_title": "Samsung neišdavė sertifikato",
+  "sign_in_refused_body": "Jūsų pažanga išsaugota. Samsung paslauga gali būti užimta: pabandykite po kelių minučių.",
+  "sign_in_port_title": "Prisijungę įklijuokite Samsung atsakymą",
+  "sign_in_port_body": {
+    "computer": "Diegimo programa pati negali gauti Samsung atsakymo: jos prievadą gali naudoti kita programa šiame kompiuteryje, ir ta programa mato jūsų prisijungimą.",
+    "phone": "Diegimo programa pati negali gauti Samsung atsakymo: jos prievadą gali naudoti kita programa šiame telefone, ir ta programa mato jūsų prisijungimą."
+  },
+  "sign_in_waiting_title": "Laukiame prisijungimo prie Samsung",
+  "sign_in_waiting_text": "Užbaikite prisijungimą. Diegimo programa pati gaus Samsung atsakymą.",
+  "paste_title": "Įklijuokite Samsung atsakymą",
+  "paste_body": "Prisijungus Samsung puslapyje yra adresas. Nukopijuokite visą adresą ir įklijuokite čia.",
+  "paste_from_clipboard": "Įklijuoti iš iškarpinės",
+  "paste_field": "Samsung atsakymas",
+  "paste_send": "Siųsti",
+  "install_title": "Diegiama TizenShelf",
+  "install_sending_to": "Siunčiama į {1}",
+  "install_sent": "{1} iš {2}",
+  "install_phase_signing": "Pasirašoma",
+  "install_phase_signed": "Pasirašyta",
+  "install_phase_send": "Siunčiama į televizorių",
+  "install_phase_sent": "Išsiųsta į televizorių",
+  "install_phase_install": "Diegiama televizoriuje",
+  "install_leave": "Šį ekraną galite palikti. Kai baigsime, pamatysite pranešimą.",
+  "install_keep_on": "Laikykite televizorių įjungtą. Tai užtrunka apie minutę.",
+  "install_firewall": {
+    "computer": "Jei šis kompiuteris paklaus, ar leisti įeinančius ryšius, leiskite: televizorius čia atsisiunčia savo sertifikatą.",
+    "phone": "Jei šis telefonas paklaus, ar leisti įeinančius ryšius, leiskite: televizorius čia atsisiunčia savo sertifikatą."
+  },
+  "install_back_tv_installs": "Televizorius diegia TizenShelf ir to dabar sustabdyti negalima. Mygtukas Atgal vėl veiks, kai baigs.",
+  "install_back_removing": "Televizorius šalina seną TizenShelf ir to dabar sustabdyti negalima. Mygtukas Atgal vėl veiks, kai baigs.",
+  "install_back_handoff": "TizenShelf jau televizoriuje ir nusistato. Mygtukas Atgal vėl veiks, kai baigs.",
+  "install_stop": "Stabdyti",
+  "install_again": "Diegti dar kartą",
+  "install_channel": "Diegimo eiga",
+  "install_stopped": "Diegimas sustabdytas",
+  "fail_cancelled_title": "Sustabdyta",
+  "fail_cancelled_body": "Nieko neįdiegta. Televizorius toks, koks buvo.",
+  "fail_generic_title": "TizenShelf dar nėra televizoriuje",
+  "fail_generic_body": "Paleiskite televizorių iš naujo ir bandykite dar kartą.",
+  "fail_unreachable_title": {
+    "computer": "Televizorius nustojo atsakyti šiam kompiuteriui",
+    "phone": "Televizorius nustojo atsakyti šiam telefonui"
+  },
+  "fail_unreachable_body": {
+    "computer": "Įsitikinkite, kad televizorius įjungtas, o šis kompiuteris vis dar yra tame pačiame tinkle, ir bandykite dar kartą.",
+    "phone": "Įsitikinkite, kad televizorius įjungtas, o šis telefonas vis dar yra tame pačiame Wi-Fi tinkle, ir bandykite dar kartą."
+  },
+  "fail_timeout_title": "Televizorius atsako per ilgai",
+  "fail_timeout_body": {
+    "computer": "Laikykite televizorių įjungtą ir bandykite dar kartą. Jei kartosis, priartinkite šį kompiuterį prie Wi-Fi maršrutizatoriaus.",
+    "phone": "Laikykite televizorių įjungtą ir bandykite dar kartą. Jei kartosis, priartinkite šį telefoną prie Wi-Fi maršrutizatoriaus."
+  },
+  "fail_closed_title": "Televizorius uždarė ryšį",
+  "fail_closed_body": "Jei prie televizoriaus prijungta kita programa ar kompiuteris, pavyzdžiui, Tizen Studio ar kita diegimo programa, uždarykite ją ir bandykite dar kartą.",
+  "fail_space_title": "Televizoriuje nėra vietos",
+  "fail_space_body": "Ištrinkite televizoriuje nebenaudojamą programą ir bandykite dar kartą.",
+  "fail_other_cert_title": "TizenShelf jau yra televizoriuje",
+  "fail_other_cert_body": "Ji įdiegta su kitu sertifikatu, o televizorius naują priims tik pašalinus šią kopiją.",
+  "replace_lost_title": "Ką pašalinimas ištrina televizoriuje",
+  "replace_lost_body": "TizenShelf nustatymus, jos įdiegtų programų sąrašą ir kopijas atnaujinimams atšaukti. Programos lieka televizoriuje, bet nauja TizenShelf negali jų atnaujinti. Norėdami atnaujinti programą, ištrinkite ją ir įdiekite iš naujo: tai ištrina programos duomenis, pavyzdžiui, prisijungimus.",
+  "replace_action": "Pašalinti ir įdiegti",
+  "fail_remove_title": "Televizorius paliko seną TizenShelf",
+  "fail_remove_body": "Ištrinkite ją televizoriuje (Apps, palaikykite OK ant TizenShelf) ir bandykite dar kartą.",
+  "fail_cert_title": "Televizorius atmetė sertifikatą",
+  "fail_cert_body": "Jis galėjo baigti galioti arba priklausyti kitam televizoriui. Sukurkite naują: tam reikia vėl prisijungti prie Samsung.",
+  "fail_platform_title": "Televizoriaus programinė įranga per sena",
+  "fail_platform_body": "Atnaujinkite televizoriaus programinę įrangą ir bandykite dar kartą.",
+  "fail_contested_title": "Sertifikatą galėjo gauti kas nors kitas",
+  "fail_contested_body": "Kitas jūsų tinklo įrenginys galėjo atsisiųsti jūsų televizoriui skirtą sertifikatą, todėl jo nebesaugu naudoti. Sukurkite naują: tam reikia vėl prisijungti prie Samsung.",
+  "fail_handoff_title": "TizenShelf televizoriuje nepriėmė sertifikato",
+  "fail_handoff_body": "Ryšys nutrūko jį perduodant. Laikykite televizorių įjungtą ir bandykite dar kartą.",
+  "lock_title": "Nukreipkite kūrėjo režimą atgal į televizorių",
+  "lock_body": "Paskutinis pakeitimas, kad televizorius pats galėtų atnaujinti programas.",
+  "lock_step_address": "Palikite <b>Kūrėjo režimą</b> įjungtą ir kaip Host PC IP įveskite <b>127.0.0.1</b>.",
+  "lock_hint_off": "Kūrėjo režimas išjungtas. Įjunkite jį vėl: TizenShelf per jį diegia programas.",
+  "lock_hint_not_set": "Televizoriuje kaip Host PC IP nustatytas {1}. Pakeiskite jį į 127.0.0.1.",
+  "lock_hint_still_here": {
+    "computer": "Televizoriuje vis dar yra šio kompiuterio adresas. Pakeiskite jį į 127.0.0.1.",
+    "phone": "Televizoriuje vis dar yra šio telefono adresas. Pakeiskite jį į 127.0.0.1."
+  },
+  "lock_hint_restart": "Televizoriuje nustatytas 127.0.0.1. Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes.",
+  "lock_still_waiting": {
+    "computer": "Televizorius neatsako jau 3 minutes, todėl šis kompiuteris nemato, ar jis priėmė 127.0.0.1. Jei atlikote visus keturis veiksmus, pasirinkite Atlikta televizoriuje. TizenShelf televizoriuje tai taip pat patikrina: Nustatymai, Būklės patikra.",
+    "phone": "Televizorius neatsako jau 3 minutes, todėl šis telefonas mato, ar jis priėmė 127.0.0.1. Jei atlikote visus keturis veiksmus, pasirinkite Atlikta televizoriuje. TizenShelf televizoriuje tai taip pat patikrina: Nustatymai, Būklės patikra."
+  },
+  "lock_by_hand": "Atlikta televizoriuje",
+  "lock_notification_title": "Televizoriuje liko vienas veiksmas",
+  "lock_notification": "Nustatykite Host PC IP atgal į 127.0.0.1 ir paleiskite televizorių iš naujo, kad TizenShelf galėtų diegti programas.",
+  "done_title": "TizenShelf yra jūsų televizoriuje",
+  "done_body": "Atidarykite ją iš <b>Apps</b> televizoriuje. Nuo šiol viską diegiate ir atnaujinate ten, nuotolinio valdymo pultu.",
+  "done_notification": "Atidarykite ją iš Apps televizoriuje.",
+  "done_finished": "Diegimo programa baigė darbą. Šį langą galite uždaryti."
+}

@@ -1,0 +1,249 @@
+{
+  "page_title": "Instalátor TizenShelf",
+  "nav_close": "Zavřít",
+  "nav_back": "Zpět",
+  "nav_help": "Nápověda",
+  "get_help": "Získat pomoc",
+  "try_again": "Zkusit znovu",
+  "continue_": "Pokračovat",
+  "cancel": "Zrušit",
+  "done": "Hotovo",
+  "copy_address": "Kopírovat adresu",
+  "tv_model": "Samsung {1}",
+  "new_certificate": "Nový certifikát",
+  "step_of": "Krok {1} z {2}",
+  "update_out": "Vyšel instalátor {1}",
+  "update_now": "Aktualizovat na {1}",
+  "update_busy": "Aktualizace na {1}",
+  "offline": "Instalátor TizenShelf se zavřel. Otevřete ho znovu a pokračujte.",
+  "art_developer_mode": "Režim vývojáře",
+  "art_host_pc_ip": "Host PC IP",
+  "art_apps": "Apps",
+  "art_find": {
+    "computer": "Televize a počítač, který ji hledá",
+    "phone": "Televize a telefon, který ji hledá"
+  },
+  "art_developer": {
+    "computer": "Obrazovka režimu vývojáře v televizi, zatím vypnutého; adresa tohoto počítače {1} se zadává do Host PC IP",
+    "phone": "Obrazovka režimu vývojáře v televizi, zatím vypnutého; adresa tohoto telefonu {1} se zadává do Host PC IP"
+  },
+  "art_set": {
+    "computer": "Obrazovka režimu vývojáře v televizi, zapnutého, s adresou tohoto počítače {1}",
+    "phone": "Obrazovka režimu vývojáře v televizi, zapnutého, s adresou tohoto telefonu {1}"
+  },
+  "art_restart": {
+    "computer": "Obrazovka režimu vývojáře v televizi, zapnutého, s adresou tohoto počítače {1}; televizi je třeba restartovat",
+    "phone": "Obrazovka režimu vývojáře v televizi, zapnutého, s adresou tohoto telefonu {1}; televizi je třeba restartovat"
+  },
+  "art_address_wrong": "Obrazovka režimu vývojáře v televizi se špatnou adresou",
+  "art_trusted": {
+    "computer": "Televize ukazuje fajfku: je připojená k tomuto počítači",
+    "phone": "Televize ukazuje fajfku: je připojená k tomuto telefonu"
+  },
+  "art_sign_in": "Certifikát od Samsungu pro vaši televizi",
+  "art_installing_desc": "Televize, na kterou se instaluje TizenShelf",
+  "art_lock": "Obrazovka režimu vývojáře v televizi, zapnutého, s Host PC IP 127.0.0.1",
+  "art_lock_restart": "Obrazovka režimu vývojáře v televizi, zapnutého, s Host PC IP 127.0.0.1; televizi je třeba restartovat",
+  "art_done": "TizenShelf mezi aplikacemi v televizi",
+  "find_looking": "Hledám vaši televizi",
+  "find_body": "Zapněte televizi, pokud je vypnutá.",
+  "find_tvs": "Vaše televize",
+  "find_one_title": "Je to vaše televize?",
+  "find_many_title": "Která televize?",
+  "find_search_again": "Hledat znovu",
+  "find_enter_address": "Zadat adresu",
+  "find_next": "Další",
+  "find_none_title": "Žádná televize nenalezena",
+  "find_none_body": {
+    "computer": "Zapněte televizi a připojte ji ke stejné síti jako tento počítač.",
+    "phone": "Zapněte televizi a připojte ji ke stejné síti Wi-Fi jako tento telefon."
+  },
+  "find_wifi_title": {
+    "computer": "Připojte se k síti",
+    "phone": "Připojte se k Wi-Fi"
+  },
+  "find_wifi_body": {
+    "computer": "Použijte síť, ve které je vaše televize. Hledání začne samo, jakmile se tento počítač připojí.",
+    "phone": "Použijte síť Wi-Fi, ve které je vaše televize. Hledání začne samo, jakmile se tento telefon připojí."
+  },
+  "find_local_title": "Povolte přístup k zařízením v okolí",
+  "find_local_body": {
+    "computer": "Instalátor to potřebuje, aby našel televizi ve vaší síti.",
+    "phone": "Instalátor to potřebuje, aby našel televizi ve vaší síti Wi-Fi."
+  },
+  "find_local_allow": "Povolit",
+  "find_local_settings": "Otevřít nastavení",
+  "network_settings": "Nastavení sítě",
+  "address_title": "Zadejte adresu televize",
+  "address_where": "V televizi: Nastavení, Obecné, Síť, Stav sítě, Nastavení IP.",
+  "address_label": "Adresa televize",
+  "address_go": "Připojit",
+  "wifi_title": {
+    "computer": "Připojte tento počítač k síti televize",
+    "phone": "Připojte tento telefon k síti Wi-Fi televize"
+  },
+  "wifi_body": {
+    "computer": "Tento počítač nemá v síti televize žádnou adresu.",
+    "phone": "Tento telefon nemá v síti Wi-Fi televize žádnou adresu."
+  },
+  "wifi_settings": "Nastavení Wi-Fi",
+  "dev_title": "Zapněte režim vývojáře",
+  "dev_step_apps": "V televizi otevřete <b>Apps</b>.",
+  "dev_step_keys": "Na ovladači stiskněte [1][2][3][4][5]. Nemáte číselné klávesy? Stiskněte [123] a zobrazí se na obrazovce.",
+  "dev_step_switch": "Zapněte <b>Režim vývojáře</b>. Jako Host PC IP zadejte:",
+  "dev_address_label": {
+    "computer": "Adresa tohoto počítače",
+    "phone": "Adresa tohoto telefonu"
+  },
+  "dev_step_restart": "Restartujte televizi: držte vypínač na ovladači, dokud se televize nevypne a znovu nezapne, asi 5 sekund.",
+  "dev_waiting": "Čekám na vaši televizi",
+  "dev_checking": "Kontroluji televizi",
+  "dev_late": "Pořád čekám. Je režim vývojáře zapnutý a byla televize restartována?",
+  "dev_check_now": "Zkontrolovat teď",
+  "check_again": "Zkontrolovat znovu",
+  "dev_hint_restart": "Televize má správnou adresu. Restartujte televizi: držte vypínač na ovladači, dokud se televize nevypne a znovu nezapne, asi 5 sekund.",
+  "dev_hint_silent": "Televize neodpovídá. To je při restartu normální.",
+  "dev_address_changed": {
+    "computer": "Tento počítač má novou adresu. Zadejte novou adresu v televizi.",
+    "phone": "Tento telefon má novou adresu. Zadejte novou adresu v televizi."
+  },
+  "dev_still_waiting": "Stále žádná odpověď. Nejčastěji je v adrese v televizi překlep nebo vypínač nebyl držen asi 5 sekund.",
+  "problem_address_title": "Zkontrolujte adresu v televizi",
+  "problem_address_has": {
+    "computer": "Televize má v Host PC IP adresu {1}. Změňte ji na adresu tohoto počítače. Restartujte televizi: držte vypínač na ovladači, dokud se televize nevypne a znovu nezapne, asi 5 sekund.",
+    "phone": "Televize má v Host PC IP adresu {1}. Změňte ji na adresu tohoto telefonu. Restartujte televizi: držte vypínač na ovladači, dokud se televize nevypne a znovu nezapne, asi 5 sekund."
+  },
+  "problem_address_unknown": {
+    "computer": "Televize nepřijala adresu tohoto počítače. Nastavte Host PC IP přesně na adresu tohoto počítače. Restartujte televizi: držte vypínač na ovladači, dokud se televize nevypne a znovu nezapne, asi 5 sekund.",
+    "phone": "Televize nepřijala adresu tohoto telefonu. Nastavte Host PC IP přesně na adresu tohoto telefonu. Restartujte televizi: držte vypínač na ovladači, dokud se televize nevypne a znovu nezapne, asi 5 sekund."
+  },
+  "problem_network_title": {
+    "computer": "Televize neodpovídá tomuto počítači",
+    "phone": "Televize neodpovídá tomuto telefonu"
+  },
+  "problem_network_body": {
+    "computer": "Televize tomuto počítači důvěřuje, takže překáží síť. Zkontrolujte, že jsou obě zařízení ve stejné síti, ne v hostovské, a zkuste to znovu.",
+    "phone": "Televize tomuto telefonu důvěřuje, takže překáží síť Wi-Fi. Zkontrolujte, že jsou obě zařízení ve stejné síti Wi-Fi, ne v hostovské, a zkuste to znovu."
+  },
+  "problem_generic_title": "To se nepovedlo",
+  "ready_title": {
+    "computer": "Televize důvěřuje tomuto počítači",
+    "phone": "Televize důvěřuje tomuto telefonu"
+  },
+  "ready_body": {
+    "computer": "Ovladač můžete odložit. Zbytek se děje na tomto počítači.",
+    "phone": "Ovladač můžete odložit. Zbytek se děje na tomto telefonu."
+  },
+  "ready_cert_until": {
+    "computer": "Tento počítač má už certifikát pro tuto televizi, platný do {1}. TizenShelf se nainstaluje s ním.",
+    "phone": "Tento telefon má už certifikát pro tuto televizi, platný do {1}. TizenShelf se nainstaluje s ním."
+  },
+  "ready_cert": {
+    "computer": "Tento počítač má už certifikát pro tuto televizi. TizenShelf se nainstaluje s ním.",
+    "phone": "Tento telefon má už certifikát pro tuto televizi. TizenShelf se nainstaluje s ním."
+  },
+  "sign_in_title": "Přihlaste se k Samsungu",
+  "sign_in_body": {
+    "computer": "Samsung vydává certifikát, podle kterého televize kontroluje aplikace. Heslo jde jen Samsungu; certifikát zůstane na tomto počítači a v televizi.",
+    "phone": "Samsung vydává certifikát, podle kterého televize kontroluje aplikace. Heslo jde jen Samsungu; certifikát zůstane na tomto telefonu a v televizi."
+  },
+  "sign_in_paste_instead": "Vložit ručně",
+  "sign_in_go": "Přihlásit se",
+  "sign_in_opens": "otevře stránku Samsungu",
+  "sign_in_again": "Přihlásit se znovu",
+  "sign_in_paste": "Vložit odpověď",
+  "sign_in_no_answer_title": "Odpověď Samsungu nedorazila",
+  "sign_in_no_answer_body": "Pokud jste se přihlásili, zkopírujte adresu poslední stránky v prohlížeči a vložte ji sem. Pokud ne, přihlaste se znovu.",
+  "sign_in_refused_title": "Samsung nevydal certifikát",
+  "sign_in_refused_body": "Váš postup je uložen. Služba Samsungu může být vytížená: zkuste to za pár minut.",
+  "sign_in_port_title": "Po přihlášení vložte odpověď Samsungu",
+  "sign_in_port_body": {
+    "computer": "Instalátor nemůže odpověď Samsungu získat sám: jeho port může používat jiná aplikace na tomto počítači a ta aplikace vidí vaše přihlášení.",
+    "phone": "Instalátor nemůže odpověď Samsungu získat sám: jeho port může používat jiná aplikace na tomto telefonu a ta aplikace vidí vaše přihlášení."
+  },
+  "sign_in_waiting_title": "Čekám na přihlášení k Samsungu",
+  "sign_in_waiting_text": "Dokončete přihlášení. Instalátor si odpověď Samsungu převezme sám.",
+  "paste_title": "Vložte odpověď Samsungu",
+  "paste_body": "Po přihlášení má stránka Samsungu adresu. Zkopírujte celou adresu a vložte ji sem.",
+  "paste_from_clipboard": "Vložit ze schránky",
+  "paste_field": "Odpověď Samsungu",
+  "paste_send": "Odeslat",
+  "install_title": "Instalace TizenShelf",
+  "install_sending_to": "Odesílám na {1}",
+  "install_sent": "{1} z {2}",
+  "install_phase_signing": "Podepisování",
+  "install_phase_signed": "Podepsáno",
+  "install_phase_send": "Odesílání do televize",
+  "install_phase_sent": "Odesláno do televize",
+  "install_phase_install": "Instalace v televizi",
+  "install_leave": "Tuto obrazovku můžete opustit. Až bude hotovo, ukáže se oznámení.",
+  "install_keep_on": "Nechte televizi zapnutou. Zabere to asi minutu.",
+  "install_firewall": {
+    "computer": "Pokud se tento počítač zeptá, zda povolit příchozí připojení, povolte je: televize odsud stahuje svůj certifikát.",
+    "phone": "Pokud se tento telefon zeptá, zda povolit příchozí připojení, povolte je: televize odsud stahuje svůj certifikát."
+  },
+  "install_back_tv_installs": "Televize instaluje TizenShelf a teď to nejde zastavit. Tlačítko Zpět bude fungovat, až bude hotovo.",
+  "install_back_removing": "Televize odebírá starý TizenShelf a teď to nejde zastavit. Tlačítko Zpět bude fungovat, až bude hotovo.",
+  "install_back_handoff": "TizenShelf je v televizi a nastavuje se. Tlačítko Zpět bude fungovat, až bude hotovo.",
+  "install_stop": "Zastavit",
+  "install_again": "Nainstalovat znovu",
+  "install_channel": "Průběh instalace",
+  "install_stopped": "Instalace se zastavila",
+  "fail_cancelled_title": "Zastaveno",
+  "fail_cancelled_body": "Nic se nenainstalovalo. Televize je beze změny.",
+  "fail_generic_title": "TizenShelf zatím není v televizi",
+  "fail_generic_body": "Restartujte televizi a zkuste to znovu.",
+  "fail_unreachable_title": {
+    "computer": "Televize přestala odpovídat tomuto počítači",
+    "phone": "Televize přestala odpovídat tomuto telefonu"
+  },
+  "fail_unreachable_body": {
+    "computer": "Zkontrolujte, že je televize zapnutá a tento počítač je stále ve stejné síti, a zkuste to znovu.",
+    "phone": "Zkontrolujte, že je televize zapnutá a tento telefon je stále ve stejné síti Wi-Fi, a zkuste to znovu."
+  },
+  "fail_timeout_title": "Televize odpovídá příliš dlouho",
+  "fail_timeout_body": {
+    "computer": "Nechte televizi zapnutou a zkuste to znovu. Pokud se to bude opakovat, přibližte tento počítač k routeru Wi-Fi.",
+    "phone": "Nechte televizi zapnutou a zkuste to znovu. Pokud se to bude opakovat, přibližte tento telefon k routeru Wi-Fi."
+  },
+  "fail_closed_title": "Televize zavřela spojení",
+  "fail_closed_body": "Pokud je k televizi připojená jiná aplikace nebo počítač, například Tizen Studio nebo jiný instalátor, zavřete ji a zkuste to znovu.",
+  "fail_space_title": "V televizi není místo",
+  "fail_space_body": "Smažte v televizi aplikaci, kterou už nepoužíváte, a zkuste to znovu.",
+  "fail_other_cert_title": "TizenShelf už v televizi je",
+  "fail_other_cert_body": "Byl nainstalován s jiným certifikátem a televize přijme nový, až když se tato kopie odebere.",
+  "replace_lost_title": "Co odebrání v televizi smaže",
+  "replace_lost_body": "Nastavení TizenShelf, seznam aplikací, které nainstaloval, a kopie pro vrácení aktualizací. Aplikace v televizi zůstanou, ale nový TizenShelf je nemůže aktualizovat. Chcete-li aplikaci aktualizovat, smažte ji a nainstalujte znovu: tím se smažou data aplikace, například přihlášení.",
+  "replace_action": "Odebrat a nainstalovat",
+  "fail_remove_title": "Televize ponechala starý TizenShelf",
+  "fail_remove_body": "Smažte ho v televizi (Apps, podržte OK na TizenShelf) a zkuste to znovu.",
+  "fail_cert_title": "Televize odmítla certifikát",
+  "fail_cert_body": "Mohl vypršet nebo patřit jiné televizi. Vytvořte nový: znamená to přihlásit se k Samsungu znovu.",
+  "fail_platform_title": "Software televize je příliš starý",
+  "fail_platform_body": "Aktualizujte software televize a zkuste to znovu.",
+  "fail_contested_title": "Certifikát mohl získat někdo jiný",
+  "fail_contested_body": "Jiné zařízení ve vaší síti mohlo stáhnout certifikát určený pro vaši televizi, takže už není bezpečný. Vytvořte nový: znamená to přihlásit se k Samsungu znovu.",
+  "fail_handoff_title": "TizenShelf v televizi nepřevzal certifikát",
+  "fail_handoff_body": "Spojení se při předávání přerušilo. Nechte televizi zapnutou a zkuste to znovu.",
+  "lock_title": "Nasměrujte režim vývojáře zpět na televizi",
+  "lock_body": "Poslední změna, aby televize mohla aktualizovat aplikace sama.",
+  "lock_step_address": "Nechte <b>Režim vývojáře</b> zapnutý a jako Host PC IP zadejte <b>127.0.0.1</b>.",
+  "lock_hint_off": "Režim vývojáře je vypnutý. Zapněte ho zpět: TizenShelf přes něj instaluje aplikace.",
+  "lock_hint_not_set": "Televize má v Host PC IP adresu {1}. Změňte ji na 127.0.0.1.",
+  "lock_hint_still_here": {
+    "computer": "Televize má stále adresu tohoto počítače. Změňte ji na 127.0.0.1.",
+    "phone": "Televize má stále adresu tohoto telefonu. Změňte ji na 127.0.0.1."
+  },
+  "lock_hint_restart": "Televize má 127.0.0.1. Restartujte televizi: držte vypínač na ovladači, dokud se televize nevypne a znovu nezapne, asi 5 sekund.",
+  "lock_still_waiting": {
+    "computer": "Televize neodpovídá už 3 minuty, takže tento počítač nevidí, zda přijala 127.0.0.1. Pokud jste udělali všechny čtyři kroky, zvolte Hotovo v televizi. TizenShelf v televizi to také zkontroluje: Nastavení, Kontrola stavu.",
+    "phone": "Televize neodpovídá už 3 minuty, takže tento telefon nevidí, zda přijala 127.0.0.1. Pokud jste udělali všechny čtyři kroky, zvolte Hotovo v televizi. TizenShelf v televizi to také zkontroluje: Nastavení, Kontrola stavu."
+  },
+  "lock_by_hand": "Hotovo v televizi",
+  "lock_notification_title": "V televizi zbývá jeden krok",
+  "lock_notification": "Nastavte Host PC IP zpět na 127.0.0.1 a restartujte televizi, aby TizenShelf mohl instalovat aplikace.",
+  "done_title": "TizenShelf je ve vaší televizi",
+  "done_body": "Otevřete ho v <b>Apps</b> v televizi. Odteď tam vše instalujete a aktualizujete ovladačem.",
+  "done_notification": "Otevřete ho v Apps v televizi.",
+  "done_finished": "Instalátor skončil. Toto okno můžete zavřít."
+}

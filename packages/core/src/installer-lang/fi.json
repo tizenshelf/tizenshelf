@@ -1,0 +1,249 @@
+{
+  "page_title": "TizenShelfin asennusohjelma",
+  "nav_close": "Sulje",
+  "nav_back": "Takaisin",
+  "nav_help": "Ohje",
+  "get_help": "Hae apua",
+  "try_again": "Yritä uudelleen",
+  "continue_": "Jatka",
+  "cancel": "Peruuta",
+  "done": "Valmis",
+  "copy_address": "Kopioi osoite",
+  "tv_model": "Samsung {1}",
+  "new_certificate": "Uusi varmenne",
+  "step_of": "Vaihe {1} / {2}",
+  "update_out": "Asennusohjelma {1} on julkaistu",
+  "update_now": "Päivitä versioon {1}",
+  "update_busy": "Päivitetään versioon {1}",
+  "offline": "TizenShelfin asennusohjelma on sulkeutunut. Avaa se uudelleen jatkaaksesi.",
+  "art_developer_mode": "Kehittäjätila",
+  "art_host_pc_ip": "Host PC IP",
+  "art_apps": "Apps",
+  "art_find": {
+    "computer": "TV ja tämä tietokone, joka etsii sitä",
+    "phone": "TV ja tämä puhelin, joka etsii sitä"
+  },
+  "art_developer": {
+    "computer": "TV:n Kehittäjätila-näyttö, vielä pois päältä; tämän tietokoneen osoite {1} kirjoitetaan kohtaan Host PC IP",
+    "phone": "TV:n Kehittäjätila-näyttö, vielä pois päältä; tämän puhelimen osoite {1} kirjoitetaan kohtaan Host PC IP"
+  },
+  "art_set": {
+    "computer": "TV:n Kehittäjätila-näyttö, päällä, ja siinä tämän tietokoneen osoite {1}",
+    "phone": "TV:n Kehittäjätila-näyttö, päällä, ja siinä tämän puhelimen osoite {1}"
+  },
+  "art_restart": {
+    "computer": "TV:n Kehittäjätila-näyttö, päällä, ja siinä tämän tietokoneen osoite {1}; TV on käynnistettävä uudelleen",
+    "phone": "TV:n Kehittäjätila-näyttö, päällä, ja siinä tämän puhelimen osoite {1}; TV on käynnistettävä uudelleen"
+  },
+  "art_address_wrong": "TV:n Kehittäjätila-näyttö väärällä osoitteella",
+  "art_trusted": {
+    "computer": "TV näyttää valintamerkin: yhteys tämän tietokoneen kanssa on muodostettu",
+    "phone": "TV näyttää valintamerkin: yhteys tämän puhelimen kanssa on muodostettu"
+  },
+  "art_sign_in": "Samsungin varmenne TV:llesi",
+  "art_installing_desc": "TV, jolle TizenShelfiä asennetaan",
+  "art_lock": "TV:n Kehittäjätila-näyttö, päällä, Host PC IP on 127.0.0.1",
+  "art_lock_restart": "TV:n Kehittäjätila-näyttö, päällä, Host PC IP on 127.0.0.1; TV on käynnistettävä uudelleen",
+  "art_done": "TizenShelf TV:n sovellusten joukossa",
+  "find_looking": "Etsitään TV:täsi",
+  "find_body": "Kytke TV päälle, jos se on pois päältä.",
+  "find_tvs": "TV:si",
+  "find_one_title": "Onko tämä TV:si?",
+  "find_many_title": "Mikä TV?",
+  "find_search_again": "Hae uudelleen",
+  "find_enter_address": "Anna osoite",
+  "find_next": "Seuraava",
+  "find_none_title": "TV:tä ei löytynyt",
+  "find_none_body": {
+    "computer": "Kytke TV päälle ja yhdistä se samaan verkkoon kuin tämä tietokone.",
+    "phone": "Kytke TV päälle ja yhdistä se samaan Wi-Fi-verkkoon kuin tämä puhelin."
+  },
+  "find_wifi_title": {
+    "computer": "Yhdistä verkkoon",
+    "phone": "Yhdistä Wi-Fi-verkkoon"
+  },
+  "find_wifi_body": {
+    "computer": "Käytä verkkoa, johon TV on yhdistetty. Haku alkaa itsestään, kun tämä tietokone on yhdistetty.",
+    "phone": "Käytä Wi-Fi-verkkoa, johon TV on yhdistetty. Haku alkaa itsestään, kun tämä puhelin on yhdistetty."
+  },
+  "find_local_title": "Salli pääsy lähellä oleviin laitteisiin",
+  "find_local_body": {
+    "computer": "Asennusohjelma tarvitsee tämän löytääkseen TV:n verkossa.",
+    "phone": "Asennusohjelma tarvitsee tämän löytääkseen TV:n Wi-Fi-verkossa."
+  },
+  "find_local_allow": "Salli",
+  "find_local_settings": "Avaa asetukset",
+  "network_settings": "Verkkoasetukset",
+  "address_title": "Anna TV:n osoite",
+  "address_where": "TV:ssä: Asetukset, Yleiset, Verkko, Verkon tila, IP-asetukset.",
+  "address_label": "TV:n osoite",
+  "address_go": "Yhdistä",
+  "wifi_title": {
+    "computer": "Yhdistä tämä tietokone TV:n verkkoon",
+    "phone": "Yhdistä tämä puhelin TV:n Wi-Fi-verkkoon"
+  },
+  "wifi_body": {
+    "computer": "Tällä tietokoneella ei ole osoitetta TV:n verkossa.",
+    "phone": "Tällä puhelimella ei ole osoitetta TV:n Wi-Fi-verkossa."
+  },
+  "wifi_settings": "Wi-Fi-asetukset",
+  "dev_title": "Ota Kehittäjätila käyttöön",
+  "dev_step_apps": "Avaa TV:ssä <b>Apps</b>.",
+  "dev_step_keys": "Paina kaukosäätimestä [1][2][3][4][5]. Eikö numeropainikkeita ole? Paina [123], niin ne näkyvät näytöllä.",
+  "dev_step_switch": "Kytke <b>Kehittäjätila</b> päälle. Kirjoita Host PC IP -kenttään:",
+  "dev_address_label": {
+    "computer": "Tämän tietokoneen osoite",
+    "phone": "Tämän puhelimen osoite"
+  },
+  "dev_step_restart": "Käynnistä TV uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes TV sammuu ja käynnistyy uudelleen, noin 5 sekuntia.",
+  "dev_waiting": "Odotetaan TV:täsi",
+  "dev_checking": "Tarkistetaan TV",
+  "dev_late": "Odotetaan yhä. Onko Kehittäjätila päällä, ja käynnistyikö TV uudelleen?",
+  "dev_check_now": "Tarkista nyt",
+  "check_again": "Tarkista uudelleen",
+  "dev_hint_restart": "TV:ssä on oikea osoite. Käynnistä TV uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes TV sammuu ja käynnistyy uudelleen, noin 5 sekuntia.",
+  "dev_hint_silent": "TV ei vastaa. Se on normaalia uudelleenkäynnistyksen aikana.",
+  "dev_address_changed": {
+    "computer": "Tällä tietokoneella on uusi osoite. Kirjoita uusi osoite TV:hen.",
+    "phone": "Tällä puhelimella on uusi osoite. Kirjoita uusi osoite TV:hen."
+  },
+  "dev_still_waiting": "Vastausta ei yhä kuulu. Useimmiten TV:n osoitteessa on kirjoitusvirhe, tai virtapainiketta ei pidetty painettuna noin 5 sekuntia.",
+  "problem_address_title": "Tarkista TV:n osoite",
+  "problem_address_has": {
+    "computer": "TV:ssä Host PC IP on {1}. Vaihda se tämän tietokoneen osoitteeksi. Käynnistä TV uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes TV sammuu ja käynnistyy uudelleen, noin 5 sekuntia.",
+    "phone": "TV:ssä Host PC IP on {1}. Vaihda se tämän puhelimen osoitteeksi. Käynnistä TV uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes TV sammuu ja käynnistyy uudelleen, noin 5 sekuntia."
+  },
+  "problem_address_unknown": {
+    "computer": "TV ei hyväksynyt tätä tietokonetta. Aseta Host PC IP täsmälleen tämän tietokoneen osoitteeksi. Käynnistä TV uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes TV sammuu ja käynnistyy uudelleen, noin 5 sekuntia.",
+    "phone": "TV ei hyväksynyt tätä puhelinta. Aseta Host PC IP täsmälleen tämän puhelimen osoitteeksi. Käynnistä TV uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes TV sammuu ja käynnistyy uudelleen, noin 5 sekuntia."
+  },
+  "problem_network_title": {
+    "computer": "TV ei vastaa tälle tietokoneelle",
+    "phone": "TV ei vastaa tälle puhelimelle"
+  },
+  "problem_network_body": {
+    "computer": "TV luottaa tähän tietokoneeseen, joten verkko on tiellä. Tarkista, että molemmat ovat samassa verkossa, eivät vierasverkossa, ja yritä sitten uudelleen.",
+    "phone": "TV luottaa tähän puhelimeen, joten verkko on tiellä. Tarkista, että molemmat ovat samassa Wi-Fi-verkossa, eivät vierasverkossa, ja yritä sitten uudelleen."
+  },
+  "problem_generic_title": "Se ei onnistunut",
+  "ready_title": {
+    "computer": "TV:si luottaa tähän tietokoneeseen",
+    "phone": "TV:si luottaa tähän puhelimeen"
+  },
+  "ready_body": {
+    "computer": "Voit laskea kaukosäätimen pois. Loppu tapahtuu tällä tietokoneella.",
+    "phone": "Voit laskea kaukosäätimen pois. Loppu tapahtuu tällä puhelimella."
+  },
+  "ready_cert_until": {
+    "computer": "Tällä tietokoneella on jo tämän TV:n varmenne, voimassa {1} asti. TizenShelf asennetaan sillä.",
+    "phone": "Tällä puhelimella on jo tämän TV:n varmenne, voimassa {1} asti. TizenShelf asennetaan sillä."
+  },
+  "ready_cert": {
+    "computer": "Tällä tietokoneella on jo tämän TV:n varmenne. TizenShelf asennetaan sillä.",
+    "phone": "Tällä puhelimella on jo tämän TV:n varmenne. TizenShelf asennetaan sillä."
+  },
+  "sign_in_title": "Kirjaudu Samsungille",
+  "sign_in_body": {
+    "computer": "Samsung myöntää varmenteen, jolla TV tarkistaa sovellukset. Salasanasi menee vain Samsungille; varmenne pysyy tällä tietokoneella ja TV:ssäsi.",
+    "phone": "Samsung myöntää varmenteen, jolla TV tarkistaa sovellukset. Salasanasi menee vain Samsungille; varmenne pysyy tällä puhelimella ja TV:ssäsi."
+  },
+  "sign_in_paste_instead": "Liitä sen sijaan",
+  "sign_in_go": "Kirjaudu",
+  "sign_in_opens": "avaa Samsungin sivun",
+  "sign_in_again": "Kirjaudu uudelleen",
+  "sign_in_paste": "Liitä vastaus",
+  "sign_in_no_answer_title": "Samsungin vastaus ei tullut perille",
+  "sign_in_no_answer_body": "Jos ehdit kirjautua, kopioi selaimen viimeksi näyttämän sivun osoite ja liitä se tähän. Jos et, kirjaudu uudelleen.",
+  "sign_in_refused_title": "Samsung ei myöntänyt varmennetta",
+  "sign_in_refused_body": "Etenemisesi säilyy. Samsungin palvelu voi olla kuormittunut: yritä uudelleen muutaman minuutin päästä.",
+  "sign_in_port_title": "Liitä Samsungin vastaus kirjautumisen jälkeen",
+  "sign_in_port_body": {
+    "computer": "Asennusohjelma ei saa Samsungin vastausta itse: toinen sovellus tällä tietokoneella voi käyttää sen porttia, ja se sovellus näkee kirjautumisesi.",
+    "phone": "Asennusohjelma ei saa Samsungin vastausta itse: toinen sovellus tällä puhelimella voi käyttää sen porttia, ja se sovellus näkee kirjautumisesi."
+  },
+  "sign_in_waiting_title": "Odotetaan Samsung-kirjautumista",
+  "sign_in_waiting_text": "Kirjaudu loppuun. Asennusohjelma poimii Samsungin vastauksen itse.",
+  "paste_title": "Liitä Samsungin vastaus",
+  "paste_body": "Kirjautumisen jälkeen Samsungin sivulla on osoite. Kopioi koko osoite ja liitä se tähän.",
+  "paste_from_clipboard": "Liitä leikepöydältä",
+  "paste_field": "Samsungin vastaus",
+  "paste_send": "Lähetä",
+  "install_title": "Asennetaan TizenShelfiä",
+  "install_sending_to": "Lähetetään: {1}",
+  "install_sent": "{1} / {2}",
+  "install_phase_signing": "Allekirjoitetaan",
+  "install_phase_signed": "Allekirjoitettu",
+  "install_phase_send": "Lähetetään TV:lle",
+  "install_phase_sent": "Lähetetty TV:lle",
+  "install_phase_install": "Asennetaan TV:lle",
+  "install_leave": "Voit poistua tästä näkymästä. Ilmoitus näkyy, kun työ on valmis.",
+  "install_keep_on": "Pidä TV päällä. Tämä kestää noin minuutin.",
+  "install_firewall": {
+    "computer": "Jos tämä tietokone kysyy, sallitaanko saapuvat yhteydet, salli ne: TV hakee varmenteensa täältä.",
+    "phone": "Jos tämä puhelin kysyy, sallitaanko saapuvat yhteydet, salli ne: TV hakee varmenteensa täältä."
+  },
+  "install_back_tv_installs": "TV asentaa TizenShelfiä, eikä sitä voi nyt pysäyttää. Takaisin toimii taas, kun asennus on valmis.",
+  "install_back_removing": "TV poistaa vanhaa TizenShelfiä, eikä sitä voi nyt pysäyttää. Takaisin toimii taas, kun poisto on valmis.",
+  "install_back_handoff": "TizenShelf on TV:ssä ja määrittää itseään. Takaisin toimii taas, kun se on valmis.",
+  "install_stop": "Pysäytä",
+  "install_again": "Asenna uudelleen",
+  "install_channel": "Asennuksen eteneminen",
+  "install_stopped": "Asennus pysähtyi",
+  "fail_cancelled_title": "Pysäytetty",
+  "fail_cancelled_body": "Mitään ei asennettu. TV on ennallaan.",
+  "fail_generic_title": "TizenShelf ei ole vielä TV:ssä",
+  "fail_generic_body": "Käynnistä TV uudelleen ja yritä sitten uudelleen.",
+  "fail_unreachable_title": {
+    "computer": "TV ei enää vastaa tälle tietokoneelle",
+    "phone": "TV ei enää vastaa tälle puhelimelle"
+  },
+  "fail_unreachable_body": {
+    "computer": "Varmista, että TV on päällä ja tämä tietokone on yhä samassa verkossa, ja yritä sitten uudelleen.",
+    "phone": "Varmista, että TV on päällä ja tämä puhelin on yhä samassa Wi-Fi-verkossa, ja yritä sitten uudelleen."
+  },
+  "fail_timeout_title": "TV vastasi liian hitaasti",
+  "fail_timeout_body": {
+    "computer": "Pidä TV päällä ja yritä uudelleen. Jos näin käy taas, siirrä tämä tietokone lähemmäs Wi-Fi-reititintä.",
+    "phone": "Pidä TV päällä ja yritä uudelleen. Jos näin käy taas, siirrä tämä puhelin lähemmäs Wi-Fi-reititintä."
+  },
+  "fail_closed_title": "TV katkaisi yhteyden",
+  "fail_closed_body": "Jos jokin toinen sovellus tai tietokone, kuten Tizen Studio tai toinen asennusohjelma, on yhdistetty TV:hen, sulje se ja yritä sitten uudelleen.",
+  "fail_space_title": "TV:ssä ei ole tilaa",
+  "fail_space_body": "Poista TV:stä sovellus, jota et enää käytä, ja yritä sitten uudelleen.",
+  "fail_other_cert_title": "TizenShelf on jo TV:ssä",
+  "fail_other_cert_body": "Se asennettiin toisella varmenteella, ja TV ottaa uuden varmenteen vastaan vasta, kun se kopio on poistettu.",
+  "replace_lost_title": "Mitä poistaminen tuhoaa TV:ssä",
+  "replace_lost_body": "TizenShelfin asetukset, luettelon sen asentamista sovelluksista ja päivitysten kumoamista varten säilytetyt kopiot. Sovellukset pysyvät TV:ssä, mutta uusi TizenShelf ei voi päivittää niitä. Päivitä sovellus poistamalla se ja asentamalla se uudelleen: tämä poistaa sovelluksen tiedot, kuten kirjautumiset.",
+  "replace_action": "Poista ja asenna",
+  "fail_remove_title": "TV säilytti vanhan TizenShelfin",
+  "fail_remove_body": "Poista se TV:stä (Apps, pidä OK painettuna TizenShelfin kohdalla) ja yritä sitten uudelleen.",
+  "fail_cert_title": "TV hylkäsi varmenteen",
+  "fail_cert_body": "Se on voinut vanhentua tai kuulua toiselle TV:lle. Tee uusi: se tarkoittaa kirjautumista Samsungille uudelleen.",
+  "fail_platform_title": "TV:n ohjelmisto on liian vanha",
+  "fail_platform_body": "Päivitä TV:n ohjelmisto ja yritä sitten uudelleen.",
+  "fail_contested_title": "Varmenne voi olla jonkun muun hallussa",
+  "fail_contested_body": "Toinen laite verkossasi on voinut hakea TV:llesi tarkoitetun varmenteen, joten sitä ei enää ole turvallista käyttää. Tee uusi: se tarkoittaa kirjautumista Samsungille uudelleen.",
+  "fail_handoff_title": "TV:n TizenShelf ei saanut varmennettaan",
+  "fail_handoff_body": "Yhteys katkesi luovutuksen aikana. Pidä TV päällä ja yritä sitten uudelleen.",
+  "lock_title": "Osoita Kehittäjätila takaisin TV:hen",
+  "lock_body": "Vielä yksi muutos, jotta TV voi päivittää sovellukset itse.",
+  "lock_step_address": "Jätä <b>Kehittäjätila</b> päälle ja kirjoita Host PC IP -kenttään <b>127.0.0.1</b>.",
+  "lock_hint_off": "Kehittäjätila on pois päältä. Kytke se takaisin päälle: TizenShelf asentaa sovellukset sen kautta.",
+  "lock_hint_not_set": "TV:ssä Host PC IP on {1}. Vaihda se arvoon 127.0.0.1.",
+  "lock_hint_still_here": {
+    "computer": "TV:ssä on yhä tämän tietokoneen osoite. Vaihda se arvoon 127.0.0.1.",
+    "phone": "TV:ssä on yhä tämän puhelimen osoite. Vaihda se arvoon 127.0.0.1."
+  },
+  "lock_hint_restart": "TV:ssä on 127.0.0.1. Käynnistä TV uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes TV sammuu ja käynnistyy uudelleen, noin 5 sekuntia.",
+  "lock_still_waiting": {
+    "computer": "TV ei ole vastannut 3 minuuttiin, joten tämä tietokone ei näe, hyväksyikö se arvon 127.0.0.1. Jos teit kaikki neljä vaihetta, valitse TV:ssä Valmis TV:ssä. TV:n TizenShelf tarkistaa asian myös kohdassa Asetukset, Kuntotarkistus.",
+    "phone": "TV ei ole vastannut 3 minuuttiin, joten tämä puhelin ei näe, hyväksyikö se arvon 127.0.0.1. Jos teit kaikki neljä vaihetta, valitse TV:ssä Valmis TV:ssä. TV:n TizenShelf tarkistaa asian myös kohdassa Asetukset, Kuntotarkistus."
+  },
+  "lock_by_hand": "Valmis TV:ssä",
+  "lock_notification_title": "Yksi vaihe jäljellä TV:ssä",
+  "lock_notification": "Aseta Host PC IP takaisin arvoon 127.0.0.1 ja käynnistä TV uudelleen, jotta TizenShelf voi asentaa sovelluksia.",
+  "done_title": "TizenShelf on TV:ssäsi",
+  "done_body": "Avaa se TV:n kohdasta <b>Apps</b>. Tästä lähtien asennat ja päivität kaiken siellä kaukosäätimellä.",
+  "done_notification": "Avaa se TV:n kohdasta Apps.",
+  "done_finished": "Asennusohjelma on valmis. Voit sulkea tämän ikkunan."
+}

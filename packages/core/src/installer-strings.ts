@@ -5,6 +5,33 @@
 // name the device the installer runs on and its network; {1} and {2} are values. Markup in <b> is bold; [x] is a key
 // on the remote.
 
+import * as lang_it from "./installer-lang/it.json";
+import * as lang_ar_sa from "./installer-lang/ar-sa.json";
+import * as lang_bs_BA from "./installer-lang/bs_BA.json";
+import * as lang_cat from "./installer-lang/cat.json";
+import * as lang_cs from "./installer-lang/cs.json";
+import * as lang_da from "./installer-lang/da.json";
+import * as lang_de from "./installer-lang/de.json";
+import * as lang_el from "./installer-lang/el.json";
+import * as lang_es from "./installer-lang/es.json";
+import * as lang_fi from "./installer-lang/fi.json";
+import * as lang_fr from "./installer-lang/fr.json";
+import * as lang_hr_HR from "./installer-lang/hr_HR.json";
+import * as lang_hu from "./installer-lang/hu.json";
+import * as lang_ja from "./installer-lang/ja.json";
+import * as lang_lt from "./installer-lang/lt.json";
+import * as lang_nl from "./installer-lang/nl.json";
+import * as lang_pl from "./installer-lang/pl.json";
+import * as lang_pt_br from "./installer-lang/pt-br.json";
+import * as lang_pt_pt from "./installer-lang/pt-pt.json";
+import * as lang_ru from "./installer-lang/ru.json";
+import * as lang_sr_SP from "./installer-lang/sr_SP.json";
+import * as lang_sr_SR from "./installer-lang/sr_SR.json";
+import * as lang_th from "./installer-lang/th.json";
+import * as lang_tr from "./installer-lang/tr.json";
+import * as lang_vi from "./installer-lang/vi.json";
+import * as lang_zh from "./installer-lang/zh.json";
+
 export type InstallerDevice = "computer" | "phone";
 
 const DEVICE_WORDS: Record<InstallerDevice, Record<string, string>> = {
@@ -232,11 +259,91 @@ export const INSTALLER_STRINGS = {
 
 export type InstallerString = keyof typeof INSTALLER_STRINGS;
 
+/** A translation: a text, or one per device where the English names the device. */
+type Translation = Record<string, string | Record<InstallerDevice, string> | undefined>;
+
+/**
+ * The store's languages (docs/TRANSLATING.md), each a first pass in src/installer-lang/ with the
+ * store's file name. A key a file lacks shows the English text.
+ */
+export const INSTALLER_LANGUAGES: { code: string; rtl: boolean; strings: Translation }[] = [
+  { code: "it", rtl: false, strings: lang_it },
+  { code: "ar", rtl: true, strings: lang_ar_sa },
+  { code: "bs", rtl: false, strings: lang_bs_BA },
+  { code: "ca", rtl: false, strings: lang_cat },
+  { code: "cs", rtl: false, strings: lang_cs },
+  { code: "da", rtl: false, strings: lang_da },
+  { code: "de", rtl: false, strings: lang_de },
+  { code: "el", rtl: false, strings: lang_el },
+  { code: "es", rtl: false, strings: lang_es },
+  { code: "fi", rtl: false, strings: lang_fi },
+  { code: "fr", rtl: false, strings: lang_fr },
+  { code: "hr", rtl: false, strings: lang_hr_HR },
+  { code: "hu", rtl: false, strings: lang_hu },
+  { code: "ja", rtl: false, strings: lang_ja },
+  { code: "lt", rtl: false, strings: lang_lt },
+  { code: "nl", rtl: false, strings: lang_nl },
+  { code: "pl", rtl: false, strings: lang_pl },
+  { code: "pt-BR", rtl: false, strings: lang_pt_br },
+  { code: "pt-PT", rtl: false, strings: lang_pt_pt },
+  { code: "ru", rtl: false, strings: lang_ru },
+  { code: "sr", rtl: false, strings: lang_sr_SP },
+  { code: "sr-Latn", rtl: false, strings: lang_sr_SR },
+  { code: "th", rtl: false, strings: lang_th },
+  { code: "tr", rtl: false, strings: lang_tr },
+  { code: "vi", rtl: false, strings: lang_vi },
+  { code: "zh", rtl: false, strings: lang_zh }
+];
+
+const ENGLISH = { code: "en", rtl: false, strings: {} as Translation };
+
+/** The language for a BCP 47 locale such as "pt-BR" or "sr-Latn-RS": its own, else English. */
+export function installerLanguage(locale: string): { code: string; rtl: boolean } {
+  const parts = locale.toLowerCase().replace(/_/g, "-").split("-");
+  const wanted = [
+    parts.slice(0, 2).join("-"),
+    parts[0] + (parts.indexOf("latn") > 0 ? "-latn" : "")
+  ];
+  for (let i = 0; i < wanted.length; i += 1) {
+    for (let j = 0; j < INSTALLER_LANGUAGES.length; j += 1) {
+      if (INSTALLER_LANGUAGES[j].code.toLowerCase() === wanted[i]) return INSTALLER_LANGUAGES[j];
+    }
+  }
+  for (let j = 0; j < INSTALLER_LANGUAGES.length; j += 1) {
+    if (INSTALLER_LANGUAGES[j].code.toLowerCase() === parts[0]) return INSTALLER_LANGUAGES[j];
+  }
+  return ENGLISH;
+}
+
+// ponytail: one language for the whole process, set by the page before it draws (a page shows
+// one language at a time); pass the language through every call if two ever draw at once.
+let current: Translation = ENGLISH.strings;
+
+/** The strings of language `code`; English (none of its own) for "en" or a code not in the list. */
+function stringsOf(code: string): Translation {
+  const language = INSTALLER_LANGUAGES.find(function (candidate) {
+    return candidate.code === code;
+  });
+  return language ? language.strings : ENGLISH.strings;
+}
+
+/** Draws the following texts in `code` (from installerLanguage); "en" goes back to English. */
+export function useInstallerLanguage(code: string): void {
+  current = stringsOf(code);
+}
+
 /**
  * A string with the device's words in place. Values stay as "{1}", "{2}": the page fills them, and
  * the Android build turns them into %1$s, %2$s.
  */
-export function deviceString(key: InstallerString, device: InstallerDevice): string {
+export function deviceString(
+  key: InstallerString,
+  device: InstallerDevice,
+  strings: Translation = current
+): string {
+  const own = strings[key];
+  if (typeof own === "string") return own;
+  if (own) return own[device];
   const words = DEVICE_WORDS[device];
   return INSTALLER_STRINGS[key].replace(
     /\{(here|Here|network|theNetwork)\}/g,
@@ -257,10 +364,17 @@ export function installerText(
   });
 }
 
-/** The whole table as Android string resources, for the phone. */
-export function androidStringsXml(): string {
-  const lines = (Object.keys(INSTALLER_STRINGS) as InstallerString[]).map(function (key) {
-    const text = deviceString(key, "phone")
+/**
+ * The whole table as Android string resources, for the phone: English, or the language `code` with
+ * only the keys it translates (Android falls back to English for the rest).
+ */
+export function androidStringsXml(code = "en"): string {
+  const strings = stringsOf(code);
+  const keys = (Object.keys(INSTALLER_STRINGS) as InstallerString[]).filter(function (key) {
+    return code === "en" || key in strings;
+  });
+  const lines = keys.map(function (key) {
+    const text = deviceString(key, "phone", strings)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/\\/g, "\\\\")
