@@ -131,7 +131,11 @@ export function httpFetch(
         hostname: parsed.hostname,
         port: parsed.port,
         path: parsed.path,
-        ...(offset ? { headers: { Range: "bytes=" + String(offset) + "-" } } : {}),
+        // GitHub's API refuses a request that does not name its client
+        headers: {
+          "User-Agent": "TizenShelf",
+          ...(offset ? { Range: "bytes=" + String(offset) + "-" } : {})
+        },
         ...(options?.ca ? { ca: options.ca } : {})
       };
       alive();
