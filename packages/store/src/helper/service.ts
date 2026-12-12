@@ -16,6 +16,8 @@
 // The staged file is copied into the private folder, the copy checked against
 // its SHA-256 and installed, and the TV itself refuses a package from another
 // author.
+// The plan may also name the installed store, packed and signed by itself: when the new store does
+// not start (its service never takes the result), that one is installed again.
 //
 // The page and this service share a token built into both at install. It is
 // not a secret from other apps; it only keeps a page that is not ours from
@@ -43,6 +45,14 @@ export interface UpdatePlan {
   /** When the store made the plan and until when it may run, in ms. */
   createdAt: number;
   expires: number;
+  /**
+   * The installed store, packed and signed by itself before the update: put back when the new one
+   * does not take its result within START_WAIT_MS. Absent when the store could not pack itself.
+   */
+  previousPath?: string;
+  previousSha256?: string;
+  /** Must be the installed store's version. */
+  previousVersion?: string;
 }
 
 /** What the store builds into this package when it installs it. */
@@ -110,6 +120,10 @@ const LAUNCH_TIMEOUT_MS = 30000;
 // Nothing asked of the service this long, and no install under way: it ends.
 const IDLE_END_MS = 60000;
 const LOCK_STALE_MS = 15 * 60 * 1000;
+// The new store's service deletes the result once it runs: not gone in this time, the store did not
+// start, and the previous one is put back. Cold starts on old TVs take tens of seconds.
+export const START_WAIT_MS = 120000;
+const START_POLL_MS = 1000;
 // When the TV loaded this module, for the store's log.
 const moduleAt = new Date().getTime();
 
@@ -137,21 +151,35 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+const VERSION = /^[0-9]{1,5}(\.[0-9]{1,5}){0,3}$/;
+
+function stagedHere(file: string, paths: UpdaterPaths): boolean {
+  return (
+    file.startsWith(paths.staging + "/") &&
+    /^[A-Za-z0-9._-]+\.wgt$/.test(file.slice(paths.staging.length + 1))
+  );
+}
+
 /** The plan if it is well formed and names only what the helper may touch; otherwise null. */
 export function validPlan(value: unknown, paths: UpdaterPaths): UpdatePlan | null {
   if (typeof value !== "object" || value === null) return null;
   const plan = value as Record<string, unknown>;
-  const staged = text(plan.stagedPath);
+  const previous =
+    plan.previousPath === undefined
+      ? plan.previousSha256 === undefined && plan.previousVersion === undefined
+      : stagedHere(text(plan.previousPath), paths) &&
+        /^[0-9a-f]{64}$/.test(text(plan.previousSha256)) &&
+        VERSION.test(text(plan.previousVersion));
   const valid =
+    previous &&
     /^[A-Za-z0-9._-]{1,80}$/.test(text(plan.planId)) &&
     plan.packageId === STORE_PACKAGE_ID &&
     plan.appId === STORE_PACKAGE_ID + ".App" &&
     /^[0-9a-f]{64}$/.test(text(plan.stagedSha256)) &&
-    /^[0-9]{1,5}(\.[0-9]{1,5}){0,3}$/.test(text(plan.version)) &&
+    VERSION.test(text(plan.version)) &&
     typeof plan.createdAt === "number" &&
     typeof plan.expires === "number" &&
-    staged.startsWith(paths.staging + "/") &&
-    /^[A-Za-z0-9._-]+\.wgt$/.test(staged.slice(paths.staging.length + 1));
+    stagedHere(text(plan.stagedPath), paths);
   return valid ? (plan as unknown as UpdatePlan) : null;
 }
 
@@ -215,7 +243,12 @@ function acceptPlan(
   // fails the version check instead, once the store it installed (or a newer one) is in.
   const last = readJson(paths.last) as { planId?: unknown; ok?: unknown } | null;
   if (last?.planId === plan.planId && last.ok === true) return "PLAN_DONE";
-  if (storeVersion === null || compareVersions(plan.version, storeVersion) <= 0) {
+  if (
+    storeVersion === null ||
+    compareVersions(plan.version, storeVersion) <= 0 ||
+    // The way back is only ever the store that is installed now.
+    (plan.previousVersion !== undefined && plan.previousVersion !== storeVersion)
+  ) {
     return "PLAN_INVALID";
   }
   return plan;
@@ -382,35 +415,78 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
     writeResult(plan, false, code);
     setStep("failed", code);
   };
-  // The staged file sits in a folder other apps can write to: it is read once into this package's
+  // A staged file sits in a folder other apps can write to: it is read once into this package's
   // private folder, and the copy that matches the plan's SHA-256 is what gets installed. Null when
   // it does not match; the shared file itself when there is no private folder to copy into.
-  const checkedCopy = function (plan: UpdatePlan): string | null {
+  const copyFile =
+    deps.paths.last === null ? null : path.join(path.dirname(deps.paths.last), "update.wgt");
+  const checkedCopy = function (staged: string, sha256: string): string | null {
     let data: Buffer;
     try {
-      data = fs.readFileSync(plan.stagedPath);
+      data = fs.readFileSync(staged);
     } catch {
       return null;
     }
-    if (sha256Hex(data) !== plan.stagedSha256) return null;
-    if (deps.paths.last === null) return plan.stagedPath;
-    const copy = path.join(path.dirname(deps.paths.last), "update.wgt");
+    if (sha256Hex(data) !== sha256) return null;
+    if (copyFile === null) return staged;
     try {
-      makeFolders(path.dirname(copy));
-      removeFile(copy);
-      fs.writeFileSync(copy, data, { mode: 420, flag: "wx" });
-      return copy;
+      makeFolders(path.dirname(copyFile));
+      removeFile(copyFile);
+      fs.writeFileSync(copyFile, data, { mode: 420, flag: "wx" });
+      return copyFile;
     } catch {
-      return plan.stagedPath;
+      return staged;
     }
   };
-  const install = function (plan: UpdatePlan, file: string, done: (code: string | null) => void) {
-    installFrom = file === plan.stagedPath ? "shared" : "private";
-    command("0 vd_appinstall " + plan.packageId + " " + file, PACKAGE_TIMEOUT_MS, done);
+  const installStaged = function (
+    staged: string,
+    sha256: string,
+    done: (code: string | null) => void
+  ): void {
+    const file = checkedCopy(staged, sha256);
+    if (file === null) {
+      done("DAMAGED_PACKAGE");
+      return;
+    }
+    const install = function (from: string, then: (code: string | null) => void): void {
+      installFrom = from === staged ? "shared" : "private";
+      command("0 vd_appinstall " + STORE_PACKAGE_ID + " " + from, PACKAGE_TIMEOUT_MS, then);
+    };
+    install(file, function (code) {
+      if (file !== staged) removeFile(file);
+      if (!code || file === staged || code.startsWith("INSTALL_REFUSED")) {
+        done(code);
+        return;
+      }
+      // Not known yet whether the TV's installer may read this package's private folder: if it
+      // cannot, the shared file is checked again and installed as before.
+      if (sha256Of(staged) !== sha256) done("DAMAGED_PACKAGE");
+      else install(staged, done);
+    });
+  };
+  // The new store's service deletes the result as it starts. Still there after START_WAIT_MS, the
+  // new store did not start: the one installed before goes back, and opens.
+  const awaitStart = function (plan: UpdatePlan, since: number): void {
+    if (!fs.existsSync(deps.paths.result)) {
+      running = false;
+      setStep("done");
+    } else if (deps.now() - since < START_WAIT_MS) {
+      deps.setTimeout(function () {
+        awaitStart(plan, since);
+      }, START_POLL_MS);
+    } else {
+      installStaged(plan.previousPath ?? "", plan.previousSha256 ?? "", function (code) {
+        const back = function (): void {
+          running = false;
+          setStep("failed", code ?? "UPDATE_ROLLED_BACK");
+        };
+        writeResult(plan, false, code ?? "UPDATE_ROLLED_BACK");
+        if (code) back();
+        else command("0 was_execute " + plan.appId, LAUNCH_TIMEOUT_MS, back);
+      });
+    }
   };
   const finish = function (plan: UpdatePlan): void {
-    if (deps.paths.last !== null)
-      removeFile(path.join(path.dirname(deps.paths.last), "update.wgt"));
     remember(plan, true);
     writeResult(plan, true, null);
     removeFile(plan.stagedPath);
@@ -419,6 +495,10 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
     removeFile(lockOf(plan));
     setStep("opening");
     command("0 was_execute " + plan.appId, LAUNCH_TIMEOUT_MS, function () {
+      if (plan.previousPath !== undefined) {
+        awaitStart(plan, deps.now());
+        return;
+      }
       running = false;
       setStep("done");
     });
@@ -466,30 +546,14 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
     current = plan;
     state.version = plan.version;
     setStep("installing");
-    const file = checkedCopy(plan);
-    if (file === null) {
+    if (plan.previousPath !== undefined && sha256Of(plan.previousPath) !== plan.previousSha256) {
       fail(plan, "DAMAGED_PACKAGE");
       return;
     }
     installAt = deps.now();
-    install(plan, file, function (code) {
-      if (!code) {
-        finish(plan);
-      } else if (file !== plan.stagedPath && !code.startsWith("INSTALL_REFUSED")) {
-        // Not known yet whether the TV's installer may read this package's private folder: if it
-        // cannot, the shared file is checked again and installed as before.
-        removeFile(file);
-        if (sha256Of(plan.stagedPath) !== plan.stagedSha256) {
-          fail(plan, "DAMAGED_PACKAGE");
-          return;
-        }
-        install(plan, plan.stagedPath, function (again) {
-          if (again) fail(plan, again);
-          else finish(plan);
-        });
-      } else {
-        fail(plan, code);
-      }
+    installStaged(plan.stagedPath, plan.stagedSha256, function (code) {
+      if (code) fail(plan, code);
+      else finish(plan);
     });
   };
   // Ends the service once nobody asked anything for a minute and nothing is being installed.

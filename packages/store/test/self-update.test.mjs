@@ -220,12 +220,25 @@ test("the store signs its update, installs its helper, writes the signed plan an
   assert.match(path.basename(plan.stagedPath), /^[0-9a-f]{32}\.wgt$/);
   assert.match(path.basename(s.stagedFiles[0]), /^[0-9a-f]{32}\.wgt$/);
   assert.notEqual(plan.stagedPath, s.stagedFiles[0]);
-  assert.deepEqual(readdirSync(s.stageDir), [path.basename(plan.stagedPath)]);
+  assert.deepEqual(
+    readdirSync(s.stageDir).sort(),
+    [path.basename(plan.stagedPath), path.basename(plan.previousPath)].sort()
+  );
+  // Beside it the store as it is installed, signed again, for the helper to put back.
+  const previous = readFileSync(plan.previousPath);
+  const installed = readFileSync(path.join(widgetStage, "config.xml"), "utf8");
+  assert.equal(core.hash.sha256Hex(previous), plan.previousSha256);
+  assert.equal(text(previous, "config.xml"), installed);
+  assert.equal(plan.previousVersion, core.configXml.readConfigXml(installed).version);
+  assert.ok(
+    names(previous).includes("helper/service.js") && names(previous).includes("signature1.xml")
+  );
   assert.deepEqual(JSON.parse(readFileSync(s.pendingFile, "utf8")), {
     planId: plan.planId,
     version: "1.2.3",
     entryVersion: "v1.2.3",
-    stagedPath: plan.stagedPath
+    stagedPath: plan.stagedPath,
+    previousPath: plan.previousPath
   });
 });
 
@@ -253,7 +266,7 @@ test("the packaged helper service runs the plan the store wrote, on its own", as
       result: path.join(dir, "share", "result.json"),
       staging: s.stageDir
     },
-    storeVersion: () => "1.2.2",
+    storeVersion: () => planOf(s).previousVersion,
     sdb: {
       packageCommand: async (command) => {
         commands.push(command);
@@ -318,7 +331,7 @@ test("a helper the TV will not replace is removed and installed again; its versi
       ],
       code
     );
-    assert.deepEqual(readdirSync(s.stageDir).length, 1, "only the update is left staged");
+    assert.deepEqual(readdirSync(s.stageDir).length, 2, "only the update and the way back");
   }
   // Not installed at all: the refusal is the answer, nothing is removed.
   const refused = setup({
@@ -667,7 +680,7 @@ test("a store without a log ignores a bad result quietly", () => {
   assert.equal(existsSync(resultFile), false);
 });
 
-test("after a failed update the staged update goes and the helper stays for the next one", async () => {
+test("after a failed update the staged packages go and the helper stays for the next one", async () => {
   const s = setup();
   await s.run();
   const pending = JSON.parse(readFileSync(s.pendingFile, "utf8"));
@@ -677,7 +690,7 @@ test("after a failed update the staged update goes and the helper stays for the 
     JSON.stringify({ planId: pending.planId, version: "1.2.3", ok: false, code: "SDB_TIMEOUT" })
   );
   assert.equal(s.selfUpdate.collectResult().code, "SDB_TIMEOUT");
-  assert.equal(existsSync(pending.stagedPath), false);
+  assert.equal(existsSync(pending.stagedPath) || existsSync(pending.previousPath), false);
   const count = s.commands.length;
   await s.selfUpdate.prepare();
   assert.equal(s.commands.length, count, "the helper is ready: nothing to do");

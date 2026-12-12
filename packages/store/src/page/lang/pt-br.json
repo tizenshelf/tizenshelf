@@ -120,6 +120,7 @@
   "fail.NO_IDENTITY": "O TizenShelf ainda não tem um certificado nesta TV. Execute o instalador no seu celular de novo.",
   "fail.SDB_TIMEOUT": "A TV não respondeu a tempo. Tente de novo em um minuto.",
   "fail.SERVER_ERROR": "O servidor do app não respondeu. Tente de novo mais tarde.",
+  "fail.UPDATE_ROLLED_BACK": "A nova versão não iniciou. A versão anterior foi restaurada.",
   "fail.download": "O download não terminou. Verifique a conexão de internet da TV e tente de novo.",
   "fail.integrity": "O download não é o arquivo que o catálogo verificou, então nada foi instalado. Tente de novo mais tarde.",
   "fail.remove": "Não foi removido",

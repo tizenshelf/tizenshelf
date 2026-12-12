@@ -120,6 +120,7 @@
   "fail.NO_IDENTITY": "TizenShelf'in bu televizörde henüz sertifikası yok. Telefonunuzdaki yükleyiciyi yeniden çalıştırın.",
   "fail.SDB_TIMEOUT": "Televizör zamanında yanıt vermedi. Bir dakika sonra yeniden deneyin.",
   "fail.SERVER_ERROR": "Uygulamanın sunucusu yanıt vermedi. Daha sonra yeniden deneyin.",
+  "fail.UPDATE_ROLLED_BACK": "Yeni sürüm başlamadı. Önceki sürüme geri dönüldü.",
   "fail.download": "İndirme tamamlanmadı. Televizörün internet bağlantısını kontrol edin ve yeniden deneyin.",
   "fail.integrity": "İndirilen dosya kataloğun denetlediği dosya değil, bu yüzden hiçbir şey yüklenmedi. Daha sonra yeniden deneyin.",
   "fail.remove": "Kaldırılmadı",
