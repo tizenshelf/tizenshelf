@@ -908,13 +908,15 @@ test("an install that failed while no page listened is still in the state, until
   }
 });
 
-test("the store can update itself while its own page is running", async () => {
+test("the store can update itself, and remove its updater, while its own page is running", async () => {
   const s = await running();
   try {
     s.tv.running.add("TizenShelf.App");
     const answer = await s.call("POST", "/update", { entryId: "tizenshelf" });
     // This catalog has no store release; what matters is that the running page is not the reason.
     assert.notEqual(answer.body.code, "BUSY_APP_RUNNING");
+    const removal = await s.call("POST", "/remove", { entryId: "tizenshelf" });
+    assert.notEqual(removal.body.code, "BUSY_APP_RUNNING");
   } finally {
     s.store.stop();
   }

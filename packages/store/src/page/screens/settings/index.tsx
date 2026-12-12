@@ -22,6 +22,7 @@ import { CertificatePane } from "./certificate";
 import { DeveloperPane } from "./developer";
 import { HealthPane } from "./health";
 import { LanguagePane, languageName } from "./language";
+import { RemovePane } from "./remove";
 import { UnreviewedPane } from "./unreviewed";
 import { UpdatesPane } from "./updates";
 
@@ -34,7 +35,16 @@ addStrings({
   "settings.about": "About TizenShelf"
 });
 
-const PANES = ["updates", "cert", "health", "language", "unreviewed", "dev", "about"] as const;
+const PANES = [
+  "updates",
+  "cert",
+  "health",
+  "language",
+  "unreviewed",
+  "dev",
+  "about",
+  "remove"
+] as const;
 type PaneId = (typeof PANES)[number];
 const TITLES: Record<PaneId, string> = {
   updates: "settings.updates",
@@ -43,7 +53,8 @@ const TITLES: Record<PaneId, string> = {
   language: "settings.language",
   unreviewed: "settings.unreviewed",
   dev: "settings.dev",
-  about: "settings.about"
+  about: "settings.about",
+  remove: "settings.remove"
 };
 
 function Value(props: { id: PaneId; state: StoreState }): VNode | null {
@@ -147,6 +158,7 @@ function SettingsScreen(props: { pane?: PaneId }): VNode | null {
             {pane === "unreviewed" ? <UnreviewedPane state={state} api={store.api} /> : null}
             {pane === "dev" ? <DeveloperPane state={state} api={store.api} /> : null}
             {pane === "about" ? <AboutPane state={state} /> : null}
+            {pane === "remove" ? <RemovePane state={state} api={store.api} /> : null}
           </div>
         </ScrollArea>
       </At>

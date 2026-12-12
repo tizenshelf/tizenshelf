@@ -63,7 +63,9 @@ const host: NonNullable<ReturnType<typeof hostWindow>["__osHost"]> = {
     host.router = router;
     store.subscribe(function () {
       const view = store.view();
-      const own = SELF in view.jobs && view.jobs[SELF].step !== "queued";
+      // (the store's own removal, of its updater, has no screen)
+      const own =
+        SELF in view.jobs && view.jobs[SELF].kind === "update" && view.jobs[SELF].step !== "queued";
       if (own || view.state?.apps.some((app) => app.ask)) loadUpdater();
     });
   }
