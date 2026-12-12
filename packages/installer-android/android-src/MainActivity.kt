@@ -150,7 +150,6 @@ class MainActivity : BridgeActivity() {
          * in this app's task, which is in front, so Android lets the app start its own activity;
          * singleTask closes the tab above it.
          */
-        @JvmStatic
         fun bringToFront(context: Context) {
             val intent = Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

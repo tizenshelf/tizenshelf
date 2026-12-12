@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The native side of the app, as the page sees it (TcpSocketPlugin.java).
+// The native side of the app, as the page sees it (TcpSocketPlugin.kt).
 
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 
