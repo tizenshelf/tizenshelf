@@ -280,7 +280,6 @@ addCss(
       ev.muted +
       "}",
     ".sr-row .st svg{margin-right:8px}",
-    ".sr-row .st.due{color:" + ev.attention + "}",
     ".sr-none h3{margin:24px 0 0;font-size:" +
       String(typeScale.head) +
       "px;line-height:1.2;font-weight:600}",

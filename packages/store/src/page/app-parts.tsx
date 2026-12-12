@@ -105,9 +105,6 @@ addCss(
     ev.muted +
     "}" +
     "html[dir=rtl] .ap-r .g{margin:2px 0 0 24px}" +
-    ".ap-r .g.w{color:" +
-    ev.attention +
-    "}" +
     ".ap-r .g.ok{color:" +
     ev.passed +
     "}" +

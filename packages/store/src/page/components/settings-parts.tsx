@@ -222,7 +222,6 @@ addCss(
     ".os-warn>.os-btn{flex:none}",
     ".os-stline{display:flex;align-items:center;margin-top:40px;font-size:40px;font-weight:700}",
     ".os-stline>*+*{margin-left:18px}",
-    ".os-stline.warn{color:" + ev.attention + "}",
     ".os-sfacts{display:flex;margin-top:34px;border-top:2px solid " + ev.hair + "}",
     ".os-sfacts>div{flex:1;padding:16px 16px 0 0}",
     ".os-sfacts .os-label{display:block}",
