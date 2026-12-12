@@ -401,6 +401,8 @@
         "phone": { "url": "http://192.0.2.10:2792/531904/", "code": "K7QF", "paired": 1 },
         "pulls": []
       }
-    }
+    },
+    { "name": "remove", "params": { "pane": "remove" } },
+    { "name": "remove-armed", "params": { "pane": "remove" }, "keys": ["ArrowRight", "Enter"] }
   ]
 }

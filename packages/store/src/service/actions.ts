@@ -192,7 +192,9 @@ export function createActions(d: ActionsDeps): Actions {
           return installed(entryId);
         },
         function (record) {
-          return notRunning(record).then(function () {
+          // The store's own removal removes its updater: the store runs, and stays.
+          const free = entryId === STORE_ENTRY_ID ? Promise.resolve() : notRunning(record);
+          return free.then(function () {
             return d.submit(userJob("remove", entryId));
           });
         }

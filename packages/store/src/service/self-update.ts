@@ -506,6 +506,24 @@ function collectResult(deps: SelfUpdateDeps, resultFile: string): UpdateResult |
   };
 }
 
+/** Uninstalls the helper when it is there, and deletes its record and its shared files. */
+function removeHelper(deps: SelfUpdateDeps, shared: SharedFiles): Promise<void> {
+  return deps
+    .installed(HELPER_PACKAGE_ID + ".App")
+    .then(function (there) {
+      if (there) return packageCommand(deps, "0 vd_appuninstall " + HELPER_PACKAGE_ID);
+    })
+    .then(function () {
+      [deps.helperFile, shared.plan, shared.signature, shared.result].forEach(function (file) {
+        try {
+          fs.unlinkSync(file);
+        } catch {
+          // Not there.
+        }
+      });
+    });
+}
+
 export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
   const resultFile = deps.resultFile ?? RESULT_FILE;
   // The plan and its signature are beside the result, in the helper's shared folder.
@@ -518,7 +536,13 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
 
   return {
     run: function (job, report) {
-      return updateStore(deps, helper, shared, job, report).then(
+      // The store cannot remove itself while it runs: its removal is the helper's, before the
+      // person deletes the store on the TV.
+      const work =
+        job.kind === "remove"
+          ? removeHelper(deps, shared)
+          : updateStore(deps, helper, shared, job, report);
+      return work.then(
         function () {
           return { entryId: job.entryId, kind: job.kind, ok: true };
         },

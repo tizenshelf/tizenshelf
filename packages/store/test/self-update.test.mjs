@@ -745,3 +745,15 @@ test("a result code that is not a plain code is read as no code", async () => {
     assert.equal(s.selfUpdate.collectResult().code, read);
   }
 });
+
+test("the store's own removal uninstalls the helper and deletes its files, once it is there", async () => {
+  const s = setup();
+  await s.selfUpdate.prepare();
+  writeFileSync(s.resultFile, "{}");
+  assert.equal((await s.run("remove")).ok, true);
+  assert.equal(s.commands.at(-1), "0 vd_appuninstall TizenShlfU");
+  assert.equal(existsSync(s.helperFile) || existsSync(s.resultFile), false);
+  const count = s.commands.length;
+  assert.equal((await s.run("remove")).ok, true);
+  assert.equal(s.commands.length, count, "nothing to remove the second time");
+});

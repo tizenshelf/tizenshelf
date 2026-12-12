@@ -205,7 +205,8 @@ version. The store does not install a revoked version.
 
 **The updater is still on the TV after I removed the store.** The updater,
 `TizenShlfU`, is not in the TV's app list, so the remote cannot delete it.
-Delete it with `sdb`, see
+**Settings**, **Remove TizenShelf** removes it before you delete the store.
+If the store is already gone, delete it with `sdb`, see
 [Remove TizenShelf](using-the-store.md#remove-tizenshelf).
 
 ## The certificate

@@ -508,7 +508,7 @@ function watch(u: Shown, host: Host, asker: Asker): void {
       checked = true;
       if (!job && !u.screen && !view.state.queue.some((item) => item.entryId === SELF)) forget();
     }
-    if (job && job.step !== "queued" && !u.screen) updateSelf(u, store, false);
+    if (job?.kind === "update" && job.step !== "queued" && !u.screen) updateSelf(u, store, false);
   };
   store.subscribe(look);
   look();
