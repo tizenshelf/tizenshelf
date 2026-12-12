@@ -140,6 +140,14 @@ Node 4.4.3. Compiled code must not use:
 In tests, LAN addresses use `192.0.2.x`. Fixtures are never named `*.wgt` or
 `*.zip`.
 
+### Licences of other people's code
+
+Each shipped file carries `THIRD-PARTY-NOTICES.txt`: the licences of the
+packages, crates and Maven modules in it. The builds make it from the lock
+files (`scripts/notices.mjs`, and `android-src/notices.gradle` of the Android
+installer). When a build stops with "no licence text", read the licence of the
+new dependency and add its text to `LICENSES/<SPDX name>.txt`.
+
 ## Where the rest is
 
 - [docs/architecture.md](docs/architecture.md): which package does what.
