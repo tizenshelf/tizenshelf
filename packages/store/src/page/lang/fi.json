@@ -30,8 +30,6 @@
   "app.madeBy": "Tekijä: {name}",
   "app.needs": "Tarvitset",
   "app.newIn": "Uutta versiossa {v}",
-  "app.nothing": "Ei mitään erityistä",
-  "app.nothingDetail": "Se ei pyydä pääsyä muuhun kuin oman näkymänsä näyttämiseen.",
   "app.phone": "Avaa puhelimessa",
   "app.phoneLead": "Skannaa koodi puhelimen kameralla.",
   "app.pinned": "Yksi tarkka tiedosto",

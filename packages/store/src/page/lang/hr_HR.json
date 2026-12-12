@@ -30,8 +30,6 @@
   "app.madeBy": "Izradio {name}",
   "app.needs": "Potrebno vam je",
   "app.newIn": "Novo u {v}",
-  "app.nothing": "Ništa posebno",
-  "app.nothingDetail": "Ne traži nikakav pristup osim prikaza vlastitog zaslona.",
   "app.phone": "Otvori na telefonu",
   "app.phoneLead": "Skenirajte kod kamerom telefona.",
   "app.pinned": "Jedna točno određena datoteka",

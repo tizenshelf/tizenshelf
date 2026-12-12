@@ -43,8 +43,6 @@ addStrings({
   "app.signed": "Signed when you install",
   "app.installedOn": "Installed {date}",
   "app.access": "What it can reach",
-  "app.nothing": "Nothing special",
-  "app.nothingDetail": "It asks for no access beyond showing its own screen.",
   "app.devtools": "Starts with its debugger open",
   "app.devtoolsDetail": "Anyone on your home network could look inside it while it runs.",
   "app.needs": "You need",
@@ -362,9 +360,6 @@ export function accessRows(e: CatalogEntry): AccessRow[] {
     const row = accessFor(p);
     if (!(groups.length > 0 && row.icon === "globe" && p.includes("internet"))) rows.push(row);
   });
-  if (rows.length === 0) {
-    rows.push({ icon: "power", title: t("app.nothing"), detail: t("app.nothingDetail") });
-  }
   return rows;
 }
 

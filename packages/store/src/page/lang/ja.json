@@ -30,8 +30,6 @@
   "app.madeBy": "作成: {name}",
   "app.needs": "必要なもの",
   "app.newIn": "{v} の新機能",
-  "app.nothing": "特になし",
-  "app.nothingDetail": "自分の画面を表示する以外のアクセスは求めません。",
   "app.phone": "スマートフォンで開く",
   "app.phoneLead": "スマートフォンのカメラでコードを読み取ってください。",
   "app.pinned": "特定の 1 つのファイル",

@@ -30,8 +30,6 @@
   "app.madeBy": "Lavet af {name}",
   "app.needs": "Du skal bruge",
   "app.newIn": "Nyt i {v}",
-  "app.nothing": "Intet særligt",
-  "app.nothingDetail": "Den beder ikke om andet end at vise sin egen skærm.",
   "app.phone": "Åbn på din telefon",
   "app.phoneLead": "Scan en kode med telefonens kamera.",
   "app.pinned": "Én præcis fil",

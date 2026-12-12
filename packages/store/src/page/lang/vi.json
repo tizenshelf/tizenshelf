@@ -30,8 +30,6 @@
   "app.madeBy": "Tạo bởi {name}",
   "app.needs": "Bạn cần",
   "app.newIn": "Có gì mới trong {v}",
-  "app.nothing": "Không có gì đặc biệt",
-  "app.nothingDetail": "Không yêu cầu quyền truy cập nào ngoài việc hiển thị màn hình của nó.",
   "app.phone": "Mở trên điện thoại",
   "app.phoneLead": "Quét mã bằng camera điện thoại.",
   "app.pinned": "Một tệp chính xác",

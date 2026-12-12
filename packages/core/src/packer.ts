@@ -10,7 +10,7 @@
 
 import { isPublicPrivilege, type CatalogEntry } from "./catalog";
 import { fromString } from "./buffers";
-import { MODULE_FILE_PRIVILEGES } from "./privileges";
+import { REPACK_PRIVILEGES, RUNTIME_PRIVILEGES } from "./privileges";
 import { buildConfigXml, readConfigXml } from "./config-xml";
 import { codedError } from "./errors";
 import { readModuleManifest, type ModuleManifest } from "./module-source";
@@ -43,13 +43,6 @@ export interface PackInput {
   icon?: Buffer;
 }
 
-const RUNTIME_PRIVILEGES = [
-  "http://tizen.org/privilege/internet",
-  "http://tizen.org/privilege/application.launch",
-  "http://tizen.org/privilege/tv.inputdevice"
-].concat(MODULE_FILE_PRIVILEGES);
-// A repacked widget only gets the privilege its page and the notice service need to talk to each other.
-const REPACK_PRIVILEGES = ["http://tizen.org/privilege/application.launch"];
 const KIND_TO_TYPE: Record<string, string> = {
   "tizenbrew-app": "app",
   "tizenbrew-mods": "mods",

@@ -30,8 +30,6 @@
   "app.madeBy": "Creada per {name}",
   "app.needs": "Necessites",
   "app.newIn": "Novetats de {v}",
-  "app.nothing": "Res d'especial",
-  "app.nothingDetail": "No demana cap accés més enllà de mostrar la seva pròpia pantalla.",
   "app.phone": "Obre al mòbil",
   "app.phoneLead": "Escaneja un codi amb la càmera del mòbil.",
   "app.pinned": "Un fitxer exacte",
