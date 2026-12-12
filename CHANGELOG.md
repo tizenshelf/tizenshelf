@@ -27,9 +27,21 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
   licences of the third-party software in them, in THIRD-PARTY-NOTICES.txt.
 - The documents have a privacy page, with each host that the store and the
   installers contact and what they keep, and a page on versions and support.
+- When a new version of the store does not start, the previous version comes
+  back by itself, with your settings. The store says so and does not try that
+  version again by itself; you can still ask for it.
+- Settings has "Remove TizenShelf": it removes the store's updater and, if you
+  want, the store's apps. Then you delete TizenShelf in the TV's Apps list.
+- The Android installer tells you when a newer installer is out, as the
+  installer for a computer does.
+- The installers are in the store's 26 other languages. The translations are a
+  first pass.
 
 ### Fixed
 
+- A second update of the store now finishes. Before, the TV kept
+  the updater loaded and it did not read the new update.
+- The store does not start an update to the version that is already installed.
 - On older TVs whose apps run on Node 4, the store loads the catalog again.
   Before, each catalog download failed with a certificate error.
 - A full disk is reported before the download starts, with what to do.
