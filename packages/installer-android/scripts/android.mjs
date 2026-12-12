@@ -20,7 +20,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildWidget } from "../../store/scripts/build-widget.mjs";
-import { androidStringsXml } from "../../core/dist/installer-strings.js";
+import { androidStringsXml, INSTALLER_LANGUAGES } from "../../core/dist/installer-strings.js";
 import { androidVersion, buildWeb } from "./bundle.mjs";
 import { notices, npmPackages } from "../../../scripts/notices.mjs";
 
@@ -143,10 +143,18 @@ cpSync(
   }
 );
 // The words are the ones the computer's installer shows too, from one table in the core.
-writeFileSync(
-  path.join(root, "android", "app", "src", "main", "res", "values", "installer_strings.xml"),
-  androidStringsXml()
-);
+// One folder per language of the store: values-it, values-pt-rBR, values-b+sr+Latn.
+for (const code of ["en", ...INSTALLER_LANGUAGES.map((language) => language.code)]) {
+  const qualifier =
+    code === "en"
+      ? ""
+      : code.endsWith("-Latn")
+        ? "-b+" + code.replace("-", "+")
+        : "-" + code.replace(/-([A-Z]{2})$/, "-r$1");
+  const dir = path.join(root, "android", "app", "src", "main", "res", "values" + qualifier);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, "installer_strings.xml"), androidStringsXml(code));
+}
 const manifest = path.join(root, "android", "app", "src", "main", "AndroidManifest.xml");
 let xml = readFileSync(manifest, "utf8");
 xml = xml
