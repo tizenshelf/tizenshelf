@@ -13,4 +13,9 @@ packages/store/ca
 packages/installer-android/android
 packages/installer-android/www
 packages/installer-android/out
+packages/installer-desktop/www
+packages/installer-desktop/out
+packages/installer-desktop/src-tauri/target
+packages/installer-desktop/src-tauri/icons
+packages/installer-desktop/src-tauri/gen
 site/docs

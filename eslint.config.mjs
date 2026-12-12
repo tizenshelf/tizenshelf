@@ -13,7 +13,8 @@ export default tseslint.config(
       "**/test/fixtures/**",
       "coverage/**",
       "node_modules/**",
-      "packages/installer-android/{android,www,out}/**"
+      "packages/installer-android/{android,www,out}/**",
+      "packages/installer-desktop/{www,out,src-tauri}/**"
     ]
   },
   {
@@ -87,6 +88,7 @@ export default tseslint.config(
       "packages/store/scripts/*.mjs",
       "packages/runtime/scripts/*.mjs",
       "packages/installer-android/scripts/*.mjs",
+      "packages/installer-desktop/scripts/*.mjs",
       "scripts/*.mjs",
       "eslint.config.mjs"
     ],
