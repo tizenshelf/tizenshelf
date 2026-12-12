@@ -165,8 +165,8 @@ private const val LOCAL_IP = "127.0.0.1"
 /** The wait checks by itself: a button to check appears only once it has run this long. */
 private const val LATE_MS = 30 * 1000L
 
-/** A search shows only once it has run this long: one that ends sooner changes nothing on the screen. */
-private const val SEARCH_HOLD_MS = 400L
+/** Work shows only once it has run this long: work that ends sooner changes nothing on the screen. */
+private const val HOLD_MS = 400L
 
 /** After this long on Developer Mode without an answer, the screen says what usually went wrong. */
 private const val STILL_WAITING_MS = 3 * 60 * 1000L
@@ -204,8 +204,6 @@ class Memory {
     var noAnswer by mutableStateOf(false)
     /** The phone's address when the Developer Mode step opened, to tell when it changes. */
     var firstHostIp by mutableStateOf<String?>(null)
-    /** What the find step shows (findState), held while a search has run less than SEARCH_HOLD_MS. */
-    var find by mutableStateOf<Int?>(null)
 }
 
 fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
@@ -244,7 +242,14 @@ private fun View.buzz(confirm: Boolean) {
 
 @Composable
 fun InstallerApp(open: (String) -> Unit, leave: () -> Unit) {
-    val state = Engine.state.collectAsState().value ?: return
+    val live = Engine.state.collectAsState().value ?: return
+    // The state the screens draw: work that starts is shown once it has lasted HOLD_MS, as on the
+    // page on a computer (installer-desktop/src/app.ts); anything else at once.
+    var state by remember { mutableStateOf(live) }
+    LaunchedEffect(live) {
+        if (live.busy != null && state.busy == null) delay(HOLD_MS)
+        state = live
+    }
     InstallerTheme {
         // The Surface gives every text and icon its colour on the surface, light or dark.
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -490,7 +495,7 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
     val hostIp = state.hostIp ?: memory.firstHostIp ?: ""
     return when (page) {
         Page.FIND -> {
-            val none = (memory.find ?: findState(state)) in setOf(1, 2)
+            val none = findState(state) in setOf(1, 2)
             ArtSpec(if (none) Art.NO_TV else Art.FOUND, "", stringResource(R.string.art_find))
         }
         Page.DEVELOPER -> {
@@ -903,14 +908,7 @@ private fun Working(text: String, modifier: Modifier = Modifier, progress: Float
 @Composable
 private fun FindPage(state: EngineState, memory: Memory) {
     val context = LocalContext.current
-    // A search started from another state shows after SEARCH_HOLD_MS; until then the actions are
-    // greyed, so the press was taken, and a search that ends sooner does not flash the searching screen.
-    val target = findState(state)
-    LaunchedEffect(target) {
-        if (target == 0 && state.busy != null && (memory.find ?: 0) != 0) delay(SEARCH_HOLD_MS)
-        memory.find = target
-    }
-    val shown = memory.find ?: target
+    val shown = findState(state)
     val idle = state.busy == null
     val chosen = memory.chosenIp?.takeIf { ip -> state.tvs.any { it.ip == ip } } ?: state.tvs.firstOrNull()?.ip
     // A problem the four states do not name (a failed scan, a TV gone from the list) shows as is.
