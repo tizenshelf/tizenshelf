@@ -20,6 +20,8 @@ const fixtures = path.join(here, "..", "..", "core", "test", "fixtures");
 const core = require("@tizenshelf/core");
 const { saveIdentity } = require("@tizenshelf/installer/build/engine/store.js");
 const { POINTER_PATH, SDK_TOOLS } = require("@tizenshelf/installer/build/engine/handoff.js");
+const { RELEASES_URL } = require("@tizenshelf/installer/build/update-check.js");
+const RELEASE_PAGE = "https://github.com/tizenshelf/tizenshelf/releases/tag/v99.0.0";
 
 // The handoff takes a certificate only from a home-network address, so the TV and the phone are on
 // 10.0.2.0/24 here (the address range of Android's emulator), not on the documentation range.
@@ -252,6 +254,10 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
     Promise,
     crypto: globalThis.crypto,
     fetch: (url) => {
+      if (url === RELEASES_URL) {
+        const release = { tag_name: "v99.0.0", html_url: RELEASE_PAGE };
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(release) });
+      }
       assert.equal(url, "widget.bin");
       return Promise.resolve({ arrayBuffer: () => Promise.resolve(new Uint8Array(widget).buffer) });
     },
@@ -274,6 +280,8 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
   const act = (action) => context.tizenshelfAct(action);
 
   await until((state) => state.step === "find", "the first state");
+  // A newer release: the screens get its page, to link to.
+  await until((state) => state.update?.url === RELEASE_PAGE, "the newer installer");
   act({ type: "scan" });
   await until((state) => state.problem?.code === "NO_HOST_IP", "the request for Wi-Fi");
   onWifi = true;

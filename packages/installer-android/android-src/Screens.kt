@@ -132,6 +132,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.unit.Dp
@@ -637,6 +638,13 @@ private fun Stack(
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                    }
+                    // A newer installer: its release page has the APK. Not while the install writes to the TV.
+                    val update = state.update?.takeIf { !state.writing }
+                    if (update != null) {
+                        TextButton({ open(update.url) }, Modifier.widthIn(max = 168.dp).heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.update_out, update.version), textAlign = TextAlign.Center)
                         }
                     }
                     androidx.compose.animation.AnimatedVisibility(top.help, enter = fadeIn(), exit = fadeOut()) {

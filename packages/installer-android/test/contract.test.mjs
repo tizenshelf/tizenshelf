@@ -33,13 +33,18 @@ const all = (text, pattern) => [...text.matchAll(pattern)].map((match) => match[
 test("every state field the screens read is in the engine's state", () => {
   const types = read(path.join(packages, "installer", "src", "engine", "types.ts"));
   const tv = read(path.join(packages, "core", "src", "tv-discovery.ts"));
-  const top = Object.keys(initialState("phone"));
+  // The page adds the update check's answer to the engine's state (src/app.ts).
+  const updateCheck = read(path.join(packages, "installer", "src", "update-check.ts"));
+  const top = [
+    ...Object.keys(initialState("phone")),
+    ...all(read(path.join(here, "..", "src", "app.ts")), /\.\.\.state, (\w+) \}/g)
+  ];
   const fields = all(kotlin, /(?:opt\w+|text)\("(\w+)"/g);
   assert.ok(fields.includes("step") && fields.includes("problem"));
   for (const field of fields) {
     // Top-level fields by the engine's own initial state; nested ones (tv, progress, problem,
     // identity) by their declarations.
-    const declared = new RegExp("\\b" + field + "\\??: ").test(types + tv);
+    const declared = new RegExp("\\b" + field + "\\??: ").test(types + tv + updateCheck);
     assert.ok(top.includes(field) || declared, "the engine has no state field " + field);
   }
 });

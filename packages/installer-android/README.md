@@ -33,8 +33,11 @@ Samsung's sign-in opens in a Custom Tab and sends it back to
 `localhost:4794`. The plugin listens there, on 127.0.0.1 and ::1, only while
 the sign-in step waits. It takes the form post with the answer and brings
 the app back in front of the tab. If the port is taken, or the browser
-cannot reach it, you paste the answer. Unlike the desktop installer, the
-app does not check GitHub for a newer installer.
+cannot reach it, you paste the answer.
+
+Like the desktop installer, the app looks at the latest GitHub release at
+most once a day (`src/app.ts`). When it is newer, the app bar links to its
+release page, which has the new APK. The app does not install it itself.
 
 ## Building
 
