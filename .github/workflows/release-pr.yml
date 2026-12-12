@@ -14,8 +14,8 @@ name: release-pr
 # request, for when the pull request cannot be used; it too refuses a main whose ci is not green.
 # The tag, the branch and the pull request are written with the TizenShelf GitHub App's token: the
 # default token may not open pull requests, and a tag it pushed would not start release.yml.
-# When it is red: tv-pass is red until the TV pass label is set, by design. Any other job prints
-# the reason; scripts/release.sh holds the decisions (its tests: node --test scripts/release.test.mjs).
+# When it is red: the job prints the reason (the check tv-pass is never red: it stays in progress
+# until the TV pass label is set, by design); scripts/release.sh holds the decisions (its tests: node --test scripts/release.test.mjs).
 on:
   push:
     branches: [main]
@@ -248,12 +248,14 @@ jobs:
           GH_TOKEN=$APP_TOKEN gh api "repos/$REPO/git/refs" -f ref="refs/tags/$version" -f sha="$SHA" --silent
           echo "ci is green on $SHA: tagged it $version. release.yml takes it from here." >> "$GITHUB_STEP_SUMMARY"
 
-  # The release pull request's TV check: it passes only while the pull request carries the label
-  # tv-pass, which the owner sets after running this build on a real TV. New commits on the branch
-  # (the bot moves it whenever main changes) take the label off and fail the check, so a pass is
-  # always for what ships. Other pull requests skip it.
+  # The release pull request's TV check: the required check `tv-pass` passes only while the pull
+  # request carries the label tv-pass, which the owner sets after running this build on a real TV.
+  # New commits on the branch (the bot moves it whenever main changes) take the label off. Until the
+  # label is set, the check stays in progress instead of failing, so each new commit does not show a
+  # red run: this job writes the check `tv-pass` on the head commit and passes itself. Other pull
+  # requests skip it.
   tv-pass:
-    name: tv-pass
+    name: tv-pass label
     if: github.event_name == 'pull_request' && github.head_ref == 'release-next'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -263,25 +265,30 @@ jobs:
       group: tv-pass-${{ github.event.pull_request.head.sha }}-${{ github.event.action }}
       cancel-in-progress: false
     permissions:
+      checks: write # the check tv-pass
       pull-requests: write # take the label off
     steps:
-      - name: Read the tv-pass label
+      - name: Write the check tv-pass from the label
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           ACTION: ${{ github.event.action }}
           NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
           LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'tv-pass') }}
         run: |
-          if [ "$ACTION" = synchronize ]; then
-            if [ "$LABELLED" = true ]; then
-              gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/tv-pass" --silent
-            fi
-            echo "::error::New commits arrived, so the TV pass no longer covers this release. Check this build on a real TV, then set the label tv-pass again."
-            exit 1
+          if [ "$ACTION" = synchronize ] && [ "$LABELLED" = true ]; then
+            gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/tv-pass" --silent
+            LABELLED=false
           fi
-          if [ "$LABELLED" != true ]; then
-            echo "::error::No TV pass yet. Check this build on a real TV, then set the label tv-pass."
-            exit 1
+          if [ "$LABELLED" = true ]; then
+            gh api "repos/$REPO/check-runs" -f name=tv-pass -f head_sha="$SHA" -f status=completed \
+              -f conclusion=success -f "output[title]=Checked on a real TV" \
+              -f "output[summary]=The label tv-pass is set." --silent
+            echo "Checked on a real TV: the label tv-pass is set."
+          else
+            gh api "repos/$REPO/check-runs" -f name=tv-pass -f head_sha="$SHA" -f status=in_progress \
+              -f "output[title]=Waiting for the TV pass" \
+              -f "output[summary]=Check this build on a real TV, then set the label tv-pass." --silent
+            echo "No TV pass for this commit yet: the check tv-pass waits for the label."
           fi
-          echo "Checked on a real TV: the label tv-pass is set."
