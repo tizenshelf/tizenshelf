@@ -13,6 +13,7 @@ import type { HealthRow } from "./health";
 import type { IdentityStore } from "./identity-store";
 import type { Job } from "./installer";
 import type { PhoneServer } from "./phone-server";
+import type { Previews } from "./previews";
 import { offeredUpdate } from "./scheduler";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
@@ -27,6 +28,9 @@ export interface ActionsDeps {
   asks: Asks;
   undo: Undo;
   devApps: DevApps;
+  previews: Previews;
+  /** Tells the page that previews changed; `open` shows the one that came from a computer. */
+  previewed: (id: string | null, open: boolean) => void;
   identity: IdentityStore;
   tizen: TizenFacade;
   /** Queues a job unless another kind of job for that app waits or runs. */
@@ -39,14 +43,24 @@ export interface ActionsDeps {
   health: () => Promise<HealthRow[]>;
   /** The phone page's server while it is open. */
   phone: () => PhoneServer | null;
-  /** For developers was opened on the TV. */
-  openDevWindow: () => void;
+  /** The store's clock. */
+  now: () => Date;
   tizenbrewFile?: string;
 }
 
 export type Actions = StoreActions & {
   install: (entryId: string, reason?: Job["reason"]) => Promise<void>;
+  /** An entry file from a paired computer (`tizenshelf preview`), shown on the TV at once. */
+  preview: (entry: unknown) => void;
+  /** For developers was opened on the TV in the last few minutes. */
+  devAllowed: () => boolean;
 };
+
+/**
+ * Development apps load code from a computer: one installs only while someone opened For
+ * developers on the TV in the last few minutes, never because a guest's phone paired once.
+ */
+const DEV_WINDOW_MS = 10 * 60 * 1000;
 
 /** Unreviewed (community) apps stay off the phone, which shows no warning, while the switch is off. */
 export function hiddenOnPhone(
@@ -80,9 +94,10 @@ function passphrase(): string {
 }
 
 export function createActions(d: ActionsDeps): Actions {
+  let devOpenUntil = 0;
   const known = function (entryId: string, community?: boolean): void {
     const unreviewed = community === true && d.settings.get().unreviewed;
-    if (!d.catalog.installable(entryId, unreviewed)) {
+    if (!d.previews.get(entryId) && !d.catalog.installable(entryId, unreviewed)) {
       throw codedError("UNKNOWN_ENTRY", "The catalog has no such app");
     }
   };
@@ -113,7 +128,10 @@ export function createActions(d: ActionsDeps): Actions {
         function () {
           // (on the TV the page warns before a listed community app is installed)
           known(entryId, true);
-          if (reason === "phone" && hiddenOnPhone(d.catalog.entry(entryId), d.settings)) {
+          // (a preview installs only from the TV, which says first that it is not in the catalog)
+          const hidden =
+            d.previews.get(entryId) ?? hiddenOnPhone(d.catalog.entry(entryId), d.settings);
+          if (reason === "phone" && hidden) {
             throw codedError("UNKNOWN_ENTRY", "The catalog has no such app");
           }
           if (d.apps.get(entryId)) throw codedError("JOB_RUNNING", "That app is already installed");
@@ -240,7 +258,28 @@ export function createActions(d: ActionsDeps): Actions {
       return d.devApps.removeAll();
     },
     devWindow: function () {
-      d.openDevWindow();
+      devOpenUntil = d.now().getTime() + DEV_WINDOW_MS;
+      return Promise.resolve();
+    },
+    devAllowed: function () {
+      return d.now().getTime() < devOpenUntil;
+    },
+    preview: function (entry) {
+      d.previewed(d.previews.fromEntry(entry).id, true);
+    },
+    devPulls: function () {
+      return d.previews.refreshPulls().then(function () {
+        d.previewed(null, false);
+      });
+    },
+    devPreview: function (pull) {
+      return d.previews.fromPull(pull).then(function (entry) {
+        d.previewed(entry.id, false);
+      });
+    },
+    devPreviewClear: function () {
+      d.previews.clear();
+      d.previewed(null, false);
       return Promise.resolve();
     },
     setDevtools: function (entryId, on) {

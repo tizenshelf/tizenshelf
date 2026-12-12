@@ -1,0 +1,30 @@
+[
+  {
+    "filename": ".github/workflows/bump.yml",
+    "status": "modified"
+  },
+  {
+    "filename": ".github/workflows/publish.yml",
+    "status": "modified"
+  },
+  {
+    "filename": ".github/workflows/rescan.yml",
+    "status": "modified"
+  },
+  {
+    "filename": ".github/workflows/scan.yml",
+    "status": "modified"
+  },
+  {
+    "filename": ".github/workflows/timestamp.yml",
+    "status": "modified"
+  },
+  {
+    "filename": ".github/workflows/watch.yml",
+    "status": "modified"
+  },
+  {
+    "filename": "tools.sha256",
+    "status": "modified"
+  }
+]

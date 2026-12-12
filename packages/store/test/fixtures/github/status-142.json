@@ -1,0 +1,10 @@
+{
+  "state": "success",
+  "sha": "6f3618f62cbd18952c499cfbed8a61a15a507505",
+  "statuses": [
+    {
+      "context": "review-card",
+      "state": "success"
+    }
+  ]
+}

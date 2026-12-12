@@ -10,6 +10,7 @@ import type { DevApps } from "./dev-apps";
 import type { IconCache } from "./icons";
 import type { IdentityStore } from "./identity-store";
 import type { PhoneServer } from "./phone-server";
+import type { Previews } from "./previews";
 import type { Queue } from "./queue";
 import { offeredUpdate } from "./scheduler";
 import { STORE_ENTRY_ID } from "./self-update";
@@ -24,6 +25,7 @@ export interface StateDeps {
   queue: Queue;
   asks: Asks;
   devApps: DevApps;
+  previews: Previews;
   settings: SettingsStore;
   icons: IconCache;
   identity: IdentityStore;
@@ -89,6 +91,9 @@ export function createStateView(d: StateDeps): () => unknown {
       failures: d.queue.failures(),
       devtools: d.devApps.devtools(),
       catalog: catalogView(view, d.settings.get().unreviewed),
+      // apart from the catalog: nobody approved them
+      previews: d.previews.list(),
+      pulls: d.previews.pulls(),
       icons: d.icons.kept(d.shown()),
       screenshots: d.icons.screenshots(d.shown()),
       made: d.icons.made(),

@@ -1,0 +1,48 @@
+{
+  "id": "lumen",
+  "name": "Lumen Launcher",
+  "summary": "A simple home screen for the TV, with no ads.",
+  "category": "tools",
+  "kind": "wgt",
+  "source": {
+    "type": "github-release",
+    "repo": "emanueldonadon1/lumen-launcher",
+    "ownerId": 283802891,
+    "tag": "v0.3.1",
+    "asset": "LumenLauncher.wgt"
+  },
+  "artifact": {
+    "url": "https://github.com/emanueldonadon1/lumen-launcher/releases/download/v0.3.1/LumenLauncher.wgt",
+    "sha256": "ca7bae2ffc892570bfc9de680fa66ff7e8439cfecb9043ec3798e6d9be89c344",
+    "size": 121954
+  },
+  "author": {
+    "name": "emanueldonadon1",
+    "confirmed": false,
+    "github": "emanueldonadon1"
+  },
+  "badge": "community",
+  "privileges": [
+    "http://developer.samsung.com/privilege/network.public",
+    "http://tizen.org/privilege/application.info",
+    "http://tizen.org/privilege/application.launch",
+    "http://tizen.org/privilege/internet",
+    "http://tizen.org/privilege/tv.inputdevice",
+    "http://tizen.org/privilege/tv.window"
+  ],
+  "hosts": ["*"],
+  "minTizen": "6.0",
+  "debugStart": false,
+  "rollout": {
+    "approvedBy": "human",
+    "mergedAt": "2026-12-10T17:36:45.588Z"
+  },
+  "description": "Lumen is a simple home screen for Samsung TVs. It shows your apps, the inputs, the weather and a screen saver, with no ads.",
+  "tags": ["launcher", "home-screen"],
+  "released": "2026-11-20",
+  "license": "MIT",
+  "links": {
+    "support": "https://github.com/emanueldonadon1/lumen-launcher/issues",
+    "source": "https://github.com/emanueldonadon1/lumen-launcher"
+  }
+}

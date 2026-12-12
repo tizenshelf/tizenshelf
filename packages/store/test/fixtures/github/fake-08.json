@@ -1,0 +1,58 @@
+{
+  "id": "fake-08",
+  "name": "FAKE-08",
+  "summary": "Play PICO-8 carts on the TV with a Bluetooth gamepad.",
+  "category": "games",
+  "kind": "wgt",
+  "source": {
+    "type": "github-release",
+    "repo": "giobauermeister/fake08_tv",
+    "ownerId": 5951684,
+    "tag": "v1.0.1",
+    "asset": "FAKE-08-TV.wgt"
+  },
+  "artifact": {
+    "url": "https://github.com/giobauermeister/fake08_tv/releases/download/v1.0.1/FAKE-08-TV.wgt",
+    "sha256": "4263dbb081ff4ff9f6192b384b4ef332088f1109bdf128e15cd0ecb3e636f231",
+    "size": 630245
+  },
+  "author": {
+    "name": "Giovanni Bauermeister",
+    "github": "giobauermeister",
+    "confirmed": false
+  },
+  "badge": "community",
+  "privileges": [
+    "http://tizen.org/privilege/filesystem.read",
+    "http://tizen.org/privilege/internet"
+  ],
+  "hosts": ["*"],
+  "minTizen": "3.0",
+  "debugStart": false,
+  "rollout": {
+    "approvedBy": "human",
+    "mergedAt": "2026-12-01T00:00:00Z"
+  },
+  "tags": ["pico-8", "emulator"],
+  "released": "2026-09-28",
+  "listed": "2026-12-01",
+  "requires": ["gamepad"],
+  "icon": {
+    "url": "https://raw.githubusercontent.com/giobauermeister/fake08_tv/v1.0.1/app/icon.png",
+    "sha256": "7d6d3bb571b8eff106f864daedc8e2d7b6b41762126903b48f891c6d4ef82bb8",
+    "size": 253130
+  },
+  "screenshots": [
+    {
+      "url": "https://raw.githubusercontent.com/giobauermeister/fake08_tv/48b44036a34a1e5d4343593c471993c7d4b9745e/cover.jpg",
+      "sha256": "50c3893f7969f95d204d7c6dec8fbd13f6d914132cf13fafdfe0115a0b163632",
+      "size": 235183
+    }
+  ],
+  "description": "A cart player for .p8 and .p8.png carts made for PICO-8, built on FAKE-08 (an independent player) compiled to WebAssembly. It ships without games.\n\nFAKE-08 and this port are not affiliated with or endorsed by Lexaloffle Games.",
+  "license": "MIT",
+  "links": {
+    "support": "https://github.com/giobauermeister/fake08_tv/issues",
+    "source": "https://github.com/giobauermeister/fake08_tv"
+  }
+}

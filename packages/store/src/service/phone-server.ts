@@ -25,6 +25,8 @@ const MAX_WRONG_ALL = 20;
 const COOKIE = "os_phone";
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 symbols: no I and O, no 0 and 1
 const MAX_BODY_BYTES = 2048;
+/** An entry file for `tizenshelf preview`: the catalog's largest is under 8 KB. */
+const MAX_ENTRY_BYTES = 64 * 1024;
 const KEEPALIVE_MS = 15000;
 const ENTRY_ID = /^[a-z0-9-]{3,40}$/;
 const FILES: Record<string, string> = {
@@ -54,6 +56,8 @@ export interface PhoneDeps {
   icon?(sha256: string): Buffer | null;
   /** `tizenshelf dev` from a paired PC: installs a development app. Left out, the route is 404. */
   devInstall?(body: Record<string, unknown>): Promise<void>;
+  /** `tizenshelf preview` from a paired PC: shows an entry file as a preview. */
+  devPreview?(entry: unknown): void;
   /** Whether the TV allows a development install now (For developers is open there). */
   devAllowed?(): boolean;
   log(event: string, detail?: unknown): void;
@@ -108,13 +112,16 @@ function randomCode(): string {
   return code;
 }
 
-function readBody(request: http.IncomingMessage): Promise<Record<string, unknown>> {
+function readBody(
+  request: http.IncomingMessage,
+  max = MAX_BODY_BYTES
+): Promise<Record<string, unknown>> {
   return new Promise(function (resolve, reject) {
     const chunks: Buffer[] = [];
     let size = 0;
     request.on("data", function (chunk: Buffer) {
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
+      if (size > max) {
         reject(codedError("BAD_REQUEST", "The request body is too large"));
         request.destroy();
         return;
@@ -455,6 +462,36 @@ function devInstall(
   answerQueued(response, queued);
 }
 
+function devPreview(
+  deps: PhoneDeps,
+  request: http.IncomingMessage,
+  response: http.ServerResponse
+): void {
+  const show = deps.devPreview?.bind(deps);
+  if (!show) {
+    fail(response, 404, "NOT_FOUND");
+    return;
+  }
+  if (deps.devAllowed && !deps.devAllowed()) {
+    fail(response, 403, "DEV_CLOSED");
+    return;
+  }
+  readBody(request, MAX_ENTRY_BYTES)
+    .then(function (body) {
+      show(body.entry);
+    })
+    .then(
+      function () {
+        send(response, 200, { ok: true });
+      },
+      function (error: unknown) {
+        // the developer is told which field is wrong
+        const coded = error as { code?: unknown; message?: unknown };
+        send(response, 400, { code: coded.code, message: String(coded.message) });
+      }
+    );
+}
+
 /** What a paired phone may ask, by "<method> <route>". */
 function servePaired(
   run: PhoneRun,
@@ -477,6 +514,9 @@ function servePaired(
       return;
     case "POST dev/install":
       devInstall(run.deps, request, response);
+      return;
+    case "POST dev/preview":
+      devPreview(run.deps, request, response);
       return;
     default:
       fail(response, 404, "NOT_FOUND");

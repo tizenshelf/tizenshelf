@@ -2202,3 +2202,61 @@ test("a start with a saved catalog finds the apps on the TV without a refresh", 
     again.stop();
   }
 });
+
+test("previews: a waiting pull request and an entry file show apart from the catalog and install as development apps", async () => {
+  const github = (name) => readFileSync(path.join(here, "fixtures", "github", name));
+  const api = "https://api.github.com/repos/tizenshelf/tizenshelf-catalog";
+  const head = "6f3618f62cbd18952c499cfbed8a61a15a507505";
+  const sent = moduleArtifact("sent-app");
+  const s = await running({
+    serve: {
+      "https://api.github.com/search/issues?per_page=30&q=repo:tizenshelf/tizenshelf-catalog+is:pr+is:open+label:needs-review":
+        github("search.json"),
+      [api + "/pulls/142"]: github("pull-142.json"),
+      [api + "/pulls/142/files"]: github("files-142.json"),
+      [api + "/commits/" + head + "/status"]: github("status-142.json"),
+      ["https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/" +
+      head +
+      "/apps/lumen.json"]: github("lumen.json"),
+      [sent.entry.artifact.url]: sent.data
+    }
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    assert.equal((await s.call("POST", "/dev/pulls")).status, 200);
+    assert.equal((await s.call("POST", "/dev/preview", { pull: 142 })).status, 200);
+    let state = (await s.call("GET", "/state")).body;
+    assert.equal(state.pulls.length, 3);
+    assert.deepEqual(
+      state.previews.map((entry) => [entry.id, entry.pull]),
+      [["preview-lumen", 142]]
+    );
+    assert.ok(!state.catalog.entries.some((entry) => entry.id === "preview-lumen"));
+
+    // `tizenshelf preview`: a paired computer, while For developers is open on the TV
+    const cookie = await pairPhone(s);
+    const { url } = state.phone;
+    const send = (entry) =>
+      fetch(url + "dev/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Host: new URL(url).host, Cookie: cookie },
+        body: JSON.stringify({ entry })
+      });
+    assert.equal((await send(sent.entry)).status, 403);
+    await s.call("POST", "/dev/window");
+    const bad = await send({ ...sent.entry, hosts: "x" });
+    assert.deepEqual([bad.status, (await bad.json()).code], [400, "PREVIEW_INVALID"]);
+    assert.equal((await send(sent.entry)).status, 200);
+
+    assert.equal((await s.call("POST", "/install", { entryId: "preview-sent-app" })).status, 200);
+    await s.idle();
+    state = (await s.call("GET", "/state")).body;
+    const app = state.apps.find((item) => item.entryId === "preview-sent-app");
+    assert.deepEqual([app.status, app.dev, app.policy], ["installed", true, "manual"]);
+    assert.equal(app.updateVersion, null);
+    assert.equal((await s.call("POST", "/dev/preview/clear")).status, 200);
+    assert.deepEqual((await s.call("GET", "/state")).body.previews, []);
+  } finally {
+    s.store.stop();
+  }
+});

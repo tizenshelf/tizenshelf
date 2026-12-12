@@ -53,6 +53,7 @@ function serverDeps(d: PhoneWindowDeps): PhoneDeps | null {
     icon: d.icon,
     install: d.install,
     devInstall: d.devInstall,
+    devPreview: d.devPreview,
     devAllowed: d.devAllowed,
     log: d.log
   };

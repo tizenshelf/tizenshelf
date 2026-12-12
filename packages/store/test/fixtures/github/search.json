@@ -1,0 +1,50 @@
+{
+  "total_count": 49,
+  "items": [
+    {
+      "number": 160,
+      "title": "fix(catalog): list the hosts nuvio reached",
+      "user": {
+        "login": "tizenshelf-bot[bot]"
+      },
+      "labels": [
+        {
+          "name": "needs-review"
+        }
+      ],
+      "pull_request": {
+        "url": "https://api.github.com/repos/tizenshelf/tizenshelf-catalog/pulls/160"
+      }
+    },
+    {
+      "number": 151,
+      "title": "build(catalog): add skylight",
+      "user": {
+        "login": "tizenshelf-bot[bot]"
+      },
+      "labels": [
+        {
+          "name": "needs-review"
+        }
+      ],
+      "pull_request": {
+        "url": "https://api.github.com/repos/tizenshelf/tizenshelf-catalog/pulls/151"
+      }
+    },
+    {
+      "number": 142,
+      "title": "build(catalog): add lumen",
+      "user": {
+        "login": "tizenshelf-bot[bot]"
+      },
+      "labels": [
+        {
+          "name": "needs-review"
+        }
+      ],
+      "pull_request": {
+        "url": "https://api.github.com/repos/tizenshelf/tizenshelf-catalog/pulls/142"
+      }
+    }
+  ]
+}
