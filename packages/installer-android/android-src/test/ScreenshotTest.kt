@@ -5,6 +5,7 @@
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.content.ComponentName
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -122,6 +123,9 @@ abstract class ScreenshotTest(private val colour: String) {
      */
     protected fun capture(theme: String, sizes: List<Float>, names: Collection<String> = STATES.keys, prefix: String = "") {
         val dir = System.getProperty("screenshots.dir") ?: error("screenshots.dir is not set")
+        // Animations off, as a person may set them: the wave rests in the middle of its line, so
+        // the images show it (a test clock never runs its loop) and the page's sheet can match it.
+        Settings.Global.putFloat(RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         var shot by mutableStateOf(0)
         var scale by mutableStateOf(1f)
         compose.setContent {
