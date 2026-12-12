@@ -1757,6 +1757,7 @@ await Promise.all(
     let context = null;
     let page = null;
     let key = "";
+    const held = [];
     while (next < todo.length) {
       const r = todo[next++];
       const want = r.size + " " + r.lang;
@@ -1770,6 +1771,8 @@ await Promise.all(
         });
         await context.addInitScript(CLOCK);
         await routeService(context, servicePort);
+        // a picture that never arrives: its plate waits (the loading state)
+        await context.route(/\/icon\/f{64}/, (route) => void held.push(route));
         await context.addInitScript(initScript(r.lang));
         page = await context.newPage();
         await watchPolicy(page);
@@ -1785,6 +1788,8 @@ await Promise.all(
       }
       // its loading routes answer nothing; the next render on that page must not wait behind them
       r.hanging.forEach((res) => res.destroy());
+      // (open, they would fill the browser's six requests to the service: later art never loads)
+      held.splice(0).forEach((route) => route.abort().catch(() => {}));
       done += 1;
       if (done % 50 === 0 || done === todo.length)
         process.stdout.write(

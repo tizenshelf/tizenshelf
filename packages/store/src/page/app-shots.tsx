@@ -10,17 +10,20 @@ import { copyOf, pictureOk, requestArt } from "./art";
 import { addCss } from "./css";
 import { focus } from "./focus";
 import { Focusable, focusAt } from "./focusable";
-import { isRtl } from "./i18n";
+import { addStrings, isRtl, t } from "./i18n";
+import { Icon } from "./icons";
 import { At } from "./kit";
 import { setBarHidden } from "./rail";
 import { pictureUrl, whenDecoded } from "./picture";
 import { router } from "./router";
-import { ev, move } from "./tokens";
+import { ev, move, type as typeScale } from "./tokens";
 
 const W = 560;
 const H = 315;
 // (a focused screenshot and its ring take 15 px on each side: 10 px stay between it and the next)
 const GAP = 25;
+/** The mark beside a badge's words: as tall as their capitals and a little more. */
+const MARK = 22;
 
 addCss(
   ".ap-shots{margin-top:40px;white-space:nowrap}" +
@@ -44,7 +47,7 @@ addCss(
     move("transform", ev.ms.focus) +
     "}" +
     // (both copies at the box's own corner: neither takes room in it)
-    ".ap-pic>*{position:absolute;width:100%;height:100%;object-fit:contain}" +
+    ".ap-pic>:not(b){position:absolute;width:100%;height:100%;object-fit:contain}" +
     ".ap-pic>.lf{opacity:0}.ap-shot.f .lf{opacity:1}" +
     ".ap-shot:before{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:" +
     String(ev.radius.card) +
@@ -61,8 +64,44 @@ addCss(
     String(ev.lift.row) +
     ")}" +
     ".ap-shot.f:before{opacity:1}" +
-    ".ap-full{background:#000 center/contain no-repeat}"
+    ".ap-full{background:#000 center/contain no-repeat}" +
+    // waiting, a skeleton's plate (loading.tsx) breathes after 200 ms; gone once a copy shows, which
+    // fades in. A picture that failed: its words, outside the box that lifts
+    ".ap-pic>.os-bone{animation:os-ld-pulse 1.6s ease-in-out .2s infinite}.in>.os-bone{display:none}" +
+    ".ap-shot>span{position:absolute;top:144px;width:100%;text-align:center}" +
+    // a screenshot TizenShelf took: the mark on a dark plate in its lower start corner (a tab's
+    // pill, rail.tsx), its words with the focus; on the whole screen, the plate with its words
+    ".ap-bdg{height:auto;min-height:48px;padding:.1em 13px;background:rgba(13,12,11,.78);color:" +
+    ev.text +
+    ";font-size:" +
+    String(typeScale.secondary) +
+    "px;font-style:normal}.ap-bdg span{margin-left:10px}" +
+    // the mark a little taller than the words' capitals (a rounded tile looks smaller than a
+    // letter), its centre on theirs (they are set down .1em)
+    ".ap-bdg svg{width:.8em;height:.8em;position:relative;top:-.06em}" +
+    ".ap-pic>b{position:absolute;left:12px;bottom:12px;z-index:1}.ap-shot:not(.f) b span{display:none}" +
+    ".ap-fby{position:absolute;left:96px;bottom:72px}"
 );
+
+addStrings({
+  "shots.ours": "Taken by TizenShelf",
+  "shots.oursFull": "Taken by TizenShelf on a test TV, not by the makers",
+  "shots.failed": "This picture did not load"
+});
+
+/** The screenshot `sha` of the app was taken by TizenShelf, not by its makers. */
+const ours = (entry: CatalogEntry, sha: string): boolean =>
+  entry.screenshots?.some((s) => s.sha256 === sha && s.by === "tizenshelf") === true;
+
+/** The mark on its plate, with `words` beside it (shown or not by the place it is in). */
+function Badge(props: { words: string; class?: string }): VNode {
+  return (
+    <b class={"os-tab ap-bdg" + (props.class ? " " + props.class : "")}>
+      <Icon name="mark" size={MARK} />
+      <span>{props.words}</span>
+    </b>
+  );
+}
 
 /**
  * A screenshot in the strip: copies of it at the strip's sizes, which the store keeps once they
@@ -73,7 +112,7 @@ addCss(
  * is made while the remote rests and shown from its canvas; later it is an image that joins the
  * page once decoded. A picture that will not load leaves its plate.
  */
-function ShotPic(props: { entry: CatalogEntry; sha: string; id: string }): VNode {
+function ShotPic(props: { entry: CatalogEntry; sha: string; id: string; badge: boolean }): VNode {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     let live = true;
@@ -83,8 +122,9 @@ function ShotPic(props: { entry: CatalogEntry; sha: string; id: string }): VNode
       const show = (el: HTMLElement): void => {
         if (!live || !box) return;
         shown.push(el);
+        box.className = "ap-pic in";
         // (the focused copy lies over the other)
-        if (kind === "lift") el.className = "lf";
+        el.className = kind === "lift" ? "lf" : "os-ld-in";
         box.insertBefore(el, kind === "lift" ? null : box.firstChild);
       };
       requestArt(props.entry, kind, props.sha, (art) => {
@@ -117,7 +157,12 @@ function ShotPic(props: { entry: CatalogEntry; sha: string; id: string }): VNode
       });
     };
   }, [props.entry.id, props.sha]);
-  return <i ref={ref} class="ap-pic" />;
+  return (
+    <i ref={ref} class="ap-pic">
+      <s class="os-bone" />
+      {props.badge ? <Badge words={t("shots.ours")} /> : null}
+    </i>
+  );
 }
 
 /** The app's screenshots in a strip; the focused one stays among the three in view. */
@@ -157,7 +202,25 @@ export function Screenshots(props: {
               props.onOpen(i);
             }}
           >
-            <ShotPic entry={props.entry} sha={sha} id={"app-shot-" + String(i)} />
+            {pictureOk(sha) ? (
+              <ShotPic
+                entry={props.entry}
+                sha={sha}
+                id={"app-shot-" + String(i)}
+                // (on the three in view only: the fourth peeks, cut by the screen's edge)
+                badge={i >= first && i <= first + 2 && ours(props.entry, sha)}
+              />
+            ) : (
+              [
+                <i key="i" class="ap-pic">
+                  {/* (a still plate: nothing is on its way) */}
+                  <s class="os-bone" style={{ animation: "none" }} />
+                </i>,
+                <span key="s" class="os-label">
+                  {t("shots.failed")}
+                </span>
+              ]
+            )}
           </Focusable>
         ))}
       </div>
@@ -166,7 +229,12 @@ export function Screenshots(props: {
 }
 
 /** One screenshot on the whole screen: Left and Right go through them, Back closes. */
-export function FullShot(props: { shas: string[]; index: number; onClose: () => void }): VNode {
+export function FullShot(props: {
+  entry: CatalogEntry;
+  shas: string[];
+  index: number;
+  onClose: () => void;
+}): VNode {
   const [at, setAt] = useState(props.index);
   useLayoutEffect(() => {
     setBarHidden(true);
@@ -203,6 +271,9 @@ export function FullShot(props: { shas: string[]; index: number; onClose: () => 
           backgroundImage: "url(" + pictureUrl(props.shas[at]) + ")"
         }}
       />
+      {ours(props.entry, props.shas[at]) ? (
+        <Badge words={t("shots.oursFull")} class="ap-fby" />
+      ) : null}
     </At>
   );
 }

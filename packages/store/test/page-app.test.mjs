@@ -295,7 +295,10 @@ test("a kept copy the engine will not decode ahead still shows; one decoded afte
   const root = doc.body.appendChild(doc.createElement("div"));
   const e = entry("tube", "verified");
   const strip = (shas) => preact.render(h(Screenshots, { entry: e, shas, onOpen() {} }), root);
-  const pics = () => root.querySelectorAll(".ap-pic").map((el) => el.childNodes.length);
+  // the pictures in each box (its plate and badge stay)
+  const shown = (el) =>
+    el.childNodes.filter((c) => c.localName === "img" || c.localName === "canvas");
+  const pics = () => root.querySelectorAll(".ap-pic").map((el) => shown(el).length);
   strip(["a", "b", "c"]);
   await until(() => held.length === 3, "each screenshot asked for its decode");
   assert.deepEqual(
@@ -319,7 +322,7 @@ test("a kept copy the engine will not decode ahead still shows; one decoded afte
   held[3].yes();
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(held[3].el.parentNode, null);
-  assert.equal(box.childNodes.length, 0);
+  assert.equal(shown(box).length, 0);
   assert.equal(root.querySelector("img"), null);
 });
 

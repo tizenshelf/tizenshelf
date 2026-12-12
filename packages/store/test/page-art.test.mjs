@@ -269,7 +269,10 @@ test("the strip's copy of a screenshot: made on the first visit, the store's fil
   const root = doc.body.appendChild(doc.createElement("div"));
   const strip = (id, shas) =>
     preact.render(h(Screenshots, { entry: entry(id), shas, onOpen() {} }), root);
-  const pics = () => root.querySelectorAll(".ap-pic").map((el) => el.firstChild?.localName ?? "-");
+  // the pictures in each box (its plate and badge stay)
+  const shown = (el) =>
+    el.childNodes.filter((c) => c.localName === "img" || c.localName === "canvas");
+  const pics = () => root.querySelectorAll(".ap-pic").map((el) => shown(el)[0]?.localName ?? "-");
   // as on the app page, the focus is elsewhere when the strip is drawn
   focus.register("app-install", { x: 0, y: 0, w: 1, h: 1 }, {});
   try {
@@ -284,30 +287,30 @@ test("the strip's copy of a screenshot: made on the first visit, the store's fil
     await new Promise((r) => setTimeout(r, 5));
     assert.deepEqual(pics(), ["canvas", "-"]);
     // focused, it is shown larger: a larger copy is made then, and lies over the first
-    const over = () => root.querySelector(".ap-pic").childNodes.map((el) => el.className || "-");
-    assert.deepEqual(over(), ["-"]);
+    const over = () => shown(root.querySelector(".ap-pic")).map((el) => el.className);
+    assert.deepEqual(over(), ["os-ld-in"]);
     focus.set("app-shot-0");
     await until(() => over().length === 2, "the larger copy is shown");
-    assert.deepEqual(over(), ["-", "lf"]);
+    assert.deepEqual(over(), ["os-ld-in", "lf"]);
     await until(() => sent.length === 2, "the larger copy is kept");
     assert.deepEqual(sent[1], [shot + ".lift1.jpg", "image/jpeg"]);
     // the same visit again: the copy as the browser holds it encoded, an image
     preact.render(null, root);
     strip("a", [shot, "bad-shot"]);
     await until(() => pics()[0] === "img", "the copy is shown as an image");
-    assert.match(root.querySelector(".ap-pic").firstChild.src, /^blob:/);
+    assert.match(shown(root.querySelector(".ap-pic"))[0].src, /^blob:/);
     assert.deepEqual(pics(), ["img", "-"]);
     // a later start: the store's file, nothing drawn or kept again
     preact.render(null, root);
     art.setMade([shot + ".shot1.jpg"]);
     strip("t", [shot]);
     await until(() => pics()[0] === "img", "the kept copy is shown");
-    assert.match(root.querySelector(".ap-pic").firstChild.src, /\/icon\/9{64}\.shot1\.jpg$/);
+    assert.match(shown(root.querySelector(".ap-pic"))[0].src, /\/icon\/9{64}\.shot1\.jpg$/);
     assert.equal(sent.length, 2);
     // leaving takes the picture off the page
     const box = root.querySelector(".ap-pic");
     preact.render(null, root);
-    assert.equal(box.childNodes.length, 0);
+    assert.equal(shown(box).length, 0);
   } finally {
     preact.render(null, root);
     focus.clear();

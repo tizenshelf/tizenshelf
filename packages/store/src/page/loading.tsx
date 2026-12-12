@@ -57,7 +57,7 @@ export const loadingCss = [
   "@keyframes os-ld-out{0%{opacity:1}100%{opacity:0}}",
   "@keyframes os-ld-pulse{0%,100%{opacity:1}50%{opacity:.55}}",
   "@media (prefers-reduced-motion:reduce){.os-run>i{transform:translateX(117%);animation-name:os-ld-pulse}" +
-    ".os-ld .os-bone{animation:none}}"
+    ".os-ld .os-bone,.ap-pic>.os-bone{animation:none}}"
 ].join("\n");
 addCss(loadingCss);
 
