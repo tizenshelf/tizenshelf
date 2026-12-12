@@ -634,9 +634,16 @@ test("open starts a DevTools site mod through its service, in one launch", async
   }
 });
 
-test("routes: open, default policy, first run, tizenbrew config and shared copy", async () => {
+test("routes: open, default policy, first run, tizenbrew config, shared copy and QR codes", async () => {
   const s = await running();
   try {
+    const code = await s.call("POST", "/qr", { text: "http://192.0.2.14:2792/#482913" });
+    assert.equal(code.status, 200);
+    assert.equal(code.body.n, 29);
+    assert.ok(code.body.d.startsWith("M0 0h1v1h-1z"));
+    for (const text of ["", "x".repeat(2332), 7]) {
+      assert.equal((await s.call("POST", "/qr", { text: text })).status, 400);
+    }
     const bad = await s.call("POST", "/open", { entryId: "demo-app" }); // not installed yet
     assert.equal(bad.status, 409);
     assert.equal((await s.call("POST", "/open", { entryId: "../x" })).status, 400);

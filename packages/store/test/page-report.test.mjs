@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { failureReportUrl } from "../build/page/report-failure.js";
-import { qrModules } from "../build/page/qr.js";
+import { qrModules } from "../build/service/qr.js";
 
 const FORM = "https://github.com/tizenshelf/tizenshelf/issues/new?template=tv.yml";
 

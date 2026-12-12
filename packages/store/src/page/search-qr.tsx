@@ -1,36 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The phone QR: modules drawn as one SVG path on a light plate (qr.ts).
+// The QR codes: the service works out the path of the modules (POST /qr); drawn on a light plate.
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { PhoneLink } from "./api";
 import { keysRest } from "./art";
-import { qrModules } from "./qr";
+import { sharedStore } from "./state";
 import { ev } from "./tokens";
 import { WARM_AFTER_MS } from "./warm-text";
 
-/** The SVG path of the dark modules of `text`, and the module count per side. */
-export function qrPath(text: string): { d: string; n: number } {
-  const m = qrModules(text);
-  const n = m.length;
-  let d = "";
-  for (let y = 0; y < n; y += 1) {
-    for (let x = 0; x < n; x += 1) {
-      if (m[y][x]) d += "M" + String(x) + " " + String(y) + "h1v1h-1z";
-    }
-  }
-  return { d: d, n: n };
-}
-
-/** The last code worked out: Search shows it at once. */
-let kept: { text: string; d: string; n: number } | null = null;
+/** The codes worked out so far, by their text: Search shows the phone's at once. */
+const codes: Record<string, { d: string; n: number } | undefined> = {};
 
 /** What the phone's code holds: the phone page's address with its pairing code. */
 export const phoneText = (p: PhoneLink): string => p.url + "#" + p.code;
 
-/** Works out the code of `text` now, unless it is kept already (Home calls it while it rests). */
-export function keepQr(text: string): void {
-  if (kept?.text !== text) kept = { text: text, ...qrPath(text) };
+/** Asks the service for the code of `text` (Home calls it while it rests); `done` once it is there. */
+export function keepQr(text: string, done?: () => void): void {
+  const api = sharedStore().view().api;
+  if (codes[text] || !api) return;
+  api.qr(text).then(
+    (code) => {
+      codes[text] = code;
+      if (done) done();
+    },
+    () => undefined
+  );
 }
 
 /**
@@ -58,18 +53,15 @@ export function useKeptQr(phone: PhoneLink | null | undefined): void {
  * first frame (tens of milliseconds on a TV), not in it: until then the plate is empty.
  */
 export function Qr(props: { text: string; size: number }): VNode {
-  const q = kept?.text === props.text ? kept : null;
+  const q = codes[props.text];
   const [, drawn] = useState(0);
   useEffect(() => {
-    if (kept?.text === props.text) return undefined;
-    // (Search opened before Home rested: a task of its own, not one more part of the screen's
-    // first effects)
-    const later = setTimeout(() => {
-      keepQr(props.text);
-      drawn((n) => n + 1);
-    }, 0);
+    let live = true;
+    keepQr(props.text, () => {
+      if (live) drawn((n) => n + 1);
+    });
     return () => {
-      clearTimeout(later);
+      live = false;
     };
   }, [props.text]);
   const pad = 4;

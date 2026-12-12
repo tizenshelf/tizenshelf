@@ -6,6 +6,7 @@ import * as http from "http";
 import * as urlModule from "url";
 import { codedError, type CodedError } from "@tizenshelf/core/dist/errors";
 import { MADE_MAX } from "./icons";
+import { QR_MAX, qrPath } from "./qr";
 import { contains } from "./util";
 
 export const API_PORT = 2790;
@@ -269,6 +270,13 @@ function storeRoute(actions: StoreActions, route: string, body: Body): Promise<u
       return actions.devPreview(body.pull);
     case "/dev/preview/clear":
       return actions.devPreviewClear();
+    case "/qr": {
+      const text = body.text;
+      if (typeof text !== "string" || text.length < 1 || text.length > QR_MAX) {
+        throw codedError("BAD_REQUEST", "text must have 1 to " + String(QR_MAX) + " characters");
+      }
+      return Promise.resolve(qrPath(text));
+    }
     default:
       return null;
   }

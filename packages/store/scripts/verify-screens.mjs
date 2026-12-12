@@ -756,6 +756,13 @@ const service = createServer((req, res) => {
       res.write("event: " + e.type + "\ndata: " + JSON.stringify(e.data) + "\n\n");
     return;
   }
+  if (url.pathname === "/qr") {
+    // the service's own encoder: the codes drawn are the ones the TV shows
+    const { qrPath } = createRequire(import.meta.url)("../build/service/qr.js");
+    let body = "";
+    req.on("data", (chunk) => (body += chunk));
+    return void req.on("end", () => json(qrPath(JSON.parse(body).text)));
+  }
   if (req.method === "POST") {
     req.resume();
     return json({ ok: true });
