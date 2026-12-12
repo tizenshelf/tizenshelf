@@ -21,24 +21,29 @@ You need a Samsung TV with Tizen 3.0 or newer (see
 computer on the same network as the TV. Download the installer for
 the device you will use:
 
-| System                                                                                        | Download                                          |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| <img src="docs/assets/platform/android.svg" width="20" alt="Android phone"> **Android phone** | [Download][android]                               |
-| <img src="docs/assets/platform/windows.svg" width="20" alt="Windows"> **Windows**             | [Most PCs][windows-x64] · [Arm][windows-arm64]    |
-| <img src="docs/assets/platform/macos.svg" width="20" alt="Mac"> **Mac**                       | [Apple silicon][macos-arm64] · [Intel][macos-x64] |
-| <img src="docs/assets/platform/linux.svg" width="20" alt="Linux"> **Linux**                   | [Most PCs][linux-x64] · [Arm][linux-arm64]        |
+| System                                                                                        | Download                                                                                       |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| <img src="docs/assets/platform/android.svg" width="20" alt="Android phone"> **Android phone** | [Download][android]                                                                            |
+| <img src="docs/assets/platform/windows.svg" width="20" alt="Windows"> **Windows**             | [Most PCs][windows-x64] · [Arm][windows-arm64]                                                 |
+| <img src="docs/assets/platform/macos.svg" width="20" alt="Mac"> **Mac**                       | [Apple silicon][macos-arm64] · [Intel][macos-x64]                                              |
+| <img src="docs/assets/platform/linux.svg" width="20" alt="Linux"> **Linux**                   | [Debian, Ubuntu][linux-x64-deb] · [Fedora][linux-x64-rpm] · [Flatpak][linux-x64-flatpak]       |
+| <img src="docs/assets/platform/linux.svg" width="20" alt="Linux"> **Linux on Arm**            | [Debian, Ubuntu][linux-arm64-deb] · [Fedora][linux-arm64-rpm] · [Flatpak][linux-arm64-flatpak] |
 
 [android]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk
-[windows-x64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.exe
-[windows-arm64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.exe
-[macos-arm64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.tar.gz
-[macos-x64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.tar.gz
-[linux-x64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.tar.gz
-[linux-arm64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.tar.gz
+[windows-x64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.msi
+[windows-arm64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-arm64.msi
+[macos-arm64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-arm64.dmg
+[macos-x64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-macos-x64.dmg
+[linux-x64-deb]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.deb
+[linux-x64-rpm]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.rpm
+[linux-x64-flatpak]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-x64.flatpak
+[linux-arm64-deb]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.deb
+[linux-arm64-rpm]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.rpm
+[linux-arm64-flatpak]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.flatpak
 
-On a Mac or Linux, unpack the file and run the program inside it. The
-installer then takes you through Developer Mode on the TV and a Samsung
-sign-in, and installs the store in about a minute.
+Install the package and open TizenShelf Installer. It takes you through
+Developer Mode on the TV and a Samsung sign-in, and installs the store in
+about a minute.
 [Getting started](docs/getting-started.md) shows each step, and what to do
 when Windows or macOS warns about the download.
 
