@@ -184,13 +184,23 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The native desktop app (packages/installer-desktop): its Rust host checked and tested, and the
-  # Linux package it makes.
+  # The native desktop app (packages/installer-desktop): its packages for each system, each started
+  # once with --self-check (it ends when its page drew the first view), and a picture of its window
+  # for review. Linux also checks and tests the Rust host. One Intel Mac makes both .dmg files.
   desktop:
-    name: desktop linux-x64
+    name: desktop ${{ matrix.target }}
     if: ${{ !inputs.skip-desktop }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # zizmor reads a literal JSON map as obfuscation; it is the plain runner for each target.
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","macos":"macos-15-intel","windows-x64":"windows-latest","windows-arm64":"windows-11-arm"}')[matrix.target] }} # zizmor: ignore[obfuscation]
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # The Mac builds only where the single files' Intel Mac builds (see ci.yml, targets).
+        target: ${{ fromJSON((inputs.targets == '' || contains(inputs.targets, 'macos-x64')) && '["linux-x64","linux-arm64","macos","windows-x64","windows-arm64"]' || '["linux-x64","linux-arm64","windows-x64","windows-arm64"]') }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -200,25 +210,96 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      # The system web view the app links to, as a person installs it (README.md of the package).
-      - run: |
+      # The system web view the app links to, as a person installs it (README.md of the package),
+      # and Flatpak with the GNOME runtime for the Flatpak bundle.
+      - if: runner.os == 'Linux'
+        run: |
           bash scripts/retry.sh sudo apt-get update
-          bash scripts/retry.sh sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev
+          bash scripts/retry.sh sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev flatpak xvfb xauth imagemagick
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          bash scripts/retry.sh flatpak install --user -y --noninteractive flathub org.gnome.Platform//51
+      # The Windows Arm runner has no Rust: the official installer for Arm.
+      - if: matrix.target == 'windows-arm64'
+        run: |
+          if ! command -v cargo; then
+            curl -fsSL --retry 8 --retry-all-errors -o "$RUNNER_TEMP/rustup-init.exe" https://static.rust-lang.org/rustup/dist/aarch64-pc-windows-msvc/rustup-init.exe
+            "$RUNNER_TEMP/rustup-init.exe" -y --profile minimal
+            echo "$USERPROFILE/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+      - if: matrix.target == 'macos'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - run: bash scripts/retry.sh npm ci --ignore-scripts
       - run: npm run build
       # The page and the icons go into the program when it compiles: they come first.
       - run: node packages/installer-desktop/scripts/build.mjs
       - run: bash ../../../scripts/retry.sh cargo fetch --locked
         working-directory: packages/installer-desktop/src-tauri
-      - run: |
+      - if: matrix.target == 'linux-x64'
+        run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
         working-directory: packages/installer-desktop/src-tauri
-      - run: npm run build:installer-desktop
+      - if: runner.os == 'Linux'
+        run: node packages/installer-desktop/scripts/build.mjs --bundle --flatpak
+      - if: runner.os == 'Windows'
+        run: node packages/installer-desktop/scripts/build.mjs --bundle
+      - if: matrix.target == 'macos'
+        run: |
+          node packages/installer-desktop/scripts/build.mjs --bundle --target aarch64-apple-darwin
+          node packages/installer-desktop/scripts/build.mjs --bundle --target x86_64-apple-darwin
+      - run: ls -l packages/installer-desktop/out/tizenshelf-installer-*
+      # Each package starts and draws its first view: installed as a person installs it on Linux,
+      # the program the package carries elsewhere (an Intel Mac cannot start the Apple silicon one).
+      # The runner has no screen, no graphics card and no desktop session: a virtual screen, the
+      # software renderer, and a session bus of its own (single instance and Flatpak use D-Bus).
+      - if: runner.os == 'Linux'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+        run: |
+          cd packages/installer-desktop/out
+          bash ../../../scripts/retry.sh sudo apt-get install -y ./tizenshelf-installer-linux-*.deb
+          xvfb-run -a dbus-run-session -- tizenshelf-installer --self-check
+          flatpak install --user -y --noninteractive ./tizenshelf-installer-linux-*.flatpak
+          xvfb-run -a dbus-run-session -- flatpak run io.github.tizenshelf.installer --self-check
+      - if: matrix.target == 'macos'
+        run: packages/installer-desktop/src-tauri/target/x86_64-apple-darwin/release/tizenshelf-installer --self-check
+      - if: runner.os == 'Windows'
+        run: packages/installer-desktop/src-tauri/target/release/tizenshelf-installer.exe --self-check
+      # A picture of the window on this system, for review; never part of a release.
+      - if: ${{ !startsWith(github.ref, 'refs/tags/') && runner.os == 'Linux' }}
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+        run: |
+          xvfb-run -a -s "-screen 0 1100x760x24" dbus-run-session -- bash -c 'tizenshelf-installer & sleep 8; import -window root window.png; kill %1'
+      - if: ${{ !startsWith(github.ref, 'refs/tags/') && matrix.target == 'macos' }}
+        run: |
+          packages/installer-desktop/src-tauri/target/x86_64-apple-darwin/release/tizenshelf-installer &
+          sleep 8
+          screencapture -x window.png
+          kill %1
+      - if: ${{ !startsWith(github.ref, 'refs/tags/') && runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          $app = Start-Process packages/installer-desktop/src-tauri/target/release/tizenshelf-installer.exe -PassThru
+          Start-Sleep -Seconds 8
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+          $image.Save("window.png")
+          Stop-Process -Id $app.Id
+      - if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-window-${{ matrix.target }}
+          path: window.png
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tizenshelf-installer-desktop-linux-x64
-          path: packages/installer-desktop/src-tauri/target/release/bundle/deb/*.deb
+          name: tizenshelf-installer-desktop-${{ matrix.target }}
+          path: packages/installer-desktop/out/tizenshelf-installer-*
           if-no-files-found: error
           retention-days: 7
