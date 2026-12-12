@@ -19,6 +19,10 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
   When they are off, Home and Search do not list them.
 - The Home button of an app shows the progress of its install, and an app that
   is being removed says "Removing".
+- The installer for a computer is a real app: install it from the package for
+  your system (.msi, .dmg, .deb, .rpm or Flatpak) and it opens in its own
+  window. Close the window to stop it. The
+  single-file installers are in this release for the last time.
 
 ### Fixed
 
@@ -39,6 +43,12 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
   warning before you install it, as an app with an open debugger does.
 - The health check never opens with the focus on "Remove copy".
 - "Remove copy" in the health check asks again once the focus has left it.
+
+### Known problems
+
+- The installer packages are not signed yet. A Mac asks before the first start:
+  open System Settings, Privacy & Security, and click Open Anyway. Windows
+  shows "Windows protected your PC": click More info, then Run anyway.
 
 ## [0.8.0] - 2026-12-09
 
