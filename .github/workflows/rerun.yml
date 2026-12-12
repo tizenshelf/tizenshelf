@@ -1,7 +1,8 @@
 name: rerun
 
 # When a ci or commits run fails only because an outside service kept refusing (scripts/retry.sh
-# marks such a step "outside service"), its failed jobs run once more, a few minutes later. Only a
+# marks such a step "outside service"), or because GitHub found no runner for a job ("The job was
+# not acquired by Runner"), its failed jobs run once more, a few minutes later. Only a
 # run's first attempt is re-run; any other failure is left as it is. It reads only annotations.
 # When it is red: the GitHub API failed; re-run the failed jobs of the original run by hand.
 on:
@@ -40,11 +41,12 @@ jobs:
             });
             const failed = jobs.filter((job) => job.conclusion === "failure");
             const outside = [];
-            for (const job of failed) {
+            for (const job of jobs.filter((job) => ["failure", "cancelled"].includes(job.conclusion))) {
               const notes = await github.paginate(github.rest.checks.listAnnotations, {
                 owner, repo, check_run_id: job.id, per_page: 100
               });
-              if (notes.some((note) => note.title === "outside service")) outside.push(job.name);
+              const noRunner = (note) => /not acquired by Runner/.test(note.message ?? "");
+              if (notes.some((note) => note.title === "outside service" || noRunner(note))) outside.push(job.name);
             }
             // Every failed job but `required` (which only reports the others) must be an outside
             // service's: a run with a real failure as well is left as it is.
