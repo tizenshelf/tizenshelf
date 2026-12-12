@@ -594,6 +594,12 @@ export function onStart(): void {
   start();
 }
 
+// A launch of the service while it still runs comes here, not to onStart: on Tizen 10 it stays
+// loaded in the shared web service process after an update, and the next update launches it so.
+export function onRequest(): void {
+  start();
+}
+
 export function onStop(): void {
   if (server) server.close();
   server = null;
