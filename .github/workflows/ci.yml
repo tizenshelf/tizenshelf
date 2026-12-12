@@ -34,6 +34,7 @@ jobs:
       code: ${{ steps.changes.outputs.code }}
       installer: ${{ steps.changes.outputs.installer }}
       android: ${{ steps.changes.outputs.android }}
+      desktop: ${{ steps.changes.outputs.desktop }}
       mac: ${{ steps.changes.outputs.mac }}
       pictures: ${{ steps.changes.outputs.pictures }}
       sweep: ${{ steps.changes.outputs.args }}
@@ -308,7 +309,7 @@ jobs:
   installers:
     name: installers
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.outputs.installer == 'true' || needs.changes.outputs.android == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.outputs.installer == 'true' || needs.changes.outputs.android == 'true' || needs.changes.outputs.desktop == 'true') }}
     permissions:
       contents: read
     # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
@@ -322,6 +323,7 @@ jobs:
       targets: ${{ github.event_name == 'pull_request' && needs.changes.outputs.mac == 'true' && '["linux-x64","linux-arm64","macos-x64","windows-x64","windows-arm64"]' || contains(fromJSON('["pull_request","push"]'), github.event_name) && '["linux-x64","linux-arm64","windows-x64","windows-arm64"]' || '' }}
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
       skip-android: ${{ needs.changes.outputs.android != 'true' }}
+      skip-desktop: ${{ needs.changes.outputs.desktop != 'true' }}
 
   screens:
     name: screens
