@@ -193,6 +193,15 @@ while it runs. Close the app, then try again.
   person waits 24 or 72 hours. See
   [Get new versions two days early](using-the-store.md#get-new-versions-two-days-early).
 
+**"The new version did not start. The previous version is back."** The store
+installed its update, but the new version did not start within two minutes. So
+the store installed the version that ran before, with your apps and settings.
+Nothing more is necessary. The store offers the update again later.
+
+**The store does not open after an update.** If the store does not open, and
+it did not put the previous version back, run the installer again on your
+phone or computer.
+
 **"It is too late to undo that."** An undo is possible for seven days after
 an update. After that, the store deletes the kept version.
 

@@ -120,6 +120,7 @@
   "fail.NO_IDENTITY": "TizenShelfillä ei vielä ole varmennetta tässä televisiossa. Suorita puhelimesi asennusohjelma uudelleen.",
   "fail.SDB_TIMEOUT": "Televisio ei vastannut ajoissa. Yritä uudelleen minuutin kuluttua.",
   "fail.SERVER_ERROR": "Sovelluksen palvelin ei vastannut. Yritä myöhemmin uudelleen.",
+  "fail.UPDATE_ROLLED_BACK": "Uusi versio ei käynnistynyt. Edellinen versio on palautettu.",
   "fail.download": "Lataus ei valmistunut. Tarkista television internetyhteys ja yritä uudelleen.",
   "fail.integrity": "Ladattu tiedosto ei ole se, jonka luettelo tarkisti, joten mitään ei asennettu. Yritä myöhemmin uudelleen.",
   "fail.remove": "Poisto ei onnistunut",

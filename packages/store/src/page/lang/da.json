@@ -120,6 +120,7 @@
   "fail.NO_IDENTITY": "TizenShelf har endnu ikke et certifikat på dette tv. Kør installationsprogrammet på din telefon igen.",
   "fail.SDB_TIMEOUT": "Tv'et svarede ikke i tide. Prøv igen om et minut.",
   "fail.SERVER_ERROR": "Appens server svarede ikke. Prøv igen senere.",
+  "fail.UPDATE_ROLLED_BACK": "Den nye version startede ikke. Den forrige version er tilbage.",
   "fail.download": "Downloadet blev ikke færdigt. Tjek tv'ets internetforbindelse, og prøv igen.",
   "fail.integrity": "Downloadet er ikke den fil, kataloget kontrollerede, så intet blev installeret. Prøv igen senere.",
   "fail.remove": "Den blev ikke fjernet",

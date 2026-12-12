@@ -22,7 +22,13 @@ import { testIdentity } from "./helpers.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 const require = createRequire(import.meta.url);
-const { createUpdater, start, onStop, PLAN_LIFE_MS } = require("../build/helper/service.js");
+const {
+  createUpdater,
+  start,
+  onStop,
+  PLAN_LIFE_MS,
+  START_WAIT_MS
+} = require("../build/helper/service.js");
 
 const STAGED = Buffer.from("SIGNED TIZENSHELF 1.2.3");
 const TOKEN = "0123456789abcdef0123456789abcdef";
@@ -404,6 +410,79 @@ test("the update is installed from a private copy; a refused copy falls back to 
     await settle(updater, "done");
     assert.equal(sdb.commands[0], "0 vd_appinstall TizenShelf " + plan.stagedPath);
   });
+});
+
+test("the store installed before goes back when the new one does not start", async () => {
+  const PREVIOUS = Buffer.from("SIGNED TIZENSHELF 1.2.2");
+  const withPrevious = {
+    ...basePlan,
+    previousSha256: crypto.createHash("sha256").update(PREVIOUS).digest("hex"),
+    previousVersion: "1.2.2"
+  };
+  // The new store's service starts (it takes the result) or does not, as the clock runs on.
+  const attempt = (started) =>
+    withPlan(withPrevious, async (paths, plan) => {
+      const previousPath = path.join(paths.staging, "TizenShelf-previous.wgt");
+      writeFileSync(previousPath, PREVIOUS);
+      writePlan(paths, { ...plan, previousPath });
+      let clock = 1000;
+      const timers = [];
+      const installed = [];
+      const sdb = fakeSdb();
+      const updater = makeUpdater({
+        sdb: {
+          commands: sdb.commands,
+          packageCommand: async (command) => {
+            if (command.includes("vd_appinstall"))
+              installed.push(readFileSync(command.split(" ")[3]));
+            return sdb.packageCommand(command);
+          }
+        },
+        paths,
+        now: () => clock,
+        setTimeout: (fn) => timers.push(fn)
+      });
+      updater.run();
+      await settle(updater, "opening");
+      while (updater.state().step === "opening") {
+        await new Promise((resolve) => setImmediate(resolve));
+        if (started) rmSync(paths.result, { force: true });
+        clock += 1000;
+        timers.splice(0).forEach((fn) => fn());
+        assert.ok(clock < 1000 + START_WAIT_MS + 10000, "stuck waiting");
+      }
+      if (!started) await settle(updater, "failed");
+      const result = existsSync(paths.result) && JSON.parse(readFileSync(paths.result, "utf8"));
+      return { sdb, updater, installed, result };
+    });
+  const fine = await attempt(true);
+  assert.equal(fine.updater.state().step, "done");
+  assert.deepEqual(fine.installed, [STAGED]);
+  const broken = await attempt(false);
+  assert.equal(broken.updater.state().errorCode, "UPDATE_ROLLED_BACK");
+  assert.deepEqual(broken.installed, [STAGED, PREVIOUS]);
+  assert.equal(broken.sdb.commands.at(-1), "0 was_execute TizenShelf.App");
+  // The store put back reads it as the result of the plan it made.
+  assert.deepEqual(
+    [broken.result.ok, broken.result.code, broken.result.planId],
+    [false, "UPDATE_ROLLED_BACK", basePlan.planId]
+  );
+  // A way back to anything but the installed store, or a damaged one, installs nothing.
+  for (const [change, code] of [
+    [{ previousVersion: "1.2.1" }, "PLAN_INVALID"],
+    [{ previousSha256: "0".repeat(64) }, "DAMAGED_PACKAGE"]
+  ]) {
+    await withPlan({ ...withPrevious, ...change }, async (paths, plan) => {
+      const previousPath = path.join(paths.staging, "TizenShelf-previous.wgt");
+      writeFileSync(previousPath, PREVIOUS);
+      writePlan(paths, { ...plan, previousPath });
+      const sdb = fakeSdb();
+      const updater = makeUpdater({ sdb, paths });
+      updater.run();
+      assert.equal(updater.state().errorCode, code);
+      assert.deepEqual(sdb.commands, []);
+    });
+  }
 });
 
 test("the state answers loopback pages only, and Retry and Close need the page's token", () =>

@@ -7,7 +7,8 @@
 // TV's installer can read it, writes the plan (which package, which file, which
 // sha256, when it expires) with its author signature into the shared folder and
 // launches the helper. The helper checks the plan, installs the update, writes a
-// result and opens the store.
+// result and opens the store. With the plan goes the store as it is installed, packed and signed:
+// the helper puts it back when the new store does not start.
 
 import * as crypto from "crypto";
 import * as fs from "fs";
@@ -20,7 +21,7 @@ import { sha256Hex, verifySha256 } from "@tizenshelf/core/dist/hash";
 import { widgetVersionFor } from "@tizenshelf/core/dist/package-id";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import type { PackageResult, SdbOptions } from "@tizenshelf/core/dist/sdb";
-import { signCheckedWgt, signWgt } from "@tizenshelf/core/dist/sign";
+import { signCheckedWgt, signFiles, signWgt } from "@tizenshelf/core/dist/sign";
 import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/dist/zip";
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import {
@@ -100,6 +101,7 @@ interface Pending {
   version?: unknown;
   entryVersion?: unknown;
   stagedPath?: unknown;
+  previousPath?: unknown;
 }
 
 function scriptLiteral(value: string): string {
@@ -140,16 +142,47 @@ function forgetPending(deps: SelfUpdateDeps): void {
   }
 }
 
-/** Deletes the staged update a plan names, if it is one this store stages. */
+/** Deletes the staged packages a plan names, if they are ones this store stages. */
 function unstagePlan(deps: SelfUpdateDeps, pending: Pending): void {
-  const staged = pending.stagedPath;
   const prefix = deps.stageDir + "/";
-  if (
-    typeof staged === "string" &&
-    staged.startsWith(prefix) &&
-    STAGED_NAME.test(staged.slice(prefix.length))
-  ) {
-    unstage(staged);
+  [pending.stagedPath, pending.previousPath].forEach(function (staged) {
+    if (
+      typeof staged === "string" &&
+      staged.startsWith(prefix) &&
+      STAGED_NAME.test(staged.slice(prefix.length))
+    ) {
+      unstage(staged);
+    }
+  });
+}
+
+/**
+ * The store as it is installed, packed from its widget folder and signed: the helper puts it back
+ * when the update does not start. Null when the folder cannot be read.
+ */
+function packInstalled(
+  deps: SelfUpdateDeps,
+  identity: SigningIdentity
+): { signed: Buffer; version: string } | null {
+  const files = new Map<string, Buffer>();
+  const walk = function (folder: string, prefix: string): void {
+    fs.readdirSync(folder)
+      .sort()
+      .forEach(function (name) {
+        const file = folder + "/" + name;
+        if (fs.statSync(file).isDirectory()) walk(file, prefix + name + "/");
+        else files.set(prefix + name, fs.readFileSync(file));
+      });
+  };
+  try {
+    walk(path.dirname(deps.helperDir), "");
+    const config = files.get("config.xml");
+    if (!config) return null;
+    const version = readConfigXml(config.toString("utf8")).version;
+    return { signed: signFiles(files, identity), version: version };
+  } catch (error) {
+    deps.log?.("self-update-no-previous", String(error));
+    return null;
   }
 }
 
@@ -335,12 +368,19 @@ function handOver(
   // A random name, exclusive create; the helper deletes it once it is installed.
   const stagedUpdate = stageFile(deps.stageDir, update.signed);
   const plan = newPlan(deps.now().getTime(), stagedUpdate, update.signed, update.version);
+  const previous = packInstalled(deps, update.identity);
+  if (previous) {
+    plan.previousPath = stageFile(deps.stageDir, previous.signed);
+    plan.previousSha256 = sha256Hex(previous.signed);
+    plan.previousVersion = previous.version;
+  }
   // The result of this plan, and of no other, is what the store believes later.
   writeJsonAtomic(deps.pendingFile, {
     planId: plan.planId,
     version: plan.version,
     entryVersion: entryVersion(entry),
-    stagedPath: stagedUpdate
+    stagedPath: stagedUpdate,
+    previousPath: plan.previousPath
   });
   report({ step: "install", percent: 0 });
   return Promise.resolve(update.identity)
@@ -361,7 +401,7 @@ function handOver(
     .then(undefined, function (error: unknown) {
       // The helper did not start (its install, the plan or the launch failed): once it
       // started it owns the staged update and deletes it itself, never removed under it.
-      unstage(stagedUpdate);
+      unstagePlan(deps, { stagedPath: stagedUpdate, previousPath: plan.previousPath });
       forgetPending(deps);
       throw error;
     });

@@ -120,6 +120,7 @@
   "fail.NO_IDENTITY": "TizenShelf šiame televizoriuje dar neturi sertifikato. Dar kartą paleiskite diegimo programą telefone.",
   "fail.SDB_TIMEOUT": "Televizorius neatsakė laiku. Bandykite dar kartą po minutės.",
   "fail.SERVER_ERROR": "Programėlės serveris neatsakė. Bandykite vėliau.",
+  "fail.UPDATE_ROLLED_BACK": "Nauja versija nepasileido. Grąžinta ankstesnė versija.",
   "fail.download": "Atsisiuntimas nebaigtas. Patikrinkite televizoriaus interneto ryšį ir bandykite dar kartą.",
   "fail.integrity": "Atsisiųstas failas nėra tas, kurį patikrino katalogas, todėl niekas neįdiegta. Bandykite vėliau.",
   "fail.remove": "Nepašalinta",

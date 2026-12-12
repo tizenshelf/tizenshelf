@@ -120,6 +120,7 @@
   "fail.NO_IDENTITY": "TizenShelf još nema certifikat na ovom televizoru. Ponovno pokrenite instalacijski program na telefonu.",
   "fail.SDB_TIMEOUT": "Televizor nije odgovorio na vrijeme. Pokušajte ponovno za minutu.",
   "fail.SERVER_ERROR": "Poslužitelj aplikacije nije odgovorio. Pokušajte kasnije.",
+  "fail.UPDATE_ROLLED_BACK": "Nova verzija se nije pokrenula. Prethodna verzija je vraćena.",
   "fail.download": "Preuzimanje nije dovršeno. Provjerite internetsku vezu televizora i pokušajte ponovno.",
   "fail.integrity": "Preuzeta datoteka nije ona koju je katalog provjerio, pa ništa nije instalirano. Pokušajte kasnije.",
   "fail.remove": "Nije uklonjeno",
