@@ -24,6 +24,7 @@ import {
 } from "./artifact.js";
 import { publish, resign, stampRollout, type Approvals, type Verification } from "./metadata.js";
 import { discoverCommand, unpackToFiles } from "./discover.js";
+import { addFrames, captureFrames, WANTED_SCREENSHOTS } from "./frames.js";
 import {
   buildRoster,
   liveGraphql,
@@ -94,6 +95,11 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
                runs every search for new apps and writes DIR/roster.json, a verdict for each app
                found, and DIR/proposals/ID/{entry,facts}.json for at most N (5) to propose;
                --pulls: [{"number","open","id","upstream"?}], --refused: {"owner/repo": "reason"}
+  frames       --entry ENTRY.json --dir DIR --out FILE.json|-
+               starts the package in the emulator and takes screenshots (run it in a jail)
+  add-frames   --entry ENTRY.json --frames FILE.json --out DIR --base-url URL
+               adds the usable frames to the entry as screenshots by "tizenshelf" (up to 3 in
+               all) and writes them as DIR/ID/N.jpg, to be served at URL/ID/N.jpg
   proposal-body --entry ENTRY.json --facts FILE.json
                prints the pull request text for a proposed entry
   triage       --repo OWNER/NAME --entries DIR --out FILE [--trusted LOGIN,LOGIN]
@@ -296,20 +302,23 @@ function runIsolated(args: string[]): number {
   }
 }
 
+/** The package in DIR as a TV installs it: apps are packed first. */
+async function widgetFilesOf(entry: CatalogEntry, dir: string): Promise<Map<string, Buffer>> {
+  const files = readPackageDir(dir);
+  return entry.kind === "wgt"
+    ? files
+    : packModule({
+        entry,
+        files,
+        counter: 1,
+        runtime: (await import("@tizenshelf/runtime")).runtimeFiles()
+      });
+}
+
 async function dynamicRunCommand(flags: Flags, { args, out }: Run): Promise<number> {
   const entry = readEntry(one(flags, "entry"));
   if (flags.has("isolate")) return runIsolated(args);
-  const files = readPackageDir(one(flags, "dir"));
-  // Apps are packed first, as installed.
-  const widgetFiles =
-    entry.kind === "wgt"
-      ? files
-      : packModule({
-          entry,
-          files,
-          counter: 1,
-          runtime: (await import("@tizenshelf/runtime")).runtimeFiles()
-        });
+  const widgetFiles = await widgetFilesOf(entry, one(flags, "dir"));
   const result = await dynamicRun({
     entry,
     widgetFiles,
@@ -552,6 +561,42 @@ async function rosterCommand(flags: Flags, { out, deps }: Run): Promise<number> 
   return 0;
 }
 
+async function framesCommand(flags: Flags, { out }: Run): Promise<number> {
+  const entry = readEntry(one(flags, "entry"));
+  const result = await captureFrames({
+    entry,
+    widgetFiles: await widgetFilesOf(entry, one(flags, "dir")),
+    count: WANTED_SCREENSHOTS + 1
+  });
+  const text = JSON.stringify(result) + "\n";
+  // As dynamic-run: the frames leave through the caller's pipe, after the package's processes are gone.
+  const summary = `${String(result.frames.length)} frames of ${entry.id}`;
+  if (one(flags, "out") === "-") {
+    process.stdout.write(text);
+    console.error(summary);
+  } else {
+    writeFileSync(one(flags, "out"), text);
+    out(summary);
+  }
+  return 0;
+}
+
+function addFramesCommand(flags: Flags, { out }: Run): Promise<number> {
+  const path = one(flags, "entry");
+  const { entry, files } = addFrames(
+    readEntry(path),
+    readJson(flags, "frames"),
+    one(flags, "base-url")
+  );
+  for (const file of files) {
+    mkdirSync(join(one(flags, "out"), entry.id), { recursive: true });
+    writeFileSync(join(one(flags, "out"), file.name), file.data);
+  }
+  writeFileSync(path, JSON.stringify(entry, null, 2) + "\n");
+  out(`${String(files.length)} frames added to ${entry.id}`);
+  return Promise.resolve(0);
+}
+
 function proposalBodyCommand(flags: Flags, { out }: Run): Promise<number> {
   out(proposalBody(readEntry(one(flags, "entry")), readJson(flags, "facts") as ProposalFacts));
   return Promise.resolve(0);
@@ -584,6 +629,8 @@ const COMMANDS = new Map<string, Command>([
   ["bump", bumpCommand],
   ["discover", discoverCommandOf],
   ["roster", rosterCommand],
+  ["frames", framesCommand],
+  ["add-frames", addFramesCommand],
   ["proposal-body", proposalBodyCommand],
   ["triage", triageCommandOf]
 ]);
