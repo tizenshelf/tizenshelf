@@ -44,7 +44,7 @@ function stopIfCancelled(ctx: Context): void {
  * on the TV (packages/store, controller.ts): settings, apps.json, identity.json, the kept packages.
  */
 const REPLACE_MESSAGE =
-  "TizenShelf is already on the TV, installed with another certificate, and the TV takes the new one only once that copy is removed. Removing it deletes what it keeps on the TV: its settings, its list of the apps it installed and the copies kept to undo updates. Those apps stay on the TV.";
+  "TizenShelf is already on the TV, installed with another certificate, and the TV takes the new one only once that copy is removed. Removing it deletes what it keeps on the TV: its settings, its list of the apps it installed and the copies kept to undo updates. Those apps stay on the TV, but the new TizenShelf cannot update them. To update one, delete it and install it again: this deletes the app's data, such as its sign-ins.";
 
 const REFUSALS: Record<string, string> = {
   INSTALL_REFUSED_AUTHOR: REPLACE_MESSAGE,
