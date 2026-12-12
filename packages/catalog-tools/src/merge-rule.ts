@@ -67,15 +67,45 @@ export interface MergeDecision {
 // A binary file has no code to quote, so its content is the finding: a changed or added one is new.
 const BINARY_RULES: Finding["rule"][] = ["native-binary", "binary-data"];
 
+// A minifier renames short names (`Bp`, `qf`) in every build. Where a rule's meaning is the
+// literal it quotes (an address, a script tag, a socket), such names in the code are
+// noise and compare as one. Strings and addresses compare exactly. The rules about running code
+// (eval and its kin) compare the exact quote: there the name is the data.
+const LITERAL_RULES: Finding["rule"][] = ["loopback", "remote-script", "websocket", "obfuscation"];
+const SHORT_NAME = /(?<![\w$])[A-Za-z_$][\w$]{0,2}(?![\w$])/g;
+// Text that is never collapsed: a string (one that the excerpt cuts off runs to its end) and an
+// address outside a string (an unquoted src). A template's ${...} is code again.
+// A dotted run that is not a call (`ab.io`, `t.hostname`) may be a domain in a string that the
+// excerpt cut open, so it stays too; `op.set(` is a call and its names collapse.
+// The excerpt has no lexer context, so where a string starts is a guess; anything that
+// could be an address is kept, at the cost of a few renamed names that wait.
+const TEXT =
+  /"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|`(?:[^`\\]|\\.)*`?|(?:[a-z][\w+.-]*:)?\/\/[^\s"'`<>()]*|(?<![\w$])[\w$-]+(?:\.[\w$-]+)+(?![\w$.(-])/gi;
+const collapseNames = (code: string) => code.replace(SHORT_NAME, "_");
+function collapseCode(excerpt: string): string {
+  let out = "";
+  let last = 0;
+  for (const match of excerpt.matchAll(TEXT)) {
+    out += collapseNames(excerpt.slice(last, match.index));
+    out += match[0].startsWith("`")
+      ? match[0].replace(/\$\{([^}`]*)\}/g, (_, code: string) => `\${${collapseNames(code)}}`)
+      : match[0];
+    last = match.index + match[0].length;
+  }
+  return out + collapseNames(excerpt.slice(last));
+}
+
 /**
  * A finding is the code it quotes, wherever it is: the same quote in a renamed or rebuilt file
  * (a bundle's hashed chunk names change with every release) is the finding the approved version
  * already had. New code that a rule matches quotes new code, so it is new.
  */
 export function findingKey(finding: Finding): string {
-  return BINARY_RULES.includes(finding.rule)
-    ? `${finding.rule}|${finding.fileHash}`
-    : `${finding.rule}|${finding.excerpt}`;
+  if (BINARY_RULES.includes(finding.rule)) return `${finding.rule}|${finding.fileHash}`;
+  const quote = LITERAL_RULES.includes(finding.rule)
+    ? collapseCode(finding.excerpt)
+    : finding.excerpt;
+  return `${finding.rule}|${quote}`;
 }
 
 export function added(now: string[], before: string[]): string[] {
@@ -390,10 +420,16 @@ function startsHomeNetwork(input: MergeInput, previous: CatalogEntry): string[] 
   );
 }
 
+// A YARA hit is a rule on a file's content (rule, file, hash): the same rule on the same bytes under
+// a new name is the hit the approved version had.
+const yaraKey = (hit: string) => {
+  const [rule, , hash] = hit.split("\t");
+  return `${rule}\t${hash}`;
+};
 function yaraMatches({ yara }: MergeInput): string[] {
   if (!yara) return ["YARA could not scan the package."];
-  const known = new Set(yara.previousHits);
-  const fresh = yara.hits.filter((hit) => !known.has(hit));
+  const known = new Set(yara.previousHits.map(yaraKey));
+  const fresh = yara.hits.filter((hit) => !known.has(yaraKey(hit)));
   const rules = [...new Set(fresh.map((hit) => hit.split("\t")[0]))];
   return reasonIf(
     fresh.length > 0,

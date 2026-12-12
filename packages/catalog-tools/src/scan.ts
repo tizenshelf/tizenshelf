@@ -98,8 +98,10 @@ const LINE_RULES: { rule: Rule; pattern: RegExp }[] = [
   },
   {
     rule: "remote-script",
+    // import( loads code, but not as a method name: `x.import(` is a call of x's own method, and
+    // `import(a, b) {` defines one (Nuvio's settings modules have a dozen).
     pattern:
-      /<script\b[^>]*\bsrc\s*=\s*["']?(?:https?:)?\/\/|createElement\s*\(\s*["'`]script["'`]|\bimportScripts\s*\(|\bimport\s*\(/gi
+      /<script\b[^>]*\bsrc\s*=\s*["']?(?:https?:)?\/\/|createElement\s*\(\s*["'`]script["'`]|\bimportScripts\s*\(|(?<![.\w$])import\s*\((?![^()]*\)\s*\{)/gi
   },
   {
     rule: "child-process",

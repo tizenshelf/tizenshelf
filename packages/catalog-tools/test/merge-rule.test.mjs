@@ -613,6 +613,75 @@ test("an update that starts reaching the home network waits, unless its page say
   );
 });
 
+test("a minifier's new short names do not make a quote new where the literal is the meaning", () => {
+  const at = (rule, excerpt) => ({ rule, file: "app.js", fileHash: "1", line: 1, excerpt });
+  // OpenIPTV 2.1.0 and 2.1.2: the same local stream address under renamed variables.
+  const before = at(
+    "loopback",
+    "return dp.set(n,a),a}var Bp=()=>`http://127.0.0.1:${Qf}/live.m3u8`;async function Vp(){if(Zf!==`serving`||!$f"
+  );
+  const after = at(
+    "loopback",
+    "return op.set(n,a),a}var Fp=()=>`http://127.0.0.1:${qf}/live.m3u8`;async function Ip(){if(Kf!==`serving`||!Jf"
+  );
+  assert.equal(
+    decideMerge(
+      input({ previousScan: { ...scan, findings: [before] }, scan: { ...scan, findings: [after] } })
+    ).auto,
+    true
+  );
+  // Another address is another quote.
+  one(
+    input({
+      previousScan: { ...scan, findings: [before] },
+      scan: { ...scan, findings: [at("loopback", after.excerpt.replace("127.0.0.1", "127.0.0.2"))] }
+    }),
+    /1 new finding\(s\): `loopback`/
+  );
+  // A short domain or path is no name: swapping one is a new quote, in a string or not.
+  for (const [rule, was, now] of [
+    [
+      "remote-script",
+      'e=document.createElement("script");e.src="//cdn.ab.io/x.js"',
+      'e=document.createElement("script");e.src="//cdn.zz.io/x.js"'
+    ],
+    ["remote-script", "<script src=//cdn.ab.io/x.js>", "<script src=//cdn.zz.io/x.js>"],
+    ["websocket", "t=new WebSocket(`wss://ab.io/${Qf}`)", "t=new WebSocket(`wss://zz.io/${qf}`)"],
+    ["websocket", "t=new WebSocket('wss://ab.io/s')", "t=new WebSocket('wss://ab.io/t')"],
+    // The excerpt starts inside a string: the domain after its closing quote is still text.
+    ["remote-script", 'x.js";s.src=n+".ab.io/x.js";', 'x.js";s.src=n+".zz.io/x.js";']
+  ]) {
+    one(
+      input({
+        previousScan: { ...scan, findings: [at(rule, was)] },
+        scan: { ...scan, findings: [at(rule, now)] }
+      }),
+      new RegExp(`1 new finding\\(s\\): \`${rule}\``)
+    );
+  }
+  // For eval the name is what runs: a new name is a new finding.
+  one(
+    input({
+      previousScan: { ...scan, findings: [at("eval", "x=eval(Qf)")] },
+      scan: { ...scan, findings: [at("eval", "x=eval(qf)")] }
+    }),
+    /1 new finding\(s\): `eval`/
+  );
+});
+
+test("a YARA hit on the same bytes under a new file name is not new", () => {
+  const hit = (file, hash) => `crypto_miner\t${file}\t${hash}`;
+  const yara = (hits, previousHits) => ({ hits, previousHits });
+  assert.equal(
+    decideMerge(input({ yara: yara([hit("a.1f.js", "abcd")], [hit("a.9e.js", "abcd")]) })).auto,
+    true
+  );
+  one(
+    input({ yara: yara([hit("a.1f.js", "ef01")], [hit("a.9e.js", "abcd")]) }),
+    /YARA matched 1 new/
+  );
+});
+
 test("without an earlier scan, the previous entry's lists are the baseline", () => {
   one(
     input({
