@@ -389,7 +389,9 @@ test("a second start of the service finds the port taken and leaves the token al
   }
 });
 
-test("the store's own update result is recorded when it is the result of its own update", async () => {
+// Every start deletes the helper's result, whatever it holds: the helper takes the deletion as the
+// sign that the new store started, and puts the previous store back when it does not come.
+test("each start deletes the update result; it is recorded when it is of the store's own update", async () => {
   const dir = tempDir("os-ctl-result-");
   const resultFile = path.join(dir, "result.json");
   const result = { planId: "1-ab", version: "1.2.0", ok: true, code: null };
@@ -405,7 +407,7 @@ test("the store's own update result is recorded when it is the result of its own
       (app) => app.entryId === "tizenshelf"
     );
     // The widget on the TV is still the one the config.xml says; the result names what was installed.
-    assert.equal(existsSync(resultFile), false);
+    assert.equal(existsSync(resultFile), false, "the start took the result");
     assert.equal(own.policy, "ask");
   } finally {
     s.store.stop();
@@ -419,7 +421,7 @@ test("the store's own update result is recorded when it is the result of its own
       (app) => app.entryId === "tizenshelf"
     );
     assert.equal(own.version, "0.0.1");
-    assert.equal(existsSync(forged), false);
+    assert.equal(existsSync(forged), false, "the start took the result");
   } finally {
     t.store.stop();
   }
