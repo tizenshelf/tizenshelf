@@ -9,7 +9,7 @@ import {
   validateEntry,
   type CatalogEntry
 } from "@tizenshelf/core";
-import { scanPackage } from "@tizenshelf/catalog-tools";
+import { scanPackage } from "./scan.js";
 
 function slug(text: string): string {
   const base = text

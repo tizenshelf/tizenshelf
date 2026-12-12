@@ -8,6 +8,7 @@ export * from "./report.js";
 export * from "./resolve.js";
 export * from "./scan.js";
 export * from "./discover.js";
+export * from "./draft.js";
 export * from "./triage.js";
 export * from "./dynamic-run.js";
 export * from "./rebuild.js";

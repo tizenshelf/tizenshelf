@@ -3,9 +3,8 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { buffers, packModule, readPkcs12, repackWgt, signCheckedWgt, zip } from "@tizenshelf/core";
-import { scanPackage } from "@tizenshelf/catalog-tools";
+import { draftEntry, scanPackage } from "@tizenshelf/catalog-tools";
 import { runtimeFiles } from "@tizenshelf/runtime";
-import { draftEntry } from "../draft.js";
 import { parseArgs, target, UsageError } from "../flags.js";
 import { loadPackage, type LoadDeps } from "../load.js";
 

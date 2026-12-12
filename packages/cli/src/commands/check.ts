@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { validateEntry, type CatalogEntry } from "@tizenshelf/core";
 import {
   decideMerge,
+  draftEntry,
   entryHints,
   liveResolver,
   renderReport,
@@ -13,7 +14,6 @@ import {
   type ScanResult,
   type SourceResolver
 } from "@tizenshelf/catalog-tools";
-import { draftEntry } from "../draft.js";
 import { parseArgs, target } from "../flags.js";
 import { loadPackage, type LoadDeps } from "../load.js";
 
