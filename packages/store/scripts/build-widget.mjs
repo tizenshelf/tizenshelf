@@ -117,6 +117,9 @@ export async function buildWidget(options = {}) {
     target: "es5",
     logLevel: "warning",
     legalComments: "none",
+    // Code a test build alone may run (the http packages of a throwaway catalog) is not even
+    // shipped in another build.
+    dropLabels: env.TIZENSHELF_TEST_BUILD === "1" ? [] : ["TEST_BUILD_ONLY"],
     define: {
       TIZENSHELF_TEST_BUILD: env.TIZENSHELF_TEST_BUILD === "1" ? "true" : "false",
       TIZENSHELF_RELEASE_BUILD: env.TIZENSHELF_RELEASE === "1" ? "true" : "false",

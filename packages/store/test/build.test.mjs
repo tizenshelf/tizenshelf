@@ -80,8 +80,12 @@ test("a test build can carry a throwaway catalog, and nothing else can", async (
   const env = { TIZENSHELF_TEST_BUILD: "1", TIZENSHELF_TEST_CONFIG: config };
   const { file } = await buildWidget({ outDir: dir, env });
   assert.match(entryText(readFileSync(file), "service/service.js"), /http:\/\/192\.0\.2\.7:8000\//);
+  assert.match(entryText(readFileSync(file), "service/service.js"), /testArtifactUrl/);
   const plain = await buildWidget({ outDir: dir, env: {} });
-  assert.doesNotMatch(entryText(readFileSync(plain.file), "service/service.js"), /192\.0\.2\.7/);
+  const shipped = entryText(readFileSync(plain.file), "service/service.js");
+  assert.doesNotMatch(shipped, /192\.0\.2\.7/);
+  // The rule that lets a test build fetch packages over http is not in a release bundle at all.
+  assert.doesNotMatch(shipped, /testArtifactUrl/);
   await assert.rejects(
     buildWidget({ outDir: dir, env: { TIZENSHELF_TEST_CONFIG: config } }),
     /only goes into a test build/
