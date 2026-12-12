@@ -3,6 +3,8 @@
 // store's own update (self-update.ts), undo (undo.ts), development apps (dev-apps.ts) and
 // previews (previews.ts), which install as a catalog entry does and are kept as development apps.
 
+import * as fs from "fs";
+import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import type { RuntimeFiles } from "@tizenshelf/core/dist/packer";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
@@ -23,6 +25,15 @@ import { createUndo, type Undo } from "./undo";
 export interface Sdb {
   packageCommand: (command: string, options?: SdbOptions) => Promise<PackageResult>;
   sdbShell: (command: string, options: { timeoutMs: number }) => Promise<string>;
+}
+
+/** The store's own version, from its own config.xml at every start, never from a shared file. */
+export function readWidgetVersion(widgetDir: string): string {
+  try {
+    return readConfigXml(fs.readFileSync(widgetDir + "/config.xml", "utf8")).version;
+  } catch {
+    return "";
+  }
 }
 
 export interface JobsDeps {
@@ -97,6 +108,7 @@ export function createJobs(d: JobsDeps): Jobs {
     sdb: d.sdb,
     stageDir: d.stageDir,
     helperDir: d.widgetDir + "/helper",
+    ownVersion: readWidgetVersion(d.widgetDir),
     now: d.now,
     resultFile: d.resultFile,
     pendingFile: d.dataDir + "/self-update-pending.json",
