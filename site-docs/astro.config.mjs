@@ -24,6 +24,7 @@ const NAV = {
     "trust",
     "security-model",
     "troubleshooting",
+    "privacy",
     "glossary"
   ],
   "Build and contribute": [
