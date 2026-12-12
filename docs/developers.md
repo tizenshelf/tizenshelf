@@ -19,6 +19,8 @@ newer. It runs on your computer, never on the TV.
 tizenshelf check gh/you/your-app                       # the catalog's scan and merge rule
 tizenshelf pack npm/your-module --out your-module.wgt  # a TV app file from a module
 tizenshelf dev . --tv 192.0.2.7:2792/381504 --code ABCD  # run your module on the TV
+tizenshelf preview apps/your-app.json --tv 192.0.2.7:2792/381504 --code ABCD
+                                                       # see your entry on the TV
 tizenshelf submit npm/your-module --category video \
   --summary "What it does, in one line"                # a pull request to the catalog
 ```
@@ -89,6 +91,70 @@ Limits:
   of your computer when it makes the app.
 - **Remove all development apps** in **Settings** > **For developers** removes
   them all.
+
+### See an entry before the catalog has it
+
+You can see a catalog entry on your TV as the store will show it, before a
+person approves it. There are two ways.
+
+**A pull request to the catalog.** On the TV, open TizenShelf, then
+**Settings** > **For developers**. The pane lists the open pull requests to
+the catalog that wait for a review. Select one. The store shows the app on
+Home and on its own app page.
+
+**An entry file on your computer.** Use `tizenshelf preview`:
+
+```text
+tizenshelf preview <entry.json> --tv ADDRESS [--code CODE]
+```
+
+1. On the TV, open **Settings** > **For developers**. The pane shows the
+   address and the code.
+2. Run the command with that address and code. The command checks the entry
+   as the catalog does, then sends it to the TV. The TV opens its app page.
+3. Change the file and run the command again. You do not need the code again
+   while the store stays open: the command keeps the pairing in
+   `~/.cache/tizenshelf/tv-sessions.json`.
+
+What the store checks before it shows a preview:
+
+- From a pull request: the pull request is open and has the `needs-review`
+  label, it changes exactly one `apps/<id>.json` file, and its `review-card`
+  check passed. The store reads the file at the pull request's last commit.
+- From both ways: the entry passes the catalog's own validation.
+
+What nobody checked: a person did not read the app, and the catalog did not
+sign the entry. So:
+
+- The app page says "Not in the catalog". The store asks before it installs
+  the app.
+- The store installs it as a development app. The store never updates it.
+  Remove it, or use **Remove all development apps**.
+- A preview can never replace an app that you installed from the catalog:
+  it has its own id and its own package id.
+- The store keeps at most 3 previews. They go away when the TV restarts, or
+  when you select **Remove previews**.
+
+#### Try it without a TV
+
+The [tv-harness](https://github.com/tizenshelf/tv-harness) runs the store on
+your computer. Build the store (`npm run build`), then:
+
+```sh
+cd ../tv-harness
+node bin/tv-harness.mjs run --app ../tizenshelf/packages/store/out/widget
+```
+
+1. Open **Settings** > **For developers**. The list shows the catalog's open
+   pull requests.
+2. Select one that adds an app. Its app page opens and says "Not in the
+   catalog".
+3. Select **Install**. The store asks first. In the harness, the install
+   stops at the certificate step, because the harness has no TV
+   certificate.
+4. Go back to **For developers**. The pull request says "shown on Home
+   until the TV restarts". Select **Remove previews**. The app goes from
+   Home.
 
 ### `tizenshelf submit`
 
