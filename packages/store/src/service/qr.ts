@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A QR code of a short text: byte mode (each character's low byte), error correction level M, the
-// smallest version (1-40) that holds it and the mask with the fewest penalty points. The modules
-// match qrcode-generator's `qrcode(0, "M")` (test/page-qr.test.mjs compares them), in a fraction of
-// its size: the page needs no other mode, level or renderer.
+// The QR codes the page draws (POST /qr): byte mode (each character's low byte), error correction
+// level M, the smallest version (1-40) that holds the text and the mask with the fewest penalty
+// points. The modules match qrcode-generator's `qrcode(0, "M")` (test/qr.test.mjs compares them), in
+// a fraction of its size: the store needs no other mode, level or renderer.
 
 /** Level M per version: blocks of the first group, their data codewords, blocks of the second group (one more data codeword each), EC codewords per block. */
 const BLOCKS = [
@@ -231,4 +231,20 @@ export function qrModules(text: string): boolean[][] {
     }
   }
   return draw(false, best);
+}
+
+/** The longest text a code holds here: version 40 at level M, in byte mode. */
+export const QR_MAX = 2331;
+
+/** The SVG path of the dark modules of `text`, and the module count per side. */
+export function qrPath(text: string): { d: string; n: number } {
+  const m = qrModules(text);
+  const n = m.length;
+  let d = "";
+  for (let y = 0; y < n; y += 1) {
+    for (let x = 0; x < n; x += 1) {
+      if (m[y][x]) d += "M" + String(x) + " " + String(y) + "h1v1h-1z";
+    }
+  }
+  return { d: d, n: n };
 }

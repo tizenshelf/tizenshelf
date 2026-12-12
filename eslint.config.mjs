@@ -55,7 +55,7 @@ export default tseslint.config(
     // Read best whole, each with a comment that says why: the QR symbol's drawing, the tar and XML
     // state machines, and the CLDR plural switch. Their own limits, which only go down.
     files: [
-      "packages/store/src/page/qr.ts",
+      "packages/store/src/service/qr.ts",
       "packages/core/src/tar.ts",
       "packages/core/src/xml.ts",
       "packages/store/src/page/i18n.ts"

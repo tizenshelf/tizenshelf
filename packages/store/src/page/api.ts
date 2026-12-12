@@ -221,6 +221,8 @@ export interface Api {
   devWindow(): Promise<void>;
   /** Fetches the pull requests waiting for review again (at most once a minute). */
   devPulls(): Promise<void>;
+  /** A QR code of `text`: the SVG path of its dark modules and the modules per side. */
+  qr(text: string): Promise<{ d: string; n: number }>;
   /** Shows a pull request's entry as a preview; resolves with its entry id. */
   devPreview(pull: number): Promise<string>;
   devPreviewClear(): Promise<void>;
@@ -277,6 +279,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     devRemoveAll: () => post("/dev/remove-all"),
     devWindow: () => post("/dev/window"),
     devPulls: () => post("/dev/pulls"),
+    qr: (text) => call("POST", "/qr", { text: text }) as Promise<{ d: string; n: number }>,
     devPreview: (pull) =>
       call("POST", "/dev/preview", { pull: pull }).then((r) => (r as { id: string }).id),
     devPreviewClear: () => post("/dev/preview/clear"),

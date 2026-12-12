@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { qrModules } from "../build/page/qr.js";
+import { qrModules, qrPath } from "../build/service/qr.js";
 
 const require = createRequire(import.meta.url);
 const qrcode = require("qrcode-generator");
@@ -34,4 +34,10 @@ test("qr modules match qrcode-generator in every version", () => {
 
 test("a text past version 40 is refused", () => {
   assert.throws(() => qrModules(sample(2332, 1)), /too long for a QR code: 2332/);
+});
+
+test("the path draws each dark module as a unit square, the finder's corner first", () => {
+  const q = qrPath("http://192.0.2.14:2792/p?c=K7F2");
+  assert.ok(q.n >= 21 && (q.n - 21) % 4 === 0);
+  assert.ok(q.d.startsWith("M0 0h1v1h-1z"));
 });

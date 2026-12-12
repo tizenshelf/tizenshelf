@@ -3,7 +3,8 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import { applyKey } from "../build/page/search-keyboard.js";
 import { filtersOf, matchIn, searchEntries } from "../build/page/search-model.js";
-import { qrPath } from "../build/page/search-qr.js";
+import { qrPath } from "../build/service/qr.js";
+import { replaceShared } from "../build/page/state.js";
 import { fakeDocument, until } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
@@ -119,14 +120,6 @@ test("search ranks the name's start, a word, a tag, then the rest", () => {
   assert.equal(applyKey("abc", "clear"), "");
 });
 
-test("the QR encodes the phone URL as a real symbol", () => {
-  const q = qrPath("http://192.0.2.14:2792/p?c=K7F2");
-  assert.ok(q.n >= 21 && (q.n - 21) % 4 === 0);
-  assert.match(q.d, /^M\d+ \d+h1v1h-1z/);
-  // finder pattern: top-left 7x7 has its corner module dark
-  assert.ok(q.d.startsWith("M0 0h1v1h-1z"));
-});
-
 test("search shows every app, the phone's address and code, and no title", async () => {
   await import("../build/page/screens/index.js");
   const { SearchView, addressOf, codeText } = await import("../build/page/search-view.js");
@@ -235,9 +228,12 @@ test("search handlers: keys type, a result opens and keeps the query", async () 
   router.go("home");
 });
 
-test("the phone's code is worked out after Search's first frame, and kept for the next visit", async () => {
+test("the phone's code comes from the service after Search's first frame, and is kept", async () => {
   const { Qr } = await import("../build/page/search-qr.js");
   const preact = require("preact");
+  const asked = [];
+  const api = { qr: (text) => (asked.push(text), Promise.resolve(qrPath(text))) };
+  replaceShared({ view: () => ({ api }) });
   const qr = h(Qr, { text: "http://192.0.2.14:2792/#482913", size: 200 });
   assert.doesNotMatch(render(qr), /<path/, "the first frame has the plate only");
   globalThis.document = fakeDocument();
@@ -252,11 +248,13 @@ test("the phone's code is worked out after Search's first frame, and kept for th
     delete globalThis.document;
   }
   assert.match(render(qr), /<path[^>]*d="M0 0h1v1h-1z/, "opened again: drawn at once");
-  // worked out while Home rested: Search's first frame has it
+  // asked for while Home rested: Search's first frame has it
   const { keepQr } = await import("../build/page/search-qr.js");
-  keepQr("http://192.0.2.14:2792/#111111");
+  await new Promise((done) => keepQr("http://192.0.2.14:2792/#111111", done));
   const rested = h(Qr, { text: "http://192.0.2.14:2792/#111111", size: 200 });
   assert.match(render(rested), /<path[^>]*d="M0 0h1v1h-1z/);
+  assert.equal(asked.length, 2, "each code is asked for once");
+  replaceShared(null);
 });
 
 test("a query longer than its line shows its end after an ellipsis", async () => {
