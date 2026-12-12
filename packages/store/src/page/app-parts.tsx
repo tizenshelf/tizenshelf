@@ -10,6 +10,7 @@ import { listedPrivileges } from "@tizenshelf/core/dist/privileges";
 import {
   dayText,
   hostGroups,
+  isPreview,
   sizeText,
   sourceOf,
   textsOf,
@@ -37,6 +38,8 @@ addStrings({
   "app.pinnedDetail": "If the file changes, it will not install.",
   "app.communityStop": "Community",
   "app.communityDetail": "Not reviewed by TizenShelf",
+  "preview.not": "Not in the catalog",
+  "preview.detail": "Nobody approved it yet. It goes when the TV restarts.",
   "app.approvedHuman": "Approved by a person, {date}",
   "app.approvedAuto": "Checked automatically, {date}",
   "app.yourTv": "Your TV",
@@ -398,8 +401,8 @@ export function ChecksList(props: { entry: CatalogEntry; installedAt?: string })
         <Row
           icon="warn"
           tone="w"
-          title={t("app.communityStop")}
-          detail={t("app.communityDetail")}
+          title={t(isPreview(e) ? "preview.not" : "app.communityStop")}
+          detail={t(isPreview(e) ? "preview.detail" : "app.communityDetail")}
         />
       ) : (
         <Row

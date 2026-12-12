@@ -126,7 +126,10 @@ export interface StoreState {
     /** The community rows while that switch is off: Search counts its matches among them. */
     hidden?: CommunityView[];
   } | null;
-  /** Entry id to the SHA-256 of its icon, for the apps whose icon the service keeps. */
+  /** Entries that are not in the catalog, shown before anyone approved them. */
+  previews?: Preview[];
+  /** The catalog's pull requests that wait for review. */
+  pulls?: { number: number; title: string; user: string }[];
   /** Entry id to its kept icon's hash, "" when the store gave it up; on its way: left out. */
   icons?: Record<string, string>;
   /** Entry id to the SHA-256 of each kept screenshot, in the entry's order. */
@@ -144,9 +147,14 @@ export interface StoreState {
   /** Entry id to its last job's failure, kept until another job for it starts. */
   failures?: Record<string, { kind: string; code: string }>;
 }
-/** A server-sent event: "queue" carries a job step, "catalog" and "notice" are small summaries. */
+/** An entry from a pull request (`pull`) or a computer, not in the catalog. */
+export type Preview = CatalogEntry & { preview: true; pull?: number };
+/**
+ * A server-sent event: "queue" carries a job step, "catalog" and "notice" are small summaries,
+ * "preview" names a preview that arrived (`open`: from a computer, so the page shows it).
+ */
 export interface StoreEvent {
-  type: "queue" | "catalog" | "notice";
+  type: "queue" | "catalog" | "notice" | "preview";
   data: unknown;
 }
 /** A refusal from the service: its error code and HTTP status (0 when no service answered). */
@@ -211,6 +219,11 @@ export interface Api {
   devRemoveAll(): Promise<void>;
   /** Tells the service For developers is open, so a paired computer may install for a while. */
   devWindow(): Promise<void>;
+  /** Fetches the pull requests waiting for review again (at most once a minute). */
+  devPulls(): Promise<void>;
+  /** Shows a pull request's entry as a preview; resolves with its entry id. */
+  devPreview(pull: number): Promise<string>;
+  devPreviewClear(): Promise<void>;
   /** Subscribes to the event stream (reconnects with backoff); returns the unsubscriber. */
   events(listener: (event: StoreEvent) => void, onBreak?: () => void): () => void;
 }
@@ -263,6 +276,10 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     removeSharedCopy: () => post("/certificate/remove-shared"),
     devRemoveAll: () => post("/dev/remove-all"),
     devWindow: () => post("/dev/window"),
+    devPulls: () => post("/dev/pulls"),
+    devPreview: (pull) =>
+      call("POST", "/dev/preview", { pull: pull }).then((r) => (r as { id: string }).id),
+    devPreviewClear: () => post("/dev/preview/clear"),
     events: function (listener, onBreak) {
       let closed = false;
       let pause = 500;

@@ -8,10 +8,11 @@
 
 import { Component, h, type ComponentChildren, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import type { StoreState } from "../api";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { heroAhead, pictureOk, prefetchArt, setBackdrop, useFailedPictures } from "../art";
 import { addCss } from "../css";
-import { communityOf, dayText, listed } from "../entry-info";
+import { communityOf, dayText, listed, previewsOf } from "../entry-info";
 import { focus } from "../focus";
 import { layoutRect } from "../focusable";
 import { Hero, heldFeatured } from "../home-hero";
@@ -90,6 +91,15 @@ class Same extends Component<{ k: string; children: ComponentChildren }> {
   }
 }
 
+/** The shelf: the previews first (what a developer came to see), then the featured app's row. */
+function shelfWithPreviews(
+  state: StoreState | null,
+  all: CatalogEntry[],
+  first: CatalogEntry | null
+): CatalogEntry[] {
+  return (previewsOf(state) as CatalogEntry[]).concat(first ? shelfOf(all, first) : []);
+}
+
 function Home(): VNode | null {
   // a new store (the screen checker's next render; never on the TV) starts Home afresh
   if (memo.of !== sharedStore()) {
@@ -108,9 +118,10 @@ function Home(): VNode | null {
   const first = state ? heldFeatured(state, held.current) : null;
   held.current = first ? first.id : "";
   const all = listed(state);
-  const shelf = first ? shelfOf(all, first) : [];
+  const shelf = shelfWithPreviews(state, all, first);
   const ids = shelf.map((e) => e.id);
-  const [app, setApp] = useState(memo.app && ids.includes(memo.app) ? memo.app : (first?.id ?? ""));
+  const lead = shelf.length > 0 ? shelf[0] : first;
+  const [app, setApp] = useState(memo.app && ids.includes(memo.app) ? memo.app : (lead?.id ?? ""));
   const [out, setOut] = useState(false);
   const [col, setCol] = useState(Math.min(memo.col, Math.max(0, ids.length - 1)));
   const [allCol, setAllCol] = useState(memo.allCol);
@@ -174,7 +185,7 @@ function Home(): VNode | null {
       if (timer !== undefined) clearTimeout(timer);
     };
   }, [key, allKey]);
-  const hero = shelf.find((e) => e.id === app) ?? first;
+  const hero = shelf.find((e) => e.id === app) ?? lead;
   // a picture that will not load: the hero falls back to the icon (Home draws again)
   useFailedPictures();
   // the apps whose last job failed: their cards say so

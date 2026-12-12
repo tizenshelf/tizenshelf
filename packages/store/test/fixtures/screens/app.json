@@ -565,6 +565,127 @@
       "keys": ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowStart", "Enter", "Escape"],
       "focus": "app-phone",
       "lands": true
+    },
+    {
+      "name": "preview",
+      "params": { "id": "preview-lumen" },
+      "state": {
+        "previews": [
+          {
+            "id": "preview-lumen",
+            "name": "Lumen",
+            "summary": "Internet radio with a sleep timer",
+            "category": "audio",
+            "kind": "wgt",
+            "source": {
+              "type": "github-release",
+              "repo": "lumen-dev/lumen",
+              "ownerId": 1,
+              "tag": "v0.4.0",
+              "asset": "Lumen.wgt"
+            },
+            "artifact": {
+              "url": "https://github.com/lumen-dev/lumen/releases/download/v0.4.0/Lumen.wgt",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 2516582
+            },
+            "author": { "name": "lumen-dev", "confirmed": false },
+            "badge": "community",
+            "privileges": ["http://tizen.org/privilege/internet"],
+            "hosts": ["example.com"],
+            "minTizen": "3.0",
+            "debugStart": false,
+            "rollout": { "approvedBy": "auto", "mergedAt": "2026-12-12T09:00:00Z" },
+            "preview": true,
+            "pull": 212
+          }
+        ],
+        "queue": []
+      }
+    },
+    {
+      "name": "preview-confirm",
+      "params": { "id": "preview-lumen" },
+      "state": {
+        "previews": [
+          {
+            "id": "preview-lumen",
+            "name": "Lumen",
+            "summary": "Internet radio with a sleep timer",
+            "category": "audio",
+            "kind": "wgt",
+            "source": {
+              "type": "github-release",
+              "repo": "lumen-dev/lumen",
+              "ownerId": 1,
+              "tag": "v0.4.0",
+              "asset": "Lumen.wgt"
+            },
+            "artifact": {
+              "url": "https://github.com/lumen-dev/lumen/releases/download/v0.4.0/Lumen.wgt",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 2516582
+            },
+            "author": { "name": "lumen-dev", "confirmed": false },
+            "badge": "community",
+            "privileges": ["http://tizen.org/privilege/internet"],
+            "hosts": ["example.com"],
+            "minTizen": "3.0",
+            "debugStart": false,
+            "rollout": { "approvedBy": "auto", "mergedAt": "2026-12-12T09:00:00Z" },
+            "preview": true,
+            "pull": 212
+          }
+        ],
+        "queue": []
+      },
+      "keys": ["Enter"]
+    },
+    {
+      "name": "preview-installing",
+      "params": { "id": "preview-lumen" },
+      "state": {
+        "previews": [
+          {
+            "id": "preview-lumen",
+            "name": "Lumen",
+            "summary": "Internet radio with a sleep timer",
+            "category": "audio",
+            "kind": "wgt",
+            "source": {
+              "type": "github-release",
+              "repo": "lumen-dev/lumen",
+              "ownerId": 1,
+              "tag": "v0.4.0",
+              "asset": "Lumen.wgt"
+            },
+            "artifact": {
+              "url": "https://github.com/lumen-dev/lumen/releases/download/v0.4.0/Lumen.wgt",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 2516582
+            },
+            "author": { "name": "lumen-dev", "confirmed": false },
+            "badge": "community",
+            "privileges": ["http://tizen.org/privilege/internet"],
+            "hosts": ["example.com"],
+            "minTizen": "3.0",
+            "debugStart": false,
+            "rollout": { "approvedBy": "auto", "mergedAt": "2026-12-12T09:00:00Z" },
+            "preview": true,
+            "pull": 212
+          }
+        ],
+        "queue": [
+          {
+            "entryId": "preview-lumen",
+            "kind": "install",
+            "reason": "user",
+            "state": "running",
+            "step": "download",
+            "percent": 40
+          }
+        ]
+      }
     }
   ]
 }

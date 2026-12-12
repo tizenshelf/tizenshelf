@@ -3,7 +3,7 @@
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { versionParts } from "@tizenshelf/core/dist/labels";
-import type { AppView, CommunityView, StoreState } from "./api";
+import type { AppView, CommunityView, Preview, StoreState } from "./api";
 import { lines } from "./tokens";
 import { addStrings, language, t } from "./i18n";
 
@@ -77,10 +77,15 @@ export function unlisted(state: StoreState | null): CatalogEntry[] {
 export function communityOf(state: StoreState | null): CommunityView[] {
   return state?.catalog?.community ?? [];
 }
+/** The entries not in the catalog: they lead Home, and nobody approved them. */
+export const previewsOf = (state: StoreState | null): Preview[] => state?.previews ?? [];
+export const isPreview = (e: CatalogEntry): e is Preview => "preview" in e;
 export function entryById(state: StoreState | null, id: string): CatalogEntry | null {
+  const byId = (entry: CatalogEntry): boolean => entry.id === id;
   return (
-    entries(state).find((entry) => entry.id === id) ??
-    communityOf(state).find((entry) => entry.id === id) ??
+    entries(state).find(byId) ??
+    communityOf(state).find(byId) ??
+    previewsOf(state).find(byId) ??
     null
   );
 }

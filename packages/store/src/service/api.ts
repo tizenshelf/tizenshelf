@@ -45,7 +45,7 @@ export interface StoreActions {
   devWindow(): Promise<void>;
   /** Previews: the pull requests waiting for review, one shown, all forgotten. */
   devPulls(): Promise<void>;
-  devPreview(pull: number): Promise<void>;
+  devPreview(pull: number): Promise<{ id: string }>;
   devPreviewClear(): Promise<void>;
   setDevtools(entryId: string, on: boolean): Promise<void>;
 }

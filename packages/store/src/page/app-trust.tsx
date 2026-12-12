@@ -6,7 +6,7 @@
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { dayText } from "./entry-info";
+import { dayText, isPreview } from "./entry-info";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
@@ -20,7 +20,9 @@ addStrings({
   "trust.anySite": "It can reach any site.",
   "trust.person": "A person checked this version on {date}.",
   "trust.nobody": "Not checked by a person.",
-  "trust.signed": "Your TV signs it when it installs."
+  "trust.signed": "Your TV signs it when it installs.",
+  "trust.preview": "Not in the catalog: nobody checked this entry.",
+  "trust.pull": "Not in the catalog: pull request #{n}, not approved yet."
 });
 
 /** The strong access a person is told first, strongest first: a privilege name and its sentence. */
@@ -46,15 +48,18 @@ function accessSentence(e: CatalogEntry): { text: string; warn: boolean } | null
 /** The sentences in order; `warn` marks the one shown as a warning. */
 export function trustSentences(e: CatalogEntry): { text: string; warn: boolean }[] {
   const access = accessSentence(e);
+  const signed = { text: t("trust.signed"), warn: false };
+  // a preview's warning is that it is not in the catalog; what it may do follows in plain words
+  if (isPreview(e)) {
+    const not = e.pull ? t("trust.pull", { n: e.pull }) : t("trust.preview");
+    return [{ text: not, warn: true }].concat(access ? [{ ...access, warn: false }] : [], signed);
+  }
   const checked =
     e.badge !== "community" && e.rollout.approvedBy === "human"
       ? t("trust.person", { date: dayText(e.rollout.mergedAt) })
       : t("trust.nobody");
   const out = access ? [access] : [];
-  return out.concat([
-    { text: checked, warn: false },
-    { text: t("trust.signed"), warn: false }
-  ]);
+  return out.concat({ text: checked, warn: false }, signed);
 }
 
 addCss(

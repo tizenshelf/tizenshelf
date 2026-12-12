@@ -102,7 +102,7 @@
       "params": { "pane": "dev" },
       "entries": [{ "id": "long-app" }],
       "state": {
-        "phone": { "url": "http://192.0.2.10:2791/", "code": "482913", "paired": 1 },
+        "phone": { "url": "http://192.0.2.10:2792/531904/", "code": "K7QF", "paired": 1 },
         "apps": [
           {
             "entryId": "long-app",
@@ -319,6 +319,88 @@
       ],
       "keys": ["ArrowEnd"],
       "focus": "set-health-again"
+    },
+    {
+      "name": "dev-pulls",
+      "params": { "pane": "dev" },
+      "state": {
+        "apps": [],
+        "phone": { "url": "http://192.0.2.10:2792/531904/", "code": "K7QF", "paired": 1 },
+        "pulls": [
+          {
+            "number": 212,
+            "title": "Add Lumen, internet radio with a sleep timer",
+            "user": "lumen-dev"
+          },
+          {
+            "number": 209,
+            "title": "Add Retro Arcade Collection for Tizen 6 and newer TVs",
+            "user": "arcade-maker"
+          },
+          { "number": 204, "title": "Add Weather Now", "user": "skyline-apps" }
+        ]
+      },
+      "keys": ["ArrowRight"]
+    },
+    {
+      "name": "dev-pulls-shown",
+      "params": { "pane": "dev" },
+      "state": {
+        "apps": [],
+        "phone": { "url": "http://192.0.2.10:2792/531904/", "code": "K7QF", "paired": 1 },
+        "pulls": [
+          {
+            "number": 212,
+            "title": "Add Lumen, internet radio with a sleep timer",
+            "user": "lumen-dev"
+          },
+          {
+            "number": 209,
+            "title": "Add Retro Arcade Collection for Tizen 6 and newer TVs",
+            "user": "arcade-maker"
+          },
+          { "number": 204, "title": "Add Weather Now", "user": "skyline-apps" }
+        ],
+        "previews": [
+          {
+            "id": "preview-lumen",
+            "name": "Lumen",
+            "summary": "Internet radio with a sleep timer",
+            "category": "audio",
+            "kind": "wgt",
+            "source": {
+              "type": "github-release",
+              "repo": "lumen-dev/lumen",
+              "ownerId": 1,
+              "tag": "v0.4.0",
+              "asset": "Lumen.wgt"
+            },
+            "artifact": {
+              "url": "https://github.com/lumen-dev/lumen/releases/download/v0.4.0/Lumen.wgt",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 2516582
+            },
+            "author": { "name": "lumen-dev", "confirmed": false },
+            "badge": "community",
+            "privileges": ["http://tizen.org/privilege/internet"],
+            "hosts": ["example.com"],
+            "minTizen": "3.0",
+            "debugStart": false,
+            "rollout": { "approvedBy": "auto", "mergedAt": "2026-12-12T09:00:00Z" },
+            "preview": true,
+            "pull": 212
+          }
+        ]
+      }
+    },
+    {
+      "name": "dev-pulls-none",
+      "params": { "pane": "dev" },
+      "state": {
+        "apps": [],
+        "phone": { "url": "http://192.0.2.10:2792/531904/", "code": "K7QF", "paired": 1 },
+        "pulls": []
+      }
     }
   ]
 }

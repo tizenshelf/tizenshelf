@@ -275,6 +275,7 @@ export function createActions(d: ActionsDeps): Actions {
     devPreview: function (pull) {
       return d.previews.fromPull(pull).then(function (entry) {
         d.previewed(entry.id, false);
+        return { id: entry.id };
       });
     },
     devPreviewClear: function () {
