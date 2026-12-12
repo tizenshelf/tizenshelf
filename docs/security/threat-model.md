@@ -290,3 +290,30 @@ after it checks the signature.
 - **Rebuilds prove only what the source holds.** A rebuild matches if the
   source repository already contains the built files.
 - **GitHub, npm and Sigstore are trusted** as described in SECURITY.md.
+
+### Samsung's certificate service
+
+The TV installs only apps signed with a certificate from Samsung. The
+installers get it from Samsung's sign-in (`account.samsung.com`) and
+Samsung's certificate service (`svdca.samsungqbe.com`), as Tizen Studio and
+TizenBrew Installer do. The code is `packages/core/src/samsung-cert.ts`.
+Samsung does not document this service for other tools, and can change it,
+limit it or close it at any time.
+
+What a change at Samsung stops:
+
+- A new setup, a new certificate after a TV reset, and the renewal of a
+  certificate that ends. These need the service.
+- Not the store on a TV that is set up. The store signs apps with the
+  certificate that it has, and installs and updates apps without Samsung
+  until that certificate ends. **Settings** > **Certificate** shows the last
+  day.
+
+What we do:
+
+- The installer names Samsung as the cause when the service refuses or does
+  not answer, and keeps the progress of the setup.
+- A change in the service's addresses or answers is fixed in
+  `samsung-cert.ts`, with a test of the new answer, in a patch release.
+- If Samsung closes the service, the website and the README say that new
+  setups do not work, on the same day. A TV that is set up keeps its store.
