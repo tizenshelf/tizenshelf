@@ -120,7 +120,8 @@ export const size = {
   small: 14,
   body: 16,
   title: 20,
-  headline: 40,
+  /** Most headlines fit the words' column on one line at this size; longer ones balance on two. */
+  headline: 36,
   narrowHeadline: 32,
   address: 28,
   /** Buttons and fields: tall enough for a pointer and a finger. */
