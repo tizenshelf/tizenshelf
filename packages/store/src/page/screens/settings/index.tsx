@@ -15,7 +15,7 @@ import { Icon } from "../../icons";
 import { At, Label } from "../../kit";
 import { ScrollArea } from "../../scroll";
 import { registerScreen, router } from "../../router";
-import { useStore } from "../../state";
+import { sharedStore, useStore } from "../../state";
 import { FRAME, TOP, colors, colX, ev, spanW, type as typeScale } from "../../tokens";
 import { AboutPane } from "./about";
 import { CertificatePane } from "./certificate";
@@ -73,13 +73,15 @@ function Value(props: { id: PaneId; state: StoreState }): VNode | null {
   return null;
 }
 
-/** The pane open last: Settings opens on it again, until the store restarts. */
-let lastPane: PaneId = "updates";
+/** The pane open last: Settings opens on it again, while the same store runs. */
+let last: { store: unknown; pane: PaneId } | null = null;
 
 function SettingsScreen(props: { pane?: PaneId }): VNode | null {
   const store = useStore();
   // the pane it opens on, fixed while it is open: the focus starts there
-  const [opened] = useState<PaneId>(props.pane ?? lastPane);
+  const [opened] = useState<PaneId>(
+    props.pane ?? (last?.store === sharedStore() ? last.pane : "updates")
+  );
   const [pane, setPane] = useState<PaneId>(opened);
   const paneRef = useRef(pane);
   paneRef.current = pane;
@@ -87,7 +89,9 @@ function SettingsScreen(props: { pane?: PaneId }): VNode | null {
   useLayoutEffect(
     () =>
       focus.onChange((id) => {
-        if (id?.startsWith("set-li-") === true) setPane((lastPane = id.slice(7) as PaneId));
+        if (id?.startsWith("set-li-") !== true) return;
+        last = { store: sharedStore(), pane: id.slice(7) as PaneId };
+        setPane(last.pane);
       }),
     []
   );
