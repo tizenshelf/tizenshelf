@@ -41,6 +41,21 @@ proto.contains = function (node) {
   for (let n = node; n; n = n.parentNode) if (n === this) return true;
   return false;
 };
+// Every class any screen sets, for the last test.
+const classes = new Set();
+const setAttribute = proto.setAttribute;
+proto.setAttribute = function (key, value) {
+  if (key === "class") for (const name of String(value).split(" ")) classes.add(name);
+  setAttribute.call(this, key, value);
+};
+Object.defineProperty(proto, "className", {
+  get() {
+    return this.getAttribute("class") ?? "";
+  },
+  set(value) {
+    this.setAttribute("class", value);
+  }
+});
 const keyListeners = [];
 const launched = [];
 let exits = 0;
@@ -1045,6 +1060,18 @@ test("the first-run route draws first run", async () => {
   await go("first-run");
   await has(t("firstrun.updatesTitle"));
   await go("home");
+});
+
+test("no screen uses a class the update screen styles", async () => {
+  // The update screen's style sheet is on the same page: a class it styles would move the text
+  // to the screen's corner (seen on a TV, where Search's `up` was pinned by `.up{position:fixed}`).
+  const { CSS } = require("../build/updater/screen.js");
+  // only a class that starts a selector can match by itself
+  const taken = CSS.match(/(?:^|[},])\.[a-z][\w-]*/g).map((name) => name.replace(/^.?\./, ""));
+  assert.deepEqual(
+    taken.filter((name) => classes.has(name)),
+    []
+  );
 });
 
 test("an unmounted page no longer follows the router", async () => {
