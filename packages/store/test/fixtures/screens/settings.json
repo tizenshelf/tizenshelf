@@ -16,8 +16,7 @@
           "deviceIds": ["ABCDEF0123456789"],
           "signsApps": true,
           "sharedCopyPresent": true,
-          "present": true,
-          "locked": false
+          "present": true
         }
       }
     },
@@ -31,8 +30,7 @@
           "deviceIds": ["ABCDEF0123456789"],
           "signsApps": true,
           "sharedCopyPresent": true,
-          "present": true,
-          "locked": false
+          "present": true
         }
       }
     },
@@ -202,8 +200,7 @@
           "deviceIds": [],
           "signsApps": false,
           "sharedCopyPresent": false,
-          "present": false,
-          "locked": false
+          "present": false
         }
       },
       "health": [
@@ -230,8 +227,7 @@
           "deviceIds": [],
           "signsApps": false,
           "sharedCopyPresent": false,
-          "present": false,
-          "locked": false
+          "present": false
         }
       }
     },

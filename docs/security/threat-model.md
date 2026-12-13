@@ -278,10 +278,6 @@ after it checks the signature.
 - **Your network.** Pairing codes, the certificate handoff and the phone page
   cross your home network without TLS. Someone who records that traffic at
   the right moment can see what a paired phone sees.
-- **The PIN lock** stops the store from signing until you enter the PIN. It
-  is not in Settings yet. It is a lock against people with the
-  remote, not strong encryption. Someone who already has the store's private
-  files can guess a short PIN.
 - **A device on your network can keep pairing locked** by sending wrong
   codes. That costs you the phone page for a while, not your TV.
 - **The emulator run can be fooled.** An app can see that it is not on a

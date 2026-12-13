@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The TV's signing certificate: kept in the store's private folder, optionally behind a PIN.
+// The TV's signing certificate, kept in the store's private folder.
 
 import * as crypto from "crypto";
 import * as fs from "fs";
@@ -16,23 +16,18 @@ export interface IdentityStatus {
   validUntil: string | null;
   /** The TV ids the certificate lets apps be installed on. */
   deviceIds: string[];
-  /** The store can sign apps right now (a certificate is present and not locked). */
+  /** The store can sign apps right now. */
   signsApps: boolean;
   /** TizenBrew Installer's shared copy of the certificate is still on the TV. */
   sharedCopyPresent: boolean;
   present: boolean;
-  /** A PIN protects the certificate and it has not been entered since the store started. */
-  locked: boolean;
 }
 
 export interface IdentityStore {
-  /** The certificate, or null when there is none or it is locked. */
+  /** The certificate, or null when there is none. */
   loadIdentity(): SigningIdentity | null;
   /** Takes a certificate sent by the installer: AES-256-GCM `{v, iv, tag, data}` under a one-time key. */
   importFromHandoff(file: Buffer, oneTimeKey: Buffer): SigningIdentity;
-  /** Protects the certificate with a PIN; the store unlocks it from then on with `unlock`. */
-  setPin(pin: string): void;
-  unlock(pin: string): void;
   /** The certificate encrypted under a passphrase, for the phone page. */
   exportBackup(passphrase: string): Buffer;
   /** The reverse of `exportBackup`; the certificate is kept as the store's own. */
@@ -52,7 +47,7 @@ interface Plain {
 }
 interface Sealed {
   v: 1;
-  kdf?: "scrypt" | "pbkdf2";
+  kdf?: "pbkdf2";
   salt?: string;
   iv: string;
   tag: string;
@@ -60,9 +55,7 @@ interface Sealed {
 }
 interface Stored {
   v: 1;
-  pin: boolean;
   plain?: Plain;
-  sealed?: Sealed;
 }
 
 const PBKDF2_ROUNDS = 200000;
@@ -71,10 +64,6 @@ const IV_BYTES_EXPECTED = 12;
 const TAG_BYTES_EXPECTED = 16;
 const KEY_BYTES = 32;
 const IV_BYTES = 12;
-
-const cryptoModule = crypto as unknown as {
-  scryptSync?: (pin: string, salt: Buffer, length: number) => Buffer;
-};
 
 function wrapKey(key: SigningKey): StoredKey {
   return {
@@ -105,13 +94,7 @@ function fromPlain(plain: Plain): SigningIdentity {
   return { author: unwrapKey(plain.author), distributor: unwrapKey(plain.distributor) };
 }
 
-function derive(password: string, kdf: "scrypt" | "pbkdf2", salt: Buffer): Buffer {
-  if (kdf === "scrypt") {
-    if (!cryptoModule.scryptSync) {
-      throw codedError("KDF_UNAVAILABLE", "This Node cannot open a file protected with scrypt");
-    }
-    return cryptoModule.scryptSync(password, salt, KEY_BYTES);
-  }
+function derive(password: string, salt: Buffer): Buffer {
   return crypto.pbkdf2Sync(password, salt, PBKDF2_ROUNDS, KEY_BYTES, "sha256");
 }
 
@@ -140,10 +123,6 @@ function open(sealed: Sealed, key: Buffer, failure: string): Plain {
   } catch {
     throw codedError(failure, "That did not open the certificate");
   }
-}
-
-function kdfFor(): "scrypt" | "pbkdf2" {
-  return cryptoModule.scryptSync ? "scrypt" : "pbkdf2";
 }
 
 function readSealed(text: Buffer): Sealed {
@@ -183,27 +162,27 @@ export function createIdentityStore(options: {
 }): IdentityStore {
   const file = options.dir + "/identity.json";
   const shared = options.sharedFile ?? TIZENBREW_INSTALLER_FILE;
-  let unlocked: SigningIdentity | null = null;
+  let loaded: SigningIdentity | null = null;
 
   const stored = function (): Stored | null {
     return readJson<Stored | null>(file, null);
   };
   const keep = function (identity: SigningIdentity): SigningIdentity {
-    writeJsonAtomic(file, { v: 1, pin: false, plain: toPlain(identity) });
-    unlocked = identity;
+    writeJsonAtomic(file, { v: 1, plain: toPlain(identity) });
+    loaded = identity;
     return identity;
   };
   const loadIdentity = function (): SigningIdentity | null {
-    if (unlocked) return unlocked;
+    if (loaded) return loaded;
     const saved = stored();
-    if (saved && !saved.pin && saved.plain) {
+    if (saved?.plain) {
       try {
-        unlocked = fromPlain(saved.plain);
+        loaded = fromPlain(saved.plain);
       } catch {
         return null;
       }
     }
-    return unlocked;
+    return loaded;
   };
   const sharedPresent = function (): boolean {
     try {
@@ -234,26 +213,6 @@ export function createIdentityStore(options: {
       accept(found);
       return keep(found);
     },
-    setPin: function (pin) {
-      const identity = loadIdentity();
-      if (!identity) throw codedError("NO_IDENTITY", "There is no certificate to protect");
-      if (pin.length < 4)
-        throw codedError("BAD_REQUEST", "The PIN must have at least 4 characters");
-      const kdf = kdfFor();
-      const salt = crypto.randomBytes(16);
-      const sealed = seal(toPlain(identity), derive(pin, kdf, salt), {
-        kdf: kdf,
-        salt: salt.toString("base64")
-      });
-      writeJsonAtomic(file, { v: 1, pin: true, sealed: sealed });
-    },
-    unlock: function (pin) {
-      const saved = stored();
-      if (!saved?.pin || !saved.sealed) return;
-      const sealed = saved.sealed;
-      const salt = fromString(sealed.salt ?? "", "base64");
-      unlocked = fromPlain(open(sealed, derive(pin, sealed.kdf ?? "pbkdf2", salt), "BAD_PASSWORD"));
-    },
     exportBackup: function (passphrase) {
       const identity = loadIdentity();
       if (!identity) throw codedError("NO_IDENTITY", "There is no certificate to back up");
@@ -262,7 +221,7 @@ export function createIdentityStore(options: {
         throw codedError("BAD_REQUEST", "The passphrase needs at least 12 characters");
       }
       const salt = crypto.randomBytes(16);
-      const sealed = seal(toPlain(identity), derive(passphrase, "pbkdf2", salt), {
+      const sealed = seal(toPlain(identity), derive(passphrase, salt), {
         kdf: "pbkdf2",
         salt: salt.toString("base64")
       });
@@ -271,7 +230,7 @@ export function createIdentityStore(options: {
     importBackup: function (backup, passphrase) {
       const sealed = readSealed(backup);
       const salt = fromString(sealed.salt ?? "", "base64");
-      const found = fromPlain(open(sealed, derive(passphrase, "pbkdf2", salt), "BAD_PASSWORD"));
+      const found = fromPlain(open(sealed, derive(passphrase, salt), "BAD_PASSWORD"));
       accept(found);
       return keep(found);
     },
@@ -287,7 +246,6 @@ export function createIdentityStore(options: {
     },
     status: function () {
       const identity = loadIdentity();
-      const saved = stored();
       const leaf = identity ? identity.distributor.chain[0] : null;
       const author = identity ? identity.author.chain[0] : null;
       const ends = [author, leaf]
@@ -305,8 +263,7 @@ export function createIdentityStore(options: {
         deviceIds: leaf ? certificateDeviceIds(leaf) : [],
         signsApps: identity !== null,
         sharedCopyPresent: sharedPresent(),
-        present: saved !== null,
-        locked: saved !== null && saved.pin && identity === null
+        present: stored() !== null
       };
     }
   };

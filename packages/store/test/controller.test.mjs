@@ -692,7 +692,6 @@ test("routes: open, default policy, first run, tizenbrew config, shared copy and
     const removed = await s.call("POST", "/certificate/remove-shared");
     assert.equal(removed.status, 200);
     assert.equal(typeof removed.body.removed, "boolean");
-    assert.equal((await s.call("POST", "/certificate/lock", { pin: "12" })).status, 400);
     assert.equal((await s.call("POST", "/certificate/backup")).status, 409);
     await pairPhone(s);
     const backup = await s.call("POST", "/certificate/backup");
@@ -1412,24 +1411,14 @@ test("the store and the app never both ask about a version; an urgent one that f
   }
 });
 
-test("the certificate routes: lock, unlock and back up, each refused when it cannot be done", async () => {
+test("the certificate backup is refused when it cannot be done", async () => {
   const none = await running({ identity: false });
   try {
     const post = (route, body) => none.call("POST", route, body);
-    assert.equal((await post("/certificate/lock", { pin: "1234" })).body.code, "NO_IDENTITY");
     await pairPhone(none);
     assert.equal((await post("/certificate/backup")).body.code, "NO_IDENTITY");
   } finally {
     none.store.stop();
-  }
-  const s = await running();
-  try {
-    const post = (route, body) => s.call("POST", route, body);
-    assert.equal((await post("/certificate/lock", { pin: "1234" })).status, 200);
-    assert.equal((await post("/certificate/unlock", { pin: "0000" })).body.code, "BAD_PASSWORD");
-    assert.equal((await post("/certificate/unlock", { pin: "1234" })).status, 200);
-  } finally {
-    s.store.stop();
   }
   const off = await running({ phone: false });
   try {

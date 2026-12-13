@@ -446,30 +446,19 @@ test("a damaged token is replaced by a new one, never by no token", () => {
   assert.equal(loadToken(dir), token);
 });
 
-test("pin and devtools routes check their body before calling their action", async () => {
+test("the devtools route checks its body before calling its action", async () => {
   const calls = [];
   const record =
     (name) =>
     (...args) => (calls.push([name, ...args]), Promise.resolve());
   const { api, token } = await start({
-    certLock: record("certLock"),
-    certUnlock: record("certUnlock"),
     setDevtools: record("setDevtools")
   });
   try {
     const post = (route, body) => call(api, { method: "POST", route, token: token(), body });
-    for (const pin of [7, "123", "x".repeat(65)]) {
-      assert.equal((await post("/certificate/lock", { pin })).status, 400);
-    }
-    assert.equal((await post("/certificate/lock", { pin: "1234" })).status, 200);
-    assert.equal((await post("/certificate/unlock", { pin: "1234" })).status, 200);
     assert.equal((await post("/dev/devtools", { entryId: "dev-a", on: "yes" })).status, 400);
     assert.equal((await post("/dev/devtools", { entryId: "dev-a", on: true })).status, 200);
-    assert.deepEqual(calls, [
-      ["certLock", "1234"],
-      ["certUnlock", "1234"],
-      ["setDevtools", "dev-a", true]
-    ]);
+    assert.deepEqual(calls, [["setDevtools", "dev-a", true]]);
   } finally {
     api.close();
   }

@@ -639,8 +639,7 @@ const baseState = {
     deviceIds: [],
     signsApps: true,
     sharedCopyPresent: false,
-    present: true,
-    locked: false
+    present: true
   },
   health: { ok: true, problems: 0 }
 };

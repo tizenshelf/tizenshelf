@@ -91,63 +91,6 @@ test("a certificate sent by the installer is opened with its one-time key and ke
   });
 });
 
-test("a PIN locks the certificate until it is entered, and a wrong PIN is BAD_PASSWORD", () => {
-  const dir = tempDir("os-id-");
-  const identity = testIdentity();
-  const store = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
-  assert.throws(() => store.setPin("1234"), { code: "NO_IDENTITY" });
-  store.importFromHandoff(handoff(identity, Buffer.alloc(32, 1)), Buffer.alloc(32, 1));
-  assert.throws(() => store.setPin("12"), { code: "BAD_REQUEST" });
-  store.setPin("1234");
-  const text = readFileSync(path.join(dir, "identity.json"), "utf8");
-  assert.doesNotMatch(text, /PRIVATE KEY/);
-  const restarted = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
-  assert.equal(restarted.loadIdentity(), null);
-  assert.equal(restarted.status().locked, true);
-  assert.equal(restarted.status().signsApps, false);
-  assert.throws(() => restarted.unlock("0000"), { code: "BAD_PASSWORD" });
-  assert.equal(restarted.loadIdentity(), null);
-  restarted.unlock("1234");
-  assert.deepEqual(chains(restarted.loadIdentity()), chains(identity));
-  assert.equal(restarted.status().locked, false);
-  assert.equal(restarted.status().signsApps, true);
-});
-
-test("without scrypt (Node 4) a PIN uses pbkdf2, and the file says so", () => {
-  const dir = tempDir("os-id-");
-  const identity = testIdentity();
-  const store = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
-  store.importFromHandoff(handoff(identity, Buffer.alloc(32, 1)), Buffer.alloc(32, 1));
-  const real = crypto.scryptSync;
-  try {
-    crypto.scryptSync = undefined;
-    store.setPin("1234");
-    assert.equal(
-      JSON.parse(readFileSync(path.join(dir, "identity.json"), "utf8")).sealed.kdf,
-      "pbkdf2"
-    );
-  } finally {
-    crypto.scryptSync = real;
-  }
-  // A newer runtime still opens it.
-  const later = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
-  later.unlock("1234");
-  assert.deepEqual(chains(later.loadIdentity()), chains(identity));
-  // And a file made with scrypt cannot be opened where scrypt is missing.
-  store.setPin("1234");
-  assert.equal(
-    JSON.parse(readFileSync(path.join(dir, "identity.json"), "utf8")).sealed.kdf,
-    "scrypt"
-  );
-  try {
-    crypto.scryptSync = undefined;
-    const old = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
-    assert.throws(() => old.unlock("1234"), { code: "KDF_UNAVAILABLE" });
-  } finally {
-    crypto.scryptSync = real;
-  }
-});
-
 test("a backup under a passphrase round trips, and the wrong passphrase is BAD_PASSWORD", () => {
   const dir = tempDir("os-id-");
   const identity = testIdentity();
@@ -177,40 +120,6 @@ test("a backup under a passphrase round trips, and the wrong passphrase is BAD_P
   assert.throws(() => foreign.importBackup(backup, "correct horse battery"), {
     code: "IDENTITY_NOT_OURS"
   });
-});
-
-test("a PIN file without its kdf is pbkdf2, one without its salt or a store without a PIN unlocks nothing", () => {
-  const dir = tempDir("os-id-");
-  const identity = testIdentity();
-  const file = path.join(dir, "identity.json");
-  const store = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
-  store.importFromHandoff(handoff(identity, Buffer.alloc(32, 1)), Buffer.alloc(32, 1));
-  // No certificate, or no PIN set: unlocking is a no-op.
-  const empty = createIdentityStore({
-    dir: tempDir("os-id-"),
-    sharedFile: path.join(dir, "none.json")
-  });
-  empty.unlock("9999");
-  assert.equal(empty.loadIdentity(), null);
-  store.unlock("9999");
-  assert.deepEqual(chains(store.loadIdentity()), chains(identity));
-  const real = crypto.scryptSync;
-  try {
-    crypto.scryptSync = undefined;
-    store.setPin("1234");
-  } finally {
-    crypto.scryptSync = real;
-  }
-  const saved = JSON.parse(readFileSync(file, "utf8"));
-  delete saved.sealed.kdf;
-  writeFileSync(file, JSON.stringify(saved));
-  const older = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
-  older.unlock("1234");
-  assert.deepEqual(chains(older.loadIdentity()), chains(identity));
-  delete saved.sealed.salt;
-  writeFileSync(file, JSON.stringify(saved));
-  const saltless = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
-  assert.throws(() => saltless.unlock("1234"), { code: "BAD_PASSWORD" });
 });
 
 test("a damaged certificate file reads as no certificate, and a backup that is not one is refused", () => {

@@ -154,7 +154,7 @@ const setState = (patch) => {
       queue: [],
       catalog: { entries: [], fetchedAt: "", expires: "", stale: false },
       settings: { quietStart: "23:30", quietEnd: "07:00", language: "en", unreviewed: false },
-      certificate: { present: false, deviceIds: [], signsApps: false, locked: false },
+      certificate: { present: false, deviceIds: [], signsApps: false },
       health: null
     },
     patch
@@ -644,7 +644,6 @@ test("Settings: the pane follows the list, OK enters it, each row shows its valu
       validUntil: "2028-03-14T00:00:00Z",
       deviceIds: ["0123456789abcdef7f2a"],
       signsApps: true,
-      locked: true,
       sharedCopyPresent: true
     },
     health: { ok: false, problems: 2 }
@@ -675,7 +674,7 @@ test("Settings: the pane follows the list, OK enters it, each row shows its valu
   await shows(/23:30/);
   await refresh({
     settings: { quietStart: "23:30", quietEnd: "07:00", language: "auto", unreviewed: false },
-    certificate: { present: false, deviceIds: [], signsApps: false, locked: false }
+    certificate: { present: false, deviceIds: [], signsApps: false }
   });
   focus.set("set-li-cert");
   await settle();

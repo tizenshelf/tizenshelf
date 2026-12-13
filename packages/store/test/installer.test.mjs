@@ -316,7 +316,7 @@ test("a failure while signing leaves the installed app as it was", async () => {
   const s = setup({ deps: { identity: () => null } });
   const fresh = await s.queue.enqueue(job("install"));
   assert.equal(fresh.code, "NO_IDENTITY");
-  // Asked before anything is downloaded: a locked certificate costs no download every night.
+  // Asked before anything is downloaded: a missing certificate costs no download every night.
   assert.deepEqual(
     s.events.map((event) => event.step),
     ["queued", "failed"]

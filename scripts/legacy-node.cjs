@@ -1043,19 +1043,8 @@ var checks = [
       var create = require(path.join(service, "identity-store.js")).createIdentityStore;
       var store = create({ dir: own, sharedFile: shared });
       store.importFromHandoff(handoff, key);
-      store.setPin("1234");
-      var sealed = JSON.parse(fs.readFileSync(path.join(own, "identity.json"), "utf8")).sealed;
-      if (sealed.kdf !== "pbkdf2") throw new Error("kdf " + sealed.kdf);
       var later = create({ dir: own, sharedFile: shared });
-      if (later.loadIdentity() !== null) throw new Error("not locked");
-      try {
-        later.unlock("0000");
-        throw new Error("a wrong PIN was accepted");
-      } catch (error) {
-        if (error.code !== "BAD_PASSWORD") throw error;
-      }
-      later.unlock("1234");
-      if (later.loadIdentity().author.keyPem !== adopted.author.keyPem) throw new Error("unlock");
+      if (later.loadIdentity().author.keyPem !== adopted.author.keyPem) throw new Error("reload");
       var other = create({ dir: path.join(dir, "other"), sharedFile: shared });
       fs.mkdirSync(path.join(dir, "other"));
       var restored = other.importBackup(
@@ -1086,8 +1075,7 @@ var checks = [
               deviceIds: [],
               signsApps: true,
               sharedCopyPresent: false,
-              present: true,
-              locked: false
+              present: true
             };
           },
           catalog: {

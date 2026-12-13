@@ -12,8 +12,7 @@ const goodIdentity = {
   deviceIds: [DUID],
   signsApps: true,
   sharedCopyPresent: false,
-  present: true,
-  locked: false
+  present: true
 };
 const goodView = {
   entries: [],
@@ -124,9 +123,6 @@ test("the certificate row says what is wrong and offers renewal", async () => {
   assert.deepEqual((await row({})).args, { date: "2028-01-01" });
   const none = await row({ present: false, validUntil: null, signsApps: false });
   assert.deepEqual([none.ok, none.fix], [false, "renew-certificate"]);
-  const locked = await row({ locked: true, signsApps: false, validUntil: null });
-  assert.deepEqual([locked.ok, locked.fix], [false, undefined]);
-  assert.equal(locked.code, "cert-locked");
   const expired = await row({ validUntil: "2026-11-30T00:00:00.000Z" });
   assert.deepEqual([expired.ok, expired.fix], [false, "renew-certificate"]);
   const soon = await row({ validUntil: "2026-12-10T00:00:00.000Z" });

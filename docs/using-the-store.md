@@ -245,14 +245,14 @@ store changes at once. Apps keep their own language.
 The health check shows each thing that can stop an install. Choose
 **Check again** to run it again.
 
-| Row                         | What it checks                                                                                   |
-| --------------------------- | ------------------------------------------------------------------------------------------------ |
-| **Developer Mode**          | Developer Mode is on, with the Host PC IP set to `127.0.0.1`.                                    |
-| **Install service**         | The TV's install service answers.                                                                |
-| **Free space**              | The TV has 100 MB or more free.                                                                  |
-| **Certificate**             | There is a certificate, it is for this TV, it is not locked and it is valid for 14 days or more. |
-| **Catalog**                 | The store has a catalog, and the last refresh worked.                                            |
-| **Shared certificate copy** | A warning while TizenBrew Installer's certificate file is on the TV. Any app can read it.        |
+| Row                         | What it checks                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------- |
+| **Developer Mode**          | Developer Mode is on, with the Host PC IP set to `127.0.0.1`.                             |
+| **Install service**         | The TV's install service answers.                                                         |
+| **Free space**              | The TV has 100 MB or more free.                                                           |
+| **Certificate**             | There is a certificate, it is for this TV and it is valid for 14 days or more.            |
+| **Catalog**                 | The store has a catalog, and the last refresh worked.                                     |
+| **Shared certificate copy** | A warning while TizenBrew Installer's certificate file is on the TV. Any app can read it. |
 
 Three more rows show only when there is a problem:
 

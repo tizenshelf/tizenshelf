@@ -24,8 +24,7 @@ const state = {
     deviceIds: ["0123456789ABCDEF7F2A"],
     signsApps: true,
     sharedCopyPresent: true,
-    present: true,
-    locked: false
+    present: true
   },
   health: { ok: false, problems: 1 }
 };
@@ -52,8 +51,8 @@ test("the settings panes render their content from /state", async () => {
   assert.match(cert, /Valid until/);
   assert.match(cert, /ID ending 7F2A/);
   assert.match(cert, /A copy is kept for other apps/);
-  // nothing that is not finished: no PIN lock, no renew button; the last line says how to renew
-  assert.doesNotMatch(cert, /set-cert-lock|set-cert-renew|Locked with a PIN/);
+  // nothing that is not finished: no renew button; the last line says how to renew
+  assert.doesNotMatch(cert, /set-cert-renew/);
   assert.match(cert, /To renew, run the installer on your phone or computer again\.<\/p><\/div>$/);
   assert.doesNotMatch(
     render(

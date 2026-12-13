@@ -48,7 +48,6 @@ addStrings({
   "health.space-low": "Only {mb} MB free. Remove an app to make room.",
   "health.space-unknown": "The TV did not say how much space is left.",
   "health.cert-none": "No certificate yet.",
-  "health.cert-locked": "The certificate is locked with a PIN.",
   "health.cert-expired": "The certificate has expired.",
   "health.cert-other": "The certificate is for another TV.",
   "health.cert-ends": "The certificate ends on {date}.",
