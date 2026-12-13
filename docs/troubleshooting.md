@@ -257,9 +257,8 @@ close the store. Open the store and scan the new code.
 **Does it cost anything?** No. TizenShelf and the tools that check and sign
 its catalog are free software under the GPL-3.0.
 
-**Which TVs does it support?** Samsung TVs with Tizen 5.0 or newer. Tizen 5.5
-is under test. Tizen 3.0 and 4.0 are being fixed. It is tested on a Tizen 9
-TV and in Samsung's TV emulator: see [which TVs work](compatibility.md).
+**Which TVs does it support?** Samsung TVs with Tizen 3.0 or newer (from 2017
+on). It is tested on a Tizen 9 TV and in Samsung's TV emulator: see [which TVs work](compatibility.md).
 
 **Do I need a Samsung account?** Yes, once: the installer uses it to make a
 certificate for your TV. TizenShelf does not use a certificate that
