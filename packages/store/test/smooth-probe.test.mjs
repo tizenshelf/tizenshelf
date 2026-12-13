@@ -21,6 +21,20 @@ test("the probe's records: frame times, key to focus drawn, rest to hero, cards 
   assert.equal(s.rafP50, 16);
   assert.equal(s.rafMax, 50);
   assert.equal(s.keyToFocusP50, 12);
+  // a key that moved no focus has no time: the next key's focus is not its
+  const two = summarizeProbe(
+    {
+      ...sm,
+      keys: [
+        [100, 13],
+        [150, 10009]
+      ],
+      focus: [[160, "a"]]
+    },
+    0,
+    306
+  );
+  assert.equal(two.keyToFocusMax, 28);
   assert.equal(s.restToHero, 94);
   // the last art each card showed before the end, after the first Home frame
   assert.equal(cardsShown(sm, ["f-home-card-a", "f-home-card-b"], 10, 306), 140);
