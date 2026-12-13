@@ -15,8 +15,7 @@ const state = {
     quietEnd: "07:00",
     unreviewed: false,
     language: "en",
-    earlyGroup: true,
-    busyPrefixes: []
+    earlyGroup: true
   },
   certificate: {
     validUntil: "2028-03-14T00:00:00Z",

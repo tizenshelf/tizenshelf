@@ -14,8 +14,6 @@ export interface Settings {
   language: string;
   /** Get new versions 24 hours before everyone. */
   earlyGroup: boolean;
-  /** App id prefixes of apps that must not be interrupted (video apps), beside every app the store packed. */
-  busyPrefixes: string[];
   /** The update rule a newly installed app starts with. */
   defaultPolicy: "auto" | "ask" | "manual";
   /** The first-run screens were finished. */
@@ -35,22 +33,12 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "auto",
   earlyGroup: false,
   defaultPolicy: "ask",
-  firstRunDone: false,
-  // The TV's viewer and the video apps whose app ids are known (YouTube, Netflix, Prime Video,
-  // Disney+): nothing is installed while they run. The page lets the person add more.
-  busyPrefixes: [
-    "org.tizen.tv-viewer",
-    "111299001912",
-    "3201907018807",
-    "3201512006785",
-    "MCmYXNxgcu"
-  ]
+  firstRunDone: false
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 // "auto" follows the TV; otherwise a code of the page's languages: "it", "pt-BR", "sr-Latn".
 const LANGUAGE = /^(auto|[a-z]{2,3}(-[A-Za-z]{2,4})?)$/;
-const PREFIX = /^[A-Za-z0-9._-]{1,60}$/;
 
 function bad(key: string): Error {
   return codedError("BAD_REQUEST", "The setting " + key + " has a value that is not allowed");
@@ -73,17 +61,6 @@ function checked(key: keyof Settings, value: unknown): Settings[keyof Settings] 
     case "earlyGroup":
       if (typeof value !== "boolean") throw bad(key);
       return value;
-    case "busyPrefixes":
-      if (
-        !Array.isArray(value) ||
-        value.length > 50 ||
-        !(value as unknown[]).every(function (item) {
-          return typeof item === "string" && PREFIX.test(item);
-        })
-      ) {
-        throw bad(key);
-      }
-      return value as string[];
   }
 }
 

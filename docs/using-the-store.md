@@ -95,8 +95,8 @@ of these are true:
 
 - The TV's clock is inside the quiet hours.
 - No app that the store installed is running.
-- No app on the busy list is running. By default, the list holds the TV's
-  own live TV viewer, YouTube, Netflix, Prime Video and Disney+.
+- None of these apps is running: the TV's own live TV viewer, YouTube,
+  Netflix, Prime Video and Disney+.
 
 The store checks these rules again before each update. TizenShelf does not
 turn the TV on to install updates.

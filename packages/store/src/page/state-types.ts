@@ -51,7 +51,6 @@ export interface SettingsView {
   unreviewed: boolean;
   language: string;
   earlyGroup: boolean;
-  busyPrefixes: string[];
   defaultPolicy: Policy;
   firstRunDone: boolean;
 }
