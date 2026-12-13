@@ -622,12 +622,15 @@ test("Back returns to the item that had focus, and on Home it leaves the app", a
   await go("search");
   await has(t("search.placeholder"));
   await go("home");
+  // Home stays drawn under the app's page: Back shows it again, it is not built anew
+  const drawn = doc.getElementById("f-home-details");
   await press("home-details");
   await on("app");
   await key(10009);
   await settle();
   await on("home");
   await focused("home-details");
+  assert.equal(doc.getElementById("f-home-details"), drawn);
   const exitsBefore = exits;
   await key(10009);
   assert.equal(exits, exitsBefore + 1);

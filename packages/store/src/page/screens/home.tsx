@@ -109,6 +109,9 @@ function Home(): VNode | null {
     memo.of = sharedStore();
   }
   const store = useStore(sharedStore());
+  // Home stays drawn, hidden, under a screen opened from it (shell.tsx): the backdrop, the top bar
+  // and the focus belong to that screen until Home shows again
+  const onTop = router.current().name === "home";
   // Check again downloads the catalog: the line says so until it answers (a failure is the notice)
   const [refreshing, setRefreshing] = useState(false);
   const shown = useShown(refreshing);
@@ -142,7 +145,9 @@ function Home(): VNode | null {
   useLayoutEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const off = focus.onChange((id) => {
-      if (id === null) return;
+      // (a screen opened over Home: the hero stays as it was left)
+      if (router.current().name !== "home" && timer !== undefined) clearTimeout(timer);
+      if (id === null || router.current().name !== "home") return;
       // All apps takes the screen only when the focused card is not whole in the safe area where
       // it stands: a page that fits does not move
       const el = document.getElementById("f-" + id);
@@ -197,8 +202,8 @@ function Home(): VNode | null {
   const shot = hero ? shotOf(hero) : undefined;
   useEffect(() => {
     // with All apps focused the art goes: the cards stand on the plain ground
-    setBackdrop(down ? null : hero, "hero", shot);
-  }, [hero?.id, shot, down]);
+    if (onTop) setBackdrop(down ? null : hero, "hero", shot);
+  }, [hero?.id, shot, down, onTop]);
   // the other shelf apps' key art, drawn while nothing else happens
   useEffect(() => {
     // (an app whose icon is on its way has no hero yet)
@@ -216,8 +221,8 @@ function Home(): VNode | null {
     // (again as icons arrive, after an install)
   }, [key, iconsKey]);
   useEffect(() => {
-    setBarHidden(down);
-  }, [down]);
+    setBarHidden(onTop && down);
+  }, [down, onTop]);
   // The first date formatter loads the TV's locale data (tens of ms on a TV): do it while Home
   // rests, not while an app page opens.
   useEffect(() => {
