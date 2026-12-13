@@ -9,7 +9,7 @@ import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { flipBack } from "./flip";
 import { focus } from "./focus";
-import { focusComing, registerDrawn } from "./focusable";
+import { focusComing, registerDrawn, registerShown } from "./focusable";
 import { addCss } from "./css";
 import { applyLanguage, stringsPending, t } from "./i18n";
 import { Icon } from "./icons";
@@ -99,9 +99,11 @@ export function Shell(props: { store?: Store }): VNode {
   // The saved language ("auto" = the TV's) applies before anything below renders.
   applyLanguage(store.state ? store.state.settings.language : "auto");
   const [route, setRoute] = useState(router.current());
-  // every opening draws the screen anew, the same route too (Home's tab on Home): focus.clear()
-  // below forgets every item, and a screen kept on would never register its rows again
+  // every opening draws the screen anew, the same route too (Home's tab on Home), except Home
+  // under a screen opened from it: it stays drawn, hidden, and shows again as it was when Back
+  // comes to it (building it again took a TV's Back key 160 ms, and its garbage as long again)
   const [opened, setOpened] = useState(0);
+  const [home, setHome] = useState({ key: 0, kept: route.name === "home" });
   const land = useRef<(() => void) | null>(null);
   useEffect(() => {
     // Back lands on the item that was focused when the screen was left, not on its initial one.
@@ -109,6 +111,8 @@ export function Shell(props: { store?: Store }): VNode {
     const keyOf = (r: { name: string; params: object }): string =>
       r.name + JSON.stringify(r.params);
     let last = router.current();
+    let kept = last.name === "home";
+    let homeKey = 0;
     // (a key pressed on the new screen ends its return to an item: the person has moved on)
     let keys = 0;
     const onKey = (): void => {
@@ -120,7 +124,12 @@ export function Shell(props: { store?: Store }): VNode {
       if (here) saved[keyOf(last)] = here;
       // A new screen starts with a clean focus map; its initial item takes focus.
       focus.clear();
+      const left = last;
       last = router.current();
+      // (Home's tab on Home, or Home after another top-level screen: a new Home)
+      if (last.name === "home" && !(kept && left.name !== "home")) homeKey += 1;
+      kept = last.name === "home" || (kept && router.depth() > 1);
+      setHome({ key: homeKey, kept: kept });
       setRoute(last);
       setOpened((n) => n + 1);
       // a screen opened from the top bar keeps the focus on its tab
@@ -152,6 +161,7 @@ export function Shell(props: { store?: Store }): VNode {
     land.current = null;
     if (!restore) return;
     registerDrawn();
+    registerShown();
     restore();
     focusComing(null);
   }, [opened]);
@@ -161,6 +171,7 @@ export function Shell(props: { store?: Store }): VNode {
     if (opened > 0) focus.repeat();
   }, [opened]);
   const screen = screenFor(route.name);
+  const onHome = route.name === "home";
   // a screen without key art of its own has the plain ground behind it
   const art = screen?.art === true;
   useEffect(() => {
@@ -187,9 +198,21 @@ export function Shell(props: { store?: Store }): VNode {
       ) : (
         <div>
           <Backdrop />
-          <div key={String(opened)} class="os-scr ev">
-            {screen ? screen.render(route.params) : null}
-          </div>
+          {home.kept ? (
+            <div
+              key={"home-" + String(home.key)}
+              class="os-scr ev"
+              data-held={onHome ? undefined : "1"}
+              style={onHome ? undefined : { display: "none" }}
+            >
+              {screenFor("home")?.render({})}
+            </div>
+          ) : null}
+          {onHome && home.kept ? null : (
+            <div key={String(opened)} class="os-scr ev">
+              {screen ? screen.render(route.params) : null}
+            </div>
+          )}
           {store.away ? (
             <At x={96} y={984} w={1200} h={72} class="os-notice os-away" layer>
               {t("notice.away")}

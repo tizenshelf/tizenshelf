@@ -153,13 +153,26 @@ export function registerDrawn(): void {
   });
 }
 
+/** Every item on the page now, shown or held: what registers it if the engine does not know it. */
+const mounted: { current: () => void }[] = [];
+/**
+ * Registers the items the engine does not know that are drawn and shown: those of a screen kept
+ * drawn while hidden (Home under an app's page), as it shows again.
+ */
+export function registerShown(): void {
+  mounted.forEach((item) => {
+    item.current();
+  });
+}
+
 export function Focusable(props: FocusableProps): VNode {
   const ref = useRef<HTMLDivElement>(null);
   const focused = useFocused(props.id);
   const select = useRef(props.onSelect);
   select.current = props.onSelect;
+  // (a screen kept drawn while hidden has no items until it shows: registerShown)
   const register = (): void => {
-    if (ref.current)
+    if (ref.current && !ref.current.closest('[data-held="1"]'))
       focus.register(props.id, layoutRect(ref.current), {
         group: props.group,
         initial: props.initial,
@@ -179,6 +192,16 @@ export function Focusable(props: FocusableProps): VNode {
     if (!focus.has(props.id) && drawn.push(register) === 1)
       void Promise.resolve().then(registerDrawn);
   });
+  const known = useRef(register);
+  known.current = (): void => {
+    if (!focus.has(props.id)) register();
+  };
+  useLayoutEffect(() => {
+    mounted.push(known);
+    return () => {
+      mounted.splice(mounted.indexOf(known), 1);
+    };
+  }, []);
   // after every render, once it is painted: its box, which may have moved
   useEffect(register);
   // (undone as it was done: a box gone before its first paint leaves no item behind)
