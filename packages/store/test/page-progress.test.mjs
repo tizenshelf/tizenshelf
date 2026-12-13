@@ -47,3 +47,28 @@ test("a full disk, a failed staging and too little room all say to free some spa
     assert.equal(failText(code), t("fail.INSTALL_STAGING_FAILED"), code);
   }
 });
+
+test("an install that ends shows the ready note; the store's own removal does not", async () => {
+  const { createRequire } = await import("node:module");
+  const { fakeDocument } = await import("./page-fake.mjs");
+  const require = createRequire(import.meta.url);
+  globalThis.document = fakeDocument();
+  const { h, render } = require("preact");
+  const { act } = require("preact/test-utils");
+  const { useJustDone } = await import("../build/page/app-progress.js");
+  const noteAfter = (kind) => {
+    let note = null;
+    const Probe = (p) => {
+      note = useJustDone(p.busy ? { kind, step: "install" } : undefined, p.busy, true);
+      return null;
+    };
+    const root = globalThis.document.createElement("div");
+    act(() => render(h(Probe, { busy: true }), root));
+    act(() => render(h(Probe, { busy: false }), root));
+    act(() => render(h(Probe, { busy: false }), root));
+    return note;
+  };
+  assert.equal(noteAfter("install"), true);
+  // the store's removal ends with the store still listed: it was read as an install
+  assert.equal(noteAfter("remove"), false);
+});

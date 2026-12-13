@@ -517,7 +517,7 @@ export function AppParts(props: {
   const action = actionFor(props.state, e.id);
   const job = jobOf(props.store, e.id);
   const busy = action === "busy";
-  const justDone = useJustDone(busy, installed !== null);
+  const justDone = useJustDone(job, busy, installed !== null);
   const { failed, problem, setExplain } = useProblem(props.store, e.id, busy);
   const other = otherView(views, e, props.store, installed, { list: shots, at: shot }, failed);
   if (other) return other;
