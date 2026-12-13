@@ -186,8 +186,8 @@ while it runs. Close the app, then try again.
 - The app's update setting is **Automatic**, not **Ask me** or **Manual**.
 - The TV is on during your quiet hours, and the store's service runs.
 - No app that the store installed runs during the quiet hours.
-- No app on the busy list runs during the quiet hours: live TV, YouTube,
-  Netflix, Prime Video, Disney+.
+- None of these apps runs during the quiet hours: live TV, YouTube, Netflix,
+  Prime Video, Disney+.
 - The TV's clock is set.
 - The version is offered to your TV yet. A version that merged without a
   person waits 24 or 72 hours. See

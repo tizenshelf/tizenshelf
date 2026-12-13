@@ -341,8 +341,7 @@ test("the settings panes call the store from every button", async () => {
       quietEnd: "07:00",
       unreviewed: false,
       language: "en",
-      earlyGroup: false,
-      busyPrefixes: []
+      earlyGroup: false
     },
     certificate: {
       validUntil: "2028-01-01T00:00:00Z",

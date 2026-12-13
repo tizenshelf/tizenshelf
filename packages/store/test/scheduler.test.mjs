@@ -176,17 +176,12 @@ test("a running app is skipped and retried at the next tick", async () => {
 });
 
 test("a busy app blocks every update", async () => {
-  const s = setup({
-    running: ["com.example.player.Main"],
-    settings: { busyPrefixes: ["com.example.player"] }
-  });
+  // YouTube
+  const s = setup({ running: ["111299001912.YouTube"] });
   await s.scheduler.tick(at(1, 0));
   assert.deepEqual(s.enqueued, []);
   // An app that is not busy does not.
-  const free = setup({
-    running: ["com.example.other.Main"],
-    settings: { busyPrefixes: ["com.example.player"] }
-  });
+  const free = setup({ running: ["com.example.other.Main"] });
   await free.scheduler.tick(at(1, 0));
   assert.equal(free.enqueued.length, 1);
   // Any app the store packed is busy.
@@ -246,7 +241,6 @@ test("a clock that is not set yet updates nothing, and the video apps are busy b
   const s = setup();
   await s.scheduler.tick(new Date(1970, 0, 1, 1, 0));
   assert.deepEqual(s.enqueued, []);
-  assert.ok(DEFAULT_SETTINGS.busyPrefixes.includes("org.tizen.tv-viewer"));
   const watching = setup({ running: ["org.tizen.tv-viewer.Viewer"] });
   await watching.scheduler.tick(at(1, 0));
   assert.deepEqual(watching.enqueued, []);
@@ -513,8 +507,7 @@ test("settings have defaults, validate what changes and survive a restart", () =
   assert.deepEqual(store.get(), DEFAULT_SETTINGS);
   const saved = store.patch({
     quietStart: "22:00",
-    earlyGroup: true,
-    busyPrefixes: ["com.netflix"]
+    earlyGroup: true
   });
   assert.equal(saved.quietStart, "22:00");
   assert.equal(createSettings(file).get().earlyGroup, true);
@@ -526,8 +519,6 @@ test("settings have defaults, validate what changes and survive a restart", () =
     { quietEnd: "7am" },
     { earlyGroup: "yes" },
     { language: "english" },
-    { busyPrefixes: ["a b"] },
-    { busyPrefixes: "com.netflix" },
     { nothing: 1 }
   ]) {
     assert.throws(() => store.patch(change), { code: "BAD_REQUEST" }, JSON.stringify(change));
