@@ -473,6 +473,7 @@
   "updater.dark": "TV geçiş yaparken ekran bir an kararır.",
   "updater.done": "{name} güncel",
   "updater.failed": "Güncelleme tamamlanmadı",
+  "updater.notRemoved": "{name} kaldırılamadı",
   "updater.opening": "{name} açılıyor",
   "updater.ready": "Hazırlanıyor",
   "updater.removed": "{name} kaldırıldı",

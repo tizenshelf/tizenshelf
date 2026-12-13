@@ -473,6 +473,7 @@
   "updater.dark": "Zaslon će nakratko potamniti dok se TV prebacuje.",
   "updater.done": "{name} je ažuriran",
   "updater.failed": "Ažuriranje nije dovršeno",
+  "updater.notRemoved": "{name} nije uklonjen",
   "updater.opening": "Otvaranje: {name}",
   "updater.ready": "Priprema",
   "updater.removed": "{name} je uklonjen",

@@ -473,6 +473,7 @@
   "updater.dark": "Η οθόνη σκοτεινιάζει για λίγο όσο αλλάζει η τηλεόραση.",
   "updater.done": "Το {name} είναι ενημερωμένο",
   "updater.failed": "Η ενημέρωση δεν ολοκληρώθηκε",
+  "updater.notRemoved": "Το {name} δεν αφαιρέθηκε",
   "updater.opening": "Άνοιγμα: {name}",
   "updater.ready": "Προετοιμασία",
   "updater.removed": "Το {name} αφαιρέθηκε",

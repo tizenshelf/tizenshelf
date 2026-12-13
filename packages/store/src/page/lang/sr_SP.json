@@ -473,6 +473,7 @@
   "updater.dark": "Екран ће накратко потамнети док се ТВ пребацује.",
   "updater.done": "{name} је ажуриран",
   "updater.failed": "Ажурирање није завршено",
+  "updater.notRemoved": "{name} није уклоњен",
   "updater.opening": "Отварање: {name}",
   "updater.ready": "Припрема",
   "updater.removed": "{name} је уклоњен",

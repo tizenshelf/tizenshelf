@@ -473,6 +473,7 @@
   "updater.dark": "Näyttö pimenee hetkeksi vaihdon aikana.",
   "updater.done": "{name} on ajan tasalla",
   "updater.failed": "Päivitys ei valmistunut",
+  "updater.notRemoved": "{name} ei poistunut",
   "updater.opening": "Avataan: {name}",
   "updater.ready": "Valmistellaan",
   "updater.removed": "{name} on poistettu",

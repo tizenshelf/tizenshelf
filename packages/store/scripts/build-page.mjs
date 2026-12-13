@@ -26,7 +26,7 @@ const FORBIDDEN_CSS = [
 
 /** The strings the update screen shows. */
 const UPDATER_WORDS =
-  /^(updater\.|offer\.|ask\.|app\.ready$|fail\.|app\.step\.(download|verify|pack|sign|install)$|app\.version$|start\.retry$|tv\.title$|notice\.failed$)/;
+  /^(updater\.|offer\.|ask\.|app\.ready$|fail\.|app\.step\.(download|verify|pack|sign|install|remove)$|app\.version$|start\.retry$|tv\.title$|notice\.failed$)/;
 
 /**
  * The classes `css` styles that no script names: a rule left behind by a screen that changed. A

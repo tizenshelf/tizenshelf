@@ -473,6 +473,7 @@
   "updater.dark": "La pantalla s'enfosqueix un moment mentre el televisor fa el canvi.",
   "updater.done": "{name} està al dia",
   "updater.failed": "L'actualització no ha acabat",
+  "updater.notRemoved": "{name} no s'ha eliminat",
   "updater.opening": "S'està obrint {name}",
   "updater.ready": "S'està preparant",
   "updater.removed": "{name} s'ha eliminat",

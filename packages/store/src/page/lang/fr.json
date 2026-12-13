@@ -473,6 +473,7 @@
   "updater.dark": "L'écran devient noir un instant pendant que la télé change d'application.",
   "updater.done": "{name} est à jour",
   "updater.failed": "La mise à jour n'a pas abouti",
+  "updater.notRemoved": "{name} n'a pas été supprimé",
   "updater.opening": "Ouverture de {name}",
   "updater.ready": "Préparation",
   "updater.removed": "{name} est supprimé",

@@ -473,6 +473,7 @@
   "updater.dark": "Ekran na chwilę ściemnieje, gdy telewizor się przełącza.",
   "updater.done": "{name} jest aktualna",
   "updater.failed": "Aktualizacja nie została ukończona",
+  "updater.notRemoved": "Nie usunięto {name}",
   "updater.opening": "Otwieranie {name}",
   "updater.ready": "Przygotowanie",
   "updater.removed": "{name} usunięto",

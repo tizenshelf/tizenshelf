@@ -473,6 +473,7 @@
   "updater.dark": "Obrazovka na chvíli ztmavne, než televizor přepne.",
   "updater.done": "{name} je aktuální",
   "updater.failed": "Aktualizace se nedokončila",
+  "updater.notRemoved": "{name} nebyl odebrán",
   "updater.opening": "Otevírání {name}",
   "updater.ready": "Příprava",
   "updater.removed": "{name} je odebrán",

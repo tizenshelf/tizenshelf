@@ -473,6 +473,7 @@
   "updater.dark": "Màn hình sẽ tối đi một lát khi TV chuyển đổi.",
   "updater.done": "{name} đã được cập nhật",
   "updater.failed": "Cập nhật chưa hoàn tất",
+  "updater.notRemoved": "Chưa gỡ được {name}",
   "updater.opening": "Đang mở {name}",
   "updater.ready": "Đang chuẩn bị",
   "updater.removed": "Đã gỡ {name}",

@@ -473,6 +473,7 @@
   "updater.dark": "电视切换时，屏幕会变暗片刻。",
   "updater.done": "{name} 已是最新版本",
   "updater.failed": "更新未完成",
+  "updater.notRemoved": "{name} 未移除",
   "updater.opening": "正在打开 {name}",
   "updater.ready": "正在准备",
   "updater.removed": "{name} 已移除",

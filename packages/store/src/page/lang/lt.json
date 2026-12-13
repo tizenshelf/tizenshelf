@@ -473,6 +473,7 @@
   "updater.dark": "Ekranas akimirkai užtems, kol televizorius persijungs.",
   "updater.done": "{name} atnaujinta",
   "updater.failed": "Atnaujinimas nebaigtas",
+  "updater.notRemoved": "{name} nepašalintas",
   "updater.opening": "Atidaroma: {name}",
   "updater.ready": "Ruošiamasi",
   "updater.removed": "{name} pašalintas",
