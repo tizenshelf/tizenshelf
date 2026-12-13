@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// settings.json: quiet hours, the unreviewed switch, language, early group, autolaunch.
+// settings.json: quiet hours, the unreviewed switch, language, early group, first-run state.
 
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { readJson, writeJsonAtomic } from "./state";
@@ -14,8 +14,6 @@ export interface Settings {
   language: string;
   /** Get new versions 24 hours before everyone. */
   earlyGroup: boolean;
-  /** Start the store with the TV. */
-  autolaunch: boolean;
   /** App id prefixes of apps that must not be interrupted (video apps), beside every app the store packed. */
   busyPrefixes: string[];
   /** The update rule a newly installed app starts with. */
@@ -36,7 +34,6 @@ export const DEFAULT_SETTINGS: Settings = {
   unreviewed: true,
   language: "auto",
   earlyGroup: false,
-  autolaunch: false,
   defaultPolicy: "ask",
   firstRunDone: false,
   // The TV's viewer and the video apps whose app ids are known (YouTube, Netflix, Prime Video,
@@ -74,7 +71,6 @@ function checked(key: keyof Settings, value: unknown): Settings[keyof Settings] 
     case "firstRunDone":
     case "unreviewed":
     case "earlyGroup":
-    case "autolaunch":
       if (typeof value !== "boolean") throw bad(key);
       return value;
     case "busyPrefixes":

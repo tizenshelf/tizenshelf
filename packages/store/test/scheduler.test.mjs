@@ -533,8 +533,8 @@ test("settings have defaults, validate what changes and survive a restart", () =
     assert.throws(() => store.patch(change), { code: "BAD_REQUEST" }, JSON.stringify(change));
   }
   // A bad patch changes nothing, not even its good keys.
-  assert.throws(() => store.patch({ autolaunch: true, quietEnd: "x" }));
-  assert.equal(store.get().autolaunch, false);
+  assert.throws(() => store.patch({ earlyGroup: false, quietEnd: "x" }));
+  assert.equal(store.get().earlyGroup, true);
   writeFileSync(file, JSON.stringify({ quietStart: "nope", unreviewed: true }));
   const damaged = createSettings(file).get();
   assert.equal(damaged.quietStart, "23:30");

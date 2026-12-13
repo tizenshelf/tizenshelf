@@ -631,7 +631,6 @@ const baseState = {
     unreviewed: true,
     language: "en",
     earlyGroup: false,
-    autolaunch: false,
     busyPrefixes: []
   },
   certificate: {
