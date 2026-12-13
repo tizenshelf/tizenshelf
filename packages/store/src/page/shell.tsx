@@ -194,6 +194,10 @@ export function Shell(props: { store?: Store }): VNode {
             <At x={96} y={984} w={1200} h={72} class="os-notice os-away" layer>
               {t("notice.away")}
             </At>
+          ) : store.restart ? (
+            <At x={96} y={984} w={1200} h={72} class="os-notice" layer>
+              {t("notice.restart")}
+            </At>
           ) : store.notice ? (
             <Notice code={store.notice} />
           ) : null}

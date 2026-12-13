@@ -201,6 +201,7 @@
   "myApps.waiting": "Wartet auf dich",
   "notice.UNDO_EXPIRED": "Zum Rückgängigmachen ist es zu spät.",
   "notice.away": "Wird aktualisiert, gleich wieder da.",
+  "notice.restart": "Starte den Fernseher neu, um das Update abzuschließen.",
   "notice.failed": "Das hat nicht geklappt. Versuche es gleich noch einmal.",
   "offer.later": "Später",
   "offer.note": "Du kannst das Update in TizenShelf unter Meine Apps starten.",

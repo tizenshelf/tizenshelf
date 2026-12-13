@@ -67,6 +67,8 @@ export interface SelfUpdateDeps {
   helperFile: string;
   /** Whether the TV has an app installed. */
   installed(appId: string): Promise<boolean>;
+  /** The helper has the store's update: the package this service runs from is about to change. */
+  handedOver?: () => void;
   log?: (event: string, detail?: unknown) => void;
 }
 
@@ -396,6 +398,7 @@ function handOver(
       return launchHelper(deps);
     })
     .then(function () {
+      if (deps.handedOver) deps.handedOver();
       report({ step: "install", percent: 100 });
     })
     .then(undefined, function (error: unknown) {

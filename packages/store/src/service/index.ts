@@ -8,9 +8,11 @@ import { runtimeFiles } from "@tizenshelf/runtime/build/files";
 import { createLogSink } from "@tizenshelf/runtime/build/service/log";
 import { createAppCheck, type AppCheck } from "./app-check";
 import { createFetch } from "./catalog-sync";
+import { readWidgetVersion } from "./jobs";
 import { startStore, type RunningStore } from "./controller";
 import { NOTICE_FILE } from "./notice-file";
 import { findDataDir } from "./private-data";
+import { endWhenReplaced } from "./replaced";
 import { createTizenFacade, locateDataDir } from "./tizen-facade";
 import { testConfig } from "./test-config";
 
@@ -21,6 +23,11 @@ const sink = createLogSink(function () {
 let store: RunningStore | null = null;
 let starting = false;
 let stopped = false;
+// The service sits in <widget>/service/; the widget's own files are one folder up.
+const WIDGET_DIR = path.join(__dirname, "..");
+// Read as this code loads: code that outlives its package's update still knows it is the old one.
+const LOADED_VERSION = readWidgetVersion(WIDGET_DIR);
+let watchingVersion = false;
 
 // Node 4's own root list is from 2016: the service brings its own for the catalog's https.
 // Node 4 reads only the first certificate of a `ca` string, so each root goes on its own.
@@ -60,8 +67,7 @@ export function onStart(): void {
 }
 
 function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): void {
-  // The service sits in <widget>/service/; the widget's own files are one folder up.
-  const widgetDir = path.join(__dirname, "..");
+  const widgetDir = WIDGET_DIR;
   const test = testConfig();
   let started: ReturnType<typeof startStore>;
   try {
@@ -80,6 +86,7 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
         return new Date();
       },
       log: sink.log,
+      handedOver: watchVersion,
       ...(test ? { mirrors: test.mirrors, root: test.root } : {}),
       onLate: function (late) {
         // The port was held by another program and has become free: the store starts then.
@@ -109,6 +116,29 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
       sink.log("service-start-failed", String(error));
     }
   );
+}
+
+// Only once the helper has the store's update: the package is about to change under this code.
+function watchVersion(): void {
+  if (watchingVersion) return;
+  watchingVersion = true;
+  endWhenReplaced({
+    own: LOADED_VERSION,
+    installed: function () {
+      return readWidgetVersion(WIDGET_DIR);
+    },
+    end: function (version) {
+      watchingVersion = false;
+      sink.log("service-replaced", version);
+      end();
+    },
+    gaveUp: function () {
+      watchingVersion = false;
+    },
+    later: function (fn, ms) {
+      setTimeout(fn, ms);
+    }
+  });
 }
 
 function requestedCommand(): string | undefined {

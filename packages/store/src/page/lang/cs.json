@@ -201,6 +201,7 @@
   "myApps.waiting": "Čeká na vás",
   "notice.UNDO_EXPIRED": "Na vrácení je už pozdě.",
   "notice.away": "Probíhá aktualizace, za chvíli jsme zpět.",
+  "notice.restart": "Dokončete aktualizaci restartováním televizoru.",
   "notice.failed": "To se nepovedlo. Zkuste to za chvíli znovu.",
   "offer.later": "Později",
   "offer.note": "Můžete ji aktualizovat v TizenShelf, v sekci Moje aplikace.",

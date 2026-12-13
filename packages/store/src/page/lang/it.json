@@ -201,6 +201,7 @@
   "myApps.waiting": "In attesa di te",
   "notice.UNDO_EXPIRED": "È troppo tardi per annullare.",
   "notice.away": "Aggiornamento in corso, torniamo tra un attimo.",
+  "notice.restart": "Riavvia la TV per completare l'aggiornamento.",
   "notice.failed": "Non ha funzionato. Riprova tra un attimo.",
   "offer.later": "Più tardi",
   "offer.note": "Puoi aggiornarla in TizenShelf, da Le mie app.",

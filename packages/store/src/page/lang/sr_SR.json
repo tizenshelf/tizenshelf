@@ -201,6 +201,7 @@
   "myApps.waiting": "Čeka vas",
   "notice.UNDO_EXPIRED": "Prekasno je za poništavanje.",
   "notice.away": "Ažuriranje, vraćamo se za trenutak.",
+  "notice.restart": "Ponovo pokrenite TV da biste dovršili ažuriranje.",
   "notice.failed": "To nije uspelo. Pokušajte ponovo za trenutak.",
   "offer.later": "Kasnije",
   "offer.note": "Možete je ažurirati u aplikaciji TizenShelf, u Mojim aplikacijama.",

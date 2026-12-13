@@ -353,5 +353,6 @@ addStrings({
   "start.retry": "Try again",
   "notice.failed": "That did not work. Try again in a moment.",
   "notice.away": "Updating, back in a moment.",
+  "notice.restart": "Restart the TV to finish the update.",
   "notice.UNDO_EXPIRED": "It is too late to undo that."
 });

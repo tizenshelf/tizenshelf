@@ -201,6 +201,7 @@
   "myApps.waiting": "Đang chờ bạn",
   "notice.UNDO_EXPIRED": "Đã quá muộn để hoàn tác.",
   "notice.away": "Đang cập nhật, sẽ quay lại ngay.",
+  "notice.restart": "Khởi động lại TV để hoàn tất bản cập nhật.",
   "notice.failed": "Không thành công. Hãy thử lại sau giây lát.",
   "offer.later": "Để sau",
   "offer.note": "Bạn có thể cập nhật trong TizenShelf, tại Ứng dụng của tôi.",

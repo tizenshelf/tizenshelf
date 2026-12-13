@@ -201,6 +201,7 @@
   "myApps.waiting": "等你处理",
   "notice.UNDO_EXPIRED": "已經來不及復原了。",
   "notice.away": "正在更新，马上回来。",
+  "notice.restart": "请重启电视以完成更新。",
   "notice.failed": "操作失敗，請稍後再試。",
   "offer.later": "稍後",
   "offer.note": "你可以在 TizenShelf 的「我的應用程式」中更新。",

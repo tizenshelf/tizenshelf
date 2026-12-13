@@ -28,6 +28,7 @@ import { iconAddresses } from "./entry-info";
 import { setIconSources } from "./kit";
 import { setArtKeeper, setMade } from "./art";
 import { router } from "./router";
+import { SELF } from "./updater-host";
 
 export interface LiveJob {
   kind: string;
@@ -48,6 +49,8 @@ export interface StoreView {
   /** The service stopped answering after it was ready (it restarts after an update, for one):
    * the page says it is back in a moment and asks again until it answers. */
   away?: boolean;
+  /** The service is another version than this page: the TV kept it across the store's update. */
+  restart?: boolean;
   /** The error code of the last failed action, shown for a few seconds; "" when none. */
   notice?: string;
   /** Entry id to its last job's failure, until another job for it starts or the person dismisses
@@ -55,6 +58,30 @@ export interface StoreView {
   failed?: Record<string, Failure>;
   /** Hides a failure for good: it is not shown again when the page next connects. */
   dismiss: (entryId: string) => void;
+}
+
+/** This page's version, from the TV's record of the package ("" outside a TV). */
+function pageVersion(): string {
+  try {
+    const host = window as unknown as {
+      tizen?: { application: { getAppInfo(): { version: string } } };
+    };
+    return host.tizen?.application.getAppInfo().version ?? "";
+  } catch {
+    return "";
+  }
+}
+
+// Tizen 6.0 keeps a web service loaded when its package is updated, and a service before 0.9.0
+// does not end itself then: the new page talks to the old service, which offers the same update
+// again. Only a restart of the TV ends it, and the page says so instead. (Page and service come
+// from one package: any other version is a service the TV kept, no order needed.)
+function oldService(state: StoreState): boolean {
+  const own = state.apps.find((app) => app.entryId === SELF);
+  const page = pageVersion();
+  // `version`, not `widget`: after a downgrade `widget` stays the higher one (own-version.ts)
+  const service = (own?.version ?? "").replace(/^v/, "");
+  return !!service && !!page && service !== page;
 }
 
 export interface Store {
@@ -108,6 +135,12 @@ export function createStore(io: Io): Store {
     // Nothing to start over before connect() first waits.
   };
   const set = (patch: Partial<StoreView>): void => {
+    if (patch.state && oldService(patch.state)) {
+      const apps = patch.state.apps.map((app) =>
+        app.entryId === SELF ? { ...app, updateVersion: null, ask: null } : app
+      );
+      patch = { ...patch, state: { ...patch.state, apps: apps }, restart: true };
+    }
     view = { ...view, ...patch };
     if (patch.state) {
       const st = patch.state;
