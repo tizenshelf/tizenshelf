@@ -52,3 +52,27 @@ test("a version that is a build date reads as the date, in the page's language",
   assert.match(versionText("2026-12-01-0438"), /^1\. Dez\. 2026, 04:38$/);
   i18n.setLanguage("en");
 });
+
+test("a service older than the page says to restart the TV and offers no update of the store", async () => {
+  const { Shell } = await import("../build/page/shell.js");
+  const tizen = { application: { getAppInfo: () => ({ version: "0.9.1" }) } };
+  globalThis.window = { tizen };
+  const fake = fakeIo();
+  // (a store put back to 0.9.0 keeps the higher widget: only the version tells what runs)
+  const own = { entryId: "tizenshelf", version: "v0.9.0", widget: "0.9.1", status: "installed" };
+  fake.state.apps = [{ ...own, updateVersion: "v0.9.1" }];
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  assert.equal(store.view().state.apps[0].updateVersion, null);
+  assert.match(render(h(Shell, { store })), /Restart the TV to finish the update/);
+  store.stop();
+  // the page and the service of one version: nothing to say, whatever the widget mark
+  tizen.application.getAppInfo = () => ({ version: "0.9.0" });
+  const same = createStore(fake.io);
+  same.start();
+  await until(() => same.view().status === "ready", "the store is ready");
+  assert.doesNotMatch(render(h(Shell, { store: same })), /Restart the TV/);
+  same.stop();
+  delete globalThis.window;
+});

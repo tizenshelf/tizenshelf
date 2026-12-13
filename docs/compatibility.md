@@ -22,7 +22,7 @@ Only what is on this page is proven.
 | 8             | Works         | Emulator                                                                                                                       | 2026-12-12 |
 | 7             | Works         | Emulator                                                                                                                       | 2026-12-12 |
 | 6.5           | Works         | Emulator                                                                                                                       | 2026-12-12 |
-| 6.0           | Works         | Emulator                                                                                                                       | 2026-12-12 |
+| 6.0           | Works         | Emulator. The store updates itself from 0.9.0 on; an update from an older version needs one TV restart                         | 2026-12-13 |
 | 5.5           | Under test    | Emulator: 2 of 3 runs failed. The store service did not start after the installer gave it the certificate.                     | 2026-12-13 |
 | 5.0           | Works         | Emulator                                                                                                                       | 2026-12-12 |
 | 4.0           | Being fixed   | Emulator: the store installs and opens, but apps do not download                                                               | 2026-12-13 |

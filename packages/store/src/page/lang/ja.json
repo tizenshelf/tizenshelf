@@ -201,6 +201,7 @@
   "myApps.waiting": "確認待ち",
   "notice.UNDO_EXPIRED": "取り消せる期間は過ぎています。",
   "notice.away": "更新中です。まもなく戻ります。",
+  "notice.restart": "アップデートを完了するには、テレビを再起動してください。",
   "notice.failed": "うまくいきませんでした。しばらくしてからもう一度お試しください。",
   "offer.later": "あとで",
   "offer.note": "TizenShelfの「マイアプリ」から更新できます。",

@@ -201,6 +201,7 @@
   "myApps.waiting": "Esperant-te",
   "notice.UNDO_EXPIRED": "Ja és massa tard per desfer-ho.",
   "notice.away": "S'està actualitzant, tornem en un moment.",
+  "notice.restart": "Reinicia el televisor per acabar l'actualització.",
   "notice.failed": "No ha funcionat. Torna-ho a provar d'aquí a un moment.",
   "offer.later": "Més tard",
   "offer.note": "La pots actualitzar a TizenShelf, a Les meves apps.",

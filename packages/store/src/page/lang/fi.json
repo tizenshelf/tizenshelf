@@ -201,6 +201,7 @@
   "myApps.waiting": "Odottaa sinua",
   "notice.UNDO_EXPIRED": "Kumoaminen on jo myöhäistä.",
   "notice.away": "Päivitetään, palataan hetken kuluttua.",
+  "notice.restart": "Viimeistele päivitys käynnistämällä televisio uudelleen.",
   "notice.failed": "Se ei onnistunut. Yritä hetken päästä uudelleen.",
   "offer.later": "Myöhemmin",
   "offer.note": "Voit päivittää sen TizenShelfissä kohdassa Omat sovellukset.",

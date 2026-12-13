@@ -54,6 +54,8 @@ export interface JobsDeps {
   tizen: Pick<TizenFacade, "runningApps" | "appInfo" | "freeSpace">;
   /** The store's clock. */
   now: () => Date;
+  /** The helper has the store's update: the package this service runs from is about to change. */
+  handedOver?: () => void;
   log: (event: string, detail?: unknown) => void;
 }
 
@@ -121,6 +123,7 @@ export function createJobs(d: JobsDeps): Jobs {
     language: function () {
       return d.settings.get().language;
     },
+    handedOver: d.handedOver,
     log: d.log
   });
   const queue = createQueue({

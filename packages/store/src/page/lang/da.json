@@ -201,6 +201,7 @@
   "myApps.waiting": "Venter på dig",
   "notice.UNDO_EXPIRED": "Det er for sent at fortryde.",
   "notice.away": "Opdaterer, tilbage om et øjeblik.",
+  "notice.restart": "Genstart tv'et for at gøre opdateringen færdig.",
   "notice.failed": "Det virkede ikke. Prøv igen om lidt.",
   "offer.later": "Senere",
   "offer.note": "Du kan opdatere den i TizenShelf under Mine apps.",

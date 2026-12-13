@@ -201,6 +201,7 @@
   "myApps.waiting": "Sizi bekliyor",
   "notice.UNDO_EXPIRED": "Geri almak için artık çok geç.",
   "notice.away": "Güncelleniyor, birazdan dönüyoruz.",
+  "notice.restart": "Güncellemeyi bitirmek için TV'yi yeniden başlatın.",
   "notice.failed": "İşlem başarısız oldu. Birazdan tekrar deneyin.",
   "offer.later": "Daha sonra",
   "offer.note": "TizenShelf'te Uygulamalarım bölümünden güncelleyebilirsiniz.",

@@ -68,6 +68,8 @@ export interface StoreDeps {
   portRetryMs?: number;
   /** Called with the store when it only started after a retry. */
   onLate?: (store: RunningStore) => void;
+  /** The helper has the store's update: the package this service runs from is about to change. */
+  handedOver?: () => void;
   /** Test seam: replaces the handoff's network calls, window and address rule. */
   handoffDeps?: Partial<HandoffDeps>;
   /** 0 turns the timers off (tests). */
@@ -213,12 +215,10 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     sdb: deps.sdb,
     tizen: deps.tizen,
     now: now,
+    handedOver: deps.handedOver,
     log: log
   });
-  const queue = jobs.queue;
-  const installer = jobs.installer;
-  const selfUpdate = jobs.selfUpdate;
-  const devApps = jobs.devApps;
+  const { queue, installer, selfUpdate, devApps } = jobs;
   const mirror = createStatusMirror(PACKAGE_ID, now);
 
   const health = createStoreHealth({

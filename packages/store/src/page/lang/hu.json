@@ -201,6 +201,7 @@
   "myApps.waiting": "Rád vár",
   "notice.UNDO_EXPIRED": "Már késő visszavonni.",
   "notice.away": "Frissítés, egy pillanat és visszatérünk.",
+  "notice.restart": "A frissítés befejezéséhez indítsa újra a tévét.",
   "notice.failed": "Nem sikerült. Próbáld újra egy pillanat múlva.",
   "offer.later": "Később",
   "offer.note": "A TizenShelf Alkalmazásaim lapján frissítheti.",

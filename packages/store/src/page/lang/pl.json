@@ -201,6 +201,7 @@
   "myApps.waiting": "Czeka na Ciebie",
   "notice.UNDO_EXPIRED": "Na cofnięcie jest już za późno.",
   "notice.away": "Aktualizacja, za chwilę wracamy.",
+  "notice.restart": "Uruchom ponownie telewizor, aby dokończyć aktualizację.",
   "notice.failed": "To się nie udało. Spróbuj ponownie za chwilę.",
   "offer.later": "Później",
   "offer.note": "Możesz ją zaktualizować w TizenShelf, w sekcji Moje aplikacje.",

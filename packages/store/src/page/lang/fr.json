@@ -201,6 +201,7 @@
   "myApps.waiting": "À vous de jouer",
   "notice.UNDO_EXPIRED": "Il est trop tard pour annuler.",
   "notice.away": "Mise à jour, de retour dans un instant.",
+  "notice.restart": "Redémarrez le téléviseur pour terminer la mise à jour.",
   "notice.failed": "Cela n’a pas fonctionné. Réessayez dans un instant.",
   "offer.later": "Plus tard",
   "offer.note": "Vous pouvez la mettre à jour dans TizenShelf, dans Mes apps.",
