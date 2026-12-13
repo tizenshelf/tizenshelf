@@ -57,7 +57,13 @@ export const PROBE = `(function () {
       for (var i = 0; i < list.length; i += 1) {
         var m = list[i];
         if (m.type === "attributes") seen(m.target, t);
-        else for (var j = 0; j < m.addedNodes.length; j += 1) seen(m.addedNodes[j], t);
+        else for (var j = 0; j < m.addedNodes.length; j += 1) {
+          var added = m.addedNodes[j];
+          seen(added, t);
+          // a screen drawn whole with its focus already on an item inside it
+          var lit = added.nodeType === 1 && added.querySelector && added.querySelector(".f[id^='f-']");
+          if (lit) sm.focus.push([t, lit.id.slice(2)]);
+        }
       }
     }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
   };
@@ -140,8 +146,11 @@ export function summarizeProbe(sm, from, to) {
   const keys = sm.keys.filter(([t]) => t >= from && t <= to);
   const drawnAfter = (t) => sm.raf.find((f) => f > t) ?? null;
   const keyToFocus = [];
-  for (const [t] of keys) {
-    const moved = sm.focus.find(([ft]) => ft >= t);
+  for (let k = 0; k < keys.length; k += 1) {
+    const t = keys[k][0];
+    // the focus this key moved: before the next key (one it did not move is no record of it)
+    const next = k + 1 < keys.length ? keys[k + 1][0] : to;
+    const moved = sm.focus.find(([ft]) => ft >= t && ft < next);
     const drawn = moved ? drawnAfter(moved[0]) : null;
     if (drawn !== null && drawn <= to) keyToFocus.push(drawn - t);
   }
