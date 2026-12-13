@@ -33,6 +33,7 @@ addStrings({
 
 /** A row: a 96 px icon with 14 px above and below. */
 const ROW_H = 124;
+const HIDDEN_H = 88;
 /** The list starts at y 224 and shows six whole rows, "More below" under them. */
 export const LIST_TOP = 224;
 const ROWS = 6;
@@ -176,7 +177,12 @@ export function Results(props: {
   onOpen: (id: string) => void;
 }): VNode {
   return (
-    <ScrollArea max={ROWS * ROW_H + HINT} bleed={14}>
+    <ScrollArea
+      max={ROWS * ROW_H + HINT}
+      bleed={14}
+      // (the rows, the "hidden apps" row and the content's 1 px padding at each end)
+      height={props.hits.length * ROW_H + (props.hidden > 0 ? HIDDEN_H : 0) + 2}
+    >
       {props.hits.map((e) => (
         <Focusable
           key={e.id}
@@ -259,7 +265,13 @@ addCss(
       String(ev.radius.row) +
       "px}",
     ".sr-row.f{background:" + ev.plate + "}",
-    ".sr-hid{height:88px;font-size:" + String(typeScale.secondary) + "px;color:" + ev.muted + "}",
+    ".sr-hid{height:" +
+      String(HIDDEN_H) +
+      "px;font-size:" +
+      String(typeScale.secondary) +
+      "px;color:" +
+      ev.muted +
+      "}",
     ".sr-hid.f{color:" + ev.text + "}",
     ".sr-none+.sr-hid{margin-top:24px}",
     ".sr-row .os-appicon{flex:none}",

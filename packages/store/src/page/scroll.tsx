@@ -89,10 +89,9 @@ function roomOf(v: HTMLElement): number {
 }
 
 /** Moves the content to `off` (clamped) and shows the hint while content is below. */
-function place(v: HTMLElement, off: number): void {
+function place(v: HTMLElement, off: number, room = roomOf(v)): void {
   // an area's viewport always holds its content and sits next to its hint row (ScrollArea)
   const content = v.firstElementChild as HTMLElement;
-  const room = roomOf(v);
   const at = Math.round(Math.max(0, Math.min(off, room)));
   v.setAttribute("data-off", String(at));
   content.style.transform = at ? "translateY(" + String(-at) + "px)" : "";
@@ -117,14 +116,18 @@ function place(v: HTMLElement, off: number): void {
   if (v.matches(PAGE)) setBarHidden(at > 0);
 }
 
-/** Measures the content: the area turns "long" (hint row under a shorter viewport) or not. */
-function sync(area: HTMLElement, max: number): void {
+/**
+ * Measures the content (or takes its `height`, when known): the area turns "long" (hint row under
+ * a shorter viewport) or not.
+ */
+function sync(area: HTMLElement, max: number, height?: number): void {
   const v = area.firstElementChild as HTMLElement;
   const content = v.firstElementChild as HTMLElement;
   const b = Number(v.getAttribute("data-bleed"));
+  const tall = height ?? content.offsetHeight;
   // an area whose hint is its own content (a title peeking at the bottom) keeps all its room
   // and only fades at the fold
-  const more = content.offsetHeight > max;
+  const more = tall > max;
   const long = more && !v.getAttribute("data-hint");
   area.className = "os-sa" + (long ? " long" : more ? " fold" : "");
   // the bleed around the content. While the hint row shows under it the viewport does not reach
@@ -133,8 +136,10 @@ function sync(area: HTMLElement, max: number): void {
   const px = String(b) + "px";
   v.style.margin = "-" + px + " -" + px + " " + (long ? "0" : "-" + px);
   v.style.padding = px;
-  v.style.maxHeight = String(long ? max - HINT + b : max + 2 * b) + "px";
-  place(v, offsetOf(v));
+  const most = long ? max - HINT + b : max + 2 * b;
+  v.style.maxHeight = String(most) + "px";
+  // (a known height needs no layout read: the viewport is the content and its bleed, up to `most`)
+  place(v, offsetOf(v), height === undefined ? undefined : Math.max(0, tall + 2 * b - most));
 }
 
 /**
@@ -145,6 +150,7 @@ function sync(area: HTMLElement, max: number): void {
  * `start`: how far a page was scrolled when it was left; it is drawn there again, with no glide.
  * `hint`: a selector of the content that shows there is more (the next section's title at the
  * bottom edge), in place of the "More below" row.
+ * `height`: the content's height, for rows of fixed height: the area is drawn without measuring.
  */
 export function ScrollArea(props: {
   max: number;
@@ -152,15 +158,18 @@ export function ScrollArea(props: {
   page?: boolean;
   start?: number;
   hint?: string;
+  height?: number;
   children?: ComponentChildren;
 }): VNode {
   const ref = useRef<HTMLDivElement>(null);
   const max = props.max;
+  const height = useRef(props.height);
+  height.current = props.height;
   const [start] = useState(props.start ?? 0);
   // A page is measured once it has been drawn: measuring a page just built lays all of it out
   // inside the key press that opened it (the frame's own layout then comes on top).
   useLayoutEffect(() => {
-    if (ref.current && (!props.page || start > 0)) sync(ref.current, max);
+    if (ref.current && (!props.page || start > 0)) sync(ref.current, max, height.current);
   });
   useEffect(() => {
     if (ref.current && props.page) sync(ref.current, max);
@@ -171,7 +180,7 @@ export function ScrollArea(props: {
     const area = ref.current as HTMLElement;
     const content = (area.firstElementChild as HTMLElement).firstElementChild as HTMLElement;
     const watch = new MutationObserver(() => {
-      sync(area, max);
+      sync(area, max, height.current);
     });
     watch.observe(content, { childList: true, subtree: true, characterData: true });
     return () => {
