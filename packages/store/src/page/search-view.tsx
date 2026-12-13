@@ -9,6 +9,7 @@ import type { PhoneLink, StoreState } from "./api";
 import { addCss } from "./css";
 import { communityOf, listed, unlisted } from "./entry-info";
 import { focus } from "./focus";
+import { focusAt } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { At } from "./kit";
 import { router } from "./router";
@@ -127,6 +128,12 @@ export function SearchView(props: {
 }): VNode {
   const s = props.start ?? {};
   const [query, setQuery] = useState(s.query ?? "");
+  // opened from its tab, with the focus staying there: the rows come a frame after the rest, so
+  // opening it fits in a frame (back from an app, the row the focus returns to is drawn at once)
+  const [rows, setRows] = useState(!(focusAt() ?? "").startsWith("rail-"));
+  useEffect(() => {
+    setRows(true);
+  }, []);
   const [filter, setFilter] = useState(s.filter ?? "all");
   const all = listed(props.state).concat(communityOf(props.state));
   const found = searchEntries(all, query);
@@ -213,7 +220,7 @@ export function SearchView(props: {
         <Chips filters={filters} all={found.length} chosen={chosen} />
       </At>
       <At x={RIGHT.x} y={LIST_TOP} w={RIGHT.w}>
-        {hits.length > 0 ? (
+        {!rows ? null : hits.length > 0 ? (
           <Results
             state={props.state}
             hits={hits}
