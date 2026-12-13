@@ -65,9 +65,10 @@ addCss(
     ")}" +
     ".ap-shot.f:before{opacity:1}" +
     ".ap-full{background:#000 center/contain no-repeat}" +
-    // waiting, a skeleton's plate (loading.tsx) breathes after 200 ms; gone once a copy shows, which
-    // fades in. A picture that failed: its words, outside the box that lifts
-    ".ap-pic>.os-bone{animation:os-ld-pulse 1.6s ease-in-out .2s infinite}.in>.os-bone{display:none}" +
+    // waiting, a skeleton's plate (loading.tsx), still: breathing would give each plate a layer of
+    // its own; gone once a copy shows, which fades in. A picture that failed: its words, outside the
+    // box that lifts
+    ".in>.os-bone{display:none}" +
     ".ap-shot>span{position:absolute;top:144px;width:100%;text-align:center}" +
     // a screenshot TizenShelf took: the mark on a dark plate in its lower start corner (a tab's
     // pill, rail.tsx), its words with the focus; on the whole screen, the plate with its words
@@ -213,8 +214,7 @@ export function Screenshots(props: {
             ) : (
               [
                 <i key="i" class="ap-pic">
-                  {/* (a still plate: nothing is on its way) */}
-                  <s class="os-bone" style={{ animation: "none" }} />
+                  <s class="os-bone" />
                 </i>,
                 <span key="s" class="os-label">
                   {t("shots.failed")}
