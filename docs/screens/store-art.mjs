@@ -15,6 +15,7 @@ import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { withoutColourProfile } from "./jpeg.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const out = path.join(root, "site", "assets", "screens", "store-art.jpg");
@@ -59,6 +60,6 @@ const page = await browser.newPage({ viewport: { width: W, height: H } });
 await page.setContent(
   `<style>html,body{margin:0;background:${GROUND}}svg{display:block}</style>${svg}`
 );
-writeFileSync(out, await page.screenshot({ type: "jpeg", quality: 92 }));
+writeFileSync(out, withoutColourProfile(await page.screenshot({ type: "jpeg", quality: 92 })));
 await browser.close();
 console.log("picture written: " + out);
