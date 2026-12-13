@@ -13,7 +13,8 @@ import { At, Button } from "../../kit";
 import { Mark } from "../../mark";
 import { registerScreen, router } from "../../router";
 import { useStore } from "../../state";
-import { colX, ev, spanW, type as typeScale } from "../../tokens";
+import { ScrollArea } from "../../scroll";
+import { FRAME, colX, ev, spanW, type as typeScale } from "../../tokens";
 
 addStrings({
   "settings.remove": "Remove TizenShelf",
@@ -58,50 +59,56 @@ function RemoveStore(props: { state: StoreState; api: Api | null }): VNode {
       .then(() => api.remove("tizenshelf"))
       .then(() => t("app.step.remove"));
   return (
-    <At x={colX(0)} y={156} w={spanW(8)} grid>
-      <Mark size={144} />
-      <div class="rm-t">{t("settings.remove.ask")}</div>
-      <ul class="rm-l">
-        <li>{t("settings.remove.goes")}</li>
-        <li>{t("settings.remove.updater")}</li>
-      </ul>
-      {apps.length > 0 ? (
-        <div class="rm-apps">
-          <Toggle
-            id="rm-apps"
-            label={t("settings.remove.apps", { n: apps.length })}
-            hint={t(withApps ? "settings.remove.appsOn" : "settings.remove.appsOff")}
-            on={withApps}
+    <At x={colX(0)} y={TOP} w={spanW(8)} grid>
+      {/* at a large text size, with its apps, the question scrolls like the app page's */}
+      <ScrollArea max={FRAME.h - FRAME.safeY - TOP} bleed={40}>
+        <Mark size={144} />
+        <div class="rm-t">{t("settings.remove.ask")}</div>
+        <ul class="rm-l">
+          <li>{t("settings.remove.goes")}</li>
+          <li>{t("settings.remove.updater")}</li>
+        </ul>
+        {apps.length > 0 ? (
+          <div class="rm-apps">
+            <Toggle
+              id="rm-apps"
+              label={t("settings.remove.apps", { n: apps.length })}
+              hint={t(withApps ? "settings.remove.appsOn" : "settings.remove.appsOff")}
+              on={withApps}
+              onSelect={() => {
+                setWithApps(!withApps);
+              }}
+            />
+          </div>
+        ) : null}
+        <div class="os-acts rm-a">
+          <Button
+            id="rm-keep"
+            group="set-pane"
+            initial
+            kind="secondary"
+            label={t("settings.remove.stay")}
+            onSelect={() => router.back()}
+          />
+          <Button
+            id="rm-yes"
+            group="set-pane"
+            class=" rm-x"
+            label={t("common.remove")}
             onSelect={() => {
-              setWithApps(!withApps);
+              const api = props.api;
+              if (api && !message) void run(() => remove(api));
             }}
           />
         </div>
-      ) : null}
-      <div class="os-acts rm-a">
-        <Button
-          id="rm-keep"
-          group="set-pane"
-          initial
-          kind="secondary"
-          label={t("settings.remove.stay")}
-          onSelect={() => router.back()}
-        />
-        <Button
-          id="rm-yes"
-          group="set-pane"
-          class=" rm-x"
-          label={t("common.remove")}
-          onSelect={() => {
-            const api = props.api;
-            if (api && !message) void run(() => remove(api));
-          }}
-        />
-      </div>
-      <Note text={message} />
+        <Note text={message} />
+      </ScrollArea>
     </At>
   );
 }
+
+/** Under the top bar, as the app page's full views. */
+const TOP = 156;
 
 registerScreen({
   name: "remove-store",
