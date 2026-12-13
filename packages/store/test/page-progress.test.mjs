@@ -48,6 +48,101 @@ test("a full disk, a failed staging and too little room all say to free some spa
   }
 });
 
+test("every code a failed job can carry has words, or is named here as one with none", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const path = await import("node:path");
+  const { SAME } = await import("../build/page/fail-codes.js");
+  const en = JSON.parse(readFileSync(new URL("../src/page/lang/en.json", import.meta.url), "utf8"));
+  // the TV's sdbd refused the store's connection: the page's TV block and the update screen's
+  // title say what to do
+  const tv = ["SDB_UNREACHABLE", "SDB_CLOSED"];
+  // codes no job ends with: requests, the installer's pairing, the catalog's checks, dev tools
+  const notJobs = [
+    "BAD_CERTIFICATE",
+    "BAD_METADATA",
+    "BAD_PASSWORD",
+    "BAD_REQUEST",
+    "CANONICAL_UNSUPPORTED",
+    "CA_MISSING",
+    "CERT_REQUEST_FAILED",
+    "EADDRINUSE",
+    "ECONNREFUSED",
+    "EHOSTUNREACH",
+    "ENTRY_INVALID",
+    "ERR_BUFFER_TOO_LARGE",
+    "EXPIRED",
+    "GITHUB_UNREACHABLE",
+    "GUARD_REFUSED",
+    "HANDOFF_FAILED",
+    "HANDOFF_INVALID",
+    "IDENTITY_EXISTS",
+    "IDENTITY_NOT_OURS",
+    "IMPLAUSIBLE",
+    "INTERNAL",
+    "KEYS_NEEDED",
+    "PULL_NOT_ENTRY",
+    "PULL_NOT_SCANNED",
+    "REVOCATIONS_INVALID",
+    "ROLLBACK",
+    "TOO_MANY",
+    "UNSUPPORTED_IDENTITY_FORMAT",
+    "WS_CONNECT",
+    "WS_HANDSHAKE",
+    "WS_PROTOCOL",
+    "WS_TIMEOUT",
+    "WS_TOO_LARGE"
+  ];
+  // a job can end with these, but there is nothing to do except try again: the generic notice
+  const nothingToDo = [
+    "CONFIG_INVALID",
+    "IMAGE_INVALID",
+    "INSTALL_FAILED",
+    "JOB_RUNNING",
+    "LAUNCH_FAILED",
+    "MODULE_INVALID",
+    "MODULE_SPEC_INVALID",
+    "NOT_INSTALLED",
+    "PACK_INVALID",
+    "SDB_BAD_ARGUMENT",
+    "SDB_PULL_FAILED",
+    "SDB_PULL_TOO_BIG",
+    "SELF_UPDATE_INVALID",
+    "SELF_UPDATE_NOT_NEWER",
+    "TAR_INVALID",
+    "TAR_TOO_LARGE",
+    "UNDO_EXPIRED",
+    "UNINSTALL_FAILED",
+    "UNKNOWN_ENTRY",
+    "UNSUPPORTED",
+    "UNSUPPORTED_ZIP",
+    "VERSION_INVALID"
+  ];
+  // every code on a line of the service's code that makes a coded error or sets a code
+  const codes = new Set();
+  const read = (dir) => {
+    for (const name of readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, name.name);
+      if (name.isDirectory()) read(file);
+      else if (file.endsWith(".ts") && !file.endsWith(".d.ts"))
+        for (const line of readFileSync(file, "utf8").split("\n"))
+          if (/codedError|\bcode\b/.test(line))
+            for (const m of line.matchAll(/"([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)"/g)) codes.add(m[1]);
+    }
+  };
+  for (const dir of ["../../core/src", "../src/service"])
+    read(path.join(path.dirname(new URL(import.meta.url).pathname), dir));
+  assert.ok(codes.has("VERSION_EXHAUSTED") && codes.has("SDB_PUSH_FAILED"), "the codes were read");
+  for (const code of [...codes].sort()) {
+    if (tv.includes(code)) continue;
+    const words = en["fail." + (SAME[code] ?? code)] !== undefined;
+    const named = notJobs.includes(code) || nothingToDo.includes(code);
+    assert.ok(
+      words !== named,
+      code + (words ? " has words, and is named as one with none" : " has no words")
+    );
+  }
+});
+
 test("an install that ends shows the ready note; the store's own removal does not", async () => {
   const { createRequire } = await import("node:module");
   const { fakeDocument } = await import("./page-fake.mjs");

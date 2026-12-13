@@ -8,6 +8,7 @@ import { h, type VNode } from "preact";
 import { useState } from "preact/hooks";
 import type { HealthRow, StoreState } from "./api";
 import { addCss } from "./css";
+import { SAME } from "./fail-codes";
 import { addStrings, t } from "./i18n";
 import type { Failure } from "./state";
 import { ev, type as typeScale } from "./tokens";
@@ -46,21 +47,15 @@ addStrings({
   "fail.BUSY_APP_RUNNING": "The app is open on the TV. Close it, then try again.",
   "fail.INSTALL_UNCONFIRMED":
     "The TV took the app but did not confirm it. Check Apps on the TV, or try again.",
+  "fail.VERSION_EXHAUSTED":
+    "This app was updated too many times on this TV. Remove it, then install it again.",
+  "fail.WRONG_SIGNER":
+    "The catalog's signature does not match, so nothing was installed. Try again later.",
+  "fail.UNDO_REVOKED": "The earlier version was withdrawn. Update the app instead.",
   "withdrawn.title": "This version was withdrawn",
   "withdrawn.update": "Update it now, or remove it from the TV.",
   "withdrawn.remove": "No safe version is offered yet. Remove it from the TV until one is."
 });
-
-/** Codes that share one sentence. */
-const SAME: Record<string, string> = {
-  ENOSPC: "INSTALL_STAGING_FAILED",
-  STAGE_FAILED: "INSTALL_STAGING_FAILED",
-  FETCH_FAILED: "download",
-  FETCH_TIMEOUT: "download",
-  HASH_MISMATCH: "integrity",
-  LENGTH_MISMATCH: "integrity",
-  TOO_LARGE: "integrity"
-};
 
 /** The TV's sdbd refused or closed the store's connection: the Host PC IP is not the TV. */
 export const refusedBy = (code: string | undefined): boolean =>
