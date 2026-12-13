@@ -36,9 +36,17 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
   installer for a computer does.
 - The installers are in the store's 26 other languages. The translations are a
   first pass.
+- A screenshot that TizenShelf took on a test TV, not the app's makers, says so.
+  A screenshot that did not load says so too.
+- The documents have a page on which TVs work: Tizen 3.0 to 10, each tested in
+  Samsung's TV emulator, and Tizen 9 also on a TV.
 
 ### Fixed
 
+- On TVs with Tizen 6.0, an update of the store finishes. Before, the TV kept the
+  old store running and the store offered the same update again.
+- On TVs with Tizen 4.0, the pictures of TizenShelf's own page show their real
+  colours.
 - A second update of the store now finishes. Before, the TV kept
   the updater loaded and it did not read the new update.
 - The store does not start an update to the version that is already installed.
@@ -69,6 +77,8 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
 - The installer packages are not signed yet. A Mac asks before the first start:
   open System Settings, Privacy & Security, and click Open Anyway. Windows
   shows "Windows protected your PC": click More info, then Run anyway.
+- On a TV with Tizen 6.0, the update from an earlier version to this one needs
+  one restart of the TV: the store tells you so. Later updates do not.
 
 ## [0.8.0] - 2026-12-09
 
