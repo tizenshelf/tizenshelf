@@ -246,9 +246,13 @@ test("a clock that is not set yet updates nothing, and the video apps are busy b
   const s = setup();
   await s.scheduler.tick(new Date(1970, 0, 1, 1, 0));
   assert.deepEqual(s.enqueued, []);
-  const watching = setup({ running: ["org.tizen.tv-viewer.Viewer"] });
+  const watching = setup({ running: ["111299001912.YouTube"] });
   await watching.scheduler.tick(at(1, 0));
   assert.deepEqual(watching.enqueued, []);
+  // The TV's own viewer runs all the time, watched or not: it holds nothing.
+  const viewer = setup({ running: ["org.tizen.tv-viewer"] });
+  await viewer.scheduler.tick(at(1, 0));
+  assert.equal(viewer.enqueued.length, 1);
 });
 
 test("a failure to list running apps skips the tick, and ticks do not overlap", async () => {
