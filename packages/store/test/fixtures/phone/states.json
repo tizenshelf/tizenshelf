@@ -107,10 +107,6 @@
       ]
     },
     {
-      "name": "backup",
-      "backup": true
-    },
-    {
       "name": "detail",
       "click": ".row"
     },

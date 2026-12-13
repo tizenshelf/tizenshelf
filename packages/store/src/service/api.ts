@@ -31,8 +31,6 @@ export interface StoreActions {
   refreshCatalog(): Promise<void>;
   health(): Promise<unknown>;
   open(entryId: string): Promise<void>;
-  /** Arms the phone's one-shot download; resolves with the passphrase the TV shows. */
-  certBackup(): Promise<{ passphrase: string }>;
   certRemoveShared(): Promise<{ removed: boolean }>;
   /** Development apps (`tizenshelf dev`): install one, remove them all, DevTools per app. */
   devInstall(body: Record<string, unknown>): Promise<void>;
@@ -232,8 +230,6 @@ function appRoute(actions: StoreActions, route: string, body: Body): Promise<unk
 /** The routes about the store itself: its updates, certificate, settings and development apps. */
 function storeRoute(actions: StoreActions, route: string, body: Body): Promise<unknown> | null {
   switch (route) {
-    case "/certificate/backup":
-      return actions.certBackup();
     case "/certificate/remove-shared":
       return actions.certRemoveShared();
     case "/settings":

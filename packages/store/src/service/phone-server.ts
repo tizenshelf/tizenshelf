@@ -5,8 +5,8 @@
 // address for a minute. Twenty wrong codes from all addresses together lock everyone and change the
 // code: a wrong code needs the right path, so only someone who knows it can do that. Wrong paths
 // from elsewhere never keep the owner's phone out; the code is the guard that counts for everyone.
-// Reachable from the phone: browse, install (queued as "phone"), queue events and the one-shot
-// certificate backup. Undo, remove and settings have no route here at all.
+// Reachable from the phone: browse, install (queued as "phone") and queue events. Undo, remove
+// and settings have no route here at all.
 
 import * as crypto from "crypto";
 import * as fs from "fs";
@@ -74,8 +74,6 @@ export interface PhoneServer {
   /** Resolves true once listening, false when the port could not be taken. */
   ready: Promise<boolean>;
   close(): void;
-  /** The phone may download this once (the TV's "Back up to your phone"); then it is gone. */
-  armBackup(blob: Buffer): void;
 }
 
 /** The first non-internal IPv4 address, or null when the TV has no network. */
@@ -277,8 +275,6 @@ interface PhoneRun {
   pairing: Pairing;
   streams: http.ServerResponse[];
   paired: number;
-  /** The certificate backup the TV armed, until the phone takes it. */
-  backup: Buffer | null;
 }
 
 /** Answers 429 and returns true while that address, or everyone, may not guess. */
@@ -321,7 +317,7 @@ function pair(
 }
 
 /** The store's state trimmed to what the phone page shows. */
-function phoneView(stateNow: unknown, backupArmed: boolean): unknown {
+function phoneView(stateNow: unknown): unknown {
   const state = (stateNow ?? {}) as {
     apps?: { entryId: string; status: string; version: string; updateVersion?: string | null }[];
     queue?: unknown[];
@@ -339,8 +335,7 @@ function phoneView(stateNow: unknown, backupArmed: boolean): unknown {
     }),
     queue: state.queue ?? [],
     catalog: state.catalog ? { entries: state.catalog.entries ?? [] } : null,
-    icons: state.icons ?? {},
-    backup: backupArmed
+    icons: state.icons ?? {}
   };
 }
 
@@ -402,23 +397,6 @@ function sendIcon(data: Buffer | null, response: http.ServerResponse): void {
     "X-Content-Type-Options": "nosniff"
   });
   response.end(data);
-}
-
-/** The certificate backup the TV armed, once; then it is gone. */
-function sendBackup(run: PhoneRun, response: http.ServerResponse): void {
-  if (run.backup === null) {
-    fail(response, 404, "NO_BACKUP");
-    return;
-  }
-  const blob = run.backup;
-  run.backup = null;
-  response.writeHead(200, {
-    "Content-Type": "application/octet-stream",
-    "Content-Disposition": 'attachment; filename="tizenshelf-certificate-backup.json"',
-    "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff"
-  });
-  response.end(blob);
 }
 
 function install(
@@ -501,13 +479,10 @@ function servePaired(
 ): void {
   switch (key) {
     case "GET state":
-      send(response, 200, phoneView(run.deps.state(), run.backup !== null));
+      send(response, 200, phoneView(run.deps.state()));
       return;
     case "GET events":
       openStream(run, response);
-      return;
-    case "GET backup":
-      sendBackup(run, response);
       return;
     case "POST install":
       install(run.deps, request, response);
@@ -598,8 +573,7 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
       return deps.now();
     }),
     streams: [],
-    paired: 0,
-    backup: null
+    paired: 0
   };
   let listening = false;
   let closed = false;
@@ -662,14 +636,10 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
       // Not listening yet: ready answers false now.
       settle(false);
       listening = false;
-      run.backup = null;
       run.streams.forEach(function (stream) {
         stream.end();
       });
       server.close();
-    },
-    armBackup: function (blob) {
-      run.backup = blob;
     }
   };
   return phone;

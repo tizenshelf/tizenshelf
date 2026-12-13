@@ -652,13 +652,13 @@ test("Settings: the pane follows the list, OK enters it, each row shows its valu
   await shows(/Deutsch/);
   await has(t("settings.shown"));
   await has(t("settings.health.toFix", { n: 2 }));
-  await reach("set-cert-backup", "set-li-cert");
+  await reach("set-cert-remove", "set-li-cert");
   await shows(/7F2A/);
   await key(13); // OK on a row moves into its pane
-  await focused("set-cert-backup");
+  await focused("set-cert-remove");
   await press("set-cert-remove");
   await has(t("settings.cert.removeWarn"));
-  focus.set("set-cert-backup"); // leaving the button disarms it
+  focus.set("set-li-cert"); // leaving the button disarms it
   await settle();
   await until(
     () => !text().includes(t("settings.cert.removeWarn")),

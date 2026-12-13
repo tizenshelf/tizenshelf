@@ -72,12 +72,11 @@ function paint(s: Scheme): string[] {
     ".in:focus-within,.pair input:focus{box-shadow:inset 0 0 0 2px " + s.primary + "}",
     ".row,.acc div,.sk-row{background:" + s.list + "}",
     ".pb{background:" + s.container + ";color:" + s.onContainer + "}",
-    ".big,.panel a{background:" + s.primary + ";color:" + s.onPrimary + "}",
+    ".big{background:" + s.primary + ";color:" + s.onPrimary + "}",
     ".pb:disabled,.big:disabled{background:" + s.disabled + ";color:" + s.onDisabled + "}",
-    ".pb:focus-visible,.big:focus-visible,.back:focus-visible,.row:focus-visible,.panel a:focus-visible{outline:3px solid " +
+    ".pb:focus-visible,.big:focus-visible,.back:focus-visible,.row:focus-visible{outline:3px solid " +
       s.primary +
       "}",
-    ".panel{background:" + s.container + ";color:" + s.onContainer + "}",
     ".meta .ok,.route li:not(.o){color:" + s.on + "}",
     ".meta .ok .os-ic,.route .os-ic{color:" + s.ok + "}",
     ".route i{border-color:" + s.onVariant + "}",
@@ -130,16 +129,12 @@ export function phoneCss(): string {
     ".row .pb{height:auto;min-height:44px;padding:4px 16px;line-height:18px;white-space:normal;text-align:center}",
     ".big .os-ic{margin-inline-end:8px}",
     ".pb:disabled,.big:disabled{cursor:default}",
-    ".pb:focus-visible,.big:focus-visible,.back:focus-visible,.panel a:focus-visible{outline-offset:2px}",
+    ".pb:focus-visible,.big:focus-visible,.back:focus-visible{outline-offset:2px}",
     // the queue, floating over the list
     ".dock{position:fixed;left:16px;right:16px;bottom:16px;max-width:528px;margin:0 auto;border-radius:24px;padding:16px 20px;display:flex;align-items:center;font-size:14px;line-height:20px;box-shadow:0 2px 6px 2px rgba(0,0,0,.15),0 1px 2px rgba(0,0,0,.3)}",
     ".dock>div{flex:1;min-width:0;margin:0 16px}",
     ".dock .pr{height:4px;border-radius:2px;overflow:hidden;margin-top:8px}",
     ".dock .pr i{display:block;height:100%;border-radius:2px}",
-    ".panel{border-radius:24px;padding:20px;margin:0 0 16px}",
-    ".panel b{display:block;font-weight:500}",
-    ".panel p{margin:4px 0 16px;font-size:14px;line-height:20px}",
-    ".panel a{display:inline-flex;align-items:center;height:48px;padding:0 24px;border-radius:24px;font-weight:500;text-decoration:none}",
     ".back{display:inline-flex;align-items:center;height:48px;padding:0 16px 0 0;border:0;border-radius:24px;background:none;font:inherit;font-size:14px;font-weight:500;cursor:pointer}",
     ".back .os-ic{transform:rotate(180deg);margin-inline-end:8px}",
     "[dir=rtl] .back .os-ic{transform:none}",

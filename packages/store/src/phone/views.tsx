@@ -39,9 +39,6 @@ addStrings({
   "phone.stopPinned": "Pinned",
   "phone.stopReviewed": "Reviewed",
   "phone.stopTv": "Your TV",
-  "phone.backupTitle": "Certificate backup is ready",
-  "phone.backupBody": "Save it somewhere safe. This link works once.",
-  "phone.backupGet": "Download backup",
   "phone.failed": "The TV could not add that app. Try again on the TV.",
   "phone.failed.JOB_RUNNING": "That app is already on its way to the TV.",
   "phone.failed.UNKNOWN_ENTRY": "The TV's catalog does not offer that app right now.",
@@ -179,18 +176,6 @@ export function Header(): VNode {
         <b>{location.hostname}</b>
         <span>{t("phone.pairedWith")}</span>
       </div>
-    </div>
-  );
-}
-
-export function Backup(): VNode {
-  return (
-    <div class="panel">
-      <b>{t("phone.backupTitle")}</b>
-      <p>{t("phone.backupBody")}</p>
-      <a href="backup" download>
-        {t("phone.backupGet")}
-      </a>
     </div>
   );
 }

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Settings: certificate (status, facts, back up, the shared copy as a warning row, how to renew).
+// Settings: certificate (status, facts, the shared copy as a warning row, how to renew).
 
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { focus } from "../../focus";
+import { Focusable } from "../../focusable";
 import type { StoreState } from "../../api";
 import { Button } from "../../kit";
 import { extras } from "../../components/settings-extras";
@@ -28,11 +29,8 @@ addStrings({
   "settings.cert.signs": "Signs apps",
   "settings.cert.yes": "Yes",
   "settings.cert.no": "No",
-  "settings.cert.backup": "Back up to your phone",
   "settings.cert.renewHow": "To renew, run the installer on your phone or computer again.",
   "settings.cert.getHow": "To get one, run the installer on your phone or computer.",
-  "settings.cert.backupReady":
-    "On your phone, open the address in Search and download the backup. Keep this passphrase with it: {pass}",
   "settings.cert.sharedTitle": "A copy is kept for other apps",
   "settings.cert.shared":
     "TizenBrew Installer and apps that update themselves sign their installs with a copy in the TV's shared folder, which any app on this TV can read.",
@@ -66,7 +64,7 @@ export function CertificatePane(props: { state: StoreState }): VNode {
   const id = c.deviceIds[0] ? c.deviceIds[0].slice(-4).toUpperCase() : "";
   const until = c.present ? c.validUntil : null;
   const good = until !== null;
-  return (
+  const body = (
     <div>
       <PaneHead title={t("settings.cert")} lead={t("settings.cert.lead")} />
       <StateLine
@@ -89,17 +87,6 @@ export function CertificatePane(props: { state: StoreState }): VNode {
             c.signsApps ? [] : [{ label: t("settings.cert.signs"), value: t("settings.cert.no") }]
           )}
       />
-      <div class="os-sacts">
-        <Button
-          id="set-cert-backup"
-          group="set-pane"
-          icon="phone"
-          label={t("settings.cert.backup")}
-          onSelect={() => {
-            void run(extras.backup);
-          }}
-        />
-      </div>
       {c.sharedCopyPresent ? (
         <Warning
           tone="warn"
@@ -124,5 +111,13 @@ export function CertificatePane(props: { state: StoreState }): VNode {
       <Note text={message} />
       <p class="os-lead">{t(c.present ? "settings.cert.renewHow" : "settings.cert.getHow")}</p>
     </div>
+  );
+  // with nothing to press, the pane takes focus as a whole, as About does
+  return c.sharedCopyPresent ? (
+    body
+  ) : (
+    <Focusable id="set-cert" group="set-pane" class="os-pane-f">
+      {body}
+    </Focusable>
   );
 }

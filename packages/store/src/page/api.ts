@@ -97,8 +97,6 @@ export interface Api {
   health(): Promise<HealthRow[]>;
   /** Starts an installed app; rejects NOT_INSTALLED when the store has no such app. */
   open(entryId: string): Promise<void>;
-  /** Arms the phone download of the certificate backup; resolves with the passphrase to show. */
-  armBackup(): Promise<string>;
   removeSharedCopy(): Promise<void>;
   /** Removes every development app. */
   devRemoveAll(): Promise<void>;
@@ -158,8 +156,6 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     refreshCatalog: () => post("/catalog/refresh"),
     health: () => call("GET", "/health") as Promise<HealthRow[]>,
     open: (entryId) => post("/open", { entryId: entryId }),
-    armBackup: () =>
-      call("POST", "/certificate/backup").then((r) => (r as { passphrase: string }).passphrase),
     removeSharedCopy: () => post("/certificate/remove-shared"),
     devRemoveAll: () => post("/dev/remove-all"),
     devWindow: () => post("/dev/window"),

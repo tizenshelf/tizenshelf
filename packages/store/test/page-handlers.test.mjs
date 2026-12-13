@@ -367,33 +367,18 @@ test("the settings panes call the store from every button", async () => {
   assert.ok(a.calls.some((c) => c[0] === "setSettings"));
 });
 
-test("the certificate, TizenBrew and open calls go to their routes", async () => {
+test("the certificate and open calls go to their routes", async () => {
   const { createApi } = await import("../build/page/api.js");
   const f = fakeIo();
   await f.io.startService();
   const api = createApi(f.io, "tok");
   await api.open("a");
-  await api.armBackup();
   await api.removeSharedCopy();
   assert.deepEqual(
     f.log.requests.map((r) => [r[0] + " " + r[1], r[3]]),
     [
       ["POST /open", { entryId: "a" }],
-      ["POST /certificate/backup", undefined],
       ["POST /certificate/remove-shared", undefined]
     ]
   );
-});
-
-test("the wired extras: the backup's passphrase line", async () => {
-  const { extras, wireExtras } = await import("../build/page/components/settings-extras.js");
-  const { t } = await import("../build/page/i18n.js");
-  const saved = { ...extras };
-  wireExtras({ armBackup: async () => "correct horse" });
-  try {
-    assert.equal(await extras.backup(), t("settings.cert.backupReady", { pass: "correct horse" }));
-  } finally {
-    for (const key of Object.keys(extras)) delete extras[key];
-    Object.assign(extras, saved);
-  }
 });

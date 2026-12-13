@@ -151,8 +151,7 @@ sequence:
    removes its updater, `TizenShlfU`, which the TV's Apps list does not show.
 3. When the pane says so, open **Apps** on the TV, hold **OK** on TizenShelf
    and delete it. The TV deletes the store, its certificate and its other
-   data. A certificate backup that you made stays on your phone. Delete that
-   file on the phone if you do not need it.
+   data.
 
 If the store was deleted first, the updater stays. The remote cannot delete it.
 Delete it with `sdb` from the Tizen tools on a computer:
@@ -220,10 +219,6 @@ certificate for this TV. Without it, the TV refuses installs and updates.
 The pane shows which TV the certificate is for, the last day it is valid and
 whether it signs apps.
 
-- **Back up to your phone**: pair a phone first (see
-  [Search from your phone](#search-from-your-phone)). The TV shows a
-  passphrase. On the phone, download the backup and keep the passphrase with
-  it.
 - **A copy is kept for other apps**: shown when TizenBrew Installer's
   certificate file is in the TV's shared folder. TizenBrew Installer, and
   apps that update themselves, sign with it. Any app on the TV can read that
@@ -231,7 +226,7 @@ whether it signs apps.
   those apps cannot install or update.
 
 The certificate stays on the TV, in the store's private data. Other apps
-cannot read it there. It leaves the TV only in a backup that you make.
+cannot read it there. It never leaves the TV.
 
 To renew the certificate, run the installer on your phone or computer again.
 

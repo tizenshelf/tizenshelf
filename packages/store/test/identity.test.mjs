@@ -91,38 +91,7 @@ test("a certificate sent by the installer is opened with its one-time key and ke
   });
 });
 
-test("a backup under a passphrase round trips, and the wrong passphrase is BAD_PASSWORD", () => {
-  const dir = tempDir("os-id-");
-  const identity = testIdentity();
-  const store = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
-  assert.throws(() => store.exportBackup("a long secret phrase"), { code: "NO_IDENTITY" });
-  store.importFromHandoff(handoff(identity, Buffer.alloc(32, 2)), Buffer.alloc(32, 2));
-  const backup = store.exportBackup("correct horse battery");
-  assert.equal(JSON.parse(backup.toString()).v, 1);
-  assert.doesNotMatch(backup.toString(), /PRIVATE KEY/);
-  const other = createIdentityStore({
-    dir: tempDir("os-id-"),
-    sharedFile: path.join(dir, "none.json")
-  });
-  assert.throws(() => other.importBackup(backup, "wrong passphrase!"), { code: "BAD_PASSWORD" });
-  assert.equal(other.loadIdentity(), null);
-  assert.deepEqual(chains(other.importBackup(backup, "correct horse battery")), chains(identity));
-  assert.deepEqual(chains(other.loadIdentity()), chains(identity));
-  // Like any other way in: never over a certificate the store has, never one that did not sign it.
-  assert.throws(() => other.importBackup(backup, "correct horse battery"), {
-    code: "IDENTITY_EXISTS"
-  });
-  const foreign = createIdentityStore({
-    dir: tempDir("os-id-"),
-    sharedFile: path.join(dir, "none.json"),
-    ownAuthorCert: () => Buffer.from("another author")
-  });
-  assert.throws(() => foreign.importBackup(backup, "correct horse battery"), {
-    code: "IDENTITY_NOT_OURS"
-  });
-});
-
-test("a damaged certificate file reads as no certificate, and a backup that is not one is refused", () => {
+test("a damaged certificate file reads as no certificate", () => {
   const dir = tempDir("os-id-");
   writeFileSync(
     path.join(dir, "identity.json"),
@@ -131,25 +100,6 @@ test("a damaged certificate file reads as no certificate, and a backup that is n
   const store = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
   assert.equal(store.loadIdentity(), null);
   assert.equal(store.status().signsApps, false);
-  for (const text of ["not json", JSON.stringify({ v: 2 })]) {
-    assert.throws(() => store.importBackup(Buffer.from(text), "a long passphrase"), {
-      code: "UNSUPPORTED_IDENTITY_FORMAT"
-    });
-  }
-  // A backup without its salt does not open with the right passphrase either.
-  const source = createIdentityStore({
-    dir: tempDir("os-id-"),
-    sharedFile: path.join(dir, "none.json")
-  });
-  source.importFromHandoff(handoff(testIdentity(), Buffer.alloc(32, 3)), Buffer.alloc(32, 3));
-  const backup = JSON.parse(source.exportBackup("correct horse battery").toString());
-  delete backup.salt;
-  assert.throws(
-    () => store.importBackup(Buffer.from(JSON.stringify(backup)), "correct horse battery"),
-    {
-      code: "BAD_PASSWORD"
-    }
-  );
 });
 
 test("a shared copy that cannot be deleted is reported as kept", () => {
@@ -197,14 +147,12 @@ test("the shared copy is kept while the store has no certificate of its own", ()
   assert.equal(existsSync(shared), true);
 });
 
-test("a short backup passphrase and a truncated GCM tag or IV are refused", () => {
+test("a handoff with a truncated GCM tag or IV is refused", () => {
   const dir = tempDir("os-id-");
   const store = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
   const identity = testIdentity();
   const key = Buffer.alloc(32, 3);
   store.importFromHandoff(handoff(identity, key), key);
-  assert.throws(() => store.exportBackup(""), { code: "BAD_REQUEST" });
-  assert.throws(() => store.exportBackup("too short"), { code: "BAD_REQUEST" });
   const file = JSON.parse(handoff(identity, key).toString());
   const short = { ...file, tag: Buffer.from(file.tag, "base64").subarray(0, 4).toString("base64") };
   assert.throws(() => store.importFromHandoff(Buffer.from(JSON.stringify(short)), key), {

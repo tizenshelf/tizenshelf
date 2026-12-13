@@ -83,8 +83,7 @@ const server = createServer((req, res) => {
       JSON.stringify({
         apps: current.apps ?? [],
         queue: current.queue ?? [],
-        catalog,
-        backup: current.backup ?? false
+        catalog
       })
     );
   }
