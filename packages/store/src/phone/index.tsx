@@ -9,16 +9,7 @@ import { isRtl, setLanguage } from "../page/i18n";
 import { setIconSources } from "../page/kit";
 import { install, loadState, pair, type PairResult, type PhoneState } from "./net";
 import { Loading } from "../page/loading";
-import {
-  Backup,
-  DetailView,
-  Dock,
-  failedText,
-  Header,
-  ListBones,
-  ListView,
-  PairView
-} from "./views";
+import { DetailView, Dock, failedText, Header, ListBones, ListView, PairView } from "./views";
 
 export function App(): ReturnType<typeof h> {
   const [state, setState] = useState<PhoneState | "unpaired" | "loading" | "unreachable">(
@@ -89,7 +80,6 @@ export function App(): ReturnType<typeof h> {
     return (
       <div>
         <Header />
-        {current.backup ? <Backup /> : null}
         {notice ? <div class="msg">{notice}</div> : null}
         {entry ? (
           <DetailView

@@ -284,7 +284,7 @@ test("wrong codes older than a minute do not add up", async () => {
 
 test("everything but the page and pairing needs the session", async () => {
   const ctx = await start();
-  for (const route of ["state", "events", "backup"]) {
+  for (const route of ["state", "events"]) {
     assert.equal((await call(ctx, { route })).status, 401, route);
   }
   assert.equal((await call(ctx, { method: "POST", route: "install", body: {} })).status, 401);
@@ -300,7 +300,7 @@ test("state is trimmed: no settings, certificate or install counters", async () 
   const cookie = await paired(ctx);
   const reply = await call(ctx, { route: "state", cookie });
   assert.equal(reply.status, 200);
-  assert.deepEqual(Object.keys(reply.json).sort(), ["apps", "backup", "catalog", "icons", "queue"]);
+  assert.deepEqual(Object.keys(reply.json).sort(), ["apps", "catalog", "icons", "queue"]);
   assert.deepEqual(reply.json.icons, {});
   assert.deepEqual(reply.json.apps[0], {
     entryId: "demo-app",
@@ -347,21 +347,6 @@ test("undo, remove, update, policy, settings and the store's own api have no rou
     }
   }
   assert.deepEqual(ctx.installs, []);
-  ctx.phone.close();
-});
-
-test("the backup downloads once after the tv arms it, then is gone", async () => {
-  const ctx = await start();
-  const cookie = await paired(ctx);
-  assert.equal((await call(ctx, { route: "backup", cookie })).status, 404);
-  ctx.phone.armBackup(Buffer.from("sealed"));
-  assert.equal((await call(ctx, { route: "state", cookie })).json.backup, true);
-  const download = await call(ctx, { route: "backup", cookie });
-  assert.equal(download.status, 200);
-  assert.equal(download.text, "sealed");
-  assert.match(download.headers["content-disposition"], /attachment/);
-  assert.equal((await call(ctx, { route: "backup", cookie })).status, 404);
-  assert.equal((await call(ctx, { route: "state", cookie })).json.backup, false);
   ctx.phone.close();
 });
 
@@ -533,8 +518,7 @@ test("a store state with parts missing reads as empty lists for the phone", asyn
     apps: [],
     queue: [],
     catalog: null,
-    icons: {},
-    backup: false
+    icons: {}
   });
   state = {
     apps: [{ entryId: "a-app", status: "installed", version: "1", updateVersion: "2" }],

@@ -16,8 +16,6 @@ export interface PhoneState {
   catalog: { entries: CatalogEntry[] } | null;
   /** Entry id to the SHA-256 of its icon, for the apps whose icon the TV keeps. */
   icons?: Record<string, string>;
-  /** The TV armed the certificate backup: one download is waiting. */
-  backup: boolean;
 }
 export type PairResult = "ok" | "bad" | "locked" | "error";
 

@@ -285,9 +285,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       return catalog.refresh().then(refresher.tell);
     },
     health: health.check,
-    phone: function () {
-      return phoneWindow.current();
-    },
     now: now
   });
   const state = createStateView({

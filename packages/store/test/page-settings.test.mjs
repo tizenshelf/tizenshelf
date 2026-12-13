@@ -361,14 +361,13 @@ test("panes on screen: a health check with no service, actions and their failure
 
     // an action that fails says why; one that ends with nothing to say clears the line
     box = await show(preact.h(CertificatePane, { state }));
-    extras.backup = async () => "Download it on your phone, passphrase: correct horse";
-    await press("set-cert-backup");
-    await sees(/passphrase: correct horse/);
-    extras.backup = () => Promise.reject("offline");
-    await press("set-cert-backup");
+    extras.removeSharedCopy = () => Promise.reject("offline");
+    await press("set-cert-remove");
+    await press("set-cert-remove");
     await sees(/offline/);
-    extras.backup = async () => undefined;
-    await press("set-cert-backup");
+    extras.removeSharedCopy = async () => undefined;
+    await press("set-cert-remove");
+    await press("set-cert-remove");
     await lost(/offline/);
     preact.render(null, box);
   } finally {

@@ -124,8 +124,6 @@ data that we can lose.
   `Host` and `Origin` headers. It sends a strict content security policy. A
   phone can:
   - browse and queue installs;
-  - take a certificate backup that the TV prepared, once, encrypted with a
-    passphrase that only the TV shows;
   - install development apps that load from its own address, but only while
     **For developers** is open on the TV (or was in the last 10 minutes), so
     a guest who paired once to browse cannot.
@@ -249,7 +247,7 @@ after it checks the signature.
   1. use the debug bridge to restart the store with its debugger open, since
      the store is signed with the same certificate;
   2. read the store's private files from inside the store's page, including
-     the TV's certificate, or ask the store's API for a certificate backup;
+     the TV's certificate;
   3. sign a newer "store" with that certificate and install it over the real
      one.
 

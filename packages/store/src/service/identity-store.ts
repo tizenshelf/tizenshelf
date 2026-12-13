@@ -28,10 +28,6 @@ export interface IdentityStore {
   loadIdentity(): SigningIdentity | null;
   /** Takes a certificate sent by the installer: AES-256-GCM `{v, iv, tag, data}` under a one-time key. */
   importFromHandoff(file: Buffer, oneTimeKey: Buffer): SigningIdentity;
-  /** The certificate encrypted under a passphrase, for the phone page. */
-  exportBackup(passphrase: string): Buffer;
-  /** The reverse of `exportBackup`; the certificate is kept as the store's own. */
-  importBackup(file: Buffer, passphrase: string): SigningIdentity;
   /** Deletes TizenBrew Installer's shared copy once the store has its own. */
   removeSharedCopy(): boolean;
   status: () => IdentityStatus;
@@ -47,8 +43,6 @@ interface Plain {
 }
 interface Sealed {
   v: 1;
-  kdf?: "pbkdf2";
-  salt?: string;
   iv: string;
   tag: string;
   data: string;
@@ -58,12 +52,9 @@ interface Stored {
   plain?: Plain;
 }
 
-const PBKDF2_ROUNDS = 200000;
-const MIN_PASSPHRASE = 12;
 const IV_BYTES_EXPECTED = 12;
 const TAG_BYTES_EXPECTED = 16;
 const KEY_BYTES = 32;
-const IV_BYTES = 12;
 
 function wrapKey(key: SigningKey): StoredKey {
   return {
@@ -92,23 +83,6 @@ function toPlain(identity: SigningIdentity): Plain {
 
 function fromPlain(plain: Plain): SigningIdentity {
   return { author: unwrapKey(plain.author), distributor: unwrapKey(plain.distributor) };
-}
-
-function derive(password: string, salt: Buffer): Buffer {
-  return crypto.pbkdf2Sync(password, salt, PBKDF2_ROUNDS, KEY_BYTES, "sha256");
-}
-
-function seal(plain: Plain, key: Buffer, extra: Partial<Sealed>): Sealed {
-  const iv = crypto.randomBytes(IV_BYTES);
-  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-  const data = Buffer.concat([cipher.update(fromString(JSON.stringify(plain))), cipher.final()]);
-  return {
-    v: 1,
-    ...extra,
-    iv: iv.toString("base64"),
-    tag: cipher.getAuthTag().toString("base64"),
-    data: data.toString("base64")
-  };
 }
 
 function open(sealed: Sealed, key: Buffer, failure: string): Plain {
@@ -210,27 +184,6 @@ export function createIdentityStore(options: {
         throw codedError("HANDOFF_INVALID", "The one-time key must be 32 bytes");
       }
       const found = fromPlain(open(readSealed(handoff), oneTimeKey, "HANDOFF_INVALID"));
-      accept(found);
-      return keep(found);
-    },
-    exportBackup: function (passphrase) {
-      const identity = loadIdentity();
-      if (!identity) throw codedError("NO_IDENTITY", "There is no certificate to back up");
-      // The backup is the only form in which the key leaves the TV, and a file can be tried offline.
-      if (passphrase.length < MIN_PASSPHRASE) {
-        throw codedError("BAD_REQUEST", "The passphrase needs at least 12 characters");
-      }
-      const salt = crypto.randomBytes(16);
-      const sealed = seal(toPlain(identity), derive(passphrase, salt), {
-        kdf: "pbkdf2",
-        salt: salt.toString("base64")
-      });
-      return fromString(JSON.stringify(sealed));
-    },
-    importBackup: function (backup, passphrase) {
-      const sealed = readSealed(backup);
-      const salt = fromString(sealed.salt ?? "", "base64");
-      const found = fromPlain(open(sealed, derive(passphrase, salt), "BAD_PASSWORD"));
       accept(found);
       return keep(found);
     },

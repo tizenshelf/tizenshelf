@@ -37,8 +37,8 @@ All of it is in the store's private folder, which other apps cannot read:
 - the list of apps that the store installed, with their versions;
 - the catalog, and the icons and screenshots of its apps.
 
-The certificate leaves the TV only in a backup that you make. When you remove
-the store, the TV deletes this folder.
+The certificate never leaves the TV. When you remove the store, the TV deletes
+this folder.
 
 ## The installers
 

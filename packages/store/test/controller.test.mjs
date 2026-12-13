@@ -690,11 +690,6 @@ test("routes: open, default policy, first run, shared copy and QR codes", async 
     const removed = await s.call("POST", "/certificate/remove-shared");
     assert.equal(removed.status, 200);
     assert.equal(typeof removed.body.removed, "boolean");
-    assert.equal((await s.call("POST", "/certificate/backup")).status, 409);
-    await pairPhone(s);
-    const backup = await s.call("POST", "/certificate/backup");
-    assert.equal(backup.status, 200);
-    assert.match(backup.body.passphrase, /^[0-9a-f]{4}(-[0-9a-f]{4}){3}$/);
   } finally {
     s.store.stop();
   }
@@ -1366,27 +1361,6 @@ test("the store and the app never both ask about a version; an urgent one that f
     assert.deepEqual((await demo()).ask, { why: "Fixes a hole." });
   } finally {
     s.store.stop();
-  }
-});
-
-test("the certificate backup is refused when it cannot be done", async () => {
-  const none = await running({ identity: false });
-  try {
-    const post = (route, body) => none.call("POST", route, body);
-    await pairPhone(none);
-    assert.equal((await post("/certificate/backup")).body.code, "NO_IDENTITY");
-  } finally {
-    none.store.stop();
-  }
-  const off = await running({ phone: false });
-  try {
-    const backup = await off.call("POST", "/certificate/backup");
-    assert.deepEqual(
-      [backup.body.code, backup.body.message],
-      ["NOT_AVAILABLE", "The phone page is off"]
-    );
-  } finally {
-    off.store.stop();
   }
 });
 

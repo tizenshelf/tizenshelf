@@ -2,7 +2,6 @@
 // What the page and the phone may ask the service to do, each request checked before it is
 // queued. Every refusal is a coded error, sent back as a rejected promise.
 
-import * as crypto from "crypto";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import type { Policy, StoreActions } from "./api";
 import { appIdOf, type AppRecord, type AppsStore } from "./apps";
@@ -12,7 +11,6 @@ import type { DevApps } from "./dev-apps";
 import type { HealthRow } from "./health";
 import type { IdentityStore } from "./identity-store";
 import type { Job } from "./installer";
-import type { PhoneServer } from "./phone-server";
 import type { Previews } from "./previews";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
@@ -37,8 +35,6 @@ export interface ActionsDeps {
   tellApps: () => void;
   refreshCatalog: () => Promise<void>;
   health: () => Promise<HealthRow[]>;
-  /** The phone page's server while it is open. */
-  phone: () => PhoneServer | null;
   /** The store's clock. */
   now: () => Date;
 }
@@ -79,13 +75,6 @@ function checked<T, R>(check: () => T, next: (value: T) => Promise<R>): Promise<
 
 function resolved<T>(value: T): Promise<T> {
   return Promise.resolve(value);
-}
-
-function passphrase(): string {
-  return crypto
-    .randomBytes(8)
-    .toString("hex")
-    .replace(/(.{4})(?=.)/g, "$1-");
 }
 
 export function createActions(d: ActionsDeps): Actions {
@@ -206,16 +195,6 @@ export function createActions(d: ActionsDeps): Actions {
           return d.tizen.launch(appIdOf(record));
         }
       );
-    },
-    certBackup: function () {
-      return checked(function () {
-        const phone = d.phone();
-        if (!phone) throw codedError("NOT_AVAILABLE", "The phone page is off");
-        if (!phone.paired) throw codedError("NOT_AVAILABLE", "Pair a phone first");
-        const secret = passphrase();
-        phone.armBackup(d.identity.exportBackup(secret));
-        return { passphrase: secret };
-      }, resolved);
     },
     certRemoveShared: function () {
       return Promise.resolve({ removed: d.identity.removeSharedCopy() });

@@ -1045,13 +1045,6 @@ var checks = [
       store.importFromHandoff(handoff, key);
       var later = create({ dir: own, sharedFile: shared });
       if (later.loadIdentity().author.keyPem !== adopted.author.keyPem) throw new Error("reload");
-      var other = create({ dir: path.join(dir, "other"), sharedFile: shared });
-      fs.mkdirSync(path.join(dir, "other"));
-      var restored = other.importBackup(
-        later.exportBackup("a long enough phrase"),
-        "a long enough phrase"
-      );
-      if (restored.distributor.keyPem !== adopted.distributor.keyPem) throw new Error("backup");
       if (!later.status().validUntil) throw new Error("status");
     }
   ],

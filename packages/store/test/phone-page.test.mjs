@@ -34,7 +34,6 @@ const state = (extra = {}) => ({
   apps: [],
   queue: [],
   catalog: { entries: [entry()] },
-  backup: false,
   ...extra
 });
 
@@ -230,7 +229,7 @@ test("taps and keys on the list and the app page call back with the entry id", a
 });
 
 test("the phone's views at their edges: npm and verified apps, no catalog, the dock's states", async () => {
-  const { DetailView, Dock, InstallButton, ListView, Header, Backup } =
+  const { DetailView, Dock, InstallButton, ListView, Header } =
     await import("../build/phone/views.js");
   const none = () => undefined;
   const npm = entry({
@@ -293,7 +292,6 @@ test("the phone's views at their edges: npm and verified apps, no catalog, the d
   } finally {
     delete globalThis.location;
   }
-  assert.match(render(h(Backup, {})), /<a href="backup" download/);
 });
 
 test("the pairing form sends the code in capitals, only once it has four characters", async () => {
