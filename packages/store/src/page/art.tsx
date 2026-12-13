@@ -851,8 +851,9 @@ function veil(
         words = Math.max(words, need[u - k] * fall[k]);
       across.push(Math.max(1 - smooth(u / (w * 0.2)), words));
     }
-    const how = String(back) + across.join();
-    if (shared && lastVeil?.how === how) {
+    const how = [back ? 1 : 0].concat(across);
+    // (every veil has as many columns)
+    if (shared && lastVeil && how.every((a, u) => a === lastVeil?.how[u])) {
       done(lastVeil.el);
       return;
     }
@@ -893,7 +894,7 @@ function veil(
  * The last veil drawn. Most icons' colours are calm under the words and their veils are the same
  * one: it is drawn and encoded once.
  */
-let lastVeil: { how: string; el: HTMLCanvasElement; blob?: Blob; url?: string } | null = null;
+let lastVeil: { how: number[]; el: HTMLCanvasElement; blob?: Blob; url?: string } | null = null;
 
 /** The hero picture down to a few dozen pixels and back up: a blur nothing computes live. */
 function soften(hero: HTMLCanvasElement): HTMLCanvasElement {
