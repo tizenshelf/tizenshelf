@@ -361,7 +361,7 @@ test("the page's drawing of a kept picture is kept only with the token, and serv
     wait: async () => undefined
   });
   await icons.sync([
-    { id: "app-a", icon: { url: "https://e.invalid/a", sha256: sha, size: pic.length } }
+    { id: "app-a", name: "A", icon: { url: "https://e.invalid/a", sha256: sha, size: pic.length } }
   ]);
   const api = startApi({
     port: 0,

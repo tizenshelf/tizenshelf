@@ -7,7 +7,7 @@ import test from "node:test";
 import { tempDir } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
-const { createIconCache } = require("../build/service/icons.js");
+const { createIconCache, letterOf } = require("../build/service/icons.js");
 
 function png(side, salt = 0) {
   const data = Buffer.alloc(40);
@@ -22,6 +22,7 @@ const nowait = async () => undefined;
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 const withIcon = (id, url, data) => ({
   id,
+  name: id,
   icon: { url, sha256: sha(data), size: data.length }
 });
 
@@ -40,7 +41,7 @@ test("icons are downloaded once, checked against their pin, and forgotten with t
   const b = withIcon("app-b", "https://e.invalid/b.png", other);
   // Pins bytes the address does not serve: refused, and asked for again at the next sync.
   const forged = withIcon("app-c", "https://e.invalid/a.png", png(300, 3));
-  const none = { id: "app-d" };
+  const none = { id: "app-d", name: "D" };
   await cache.sync([a, b, forged, none]);
   // (the forged one given up: "", the letter tile)
   assert.deepEqual(cache.kept([a, b, forged, none]), {
@@ -90,6 +91,7 @@ test("screenshots are kept like icons, in the entry's order, checked as screensh
   const pin = (url, data) => ({ url, sha256: sha(data), size: data.length });
   const entry = {
     id: "app-s",
+    name: "S",
     screenshots: [
       pin("https://e.invalid/3.png", lost),
       pin("https://e.invalid/1.png", wide),
@@ -129,9 +131,10 @@ test("prepared art is kept when it is the exact JPEG its kind asks for", async (
   const pin = (url, data) => ({ url, sha256: sha(data), size: data.length });
   const good = {
     id: "a",
+    name: "A",
     art: { hero: pin("https://e.invalid/h.jpg", hero), card: pin("https://e.invalid/c.jpg", card) }
   };
-  const bad = { id: "b", art: { hero: pin("https://e.invalid/w.png", wrong) } };
+  const bad = { id: "b", name: "B", art: { hero: pin("https://e.invalid/w.png", wrong) } };
   await cache.sync([good, bad]);
   assert.ok(cache.read(sha(hero)).equals(hero));
   assert.ok(cache.read(sha(card)).equals(card));
@@ -349,4 +352,24 @@ test("a sync while another runs downloads nothing that one already asked for", a
   down = false;
   await lost.sync([entries[0]]);
   assert.equal(lost.kept([entries[0]])["app-0"], sha(pics[0]));
+});
+
+test("an app without an icon: its letter tile's drawings are kept by the page's name and go with it", async () => {
+  const { sha256Hex } = await import("../build/page/hmac.js");
+  const dir = path.join(tempDir("os-letter-"), "icons");
+  const cache = createIconCache({ dir, fetch: async () => null, wait: nowait });
+  const app = { id: "app-l", name: "\u00e9t\u00e9" };
+  // (the page names the tile from the app's id and first letter: kit.tsx letterHash)
+  const name = letterOf(app);
+  assert.equal(name, sha256Hex("app-l\n" + String("\u00c9".charCodeAt(0))));
+  const card = name + ".card2-square.png";
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
+  assert.equal(cache.keepMade(card, pngBytes), false, "before the app is listed");
+  await cache.sync([app]);
+  assert.equal(cache.keepMade(card, pngBytes), true);
+  const again = createIconCache({ dir, fetch: async () => null, wait: nowait });
+  await again.sync([app]);
+  assert.deepEqual(again.made(), [card]);
+  await again.sync([{ ...app, name: "Summer" }]);
+  assert.deepEqual(again.made(), []);
 });

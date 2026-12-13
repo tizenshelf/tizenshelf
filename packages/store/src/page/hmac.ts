@@ -68,6 +68,14 @@ function ascii(text: string): number[] {
   return out;
 }
 
+const hex = (bytes: number[]): string =>
+  bytes.map((b) => ("0" + b.toString(16)).slice(-2)).join("");
+
+/** Lowercase hex of SHA-256 of ASCII `text`. */
+export function sha256Hex(text: string): string {
+  return hex(sha256(ascii(text)));
+}
+
 /** Lowercase hex of HMAC-SHA256(key, message). */
 export function hmacSha256Hex(key: string, message: string): string {
   let k = ascii(key);
@@ -75,5 +83,5 @@ export function hmacSha256Hex(key: string, message: string): string {
   while (k.length < 64) k.push(0);
   const inner = sha256(k.map((b) => b ^ 0x36).concat(ascii(message)));
   const mac = sha256(k.map((b) => b ^ 0x5c).concat(inner));
-  return mac.map((b) => ("0" + b.toString(16)).slice(-2)).join("");
+  return hex(mac);
 }
