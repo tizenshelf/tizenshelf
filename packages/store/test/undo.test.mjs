@@ -251,7 +251,6 @@ test("no other api route runs undo (the controller makes undo jobs only for POST
     for (const route of [
       "/install",
       "/update",
-      "/update-all",
       "/remove",
       "/policy",
       "/settings",

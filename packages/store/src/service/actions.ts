@@ -14,7 +14,6 @@ import type { IdentityStore } from "./identity-store";
 import type { Job } from "./installer";
 import type { PhoneServer } from "./phone-server";
 import type { Previews } from "./previews";
-import { offeredUpdate } from "./scheduler";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
 import type { TizenFacade } from "./tizen-facade";
@@ -35,8 +34,6 @@ export interface ActionsDeps {
   tizen: TizenFacade;
   /** Queues a job unless another kind of job for that app waits or runs. */
   submit: (job: Job) => Promise<void>;
-  /** Queues a job without that check. */
-  begin: (job: Job) => void;
   /** Tells the installed apps what the store knows now (the notice file). */
   tellApps: () => void;
   refreshCatalog: () => Promise<void>;
@@ -155,21 +152,6 @@ export function createActions(d: ActionsDeps): Actions {
           });
         }
       );
-    },
-    updateAll: function () {
-      // The store's own update goes last: it stops the service, so the others are queued first.
-      d.apps
-        .list()
-        .filter(function (record) {
-          return offeredUpdate(record, d.catalog) !== null;
-        })
-        .sort(function (a, b) {
-          return Number(a.entryId === STORE_ENTRY_ID) - Number(b.entryId === STORE_ENTRY_ID);
-        })
-        .forEach(function (record) {
-          d.begin(userJob("update", record.entryId));
-        });
-      return Promise.resolve();
     },
     asked: function (entryId) {
       d.asks.asked(entryId);

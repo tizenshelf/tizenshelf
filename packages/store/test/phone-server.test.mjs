@@ -331,7 +331,6 @@ test("undo, remove, update, policy, settings and the store's own api have no rou
     "undo",
     "remove",
     "update",
-    "update-all",
     "policy",
     "settings",
     "health",

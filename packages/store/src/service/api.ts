@@ -22,7 +22,6 @@ export interface StoreEvent {
 export interface StoreActions {
   install(entryId: string): Promise<void>;
   update(entryId: string): Promise<void>;
-  updateAll(): Promise<void>;
   /** The person was asked about the app's update. */
   asked(entryId: string): Promise<void>;
   undo(entryId: string): Promise<void>;
@@ -237,8 +236,6 @@ function appRoute(actions: StoreActions, route: string, body: Body): Promise<unk
 /** The routes about the store itself: its updates, certificate, settings and development apps. */
 function storeRoute(actions: StoreActions, route: string, body: Body): Promise<unknown> | null {
   switch (route) {
-    case "/update-all":
-      return actions.updateAll();
     case "/certificate/backup":
       return actions.certBackup();
     case "/certificate/lock":
