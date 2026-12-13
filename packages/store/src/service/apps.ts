@@ -58,10 +58,18 @@ export function appIdOf(record: Pick<AppRecord, "packageId" | "appId">): string 
   return record.appId ?? record.packageId + ".App";
 }
 
-export function createAppsStore(file: string): AppsStore {
+export function createAppsStore(file: string, saveFailed?: (error: unknown) => void): AppsStore {
   let apps = readJson<{ apps: Record<string, AppRecord> }>(file, { apps: {} }).apps;
+  // The records in memory are what the store goes by. A save that fails (a full disk) does not
+  // throw into the install, update or check that asked for it: the next save writes every record,
+  // and after a restart the store reconciles what the file kept with what the TV has.
   const save = function (): void {
-    writeJsonAtomic(file, { apps: apps });
+    try {
+      writeJsonAtomic(file, { apps: apps });
+    } catch (error) {
+      // Kept in memory; written by the next save that works.
+      if (saveFailed) saveFailed(error);
+    }
   };
   return {
     list: function () {
