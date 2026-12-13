@@ -759,14 +759,37 @@ test("a result code that is not a plain code is read as no code", async () => {
   }
 });
 
-test("the store's own removal uninstalls the helper and deletes its files, once it is there", async () => {
+test("the store's removal hands a signed plan to the helper it has; nothing installs", async () => {
   const s = setup();
   await s.selfUpdate.prepare();
-  writeFileSync(s.resultFile, "{}");
+  const before = s.commands.length;
   assert.equal((await s.run("remove")).ok, true);
-  assert.equal(s.commands.at(-1), "0 vd_appuninstall TizenShlfU");
-  assert.equal(existsSync(s.helperFile) || existsSync(s.resultFile), false);
-  const count = s.commands.length;
-  assert.equal((await s.run("remove")).ok, true);
-  assert.equal(s.commands.length, count, "nothing to remove the second time");
+  assert.deepEqual(s.commands.slice(before), ["0 was_execute TizenShlfU.App"]);
+  const plan = planOf(s);
+  assert.deepEqual(
+    [plan.kind, plan.packageId, plan.version, plan.expires - plan.createdAt],
+    ["remove", "TizenShelf", "1.2.2", 10 * 60 * 1000]
+  );
+  const keys = JSON.parse(text(s.staged.TizenShlfU, "service/keys.json"));
+  assert.ok(signedBy(keys.certificate, readFileSync(s.planFile, "utf8"), signatureOf(s)));
+  assert.deepEqual(validPlan(plan, { staging: s.stageDir }), plan);
+});
+
+test("while a removal is pending the helper is not installed again", async () => {
+  const s = setup();
+  await s.selfUpdate.prepare();
+  await s.run("remove");
+  // the helper's language changed (or it went): prepare() would build and install it again
+  s.installed.delete("TizenShlfU.App");
+  const before = s.commands.length;
+  await s.selfUpdate.prepare();
+  assert.equal(s.commands.length, before);
+  // a failed removal: its result is read once, and the store goes on as before
+  const pending = JSON.parse(readFileSync(s.pendingFile, "utf8"));
+  writeFileSync(
+    s.resultFile,
+    JSON.stringify({ planId: pending.planId, version: "1.2.2", ok: false, code: "INSTALL_FAILED" })
+  );
+  assert.equal(s.selfUpdate.collectResult(), null);
+  assert.equal(existsSync(s.pendingFile), false);
 });

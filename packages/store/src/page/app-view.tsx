@@ -25,6 +25,7 @@ import { Icon } from "./icons";
 import { AppIcon, At, Button, Label, iconState } from "./kit";
 import { setBarHidden } from "./rail";
 import { router } from "./router";
+import { SELF_ID } from "./board-model";
 import { ScrollArea, scrolled } from "./scroll";
 import type { Failure, LiveJob, StoreView } from "./state";
 import { DoneNote, JobBar, Stages, jobOf, stepLabel, useJustDone } from "./app-progress";
@@ -456,7 +457,9 @@ function appActions(
           kind="secondary"
           label={t("common.remove")}
           onSelect={() => {
-            open("remove");
+            // the store's own removal has its own question, in Settings
+            if (installed.entryId === SELF_ID) router.push("remove-store");
+            else open("remove");
           }}
         />
       ) : null}

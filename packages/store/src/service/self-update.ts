@@ -30,6 +30,7 @@ import {
   PLAN_LIFE_MS,
   SIGNATURE_FILE,
   STORE_PACKAGE_ID,
+  type RemovePlan,
   type UpdatePlan
 } from "../helper/service";
 import { entryVersion, laterVersion, outOfDate, type CatalogSync } from "./catalog-sync";
@@ -100,6 +101,7 @@ export interface SelfUpdate {
 
 interface Pending {
   planId?: unknown;
+  kind?: unknown;
   version?: unknown;
   entryVersion?: unknown;
   stagedPath?: unknown;
@@ -355,6 +357,23 @@ function newPlan(
   };
 }
 
+/** Writes the plan with its author signature into the shared folder and launches the helper. */
+function sendPlan(
+  deps: SelfUpdateDeps,
+  shared: SharedFiles,
+  plan: UpdatePlan | RemovePlan,
+  identity: SigningIdentity
+): Promise<void> {
+  // Signed with the author key the helper carries the certificate of.
+  const text = JSON.stringify(plan);
+  writeShared(shared.plan, text);
+  writeShared(
+    shared.signature,
+    crypto.createSign("sha256").update(text).sign(identity.author.keyPem, "base64")
+  );
+  return launchHelper(deps);
+}
+
 /**
  * Stages the signed update, writes the plan with its author signature into the shared folder and
  * launches the helper, which takes over: the store is stopped by the install it starts.
@@ -388,14 +407,7 @@ function handOver(
   return Promise.resolve(update.identity)
     .then(helper.ensure)
     .then(function () {
-      // Signed with the author key the helper carries the certificate of.
-      const text = JSON.stringify(plan);
-      writeShared(shared.plan, text);
-      writeShared(
-        shared.signature,
-        crypto.createSign("sha256").update(text).sign(update.identity.author.keyPem, "base64")
-      );
-      return launchHelper(deps);
+      return sendPlan(deps, shared, plan, update.identity);
     })
     .then(function () {
       if (deps.handedOver) deps.handedOver();
@@ -530,6 +542,12 @@ function collectResult(deps: SelfUpdateDeps, resultFile: string): UpdateResult |
     deps.log?.("self-update-result-ignored", "not the result of this store's update");
     return null;
   }
+  if (pending.kind === "remove") {
+    // The store is still here: its removal failed. The person can try again from Settings.
+    deps.log?.("self-remove-result", { ok: parsed.ok, code: parsed.code });
+    forgetPending(deps);
+    return null;
+  }
   deps.log?.("self-update-times", helperTimes(parsed));
   // Where the helper installed the update from: its private copy, or the shared file.
   if (parsed.installFrom === "private" || parsed.installFrom === "shared") {
@@ -549,22 +567,47 @@ function collectResult(deps: SelfUpdateDeps, resultFile: string): UpdateResult |
   };
 }
 
-/** Uninstalls the helper when it is there, and deletes its record and its shared files. */
-function removeHelper(deps: SelfUpdateDeps, shared: SharedFiles): Promise<void> {
-  return deps
-    .installed(HELPER_PACKAGE_ID + ".App")
-    .then(function (there) {
-      if (there) return packageCommand(deps, "0 vd_appuninstall " + HELPER_PACKAGE_ID);
-    })
+/**
+ * Hands the store's removal to the helper: it uninstalls the store, then itself. The helper is
+ * installed first only when it is missing or older than this store (as for an update): one built
+ * before removal plans existed would refuse the plan.
+ */
+function removeStore(deps: SelfUpdateDeps, helper: Helper, shared: SharedFiles): Promise<void> {
+  const identity = deps.identity();
+  if (!identity) {
+    return Promise.reject(codedError("NO_IDENTITY", "The TV has no certificate to sign with yet"));
+  }
+  const createdAt = deps.now().getTime();
+  const plan: RemovePlan = {
+    kind: "remove",
+    planId: String(createdAt) + "-" + crypto.randomBytes(4).toString("hex"),
+    packageId: STORE_PACKAGE_ID,
+    appId: STORE_PACKAGE_ID + ".App",
+    version: deps.ownVersion,
+    createdAt: createdAt,
+    expires: createdAt + PLAN_LIFE_MS
+  };
+  // While it is pending, prepare() leaves the helper alone: nothing installs during a removal.
+  writeJsonAtomic(deps.pendingFile, {
+    planId: plan.planId,
+    kind: "remove",
+    version: plan.version,
+    entryVersion: plan.version
+  });
+  return helper
+    .ensure(identity)
     .then(function () {
-      [deps.helperFile, shared.plan, shared.signature, shared.result].forEach(function (file) {
-        try {
-          fs.unlinkSync(file);
-        } catch {
-          // Not there.
-        }
-      });
-    });
+      return sendPlan(deps, shared, plan, identity);
+    })
+    .then(
+      function () {
+        if (deps.handedOver) deps.handedOver();
+      },
+      function (error: unknown) {
+        forgetPending(deps);
+        throw error;
+      }
+    );
 }
 
 export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
@@ -579,11 +622,10 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
 
   return {
     run: function (job, report) {
-      // The store cannot remove itself while it runs: its removal is the helper's, before the
-      // person deletes the store on the TV.
+      // The store cannot remove itself while it runs: the helper removes it, then itself.
       const work =
         job.kind === "remove"
-          ? removeHelper(deps, shared)
+          ? removeStore(deps, helper, shared)
           : updateStore(deps, helper, shared, job, report);
       return work.then(
         function () {

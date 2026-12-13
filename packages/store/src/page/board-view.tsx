@@ -352,7 +352,11 @@ export function Sheet(props: {
               id="remove"
               label={t("common.remove")}
               onSelect={() => {
-                props.onAsk(true);
+                // the store's own removal has its own question, in Settings
+                if (r.self) {
+                  close();
+                  router.push("remove-store");
+                } else props.onAsk(true);
               }}
             />
           </div>

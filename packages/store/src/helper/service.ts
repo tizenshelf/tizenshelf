@@ -31,10 +31,11 @@ import * as http from "http";
 import * as path from "path";
 import { sha256Hex } from "@tizenshelf/core/dist/hash";
 import { packageCommand, type PackageResult, type SdbOptions } from "@tizenshelf/core/dist/sdb";
-import { makeFolders, readSmallFile } from "@tizenshelf/runtime/build/service/files";
+import { makeFolders, readSmallFile, SHARED_DIR } from "@tizenshelf/runtime/build/service/files";
 import { findDataDir } from "../service/private-data";
 
 export interface UpdatePlan {
+  kind?: undefined;
   planId: string;
   packageId: string;
   appId: string;
@@ -54,6 +55,22 @@ export interface UpdatePlan {
   /** Must be the installed store's version. */
   previousVersion?: string;
 }
+
+/**
+ * The store asks to be removed: the helper uninstalls the store, deletes the store's files in the
+ * shared folder, then uninstalls itself. `version` must be the installed store's.
+ */
+export interface RemovePlan {
+  kind: "remove";
+  planId: string;
+  packageId: string;
+  appId: string;
+  version: string;
+  createdAt: number;
+  expires: number;
+}
+
+type Plan = UpdatePlan | RemovePlan;
 
 /** What the store builds into this package when it installs it. */
 export interface HelperKeys {
@@ -76,10 +93,12 @@ export interface UpdaterPaths {
   dir: string;
   result: string;
   staging: string;
+  /** The store's update notice for the apps it installed: it goes with the store. */
+  notice: string;
 }
 
 export interface UpdaterState {
-  step: "starting" | "installing" | "opening" | "done" | "failed";
+  step: "starting" | "installing" | "opening" | "done" | "removing" | "removed" | "failed";
   errorCode: string | null;
   version: string | null;
 }
@@ -112,7 +131,8 @@ function defaultPaths(): UpdaterPaths {
     last: data === null ? null : data + "/last-plan.json",
     dir: HELPER_DIR,
     result: HELPER_DIR + "/result.json",
-    staging: "/home/owner/share/tmp/sdk_tools"
+    staging: "/home/owner/share/tmp/sdk_tools",
+    notice: SHARED_DIR + "/updates.json"
   };
 }
 const PACKAGE_TIMEOUT_MS = 180000;
@@ -161,9 +181,20 @@ function stagedHere(file: string, paths: UpdaterPaths): boolean {
 }
 
 /** The plan if it is well formed and names only what the helper may touch; otherwise null. */
-export function validPlan(value: unknown, paths: UpdaterPaths): UpdatePlan | null {
+export function validPlan(value: unknown, paths: UpdaterPaths): UpdatePlan | RemovePlan | null {
   if (typeof value !== "object" || value === null) return null;
   const plan = value as Record<string, unknown>;
+  const store =
+    /^[A-Za-z0-9._-]{1,80}$/.test(text(plan.planId)) &&
+    plan.packageId === STORE_PACKAGE_ID &&
+    plan.appId === STORE_PACKAGE_ID + ".App" &&
+    VERSION.test(text(plan.version)) &&
+    typeof plan.createdAt === "number" &&
+    typeof plan.expires === "number";
+  if (plan.kind === "remove") {
+    const only = Object.keys(plan).length === 7;
+    return store && only ? (plan as unknown as RemovePlan) : null;
+  }
   const previous =
     plan.previousPath === undefined
       ? plan.previousSha256 === undefined && plan.previousVersion === undefined
@@ -172,13 +203,9 @@ export function validPlan(value: unknown, paths: UpdaterPaths): UpdatePlan | nul
         VERSION.test(text(plan.previousVersion));
   const valid =
     previous &&
-    /^[A-Za-z0-9._-]{1,80}$/.test(text(plan.planId)) &&
-    plan.packageId === STORE_PACKAGE_ID &&
-    plan.appId === STORE_PACKAGE_ID + ".App" &&
+    store &&
+    plan.kind === undefined &&
     /^[0-9a-f]{64}$/.test(text(plan.stagedSha256)) &&
-    VERSION.test(text(plan.version)) &&
-    typeof plan.createdAt === "number" &&
-    typeof plan.expires === "number" &&
     stagedHere(text(plan.stagedPath), paths);
   return valid ? (plan as unknown as UpdatePlan) : null;
 }
@@ -215,15 +242,15 @@ export function signedBy(certificate: string, content: string, signature: string
 
 /**
  * The plan in the shared folder if the store signed it, it is well formed, it has not expired, it
- * did not already run to the end here, and it installs a newer store than the installed one.
- * Otherwise the reason, as a code.
+ * did not already run to the end here, and it installs a newer store than the installed one (or
+ * removes the store that is installed). Otherwise the reason, as a code.
  */
 function acceptPlan(
   keys: HelperKeys,
   paths: UpdaterPaths,
   now: number,
   storeVersion: string | null
-): UpdatePlan | "PLAN_MISSING" | "PLAN_INVALID" | "PLAN_DONE" {
+): UpdatePlan | RemovePlan | "PLAN_MISSING" | "PLAN_INVALID" | "PLAN_DONE" {
   const content = readSmallFile(paths.plan);
   const signature = readSmallFile(paths.signature);
   if (content === null || signature === null) return "PLAN_MISSING";
@@ -243,6 +270,7 @@ function acceptPlan(
   // fails the version check instead, once the store it installed (or a newer one) is in.
   const last = readJson(paths.last) as { planId?: unknown; ok?: unknown } | null;
   if (last?.planId === plan.planId && last.ok === true) return "PLAN_DONE";
+  if (plan.kind === "remove") return plan.version === storeVersion ? plan : "PLAN_INVALID";
   if (
     storeVersion === null ||
     compareVersions(plan.version, storeVersion) <= 0 ||
@@ -340,7 +368,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   let running = false;
   let askedAt = startedAt;
   let installFrom = "";
-  let current: UpdatePlan | null = null;
+  let current: Plan | null = null;
   const keysOf = function (): HelperKeys | null {
     const keys = readJson(deps.paths.keys) as Record<string, unknown> | null;
     return keys &&
@@ -369,7 +397,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       }
     );
   };
-  const writeResult = function (plan: UpdatePlan, ok: boolean, code: string | null): void {
+  const writeResult = function (plan: Plan, ok: boolean, code: string | null): void {
     try {
       writeShared(
         deps.paths.result,
@@ -394,7 +422,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
     }
   };
   // The last plan run, in the private folder: one that ran to the end does not run again.
-  const remember = function (plan: UpdatePlan, ok: boolean): void {
+  const remember = function (plan: Plan, ok: boolean): void {
     if (deps.paths.last === null) return;
     try {
       makeFolders(path.dirname(deps.paths.last));
@@ -405,10 +433,10 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       // Unwritable: the next plan finds the older record, and the version check still holds.
     }
   };
-  const lockOf = function (plan: UpdatePlan): string {
+  const lockOf = function (plan: Plan): string {
     return deps.paths.dir + "/run-" + plan.planId + ".lock";
   };
-  const fail = function (plan: UpdatePlan, code: string): void {
+  const fail = function (plan: Plan, code: string): void {
     running = false;
     remember(plan, false);
     removeFile(lockOf(plan));
@@ -503,10 +531,34 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       setStep("done");
     });
   };
+  // The store first; once it is gone its files in the shared folder, then this package itself,
+  // last: its own uninstall ends this service.
+  const removeStore = function (plan: RemovePlan): void {
+    setStep("removing");
+    command("0 vd_appuninstall " + STORE_PACKAGE_ID, PACKAGE_TIMEOUT_MS, function (code) {
+      if (code) {
+        fail(plan, code);
+        return;
+      }
+      remember(plan, true);
+      [
+        deps.paths.plan,
+        deps.paths.signature,
+        deps.paths.result,
+        deps.paths.notice,
+        lockOf(plan)
+      ].forEach(removeFile);
+      running = false;
+      setStep("removed");
+      command("0 vd_appuninstall " + HELPER_PACKAGE_ID, PACKAGE_TIMEOUT_MS, function () {
+        deps.exit();
+      });
+    });
+  };
   // Two instances of the service (or an app holding the port) must not install at once: whoever
   // creates the plan's lock file runs it; a lock older than a quarter of an hour is left over. Each
   // plan has its own: one left by a power cut does not hold up the update tried again after it.
-  const acquire = function (plan: UpdatePlan): boolean {
+  const acquire = function (plan: Plan): boolean {
     const lockFile = lockOf(plan);
     makeFolders(deps.paths.dir);
     try {
@@ -545,6 +597,10 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
     running = true;
     current = plan;
     state.version = plan.version;
+    if (plan.kind === "remove") {
+      removeStore(plan);
+      return;
+    }
     setStep("installing");
     if (plan.previousPath !== undefined && sha256Of(plan.previousPath) !== plan.previousSha256) {
       fail(plan, "DAMAGED_PACKAGE");

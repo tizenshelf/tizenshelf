@@ -458,6 +458,15 @@
       }
     },
     { "name": "remove", "params": { "pane": "remove" } },
-    { "name": "remove-armed", "params": { "pane": "remove" }, "keys": ["ArrowRight", "Enter"] }
+    {
+      "name": "remove-from-pane",
+      "params": { "pane": "remove" },
+      "keys": ["ArrowEnd", "Enter"],
+      "open": "remove-store"
+    },
+    { "name": "remove-ask", "route": "remove-store" },
+    { "name": "remove-ask-apps", "route": "remove-store", "keys": ["ArrowUp", "Enter"] },
+    { "name": "remove-ask-focus", "route": "remove-store", "keys": ["ArrowEnd"] },
+    { "name": "remove-ask-none", "route": "remove-store", "state": { "apps": [] } }
   ]
 }
