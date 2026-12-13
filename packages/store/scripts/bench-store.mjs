@@ -249,7 +249,6 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
       });
     }
     if (url.pathname === "/health") return json([]);
-    if (url.pathname === "/tizenbrew") return json(null);
     if (url.pathname === "/events") {
       res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
       stream = res;

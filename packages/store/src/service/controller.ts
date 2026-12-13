@@ -54,8 +54,6 @@ export interface StoreDeps {
   mirrors?: [string, string];
   root?: object;
   sharedIdentityFile?: string;
-  /** TizenBrew's module list (tests). */
-  tizenbrewFile?: string;
   /** Where the update helper leaves its result (tests). */
   resultFile?: string;
   /** The update notice the packed apps read (NOTICE_FILE on the TV). */
@@ -290,8 +288,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     phone: function () {
       return phoneWindow.current();
     },
-    now: now,
-    tizenbrewFile: deps.tizenbrewFile
+    now: now
   });
   const state = createStateView({
     catalog: catalog,

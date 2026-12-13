@@ -494,13 +494,11 @@ test("a body that is too large, not an object, or cut off runs no action", async
   }
 });
 
-test("failing tizenbrew and health checks are reported like any action", async () => {
+test("a failing health check is reported without its message", async () => {
   const { api, token } = await start({
-    tizenbrew: () => Promise.reject(Object.assign(new Error("no"), { code: "NOT_AVAILABLE" })),
     health: () => Promise.reject(new Error("sdb is gone"))
   });
   try {
-    assert.equal((await call(api, { route: "/tizenbrew", token: token() })).status, 409);
     const health = await call(api, { route: "/health", token: token() });
     assert.equal(health.status, 500);
     assert.doesNotMatch(health.text, /sdb is gone/);

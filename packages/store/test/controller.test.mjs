@@ -656,7 +656,7 @@ test("open starts a DevTools site mod through its service, in one launch", async
   }
 });
 
-test("routes: open, default policy, first run, tizenbrew config, shared copy and QR codes", async () => {
+test("routes: open, default policy, first run, shared copy and QR codes", async () => {
   const s = await running();
   try {
     const code = await s.call("POST", "/qr", { text: "http://192.0.2.14:2792/#482913" });
@@ -687,8 +687,6 @@ test("routes: open, default policy, first run, tizenbrew config, shared copy and
     assert.equal((await s.call("POST", "/open", { entryId: "demo-app" })).status, 200);
     const mine = (await s.call("GET", "/state")).body.apps.find((a) => a.entryId === "demo-app");
     assert.deepEqual(s.launched, [mine.packageId + ".App"]);
-    // No TizenBrew config at the default place: null.
-    assert.equal((await s.call("GET", "/tizenbrew")).body, null);
     const removed = await s.call("POST", "/certificate/remove-shared");
     assert.equal(removed.status, 200);
     assert.equal(typeof removed.body.removed, "boolean");
@@ -697,30 +695,6 @@ test("routes: open, default policy, first run, tizenbrew config, shared copy and
     const backup = await s.call("POST", "/certificate/backup");
     assert.equal(backup.status, 200);
     assert.match(backup.body.passphrase, /^[0-9a-f]{4}(-[0-9a-f]{4}){3}$/);
-  } finally {
-    s.store.stop();
-  }
-});
-
-test("routes: tizenbrew config is validated, backup arms the phone download", async () => {
-  const cfg = path.join(tempDir("os-tb-"), "tbconfig.json");
-  writeFileSync(
-    cfg,
-    JSON.stringify({
-      modules: ["npm/tizentube", "gh/o/r", "bad name", 7],
-      autoLaunchModules: ["gh/o/r"]
-    })
-  );
-  const s = await running({ tizenbrewFile: cfg });
-  try {
-    const found = (await s.call("GET", "/tizenbrew")).body;
-    assert.deepEqual(
-      found.modules.map((m) => [m.id, m.name, m.autolaunch]),
-      [
-        ["npm/tizentube", "tizentube", false],
-        ["gh/o/r", "r", true]
-      ]
-    );
   } finally {
     s.store.stop();
   }
@@ -1229,22 +1203,6 @@ const installed = (entryId, version) => ({
   status: "installed",
   policy: "auto",
   installedAt: NOW.toISOString()
-});
-
-test("tizenbrew's config that is not JSON, or lists no modules, gives nothing to show", async () => {
-  const dir = tempDir("os-tb-");
-  const broken = path.join(dir, "broken.json");
-  writeFileSync(broken, "not json");
-  const odd = path.join(dir, "odd.json");
-  writeFileSync(odd, JSON.stringify({ modules: "npm/x" }));
-  const s = await running({ tizenbrewFile: broken });
-  try {
-    assert.equal((await s.call("GET", "/tizenbrew")).body, null);
-    writeFileSync(broken, readFileSync(odd));
-    assert.deepEqual((await s.call("GET", "/tizenbrew")).body.modules, []);
-  } finally {
-    s.store.stop();
-  }
 });
 
 test("a store that cannot read its own signature or config.xml takes no certificate and keeps no record of itself", async () => {

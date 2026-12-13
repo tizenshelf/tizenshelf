@@ -30,7 +30,7 @@
 //   "state": {overrides}, "saved": "auto" (saved language; default the render's),
 //   "entries": [{id, ...overrides}] (first in the catalog; an id of a sample, e.g. "long-app", moves it),
 //   "only": [ids] (the catalog holds just these apps),
-//   "health": [GET /health rows], "tizenbrew": {GET /tizenbrew}, "events": [{type,data}],
+//   "health": [GET /health rows], "events": [{type,data}],
 //   "keys": ["ArrowDown"] ("ArrowEnd" and "ArrowStart" go along the reading direction), "perf": true,
 //   "focus": "rail-search" (the item the keys must leave focused), "open": "search" (the screen
 //   they must leave open), "lands": true (the last key puts the focus there in one frame: no other
@@ -747,7 +747,6 @@ const service = createServer((req, res) => {
   }
   if (url.pathname === "/state") return json(snapshot(render));
   if (url.pathname === "/health") return json(render.fx.health ?? HEALTH);
-  if (url.pathname === "/tizenbrew") return json(render.fx.tizenbrew ?? null);
   if (url.pathname === "/events") {
     res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
     res.write(": open\n\n");
