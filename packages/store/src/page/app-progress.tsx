@@ -100,14 +100,16 @@ export function Stages(props: { job: LiveJob | undefined }): VNode {
 }
 
 /** True once `busy` turned false with the app `installed` (the job just finished); the note it
- * shows then leaves by itself (its own animation), so nothing here keeps time. */
-export function useJustDone(busy: boolean, installed: boolean): boolean {
-  const was = useRef(busy);
+ * shows then leaves by itself (its own animation), so nothing here keeps time. A removal is never
+ * "done" so: the store's own ends with the store still listed. */
+export function useJustDone(job: LiveJob | undefined, busy: boolean, installed: boolean): boolean {
+  const installing = busy && job?.kind !== "remove";
+  const was = useRef(installing);
   const [done, setDone] = useState(false);
   useEffect(() => {
-    if (was.current && !busy && installed) setDone(true);
-    was.current = busy;
-  }, [busy, installed]);
+    if (was.current && !installing && installed) setDone(true);
+    was.current = installing;
+  }, [installing, installed]);
   return done;
 }
 
