@@ -232,8 +232,6 @@ test("a store starts, syncs the catalog, installs, changes policy, undoes nothin
 
     // Nothing to undo after a first install; nothing to update either.
     assert.equal((await s.call("POST", "/undo", { entryId: "demo-app" })).status, 409);
-    assert.equal((await s.call("POST", "/update-all")).status, 200);
-    assert.equal(s.store.queue.list().length, 0);
 
     // A running app cannot be updated or removed.
     s.tv.running.add(core.packageIdFor("demo-app") + ".App");
@@ -1333,7 +1331,7 @@ test("a store older than one this TV already ran is a health fault, and its upda
   }
 });
 
-test("update all queues every offered update with the store's own last, and the store updates itself through its helper", async () => {
+test("the store updates itself through its helper, not held back by its own running page", async () => {
   const release = storeRelease("0.0.2");
   const s = await running({
     entries: { tizenshelf: release.fields },
@@ -1358,7 +1356,8 @@ test("update all queues every offered update with the store's own last, and the 
       ["demo-app", "1.0.0"],
       ["tizenshelf", "v0.0.2"]
     ]);
-    assert.equal((await s.call("POST", "/update-all")).status, 200);
+    assert.equal((await s.call("POST", "/update", { entryId: "demo-app" })).status, 200);
+    assert.equal((await s.call("POST", "/update", { entryId: "tizenshelf" })).status, 200);
     await s.idle();
     const installs = s.tv.commands.filter((command) => / vd_appinstall /.test(command));
     // The helper went in after the start, ahead of the update: the update only starts it.
@@ -1367,10 +1366,6 @@ test("update all queues every offered update with the store's own last, and the 
       core.packageIdFor("demo-app")
     ]);
     assert.ok(s.tv.commands.some((command) => command.includes("was_execute TizenShlfU.App")));
-    // Asked for on its own, the store's update is not held back by its own running page.
-    assert.equal((await s.call("POST", "/update", { entryId: "tizenshelf" })).status, 200);
-    await s.idle();
-    assert.equal(s.tv.commands.filter((command) => command.includes("was_execute")).length, 2);
   } finally {
     s.store.stop();
   }

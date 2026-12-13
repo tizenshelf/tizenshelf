@@ -280,7 +280,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     identity: identity,
     tizen: deps.tizen,
     submit: jobs.submit,
-    begin: jobs.begin,
     tellApps: function () {
       tellApps();
     },

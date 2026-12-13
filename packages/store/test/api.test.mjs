@@ -43,7 +43,6 @@ function fakeActions(calls) {
   return {
     install: record("install"),
     update: record("update"),
-    updateAll: record("updateAll"),
     undo: record("undo"),
     remove: record("remove"),
     setPolicy: record("setPolicy"),
@@ -203,13 +202,11 @@ test("routes call their action and report coded errors", async () => {
   try {
     const post = (route, body) => call(api, { method: "POST", route, token: token(), body });
     assert.equal((await post("/install", { entryId: "tizen-tube" })).status, 200);
-    assert.equal((await post("/update-all", {})).status, 200);
     assert.equal((await post("/policy", { entryId: "tizen-tube", policy: "ask" })).status, 200);
     assert.equal((await post("/settings", { quietStart: "23:30" })).status, 200);
     assert.equal((await post("/catalog/refresh")).status, 200);
     assert.deepEqual(calls, [
       ["install", "tizen-tube"],
-      ["updateAll"],
       ["setPolicy", "tizen-tube", "ask"],
       ["setSettings", { quietStart: "23:30" }],
       ["refreshCatalog"]
