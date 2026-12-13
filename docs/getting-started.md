@@ -52,9 +52,8 @@ shows how to check the signature and the build provenance as well.
 
 ## What you need
 
-- A Samsung TV with Tizen 5.0 or newer. Tizen 5.5 is under test, and Tizen 3.0
-  and 4.0 are being fixed. [Which TVs work](compatibility.md) tells how each
-  version is tested.
+- A Samsung TV with Tizen 3.0 or newer (TVs from 2017 on).
+  [Which TVs work](compatibility.md) tells how each version is tested.
 - A Windows, Mac or Linux computer, or an Android phone. It must be on
   the same network as the TV.
 - A Samsung account. The installer uses it to make a new certificate for the

@@ -16,7 +16,7 @@ phone or a computer, then choose apps with the remote.
 
 ## Install
 
-You need a Samsung TV with Tizen 5.0 or newer (Tizen 5.5 is under test, see
+You need a Samsung TV with Tizen 3.0 or newer (see
 [which TVs work](docs/compatibility.md)), your Samsung account, and a phone or
 computer on the same network as the TV. Download the installer for
 the device you will use:
