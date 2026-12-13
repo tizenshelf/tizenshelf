@@ -167,7 +167,11 @@ followFocus(focus);
 const root = doc.body.appendChild(doc.createElement("div"));
 
 const settle = () => new Promise((r) => setTimeout(r, 60));
-const posts = () => fake.log.requests.filter((r) => r[0] === "POST").map((r) => [r[1], r[3]]);
+// what the page asked the service to do (not the drawings it gives the store to keep)
+const posts = () =>
+  fake.log.requests
+    .filter((r) => r[0] === "POST" && !r[1].startsWith("/icon/"))
+    .map((r) => [r[1], r[3]]);
 let prevented = 0;
 /** A remote key: the window's capturing listeners first, then the page's own on the document. */
 function hit(code) {

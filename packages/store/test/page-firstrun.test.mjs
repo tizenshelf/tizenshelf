@@ -48,7 +48,11 @@ test("first run asks when apps may update, tells the service, then opens Home", 
     assert.equal(box.querySelectorAll(".os-prog").length, 0);
     await until(() => focus.current() === "fr-next", "Continue has focus");
 
-    const posts = () => fake.log.requests.filter((r) => r[0] === "POST").map((r) => [r[1], r[3]]);
+    // what the page asked the service to do (not the drawings it gives the store to keep)
+    const posts = () =>
+      fake.log.requests
+        .filter((r) => r[0] === "POST" && !r[1].startsWith("/icon/"))
+        .map((r) => [r[1], r[3]]);
     await press("fr-qs-p");
     await equals(() => posts().at(-1), ["/settings", { quietStart: "02:30" }], "the last post");
     await press("fr-qe-m");
