@@ -444,6 +444,23 @@ test("remove uninstalls and forgets, and expired kept packages are deleted", asy
   assert.equal((await s.queue.enqueue(job("remove"))).code, "NOT_INSTALLED");
 });
 
+test("a full disk never fails an install over apps.json, and the next save writes it", async () => {
+  const s = setup();
+  const file = path.join(s.dir, "apps.json");
+  // apps.json cannot be written while a folder stands in its temporary file's place (any user).
+  const block = () => mkdirSync(file + ".tmp", { recursive: true });
+  const unblock = () => rmSync(file + ".tmp", { recursive: true, force: true });
+  block();
+  const installed = await s.queue.enqueue(job("install"));
+  assert.equal(installed.ok, true);
+  assert.equal(s.apps.get("demo-app").status, "installed");
+  unblock();
+  s.apps.put({ ...s.apps.get("demo-app"), policy: "manual" });
+  const saved = createAppsStore(file).get("demo-app");
+  assert.equal(saved.status, "installed");
+  assert.equal(saved.policy, "manual");
+});
+
 test("apps.json survives a restart", async () => {
   const s = setup();
   await s.queue.enqueue(job("install"));

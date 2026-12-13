@@ -1502,11 +1502,11 @@ test("an app found changed outside the store stays flagged in health while the T
         (row) => row.id === "tampered" && row.args.apps !== ""
       )
     );
-    // The store's records cannot be written: the check says so and the service goes on.
+    // The store's records cannot be written: the log says so and the service goes on.
     chmodSync(s.dataDir, 0o555);
     tv.installed.delete(core.packageIdFor("demo-app") + ".App");
     try {
-      await s.until(() => s.logs.some(([event]) => event === "tamper-check-failed"));
+      await s.until(() => s.logs.some(([event]) => event === "apps-save-failed"));
     } finally {
       chmodSync(s.dataDir, 0o755);
     }

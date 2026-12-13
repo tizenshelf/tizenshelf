@@ -153,7 +153,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   // Expiries and windows never see a clock set back.
   const now = createClock(dir + "/clock.json", deps.now);
   const settings = createSettings(dir + "/settings.json");
-  const apps = createAppsStore(dir + "/apps.json");
+  const apps = createAppsStore(dir + "/apps.json", function (error) {
+    log("apps-save-failed", String(error));
+  });
   const identity = createIdentityStore({
     dir: dir,
     sharedFile: deps.sharedIdentityFile,
