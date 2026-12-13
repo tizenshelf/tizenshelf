@@ -27,6 +27,7 @@
   var screen = null;
   var failed = false;
   var opened = false;
+  var removing = false;
   var startedAt = Date.now();
   // For the store's log: when this script began, and each start of the service ("method.time"),
   // sent with every state question until the service has kept them.
@@ -51,7 +52,15 @@
 
   function render(state) {
     if (failed) return;
-    if (state.step === "failed") {
+    if (state.step === "removing" && !removing) {
+      removing = true;
+      screen.title(words.say("updater.removing", "TizenShelf"));
+      screen.line(words.say("app.step.remove"));
+    } else if (state.step === "removed") {
+      // The helper uninstalls itself next, which ends this page; the TV's home comes back.
+      screen.done(words.say("updater.removed", "TizenShelf"), null, exitApp);
+      failed = true;
+    } else if (state.step === "failed") {
       failed = true;
       screen.fail(words.fail(state.errorCode || ""), words.say("updater.failed"), [
         { label: words.say("start.retry"), act: retry },

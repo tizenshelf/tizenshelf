@@ -85,7 +85,8 @@ async function withPlan(plan, run) {
     last: path.join(root, "data", "last-plan.json"),
     dir: path.join(root, "updater"),
     result: path.join(root, "updater", "result.json"),
-    staging: path.join(root, "sdk_tools")
+    staging: path.join(root, "sdk_tools"),
+    notice: path.join(root, "tizenshelf", "updates.json")
   };
   mkdirSync(path.dirname(paths.keys));
   mkdirSync(paths.staging);
@@ -99,7 +100,7 @@ async function withPlan(plan, run) {
   };
   if (resolved) {
     writePlan(paths, resolved);
-    if (resolved.stagedPath.startsWith(root)) writeFileSync(resolved.stagedPath, STAGED);
+    if (resolved.stagedPath?.startsWith(root)) writeFileSync(resolved.stagedPath, STAGED);
   }
   try {
     return await run(paths, resolved);
@@ -175,6 +176,55 @@ test("the update installs, records the result and opens the store; the helper st
     assert.deepEqual([result.answeredAt, result.pageAt, result.tried], [0, 0, ""]);
     assert.equal(existsSync(plan.stagedPath), false, "the staged copy is deleted");
   }));
+
+const removePlan = {
+  kind: "remove",
+  planId: "2-ab12cd34",
+  packageId: "TizenShelf",
+  appId: "TizenShelf.App",
+  version: "1.2.2",
+  createdAt: 1,
+  expires: 1 + PLAN_LIFE_MS,
+  stagedPath: undefined
+};
+
+test("a removal uninstalls the store, deletes its shared files, then the helper itself", () =>
+  withPlan(removePlan, async (paths) => {
+    mkdirSync(path.dirname(paths.notice));
+    writeFileSync(paths.notice, "{}");
+    const sdb = fakeSdb();
+    let exited = false;
+    const updater = makeUpdater({ sdb, paths, exit: () => (exited = true) });
+    updater.run();
+    await settle(updater, "removed");
+    await new Promise(setImmediate);
+    assert.deepEqual(sdb.commands, [
+      "0 vd_appuninstall TizenShelf",
+      "0 vd_appuninstall TizenShlfU"
+    ]);
+    assert.deepEqual(
+      [paths.plan, paths.signature, paths.result, paths.notice].filter((f) => existsSync(f)),
+      []
+    );
+    assert.equal(exited, true);
+  }));
+
+test("a removal of another store version is refused; a refused uninstall keeps the helper", async () => {
+  await withPlan({ ...removePlan, version: "1.2.1" }, async (paths) => {
+    const sdb = fakeSdb();
+    const updater = makeUpdater({ sdb, paths });
+    updater.run();
+    assert.deepEqual([updater.state().errorCode, sdb.commands], ["PLAN_INVALID", []]);
+  });
+  await withPlan(removePlan, async (paths) => {
+    const sdb = fakeSdb({ vd_appuninstall: { ok: false, code: "INSTALL_FAILED" } });
+    const updater = makeUpdater({ sdb, paths });
+    updater.run();
+    await settle(updater, "failed");
+    assert.deepEqual(sdb.commands, ["0 vd_appuninstall TizenShelf"]);
+    assert.equal(JSON.parse(readFileSync(paths.result, "utf8")).ok, false);
+  });
+});
 
 test("a failed install keeps the helper and Try again installs once more", () =>
   withPlan(basePlan, async (paths) => {
@@ -702,6 +752,8 @@ function runPage({ version, bridge = {}, webService = false }) {
           remove: () => shown.push(["removed"]),
           tiles: (count) => shown.push(["tiles", count]),
           line: (text) => shown.push(["line", text]),
+          title: (text) => shown.push(["title", text]),
+          done: (title, line, then) => (shown.push(["done", title]), then()),
           fail: (line, title, buttons) => shown.push(["fail", line, buttons, title])
         };
       }
@@ -820,6 +872,20 @@ test("the helper page shows the store opening, and an install that never ends as
   // (the fake answers a poll 100 ms late, which the page does not count)
   stuck.advance(400000);
   assert.equal(stuck.shown.filter(([what]) => what === "fail").length, 1);
+});
+
+test("the helper page says it removes the store, then ends", () => {
+  const page = runPage({ version: "9.0", bridge: { Service: true } });
+  page.answer = { returnValue: true, step: "removing" };
+  page.advance(500);
+  page.answer = { returnValue: true, step: "removed" };
+  page.advance(500);
+  assert.deepEqual(page.shown.slice(1), [
+    ["title", "updater.removing:TizenShelf"],
+    ["line", "app.step.remove"],
+    ["done", "updater.removed:TizenShelf"]
+  ]);
+  assert.equal(page.starts.at(-1), "exit");
 });
 
 test("by default the helper keeps the real clock, and ends a minute after the last question", () =>

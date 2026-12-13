@@ -158,7 +158,7 @@ function SettingsScreen(props: { pane?: PaneId }): VNode | null {
             {pane === "unreviewed" ? <UnreviewedPane state={state} api={store.api} /> : null}
             {pane === "dev" ? <DeveloperPane state={state} api={store.api} /> : null}
             {pane === "about" ? <AboutPane state={state} /> : null}
-            {pane === "remove" ? <RemovePane state={state} api={store.api} /> : null}
+            {pane === "remove" ? <RemovePane /> : null}
           </div>
         </ScrollArea>
       </At>
