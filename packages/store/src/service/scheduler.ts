@@ -69,7 +69,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   let ticking = false;
   let lastNotice = "";
   // The version of each app whose update failed in the quiet hours, and when: a failure that lasts
-  // (a locked certificate, a package the TV refuses) must not download it again every tick.
+  // (no certificate, a package the TV refuses) must not download it again every tick.
   const failed: Record<string, { version: string; at: number } | undefined> = {};
   const waitingNow = function (): { record: AppRecord; entry: CatalogEntry }[] {
     const waiting: { record: AppRecord; entry: CatalogEntry }[] = [];

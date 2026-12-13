@@ -33,8 +33,6 @@ export interface StoreActions {
   open(entryId: string): Promise<void>;
   /** Arms the phone's one-shot download; resolves with the passphrase the TV shows. */
   certBackup(): Promise<{ passphrase: string }>;
-  certLock(pin: string): Promise<void>;
-  certUnlock(pin: string): Promise<void>;
   certRemoveShared(): Promise<{ removed: boolean }>;
   /** TizenBrew's module list and whether Installer left a certificate; null without TizenBrew. */
   tizenbrew(): Promise<unknown>;
@@ -238,14 +236,6 @@ function storeRoute(actions: StoreActions, route: string, body: Body): Promise<u
   switch (route) {
     case "/certificate/backup":
       return actions.certBackup();
-    case "/certificate/lock":
-    case "/certificate/unlock": {
-      const pin = body.pin;
-      if (typeof pin !== "string" || pin.length < 4 || pin.length > 64) {
-        throw codedError("BAD_REQUEST", "pin must have 4 to 64 characters");
-      }
-      return route === "/certificate/lock" ? actions.certLock(pin) : actions.certUnlock(pin);
-    }
     case "/certificate/remove-shared":
       return actions.certRemoveShared();
     case "/settings":

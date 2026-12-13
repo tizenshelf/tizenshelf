@@ -62,7 +62,6 @@ export interface CertificateView {
   signsApps: boolean;
   sharedCopyPresent: boolean;
   present: boolean;
-  locked: boolean;
 }
 export interface HealthRow {
   id: string;

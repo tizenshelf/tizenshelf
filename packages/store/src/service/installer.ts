@@ -558,7 +558,7 @@ function install(d: InstallerDeps, job: Job, report: Report): Promise<void> {
   const running = before ? d.isRunning(appIdOf(before)) : Promise.resolve(false);
   return running.then(function (busy) {
     if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first, then update it");
-    // Asked before the download: a locked or missing certificate costs no download.
+    // Asked before the download: a missing certificate costs no download.
     const identity = signingIdentity(d);
     return roomFor(d, entry.artifact.size)
       .then(function () {

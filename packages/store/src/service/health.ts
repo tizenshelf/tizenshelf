@@ -134,12 +134,6 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
         code: "cert-none",
         fix: "renew-certificate"
       };
-    } else if (identity.locked) {
-      certificate = {
-        id: "certificate",
-        ok: false,
-        code: "cert-locked"
-      };
     } else if (!identity.validUntil || Date.parse(identity.validUntil) <= now) {
       certificate = {
         id: "certificate",

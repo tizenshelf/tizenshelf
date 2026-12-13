@@ -219,16 +219,6 @@ export function createActions(d: ActionsDeps): Actions {
         return { passphrase: secret };
       }, resolved);
     },
-    certLock: function (pin) {
-      return checked(function () {
-        d.identity.setPin(pin);
-      }, resolved);
-    },
-    certUnlock: function (pin) {
-      return checked(function () {
-        d.identity.unlock(pin);
-      }, resolved);
-    },
     certRemoveShared: function () {
       return Promise.resolve({ removed: d.identity.removeSharedCopy() });
     },

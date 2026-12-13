@@ -25,7 +25,6 @@ addStrings({
   "settings.cert.none": "No certificate on this TV",
   "settings.cert.madeFor": "Made for",
   "settings.cert.thisTv": "This TV, ID ending {id}",
-  "settings.cert.protected": "Locked with a PIN",
   "settings.cert.signs": "Signs apps",
   "settings.cert.yes": "Yes",
   "settings.cert.no": "No",
@@ -85,10 +84,6 @@ export function CertificatePane(props: { state: StoreState }): VNode {
             value: id ? t("settings.cert.thisTv", { id: id }) : "-"
           }
         ]
-          // a PIN is set from the installer, never here: the row shows only when there is one
-          .concat(
-            c.locked ? [{ label: t("settings.cert.protected"), value: t("settings.cert.yes") }] : []
-          )
           // the lead says the certificate signs apps; only a certificate that cannot gets a row
           .concat(
             c.signsApps ? [] : [{ label: t("settings.cert.signs"), value: t("settings.cert.no") }]

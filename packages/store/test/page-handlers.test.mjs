@@ -350,8 +350,7 @@ test("the settings panes call the store from every button", async () => {
       deviceIds: ["ABCD"],
       signsApps: true,
       sharedCopyPresent: true,
-      present: true,
-      locked: false
+      present: true
     }
   });
   const rows = [{ id: "catalog", ok: false, code: "catalog-stale", fix: "refresh-catalog" }];
