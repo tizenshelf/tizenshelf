@@ -108,10 +108,10 @@ function Home(): VNode | null {
     memo.allCol = 0;
     memo.of = sharedStore();
   }
-  const store = useStore(sharedStore());
   // Home stays drawn, hidden, under a screen opened from it (shell.tsx): the backdrop, the top bar
-  // and the focus belong to that screen until Home shows again
+  // and the focus belong to that screen until Home shows again, and so does the page's time
   const onTop = router.current().name === "home";
+  const store = useStore(sharedStore(), !onTop);
   // Check again downloads the catalog: the line says so until it answers (a failure is the notice)
   const [refreshing, setRefreshing] = useState(false);
   const shown = useShown(refreshing);

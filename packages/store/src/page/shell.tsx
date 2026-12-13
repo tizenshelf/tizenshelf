@@ -5,7 +5,7 @@
 // Screens are looked up in the registry (router.ts). Each sits on the backdrop under the top bar,
 // on the grid between the 96 px margins. Each screen comes in with the same short rise (.os-scr).
 
-import { h, type VNode } from "preact";
+import { Component, h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { flipBack } from "./flip";
 import { focus } from "./focus";
@@ -91,6 +91,16 @@ function staleSince(catalog: { stale: boolean; fetchedAt: string } | null): stri
   return catalog?.stale && Date.now() - Date.parse(catalog.fetchedAt) >= STALE_MS
     ? catalog.fetchedAt
     : undefined;
+}
+
+/** Home while it is hidden: not drawn again until it shows (it renders once as it hides). */
+class Kept extends Component<{ hidden: boolean; children: ComponentChildren }> {
+  shouldComponentUpdate(next: { hidden: boolean }): boolean {
+    return !(next.hidden && this.props.hidden);
+  }
+  render(): ComponentChildren {
+    return this.props.children;
+  }
 }
 
 export function Shell(props: { store?: Store }): VNode {
@@ -205,7 +215,7 @@ export function Shell(props: { store?: Store }): VNode {
               data-held={onHome ? undefined : "1"}
               style={onHome ? undefined : { display: "none" }}
             >
-              {screenFor("home")?.render({})}
+              <Kept hidden={!onHome}>{screenFor("home")?.render({})}</Kept>
             </div>
           ) : null}
           {onHome && home.kept ? null : (
