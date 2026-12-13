@@ -240,8 +240,8 @@ addCss(
     ".os-hr:first-child{border-top:0}",
     ".os-hr>.tx{flex:1;min-width:0;margin:0 24px}",
     ".os-hr b{display:block;font-weight:600}",
-    // the row's words: two lines at most (the Certificate pane explains more)
-    ".os-hr .d{white-space:pre-line;-webkit-line-clamp:2;margin-top:4px;font-size:" +
+    // the row's words, all of them: a row that fails says how to fix it
+    ".os-hr .d{display:block;white-space:pre-line;margin-top:4px;font-size:" +
       String(typeScale.secondary) +
       "px;line-height:1.35;color:" +
       ev.text2 +
