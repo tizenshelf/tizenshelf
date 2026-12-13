@@ -188,6 +188,11 @@ test("a busy app blocks every update", async () => {
   const packed = setup({ running: [core.packageIdFor("manual-app") + ".App"] });
   await packed.scheduler.tick(at(1, 0));
   assert.deepEqual(packed.enqueued, []);
+  // The store's own page, open or left in the background, is not.
+  const store = setup({ running: ["TizenShelf.App"] });
+  store.apps.put({ ...record("tizenshelf", "ask"), packageId: "TizenShelf" });
+  await store.scheduler.tick(at(1, 0));
+  assert.equal(store.enqueued.length, 1);
 });
 
 test("quiet hours and busy apps are asked again before each update of a night", async () => {

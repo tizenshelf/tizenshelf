@@ -7,6 +7,7 @@ import { appIdOf, type AppRecord, type AppsStore } from "./apps";
 import { entryVersion, laterVersion, sameVersion, type CatalogSync } from "./catalog-sync";
 import type { Job, JobResult } from "./installer";
 import type { NoticeApp } from "./notice-file";
+import { STORE_ENTRY_ID } from "./self-update";
 import type { Settings } from "./settings";
 
 export interface SchedulerDeps {
@@ -149,9 +150,15 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       const rules = deps.settings();
       if (!inQuietHours(current, rules.quietStart, rules.quietEnd)) return Promise.resolve(false);
       return deps.runningApps().then(function (running) {
-        const own = deps.apps.list().map(function (record) {
-          return appIdOf(record);
-        });
+        // The store's own page is no film: left open in the background, it would hold every update.
+        const own = deps.apps
+          .list()
+          .filter(function (record) {
+            return record.entryId !== STORE_ENTRY_ID;
+          })
+          .map(function (record) {
+            return appIdOf(record);
+          });
         // A busy app blocks every update: a store app (they are all packed) or a listed video app.
         return !running.some(function (appId) {
           return (
