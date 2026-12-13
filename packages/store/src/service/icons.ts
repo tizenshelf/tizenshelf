@@ -2,6 +2,7 @@
 // The app icons and screenshots the catalog pins, downloaded once, checked like a package and kept
 // by their hash.
 
+import * as crypto from "crypto";
 import * as fs from "fs";
 import type { CatalogEntry, ImagePin } from "@tizenshelf/core/dist/catalog";
 import { checkImage, type ImageKind } from "@tizenshelf/core/dist/image";
@@ -18,6 +19,14 @@ const SHA256 = /^[0-9a-f]{64}$/;
 // fills it; the number is the version of how they are drawn; l or r the page's direction)
 const MADE =
   /^([0-9a-f]{64})\.(?:(?:card[0-9]{1,3}-(?:square|rounded|logo)|lit[0-9]{1,3}|icon[0-9]{1,3}|veil[0-9]{1,3}[lr])\.png|(?:hero[0-9]{1,3}[lr]|soft[0-9]{1,3}|(?:shot|lift)[0-9]{1,3})\.jpg)$/;
+/**
+ * An app's letter tile (no icon, or one given up), named as the page names it (kit.tsx
+ * letterHash): the hash of its id and first letter, which are all the tile shows.
+ */
+export function letterOf(entry: CatalogEntry): string {
+  const what = entry.id + "\n" + String(entry.name.charAt(0).toUpperCase().charCodeAt(0));
+  return crypto.createHash("sha256").update(what).digest("hex");
+}
 /** The largest drawing kept (a card or a veil is tens of KB). */
 export const MADE_MAX = 512 * 1024;
 /** All drawings together (a few hundred KB an app). */
@@ -65,6 +74,8 @@ export function createIconCache(deps: {
       });
     };
   const have: Record<string, boolean> = {};
+  // the listed apps' letter tiles: their drawings are kept as a picture's are
+  let letters: Record<string, boolean> = {};
   // Given up after every try.
   const gone: Record<string, boolean> = {};
   // Waiting for its download, or for its next try, in a sync that still runs.
@@ -96,7 +107,7 @@ export function createIconCache(deps: {
   };
   const madeOf = function (name: string): string | null {
     const m = MADE.exec(name);
-    return m && have[m[1]] ? m[1] : null;
+    return m && (have[m[1]] || letters[m[1]]) ? m[1] : null;
   };
 
   // a picture by its hash, or a drawing by its name (made/...)
@@ -134,8 +145,10 @@ export function createIconCache(deps: {
       };
       // Every shown entry's screenshots are kept, like icons (at most 8 MB an entry). Past a few
       // dozen apps in the catalog, fetch them when an app page opens instead.
+      letters = {};
       entries.forEach(function (entry) {
         if (entry.icon) want(entry.icon);
+        letters[letterOf(entry)] = true;
       });
       entries.forEach(function (entry) {
         (entry.screenshots ?? []).forEach(function (pin) {
@@ -148,7 +161,7 @@ export function createIconCache(deps: {
       const still: Record<string, number> = {};
       Object.keys(made).forEach(function (name) {
         const m = MADE.exec(name);
-        if (m && wanted[m[1]]) {
+        if (m && (wanted[m[1]] || letters[m[1]])) {
           still[name] = made[name];
           return;
         }

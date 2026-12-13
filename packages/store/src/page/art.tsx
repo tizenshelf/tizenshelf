@@ -40,7 +40,7 @@ import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { addCss } from "./css";
-import { iconSource, iconState, letterGradient, setIconSmall } from "./kit";
+import { iconSource, iconState, letterGradient, letterHash, setIconSmall } from "./kit";
 import { pictureUrl, whenDecoded } from "./picture";
 import { artColor } from "./entry-info";
 import { type Field, contrast, fieldOf, heroColor, heroGround, luminance } from "./field";
@@ -991,15 +991,15 @@ export function setArtKeeper(keep: ((name: string, data: Blob) => void) | null):
   keeper = keep;
 }
 
-/** The kept icon's hash: what a drawing of it is named after; none for a letter tile. */
-function iconHash(id: string): string | null {
-  const m = /([0-9a-f]{64})$/.exec(iconSource(id) ?? "");
-  return m ? m[1] : null;
+/** What a drawing of the app's icon is named after: the kept icon's hash, or its letter tile's. */
+function iconHash(entry: CatalogEntry): string | null {
+  const m = /([0-9a-f]{64})$/.exec(iconSource(entry.id) ?? "");
+  return m ? m[1] : letterHash(entry);
 }
-/** The start of a drawing's name, or null for one never kept (a letter tile, a flat ground). */
-function madeName(kind: ArtKind, id: string, shot?: string): string | null {
+/** The start of a drawing's name, or null for one never kept (a flat ground). */
+function madeName(kind: ArtKind, entry: CatalogEntry, shot?: string): string | null {
   const ofShot = kind === "veil" || kind === "soft";
-  const base = strip(kind) ? shot : ((ofShot ? shot : undefined) ?? iconHash(id));
+  const base = strip(kind) ? shot : ((ofShot ? shot : undefined) ?? iconHash(entry));
   if (!base || (kind === "hero" && shot)) return null;
   return base + "." + kind + versionOf(kind) + sideOf(kind) + (kind === "card" ? "-" : ".");
 }
@@ -1011,8 +1011,8 @@ const formatOf = (kind: ArtKind): string =>
   kind === "hero" || kind === "soft" || strip(kind) ? "jpg" : "png";
 
 /** The store's file of this drawing, if it keeps one (a card's says its Fit). */
-function madeFile(kind: ArtKind, id: string, shot?: string): string | null {
-  const name = madeName(kind, id, shot);
+function madeFile(kind: ArtKind, entry: CatalogEntry, shot?: string): string | null {
+  const name = madeName(kind, entry, shot);
   if (!name) return null;
   for (const file of made) if (file.startsWith(name)) return file;
   return null;
@@ -1097,10 +1097,10 @@ function kept(kind: ArtKind, src: Source, done: (art: Art) => void, rest?: () =>
   }
   const finish = (drawn: HTMLCanvasElement): void => {
     cache[key] = drawn;
-    const name = madeName(kind, id, shot);
+    const name = madeName(kind, src.entry, shot);
     // (a picture that has not loaded draws the icon's art instead, an icon the letter tile: the
     // drawing is not kept under the name of what it does not show)
-    const there = (shot ? src.shot : src.icon)?.img;
+    const there = (shot ? src.shot : src.icon)?.img ?? (!shot && iconState(id) === "none");
     const file = name && there ? name + (fitOf[key] ?? "") : null;
     keepDrawn(
       drawn,
@@ -1338,7 +1338,7 @@ export function artNow(entry: CatalogEntry, kind: ArtKind, shot?: string): Art |
   const key = keyOf(entry.id, kind, shotKey(kind, shot));
   const known = cache[key] as Art | undefined;
   if (known) return known;
-  const file = madeFile(kind, entry.id, shotKey(kind, shot));
+  const file = madeFile(kind, entry, shotKey(kind, shot));
   if (!file) return null;
   if (kind === "card") fitOf[key] = file.slice(file.lastIndexOf("-") + 1, file.lastIndexOf("."));
   return (cache[key] = pictureUrl(file));

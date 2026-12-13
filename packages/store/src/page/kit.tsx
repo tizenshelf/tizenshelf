@@ -12,7 +12,9 @@
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { Focusable } from "./focusable";
+import { sha256Hex } from "./hmac";
 import { Icon, type IconName } from "./icons";
 import { isRtl } from "./i18n";
 import { GRID, TOP, colors, ev, mirrorX, radius, shadows, spanW } from "./tokens";
@@ -244,6 +246,17 @@ export function letterGradient(id: string): string[] {
   return ICON_GRADIENTS[hash(id) % ICON_GRADIENTS.length];
 }
 
+const letters: Record<string, string> = {};
+/**
+ * An app without an icon (none in the catalog, or given up): its letter tile's name, the hash of
+ * what the tile shows (the app's colours, from its id, and its first letter), as the store names
+ * it (service/icons.ts letterOf). None while its icon is on its way.
+ */
+export function letterHash(entry: CatalogEntry): string | null {
+  if (iconState(entry.id) !== "none") return null;
+  const what = entry.id + "\n" + String(entry.name.charAt(0).toUpperCase().charCodeAt(0));
+  return (letters[what] = letters[what] ?? sha256Hex(what));
+}
 // each icon's sized copy by the whole file's address (art.tsx makes and keeps them)
 const iconSmall: Record<string, string | undefined> = {};
 const iconHeld: HTMLImageElement[] = [];
