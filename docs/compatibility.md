@@ -25,7 +25,7 @@ Only what is on this page is proven.
 | 6.0           | Works         | Emulator. The store updates itself from 0.9.0 on; an update from an older version needs one TV restart                         | 2026-12-13 |
 | 5.5           | Works         | Emulator                                                                                                                       | 2026-12-13 |
 | 5.0           | Works         | Emulator                                                                                                                       | 2026-12-12 |
-| 4.0           | Works         | Emulator. The key art behind the first app shows wrong colours: being fixed                                                    | 2026-12-13 |
+| 4.0           | Works         | Emulator                                                                                                                       | 2026-12-13 |
 | 3.0           | Works         | Emulator                                                                                                                       | 2026-12-13 |
 
 ## Help with a TV test
