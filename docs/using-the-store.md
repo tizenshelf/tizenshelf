@@ -95,8 +95,9 @@ of these are true:
 
 - The TV's clock is inside the quiet hours.
 - No app that the store installed is running.
-- None of these apps is running: the TV's own live TV viewer, YouTube,
-  Netflix, Prime Video and Disney+.
+- None of these apps is running: YouTube, Netflix, Prime Video and Disney+.
+  The TV's own live TV viewer runs all the time, so the store cannot tell if
+  a person watches live TV.
 
 The store checks these rules again before each update. TizenShelf does not
 turn the TV on to install updates.

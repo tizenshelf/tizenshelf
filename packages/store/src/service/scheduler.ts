@@ -40,15 +40,10 @@ export const TICK_MS = 5 * 60 * 1000;
 const RETRY_AFTER_MS = 12 * 60 * 60 * 1000;
 // A clock before this is not set yet (the TV before its first time sync): no updates then.
 const EARLIEST_PLAUSIBLE = Date.UTC(2026, 10, 1);
-// App id prefixes of the TV's viewer and the video apps whose ids are known (YouTube, Netflix,
-// Prime Video, Disney+): nothing is updated while they run, nor while an app the store packed runs.
-const BUSY_PREFIXES = [
-  "org.tizen.tv-viewer",
-  "111299001912",
-  "3201907018807",
-  "3201512006785",
-  "MCmYXNxgcu"
-];
+// App id prefixes of the video apps whose ids are known (YouTube, Netflix, Prime Video, Disney+):
+// nothing is updated while they run, nor while an app the store packed runs. The TV's own viewer
+// (org.tizen.tv-viewer) is not on the list: it runs all the time, watched or not.
+const BUSY_PREFIXES = ["111299001912", "3201907018807", "3201512006785", "MCmYXNxgcu"];
 
 function minutes(time: string): number {
   const parts = time.split(":");
