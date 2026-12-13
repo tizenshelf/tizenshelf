@@ -379,9 +379,11 @@ export function replaceShared(store: Store): void {
   shared = store;
 }
 
-export function useStore(store: Store = sharedStore()): StoreView {
+/** `hidden`: the screen is kept drawn but not shown; it draws again, once, when it shows. */
+export function useStore(store: Store = sharedStore(), hidden = false): StoreView {
   const [view, setView] = useState(store.view());
   useEffect(() => {
+    if (hidden) return;
     setView(store.view());
     // Under the update screen the page is not drawn: it renders again when the screen leaves.
     // (some checks render without a window)
@@ -397,6 +399,6 @@ export function useStore(store: Store = sharedStore()): StoreView {
       off();
       page.removeEventListener?.("uncovered", show);
     };
-  }, [store]);
+  }, [store, hidden]);
   return view;
 }
