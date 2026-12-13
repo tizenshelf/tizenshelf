@@ -342,7 +342,6 @@ test("the settings panes call the store from every button", async () => {
       unreviewed: false,
       language: "en",
       earlyGroup: false,
-      autolaunch: false,
       busyPrefixes: []
     },
     certificate: {

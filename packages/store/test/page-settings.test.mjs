@@ -16,7 +16,6 @@ const state = {
     unreviewed: false,
     language: "en",
     earlyGroup: true,
-    autolaunch: false,
     busyPrefixes: []
   },
   certificate: {
