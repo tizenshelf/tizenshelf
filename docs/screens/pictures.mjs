@@ -31,6 +31,7 @@ import os from "node:os";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { withoutColourProfile } from "./jpeg.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, "..", "..");
@@ -213,7 +214,7 @@ try {
       await tab.goto(url(html));
       await tab.evaluate(() => document.fonts.ready);
       if (p.rule) await textRule(tab, name);
-      const jpg = await tab.screenshot({ type: "jpeg", quality: 88 });
+      const jpg = withoutColourProfile(await tab.screenshot({ type: "jpeg", quality: 88 }));
       await tab.close();
       if (flag("--check")) written.push([file, jpg]);
       else writeFileSync(file, jpg);
