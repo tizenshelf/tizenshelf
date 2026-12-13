@@ -34,8 +34,6 @@ export interface StoreActions {
   /** Arms the phone's one-shot download; resolves with the passphrase the TV shows. */
   certBackup(): Promise<{ passphrase: string }>;
   certRemoveShared(): Promise<{ removed: boolean }>;
-  /** TizenBrew's module list and whether Installer left a certificate; null without TizenBrew. */
-  tizenbrew(): Promise<unknown>;
   /** Development apps (`tizenshelf dev`): install one, remove them all, DevTools per app. */
   devInstall(body: Record<string, unknown>): Promise<void>;
   devRemoveAll(): Promise<void>;
@@ -508,9 +506,6 @@ export function startApi(deps: ApiDeps): RunningApi {
         return;
       case "/events":
         openStream(response, cors);
-        return;
-      case "/tizenbrew":
-        answerLater(response, deps.actions.tizenbrew(), cors);
         return;
       case "/health":
         answerLater(response, deps.actions.health(), cors);

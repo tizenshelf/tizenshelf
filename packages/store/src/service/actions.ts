@@ -17,7 +17,6 @@ import type { Previews } from "./previews";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
 import type { TizenFacade } from "./tizen-facade";
-import { readTizenbrew, TIZENBREW_FILE } from "./tizenbrew";
 import type { Undo } from "./undo";
 
 export interface ActionsDeps {
@@ -42,7 +41,6 @@ export interface ActionsDeps {
   phone: () => PhoneServer | null;
   /** The store's clock. */
   now: () => Date;
-  tizenbrewFile?: string;
 }
 
 export type Actions = StoreActions & {
@@ -221,9 +219,6 @@ export function createActions(d: ActionsDeps): Actions {
     },
     certRemoveShared: function () {
       return Promise.resolve({ removed: d.identity.removeSharedCopy() });
-    },
-    tizenbrew: function () {
-      return Promise.resolve(readTizenbrew(d.tizenbrewFile ?? TIZENBREW_FILE));
     },
     devInstall: function (body) {
       return d.devApps.request(body);
