@@ -148,7 +148,15 @@ test("the page bundle is ES5 and its stylesheet has nothing Chromium 47 lacks", 
       )
     ])
     .map((m) => m[1]);
-  assert.deepEqual(screens.sort(), ["app", "first-run", "home", "my-apps", "search", "settings"]);
+  assert.deepEqual(screens.sort(), [
+    "app",
+    "first-run",
+    "home",
+    "my-apps",
+    "remove-store",
+    "search",
+    "settings"
+  ]);
   for (const name of screens)
     assert.ok(js.includes('name:"' + name + '"'), name + " not in page.js");
   // nothing above ES5 that acorn would let through: no module loading left over
