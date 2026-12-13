@@ -293,9 +293,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
                     ) : refreshed && r.id === "catalog" ? (
                       <div class={"os-sum" + (r.ok ? "" : " err")}>{healthText(r)}</div>
                     ) : (
-                      <span class="d os-clamp" data-trunc="1">
-                        {healthText(r)}
-                      </span>
+                      <span class="d">{healthText(r)}</span>
                     )}
                   </div>
                   {fixable(r) ? (
