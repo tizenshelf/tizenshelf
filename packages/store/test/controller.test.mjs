@@ -6,6 +6,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   utimesSync,
@@ -277,6 +278,27 @@ test("the state carries the phone page's address and code", async () => {
   assert.equal((await off.call("GET", "/state")).body.phone, null);
   ctx.store.stop();
   off.store.stop();
+});
+
+test("every field the screen fixtures give the page is in the real state", async () => {
+  const screens = path.join(here, "fixtures", "screens");
+  const used = new Set();
+  for (const file of readdirSync(screens)) {
+    const fixture = JSON.parse(readFileSync(path.join(screens, file), "utf8"));
+    for (const one of [fixture, ...fixture.states]) {
+      for (const key of Object.keys(one.state ?? {})) used.add(key);
+    }
+  }
+  const s = await running();
+  try {
+    const state = (await s.call("GET", "/state")).body;
+    assert.deepEqual(
+      [...used].filter((key) => !(key in state)),
+      []
+    );
+  } finally {
+    s.store.stop();
+  }
 });
 
 test("an update can be undone through the api", async () => {

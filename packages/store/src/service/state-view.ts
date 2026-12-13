@@ -6,6 +6,7 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { AppRecord, AppsStore } from "./apps";
 import type { Asks } from "./asks";
 import { entryVersion, type CatalogSync, type CatalogView } from "./catalog-sync";
+import type { AppView, PhoneLink, StoreState } from "../page/state-types";
 import type { DevApps } from "./dev-apps";
 import type { IconCache } from "./icons";
 import type { IdentityStore } from "./identity-store";
@@ -37,11 +38,11 @@ export interface StateDeps {
   shown: () => CatalogEntry[];
 }
 
-function phoneView(phone: PhoneServer | null): unknown {
+function phoneView(phone: PhoneServer | null): PhoneLink | null {
   return phone?.url ? { url: phone.url, code: phone.code, paired: phone.paired } : null;
 }
 
-function catalogView(view: CatalogView | null, unreviewed: boolean): unknown {
+function catalogView(view: CatalogView | null, unreviewed: boolean): StoreState["catalog"] {
   if (!view) return null;
   return {
     entries: view.entries,
@@ -55,7 +56,7 @@ function catalogView(view: CatalogView | null, unreviewed: boolean): unknown {
   };
 }
 
-export function createStateView(d: StateDeps): () => unknown {
+export function createStateView(d: StateDeps): () => StoreState {
   const listed = function (entryId: string): boolean {
     return (
       entryId === STORE_ENTRY_ID ||
@@ -63,7 +64,7 @@ export function createStateView(d: StateDeps): () => unknown {
       !!d.catalog.installable(entryId, true)
     );
   };
-  const appView = function (record: AppRecord, view: CatalogView | null): unknown {
+  const appView = function (record: AppRecord, view: CatalogView | null): AppView {
     const next = offeredUpdate(record, d.catalog);
     return {
       ...record,
@@ -77,7 +78,7 @@ export function createStateView(d: StateDeps): () => unknown {
     };
   };
 
-  return function () {
+  return function (): StoreState {
     const view = d.catalog.current();
     return {
       // The page keeps its splash instead of showing "no apps" before the first catalog arrives.
