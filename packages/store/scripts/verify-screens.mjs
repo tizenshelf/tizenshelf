@@ -1758,6 +1758,7 @@ await Promise.all(
     let page = null;
     let key = "";
     const held = [];
+    let holding = false;
     while (next < todo.length) {
       const r = todo[next++];
       const want = r.size + " " + r.lang;
@@ -1771,13 +1772,18 @@ await Promise.all(
         });
         await context.addInitScript(CLOCK);
         await routeService(context, servicePort);
-        // a picture that never arrives: its plate waits (the loading state)
-        await context.route(/\/icon\/f{64}/, (route) => void held.push(route));
+        // a picture that never arrives: its plate waits (the loading state). Only while that
+        // render runs: a later render on this page may ask for it again (its entry is still in
+        // the page's cache), and held there it would keep one of the browser's six requests
+        await context.route(/\/icon\/f{64}/, (route) =>
+          holding ? void held.push(route) : route.abort().catch(() => {})
+        );
         await context.addInitScript(initScript(r.lang));
         page = await context.newPage();
         await watchPolicy(page);
         key = want;
       }
+      holding = r.fx.id === "app-shots-loading";
       try {
         await check(page, r);
       } catch (e) {
