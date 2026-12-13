@@ -473,6 +473,7 @@
   "updater.dark": "Skærmen bliver mørk et øjeblik, mens tv'et skifter.",
   "updater.done": "{name} er opdateret",
   "updater.failed": "Opdateringen blev ikke færdig",
+  "updater.notRemoved": "{name} blev ikke fjernet",
   "updater.opening": "Åbner {name}",
   "updater.ready": "Gør klar",
   "updater.removed": "{name} er fjernet",

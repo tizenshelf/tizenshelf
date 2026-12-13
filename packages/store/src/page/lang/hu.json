@@ -473,6 +473,7 @@
   "updater.dark": "A képernyő egy pillanatra elsötétül, amíg a tévé átvált.",
   "updater.done": "A(z) {name} naprakész",
   "updater.failed": "A frissítés nem fejeződött be",
+  "updater.notRemoved": "{name} nem lett eltávolítva",
   "updater.opening": "{name} megnyitása",
   "updater.ready": "Előkészítés",
   "updater.removed": "{name} eltávolítva",

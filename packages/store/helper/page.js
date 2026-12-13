@@ -62,10 +62,14 @@
       failed = true;
     } else if (state.step === "failed") {
       failed = true;
-      screen.fail(words.fail(state.errorCode || ""), words.say("updater.failed"), [
-        { label: words.say("start.retry"), act: retry },
-        { label: words.say("updater.store"), act: openStore }
-      ]);
+      screen.fail(
+        words.fail(state.errorCode || ""),
+        removing ? words.say("updater.notRemoved", "TizenShelf") : words.say("updater.failed"),
+        [
+          { label: words.say("start.retry"), act: retry },
+          { label: words.say("updater.store"), act: openStore }
+        ]
+      );
     } else if (state.step === "opening" || state.step === "done") {
       if (!opened) {
         screen.tiles(5);

@@ -473,6 +473,7 @@
   "updater.dark": "The screen goes dark for a moment while the TV changes over.",
   "updater.done": "{name} is up to date",
   "updater.failed": "The update did not finish",
+  "updater.notRemoved": "{name} was not removed",
   "updater.opening": "Opening {name}",
   "updater.ready": "Getting ready",
   "updater.removed": "{name} is removed",

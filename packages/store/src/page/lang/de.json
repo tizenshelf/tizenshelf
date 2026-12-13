@@ -473,6 +473,7 @@
   "updater.dark": "Der Bildschirm wird beim Wechsel kurz dunkel.",
   "updater.done": "{name} ist aktuell",
   "updater.failed": "Das Update wurde nicht abgeschlossen",
+  "updater.notRemoved": "{name} wurde nicht entfernt",
   "updater.opening": "{name} wird geöffnet",
   "updater.ready": "Wird vorbereitet",
   "updater.removed": "{name} ist entfernt",

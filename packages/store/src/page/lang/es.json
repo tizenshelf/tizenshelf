@@ -473,6 +473,7 @@
   "updater.dark": "La pantalla se oscurece un momento mientras el televisor hace el cambio.",
   "updater.done": "{name} está al día",
   "updater.failed": "La actualización no terminó",
+  "updater.notRemoved": "{name} no se ha quitado",
   "updater.opening": "Abriendo {name}",
   "updater.ready": "Preparando",
   "updater.removed": "{name} se ha quitado",

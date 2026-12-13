@@ -473,6 +473,7 @@
   "updater.dark": "Ekran će nakratko potamneti dok se TV prebacuje.",
   "updater.done": "{name} je ažuriran",
   "updater.failed": "Ažuriranje nije završeno",
+  "updater.notRemoved": "{name} nije uklonjen",
   "updater.opening": "Otvaranje: {name}",
   "updater.ready": "Priprema",
   "updater.removed": "{name} je uklonjen",

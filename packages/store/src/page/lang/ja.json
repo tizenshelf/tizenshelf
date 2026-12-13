@@ -473,6 +473,7 @@
   "updater.dark": "切り替えの間、画面が少し暗くなります。",
   "updater.done": "{name}は最新です",
   "updater.failed": "更新を完了できませんでした",
+  "updater.notRemoved": "{name}を削除できませんでした",
   "updater.opening": "{name}を開いています",
   "updater.ready": "準備中",
   "updater.removed": "{name}を削除しました",

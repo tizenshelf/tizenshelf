@@ -473,6 +473,7 @@
   "updater.dark": "หน้าจอจะมืดครู่หนึ่งขณะที่ทีวีสลับแอป",
   "updater.done": "{name} เป็นเวอร์ชันล่าสุดแล้ว",
   "updater.failed": "การอัปเดตไม่เสร็จสมบูรณ์",
+  "updater.notRemoved": "ไม่ได้ลบ {name}",
   "updater.opening": "กำลังเปิด {name}",
   "updater.ready": "กำลังเตรียมพร้อม",
   "updater.removed": "ลบ {name} แล้ว",

@@ -886,6 +886,16 @@ test("the helper page says it removes the store, then ends", () => {
     ["done", "updater.removed:TizenShelf"]
   ]);
   assert.equal(page.starts.at(-1), "exit");
+  const failed = runPage({ version: "9.0", bridge: { Service: true } });
+  failed.answer = { returnValue: true, step: "removing" };
+  failed.advance(500);
+  failed.answer = { returnValue: true, step: "failed", errorCode: "UNINSTALL_FAILED" };
+  failed.advance(500);
+  assert.equal(
+    failed.shown.at(-1)[3],
+    "updater.notRemoved:TizenShelf",
+    "a removal never says update"
+  );
 });
 
 test("by default the helper keeps the real clock, and ends a minute after the last question", () =>

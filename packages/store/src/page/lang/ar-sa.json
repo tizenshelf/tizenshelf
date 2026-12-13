@@ -473,6 +473,7 @@
   "updater.dark": "تصبح الشاشة سوداء للحظة أثناء الانتقال.",
   "updater.done": "تم تحديث {name}",
   "updater.failed": "لم يكتمل التحديث",
+  "updater.notRemoved": "لم تتم إزالة {name}",
   "updater.opening": "جارٍ فتح {name}",
   "updater.ready": "جارٍ التحضير",
   "updater.removed": "تمت إزالة {name}",

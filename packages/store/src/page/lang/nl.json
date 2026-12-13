@@ -473,6 +473,7 @@
   "updater.dark": "Het scherm wordt even donker terwijl de tv wisselt.",
   "updater.done": "{name} is bijgewerkt",
   "updater.failed": "De update is niet voltooid",
+  "updater.notRemoved": "{name} is niet verwijderd",
   "updater.opening": "{name} wordt geopend",
   "updater.ready": "Voorbereiden",
   "updater.removed": "{name} is verwijderd",

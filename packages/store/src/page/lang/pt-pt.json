@@ -473,6 +473,7 @@
   "updater.dark": "O ecrã escurece por um momento enquanto a TV faz a troca.",
   "updater.done": "{name} está atualizado",
   "updater.failed": "A atualização não terminou",
+  "updater.notRemoved": "{name} não foi removido",
   "updater.opening": "A abrir {name}",
   "updater.ready": "A preparar",
   "updater.removed": "{name} foi removido",

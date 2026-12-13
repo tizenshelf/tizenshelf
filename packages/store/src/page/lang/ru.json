@@ -473,6 +473,7 @@
   "updater.dark": "Экран ненадолго погаснет, пока телевизор переключается.",
   "updater.done": "Обновлено: {name}",
   "updater.failed": "Обновление не завершилось",
+  "updater.notRemoved": "{name} не удалён",
   "updater.opening": "Открывается {name}",
   "updater.ready": "Подготовка",
   "updater.removed": "{name} удалён",
