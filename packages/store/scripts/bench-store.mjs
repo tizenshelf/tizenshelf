@@ -131,7 +131,13 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
     apps: [],
     queue: [],
     catalog: { entries, fetchedAt: "", expires: "2099-01-01T00:00:00Z", stale: false },
-    settings: { quietStart: "02:00", quietEnd: "06:00", unreviewed: true, language: "en" },
+    settings: {
+      quietStart: "02:00",
+      quietEnd: "06:00",
+      unreviewed: true,
+      language: "en",
+      firstRunDone: true
+    },
     certificate: {
       validUntil: "2099-01-01T00:00:00Z",
       deviceIds: [],

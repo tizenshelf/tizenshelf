@@ -5,7 +5,14 @@ import { createHmac } from "node:crypto";
 export function fakeIo(options = {}) {
   const log = { started: 0, tokenReads: 0, requests: [], waits: 0 };
   let up = false;
-  const state = { apps: [], queue: [], catalog: null, settings: {}, certificate: {}, health: null };
+  const state = {
+    apps: [],
+    queue: [],
+    catalog: null,
+    settings: { firstRunDone: true },
+    certificate: {},
+    health: null
+  };
   let onEvent = null;
   let openCount = 0;
   const io = {
