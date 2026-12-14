@@ -73,7 +73,8 @@ test("a late frame's work: by kind on the page's thread and the others, scripts 
     x(2, "FunctionCall", 2000, 20000, { functionName: "move", url: "http://tv/page.js" }),
     x(2, "v8.callFunction", 3000, 12000),
     x(2, "Layout", 16000, 5000),
-    x(3, "RasterTask", 20000, 8000),
+    // (it ran for 1 ms of its 8: the rest it waited for a processor)
+    { ...x(3, "RasterTask", 20000, 8000), tdur: 1000 },
     x(4, "RunTask", 25000, 4000),
     // the compositor's draw, its quads inside it
     x(5, "RunTask", 2000, 9000),
@@ -88,11 +89,12 @@ test("a late frame's work: by kind on the page's thread and the others, scripts 
   assert.deepEqual(late.work, [
     ["script", 15],
     ["engine", 10],
-    ["raster", 8],
+    ["wait", 7],
     ["draw", 6],
     ["layout", 5],
     ["gpu", 4],
-    ["compositor", 3]
+    ["compositor", 3],
+    ["raster", 1]
   ]);
   assert.deepEqual(late.scripts, ["move page.js:1 15"]);
 });

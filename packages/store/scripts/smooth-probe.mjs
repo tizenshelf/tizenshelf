@@ -288,8 +288,9 @@ const ms1 = (us) => Math.round(us / 100) / 10;
  * page's thread; decode, raster, gpu (the graphics chip's work) and draw (the compositor drawing
  * the frame: the graphics chip on a TV, software in a headless browser) on any thread; what tasks ran
  * beside the work named: "engine" on the page's thread, "compositor" on the compositor's, "gpu" on
- * the graphics chip's, which includes its wait for the screen), longest first, summed over the
- * threads (raster runs on several at once), and the scripts by function. A frame is late
+ * the graphics chip's, which includes its wait for the screen; "wait": the time that work off the
+ * page's thread did not run, as a decode that waits for a processor while a draw has it), longest
+ * first, summed over the threads (raster runs on several at once), and the scripts by function. A frame is late
  * when the compositor dropped the frames before it (PipelineReporter); its window is from one
  * frame before the first dropped one to the one shown.
  * Returns [{ at (ms after `from`), ms, work: [[kind, ms]], scripts: [name ms], line }].
@@ -412,7 +413,11 @@ export function frameWork(events, from, to) {
       inWindow.forEach((e, i) => {
         const k = kind[i];
         if (!k || (PAGE_KINDS.has(k) && key !== page) || own[i] <= 0) return;
-        work.set(k, (work.get(k) ?? 0) + own[i]);
+        // off the page's thread, only the share of its time the event ran (its thread's time):
+        // the rest it waited, for a processor mostly
+        const ran = key === page || !(e.tdur >= 0) ? 1 : Math.min(1, e.tdur / e.dur);
+        work.set(k, (work.get(k) ?? 0) + own[i] * ran);
+        if (ran < 1) work.set("wait", (work.get("wait") ?? 0) + own[i] * (1 - ran));
         if (k === "script") scripts.set(label[i], (scripts.get(label[i]) ?? 0) + own[i]);
       });
     }
