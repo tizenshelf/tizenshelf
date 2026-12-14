@@ -202,7 +202,11 @@ test("the bump command rewrites the entries that moved and reports each", async 
     };
     const code = await main(["bump", "--entries", dir], (line) => lines.push(line), {
       resolver,
-      download
+      download,
+      roster: {
+        get: async () => ({}),
+        unpack: async () => new Map([["package.json", Buffer.from('{"packageType":"service"}')]])
+      }
     });
     assert.equal(code, 1);
   } finally {
@@ -210,10 +214,10 @@ test("the bump command rewrites the entries that moved and reports each", async 
   }
   assert.deepEqual(lines, ["bumped alpha-app v1.0.0 v1.1.0"]);
   assert.match(errors[0], /beta-app\.json: GitHub said no/);
-  assert.equal(
-    JSON.parse(readFileSync(path.join(dir, "alpha-app.json"), "utf8")).source.tag,
-    "v1.1.0"
-  );
+  const alpha = JSON.parse(readFileSync(path.join(dir, "alpha-app.json"), "utf8"));
+  assert.equal(alpha.source.tag, "v1.1.0");
+  // The new version's entry says what its own package does.
+  assert.deepEqual(alpha.effects, ["service"]);
   assert.equal(
     JSON.parse(readFileSync(path.join(dir, "beta-app.json"), "utf8")).source.tag,
     "v1.0.0"

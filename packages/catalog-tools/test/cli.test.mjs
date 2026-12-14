@@ -698,7 +698,15 @@ test("bump: an npm entry moves by version, a current one stays, and every failur
   };
   const result = await withFetch(
     () => new Response(tarball),
-    () => runWith({ resolver }, "bump", "--entries", entries, "--revocations", revocations)
+    () =>
+      runWith(
+        { resolver, roster: { unpack: async () => new Map() } },
+        "bump",
+        "--entries",
+        entries,
+        "--revocations",
+        revocations
+      )
   );
   assert.equal(result.code, 1);
   assert.deepEqual(result.lines, ["bumped mod-app 1.0.0 2.0.0"]);

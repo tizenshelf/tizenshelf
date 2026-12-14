@@ -29,14 +29,13 @@ import {
   buildRoster,
   liveGraphql,
   proposalBody,
-  refreshDisplay,
   type CatalogPull,
   type ProposalFacts,
   type Roster,
   type RosterDeps
 } from "./roster.js";
 import { triageCommand } from "./triage.js";
-import { bumpEntry, type Download } from "./bump.js";
+import { bumpEntry, refreshEntry, type Download, type RefreshDeps } from "./bump.js";
 import { dynamicRun, validateDynamicResult, type DynamicResult } from "./dynamic-run.js";
 import { decideMerge, type YaraResult } from "./merge-rule.js";
 import { dockerRunner, rebuild, type BuildRunner, type RebuildResult } from "./rebuild.js";
@@ -88,7 +87,8 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
   bump         --entries DIR [--revocations FILE]
                the update bot: writes the entry of the newest upstream version of each
                listed app (facts from GitHub and npm, size and hash measured on the
-               download) and prints one "bumped ID OLD NEW" line per app that moved
+               download, and the fields refresh makes) and prints one "bumped ID OLD NEW"
+               line per app that moved
 
   discover     --entries DIR [--previous community.json] [--deny deny.json] --out FILE
                finds community apps (GitHub topics, npm keyword), scans them, writes the list
@@ -102,8 +102,9 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
                adds the usable frames to the entry as screenshots by "tizenshelf" (up to 3 in
                all) and writes them as DIR/ID/N.jpg, to be served at URL/ID/N.jpg
   refresh      --entry ENTRY.json
-               fills the display fields an entry lacks (icon, the project's screenshots up to 3,
-               description, licence) in place; pins, hosts and privileges stay as they are
+               writes the fields the tools make, in place: the effects the scan finds, and what
+               the entry lacks of the icon, the project's screenshots up to 3, the release's
+               changes, description and licence; pins, hosts and privileges stay as they are
   proposal-body --entry ENTRY.json --facts FILE.json
                prints the pull request text for a proposed entry
   triage       --repo OWNER/NAME --entries DIR --out FILE [--trusted LOGIN,LOGIN]
@@ -492,7 +493,7 @@ async function bumpCommand(flags: Flags, { out, deps }: Run): Promise<number> {
     if (!name.endsWith(".json")) continue;
     try {
       const entry = readEntry(join(dir, name));
-      const next = await bumpEntry(entry, resolver, deps.download, revocations);
+      const next = await bumpEntry(entry, resolver, deps.download, revocations, refreshDeps(deps));
       if (!next) continue;
       writeFileSync(join(dir, name), JSON.stringify(next, null, 2) + "\n");
       const was = entry.source.type === "npm" ? entry.source.version : entry.source.tag;
@@ -601,14 +602,14 @@ function addFramesCommand(flags: Flags, { out }: Run): Promise<number> {
   return Promise.resolve(0);
 }
 
-async function refreshCommand(flags: Flags, { out }: Run): Promise<number> {
+function refreshDeps(deps: Deps): RefreshDeps {
+  return { get: httpJson, getBytes: httpsFetch, unpack: unpackToFiles, ...deps.roster };
+}
+
+async function refreshCommand(flags: Flags, { out, deps }: Run): Promise<number> {
   const path = one(flags, "entry");
   const before = readEntry(path);
-  const after = await refreshDisplay(before, {
-    get: httpJson,
-    getBytes: httpsFetch,
-    unpack: unpackToFiles
-  });
+  const after = await refreshEntry(before, refreshDeps(deps));
   const changed = JSON.stringify(after) !== JSON.stringify(before);
   if (changed) writeFileSync(path, JSON.stringify(after, null, 2) + "\n");
   out(`${changed ? "refreshed" : "unchanged"} ${before.id}`);

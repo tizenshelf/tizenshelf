@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const {
   buildRoster,
   proposalBody,
-  refreshDisplay,
+  refreshEntry,
   gitBlobId,
   imageAddresses,
   linkedRepos,
@@ -263,15 +263,22 @@ test("the pull request text carries no markup from outside", () => {
   assert.equal(oneLine(`a${String.fromCharCode(0x2028)}b\u0000c`, 10), "a b c");
 });
 
-test("a thin entry gets the display fields it lacks; what it installs and what a person wrote stay", async () => {
+test("a thin entry gets the fields the tools make; what it installs and what a person wrote stay", async () => {
   const icon = png(512, 512);
   const shots = [png(1920, 1080, 41), png(1920, 1080, 42)];
   const pkg = Buffer.from("package");
   const thin = {
-    ...entry("thin-tv", { description: "Written by a person." }),
+    ...entry("thin-tv", {
+      description: "Written by a person.",
+      effects: ["home-network", "listens"]
+    }),
     artifact: { url: "https://example.invalid/thin.wgt", sha256: sha(pkg), size: pkg.length },
     screenshots: [{ url: "https://example.invalid/own.png", sha256: "d".repeat(64), size: 9 }]
   };
+  const withService = config.replace(
+    "</widget>",
+    '<tizen:service id="TsDemo0001.Svc"><tizen:content src="service.js"/></tizen:service></widget>'
+  );
   const c = "c".repeat(40);
   const served = {
     [thin.artifact.url]: pkg,
@@ -279,7 +286,7 @@ test("a thin entry gets the display fields it lacks; what it installs and what a
     [`https://raw.githubusercontent.com/example/thin-tv/${c}/a.png`]: shots[0],
     [`https://raw.githubusercontent.com/example/thin-tv/${c}/b.png`]: shots[1]
   };
-  const out = await refreshDisplay(thin, {
+  const out = await refreshEntry(thin, {
     get: async (url) => {
       if (url.endsWith("/commits?per_page=1")) return [{ sha: c }];
       if (url.endsWith("/readme"))
@@ -290,12 +297,16 @@ test("a thin entry gets the display fields it lacks; what it installs and what a
       if (url.includes("/git/trees/"))
         return { tree: [{ type: "blob", path: "icon.png", sha: "x", size: icon.length }] };
       if (url.endsWith("/repos/example/thin-tv")) return { license: { spdx_id: "GPL-3.0" } };
+      if (url.endsWith("/releases/tags/v1.0.0")) return { body: "## New\n* <b>Faster</b> start" };
       throw new Error(`${url} answered 404`);
     },
     getBytes: async (url) => served[url],
-    unpack: async () => new Map([["config.xml", Buffer.from(config)]])
+    unpack: async () => new Map([["config.xml", Buffer.from(withService)]])
   });
   assert.deepEqual(out.artifact, thin.artifact);
+  // What the scan finds in the package replaces the list; only the dynamic run sees the home network.
+  assert.deepEqual(out.effects, ["home-network", "service"]);
+  assert.equal(out.changes, "New\n- Faster start");
   assert.equal(out.description, "Written by a person.");
   assert.equal(out.license, "GPL-3.0-only");
   assert.equal(out.icon.sha256, sha(icon));
