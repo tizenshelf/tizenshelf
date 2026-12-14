@@ -8,7 +8,7 @@
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import type { AppView, StoreState } from "./api";
+import type { AppView, PhoneLink, StoreState } from "./api";
 import { CommunityConfirm, PhoneView, RemoveConfirm, ReportView, linksOf } from "./app-extra";
 import { Trust } from "./app-trust";
 import { About, ChecksList, Effects, Needs, NewIn, ReachList, Ribbon, Row } from "./app-parts";
@@ -281,7 +281,7 @@ function otherView(
         />
       ) : null;
     case "phone":
-      return <PhoneView entry={e} onClose={back} />;
+      return <PhoneView entry={e} phone={phoneFor(store.state, e)} onClose={back} />;
     case "remove":
       return (
         <RemoveConfirm
@@ -365,9 +365,15 @@ function appWarning(
   );
 }
 
+/** The phone page, where it can open this app: a preview is not in the phone's list. */
+function phoneFor(state: StoreState | null, e: CatalogEntry): PhoneLink | null {
+  return isPreview(e) ? null : (state?.phone ?? null);
+}
+
 /** The second screen: screenshots, needs, what is new, about, reach and checks, the end buttons. */
 function appSections(
   e: CatalogEntry,
+  phone: PhoneLink | null,
   installed: AppView | null,
   shots: string[],
   about: { open: boolean; show: () => void },
@@ -385,7 +391,7 @@ function appSections(
       <ChecksList entry={e} installedAt={installed?.installedAt} />
     </div>,
     <div key="e" class="ap-acts ap-end">
-      {linksOf(e).length > 0 ? (
+      {phone || linksOf(e).length > 0 ? (
         <Button
           id="app-phone"
           group="app-end"
@@ -564,7 +570,9 @@ export function AppParts(props: {
             {busy ? <Stages job={job} /> : null}
             {appWarning(problem, failed, installed, action)}
             <Ribbon entry={e} version={installed?.version} />
-            {rest ? appSections(e, installed, shots, about, open, openShot) : null}
+            {rest
+              ? appSections(e, phoneFor(props.state, e), installed, shots, about, open, openShot)
+              : null}
           </div>
         </ScrollArea>
       </At>
