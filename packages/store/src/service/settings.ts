@@ -65,11 +65,13 @@ function checked(key: keyof Settings, value: unknown): Settings[keyof Settings] 
 }
 
 export function createSettings(file: string): SettingsStore {
-  const saved = readJson<Partial<Settings>>(file, {});
-  let current: Settings = { ...DEFAULT_SETTINGS };
+  const saved = readJson<Partial<Settings> | null>(file, null);
+  // A settings file without firstRunDone is from a store in use before first run existed: that
+  // store is set up. Only a TV with no settings file yet is a fresh install.
+  let current: Settings = { ...DEFAULT_SETTINGS, firstRunDone: saved !== null };
   (Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]).forEach(function (key) {
     try {
-      if (saved[key] !== undefined) {
+      if (saved?.[key] !== undefined) {
         (current as unknown as Record<string, unknown>)[key] = checked(key, saved[key]);
       }
     } catch {

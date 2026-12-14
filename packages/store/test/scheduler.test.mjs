@@ -541,6 +541,16 @@ test("settings have defaults, validate what changes and survive a restart", () =
   assert.equal(damaged.unreviewed, true);
 });
 
+test("first run is not done on a fresh install, and done for a store in use before it existed", () => {
+  const dir = tempDir("os-settings-");
+  const file = path.join(dir, "settings.json");
+  assert.equal(createSettings(file).get().firstRunDone, false, "no settings file");
+  writeFileSync(file, JSON.stringify({ quietStart: "22:00" }));
+  assert.equal(createSettings(file).get().firstRunDone, true, "an older store's file");
+  writeFileSync(file, JSON.stringify({ firstRunDone: false }));
+  assert.equal(createSettings(file).get().firstRunDone, false, "first run left unfinished");
+});
+
 test("an app found on the TV is not updated in the quiet hours before the person updated it once", async () => {
   const s = setup();
   s.apps.put({ ...s.apps.get("auto-app"), version: "" });
