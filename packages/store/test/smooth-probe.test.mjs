@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardsShown, okOpensApp, summarizeProbe } from "../scripts/smooth-probe.mjs";
+import { cardsShown, frameWork, okOpensApp, summarizeProbe } from "../scripts/smooth-probe.mjs";
 
 test("the probe's records: frame times, key to focus drawn, rest to hero, cards shown", () => {
   // frames every 16 ms, one of 50 ms; a key at 100, focus moved at 110, drawn at the next frame
@@ -47,4 +47,45 @@ test("the recorder presses OK only on a Home card, never on a button that instal
   assert.equal(okOpensApp("f-home-all-nuvio"), true);
   for (const id of ["f-ap-install", "f-ap-remove", "f-home-install", "x-f-home-card-a", "", null])
     assert.equal(okOpensApp(id), false, String(id));
+});
+
+test("a late frame's work: by kind on the page's thread and the others, scripts by function", () => {
+  const name = (tid, n) => ({ ph: "M", name: "thread_name", pid: 1, tid, args: { name: n } });
+  const frame = (seq, ts, state) => ({
+    ph: "b",
+    name: "PipelineReporter",
+    ts,
+    args: { chrome_frame_reporter: { frame_sequence: seq, state } }
+  });
+  const x = (tid, n, ts, dur, data) => ({ ph: "X", pid: 1, tid, name: n, ts, dur, args: { data } });
+  const events = [
+    name(2, "CrRendererMain"),
+    name(3, "CompositorTileWorker1"),
+    name(4, "CrGpuMain"),
+    frame(1, 0, "STATE_PRESENTED_ALL"),
+    frame(2, 16700, "STATE_DROPPED"),
+    frame(2, 16700, "STATE_NO_UPDATE_DESIRED"),
+    frame(3, 33400, "STATE_PRESENTED_ALL"),
+    frame(4, 50100, "STATE_PRESENTED_ALL"),
+    // a key's handler: its call, v8's work inside it, and a layout it forced
+    x(2, "RunTask", 1000, 30000),
+    x(2, "FunctionCall", 2000, 20000, { functionName: "move", url: "http://tv/page.js" }),
+    x(2, "v8.callFunction", 3000, 12000),
+    x(2, "Layout", 16000, 5000),
+    x(3, "RasterTask", 20000, 8000),
+    x(4, "RunTask", 25000, 4000),
+    // after the late frame: not its work
+    x(2, "FunctionCall", 40000, 9000, { functionName: "later" })
+  ];
+  const [late, ...rest] = frameWork(events, 0, 60000);
+  assert.equal(rest.length, 0);
+  assert.equal(late.ms, 33.4);
+  assert.deepEqual(late.work, [
+    ["script", 15],
+    ["engine", 10],
+    ["raster", 8],
+    ["layout", 5],
+    ["gpu", 4]
+  ]);
+  assert.deepEqual(late.scripts, ["move page.js:1 15"]);
 });
