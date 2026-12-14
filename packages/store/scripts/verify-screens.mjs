@@ -1550,7 +1550,7 @@ async function check(page, r) {
   );
   // a shelf card shows whole inside the safe area or not at all (none peeks in at an edge)
   const peeking = await page.evaluate(
-    "Array.prototype.filter.call(document.querySelectorAll('.hm-strip>.hm-card'), function (el) { var b = el.getBoundingClientRect(), k = document.querySelector('.os-frame').getBoundingClientRect().width / 1920; return +getComputedStyle(el).opacity > 0 && (b.left / k < " +
+    "Array.prototype.filter.call(document.querySelectorAll('.hm-strip>.hm-card'), function (el) { var b = el.getBoundingClientRect(), f = document.querySelector('.os-frame').getBoundingClientRect(), k = f.width / 1920; return +getComputedStyle(el).opacity > 0 && b.right > f.left && b.left < f.right && (b.left / k < " +
       String(SAFE.left - 1) +
       " || b.right / k > " +
       String(SAFE.right + 1) +
