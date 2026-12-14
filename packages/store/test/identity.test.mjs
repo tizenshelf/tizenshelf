@@ -11,6 +11,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 const require = createRequire(import.meta.url);
 const { createIdentityStore } = require("../build/service/identity-store.js");
+const { readAuthorCsr } = require("@tizenshelf/core/dist/samsung-cert");
+const { parseCsr, parseCertificate } = require("@tizenshelf/core/dist/x509");
 
 const fixtures = path.join(here, "..", "..", "core", "test", "fixtures");
 
@@ -19,7 +21,7 @@ const chains = (identity) => ({
   distributor: identity.distributor.chain.map((der) => der.toString("base64"))
 });
 
-function handoff(identity, key) {
+function handoff(identity, key, change = (plain) => plain) {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
   const wrap = (part) => ({
@@ -28,7 +30,9 @@ function handoff(identity, key) {
   });
   const data = Buffer.concat([
     cipher.update(
-      JSON.stringify({ author: wrap(identity.author), distributor: wrap(identity.distributor) })
+      JSON.stringify(
+        change({ author: wrap(identity.author), distributor: wrap(identity.distributor) })
+      )
     ),
     cipher.final()
   ]);
@@ -183,4 +187,45 @@ test("a handoff certificate that did not sign the store is refused, and a kept o
   assert.throws(() => ours.importFromHandoff(handoff(testIdentity(), key), key), {
     code: "IDENTITY_EXISTS"
   });
+});
+
+test("the store makes a certificate request on its kept key, and none without a certificate", () => {
+  const dir = tempDir("os-id-");
+  const store = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
+  assert.equal(store.authorCsr(), null);
+  const identity = testIdentity();
+  const key = crypto.randomBytes(32);
+  store.importFromHandoff(handoff(identity, key), key);
+  const csr = readAuthorCsr(store.authorCsr());
+  assert.deepEqual(parseCsr(csr).publicKey, parseCertificate(identity.author.chain[0]).publicKey);
+});
+
+test("a renewal replaces the certificate and keeps the author key, only for that key", () => {
+  const dir = tempDir("os-id-");
+  const identity = testIdentity();
+  const key = crypto.randomBytes(32);
+  const store = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
+  const renewal = (chain) => (plain) => ({
+    renewal: true,
+    author: { chain },
+    distributor: plain.author
+  });
+  const { author, distributor } = chains(identity);
+  // No key on the TV yet: there is nothing to renew.
+  assert.throws(() => store.importFromHandoff(handoff(identity, key, renewal(author)), key), {
+    code: "IDENTITY_NOT_OURS"
+  });
+  store.importFromHandoff(handoff(identity, key), key);
+  // The distributor's certificate carries another key than the author's.
+  assert.throws(() => store.importFromHandoff(handoff(identity, key, renewal(distributor)), key), {
+    code: "IDENTITY_NOT_OURS"
+  });
+  assert.throws(() => store.importFromHandoff(handoff(identity, key), key), {
+    code: "IDENTITY_EXISTS"
+  });
+  const taken = store.importFromHandoff(handoff(identity, key, renewal(author)), key);
+  assert.equal(taken.author.keyPem, identity.author.keyPem);
+  assert.deepEqual(chains(taken).distributor, author);
+  const again = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
+  assert.equal(again.loadIdentity().distributor.keyPem, identity.author.keyPem);
 });

@@ -4,7 +4,11 @@
 // The installer leaves two small files in the shared staging folder:
 //   tizenshelf-handoff.json   {"v":1,"file":"<32 hex>.json"}                 (the pointer)
 //   <32 hex>.json            {"v":1,"serveId","url","ack","key"}            (the descriptor)
-// The store polls for the pointer for two minutes after its first start, deletes both files
+// A descriptor with "want":"csr" asks for the store's certificate request instead, so that a renewed
+// certificate keeps the author key: the store posts the request (nothing, without a certificate) to
+// <url>/csr/<HMAC-SHA256(key, "csr" + serveId + request)> and fetches nothing.
+// The store polls for the pointer for two minutes after its first start (a store that has a
+// certificate looks once: the installer leaves a renewal before it opens the store), deletes both files
 // at once, fetches the sealed certificate once over HTTP from a private LAN address, opens it
 // with the key (AES-256-GCM, no AAD), keeps it in its private folder and posts
 // {"mac": HMAC-SHA256(key, "ack" + serveId)} so the installer knows it arrived.
@@ -21,26 +25,45 @@ import type { HealthRow } from "./health";
 import type { IdentityStore } from "./identity-store";
 import { readUntrusted } from "./state";
 import type { StatusMirror } from "./test-status";
+import type { TizenFacade } from "./tizen-facade";
 
 export const HANDOFF_POINTER = "tizenshelf-handoff.json";
 const POLL_MS = 200;
+// Tizen 4.0, as major * 100 + minor: the oldest version measured to compare the author key.
+const RENEWAL_FROM = 400;
+const POINTER_SETTLE_MS = 1000;
 const WINDOW_MS = 2 * 60 * 1000;
 const MAX_DESCRIPTOR_BYTES = 4 * 1024;
 const MAX_SEALED_BYTES = 64 * 1024;
 const NETWORK_TIMEOUT_MS = 10000;
 
 export interface HandoffResult {
-  state: "none" | "skipped" | "ok" | "failed";
+  /** "asked": the installer asked for the certificate request and got it. */
+  state: "none" | "asked" | "ok" | "failed";
   code?: string;
   message?: string;
   /** The certificate was taken but the installer could not be told. */
   ackFailed?: boolean;
 }
 
+/**
+ * Whether a TV with this Tizen version takes an update signed with a new certificate on the same
+ * author key. A TV below RENEWAL_FROM compares the certificate itself (Tizen 3.0 refuses with "Package
+ * with the same id and different certificate has been already installed"): a renewal there would
+ * stop every update, so the store gives no certificate request. Also false for an unknown version.
+ */
+export function renewalKeepsApps(platformVersion: string | null): boolean {
+  const found = /^(\d+)\.(\d+)/.exec(platformVersion ?? "");
+  if (!found) return false;
+  return Number(found[1]) * 100 + Number(found[2]) >= RENEWAL_FROM;
+}
+
 export interface HandoffDeps {
   /** `/home/owner/share/tmp/sdk_tools`. */
   dir: string;
   identity: IdentityStore;
+  /** The TV's Tizen version, for renewalKeepsApps. */
+  platformVersion: () => string | null;
   get?: (url: string, maxBytes: number, timeoutMs: number) => Promise<Buffer | null>;
   post?: (url: string, body: string, timeoutMs: number) => Promise<void>;
   sleep?: (ms: number) => Promise<void>;
@@ -55,6 +78,7 @@ export interface HandoffDeps {
 }
 
 interface Descriptor {
+  wantsCsr: boolean;
   serveId: string;
   url: string;
   ack: string;
@@ -115,7 +139,13 @@ function parseDescriptor(raw: Buffer, lan: (host: string) => boolean): Descripto
       "The handoff and its acknowledgement go to different places"
     );
   }
-  return { serveId: serveId, url: value.url, ack: value.ack, key: fromString(key, "hex") };
+  return {
+    wantsCsr: value.want === "csr",
+    serveId: serveId,
+    url: value.url,
+    ack: value.ack,
+    key: fromString(key, "hex")
+  };
 }
 
 function defaultGet(url: string, maxBytes: number, timeoutMs: number): Promise<Buffer | null> {
@@ -161,7 +191,7 @@ function removeQuietly(file: string): void {
 
 /**
  * Waits up to two minutes for the installer's pointer, then takes the certificate. Never throws:
- * every failure is a result the health check shows. Does nothing when the store has a certificate.
+ * every failure is a result the health check shows. A store that has a certificate looks once and does not wait.
  */
 export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
   const sleep =
@@ -181,7 +211,9 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
   const get = deps.get ?? defaultGet;
   const post = deps.post ?? defaultPost;
   const pointerFile = deps.dir + "/" + HANDOFF_POINTER;
-  const deadline = clock() + (deps.windowMs ?? WINDOW_MS);
+  const deadline = deps.identity.status().present
+    ? clock()
+    : clock() + (deps.windowMs ?? WINDOW_MS);
 
   const waitForPointer = function (): Promise<Buffer | null> {
     const raw = readUntrusted(pointerFile, MAX_DESCRIPTOR_BYTES);
@@ -218,17 +250,30 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
       );
     }
     const descriptor = parseDescriptor(raw, deps.privateHost ?? privateLan);
-    const macOf = function (word: string): string {
+    const macOf = function (word: string, text = ""): string {
       return crypto
         .createHmac("sha256", descriptor.key)
-        .update(word + descriptor.serveId)
+        .update(word + descriptor.serveId + text)
         .digest("hex");
     };
+    if (descriptor.wantsCsr) {
+      const csr = (renewalKeepsApps(deps.platformVersion()) && deps.identity.authorCsr()) || "";
+      return post(descriptor.url + "/csr/" + macOf("csr", csr), csr, NETWORK_TIMEOUT_MS).then(
+        function (): HandoffResult {
+          return { state: "asked" };
+        }
+      );
+    }
     return get(descriptor.url, MAX_SEALED_BYTES, NETWORK_TIMEOUT_MS).then(function (sealed) {
       if (sealed === null)
         throw fail("HANDOFF_FETCH_FAILED", "The installer no longer has the certificate");
-      // A certificate that arrived while the installer's was on its way is never replaced.
-      if (deps.identity.status().present) {
+      const had = deps.identity.status().present;
+      try {
+        deps.identity.importFromHandoff(sealed, descriptor.key);
+      } catch (error) {
+        // A renewal for another key is refused aloud. Anything else a store with a certificate
+        // does not need: a certificate it has is replaced only by a renewal on its own key.
+        if (!had || (error as Partial<CodedError>).code === "IDENTITY_NOT_OURS") throw error;
         // Said to the installer too, so it reports "not needed" and not "someone else took it".
         return post(descriptor.ack, JSON.stringify({ mac: macOf("notneeded") }), NETWORK_TIMEOUT_MS)
           .catch(function () {
@@ -238,7 +283,6 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
             throw fail("HANDOFF_NOT_NEEDED", "The store already has a certificate");
           });
       }
-      deps.identity.importFromHandoff(sealed, descriptor.key);
       return post(descriptor.ack, JSON.stringify({ mac: macOf("ack") }), NETWORK_TIMEOUT_MS).then(
         function (): HandoffResult {
           return { state: "ok" };
@@ -254,7 +298,6 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
     });
   };
 
-  if (deps.identity.status().present) return Promise.resolve({ state: "skipped" });
   return waitForPointer().then(function (pointer) {
     if (pointer === null) return { state: "none" };
     return Promise.resolve()
@@ -273,7 +316,8 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
 }
 
 export interface HandoffWatchDeps {
-  take: Omit<HandoffDeps, "cancelled">;
+  take: Omit<HandoffDeps, "cancelled" | "platformVersion">;
+  tizen: Pick<TizenFacade, "platformVersion">;
   /** True once the service is stopping. */
   stopped: () => boolean;
   log: (event: string, detail?: unknown) => void;
@@ -306,8 +350,44 @@ export function createHandoffWatch(d: HandoffWatchDeps): () => void {
     }
   };
   return function () {
-    if (looking || d.stopped() || d.take.identity.status().present) return;
+    if (looking || d.stopped()) return;
     looking = true;
-    void takeHandoff({ ...d.take, cancelled: d.stopped }).then(noteResult);
+    void takeHandoff({
+      ...d.take,
+      cancelled: d.stopped,
+      platformVersion: function () {
+        return d.tizen.platformVersion();
+      }
+    }).then(noteResult);
   };
+}
+
+/**
+ * Calls `look` when the installer's pointer is written into `dir`. A renewal comes while the
+ * store runs, and then nothing starts the service again. The look waits until sdbd has written
+ * the file. Returns what ends the watch.
+ */
+export function watchPointer(dir: string, look: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let watcher: fs.FSWatcher;
+  try {
+    watcher = fs.watch(dir, function (_event, name) {
+      if (String(name) !== HANDOFF_POINTER || timer) return;
+      timer = setTimeout(function () {
+        timer = null;
+        look();
+      }, POINTER_SETTLE_MS);
+    });
+  } catch {
+    // No such folder yet: the look at the next start of the service finds the pointer.
+    return function () {
+      // Nothing is watched.
+    };
+  }
+  const close = function (): void {
+    if (timer) clearTimeout(timer);
+    watcher.close();
+  };
+  watcher.on("error", close);
+  return close;
 }

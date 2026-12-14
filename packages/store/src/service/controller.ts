@@ -14,7 +14,7 @@ import { createCatalogRefresh, REFRESH_MS, REFRESH_RETRY_MS } from "./catalog-re
 import { createCatalogSync, MIRRORS, type CatalogSync } from "./catalog-sync";
 import { createClock } from "./clock";
 import { findApps } from "./found-apps";
-import { createHandoffWatch, type HandoffDeps } from "./handoff";
+import { createHandoffWatch, watchPointer, type HandoffDeps } from "./handoff";
 import { createIconCache, type IconCache } from "./icons";
 import { createIdentityStore, type IdentityStore } from "./identity-store";
 import { createJobs, readWidgetVersion, type Sdb } from "./jobs";
@@ -417,6 +417,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
 
   const lookForHandoff = createHandoffWatch({
     take: { ...deps.handoffDeps, dir: deps.stageDir, identity: identity },
+    tizen: deps.tizen,
     stopped: function () {
       return stopped;
     },
@@ -504,6 +505,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
 
   const ready = function (): Promise<RunningStore> {
     claimPort(dir, now());
+    const closeWatch = watchPointer(deps.stageDir, lookForHandoff);
     halt = function () {
       stopped = true;
       timers.forEach(function (timer) {
@@ -511,6 +513,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         clearTimeout(timer);
       });
       refresher.stop();
+      closeWatch();
       api.close();
       phoneWindow.close();
     };

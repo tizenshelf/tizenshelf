@@ -7,6 +7,8 @@ import { fromString } from "@tizenshelf/core/dist/buffers";
 import { certificateDeviceIds, certificateNotAfter } from "@tizenshelf/core/dist/device";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import type { SigningIdentity, SigningKey } from "@tizenshelf/core/dist/pkcs12";
+import { authorCsrPem, buildAuthorCsr } from "@tizenshelf/core/dist/samsung-cert";
+import { parseCertificate } from "@tizenshelf/core/dist/x509";
 import { readJson, writeJsonAtomic } from "./state";
 
 const TIZENBREW_INSTALLER_FILE = "/home/owner/share/tizenbrewInstallerConfig.json";
@@ -26,10 +28,15 @@ export interface IdentityStatus {
 export interface IdentityStore {
   /** The certificate, or null when there is none. */
   loadIdentity(): SigningIdentity | null;
-  /** Takes a certificate sent by the installer: AES-256-GCM `{v, iv, tag, data}` under a one-time key. */
+  /**
+   * Takes a certificate sent by the installer: AES-256-GCM `{v, iv, tag, data}` under a one-time key.
+   * A renewal (`renewal: true`, no author key) replaces the certificate and keeps the author key.
+   */
   importFromHandoff(file: Buffer, oneTimeKey: Buffer): SigningIdentity;
   /** Deletes TizenBrew Installer's shared copy once the store has its own. */
   removeSharedCopy(): boolean;
+  /** A certificate request (PEM) on the kept author key, for a renewal that keeps the key; null without a certificate. */
+  authorCsr(): string | null;
   status: () => IdentityStatus;
 }
 
@@ -38,6 +45,8 @@ interface StoredKey {
   chain: string[];
 }
 interface Plain {
+  /** The author certificate is a new one for the key the store has; `author.key` is absent. */
+  renewal?: boolean;
   author: StoredKey;
   distributor: StoredKey;
 }
@@ -83,6 +92,29 @@ function toPlain(identity: SigningIdentity): Plain {
 
 function fromPlain(plain: Plain): SigningIdentity {
   return { author: unwrapKey(plain.author), distributor: unwrapKey(plain.distributor) };
+}
+
+function notOurs(): Error {
+  return codedError("IDENTITY_NOT_OURS", "That certificate is not for the key of this store");
+}
+
+/** The renewed certificate with the kept key, when its author certificate carries that key. */
+function renewed(plain: Plain, kept: SigningIdentity | null): SigningIdentity {
+  if (!kept) throw notOurs();
+  const found = fromPlain({
+    author: { key: kept.author.keyPem, chain: plain.author.chain },
+    distributor: plain.distributor
+  });
+  let sameKey: boolean;
+  try {
+    sameKey = parseCertificate(found.author.chain[0]).publicKey.equals(
+      parseCertificate(kept.author.chain[0]).publicKey
+    );
+  } catch {
+    sameKey = false;
+  }
+  if (!sameKey) throw notOurs();
+  return found;
 }
 
 function open(sealed: Sealed, key: Buffer, failure: string): Plain {
@@ -141,11 +173,6 @@ export function createIdentityStore(options: {
   const stored = function (): Stored | null {
     return readJson<Stored | null>(file, null);
   };
-  const keep = function (identity: SigningIdentity): SigningIdentity {
-    writeJsonAtomic(file, { v: 1, plain: toPlain(identity) });
-    loaded = identity;
-    return identity;
-  };
   const loadIdentity = function (): SigningIdentity | null {
     if (loaded) return loaded;
     const saved = stored();
@@ -157,6 +184,26 @@ export function createIdentityStore(options: {
       }
     }
     return loaded;
+  };
+  const authorCsr = function (): string | null {
+    const identity = loadIdentity();
+    if (!identity) return null;
+    try {
+      return authorCsrPem(
+        buildAuthorCsr({
+          privateKeyPem: identity.author.keyPem,
+          publicKeyDer: parseCertificate(identity.author.chain[0]).publicKey
+        })
+      );
+    } catch {
+      // No request: the installer then makes a certificate on a new key, as for an older store.
+      return null;
+    }
+  };
+  const keep = function (identity: SigningIdentity): SigningIdentity {
+    writeJsonAtomic(file, { v: 1, plain: toPlain(identity) });
+    loaded = identity;
+    return identity;
   };
   const sharedPresent = function (): boolean {
     try {
@@ -183,10 +230,13 @@ export function createIdentityStore(options: {
       if (oneTimeKey.length !== KEY_BYTES) {
         throw codedError("HANDOFF_INVALID", "The one-time key must be 32 bytes");
       }
-      const found = fromPlain(open(readSealed(handoff), oneTimeKey, "HANDOFF_INVALID"));
+      const plain = open(readSealed(handoff), oneTimeKey, "HANDOFF_INVALID");
+      if (plain.renewal === true) return keep(renewed(plain, loadIdentity()));
+      const found = fromPlain(plain);
       accept(found);
       return keep(found);
     },
+    authorCsr: authorCsr,
     removeSharedCopy: function () {
       // Only once the store has a certificate of its own to keep working with.
       if (!stored() || !sharedPresent()) return false;

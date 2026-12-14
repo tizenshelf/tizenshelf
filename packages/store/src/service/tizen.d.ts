@@ -64,6 +64,7 @@ interface TizenApi {
     };
   };
   systeminfo: {
+    getCapability(key: string): unknown;
     getPropertyValue(
       property: string,
       onSuccess: (value: unknown) => void,
