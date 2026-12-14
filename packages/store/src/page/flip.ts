@@ -4,6 +4,7 @@
 // small layer, so it fits the frame budget next to the screen's own rise). A note older than a
 // second, or for another app, is dropped.
 
+import { wake } from "./clock";
 import { ev } from "./tokens";
 
 interface Rect {
@@ -54,6 +55,7 @@ export function flipArrive(id: string, box: Element | null): void {
     ],
     { duration: ev.ms.enter, easing: ev.ease }
   );
+  wake();
 }
 
 /** Back on Home: the item focus came back to takes the icon from the page that was left. */

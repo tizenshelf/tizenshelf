@@ -3,6 +3,7 @@
 
 import { h, render } from "preact";
 import "./screens";
+import { followMoves } from "./clock";
 import { focus } from "./focus";
 import { detectTvLocale, onStrings } from "./i18n";
 import { installKeys } from "./keys";
@@ -25,6 +26,7 @@ if (root) {
   followFocus(focus);
   trackContent(focus);
   followBar(focus);
+  followMoves();
   // A window other than 1920x1080 (1280x720 on some TVs) shows the whole frame, scaled to fit.
   const fit = (): void => {
     const k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
