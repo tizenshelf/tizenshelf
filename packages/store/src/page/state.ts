@@ -7,7 +7,10 @@
 // is retried by the event stream, the last snapshot stays on screen). On the way it can be
 // "impostor", "port" (another program holds the service's port) or "silent" (no answer for 30 s);
 // `retry()` goes back to "starting" and asks the service again. `state` is the /state
-// snapshot, refreshed on every event but a job's step (debounced 150 ms); `jobs` maps entryId to the
+// snapshot, refreshed on every event but a job's step (debounced 150 ms). An action's result is
+// read at once; any other news is read once the remote rests, so no screen is drawn again while a
+// key's move runs, and an answer that says what the screens already show tells them nothing.
+// `jobs` maps entryId to the
 // live queue step ({ step, percent }) from "queue" events, told to the screens once per frame, so
 // progress bars move without a refetch; `api` runs
 // actions (install, update, undo...), each followed by a refresh.
@@ -26,7 +29,7 @@ import {
 } from "./api";
 import { iconAddresses } from "./entry-info";
 import { setIconSources } from "./kit";
-import { setArtKeeper, setMade } from "./art";
+import { keysRest, setArtKeeper, setMade } from "./art";
 import { router } from "./router";
 import { SELF } from "./updater-host";
 
@@ -136,7 +139,10 @@ export function createStore(io: Io): Store {
   let again = (): void => {
     // Nothing to start over before connect() first waits.
   };
+  // the state the screens have, as the service sent it
+  let shown = "";
   const set = (patch: Partial<StoreView>): void => {
+    if (patch.state) shown = JSON.stringify(patch.state);
     if (patch.state && oldService(patch.state)) {
       const apps = patch.state.apps.map((app) =>
         app.entryId === SELF ? { ...app, updateVersion: null, ask: null } : app
@@ -171,20 +177,32 @@ export function createStore(io: Io): Store {
     started = true;
     if (!state.settings.firstRunDone && router.current().name === "home") router.go("first-run");
   };
-  const refresh = (api: Api, wait = 150): void => {
-    if (timer !== null) return;
-    timer = setTimeout(() => {
+  /** `acted`: the person waits for this state (an action of theirs), so it is read at once. */
+  const refresh = (api: Api, wait = 150, acted = false): void => {
+    if (timer !== null) {
+      if (!acted) return;
+      clearTimeout(timer);
+    }
+    const read = (): void => {
+      const rest = acted ? 0 : keysRest();
+      if (rest > 0) {
+        timer = setTimeout(read, rest);
+        return;
+      }
       timer = null;
       api.state().then(
         (state) => {
           if (stopped) return;
-          // an ended job's last step goes with the state that was read after its end
-          const jobs = { ...view.jobs };
-          Object.keys(ended).forEach((id) => {
-            delete jobs[id];
-            delete ended[id];
-          });
-          set({ state: state, away: false, jobs: jobs });
+          const done = Object.keys(ended);
+          if (done.length > 0 || view.away || JSON.stringify(state) !== shown) {
+            // an ended job's last step goes with the state that was read after its end
+            const jobs = { ...view.jobs };
+            done.forEach((id) => {
+              delete jobs[id];
+              delete ended[id];
+            });
+            set({ state: state, away: false, jobs: jobs });
+          }
           firstRun(state);
           // an entry a computer sent is shown at once: the developer looks at the TV
           if (show && state.previews?.some((e) => e.id === show)) router.push("app", { id: show });
@@ -195,7 +213,8 @@ export function createStore(io: Io): Store {
           if (!stopped && unanswered(error)) away(api);
         }
       );
-    }, wait);
+    };
+    timer = setTimeout(read, wait);
   };
   /** No answer at all (no HTTP status): the service is not there, which is not the action's fault. */
   const unanswered = (error: unknown): boolean =>
@@ -292,7 +311,7 @@ export function createStore(io: Io): Store {
                 ): Promise<unknown> =>
                   original(...args).then(
                     (result) => {
-                      refresh(api);
+                      refresh(api, 150, true);
                       return result;
                     },
                     (error: unknown) => {
@@ -304,7 +323,7 @@ export function createStore(io: Io): Store {
                         }, 6000);
                       };
                       if (!unanswered(error)) {
-                        refresh(api);
+                        refresh(api, 150, true);
                         notify();
                         return;
                       }
