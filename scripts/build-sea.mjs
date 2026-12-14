@@ -5,9 +5,12 @@
 //   node scripts/build-sea.mjs [outDir]
 //
 // Run `npm run build` first. The result is outDir/tizenshelf-installer-<os>-<arch>[.exe].
-// TIZENSHELF_SEA_ARCH=arm64 on an Intel Mac builds the Apple silicon file from the official Node
-// of the same version, checked against nodejs.org's SHASUMS256.txt: GitHub's Apple silicon runners
-// are often too busy to get one.
+// TIZENSHELF_SEA_PLATFORM (darwin or linux) and TIZENSHELF_SEA_ARCH (arm64 or x64) build the file
+// for another system on macOS or Linux, from the official Node of the same version, checked
+// against nodejs.org's SHASUMS256.txt. The release builds both Mac files on Linux this way:
+//   TIZENSHELF_SEA_PLATFORM=darwin TIZENSHELF_SEA_ARCH=arm64 node scripts/build-sea.mjs
+// A Mac file made off a Mac is signed by rcodesign (https://github.com/indygreg/apple-platform-rs),
+// which must be on the PATH.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -36,10 +39,12 @@ export function checksumFor(shasums, name) {
   return line.slice(0, 64);
 }
 
-// The official Node of this version for another architecture of this OS (macOS and Linux).
-async function nodeFor(arch, work) {
-  const os = { darwin: "darwin", linux: "linux" }[process.platform];
-  if (!os) throw new Error("Building for another architecture works on macOS and Linux only");
+// The official Node of this version for another system (macOS or Linux; this side needs tar).
+async function nodeFor(platform, arch, work) {
+  const os = { darwin: "darwin", linux: "linux" }[platform];
+  if (!os || process.platform === "win32") {
+    throw new Error("Building for another system works on and for macOS and Linux only");
+  }
   const base = "https://nodejs.org/dist/" + process.version + "/";
   const name = "node-" + process.version + "-" + os + "-" + arch + ".tar.gz";
   const get = async (url) => {
@@ -164,6 +169,10 @@ export async function buildSea(outDir, env = process.env) {
       main: bundle,
       output: blob,
       disableExperimentalSEAWarning: true,
+      // Both tie the blob to the system that made it; without them any system's Node of this
+      // version reads it (Node's documentation of single executable applications).
+      useSnapshot: false,
+      useCodeCache: false,
       assets: {
         widget: widget.file,
         "author-ca": path.join(root, "packages", "core", "ca", "vd_tizen_dev_author_ca.cer"),
@@ -173,8 +182,10 @@ export async function buildSea(outDir, env = process.env) {
   );
   run(process.execPath, ["--experimental-sea-config", config]);
 
+  const platform = env.TIZENSHELF_SEA_PLATFORM || process.platform;
   const arch = env.TIZENSHELF_SEA_ARCH || process.arch;
-  const node = arch === process.arch ? process.execPath : await nodeFor(arch, work);
+  const native = platform === process.platform && arch === process.arch;
+  const node = native ? process.execPath : await nodeFor(platform, arch, work);
   // Node.js and the store's packages, with their licences, beside the file (a release puts it in
   // the archive, or next to the Windows file). Node's LICENSE is in its install folder: next to
   // node.exe on Windows, one folder above bin/node elsewhere.
@@ -193,16 +204,21 @@ export async function buildSea(outDir, env = process.env) {
       ...thirdParty()
     ])
   );
-  const target = path.join(outDir, executableName(process.platform, arch));
+  const target = path.join(outDir, executableName(platform, arch));
   rmSync(target, { force: true });
   copyFileSync(node, target);
-  if (process.platform === "darwin") run("codesign", ["--remove-signature", target]);
+  // Node's signature does not cover the program: it comes off, and an ad hoc one goes on (an
+  // Apple silicon Mac starts nothing unsigned). A Mac has codesign; elsewhere postject takes the
+  // old signature off and rcodesign signs.
+  const codesign = platform === "darwin" && process.platform === "darwin";
+  if (codesign) run("codesign", ["--remove-signature", target]);
   await inject(target, "NODE_SEA_BLOB", readFileSync(blob), {
     sentinelFuse: FUSE,
-    ...(process.platform === "darwin" ? { machoSegmentName: "NODE_SEA" } : {})
+    ...(platform === "darwin" ? { machoSegmentName: "NODE_SEA" } : {})
   });
-  if (process.platform === "darwin") run("codesign", ["--sign", "-", target]);
-  if (process.platform === "win32") {
+  if (codesign) run("codesign", ["--sign", "-", target]);
+  else if (platform === "darwin") run("rcodesign", ["sign", target]);
+  if (platform === "win32") {
     brandWindows(target, (env.TIZENSHELF_VERSION || "0.0.0").replace(/^v/, ""));
   }
   rmSync(work, { recursive: true, force: true });
