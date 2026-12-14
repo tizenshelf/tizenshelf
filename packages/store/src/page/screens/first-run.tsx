@@ -53,7 +53,8 @@ function finish(): void {
 export function FirstRun(): VNode | null {
   const store = useStore();
   const [tvStep, setTvStep] = useState(false);
-  const [policy, setPolicy] = useState<Policy>("ask");
+  // what the person picked here; before that, the saved choice
+  const [picked, setPicked] = useState<Policy | null>(null);
   const [tvRefuses, checkTv] = useTvRefuses(store.state, () =>
     store.api ? store.api.health() : Promise.reject(new Error("not ready"))
   );
@@ -116,13 +117,13 @@ export function FirstRun(): VNode | null {
         <span class="os-label">{t("firstrun.policy")}</span>
         <Segmented
           idPrefix="fr-pol-"
-          value={policy}
+          value={picked ?? s.defaultPolicy}
           options={(["auto", "ask", "manual"] as Policy[]).map((p) => ({
             value: p,
             label: t("myApps.policy." + p)
           }))}
           onPick={(p) => {
-            setPolicy(p as Policy);
+            setPicked(p as Policy);
             if (extras.setDefaultPolicy) void extras.setDefaultPolicy(p as Policy);
           }}
         />

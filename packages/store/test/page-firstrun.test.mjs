@@ -167,3 +167,20 @@ test("the store opens first run at start until it is finished, and Home after", 
     store.stop();
   }
 });
+
+test("first run's choice for new apps starts on the one saved", async () => {
+  const { fakeIo } = await import("./page-fake.mjs");
+  const { createStore, replaceShared } = require("../build/page/state.js");
+  const { FirstRun } = require("../build/page/screens/first-run.js");
+  const preact = require("preact");
+  const fake = fakeIo();
+  fake.state.settings = { quietStart: "02:00", quietEnd: "05:00", defaultPolicy: "auto" };
+  const store = createStore(fake.io);
+  replaceShared(store);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is connected");
+  const picked = render(preact.h(FirstRun)).match(/<[^>]*class="os-tab on"[^>]*>/g);
+  assert.equal(picked?.length, 1);
+  assert.match(picked[0], /id="f-fr-pol-auto"/);
+  store.stop();
+});
