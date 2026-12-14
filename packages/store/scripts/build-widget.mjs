@@ -161,10 +161,7 @@ export async function buildWidget(options = {}) {
   for (const name of ["config.xml", "index.html", "page.js", "wrt.js"]) {
     copyFileSync(path.join(root, "helper", name), path.join(stage, "helper", name));
   }
-  copyFileSync(
-    path.join(root, "..", "runtime", "assets", "mark.png"),
-    path.join(stage, "helper", "icon.png")
-  );
+  copyFileSync(path.join(root, "assets", "launcher.png"), path.join(stage, "helper", "icon.png"));
   parse(readFileSync(path.join(stage, "helper", "service.js"), "utf8"), { ecmaVersion: 5 });
   parse(readFileSync(path.join(stage, "helper", "page.js"), "utf8"), { ecmaVersion: 5 });
 
@@ -197,10 +194,7 @@ export async function buildWidget(options = {}) {
 
   await buildPage(stage);
   await buildPhone(path.join(stage, "phone"));
-  copyFileSync(
-    path.join(root, "..", "runtime", "assets", "mark.png"),
-    path.join(stage, "icon.png")
-  );
+  copyFileSync(path.join(root, "assets", "launcher.png"), path.join(stage, "icon.png"));
   writeFileSync(
     path.join(stage, "config.xml"),
     core.configXml.buildConfigXml({

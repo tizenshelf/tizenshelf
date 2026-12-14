@@ -40,6 +40,11 @@ test("the built widget names the store's app, service and privileges", async () 
   const notices = entryText(archive, "THIRD-PARTY-NOTICES.txt");
   assert.match(notices, /^preact \d+\.\d+\.\d+ \(MIT\)/m);
   assert.match(notices, /SIL OPEN FONT LICENSE Version 1\.1/);
+  // Samsung's app icon: 512 x 423, 24-bit RGB; the TV masks its centre square itself.
+  const icon = core.zip.inflateEntry(
+    core.zip.readZip(archive).find((item) => item.name === "icon.png")
+  );
+  assert.deepEqual([icon.readUInt32BE(16), icon.readUInt32BE(20), icon[25]], [512, 423, 2]);
 });
 
 test("the service bundle parses as ES5 and exports what Tizen calls", async () => {
