@@ -66,8 +66,8 @@ addCss(
     ".ap-shot.f:before{opacity:1}" +
     ".ap-full{background:#000 center/contain no-repeat}" +
     // waiting, a skeleton's plate (loading.tsx), still: breathing would give each plate a layer of
-    // its own; gone once a copy shows, which fades in. A picture that failed: its words, outside the
-    // box that lifts
+    // its own; gone once a copy shows (one made now fades in). A picture that failed: its words,
+    // outside the box that lifts
     ".in>.os-bone{display:none}" +
     ".ap-shot>span{position:absolute;top:144px;width:100%;text-align:center}" +
     // a screenshot TizenShelf took: the mark on a dark plate in its lower start corner (a tab's
@@ -120,12 +120,15 @@ function ShotPic(props: { entry: CatalogEntry; sha: string; id: string; badge: b
     const shown: HTMLElement[] = [];
     const box = ref.current;
     const want = (kind: "shot" | "lift"): void => {
-      const show = (el: HTMLElement): void => {
+      const show = (el: HTMLElement, made?: boolean): void => {
         if (!live || !box) return;
         shown.push(el);
         box.className = "ap-pic in";
-        // (the focused copy lies over the other)
-        el.className = kind === "lift" ? "lf" : "os-ld-in";
+        // (the focused copy lies over the other) A copy made now comes late and fades in over its
+        // plate. A kept one is there while the page still comes in, and shows at once: fading,
+        // each is a layer of its own, and three of them drawn with the moving page took a frame
+        // more than its time
+        el.className = kind === "lift" ? "lf" : made ? "os-ld-in" : "";
         box.insertBefore(el, kind === "lift" ? null : box.firstChild);
       };
       requestArt(props.entry, kind, props.sha, (art) => {
@@ -138,7 +141,7 @@ function ShotPic(props: { entry: CatalogEntry; sha: string; id: string; badge: b
             show(img);
           });
         } else {
-          show(copyOf(art));
+          show(copyOf(art), true);
         }
       });
     };

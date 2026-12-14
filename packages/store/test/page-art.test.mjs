@@ -322,6 +322,8 @@ test("the strip's copy of a screenshot: made on the first visit, the store's fil
     strip("a", [shot, "bad-shot"]);
     await until(() => pics()[0] === "img", "the copy is shown as an image");
     assert.match(shown(root.querySelector(".ap-pic"))[0].src, /^blob:/);
+    // (it is there as the page comes in: no fade, which would make it a layer of its own)
+    assert.deepEqual(over(), [""]);
     assert.deepEqual(pics(), ["img", "-"]);
     // a later start: the store's file, nothing drawn or kept again
     preact.render(null, root);
