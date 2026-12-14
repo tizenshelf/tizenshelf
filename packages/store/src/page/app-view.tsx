@@ -28,7 +28,7 @@ import { router } from "./router";
 import { SELF_ID } from "./board-model";
 import { ScrollArea, scrolled } from "./scroll";
 import type { Failure, LiveJob, StoreView } from "./state";
-import { DoneNote, JobBar, Stages, jobOf, stepLabel, useJustDone } from "./app-progress";
+import { JobBar, Stages, jobOf, stepLabel } from "./app-progress";
 import {
   TvSteps,
   failText,
@@ -526,7 +526,6 @@ export function AppParts(props: {
   const action = actionFor(props.state, e.id);
   const job = jobOf(props.store, e.id);
   const busy = action === "busy";
-  const justDone = useJustDone(job, busy, installed !== null);
   const { failed, problem, setExplain } = useProblem(props.store, e.id, busy);
   const other = otherView(views, e, props.store, installed, { list: shots, at: shot }, failed);
   if (other) return other;
@@ -544,7 +543,6 @@ export function AppParts(props: {
   };
   return (
     <div>
-      {justDone ? <DoneNote entry={e} /> : null}
       <At x={0} y={PAGE_TOP} w={1920}>
         <ScrollArea
           max={ev.safe.bottom - PAGE_TOP}
