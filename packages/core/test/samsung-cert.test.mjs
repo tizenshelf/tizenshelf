@@ -458,3 +458,31 @@ test("a key pair the runtime fails to make is reported", async (t) => {
   );
   await assert.rejects(samsungCert.generateKeyPair(), /no entropy/);
 });
+
+test("a ready author request goes to Samsung as it is, and only a TizenShelf request signed by its own key is read", async () => {
+  const csr = samsungCert.buildAuthorCsr(keyPair);
+  const text = samsungCert.authorCsrPem(csr);
+  assert.deepEqual(samsungCert.readAuthorCsr(text), csr);
+  const other = samsungCert.buildDistributorCsr(keyPair, { email: "a@example.invalid", duid: "D" });
+  assert.equal(samsungCert.readAuthorCsr(samsungCert.authorCsrPem(other)), null);
+  const forged = Buffer.from(csr);
+  forged[forged.length - 1] ^= 1;
+  assert.equal(samsungCert.readAuthorCsr(samsungCert.authorCsrPem(forged)), null);
+  assert.equal(samsungCert.readAuthorCsr("not a request"), null);
+
+  const samsung = fakeSamsung({
+    "https://svdca.samsungqbe.com/apis/v3/authors": { body: pem(Buffer.from("AUTHORLEAF")) },
+    "https://svdca.samsungqbe.com/apis/v3/distributors": { body: pem(Buffer.from("DISTLEAF")) }
+  });
+  const identity = await samsungCert.requestIdentity({
+    accessToken: "token-1",
+    userId: "user-1",
+    email: "dev@example.invalid",
+    duid: "TESTDUID01",
+    keys: { author: csr, distributor: keyPair },
+    request: samsung.request
+  });
+  assert.ok(samsung.calls[0].body.replace(/\r/g, "").includes(text));
+  assert.equal(identity.author.key, "");
+  assert.equal(identity.distributor.key, keyPair.privateKeyPem);
+});

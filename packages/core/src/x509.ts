@@ -149,6 +149,21 @@ export function parseCertificate(der: Buffer): Certificate {
   };
 }
 
+/** The signed part, the public key and the signature of a DER certificate request (PKCS#10). */
+export function parseCsr(der: Buffer): { info: Buffer; publicKey: Buffer; signature: Buffer } {
+  const top = readNode(der, 0);
+  if (top.der.length !== der.length) throw bad("structure");
+  const parts = children(expect(top, 0x30, "request"));
+  const info = expect(parts[0], 0x30, "signed part");
+  const signatureBits = expect(parts[2], 0x03, "signature").value;
+  if (signatureBits[0] !== 0) throw bad("signature");
+  return {
+    info: info.der,
+    publicKey: expect(children(info)[2], 0x30, "public key").der,
+    signature: signatureBits.slice(1)
+  };
+}
+
 /** A DER SubjectPublicKeyInfo as the PEM that Node 4's crypto takes. */
 export function publicKeyPem(spki: Buffer): string {
   const body = spki.toString("base64").replace(/(.{64})/g, "$1\n");
