@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "acorn";
-import { build, transformSync } from "esbuild";
+import { build, transform } from "esbuild";
 import { words } from "../../runtime/scripts/words.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -175,11 +175,11 @@ export async function buildPage(outDir, { names = false } = {}) {
   const sheets = { "page.css": pageCss(), "page-rtl.css": rtlCss() };
   const scripts = ["page.js", "boot.js"].map((f) => readFileSync(path.join(outDir, f), "utf8"));
   for (const name in sheets) {
-    const css = transformSync(sheets[name], {
+    const { code: css } = await transform(sheets[name], {
       loader: "css",
       minify: true,
       target: "chrome47"
-    }).code;
+    });
     for (const pattern of FORBIDDEN_CSS) {
       if (pattern.test(css))
         throw new Error(name + " uses something Chromium 47 lacks: " + pattern);
