@@ -111,8 +111,9 @@ export function Shell(props: { store?: Store }): VNode {
   applyLanguage(store.state ? store.state.settings.language : "auto");
   const [route, setRoute] = useState(router.current());
   // every opening draws the screen anew, the same route too (Home's tab on Home), except Home
-  // under a screen opened from it: it stays drawn, hidden, and shows again as it was when Back
-  // comes to it (building it again took a TV's Back key 160 ms, and its garbage as long again)
+  // under a screen opened from it: it stays drawn, held off the frame (css.ts), and shows again
+  // as it was when Back comes to it (building it again took a TV's Back key 160 ms, and its
+  // garbage as long again)
   const [opened, setOpened] = useState(0);
   const [home, setHome] = useState({ key: 0, kept: route.name === "home" });
   const land = useRef<(() => void) | null>(null);
@@ -214,7 +215,6 @@ export function Shell(props: { store?: Store }): VNode {
               key={"home-" + String(home.key)}
               class="os-scr ev"
               data-held={onHome ? undefined : "1"}
-              style={onHome ? undefined : { display: "none" }}
             >
               <Kept hidden={!onHome}>{screenFor("home")?.render({})}</Kept>
             </div>
