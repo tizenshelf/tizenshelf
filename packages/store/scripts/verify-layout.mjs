@@ -170,6 +170,9 @@ export function measure(cfg) {
     // What of the box shows through the boxes above it that hide overflow (null: none of it).
     // (`own`: the box's own text, which its own overflow cuts too)
     var seen = function (r, own) {
+      // a box wholly outside the frame (held off it, drawing and all) is not shown
+      var fb = box(frame.getBoundingClientRect());
+      if (r && (r.r <= fb.l || r.l >= fb.r || r.b <= fb.t || r.t >= fb.b)) return null;
       for (var c = own ? el : el.parentElement; r && c && c !== frame; c = c.parentElement) {
         if (!clips(c)) continue;
         var cb = box(c.getBoundingClientRect());
