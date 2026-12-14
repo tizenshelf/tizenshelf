@@ -630,6 +630,7 @@ test("Back returns to the item that had focus, and on Home it leaves the app", a
   const drawn = doc.getElementById("f-home-details");
   await press("home-details");
   await on("app");
+  assert.notEqual(drawn.closest(".os-scr").style.display, "none", "its boxes stay too");
   await key(10009);
   await settle();
   await on("home");
