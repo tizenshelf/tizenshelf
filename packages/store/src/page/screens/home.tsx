@@ -11,6 +11,7 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "../api";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { heroAhead, pictureOk, prefetchArt, setBackdrop, useFailedPictures } from "../art";
+import { curve, run } from "../clock";
 import { addCss } from "../css";
 import { communityOf, dayText, listed, previewsOf } from "../entry-info";
 import { focus } from "../focus";
@@ -23,7 +24,7 @@ import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
 import { sharedStore, useStore } from "../state";
-import { ev, FRAME, move } from "../tokens";
+import { ev, FRAME } from "../tokens";
 import { useKeptQr } from "../search-qr";
 import { warmOnRest } from "../warm-text";
 
@@ -56,9 +57,7 @@ function drawnPitch(ids: string[]): number {
 }
 
 addCss(
-  ".hm{position:absolute;left:0;top:0;width:1920px;height:1080px;transition:" +
-    move("transform", ev.ms.scroll) +
-    "}" +
+  ".hm{position:absolute;left:0;top:0;width:1920px;height:1080px}" +
     // the hero and the shelf go at once while All apps has the screen, and come back at once.
     // Neither fades nor rides the move: a fading box with layers inside is drawn off screen first,
     // and either one doubles what each frame of the move draws
@@ -67,6 +66,27 @@ addCss(
     // it has focus. A row in full view (no shelf above it) shows them from the start.
     ".hm:not(.down) .hm-peek h4,.hm:not(.down) .hm-peek .lab,.hm:not(.down) .hm-peek .hm-cm svg{visibility:hidden}"
 );
+
+const eased = curve(ev.ease);
+
+/** The page's box, moved `shift` px up on the frame clock: from where it is drawn now. */
+function usePageMove(shift: number): { current: HTMLDivElement | null } {
+  const page = useRef<HTMLDivElement>(null);
+  const drawn = useRef(0);
+  useLayoutEffect(() => {
+    const el = page.current;
+    const from = drawn.current;
+    if (!el || from === shift) return undefined;
+    // (a layer of its own while it moves, as a transition gave it)
+    el.style.willChange = "transform";
+    return run(ev.ms.scroll, (done) => {
+      drawn.current = from + (shift - from) * eased(done);
+      el.style.transform = drawn.current ? "translateY(" + (-drawn.current).toFixed(1) + "px)" : "";
+      if (done === 1) el.style.willChange = "";
+    });
+  }, [shift]);
+  return page;
+}
 
 /** What Home showed last: the same app, card and icon when it comes back (to the same store). */
 const memo: { app: string; col: number; allCol: number; of?: object } = {
@@ -185,6 +205,7 @@ function Home(): VNode | null {
     };
   }, [key, allKey]);
   const hero = shelf.find((e) => e.id === app) ?? lead;
+  const page = usePageMove(down ? pageShift(allCol, allTop, pitch) : 0);
   // a picture that will not load: the hero falls back to the icon (Home draws again)
   useFailedPictures();
   // the apps whose last job failed: their cards say so
@@ -278,14 +299,7 @@ function Home(): VNode | null {
     );
   }
   return (
-    <div
-      class={"hm" + (down ? " down" : "")}
-      style={
-        down
-          ? { transform: "translateY(-" + String(pageShift(allCol, allTop, pitch)) + "px)" }
-          : undefined
-      }
-    >
+    <div ref={page} class={"hm" + (down ? " down" : "")}>
       <Hero entry={hero} state={state} store={store} out={out} art={!!shot} />
       {/* the rows draw again only when what they show changes, not when the hero does */}
       {shelf.length > 0 ? (
