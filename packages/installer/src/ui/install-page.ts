@@ -134,17 +134,19 @@ function installProgress(state: InstallerState, extras: ViewExtras): string {
   const progress = state.progress && state.progress.total > 0 ? state.progress : null;
   const phase = installPhase(state);
   const busy = sayWords(state, state.busy);
+  // A renewal signs, sends and installs nothing: only the certificate goes to the TV.
+  const renewal = state.identity?.renewal === true;
   return (
     '<div class="content">' +
-    headline(say(state, "install_title")) +
+    headline(say(state, renewal ? "renew_title" : "install_title")) +
     // Only the sending has a number; signing and installing show as going on, never as a share.
     working(
-      phase < 0 ? busy : "",
-      busy || say(state, "install_title"),
+      phase < 0 || renewal ? busy : "",
+      busy || say(state, renewal ? "renew_title" : "install_title"),
       progress ? progress.sent / progress.total : null,
       progress ? say(state, "install_sent", size(progress.sent), size(progress.total)) : ""
     ) +
-    phaseList(state, phase) +
+    (renewal ? "" : phaseList(state, phase)) +
     mini(say(state, "install_keep_on")) +
     // The TV fetches the certificate from this computer: the first time, the system may ask.
     (extras.firewall && state.step === "handoff" && state.busy

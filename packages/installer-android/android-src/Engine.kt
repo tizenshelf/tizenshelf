@@ -40,6 +40,8 @@ data class EngineState(
     val busy: Words? = null,
     val hasIdentity: Boolean = false,
     val identityValidUntil: String? = null,
+    /** A new certificate on the key the TV's store keeps: nothing is signed, sent or installed. */
+    val renewal: Boolean = false,
     val signInUrl: String? = null,
     val progress: Progress? = null,
     val problem: Problem? = null,
@@ -81,6 +83,7 @@ data class EngineState(
                 busy = words(json.optJSONObject("busy")),
                 hasIdentity = identity != null,
                 identityValidUntil = identity?.text("validUntil"),
+                renewal = identity?.optBoolean("renewal") == true,
                 signInUrl = json.text("signInUrl"),
                 progress = progress?.let { Progress(it.optLong("sent"), it.optLong("total")) },
                 problem = problem?.let { Problem(it.optString("code"), words(it.optJSONObject("words")) ?: Words("", emptyList())) },

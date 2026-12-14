@@ -212,6 +212,7 @@ export const INSTALLER_STRINGS = {
   handoff_starting: "Starting TizenShelf on the TV",
   handoff_waiting: "Waiting for TizenShelf on the TV to take its certificate",
   handoff_waiting_open: "Open TizenShelf on the TV. Its certificate is waiting for it.",
+  handoff_asking_csr: "Asking TizenShelf on the TV for its certificate",
   install_leave: "You can leave this screen. A notification shows when it is done.",
   install_keep_on: "Keep the TV on. This takes about a minute.",
   install_firewall:

@@ -4,9 +4,10 @@
 import * as crypto from "node:crypto";
 import { certificateNotAfter } from "@tizenshelf/core/dist/device";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
-import { parseAccessInfo } from "@tizenshelf/core/dist/samsung-cert";
-import { forgetIdentity, fromPlain, loadIdentity, saveIdentity } from "./store";
-import { words, type Context, type Words } from "./types";
+import { parseAccessInfo, readAuthorCsr } from "@tizenshelf/core/dist/samsung-cert";
+import { askCsr, handoff } from "./handoff";
+import { forgetIdentity, fromPlain, isRenewal, loadIdentity, saveIdentity } from "./store";
+import { words, type Context } from "./types";
 
 export const CALLBACK_PORT = 4794;
 const SAMSUNG_SIGN_IN =
@@ -45,50 +46,60 @@ export function validUntil(identity: SigningIdentity): Date | null {
   return first === null ? null : new Date(first);
 }
 
-function useIdentity(ctx: Context, identity: SigningIdentity): void {
+/**
+ * Takes the certificate in hand. A renewal installs nothing (the author key is on the TV, so
+ * nothing can be signed here): it goes to the store at once.
+ */
+async function useIdentity(ctx: Context, identity: SigningIdentity): Promise<void> {
   const until = validUntil(identity);
+  const renewal = isRenewal(identity);
   ctx.secret.identity = identity;
   const rows = ctx.state().rows.filter((row) => row.id !== "certificate");
   rows.push({ id: "certificate", ok: true });
   ctx.set({
-    identity: { validUntil: until ? until.toISOString() : null },
+    identity: { validUntil: until ? until.toISOString() : null, renewal },
     signInUrl: null,
     problem: null,
     rows,
-    step: "install"
+    step: renewal ? "handoff" : "install"
   });
+  if (renewal) await handoff(ctx);
 }
 
-function askForSignIn(ctx: Context, notices: Words[]): void {
+/** Asks for Samsung's sign-in: for a renewal when the store on the TV gave a request for its key, else for a new key. */
+async function askForSignIn(ctx: Context): Promise<void> {
   ctx.secret.identity = null;
+  const answer = await askCsr(ctx);
+  // Only a request for TizenShelf, signed by its own key, goes to Samsung.
+  ctx.secret.authorCsr = answer === null ? null : readAuthorCsr(answer);
   ctx.set({
     step: "sign-in",
     identity: null,
     signInUrl: signInUrl(crypto.randomBytes(16).toString("hex")),
-    notices,
+    notices: ctx.secret.authorCsr ? [] : [REINSTALL_NOTICE],
     problem: null
   });
 }
 
 /** Called once the TV answers: picks up the certificate saved for this TV, or asks for Samsung's sign-in. */
-export function startIdentity(ctx: Context): void {
+export async function startIdentity(ctx: Context): Promise<void> {
   const { tv, duid } = ctx.state();
   if (!tv || !duid) return;
   const saved = loadIdentity(ctx.deps.dir, tv.ip);
   const savedUntil = saved ? validUntil(saved) : null;
   if (saved && (!savedUntil || savedUntil.getTime() > ctx.deps.now().getTime())) {
-    useIdentity(ctx, saved);
+    await useIdentity(ctx, saved);
     return;
   }
-  askForSignIn(ctx, [REINSTALL_NOTICE]);
+  await askForSignIn(ctx);
 }
 
 /** The person wants a new certificate instead of the one in hand. */
-export function newCertificate(ctx: Context): void {
+export async function newCertificate(ctx: Context): Promise<void> {
   const { step, tv } = ctx.state();
   if ((step !== "install" && step !== "handoff") || !tv) return;
   forgetIdentity(ctx.deps.dir, tv.ip);
-  askForSignIn(ctx, [REINSTALL_NOTICE]);
+  await askForSignIn(ctx);
 }
 
 /**
@@ -112,16 +123,16 @@ export async function submitAnswer(ctx: Context, text: string): Promise<void> {
     return;
   }
   ctx.set({ busy: words("sign_in_asking"), problem: null });
+  let identity: SigningIdentity;
   try {
     const keys = {
-      author: await ctx.deps.generateKeyPair(),
+      author: ctx.secret.authorCsr ?? (await ctx.deps.generateKeyPair()),
       distributor: await ctx.deps.generateKeyPair()
     };
     const file = await ctx.deps.requestIdentity({ ...info, duid, keys });
-    const identity = fromPlain(file);
+    identity = fromPlain(file);
     saveIdentity(ctx.deps.dir, tv.ip, identity);
     ctx.set({ busy: null });
-    useIdentity(ctx, identity);
   } catch (error) {
     const code = (error as { code?: unknown }).code;
     ctx.set({
@@ -131,5 +142,7 @@ export async function submitAnswer(ctx: Context, text: string): Promise<void> {
         words: words("sign_in_refused_title")
       }
     });
+    return;
   }
+  await useIdentity(ctx, identity);
 }

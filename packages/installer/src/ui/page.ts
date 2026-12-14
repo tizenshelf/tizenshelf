@@ -391,6 +391,8 @@ function signInLines(state: InstallerState, code: string | null): string {
   } else if (code === "CALLBACK_PORT_BUSY") {
     // The note's title already says to paste; its line says only why.
     content += note(say(state, "sign_in_port_title"), say(state, "sign_in_port_body"));
+  } else if (code === "RENEWAL_REFUSED") {
+    content += failure(say(state, "renew_refused_body"), say(state, "renew_refused_title"));
   } else if (code !== "BAD_ANSWER") {
     // What Samsung did, without its status codes; the line under it says what is kept.
     content += failure(say(state, "sign_in_refused_body"), say(state, "sign_in_refused_title"));
