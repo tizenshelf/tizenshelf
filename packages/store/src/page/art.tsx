@@ -11,7 +11,7 @@
 // on its page only.
 // Each picture is drawn once per app and kind on a canvas and kept; a <ArtCanvas> copies the
 // kept canvas into its own once when it mounts. Nothing is drawn per frame and no CSS blur runs:
-// the soft backdrop of the app page is the hero picture scaled down and up again.
+// the soft backdrop of the app page is the hero picture blurred once at its small size.
 //
 //   hero  960x540, shown full screen behind Home, scaled up: the page's ground, and without a
 //         picture the icon's colour over its end 60 %
@@ -19,7 +19,7 @@
 //         bar it turns into the ground
 //   lit   340x340, the hero's icon: the whole of it, or its drawing alone off a dark ground of its own
 //   card  248x248, a shelf or All apps card: the icon is the card, never a picture (below)
-//   soft  240x135, the app page's backdrop, blurred by the scaling: the field, or the art prepared
+//   soft  240x135, the app page's backdrop, blurred once when drawn: the field, or the art prepared
 //         for the store (never a screenshot)
 //   shot  560 wide, a screenshot at the size the app page's strip shows it (560x315, so pixel for
 //         pixel): the whole 1920x1080 file is decoded and scaled only once, here, never at each
@@ -43,6 +43,7 @@ import { addCss } from "./css";
 import { iconSource, iconState, letterGradient, letterHash, setIconSmall } from "./kit";
 import { pictureUrl, whenDecoded } from "./picture";
 import { artColor } from "./entry-info";
+import { blurOnce } from "./blur";
 import { type Field, contrast, fieldOf, heroColor, heroGround, luminance } from "./field";
 import { ev, FRAME, move } from "./tokens";
 
@@ -896,18 +897,13 @@ function veil(
  */
 let lastVeil: { how: number[]; el: HTMLCanvasElement; blob?: Blob; url?: string } | null = null;
 
-/** The hero picture down to a few dozen pixels and back up: a blur nothing computes live. */
+/** The hero picture at the soft size, blurred once (blur.ts) and darkened for the page's text. */
 function soften(hero: HTMLCanvasElement): HTMLCanvasElement {
-  const w = SIZE.soft[0];
-  const hh = SIZE.soft[1];
-  const out = canvas(w, hh);
-  const c = ctx(out);
-  const tiny = canvas(60, 34);
-  ctx(tiny).drawImage(hero, 0, 0, 60, 34);
-  c.drawImage(tiny, 0, 0, w, hh);
+  const c = ctx(hero);
+  blurOnce(c, SIZE.soft[0], SIZE.soft[1]);
   c.fillStyle = "rgba(13,12,11,.38)";
-  c.fillRect(0, 0, w, hh);
-  return out;
+  c.fillRect(0, 0, SIZE.soft[0], SIZE.soft[1]);
+  return hero;
 }
 
 /** Every kind but the soft one, which is a small hero blurred (below), at `size` pixels. */
@@ -974,7 +970,7 @@ const ART = "1";
  * icon's drawings: version 1 could be a letter tile under the icon's name)
  */
 const versionOf = (kind: ArtKind): string =>
-  kind === "card" ? "2" : kind === "veil" || kind === "lit" || kind === "hero" ? "3" : ART;
+  ["card", "soft"].includes(kind) ? "2" : ["veil", "lit", "hero"].includes(kind) ? "3" : ART;
 let made: string[] = [];
 let keeper: ((name: string, data: Blob) => void) | null = null;
 /** The drawings the store keeps (its state's `made`). */

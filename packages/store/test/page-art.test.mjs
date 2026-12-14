@@ -10,6 +10,8 @@ const preact = require("preact");
 const { h } = preact;
 
 let tainted = false; // canvases refuse to be read back, as after drawing a picture without CORS
+let stepped = false; // canvases read back a sharp edge, and keep what is written back in `put`
+const put = [];
 // a picture with "stuck" in its address loads only once the test lets it (all but the hero's own
 // element, which loads at once): what is drawn from it, a veil, comes that late
 const stuck = [];
@@ -26,6 +28,13 @@ const doc = fakeDocument((el) => {
     const context = el.getContext;
     el.getContext = () => {
       const c = context();
+      if (stepped) {
+        // a picture dark on its left half and light on its right; what is written back is kept
+        c.getImageData = (x, y, w, hh) => ({
+          data: Array.from({ length: w * hh * 4 }, (_, i) => ((i >> 2) % w < w / 2 ? 0 : 255))
+        });
+        c.putImageData = (d) => put.push(d);
+      }
       if (tainted)
         c.getImageData = () => {
           throw new Error("SecurityError");
@@ -131,6 +140,20 @@ test("each kind is drawn once and kept", async () => {
   assert.ok(await asked(entry("none"), "lit"));
   // a screenshot is the picture, whole and only scaled
   assert.ok(await asked(a, "card", "s2"));
+});
+
+test("the soft backdrop is blurred once at its own size, with no steps", async () => {
+  stepped = true;
+  await asked(entry("soft-edge"), "soft", "s9");
+  stepped = false;
+  const [w, hh] = [240, 135];
+  const blurred = put.find((d) => d.data.length === w * hh * 4);
+  assert.ok(blurred, "the soft art's pixels are blurred and written back");
+  const row = Array.from({ length: w }, (_, x) => blurred.data[(67 * w + x) * 4]);
+  const steps = row.slice(1).map((v, x) => Math.abs(v - row[x]));
+  // the sharp edge (255) becomes a ramp of about twenty pixels, with no step over 30
+  assert.ok(Math.max(...steps) < 30, "largest step " + Math.max(...steps));
+  assert.ok(row[w / 2 - 12] < 40 && row[w / 2 + 12] > 215, "only the edge is soft");
 });
 
 test("what is drawn once of a kept picture goes to the store, and a later start shows its file", async () => {
