@@ -20,6 +20,10 @@ test("the probe's records: frame times, key to focus drawn, rest to hero, cards 
   assert.equal(s.frames, raf.length - 1);
   assert.equal(s.rafP50, 16);
   assert.equal(s.rafMax, 50);
+  // moves in the frames from 96 to 210: held over the 50 ms frame; one step of two at 194
+  const moves = [112, 128, 178, 194, 210].map((t) => [t, 16, t === 194 ? 32 : 16]);
+  const m = summarizeProbe({ ...sm, moves }, 0, 306);
+  assert.deepEqual([m.moveFrames, m.moveHeld, m.moveDoubled, m.moveStepP50], [5, 1, 1, 16]);
   assert.equal(s.keyToFocusP50, 12);
   // a key that moved no focus has no time: the next key's focus is not its
   const two = summarizeProbe(

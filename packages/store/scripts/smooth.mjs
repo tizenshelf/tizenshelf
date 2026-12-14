@@ -17,7 +17,9 @@
 //               (over34Compositor, which a TV's GPU does not have)
 // Per line: frame times (the frames the browser showed, from its trace: p50, p95, max, the share
 // over one and over two frames at 60 Hz), the page's animation frames (p95), long tasks (over 50
-// ms) with the function that ran most in them, image decodes, layers and raster tiles, the
+// ms) with the function that ran most in them, the frames in which a move stood still or went two
+// steps at once (of the frames with a move, and the usual step; raf p95 alone says nothing where a
+// display holds the page's frames to its own rate), image decodes, layers and raster tiles, the
 // compositor's draw of a frame (p50/p90, apart from the page's work), key to focus
 // drawn, rest to hero picture shown, for the starts the icons and hero shown, and the CPU slowdown
 // the run measured (the reference work, timed in the page under its throttle). Then, per
@@ -734,6 +736,7 @@ const head = [
   ">1f %",
   ">2f %",
   "raf p95",
+  "moves held/doubled/frames (step)",
   "long/>100ms (max)",
   "decodes (max)",
   "layers",
@@ -754,6 +757,10 @@ for (const r of table)
       cell(r.over17Pct),
       cell(r.over33Pct),
       cell(r.rafP95),
+      [r.moveHeld, r.moveDoubled, r.moveFrames].map(cell).join("/") +
+        " (" +
+        cell(r.moveStepP50) +
+        ")",
       cell(r.longTasks) + "/" + cell(r.longOver100) + " (" + cell(r.longestTaskMs) + ")",
       cell(r.decodes) + " (" + cell(r.decodeMaxMs) + ")",
       cell(r.layers),

@@ -2,7 +2,7 @@
 // What smooth.mjs (the page in the harness) and a recorder of the page on a TV both do and
 // read: the scenarios as keys, played the same way over the DevTools protocol, and a probe put
 // into the page that writes down, in the page's own clock (performance.now), every animation
-// frame, every key, every focus change, each hero picture (or its icon's colour) shown (under its
+// frame, how far the page's moves went in it, every key, every focus change, each hero picture (or its icon's colour) shown (under its
 // veil, in the backdrop's slot that shows) and each card's art shown. Both sides summarize the
 // probe's records the same way, and name the work in each late frame of a DevTools trace the same
 // way, so a TV recording and a harness run compare line by line.
@@ -10,7 +10,7 @@
 /** The probe, ES5 (it runs on a TV's Chromium too); window.__sm holds what it saw. */
 export const PROBE = `(function () {
   if (window.__sm) return;
-  var sm = window.__sm = { raf: [], keys: [], focus: [], hero: [], art: {}, marks: [], calls: [], bare: [] };
+  var sm = window.__sm = { raf: [], keys: [], focus: [], hero: [], art: {}, marks: [], calls: [], bare: [], moves: [] };
   var now = function () { return performance.now(); };
   // the page's own encodes and pixel reads on its thread: when, and which
   var count = function (owner, name) {
@@ -30,6 +30,19 @@ export const PROBE = `(function () {
     // a frame with a hero's picture, or its icon's colour, and no veil over its edge
     var slot = document.querySelector(".os-bd-l.on");
     if (slot && slot.querySelector(".pic.on,.tint.on") && !slot.querySelector(".veil.on")) sm.bare.push(t);
+    // the moves (transitions and animations with an end, past their delay): how far the one that
+    // went least and the one that went most came since the frame before, in ms of their own time
+    // (a move's place follows from its time alone, and reading the time redraws nothing)
+    var list = document.getAnimations ? document.getAnimations() : [], least = Infinity, most = 0;
+    for (var i = 0; i < list.length; i += 1) {
+      var a = list[i], timing = a.effect && a.effect.getComputedTiming();
+      var moving = timing && timing.endTime < Infinity && timing.progress !== null && a.playState !== "finished";
+      var at = moving ? Number(a.currentTime) : undefined;
+      if (moving && a.smAt !== undefined) { least = Math.min(least, at - a.smAt); most = Math.max(most, at - a.smAt); }
+      a.smAt = at;
+    }
+    if (least <= most) sm.moves.push([t, least, most]);
+    if (sm.moves.length > 40000) sm.moves.splice(0, 20000);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
@@ -186,7 +199,11 @@ const round = (x, k = 1) => (x === null || x === undefined ? null : Math.round(x
 
 /**
  * The probe's records between `from` and `to` (page clock, ms): frame times from the animation
- * frames, key to focus drawn (the first frame after the focus moved), rest to hero picture shown
+ * frames, the frames with a move in them (moveFrames), of those the ones in which a move stood
+ * still (moveHeld: the frame came over one and a half usual frames after the one before, so the
+ * display showed the move's last place twice, or a move did not go on at all) and the ones in
+ * which a move went over one and a half usual steps (moveDoubled), the usual step (moveStepP50;
+ * a display's frame where the page's clock steps the moves), key to focus drawn (the first frame after the focus moved), rest to hero picture shown
  * (from the last key), and art shown on cards.
  */
 export function summarizeProbe(sm, from, to) {
@@ -203,6 +220,17 @@ export function summarizeProbe(sm, from, to) {
     const drawn = moved ? drawnAfter(moved[0]) : null;
     if (drawn !== null && drawn <= to) keyToFocus.push(drawn - t);
   }
+  const moves = (sm.moves ?? []).filter(([t]) => t >= from && t <= to);
+  const gapBefore = (t) => t - sm.raf[sm.raf.lastIndexOf(t) - 1];
+  // (the usual frame is the display's: 20 ms where it holds the page to 50 Hz, so no fixed 16.7)
+  const usualGap = pct(
+    moves.map(([t]) => gapBefore(t)),
+    50
+  );
+  const usualStep = pct(
+    moves.map(([, , most]) => most),
+    50
+  );
   const lastKey = keys.length ? keys[keys.length - 1][0] : from;
   // (the picture that shows last: one of the stop before can still come in after the last key)
   const heroes = sm.hero.filter(([t]) => t >= lastKey && t <= to);
@@ -219,6 +247,10 @@ export function summarizeProbe(sm, from, to) {
     rafOver33Pct: round(
       deltas.length ? (100 * deltas.filter((d) => d > 33.4 * 1.25).length) / deltas.length : null
     ),
+    moveFrames: moves.length,
+    moveHeld: moves.filter(([t, least]) => gapBefore(t) > 1.5 * usualGap || least < 0.5).length,
+    moveDoubled: moves.filter(([, , most]) => most > 1.5 * usualStep).length,
+    moveStepP50: round(usualStep, 10),
     // (an engine with toBlob never encodes on the page's thread; a start with kept art reads
     // pixels only of what has no file: letter tiles)
     encodes: (sm.calls ?? []).filter(
