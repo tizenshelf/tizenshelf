@@ -48,6 +48,7 @@ private const val CLIENT_TIMEOUT_MS = 3000
 private const val MAX_LINE = 2048
 private const val MAX_HEADERS = 32
 private const val MAX_BODY = 256
+private const val MAX_CSR = 4096
 private const val SAMSUNG_HOST = "svdca.samsungqbe.com"
 
 private val IPV4 = Regex("\\d{1,3}(\\.\\d{1,3}){3}")
@@ -332,6 +333,7 @@ class TcpSocketPlugin : Plugin() {
                 val fromTv = client.inetAddress.hostAddress == tvIp
                 var status = 404
                 var payload = ByteArray(0)
+                var csr: String? = null
                 if (method == "GET" && path == base) {
                     if (!fromTv) {
                         status = 403
@@ -366,6 +368,23 @@ class TcpSocketPlugin : Plugin() {
                             contest()
                         }
                     }
+                } else if (method == "POST" && path.startsWith("$base/csr/")) {
+                    // The store's certificate request for a renewal; the MAC in the path covers the body.
+                    if (!fromTv || length > MAX_CSR) {
+                        status = 403
+                    } else {
+                        val text = readBody(input, length)
+                        val mac = Mac.getInstance("HmacSHA256")
+                        mac.init(SecretKeySpec(key, "HmacSHA256"))
+                        val expected = hex(mac.doFinal("csr$serveId$text".toByteArray()))
+                        val given = path.substring(base.length + 5)
+                        if (MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())) {
+                            status = 204
+                            csr = text
+                        } else {
+                            status = 403
+                        }
+                    }
                 }
                 respond(client, status, "application/json", payload)
                 // Finished means the TV got all of it: only then is a second fetch a second fetch.
@@ -380,7 +399,8 @@ class TcpSocketPlugin : Plugin() {
                         if (!done) contest()
                     }
                 }
-                if (status == 204) emit(if (notNeeded) "notneeded" else "acked", id)
+                if (csr != null) emit("csr", id, "csr", csr)
+                else if (status == 204) emit(if (notNeeded) "notneeded" else "acked", id)
             } catch (ignored: Exception) {
             } finally {
                 closeQuietly(client)

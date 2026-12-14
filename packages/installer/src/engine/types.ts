@@ -58,7 +58,8 @@ export interface InstallerState {
   /** What runs now, or null when the installer waits for something. */
   busy: Words | null;
   /** The certificate the store will be signed with, or null before there is one. */
-  identity: { validUntil: string | null } | null;
+  /** `renewal`: a new certificate on the key the TV's store keeps; nothing is installed again. */
+  identity: { validUntil: string | null; renewal: boolean } | null;
   /** Where the Samsung sign-in starts; set while the sign-in step waits. */
   signInUrl: string | null;
   progress: { sent: number; total: number } | null;
@@ -87,6 +88,11 @@ export interface HandoffServer {
   contested: Promise<void>;
   /** Resolves when the store says it already had a certificate and did not need this one. */
   notNeeded: Promise<void>;
+  /**
+   * Resolves with the certificate request the store posts when the descriptor asks for it
+   * (PEM; empty when the store has no certificate), proven with the one-time key.
+   */
+  csr: Promise<string>;
   /** Whether the TV fetched the certificate at all. */
   fetched(): boolean;
   close(): Promise<void>;
@@ -148,6 +154,8 @@ export interface Deps {
   serveHandoff: ServeHandoff;
   /** How long the handoff waits for the store to fetch the certificate. */
   handoffWaitMs: number;
+  /** How long the store on the TV has to answer with its certificate request; 30 s by default. */
+  csrWaitMs?: number;
   /** How long after a finished fetch the store has to acknowledge it. */
   handoffAckMs: number;
   /** How often the Developer Mode check repeats; 0 turns the repeat off. */
@@ -157,6 +165,8 @@ export interface Deps {
 /** The certificate in hand; it never goes into the state the page can read. */
 export interface Secret {
   identity: SigningIdentity | null;
+  /** The certificate request of the store on the TV (handoff.ts, askCsr): the next certificate is a renewal. */
+  authorCsr?: Buffer | null;
   /** The person asked to stop the install (install.ts, cancel). */
   cancel?: boolean;
   /** The TV went away during the last step, and when it answered again (lock.ts). */

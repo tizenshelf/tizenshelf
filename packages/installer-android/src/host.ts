@@ -123,6 +123,16 @@ export async function startEngine(device: Device): Promise<Host> {
       let onAcked: () => void = () => undefined;
       let onContested: () => void = () => undefined;
       let onNotNeeded: () => void = () => undefined;
+      let onCsr: (text: string) => void = () => undefined;
+      const csr = new Promise<string>((resolve) => {
+        onCsr = resolve;
+      });
+      // The request can come before the server's id is known here.
+      const early = new Map<number, string>();
+      const csrHandle = await Tcp.addListener("csr", (payload) => {
+        if (payload.id === mine) onCsr(payload.csr ?? "");
+        else early.set(payload.id, payload.csr ?? "");
+      });
       const notNeeded = new Promise<void>((resolve) => {
         onNotNeeded = resolve;
       });
@@ -155,14 +165,16 @@ export async function startEngine(device: Device): Promise<Host> {
       if (seen.acked.has(id)) onAcked();
       if (seen.contested.has(id)) onContested();
       if (seen.notneeded.has(id)) onNotNeeded();
+      if (early.has(id)) onCsr(early.get(id) ?? "");
       return {
         port,
         acked,
         contested,
         notNeeded,
+        csr,
         fetched: () => seen.fetched.has(id),
         close: async () => {
-          for (const handle of handles) await handle.remove();
+          for (const handle of [...handles, csrHandle]) await handle.remove();
           await Tcp.stopServing({ id });
         }
       };

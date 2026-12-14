@@ -122,6 +122,19 @@ export function toPlain(identity: SigningIdentity): PlainIdentity {
   return { author: wrap(identity.author), distributor: wrap(identity.distributor) };
 }
 
+/** A certificate without an author key: it renews the one of the store on the TV, which keeps the key. */
+export function isRenewal(identity: SigningIdentity): boolean {
+  return identity.author.keyPem === "";
+}
+
+/** What the store takes in a handoff (the store's identity-store.ts): a renewal says so and has no author key. */
+export function toHandoff(identity: SigningIdentity): object {
+  const plain = toPlain(identity);
+  return isRenewal(identity)
+    ? { renewal: true, author: { chain: plain.author.chain }, distributor: plain.distributor }
+    : plain;
+}
+
 export function fromPlain(plain: PlainIdentity): SigningIdentity {
   return { author: unwrap(plain.author), distributor: unwrap(plain.distributor) };
 }

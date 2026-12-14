@@ -10,7 +10,7 @@
 import * as crypto from "node:crypto";
 import { addressMoved } from "./developer-mode";
 import { privateLan } from "./lan";
-import { forgetIdentity, toPlain } from "./store";
+import { forgetIdentity, isRenewal, toHandoff } from "./store";
 import { words, type Context, type HandoffServer } from "./types";
 
 export const SDK_TOOLS = "/home/owner/share/tmp/sdk_tools/";
@@ -20,6 +20,7 @@ const PUSH_TIMEOUT_MS = 30000;
 const LAUNCH_TIMEOUT_MS = 30000;
 const HEX_ID_BYTES = 16;
 const PUSH_ATTEMPTS = 4;
+const CSR_WAIT_MS = 30000;
 
 // The store installs and updates through the TV's own sdbd at 127.0.0.1, which answers only when the Host PC IP
 // is 127.0.0.1 (the store's health check says the same). Until then the store cannot install anything.
@@ -45,6 +46,72 @@ export function seal(plain: string, key: Buffer): Buffer {
       data: data.toString("base64")
     })
   );
+}
+
+/**
+ * Asks the TizenShelf on the TV for a certificate request on its kept author key, over the
+ * handoff's own channel: a descriptor with "want":"csr", and the store posts the request here.
+ * Null when there is none to start, it does not answer in time (an older store), has no certificate, or this
+ * device has no home-network address: the certificate then gets a new key.
+ */
+export async function askCsr(ctx: Context): Promise<string | null> {
+  const { tv, hostIp } = ctx.state();
+  if (!tv || !hostIp || !(ctx.deps.allowHost ?? privateLan)(hostIp)) return null;
+  const host = tv.ip;
+  const key = crypto.randomBytes(32);
+  const serveId = crypto.randomBytes(HEX_ID_BYTES).toString("hex");
+  const descriptorPath = SDK_TOOLS + crypto.randomBytes(HEX_ID_BYTES).toString("hex") + ".json";
+  const push = (data: object, remote: string): Promise<void> =>
+    ctx.deps.sdbPush(Buffer.from(JSON.stringify(data)), remote, {
+      host,
+      timeoutMs: PUSH_TIMEOUT_MS,
+      mode: 0o600,
+      onProgress: () => undefined
+    });
+  let server: HandoffServer | null = null;
+  let csr: string | null = null;
+  ctx.set({ busy: words("handoff_asking_csr") });
+  try {
+    server = await ctx.deps.serveHandoff({
+      host: hostIp,
+      tvIp: tv.ip,
+      serveId,
+      key,
+      body: Buffer.alloc(0),
+      ackWaitMs: ctx.deps.handoffAckMs
+    });
+    const base = "http://" + hostIp + ":" + String(server.port) + "/handoff/" + serveId;
+    await push(
+      { v: 1, want: "csr", serveId, url: base, ack: base + "/ack", key: key.toString("hex") },
+      descriptorPath
+    );
+    await push({ v: 1, file: descriptorPath.slice(SDK_TOOLS.length) }, POINTER_PATH);
+    const launched = await ctx.deps.packageCommand("0 was_execute " + STORE_APP_ID, {
+      host,
+      timeoutMs: LAUNCH_TIMEOUT_MS
+    });
+    // A TV without TizenShelf cannot start it: nobody will answer.
+    if (launched.ok) {
+      const timer: { id?: ReturnType<typeof setTimeout> } = {};
+      csr = await Promise.race([
+        server.csr,
+        new Promise<null>((resolve) => {
+          timer.id = setTimeout(() => {
+            resolve(null);
+          }, ctx.deps.csrWaitMs ?? CSR_WAIT_MS);
+        })
+      ]);
+      clearTimeout(timer.id);
+    }
+    // A store that did not take the files must not find them later.
+    if (csr === null) await neutralise(push, descriptorPath);
+  } catch {
+    csr = null;
+  } finally {
+    if (server) await server.close();
+    ctx.set({ busy: null });
+  }
+  return csr === "" ? null : csr;
 }
 
 /** Serves the certificate to the TV and waits for the store's acknowledgement. */
@@ -94,7 +161,7 @@ export async function handoff(ctx: Context): Promise<void> {
       tvIp: tv.ip,
       serveId,
       key,
-      body: seal(JSON.stringify(toPlain(identity)), key),
+      body: seal(JSON.stringify(toHandoff(identity)), key),
       ackWaitMs: ctx.deps.handoffAckMs
     });
     // The files go first, then the store is started or reopened: it looks for the pointer whenever its page
@@ -151,7 +218,9 @@ export async function handoff(ctx: Context): Promise<void> {
         busy: null,
         step: "sign-in",
         identity: null,
-        problem: { code: "HANDOFF_CONTESTED", words: words("fail_contested_body") }
+        problem: isRenewal(identity)
+          ? { code: "RENEWAL_REFUSED", words: words("renew_refused_body") }
+          : { code: "HANDOFF_CONTESTED", words: words("fail_contested_body") }
       });
     } else {
       ctx.set({

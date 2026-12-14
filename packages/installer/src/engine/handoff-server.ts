@@ -6,6 +6,7 @@ import * as http from "node:http";
 import type { HandoffServer, ServeHandoff } from "./types";
 
 const MAX_ACK_BYTES = 256;
+const MAX_CSR_BYTES = 4096;
 
 function remoteOf(request: http.IncomingMessage): string {
   return (request.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
@@ -29,10 +30,13 @@ export const serveHandoff: ServeHandoff = function (options) {
   let contested: () => void = () => undefined;
   let notNeeded: () => void = () => undefined;
   const notNeededPromise = new Promise<void>((resolve) => (notNeeded = resolve));
+  let gotCsr: (text: string) => void = () => undefined;
+  const csrPromise = new Promise<string>((resolve) => (gotCsr = resolve));
   const ackedPromise = new Promise<void>((resolve) => (acked = resolve));
   const contestedPromise = new Promise<void>((resolve) => (contested = resolve));
   const getPath = "/handoff/" + options.serveId;
   const ackPath = getPath + "/ack";
+  const csrPath = getPath + "/csr/";
   const expected = Buffer.from(ackMac(options.key, options.serveId));
   const expectedNotNeeded = Buffer.from(ackMac(options.key, options.serveId, "notneeded"));
   const refuse = function (response: http.ServerResponse, status: number): void {
@@ -93,6 +97,25 @@ export const serveHandoff: ServeHandoff = function (options) {
         if (same(expected)) acked();
         else notNeeded();
       });
+    } else if (request.url?.startsWith(csrPath) && request.method === "POST") {
+      // The store's certificate request for a renewal; the MAC in the path covers the body.
+      const given = Buffer.from(request.url.slice(csrPath.length));
+      let text = "";
+      request.setEncoding("utf8");
+      request.on("data", function (piece: string) {
+        text += piece;
+        if (text.length > MAX_CSR_BYTES) request.destroy();
+      });
+      request.on("end", function () {
+        const want = Buffer.from(ackMac(options.key, options.serveId + text, "csr"));
+        const ours =
+          remoteOf(request) === options.tvIp &&
+          given.length === want.length &&
+          crypto.timingSafeEqual(given, want);
+        response.statusCode = ours ? 204 : 403;
+        response.end();
+        if (ours) gotCsr(text);
+      });
     } else {
       response.statusCode = 404;
       response.end();
@@ -110,6 +133,7 @@ export const serveHandoff: ServeHandoff = function (options) {
         acked: ackedPromise,
         contested: contestedPromise,
         notNeeded: notNeededPromise,
+        csr: csrPromise,
         fetched: () => state.fetched,
         close: function () {
           clearTimeout(ackTimer);

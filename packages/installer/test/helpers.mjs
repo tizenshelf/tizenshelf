@@ -37,6 +37,8 @@ export function fakeDeps(overrides = {}) {
     serveHandoff,
     handoffWaitMs: 2000,
     handoffAckMs: 400,
+    // A TizenShelf on the fake TV never answers the ask for its certificate request.
+    csrWaitMs: 20,
     now: () => new Date("2026-12-01T10:00:00Z"),
     hostIpFor: () => "192.0.2.18",
     addresses: () => ["10.0.2.18"],

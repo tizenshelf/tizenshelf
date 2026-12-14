@@ -18,7 +18,8 @@ export interface TcpPlugin {
   close(options: { id: number }): Promise<void>;
   /**
    * Serves `body` (base64) at /handoff/<serveId> to `tvIp` only and takes the acknowledgement of
-   * docs/handoff.md; reports "fetched", "acked" and "contested". Resolves with the port.
+   * docs/handoff.md; reports "fetched", "acked" and "contested", and "csr" with the certificate
+   * request the store posts when it is asked for one. Resolves with the port.
    */
   serveOnce(options: {
     host: string;
@@ -51,9 +52,16 @@ export interface TcpPlugin {
       | "acked"
       | "contested"
       | "notneeded"
+      | "csr"
       | "signin"
       | "network",
-    handler: (payload: { id: number; data?: string; code?: string; message?: string }) => void
+    handler: (payload: {
+      id: number;
+      data?: string;
+      code?: string;
+      message?: string;
+      csr?: string;
+    }) => void
   ): Promise<PluginListenerHandle>;
 }
 

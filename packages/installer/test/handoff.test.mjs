@@ -94,7 +94,12 @@ async function atHandoff(overrides = {}, tv = TV) {
     type: "answer",
     text: '{"access_token":"t","userId":"u","inputEmailID":"a@example.com"}'
   });
-  return { engine, deps, log, files };
+  // Before the sign-in the installer asked the store for its certificate request, and nothing
+  // answered: what that left on the "TV" is kept apart from what the handoff does.
+  const asked = { ...files };
+  for (const remote of Object.keys(files)) delete files[remote];
+  log.length = 0;
+  return { engine, deps, log, files, asked };
 }
 
 // Starts the install and, once the pointer is on the "TV", plays the store with `playStore(descriptor)`.
@@ -148,6 +153,90 @@ test("the real store takes what the installer leaves, with the real parser and a
   assert.deepEqual(result, { state: "ok" });
   assert.equal(store.loadIdentity().author.keyPem, IDENTITY_FILE.author.key);
   assert.equal(setup.engine.state().step, "lock");
+});
+
+test("a store that gives a request for its key gets a renewal: nothing is installed, and the store keeps its key", async () => {
+  const { takeHandoff } = require("../../store/build/service/handoff.js");
+  const { parseCsr } = require("@tizenshelf/core/dist/x509");
+  const own = tempDir("store own ");
+  const stage = path.join(own, "stage");
+  fs.mkdirSync(stage);
+  const store = createIdentityStore({ dir: own, sharedFile: path.join(own, "none.json") });
+  const first = crypto.randomBytes(32);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", first, iv);
+  const data = Buffer.concat([
+    cipher.update(
+      JSON.stringify({ author: IDENTITY_FILE.author, distributor: IDENTITY_FILE.distributor })
+    ),
+    cipher.final()
+  ]);
+  const b64 = (buffer) => buffer.toString("base64");
+  store.importFromHandoff(
+    Buffer.from(
+      JSON.stringify({ v: 1, iv: b64(iv), tag: b64(cipher.getAuthTag()), data: b64(data) })
+    ),
+    first
+  );
+  // A TizenShelf on the TV that does not answer (an older one): a new key, with the warning.
+  const silent = await atHandoff({ csrWaitMs: 30 });
+  assert.equal(silent.engine.state().step, "install");
+  assert.equal(silent.asked[POINTER], "{}");
+  silent.engine.stop();
+
+  const asked = [];
+  const taken = [];
+  const renewed = {
+    ...IDENTITY_FILE,
+    author: { key: "", chain: IDENTITY_FILE.author.chain },
+    distributor: IDENTITY_FILE.author
+  };
+  const deps = fakeDeps({
+    hostIpFor: () => "127.0.0.1",
+    discover: () => Promise.resolve([TV]),
+    probeTv: () => Promise.resolve(TV),
+    allowHost: () => true,
+    handoffWaitMs: 10000,
+    handoffAckMs: 10000,
+    signWidget: () => Promise.reject(new Error("a renewal signs nothing")),
+    requestIdentity: (options) => (asked.push(options.keys.author), Promise.resolve(renewed)),
+    // The store on the TV looks when the pointer is written.
+    sdbPush: async (data, remote) => {
+      fs.writeFileSync(path.join(stage, path.basename(remote)), data);
+      if (remote !== POINTER) return;
+      const look = takeHandoff({
+        dir: stage,
+        identity: store,
+        platformVersion: () => "6.0",
+        privateHost: () => true
+      });
+      void look.then((result) => taken.push(result.state));
+    }
+  });
+  const engine = createEngine(deps);
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: TV.ip });
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().step, "sign-in");
+  assert.deepEqual(engine.state().notices, []);
+  await engine.act({
+    type: "answer",
+    text: '{"access_token":"t","userId":"u","inputEmailID":"a@example.com"}'
+  });
+  // The store's second look ends a moment after its acknowledgement.
+  const deadline = Date.now() + 3000;
+  while (taken.length < 2 && Date.now() < deadline)
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(taken, ["asked", "ok"]);
+  assert.equal(engine.state().identity.renewal, true);
+  assert.equal(engine.state().step, "lock");
+  // Samsung was asked with the store's own request, and the store has the new chain on its old key.
+  assert.deepEqual(
+    parseCsr(asked[0]).publicKey,
+    crypto.createPublicKey(IDENTITY_FILE.author.key).export({ type: "spki", format: "der" })
+  );
+  assert.equal(store.loadIdentity().author.keyPem, IDENTITY_FILE.author.key);
+  assert.equal(store.loadIdentity().distributor.keyPem, IDENTITY_FILE.author.key);
 });
 
 test("a store that already had a certificate says so, and only Developer Mode is left", async () => {

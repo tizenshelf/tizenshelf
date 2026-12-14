@@ -70,7 +70,7 @@ function restored(deps: Deps): InstallerState {
 /** The check by hand: of the lock on its step, else of Developer Mode, then the sign-in starts. */
 async function checkNow(context: Context): Promise<void> {
   if (context.state().step === "lock") await checkLocked(context);
-  else if (await checkDeveloperMode(context)) startIdentity(context);
+  else if (await checkDeveloperMode(context)) await startIdentity(context);
 }
 
 /** An install that went through goes on to the handoff, when that is the step now. */
@@ -130,7 +130,7 @@ async function perform(
       signInBlocked(context);
       return;
     case "new-certificate":
-      newCertificate(context);
+      await newCertificate(context);
   }
 }
 
@@ -181,8 +181,8 @@ export function createEngine(deps: Deps): Engine {
       const check =
         state.step === "lock"
           ? checkLocked(context, true).then(() => state.step === "done")
-          : checkDeveloperMode(context, true).then(function (passed) {
-              if (passed) startIdentity(context);
+          : checkDeveloperMode(context, true).then(async function (passed) {
+              if (passed) await startIdentity(context);
               return passed;
             });
       polling = check

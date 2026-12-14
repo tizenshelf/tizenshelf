@@ -1266,6 +1266,7 @@ private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Uni
             code == null -> Body(stringResource(R.string.sign_in_body))
             code == "CALLBACK_PORT_BUSY" -> Note(stringResource(R.string.sign_in_port_title), stringResource(R.string.sign_in_port_body))
             code == "BAD_ANSWER" -> ErrorCard(stringResource(R.string.paste_title), say(state.problem?.words))
+            code == "RENEWAL_REFUSED" -> ErrorCard(stringResource(R.string.renew_refused_title), stringResource(R.string.renew_refused_body))
             // What Samsung did, without its status codes; the line under it says what is kept.
             else -> ErrorCard(stringResource(R.string.sign_in_refused_title), stringResource(R.string.sign_in_refused_body))
         }
@@ -1386,20 +1387,23 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                         ErrorCard(null, if (body != null) stringResource(body) else say(state.problem?.words))
                     }
                 } else {
-                    Headline(stringResource(R.string.install_title))
+                    // A renewal signs, sends and installs nothing: only the certificate goes to the TV.
+                    Headline(stringResource(if (state.renewal) R.string.renew_title else R.string.install_title))
                     // Only the sending has a number; signing and installing are shown as going on, never as a
                     // share. The rows below name the phase, so the line under the wave says only what they
                     // do not: the bytes, or the work before them.
                     Working(
-                        if (phase < 0) say(state.busy) else "",
+                        if (phase < 0 || state.renewal) say(state.busy) else "",
                         Modifier.padding(top = 4.dp, bottom = 18.dp),
                         spoken = state.busy?.let { say(it) },
                         progress = progress?.let { it.sent.toFloat() / it.total },
                         amount = progress?.let { stringResource(R.string.install_sent, Formatter.formatShortFileSize(context, it.sent), Formatter.formatShortFileSize(context, it.total)) },
                     )
-                    Phase(0, phase, stringResource(if (phase > 0) R.string.install_phase_signed else R.string.install_phase_signing))
-                    Phase(1, phase, stringResource(if (phase > 1) R.string.install_phase_sent else R.string.install_phase_send))
-                    Phase(2, phase, stringResource(R.string.install_phase_install))
+                    if (!state.renewal) {
+                        Phase(0, phase, stringResource(if (phase > 0) R.string.install_phase_signed else R.string.install_phase_signing))
+                        Phase(1, phase, stringResource(if (phase > 1) R.string.install_phase_sent else R.string.install_phase_send))
+                        Phase(2, phase, stringResource(R.string.install_phase_install))
+                    }
                     Spacer(Modifier.height(14.dp))
                     Mini(stringResource(R.string.install_leave))
                 }
