@@ -1,8 +1,13 @@
 // The box that says what ended where the person could not see it (result-box.tsx): where it shows,
 // where not, several installs as one box, and what ended while the store was closed.
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import test from "node:test";
-import { boxesOf, whatEnded } from "../build/page/result-box.js";
+import { ResultBox, boxesOf, whatEnded } from "../build/page/result-box.js";
+import { createStore } from "../build/page/state.js";
+import { fakeDocument, fakeIo, until } from "./page-fake.mjs";
+
+const { h, render } = createRequire(import.meta.url)("preact");
 
 const app = (entryId) => ({ entryId, status: "installed" });
 const entry = (id, name) => ({ id, name });
@@ -78,4 +83,27 @@ test("what ended while the store was closed is told at the next start; a first s
   const first = whatEnded(null, now, "", {});
   assert.deepEqual(first.ended, []);
   assert.deepEqual(first.told.apps, ["nuvio", "tizentube"]);
+});
+
+test("a phone that paired before the box was drawn still gets its box", async (t) => {
+  const doc = fakeDocument();
+  globalThis.document = doc;
+  const fake = fakeIo();
+  fake.state.phone = { url: "http://192.0.2.10:2792/531904/", code: "K7QF", paired: 0 };
+  const store = createStore(fake.io);
+  store.start();
+  const root = doc.body.appendChild(doc.createElement("div"));
+  t.after(() => {
+    render(null, root);
+    store.stop();
+    delete globalThis.document;
+  });
+  await until(() => store.view().status === "ready", "the store is ready");
+  // the phone pairs while the splash still shows: the box is not on the page yet
+  fake.state.phone = { ...fake.state.phone, paired: 1, device: "android" };
+  fake.events().handler({ type: "catalog", data: {} });
+  await until(() => store.view().state.phone.paired === 1, "the page read the pairing");
+  render(h(ResultBox, { store }), root);
+  await until(() => root.querySelector(".rb"), "the box shows");
+  assert.match(root.textContent, /Apps you install there show up here/);
 });

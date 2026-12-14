@@ -56,6 +56,8 @@ export interface StoreView {
   /** Entry id to its last job's failure, until another job for it starts or the person dismisses
    * it. */
   failed?: Record<string, Failure>;
+  /** How many times a phone had paired when the page first read the state. */
+  pairedAtStart?: number;
   /** Hides a failure for good: it is not shown again when the page next connects. */
   dismiss: (entryId: string) => void;
 }
@@ -141,6 +143,8 @@ export function createStore(io: Io): Store {
       );
       patch = { ...patch, state: { ...patch.state, apps: apps }, restart: true };
     }
+    if (patch.state && view.pairedAtStart === undefined)
+      patch = { ...patch, pairedAtStart: patch.state.phone?.paired ?? 0 };
     view = { ...view, ...patch };
     if (patch.state) {
       const st = patch.state;
