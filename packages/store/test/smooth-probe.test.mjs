@@ -62,6 +62,7 @@ test("a late frame's work: by kind on the page's thread and the others, scripts 
     name(2, "CrRendererMain"),
     name(3, "CompositorTileWorker1"),
     name(4, "CrGpuMain"),
+    name(5, "VizCompositorThread"),
     frame(1, 0, "STATE_PRESENTED_ALL"),
     frame(2, 16700, "STATE_DROPPED"),
     frame(2, 16700, "STATE_NO_UPDATE_DESIRED"),
@@ -74,6 +75,10 @@ test("a late frame's work: by kind on the page's thread and the others, scripts 
     x(2, "Layout", 16000, 5000),
     x(3, "RasterTask", 20000, 8000),
     x(4, "RunTask", 25000, 4000),
+    // the compositor's draw, its quads inside it
+    x(5, "RunTask", 2000, 9000),
+    x(5, "Display::DrawAndSwap", 3000, 6000),
+    x(5, "SoftwareRenderer::DoDrawQuad", 4000, 4000),
     // after the late frame: not its work
     x(2, "FunctionCall", 40000, 9000, { functionName: "later" })
   ];
@@ -84,8 +89,10 @@ test("a late frame's work: by kind on the page's thread and the others, scripts 
     ["script", 15],
     ["engine", 10],
     ["raster", 8],
+    ["draw", 6],
     ["layout", 5],
-    ["gpu", 4]
+    ["gpu", 4],
+    ["compositor", 3]
   ]);
   assert.deepEqual(late.scripts, ["move page.js:1 15"]);
 });

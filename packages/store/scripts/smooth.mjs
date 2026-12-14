@@ -17,7 +17,8 @@
 //               (over34Compositor, which a TV's GPU does not have)
 // Per line: frame times (the frames the browser showed, from its trace: p50, p95, max, the share
 // over one and over two frames at 60 Hz), the page's animation frames (p95), long tasks (over 50
-// ms) with the function that ran most in them, image decodes, layers and raster tiles, key to focus
+// ms) with the function that ran most in them, image decodes, layers and raster tiles, the
+// compositor's draw of a frame (p50/p90, apart from the page's work), key to focus
 // drawn, rest to hero picture shown, for the starts the icons and hero shown, and the CPU slowdown
 // the run measured (the reference work, timed in the page under its throttle). Then, per
 // scenario, its frames over one at 60 Hz and the work that ran while each was due (frameWork in
@@ -219,11 +220,21 @@ function traceWindow(events, profile, from, to) {
     decodeSumMs: Math.round(decodes.reduce((s, e) => s + e.dur, 0) / 1000),
     // (a screen's picture: 1920 wide, tens of ms; an icon: a few)
     bigDecodes: decodes.filter((e) => e.dur > 20000).length,
+    // the compositor drawing each frame, apart from the page's own work (software in a headless
+    // browser, the graphics chip on a TV)
+    ...drawTimes(inside.filter((e) => e.name === "Display::DrawAndSwap" && e.ph === "X")),
     rasterByLayer: summarizeRender({ events: inside }, 1).rasterByLayer.slice(0, 4),
     rasterTiles: inside.filter((e) => e.name === "RasterTask").length,
     layers: new Set(inside.filter((e) => e.name === "UpdateLayer").map((e) => e.args.layerId)).size,
     lateFrames: frameWork(events, from, to)
   };
+}
+
+/** Draws' p50 and p90 (ms). */
+function drawTimes(draws) {
+  const ms = draws.map((e) => e.dur / 1000).sort((a, b) => a - b);
+  const at = (p) => (ms.length ? Math.round(10 * ms[Math.floor(p * (ms.length - 1))]) / 10 : null);
+  return { drawP50: at(0.5), drawP90: at(0.9) };
 }
 
 /** The profile's samples as { t (trace clock, us), fn (self), ms }. */
@@ -712,6 +723,7 @@ const head = [
   "rest>hero",
   "home/icons/hero",
   "encodes/pixel reads/new drawings/cards without file",
+  "draw p50/p90",
   "cpu"
 ];
 console.log(head.join(" | "));
@@ -736,6 +748,7 @@ for (const r of table)
           cell(r.iconsToHome) +
           "x home)",
       [r.encodes, r.pixelReads, r.newDrawings, r.cardsWithoutFile].map(cell).join("/"),
+      cell(r.drawP50) + "/" + cell(r.drawP90),
       cell(r.cpuMeasured) + "x"
     ].join(" | ")
   );
