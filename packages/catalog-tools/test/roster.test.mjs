@@ -263,6 +263,17 @@ test("the pull request text carries no markup from outside", () => {
   assert.equal(oneLine(`a${String.fromCharCode(0x2028)}b\u0000c`, 10), "a b c");
 });
 
+test("an entry the search did not find gets the table without the search's claims", () => {
+  const body = proposalBody(
+    entry("hand-tv", { icon: { url: "https://x.invalid/i.png", sha256: "a".repeat(64), size: 9 } }),
+    {}
+  );
+  assert.match(body, /\| Source \| GitHub `example\/hand-tv`, `v1\.0\.0` \|/);
+  assert.match(body, /\| Category \| tools \|/);
+  assert.match(body, /\| Icon \| pinned in the entry \|/);
+  assert.doesNotMatch(body, /Static scan|daily search|summary/);
+});
+
 test("a thin entry gets the fields the tools make; what it installs and what a person wrote stay", async () => {
   const icon = png(512, 512);
   const shots = [png(1920, 1080, 41), png(1920, 1080, 42)];
