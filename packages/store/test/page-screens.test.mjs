@@ -939,7 +939,8 @@ test("the app page: a queued app shows its step and stages, an update updates, a
   await press("app-report-btn");
   // the QR carries the installed version (reportUrl); the address is not printed under it
   await has(t("app.reportNote"));
-  // a download with its percent, then the app in place: the note says it is ready
+  // a download with its percent, then the app in place: the button says Open, and no box comes
+  // over the app's own page
   const catalog = {
     entries: [entry("waiting", "verified")],
     fetchedAt: "",
@@ -957,7 +958,7 @@ test("the app page: a queued app shows its step and stages, an update updates, a
   await go("app", { id: "waiting" });
   await has(t("app.step.downloadPct", { n: "40" }));
   await refresh({ apps: [app("waiting")], queue: [], catalog });
-  await has(t("app.readyBody"));
+  await has(t("common.open"));
 });
 
 test("My apps: More opens the sheet, Remove asks there, Back puts focus on More", async () => {

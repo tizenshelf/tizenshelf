@@ -7,6 +7,8 @@ import { addStrings } from "../page/i18n";
 
 addStrings({
   "updater.title": "Updating {name}",
+  // the store's card for one update ({name} is the app's name and the new version)
+  "app.ready": "{name} is ready",
   // while the small app that installs the store's update is put on the TV
   "updater.ready": "Getting ready",
   "updater.opening": "Opening {name}",

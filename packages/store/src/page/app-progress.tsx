@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// An install or update while it runs, and the moment it is done. The page is never left: the
-// primary button shows the step in words with the download's real percent ("Downloading 40 %")
-// and a bar along its bottom edge; the three stages sit under the buttons. Once the app is in
-// place a note in the top right corner says so for six seconds (then fades by its own
-// animation) while the button turns into Open.
+// An install or update while it runs. The page is never left: the primary button shows the step in
+// words with the download's real percent ("Downloading 40 %") and a bar along its bottom edge; the
+// three stages sit under the buttons. Once the app is in place the button turns into Open.
 
 import { h, type VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
-import { AppIcon, At } from "./kit";
 import type { LiveJob, StoreView } from "./state";
 import { ev, move, type as typeScale } from "./tokens";
 
@@ -24,13 +19,8 @@ addStrings({
   "app.step.pack": "Packing for this TV",
   "app.step.sign": "Signing for this TV",
   "app.step.install": "Installing",
-  "app.step.remove": "Removing",
-  "app.ready": "{name} is ready",
-  "app.readyBody": "It is also in Apps on your TV, with its own tile."
+  "app.step.remove": "Removing"
 });
-
-/** How long the done note stays before it fades. */
-const NOTE_MS = 6000;
 
 /** The app's job: the live step from the event stream, else what the last /state said. */
 export function jobOf(view: StoreView, id: string): LiveJob | undefined {
@@ -99,66 +89,8 @@ export function Stages(props: { job: LiveJob | undefined }): VNode {
   );
 }
 
-/** True once `busy` turned false with the app `installed` (the job just finished); the note it
- * shows then leaves by itself (its own animation), so nothing here keeps time. A removal is never
- * "done" so: the store's own ends with the store still listed. */
-export function useJustDone(job: LiveJob | undefined, busy: boolean, installed: boolean): boolean {
-  const installing = busy && job?.kind !== "remove";
-  const was = useRef(installing);
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    if (was.current && !installing && installed) setDone(true);
-    was.current = installing;
-  }, [installing, installed]);
-  return done;
-}
-
-/** The note in the top right corner once the app is in place. */
-export function DoneNote(props: { entry: CatalogEntry }): VNode {
-  return (
-    <At x={1824 - 620} y={64} w={620} class="ap-note" layer>
-      <div class="ap-in">
-        <AppIcon id={props.entry.id} name={props.entry.name} size={88} />
-        <div>
-          <b>
-            <bdi>{t("app.ready", { name: props.entry.name })}</bdi>
-          </b>
-          <span>{t("app.readyBody")}</span>
-        </div>
-      </div>
-    </At>
-  );
-}
-
 addCss(
   [
-    // the note: its own small layer that only fades and rises. One animation per element (the
-    // panel comes in, its holder goes out): two on one element are not run by the compositor.
-    ".ap-in{display:flex;align-items:center;padding:26px 30px;border-radius:" +
-      String(ev.radius.panel) +
-      "px;background:rgba(38,35,33,.94);box-shadow:0 30px 70px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.07);animation:ap-i " +
-      String(ev.ms.card) +
-      "ms " +
-      ev.ease +
-      " both}",
-    // above the top bar, which comes later in the page: an overlay, the pill's end under it
-    ".ap-note{z-index:1;animation:ap-o " +
-      String(ev.ms.card) +
-      "ms " +
-      ev.ease +
-      " " +
-      String(NOTE_MS) +
-      "ms forwards}",
-    "@keyframes ap-o{0%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}",
-    ".ap-in>div{min-width:0;margin-left:24px}",
-    ".ap-note b{display:block;font-size:" +
-      String(typeScale.body) +
-      "px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    ".ap-note span{display:block;margin-top:4px;font-size:" +
-      String(typeScale.secondary) +
-      "px;color:" +
-      ev.muted +
-      "}",
     ".ap-stages{display:flex;flex-wrap:wrap;margin-top:20px;font-size:" +
       String(typeScale.secondary) +
       "px;font-weight:500;color:" +
@@ -177,10 +109,6 @@ addCss(
       "}",
     "html[dir=rtl] .ap-bar>i{transform-origin:100% 0}",
     ".os-btn.f .ap-bar{background:rgba(21,20,19,.18)}",
-    ".os-btn.f .ap-bar>i{background:" + ev.ink + "}",
-    "@keyframes ap-i{0%{opacity:0;transform:translateY(-16px)}100%{opacity:1;transform:none}}",
-    "@media (prefers-reduced-motion:reduce){.ap-in{animation:none}.ap-note{animation:ap-o 1ms linear " +
-      String(NOTE_MS) +
-      "ms forwards}}"
+    ".os-btn.f .ap-bar>i{background:" + ev.ink + "}"
   ].join("\n")
 );

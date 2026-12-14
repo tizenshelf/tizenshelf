@@ -18,6 +18,7 @@ import { At, Button, Empty } from "./kit";
 import { Mark } from "./mark";
 import { landing, takeBarKeep, TopBar } from "./rail";
 import { Backdrop, setBackdrop } from "./art";
+import { ResultBox } from "./result-box";
 import { router, screenFor } from "./router";
 import { Splash } from "./splash";
 import { sharedStore, useStore, type Store } from "./state";
@@ -240,6 +241,7 @@ export function Shell(props: { store?: Store }): VNode {
             brandOnly={screen?.scene}
             staleSince={staleSince(store.state.catalog)}
           />
+          <ResultBox store={source} />
         </div>
       )}
     </div>

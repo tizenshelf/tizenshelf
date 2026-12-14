@@ -18,6 +18,8 @@ const require = createRequire(import.meta.url);
 
 export function englishStrings() {
   require(path.join(root, "build", "page", "screens", "index.js"));
+  // the box over every screen, which the shell draws
+  require(path.join(root, "build", "page", "result-box.js"));
   // the phone page shares the page's languages: its strings are in the same files
   require(path.join(root, "build", "phone", "views.js"));
   // and so are the update screen's and the offer's, which the page does not carry
