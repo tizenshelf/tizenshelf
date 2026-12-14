@@ -73,6 +73,8 @@ test("a late frame's work: by kind on the page's thread and the others, scripts 
     x(2, "FunctionCall", 2000, 20000, { functionName: "move", url: "http://tv/page.js" }),
     x(2, "v8.callFunction", 3000, 12000),
     x(2, "Layout", 16000, 5000),
+    // an answer from the network, handled outside any call
+    x(2, "XHRLoad", 31200, 1500),
     // (it ran for 1 ms of its 8: the rest it waited for a processor)
     { ...x(3, "RasterTask", 20000, 8000), tdur: 1000 },
     x(4, "RunTask", 25000, 4000),
@@ -87,7 +89,7 @@ test("a late frame's work: by kind on the page's thread and the others, scripts 
   assert.equal(rest.length, 0);
   assert.equal(late.ms, 33.4);
   assert.deepEqual(late.work, [
-    ["script", 15],
+    ["script", 16.5],
     ["engine", 10],
     ["wait", 7],
     ["draw", 6],
@@ -96,5 +98,5 @@ test("a late frame's work: by kind on the page's thread and the others, scripts 
     ["compositor", 3],
     ["raster", 1]
   ]);
-  assert.deepEqual(late.scripts, ["move page.js:1 15"]);
+  assert.deepEqual(late.scripts, ["move page.js:1 15", "XHRLoad 1.5"]);
 });
