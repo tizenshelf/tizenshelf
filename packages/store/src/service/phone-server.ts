@@ -50,6 +50,7 @@ export interface PhoneDeps {
   /** The store's /state; the phone gets a trimmed copy. */
   state(): unknown;
   subscribe(listener: (event: StoreEvent) => void): () => void;
+  emit(event: StoreEvent): void;
   /** Queues an install with reason "phone"; a rejection carries a `code`. */
   install(entryId: string): Promise<void>;
   /** A kept app icon by its SHA-256, or null. */
@@ -211,7 +212,7 @@ function within(times: number[], now: number): number[] {
 interface Pairing {
   /** The code now valid: a fresh one once the last expired. */
   code(): string;
-  /** A fresh code: the last one was used, or too many were wrong. */
+  /** A fresh code: the last one was used or expired, or too many were wrong. */
   renew(now: number): void;
   /**
    * Counts a wrong code or path; the fifth inside a minute locks that address for a minute. The
@@ -220,16 +221,28 @@ interface Pairing {
   wrong(ip: string, isCode: boolean): void;
   /** Whether that address, or everyone, may not guess now. */
   locked(ip: string): boolean;
+  /** Stops the expiry timer. */
+  stop(): void;
 }
 
-function createPairing(now: () => number): Pairing {
+/** `renewed` tells the TV page to show the new code: the page reads it only now and then. */
+function createPairing(now: () => number, renewed: () => void): Pairing {
   const failures: Record<string, { times: number[]; lockedUntil: number }> = {};
   // Every address together: a network that claims many addresses still gets few codes.
   const everyone = { times: [] as number[], lockedUntil: 0 };
   let code = randomCode();
   let codeAt = now();
+  const expire = function (): void {
+    pairing.renew(now());
+  };
+  const arm = function (): ReturnType<typeof setTimeout> {
+    // (a server that never listened is not closed: its timer must not keep the service alive)
+    return setTimeout(expire, CODE_TTL_MS).unref();
+  };
+  let expiry = arm();
 
   const pairing: Pairing = {
+    // (the store's clock set forward expires a code before its timer does)
     code: function () {
       if (now() - codeAt >= CODE_TTL_MS) pairing.renew(now());
       return code;
@@ -237,6 +250,9 @@ function createPairing(now: () => number): Pairing {
     renew: function (at) {
       code = randomCode();
       codeAt = at;
+      clearTimeout(expiry);
+      expiry = arm();
+      renewed();
     },
     wrong: function (ip, isCode) {
       const at = now();
@@ -260,6 +276,9 @@ function createPairing(now: () => number): Pairing {
       const at = now();
       const entry = failures[ip] as { lockedUntil: number } | undefined;
       return (entry !== undefined && entry.lockedUntil > at) || everyone.lockedUntil > at;
+    },
+    stop: function () {
+      clearTimeout(expiry);
     }
   };
   return pairing;
@@ -569,9 +588,14 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     // guesses a minute from one address
     base: "/" + sixDigits() + "/",
     sessions: {},
-    pairing: createPairing(function () {
-      return deps.now();
-    }),
+    pairing: createPairing(
+      function () {
+        return deps.now();
+      },
+      function () {
+        deps.emit({ type: "catalog", data: { phone: true } });
+      }
+    ),
     streams: [],
     paired: 0
   };
@@ -633,6 +657,7 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     }),
     close: function () {
       closed = true;
+      run.pairing.stop();
       // Not listening yet: ready answers false now.
       settle(false);
       listening = false;

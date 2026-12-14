@@ -23,6 +23,7 @@ async function start(extra = {}) {
   let clock = 1000000;
   const installs = [];
   const listeners = [];
+  const events = [];
   const phone = startPhoneServer({
     widgetDir,
     address: "127.0.0.1",
@@ -43,12 +44,13 @@ async function start(extra = {}) {
       installs.push(id);
       if (id === "taken-app") throw Object.assign(new Error("x"), { code: "JOB_RUNNING" });
     },
+    emit: (event) => events.push(event),
     log: () => {},
     ...extra
   });
   assert.equal(await phone.ready, true);
   const base = new URL(phone.url);
-  return { phone, base, installs, listeners, tick: (ms) => (clock += ms) };
+  return { phone, base, installs, listeners, events, tick: (ms) => (clock += ms) };
 }
 
 function call(ctx, { method = "GET", route = "", cookie, body, headers = {}, raw, from }) {
@@ -234,6 +236,28 @@ test("a code expires after ten minutes and a new one is shown", async () => {
   assert.equal((await pairWith(ctx, old === fresh ? "ZZZZ" : old)).status, 403);
   assert.equal((await pairWith(ctx, ctx.phone.code)).status, 200);
   ctx.phone.close();
+});
+
+test("the TV hears of a new code the moment the last one expires, so the code it shows pairs", async () => {
+  // the expiry timers, run by hand (node:test on Node 18, which CI also runs, has no mock timers)
+  const expiries = [];
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (run, ms, ...rest) =>
+    ms === CODE_TTL_MS ? (expiries.push(run), { unref: () => {} }) : real(run, ms, ...rest);
+  try {
+    const ctx = await start();
+    const shown = ctx.phone.code;
+    ctx.tick(CODE_TTL_MS);
+    expiries.at(-1)();
+    assert.deepEqual(ctx.events, [{ type: "catalog", data: { phone: true } }]);
+    assert.notEqual(ctx.phone.code, shown);
+    assert.equal((await pairWith(ctx, ctx.phone.code)).status, 200);
+    // the next phone needs the code after this one: the TV hears of it too
+    assert.equal(ctx.events.length, 2);
+    ctx.phone.close();
+  } finally {
+    globalThis.setTimeout = real;
+  }
 });
 
 test("five wrong codes lock that address for a minute, even for the right code", async () => {

@@ -336,7 +336,7 @@ export function createStore(io: Io): Store {
                 api: wrapped,
                 failed: { ...failed, ...view.failed }
               });
-              // The pairing code rotates without an event, and a failed first /state is retried here.
+              // A failed first /state is retried here.
               poll = setInterval(() => {
                 refresh(api);
               }, 30000);
