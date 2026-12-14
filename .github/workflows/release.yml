@@ -8,8 +8,10 @@ name: release
 # The store is signed only when its secret exists; without it the release carries the unsigned
 # store. Without the Android keystore the release fails: the debug APK never ships. The jobs that hold the keys wait
 # for the owner's "Approve and deploy" in the `release` environment (one approval covers both).
-# The macOS arm64 installer is built apart and added after publishing (late), so a shortage of
-# those runners never holds the release back.
+# One job needs a Mac (installer.yml, mac). When GitHub's Intel Macs give no runner, other-mac
+# runs it on the Apple silicon Macs. With no runner there either, nothing is published and the
+# run ends red; rerun.yml runs the Mac jobs again every 30 minutes for 12 hours, and the release
+# goes out when one comes. After that, "Re-run failed jobs" does the same by hand.
 # When it is red: the job's log names the step. A scan finding or a signing failure stops the
 # release; fix the cause on main and release a new version. Never re-tag.
 on:
@@ -69,17 +71,16 @@ jobs:
     needs: on-main
     # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
     uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
-    with:
-      targets: '["linux-x64","linux-arm64","macos-x64","windows-x64","windows-arm64"]'
 
-  installers-late:
-    name: installers-late
-    needs: on-main
+  # A Mac job that got no runner leaves installers neither passed nor failed ("abandoned").
+  other-mac:
+    name: other-mac
+    needs: installers
+    if: ${{ !cancelled() && !contains(fromJSON('["success","failure","skipped"]'), needs.installers.result) }}
     uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
     with:
-      targets: '["macos-arm64"]'
-      skip-android: true
-      skip-desktop: true
+      mac-runner: macos-15
+      only-mac: true
 
   store:
     name: store
@@ -207,7 +208,9 @@ jobs:
 
   publish:
     name: publish
-    needs: [installers, store, android-sign]
+    needs: [installers, other-mac, store, android-sign]
+    # Everything is built: by installers, or its mac job by other-mac when no Intel Mac came.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.store.result == 'success' && needs.android-sign.result == 'success' && (needs.installers.result == 'success' || needs.other-mac.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -270,66 +273,3 @@ jobs:
           case "$TAG" in *-*) prerelease=(--prerelease) ;; esac
           bash scripts/retry.sh gh release create "$TAG" dist/* --verify-tag --title "TizenShelf $TAG" \
             --notes-file "$NOTES" "${prerelease[@]}"
-
-  # The macOS arm64 installer, once its runner got to it: added to the published release with its
-  # own provenance, and its line added to SHA256SUMS. If it failed, this job fails and says so;
-  # "Re-run failed jobs" builds it again and adds it.
-  late:
-    name: late
-    needs: [publish, installers-late]
-    if: ${{ !cancelled() && needs.publish.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write # add the file to the release
-      id-token: write # sign its provenance with this run's identity
-      attestations: write # store the provenance with the repository
-    steps:
-      # The ClamAV script and the notes.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true
-        with:
-          name: tizenshelf-installer-macos-arm64
-          path: dist
-      - run: |
-          if ! ls dist/tizenshelf-installer-* > /dev/null 2>&1; then
-            echo "The macOS arm64 installer did not build: the release went out without it. Re-run the failed jobs to add it." >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-      - run: bash scripts/clamscan-dir.sh dist
-      - id: provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: dist/tizenshelf-installer-*
-      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-        with:
-          cosign-release: v2.5.3
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          REPO: ${{ github.repository }}
-          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
-        run: |
-          jq -c . "$BUNDLE" > dist/tizenshelf-installer-macos-arm64.intoto.jsonl
-          bash scripts/retry.sh gh release download "$TAG" --repo "$REPO" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
-          (cd dist && sha256sum -- tizenshelf-installer-*.tar.gz) >> "$RUNNER_TEMP/SHA256SUMS"
-          sort -u -k2 "$RUNNER_TEMP/SHA256SUMS" -o dist/SHA256SUMS
-          # The list changed, so its signature is made again.
-          bash scripts/retry.sh cosign sign-blob --yes --new-bundle-format --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
-          # Read back as a person checks it (the release notes): this workflow, this tag's commit.
-          cosign verify-blob dist/SHA256SUMS --bundle dist/SHA256SUMS.sigstore.json --new-bundle-format \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF" --certificate-github-workflow-sha "$GITHUB_SHA"
-          bash scripts/retry.sh gh release upload "$TAG" --repo "$REPO" --clobber dist/*
-      # The notes again, now with a download link for the Apple silicon installer.
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          REPO: ${{ github.repository }}
-        run: |
-          bash scripts/retry.sh gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/assets"
-          node scripts/release-notes.mjs "$TAG" < "$RUNNER_TEMP/assets" > "$RUNNER_TEMP/notes.md"
-          bash scripts/retry.sh gh release edit "$TAG" --repo "$REPO" --notes-file "$RUNNER_TEMP/notes.md"

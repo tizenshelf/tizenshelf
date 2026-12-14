@@ -220,8 +220,8 @@ so.
 
 `SHA256SUMS` lists every download of a release except the signature and
 provenance files. The release workflow signs it with Sigstore, and GitHub
-keeps the build provenance: `tizenshelf.intoto.jsonl` covers every file except
-the Apple silicon installer, which is built in a later job and has
+keeps the build provenance: `tizenshelf.intoto.jsonl` covers every file. In
+releases up to 0.7.0 the Apple silicon installer has its own file,
 `tizenshelf-installer-macos-arm64.intoto.jsonl`. ClamAV scans every file
 before the upload.
 
