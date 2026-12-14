@@ -192,7 +192,9 @@ data that we can lose.
 - **Certificate handoff.** The installer serves the certificate once, to the
   TV's address only, encrypted with a one-time key. The handoff is done only
   when the store answers with an HMAC under that key.
-  [Certificate handoff](../handoff.md) has the details.
+  [Certificate handoff](../handoff.md) has the details. For a renewal the
+  store sends only a certificate request, which holds no secret. The author
+  key does not leave the TV.
 
 ### Developers: `tizenshelf dev`
 

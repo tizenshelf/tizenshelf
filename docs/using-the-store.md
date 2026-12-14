@@ -230,6 +230,12 @@ The certificate stays on the TV, in the store's private data. Other apps
 cannot read it there. It never leaves the TV.
 
 To renew the certificate, run the installer on your phone or computer again.
+On a TV with Tizen 4.0 or newer (2018 models and later), the store keeps its
+key and gets a new certificate for it, so your apps and their data stay. A TV
+with Tizen 3.0 accepts an update only with the certificate that the app was
+installed with, and a TizenShelf older than 0.9 cannot keep its key. In these
+two cases the installer makes a new key and tells you that apps must be
+installed again.
 
 ### Language
 

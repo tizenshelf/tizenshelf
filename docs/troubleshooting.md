@@ -224,7 +224,11 @@ If the store is already gone, delete it with `sdb`, see
 Run the installer again for this TV.
 
 **"The certificate ends on …" or "The certificate has expired."** Run the
-installer again to make a new certificate.
+installer again to renew the certificate. On a TV with Tizen 4.0 or newer,
+your apps and their data stay. If the installer says that apps must be
+installed again, the TV has Tizen 3.0, or the TizenShelf on the TV is older
+than 0.9 or did not answer. If it did not answer, open TizenShelf on the TV,
+then run the installer again.
 
 **"No certificate on this TV."** Run the installer again.
 
