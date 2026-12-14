@@ -512,14 +512,14 @@ test("a linked share folder is refused, and an existing one keeps its mode", () 
 test("settings have defaults, validate what changes and survive a restart", () => {
   const dir = tempDir("os-settings-");
   const file = path.join(dir, "settings.json");
-  const store = createSettings(file);
+  const store = createSettings(file, false);
   assert.deepEqual(store.get(), DEFAULT_SETTINGS);
   const saved = store.patch({
     quietStart: "22:00",
     earlyGroup: true
   });
   assert.equal(saved.quietStart, "22:00");
-  assert.equal(createSettings(file).get().earlyGroup, true);
+  assert.equal(createSettings(file, false).get().earlyGroup, true);
   for (const language of ["auto", "it", "pt-BR", "sr-Latn", "tlh"]) {
     assert.equal(store.patch({ language }).language, language);
   }
@@ -536,7 +536,7 @@ test("settings have defaults, validate what changes and survive a restart", () =
   assert.throws(() => store.patch({ earlyGroup: false, quietEnd: "x" }));
   assert.equal(store.get().earlyGroup, true);
   writeFileSync(file, JSON.stringify({ quietStart: "nope", unreviewed: true }));
-  const damaged = createSettings(file).get();
+  const damaged = createSettings(file, false).get();
   assert.equal(damaged.quietStart, "23:30");
   assert.equal(damaged.unreviewed, true);
 });
@@ -544,11 +544,11 @@ test("settings have defaults, validate what changes and survive a restart", () =
 test("first run is not done on a fresh install, and done for a store in use before it existed", () => {
   const dir = tempDir("os-settings-");
   const file = path.join(dir, "settings.json");
-  assert.equal(createSettings(file).get().firstRunDone, false, "no settings file");
+  assert.equal(createSettings(file, false).get().firstRunDone, false, "no settings file");
   writeFileSync(file, JSON.stringify({ quietStart: "22:00" }));
-  assert.equal(createSettings(file).get().firstRunDone, true, "an older store's file");
+  assert.equal(createSettings(file, false).get().firstRunDone, true, "an older store's file");
   writeFileSync(file, JSON.stringify({ firstRunDone: false }));
-  assert.equal(createSettings(file).get().firstRunDone, false, "first run left unfinished");
+  assert.equal(createSettings(file, false).get().firstRunDone, false, "first run left unfinished");
 });
 
 test("an app found on the TV is not updated in the quiet hours before the person updated it once", async () => {
