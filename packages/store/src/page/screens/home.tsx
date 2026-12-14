@@ -59,16 +59,10 @@ addCss(
   ".hm{position:absolute;left:0;top:0;width:1920px;height:1080px;transition:" +
     move("transform", ev.ms.scroll) +
     "}" +
-    ".hm-hero,.hm-sh{transition:" +
-    move("opacity", ev.ms.card) +
-    "}" +
-    // the hero and the shelf go while All apps has the screen (gone once faded: visibility flips
-    // after the fade and never animates)
-    ".hm.down .hm-hero,.hm.down .hm-sh{opacity:0;visibility:hidden;transition:" +
-    move("opacity", ev.ms.card) +
-    ",visibility 0s linear " +
-    String(ev.ms.card) +
-    "ms}" +
+    // the hero and the shelf go at once while All apps has the screen, and come back at once.
+    // Neither fades nor rides the move: a fading box with layers inside is drawn off screen first,
+    // and either one doubles what each frame of the move draws
+    ".hm.down .hm-hero,.hm.down .hm-sh{visibility:hidden}" +
     // All apps peeking at the bottom edge: its title, names (and the community shield) show once
     // it has focus. A row in full view (no shelf above it) shows them from the start.
     ".hm:not(.down) .hm-peek h4,.hm:not(.down) .hm-peek .lab,.hm:not(.down) .hm-peek .hm-cm svg{visibility:hidden}"
