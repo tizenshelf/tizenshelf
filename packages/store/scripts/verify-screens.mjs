@@ -30,7 +30,9 @@
 //   "state": {overrides}, "saved": "auto" (saved language; default the render's),
 //   "entries": [{id, ...overrides}] (first in the catalog; an id of a sample, e.g. "long-app", moves it),
 //   "only": [ids] (the catalog holds just these apps),
-//   "health": [GET /health rows], "events": [{type,data}],
+//   "health": [GET /health rows], "events": [{type,data}] (sent once the page listens; each one
+//   makes it read /state again), "later": {overrides} (/state from the second read on: what changed
+//   while the page showed), "shows": ".rb" (checked once this shows: what the change brings),
 //   "keys": ["ArrowDown"] ("ArrowEnd" and "ArrowStart" go along the reading direction), "perf": true,
 //   "focus": "rail-search" (the item the keys must leave focused), "open": "search" (the screen
 //   they must leave open), "lands": true (the last key puts the focus there in one frame: no other
@@ -202,6 +204,9 @@ import { focus } from ${esm("focus.js")};
 import { createStore, replaceShared, sharedStore } from ${esm("state.js")};
 import { browserIo } from ${esm("api.js")};
 import { Shell } from ${esm("shell.js")};
+import { timing } from ${esm("result-box.js")};
+// a box that says what ended stays while the render is checked (on the TV it leaves after 5 s)
+timing.showMs = 3600000;
 if (window.__verifyLang === ${JSON.stringify(PSEUDO)}) {
   var words = "lunghe parole di prova per allungare ogni frase".split(" ");
   var src = sourceStrings(), dict = {};
@@ -665,7 +670,8 @@ const HEALTH = [
 ];
 const snapshot = (render) => {
   const fx = render.fx;
-  const merged = { ...baseState, ...fx.state };
+  render.reads = (render.reads ?? 0) + 1;
+  const merged = { ...baseState, ...fx.state, ...(render.reads > 1 ? fx.later : {}) };
   if (fx.entries) {
     // listed entries go first (a sample with the same id is moved there, with the overrides)
     const ids = fx.entries.map((e) => e.id);
@@ -1398,6 +1404,7 @@ async function watchPolicy(page) {
 async function show(page, r) {
   const errors = [];
   page.__refused = [];
+  r.reads = 0;
   const onError = (e) => errors.push(String(e));
   page.on("pageerror", onError);
   const route = JSON.stringify(r.fx.route) + ", " + JSON.stringify(r.fx.params ?? {});
@@ -1452,6 +1459,8 @@ async function show(page, r) {
       await press(page, along[key] ?? key);
     }
   }
+  if (r.fx.shows)
+    await until(page, "!!document.querySelector(" + JSON.stringify(r.fx.shows) + ")", 15000);
   // A loading state is checked once its indicator shows; every other state once nothing loads.
   const loaded = r.fx.pending ? "!!document.querySelector('.os-ld:not(.wait)')" : idle;
   await until(page, DRAWN + " && " + loaded, 15000);

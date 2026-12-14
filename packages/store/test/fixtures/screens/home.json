@@ -461,6 +461,161 @@
           }
         ]
       }
+    },
+    {
+      "name": "box-three",
+      "state": {
+        "apps": [],
+        "queue": []
+      },
+      "later": {
+        "apps": [
+          {
+            "entryId": "nuvio",
+            "packageId": "sample.nuvio",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00"
+          },
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00"
+          },
+          {
+            "entryId": "sample-tools",
+            "packageId": "sample.sample-tools",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00"
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "catalog",
+          "data": {}
+        }
+      ],
+      "shows": ".rb"
+    },
+    {
+      "name": "box-five",
+      "state": {
+        "apps": [],
+        "queue": []
+      },
+      "later": {
+        "apps": [
+          {
+            "entryId": "nuvio",
+            "packageId": "sample.nuvio",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00"
+          },
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00"
+          },
+          {
+            "entryId": "sample-tools",
+            "packageId": "sample.sample-tools",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00"
+          },
+          {
+            "entryId": "sample-game",
+            "packageId": "sample.sample-game",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00"
+          },
+          {
+            "entryId": "sample-photos",
+            "packageId": "sample.sample-photos",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00"
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "catalog",
+          "data": {}
+        }
+      ],
+      "shows": ".rb"
+    },
+    {
+      "name": "box-failed",
+      "state": {
+        "queue": []
+      },
+      "later": {
+        "failures": {
+          "sample-game": {
+            "kind": "install",
+            "code": "FETCH_FAILED"
+          }
+        }
+      },
+      "events": [
+        {
+          "type": "catalog",
+          "data": {}
+        }
+      ],
+      "shows": ".rb"
+    },
+    {
+      "name": "box-paired",
+      "state": {
+        "queue": [],
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 0
+        }
+      },
+      "later": {
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 1,
+          "device": "android"
+        }
+      },
+      "events": [
+        {
+          "type": "catalog",
+          "data": {}
+        }
+      ],
+      "shows": ".rb"
     }
   ]
 }
