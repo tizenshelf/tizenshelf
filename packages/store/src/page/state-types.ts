@@ -74,6 +74,8 @@ export interface PhoneLink {
   url: string;
   code: string;
   paired: number;
+  /** The kind of device that paired last: "android", "iphone", "ipad", or "" when not known. */
+  device?: string;
 }
 export interface StoreState {
   /** The phone page's address and pairing code; null while it is off. */
