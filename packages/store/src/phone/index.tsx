@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The phone page's entry: pairs with the TV (code from the QR's #fragment or typed), then shows the
-// catalog and the queue. State is the phone server's trimmed /state plus its queue events.
+// catalog and the queue, or the one app an app page's QR named. State is the phone server's
+// trimmed /state plus its queue events.
 
 import { h, render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { iconAddresses } from "../page/entry-info";
 import { isRtl, setLanguage } from "../page/i18n";
 import { setIconSources } from "../page/kit";
-import { install, loadState, pair, type PairResult, type PhoneState } from "./net";
+import { install, loadState, pair, readAddress, type PairResult, type PhoneState } from "./net";
 import { Loading } from "../page/loading";
 import { DetailView, Dock, failedText, Header, ListBones, ListView, PairView } from "./views";
 
@@ -18,7 +19,8 @@ export function App(): ReturnType<typeof h> {
   const [pairError, setPairError] = useState<Exclude<PairResult, "ok"> | null>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const fromAddress = readAddress(location.hash);
+  const [open, setOpen] = useState<string | null>(fromAddress.app);
   const [notice, setNotice] = useState("");
 
   const refresh = async (): Promise<void> => {
@@ -38,7 +40,7 @@ export function App(): ReturnType<typeof h> {
 
   useEffect(() => {
     // The QR carries the code after the #; use it once and drop it from the address bar.
-    const fromQr = location.hash.replace("#", "").toUpperCase();
+    const fromQr = fromAddress.code;
     if (fromQr.length === 4) {
       history.replaceState(null, "", location.pathname);
       void doPair(fromQr).then(() => undefined);

@@ -37,6 +37,19 @@ export async function pair(code: string): Promise<PairResult> {
   }
 }
 
+/**
+ * What the QR put after the #: the pairing code, and from an app page's QR the app's id after a
+ * slash (#K7QF/tizentube). The id is only ever compared with the catalog's ids: one that is not
+ * an id's shape is dropped, and one the catalog does not list shows the list.
+ */
+export function readAddress(hash: string): { code: string; app: string | null } {
+  const [code, app] = hash.slice(1, 64).split("/");
+  return {
+    code: code.toUpperCase(),
+    app: app && /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(app) ? app : null
+  };
+}
+
 /** The trimmed state, "unpaired" when the session is gone, null when the TV cannot be reached. */
 export async function loadState(): Promise<PhoneState | "unpaired" | null> {
   try {

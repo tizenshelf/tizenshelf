@@ -294,6 +294,15 @@ test("the phone's views at their edges: npm and verified apps, no catalog, the d
   }
 });
 
+test("an app page's QR opens that app: the id after the code, only in an id's shape", () => {
+  const { readAddress } = require("../build/phone/net.js");
+  assert.deepEqual(readAddress("#k7qf/demo-app"), { code: "K7QF", app: "demo-app" });
+  assert.deepEqual(readAddress("#K7QF"), { code: "K7QF", app: null });
+  assert.deepEqual(readAddress(""), { code: "", app: null });
+  for (const odd of ["<img src=x>", "Demo", "a", "x".repeat(41), "../state", "demo app"])
+    assert.equal(readAddress("#K7QF/" + odd).app, null, odd);
+});
+
 test("the pairing form sends the code in capitals, only once it has four characters", async () => {
   const preact = require("preact");
   const { fakeDocument, until } = await import("./page-fake.mjs");
