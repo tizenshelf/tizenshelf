@@ -18,7 +18,9 @@
 // Per line: frame times (the frames the browser showed, from its trace: p50, p95, max, the share
 // over one and over two frames at 60 Hz), the page's animation frames (p95), long tasks (over 50
 // ms) with the function that ran most in them, image decodes, layers and raster tiles, key to focus
-// drawn, rest to hero picture shown, and for the starts the icons and hero shown.
+// drawn, rest to hero picture shown, and for the starts the icons and hero shown. Then, per
+// scenario, its frames over one at 60 Hz and the work that ran while each was due (frameWork in
+// smooth-probe.mjs, the same as a recording on a TV names).
 //
 //   node packages/store/scripts/smooth.mjs [out-dir] [--art dir] [--runs 3] [--cpu 6] [--mbit 10]
 //       [--rtt 80] [--only name] [--calibrate recording.json] [--budget] [--dump name,name]
@@ -53,6 +55,7 @@ import {
   SCENARIOS,
   VISIBLE_CARDS,
   cardsShown,
+  frameWork,
   summarizeProbe
 } from "./smooth-probe.mjs";
 
@@ -211,7 +214,8 @@ function traceWindow(events, profile, from, to) {
     bigDecodes: decodes.filter((e) => e.dur > 20000).length,
     rasterByLayer: summarizeRender({ events: inside }, 1).rasterByLayer.slice(0, 4),
     rasterTiles: inside.filter((e) => e.name === "RasterTask").length,
-    layers: new Set(inside.filter((e) => e.name === "UpdateLayer").map((e) => e.args.layerId)).size
+    layers: new Set(inside.filter((e) => e.name === "UpdateLayer").map((e) => e.args.layerId)).size,
+    lateFrames: frameWork(events, from, to)
   };
 }
 
@@ -730,6 +734,31 @@ for (const r of table)
         "; decodes over 20 ms " +
         r.bigDecodes
     );
+// each scenario's late frames, from the run with the most: how many, by the work that took most in
+// each, and the longest with all their work
+for (const r of table) {
+  if (!r.lateFrames.length) continue;
+  const causes = {};
+  for (const f of r.lateFrames) {
+    const top = f.work[0]?.[0] ?? "none";
+    causes[top] = (causes[top] ?? 0) + 1;
+  }
+  console.log(
+    r.name +
+      ": " +
+      r.lateFrames.length +
+      " late frames, most work in " +
+      Object.entries(causes)
+        .sort((a, b) => b[1] - a[1])
+        .map(([kind, n]) => kind + " " + n)
+        .join(", ")
+  );
+  for (const f of r.lateFrames
+    .slice()
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, 3))
+    console.log("  " + f.line);
+}
 for (const r of all)
   if (r.name === "start-cold")
     console.log("start-cold icon kept/shown: " + r.iconsKeptShown.join(", "));

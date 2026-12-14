@@ -197,3 +197,195 @@ export function cardsShown(sm, cards, firstHome, to) {
   if (times.length === 0 || times.some((t) => t === null)) return null;
   return round(Math.max(...times) - firstHome);
 }
+
+// the work in a trace, by its event's name: what a slow frame waited for
+const KIND = {
+  FunctionCall: "script",
+  EvaluateScript: "script",
+  EventDispatch: "script",
+  TimerFire: "script",
+  FireAnimationFrame: "script",
+  FireIdleCallback: "script",
+  RunMicrotasks: "script",
+  "v8.callFunction": "script",
+  "V8.Execute": "script",
+  MajorGC: "gc",
+  MinorGC: "gc",
+  "BlinkGC.AtomicPauseMarkTransitiveClosure": "gc",
+  ParseHTML: "parse",
+  UpdateLayoutTree: "style",
+  RecalculateStyles: "style",
+  Layout: "layout",
+  PrePaint: "paint",
+  Paint: "paint",
+  PaintImage: "paint",
+  Layerize: "paint",
+  UpdateLayer: "paint",
+  UpdateLayerTree: "paint",
+  Commit: "commit",
+  ImageDecodeTask: "decode",
+  "Decode Image": "decode",
+  RasterTask: "raster",
+  GPUTask: "gpu",
+  "Display::DrawAndSwap": "gpu"
+};
+// (work the page's own thread does; the others are counted on any thread)
+const PAGE_KINDS = new Set(["script", "gc", "parse", "style", "layout", "paint", "commit"]);
+const ms1 = (us) => Math.round(us / 100) / 10;
+
+/**
+ * The frames over one at 60 Hz in a trace between `from` and `to` (trace clock, us), and what ran
+ * while each was due: the work by kind (script, gc, parse, style, layout, paint, commit on the
+ * page's thread; decode, raster and gpu, the graphics chip's work, on any thread; what tasks ran
+ * beside the work named: "engine" on the page's thread, "compositor" on the compositor's, "gpu" on
+ * the graphics chip's, which includes its wait for the screen), longest first, summed over the
+ * threads (raster runs on several at once), and the scripts by function. A frame is late
+ * when the compositor dropped the frames before it (PipelineReporter); its window is from one
+ * frame before the first dropped one to the one shown.
+ * Returns [{ at (ms after `from`), ms, work: [[kind, ms]], scripts: [name ms], line }].
+ */
+export function frameWork(events, from, to) {
+  // the page's thread: the renderer's main thread busiest in the window (a TV runs it in-process)
+  const busiest = new Map();
+  const names = new Map(
+    events
+      .filter((e) => e.ph === "M" && e.name === "thread_name")
+      .map((e) => [e.pid + ":" + e.tid, e.args?.name])
+  );
+  for (const e of events)
+    if (e.ts >= from && e.ts <= to && e.ph === "X") {
+      const key = e.pid + ":" + e.tid;
+      if (/^(CrRendererMain|Chrome_InProcRendererThread)$/.test(names.get(key) ?? ""))
+        busiest.set(key, (busiest.get(key) ?? 0) + 1);
+    }
+  const page = [...busiest.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  // the frames, by their sequence: shown when one of its reporters was not dropped
+  const seqs = new Map();
+  for (const e of events) {
+    const rep =
+      e.ts >= from &&
+      e.ts <= to &&
+      e.name === "PipelineReporter" &&
+      e.ph === "b" &&
+      (e.args?.frame_reporter || e.args?.chrome_frame_reporter);
+    if (!rep || !rep.state || rep.state === "STATE_NO_UPDATE_DESIRED") continue;
+    const seen = seqs.get(rep.frame_sequence);
+    seqs.set(rep.frame_sequence, {
+      at: Math.min(seen?.at ?? e.ts, e.ts),
+      shown: (seen?.shown ?? false) || rep.state !== "STATE_DROPPED"
+    });
+  }
+  const late = [];
+  let dropped = null;
+  let missed = 0;
+  for (const k of [...seqs.keys()].sort((a, b) => a - b)) {
+    const f = seqs.get(k);
+    if (!f.shown) {
+      dropped ??= f.at;
+      missed += 1;
+      continue;
+    }
+    if (missed) late.push({ a: dropped - 16700, b: f.at, ms: ms1((missed + 1) * 16700) });
+    dropped = null;
+    missed = 0;
+  }
+  // each thread's events in the window, by start, nested: an event's own time is what its
+  // children left. A late frame's events are found by a binary search: those that start in it,
+  // and those that started at most a thread's longest event before it.
+  const byThread = new Map();
+  const longest = new Map();
+  for (const e of events) {
+    if (e.ph !== "X" || !(e.dur > 0) || e.ts >= to || e.ts + e.dur <= from - 16700) continue;
+    const key = e.pid + ":" + e.tid;
+    if (!byThread.has(key)) byThread.set(key, []);
+    byThread.get(key).push(e);
+    longest.set(key, Math.max(longest.get(key) ?? 0, e.dur));
+  }
+  for (const list of byThread.values()) list.sort((x, y) => x.ts - y.ts || y.dur - x.dur);
+  const firstAt = (list, t) => {
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].ts < t) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  return late.map(({ a, b, ms }) => {
+    const clip = (e) => Math.max(0, Math.min(e.ts + e.dur, b) - Math.max(e.ts, a));
+    const work = new Map();
+    const scripts = new Map();
+    for (const [key, list] of byThread) {
+      const inWindow = [];
+      for (let i = firstAt(list, a - longest.get(key)); i < list.length && list[i].ts < b; i += 1)
+        if (list[i].ts + list[i].dur > a) inWindow.push(list[i]);
+      const own = inWindow.map(clip);
+      // a task's own time: the page's engine, the compositor, or the graphics chip's thread
+      const thread = names.get(key) ?? "";
+      const task =
+        key === page
+          ? "engine"
+          : /Gpu/.test(thread)
+            ? "gpu"
+            : /^(Compositor|VizCompositorThread)$/.test(thread)
+              ? "compositor"
+              : null;
+      // an event with no kind of its own counts for the one it runs in (a draw's quads for the
+      // draw, v8's work for its call), and a script for its function
+      const kind = [];
+      const label = [];
+      const open = [];
+      inWindow.forEach((e, i) => {
+        while (open.length) {
+          const p = inWindow[open[open.length - 1]];
+          if (p.ts + p.dur > e.ts) break;
+          open.pop();
+        }
+        const up = open.length ? open[open.length - 1] : null;
+        const d = e.args?.data ?? {};
+        kind[i] = KIND[e.name] ?? (/RunTask$/.test(e.name) ? task : up === null ? null : kind[up]);
+        label[i] =
+          e.name === "FunctionCall"
+            ? (d.functionName || "(anonymous)") +
+              (d.url
+                ? " " + d.url.replace(/^.*\//, "") + ":" + String((d.lineNumber ?? 0) + 1)
+                : "")
+            : KIND[e.name] === "script" && !(/^v8\./i.test(e.name) && up !== null && label[up])
+              ? e.name + (d.type ? " " + d.type : "")
+              : up === null
+                ? null
+                : label[up];
+        if (up !== null) own[up] -= clip(e);
+        open.push(i);
+      });
+      inWindow.forEach((e, i) => {
+        const k = kind[i];
+        if (!k || (PAGE_KINDS.has(k) && key !== page) || own[i] <= 0) return;
+        work.set(k, (work.get(k) ?? 0) + own[i]);
+        if (k === "script") scripts.set(label[i], (scripts.get(label[i]) ?? 0) + own[i]);
+      });
+    }
+    const sorted = (m) =>
+      [...m.entries()].filter(([, us]) => us >= 1000).sort((x, y) => y[1] - x[1]);
+    const named = sorted(work).map(([kind, us]) => [kind, ms1(us)]);
+    const fns = sorted(scripts)
+      .slice(0, 3)
+      .map(([name, us]) => name + " " + String(ms1(us)));
+    const at = Math.round((b - from) / 1000);
+    return {
+      at,
+      ms,
+      work: named,
+      scripts: fns,
+      line:
+        String(ms) +
+        " ms at " +
+        String(at) +
+        ": " +
+        (named.map(([kind, t]) => kind + " " + String(t)).join(", ") ||
+          "no work over 1 ms on the page's threads (the display's own)") +
+        (fns.length ? " (" + fns.join(", ") + ")" : "")
+    };
+  });
+}
