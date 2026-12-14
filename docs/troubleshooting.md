@@ -264,6 +264,14 @@ on). It is tested on a Tizen 9 TV and in Samsung's TV emulator: see [which TVs w
 certificate for your TV. TizenShelf does not use a certificate that
 TizenBrew Installer made.
 
+**What if Samsung changes its sign-in or its certificate service?** The
+installer needs both to make your TV's certificate. If Samsung changes or
+closes them, a new setup and the renewal of a certificate do not work until
+the installer is fixed. A TV that is set up keeps its store, which installs
+and updates apps until its certificate ends. **Settings** > **Certificate**
+shows the last day. The plan is in the
+[threat model](security/threat-model.md#samsungs-certificate-service).
+
 **Do I need a computer for every install?** No. You need the computer or
 phone one time, for the first install.
 
