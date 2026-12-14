@@ -255,6 +255,9 @@ const KIND = {
   TimerFire: "script",
   FireAnimationFrame: "script",
   FireIdleCallback: "script",
+  // (a network answer's handler: the page's first drawing of Home runs in one)
+  XHRLoad: "script",
+  XHRReadyStateChange: "script",
   RunMicrotasks: "script",
   "v8.callFunction": "script",
   "V8.Execute": "script",
