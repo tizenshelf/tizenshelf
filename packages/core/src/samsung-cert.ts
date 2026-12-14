@@ -16,6 +16,7 @@ import * as urlModule from "url";
 import * as buffers from "./buffers";
 import * as der from "./der";
 import { codedError } from "./errors";
+import { parseCsr, publicKeyPem } from "./x509";
 
 export interface KeyPair {
   privateKeyPem: string;
@@ -52,7 +53,11 @@ export type RequestFn = (
 
 export interface IdentityRequest extends AccessInfo {
   duid: string;
-  keys: { author: KeyPair; distributor: KeyPair };
+  /**
+   * `author` is a key pair, or the ready request (DER) of a key that stays where it is: the
+   * answer then has the author chain and an empty author key.
+   */
+  keys: { author: KeyPair | Buffer; distributor: KeyPair };
   request?: RequestFn;
   /**
    * Root certificates (PEM) for the HTTPS request to Samsung. Node 4.4.3 on
@@ -118,6 +123,8 @@ interface CsrOptions {
   sanUris: string[];
 }
 
+const AUTHOR_SUBJECT = [[OID.commonName, "TizenShelf"]];
+
 function name(attributes: string[][]): Buffer {
   return der.sequence(
     attributes.map(function (attribute: string[]) {
@@ -132,11 +139,11 @@ function name(attributes: string[][]): Buffer {
 
 // PKCS#10 request signed with SHA-512, the hash tizen.js uses.
 // options: { keys: { privateKeyPem, publicKeyDer }, subject: [[oid, value]], sanUris }
-export function buildCsr(options: CsrOptions): Buffer {
+function csrInfo(subject: string[][], publicKeyDer: Buffer, sanUris: string[]): Buffer {
   const attributes: Buffer[] = [];
-  if (options.sanUris.length) {
+  if (sanUris.length) {
     const generalNames = der.sequence(
-      options.sanUris.map(function (uri: string) {
+      sanUris.map(function (uri: string) {
         return der.contextTag(6, buffers.fromString(uri), false);
       })
     );
@@ -151,12 +158,16 @@ export function buildCsr(options: CsrOptions): Buffer {
       ])
     );
   }
-  const info = der.sequence([
+  return der.sequence([
     der.integer(0),
-    name(options.subject),
-    options.keys.publicKeyDer,
+    name(subject),
+    publicKeyDer,
     der.contextTag(0, Buffer.concat(attributes), true)
   ]);
+}
+
+export function buildCsr(options: CsrOptions): Buffer {
+  const info = csrInfo(options.subject, options.keys.publicKeyDer, options.sanUris);
   const signature = crypto.createSign("RSA-SHA512").update(info).sign(options.keys.privateKeyPem);
   return der.sequence([
     info,
@@ -166,7 +177,37 @@ export function buildCsr(options: CsrOptions): Buffer {
 }
 
 export function buildAuthorCsr(keys: KeyPair): Buffer {
-  return buildCsr({ keys: keys, subject: [[OID.commonName, "TizenShelf"]], sanUris: [] });
+  return buildCsr({ keys: keys, subject: AUTHOR_SUBJECT, sanUris: [] });
+}
+
+/** An author request as PEM, the form Samsung takes and the store leaves for the installer. */
+export function authorCsrPem(csr: Buffer): string {
+  return toPem("CERTIFICATE REQUEST", csr);
+}
+
+/**
+ * The request (DER) in a PEM text, when it is what buildAuthorCsr makes: the subject TizenShelf,
+ * nothing else, signed by its own key. Null for anything else.
+ */
+export function readAuthorCsr(text: string): Buffer | null {
+  const match =
+    /-----BEGIN CERTIFICATE REQUEST-----([A-Za-z0-9+/=\s]+)-----END CERTIFICATE REQUEST-----/.exec(
+      text
+    );
+  if (!match) return null;
+  try {
+    const request = buffers.fromString(match[1].replace(/\s+/g, ""), "base64");
+    const parts = parseCsr(request);
+    const signed =
+      csrInfo(AUTHOR_SUBJECT, parts.publicKey, []).equals(parts.info) &&
+      crypto
+        .createVerify("RSA-SHA512")
+        .update(parts.info)
+        .verify(publicKeyPem(parts.publicKey), parts.signature);
+    return signed ? request : null;
+  } catch {
+    return null;
+  }
 }
 
 export function buildDistributorCsr(
@@ -335,10 +376,13 @@ function caChainEntry(role: string, given?: string): string {
 export function requestIdentity(options: IdentityRequest): Promise<IdentityFile> {
   const request = options.request || defaultRequest;
   const account = { access_token: options.accessToken, user_id: options.userId, platform: "VD" };
+  const author = options.keys.author;
   const authorForm = multipart(account, {
     field: "csr",
     name: "author.csr",
-    data: buffers.fromString(toPem("CERTIFICATE REQUEST", buildAuthorCsr(options.keys.author)))
+    data: buffers.fromString(
+      authorCsrPem(Buffer.isBuffer(author) ? author : buildAuthorCsr(author))
+    )
   });
   return post(request, AUTHOR_URL, authorForm, options.ca).then(function (authorLeaf) {
     const distributorForm = multipart(
@@ -370,7 +414,7 @@ export function requestIdentity(options: IdentityRequest): Promise<IdentityFile>
           duid: options.duid,
           email: options.email,
           author: {
-            key: options.keys.author.privateKeyPem,
+            key: Buffer.isBuffer(author) ? "" : author.privateKeyPem,
             chain: [authorLeaf, caChainEntry("author", options.caCertificates?.author)]
           },
           distributor: {

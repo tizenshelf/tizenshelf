@@ -195,6 +195,10 @@ export const INSTALLER_STRINGS = {
 
   // 4. Install
   install_title: "Installing TizenShelf",
+  renew_title: "Renewing the certificate",
+  renew_refused_title: "TizenShelf on the TV did not take the renewed certificate",
+  renew_refused_body:
+    "Your apps and their data are as they were. Sign in to Samsung again to renew the certificate.",
   install_sending_to: "Sending to {1}",
   install_sent: "{1} of {2}",
   install_phase_signing: "Signing",
