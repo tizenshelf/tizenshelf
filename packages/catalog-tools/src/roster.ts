@@ -622,13 +622,16 @@ const ORIGIN_WORDS = { project: "the project's", tizenshelf: "made by TizenShelf
 /**
  * The pull request's text: what a person checks before approving, short enough for one phone
  * screen. Every value comes from the checked entry; outside text goes through `oneLine`.
+ * An entry that the search did not find has no facts: the text then says only what the entry says.
  */
-export function proposalBody(entry: CatalogEntry, facts: ProposalFacts): string {
+export function proposalBody(entry: CatalogEntry, facts: Partial<ProposalFacts>): string {
   const code = (value: string) => "`" + value.replace(/`/g, "'") + "`";
   // Plain text in the body: no markup, and no @name that would notify someone.
   const plain = (value: string, max: number) => oneLine(value, max).replace(/@/g, "@ ");
   const number = (value: unknown) =>
     typeof value === "number" && Number.isFinite(value) ? String(value) : undefined;
+  const scanned = Array.isArray(facts.scanRules);
+  const searched = typeof facts.summaryFromProject === "boolean";
   const rules = (Array.isArray(facts.scanRules) ? facts.scanRules : []).filter(
     (rule) => typeof rule === "string" && /^[a-z0-9-]{1,40}$/.test(rule)
   );
@@ -636,7 +639,8 @@ export function proposalBody(entry: CatalogEntry, facts: ProposalFacts): string 
     package: "from the package",
     repository: "from the repository"
   };
-  const icon = icons[facts.icon] ?? "none of 512 px or more";
+  const icon =
+    icons[String(facts.icon)] ?? (entry.icon ? "pinned in the entry" : "none of 512 px or more");
   const age = number(facts.releaseAgeDays);
   const stars = number(facts.stars);
   const version = entry.source.type === "npm" ? entry.source.version : entry.source.tag;
@@ -657,11 +661,11 @@ export function proposalBody(entry: CatalogEntry, facts: ProposalFacts): string 
     `| Source | ${where}, ${code(version)}${entry.released ? ` of ${entry.released}` : ""}${age ? ` (${age} days ago)` : ""} |`,
     `| Author | ${code(oneLine(entry.author.name, 60))}${stars ? `, ${stars} stars` : ""} |`,
     `| Licence | ${entry.license ? code(entry.license) : "none found"} |`,
-    `| Category | ${entry.category} (guessed from its words) |`,
+    `| Category | ${entry.category}${searched ? " (guessed from its words)" : ""} |`,
     `| Package | ${(entry.artifact.size / 1048576).toFixed(1)} MB, minTizen ${entry.minTizen} |`,
     `| Privileges | ${short(entry.privileges)} |`,
     `| Hosts | ${short(entry.hosts)} |`,
-    `| Static scan | ${rules.length ? short(rules) : "no findings"} |`,
+    ...(scanned ? [`| Static scan | ${rules.length ? short(rules) : "no findings"} |`] : []),
     `| Icon | ${icon} |`,
     `| Screenshots | ${String(shots.filter((s) => s.by !== "tizenshelf").length)} from the project, ${String(shots.filter((s) => s.by === "tizenshelf").length)} made by TizenShelf |`,
     ""
@@ -670,14 +674,16 @@ export function proposalBody(entry: CatalogEntry, facts: ProposalFacts): string 
     if (!/^https:\/\/[A-Za-z0-9._~%/-]{1,600}$/.test(shot.url)) return;
     lines.push(`![${String(index + 1)}: ${ORIGIN_WORDS[shot.by ?? "project"]}](${shot.url})`);
   });
-  lines.push(
-    "",
-    "Found by the catalog's daily search; nothing merges until the owner approves.",
-    facts.summaryFromProject
-      ? "The summary is the project's own description: rewrite it if it makes claims."
-      : "The summary is the app's name: write one.",
-    "The description states only checked facts: add what the app does. The full scan follows as a comment."
-  );
+  lines.push("");
+  if (searched)
+    lines.push(
+      "Found by the catalog's daily search; nothing merges until the owner approves.",
+      facts.summaryFromProject
+        ? "The summary is the project's own description: rewrite it if it makes claims."
+        : "The summary is the app's name: write one.",
+      "The description states only checked facts: add what the app does. The full scan follows as a comment."
+    );
+  else lines.push("Nothing merges until the owner approves. The full scan is in a comment.");
   return lines.join("\n");
 }
 
