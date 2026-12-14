@@ -3,17 +3,17 @@
 ## The launcher icon
 
 `launcher.png` is the icon the TV shows for the store and its updater in its own app list. It is
-`launcher.svg` rendered with `rsvg-convert -w 512 -h 423`, then written as 24-bit RGB with
-ImageMagick (`magick in.png -alpha off -type TrueColor -depth 8 -strip PNG24:launcher.png`).
+`launcher.svg` rendered with `rsvg-convert -w 512 -h 512`, then written with ImageMagick
+(`magick in.png -strip PNG32:launcher.png`): 32-bit, so the corners outside the rounded tile are
+transparent.
 
-Samsung asks for an app icon of 512 x 423 pixels, 24-bit PNG, with space around the logo. The TV
-can cut the centre 423 x 423 square and mask it to a rounded square ("squircle"), so the background
-fills the whole image and the logo stays well inside that square
-(<https://developer.samsung.com/smarttv/design/app-icons-and-screenshots.html>, figures 2 and 5).
+Samsung's guide asks for 512 x 423 pixels, but a 2023 TV draws every app icon in a square tile and
+stretched that size to fit (the logo came out tall and filled the tile). TizenBrew, which runs on
+the same TVs from Tizen 3.0, ships a 512 x 512 icon with its own rounded tile; this one does the
+same. The logo is 272 pixels wide, a little over half the tile.
 
-`launcher.svg` is the drawing of `packages/runtime/assets/mark.svg` (the same gradient, shelf and
-square, at the same scale in the centre square) without the tile's own rounded corners: the TV
-draws the corners. The store page keeps `mark.png`.
+`launcher.svg` is the drawing of `packages/runtime/assets/mark.svg`: the same gradient, shelf and
+square. The store page keeps `mark.png`.
 
 ## The black second
 
