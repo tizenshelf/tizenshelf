@@ -71,6 +71,8 @@ export interface PhoneServer {
   readonly code: string;
   /** How many phones are paired in this run. */
   readonly paired: number;
+  /** What kind of device paired last, for the TV's words: "android", "iphone", "ipad" or "". */
+  readonly device: string;
   readonly port: number;
   /** Resolves true once listening, false when the port could not be taken. */
   ready: Promise<boolean>;
@@ -294,6 +296,7 @@ interface PhoneRun {
   pairing: Pairing;
   streams: http.ServerResponse[];
   paired: number;
+  device: string;
 }
 
 /** Answers 429 and returns true while that address, or everyone, may not guess. */
@@ -326,6 +329,15 @@ function pair(
   const token = crypto.randomBytes(16).toString("hex");
   run.sessions[token] = true;
   run.paired += 1;
+  // (a browser on Android sends no model over plain http, only that it is Android)
+  const agent = String(request.headers["user-agent"]);
+  run.device = agent.includes("iPad")
+    ? "ipad"
+    : agent.includes("iPhone")
+      ? "iphone"
+      : agent.includes("Android")
+        ? "android"
+        : "";
   run.deps.log("phone-paired", run.paired);
   send(
     response,
@@ -597,7 +609,8 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
       }
     ),
     streams: [],
-    paired: 0
+    paired: 0,
+    device: ""
   };
   let listening = false;
   let closed = false;
@@ -632,6 +645,9 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     },
     get paired() {
       return run.paired;
+    },
+    get device() {
+      return run.device;
     },
     get port() {
       return (server.address() as { port: number } | null)?.port ?? 0;

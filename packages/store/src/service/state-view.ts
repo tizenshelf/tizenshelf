@@ -39,7 +39,9 @@ export interface StateDeps {
 }
 
 function phoneView(phone: PhoneServer | null): PhoneLink | null {
-  return phone?.url ? { url: phone.url, code: phone.code, paired: phone.paired } : null;
+  return phone?.url
+    ? { url: phone.url, code: phone.code, paired: phone.paired, device: phone.device }
+    : null;
 }
 
 function catalogView(view: CatalogView | null, unreviewed: boolean): StoreState["catalog"] {

@@ -213,6 +213,17 @@ test("a code pairs once; the old code and a second phone's reuse fail (Review Fo
   assert.equal((await pairWith(ctx, first)).status, 403);
   assert.equal((await pairWith(ctx, ctx.phone.code.toLowerCase())).status, 200);
   assert.equal(ctx.phone.paired, 2);
+  // what kind of phone paired last, for the TV's box: no model, Android hides it over http
+  assert.equal(ctx.phone.device, "");
+  const android = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/131.0 Mobile";
+  const reply = await call(ctx, {
+    method: "POST",
+    route: "pair",
+    body: { code: ctx.phone.code },
+    headers: { "User-Agent": android }
+  });
+  assert.equal(reply.status, 200);
+  assert.equal(ctx.phone.device, "android");
   ctx.phone.close();
 });
 
