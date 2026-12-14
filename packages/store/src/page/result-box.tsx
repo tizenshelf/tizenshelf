@@ -38,8 +38,8 @@ addStrings({
   "box.paired": "Apps you install there show up here"
 });
 
-/** How long a box stays. */
-const SHOW_MS = 5000;
+/** How long a box stays (the screen check holds it while it checks it). */
+export const timing = { showMs: 5000 };
 /** Icons side by side in one box; past them a "+N". */
 const ICONS = 3;
 /** What the page told already, kept across starts: installed apps and failures (id to code). */
@@ -175,7 +175,7 @@ function keepTold(told: Told, kept: string): string {
 
 addCss(
   [
-    ".rb{position:absolute;top:40px;z-index:2;max-width:860px;height:112px;box-sizing:border-box;" +
+    ".rb{position:absolute;top:40px;z-index:2;max-width:1728px;height:112px;box-sizing:border-box;" +
       "display:flex;align-items:center;padding:0 36px 0 20px;background:#1d1b19;" +
       "border:1px solid #383634;border-radius:24px;box-shadow:0 18px 44px rgba(0,0,0,.55);" +
       "animation:rb-i " +
@@ -204,9 +204,10 @@ addCss(
     ".rb-g{display:flex;align-items:center;justify-content:center;width:72px;height:72px;" +
       "border-radius:16px;background:rgba(255,255,255,.08)}",
     ".rb-t{min-width:0;margin-left:24px}",
-    ".rb-t b{display:block;font-size:32px;font-weight:700;line-height:1.25;white-space:nowrap;" +
-      "overflow:hidden;text-overflow:ellipsis}",
-    ".rb-t span{display:block;margin-top:2px;font-size:" +
+    // the title is never cut: the box grows to hold it (under the bar where it meets the tabs);
+    // the second line (names, or where they came from) ends in "..." where it does not fit
+    ".rb-t b{display:block;font-size:32px;font-weight:700;line-height:1.25;white-space:nowrap}",
+    ".rb-t span{display:block;max-width:700px;margin-top:2px;font-size:" +
       String(typeScale.secondary) +
       "px;line-height:1.25;color:" +
       ev.muted +
@@ -262,9 +263,9 @@ function BoxView(props: { box: Box; out: boolean; state: StoreState | null }): V
           <div class="rb-more">{"+" + String(b.ids.length - ICONS)}</div>
         ) : null}
       </div>
-      <div class="rb-t" data-trunc="1">
+      <div class="rb-t">
         <b>{b.title}</b>
-        <span>{b.line}</span>
+        <span data-trunc="1">{b.line}</span>
       </div>
     </div>
   );
@@ -292,7 +293,7 @@ export function ResultBox(props: { store: Store }): VNode | null {
     timer.current = setTimeout(() => {
       setShown({ box: box, out: true });
       timer.current = setTimeout(next, ev.ms.card);
-    }, SHOW_MS);
+    }, timing.showMs);
   };
 
   useEffect(() => {
