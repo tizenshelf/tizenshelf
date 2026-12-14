@@ -74,11 +74,22 @@ const base = [
     "," +
     move("opacity", ev.ms.focus) +
     "}",
-  ".os-btn:before{box-shadow:" + ev.shadow.button + ";opacity:0}",
+  // the shadow reaches past the button, so even unseen it overlaps the button beside it, and the
+  // browser makes that one a layer of its own: hidden while the button has no focus (once its
+  // fade has ended)
+  ".os-btn:before{box-shadow:" +
+    ev.shadow.button +
+    ";opacity:0;visibility:hidden;transition:" +
+    move("transform", ev.ms.focus) +
+    "," +
+    move("opacity", ev.ms.focus) +
+    ",visibility 0s linear " +
+    String(ev.ms.focus) +
+    "ms}",
   ".os-btn:after{background:" + ev.fill + "}",
   ".os-btn.f{color:" + ev.ink + "}",
   ".os-btn.f:before,.os-btn.f:after{transform:scale(" + String(ev.lift.button) + ")}",
-  ".os-btn.f:before{opacity:1}",
+  ".os-btn.f:before{opacity:1;visibility:visible;transition-delay:0s}",
   ".os-btn.f:after{background:" + ev.text + "}",
   ".os-btn>*+*{margin-left:14px}",
   // Overpass's ascender is taller than its descender, so a line centred in a box sits about
