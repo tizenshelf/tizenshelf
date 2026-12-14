@@ -631,6 +631,7 @@ const baseState = {
     unreviewed: true,
     language: "en",
     earlyGroup: false,
+    defaultPolicy: "ask",
     firstRunDone: true
   },
   certificate: {
