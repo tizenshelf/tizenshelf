@@ -4,7 +4,6 @@
 // back. The service outlives the page.
 
 import { hiddenOnPhone } from "./actions";
-import type { StoreEvent } from "./api";
 import { startPhoneServer, type PhoneDeps, type PhoneServer } from "./phone-server";
 import type { SettingsStore } from "./settings";
 
@@ -26,7 +25,6 @@ export interface PhoneWindowDeps extends Omit<PhoneDeps, "address" | "port"> {
   /** How long the phone page stays open after the store page's last stream closed. */
   idleMs: number;
   settings: SettingsStore;
-  emit: (event: StoreEvent) => void;
 }
 
 /** The store's state as the phone sees it: no unreviewed apps while the switch is off. */
@@ -50,6 +48,7 @@ function serverDeps(d: PhoneWindowDeps): PhoneDeps | null {
       return phoneState(d.state(), d.settings);
     },
     subscribe: d.subscribe,
+    emit: d.emit,
     icon: d.icon,
     install: d.install,
     devInstall: d.devInstall,
