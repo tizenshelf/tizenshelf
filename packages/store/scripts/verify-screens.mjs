@@ -212,6 +212,12 @@ if (window.__verifyLang === ${JSON.stringify(PSEUDO)}) {
   });
   LANGUAGES.push({ code: ${JSON.stringify(PSEUDO)}, file: "xl", name: "Pseudo lungo", rtl: false, plural: "one", dict: dict });
 }
+// Each render is a TV of its own: what the page kept in its storage on another render (failures
+// it dismissed, what it told) is not this fixture's, so storage starts empty at each load and swap.
+var forget = function () {
+  try { localStorage.clear(); } catch (e) {}
+};
+forget();
 // The next render in place: a new store on the render's fixture (r= tag), the route, and a fresh
 // Shell (every screen and overlay mounted anew, so no state, focus, history or scroll offset is left
 // over). Screens take the shared store, so they get the new one.
@@ -245,6 +251,7 @@ window.__os = { router: router, screenFor: screenFor, focus: focus,
     window.__trail = [];
     there = {};
     sharedStore().stop();
+    forget();
     window.__r = r;
     var store = createStore(browserIo());
     replaceShared(store);
