@@ -18,7 +18,8 @@
 // Per line: frame times (the frames the browser showed, from its trace: p50, p95, max, the share
 // over one and over two frames at 60 Hz), the page's animation frames (p95), long tasks (over 50
 // ms) with the function that ran most in them, image decodes, layers and raster tiles, key to focus
-// drawn, rest to hero picture shown, and for the starts the icons and hero shown. Then, per
+// drawn, rest to hero picture shown, for the starts the icons and hero shown, and the CPU slowdown
+// the run measured (the reference work, timed in the page under its throttle). Then, per
 // scenario, its frames over one at 60 Hz and the work that ran while each was due (frameWork in
 // smooth-probe.mjs, the same as a recording on a TV names).
 //
@@ -46,7 +47,13 @@ import { createRequire } from "node:module";
 import { cpus, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { browserReference, throttle } from "../../../scripts/calibrate.mjs";
+import {
+  BROWSER_REFERENCE_MS,
+  BROWSER_WORK,
+  browserReference,
+  median as medianOf,
+  throttle
+} from "../../../scripts/calibrate.mjs";
 import { startStore, tizenApis } from "./bench-store.mjs";
 import { buildPage } from "./build-page.mjs";
 import {
@@ -256,20 +263,21 @@ function storeContext(store) {
  * One run: the store started (cold: nothing kept, the pictures over the link) on a fresh browser
  * context, then, unless `startOnly`, the scenarios. Returns a line per scenario.
  */
-async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
+async function run(browser, { cold, cpu: target, startOnly, linkOf = link }) {
   const store = await startStore({ dist, ...artDirs, link: cold ? linkOf : undefined });
   const context = await storeContext(store);
   const page = await context.newPage();
   await page.addInitScript(tizenApis("en"));
   await page.addInitScript(PROBE);
   const cdp = await context.newCDPSession(page);
+  const slowed = await slowDown(page, cdp, target);
   if (!cold) {
     // warm: a start before, so the browser has the page and the pictures in its cache
     await page.goto(store.base + "/index.html");
     await page.waitForSelector("#f-home-primary.f", { timeout: 60000 });
     await page.waitForTimeout(3000);
   }
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: slowed.cpuRate });
   const events = [];
   cdp.on("Tracing.dataCollected", (e) => events.push(...e.value));
   const ended = new Promise((ok) => cdp.once("Tracing.tracingComplete", ok));
@@ -380,7 +388,8 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
       // drawings the page made anew and gave the store to keep (none for kept pictures)
       newDrawings: store.made.filter(
         ([t, what]) => what === "keep" && t - origin >= w.from && t - origin <= w.to
-      ).length
+      ).length,
+      ...slowed
     };
     if (w.cardsWithoutFile !== undefined) line.cardsWithoutFile = w.cardsWithoutFile;
     if (w.cards) {
@@ -411,7 +420,7 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
  * screen through its steps, the updater app's screen (helper/page.js) until the store opens, then
  * the new store starting under its screen. The TV's own loader between them is not measured.
  */
-async function runUpdate(browser, cpuRate, refuse = false) {
+async function runUpdate(browser, target, refuse = false) {
   // the card's style, which the widget carries in its runtime folder
   copyFileSync(
     path.join(repo, "packages", "runtime", "dist", "offer.css"),
@@ -470,10 +479,11 @@ async function runUpdate(browser, cpuRate, refuse = false) {
     })
   );
   const cdp = await context.newCDPSession(page);
+  const slowed = await slowDown(page, cdp, target);
   await page.goto(store.base + "/index.html");
   await page.waitForSelector(".ts-offer .ts-button.f", { state: "attached", timeout: 60000 });
   await page.waitForTimeout(3000);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: slowed.cpuRate });
   const events = [];
   cdp.on("Tracing.dataCollected", (e) => events.push(...e.value));
   const ended = new Promise((ok) => cdp.once("Tracing.tracingComplete", ok));
@@ -546,8 +556,34 @@ async function runUpdate(browser, cpuRate, refuse = false) {
     name: w.name,
     ...traceWindow(events, { samples }, traceMark[w.name + "-start"], traceMark[w.name + "-end"]),
     ...summarizeProbe(w.sm, w.from, w.to),
-    ...slowFrames(events, traceMark[w.name + "-start"], traceMark[w.name + "-end"])
+    ...slowFrames(events, traceMark[w.name + "-start"], traceMark[w.name + "-end"]),
+    ...slowed
   }));
+}
+
+/**
+ * The CPU throttle that slows `page` (still blank) to `target` times the reference machine, as the
+ * page measures it now: the rate the start's reference gives, corrected once by the reference work
+ * timed in the page under it (the load of the moment moves a rate: the same 6x was measured at
+ * 3.4x and 5.8x). Returns the rate and the slowdown measured with it; the page is left at full
+ * speed.
+ */
+async function slowDown(page, cdp, target) {
+  const measure = async (rate) => {
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+    await page.evaluate(BROWSER_WORK);
+    const times = [];
+    for (let i = 0; i < 3; i += 1) times.push(await page.evaluate(BROWSER_WORK));
+    return medianOf(times) / BROWSER_REFERENCE_MS;
+  };
+  const first = throttle(target, reference);
+  const rate = Math.max(1, (first * target) / (await measure(first)));
+  const measured = await measure(rate);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  console.log(
+    "  CPU " + rate.toFixed(1) + "x: the reference work took " + measured.toFixed(1) + "x"
+  );
+  return { cpuRate: Math.round(rate * 10) / 10, cpuMeasured: Math.round(measured * 10) / 10 };
 }
 
 /**
@@ -626,10 +662,10 @@ const group = async (name, measure) => {
   for (let i = 0; i < runs; i += 1) all.push(...(await measure()));
   console.log(name + ": " + Math.round((Date.now() - started) / 1000) + " s");
 };
-await group("warm", () => run(browser, { cold: false, cpuRate }));
-await group("update", () => runUpdate(browser, cpuRate));
-await group("back", () => runUpdate(browser, cpuRate, true));
-await group("cold", () => run(browser, { cold: true, cpuRate, startOnly: true }));
+await group("warm", () => run(browser, { cold: false, cpu }));
+await group("update", () => runUpdate(browser, cpu));
+await group("back", () => runUpdate(browser, cpu, true));
+await group("cold", () => run(browser, { cold: true, cpu, startOnly: true }));
 
 // one line per scenario: the median of its runs for each number, the worst for the maxima
 const byName = new Map();
@@ -675,7 +711,8 @@ const head = [
   "key>focus p50/max",
   "rest>hero",
   "home/icons/hero",
-  "encodes/pixel reads/new drawings/cards without file"
+  "encodes/pixel reads/new drawings/cards without file",
+  "cpu"
 ];
 console.log(head.join(" | "));
 for (const r of table)
@@ -698,7 +735,8 @@ for (const r of table)
           " (icons " +
           cell(r.iconsToHome) +
           "x home)",
-      [r.encodes, r.pixelReads, r.newDrawings, r.cardsWithoutFile].map(cell).join("/")
+      [r.encodes, r.pixelReads, r.newDrawings, r.cardsWithoutFile].map(cell).join("/"),
+      cell(r.cpuMeasured) + "x"
     ].join(" | ")
   );
 for (const r of table)
@@ -750,7 +788,7 @@ if (args.includes("--calibrate")) {
   for (const rate of rates)
     tried.push({
       rate,
-      lines: await run(browser, { cold: false, cpuRate: throttle(rate, reference) })
+      lines: await run(browser, { cold: false, cpu: rate })
     });
   const METRICS = ["firstHomeMs", "iconsShownMs", "heroShownMs", "keyToFocusP50", "restToHero"];
   const off = (a, b) => (typeof a === "number" && b ? Math.abs(a - b) / b : null);
