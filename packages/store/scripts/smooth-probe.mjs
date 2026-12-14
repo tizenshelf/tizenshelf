@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What smooth.mjs (the page in the harness) and a recorder of the page on a TV both do and
-// read: the scenarios as keys, and a probe put into the page that writes down, in the page's own
-// clock (performance.now), every animation frame, every key, every focus change, each hero picture
-// (or its icon's colour) shown (under its veil, in the backdrop's slot that shows) and each card's art shown. Both sides
-// summarize the probe's records the same way, so a TV recording and a harness run compare line by
-// line.
+// read: the scenarios as keys, played the same way over the DevTools protocol, and a probe put
+// into the page that writes down, in the page's own clock (performance.now), every animation
+// frame, every key, every focus change, each hero picture (or its icon's colour) shown (under its
+// veil, in the backdrop's slot that shows) and each card's art shown. Both sides summarize the
+// probe's records the same way, and name the work in each late frame of a DevTools trace the same
+// way, so a TV recording and a harness run compare line by line.
 
 /** The probe, ES5 (it runs on a TV's Chromium too); window.__sm holds what it saw. */
 export const PROBE = `(function () {
@@ -88,6 +89,9 @@ export const okOpensApp = (id) => /^f-home-(card|all)-/.test(id ?? "");
 export const KEYS = { up: 38, down: 40, left: 37, right: 39, ok: 13, back: 10009 };
 const step = (key, wait) => ({ key, wait });
 const times = (n, key, wait) => Array.from({ length: n }, () => step(key, wait));
+// a held key on the remote: the time between its repeated presses. Not measured on a TV yet: 50 ms
+// until it is (the time between two keydown events of one held key)
+const HELD = 50;
 
 /**
  * The scenarios, in the order one run plays them from Home at rest after its start (each one starts
@@ -125,8 +129,53 @@ export const SCENARIOS = [
     keys: [step("end", 2500)]
   },
   // Settings opened from the top bar for the first time: its panes come with it
-  { name: "settings", keys: [step("end", 2500)] }
+  { name: "settings", keys: [step("end", 2500)] },
+  // tab after tab as fast as a held key goes, each one before the screen before it is in: from
+  // Settings to Home, to Settings, and back to Home
+  {
+    name: "hammer-tabs",
+    keys: times(3, "start", HELD)
+      .concat(times(3, "end", HELD), times(3, "start", HELD))
+      .concat([step(null, 1500)])
+  },
+  // Down held from Home's top to its last row and Up held back to the top bar (more presses than
+  // rows: a person holds on at either end, and a TV's own catalog has more rows)
+  {
+    name: "hammer-rows",
+    setup: [step("down", 1500)],
+    keys: times(8, "down", HELD)
+      .concat(times(8, "up", HELD))
+      .concat([step(null, 1500)])
+  }
 ];
+
+/**
+ * Plays `steps` through the DevTools protocol's `send` as a remote sends them: each key `wait` ms
+ * after the one before was sent, not after the page answered it. `rtl` turns "end" and "start"
+ * around. `beforeOk` runs when the keys before OK are answered (a recorder checks the focus there).
+ */
+export async function play(send, steps, rtl, beforeOk = async () => undefined) {
+  const sent = [];
+  for (const s of steps) {
+    if (s.key === "ok") {
+      await Promise.all(sent);
+      await beforeOk();
+    }
+    const side = { end: rtl ? KEYS.left : KEYS.right, start: rtl ? KEYS.right : KEYS.left };
+    const code = side[s.key] ?? KEYS[s.key];
+    if (code)
+      for (const type of ["rawKeyDown", "keyUp"])
+        sent.push(
+          send("Input.dispatchKeyEvent", {
+            type,
+            windowsVirtualKeyCode: code,
+            nativeVirtualKeyCode: code
+          })
+        );
+    await new Promise((ok) => setTimeout(ok, s.wait));
+  }
+  await Promise.all(sent);
+}
 
 const pct = (xs, p) => {
   if (xs.length === 0) return null;

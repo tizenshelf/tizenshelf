@@ -50,12 +50,12 @@ import { browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { startStore, tizenApis } from "./bench-store.mjs";
 import { buildPage } from "./build-page.mjs";
 import {
-  KEYS,
   PROBE,
   SCENARIOS,
   VISIBLE_CARDS,
   cardsShown,
   frameWork,
+  play,
   summarizeProbe
 } from "./smooth-probe.mjs";
 
@@ -329,34 +329,12 @@ async function run(browser, { cold, cpuRate, startOnly, linkOf = link }) {
   });
   if (!startOnly) {
     const rtl = await page.evaluate("document.documentElement.dir === 'rtl'");
-    const code = (k) =>
-      k === "end"
-        ? rtl
-          ? KEYS.left
-          : KEYS.right
-        : k === "start"
-          ? rtl
-            ? KEYS.right
-            : KEYS.left
-          : KEYS[k];
-    const NAMES = {
-      37: "ArrowLeft",
-      38: "ArrowUp",
-      39: "ArrowRight",
-      40: "ArrowDown",
-      13: "Enter",
-      10009: "Escape"
-    };
-    const play = async (steps) => {
-      for (const s of steps) {
-        if (s.key) await page.keyboard.press(NAMES[code(s.key)]);
-        await page.waitForTimeout(s.wait);
-      }
-    };
+    // (the TV's key codes, as a recorder on a TV sends them)
+    const send = (method, params) => cdp.send(method, params);
     for (const sc of SCENARIOS) {
-      await play(sc.setup ?? []);
+      await play(send, sc.setup ?? [], rtl);
       const from = await mark(sc.name + "-start");
-      await play(sc.keys);
+      await play(send, sc.keys, rtl);
       const to = await mark(sc.name + "-end");
       windows.push({ name: sc.name, from, to });
     }
