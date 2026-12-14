@@ -12,6 +12,8 @@ export interface TizenFacade {
   /** Every app on the TV that has a tile. */
   installedApps: () => Promise<{ id: string; packageId?: string }[]>;
   freeSpace: () => Promise<number>;
+  /** The TV's Tizen version ("6.0"), or null when the TV does not say. */
+  platformVersion: () => string | null;
   /** Starts an app by its app id. */
   launch: (appId: string) => Promise<void>;
   /** Sends a command to an app's service ("cmd" app control data), starting the service if needed. */
@@ -141,6 +143,14 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
       } catch {
         // tizen.time is missing or throws in a service: the process's own time is the best there is.
         return new Date();
+      }
+    },
+    platformVersion: function () {
+      try {
+        const version = api?.systeminfo.getCapability("http://tizen.org/feature/platform.version");
+        return typeof version === "string" ? version : null;
+      } catch {
+        return null;
       }
     },
     freeSpace: function () {

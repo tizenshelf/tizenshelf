@@ -10,19 +10,21 @@ import { tempDir, testIdentity } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createIdentityStore } = require("../build/service/identity-store.js");
-const { HANDOFF_POINTER, takeHandoff } = require("../build/service/handoff.js");
+const { HANDOFF_POINTER, renewalKeepsApps, takeHandoff } = require("../build/service/handoff.js");
 
 const SERVE_ID = "ab".repeat(16);
 const KEY = crypto.randomBytes(32);
 
-function sealedFile(key = KEY) {
+function sealedFile(key = KEY, change = (plain) => plain) {
   const identity = testIdentity();
   const part = (p) => ({ key: p.keyPem, chain: p.chain.map((der) => der.toString("base64")) });
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
   const data = Buffer.concat([
     cipher.update(
-      JSON.stringify({ author: part(identity.author), distributor: part(identity.distributor) })
+      JSON.stringify(
+        change({ author: part(identity.author), distributor: part(identity.distributor) })
+      )
     ),
     cipher.final()
   ]);
@@ -65,6 +67,7 @@ function setup(value = descriptor(), ownAuthorCert) {
   const deps = {
     dir,
     identity,
+    platformVersion: () => "6.0",
     get: async (url, max, timeout) => (calls.get.push([url, max, timeout]), sealedFile()),
     post: async (url, body, timeout) => (
       calls.post.push([url, JSON.parse(body), timeout]),
@@ -129,15 +132,70 @@ test("it waits for the pointer, and gives up after the window", async () => {
   assert.equal(polls, 3);
 });
 
-test("a store that already has a certificate does not poll", async () => {
-  const s = setup(lan("10.0.0.5"));
-  s.identity.importFromHandoff(sealedFile(), KEY);
+test("a store that has a certificate looks once without waiting, and takes a renewal on its key", async () => {
+  const idle = setup(null);
+  idle.identity.importFromHandoff(sealedFile(), KEY);
   let slept = 0;
-  assert.deepEqual(await takeHandoff({ ...s.deps, sleep: async () => (slept += 1) }), {
-    state: "skipped"
+  assert.deepEqual(await takeHandoff({ ...idle.deps, sleep: async () => (slept += 1) }), {
+    state: "none"
   });
   assert.equal(slept, 0);
-  assert.equal(s.calls.get.length, 0);
+
+  const s = setup(lan("10.0.0.5"));
+  s.identity.importFromHandoff(sealedFile(), KEY);
+  const renewal = (plain) => ({
+    renewal: true,
+    author: { chain: plain.author.chain },
+    distributor: plain.author
+  });
+  s.deps.get = async () => sealedFile(KEY, renewal);
+  assert.deepEqual(await takeHandoff(s.deps), { state: "ok" });
+  const ack = crypto
+    .createHmac("sha256", KEY)
+    .update("ack" + SERVE_ID)
+    .digest("hex");
+  assert.deepEqual(
+    s.calls.post.map((call) => call[1]),
+    [{ mac: ack }]
+  );
+  assert.equal(s.identity.loadIdentity().distributor.keyPem, testIdentity().author.keyPem);
+});
+
+test("asked for its certificate request, the store posts it with a MAC, and an empty one without a certificate", async () => {
+  const ask = () => setup({ ...lan("10.0.0.5"), want: "csr" });
+  const mac = (csr) =>
+    crypto
+      .createHmac("sha256", KEY)
+      .update("csr" + SERVE_ID + csr)
+      .digest("hex");
+  const sent = async (s) => {
+    let call;
+    s.deps.post = async (url, body) => void (call = [url, body]);
+    assert.deepEqual(await takeHandoff(s.deps), { state: "asked" });
+    assert.equal(s.calls.get.length, 0);
+    return call;
+  };
+  const base = "http://10.0.0.5:4000/handoff/" + SERVE_ID + "/csr/";
+  assert.deepEqual(await sent(ask()), [base + mac(""), ""]);
+  const has = ask();
+  has.identity.importFromHandoff(sealedFile(), KEY);
+  const [url, csr] = await sent(has);
+  assert.match(csr, /^-----BEGIN CERTIFICATE REQUEST-----/);
+  assert.equal(url, base + mac(csr));
+  // A TV that compares the certificate itself would refuse every update after a renewal: no request.
+  const old = ask();
+  old.identity.importFromHandoff(sealedFile(), KEY);
+  old.deps.platformVersion = () => "3.0";
+  assert.deepEqual(await sent(old), [base + mac(""), ""]);
+  assert.deepEqual(["2.4", "3.0", "4.0", "5.5", "10.0", null, "new"].map(renewalKeepsApps), [
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    false
+  ]);
 });
 
 test("a descriptor that is not what the installer writes is refused, and its files are still deleted", async () => {

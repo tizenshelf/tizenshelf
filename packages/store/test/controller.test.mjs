@@ -1364,7 +1364,7 @@ test("the store and the app never both ask about a version; an urgent one that f
   }
 });
 
-test("a look for the handoff is not started twice, nor after the stop or once there is a certificate", async () => {
+test("a look for the handoff is not started twice, nor after the stop; with a certificate it looks once, and again when a pointer is written", async () => {
   const s = await running({ identity: false });
   const looks = () => s.logs.filter(([event]) => event === "handoff").length;
   try {
@@ -1378,13 +1378,22 @@ test("a look for the handoff is not started twice, nor after the stop or once th
   s.store.checkHandoff();
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(looks(), 1, "nothing looks after the stop");
-  const done = await running({ handoffDeps: { windowMs: 0 } });
+  const done = await running({
+    handoffDeps: { windowMs: 0 },
+    prepare: (_data, dir) => mkdirSync(path.join(dir, "sdk_tools"), { recursive: true })
+  });
   try {
     await done.until(() => done.store.identity.status().present);
-    const before = done.logs.filter(([event]) => event === "handoff").length;
+    const handoffs = () => done.logs.filter(([event]) => event === "handoff");
+    const before = handoffs().length;
+    // A renewal may lie there: one look, which finds nothing and ends at once.
     done.store.checkHandoff();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(done.logs.filter(([event]) => event === "handoff").length, before);
+    await done.until(() => handoffs().length === before + 1);
+    assert.equal(handoffs()[before][1].state, "none");
+    // The installer leaves a pointer while the store runs: the store looks without being started again.
+    writeFileSync(path.join(done.deps.stageDir, "tizenshelf-handoff.json"), "{}");
+    await done.until(() => handoffs().length === before + 2);
+    assert.equal(handoffs()[before + 1][1].code, "HANDOFF_BAD_DESCRIPTOR");
   } finally {
     done.store.stop();
   }
