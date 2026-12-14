@@ -255,6 +255,14 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
       });
     }
     if (url.pathname === "/health") return json([]);
+    if (url.pathname === "/qr") {
+      // the service's own encoder, as verify-screens.mjs answers it: without it the page shows a
+      // failure notice over every screen it measures
+      const { qrPath } = require("../build/service/qr.js");
+      let body = "";
+      req.on("data", (c) => (body += c));
+      return void req.on("end", () => json(qrPath(JSON.parse(body).text)));
+    }
     if (url.pathname === "/events") {
       res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
       stream = res;
