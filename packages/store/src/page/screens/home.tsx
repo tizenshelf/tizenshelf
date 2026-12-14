@@ -61,8 +61,12 @@ addCss(
     "}" +
     // the hero and the shelf go at once while All apps has the screen, and come back at once.
     // Neither fades nor rides the move: a fading box with layers inside is drawn off screen first,
-    // and either one doubles what each frame of the move draws
-    ".hm.down .hm-hero,.hm.down .hm-sh{visibility:hidden}" +
+    // and either one doubles what each frame of the move draws. They go off the frame as layers,
+    // drawing and all: hidden, their drawing was dropped and made again while the page came back
+    // up (24 tiles on a TV in the move's first 150 ms)
+    ".hm-hero{position:absolute;left:0;top:0;width:1920px;height:1080px}" +
+    ".hm-hero,.hm-sh{will-change:transform}" +
+    ".hm.down .hm-hero,.hm.down .hm-sh{transform:translateX(-1920px)}" +
     // All apps peeking at the bottom edge: its title, names (and the community shield) show once
     // it has focus. A row in full view (no shelf above it) shows them from the start.
     ".hm:not(.down) .hm-peek h4,.hm:not(.down) .hm-peek .lab,.hm:not(.down) .hm-peek .hm-cm svg{visibility:hidden}"

@@ -172,6 +172,8 @@ test("the page bundle is ES5 and its stylesheet has nothing Chromium 47 lacks", 
   assert.match(css, /\.sr-q i\{[^}]*animation:sr-blink [^}]*infinite/);
   assert.match(css, /@keyframes sr-blink\{50%\{opacity:0\}/);
   assert.match(css, /@media ?\(prefers-reduced-motion:reduce\)/);
+  // under All apps the hero and the shelf keep their drawing: moved away, never hidden
+  assert.match(css, /\.hm\.down \.hm-hero,\.hm\.down \.hm-sh\{transform:translate\(-1920px\)\}/);
   // the stylesheet ships once, in page.css, not again inside page.js
   assert.doesNotMatch(js, /os-notice\{/);
   assert.doesNotMatch(css, /var\(|display:\s*grid|backdrop-filter/);
