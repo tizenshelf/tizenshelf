@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// How smooth the store page is on a TV profile: one core, the CPU throttled (6x), the pictures
+// How smooth the store page is on a TV profile: two cores, the CPU throttled (6x), the pictures
 // downloaded by the store over a slow link (10 Mbit/s, 80 ms round trip) when they are not kept
 // yet. The page reaches the store's service on loopback with the browser's cache on, as on a TV (a
 // proxy setting of the browser, not a page.route: a route turns the cache off and passes every
@@ -24,7 +24,7 @@
 // scenario, its frames over one at 60 Hz and the work that ran while each was due (frameWork in
 // smooth-probe.mjs, the same as a recording on a TV names).
 //
-//   node packages/store/scripts/smooth.mjs [out-dir] [--art dir] [--runs 3] [--cpu 6] [--mbit 10]
+//   node packages/store/scripts/smooth.mjs [out-dir] [--art dir] [--runs 3] [--cpu 6] [--cores 2] [--mbit 10]
 //       [--rtt 80] [--only name] [--calibrate recording.json] [--budget] [--dump name,name]
 //       [--part warm,update,back,cold] [--merge dir,dir]
 //
@@ -38,8 +38,8 @@
 // three of the site's pictures, as CI measures. --calibrate compares a TV recording
 // (the same probe, read on a TV over DevTools) with the harness, per scenario, and finds the CPU throttle (and, for a
 // cold start, the link) that makes the harness match it. --budget holds the results to the
-// smooth.<scenario>.<number> budgets in scripts/bench-budgets.json. Runs on one core: it starts
-// itself again under taskset. The page is built with its functions' names kept (build-page.mjs), so a profile names them; nothing else differs.
+// smooth.<scenario>.<number> budgets in scripts/bench-budgets.json. Runs on two cores (--cores): it
+// starts itself again under taskset. The page is built with its functions' names kept (build-page.mjs), so a profile names them; nothing else differs.
 // Writes smooth.json to out-dir (default <tmp>/tizenshelf-smooth). Needs the tv-harness checkout.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -67,14 +67,26 @@ import {
   summarizeProbe
 } from "./smooth-probe.mjs";
 
+/**
+ * The processors the run has. Calibrated, as the CPU throttle is, against a QN90C: there a raster
+ * task takes 2.1 times as long by the clock as its thread runs (it waits for a processor the rest
+ * of the time; app-back, two recordings: 2.09 and 2.05). Measured here, three runs each: on one
+ * core 6, 5.1 and 6 times (the page's thread, the raster, the decodes and the draw take turns,
+ * and a decode of 1 ms waits 50 ms), on two 1.7, 1.2 and 2, on three 1, 1.1 and 1. Each run prints
+ * its own ratio.
+ */
+const CORES = 2;
+const TV_RASTER_WAIT = 2.1;
+
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repo = path.join(root, "..", "..");
 const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 
-// one core, as a TV's page has: the whole run again under taskset
+// the TV's share of processors: the whole run again under taskset, on the machine's last ones
 if (!process.env.SMOOTH_PINNED) {
-  const core = String(cpus().length - 1);
+  const count = Math.min(cpus().length, Number(option("--cores", String(CORES))));
+  const core = Array.from({ length: count }, (_, i) => cpus().length - 1 - i).join(",");
   const r = spawnSync("taskset", ["-c", core, process.execPath, ...process.argv.slice(1)], {
     stdio: "inherit",
     env: { ...process.env, SMOOTH_PINNED: core }
@@ -225,9 +237,17 @@ function traceWindow(events, profile, from, to) {
     ...drawTimes(inside.filter((e) => e.name === "Display::DrawAndSwap" && e.ph === "X")),
     rasterByLayer: summarizeRender({ events: inside }, 1).rasterByLayer.slice(0, 4),
     rasterTiles: inside.filter((e) => e.name === "RasterTask").length,
+    rasterWait: rasterWait(inside),
     layers: new Set(inside.filter((e) => e.name === "UpdateLayer").map((e) => e.args.layerId)).size,
     lateFrames: frameWork(events, from, to)
   };
+}
+
+/** How long the raster tasks took by the clock, as a multiple of the time their threads ran. */
+function rasterWait(events) {
+  const tasks = events.filter((e) => e.name === "RasterTask" && e.ph === "X" && e.tdur > 0);
+  const sum = (key) => tasks.reduce((s, e) => s + e[key], 0);
+  return tasks.length ? Math.round((10 * sum("dur")) / sum("tdur")) / 10 : null;
 }
 
 /** Draws' p50 and p90 (ms). */
@@ -442,6 +462,15 @@ async function run(browser, { cold, cpu: target, startOnly, linkOf = link }) {
     }
     lines.push(line);
   }
+  const waited = lines.find((l) => l.name === "app-back")?.rasterWait;
+  if (waited)
+    console.log(
+      "  raster in app-back took " +
+        String(waited) +
+        "x its threads' time (a TV: " +
+        String(TV_RASTER_WAIT) +
+        "x)"
+    );
   return lines;
 }
 
@@ -671,9 +700,9 @@ console.log(
   (cpu === 6
     ? "TV profile (calibrated for the start and keys, app-back about 2x slow)"
     : "TV profile") +
-    ": one core (" +
+    ": processors " +
     process.env.SMOOTH_PINNED +
-    "), CPU " +
+    ", CPU " +
     cpuRate.toFixed(1) +
     "x (" +
     cpu +
@@ -743,7 +772,8 @@ const head = [
   "home/icons/hero",
   "encodes/pixel reads/new drawings/cards without file",
   "draw p50/p90",
-  "cpu"
+  "cpu",
+  "raster clock/run"
 ];
 console.log(head.join(" | "));
 for (const r of table)
@@ -768,7 +798,8 @@ for (const r of table)
           "x home)",
       [r.encodes, r.pixelReads, r.newDrawings, r.cardsWithoutFile].map(cell).join("/"),
       cell(r.drawP50) + "/" + cell(r.drawP90),
-      cell(r.cpuMeasured) + "x"
+      cell(r.cpuMeasured) + "x",
+      cell(r.rasterWait) + "x"
     ].join(" | ")
   );
 for (const r of table)
