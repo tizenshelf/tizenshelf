@@ -271,6 +271,25 @@ function storeContext(store) {
 }
 
 /**
+ * Waits until `test` (an expression in the page) holds, asked over the DevTools protocol alone:
+ * Playwright's own waits first put its selector script into the page, about 30 ms of script on
+ * the page's thread under the throttle, inside the window that is measured.
+ */
+async function waitFor(cdp, test, timeout = 60000) {
+  const answer = await cdp.send("Runtime.evaluate", {
+    awaitPromise: true,
+    expression:
+      "new Promise(function (ok, no) { var end = Date.now() + " +
+      String(timeout) +
+      "; (function again() { if (" +
+      test +
+      ") ok(); else if (Date.now() > end) no(new Error('not in time')); else setTimeout(again, 50); })(); })"
+  });
+  if (answer.exceptionDetails) throw new Error("waited " + String(timeout) + " ms for: " + test);
+}
+const there = (selector) => "document.querySelector(" + JSON.stringify(selector) + ")";
+
+/**
  * One run: the store started (cold: nothing kept, the pictures over the link) on a fresh browser
  * context, then, unless `startOnly`, the scenarios. Returns a line per scenario.
  */
@@ -300,7 +319,7 @@ async function run(browser, { cold, cpu: target, startOnly, linkOf = link }) {
   const mark = (name) => page.evaluate((n) => (performance.mark(n), performance.now()), name);
   const windows = [];
   await page.goto(store.base + "/index.html");
-  await page.waitForSelector("#f-home-primary.f", { timeout: 60000 });
+  await waitFor(cdp, there("#f-home-primary.f"));
   const home = await page.evaluate(
     "window.__sm.focus.length ? window.__sm.focus[0][0] : performance.now()"
   );
@@ -517,14 +536,14 @@ async function runUpdate(browser, target, refuse = false) {
   await page.keyboard.press("ArrowLeft");
   await page.waitForTimeout(300);
   await page.keyboard.press("Enter");
-  await page.waitForSelector(".up", { timeout: 20000 });
+  await waitFor(cdp, there(".up"), 20000);
   if (refuse) {
     // refused: the failure's buttons, then Back to the store, the page coming out again
-    await page.waitForSelector(".up-btns.on", { timeout: 20000 });
+    await waitFor(cdp, there(".up-btns.on"), 20000);
     await page.waitForTimeout(1000);
     const backFrom = await mark("update-back-start");
     await page.keyboard.press("Escape");
-    await page.waitForFunction("!document.querySelector('.up')", null, { timeout: 20000 });
+    await waitFor(cdp, "!" + there(".up"), 20000);
     await page.waitForTimeout(500);
     await probed("update-back", backFrom);
   } else await updated();
@@ -537,7 +556,7 @@ async function runUpdate(browser, target, refuse = false) {
   async function opened() {
     // (the TV's loader)
     await page.goto("http://updater.invalid/index.html");
-    await page.waitForSelector(".up", { timeout: 20000 });
+    await waitFor(cdp, there(".up"), 20000);
     const helperFrom = await mark("update-helper-start");
     await page.waitForTimeout(2000);
     opening = true;
@@ -546,10 +565,10 @@ async function runUpdate(browser, target, refuse = false) {
     // (the TV's loader again) the new store, with nothing to ask about
     store.state.apps = [];
     await page.goto(store.base + "/index.html");
-    await page.waitForSelector(".up", { timeout: 20000 });
+    await waitFor(cdp, there(".up"), 20000);
     const openFrom = await mark("update-open-start");
-    await page.waitForSelector("#f-home-primary.f", { timeout: 60000 });
-    await page.waitForFunction("!document.querySelector('.up')", null, { timeout: 30000 });
+    await waitFor(cdp, there("#f-home-primary.f"));
+    await waitFor(cdp, "!" + there(".up"), 30000);
     await page.waitForTimeout(500);
     await probed("update-open", openFrom);
   }
