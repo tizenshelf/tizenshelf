@@ -1,7 +1,8 @@
 # Certificate handoff, installer to store
 
-Used each time the installer installs the store: the installer always makes a
-new certificate for the TV. Both sides must match this text exactly.
+Used each time the installer gives a certificate to the store: at the first
+setup, and when a certificate is renewed. Both sides must match this text
+exactly.
 
 Order on the installer's side:
 
@@ -12,6 +13,9 @@ Order on the installer's side:
 5. wait for the acknowledgement.
 
 A retry runs the same order again.
+
+A renewal has another order. See [Renewal](#renewal). The installer installs
+nothing then.
 
 ## Addresses
 
@@ -42,7 +46,10 @@ Descriptor, `/home/owner/share/tmp/sdk_tools/<32 hex>.json`:
 
 The store polls for the pointer every 200 ms for 2 minutes. It starts when its
 service starts, and again each time its page starts the service. So a reopen
-of the store renews the window. When it finds the pointer, it reads the
+of the store renews the window. A store that has a certificate looks one time
+and does not poll. A store that runs also looks 1 second after the pointer is
+written (it watches the folder), because nothing starts its service again.
+When it finds the pointer, it reads the
 descriptor and deletes both files at once. Same-uid apps on the TV can still read the files in that window (see
 SECURITY.md).
 
@@ -50,7 +57,8 @@ SECURITY.md).
 
 The store keeps the certificate only when its author certificate signed the
 store. The store reads that certificate from its own `author-signature.xml`.
-It never replaces a certificate that the store already has. Anything else is
+It replaces a certificate that the store already has only with a renewal
+(see [Renewal](#renewal)). Anything else is
 refused (`IDENTITY_NOT_OURS`) and shown as a health row. The store never takes
 the certificate TizenBrew Installer leaves in the shared folder; it only warns
 that the copy is there and offers to delete it.
@@ -95,3 +103,56 @@ reported as "Someone else may have taken the certificate. Create a new one.":
 The certificate is then dropped and the person starts over with a new one. If
 the TV never fetches, the installer says the TV never connected and
 overwrites both files with `{}`.
+
+## Renewal
+
+A TV compares the author key of an update with the author key of the installed
+app. A new author key means that each app must be removed and installed again,
+and its data is lost. So the author key stays on the TV, and a renewal makes a
+new certificate for that key.
+
+Order on the installer's side, before the Samsung sign-in:
+
+1. serve (the same server, with nothing to fetch);
+2. write the pointer and a descriptor that has `"want": "csr"`;
+3. start or reopen the store;
+4. wait 30 s for the store's certificate request.
+
+The store makes a certificate request (PKCS#10, PEM, subject `CN=TizenShelf`)
+with its kept author key and sends
+
+```
+POST <url>/csr/<hex HMAC-SHA256(key, 'csr' + serveId + body)>
+<the certificate request>
+```
+
+The installer answers `204`. A store without a certificate sends an empty
+body. So does a store on a TV below Tizen 4.0: Tizen 3.0 compares the
+certificate itself ("Package with the same id and different certificate has
+been already installed"), and a renewal there would stop every update.
+Measured on the emulators of Tizen 3.0 to 10. The store reads the version
+from `tizen.systeminfo.getCapability("http://tizen.org/feature/platform.version")`. The store fetches nothing and keeps nothing in this exchange.
+
+The installer uses the answer only when it is a request with that subject and
+nothing else, signed by its own key. It sends the request to Samsung instead
+of one for a new key. If there is no answer (no store, or a store older than
+0.9), the installer makes a new key and continues as at a first setup.
+
+After Samsung's answer, the installer gives the certificate to the store with
+the usual exchange (files, fetch, acknowledgement). The sealed JSON has
+`"renewal": true` and no author key:
+
+```json
+{
+  "renewal": true,
+  "author": { "chain": ["<b64>", "<b64>"] },
+  "distributor": { "key": "<PEM>", "chain": ["<b64>", "<b64>"] }
+}
+```
+
+The store takes it only when the public key of the new author certificate is
+the public key of the author certificate it has. It keeps its author key and
+replaces the certificates and the distributor key. A renewal for another key
+is refused (`IDENTITY_NOT_OURS`), the store sends no acknowledgement, and the
+installer says that the TV did not take the renewed certificate. The apps and
+their data are not changed.
