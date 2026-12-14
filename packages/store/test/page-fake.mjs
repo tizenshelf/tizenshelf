@@ -214,6 +214,7 @@ export function fakeDocument(onElement = () => {}) {
           setTimeout(() => done(new Blob(["AA"], { type: type ?? "image/png" })), 1);
         };
       }
+      if (name === "video") el.play = () => Promise.resolve();
       onElement(el);
       return el;
     },
