@@ -630,7 +630,8 @@ const baseState = {
     quietEnd: "06:00",
     unreviewed: true,
     language: "en",
-    earlyGroup: false
+    earlyGroup: false,
+    firstRunDone: true
   },
   certificate: {
     validUntil: "2027-06-01T00:00:00Z",

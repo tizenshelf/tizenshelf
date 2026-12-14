@@ -159,6 +159,14 @@ export function createStore(io: Io): Store {
   // jobs that ended since the state was last read
   const ended: Record<string, true> = {};
   let show = "";
+  // First run opens once, at the first state read, while the person has not finished it (also
+  // after an update from a store that never asked: its settings file reads as not finished).
+  let started = false;
+  const firstRun = (state: StoreState | null): void => {
+    if (started || !state) return;
+    started = true;
+    if (!state.settings.firstRunDone && router.current().name === "home") router.go("first-run");
+  };
   const refresh = (api: Api, wait = 150): void => {
     if (timer !== null) return;
     timer = setTimeout(() => {
@@ -173,6 +181,7 @@ export function createStore(io: Io): Store {
             delete ended[id];
           });
           set({ state: state, away: false, jobs: jobs });
+          firstRun(state);
           // an entry a computer sent is shown at once: the developer looks at the TV
           if (show && state.previews?.some((e) => e.id === show)) router.push("app", { id: show });
           show = "";
@@ -330,6 +339,7 @@ export function createStore(io: Io): Store {
               Object.keys(failures).forEach((id) => {
                 if (seen[id] !== failures[id].code) failed[id] = failures[id];
               });
+              firstRun(state);
               set({
                 status: "ready",
                 state: state,

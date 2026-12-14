@@ -148,3 +148,22 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     delete globalThis.getComputedStyle;
   }
 });
+
+test("the store opens first run at start until it is finished, and Home after", async () => {
+  const { fakeIo } = await import("./page-fake.mjs");
+  const { createStore } = require("../build/page/state.js");
+  const { router } = require("../build/page/router.js");
+  for (const [done, opens] of [
+    [false, "first-run"],
+    [true, "home"]
+  ]) {
+    router.go("home");
+    const fake = fakeIo();
+    fake.state.settings = { firstRunDone: done };
+    const store = createStore(fake.io);
+    store.start();
+    await until(() => store.view().status === "ready", "the store is connected");
+    assert.equal(router.current().name, opens, "firstRunDone " + done);
+    store.stop();
+  }
+});
