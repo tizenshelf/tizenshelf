@@ -276,7 +276,7 @@ const KIND = {
   "Decode Image": "decode",
   RasterTask: "raster",
   GPUTask: "gpu",
-  "Display::DrawAndSwap": "gpu"
+  "Display::DrawAndSwap": "draw"
 };
 // (work the page's own thread does; the others are counted on any thread)
 const PAGE_KINDS = new Set(["script", "gc", "parse", "style", "layout", "paint", "commit"]);
@@ -285,7 +285,8 @@ const ms1 = (us) => Math.round(us / 100) / 10;
 /**
  * The frames over one at 60 Hz in a trace between `from` and `to` (trace clock, us), and what ran
  * while each was due: the work by kind (script, gc, parse, style, layout, paint, commit on the
- * page's thread; decode, raster and gpu, the graphics chip's work, on any thread; what tasks ran
+ * page's thread; decode, raster, gpu (the graphics chip's work) and draw (the compositor drawing
+ * the frame: the graphics chip on a TV, software in a headless browser) on any thread; what tasks ran
  * beside the work named: "engine" on the page's thread, "compositor" on the compositor's, "gpu" on
  * the graphics chip's, which includes its wait for the screen), longest first, summed over the
  * threads (raster runs on several at once), and the scripts by function. A frame is late
