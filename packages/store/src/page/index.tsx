@@ -13,6 +13,7 @@ import { barDown, followBar, trackContent } from "./rail";
 import { hostWindow } from "./updater-host";
 import { sharedStore } from "./state";
 import { FRAME } from "./tokens";
+import { askForFullRate } from "./display-rate";
 
 const root = document.getElementById("root");
 if (root) {
@@ -41,6 +42,10 @@ if (root) {
   fit();
   window.addEventListener("resize", fit);
   render(<Shell />, root);
+  askForFullRate();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) askForFullRate();
+  });
   // The update screen (boot.ts loads it) follows this store.
   hostWindow().__osHost?.attach(sharedStore(), router);
   // The TV's language arrives asynchronously: draw again once it is known.

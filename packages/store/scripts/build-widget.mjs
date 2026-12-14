@@ -195,6 +195,7 @@ export async function buildWidget(options = {}) {
   await buildPage(stage);
   await buildPhone(path.join(stage, "phone"));
   copyFileSync(path.join(root, "assets", "launcher.png"), path.join(stage, "icon.png"));
+  copyFileSync(path.join(root, "assets", "black.mp4"), path.join(stage, "black.mp4"));
   writeFileSync(
     path.join(stage, "config.xml"),
     core.configXml.buildConfigXml({
