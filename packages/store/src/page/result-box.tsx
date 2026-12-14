@@ -271,6 +271,10 @@ function BoxView(props: { box: Box; out: boolean; state: StoreState | null }): V
   );
 }
 
+// How many pairings of `of` the person was told of: counted from the store's first state, not from
+// the first one the box saw (the box is drawn after the splash, and drawn anew after it shows again).
+let pairedTold: { of: Store; n: number } | null = null;
+
 /** The boxes, one at a time, in the shell over every screen: what the shell's `store` ended. */
 export function ResultBox(props: { store: Store }): VNode | null {
   const store = useStore(props.store);
@@ -281,7 +285,6 @@ export function ResultBox(props: { store: Store }): VNode | null {
   const queue = useRef<Box[]>([]);
   // each app's job reason as the queue showed it in this page's life
   const from = useRef<Record<string, string>>({});
-  const paired = useRef(-1);
   // what the page told, read from storage once and then kept here
   const told = useRef<{ told: Told | null; text: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -322,7 +325,9 @@ export function ResultBox(props: { store: Store }): VNode | null {
     told.current = { told: result.told, text: keepTold(result.told, told.current.text) };
     const boxes = boxesOf(result.ended, state);
     const pairs = state.phone?.paired ?? 0;
-    if (paired.current >= 0 && pairs > paired.current) {
+    if (pairedTold?.of !== props.store)
+      pairedTold = { of: props.store, n: store.pairedAtStart ?? pairs };
+    if (pairs > pairedTold.n) {
       const device = state.phone?.device ?? "";
       boxes.push({
         ids: [],
@@ -331,7 +336,7 @@ export function ResultBox(props: { store: Store }): VNode | null {
         line: t("box.paired")
       });
     }
-    paired.current = pairs;
+    pairedTold.n = pairs;
     if (boxes.length === 0) return;
     queue.current = queue.current.concat(boxes);
     if (!shown) next();
