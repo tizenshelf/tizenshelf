@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The update bot's work: find the newest upstream version of an entry and write the entry for it.
+// The update bot's work: find the newest upstream version of an entry and write the entry for it,
+// and the fields the tools make for any entry at the version it lists.
 
 // The bot never copies a field from anywhere but GitHub or npm: the source
 // facts, the address, and the size and hash it measures itself on the file it
@@ -14,11 +15,17 @@ import {
   type RevocationList
 } from "@tizenshelf/core";
 import { httpsFetch, integrityMatches } from "./artifact.js";
+import { pictures, type PictureDeps } from "./listing.js";
 import type { SourceResolver } from "./resolve.js";
+import { factsDescription, openLicense } from "./roster.js";
+import { scanPackage } from "./scan.js";
 
 const MAX_ARTIFACT_BYTES = 200 * 1024 * 1024;
 
 export type Download = (url: string, maxBytes: number) => Promise<Buffer>;
+export type RefreshDeps = PictureDeps & {
+  unpack: (data: Buffer) => Promise<Map<string, Buffer>>;
+};
 
 function version(entry: CatalogEntry): string {
   return entry.source.type === "npm" ? entry.source.version : entry.source.tag;
@@ -59,14 +66,16 @@ export function plainChanges(notes: string): string | undefined {
  * The entry for the newest upstream version, or null when it is already listed.
  * Everything but the version pins is copied from `entry`, `rollout` included
  * (publish stamps it later), except `released`, `changes` and `urgent`, which describe the old
- * version: the first two come from the new release when GitHub gives them, and are left out otherwise. Throws when the download does not match the digest
- * or integrity upstream lists.
+ * version: the first two come from the new release when GitHub gives them, and are left out otherwise.
+ * With `refresh`, the new version also gets the fields the tools make (refreshEntry). Throws when
+ * the download does not match the digest or integrity upstream lists.
  */
 export async function bumpEntry(
   entry: CatalogEntry,
   resolver: SourceResolver,
   download: Download = (url, max) => httpsFetch(url, max),
-  revocations?: RevocationList
+  revocations?: RevocationList,
+  refresh?: RefreshDeps
 ): Promise<CatalogEntry | null> {
   const latest = await resolver.latest(entry);
   const next: CatalogEntry = { ...entry, source: latest.source };
@@ -88,5 +97,82 @@ export async function bumpEntry(
   if (latest.released) next.released = latest.released;
   const changes = latest.notes === undefined ? undefined : plainChanges(latest.notes);
   if (changes) next.changes = changes;
-  return validateEntry(next);
+  const bumped = validateEntry(next);
+  return refresh ? refreshEntry(bumped, refresh, data) : bumped;
+}
+
+/** The notes of the release an entry lists, when GitHub has a release for its tag. */
+async function releaseNotes(
+  source: CatalogEntry["source"],
+  get: PictureDeps["get"]
+): Promise<string | undefined> {
+  if (source.type !== "github-release") return undefined;
+  try {
+    const release = (await get(
+      `https://api.github.com/repos/${source.repo}/releases/tags/${encodeURIComponent(source.tag)}`
+    )) as { body?: unknown } | null;
+    return typeof release?.body === "string" ? release.body : undefined;
+  } catch {
+    // No release to read: the changes and the pictures of its notes are left out.
+    return undefined;
+  }
+}
+
+/**
+ * The entry with the fields the tools make, for the version it lists: the effects the scan finds
+ * in the package, and whatever it lacks of the icon, the project's screenshots (up to 3), the
+ * release's changes, the licence and the description. What a person wrote stays, and nothing that
+ * is installed changes: the pins, hosts and privileges are kept. `data` is the package when the
+ * caller has it already.
+ */
+export async function refreshEntry(
+  entry: CatalogEntry,
+  deps: RefreshDeps,
+  data?: Buffer
+): Promise<CatalogEntry> {
+  data ??= await deps.getBytes(entry.artifact.url, entry.artifact.size + 1);
+  if (createHash("sha256").update(data).digest("hex") !== entry.artifact.sha256)
+    throw new Error(`${entry.id}: the package does not match its pin`);
+  const files = await deps.unpack(data);
+  // The scan cannot see the home network the dynamic run reached: that one stays when listed.
+  const effects = [
+    ...new Set([
+      ...scanPackage(files).effects,
+      ...(entry.effects ?? []).filter((effect) => effect === "home-network")
+    ])
+  ].sort();
+  let next: CatalogEntry = { ...entry, effects };
+  if (!effects.length) delete next.effects;
+  if (entry.source.type !== "npm") {
+    const repo = entry.source.repo;
+    const notes = await releaseNotes(entry.source, deps.get);
+    const changes = entry.changes ?? (notes === undefined ? undefined : plainChanges(notes));
+    const shots = entry.screenshots ?? [];
+    const latest = { source: entry.source, artifactUrl: entry.artifact.url, notes };
+    const shown =
+      entry.icon && shots.length >= 3
+        ? { icon: undefined, screenshots: [] }
+        : await pictures(repo, latest, files, deps);
+    const seen = new Set(shots.map((shot) => shot.sha256));
+    const added = shown.screenshots.filter((shot) => !seen.has(shot.sha256));
+    let license = entry.license;
+    if (!license) {
+      const about = (await deps.get(`https://api.github.com/repos/${repo}`)) as {
+        license?: { spdx_id?: unknown } | null;
+      } | null;
+      const spdx = about?.license?.spdx_id;
+      license = openLicense(typeof spdx === "string" ? spdx : undefined);
+    }
+    next = {
+      ...next,
+      ...(entry.icon || !shown.icon ? {} : { icon: shown.icon }),
+      ...(shots.length < 3 && added.length
+        ? { screenshots: [...shots, ...added].slice(0, 3) }
+        : {}),
+      ...(changes ? { changes } : {}),
+      ...(license ? { license } : {})
+    };
+  }
+  next = validateEntry(next);
+  return next.description ? next : validateEntry({ ...next, description: factsDescription(next) });
 }
