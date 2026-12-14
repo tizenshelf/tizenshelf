@@ -64,11 +64,15 @@ function checked(key: keyof Settings, value: unknown): Settings[keyof Settings] 
   }
 }
 
-export function createSettings(file: string): SettingsStore {
+/** `earlierVersionRan`: an earlier version of the store ran on this TV, so it is set up. */
+export function createSettings(file: string, earlierVersionRan: boolean): SettingsStore {
   const saved = readJson<Partial<Settings> | null>(file, null);
   // A settings file without firstRunDone is from a store in use before first run existed: that
-  // store is set up. Only a TV with no settings file yet is a fresh install.
-  let current: Settings = { ...DEFAULT_SETTINGS, firstRunDone: saved !== null };
+  // store is set up. Only a TV with no settings file and no earlier store is a fresh install.
+  let current: Settings = {
+    ...DEFAULT_SETTINGS,
+    firstRunDone: saved !== null || earlierVersionRan
+  };
   (Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]).forEach(function (key) {
     try {
       if (saved?.[key] !== undefined) {
@@ -78,6 +82,8 @@ export function createSettings(file: string): SettingsStore {
       // A damaged value falls back to the default.
     }
   });
+  // (written once: from the next start the store's own record names this version)
+  if (saved === null && earlierVersionRan) writeJsonAtomic(file, current);
   return {
     get: function () {
       return { ...current };

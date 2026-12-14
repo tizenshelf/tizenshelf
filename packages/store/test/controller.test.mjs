@@ -2243,3 +2243,29 @@ test("previews: a waiting pull request and an entry file show apart from the cat
     s.store.stop();
   }
 });
+
+test("first run is done where an earlier store version ran, even without a settings file", async () => {
+  const { readWidgetVersion } = require("../build/service/jobs.js");
+  const ownRecord = (widget) => (dataDir) =>
+    writeFileSync(
+      path.join(dataDir, "apps.json"),
+      JSON.stringify({
+        apps: {
+          tizenshelf: { entryId: "tizenshelf", packageId: "TizenShelf", version: widget, widget }
+        }
+      })
+    );
+  for (const [what, prepare, done] of [
+    ["a fresh install", undefined, false],
+    ["a fresh install started again", ownRecord(readWidgetVersion(widgetDir)), false],
+    ["a store in use, updated", ownRecord("0.8.0"), true]
+  ]) {
+    const s = await running({ prepare });
+    try {
+      assert.equal((await s.call("GET", "/state")).body.settings.firstRunDone, done, what);
+      assert.equal(existsSync(path.join(s.dataDir, "settings.json")), done, what);
+    } finally {
+      s.store.stop();
+    }
+  }
+});

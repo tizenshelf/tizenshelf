@@ -26,7 +26,7 @@ import { claimPort, listenFailed } from "./port";
 import { PACKAGE_ID, loadToken } from "./private-data";
 import type { JobEvent, Queue } from "./queue";
 import { createScheduler, TICK_MS, type Scheduler } from "./scheduler";
-import type { SelfUpdate } from "./self-update";
+import { STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
 import { createSettings } from "./settings";
 import { sweepStaged } from "./stage";
 import { createStateView } from "./state-view";
@@ -152,10 +152,14 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
 
   // Expiries and windows never see a clock set back.
   const now = createClock(dir + "/clock.json", deps.now);
-  const settings = createSettings(dir + "/settings.json");
   const apps = createAppsStore(dir + "/apps.json", function (error) {
     log("apps-save-failed", String(error));
   });
+  const widget = readWidgetVersion(deps.widgetDir);
+  // The store's own record from an earlier version (written at each start, below): a store in use,
+  // even when its person never changed a setting and so has no settings file.
+  const own = apps.get(STORE_ENTRY_ID);
+  const settings = createSettings(dir + "/settings.json", own !== null && own.widget !== widget);
   const identity = createIdentityStore({
     dir: dir,
     sharedFile: deps.sharedIdentityFile,
@@ -163,7 +167,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       return readAuthorCert(deps.widgetDir);
     }
   });
-  const widget = readWidgetVersion(deps.widgetDir);
   const catalog = createCatalogSync({
     version: widget,
     mirrors: deps.mirrors ?? MIRRORS,
