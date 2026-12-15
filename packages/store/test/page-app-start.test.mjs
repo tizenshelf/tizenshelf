@@ -26,8 +26,15 @@ globalThis.localStorage = {
   getItem: (key) => storage[key] ?? null,
   setItem: (key, value) => (storage[key] = String(value))
 };
+const fonts = [];
+globalThis.FontFace = function (family, data, descriptors) {
+  this.family = family;
+  this.size = data.length;
+  this.weight = descriptors.weight;
+};
 globalThis.document = {
   hidden: false,
+  fonts: { add: (face) => fonts.push(face) },
   documentElement: html,
   createElement: (tagName) => new FakeElement(tagName),
   addEventListener: (name, fn) => (listeners[name] = fn)
@@ -55,7 +62,7 @@ globalThis.window = {
     }
   }
 };
-const { startRequest, takeOverStart } = require("../build/page/app-start.js");
+const { afterStart, startRequest, takeOverStart } = require("../build/page/app-start.js");
 
 const data = (values) => Object.entries(values).map(([key, value]) => ({ key, value: [value] }));
 const GOOD = {
@@ -138,14 +145,66 @@ test("a second handover with the same since is still taken (page 2 ended before 
   assert.equal(launches.length, before + 2);
 });
 
-test("a store opened only for the start leaves when the app covers it", () => {
+test("a store opened only for the start leaves when the app covers it, its page never started", () => {
   request = handover({ since: String(Date.now() - 100) });
   takeOverStart(true);
+  let started = 0;
+  afterStart(() => started++);
   assert.equal(exits, 0);
   globalThis.document.hidden = true;
   listeners.visibilitychange();
-  assert.equal(exits, 1);
+  assert.deepEqual([exits, started], [1, 0]);
   globalThis.document.hidden = false;
+});
+
+test("a store opened for a start has the screen's font from the package before its first frame", () => {
+  const opened = [];
+  globalThis.window.tizen.filesystem = {
+    openFile: (path, mode) => {
+      opened.push(path + " " + mode);
+      return { readData: () => new Uint8Array(39380), close: () => opened.push("closed") };
+    }
+  };
+  request = handover({ since: String(Date.now()) });
+  takeOverStart(true);
+  assert.deepEqual(opened, ["wgt-package/overpass.woff2 r", "closed"]);
+  assert.deepEqual({ ...fonts.at(-1) }, { family: "Overpass", size: 39380, weight: "400 900" });
+  // a TV that cannot read it (before Tizen 5.0, or the read fails) draws the screen as before
+  const added = fonts.length;
+  for (const filesystem of [
+    undefined,
+    {
+      openFile: () => {
+        throw new Error("NotFoundError");
+      }
+    }
+  ]) {
+    globalThis.window.tizen.filesystem = filesystem;
+    request = handover({ since: String(Date.now()) });
+    takeOverStart(true);
+    assert.equal(startShown(screenOf()).title, "Starting Demo…");
+  }
+  assert.equal(fonts.length, added);
+  // a store that ran before has it
+  globalThis.window.tizen.filesystem = { openFile: () => assert.fail("read again") };
+  request = handover({ since: String(Date.now()) });
+  takeOverStart();
+  delete globalThis.window.tizen.filesystem;
+});
+
+test("a store opened for a start that fails starts its page when the screen goes", () => {
+  refuse = true;
+  request = handover({ since: String(Date.now() - 50) });
+  takeOverStart(true);
+  let started = 0;
+  afterStart(() => started++);
+  assert.equal(started, 0);
+  listeners["window:keydown"]({ stopPropagation() {}, preventDefault() {} });
+  assert.equal(started, 1);
+  refuse = false;
+  // a store that was running starts its page at once
+  afterStart(() => started++);
+  assert.equal(started, 2);
 });
 
 test("a start the TV refuses says so; the next key shows the store and does nothing else", () => {

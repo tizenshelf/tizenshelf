@@ -11,7 +11,7 @@
 
 import { asked, hostWindow, SELF, UPDATING } from "./updater-host";
 import { BASE, SERVICE_ID } from "./address";
-import { takeOverStart } from "./app-start";
+import { afterStart, takeOverStart } from "./app-start";
 
 interface TizenStart {
   application?: {
@@ -69,7 +69,8 @@ const host: NonNullable<ReturnType<typeof hostWindow>["__osHost"]> = {
         SELF in view.jobs && view.jobs[SELF].kind === "update" && view.jobs[SELF].step !== "queued";
       if (own || view.state?.apps.some((app) => app.ask)) loadUpdater();
     });
-  }
+  },
+  afterStart: afterStart
 };
 hostWindow().__osHost = host;
 window.addEventListener("appcontrol", loadIfAsked);
