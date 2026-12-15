@@ -640,15 +640,19 @@ private fun Stack(
                             )
                         }
                     }
-                    // A newer installer: its release page has the APK. Not while the install writes to the TV.
-                    val update = state.update?.takeIf { !state.writing }
+                    // A newer installer: its release page has the APK. It stays in its place on every
+                    // step, the install included: the install goes on while the page is open.
+                    val update = state.update
                     if (update != null) {
                         TextButton({ open(update.url) }, Modifier.widthIn(max = 168.dp).heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.update_out, update.version), textAlign = TextAlign.Center)
                         }
                     }
-                    androidx.compose.animation.AnimatedVisibility(top.help, enter = fadeIn(), exit = fadeOut()) {
-                        IconButton(onClick = { open(helpFor(page)) }) { Icon(Icons.help, stringResource(R.string.nav_help)) }
+                    // Help keeps its room when it goes, so the notice beside it does not move.
+                    Box(Modifier.size(48.dp)) {
+                        androidx.compose.animation.AnimatedVisibility(top.help, enter = fadeIn(), exit = fadeOut()) {
+                            IconButton(onClick = { open(helpFor(page)) }) { Icon(Icons.help, stringResource(R.string.nav_help)) }
+                        }
                     }
                 }
             }
