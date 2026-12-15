@@ -66,6 +66,7 @@ export {
 } from "./approval";
 export { httpFetch } from "./fetch";
 export { checkImage, imageInfo, imageType } from "./image";
+export { startColours, titleContrast } from "./start-colours";
 export { packModule, repackWgt } from "./packer";
 export type { PackInput, RuntimeFiles } from "./packer";
 export { counterOf, packageIdFor, widgetVersionFor } from "./package-id";

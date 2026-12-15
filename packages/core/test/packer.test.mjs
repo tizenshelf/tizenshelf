@@ -703,12 +703,14 @@ test("no generated page has an inline script", () => {
   }
 });
 
-test("a packed module's tile shows the app's own icon when the store has it", () => {
+test("a packed module's tile and start screen show the app's own icon when the store has it", () => {
   const entry = entryFor("demo-app", "tizenbrew-app");
-  const icon = Buffer.from("png bytes");
+  const icon = readFileSync(new URL("fixtures/icon-rgba.png", import.meta.url));
   const files = packModule({ entry, files: appModule(), counter: 1, runtime, icon });
   assert.ok(files.get("tizenshelf/icon.png").equals(icon));
   assert.match(text(files, "config.xml"), /<icon src="tizenshelf\/icon\.png"\/>/);
+  // the icon's two hues, for the start screen's background (start-colours.test.mjs)
+  assert.match(text(files, "index.html"), /data-colours="#[0-9a-f]{6},#[0-9a-f]{6}"/);
   const plain = packModule({ entry, files: appModule(), counter: 1, runtime });
   assert.equal(plain.get("tizenshelf/icon.png"), undefined);
   assert.match(text(plain, "config.xml"), /<icon src="tizenshelf\/mark\.png"\/>/);
