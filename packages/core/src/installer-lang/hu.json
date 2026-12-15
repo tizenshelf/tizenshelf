@@ -1,49 +1,54 @@
 {
+  "app_short_name": "TizenShelf",
   "page_title": "TizenShelf telepítő",
   "nav_close": "Bezárás",
   "nav_back": "Vissza",
   "nav_help": "Súgó",
   "get_help": "Segítség kérése",
-  "try_again": "Próbáld újra",
+  "try_again": "Újrapróbálkozás",
   "continue_": "Tovább",
   "cancel": "Mégse",
   "done": "Kész",
   "copy_address": "Cím másolása",
   "tv_model": "Samsung {1}",
   "new_certificate": "Új tanúsítvány",
-  "step_of": "{1}. lépés, összesen {2}",
-  "update_out": "Megjelent a(z) {1} telepítő",
+  "step_of": "{1}/{2}. lépés",
+  "update_out": "Megjelent a telepítő új verziója: {1}",
   "update_now": "Frissítés erre: {1}",
-  "update_busy": "Frissítés erre: {1}",
-  "offline": "A TizenShelf telepítő bezárult. Nyisd meg újra a folytatáshoz.",
-  "art_developer_mode": "Fejlesztői mód",
+  "update_busy": "Frissítés folyamatban: {1}",
+  "offline": "A TizenShelf telepítő bezárult. A folytatáshoz nyisd meg újra.",
+  "terminal_open": "A TizenShelf telepítő meg van nyitva a böngésződben.",
+  "terminal_running": "A TizenShelf telepítő már fut. Az oldala meg van nyitva a böngésződben.",
+  "terminal_address": "Ha mégsem, nyisd meg: {1}",
+  "fail_unforeseen": "Olyan hiba történt, amelyre a telepítő nem számított: {1}",
+  "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
   "art_find": {
-    "computer": "Egy tévé, és a számítógép, amely keresi",
-    "phone": "Egy tévé, és a telefon, amely keresi"
+    "computer": "Egy tévé és ez a számítógép, amely keresi",
+    "phone": "Egy tévé és ez a telefon, amely keresi"
   },
   "art_developer": {
-    "computer": "A tévé Fejlesztői mód képernyője, még kikapcsolva; ennek a számítógépnek a címe ({1}) kerül a Host PC IP mezőbe",
-    "phone": "A tévé Fejlesztői mód képernyője, még kikapcsolva; ennek a telefonnak a címe ({1}) kerül a Host PC IP mezőbe"
+    "computer": "A tévé Developer mode képernyője, még kikapcsolva; ennek a számítógépnek a címe ({1}) kerül a Host PC IP mezőbe",
+    "phone": "A tévé Developer mode képernyője, még kikapcsolva; ennek a telefonnak a címe ({1}) kerül a Host PC IP mezőbe"
   },
   "art_set": {
-    "computer": "A tévé Fejlesztői mód képernyője, bekapcsolva, ennek a számítógépnek a címével: {1}",
-    "phone": "A tévé Fejlesztői mód képernyője, bekapcsolva, ennek a telefonnak a címével: {1}"
+    "computer": "A tévé Developer mode képernyője, bekapcsolva, ennek a számítógépnek a címével: {1}",
+    "phone": "A tévé Developer mode képernyője, bekapcsolva, ennek a telefonnak a címével: {1}"
   },
   "art_restart": {
-    "computer": "A tévé Fejlesztői mód képernyője, bekapcsolva, ennek a számítógépnek a címével: {1}; a tévét újra kell indítani",
-    "phone": "A tévé Fejlesztői mód képernyője, bekapcsolva, ennek a telefonnak a címével: {1}; a tévét újra kell indítani"
+    "computer": "A tévé Developer mode képernyője, bekapcsolva, ennek a számítógépnek a címével: {1}; a tévét újra kell indítani",
+    "phone": "A tévé Developer mode képernyője, bekapcsolva, ennek a telefonnak a címével: {1}; a tévét újra kell indítani"
   },
-  "art_address_wrong": "A tévé Fejlesztői mód képernyője hibás címmel",
+  "art_address_wrong": "A tévé Developer mode képernyője hibás címmel",
   "art_trusted": {
-    "computer": "A tévén pipa látszik: csatlakozik ehhez a számítógéphez",
-    "phone": "A tévén pipa látszik: csatlakozik ehhez a telefonhoz"
+    "computer": "A tévén pipa látszik: csatlakozott ehhez a számítógéphez",
+    "phone": "A tévén pipa látszik: csatlakozott ehhez a telefonhoz"
   },
-  "art_sign_in": "Samsung tanúsítvány a tévédhez",
-  "art_installing_desc": "A tévé, amelyre a TizenShelf telepítése folyik",
-  "art_lock": "A tévé Fejlesztői mód képernyője, bekapcsolva, Host PC IP: 127.0.0.1",
-  "art_lock_restart": "A tévé Fejlesztői mód képernyője, bekapcsolva, Host PC IP: 127.0.0.1; a tévét újra kell indítani",
+  "art_sign_in": "A Samsung tanúsítványa a tévédhez",
+  "art_installing_desc": "A tévé, amelyre éppen települ a TizenShelf",
+  "art_lock": "A tévé Developer mode képernyője, bekapcsolva, Host PC IP: 127.0.0.1",
+  "art_lock_restart": "A tévé Developer mode képernyője, bekapcsolva, Host PC IP: 127.0.0.1; a tévét újra kell indítani",
   "art_done": "A TizenShelf a tévé alkalmazásai között",
   "find_looking": "A tévéd keresése",
   "find_body": "Kapcsold be a tévét, ha ki van kapcsolva.",
@@ -53,10 +58,11 @@
   "find_search_again": "Keresés újra",
   "find_enter_address": "Cím megadása",
   "find_next": "Tovább",
-  "find_none_title": "Nem találtam tévét",
+  "find_unknown_tv": "Ez a tévé már nincs a listán. Keress újra.",
+  "find_none_title": "Nem található tévé",
   "find_none_body": {
-    "computer": "Kapcsold be a tévét, és csatlakoztasd ugyanahhoz a hálózathoz, mint ez a számítógép.",
-    "phone": "Kapcsold be a tévét, és csatlakoztasd ugyanahhoz a Wi-Fi-hálózathoz, mint ez a telefon."
+    "computer": "Kapcsold be a tévét, és csatlakoztasd ugyanahhoz a hálózathoz, mint ezt a számítógépet.",
+    "phone": "Kapcsold be a tévét, és csatlakoztasd ugyanahhoz a Wi-Fi-hálózathoz, mint ezt a telefont."
   },
   "find_wifi_title": {
     "computer": "Csatlakozz a hálózathoz",
@@ -68,8 +74,8 @@
   },
   "find_local_title": "Engedélyezd a közeli eszközök elérését",
   "find_local_body": {
-    "computer": "A telepítőnek erre azért van szüksége, hogy megtalálja a tévét a hálózaton.",
-    "phone": "A telepítőnek erre azért van szüksége, hogy megtalálja a tévét a Wi-Fi-hálózaton."
+    "computer": "A telepítőnek ez kell ahhoz, hogy megtalálja a tévét a hálózatodon.",
+    "phone": "A telepítőnek ez kell ahhoz, hogy megtalálja a tévét a Wi-Fi-hálózatodon."
   },
   "find_local_allow": "Engedélyezés",
   "find_local_settings": "Beállítások megnyitása",
@@ -78,6 +84,8 @@
   "address_where": "A tévén: Beállítások, Általános, Hálózat, Hálózati állapot, IP-beállítások.",
   "address_label": "A tévé címe",
   "address_go": "Csatlakozás",
+  "address_asking": "A tévé megszólítása ezen a címen: {1}",
+  "address_none": "Ezen a címen nem válaszol Samsung tévé: {1}. A tévén a cím itt található: Beállítások, Általános, Hálózat, Hálózati állapot, IP-beállítások.",
   "wifi_title": {
     "computer": "Csatlakoztasd ezt a számítógépet a tévé hálózatához",
     "phone": "Csatlakoztasd ezt a telefont a tévé Wi-Fi-hálózatához"
@@ -86,49 +94,49 @@
     "computer": "Ennek a számítógépnek nincs címe a tévé hálózatán.",
     "phone": "Ennek a telefonnak nincs címe a tévé Wi-Fi-hálózatán."
   },
-  "wifi_settings": "Wi-Fi beállítások",
-  "dev_title": "Kapcsold be a Fejlesztői módot",
-  "dev_step_apps": "A tévén nyisd meg az <b>Apps</b> részt.",
+  "wifi_settings": "Wi-Fi-beállítások",
+  "dev_title": "Kapcsold be a Developer mode beállítást",
+  "dev_step_apps": "A tévén nyisd meg az <b>Apps</b> menüt.",
   "dev_step_keys": "A távirányítón nyomd meg: [1][2][3][4][5]. Nincsenek számgombok? Nyomd meg a [123] gombot, hogy megjelenjenek a képernyőn.",
-  "dev_step_switch": "Kapcsold be a <b>Fejlesztői módot</b>. A Host PC IP mezőbe ezt írd:",
+  "dev_step_switch": "Kapcsold be a <b>Developer mode</b> beállítást. A Host PC IP mezőbe ezt írd:",
   "dev_address_label": {
     "computer": "Ennek a számítógépnek a címe",
     "phone": "Ennek a telefonnak a címe"
   },
   "dev_step_restart": "Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig.",
-  "dev_waiting": "Várakozás a tévére",
+  "dev_waiting": "Várakozás a tévédre",
   "dev_checking": "A tévé ellenőrzése",
-  "dev_late": "Még várok. Be van kapcsolva a Fejlesztői mód, és újraindult a tévé?",
+  "dev_late": "Még tart a várakozás. Be van kapcsolva a Developer mode, és újraindult a tévé?",
   "dev_check_now": "Ellenőrzés most",
   "check_again": "Ellenőrzés újra",
   "dev_hint_restart": "A tévén a megfelelő cím van. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig.",
-  "dev_hint_silent": "A tévé nem válaszol. Ez újraindítás közben normális.",
+  "dev_hint_silent": "A tévé nem válaszol. Újraindulás közben ez normális.",
   "dev_address_changed": {
     "computer": "Ennek a számítógépnek új címe van. Add meg az új címet a tévén.",
     "phone": "Ennek a telefonnak új címe van. Add meg az új címet a tévén."
   },
-  "dev_still_waiting": "Még mindig nincs válasz. Leggyakrabban elírás van a tévén megadott címben, vagy a bekapcsológombot nem tartottad nyomva nagyjából 5 másodpercig.",
-  "problem_address_title": "Ellenőrizd a tévé címét",
+  "dev_still_waiting": "Még mindig nincs válasz. Legtöbbször elírás van a tévén megadott címben, vagy a bekapcsológomb nem volt nagyjából 5 másodpercig lenyomva.",
+  "problem_address_title": "Ellenőrizd a címet a tévén",
   "problem_address_has": {
     "computer": "A tévén a Host PC IP értéke {1}. Írd át ennek a számítógépnek a címére. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig.",
     "phone": "A tévén a Host PC IP értéke {1}. Írd át ennek a telefonnak a címére. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig."
   },
   "problem_address_unknown": {
-    "computer": "A tévé nem fogadta el ennek a számítógépnek a címét. A Host PC IP pontosan ennek a számítógépnek a címe legyen. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig.",
-    "phone": "A tévé nem fogadta el ennek a telefonnak a címét. A Host PC IP pontosan ennek a telefonnak a címe legyen. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig."
+    "computer": "A tévé nem fogadta el ezt a számítógépet. A Host PC IP pontosan ennek a számítógépnek a címe legyen. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig.",
+    "phone": "A tévé nem fogadta el ezt a telefont. A Host PC IP pontosan ennek a telefonnak a címe legyen. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig."
   },
   "problem_network_title": {
     "computer": "A tévé nem válaszol ennek a számítógépnek",
     "phone": "A tévé nem válaszol ennek a telefonnak"
   },
   "problem_network_body": {
-    "computer": "A tévé megbízik ebben a számítógépben, tehát a hálózat van útban. Ellenőrizd, hogy mindkettő ugyanazon a hálózaton van, nem vendéghálózaton, és próbáld újra.",
-    "phone": "A tévé megbízik ebben a telefonban, tehát a Wi-Fi-hálózat van útban. Ellenőrizd, hogy mindkettő ugyanazon a Wi-Fi-hálózaton van, nem vendéghálózaton, és próbáld újra."
+    "computer": "A tévé megbízik ebben a számítógépben, tehát a hálózattal van gond. Ellenőrizd, hogy mindkettő ugyanazon a hálózaton van, és nem vendéghálózaton, majd próbáld újra.",
+    "phone": "A tévé megbízik ebben a telefonban, tehát a hálózattal van gond. Ellenőrizd, hogy mindkettő ugyanazon a Wi-Fi-hálózaton van, és nem vendéghálózaton, majd próbáld újra."
   },
   "problem_generic_title": "Ez nem sikerült",
   "ready_title": {
-    "computer": "A tévé megbízik ebben a számítógépben",
-    "phone": "A tévé megbízik ebben a telefonban"
+    "computer": "A tévéd megbízik ebben a számítógépben",
+    "phone": "A tévéd megbízik ebben a telefonban"
   },
   "ready_body": {
     "computer": "Leteheted a távirányítót. A többi ezen a számítógépen történik.",
@@ -142,32 +150,40 @@
     "computer": "Ezen a számítógépen már van tanúsítvány ehhez a tévéhez. A TizenShelf ezzel települ.",
     "phone": "Ezen a telefonon már van tanúsítvány ehhez a tévéhez. A TizenShelf ezzel települ."
   },
-  "sign_in_title": "Jelentkezz be a Samsungba",
+  "sign_in_title": "Jelentkezz be a Samsung-fiókodba",
   "sign_in_body": {
-    "computer": "A Samsung adja ki azt a tanúsítványt, amellyel a tévé ellenőrzi az alkalmazásokat. A jelszavad csak a Samsunghoz jut el; a tanúsítvány ezen a számítógépen és a tévén marad.",
-    "phone": "A Samsung adja ki azt a tanúsítványt, amellyel a tévé ellenőrzi az alkalmazásokat. A jelszavad csak a Samsunghoz jut el; a tanúsítvány ezen a telefonon és a tévén marad."
+    "computer": "A Samsung készíti azt a tanúsítványt, amellyel a tévéd ellenőrzi az alkalmazásokat. A jelszavad csak a Samsunghoz jut el; a tanúsítvány ezen a számítógépen és a tévéden marad.",
+    "phone": "A Samsung készíti azt a tanúsítványt, amellyel a tévéd ellenőrzi az alkalmazásokat. A jelszavad csak a Samsunghoz jut el; a tanúsítvány ezen a telefonon és a tévéden marad."
   },
-  "sign_in_paste_instead": "Beillesztés kézzel",
+  "sign_in_reinstall": "Új tanúsítvány esetén a másik tanúsítvánnyal telepített alkalmazásokat (például: Nuvio, TizenBrew) újra kell telepíteni.",
+  "sign_in_asking": "Tanúsítvány kérése a Samsungtól",
+  "sign_in_paste_instead": "Inkább beillesztem",
   "sign_in_go": "Bejelentkezés",
   "sign_in_opens": "megnyitja a Samsung oldalát",
-  "sign_in_again": "Jelentkezz be újra",
+  "sign_in_again": "Bejelentkezés újra",
   "sign_in_paste": "Válasz beillesztése",
   "sign_in_no_answer_title": "A Samsung válasza nem érkezett meg",
-  "sign_in_no_answer_body": "Ha befejezted a bejelentkezést, másold ki a böngésző utolsó oldalának címét, és illeszd be ide. Ha nem, jelentkezz be újra.",
+  "sign_in_no_answer_body": "Ha befejezted a bejelentkezést, másold ki a böngészőben utoljára megjelent oldal címét, és illeszd be ide. Ha nem, jelentkezz be újra.",
   "sign_in_refused_title": "A Samsung nem adott tanúsítványt",
-  "sign_in_refused_body": "A haladásod megmaradt. A Samsung szolgáltatása lehet, hogy túlterhelt: próbáld újra néhány perc múlva.",
+  "sign_in_refused_body": "Az eddigi lépések megmaradtak. Lehet, hogy a Samsung szolgáltatása túlterhelt: próbáld újra néhány perc múlva.",
   "sign_in_port_title": "Bejelentkezés után illeszd be a Samsung válaszát",
   "sign_in_port_body": {
-    "computer": "A telepítő nem tudja magától megkapni a Samsung válaszát: a portját használhatja egy másik alkalmazás ezen a számítógépen, és az az alkalmazás látja a bejelentkezésedet.",
-    "phone": "A telepítő nem tudja magától megkapni a Samsung válaszát: a portját használhatja egy másik alkalmazás ezen a telefonon, és az az alkalmazás látja a bejelentkezésedet."
+    "computer": "A telepítő nem tudja magától fogadni a Samsung válaszát: lehet, hogy a portját egy másik alkalmazás használja ezen a számítógépen, és az az alkalmazás láthatja a bejelentkezésedet.",
+    "phone": "A telepítő nem tudja magától fogadni a Samsung válaszát: lehet, hogy a portját egy másik alkalmazás használja ezen a telefonon, és az az alkalmazás láthatja a bejelentkezésedet."
   },
   "sign_in_waiting_title": "Várakozás a Samsung-bejelentkezésre",
   "sign_in_waiting_text": "Fejezd be a bejelentkezést. A telepítő magától átveszi a Samsung válaszát.",
   "paste_title": "Illeszd be a Samsung válaszát",
-  "paste_body": "Bejelentkezés után a Samsung oldalának van egy címe. Másold ki az egész címet, és illeszd be ide.",
+  "paste_body": "Bejelentkezés után a Samsung oldalának van egy címe. Másold ki a teljes címet, és illeszd be ide.",
   "paste_from_clipboard": "Beillesztés a vágólapról",
   "paste_field": "A Samsung válasza",
   "paste_send": "Küldés",
+  "paste_wrong": "Ez nem a Samsung válasza. Annak az oldalnak a teljes címét illeszd be, amelyet a Samsung a bejelentkezés után mutatott.",
+  "callback_paste": "Illeszd be ide vagy a telepítőbe a Samsung teljes válaszát.",
+  "callback_done_title": "Bejelentkezve",
+  "callback_done": "Bejelentkezve. Bezárhatod ezt a lapot, és visszatérhetsz a TizenShelf telepítőhöz.",
+  "callback_return": "A Samsung válasza megérkezett a telepítőhöz. Ha a telepítő nem került magától előtérbe:",
+  "callback_return_link": "Vissza a telepítőhöz",
   "install_title": "A TizenShelf telepítése",
   "install_sending_to": "Küldés ide: {1}",
   "install_sent": "{1} / {2}",
@@ -175,15 +191,21 @@
   "install_phase_signed": "Aláírva",
   "install_phase_send": "Küldés a tévére",
   "install_phase_sent": "Elküldve a tévére",
-  "install_phase_install": "Telepítés a tévén",
+  "install_phase_install": "Telepítés a tévére",
+  "install_looking": "A tévére telepített alkalmazások lekérdezése",
+  "install_removing": "A régi TizenShelf eltávolítása a tévéről",
+  "handoff_sending": "A tanúsítvány átadása a tévének",
+  "handoff_starting": "A TizenShelf indítása a tévén",
+  "handoff_waiting": "Várakozás, hogy a tévén lévő TizenShelf átvegye a tanúsítványát",
+  "handoff_waiting_open": "Nyisd meg a tévén a TizenShelf alkalmazást. A tanúsítványa már várja.",
   "install_leave": "Elhagyhatod ezt a képernyőt. Értesítés jelzi, ha kész.",
   "install_keep_on": "Hagyd bekapcsolva a tévét. Nagyjából egy percig tart.",
   "install_firewall": {
     "computer": "Ha ez a számítógép megkérdezi, engedélyezed-e a bejövő kapcsolatokat, engedélyezd: a tévé innen kéri le a tanúsítványát.",
     "phone": "Ha ez a telefon megkérdezi, engedélyezed-e a bejövő kapcsolatokat, engedélyezd: a tévé innen kéri le a tanúsítványát."
   },
-  "install_back_tv_installs": "A tévé telepíti a TizenShelfet, ezt most nem lehet megállítani. A Vissza gomb újra működik, ha kész.",
-  "install_back_removing": "A tévé eltávolítja a régi TizenShelfet, ezt most nem lehet megállítani. A Vissza gomb újra működik, ha kész.",
+  "install_back_tv_installs": "A tévé éppen telepíti a TizenShelf alkalmazást, ezt most nem lehet megállítani. A Vissza gomb újra működik, ha kész.",
+  "install_back_removing": "A tévé éppen eltávolítja a régi TizenShelf alkalmazást, ezt most nem lehet megállítani. A Vissza gomb újra működik, ha kész.",
   "install_back_handoff": "A TizenShelf már a tévén van, és beállítja magát. A Vissza gomb újra működik, ha kész.",
   "install_stop": "Megállítás",
   "install_again": "Telepítés újra",
@@ -193,57 +215,68 @@
   "fail_cancelled_body": "Semmi sem települt. A tévé olyan, mint volt.",
   "fail_generic_title": "A TizenShelf még nincs a tévén",
   "fail_generic_body": "Indítsd újra a tévét, majd próbáld újra.",
+  "fail_install": "A tévé nem tudta telepíteni a TizenShelf alkalmazást.",
+  "fail_install_said": "A tévé nem tudta telepíteni a TizenShelf alkalmazást. A válasza: {1}",
   "fail_unreachable_title": {
-    "computer": "A tévé nem válaszol többé ennek a számítógépnek",
-    "phone": "A tévé nem válaszol többé ennek a telefonnak"
+    "computer": "A tévé már nem válaszol ennek a számítógépnek",
+    "phone": "A tévé már nem válaszol ennek a telefonnak"
   },
   "fail_unreachable_body": {
     "computer": "Ellenőrizd, hogy a tévé be van kapcsolva, és ez a számítógép még mindig ugyanazon a hálózaton van, majd próbáld újra.",
     "phone": "Ellenőrizd, hogy a tévé be van kapcsolva, és ez a telefon még mindig ugyanazon a Wi-Fi-hálózaton van, majd próbáld újra."
   },
-  "fail_timeout_title": "A tévé túl sokáig válaszol",
+  "fail_timeout_title": "A tévé túl lassan válaszolt",
   "fail_timeout_body": {
-    "computer": "Hagyd bekapcsolva a tévét, és próbáld újra. Ha ismétlődik, vidd közelebb ezt a számítógépet a Wi-Fi routerhez.",
-    "phone": "Hagyd bekapcsolva a tévét, és próbáld újra. Ha ismétlődik, vidd közelebb ezt a telefont a Wi-Fi routerhez."
+    "computer": "Hagyd bekapcsolva a tévét, és próbáld újra. Ha megismétlődik, vidd közelebb ezt a számítógépet a Wi-Fi-routerhez.",
+    "phone": "Hagyd bekapcsolva a tévét, és próbáld újra. Ha megismétlődik, vidd közelebb ezt a telefont a Wi-Fi-routerhez."
   },
   "fail_closed_title": "A tévé bontotta a kapcsolatot",
   "fail_closed_body": "Ha a tévéhez másik alkalmazás vagy számítógép csatlakozik, például a Tizen Studio vagy egy másik telepítő, zárd be, majd próbáld újra.",
-  "fail_space_title": "Nincs hely a tévén",
-  "fail_space_body": "Töröld a tévén azt az alkalmazást, amelyet már nem használsz, majd próbáld újra.",
+  "fail_space_title": "Nincs neki hely a tévén",
+  "fail_space_body": "Törölj a tévéről egy alkalmazást, amelyet már nem használsz, majd próbáld újra.",
   "fail_other_cert_title": "A TizenShelf már a tévén van",
-  "fail_other_cert_body": "Másik tanúsítvánnyal települt, és a tévé az újat csak akkor fogadja el, ha ez a példány el lett távolítva.",
-  "replace_lost_title": "Mit töröl az eltávolítás a tévén",
-  "replace_lost_body": "A TizenShelf beállításait, az általa telepített alkalmazások listáját és a frissítések visszavonására tartott másolatokat. Az alkalmazások a tévén maradnak, de az új TizenShelf nem tudja frissíteni őket. Egy alkalmazás frissítéséhez töröld, majd telepítsd újra: ez törli az alkalmazás adatait, például a bejelentkezéseket.",
+  "fail_other_cert_body": "Másik tanúsítvánnyal települt, és a tévé az újat csak a meglévő példány eltávolítása után fogadja el.",
+  "replace_lost_title": "Mit töröl a tévéről az eltávolítás",
+  "replace_lost_body": "A TizenShelf beállításait, az általa telepített alkalmazások listáját és a frissítések visszavonásához megőrzött másolatokat. Az alkalmazások a tévén maradnak, de az új TizenShelf nem tudja frissíteni őket. Ha frissíteni akarsz egyet, töröld, majd telepítsd újra: ez törli az alkalmazás adatait, például a bejelentkezéseit.",
   "replace_action": "Eltávolítás és telepítés",
-  "fail_remove_title": "A tévé megtartotta a régi TizenShelfet",
-  "fail_remove_body": "Töröld a tévén (Apps, tartsd lenyomva az OK gombot a TizenShelfen), majd próbáld újra.",
+  "fail_remove_title": "A régi TizenShelf a tévén maradt",
+  "fail_remove_body": "Töröld a tévén (Apps, tartsd lenyomva az OK gombot a TizenShelf ikonján), majd próbáld újra.",
   "fail_cert_title": "A tévé elutasította a tanúsítványt",
-  "fail_cert_body": "Lehet, hogy lejárt, vagy másik tévéhez tartozik. Készíts újat: ehhez újra be kell jelentkezned a Samsungba.",
+  "fail_cert_body": "Lehet, hogy lejárt, vagy másik tévéhez tartozik. Készíts újat: ehhez újra be kell jelentkezned a Samsung-fiókodba.",
   "fail_platform_title": "A tévé szoftvere túl régi",
   "fail_platform_body": "Frissítsd a tévé szoftverét, majd próbáld újra.",
-  "fail_contested_title": "A tanúsítványt más is megkaphatta",
-  "fail_contested_body": "A hálózatodon egy másik eszköz letölthette a tévédnek szánt tanúsítványt, ezért már nem biztonságos használni. Készíts újat: ehhez újra be kell jelentkezned a Samsungba.",
-  "fail_handoff_title": "A tévén lévő TizenShelf nem vette át a tanúsítványt",
+  "fail_contested_title": "Lehet, hogy a tanúsítvány másnál is megvan",
+  "fail_contested_body": "Lehet, hogy a hálózatodon egy másik eszköz letöltötte a tévédnek szánt tanúsítványt, ezért már nem biztonságos használni. Készíts újat: ehhez újra be kell jelentkezned a Samsung-fiókodba.",
+  "fail_handoff_title": "A tévén lévő TizenShelf nem vette át a tanúsítványát",
   "fail_handoff_body": "A kapcsolat megszakadt az átadás közben. Hagyd bekapcsolva a tévét, majd próbáld újra.",
-  "lock_title": "Irányítsd vissza a Fejlesztői módot a tévére",
+  "fail_handoff_never": {
+    "computer": "A tévé egyszer sem csatlakozott ehhez a számítógéphez. Nyisd meg a tévén a TizenShelf alkalmazást, majd próbáld újra.",
+    "phone": "A tévé egyszer sem csatlakozott ehhez a telefonhoz. Nyisd meg a tévén a TizenShelf alkalmazást, majd próbáld újra."
+  },
+  "fail_handoff_address": {
+    "computer": "Ennek a számítógépnek a címe a tévé hálózatán nem otthoni hálózati cím (10.x.x.x, 172.16-31.x.x vagy 192.168.x.x), a tévé pedig más címről nem fogad el tanúsítványt. Csatlakoztasd ezt a számítógépet ugyanahhoz a routerhez, mint a tévét, VPN nélkül, majd próbáld újra.",
+    "phone": "Ennek a telefonnak a címe a tévé Wi-Fi-hálózatán nem otthoni hálózati cím (10.x.x.x, 172.16-31.x.x vagy 192.168.x.x), a tévé pedig más címről nem fogad el tanúsítványt. Csatlakoztasd ezt a telefont ugyanahhoz a routerhez, mint a tévét, VPN nélkül, majd próbáld újra."
+  },
+  "lock_title": "A Developer mode mutasson újra a tévére",
   "lock_body": "Még egy utolsó változtatás, hogy a tévé magától frissíthesse az alkalmazásokat.",
-  "lock_step_address": "Hagyd bekapcsolva a <b>Fejlesztői módot</b>, és a Host PC IP mezőbe írd be: <b>127.0.0.1</b>.",
-  "lock_hint_off": "A Fejlesztői mód ki van kapcsolva. Kapcsold vissza: a TizenShelf ezen keresztül telepít alkalmazásokat.",
-  "lock_hint_not_set": "A tévén a Host PC IP értéke {1}. Írd át 127.0.0.1-re.",
+  "lock_step_address": "Hagyd bekapcsolva a <b>Developer mode</b> beállítást, és a Host PC IP mezőbe írd be: <b>127.0.0.1</b>.",
+  "lock_hint_off": "A Developer mode ki van kapcsolva. Kapcsold vissza: a TizenShelf ezen keresztül telepít alkalmazásokat.",
+  "lock_hint_not_set": "A tévén a Host PC IP értéke {1}. Írd át erre: 127.0.0.1.",
   "lock_hint_still_here": {
-    "computer": "A tévén még mindig ennek a számítógépnek a címe van. Írd át 127.0.0.1-re.",
-    "phone": "A tévén még mindig ennek a telefonnak a címe van. Írd át 127.0.0.1-re."
+    "computer": "A tévén még mindig ennek a számítógépnek a címe van. Írd át erre: 127.0.0.1.",
+    "phone": "A tévén még mindig ennek a telefonnak a címe van. Írd át erre: 127.0.0.1."
   },
   "lock_hint_restart": "A tévén 127.0.0.1 van. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig.",
   "lock_still_waiting": {
-    "computer": "A tévé 3 perce nem válaszol, ezért ez a számítógép nem látja, hogy elfogadta-e a 127.0.0.1 címet. Ha mind a négy lépést elvégezted, válaszd a Kész a tévén gombot. A tévén lévő TizenShelf is ellenőrzi: Beállítások, Állapotellenőrzés.",
-    "phone": "A tévé 3 perce nem válaszol, ezért ez a telefon nem látja, hogy elfogadta-e a 127.0.0.1 címet. Ha mind a négy lépést elvégezted, válaszd a Kész a tévén gombot. A tévén lévő TizenShelf is ellenőrzi: Beállítások, Állapotellenőrzés."
+    "computer": "A tévé 3 perce nem válaszol, ezért ez a számítógép nem látja, hogy átvette-e a 127.0.0.1 címet. Ha mind a négy lépést elvégezted, válaszd a Kész a tévén gombot. A tévén lévő TizenShelf is ellenőrzi ezt: Beállítások, Állapotellenőrzés.",
+    "phone": "A tévé 3 perce nem válaszol, ezért ez a telefon nem látja, hogy átvette-e a 127.0.0.1 címet. Ha mind a négy lépést elvégezted, válaszd a Kész a tévén gombot. A tévén lévő TizenShelf is ellenőrzi ezt: Beállítások, Állapotellenőrzés."
   },
   "lock_by_hand": "Kész a tévén",
+  "lock_unseen": "A telepítő nem látta, hogy a tévé átvette a 127.0.0.1 címet. A TizenShelf is ellenőrzi ezt: ha nem tud alkalmazásokat telepíteni, a tévén a Beállítások, Állapotellenőrzés megmondja, mi a teendő.",
   "lock_notification_title": "Egy lépés van hátra a tévén",
-  "lock_notification": "Állítsd vissza a Host PC IP értékét 127.0.0.1-re, és indítsd újra a tévét, hogy a TizenShelf telepíthessen alkalmazásokat.",
+  "lock_notification": "Állítsd vissza a Host PC IP értékét erre: 127.0.0.1, és indítsd újra a tévét, hogy a TizenShelf telepíthessen alkalmazásokat.",
   "done_title": "A TizenShelf a tévéden van",
-  "done_body": "Nyisd meg az <b>Apps</b> részből a tévén. Mostantól ott telepítesz és frissítesz mindent, a távirányítóval.",
-  "done_notification": "Nyisd meg az Apps részből a tévén.",
+  "done_body": "Nyisd meg a tévén az <b>Apps</b> menüből. Mostantól ott telepítesz és frissítesz mindent, a távirányítóval.",
+  "done_notification": "Nyisd meg a tévén az Apps menüből.",
   "done_finished": "A telepítő végzett. Bezárhatod ezt az ablakot."
 }

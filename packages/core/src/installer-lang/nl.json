@@ -1,5 +1,6 @@
 {
-  "page_title": "TizenShelf-installatieprogramma",
+  "app_short_name": "TizenShelf",
+  "page_title": "TizenShelf Installer",
   "nav_close": "Sluiten",
   "nav_back": "Terug",
   "nav_help": "Help",
@@ -12,11 +13,15 @@
   "tv_model": "Samsung {1}",
   "new_certificate": "Nieuw certificaat",
   "step_of": "Stap {1} van {2}",
-  "update_out": "Installatieprogramma {1} is er",
+  "update_out": "Installatieprogramma {1} is beschikbaar",
   "update_now": "Bijwerken naar {1}",
-  "update_busy": "Bijwerken naar {1}",
-  "offline": "Het TizenShelf-installatieprogramma is gesloten. Open het opnieuw om verder te gaan.",
-  "art_developer_mode": "Ontwikkelaarsmodus",
+  "update_busy": "Bezig met bijwerken naar {1}",
+  "offline": "TizenShelf Installer is gesloten. Open het opnieuw om verder te gaan.",
+  "terminal_open": "TizenShelf Installer is geopend in je browser.",
+  "terminal_running": "TizenShelf Installer is al actief. De pagina is geopend in je browser.",
+  "terminal_address": "Zo niet, open dan {1}",
+  "fail_unforeseen": "Er ging iets mis dat het installatieprogramma niet verwachtte: {1}",
+  "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
   "art_find": {
@@ -24,26 +29,26 @@
     "phone": "Een tv, en deze telefoon die ernaar zoekt"
   },
   "art_developer": {
-    "computer": "Het scherm Ontwikkelaarsmodus van de tv, nog uit; het adres van deze computer, {1}, komt bij Host PC IP",
-    "phone": "Het scherm Ontwikkelaarsmodus van de tv, nog uit; het adres van deze telefoon, {1}, komt bij Host PC IP"
+    "computer": "Het scherm Developer mode van de tv, nog uit; het adres van deze computer, {1}, komt bij Host PC IP",
+    "phone": "Het scherm Developer mode van de tv, nog uit; het adres van deze telefoon, {1}, komt bij Host PC IP"
   },
   "art_set": {
-    "computer": "Het scherm Ontwikkelaarsmodus van de tv, aan, met het adres van deze computer, {1}",
-    "phone": "Het scherm Ontwikkelaarsmodus van de tv, aan, met het adres van deze telefoon, {1}"
+    "computer": "Het scherm Developer mode van de tv, aan, met het adres van deze computer, {1}",
+    "phone": "Het scherm Developer mode van de tv, aan, met het adres van deze telefoon, {1}"
   },
   "art_restart": {
-    "computer": "Het scherm Ontwikkelaarsmodus van de tv, aan, met het adres van deze computer, {1}; de tv moet opnieuw opstarten",
-    "phone": "Het scherm Ontwikkelaarsmodus van de tv, aan, met het adres van deze telefoon, {1}; de tv moet opnieuw opstarten"
+    "computer": "Het scherm Developer mode van de tv, aan, met het adres van deze computer, {1}; de tv moet opnieuw opstarten",
+    "phone": "Het scherm Developer mode van de tv, aan, met het adres van deze telefoon, {1}; de tv moet opnieuw opstarten"
   },
-  "art_address_wrong": "Het scherm Ontwikkelaarsmodus van de tv met een verkeerd adres",
+  "art_address_wrong": "Het scherm Developer mode van de tv met een verkeerd adres",
   "art_trusted": {
     "computer": "De tv toont een vinkje: verbonden met deze computer",
     "phone": "De tv toont een vinkje: verbonden met deze telefoon"
   },
   "art_sign_in": "Een certificaat van Samsung voor je tv",
-  "art_installing_desc": "De tv, met TizenShelf die wordt geïnstalleerd",
-  "art_lock": "Het scherm Ontwikkelaarsmodus van de tv, aan, met Host PC IP 127.0.0.1",
-  "art_lock_restart": "Het scherm Ontwikkelaarsmodus van de tv, aan, met Host PC IP 127.0.0.1; de tv moet opnieuw opstarten",
+  "art_installing_desc": "De tv, waarop TizenShelf wordt geïnstalleerd",
+  "art_lock": "Het scherm Developer mode van de tv, aan, met Host PC IP 127.0.0.1",
+  "art_lock_restart": "Het scherm Developer mode van de tv, aan, met Host PC IP 127.0.0.1; de tv moet opnieuw opstarten",
   "art_done": "TizenShelf tussen de apps op de tv",
   "find_looking": "Zoeken naar je tv",
   "find_body": "Zet de tv aan als hij uit staat.",
@@ -53,10 +58,11 @@
   "find_search_again": "Opnieuw zoeken",
   "find_enter_address": "Adres invoeren",
   "find_next": "Volgende",
+  "find_unknown_tv": "Die tv staat niet meer in de lijst. Zoek opnieuw.",
   "find_none_title": "Geen tv gevonden",
   "find_none_body": {
-    "computer": "Zet de tv aan en zet hem op hetzelfde netwerk als deze computer.",
-    "phone": "Zet de tv aan en zet hem op hetzelfde wifi als deze telefoon."
+    "computer": "Zet de tv aan en verbind hem met hetzelfde netwerk als deze computer.",
+    "phone": "Zet de tv aan en verbind hem met hetzelfde wifinetwerk als deze telefoon."
   },
   "find_wifi_title": {
     "computer": "Verbind met het netwerk",
@@ -64,12 +70,12 @@
   },
   "find_wifi_body": {
     "computer": "Gebruik het netwerk waar je tv op zit. Het zoeken begint vanzelf zodra deze computer verbonden is.",
-    "phone": "Gebruik het wifi waar je tv op zit. Het zoeken begint vanzelf zodra deze telefoon verbonden is."
+    "phone": "Gebruik het wifinetwerk waar je tv op zit. Het zoeken begint vanzelf zodra deze telefoon verbonden is."
   },
   "find_local_title": "Toegang tot apparaten in de buurt toestaan",
   "find_local_body": {
     "computer": "Het installatieprogramma heeft dit nodig om de tv op je netwerk te vinden.",
-    "phone": "Het installatieprogramma heeft dit nodig om de tv op je wifi te vinden."
+    "phone": "Het installatieprogramma heeft dit nodig om de tv op je wifinetwerk te vinden."
   },
   "find_local_allow": "Toestaan",
   "find_local_settings": "Instellingen openen",
@@ -78,19 +84,21 @@
   "address_where": "Op de tv: Instellingen, Algemeen, Netwerk, Netwerkstatus, IP-instellingen.",
   "address_label": "Adres van de tv",
   "address_go": "Verbinden",
+  "address_asking": "Contact zoeken met de tv op {1}",
+  "address_none": "Op {1} antwoordt geen Samsung-tv. Op de tv staat het adres bij Instellingen, Algemeen, Netwerk, Netwerkstatus, IP-instellingen.",
   "wifi_title": {
     "computer": "Verbind deze computer met het netwerk van de tv",
-    "phone": "Verbind deze telefoon met de wifi van de tv"
+    "phone": "Verbind deze telefoon met het wifinetwerk van de tv"
   },
   "wifi_body": {
     "computer": "Deze computer heeft geen adres op het netwerk van de tv.",
-    "phone": "Deze telefoon heeft geen adres op de wifi van de tv."
+    "phone": "Deze telefoon heeft geen adres op het wifinetwerk van de tv."
   },
   "wifi_settings": "Wifi-instellingen",
-  "dev_title": "Zet de Ontwikkelaarsmodus aan",
+  "dev_title": "Zet Developer mode aan",
   "dev_step_apps": "Open op de tv <b>Apps</b>.",
   "dev_step_keys": "Druk op de afstandsbediening op [1][2][3][4][5]. Geen cijfertoetsen? Druk op [123] om ze op het scherm te tonen.",
-  "dev_step_switch": "Zet de <b>Ontwikkelaarsmodus</b> aan. Voer als Host PC IP in:",
+  "dev_step_switch": "Zet <b>Developer mode</b> aan. Voer als Host PC IP in:",
   "dev_address_label": {
     "computer": "Adres van deze computer",
     "phone": "Adres van deze telefoon"
@@ -98,7 +106,7 @@
   "dev_step_restart": "Start de tv opnieuw op: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden.",
   "dev_waiting": "Wachten op je tv",
   "dev_checking": "De tv controleren",
-  "dev_late": "Nog aan het wachten. Staat de Ontwikkelaarsmodus aan, en is de tv opnieuw opgestart?",
+  "dev_late": "Nog aan het wachten. Staat Developer mode aan, en is de tv opnieuw opgestart?",
   "dev_check_now": "Nu controleren",
   "check_again": "Opnieuw controleren",
   "dev_hint_restart": "De tv heeft het juiste adres. Start de tv opnieuw op: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden.",
@@ -118,12 +126,12 @@
     "phone": "De tv heeft deze telefoon niet geaccepteerd. Stel Host PC IP precies in op het adres van deze telefoon. Start de tv opnieuw op: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden."
   },
   "problem_network_title": {
-    "computer": "De tv antwoordt deze computer niet",
-    "phone": "De tv antwoordt deze telefoon niet"
+    "computer": "De tv reageert niet op deze computer",
+    "phone": "De tv reageert niet op deze telefoon"
   },
   "problem_network_body": {
-    "computer": "De tv vertrouwt deze computer, dus het netwerk zit in de weg. Controleer of beide op hetzelfde netwerk zitten, niet op een gastnetwerk, en probeer het opnieuw.",
-    "phone": "De tv vertrouwt deze telefoon, dus het wifi zit in de weg. Controleer of beide op hetzelfde wifi zitten, niet op een gastnetwerk, en probeer het opnieuw."
+    "computer": "De tv vertrouwt deze computer, dus het ligt aan het netwerk. Controleer of beide op hetzelfde netwerk zitten, niet op een gastnetwerk, en probeer het opnieuw.",
+    "phone": "De tv vertrouwt deze telefoon, dus het ligt aan het wifinetwerk. Controleer of beide op hetzelfde wifinetwerk zitten, niet op een gastnetwerk, en probeer het opnieuw."
   },
   "problem_generic_title": "Dat is niet gelukt",
   "ready_title": {
@@ -147,14 +155,16 @@
     "computer": "Samsung maakt het certificaat waarmee je tv apps controleert. Je wachtwoord gaat alleen naar Samsung; het certificaat blijft op deze computer en op je tv.",
     "phone": "Samsung maakt het certificaat waarmee je tv apps controleert. Je wachtwoord gaat alleen naar Samsung; het certificaat blijft op deze telefoon en op je tv."
   },
+  "sign_in_reinstall": "Een nieuw certificaat betekent dat apps die met een ander certificaat zijn geïnstalleerd, zoals Nuvio of TizenBrew, opnieuw moeten worden geïnstalleerd.",
+  "sign_in_asking": "Het certificaat aanvragen bij Samsung",
   "sign_in_paste_instead": "Liever plakken",
   "sign_in_go": "Inloggen",
   "sign_in_opens": "opent de pagina van Samsung",
   "sign_in_again": "Opnieuw inloggen",
   "sign_in_paste": "Antwoord plakken",
   "sign_in_no_answer_title": "Het antwoord van Samsung is niet aangekomen",
-  "sign_in_no_answer_body": "Als je klaar was met inloggen, kopieer dan het adres van de laatste pagina die de browser toonde en plak het hier. Zo niet, log dan opnieuw in.",
-  "sign_in_refused_title": "Samsung gaf geen certificaat",
+  "sign_in_no_answer_body": "Als je het inloggen hebt afgerond, kopieer dan het adres van de laatste pagina die de browser toonde en plak het hier. Zo niet, log dan opnieuw in.",
+  "sign_in_refused_title": "Samsung heeft geen certificaat afgegeven",
   "sign_in_refused_body": "Je voortgang blijft bewaard. De dienst van Samsung is misschien druk: probeer het over een paar minuten opnieuw.",
   "sign_in_port_title": "Plak het antwoord van Samsung na het inloggen",
   "sign_in_port_body": {
@@ -168,6 +178,12 @@
   "paste_from_clipboard": "Plakken vanaf klembord",
   "paste_field": "Antwoord van Samsung",
   "paste_send": "Versturen",
+  "paste_wrong": "Dat is niet het antwoord van Samsung. Plak het hele adres van de pagina die Samsung toonde nadat je was ingelogd.",
+  "callback_paste": "Plak het hele antwoord van Samsung hier, of in het installatieprogramma.",
+  "callback_done_title": "Ingelogd",
+  "callback_done": "Ingelogd. Je kunt dit tabblad sluiten en teruggaan naar TizenShelf Installer.",
+  "callback_return": "Het antwoord van Samsung is bij het installatieprogramma aangekomen. Als het installatieprogramma niet vanzelf naar voren kwam:",
+  "callback_return_link": "Terug naar het installatieprogramma",
   "install_title": "TizenShelf installeren",
   "install_sending_to": "Versturen naar {1}",
   "install_sent": "{1} van {2}",
@@ -176,14 +192,20 @@
   "install_phase_send": "Versturen naar de tv",
   "install_phase_sent": "Naar de tv verstuurd",
   "install_phase_install": "Installeren op de tv",
-  "install_leave": "Je kunt dit scherm verlaten. Een melding laat weten wanneer het klaar is.",
+  "install_looking": "Bekijken wat er op de tv is geïnstalleerd",
+  "install_removing": "Het oude TizenShelf van de tv verwijderen",
+  "handoff_sending": "De tv zijn certificaat geven",
+  "handoff_starting": "TizenShelf starten op de tv",
+  "handoff_waiting": "Wachten tot TizenShelf op de tv zijn certificaat overneemt",
+  "handoff_waiting_open": "Open TizenShelf op de tv. Het certificaat ligt ervoor klaar.",
+  "install_leave": "Je kunt dit scherm verlaten. Je krijgt een melding als het klaar is.",
   "install_keep_on": "Laat de tv aan. Dit duurt ongeveer een minuut.",
   "install_firewall": {
     "computer": "Als deze computer vraagt of inkomende verbindingen zijn toegestaan, sta ze dan toe: de tv haalt zijn certificaat hier op.",
     "phone": "Als deze telefoon vraagt of inkomende verbindingen zijn toegestaan, sta ze dan toe: de tv haalt zijn certificaat hier op."
   },
-  "install_back_tv_installs": "De tv installeert TizenShelf en kan nu niet worden gestopt. Terug werkt weer als het klaar is.",
-  "install_back_removing": "De tv verwijdert het oude TizenShelf en kan nu niet worden gestopt. Terug werkt weer als het klaar is.",
+  "install_back_tv_installs": "De tv installeert TizenShelf en kan nu niet worden gestopt. Terug werkt weer als hij klaar is.",
+  "install_back_removing": "De tv verwijdert het oude TizenShelf en kan nu niet worden gestopt. Terug werkt weer als hij klaar is.",
   "install_back_handoff": "TizenShelf staat op de tv en richt zichzelf in. Terug werkt weer als het klaar is.",
   "install_stop": "Stoppen",
   "install_again": "Opnieuw installeren",
@@ -193,17 +215,19 @@
   "fail_cancelled_body": "Er is niets geïnstalleerd. De tv is zoals hij was.",
   "fail_generic_title": "TizenShelf staat nog niet op de tv",
   "fail_generic_body": "Start de tv opnieuw op en probeer het opnieuw.",
+  "fail_install": "De tv kon TizenShelf niet installeren.",
+  "fail_install_said": "De tv kon TizenShelf niet installeren. Het antwoord van de tv: {1}",
   "fail_unreachable_title": {
-    "computer": "De tv antwoordt deze computer niet meer",
-    "phone": "De tv antwoordt deze telefoon niet meer"
+    "computer": "De tv reageert niet meer op deze computer",
+    "phone": "De tv reageert niet meer op deze telefoon"
   },
   "fail_unreachable_body": {
     "computer": "Zorg dat de tv aan staat en deze computer nog op hetzelfde netwerk zit, en probeer het opnieuw.",
-    "phone": "Zorg dat de tv aan staat en deze telefoon nog op hetzelfde wifi zit, en probeer het opnieuw."
+    "phone": "Zorg dat de tv aan staat en deze telefoon nog op hetzelfde wifinetwerk zit, en probeer het opnieuw."
   },
   "fail_timeout_title": "De tv deed er te lang over om te antwoorden",
   "fail_timeout_body": {
-    "computer": "Laat de tv aan en probeer het opnieuw. Gebeurt het weer, houd deze computer dan dichter bij de wifirouter.",
+    "computer": "Laat de tv aan en probeer het opnieuw. Gebeurt het weer, zet deze computer dan dichter bij de wifirouter.",
     "phone": "Laat de tv aan en probeer het opnieuw. Gebeurt het weer, houd deze telefoon dan dichter bij de wifirouter."
   },
   "fail_closed_title": "De tv heeft de verbinding verbroken",
@@ -213,9 +237,9 @@
   "fail_other_cert_title": "TizenShelf staat al op de tv",
   "fail_other_cert_body": "Het is met een ander certificaat geïnstalleerd, en de tv neemt het nieuwe pas aan als die kopie is verwijderd.",
   "replace_lost_title": "Wat verwijderen op de tv wist",
-  "replace_lost_body": "De instellingen van TizenShelf, de lijst met apps die het heeft geïnstalleerd en de kopieën om updates ongedaan te maken. De apps blijven op de tv, maar het nieuwe TizenShelf kan ze niet bijwerken. Wil je er een bijwerken, verwijder hem dan en installeer hem opnieuw: dat wist de gegevens van de app, zoals zijn inlogs.",
+  "replace_lost_body": "De instellingen van TizenShelf, de lijst met apps die het heeft geïnstalleerd en de kopieën om updates ongedaan te maken. De apps blijven op de tv, maar het nieuwe TizenShelf kan ze niet bijwerken. Wil je er een bijwerken, verwijder hem dan en installeer hem opnieuw: dat wist de gegevens van de app, ook waarmee je bent ingelogd.",
   "replace_action": "Verwijderen en installeren",
-  "fail_remove_title": "De tv heeft het oude TizenShelf bewaard",
+  "fail_remove_title": "De tv heeft het oude TizenShelf behouden",
   "fail_remove_body": "Verwijder het op de tv (Apps, houd OK ingedrukt op TizenShelf) en probeer het opnieuw.",
   "fail_cert_title": "De tv heeft het certificaat geweigerd",
   "fail_cert_body": "Het is misschien verlopen of hoort bij een andere tv. Maak een nieuw certificaat: daarvoor log je opnieuw in bij Samsung.",
@@ -225,10 +249,18 @@
   "fail_contested_body": "Een ander apparaat op je netwerk heeft misschien het certificaat opgehaald dat voor je tv bedoeld was, dus het is niet meer veilig. Maak een nieuw certificaat: daarvoor log je opnieuw in bij Samsung.",
   "fail_handoff_title": "TizenShelf op de tv heeft zijn certificaat niet overgenomen",
   "fail_handoff_body": "De verbinding viel weg tijdens de overdracht. Laat de tv aan en probeer het opnieuw.",
-  "lock_title": "Richt de Ontwikkelaarsmodus weer op de tv",
+  "fail_handoff_never": {
+    "computer": "De tv heeft nooit verbinding gemaakt met deze computer. Open TizenShelf op de tv en probeer het opnieuw.",
+    "phone": "De tv heeft nooit verbinding gemaakt met deze telefoon. Open TizenShelf op de tv en probeer het opnieuw."
+  },
+  "fail_handoff_address": {
+    "computer": "Het adres van deze computer op het netwerk van de tv is geen thuisnetwerkadres (10.x.x.x, 172.16-31.x.x of 192.168.x.x), en de tv neemt van geen enkel ander adres een certificaat aan. Verbind deze computer met dezelfde router als de tv, zonder VPN, en probeer het opnieuw.",
+    "phone": "Het adres van deze telefoon op het wifinetwerk van de tv is geen thuisnetwerkadres (10.x.x.x, 172.16-31.x.x of 192.168.x.x), en de tv neemt van geen enkel ander adres een certificaat aan. Verbind deze telefoon met dezelfde router als de tv, zonder VPN, en probeer het opnieuw."
+  },
+  "lock_title": "Richt Developer mode weer op de tv",
   "lock_body": "Nog één wijziging, zodat de tv apps zelf kan bijwerken.",
-  "lock_step_address": "Laat de <b>Ontwikkelaarsmodus</b> aan en voer <b>127.0.0.1</b> in als Host PC IP.",
-  "lock_hint_off": "De Ontwikkelaarsmodus staat uit. Zet hem weer aan: TizenShelf installeert apps ermee.",
+  "lock_step_address": "Laat <b>Developer mode</b> aan en voer <b>127.0.0.1</b> in als Host PC IP.",
+  "lock_hint_off": "Developer mode staat uit. Zet die weer aan: TizenShelf installeert er apps mee.",
   "lock_hint_not_set": "De tv heeft {1} als Host PC IP. Verander dat in 127.0.0.1.",
   "lock_hint_still_here": {
     "computer": "De tv heeft nog het adres van deze computer. Verander dat in 127.0.0.1.",
@@ -236,14 +268,15 @@
   },
   "lock_hint_restart": "De tv heeft 127.0.0.1. Start de tv opnieuw op: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden.",
   "lock_still_waiting": {
-    "computer": "De tv antwoordt al 3 minuten niet, dus deze computer kan niet zien of 127.0.0.1 is overgenomen. Als je alle vier de stappen hebt gedaan, kies dan Klaar op de tv. TizenShelf op de tv controleert het ook, bij Instellingen, Statuscontrole.",
-    "phone": "De tv antwoordt al 3 minuten niet, dus deze telefoon kan niet zien of 127.0.0.1 is overgenomen. Als je alle vier de stappen hebt gedaan, kies dan Klaar op de tv. TizenShelf op de tv controleert het ook, bij Instellingen, Statuscontrole."
+    "computer": "De tv antwoordt al 3 minuten niet, dus deze computer kan niet zien of 127.0.0.1 is overgenomen. Als je alle vier de stappen hebt gedaan, kies dan ‘Klaar op de tv’. TizenShelf op de tv controleert het ook, bij Instellingen, Statuscontrole.",
+    "phone": "De tv antwoordt al 3 minuten niet, dus deze telefoon kan niet zien of 127.0.0.1 is overgenomen. Als je alle vier de stappen hebt gedaan, kies dan ‘Klaar op de tv’. TizenShelf op de tv controleert het ook, bij Instellingen, Statuscontrole."
   },
   "lock_by_hand": "Klaar op de tv",
+  "lock_unseen": "Het installatieprogramma zag niet dat de tv 127.0.0.1 heeft overgenomen. TizenShelf controleert het ook: als het geen apps kan installeren, staat op de tv bij Instellingen, Statuscontrole wat je moet doen.",
   "lock_notification_title": "Nog één stap op de tv",
   "lock_notification": "Zet Host PC IP terug op 127.0.0.1 en start de tv opnieuw op, zodat TizenShelf apps kan installeren.",
   "done_title": "TizenShelf staat op je tv",
-  "done_body": "Open het via <b>Apps</b> op de tv. Voortaan installeer en update je daar alles, met de afstandsbediening.",
+  "done_body": "Open het via <b>Apps</b> op de tv. Voortaan doe je alle installaties en updates daar, met de afstandsbediening.",
   "done_notification": "Open het via Apps op de tv.",
   "done_finished": "Het installatieprogramma is klaar. Je kunt dit venster sluiten."
 }

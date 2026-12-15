@@ -1,22 +1,27 @@
 {
+  "app_short_name": "TizenShelf",
   "page_title": "Instalador do TizenShelf",
   "nav_close": "Fechar",
   "nav_back": "Voltar",
   "nav_help": "Ajuda",
-  "get_help": "Pedir ajuda",
+  "get_help": "Obter ajuda",
   "try_again": "Tentar novamente",
   "continue_": "Continuar",
   "cancel": "Cancelar",
-  "done": "Concluir",
+  "done": "Concluído",
   "copy_address": "Copiar endereço",
   "tv_model": "Samsung {1}",
   "new_certificate": "Novo certificado",
   "step_of": "Passo {1} de {2}",
-  "update_out": "O instalador {1} já saiu",
+  "update_out": "O instalador {1} está disponível",
   "update_now": "Atualizar para {1}",
   "update_busy": "A atualizar para {1}",
-  "offline": "O instalador do TizenShelf foi fechado. Abra novamente para continuar.",
-  "art_developer_mode": "Modo de programador",
+  "offline": "O instalador do TizenShelf foi fechado. Abra-o novamente para continuar.",
+  "terminal_open": "O instalador do TizenShelf está aberto no seu navegador.",
+  "terminal_running": "O instalador do TizenShelf já está a correr. A página dele está aberta no seu navegador.",
+  "terminal_address": "Se não estiver, abra {1}",
+  "fail_unforeseen": "Ocorreu um erro que o instalador não esperava: {1}",
+  "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
   "art_find": {
@@ -24,35 +29,36 @@
     "phone": "Uma TV, e este telemóvel à procura dela"
   },
   "art_developer": {
-    "computer": "o ecrã Modo de programador da TV, ainda desativado; o endereço deste computador, {1}, vai em Host PC IP",
-    "phone": "o ecrã Modo de programador da TV, ainda desativado; o endereço deste telemóvel, {1}, vai em Host PC IP"
+    "computer": "O ecrã Developer mode da TV, ainda desativado; o endereço deste computador, {1}, é para introduzir em Host PC IP",
+    "phone": "O ecrã Developer mode da TV, ainda desativado; o endereço deste telemóvel, {1}, é para introduzir em Host PC IP"
   },
   "art_set": {
-    "computer": "o ecrã Modo de programador da TV, ativado, com o endereço deste computador, {1}",
-    "phone": "o ecrã Modo de programador da TV, ativado, com o endereço deste telemóvel, {1}"
+    "computer": "O ecrã Developer mode da TV, ativado, com o endereço deste computador, {1}",
+    "phone": "O ecrã Developer mode da TV, ativado, com o endereço deste telemóvel, {1}"
   },
   "art_restart": {
-    "computer": "o ecrã Modo de programador da TV, ativado, com o endereço deste computador, {1}; a TV precisa reiniciar",
-    "phone": "o ecrã Modo de programador da TV, ativado, com o endereço deste telemóvel, {1}; a TV precisa reiniciar"
+    "computer": "O ecrã Developer mode da TV, ativado, com o endereço deste computador, {1}; a TV precisa de reiniciar",
+    "phone": "O ecrã Developer mode da TV, ativado, com o endereço deste telemóvel, {1}; a TV precisa de reiniciar"
   },
-  "art_address_wrong": "o ecrã Modo de programador da TV com um endereço errado",
+  "art_address_wrong": "O ecrã Developer mode da TV com um endereço errado",
   "art_trusted": {
     "computer": "A TV mostra um visto: ligada a este computador",
     "phone": "A TV mostra um visto: ligada a este telemóvel"
   },
   "art_sign_in": "Um certificado da Samsung para a sua TV",
   "art_installing_desc": "A TV, com o TizenShelf a ser instalado",
-  "art_lock": "o ecrã Modo de programador da TV, ativado, com Host PC IP 127.0.0.1",
-  "art_lock_restart": "o ecrã Modo de programador da TV, ativado, com Host PC IP 127.0.0.1; a TV precisa reiniciar",
+  "art_lock": "O ecrã Developer mode da TV, ativado, com Host PC IP 127.0.0.1",
+  "art_lock_restart": "O ecrã Developer mode da TV, ativado, com Host PC IP 127.0.0.1; a TV precisa de reiniciar",
   "art_done": "O TizenShelf entre as apps da TV",
   "find_looking": "A procurar a sua TV",
   "find_body": "Ligue a TV, se estiver desligada.",
-  "find_tvs": "Suas TVs",
+  "find_tvs": "As suas TVs",
   "find_one_title": "Esta é a sua TV?",
-  "find_many_title": "Qual TV?",
-  "find_search_again": "Pesquisar novamente",
+  "find_many_title": "Qual das TVs?",
+  "find_search_again": "Procurar novamente",
   "find_enter_address": "Introduzir endereço",
   "find_next": "Avançar",
+  "find_unknown_tv": "Essa TV já não está na lista. Procure novamente.",
   "find_none_title": "Nenhuma TV encontrada",
   "find_none_body": {
     "computer": "Ligue a TV e coloque-a na mesma rede que este computador.",
@@ -66,18 +72,20 @@
     "computer": "Use a rede em que a sua TV está. A pesquisa começa sozinha quando este computador se ligar.",
     "phone": "Use o Wi-Fi em que a sua TV está. A pesquisa começa sozinha quando este telemóvel se ligar."
   },
-  "find_local_title": "Permitir acesso a dispositivos próximos",
+  "find_local_title": "Permita o acesso a dispositivos próximos",
   "find_local_body": {
-    "computer": "O instalador precisa disso para encontrar a TV na sua rede.",
-    "phone": "O instalador precisa disso para encontrar a TV no seu Wi-Fi."
+    "computer": "O instalador precisa disto para encontrar a TV na sua rede.",
+    "phone": "O instalador precisa disto para encontrar a TV no seu Wi-Fi."
   },
   "find_local_allow": "Permitir",
-  "find_local_settings": "Abrir configurações",
+  "find_local_settings": "Abrir definições",
   "network_settings": "Definições de rede",
   "address_title": "Introduza o endereço da TV",
   "address_where": "Na TV: Definições, Geral, Rede, Estado da rede, Definições de IP.",
   "address_label": "Endereço da TV",
   "address_go": "Ligar",
+  "address_asking": "A contactar a TV em {1}",
+  "address_none": "Nenhuma TV Samsung responde em {1}. Na TV, o endereço está em Definições, Geral, Rede, Estado da rede, Definições de IP.",
   "wifi_title": {
     "computer": "Ligue este computador à rede da TV",
     "phone": "Ligue este telemóvel ao Wi-Fi da TV"
@@ -87,75 +95,77 @@
     "phone": "Este telemóvel não tem endereço no Wi-Fi da TV."
   },
   "wifi_settings": "Definições de Wi-Fi",
-  "dev_title": "Ative o Modo de programador",
+  "dev_title": "Ative o Developer mode",
   "dev_step_apps": "Na TV, abra <b>Apps</b>.",
-  "dev_step_keys": "No comando, prima [1][2][3][4][5]. Sem teclas numéricas? Prima [123] para mostrá-las no ecrã.",
-  "dev_step_switch": "Ative o <b>Modo de programador</b>. Como Host PC IP, introduza:",
+  "dev_step_keys": "No comando, prima [1][2][3][4][5]. Sem teclas numéricas? Prima [123] para as mostrar no ecrã.",
+  "dev_step_switch": "Ative o <b>Developer mode</b>. Em Host PC IP, introduza:",
   "dev_address_label": {
     "computer": "Endereço deste computador",
     "phone": "Endereço deste telemóvel"
   },
-  "dev_step_restart": "Reinicie a TV: mantenha premido o botão de ligar do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
+  "dev_step_restart": "Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
   "dev_waiting": "A aguardar a sua TV",
   "dev_checking": "A verificar a TV",
-  "dev_late": "Ainda a aguardar. O Modo de programador está ativado e a TV foi reiniciada?",
+  "dev_late": "Ainda a aguardar. O Developer mode está ativado e a TV foi reiniciada?",
   "dev_check_now": "Verificar agora",
   "check_again": "Verificar novamente",
-  "dev_hint_restart": "A TV tem o endereço certo. Reinicie a TV: mantenha premido o botão de ligar do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
-  "dev_hint_silent": "A TV não responde. Isso é normal enquanto ela reinicia.",
+  "dev_hint_restart": "A TV tem o endereço certo. Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
+  "dev_hint_silent": "A TV não responde. É normal enquanto reinicia.",
   "dev_address_changed": {
     "computer": "Este computador tem um endereço novo. Introduza o novo na TV.",
     "phone": "Este telemóvel tem um endereço novo. Introduza o novo na TV."
   },
-  "dev_still_waiting": "Ainda sem resposta. Na maior parte das vezes, o endereço na TV tem um erro de escrita, ou o botão de ligar não foi mantido premido por cerca de 5 segundos.",
+  "dev_still_waiting": "Ainda sem resposta. Na maior parte das vezes, o endereço na TV tem um erro de escrita, ou o botão de alimentação não foi mantido premido durante cerca de 5 segundos.",
   "problem_address_title": "Verifique o endereço da TV",
   "problem_address_has": {
-    "computer": "A TV tem {1} como Host PC IP. Troque pelo endereço deste computador. Reinicie a TV: mantenha premido o botão de ligar do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
-    "phone": "A TV tem {1} como Host PC IP. Troque pelo endereço deste telemóvel. Reinicie a TV: mantenha premido o botão de ligar do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos."
+    "computer": "A TV tem {1} como Host PC IP. Troque pelo endereço deste computador. Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
+    "phone": "A TV tem {1} como Host PC IP. Troque pelo endereço deste telemóvel. Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos."
   },
   "problem_address_unknown": {
-    "computer": "A TV não aceitou este computador. Defina o Host PC IP exatamente como o endereço deste computador. Reinicie a TV: mantenha premido o botão de ligar do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
-    "phone": "A TV não aceitou este telemóvel. Defina o Host PC IP exatamente como o endereço deste telemóvel. Reinicie a TV: mantenha premido o botão de ligar do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos."
+    "computer": "A TV não aceitou este computador. Em Host PC IP, introduza exatamente o endereço deste computador. Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
+    "phone": "A TV não aceitou este telemóvel. Em Host PC IP, introduza exatamente o endereço deste telemóvel. Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos."
   },
   "problem_network_title": {
     "computer": "A TV não responde a este computador",
     "phone": "A TV não responde a este telemóvel"
   },
   "problem_network_body": {
-    "computer": "A TV confia em este computador, por isso é a rede que está a interferir. Verifique se os dois estão na mesma rede, e não numa rede de convidados, e tente novamente.",
-    "phone": "A TV confia em este telemóvel, por isso é o Wi-Fi que está a interferir. Verifique se os dois estão no mesmo Wi-Fi, e não num Wi-Fi de convidados, e tente novamente."
+    "computer": "A TV confia neste computador, por isso o problema está na rede. Verifique se os dois estão na mesma rede, e não numa rede de convidados, e tente novamente.",
+    "phone": "A TV confia neste telemóvel, por isso o problema está no Wi-Fi. Verifique se os dois estão no mesmo Wi-Fi, e não numa rede de convidados, e tente novamente."
   },
-  "problem_generic_title": "Isso não funcionou",
+  "problem_generic_title": "Não funcionou",
   "ready_title": {
-    "computer": "A sua TV confia em este computador",
-    "phone": "A sua TV confia em este telemóvel"
+    "computer": "A sua TV confia neste computador",
+    "phone": "A sua TV confia neste telemóvel"
   },
   "ready_body": {
-    "computer": "Pode pousar o comando. O resto acontece em este computador.",
-    "phone": "Pode pousar o comando. O resto acontece em este telemóvel."
+    "computer": "Pode pousar o comando. O resto acontece neste computador.",
+    "phone": "Pode pousar o comando. O resto acontece neste telemóvel."
   },
   "ready_cert_until": {
-    "computer": "Este computador já tem um certificado para esta TV, válido até {1}. O TizenShelf é instalado com ele.",
-    "phone": "Este telemóvel já tem um certificado para esta TV, válido até {1}. O TizenShelf é instalado com ele."
+    "computer": "Este computador já tem um certificado para esta TV, válido até {1}. O TizenShelf será instalado com ele.",
+    "phone": "Este telemóvel já tem um certificado para esta TV, válido até {1}. O TizenShelf será instalado com ele."
   },
   "ready_cert": {
-    "computer": "Este computador já tem um certificado para esta TV. O TizenShelf é instalado com ele.",
-    "phone": "Este telemóvel já tem um certificado para esta TV. O TizenShelf é instalado com ele."
+    "computer": "Este computador já tem um certificado para esta TV. O TizenShelf será instalado com ele.",
+    "phone": "Este telemóvel já tem um certificado para esta TV. O TizenShelf será instalado com ele."
   },
-  "sign_in_title": "Inicie sessão na Samsung",
+  "sign_in_title": "Inicie sessão na sua conta Samsung",
   "sign_in_body": {
-    "computer": "A Samsung cria o certificado com que a sua TV confere as apps. Sua senha vai só para a Samsung; o certificado fica neste computador e na sua TV.",
-    "phone": "A Samsung cria o certificado com que a sua TV confere as apps. Sua senha vai só para a Samsung; o certificado fica neste telemóvel e na sua TV."
+    "computer": "A Samsung cria o certificado que a sua TV usa para verificar as apps. A sua palavra-passe vai apenas para a Samsung; o certificado fica neste computador e na sua TV.",
+    "phone": "A Samsung cria o certificado que a sua TV usa para verificar as apps. A sua palavra-passe vai apenas para a Samsung; o certificado fica neste telemóvel e na sua TV."
   },
-  "sign_in_paste_instead": "Colar em vez disso",
+  "sign_in_reinstall": "Com um certificado novo, as apps instaladas com outro, como o Nuvio ou o TizenBrew, têm de ser instaladas novamente.",
+  "sign_in_asking": "A pedir o certificado à Samsung",
+  "sign_in_paste_instead": "Colar manualmente",
   "sign_in_go": "Iniciar sessão",
   "sign_in_opens": "abre a página da Samsung",
   "sign_in_again": "Iniciar sessão novamente",
   "sign_in_paste": "Colar a resposta",
   "sign_in_no_answer_title": "A resposta da Samsung não chegou",
-  "sign_in_no_answer_body": "Se terminou de iniciar sessão, copie o endereço da última página que o navegador mostrou e cole aqui. Se não, inicie sessão novamente.",
-  "sign_in_refused_title": "A Samsung não deu um certificado",
-  "sign_in_refused_body": "Seu progresso foi guardado. O serviço da Samsung pode estar ocupado: tente novamente em alguns minutos.",
+  "sign_in_no_answer_body": "Se terminou de iniciar sessão, copie o endereço da última página que o navegador mostrou e cole-o aqui. Caso contrário, inicie sessão novamente.",
+  "sign_in_refused_title": "A Samsung não emitiu o certificado",
+  "sign_in_refused_body": "O seu progresso foi guardado. O serviço da Samsung pode estar ocupado: tente novamente dentro de alguns minutos.",
   "sign_in_port_title": "Cole a resposta da Samsung depois de iniciar sessão",
   "sign_in_port_body": {
     "computer": "O instalador não consegue receber a resposta da Samsung sozinho: outra app neste computador pode estar a usar a porta dele, e essa app pode ver o seu início de sessão.",
@@ -164,10 +174,16 @@
   "sign_in_waiting_title": "A aguardar o início de sessão na Samsung",
   "sign_in_waiting_text": "Termine o início de sessão. O instalador recebe a resposta da Samsung sozinho.",
   "paste_title": "Cole a resposta da Samsung",
-  "paste_body": "Depois de iniciar sessão, a página da Samsung tem um endereço. Copie o endereço inteiro e cole aqui.",
+  "paste_body": "Depois de iniciar sessão, a página da Samsung tem um endereço. Copie o endereço inteiro e cole-o aqui.",
   "paste_from_clipboard": "Colar da área de transferência",
   "paste_field": "Resposta da Samsung",
   "paste_send": "Enviar",
+  "paste_wrong": "Essa não é a resposta da Samsung. Cole o endereço inteiro da página que a Samsung mostrou depois de iniciar sessão.",
+  "callback_paste": "Cole aqui a resposta inteira da Samsung, ou cole-a no instalador.",
+  "callback_done_title": "Sessão iniciada",
+  "callback_done": "Sessão iniciada. Pode fechar este separador e voltar ao instalador do TizenShelf.",
+  "callback_return": "A resposta da Samsung chegou ao instalador. Se o instalador não passou para a frente sozinho:",
+  "callback_return_link": "Voltar ao instalador",
   "install_title": "A instalar o TizenShelf",
   "install_sending_to": "A enviar para {1}",
   "install_sent": "{1} de {2}",
@@ -176,23 +192,31 @@
   "install_phase_send": "A enviar para a TV",
   "install_phase_sent": "Enviado para a TV",
   "install_phase_install": "A instalar na TV",
+  "install_looking": "A ver o que a TV tem instalado",
+  "install_removing": "A remover o TizenShelf antigo da TV",
+  "handoff_sending": "A entregar o certificado à TV",
+  "handoff_starting": "A iniciar o TizenShelf na TV",
+  "handoff_waiting": "A aguardar que o TizenShelf na TV receba o seu certificado",
+  "handoff_waiting_open": "Abra o TizenShelf na TV. O certificado está à espera dele.",
   "install_leave": "Pode sair deste ecrã. Uma notificação avisa quando terminar.",
-  "install_keep_on": "Mantenha a TV ligada. Leva cerca de um minuto.",
+  "install_keep_on": "Mantenha a TV ligada. Demora cerca de um minuto.",
   "install_firewall": {
     "computer": "Se este computador perguntar se deve permitir ligações de entrada, permita: a TV vai buscar o certificado dela aqui.",
     "phone": "Se este telemóvel perguntar se deve permitir ligações de entrada, permita: a TV vai buscar o certificado dela aqui."
   },
-  "install_back_tv_installs": "A TV está a instalar o TizenShelf e já não pode ser parada. O botão Voltar volta a funcionar quando terminar.",
-  "install_back_removing": "A TV está a remover o TizenShelf antigo e já não pode ser parada. O botão Voltar volta a funcionar quando terminar.",
-  "install_back_handoff": "O TizenShelf está na TV e a configurar-se. O botão Voltar volta a funcionar quando terminar.",
+  "install_back_tv_installs": "A TV está a instalar o TizenShelf, e isto já não pode ser interrompido. O botão Voltar volta a funcionar quando terminar.",
+  "install_back_removing": "A TV está a remover o TizenShelf antigo, e isto já não pode ser interrompido. O botão Voltar volta a funcionar quando terminar.",
+  "install_back_handoff": "O TizenShelf está na TV e está a configurar-se. O botão Voltar volta a funcionar quando terminar.",
   "install_stop": "Parar",
   "install_again": "Instalar novamente",
   "install_channel": "Progresso da instalação",
   "install_stopped": "A instalação parou",
-  "fail_cancelled_title": "Parado",
+  "fail_cancelled_title": "Instalação interrompida",
   "fail_cancelled_body": "Nada foi instalado. A TV está como estava.",
   "fail_generic_title": "O TizenShelf ainda não está na TV",
   "fail_generic_body": "Reinicie a TV e tente novamente.",
+  "fail_install": "A TV não conseguiu instalar o TizenShelf.",
+  "fail_install_said": "A TV não conseguiu instalar o TizenShelf. A resposta dela: {1}",
   "fail_unreachable_title": {
     "computer": "A TV parou de responder a este computador",
     "phone": "A TV parou de responder a este telemóvel"
@@ -201,49 +225,58 @@
     "computer": "Verifique se a TV está ligada e se este computador continua na mesma rede, e tente novamente.",
     "phone": "Verifique se a TV está ligada e se este telemóvel continua no mesmo Wi-Fi, e tente novamente."
   },
-  "fail_timeout_title": "A TV demorou demais para responder",
+  "fail_timeout_title": "A TV demorou demasiado a responder",
   "fail_timeout_body": {
-    "computer": "Mantenha a TV ligada e tente novamente. Se acontecer outra vez, aproxime este computador do roteador Wi-Fi.",
-    "phone": "Mantenha a TV ligada e tente novamente. Se acontecer outra vez, aproxime este telemóvel do roteador Wi-Fi."
+    "computer": "Mantenha a TV ligada e tente novamente. Se voltar a acontecer, aproxime este computador do router Wi-Fi.",
+    "phone": "Mantenha a TV ligada e tente novamente. Se voltar a acontecer, aproxime este telemóvel do router Wi-Fi."
   },
   "fail_closed_title": "A TV fechou a ligação",
-  "fail_closed_body": "Se outra app ou computador estiver ligado à TV, como o Tizen Studio ou outro instalador, feche-a e tente novamente.",
-  "fail_space_title": "A TV não tem espaço",
-  "fail_space_body": "Apague na TV uma app que já não usa e tente novamente.",
+  "fail_closed_body": "Se outra app ou outro computador estiver ligado à TV, como o Tizen Studio ou outro instalador, feche-o e tente novamente.",
+  "fail_space_title": "A TV não tem espaço suficiente",
+  "fail_space_body": "Elimine da TV uma app que já não usa e tente novamente.",
   "fail_other_cert_title": "O TizenShelf já está na TV",
-  "fail_other_cert_body": "Ele foi instalado com outro certificado, e a TV só aceita o novo depois que essa cópia for removida.",
-  "replace_lost_title": "O que remover apaga na TV",
-  "replace_lost_body": "As definições do TizenShelf, a lista das apps que instalou e as cópias guardadas para desfazer atualizações. As apps continuam na TV, mas o novo TizenShelf não consegue atualizá-las. Para atualizar uma, apague-a e instale-a novamente: isso apaga os dados da app, como os inícios de sessão.",
+  "fail_other_cert_body": "Foi instalado com outro certificado, e a TV só aceita o novo depois de essa cópia ser removida.",
+  "replace_lost_title": "O que a remoção apaga na TV",
+  "replace_lost_body": "As definições do TizenShelf, a lista das apps que instalou e as cópias guardadas para anular atualizações. As apps continuam na TV, mas o novo TizenShelf não as consegue atualizar. Para atualizar uma, elimine-a e instale-a novamente: isto apaga os dados da app, como os inícios de sessão.",
   "replace_action": "Remover e instalar",
   "fail_remove_title": "A TV manteve o TizenShelf antigo",
-  "fail_remove_body": "Apague-o na TV (Apps, mantenha OK premido sobre o TizenShelf) e tente novamente.",
+  "fail_remove_body": "Elimine-o na TV (Apps, mantenha OK premido sobre o TizenShelf) e tente novamente.",
   "fail_cert_title": "A TV recusou o certificado",
-  "fail_cert_body": "Ele pode ter vencido ou ser de outra TV. Crie um novo: isso obriga a iniciar sessão na Samsung novamente.",
-  "fail_platform_title": "O software da TV é antigo demais",
+  "fail_cert_body": "Pode ter expirado ou ser de outra TV. Crie um novo: terá de iniciar sessão na Samsung novamente.",
+  "fail_platform_title": "O software da TV é demasiado antigo",
   "fail_platform_body": "Atualize o software da TV e tente novamente.",
   "fail_contested_title": "Outra pessoa pode ter o certificado",
-  "fail_contested_body": "Outro dispositivo na sua rede pode ter obtido o certificado destinado à sua TV, por isso já não é seguro. Crie um novo: isso obriga a iniciar sessão na Samsung novamente.",
-  "fail_handoff_title": "O TizenShelf na TV não recebeu o certificado dele",
+  "fail_contested_body": "Outro dispositivo na sua rede pode ter obtido o certificado destinado à sua TV, por isso já não é seguro usá-lo. Crie um novo: terá de iniciar sessão na Samsung novamente.",
+  "fail_handoff_title": "O TizenShelf na TV não recebeu o seu certificado",
   "fail_handoff_body": "A ligação caiu durante a entrega. Mantenha a TV ligada e tente novamente.",
-  "lock_title": "Aponte o Modo de programador de volta para a TV",
+  "fail_handoff_never": {
+    "computer": "A TV nunca se ligou a este computador. Abra o TizenShelf na TV e tente novamente.",
+    "phone": "A TV nunca se ligou a este telemóvel. Abra o TizenShelf na TV e tente novamente."
+  },
+  "fail_handoff_address": {
+    "computer": "O endereço deste computador na rede da TV não é um endereço de rede doméstica (10.x.x.x, 172.16-31.x.x ou 192.168.x.x), e a TV não aceita um certificado de nenhum outro endereço. Ligue este computador ao mesmo router que a TV, sem VPN, e tente novamente.",
+    "phone": "O endereço deste telemóvel no Wi-Fi da TV não é um endereço de rede doméstica (10.x.x.x, 172.16-31.x.x ou 192.168.x.x), e a TV não aceita um certificado de nenhum outro endereço. Ligue este telemóvel ao mesmo router que a TV, sem VPN, e tente novamente."
+  },
+  "lock_title": "Volte a apontar o Developer mode para a TV",
   "lock_body": "Uma última mudança, para a TV poder atualizar as apps sozinha.",
-  "lock_step_address": "Deixe o <b>Modo de programador</b> ativado e introduza <b>127.0.0.1</b> como Host PC IP.",
-  "lock_hint_off": "O Modo de programador está desativado. Ative novamente: o TizenShelf instala as apps por meio dele.",
+  "lock_step_address": "Deixe o <b>Developer mode</b> ativado e introduza <b>127.0.0.1</b> como Host PC IP.",
+  "lock_hint_off": "O Developer mode está desativado. Volte a ativá-lo: o TizenShelf instala as apps através dele.",
   "lock_hint_not_set": "A TV tem {1} como Host PC IP. Troque por 127.0.0.1.",
   "lock_hint_still_here": {
     "computer": "A TV ainda tem o endereço deste computador. Troque por 127.0.0.1.",
     "phone": "A TV ainda tem o endereço deste telemóvel. Troque por 127.0.0.1."
   },
-  "lock_hint_restart": "A TV tem 127.0.0.1. Reinicie a TV: mantenha premido o botão de ligar do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
+  "lock_hint_restart": "A TV tem 127.0.0.1. Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
   "lock_still_waiting": {
-    "computer": "A TV não responde há 3 minutos, por isso este computador não consegue ver se aceitou 127.0.0.1. Se fez os quatro passos, escolha Concluir na TV. O TizenShelf na TV também verifica isto, em Definições, Verificação de estado.",
-    "phone": "A TV não responde há 3 minutos, por isso este telemóvel não consegue ver se aceitou 127.0.0.1. Se fez os quatro passos, escolha Concluir na TV. O TizenShelf na TV também verifica isto, em Definições, Verificação de estado."
+    "computer": "A TV não responde há 3 minutos, por isso este computador não consegue ver se aceitou 127.0.0.1. Se fez os quatro passos, escolha “Concluído na TV”. O TizenShelf na TV também verifica isto, em Definições, Verificação de estado.",
+    "phone": "A TV não responde há 3 minutos, por isso este telemóvel não consegue ver se aceitou 127.0.0.1. Se fez os quatro passos, escolha “Concluído na TV”. O TizenShelf na TV também verifica isto, em Definições, Verificação de estado."
   },
   "lock_by_hand": "Concluído na TV",
+  "lock_unseen": "O instalador não viu a TV aceitar 127.0.0.1. O TizenShelf também verifica isto: se não conseguir instalar apps, Definições, Verificação de estado na TV diz o que fazer.",
   "lock_notification_title": "Falta um passo na TV",
-  "lock_notification": "Volte o Host PC IP para 127.0.0.1 e reinicie a TV, para o TizenShelf poder instalar apps.",
+  "lock_notification": "Volte a pôr 127.0.0.1 em Host PC IP e reinicie a TV, para o TizenShelf poder instalar apps.",
   "done_title": "O TizenShelf está na sua TV",
-  "done_body": "Abra-o em <b>Apps</b> na TV. Daqui em diante instala e atualiza tudo por lá, com o comando.",
+  "done_body": "Abra-o em <b>Apps</b> na TV. A partir de agora, instala e atualiza tudo aí, com o comando.",
   "done_notification": "Abra-o em Apps na TV.",
   "done_finished": "O instalador terminou. Pode fechar esta janela."
 }

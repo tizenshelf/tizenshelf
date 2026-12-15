@@ -1,4 +1,5 @@
 {
+  "app_short_name": "TizenShelf",
   "page_title": "TizenShelf 安裝程式",
   "nav_close": "關閉",
   "nav_back": "返回",
@@ -16,7 +17,11 @@
   "update_now": "更新至 {1}",
   "update_busy": "正在更新至 {1}",
   "offline": "TizenShelf 安裝程式已關閉。請重新開啟以繼續。",
-  "art_developer_mode": "開發者模式",
+  "terminal_open": "TizenShelf 安裝程式已在瀏覽器中開啟。",
+  "terminal_running": "TizenShelf 安裝程式已在執行中，它的頁面已在瀏覽器中開啟。",
+  "terminal_address": "如果沒有，請開啟 {1}",
+  "fail_unforeseen": "發生了安裝程式未預期的問題：{1}",
+  "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
   "art_find": {
@@ -24,52 +29,53 @@
     "phone": "一台電視，以及正在尋找它的這支手機"
   },
   "art_developer": {
-    "computer": "電視的開發者模式畫面，目前仍為關閉；這台電腦的位址 {1} 要填入 Host PC IP",
-    "phone": "電視的開發者模式畫面，目前仍為關閉；這支手機的位址 {1} 要填入 Host PC IP"
+    "computer": "電視的 Developer mode 畫面，目前仍為關閉；這台電腦的位址 {1} 要填入 Host PC IP",
+    "phone": "電視的 Developer mode 畫面，目前仍為關閉；這支手機的位址 {1} 要填入 Host PC IP"
   },
   "art_set": {
-    "computer": "電視的開發者模式畫面，已開啟，並填入這台電腦的位址 {1}",
-    "phone": "電視的開發者模式畫面，已開啟，並填入這支手機的位址 {1}"
+    "computer": "電視的 Developer mode 畫面，已開啟，並填入這台電腦的位址 {1}",
+    "phone": "電視的 Developer mode 畫面，已開啟，並填入這支手機的位址 {1}"
   },
   "art_restart": {
-    "computer": "電視的開發者模式畫面，已開啟，並填入這台電腦的位址 {1}；電視需要重新啟動",
-    "phone": "電視的開發者模式畫面，已開啟，並填入這支手機的位址 {1}；電視需要重新啟動"
+    "computer": "電視的 Developer mode 畫面，已開啟，並填入這台電腦的位址 {1}；電視需要重新啟動",
+    "phone": "電視的 Developer mode 畫面，已開啟，並填入這支手機的位址 {1}；電視需要重新啟動"
   },
-  "art_address_wrong": "電視的開發者模式畫面，位址有誤",
+  "art_address_wrong": "電視的 Developer mode 畫面，位址有誤",
   "art_trusted": {
-    "computer": "電視顯示打勾：已與這台電腦連線",
-    "phone": "電視顯示打勾：已與這支手機連線"
+    "computer": "電視顯示勾號：已與這台電腦連線",
+    "phone": "電視顯示勾號：已與這支手機連線"
   },
   "art_sign_in": "Samsung 為你的電視核發的憑證",
   "art_installing_desc": "電視正在安裝 TizenShelf",
-  "art_lock": "電視的開發者模式畫面，已開啟，Host PC IP 為 127.0.0.1",
-  "art_lock_restart": "電視的開發者模式畫面，已開啟，Host PC IP 為 127.0.0.1；電視需要重新啟動",
-  "art_done": "電視上的 App 之中有 TizenShelf",
+  "art_lock": "電視的 Developer mode 畫面，已開啟，Host PC IP 為 127.0.0.1",
+  "art_lock_restart": "電視的 Developer mode 畫面，已開啟，Host PC IP 為 127.0.0.1；電視需要重新啟動",
+  "art_done": "電視的應用程式之中有 TizenShelf",
   "find_looking": "正在尋找你的電視",
-  "find_body": "如果電視沒開，請先開機。",
+  "find_body": "如果電視沒開，請開啟電視。",
   "find_tvs": "你的電視",
   "find_one_title": "這是你的電視嗎？",
   "find_many_title": "是哪一台電視？",
   "find_search_again": "重新搜尋",
   "find_enter_address": "輸入位址",
   "find_next": "下一步",
+  "find_unknown_tv": "那台電視已不在清單中。請重新搜尋。",
   "find_none_title": "找不到電視",
   "find_none_body": {
     "computer": "請開啟電視，並讓它與這台電腦連上同一個網路。",
-    "phone": "請開啟電視，並讓它與這支手機連上同一個Wi-Fi。"
+    "phone": "請開啟電視，並讓它與這支手機連上同一個 Wi-Fi。"
   },
   "find_wifi_title": {
     "computer": "連線到網路",
-    "phone": "連線到Wi-Fi"
+    "phone": "連線到 Wi-Fi"
   },
   "find_wifi_body": {
     "computer": "請使用電視所連的網路。這台電腦連線後，會自動開始搜尋。",
-    "phone": "請使用電視所連的Wi-Fi。這支手機連線後，會自動開始搜尋。"
+    "phone": "請使用電視所連的 Wi-Fi。這支手機連線後，會自動開始搜尋。"
   },
   "find_local_title": "允許存取附近的裝置",
   "find_local_body": {
     "computer": "安裝程式需要此權限，才能在你的網路上找到電視。",
-    "phone": "安裝程式需要此權限，才能在你的Wi-Fi上找到電視。"
+    "phone": "安裝程式需要此權限，才能在你的 Wi-Fi 上找到電視。"
   },
   "find_local_allow": "允許",
   "find_local_settings": "開啟設定",
@@ -78,19 +84,21 @@
   "address_where": "在電視上：設定、一般、網路、網路狀態、IP 設定。",
   "address_label": "電視位址",
   "address_go": "連線",
+  "address_asking": "正在詢問位於 {1} 的電視",
+  "address_none": "{1} 沒有 Samsung 電視回應。位址可在電視上查看：設定、一般、網路、網路狀態、IP 設定。",
   "wifi_title": {
     "computer": "讓這台電腦連線到電視所在的網路",
-    "phone": "讓這支手機連線到電視所在的Wi-Fi"
+    "phone": "讓這支手機連線到電視所在的 Wi-Fi"
   },
   "wifi_body": {
     "computer": "這台電腦在電視所在的網路上沒有位址。",
-    "phone": "這支手機在電視所在的Wi-Fi上沒有位址。"
+    "phone": "這支手機在電視所在的 Wi-Fi 上沒有位址。"
   },
   "wifi_settings": "Wi-Fi 設定",
-  "dev_title": "開啟開發者模式",
+  "dev_title": "開啟 Developer mode",
   "dev_step_apps": "在電視上開啟 <b>Apps</b>。",
   "dev_step_keys": "在遙控器上按 [1][2][3][4][5]。沒有數字鍵嗎？按 [123] 即可在螢幕上顯示數字鍵。",
-  "dev_step_switch": "開啟<b>開發者模式</b>。在 Host PC IP 中輸入：",
+  "dev_step_switch": "開啟 <b>Developer mode</b>。在 Host PC IP 輸入：",
   "dev_address_label": {
     "computer": "這台電腦的位址",
     "phone": "這支手機的位址"
@@ -98,14 +106,14 @@
   "dev_step_restart": "請重新啟動電視：按住遙控器的電源鍵，直到電視關閉再重新開啟，約需 5 秒。",
   "dev_waiting": "正在等待你的電視",
   "dev_checking": "正在檢查電視",
-  "dev_late": "仍在等待。開發者模式開啟了嗎？電視重新啟動了嗎？",
+  "dev_late": "仍在等待。Developer mode 開啟了嗎？電視重新啟動了嗎？",
   "dev_check_now": "立即檢查",
   "check_again": "再檢查一次",
   "dev_hint_restart": "電視上的位址正確。請重新啟動電視：按住遙控器的電源鍵，直到電視關閉再重新開啟，約需 5 秒。",
   "dev_hint_silent": "電視沒有回應。重新啟動期間這是正常的。",
   "dev_address_changed": {
-    "computer": "這台電腦的位址變了。請在電視上輸入新的位址。",
-    "phone": "這支手機的位址變了。請在電視上輸入新的位址。"
+    "computer": "這台電腦的位址已變更。請在電視上輸入新的位址。",
+    "phone": "這支手機的位址已變更。請在電視上輸入新的位址。"
   },
   "dev_still_waiting": "仍然沒有回應。最常見的原因是電視上的位址打錯，或電源鍵沒有按住約 5 秒。",
   "problem_address_title": "檢查電視的位址",
@@ -122,8 +130,8 @@
     "phone": "電視沒有回應這支手機"
   },
   "problem_network_body": {
-    "computer": "電視信任這台電腦，所以是網路擋住了。請確認兩者在同一個網路上，而不是訪客網路，然後再試一次。",
-    "phone": "電視信任這支手機，所以是網路擋住了。請確認兩者在同一個Wi-Fi上，而不是訪客網路，然後再試一次。"
+    "computer": "電視信任這台電腦，所以問題出在網路。請確認兩者連上同一個網路，而不是訪客網路，然後再試一次。",
+    "phone": "電視信任這支手機，所以問題出在網路。請確認兩者連上同一個 Wi-Fi，而不是訪客網路，然後再試一次。"
   },
   "problem_generic_title": "沒有成功",
   "ready_title": {
@@ -144,9 +152,11 @@
   },
   "sign_in_title": "登入 Samsung",
   "sign_in_body": {
-    "computer": "電視會用 Samsung 核發的憑證來檢查 App。你的密碼只會傳給 Samsung；憑證只會留在這台電腦和你的電視上。",
-    "phone": "電視會用 Samsung 核發的憑證來檢查 App。你的密碼只會傳給 Samsung；憑證只會留在這支手機和你的電視上。"
+    "computer": "電視會用 Samsung 核發的憑證來檢查應用程式。你的密碼只會傳給 Samsung；憑證只會留在這台電腦和你的電視上。",
+    "phone": "電視會用 Samsung 核發的憑證來檢查應用程式。你的密碼只會傳給 Samsung；憑證只會留在這支手機和你的電視上。"
   },
+  "sign_in_reinstall": "換用新憑證後，以其他憑證安裝的應用程式（例如 Nuvio 或 TizenBrew）必須重新安裝。",
+  "sign_in_asking": "正在向 Samsung 申請憑證",
   "sign_in_paste_instead": "改用貼上",
   "sign_in_go": "登入",
   "sign_in_opens": "會開啟 Samsung 的頁面",
@@ -158,8 +168,8 @@
   "sign_in_refused_body": "你的進度已保留。Samsung 的服務可能正忙，請幾分鐘後再試。",
   "sign_in_port_title": "登入後，請貼上 Samsung 的回應",
   "sign_in_port_body": {
-    "computer": "安裝程式無法自行取得 Samsung 的回應：這台電腦上可能有其他 App 佔用了它的連接埠，而且該 App 看得到你的登入資訊。",
-    "phone": "安裝程式無法自行取得 Samsung 的回應：這支手機上可能有其他 App 佔用了它的連接埠，而且該 App 看得到你的登入資訊。"
+    "computer": "安裝程式無法自行取得 Samsung 的回應：這台電腦上可能有其他應用程式佔用了它的連接埠，而且該應用程式看得到你的登入資訊。",
+    "phone": "安裝程式無法自行取得 Samsung 的回應：這支手機上可能有其他應用程式佔用了它的連接埠，而且該應用程式看得到你的登入資訊。"
   },
   "sign_in_waiting_title": "正在等待 Samsung 登入",
   "sign_in_waiting_text": "請完成登入。安裝程式會自動取得 Samsung 的回應。",
@@ -168,6 +178,12 @@
   "paste_from_clipboard": "從剪貼簿貼上",
   "paste_field": "Samsung 的回應",
   "paste_send": "送出",
+  "paste_wrong": "這不是 Samsung 的回應。請貼上你登入後 Samsung 顯示的頁面的完整位址。",
+  "callback_paste": "請把 Samsung 的完整回應貼到這裡，或貼到安裝程式中。",
+  "callback_done_title": "已登入",
+  "callback_done": "已登入。你可以關閉這個分頁，回到 TizenShelf 安裝程式。",
+  "callback_return": "安裝程式已收到 Samsung 的回應。如果安裝程式沒有自動回到最前面：",
+  "callback_return_link": "回到安裝程式",
   "install_title": "正在安裝 TizenShelf",
   "install_sending_to": "正在傳送到 {1}",
   "install_sent": "{1} / {2}",
@@ -176,11 +192,17 @@
   "install_phase_send": "正在傳送到電視",
   "install_phase_sent": "已傳送到電視",
   "install_phase_install": "正在電視上安裝",
+  "install_looking": "正在查看電視上已安裝的內容",
+  "install_removing": "正在從電視移除舊的 TizenShelf",
+  "handoff_sending": "正在把憑證交給電視",
+  "handoff_starting": "正在電視上啟動 TizenShelf",
+  "handoff_waiting": "正在等待電視上的 TizenShelf 接收憑證",
+  "handoff_waiting_open": "請在電視上開啟 TizenShelf。它的憑證正在等它接收。",
   "install_leave": "你可以離開這個畫面。完成時會顯示通知。",
   "install_keep_on": "請保持電視開啟。這大約需要一分鐘。",
   "install_firewall": {
-    "computer": "如果這台電腦詢問是否允許連入連線，請允許：電視會從這裡取得它的憑證。",
-    "phone": "如果這支手機詢問是否允許連入連線，請允許：電視會從這裡取得它的憑證。"
+    "computer": "如果這台電腦詢問是否允許傳入連線，請允許：電視會從這裡取得它的憑證。",
+    "phone": "如果這支手機詢問是否允許傳入連線，請允許：電視會從這裡取得它的憑證。"
   },
   "install_back_tv_installs": "電視正在安裝 TizenShelf，現在無法停止。完成後才能使用「返回」。",
   "install_back_removing": "電視正在移除舊的 TizenShelf，現在無法停止。完成後才能使用「返回」。",
@@ -191,31 +213,33 @@
   "install_stopped": "安裝已停止",
   "fail_cancelled_title": "已停止",
   "fail_cancelled_body": "沒有安裝任何東西，電視維持原狀。",
-  "fail_generic_title": "TizenShelf 還不在電視上",
+  "fail_generic_title": "TizenShelf 尚未安裝到電視上",
   "fail_generic_body": "請重新啟動電視，然後再試一次。",
+  "fail_install": "電視無法安裝 TizenShelf。",
+  "fail_install_said": "電視無法安裝 TizenShelf。電視的回應：{1}",
   "fail_unreachable_title": {
     "computer": "電視不再回應這台電腦",
     "phone": "電視不再回應這支手機"
   },
   "fail_unreachable_body": {
     "computer": "請確認電視已開啟，且這台電腦仍與它在同一個網路上，然後再試一次。",
-    "phone": "請確認電視已開啟，且這支手機仍與它在同一個Wi-Fi上，然後再試一次。"
+    "phone": "請確認電視已開啟，且這支手機仍與它在同一個 Wi-Fi 上，然後再試一次。"
   },
-  "fail_timeout_title": "電視回應太久",
+  "fail_timeout_title": "電視太久沒有回應",
   "fail_timeout_body": {
     "computer": "請保持電視開啟並再試一次。如果又發生，請讓這台電腦靠近 Wi-Fi 路由器。",
     "phone": "請保持電視開啟並再試一次。如果又發生，請讓這支手機靠近 Wi-Fi 路由器。"
   },
   "fail_closed_title": "電視關閉了連線",
-  "fail_closed_body": "如果有其他 App 或電腦（例如 Tizen Studio 或另一個安裝程式）連著電視，請先關閉，然後再試一次。",
+  "fail_closed_body": "如果有其他應用程式或電腦（例如 Tizen Studio 或另一個安裝程式）連著電視，請先關閉，然後再試一次。",
   "fail_space_title": "電視沒有足夠空間",
-  "fail_space_body": "請在電視上刪除不再使用的 App，然後再試一次。",
-  "fail_other_cert_title": "TizenShelf 已經在電視上",
+  "fail_space_body": "請在電視上刪除不再使用的應用程式，然後再試一次。",
+  "fail_other_cert_title": "電視上已經有 TizenShelf",
   "fail_other_cert_body": "它是以另一張憑證安裝的，必須先移除那一份，電視才會接受新的憑證。",
   "replace_lost_title": "移除後電視上會刪掉什麼",
-  "replace_lost_body": "TizenShelf 的設定、它所安裝的 App 清單，以及為了復原更新而保留的副本。App 仍會留在電視上，但新的 TizenShelf 無法更新它們。要更新時，請先刪除該 App 再重新安裝：這會刪除 App 的資料，例如登入資訊。",
+  "replace_lost_body": "TizenShelf 的設定、它所安裝的應用程式清單，以及為了復原更新而保留的副本。應用程式仍會留在電視上，但新的 TizenShelf 無法更新它們。要更新時，請先刪除該應用程式再重新安裝：這會刪除應用程式的資料，例如登入資訊。",
   "replace_action": "移除並安裝",
-  "fail_remove_title": "電視保留了舊的 TizenShelf",
+  "fail_remove_title": "舊的 TizenShelf 還在電視上",
   "fail_remove_body": "請在電視上刪除它（Apps，在 TizenShelf 上長按 OK），然後再試一次。",
   "fail_cert_title": "電視拒絕了憑證",
   "fail_cert_body": "它可能已過期，或屬於另一台電視。請建立新的憑證：這需要再登入一次 Samsung。",
@@ -225,10 +249,18 @@
   "fail_contested_body": "你網路上的其他裝置，可能取得了原本給你電視的憑證，所以已不安全。請建立新的憑證：這需要再登入一次 Samsung。",
   "fail_handoff_title": "電視上的 TizenShelf 沒有收到憑證",
   "fail_handoff_body": "交接時連線中斷了。請保持電視開啟，然後再試一次。",
-  "lock_title": "把開發者模式改回指向電視",
-  "lock_body": "最後一項設定，讓電視可以自行更新 App。",
-  "lock_step_address": "讓<b>開發者模式</b>保持開啟，並在 Host PC IP 輸入 <b>127.0.0.1</b>。",
-  "lock_hint_off": "開發者模式是關閉的。請重新開啟：TizenShelf 要透過它來安裝 App。",
+  "fail_handoff_never": {
+    "computer": "電視一直沒有連線到這台電腦。請在電視上開啟 TizenShelf，然後再試一次。",
+    "phone": "電視一直沒有連線到這支手機。請在電視上開啟 TizenShelf，然後再試一次。"
+  },
+  "fail_handoff_address": {
+    "computer": "這台電腦在電視所在網路上的位址不是家用網路位址（10.x.x.x、172.16-31.x.x 或 192.168.x.x），而電視不會從其他位址接收憑證。請讓這台電腦不經 VPN，連上與電視相同的路由器，然後再試一次。",
+    "phone": "這支手機在電視所在 Wi-Fi 上的位址不是家用網路位址（10.x.x.x、172.16-31.x.x 或 192.168.x.x），而電視不會從其他位址接收憑證。請讓這支手機不經 VPN，連上與電視相同的路由器，然後再試一次。"
+  },
+  "lock_title": "把 Developer mode 指回電視",
+  "lock_body": "最後一項設定，讓電視可以自行更新應用程式。",
+  "lock_step_address": "讓 <b>Developer mode</b> 保持開啟，並在 Host PC IP 輸入 <b>127.0.0.1</b>。",
+  "lock_hint_off": "Developer mode 是關閉的。請重新開啟：TizenShelf 要透過它來安裝應用程式。",
   "lock_hint_not_set": "電視的 Host PC IP 是 {1}。請改成 127.0.0.1。",
   "lock_hint_still_here": {
     "computer": "電視上仍是這台電腦的位址。請改成 127.0.0.1。",
@@ -236,14 +268,15 @@
   },
   "lock_hint_restart": "電視已設為 127.0.0.1。請重新啟動電視：按住遙控器的電源鍵，直到電視關閉再重新開啟，約需 5 秒。",
   "lock_still_waiting": {
-    "computer": "電視已有 3 分鐘沒有回應，所以這台電腦無法確認 127.0.0.1 是否已生效。如果你已完成全部四個步驟，請在電視上按「在電視上完成」。電視上的 TizenShelf 也會檢查，位置在設定的健康檢查。",
-    "phone": "電視已有 3 分鐘沒有回應，所以這支手機無法確認 127.0.0.1 是否已生效。如果你已完成全部四個步驟，請在電視上按「在電視上完成」。電視上的 TizenShelf 也會檢查，位置在設定的健康檢查。"
+    "computer": "電視已有 3 分鐘沒有回應，所以這台電腦無法確認 127.0.0.1 是否已生效。如果你已完成全部四個步驟，請選擇「在電視上完成」。電視上的 TizenShelf 也會檢查，位置在「設定」的「健康檢查」。",
+    "phone": "電視已有 3 分鐘沒有回應，所以這支手機無法確認 127.0.0.1 是否已生效。如果你已完成全部四個步驟，請選擇「在電視上完成」。電視上的 TizenShelf 也會檢查，位置在「設定」的「健康檢查」。"
   },
   "lock_by_hand": "在電視上完成",
+  "lock_unseen": "安裝程式沒有看到電視改用 127.0.0.1。TizenShelf 也會檢查：如果它無法安裝應用程式，電視上「設定」的「健康檢查」會說明該怎麼做。",
   "lock_notification_title": "電視上還有一步",
-  "lock_notification": "請把 Host PC IP 改回 127.0.0.1 並重新啟動電視，TizenShelf 才能安裝 App。",
-  "done_title": "TizenShelf 已在你的電視上",
-  "done_body": "從電視上的 <b>Apps</b> 開啟它。之後所有的安裝與更新，都可以在電視上用遙控器完成。",
+  "lock_notification": "請把 Host PC IP 改回 127.0.0.1 並重新啟動電視，TizenShelf 才能安裝應用程式。",
+  "done_title": "TizenShelf 已安裝到你的電視",
+  "done_body": "從電視上的 <b>Apps</b> 開啟它。之後所有的安裝與更新，都在電視上用遙控器完成。",
   "done_notification": "從電視上的 Apps 開啟它。",
   "done_finished": "安裝程式已完成。你可以關閉這個視窗。"
 }

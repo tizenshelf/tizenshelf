@@ -3,36 +3,35 @@
 The store speaks the languages of TizenBrew's own interface. Every language is one JSON file in
 `packages/store/src/page/lang/`, named as in TizenBrew's `src/lang`:
 
-| File          | Language               | Code      |
-| ------------- | ---------------------- | --------- |
-| `en.json`     | English (the source)   | `en`      |
-| `it.json`     | Italian                | `it`      |
-| `ar-sa.json`  | Arabic (right to left) | `ar`      |
-| `bs_BA.json`  | Bosnian                | `bs`      |
-| `cat.json`    | Catalan                | `ca`      |
-| `cs.json`     | Czech                  | `cs`      |
-| `da.json`     | Danish                 | `da`      |
-| `de.json`     | German                 | `de`      |
-| `el.json`     | Greek                  | `el`      |
-| `es.json`     | Spanish                | `es`      |
-| `fi.json`     | Finnish                | `fi`      |
-| `fr.json`     | French                 | `fr`      |
-| `hr_HR.json`  | Croatian               | `hr`      |
-| `hu.json`     | Hungarian              | `hu`      |
-| `ja.json`     | Japanese               | `ja`      |
-| `lt.json`     | Lithuanian             | `lt`      |
-| `nl.json`     | Dutch                  | `nl`      |
-| `pl.json`     | Polish                 | `pl`      |
-| `pt-br.json`  | Portuguese (Brazil)    | `pt-BR`   |
-| `pt-pt.json`  | Portuguese (Portugal)  | `pt-PT`   |
-| `ru.json`     | Russian                | `ru`      |
-| `sr_SP.json`  | Serbian, Cyrillic      | `sr`      |
-| `sr_SR.json`  | Serbian, Latin         | `sr-Latn` |
-| `th.json`     | Thai                   | `th`      |
-| `tlh_KL.json` | Klingon (partial)      | `tlh`     |
-| `tr.json`     | Turkish                | `tr`      |
-| `vi.json`     | Vietnamese             | `vi`      |
-| `zh.json`     | Chinese, Traditional   | `zh`      |
+| File         | Language               | Code      |
+| ------------ | ---------------------- | --------- |
+| `en.json`    | English (the source)   | `en`      |
+| `it.json`    | Italian                | `it`      |
+| `ar-sa.json` | Arabic (right to left) | `ar`      |
+| `bs_BA.json` | Bosnian                | `bs`      |
+| `cat.json`   | Catalan                | `ca`      |
+| `cs.json`    | Czech                  | `cs`      |
+| `da.json`    | Danish                 | `da`      |
+| `de.json`    | German                 | `de`      |
+| `el.json`    | Greek                  | `el`      |
+| `es.json`    | Spanish                | `es`      |
+| `fi.json`    | Finnish                | `fi`      |
+| `fr.json`    | French                 | `fr`      |
+| `hr_HR.json` | Croatian               | `hr`      |
+| `hu.json`    | Hungarian              | `hu`      |
+| `ja.json`    | Japanese               | `ja`      |
+| `lt.json`    | Lithuanian             | `lt`      |
+| `nl.json`    | Dutch                  | `nl`      |
+| `pl.json`    | Polish                 | `pl`      |
+| `pt-br.json` | Portuguese (Brazil)    | `pt-BR`   |
+| `pt-pt.json` | Portuguese (Portugal)  | `pt-PT`   |
+| `ru.json`    | Russian                | `ru`      |
+| `sr_SP.json` | Serbian, Cyrillic      | `sr`      |
+| `sr_SR.json` | Serbian, Latin         | `sr-Latn` |
+| `th.json`    | Thai                   | `th`      |
+| `tr.json`    | Turkish                | `tr`      |
+| `vi.json`    | Vietnamese             | `vi`      |
+| `zh.json`    | Chinese, Traditional   | `zh`      |
 
 ## How a file works
 
@@ -87,7 +86,12 @@ The installer on a computer and the Android installer use the same table of Engl
 `packages/core/src/installer-strings.ts`. Each language of the table above has a file of the same name in
 `packages/core/src/installer-lang/`. The installers follow the language of the computer or the phone.
 
-- Keep the keys of the English table; a key a file lacks shows the English text.
+Every sentence that a person reads is in this table: the screens, the lines that say what the installer
+does, its problems, the page that Samsung's sign-in comes back to, and the lines in the terminal. The
+installer's engine (`packages/installer/src/engine/`) gives the key of a sentence and its values, never
+English text. To add a sentence, add its key to the table and to each language file.
+
+- Each file has each key of the English table. The check below fails for a key that a file lacks.
 - Keep `{1}` and `{2}` (values), `<b>...</b>` (bold) and keys of the remote such as `[123]`.
 - Where the English text names the device (`{here}`, `{network}`), the value has one text for each
   device: `{ "computer": "...", "phone": "..." }`. Write the device out, in the grammatical case the
@@ -96,18 +100,10 @@ The installer on a computer and the Android installer use the same table of Engl
 
 ## Native review
 
-Every file except English, in the store and in the installers, is a first pass and still needs a
-native speaker's review before it counts as done. Where a review matters most:
-
-- Arabic (`ar-sa`): right-to-left wording, plural forms, and the mixed text with the name TizenShelf.
-- Russian, Polish, Czech, Croatian, Bosnian, both Serbian files, Lithuanian: plural forms and grammatical
-  gender of the trust labels (Verified, Reviewed).
-- Japanese, Chinese (Traditional), Thai, Vietnamese: wording that fits a TV remote. For Chinese: is a
-  Simplified file wanted too? TV locales `zh_CN` show the Traditional text today.
-- Italian, German, French, Spanish, Catalan, Portuguese (both), Dutch, Danish, Finnish, Hungarian, Greek,
-  Turkish: the same term (app, store, update) on every screen.
-- Klingon (`tlh_KL`): only a handful of words are translated; the rest shows English. Corrections and
-  additions are welcome from anyone who reads Klingon.
+The files were read string by string against the English text in December 2026, but not by people
+who speak each language at home. A native speaker's review is still welcome for every file. Greek
+and Lithuanian had the least review. The label **Apps** and the path to the TV's address
+(Settings, General, Network) were not compared with a TV in each language.
 
 To review, open a pull request that changes only the values of one file. Add a line that names your
 native language.

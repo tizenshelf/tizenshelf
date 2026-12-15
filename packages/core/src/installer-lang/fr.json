@@ -1,4 +1,5 @@
 {
+  "app_short_name": "TizenShelf",
   "page_title": "Installateur TizenShelf",
   "nav_close": "Fermer",
   "nav_back": "Retour",
@@ -16,7 +17,11 @@
   "update_now": "Passer à la version {1}",
   "update_busy": "Passage à la version {1}",
   "offline": "L'installateur TizenShelf s'est fermé. Rouvrez-le pour continuer.",
-  "art_developer_mode": "Mode développeur",
+  "terminal_open": "L'installateur TizenShelf est ouvert dans votre navigateur.",
+  "terminal_running": "L'installateur TizenShelf est déjà lancé. Sa page est ouverte dans votre navigateur.",
+  "terminal_address": "Si ce n'est pas le cas, ouvrez {1}",
+  "fail_unforeseen": "Une erreur que l'installateur n'avait pas prévue s'est produite : {1}",
+  "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
   "art_find": {
@@ -24,49 +29,50 @@
     "phone": "Un téléviseur, et ce téléphone qui le cherche"
   },
   "art_developer": {
-    "computer": "L'écran Mode développeur du téléviseur, encore désactivé ; l'adresse de cet ordinateur, {1}, va dans Host PC IP",
-    "phone": "L'écran Mode développeur du téléviseur, encore désactivé ; l'adresse de ce téléphone, {1}, va dans Host PC IP"
+    "computer": "L'écran Developer mode du téléviseur, encore désactivé ; l'adresse de cet ordinateur, {1}, va dans Host PC IP",
+    "phone": "L'écran Developer mode du téléviseur, encore désactivé ; l'adresse de ce téléphone, {1}, va dans Host PC IP"
   },
   "art_set": {
-    "computer": "L'écran Mode développeur du téléviseur, activé, avec l'adresse de cet ordinateur, {1}",
-    "phone": "L'écran Mode développeur du téléviseur, activé, avec l'adresse de ce téléphone, {1}"
+    "computer": "L'écran Developer mode du téléviseur, activé, avec l'adresse de cet ordinateur, {1}",
+    "phone": "L'écran Developer mode du téléviseur, activé, avec l'adresse de ce téléphone, {1}"
   },
   "art_restart": {
-    "computer": "L'écran Mode développeur du téléviseur, activé, avec l'adresse de cet ordinateur, {1} ; le téléviseur doit redémarrer",
-    "phone": "L'écran Mode développeur du téléviseur, activé, avec l'adresse de ce téléphone, {1} ; le téléviseur doit redémarrer"
+    "computer": "L'écran Developer mode du téléviseur, activé, avec l'adresse de cet ordinateur, {1} ; le téléviseur doit redémarrer",
+    "phone": "L'écran Developer mode du téléviseur, activé, avec l'adresse de ce téléphone, {1} ; le téléviseur doit redémarrer"
   },
-  "art_address_wrong": "L'écran Mode développeur du téléviseur avec une mauvaise adresse",
+  "art_address_wrong": "L'écran Developer mode du téléviseur avec une mauvaise adresse",
   "art_trusted": {
-    "computer": "Le téléviseur affiche une coche : connecté à cet ordinateur",
-    "phone": "Le téléviseur affiche une coche : connecté à ce téléphone"
+    "computer": "Le téléviseur affiche une coche : connecté à cet ordinateur",
+    "phone": "Le téléviseur affiche une coche : connecté à ce téléphone"
   },
   "art_sign_in": "Un certificat de Samsung pour votre téléviseur",
   "art_installing_desc": "Le téléviseur, avec TizenShelf en cours d'installation",
-  "art_lock": "L'écran Mode développeur du téléviseur, activé, avec Host PC IP 127.0.0.1",
-  "art_lock_restart": "L'écran Mode développeur du téléviseur, activé, avec Host PC IP 127.0.0.1 ; le téléviseur doit redémarrer",
+  "art_lock": "L'écran Developer mode du téléviseur, activé, avec Host PC IP 127.0.0.1",
+  "art_lock_restart": "L'écran Developer mode du téléviseur, activé, avec Host PC IP 127.0.0.1 ; le téléviseur doit redémarrer",
   "art_done": "TizenShelf parmi les apps du téléviseur",
   "find_looking": "Recherche de votre téléviseur",
   "find_body": "Allumez le téléviseur s'il est éteint.",
   "find_tvs": "Vos téléviseurs",
-  "find_one_title": "Est-ce votre téléviseur ?",
-  "find_many_title": "Quel téléviseur ?",
-  "find_search_again": "Chercher à nouveau",
+  "find_one_title": "Est-ce votre téléviseur ?",
+  "find_many_title": "Quel téléviseur ?",
+  "find_search_again": "Relancer la recherche",
   "find_enter_address": "Saisir l'adresse",
   "find_next": "Suivant",
+  "find_unknown_tv": "Ce téléviseur n'est plus dans la liste. Relancez la recherche.",
   "find_none_title": "Aucun téléviseur trouvé",
   "find_none_body": {
-    "computer": "Allumez le téléviseur et mettez-le sur le même réseau que cet ordinateur.",
-    "phone": "Allumez le téléviseur et mettez-le sur le même Wi-Fi que ce téléphone."
+    "computer": "Allumez le téléviseur et connectez-le au même réseau que cet ordinateur.",
+    "phone": "Allumez le téléviseur et connectez-le au même Wi-Fi que ce téléphone."
   },
   "find_wifi_title": {
     "computer": "Connectez-vous au réseau",
     "phone": "Connectez-vous au Wi-Fi"
   },
   "find_wifi_body": {
-    "computer": "Utilisez le réseau de votre téléviseur. La recherche démarre toute seule quand cet ordinateur se connecte.",
-    "phone": "Utilisez le Wi-Fi de votre téléviseur. La recherche démarre toute seule quand ce téléphone se connecte."
+    "computer": "Utilisez le même réseau que votre téléviseur. La recherche démarre toute seule dès que cet ordinateur est connecté.",
+    "phone": "Utilisez le même Wi-Fi que votre téléviseur. La recherche démarre toute seule dès que ce téléphone est connecté."
   },
-  "find_local_title": "Autoriser l'accès aux appareils proches",
+  "find_local_title": "Autorisez l'accès aux appareils à proximité",
   "find_local_body": {
     "computer": "L'installateur en a besoin pour trouver le téléviseur sur votre réseau.",
     "phone": "L'installateur en a besoin pour trouver le téléviseur sur votre Wi-Fi."
@@ -75,9 +81,11 @@
   "find_local_settings": "Ouvrir les paramètres",
   "network_settings": "Paramètres réseau",
   "address_title": "Saisissez l'adresse du téléviseur",
-  "address_where": "Sur le téléviseur : Paramètres, Général, Réseau, État du réseau, Paramètres IP.",
+  "address_where": "Sur le téléviseur : Paramètres, Général, Réseau, État du réseau, Paramètres IP.",
   "address_label": "Adresse du téléviseur",
   "address_go": "Connecter",
+  "address_asking": "Interrogation du téléviseur à l'adresse {1}",
+  "address_none": "Aucun téléviseur Samsung ne répond à l'adresse {1}. Sur le téléviseur, l'adresse se trouve dans Paramètres, Général, Réseau, État du réseau, Paramètres IP.",
   "wifi_title": {
     "computer": "Connectez cet ordinateur au réseau du téléviseur",
     "phone": "Connectez ce téléphone au Wi-Fi du téléviseur"
@@ -87,21 +95,21 @@
     "phone": "Ce téléphone n'a pas d'adresse sur le Wi-Fi du téléviseur."
   },
   "wifi_settings": "Paramètres Wi-Fi",
-  "dev_title": "Activez le mode développeur",
+  "dev_title": "Activez Developer mode",
   "dev_step_apps": "Sur le téléviseur, ouvrez <b>Apps</b>.",
-  "dev_step_keys": "Sur la télécommande, appuyez sur [1][2][3][4][5]. Pas de touches numériques ? Appuyez sur [123] pour les afficher à l'écran.",
-  "dev_step_switch": "Activez le <b>mode développeur</b>. Comme Host PC IP, saisissez :",
+  "dev_step_keys": "Sur la télécommande, appuyez sur [1][2][3][4][5]. Pas de touches numériques ? Appuyez sur [123] pour les afficher à l'écran.",
+  "dev_step_switch": "Activez <b>Developer mode</b>. Dans Host PC IP, saisissez :",
   "dev_address_label": {
     "computer": "Adresse de cet ordinateur",
     "phone": "Adresse de ce téléphone"
   },
-  "dev_step_restart": "Redémarrez le téléviseur : maintenez le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
+  "dev_step_restart": "Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
   "dev_waiting": "En attente de votre téléviseur",
   "dev_checking": "Vérification du téléviseur",
-  "dev_late": "Toujours en attente. Le mode développeur est-il activé, et le téléviseur a-t-il redémarré ?",
+  "dev_late": "Toujours en attente. Developer mode est-il activé, et le téléviseur a-t-il redémarré ?",
   "dev_check_now": "Vérifier maintenant",
   "check_again": "Vérifier à nouveau",
-  "dev_hint_restart": "Le téléviseur a la bonne adresse. Redémarrez le téléviseur : maintenez le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
+  "dev_hint_restart": "Le téléviseur a la bonne adresse. Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
   "dev_hint_silent": "Le téléviseur ne répond pas. C'est normal pendant qu'il redémarre.",
   "dev_address_changed": {
     "computer": "Cet ordinateur a une nouvelle adresse. Saisissez la nouvelle sur le téléviseur.",
@@ -110,22 +118,22 @@
   "dev_still_waiting": "Toujours pas de réponse. Le plus souvent, l'adresse sur le téléviseur contient une faute de frappe, ou le bouton d'alimentation n'a pas été maintenu environ 5 secondes.",
   "problem_address_title": "Vérifiez l'adresse du téléviseur",
   "problem_address_has": {
-    "computer": "Le téléviseur a {1} comme Host PC IP. Remplacez-la par l'adresse de cet ordinateur. Redémarrez le téléviseur : maintenez le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
-    "phone": "Le téléviseur a {1} comme Host PC IP. Remplacez-la par l'adresse de ce téléphone. Redémarrez le téléviseur : maintenez le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes."
+    "computer": "Le téléviseur a {1} comme Host PC IP. Remplacez-la par l'adresse de cet ordinateur. Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
+    "phone": "Le téléviseur a {1} comme Host PC IP. Remplacez-la par l'adresse de ce téléphone. Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes."
   },
   "problem_address_unknown": {
-    "computer": "Le téléviseur n'a pas accepté cet ordinateur. Réglez Host PC IP exactement sur l'adresse de cet ordinateur. Redémarrez le téléviseur : maintenez le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
-    "phone": "Le téléviseur n'a pas accepté ce téléphone. Réglez Host PC IP exactement sur l'adresse de ce téléphone. Redémarrez le téléviseur : maintenez le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes."
+    "computer": "Le téléviseur n'a pas accepté cet ordinateur. Dans Host PC IP, saisissez exactement l'adresse de cet ordinateur. Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
+    "phone": "Le téléviseur n'a pas accepté ce téléphone. Dans Host PC IP, saisissez exactement l'adresse de ce téléphone. Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes."
   },
   "problem_network_title": {
     "computer": "Le téléviseur ne répond pas à cet ordinateur",
     "phone": "Le téléviseur ne répond pas à ce téléphone"
   },
   "problem_network_body": {
-    "computer": "Le téléviseur fait confiance à cet ordinateur, donc c'est le réseau qui gêne. Vérifiez que les deux sont sur le même réseau, pas sur un réseau invité, puis réessayez.",
-    "phone": "Le téléviseur fait confiance à ce téléphone, donc c'est le Wi-Fi qui gêne. Vérifiez que les deux sont sur le même Wi-Fi, pas sur un réseau invité, puis réessayez."
+    "computer": "Le téléviseur fait confiance à cet ordinateur : le problème vient donc du réseau. Vérifiez que les deux sont sur le même réseau, et pas sur un réseau invité, puis réessayez.",
+    "phone": "Le téléviseur fait confiance à ce téléphone : le problème vient donc du Wi-Fi. Vérifiez que les deux sont sur le même Wi-Fi, et pas sur un réseau invité, puis réessayez."
   },
-  "problem_generic_title": "Ça n'a pas marché",
+  "problem_generic_title": "Cela n'a pas fonctionné",
   "ready_title": {
     "computer": "Votre téléviseur fait confiance à cet ordinateur",
     "phone": "Votre téléviseur fait confiance à ce téléphone"
@@ -135,18 +143,20 @@
     "phone": "Vous pouvez poser la télécommande. Le reste se passe sur ce téléphone."
   },
   "ready_cert_until": {
-    "computer": "Cet ordinateur a déjà un certificat pour ce téléviseur, valable jusqu'au {1}. TizenShelf est installé avec lui.",
-    "phone": "Ce téléphone a déjà un certificat pour ce téléviseur, valable jusqu'au {1}. TizenShelf est installé avec lui."
+    "computer": "Cet ordinateur a déjà un certificat pour ce téléviseur, valable jusqu'au {1}. TizenShelf sera installé avec ce certificat.",
+    "phone": "Ce téléphone a déjà un certificat pour ce téléviseur, valable jusqu'au {1}. TizenShelf sera installé avec ce certificat."
   },
   "ready_cert": {
-    "computer": "Cet ordinateur a déjà un certificat pour ce téléviseur. TizenShelf est installé avec lui.",
-    "phone": "Ce téléphone a déjà un certificat pour ce téléviseur. TizenShelf est installé avec lui."
+    "computer": "Cet ordinateur a déjà un certificat pour ce téléviseur. TizenShelf sera installé avec ce certificat.",
+    "phone": "Ce téléphone a déjà un certificat pour ce téléviseur. TizenShelf sera installé avec ce certificat."
   },
   "sign_in_title": "Connectez-vous à Samsung",
   "sign_in_body": {
-    "computer": "Samsung crée le certificat avec lequel votre téléviseur vérifie les apps. Votre mot de passe va seulement à Samsung ; le certificat reste sur cet ordinateur et sur votre téléviseur.",
-    "phone": "Samsung crée le certificat avec lequel votre téléviseur vérifie les apps. Votre mot de passe va seulement à Samsung ; le certificat reste sur ce téléphone et sur votre téléviseur."
+    "computer": "Samsung crée le certificat avec lequel votre téléviseur vérifie les apps. Votre mot de passe n'est envoyé qu'à Samsung ; le certificat reste sur cet ordinateur et sur votre téléviseur.",
+    "phone": "Samsung crée le certificat avec lequel votre téléviseur vérifie les apps. Votre mot de passe n'est envoyé qu'à Samsung ; le certificat reste sur ce téléphone et sur votre téléviseur."
   },
+  "sign_in_reinstall": "Avec un nouveau certificat, les apps installées avec un autre, comme Nuvio ou TizenBrew, doivent être réinstallées.",
+  "sign_in_asking": "Demande du certificat à Samsung",
   "sign_in_paste_instead": "Coller à la place",
   "sign_in_go": "Se connecter",
   "sign_in_opens": "ouvre la page de Samsung",
@@ -155,11 +165,11 @@
   "sign_in_no_answer_title": "La réponse de Samsung n'est pas arrivée",
   "sign_in_no_answer_body": "Si vous avez fini de vous connecter, copiez l'adresse de la dernière page affichée par le navigateur et collez-la ici. Sinon, reconnectez-vous.",
   "sign_in_refused_title": "Samsung n'a pas donné de certificat",
-  "sign_in_refused_body": "Votre progression est conservée. Le service de Samsung est peut-être occupé : réessayez dans quelques minutes.",
+  "sign_in_refused_body": "Votre progression est conservée. Le service de Samsung est peut-être occupé : réessayez dans quelques minutes.",
   "sign_in_port_title": "Collez la réponse de Samsung après la connexion",
   "sign_in_port_body": {
-    "computer": "L'installateur ne peut pas recevoir seul la réponse de Samsung : une autre app sur cet ordinateur utilise peut-être son port, et cette app peut voir votre connexion.",
-    "phone": "L'installateur ne peut pas recevoir seul la réponse de Samsung : une autre app sur ce téléphone utilise peut-être son port, et cette app peut voir votre connexion."
+    "computer": "L'installateur ne peut pas recevoir lui-même la réponse de Samsung : une autre app sur cet ordinateur utilise peut-être son port, et cette app peut voir votre connexion à Samsung.",
+    "phone": "L'installateur ne peut pas recevoir lui-même la réponse de Samsung : une autre app sur ce téléphone utilise peut-être son port, et cette app peut voir votre connexion à Samsung."
   },
   "sign_in_waiting_title": "En attente de la connexion à Samsung",
   "sign_in_waiting_text": "Terminez la connexion. L'installateur reçoit tout seul la réponse de Samsung.",
@@ -168,6 +178,12 @@
   "paste_from_clipboard": "Coller depuis le presse-papiers",
   "paste_field": "Réponse de Samsung",
   "paste_send": "Envoyer",
+  "paste_wrong": "Ce n'est pas la réponse de Samsung. Collez l'adresse entière de la page que Samsung a affichée après votre connexion.",
+  "callback_paste": "Collez ici la réponse entière de Samsung, ou collez-la dans l'installateur.",
+  "callback_done_title": "Connexion réussie",
+  "callback_done": "Connexion réussie. Vous pouvez fermer cet onglet et revenir à l'installateur TizenShelf.",
+  "callback_return": "La réponse de Samsung est arrivée à l'installateur. Si l'installateur n'est pas revenu au premier plan tout seul :",
+  "callback_return_link": "Revenir à l'installateur",
   "install_title": "Installation de TizenShelf",
   "install_sending_to": "Envoi vers {1}",
   "install_sent": "{1} sur {2}",
@@ -176,23 +192,31 @@
   "install_phase_send": "Envoi au téléviseur",
   "install_phase_sent": "Envoyé au téléviseur",
   "install_phase_install": "Installation sur le téléviseur",
-  "install_leave": "Vous pouvez quitter cet écran. Une notification s'affiche quand c'est fini.",
+  "install_looking": "Vérification de ce qui est installé sur le téléviseur",
+  "install_removing": "Suppression de l'ancien TizenShelf du téléviseur",
+  "handoff_sending": "Transmission du certificat au téléviseur",
+  "handoff_starting": "Démarrage de TizenShelf sur le téléviseur",
+  "handoff_waiting": "En attente que TizenShelf, sur le téléviseur, récupère son certificat",
+  "handoff_waiting_open": "Ouvrez TizenShelf sur le téléviseur. Son certificat l'attend.",
+  "install_leave": "Vous pouvez quitter cet écran. Une notification s'affiche quand c'est terminé.",
   "install_keep_on": "Gardez le téléviseur allumé. Cela prend environ une minute.",
   "install_firewall": {
-    "computer": "Si cet ordinateur demande s'il faut autoriser les connexions entrantes, autorisez-les : le téléviseur récupère son certificat ici.",
-    "phone": "Si ce téléphone demande s'il faut autoriser les connexions entrantes, autorisez-les : le téléviseur récupère son certificat ici."
+    "computer": "Si cet ordinateur demande s'il faut autoriser les connexions entrantes, autorisez-les : le téléviseur récupère son certificat ici.",
+    "phone": "Si ce téléphone demande s'il faut autoriser les connexions entrantes, autorisez-les : le téléviseur récupère son certificat ici."
   },
-  "install_back_tv_installs": "Le téléviseur installe TizenShelf et on ne peut plus l'arrêter. Retour refonctionne quand c'est fini.",
-  "install_back_removing": "Le téléviseur supprime l'ancien TizenShelf et on ne peut plus l'arrêter. Retour refonctionne quand c'est fini.",
-  "install_back_handoff": "TizenShelf est sur le téléviseur et se configure. Retour refonctionne quand c'est fini.",
+  "install_back_tv_installs": "Le téléviseur installe TizenShelf : cette étape ne peut pas être interrompue. Retour fonctionnera de nouveau quand elle sera terminée.",
+  "install_back_removing": "Le téléviseur supprime l'ancien TizenShelf : cette étape ne peut pas être interrompue. Retour fonctionnera de nouveau quand elle sera terminée.",
+  "install_back_handoff": "TizenShelf est sur le téléviseur et se configure. Retour fonctionnera de nouveau quand ce sera terminé.",
   "install_stop": "Arrêter",
   "install_again": "Réinstaller",
   "install_channel": "Progression de l'installation",
   "install_stopped": "L'installation s'est arrêtée",
-  "fail_cancelled_title": "Arrêté",
+  "fail_cancelled_title": "Installation arrêtée",
   "fail_cancelled_body": "Rien n'a été installé. Le téléviseur est comme avant.",
   "fail_generic_title": "TizenShelf n'est pas encore sur le téléviseur",
   "fail_generic_body": "Redémarrez le téléviseur, puis réessayez.",
+  "fail_install": "Le téléviseur n'a pas pu installer TizenShelf.",
+  "fail_install_said": "Le téléviseur n'a pas pu installer TizenShelf. Sa réponse : {1}",
   "fail_unreachable_title": {
     "computer": "Le téléviseur ne répond plus à cet ordinateur",
     "phone": "Le téléviseur ne répond plus à ce téléphone"
@@ -208,42 +232,51 @@
   },
   "fail_closed_title": "Le téléviseur a fermé la connexion",
   "fail_closed_body": "Si une autre app ou un autre ordinateur est connecté au téléviseur, comme Tizen Studio ou un autre installateur, fermez-le, puis réessayez.",
-  "fail_space_title": "Le téléviseur n'a plus de place",
+  "fail_space_title": "Le téléviseur n'a pas assez de place",
   "fail_space_body": "Supprimez une app que vous n'utilisez plus sur le téléviseur, puis réessayez.",
   "fail_other_cert_title": "TizenShelf est déjà sur le téléviseur",
   "fail_other_cert_body": "Il a été installé avec un autre certificat, et le téléviseur n'accepte le nouveau qu'une fois cette copie supprimée.",
   "replace_lost_title": "Ce que la suppression efface sur le téléviseur",
-  "replace_lost_body": "Les réglages de TizenShelf, sa liste des apps installées et les copies gardées pour annuler les mises à jour. Les apps restent sur le téléviseur, mais le nouveau TizenShelf ne peut pas les mettre à jour. Pour en mettre une à jour, supprimez-la et réinstallez-la : cela efface les données de l'app, comme ses connexions.",
+  "replace_lost_body": "Les réglages de TizenShelf, sa liste des apps installées et les copies gardées pour annuler les mises à jour. Les apps restent sur le téléviseur, mais le nouveau TizenShelf ne peut pas les mettre à jour. Pour en mettre une à jour, supprimez-la et réinstallez-la : cela efface les données de l'app, par exemple vos connexions à vos comptes.",
   "replace_action": "Supprimer et installer",
   "fail_remove_title": "Le téléviseur a gardé l'ancien TizenShelf",
-  "fail_remove_body": "Supprimez-le sur le téléviseur (Apps, maintenez OK sur TizenShelf), puis réessayez.",
+  "fail_remove_body": "Supprimez-le sur le téléviseur (Apps, maintenez OK enfoncé sur TizenShelf), puis réessayez.",
   "fail_cert_title": "Le téléviseur a refusé le certificat",
-  "fail_cert_body": "Il a peut-être expiré ou appartient à un autre téléviseur. Créez-en un nouveau : cela demande de vous reconnecter à Samsung.",
+  "fail_cert_body": "Il a peut-être expiré, ou il appartient à un autre téléviseur. Créez-en un nouveau : il faudra vous reconnecter à Samsung.",
   "fail_platform_title": "Le logiciel du téléviseur est trop ancien",
   "fail_platform_body": "Mettez à jour le logiciel du téléviseur, puis réessayez.",
   "fail_contested_title": "Quelqu'un d'autre a peut-être le certificat",
-  "fail_contested_body": "Un autre appareil de votre réseau a peut-être récupéré le certificat destiné à votre téléviseur, il n'est donc plus sûr. Créez-en un nouveau : cela demande de vous reconnecter à Samsung.",
+  "fail_contested_body": "Un autre appareil de votre réseau a peut-être récupéré le certificat destiné à votre téléviseur. Il n'est donc plus sûr de l'utiliser. Créez-en un nouveau : il faudra vous reconnecter à Samsung.",
   "fail_handoff_title": "TizenShelf sur le téléviseur n'a pas pris son certificat",
-  "fail_handoff_body": "La connexion s'est coupée pendant la remise. Gardez le téléviseur allumé, puis réessayez.",
-  "lock_title": "Remettez le mode développeur sur le téléviseur",
+  "fail_handoff_body": "La connexion s'est coupée pendant la transmission. Gardez le téléviseur allumé, puis réessayez.",
+  "fail_handoff_never": {
+    "computer": "Le téléviseur ne s'est jamais connecté à cet ordinateur. Ouvrez TizenShelf sur le téléviseur, puis réessayez.",
+    "phone": "Le téléviseur ne s'est jamais connecté à ce téléphone. Ouvrez TizenShelf sur le téléviseur, puis réessayez."
+  },
+  "fail_handoff_address": {
+    "computer": "L'adresse de cet ordinateur sur le réseau du téléviseur n'est pas une adresse de réseau domestique (10.x.x.x, 172.16-31.x.x ou 192.168.x.x), et le téléviseur n'accepte un certificat d'aucune autre adresse. Connectez cet ordinateur au même routeur que le téléviseur, sans VPN, puis réessayez.",
+    "phone": "L'adresse de ce téléphone sur le Wi-Fi du téléviseur n'est pas une adresse de réseau domestique (10.x.x.x, 172.16-31.x.x ou 192.168.x.x), et le téléviseur n'accepte un certificat d'aucune autre adresse. Connectez ce téléphone au même routeur que le téléviseur, sans VPN, puis réessayez."
+  },
+  "lock_title": "Redirigez Developer mode vers le téléviseur",
   "lock_body": "Un dernier réglage, pour que le téléviseur puisse mettre les apps à jour tout seul.",
-  "lock_step_address": "Laissez le <b>mode développeur</b> activé et saisissez <b>127.0.0.1</b> comme Host PC IP.",
-  "lock_hint_off": "Le mode développeur est désactivé. Réactivez-le : TizenShelf installe les apps grâce à lui.",
+  "lock_step_address": "Laissez <b>Developer mode</b> activé et saisissez <b>127.0.0.1</b> comme Host PC IP.",
+  "lock_hint_off": "Developer mode est désactivé. Réactivez-le : TizenShelf en a besoin pour installer les apps.",
   "lock_hint_not_set": "Le téléviseur a {1} comme Host PC IP. Remplacez-la par 127.0.0.1.",
   "lock_hint_still_here": {
     "computer": "Le téléviseur a encore l'adresse de cet ordinateur. Remplacez-la par 127.0.0.1.",
     "phone": "Le téléviseur a encore l'adresse de ce téléphone. Remplacez-la par 127.0.0.1."
   },
-  "lock_hint_restart": "Le téléviseur a 127.0.0.1. Redémarrez le téléviseur : maintenez le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
+  "lock_hint_restart": "Le téléviseur a 127.0.0.1. Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
   "lock_still_waiting": {
-    "computer": "Le téléviseur ne répond plus depuis 3 minutes, donc cet ordinateur ne peut pas voir s'il a pris 127.0.0.1. Si vous avez fait les quatre étapes, choisissez Terminé sur le téléviseur. TizenShelf sur le téléviseur le vérifie aussi, dans Paramètres, Bilan de santé.",
-    "phone": "Le téléviseur ne répond plus depuis 3 minutes, donc ce téléphone ne peut pas voir s'il a pris 127.0.0.1. Si vous avez fait les quatre étapes, choisissez Terminé sur le téléviseur. TizenShelf sur le téléviseur le vérifie aussi, dans Paramètres, Bilan de santé."
+    "computer": "Le téléviseur ne répond plus depuis 3 minutes, donc cet ordinateur ne peut pas voir s'il a pris 127.0.0.1. Si vous avez fait les quatre étapes, choisissez « Terminé sur le téléviseur ». TizenShelf, sur le téléviseur, le vérifie aussi dans Paramètres, Bilan de santé.",
+    "phone": "Le téléviseur ne répond plus depuis 3 minutes, donc ce téléphone ne peut pas voir s'il a pris 127.0.0.1. Si vous avez fait les quatre étapes, choisissez « Terminé sur le téléviseur ». TizenShelf, sur le téléviseur, le vérifie aussi dans Paramètres, Bilan de santé."
   },
   "lock_by_hand": "Terminé sur le téléviseur",
+  "lock_unseen": "L'installateur n'a pas vu le téléviseur prendre 127.0.0.1. TizenShelf le vérifie aussi : s'il ne peut pas installer d'apps, Paramètres, Bilan de santé sur le téléviseur indique quoi faire.",
   "lock_notification_title": "Une dernière étape sur le téléviseur",
   "lock_notification": "Remettez Host PC IP sur 127.0.0.1 et redémarrez le téléviseur, pour que TizenShelf puisse installer des apps.",
   "done_title": "TizenShelf est sur votre téléviseur",
-  "done_body": "Ouvrez-le depuis <b>Apps</b> sur le téléviseur. Désormais, vous installez et mettez tout à jour là-bas, avec la télécommande.",
+  "done_body": "Ouvrez-le depuis <b>Apps</b> sur le téléviseur. Désormais, tout s'installe et se met à jour là, avec la télécommande.",
   "done_notification": "Ouvrez-le depuis Apps sur le téléviseur.",
   "done_finished": "L'installateur a terminé. Vous pouvez fermer cette fenêtre."
 }

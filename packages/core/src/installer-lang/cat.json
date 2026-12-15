@@ -1,4 +1,5 @@
 {
+  "app_short_name": "TizenShelf",
   "page_title": "Instal·lador de TizenShelf",
   "nav_close": "Tanca",
   "nav_back": "Enrere",
@@ -12,47 +13,52 @@
   "tv_model": "Samsung {1}",
   "new_certificate": "Certificat nou",
   "step_of": "Pas {1} de {2}",
-  "update_out": "Ja hi ha l'instal·lador {1}",
+  "update_out": "Ja està disponible l'instal·lador {1}",
   "update_now": "Actualitza a {1}",
   "update_busy": "S'està actualitzant a {1}",
-  "offline": "L'instal·lador de TizenShelf s'ha tancat. Obre'l de nou per continuar.",
-  "art_developer_mode": "Mode de desenvolupador",
+  "offline": "L'instal·lador de TizenShelf s'ha tancat. Torna'l a obrir per continuar.",
+  "terminal_open": "L'instal·lador de TizenShelf està obert al navegador.",
+  "terminal_running": "L'instal·lador de TizenShelf ja s'està executant. La seva pàgina està oberta al navegador.",
+  "terminal_address": "Si no ho està, obre {1}",
+  "fail_unforeseen": "Hi ha hagut un error que l'instal·lador no esperava: {1}",
+  "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
   "art_find": {
-    "computer": "Un televisor, i aquest ordinador que el busca",
-    "phone": "Un televisor, i aquest telèfon que el busca"
+    "computer": "Un televisor i aquest ordinador, que el cerca",
+    "phone": "Un televisor i aquest telèfon, que el cerca"
   },
   "art_developer": {
-    "computer": "La pantalla Mode de desenvolupador del televisor, encara desactivat; l'adreça d'aquest ordinador, {1}, va a Host PC IP",
-    "phone": "La pantalla Mode de desenvolupador del televisor, encara desactivat; l'adreça d'aquest telèfon, {1}, va a Host PC IP"
+    "computer": "La pantalla Developer mode del televisor, amb el mode encara desactivat; l'adreça d'aquest ordinador, {1}, va a Host PC IP",
+    "phone": "La pantalla Developer mode del televisor, amb el mode encara desactivat; l'adreça d'aquest telèfon, {1}, va a Host PC IP"
   },
   "art_set": {
-    "computer": "La pantalla Mode de desenvolupador del televisor, activat, amb l'adreça d'aquest ordinador, {1}",
-    "phone": "La pantalla Mode de desenvolupador del televisor, activat, amb l'adreça d'aquest telèfon, {1}"
+    "computer": "La pantalla Developer mode del televisor, amb el mode activat i l'adreça d'aquest ordinador, {1}",
+    "phone": "La pantalla Developer mode del televisor, amb el mode activat i l'adreça d'aquest telèfon, {1}"
   },
   "art_restart": {
-    "computer": "La pantalla Mode de desenvolupador del televisor, activat, amb l'adreça d'aquest ordinador, {1}; el televisor s'ha de reiniciar",
-    "phone": "La pantalla Mode de desenvolupador del televisor, activat, amb l'adreça d'aquest telèfon, {1}; el televisor s'ha de reiniciar"
+    "computer": "La pantalla Developer mode del televisor, amb el mode activat i l'adreça d'aquest ordinador, {1}; cal reiniciar el televisor",
+    "phone": "La pantalla Developer mode del televisor, amb el mode activat i l'adreça d'aquest telèfon, {1}; cal reiniciar el televisor"
   },
-  "art_address_wrong": "La pantalla Mode de desenvolupador del televisor amb una adreça incorrecta",
+  "art_address_wrong": "La pantalla Developer mode del televisor amb una adreça incorrecta",
   "art_trusted": {
-    "computer": "El televisor mostra una marca: connectat a aquest ordinador",
-    "phone": "El televisor mostra una marca: connectat a aquest telèfon"
+    "computer": "El televisor mostra una marca de verificació: està connectat a aquest ordinador",
+    "phone": "El televisor mostra una marca de verificació: està connectat a aquest telèfon"
   },
   "art_sign_in": "Un certificat de Samsung per al teu televisor",
-  "art_installing_desc": "El televisor, amb TizenShelf instal·lant-se",
-  "art_lock": "La pantalla Mode de desenvolupador del televisor, activat, amb Host PC IP 127.0.0.1",
-  "art_lock_restart": "La pantalla Mode de desenvolupador del televisor, activat, amb Host PC IP 127.0.0.1; el televisor s'ha de reiniciar",
+  "art_installing_desc": "El televisor mentre s'hi instal·la TizenShelf",
+  "art_lock": "La pantalla Developer mode del televisor, amb el mode activat i Host PC IP 127.0.0.1",
+  "art_lock_restart": "La pantalla Developer mode del televisor, amb el mode activat i Host PC IP 127.0.0.1; cal reiniciar el televisor",
   "art_done": "TizenShelf entre les apps del televisor",
-  "find_looking": "Buscant el teu televisor",
+  "find_looking": "S'està cercant el teu televisor",
   "find_body": "Encén el televisor si està apagat.",
   "find_tvs": "Els teus televisors",
   "find_one_title": "És aquest el teu televisor?",
   "find_many_title": "Quin televisor?",
-  "find_search_again": "Cerca de nou",
+  "find_search_again": "Torna a cercar",
   "find_enter_address": "Introdueix l'adreça",
   "find_next": "Següent",
+  "find_unknown_tv": "Aquest televisor ja no és a la llista. Torna a cercar.",
   "find_none_title": "No s'ha trobat cap televisor",
   "find_none_body": {
     "computer": "Encén el televisor i connecta'l a la mateixa xarxa que aquest ordinador.",
@@ -63,8 +69,8 @@
     "phone": "Connecta't al Wi-Fi"
   },
   "find_wifi_body": {
-    "computer": "Fes servir la xarxa on està el teu televisor. La cerca comença sola quan aquest ordinador es connecti.",
-    "phone": "Fes servir el Wi-Fi on està el teu televisor. La cerca comença sola quan aquest telèfon es connecti."
+    "computer": "Fes servir la xarxa a què està connectat el teu televisor. La cerca comença sola quan aquest ordinador es connecti.",
+    "phone": "Fes servir el Wi-Fi a què està connectat el teu televisor. La cerca comença sola quan aquest telèfon es connecti."
   },
   "find_local_title": "Permet l'accés als dispositius propers",
   "find_local_body": {
@@ -75,9 +81,11 @@
   "find_local_settings": "Obre la configuració",
   "network_settings": "Configuració de la xarxa",
   "address_title": "Introdueix l'adreça del televisor",
-  "address_where": "Al televisor: Configuració, General, Xarxa, Estat de la xarxa, Configuració d'IP.",
+  "address_where": "Al televisor: Configuració, General, Xarxa, Estat de la xarxa, Configuració IP.",
   "address_label": "Adreça del televisor",
   "address_go": "Connecta",
+  "address_asking": "S'està connectant amb el televisor a {1}",
+  "address_none": "Cap televisor Samsung no respon a {1}. Al televisor, l'adreça és a Configuració, General, Xarxa, Estat de la xarxa, Configuració IP.",
   "wifi_title": {
     "computer": "Connecta aquest ordinador a la xarxa del televisor",
     "phone": "Connecta aquest telèfon al Wi-Fi del televisor"
@@ -87,27 +95,27 @@
     "phone": "Aquest telèfon no té cap adreça al Wi-Fi del televisor."
   },
   "wifi_settings": "Configuració del Wi-Fi",
-  "dev_title": "Activa el Mode de desenvolupador",
+  "dev_title": "Activa Developer mode",
   "dev_step_apps": "Al televisor, obre <b>Apps</b>.",
-  "dev_step_keys": "Al comandament, prem [1][2][3][4][5]. No hi ha tecles numèriques? Prem [123] per mostrar-les a la pantalla.",
-  "dev_step_switch": "Activa el <b>Mode de desenvolupador</b>. Com a Host PC IP, introdueix:",
+  "dev_step_keys": "Al comandament, prem [1][2][3][4][5]. No té botons numèrics? Prem [123] per mostrar-los a la pantalla.",
+  "dev_step_switch": "Activa <b>Developer mode</b>. Com a Host PC IP, introdueix:",
   "dev_address_label": {
     "computer": "Adreça d'aquest ordinador",
     "phone": "Adreça d'aquest telèfon"
   },
   "dev_step_restart": "Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que el televisor s'apagui i es torni a engegar, uns 5 segons.",
-  "dev_waiting": "Esperant el teu televisor",
-  "dev_checking": "Comprovant el televisor",
-  "dev_late": "Encara esperant. El Mode de desenvolupador està activat i s'ha reiniciat el televisor?",
+  "dev_waiting": "S'està esperant el teu televisor",
+  "dev_checking": "S'està comprovant el televisor",
+  "dev_late": "Encara s'està esperant. Developer mode està activat i s'ha reiniciat el televisor?",
   "dev_check_now": "Comprova ara",
-  "check_again": "Comprova de nou",
+  "check_again": "Torna a comprovar",
   "dev_hint_restart": "El televisor té l'adreça correcta. Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que el televisor s'apagui i es torni a engegar, uns 5 segons.",
   "dev_hint_silent": "El televisor no respon. És normal mentre es reinicia.",
   "dev_address_changed": {
-    "computer": "Aquest ordinador té una adreça nova. Introdueix la nova al televisor.",
-    "phone": "Aquest telèfon té una adreça nova. Introdueix la nova al televisor."
+    "computer": "Aquest ordinador té una adreça nova. Introdueix-la al televisor.",
+    "phone": "Aquest telèfon té una adreça nova. Introdueix-la al televisor."
   },
-  "dev_still_waiting": "Encara no hi ha resposta. Sovint l'adreça del televisor té una errada d'escriptura, o el botó d'engegada no s'ha mantingut premut uns 5 segons.",
+  "dev_still_waiting": "Encara no hi ha resposta. Sovint l'adreça posada al televisor té una errada, o el botó d'engegada no s'ha mantingut premut uns 5 segons.",
   "problem_address_title": "Comprova l'adreça del televisor",
   "problem_address_has": {
     "computer": "El televisor té {1} com a Host PC IP. Canvia-la per l'adreça d'aquest ordinador. Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que el televisor s'apagui i es torni a engegar, uns 5 segons.",
@@ -122,17 +130,17 @@
     "phone": "El televisor no respon a aquest telèfon"
   },
   "problem_network_body": {
-    "computer": "El televisor confia en aquest ordinador, així que és la xarxa la que destorba. Comprova que tots dos estan a la mateixa xarxa, no en una de convidats, i torna-ho a provar.",
-    "phone": "El televisor confia en aquest telèfon, així que és el Wi-Fi el que destorba. Comprova que tots dos són al mateix Wi-Fi, no en un de convidats, i torna-ho a provar."
+    "computer": "El televisor confia en aquest ordinador; per tant, el problema és la xarxa. Comprova que tots dos són a la mateixa xarxa, no en una de convidats, i torna-ho a provar.",
+    "phone": "El televisor confia en aquest telèfon; per tant, el problema és el Wi-Fi. Comprova que tots dos són al mateix Wi-Fi, no en un de convidats, i torna-ho a provar."
   },
-  "problem_generic_title": "Això no ha funcionat",
+  "problem_generic_title": "No ha funcionat",
   "ready_title": {
     "computer": "El teu televisor confia en aquest ordinador",
     "phone": "El teu televisor confia en aquest telèfon"
   },
   "ready_body": {
-    "computer": "Pots deixar el comandament. La resta passa a aquest ordinador.",
-    "phone": "Pots deixar el comandament. La resta passa a aquest telèfon."
+    "computer": "Pots deixar el comandament. La resta es fa en aquest ordinador.",
+    "phone": "Pots deixar el comandament. La resta es fa en aquest telèfon."
   },
   "ready_cert_until": {
     "computer": "Aquest ordinador ja té un certificat per a aquest televisor, vàlid fins al {1}. TizenShelf s'instal·la amb aquest.",
@@ -144,55 +152,71 @@
   },
   "sign_in_title": "Inicia la sessió a Samsung",
   "sign_in_body": {
-    "computer": "Samsung crea el certificat amb què el teu televisor comprova les apps. La contrasenya va només a Samsung; el certificat es queda a aquest ordinador i al teu televisor.",
-    "phone": "Samsung crea el certificat amb què el teu televisor comprova les apps. La contrasenya va només a Samsung; el certificat es queda a aquest telèfon i al teu televisor."
+    "computer": "Samsung crea el certificat amb què el teu televisor comprova les apps. La contrasenya només va a Samsung; el certificat es queda en aquest ordinador i al teu televisor.",
+    "phone": "Samsung crea el certificat amb què el teu televisor comprova les apps. La contrasenya només va a Samsung; el certificat es queda en aquest telèfon i al teu televisor."
   },
-  "sign_in_paste_instead": "Enganxa'l en lloc d'això",
+  "sign_in_reinstall": "Amb un certificat nou, les apps instal·lades amb un altre, com Nuvio o TizenBrew, s'han de tornar a instal·lar.",
+  "sign_in_asking": "S'està demanant el certificat a Samsung",
+  "sign_in_paste_instead": "Enganxa-la a mà",
   "sign_in_go": "Inicia la sessió",
   "sign_in_opens": "obre la pàgina de Samsung",
-  "sign_in_again": "Inicia la sessió de nou",
+  "sign_in_again": "Torna a iniciar la sessió",
   "sign_in_paste": "Enganxa la resposta",
   "sign_in_no_answer_title": "No ha arribat la resposta de Samsung",
-  "sign_in_no_answer_body": "Si has acabat d'iniciar la sessió, copia l'adreça de l'última pàgina que ha mostrat el navegador i enganxa-la aquí. Si no, inicia la sessió de nou.",
-  "sign_in_refused_title": "Samsung no ha donat cap certificat",
-  "sign_in_refused_body": "El teu progrés es conserva. El servei de Samsung pot estar ocupat: torna-ho a provar d'aquí a uns minuts.",
+  "sign_in_no_answer_body": "Si has acabat d'iniciar la sessió, copia l'adreça de l'última pàgina que ha mostrat el navegador i enganxa-la aquí. Si no, torna a iniciar la sessió.",
+  "sign_in_refused_title": "Samsung no ha emès el certificat",
+  "sign_in_refused_body": "El teu progrés es conserva. El servei de Samsung pot estar saturat: torna-ho a provar d'aquí a uns minuts.",
   "sign_in_port_title": "Enganxa la resposta de Samsung després d'iniciar la sessió",
   "sign_in_port_body": {
-    "computer": "L'instal·lador no pot rebre la resposta de Samsung per si sol: una altra app a aquest ordinador pot estar fent servir el seu port, i aquesta app pot veure el teu inici de sessió.",
-    "phone": "L'instal·lador no pot rebre la resposta de Samsung per si sol: una altra app a aquest telèfon pot estar fent servir el seu port, i aquesta app pot veure el teu inici de sessió."
+    "computer": "L'instal·lador no pot rebre la resposta de Samsung per si sol: una altra app d'aquest ordinador pot estar fent servir el seu port, i aquesta app pot veure el teu inici de sessió.",
+    "phone": "L'instal·lador no pot rebre la resposta de Samsung per si sol: una altra app d'aquest telèfon pot estar fent servir el seu port, i aquesta app pot veure el teu inici de sessió."
   },
-  "sign_in_waiting_title": "Esperant l'inici de sessió a Samsung",
+  "sign_in_waiting_title": "S'està esperant l'inici de sessió a Samsung",
   "sign_in_waiting_text": "Acaba d'iniciar la sessió. L'instal·lador rep la resposta de Samsung per si sol.",
   "paste_title": "Enganxa la resposta de Samsung",
   "paste_body": "Després d'iniciar la sessió, la pàgina de Samsung té una adreça. Copia l'adreça sencera i enganxa-la aquí.",
   "paste_from_clipboard": "Enganxa del porta-retalls",
   "paste_field": "Resposta de Samsung",
   "paste_send": "Envia",
-  "install_title": "Instal·lant TizenShelf",
-  "install_sending_to": "Enviant a {1}",
+  "paste_wrong": "Això no és la resposta de Samsung. Enganxa l'adreça sencera de la pàgina que Samsung ha mostrat després d'iniciar la sessió.",
+  "callback_paste": "Enganxa la resposta sencera de Samsung aquí o a l'instal·lador.",
+  "callback_done_title": "Sessió iniciada",
+  "callback_done": "Sessió iniciada. Pots tancar aquesta pestanya i tornar a l'instal·lador de TizenShelf.",
+  "callback_return": "La resposta de Samsung ha arribat a l'instal·lador. Si l'instal·lador no ha passat a primer pla per si sol:",
+  "callback_return_link": "Torna a l'instal·lador",
+  "install_title": "S'està instal·lant TizenShelf",
+  "install_sending_to": "S'està enviant a {1}",
   "install_sent": "{1} de {2}",
-  "install_phase_signing": "Signant",
+  "install_phase_signing": "S'està signant",
   "install_phase_signed": "Signat",
-  "install_phase_send": "Enviant al televisor",
+  "install_phase_send": "S'està enviant al televisor",
   "install_phase_sent": "Enviat al televisor",
-  "install_phase_install": "Instal·lant al televisor",
-  "install_leave": "Pots sortir d'aquesta pantalla. Una notificació avisa quan hagi acabat.",
+  "install_phase_install": "S'està instal·lant al televisor",
+  "install_looking": "S'està comprovant què té instal·lat el televisor",
+  "install_removing": "S'està eliminant el TizenShelf antic del televisor",
+  "handoff_sending": "S'està lliurant el certificat al televisor",
+  "handoff_starting": "S'està iniciant TizenShelf al televisor",
+  "handoff_waiting": "S'està esperant que TizenShelf reculli el seu certificat al televisor",
+  "handoff_waiting_open": "Obre TizenShelf al televisor. El seu certificat l'està esperant.",
+  "install_leave": "Pots sortir d'aquesta pantalla. Una notificació t'avisarà quan hagi acabat.",
   "install_keep_on": "Mantén el televisor encès. Triga aproximadament un minut.",
   "install_firewall": {
-    "computer": "Si aquest ordinador pregunta si ha de permetre les connexions entrants, permet-les: el televisor recull d'aquí el seu certificat.",
-    "phone": "Si aquest telèfon pregunta si ha de permetre les connexions entrants, permet-les: el televisor recull d'aquí el seu certificat."
+    "computer": "Si aquest ordinador pregunta si ha de permetre les connexions entrants, permet-les: el televisor obté d'aquí el seu certificat.",
+    "phone": "Si aquest telèfon pregunta si ha de permetre les connexions entrants, permet-les: el televisor obté d'aquí el seu certificat."
   },
   "install_back_tv_installs": "El televisor està instal·lant TizenShelf i ara no es pot aturar. Enrere torna a funcionar quan acabi.",
-  "install_back_removing": "El televisor està traient el TizenShelf antic i ara no es pot aturar. Enrere torna a funcionar quan acabi.",
-  "install_back_handoff": "TizenShelf està al televisor i s'està configurant. Enrere torna a funcionar quan acabi.",
+  "install_back_removing": "El televisor està eliminant el TizenShelf antic i ara no es pot aturar. Enrere torna a funcionar quan acabi.",
+  "install_back_handoff": "TizenShelf és al televisor i s'està configurant. Enrere torna a funcionar quan acabi.",
   "install_stop": "Atura",
-  "install_again": "Instal·la de nou",
+  "install_again": "Torna a instal·lar",
   "install_channel": "Progrés de la instal·lació",
   "install_stopped": "La instal·lació s'ha aturat",
-  "fail_cancelled_title": "Aturat",
+  "fail_cancelled_title": "Instal·lació aturada",
   "fail_cancelled_body": "No s'ha instal·lat res. El televisor està com abans.",
-  "fail_generic_title": "TizenShelf encara no està al televisor",
+  "fail_generic_title": "TizenShelf encara no és al televisor",
   "fail_generic_body": "Reinicia el televisor i torna-ho a provar.",
+  "fail_install": "El televisor no ha pogut instal·lar TizenShelf.",
+  "fail_install_said": "El televisor no ha pogut instal·lar TizenShelf. La seva resposta: {1}",
   "fail_unreachable_title": {
     "computer": "El televisor ha deixat de respondre a aquest ordinador",
     "phone": "El televisor ha deixat de respondre a aquest telèfon"
@@ -208,27 +232,35 @@
   },
   "fail_closed_title": "El televisor ha tancat la connexió",
   "fail_closed_body": "Si hi ha una altra app o un altre ordinador connectat al televisor, com Tizen Studio o un altre instal·lador, tanca'l i torna-ho a provar.",
-  "fail_space_title": "El televisor no té espai",
+  "fail_space_title": "El televisor no té prou espai",
   "fail_space_body": "Esborra al televisor una app que ja no facis servir i torna-ho a provar.",
-  "fail_other_cert_title": "TizenShelf ja està al televisor",
-  "fail_other_cert_body": "S'ha instal·lat amb un altre certificat, i el televisor només accepta el nou quan s'hagi tret aquesta còpia.",
-  "replace_lost_title": "Què esborra treure'l del televisor",
-  "replace_lost_body": "La configuració de TizenShelf, la seva llista d'apps instal·lades i les còpies guardades per desfer actualitzacions. Les apps es queden al televisor, però el nou TizenShelf no les pot actualitzar. Per actualitzar-ne una, esborra-la i instal·la-la de nou: així s'esborren les dades de l'app, com els inicis de sessió.",
-  "replace_action": "Treu i instal·la",
-  "fail_remove_title": "El televisor ha conservat el TizenShelf antic",
+  "fail_other_cert_title": "TizenShelf ja és al televisor",
+  "fail_other_cert_body": "S'ha instal·lat amb un altre certificat, i el televisor només accepta el nou quan s'hagi eliminat aquesta còpia.",
+  "replace_lost_title": "Què es perd al televisor en eliminar-lo",
+  "replace_lost_body": "La configuració de TizenShelf, la seva llista d'apps instal·lades i les còpies guardades per desfer actualitzacions. Les apps es queden al televisor, però el nou TizenShelf no les pot actualitzar. Per actualitzar-ne una, esborra-la i torna-la a instal·lar: això esborra les dades de l'app, com ara els inicis de sessió.",
+  "replace_action": "Elimina i instal·la",
+  "fail_remove_title": "El TizenShelf antic encara és al televisor",
   "fail_remove_body": "Esborra'l al televisor (Apps, mantén premut OK sobre TizenShelf) i torna-ho a provar.",
   "fail_cert_title": "El televisor ha rebutjat el certificat",
-  "fail_cert_body": "Pot haver caducat o ser d'un altre televisor. Crea'n un de nou: per a això cal iniciar la sessió a Samsung de nou.",
+  "fail_cert_body": "Pot haver caducat o ser d'un altre televisor. Crea'n un de nou: caldrà tornar a iniciar la sessió a Samsung.",
   "fail_platform_title": "El programari del televisor és massa antic",
   "fail_platform_body": "Actualitza el programari del televisor i torna-ho a provar.",
   "fail_contested_title": "Potser algú altre té el certificat",
-  "fail_contested_body": "Un altre dispositiu de la teva xarxa pot haver recollit el certificat destinat al teu televisor, així que ja no és segur. Crea'n un de nou: per a això cal iniciar la sessió a Samsung de nou.",
+  "fail_contested_body": "Un altre dispositiu de la teva xarxa pot haver obtingut el certificat destinat al teu televisor; per tant, ja no és segur fer-lo servir. Crea'n un de nou: caldrà tornar a iniciar la sessió a Samsung.",
   "fail_handoff_title": "TizenShelf al televisor no ha rebut el seu certificat",
   "fail_handoff_body": "La connexió s'ha tallat durant el lliurament. Mantén el televisor encès i torna-ho a provar.",
-  "lock_title": "Torna a apuntar el Mode de desenvolupador al televisor",
+  "fail_handoff_never": {
+    "computer": "El televisor no s'ha arribat a connectar a aquest ordinador. Obre TizenShelf al televisor i torna-ho a provar.",
+    "phone": "El televisor no s'ha arribat a connectar a aquest telèfon. Obre TizenShelf al televisor i torna-ho a provar."
+  },
+  "fail_handoff_address": {
+    "computer": "L'adreça d'aquest ordinador a la xarxa del televisor no és una adreça de xarxa domèstica (10.x.x.x, 172.16-31.x.x o 192.168.x.x), i el televisor no accepta un certificat des de cap altra. Connecta aquest ordinador al mateix router que el televisor, sense VPN, i torna-ho a provar.",
+    "phone": "L'adreça d'aquest telèfon al Wi-Fi del televisor no és una adreça de xarxa domèstica (10.x.x.x, 172.16-31.x.x o 192.168.x.x), i el televisor no accepta un certificat des de cap altra. Connecta aquest telèfon al mateix router que el televisor, sense VPN, i torna-ho a provar."
+  },
+  "lock_title": "Torna a apuntar Developer mode al televisor",
   "lock_body": "Un últim canvi, perquè el televisor pugui actualitzar les apps per si sol.",
-  "lock_step_address": "Deixa el <b>Mode de desenvolupador</b> activat i introdueix <b>127.0.0.1</b> com a Host PC IP.",
-  "lock_hint_off": "El Mode de desenvolupador està desactivat. Torna'l a activar: TizenShelf instal·la les apps a través seu.",
+  "lock_step_address": "Deixa <b>Developer mode</b> activat i introdueix <b>127.0.0.1</b> com a Host PC IP.",
+  "lock_hint_off": "Developer mode està desactivat. Torna'l a activar: TizenShelf el fa servir per instal·lar apps.",
   "lock_hint_not_set": "El televisor té {1} com a Host PC IP. Canvia-la per 127.0.0.1.",
   "lock_hint_still_here": {
     "computer": "El televisor encara té l'adreça d'aquest ordinador. Canvia-la per 127.0.0.1.",
@@ -236,14 +268,15 @@
   },
   "lock_hint_restart": "El televisor té 127.0.0.1. Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que el televisor s'apagui i es torni a engegar, uns 5 segons.",
   "lock_still_waiting": {
-    "computer": "El televisor fa 3 minuts que no respon, així que aquest ordinador no pot veure si ha acceptat 127.0.0.1. Si has fet els quatre passos, tria Fet al televisor. TizenShelf al televisor també ho comprova, a Configuració, Comprovació d'estat.",
-    "phone": "El televisor fa 3 minuts que no respon, així que aquest telèfon no pot veure si ha acceptat 127.0.0.1. Si has fet els quatre passos, tria Fet al televisor. TizenShelf al televisor també ho comprova, a Configuració, Comprovació d'estat."
+    "computer": "El televisor fa 3 minuts que no respon; per tant, aquest ordinador no pot saber si ha acceptat 127.0.0.1. Si has fet els quatre passos, tria Fet al televisor. TizenShelf al televisor també ho comprova, a Configuració, Comprovació d'estat.",
+    "phone": "El televisor fa 3 minuts que no respon; per tant, aquest telèfon no pot saber si ha acceptat 127.0.0.1. Si has fet els quatre passos, tria Fet al televisor. TizenShelf al televisor també ho comprova, a Configuració, Comprovació d'estat."
   },
   "lock_by_hand": "Fet al televisor",
+  "lock_unseen": "L'instal·lador no ha vist que el televisor acceptés 127.0.0.1. TizenShelf també ho comprova: si no pot instal·lar apps, al televisor trobaràs què cal fer a Configuració, Comprovació d'estat.",
   "lock_notification_title": "Falta un pas al televisor",
   "lock_notification": "Torna a posar Host PC IP a 127.0.0.1 i reinicia el televisor, perquè TizenShelf pugui instal·lar apps.",
   "done_title": "TizenShelf és al teu televisor",
-  "done_body": "Obre'l des d'<b>Apps</b> al televisor. A partir d'ara hi instal·les i actualitzes tot, amb el comandament.",
+  "done_body": "Obre'l des d'<b>Apps</b> al televisor. A partir d'ara ho instal·les i ho actualitzes tot des d'allà, amb el comandament.",
   "done_notification": "Obre'l des d'Apps al televisor.",
   "done_finished": "L'instal·lador ha acabat. Pots tancar aquesta finestra."
 }

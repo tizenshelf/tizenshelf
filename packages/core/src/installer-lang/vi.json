@@ -1,4 +1,5 @@
 {
+  "app_short_name": "TizenShelf",
   "page_title": "Trình cài đặt TizenShelf",
   "nav_close": "Đóng",
   "nav_back": "Quay lại",
@@ -11,39 +12,43 @@
   "copy_address": "Sao chép địa chỉ",
   "tv_model": "Samsung {1}",
   "new_certificate": "Chứng chỉ mới",
-  "step_of": "Bước {1} trên {2}",
+  "step_of": "Bước {1}/{2}",
   "update_out": "Đã có trình cài đặt {1}",
   "update_now": "Cập nhật lên {1}",
   "update_busy": "Đang cập nhật lên {1}",
   "offline": "Trình cài đặt TizenShelf đã đóng. Hãy mở lại để tiếp tục.",
-  "art_developer_mode": "Chế độ nhà phát triển",
+  "terminal_open": "Trình cài đặt TizenShelf đang mở trong trình duyệt của bạn.",
+  "terminal_running": "Trình cài đặt TizenShelf đã chạy sẵn. Trang của trình cài đặt đang mở trong trình duyệt của bạn.",
+  "terminal_address": "Nếu chưa mở, hãy mở {1}",
+  "fail_unforeseen": "Đã xảy ra lỗi mà trình cài đặt không lường trước: {1}",
+  "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
-  "art_apps": "Apps",
+  "art_apps": "Ứng dụng",
   "art_find": {
-    "computer": "Một chiếc TV và máy tính này đang tìm nó",
-    "phone": "Một chiếc TV và điện thoại này đang tìm nó"
+    "computer": "Một chiếc TV và máy tính này đang tìm TV",
+    "phone": "Một chiếc TV và điện thoại này đang tìm TV"
   },
   "art_developer": {
-    "computer": "Màn hình Chế độ nhà phát triển của TV, vẫn đang tắt; địa chỉ {1} của máy tính này được nhập vào Host PC IP",
-    "phone": "Màn hình Chế độ nhà phát triển của TV, vẫn đang tắt; địa chỉ {1} của điện thoại này được nhập vào Host PC IP"
+    "computer": "Màn hình Developer mode của TV, vẫn đang tắt; địa chỉ {1} của máy tính này được nhập vào Host PC IP",
+    "phone": "Màn hình Developer mode của TV, vẫn đang tắt; địa chỉ {1} của điện thoại này được nhập vào Host PC IP"
   },
   "art_set": {
-    "computer": "Màn hình Chế độ nhà phát triển của TV, đang bật, với địa chỉ {1} của máy tính này",
-    "phone": "Màn hình Chế độ nhà phát triển của TV, đang bật, với địa chỉ {1} của điện thoại này"
+    "computer": "Màn hình Developer mode của TV, đang bật, với địa chỉ {1} của máy tính này",
+    "phone": "Màn hình Developer mode của TV, đang bật, với địa chỉ {1} của điện thoại này"
   },
   "art_restart": {
-    "computer": "Màn hình Chế độ nhà phát triển của TV, đang bật, với địa chỉ {1} của máy tính này; TV cần khởi động lại",
-    "phone": "Màn hình Chế độ nhà phát triển của TV, đang bật, với địa chỉ {1} của điện thoại này; TV cần khởi động lại"
+    "computer": "Màn hình Developer mode của TV, đang bật, với địa chỉ {1} của máy tính này; TV cần khởi động lại",
+    "phone": "Màn hình Developer mode của TV, đang bật, với địa chỉ {1} của điện thoại này; TV cần khởi động lại"
   },
-  "art_address_wrong": "Màn hình Chế độ nhà phát triển của TV với địa chỉ sai",
+  "art_address_wrong": "Màn hình Developer mode của TV với địa chỉ sai",
   "art_trusted": {
     "computer": "TV hiện dấu tích: đã kết nối với máy tính này",
     "phone": "TV hiện dấu tích: đã kết nối với điện thoại này"
   },
   "art_sign_in": "Chứng chỉ của Samsung cho TV của bạn",
   "art_installing_desc": "TV đang cài đặt TizenShelf",
-  "art_lock": "Màn hình Chế độ nhà phát triển của TV, đang bật, với Host PC IP là 127.0.0.1",
-  "art_lock_restart": "Màn hình Chế độ nhà phát triển của TV, đang bật, với Host PC IP là 127.0.0.1; TV cần khởi động lại",
+  "art_lock": "Màn hình Developer mode của TV, đang bật, với Host PC IP là 127.0.0.1",
+  "art_lock_restart": "Màn hình Developer mode của TV, đang bật, với Host PC IP là 127.0.0.1; TV cần khởi động lại",
   "art_done": "TizenShelf trong số các ứng dụng trên TV",
   "find_looking": "Đang tìm TV của bạn",
   "find_body": "Hãy bật TV nếu đang tắt.",
@@ -52,7 +57,8 @@
   "find_many_title": "TV nào?",
   "find_search_again": "Tìm lại",
   "find_enter_address": "Nhập địa chỉ",
-  "find_next": "Tiếp",
+  "find_next": "Tiếp theo",
+  "find_unknown_tv": "TV đó không còn trong danh sách. Hãy tìm lại.",
   "find_none_title": "Không tìm thấy TV",
   "find_none_body": {
     "computer": "Hãy bật TV và cho TV vào cùng mạng với máy tính này.",
@@ -78,6 +84,8 @@
   "address_where": "Trên TV: Cài đặt, Chung, Mạng, Trạng thái mạng, Cài đặt IP.",
   "address_label": "Địa chỉ TV",
   "address_go": "Kết nối",
+  "address_asking": "Đang hỏi TV tại {1}",
+  "address_none": "Không có TV Samsung nào trả lời tại {1}. Trên TV, địa chỉ nằm trong Cài đặt, Chung, Mạng, Trạng thái mạng, Cài đặt IP.",
   "wifi_title": {
     "computer": "Kết nối máy tính này với mạng của TV",
     "phone": "Kết nối điện thoại này với Wi-Fi của TV"
@@ -87,10 +95,10 @@
     "phone": "Điện thoại này không có địa chỉ trên Wi-Fi của TV."
   },
   "wifi_settings": "Cài đặt Wi-Fi",
-  "dev_title": "Bật Chế độ nhà phát triển",
-  "dev_step_apps": "Trên TV, mở <b>Apps</b>.",
-  "dev_step_keys": "Trên điều khiển, bấm [1][2][3][4][5]. Không có phím số? Bấm [123] để hiện chúng trên màn hình.",
-  "dev_step_switch": "Bật <b>Chế độ nhà phát triển</b>. Ở Host PC IP, hãy nhập:",
+  "dev_title": "Bật Developer mode",
+  "dev_step_apps": "Trên TV, mở <b>Ứng dụng</b>.",
+  "dev_step_keys": "Trên điều khiển, nhấn [1][2][3][4][5]. Không có phím số? Nhấn [123] để hiện phím số trên màn hình.",
+  "dev_step_switch": "Bật <b>Developer mode</b>. Ở ô Host PC IP, hãy nhập:",
   "dev_address_label": {
     "computer": "Địa chỉ của máy tính này",
     "phone": "Địa chỉ của điện thoại này"
@@ -98,7 +106,7 @@
   "dev_step_restart": "Hãy khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây.",
   "dev_waiting": "Đang chờ TV của bạn",
   "dev_checking": "Đang kiểm tra TV",
-  "dev_late": "Vẫn đang chờ. Chế độ nhà phát triển đã bật chưa, và TV đã khởi động lại chưa?",
+  "dev_late": "Vẫn đang chờ. Developer mode đã bật chưa, và TV đã khởi động lại chưa?",
   "dev_check_now": "Kiểm tra ngay",
   "check_again": "Kiểm tra lại",
   "dev_hint_restart": "TV đã có đúng địa chỉ. Hãy khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây.",
@@ -107,7 +115,7 @@
     "computer": "Máy tính này có địa chỉ mới. Hãy nhập địa chỉ mới trên TV.",
     "phone": "Điện thoại này có địa chỉ mới. Hãy nhập địa chỉ mới trên TV."
   },
-  "dev_still_waiting": "Vẫn chưa có phản hồi. Thường là do địa chỉ trên TV bị gõ sai, hoặc nút nguồn chưa được giữ khoảng 5 giây.",
+  "dev_still_waiting": "Vẫn chưa có phản hồi. Thường là do địa chỉ trên TV bị gõ sai, hoặc nút nguồn chưa được giữ đủ khoảng 5 giây.",
   "problem_address_title": "Kiểm tra địa chỉ của TV",
   "problem_address_has": {
     "computer": "TV đang để Host PC IP là {1}. Hãy đổi thành địa chỉ của máy tính này. Hãy khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây.",
@@ -122,13 +130,13 @@
     "phone": "TV không trả lời điện thoại này"
   },
   "problem_network_body": {
-    "computer": "TV tin cậy máy tính này, nên có thứ gì đó trên mạng đang chặn. Hãy kiểm tra cả hai đang ở cùng mạng, không phải mạng khách, rồi thử lại.",
-    "phone": "TV tin cậy điện thoại này, nên có thứ gì đó trên mạng đang chặn. Hãy kiểm tra cả hai đang ở cùng Wi-Fi, không phải mạng khách, rồi thử lại."
+    "computer": "TV đã tin cậy máy tính này, nên vấn đề nằm ở mạng. Hãy kiểm tra cả hai đang ở cùng mạng, không phải mạng khách, rồi thử lại.",
+    "phone": "TV đã tin cậy điện thoại này, nên vấn đề nằm ở mạng. Hãy kiểm tra cả hai đang ở cùng Wi-Fi, không phải mạng khách, rồi thử lại."
   },
   "problem_generic_title": "Không thành công",
   "ready_title": {
-    "computer": "TV của bạn tin cậy máy tính này",
-    "phone": "TV của bạn tin cậy điện thoại này"
+    "computer": "TV của bạn đã tin cậy máy tính này",
+    "phone": "TV của bạn đã tin cậy điện thoại này"
   },
   "ready_body": {
     "computer": "Bạn có thể đặt điều khiển xuống. Phần còn lại diễn ra trên máy tính này.",
@@ -147,7 +155,9 @@
     "computer": "Samsung cấp chứng chỉ mà TV dùng để kiểm tra ứng dụng. Mật khẩu của bạn chỉ gửi đến Samsung; chứng chỉ chỉ nằm trên máy tính này và TV của bạn.",
     "phone": "Samsung cấp chứng chỉ mà TV dùng để kiểm tra ứng dụng. Mật khẩu của bạn chỉ gửi đến Samsung; chứng chỉ chỉ nằm trên điện thoại này và TV của bạn."
   },
-  "sign_in_paste_instead": "Dán thay thế",
+  "sign_in_reinstall": "Chứng chỉ mới nghĩa là các ứng dụng được cài bằng chứng chỉ khác, như Nuvio hay TizenBrew, phải được cài lại.",
+  "sign_in_asking": "Đang xin chứng chỉ từ Samsung",
+  "sign_in_paste_instead": "Dán thủ công",
   "sign_in_go": "Đăng nhập",
   "sign_in_opens": "mở trang của Samsung",
   "sign_in_again": "Đăng nhập lại",
@@ -158,8 +168,8 @@
   "sign_in_refused_body": "Tiến trình của bạn vẫn được giữ. Dịch vụ của Samsung có thể đang bận: hãy thử lại sau vài phút.",
   "sign_in_port_title": "Hãy dán phản hồi của Samsung sau khi đăng nhập",
   "sign_in_port_body": {
-    "computer": "Trình cài đặt không tự nhận được phản hồi của Samsung: có thể một ứng dụng khác trên máy tính này đang dùng cổng của nó, và ứng dụng đó thấy được thông tin đăng nhập của bạn.",
-    "phone": "Trình cài đặt không tự nhận được phản hồi của Samsung: có thể một ứng dụng khác trên điện thoại này đang dùng cổng của nó, và ứng dụng đó thấy được thông tin đăng nhập của bạn."
+    "computer": "Trình cài đặt không tự nhận được phản hồi của Samsung: có thể một ứng dụng khác trên máy tính này đang dùng cổng của trình cài đặt, và ứng dụng đó thấy được thông tin đăng nhập của bạn.",
+    "phone": "Trình cài đặt không tự nhận được phản hồi của Samsung: có thể một ứng dụng khác trên điện thoại này đang dùng cổng của trình cài đặt, và ứng dụng đó thấy được thông tin đăng nhập của bạn."
   },
   "sign_in_waiting_title": "Đang chờ đăng nhập Samsung",
   "sign_in_waiting_text": "Hãy đăng nhập cho xong. Trình cài đặt tự nhận phản hồi của Samsung.",
@@ -168,14 +178,26 @@
   "paste_from_clipboard": "Dán từ bộ nhớ tạm",
   "paste_field": "Phản hồi của Samsung",
   "paste_send": "Gửi",
+  "paste_wrong": "Đó không phải phản hồi của Samsung. Hãy dán toàn bộ địa chỉ của trang mà Samsung hiển thị sau khi bạn đăng nhập.",
+  "callback_paste": "Dán toàn bộ phản hồi của Samsung vào đây, hoặc vào trình cài đặt.",
+  "callback_done_title": "Đã đăng nhập",
+  "callback_done": "Đã đăng nhập. Bạn có thể đóng thẻ này và quay lại Trình cài đặt TizenShelf.",
+  "callback_return": "Phản hồi của Samsung đã đến trình cài đặt. Nếu trình cài đặt không tự hiện lên trước:",
+  "callback_return_link": "Quay lại trình cài đặt",
   "install_title": "Đang cài đặt TizenShelf",
   "install_sending_to": "Đang gửi tới {1}",
-  "install_sent": "{1} trên {2}",
+  "install_sent": "{1}/{2}",
   "install_phase_signing": "Đang ký",
   "install_phase_signed": "Đã ký",
   "install_phase_send": "Đang gửi tới TV",
   "install_phase_sent": "Đã gửi tới TV",
   "install_phase_install": "Đang cài đặt trên TV",
+  "install_looking": "Đang xem TV đã cài những gì",
+  "install_removing": "Đang gỡ TizenShelf cũ khỏi TV",
+  "handoff_sending": "Đang chuyển chứng chỉ cho TV",
+  "handoff_starting": "Đang mở TizenShelf trên TV",
+  "handoff_waiting": "Đang chờ TizenShelf trên TV nhận chứng chỉ",
+  "handoff_waiting_open": "Hãy mở TizenShelf trên TV. Chứng chỉ đang chờ sẵn.",
   "install_leave": "Bạn có thể rời màn hình này. Sẽ có thông báo khi xong.",
   "install_keep_on": "Hãy để TV bật. Việc này mất khoảng một phút.",
   "install_firewall": {
@@ -193,6 +215,8 @@
   "fail_cancelled_body": "Chưa cài gì cả. TV vẫn như cũ.",
   "fail_generic_title": "TizenShelf chưa có trên TV",
   "fail_generic_body": "Hãy khởi động lại TV rồi thử lại.",
+  "fail_install": "TV không cài được TizenShelf.",
+  "fail_install_said": "TV không cài được TizenShelf. TV trả lời: {1}",
   "fail_unreachable_title": {
     "computer": "TV không còn trả lời máy tính này",
     "phone": "TV không còn trả lời điện thoại này"
@@ -203,32 +227,40 @@
   },
   "fail_timeout_title": "TV trả lời quá lâu",
   "fail_timeout_body": {
-    "computer": "Hãy để TV bật và thử lại. Nếu vẫn xảy ra, hãy đưa máy tính này lại gần bộ phát Wi-Fi hơn.",
-    "phone": "Hãy để TV bật và thử lại. Nếu vẫn xảy ra, hãy đưa điện thoại này lại gần bộ phát Wi-Fi hơn."
+    "computer": "Hãy để TV bật và thử lại. Nếu vẫn xảy ra, hãy đưa máy tính này lại gần router Wi-Fi hơn.",
+    "phone": "Hãy để TV bật và thử lại. Nếu vẫn xảy ra, hãy đưa điện thoại này lại gần router Wi-Fi hơn."
   },
   "fail_closed_title": "TV đã đóng kết nối",
-  "fail_closed_body": "Nếu một ứng dụng hoặc máy tính khác đang kết nối với TV, như Tizen Studio hay một trình cài đặt khác, hãy đóng nó rồi thử lại.",
-  "fail_space_title": "TV không còn chỗ chứa",
+  "fail_closed_body": "Nếu một ứng dụng hoặc máy tính khác đang kết nối với TV, như Tizen Studio hay một trình cài đặt khác, hãy đóng lại rồi thử lại.",
+  "fail_space_title": "TV không còn đủ dung lượng",
   "fail_space_body": "Hãy xóa một ứng dụng bạn không dùng nữa trên TV, rồi thử lại.",
   "fail_other_cert_title": "TizenShelf đã có trên TV",
-  "fail_other_cert_body": "Nó được cài bằng một chứng chỉ khác, và TV chỉ nhận chứng chỉ mới sau khi bản đó được gỡ.",
+  "fail_other_cert_body": "Bản đó được cài bằng một chứng chỉ khác, và TV chỉ nhận chứng chỉ mới sau khi bản đó được gỡ.",
   "replace_lost_title": "Việc gỡ sẽ xóa gì trên TV",
-  "replace_lost_body": "Cài đặt của TizenShelf, danh sách các ứng dụng nó đã cài và các bản sao giữ lại để hoàn tác cập nhật. Các ứng dụng vẫn ở trên TV, nhưng TizenShelf mới không thể cập nhật chúng. Để cập nhật một ứng dụng, hãy xóa rồi cài lại: việc này xóa dữ liệu của ứng dụng, như thông tin đăng nhập.",
+  "replace_lost_body": "Cài đặt của TizenShelf, danh sách các ứng dụng TizenShelf đã cài và các bản sao giữ lại để hoàn tác cập nhật. Các ứng dụng vẫn ở trên TV, nhưng TizenShelf mới không thể cập nhật các ứng dụng đó. Để cập nhật một ứng dụng, hãy xóa rồi cài lại: việc này xóa dữ liệu của ứng dụng, như thông tin đăng nhập.",
   "replace_action": "Gỡ và cài đặt",
   "fail_remove_title": "TV vẫn giữ TizenShelf cũ",
-  "fail_remove_body": "Hãy xóa nó trên TV (Apps, giữ OK trên TizenShelf), rồi thử lại.",
+  "fail_remove_body": "Hãy xóa bản đó trên TV (vào Ứng dụng, giữ OK trên TizenShelf), rồi thử lại.",
   "fail_cert_title": "TV đã từ chối chứng chỉ",
-  "fail_cert_body": "Chứng chỉ có thể đã hết hạn hoặc thuộc về TV khác. Hãy tạo cái mới: bạn sẽ phải đăng nhập Samsung lại.",
+  "fail_cert_body": "Chứng chỉ có thể đã hết hạn hoặc thuộc về TV khác. Hãy tạo chứng chỉ mới: bạn sẽ phải đăng nhập Samsung lại.",
   "fail_platform_title": "Phần mềm của TV quá cũ",
   "fail_platform_body": "Hãy cập nhật phần mềm của TV rồi thử lại.",
   "fail_contested_title": "Có thể người khác đã có chứng chỉ",
-  "fail_contested_body": "Một thiết bị khác trên mạng của bạn có thể đã lấy chứng chỉ dành cho TV của bạn, nên không còn an toàn để dùng. Hãy tạo cái mới: bạn sẽ phải đăng nhập Samsung lại.",
+  "fail_contested_body": "Một thiết bị khác trên mạng của bạn có thể đã lấy chứng chỉ dành cho TV của bạn, nên chứng chỉ không còn an toàn để dùng. Hãy tạo chứng chỉ mới: bạn sẽ phải đăng nhập Samsung lại.",
   "fail_handoff_title": "TizenShelf trên TV chưa nhận được chứng chỉ",
-  "fail_handoff_body": "Kết nối bị ngắt trong lúc bàn giao. Hãy để TV bật rồi thử lại.",
-  "lock_title": "Đặt Chế độ nhà phát triển trỏ lại TV",
+  "fail_handoff_body": "Kết nối bị ngắt trong lúc chuyển giao. Hãy để TV bật rồi thử lại.",
+  "fail_handoff_never": {
+    "computer": "TV chưa hề kết nối với máy tính này. Hãy mở TizenShelf trên TV rồi thử lại.",
+    "phone": "TV chưa hề kết nối với điện thoại này. Hãy mở TizenShelf trên TV rồi thử lại."
+  },
+  "fail_handoff_address": {
+    "computer": "Địa chỉ của máy tính này trên mạng của TV không phải địa chỉ mạng gia đình (10.x.x.x, 172.16-31.x.x hoặc 192.168.x.x), và TV không nhận chứng chỉ từ địa chỉ nào khác. Hãy kết nối máy tính này với cùng router với TV, không dùng VPN, rồi thử lại.",
+    "phone": "Địa chỉ của điện thoại này trên Wi-Fi của TV không phải địa chỉ mạng gia đình (10.x.x.x, 172.16-31.x.x hoặc 192.168.x.x), và TV không nhận chứng chỉ từ địa chỉ nào khác. Hãy kết nối điện thoại này với cùng router với TV, không dùng VPN, rồi thử lại."
+  },
+  "lock_title": "Trỏ Developer mode về lại TV",
   "lock_body": "Một thay đổi cuối, để TV tự cập nhật được ứng dụng.",
-  "lock_step_address": "Để <b>Chế độ nhà phát triển</b> bật và nhập <b>127.0.0.1</b> làm Host PC IP.",
-  "lock_hint_off": "Chế độ nhà phát triển đang tắt. Hãy bật lại: TizenShelf cài ứng dụng qua chế độ này.",
+  "lock_step_address": "Để <b>Developer mode</b> bật và nhập <b>127.0.0.1</b> làm Host PC IP.",
+  "lock_hint_off": "Developer mode đang tắt. Hãy bật lại: TizenShelf cài ứng dụng qua chế độ này.",
   "lock_hint_not_set": "TV đang để Host PC IP là {1}. Hãy đổi thành 127.0.0.1.",
   "lock_hint_still_here": {
     "computer": "TV vẫn đang có địa chỉ của máy tính này. Hãy đổi thành 127.0.0.1.",
@@ -236,14 +268,15 @@
   },
   "lock_hint_restart": "TV đã có 127.0.0.1. Hãy khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây.",
   "lock_still_waiting": {
-    "computer": "TV đã không trả lời suốt 3 phút, nên máy tính này không thể thấy TV đã nhận 127.0.0.1 chưa. Nếu bạn đã làm đủ cả bốn bước, hãy chọn Đã xong trên TV. TizenShelf trên TV cũng kiểm tra việc này, trong Cài đặt, Kiểm tra tình trạng.",
-    "phone": "TV đã không trả lời suốt 3 phút, nên điện thoại này không thể thấy TV đã nhận 127.0.0.1 chưa. Nếu bạn đã làm đủ cả bốn bước, hãy chọn Đã xong trên TV. TizenShelf trên TV cũng kiểm tra việc này, trong Cài đặt, Kiểm tra tình trạng."
+    "computer": "TV đã không trả lời suốt 3 phút, nên máy tính này không thể biết TV đã nhận 127.0.0.1 chưa. Nếu bạn đã làm đủ cả bốn bước, hãy chọn “Đã xong trên TV”. TizenShelf trên TV cũng kiểm tra việc này, trong Cài đặt, Kiểm tra tình trạng.",
+    "phone": "TV đã không trả lời suốt 3 phút, nên điện thoại này không thể biết TV đã nhận 127.0.0.1 chưa. Nếu bạn đã làm đủ cả bốn bước, hãy chọn “Đã xong trên TV”. TizenShelf trên TV cũng kiểm tra việc này, trong Cài đặt, Kiểm tra tình trạng."
   },
   "lock_by_hand": "Đã xong trên TV",
+  "lock_unseen": "Trình cài đặt chưa thấy TV nhận 127.0.0.1. TizenShelf cũng kiểm tra việc này: nếu không cài được ứng dụng, mục Cài đặt, Kiểm tra tình trạng trên TV sẽ cho biết cần làm gì.",
   "lock_notification_title": "Còn một bước trên TV",
   "lock_notification": "Hãy đặt Host PC IP về lại 127.0.0.1 và khởi động lại TV, để TizenShelf cài được ứng dụng.",
   "done_title": "TizenShelf đã có trên TV của bạn",
-  "done_body": "Mở nó từ <b>Apps</b> trên TV. Từ giờ bạn cài đặt và cập nhật mọi thứ ở đó, bằng điều khiển.",
-  "done_notification": "Mở nó từ Apps trên TV.",
+  "done_body": "Mở TizenShelf từ <b>Ứng dụng</b> trên TV. Từ giờ bạn cài đặt và cập nhật mọi thứ ở đó, bằng điều khiển.",
+  "done_notification": "Mở TizenShelf từ mục Ứng dụng trên TV.",
   "done_finished": "Trình cài đặt đã xong. Bạn có thể đóng cửa sổ này."
 }

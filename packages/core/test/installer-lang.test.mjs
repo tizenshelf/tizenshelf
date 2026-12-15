@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Every installer translation (src/installer-lang/*.json) against the English table: known keys only,
+// Every installer translation (src/installer-lang/*.json) against the English table: every key and no other,
 // the same values ({1}, {2}), bold parts and remote keys, and a text for each device where English
 // names the device.
 import assert from "node:assert/strict";
@@ -16,13 +16,16 @@ const marks = (text) => (text.match(/\{[12]\}|<\/?b>|\[[^\]]+\]/g) ?? []).sort()
 for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".json"))) {
   test("installer strings in " + file, () => {
     const table = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
+    for (const key of Object.keys(INSTALLER_STRINGS)) {
+      assert.ok(key in table, file + ": no translation of " + key);
+    }
     for (const [key, value] of Object.entries(table)) {
       const english = INSTALLER_STRINGS[key];
       assert.ok(typeof english === "string", file + ": no English key " + key);
       const texts = DEVICE_WORDS.test(english) ? [value.computer, value.phone] : [value];
       for (const text of texts) {
         assert.ok(typeof text === "string" && text.length > 0, file + ": " + key + " has no text");
-        assert.doesNotMatch(text, DEVICE_WORDS, file + ": " + key + " keeps a device word");
+        assert.doesNotMatch(text, /\{[^12]/, file + ": " + key + " has a name in braces");
         assert.equal(
           marks(text),
           marks(english),

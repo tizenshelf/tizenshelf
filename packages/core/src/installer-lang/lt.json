@@ -1,4 +1,5 @@
 {
+  "app_short_name": "TizenShelf",
   "page_title": "TizenShelf diegimo programa",
   "nav_close": "Uždaryti",
   "nav_back": "Atgal",
@@ -16,6 +17,10 @@
   "update_now": "Atnaujinti į {1}",
   "update_busy": "Atnaujinama į {1}",
   "offline": "TizenShelf diegimo programa užsidarė. Atidarykite ją iš naujo, kad tęstumėte.",
+  "terminal_open": "TizenShelf diegimo programa atidaryta jūsų naršyklėje.",
+  "terminal_running": "TizenShelf diegimo programa jau veikia. Jos puslapis atidarytas jūsų naršyklėje.",
+  "terminal_address": "Jei ne, atidarykite {1}",
+  "fail_unforeseen": "Įvyko klaida, kurios diegimo programa nenumatė: {1}",
   "art_developer_mode": "Kūrėjo režimas",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
@@ -53,6 +58,7 @@
   "find_search_again": "Ieškoti dar kartą",
   "find_enter_address": "Įvesti adresą",
   "find_next": "Toliau",
+  "find_unknown_tv": "Šio televizoriaus sąraše nebėra. Ieškokite dar kartą.",
   "find_none_title": "Televizoriaus nerasta",
   "find_none_body": {
     "computer": "Įjunkite televizorių ir prijunkite jį prie to paties tinklo kaip šis kompiuteris.",
@@ -78,6 +84,8 @@
   "address_where": "Televizoriuje: Nustatymai, Bendra, Tinklas, Tinklo būsena, IP nustatymai.",
   "address_label": "Televizoriaus adresas",
   "address_go": "Prisijungti",
+  "address_asking": "Jungiamasi prie televizoriaus adresu {1}",
+  "address_none": "Adresu {1} neatsako joks Samsung televizorius. Adresą rasite televizoriuje: Nustatymai, Bendra, Tinklas, Tinklo būsena, IP nustatymai.",
   "wifi_title": {
     "computer": "Prijunkite šį kompiuterį prie televizoriaus tinklo",
     "phone": "Prijunkite šį telefoną prie televizoriaus Wi-Fi tinklo"
@@ -147,6 +155,8 @@
     "computer": "Samsung išduoda sertifikatą, pagal kurį televizorius tikrina programas. Slaptažodis keliauja tik Samsung; sertifikatas lieka šiame kompiuteryje ir televizoriuje.",
     "phone": "Samsung išduoda sertifikatą, pagal kurį televizorius tikrina programas. Slaptažodis keliauja tik Samsung; sertifikatas lieka šiame telefone ir televizoriuje."
   },
+  "sign_in_reinstall": "Naujas sertifikatas reiškia, kad programas, įdiegtas su kitu sertifikatu, pavyzdžiui, Nuvio ar TizenBrew, reikės įdiegti iš naujo.",
+  "sign_in_asking": "Samsung prašoma sertifikato",
   "sign_in_paste_instead": "Įklijuoti ranka",
   "sign_in_go": "Prisijungti",
   "sign_in_opens": "atidaro Samsung puslapį",
@@ -168,6 +178,12 @@
   "paste_from_clipboard": "Įklijuoti iš iškarpinės",
   "paste_field": "Samsung atsakymas",
   "paste_send": "Siųsti",
+  "paste_wrong": "Tai ne Samsung atsakymas. Įklijuokite visą puslapio, kurį Samsung parodė jums prisijungus, adresą.",
+  "callback_paste": "Įklijuokite visą Samsung atsakymą čia arba diegimo programoje.",
+  "callback_done_title": "Prisijungta",
+  "callback_done": "Prisijungta. Šią kortelę galite uždaryti ir grįžti į TizenShelf diegimo programą.",
+  "callback_return": "Samsung atsakymas pasiekė diegimo programą. Jei diegimo programa pati neatsidarė priekyje:",
+  "callback_return_link": "Grįžti į diegimo programą",
   "install_title": "Diegiama TizenShelf",
   "install_sending_to": "Siunčiama į {1}",
   "install_sent": "{1} iš {2}",
@@ -176,6 +192,12 @@
   "install_phase_send": "Siunčiama į televizorių",
   "install_phase_sent": "Išsiųsta į televizorių",
   "install_phase_install": "Diegiama televizoriuje",
+  "install_looking": "Tikrinama, kas įdiegta televizoriuje",
+  "install_removing": "Iš televizoriaus šalinama sena TizenShelf",
+  "handoff_sending": "Televizoriui perduodamas sertifikatas",
+  "handoff_starting": "Televizoriuje paleidžiama TizenShelf",
+  "handoff_waiting": "Laukiama, kol TizenShelf televizoriuje priims sertifikatą",
+  "handoff_waiting_open": "Atidarykite TizenShelf televizoriuje. Jos laukia sertifikatas.",
   "install_leave": "Šį ekraną galite palikti. Kai baigsime, pamatysite pranešimą.",
   "install_keep_on": "Laikykite televizorių įjungtą. Tai užtrunka apie minutę.",
   "install_firewall": {
@@ -193,6 +215,8 @@
   "fail_cancelled_body": "Nieko neįdiegta. Televizorius toks, koks buvo.",
   "fail_generic_title": "TizenShelf dar nėra televizoriuje",
   "fail_generic_body": "Paleiskite televizorių iš naujo ir bandykite dar kartą.",
+  "fail_install": "Televizorius negalėjo įdiegti TizenShelf.",
+  "fail_install_said": "Televizorius negalėjo įdiegti TizenShelf. Jo atsakymas: {1}",
   "fail_unreachable_title": {
     "computer": "Televizorius nustojo atsakyti šiam kompiuteriui",
     "phone": "Televizorius nustojo atsakyti šiam telefonui"
@@ -225,6 +249,14 @@
   "fail_contested_body": "Kitas jūsų tinklo įrenginys galėjo atsisiųsti jūsų televizoriui skirtą sertifikatą, todėl jo nebesaugu naudoti. Sukurkite naują: tam reikia vėl prisijungti prie Samsung.",
   "fail_handoff_title": "TizenShelf televizoriuje nepriėmė sertifikato",
   "fail_handoff_body": "Ryšys nutrūko jį perduodant. Laikykite televizorių įjungtą ir bandykite dar kartą.",
+  "fail_handoff_never": {
+    "computer": "Televizorius taip ir neprisijungė prie šio kompiuterio. Atidarykite TizenShelf televizoriuje ir bandykite dar kartą.",
+    "phone": "Televizorius taip ir neprisijungė prie šio telefono. Atidarykite TizenShelf televizoriuje ir bandykite dar kartą."
+  },
+  "fail_handoff_address": {
+    "computer": "Šio kompiuterio adresas televizoriaus tinkle nėra namų tinklo adresas (10.x.x.x, 172.16-31.x.x arba 192.168.x.x), o iš jokio kito adreso televizorius sertifikato nepriima. Prijunkite šį kompiuterį prie to paties maršrutizatoriaus kaip televizorius, be VPN, ir bandykite dar kartą.",
+    "phone": "Šio telefono adresas televizoriaus Wi-Fi tinkle nėra namų tinklo adresas (10.x.x.x, 172.16-31.x.x arba 192.168.x.x), o iš jokio kito adreso televizorius sertifikato nepriima. Prijunkite šį telefoną prie to paties maršrutizatoriaus kaip televizorius, be VPN, ir bandykite dar kartą."
+  },
   "lock_title": "Nukreipkite kūrėjo režimą atgal į televizorių",
   "lock_body": "Paskutinis pakeitimas, kad televizorius pats galėtų atnaujinti programas.",
   "lock_step_address": "Palikite <b>Kūrėjo režimą</b> įjungtą ir kaip Host PC IP įveskite <b>127.0.0.1</b>.",
@@ -237,9 +269,10 @@
   "lock_hint_restart": "Televizoriuje nustatytas 127.0.0.1. Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes.",
   "lock_still_waiting": {
     "computer": "Televizorius neatsako jau 3 minutes, todėl šis kompiuteris nemato, ar jis priėmė 127.0.0.1. Jei atlikote visus keturis veiksmus, pasirinkite Atlikta televizoriuje. TizenShelf televizoriuje tai taip pat patikrina: Nustatymai, Būklės patikra.",
-    "phone": "Televizorius neatsako jau 3 minutes, todėl šis telefonas mato, ar jis priėmė 127.0.0.1. Jei atlikote visus keturis veiksmus, pasirinkite Atlikta televizoriuje. TizenShelf televizoriuje tai taip pat patikrina: Nustatymai, Būklės patikra."
+    "phone": "Televizorius neatsako jau 3 minutes, todėl šis telefonas nemato, ar jis priėmė 127.0.0.1. Jei atlikote visus keturis veiksmus, pasirinkite Atlikta televizoriuje. TizenShelf televizoriuje tai taip pat patikrina: Nustatymai, Būklės patikra."
   },
   "lock_by_hand": "Atlikta televizoriuje",
+  "lock_unseen": "Diegimo programa nematė, kad televizorius priėmė 127.0.0.1. TizenShelf tai taip pat tikrina: jei ji negali diegti programų, televizoriuje Nustatymai, Būklės patikra nurodys, ką daryti.",
   "lock_notification_title": "Televizoriuje liko vienas veiksmas",
   "lock_notification": "Nustatykite Host PC IP atgal į 127.0.0.1 ir paleiskite televizorių iš naujo, kad TizenShelf galėtų diegti programas.",
   "done_title": "TizenShelf yra jūsų televizoriuje",
