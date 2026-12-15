@@ -36,8 +36,15 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
   app's two `.dmg` files and starts the app from each. It also starts the
   Mac single files once with `--self-check`. It runs for a pull request that
   changes what it builds (`scripts/build-sea.mjs`, `installer.yml`, or the
-  desktop app's `src-tauri/` and `scripts/build.mjs`), every night and for
-  every release. It does not run for a push to `main`.
+  desktop app's `src-tauri/`, `scripts/build.mjs` and `scripts/mac-tools.sh`),
+  every night and for every release. It does not run for a push to `main`.
+- `mac-dmg` in `installer.yml` makes the same two `.dmg` files on Linux,
+  where `mac` runs but not for a tag. Zig links the program against Apple's
+  macOS SDK, `rcodesign` signs it, and libdmg-hfsplus writes the `.dmg`.
+  `packages/installer-desktop/scripts/mac-tools.sh` fetches the tools and
+  checks each by its hash. A release still takes the `.dmg` files of `mac`
+  until a Mac has started the ones from Linux. To run it locally: "The `.dmg`
+  on Linux" in `packages/installer-desktop/README.md`.
 - Linux builds the two Mac single files, on every run that builds
   installers. `scripts/build-sea.mjs` puts the program into the official
   Node for the Mac, and `rcodesign` signs the file. Which check runs where:
@@ -52,6 +59,15 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 
   An Intel Mac cannot start a file for Apple silicon. Thus the Apple silicon
   files start only when the `mac` job runs on `macos-15`.
+
+  Each job checks the `.dmg` files it made:
+
+  | Check                                                        | `mac-dmg` (Linux) | `mac` (a Mac) |
+  | ------------------------------------------------------------ | ----------------- | ------------- |
+  | the `.dmg` builds and holds the app, `Applications`, notices | yes               | yes           |
+  | the program is Mach-O for its processor, lowest macOS        | yes               | no            |
+  | the app has an ad hoc signature, its `Info.plist` reads      | yes               | no            |
+  | the app starts from the `.dmg` (`--self-check`), picture     | no                | yes           |
 
 - GitHub has two pools of Mac runners, Intel (`macos-15-intel`) and Apple
   silicon (`macos-15`). At times a pool gives no runner for hours. The `mac`
