@@ -58,11 +58,4 @@ function start(root: HTMLElement): void {
 }
 
 const root = document.getElementById("root");
-const host = hostWindow().__osHost;
-if (root) {
-  if (host)
-    host.afterStart(() => {
-      start(root);
-    });
-  else start(root);
-}
+if (root) start(root);
