@@ -310,9 +310,22 @@ function offerFirst(settings: Settings, then: () => void): void {
 // DevTools start while it runs: the store comes forward with this same screen (its app control
 // carries what the screen shows and when it began), this page leaves once the store covers it, and
 // the store has the app started again with DevTools. Every step waits for the one before it.
+//
+// A page DevTools does not drive is of no use behind another app: it leaves when it is hidden (the
+// store covers it, or Home), so the next start is a new one and nothing waits for it to leave.
+let driven = false;
+let asking = false;
 function beginDebug(settings: Settings): void {
+  asking = true;
   askToBegin(settings, function (answer) {
+    asking = false;
+    if (answer !== "attach" && document.hidden) {
+      remember(startKey(settings), "");
+      leave();
+      return;
+    }
     if (answer === "attach") {
+      driven = true;
       // DevTools drives this page now: the site replaces it, or a failure comes as an app control.
       remember(startKey(settings), "");
       return;
@@ -380,15 +393,6 @@ function iconPicture(settings: Settings, done: (picture: string) => void): void 
 }
 
 function handToStore(settings: Settings, icon: string): void {
-  const leaveWhenCovered = function (): void {
-    if (!document.hidden) return;
-    document.removeEventListener("visibilitychange", leaveWhenCovered);
-    try {
-      if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().exit();
-    } catch {
-      showFailure(settings);
-    }
-  };
   try {
     if (typeof tizen === "undefined") throw new Error("no tizen");
     tizen.application.launchAppControl(
@@ -406,8 +410,7 @@ function handToStore(settings: Settings, icon: string): void {
       ]),
       STORE_APP,
       function () {
-        document.addEventListener("visibilitychange", leaveWhenCovered);
-        leaveWhenCovered();
+        // the page leaves once the store covers it
       },
       function () {
         remember(startKey(settings), "");
@@ -421,6 +424,7 @@ function handToStore(settings: Settings, icon: string): void {
 }
 
 function showFailure(settings: Settings): void {
+  driven = false;
   const shown = startScreen(settings);
   if (shown) shown.failed(true);
   const retry = function (event: KeyboardEvent): void {
@@ -481,6 +485,9 @@ function main(): void {
   if (settings.mode === "mods" && settings.debugStart) {
     const since = Number(remember(startKey(settings)) || 0);
     watchForFailure(settings);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden && !driven && !asking) leave();
+    });
     if (launchData().error) {
       remember(startKey(settings), "");
       startScreen(settings, since);
