@@ -187,11 +187,8 @@ export function createActions(d: ActionsDeps): Actions {
           return installed(entryId);
         },
         function (record) {
-          // A site mod that runs through DevTools: its service starts the app with DevTools at
-          // once, so the TV does not show the app's start page, close it and start it again.
-          const entry = d.catalog.knownEntry(record.entryId);
-          if (entry?.kind === "tizenbrew-mods" && entry.debugStart)
-            return d.tizen.command(record.packageId + ".Svc", "relaunch-debug");
+          // A site mod too: its page opens the site itself, and hands over to DevTools only
+          // when it cannot.
           return d.tizen.launch(appIdOf(record));
         }
       );

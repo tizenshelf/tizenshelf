@@ -620,7 +620,7 @@ test("the first catalog download is flagged while it runs, and settles even when
   }
 });
 
-test("open starts a DevTools site mod through its service, in one launch", async () => {
+test("open launches a site mod as the TV's app list does", async () => {
   const packageId = core.packageIdFor("demo-app");
   const s = await running({
     listing: { kind: "tizenbrew-mods", debugStart: true },
@@ -646,11 +646,9 @@ test("open starts a DevTools site mod through its service, in one launch", async
     }
   });
   try {
-    // No catalog yet: nothing says it is a site mod, so it is launched as it is.
-    assert.equal((await s.call("POST", "/open", { entryId: "demo-app" })).status, 200);
     await s.call("POST", "/catalog/refresh");
     assert.equal((await s.call("POST", "/open", { entryId: "demo-app" })).status, 200);
-    assert.deepEqual(s.launched, [packageId + ".App", packageId + ".Svc relaunch-debug"]);
+    assert.deepEqual(s.launched, [packageId + ".App"]);
   } finally {
     s.store.stop();
   }
