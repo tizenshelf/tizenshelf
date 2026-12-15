@@ -193,6 +193,27 @@ test("a store opened for a start has the screen's font from the package before i
   delete globalThis.window.tizen.filesystem;
 });
 
+test("a start of another app while one is on screen cancels that one", () => {
+  request = handover({ since: String(Date.now()) });
+  takeOverStart();
+  const before = launches.length;
+  request = handover({ start: "TsBBBBBBBB", name: "Other", since: String(Date.now()) });
+  takeOverStart();
+  assert.deepEqual(launches.slice(before), [
+    "TsAAAAAAAA.Svc cmd=cancel",
+    "TsBBBBBBBB.Svc cmd=relaunch-debug"
+  ]);
+  assert.equal(startShown(screenOf()).title, "Starting Other…");
+  // the same app again: its start goes on
+  request = handover({ start: "TsBBBBBBBB", name: "Other", since: String(Date.now()) });
+  takeOverStart();
+  assert.deepEqual(launches.slice(before + 2), ["TsBBBBBBBB.Svc cmd=relaunch-debug"]);
+  globalThis.document.hidden = true;
+  listeners.visibilitychange();
+  globalThis.document.hidden = false;
+  exits = 0;
+});
+
 const key = (keyCode) => ({
   keyCode,
   stopped: false,
