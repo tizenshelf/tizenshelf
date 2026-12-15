@@ -3,7 +3,7 @@ name: screens
 # Every store screen state rendered and checked for layout (npm run verify:screens) on the
 # tv-harness's Chromium, split over runners. Called by ci.yml, which chooses the sweep
 # (scripts/changes.sh): --pr (1920x1080, nine languages, two text sizes) for a pull request or a
-# push, --full for a release, every language and size for the weekly run. A render whose inputs
+# push, --full for a release, every language and size for the nightly run. A render whose inputs
 # passed before is skipped (the verdicts are in the Actions cache; ci's required job saves them),
 # and so is a whole sweep that passed on the same key.
 # When a shard is red: open its log for the state and the fault, or download its screens-N
