@@ -25,8 +25,8 @@ if changed "$both|^(packages/cli/|scripts/build-sea\.mjs$)"; then echo "installe
 if changed "$both|^packages/installer-android/"; then echo "android=true" >> "$GITHUB_OUTPUT"; fi
 # The desktop app bundles the phone app's Node shims, so a change to those builds it too.
 if changed "$both|^packages/installer-(desktop|android)/"; then echo "desktop=true" >> "$GITHUB_OUTPUT"; fi
-# What only a Mac shows: codesign, the Mach-O segment, the other architecture's Node, and the
-# desktop app's own code and packaging (its macOS branches and the .dmg).
+# What only a Mac shows: the Linux-built single files starting on macOS, and the desktop app's own
+# code and packaging (its macOS branches and the .dmg).
 if changed '^(scripts/build-sea\.mjs$|\.github/workflows/installer\.yml$|packages/installer-desktop/(src-tauri/|scripts/build\.mjs$))'; then
   echo "mac=true" >> "$GITHUB_OUTPUT"
 fi
