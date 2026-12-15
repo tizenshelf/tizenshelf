@@ -185,6 +185,9 @@
   "callback_return": "Die Antwort von Samsung ist beim Installer angekommen. Falls der Installer nicht von selbst in den Vordergrund gekommen ist:",
   "callback_return_link": "Zurück zum Installer",
   "install_title": "TizenShelf wird installiert",
+  "renew_title": "Zertifikat wird erneuert",
+  "renew_refused_title": "TizenShelf auf dem Fernseher hat das erneuerte Zertifikat nicht übernommen",
+  "renew_refused_body": "Deine Apps und ihre Daten sind unverändert. Melde dich erneut bei Samsung an, um das Zertifikat zu erneuern.",
   "install_sending_to": "Wird an {1} gesendet",
   "install_sent": "{1} von {2}",
   "install_phase_signing": "Wird signiert",
@@ -198,6 +201,7 @@
   "handoff_starting": "TizenShelf wird auf dem Fernseher gestartet",
   "handoff_waiting": "Warten, bis TizenShelf auf dem Fernseher sein Zertifikat übernimmt",
   "handoff_waiting_open": "Öffne TizenShelf auf dem Fernseher. Sein Zertifikat liegt bereit.",
+  "handoff_asking_csr": "TizenShelf auf dem Fernseher wird nach seinem Zertifikat gefragt",
   "install_leave": "Du kannst diesen Bildschirm verlassen. Du bekommst eine Benachrichtigung, wenn es fertig ist.",
   "install_keep_on": "Lass den Fernseher an. Das dauert etwa eine Minute.",
   "install_firewall": {

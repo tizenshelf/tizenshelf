@@ -185,6 +185,9 @@
   "callback_return": "安裝程式已收到 Samsung 的回應。如果安裝程式沒有自動回到最前面：",
   "callback_return_link": "回到安裝程式",
   "install_title": "正在安裝 TizenShelf",
+  "renew_title": "正在续期证书",
+  "renew_refused_title": "电视上的TizenShelf没有接受续期后的证书",
+  "renew_refused_body": "你的应用及其数据保持原样。请再次登录三星以续期证书。",
   "install_sending_to": "正在傳送到 {1}",
   "install_sent": "{1} / {2}",
   "install_phase_signing": "簽署中",
@@ -198,6 +201,7 @@
   "handoff_starting": "正在電視上啟動 TizenShelf",
   "handoff_waiting": "正在等待電視上的 TizenShelf 接收憑證",
   "handoff_waiting_open": "請在電視上開啟 TizenShelf。它的憑證正在等它接收。",
+  "handoff_asking_csr": "正在向电视上的TizenShelf索取证书",
   "install_leave": "你可以離開這個畫面。完成時會顯示通知。",
   "install_keep_on": "請保持電視開啟。這大約需要一分鐘。",
   "install_firewall": {

@@ -185,6 +185,9 @@
   "callback_return": "A resposta da Samsung chegou ao instalador. Se o instalador não passou para a frente sozinho:",
   "callback_return_link": "Voltar ao instalador",
   "install_title": "A instalar o TizenShelf",
+  "renew_title": "A renovar o certificado",
+  "renew_refused_title": "O TizenShelf na televisão não aceitou o certificado renovado",
+  "renew_refused_body": "As suas aplicações e os respetivos dados estão como estavam. Inicie sessão de novo na Samsung para renovar o certificado.",
   "install_sending_to": "A enviar para {1}",
   "install_sent": "{1} de {2}",
   "install_phase_signing": "A assinar",
@@ -198,6 +201,7 @@
   "handoff_starting": "A iniciar o TizenShelf na TV",
   "handoff_waiting": "A aguardar que o TizenShelf na TV receba o seu certificado",
   "handoff_waiting_open": "Abra o TizenShelf na TV. O certificado está à espera dele.",
+  "handoff_asking_csr": "A pedir o certificado ao TizenShelf na televisão",
   "install_leave": "Pode sair deste ecrã. Uma notificação avisa quando terminar.",
   "install_keep_on": "Mantenha a TV ligada. Demora cerca de um minuto.",
   "install_firewall": {

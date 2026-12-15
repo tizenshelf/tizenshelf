@@ -185,6 +185,9 @@
   "callback_return": "Samsungの返答がインストーラーに届きました。インストーラーが自動で前面に表示されない場合：",
   "callback_return_link": "インストーラーに戻る",
   "install_title": "TizenShelfをインストール中",
+  "renew_title": "証明書を更新中",
+  "renew_refused_title": "テレビのTizenShelfが更新された証明書を受け取りませんでした",
+  "renew_refused_body": "アプリとそのデータは元のままです。もう一度Samsungにサインインして証明書を更新してください。",
   "install_sending_to": "{1}に送信中",
   "install_sent": "{1} / {2}",
   "install_phase_signing": "署名中",
@@ -198,6 +201,7 @@
   "handoff_starting": "テレビでTizenShelfを起動しています",
   "handoff_waiting": "テレビのTizenShelfが証明書を受け取るのを待っています",
   "handoff_waiting_open": "テレビでTizenShelfを開いてください。証明書の受け取りを待っています。",
+  "handoff_asking_csr": "テレビのTizenShelfに証明書を依頼しています",
   "install_leave": "この画面を離れてもかまいません。完了すると通知が届きます。",
   "install_keep_on": "テレビの電源を入れたままにしてください。約1分かかります。",
   "install_firewall": {

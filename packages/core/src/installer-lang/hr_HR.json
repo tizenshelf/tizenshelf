@@ -185,6 +185,9 @@
   "callback_return": "Samsungov odgovor stigao je do instalacijskog programa. Ako se instalacijski program nije sam pojavio u prvom planu:",
   "callback_return_link": "Natrag u instalacijski program",
   "install_title": "Instaliranje TizenShelfa",
+  "renew_title": "Obnavljanje certifikata",
+  "renew_refused_title": "TizenShelf na TV-u nije prihvatio obnovljeni certifikat",
+  "renew_refused_body": "Vaše aplikacije i njihovi podaci ostali su kakvi su bili. Ponovno se prijavite na Samsung da obnovite certifikat.",
   "install_sending_to": "Slanje na {1}",
   "install_sent": "{1} od {2}",
   "install_phase_signing": "Potpisivanje",
@@ -198,6 +201,7 @@
   "handoff_starting": "Pokretanje TizenShelfa na televizoru",
   "handoff_waiting": "Čekanje da TizenShelf na televizoru preuzme certifikat",
   "handoff_waiting_open": "Otvorite TizenShelf na televizoru. Certifikat ga čeka.",
+  "handoff_asking_csr": "Traženje certifikata od TizenShelfa na TV-u",
   "install_leave": "Možete napustiti ovaj zaslon. Kad završi, pojavit će se obavijest.",
   "install_keep_on": "Ne isključujte televizor. Ovo traje oko minute.",
   "install_firewall": {

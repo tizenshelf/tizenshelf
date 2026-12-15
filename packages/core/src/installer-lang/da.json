@@ -185,6 +185,9 @@
   "callback_return": "Samsungs svar nåede frem til installationsprogrammet. Hvis installationsprogrammet ikke kom frem af sig selv:",
   "callback_return_link": "Gå tilbage til installationsprogrammet",
   "install_title": "Installerer TizenShelf",
+  "renew_title": "Fornyer certifikatet",
+  "renew_refused_title": "TizenShelf på tv'et tog ikke imod det fornyede certifikat",
+  "renew_refused_body": "Dine apps og deres data er, som de var. Log ind hos Samsung igen for at forny certifikatet.",
   "install_sending_to": "Sender til {1}",
   "install_sent": "{1} af {2}",
   "install_phase_signing": "Signerer",
@@ -198,6 +201,7 @@
   "handoff_starting": "Starter TizenShelf på tv'et",
   "handoff_waiting": "Venter på, at TizenShelf på tv'et tager sit certifikat",
   "handoff_waiting_open": "Åbn TizenShelf på tv'et. Certifikatet venter på det.",
+  "handoff_asking_csr": "Beder TizenShelf på tv'et om dets certifikat",
   "install_leave": "Du kan forlade denne skærm. Du får en notifikation, når det er færdigt.",
   "install_keep_on": "Lad tv'et være tændt. Det tager cirka et minut.",
   "install_firewall": {

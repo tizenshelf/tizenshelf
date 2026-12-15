@@ -185,6 +185,9 @@
   "callback_return": "Samsung'un yanıtı yükleyiciye ulaştı. Yükleyici kendiliğinden öne gelmediyse:",
   "callback_return_link": "Yükleyiciye dön",
   "install_title": "TizenShelf yükleniyor",
+  "renew_title": "Sertifika yenileniyor",
+  "renew_refused_title": "Televizyondaki TizenShelf yenilenen sertifikayı almadı",
+  "renew_refused_body": "Uygulamalarınız ve verileri olduğu gibi duruyor. Sertifikayı yenilemek için Samsung'da yeniden oturum açın.",
   "install_sending_to": "{1} cihazına gönderiliyor",
   "install_sent": "{1} / {2}",
   "install_phase_signing": "İmzalanıyor",
@@ -198,6 +201,7 @@
   "handoff_starting": "TizenShelf TV'de başlatılıyor",
   "handoff_waiting": "TV'deki TizenShelf'in sertifikasını alması bekleniyor",
   "handoff_waiting_open": "TV'de TizenShelf'i açın. Sertifikası onu bekliyor.",
+  "handoff_asking_csr": "Televizyondaki TizenShelf'ten sertifikası isteniyor",
   "install_leave": "Bu ekrandan ayrılabilirsiniz. Bittiğinde bir bildirim gösterilir.",
   "install_keep_on": "TV'yi açık tutun. Bu yaklaşık bir dakika sürer.",
   "install_firewall": {
