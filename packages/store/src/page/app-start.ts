@@ -3,7 +3,8 @@
 // refuses to start it with them while it runs, so the page hands its start to the store: the store
 // comes forward with the page's own start screen (runtime start-screen.ts, the line where the page
 // had got to), the page leaves once it is covered, and the store asks the mod's service for the
-// DevTools start. The screen goes when the mod comes in front. Any app can send this request:
+// DevTools start. The screen goes when the mod comes in front. A store opened only for this then
+// leaves too, so leaving the mod goes back to where the person was. Any app can send this request:
 // every value is checked and bounded, and it only draws text and a picture.
 
 import { drawStart, START_ICON_MAX } from "@tizenshelf/runtime/build/page/start-screen";
@@ -15,6 +16,7 @@ interface TizenStart {
   application: {
     getCurrentApplication(): {
       getRequestedAppControl(): { appControl: { data: { key: string; value: string[] }[] } } | null;
+      exit(): void;
     };
     launchAppControl(control: object, appId: string, ok?: () => void, err?: () => void): void;
   };
@@ -71,6 +73,7 @@ function requested(): StartRequest | null {
 }
 
 let root: HTMLElement | null = null;
+let leaveWhenCovered = false;
 function lift(): void {
   if (root?.parentNode) root.parentNode.removeChild(root);
   root = null;
@@ -89,8 +92,11 @@ function seen(request: StartRequest): boolean {
   return false;
 }
 
-/** Draws the start screen and starts the mod, when an app asked the store for that. */
-export function takeOverStart(): void {
+/**
+ * Draws the start screen and starts the mod, when an app asked the store for that. `opened`: the
+ * request opened the store, which leaves once the mod covers it.
+ */
+export function takeOverStart(opened = false): void {
   const request = requested();
   const api = tizenApi();
   if (!request || !api || seen(request)) return;
@@ -129,6 +135,7 @@ export function takeOverStart(): void {
       request.packageId + ".Svc",
       function () {
         // the mod's service starts the app with DevTools once its page has left
+        leaveWhenCovered = opened;
       },
       failed
     );
@@ -138,6 +145,10 @@ export function takeOverStart(): void {
 }
 
 document.addEventListener("visibilitychange", function () {
-  if (document.hidden) lift();
-  else takeOverStart();
+  if (!document.hidden) {
+    takeOverStart();
+    return;
+  }
+  lift();
+  if (leaveWhenCovered) tizenApi()?.application.getCurrentApplication().exit();
 });

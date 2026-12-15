@@ -11,6 +11,7 @@ const storage = {};
 let request = [];
 let refuse = false;
 const launches = [];
+let exits = 0;
 globalThis.TIZENSHELF_WORDS = {
   en: JSON.stringify({
     "start.app": "Starting {name}…",
@@ -44,7 +45,8 @@ globalThis.window = {
     },
     application: {
       getCurrentApplication: () => ({
-        getRequestedAppControl: () => ({ appControl: { data: request } })
+        getRequestedAppControl: () => ({ appControl: { data: request } }),
+        exit: () => exits++
       }),
       launchAppControl: (control, appId, ok, fail) => {
         launches.push(appId + " " + control.data.map((d) => d.key + "=" + d.value[0]).join(","));
@@ -104,6 +106,18 @@ test("the store draws the app's screen where the app left it, asks for the start
   globalThis.document.hidden = false;
   listeners.visibilitychange();
   assert.equal(screenOf(), null);
+  // It ran before the request, so it stays where it was.
+  assert.equal(exits, 0);
+});
+
+test("a store opened only for the start leaves when the app covers it", () => {
+  request = data({ ...GOOD, since: String(Date.now() - 100) });
+  takeOverStart(true);
+  assert.equal(exits, 0);
+  globalThis.document.hidden = true;
+  listeners.visibilitychange();
+  assert.equal(exits, 1);
+  globalThis.document.hidden = false;
 });
 
 test("a start the TV refuses says so; the next key shows the store and does nothing else", () => {
