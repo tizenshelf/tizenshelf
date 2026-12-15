@@ -382,6 +382,11 @@ function handToStore(settings: Settings, icon: string): void {
         new tizen.ApplicationControlData("name", [settings.name]),
         new tizen.ApplicationControlData("entry", [settings.entry]),
         new tizen.ApplicationControlData("since", [String(shownAt)]),
+        // this handover's own name: the store takes each one once (since may repeat: page 2
+        // clears its copy, but a page that ends at once may not have written that yet)
+        new tizen.ApplicationControlData("id", [
+          new Date().getTime().toString(36) + Math.random().toString(36).slice(2, 10)
+        ]),
         new tizen.ApplicationControlData("icon", [icon])
       ]),
       STORE_APP,
