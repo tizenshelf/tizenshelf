@@ -43,6 +43,8 @@ export interface StartRequest {
 
 const PICTURE = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 const DONE = "os.start.done";
+const BACK_KEY = 10009;
+const SERVICE = "http://tizen.org/appcontrol/operation/service";
 
 /** The start an app asked for with the app control `items`, or null when it asked for none. */
 export function startRequest(items: { key: string; value: string[] }[]): StartRequest | null {
@@ -104,14 +106,52 @@ let root: HTMLElement | null = null;
 // the request opened the store
 let opened = false;
 let leaveWhenCovered = false;
+// the start on screen
+let current: StartRequest | null = null;
 // page.js's start, held while the screen of a store opened only for the start is up
 let held: (() => void) | null = null;
 function lift(): void {
   if (root?.parentNode) root.parentNode.removeChild(root);
   root = null;
+  current = null;
+  window.removeEventListener("keydown", onKey, true);
   const run = held;
   held = null;
   if (run) run();
+}
+
+// Sends `command` to the service of the app `packageId`.
+function tell(
+  api: TizenStart,
+  packageId: string,
+  command: string,
+  ok?: () => void,
+  failed?: () => void
+): void {
+  try {
+    api.application.launchAppControl(
+      new api.ApplicationControl(SERVICE, null, null, null, [
+        new api.ApplicationControlData("cmd", [command])
+      ]),
+      packageId + ".Svc",
+      ok,
+      failed
+    );
+  } catch {
+    if (failed) failed();
+  }
+}
+
+// The keys belong to the screen while it is up (the store's page under it must not move). Back
+// ends the start and goes back where the person came from: the store leaves, as it would once the
+// app covered it.
+function onKey(event: KeyboardEvent): void {
+  event.stopPropagation();
+  event.preventDefault();
+  const api = tizenApi();
+  if (event.keyCode !== BACK_KEY || !current || !api) return;
+  tell(api, current.packageId, "cancel");
+  api.application.getCurrentApplication().exit();
 }
 
 /** Runs `run` (the store page's start) now, or once the screen of a store opened for it goes. */
@@ -145,6 +185,9 @@ export function takeOverStart(openedForIt = false): void {
   opened = openedForIt;
   // (a store that ran before has the font)
   if (opened) fontNow(api);
+  current = request;
+  leaveWhenCovered = false;
+  window.addEventListener("keydown", onKey, true);
   root = document.createElement("div");
   root.id = "os-start";
   document.documentElement.appendChild(root);
@@ -156,36 +199,18 @@ export function takeOverStart(openedForIt = false): void {
     request.since
   );
   screen.starting();
-  const failed = function (): void {
-    screen.failed(false);
-    // the next key shows the store again, and does nothing else
-    const close = function (event: Event): void {
-      window.removeEventListener("keydown", close, true);
-      event.stopPropagation();
-      event.preventDefault();
-      lift();
-    };
-    window.addEventListener("keydown", close, true);
-  };
-  try {
-    api.application.launchAppControl(
-      new api.ApplicationControl(
-        "http://tizen.org/appcontrol/operation/service",
-        null,
-        null,
-        null,
-        [new api.ApplicationControlData("cmd", ["relaunch-debug"])]
-      ),
-      request.packageId + ".Svc",
-      function () {
-        // the mod's service starts the app with DevTools once its page has left
-        leaveWhenCovered = true;
-      },
-      failed
-    );
-  } catch {
-    failed();
-  }
+  tell(
+    api,
+    request.packageId,
+    "relaunch-debug",
+    function () {
+      // the mod's service starts the app with DevTools once its page has left
+      leaveWhenCovered = true;
+    },
+    function () {
+      screen.failed(false);
+    }
+  );
 }
 
 document.addEventListener("visibilitychange", function () {

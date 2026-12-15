@@ -61,7 +61,10 @@ async function setup(options = {}) {
       if (options.listError) throw new Error("no list");
       // Running until it has left (`runningFor` looks), then again once sdbd started it, unless
       // it ended (`endsAfterDebug`).
-      if (launched) return options.endsAfterDebug ? [] : ["TsAAAAAAAA.App"];
+      if (launched)
+        return options.endsAfterDebug || options.stillRunning?.() === false
+          ? []
+          : ["TsAAAAAAAA.App"];
       return listCalls <= (options.runningFor ?? 0) ? ["TsAAAAAAAA.App"] : [];
     },
     getJson: async (url) => {
@@ -157,6 +160,51 @@ test("a page that asks while the app has yet to leave is told to leave; the one 
   assert.equal(t.relauncher.isAttached(), true);
   assert.equal(t.relauncher.pageAsks(), "attach");
   await t.server.close();
+});
+
+test("a cancelled start: before sdbd nothing starts; after it, its page is told to leave; once told to attach it goes on", async () => {
+  // cancelled while the app leaves
+  let early;
+  early = await setup({
+    runningFor: 1,
+    peek: (stage) => stage === "list" && early.relauncher.cancel()
+  });
+  await early.relauncher.request();
+  assert.deepEqual([early.sdbCalls.length, early.failures], [0, []]);
+  assert.equal(early.relauncher.isBusy(), false);
+  await early.server.close();
+  // cancelled once sdbd started it: the page that asks is told to leave, and nothing attaches
+  const told = [];
+  let late;
+  let left = false;
+  late = await setup({
+    peek: (stage) => {
+      if (stage !== "json") return;
+      late.relauncher.cancel();
+      told.push(late.relauncher.pageAsks());
+      left = true;
+    },
+    stillRunning: () => !left
+  });
+  await late.relauncher.request();
+  assert.deepEqual(told, ["leave"]);
+  assert.deepEqual([late.sdbCalls.length, late.commands.length, late.failures], [1, 0, []]);
+  assert.equal(late.relauncher.isBusy(), false);
+  await late.server.close();
+  // a page already told to attach: the start goes on
+  let attached;
+  attached = await setup({
+    peek: (stage) => {
+      if (stage !== "json") return;
+      attached.relauncher.pageAsks();
+      attached.relauncher.cancel();
+    }
+  });
+  await attached.relauncher.request();
+  await attached.settled();
+  assert.equal(attached.commandsNamed("Page.navigate").length, 1);
+  assert.equal(attached.relauncher.pageAsks(), "attach");
+  await attached.server.close();
 });
 
 test("a second request while one is under way is ignored and logged", async () => {

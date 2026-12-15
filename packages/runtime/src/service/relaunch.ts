@@ -37,6 +37,11 @@ export interface Relauncher {
    * "attach" (the page sdbd started).
    */
   pageAsks(): "attach" | "leave" | null;
+  /**
+   * Ends the relaunch under way unless a page was already told to attach: before sdbd starts the
+   * app nothing starts, after it the page it started is told to leave.
+   */
+  cancel(): void;
 }
 
 // Short looks at the app's state: each one the app has left, or DevTools has its page, sooner is
@@ -46,6 +51,7 @@ const ATTACH_POLL_MS = 50;
 const DEBUG_TIMEOUT_MS = 30000;
 const PORT = /port[^0-9]*(\d+)/i;
 const ENDED = "APP_ENDED";
+const CANCELLED = "CANCELLED";
 
 interface DebugTarget {
   type?: unknown;
@@ -55,6 +61,13 @@ interface DebugTarget {
 export function createRelauncher(deps: RelaunchDeps): Relauncher {
   // idle; leave: waits for the app to leave; debug: sdbd starts it; attached: DevTools drives it
   let phase: "idle" | "leave" | "debug" | "attached" = "idle";
+  // a page was told to attach: from then on the start goes on
+  let told = false;
+  let cancelled = false;
+
+  function unlessCancelled(): void {
+    if (cancelled) throw new Error(CANCELLED);
+  }
 
   // sdbd refuses "debug" while the app runs: this waits until the app's page has left (it leaves
   // once the store covers it), however long that takes. An app list the TV refuses is a failure.
@@ -103,6 +116,7 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
   function run(): Promise<void> {
     return waitForExit()
       .then(function () {
+        unlessCancelled();
         phase = "debug";
         deps.log("debug-command");
         return deps.sdbShell("0 debug " + deps.appId, {
@@ -118,6 +132,11 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
         return findTarget(match[1]);
       })
       .then(function (url) {
+        // the page sdbd started is told to leave as it asks: done once it has
+        if (cancelled)
+          return waitForExit().then(function (): never {
+            throw new Error(CANCELLED);
+          });
         return deps.connect(url);
       })
       .then(function (client) {
@@ -146,7 +165,12 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
     },
     pageAsks: function () {
       if (phase === "idle") return null;
-      return phase === "leave" ? "leave" : "attach";
+      if (phase === "leave" || cancelled) return "leave";
+      told = true;
+      return "attach";
+    },
+    cancel: function () {
+      if (phase === "leave" || (phase === "debug" && !told)) cancelled = true;
     },
     request: function () {
       if (phase !== "idle") {
@@ -156,11 +180,13 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
         return Promise.resolve();
       }
       phase = "leave";
+      told = false;
+      cancelled = false;
       return run().catch(function (error: unknown) {
         phase = "idle";
         const code = (error as { code?: string }).code ?? (error as Error).message;
         deps.log("relaunch-failed", { reason: code });
-        if (code !== ENDED) deps.onFailure(code);
+        if (code !== ENDED && code !== CANCELLED) deps.onFailure(code);
       });
     }
   };
