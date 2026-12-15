@@ -193,40 +193,54 @@ test("a store opened for a start has the screen's font from the package before i
   delete globalThis.window.tizen.filesystem;
 });
 
-test("a store opened for a start that fails starts its page when the screen goes", () => {
+const key = (keyCode) => ({
+  keyCode,
+  stopped: false,
+  stopPropagation() {
+    this.stopped = true;
+  },
+  preventDefault() {}
+});
+
+test("Back on the start screen ends the start and the store leaves; no key reaches the store's page", () => {
+  exits = 0;
+  request = handover({ since: String(Date.now()) });
+  takeOverStart();
+  const before = launches.length;
+  const down = key(40);
+  listeners["window:keydown"](down);
+  assert.deepEqual([down.stopped, exits, launches.length], [true, 0, before]);
+  listeners["window:keydown"](key(10009));
+  assert.deepEqual(launches.slice(before), ["TsAAAAAAAA.Svc cmd=cancel"]);
+  assert.equal(exits, 1);
+  exits = 0;
+});
+
+test("a start the TV refuses says so; Back goes back where the person came from", () => {
+  exits = 0;
   refuse = true;
-  request = handover({ since: String(Date.now() - 50) });
+  request = handover({ since: String(Date.now()) });
   takeOverStart(true);
   let started = 0;
   afterStart(() => started++);
-  assert.equal(started, 0);
-  listeners["window:keydown"]({ stopPropagation() {}, preventDefault() {} });
-  assert.equal(started, 1);
-  refuse = false;
-  // a store that was running starts its page at once
-  afterStart(() => started++);
-  assert.equal(started, 2);
-});
-
-test("a start the TV refuses says so; the next key shows the store and does nothing else", () => {
-  refuse = true;
-  request = handover({ since: String(Date.now()) });
-  takeOverStart();
   assert.deepEqual(
     [startShown(screenOf()).title, startShown(screenOf()).className],
     ["Demo could not start", "shown cont still"]
   );
-  const key = {
-    stopped: false,
-    stopPropagation() {
-      this.stopped = true;
-    },
-    preventDefault() {}
-  };
-  listeners["window:keydown"](key);
-  assert.equal(screenOf(), null);
-  assert.equal(key.stopped, true);
+  const down = key(40);
+  listeners["window:keydown"](down);
+  assert.equal(down.stopped, true);
+  assert.equal(startShown(screenOf()).title, "Demo could not start");
+  listeners["window:keydown"](key(10009));
+  assert.deepEqual([exits, started], [1, 0]);
+  exits = 0;
   refuse = false;
+  // the screen gone, the store's page starts at once
+  globalThis.document.hidden = true;
+  listeners.visibilitychange();
+  globalThis.document.hidden = false;
+  afterStart(() => started++);
+  assert.equal(started, 2);
 });
 
 test("a store opened in any other way draws nothing", () => {

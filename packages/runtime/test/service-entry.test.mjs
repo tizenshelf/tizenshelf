@@ -49,7 +49,8 @@ relaunch.createRelauncher = (deps) => {
     request: async () => (record.requests += 1),
     isBusy: () => record.busy === true,
     isAttached: () => record.attached === true,
-    pageAsks: () => record.asks ?? null
+    pageAsks: () => record.asks ?? null,
+    cancel: () => (record.cancels = (record.cancels ?? 0) + 1)
   };
 };
 
@@ -457,6 +458,10 @@ test("a site mod's page asks how it starts: attach or leave while its relaunch r
   relaunchers[0].asks = "leave";
   service.onRequest();
   assert.deepEqual(tizen.answers.at(-1), [["leave"]]);
+  // The store cancels the start (Back on its screen, or another app's start).
+  tizen.command = "cancel";
+  service.onRequest();
+  assert.equal(relaunchers[0].cancels, 1);
   assert.equal(relaunchers[0].requests, 0);
   assert.deepEqual(tizen.fronts, [], "the page asking is the one in front");
   // An app without debug start has nothing to begin.

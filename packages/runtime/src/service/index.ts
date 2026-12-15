@@ -270,6 +270,22 @@ export function onStart(): void {
   }
 }
 
+// The store asks for the DevTools start (opened in the store, or taking over the start from the
+// app's page).
+function relaunchDebug(api: TizenApi): void {
+  if (config !== undefined && relauncher?.isBusy() === true) {
+    // A relaunch under way: the store asks again. Once DevTools drives the app, it comes to the
+    // front as it is; before that, the start under way brings it.
+    answer(api, ["attach"]);
+    sink.log("relaunch-attaching");
+    if (relauncher.isAttached()) toFront(api, config.packageId + ".App");
+    return;
+  }
+  answer(api, config ? withNotice(config, "exit") : ["exit"]);
+  if (relauncher) void relauncher.request();
+  else sink.log("relaunch-unavailable", { debugStart: config?.debugStart ?? null });
+}
+
 export function onRequest(): void {
   const request = readRequest();
   const command = request?.cmd;
@@ -287,19 +303,11 @@ export function onRequest(): void {
       sink.log("relaunch-unavailable", { debugStart: config?.debugStart ?? null });
     }
   }
-  if (request && command === "relaunch-debug") {
-    if (config !== undefined && relauncher?.isBusy() === true) {
-      // A relaunch under way: the store asks again. Once DevTools drives the app, it comes to the
-      // front as it is; before that, the start under way brings it.
-      answer(request.api, ["attach"]);
-      sink.log("relaunch-attaching");
-      if (relauncher.isAttached()) toFront(request.api, config.packageId + ".App");
-    } else {
-      // The store asks (opened in the store, or taking over the start from the app's page).
-      answer(request.api, config ? withNotice(config, "exit") : ["exit"]);
-      if (relauncher) void relauncher.request();
-      else sink.log("relaunch-unavailable", { debugStart: config?.debugStart ?? null });
-    }
+  if (request && command === "relaunch-debug") relaunchDebug(request.api);
+  if (request && command === "cancel") {
+    // Back on the store's start screen, or the store took another app's start.
+    sink.log("relaunch-cancel");
+    if (relauncher) relauncher.cancel();
   }
   // The page asks whether there is an update to offer.
   if (request && (command === "start" || command === "notice") && config) {
