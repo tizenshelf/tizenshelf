@@ -6,8 +6,8 @@
 // DevTools start. The screen goes when the mod comes in front, and the store then leaves, also when
 // it ran before: a hidden page draws no frame, so the TV would keep this screen as the store's
 // picture and show it when the store is next opened. Leaving the mod goes back to the app list,
-// where the person came from. A store opened only for this does not start its own page meanwhile,
-// which held the screen back. Any app can send this request: every value is checked and bounded,
+// where the person came from. A store opened only for this does not load its own page meanwhile
+// (boot.ts), which held the screen back. Any app can send this request: every value is checked and bounded,
 // and it only draws text and a picture.
 
 import { drawStart, fontNow, START_ICON_MAX } from "@tizenshelf/runtime/build/page/start-screen";
@@ -95,7 +95,7 @@ let leaveWhenCovered = false;
 let current: StartRequest | null = null;
 // asks again, after a failure: OK
 let retry: (() => void) | null = null;
-// page.js's start, held while the screen of a store opened only for the start is up
+// the page's load (boot.ts), held while the screen of a store opened only for the start is up
 let held: (() => void) | null = null;
 function lift(): void {
   if (root?.parentNode) root.parentNode.removeChild(root);
@@ -148,7 +148,7 @@ function onKey(event: KeyboardEvent): void {
   api.application.getCurrentApplication().exit();
 }
 
-/** Runs `run` (the store page's start) now, or once the screen of a store opened for it goes. */
+/** Runs `run` (the store page's load) now, or once the screen of a store opened for it goes. */
 export function afterStart(run: () => void): void {
   if (root && opened) held = run;
   else run();

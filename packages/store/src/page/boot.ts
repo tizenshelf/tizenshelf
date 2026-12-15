@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The page's first script, before page.js: on a cold start the service takes seconds to come up,
-// so it is asked to start now, while the browser is still reading page.js, not once page.js has
-// run and found it silent. A service that answers (anything at all) is left alone; page.js then
-// proves who answered (api.ts). Nothing here may stop the page: every failure is ignored.
-
+// The page's only script in index.html. It loads page.js, and before that asks the service to
+// start: on a cold start the service takes seconds to come up, so it is asked now, while the
+// browser is still reading page.js, not once page.js has run and found it silent. A service that
+// answers (anything at all) is left alone; page.js then proves who answered (api.ts). Nothing here
+// may stop the page: every failure is ignored.
+//
+// A store opened only for a mod's start (app-start.ts) loads neither until that start screen goes,
+// and most often it leaves before: the TV shows an app only after its page's load event, and
+// shows its own loader until then, so page.js in that load cost the start screen seconds on a TV.
 //
 // It also loads the update screen (updater.js, a file of its own), when the store starts after it
 // updated itself, when an app's offer opened it, when its own update begins, or when there is an
@@ -69,8 +73,7 @@ const host: NonNullable<ReturnType<typeof hostWindow>["__osHost"]> = {
         SELF in view.jobs && view.jobs[SELF].kind === "update" && view.jobs[SELF].step !== "queued";
       if (own || view.state?.apps.some((app) => app.ask)) loadUpdater();
     });
-  },
-  afterStart: afterStart
+  }
 };
 hostWindow().__osHost = host;
 window.addEventListener("appcontrol", loadIfAsked);
@@ -92,13 +95,18 @@ try {
   // no storage: the usual splash
 }
 
-try {
-  const probe = new XMLHttpRequest();
-  probe.open("GET", BASE + "/whoami?nonce=boot");
-  probe.timeout = 1000;
-  probe.onerror = startService;
-  probe.ontimeout = startService;
-  probe.send();
-} catch {
-  startService();
-}
+afterStart(function () {
+  try {
+    const probe = new XMLHttpRequest();
+    probe.open("GET", BASE + "/whoami?nonce=boot");
+    probe.timeout = 1000;
+    probe.onerror = startService;
+    probe.ontimeout = startService;
+    probe.send();
+  } catch {
+    startService();
+  }
+  const page = document.createElement("script");
+  page.src = "page.js";
+  document.body.appendChild(page);
+});

@@ -12,8 +12,6 @@ export interface Host {
   moved?: boolean;
   /** page.js, once: its store and its router. */
   attach(store: Store, router: Router): void;
-  /** Runs page.js's start now, or once the start screen of a store opened for it goes (app-start.ts). */
-  afterStart(run: () => void): void;
 }
 
 /** The store's own entry in the catalog. */

@@ -299,3 +299,29 @@ test("a store opened in any other way draws nothing", () => {
   assert.equal(screenOf(), null);
   assert.equal(launches.length, before);
 });
+
+test("a store opened for a start loads its page and asks for its service only once the screen goes", () => {
+  // The TV shows an app only after its page's load event: page.js in that load kept the TV's own
+  // loader up for seconds before the start screen.
+  const probes = [];
+  globalThis.XMLHttpRequest = function () {
+    probes.push(this);
+    this.open = () => {};
+    this.send = () => {};
+  };
+  const body = new FakeElement("body");
+  globalThis.document.body = body;
+  refuse = true;
+  request = handover({ since: String(Date.now()) });
+  require("../build/page/boot.js");
+  assert.equal(startShown(screenOf()).title, "Demo could not start");
+  assert.deepEqual([body.find("script"), probes.length], [null, 0]);
+  // the person leaves with Home: the store stays behind with its own page
+  globalThis.document.hidden = true;
+  listeners.visibilitychange();
+  globalThis.document.hidden = false;
+  assert.deepEqual([body.find("script").src, probes.length], ["page.js", 1]);
+  refuse = false;
+  delete globalThis.XMLHttpRequest;
+  delete globalThis.document.body;
+});

@@ -302,11 +302,16 @@ function boot(options) {
         }
   };
   globalThis.XMLHttpRequest = Probe;
-  globalThis.document = { addEventListener() {} };
+  const scripts = [];
+  globalThis.document = {
+    addEventListener() {},
+    createElement: () => ({}),
+    body: { appendChild: (script) => scripts.push(script.src) }
+  };
   const file = require.resolve("../build/page/boot.js");
   delete require.cache[file];
   require(file);
-  return { launched, probe: probes[0] };
+  return { launched, probe: probes[0], scripts };
 }
 
 afterEach(() => {
@@ -321,6 +326,7 @@ test("boot asks the service to start only when nothing answers its first probe",
   ];
   const answered = boot({});
   assert.equal(answered.probe.url, "GET http://127.0.0.1:2790/whoami?nonce=boot");
+  assert.deepEqual(answered.scripts, ["page.js"]);
   assert.equal(answered.probe.timeout, 1000);
   answered.probe.onload?.();
   assert.deepEqual(answered.launched, []);
