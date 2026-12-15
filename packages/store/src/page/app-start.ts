@@ -181,6 +181,8 @@ export function takeOverStart(openedForIt = false): void {
   const request = requested();
   const api = tizenApi();
   if (!request || !api || seen(request)) return;
+  // another app's start replaces the one on screen: that app must not come up after this one
+  if (current && current.packageId !== request.packageId) tell(api, current.packageId, "cancel");
   lift();
   opened = openedForIt;
   // (a store that ran before has the font)
