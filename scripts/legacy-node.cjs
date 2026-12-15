@@ -51,12 +51,15 @@ function tarEntry(name, text) {
 
 var checks = [
   [
-    "start screen colours from an icon",
+    "start screen colours and launch picture from an icon",
     function () {
       var icon = fs.readFileSync(
         path.join(__dirname, "..", "packages", "core", "test", "fixtures", "icon-rgba.png")
       );
-      if (!core.startColours(icon)) throw new Error("no colours");
+      var png = core.readPng(icon);
+      var colours = core.startColours(png);
+      if (!colours) throw new Error("no colours");
+      if (core.launchImage(colours, png).readUInt32BE(16) !== 1920) throw new Error("picture");
     }
   ],
   [

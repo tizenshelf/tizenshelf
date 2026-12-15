@@ -18,7 +18,7 @@ const LIGHTNESS: [number, number] = [0.2, 0.14];
 export const START_CONTRAST = 7;
 const TITLE: [number, number, number] = [0xf5, 0xf5, 0xf7];
 
-interface Png {
+export interface Png {
   width: number;
   height: number;
   /** Bytes per pixel: 3 (RGB) or 4 (RGBA). */
@@ -26,8 +26,8 @@ interface Png {
   data: Buffer;
 }
 
-// An 8-bit RGB or RGBA PNG that is not interlaced, inflated and unfiltered; else null.
-function readPng(file: Buffer): Png | null {
+/** An 8-bit RGB or RGBA PNG that is not interlaced, inflated and unfiltered; else null. */
+export function readPng(file: Buffer): Png | null {
   if (file.length < 33 || file.toString("hex", 0, 8) !== SIGNATURE) return null;
   if (file.toString("ascii", 12, 16) !== "IHDR") return null;
   const width = file.readUInt32BE(16);
@@ -136,11 +136,11 @@ function hex(colour: [number, number, number]): string {
 }
 
 /**
- * The start screen's two colours ("#rrggbb") from the app's icon (a PNG), or null when the icon
- * has no clear hue or is a kind of PNG this does not read: the screen then stays dark.
+ * The start screen's two colours ("#rrggbb") from the app's icon (as readPng gives it), or null
+ * when the icon has no clear hue or is a kind of PNG readPng does not read: the screen then stays
+ * dark.
  */
-export function startColours(icon: Buffer): [string, string] | null {
-  const png = readPng(icon);
+export function startColours(png: Png | null): [string, string] | null {
   if (!png) return null;
   const weight: number[] = [];
   const hue: number[] = [];
