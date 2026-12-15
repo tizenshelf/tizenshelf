@@ -378,14 +378,14 @@ test("relaunch-debug goes to the relauncher only for an app packed for debug sta
   );
 });
 
-test("relaunch-debug is answered: exit for a page that must step aside, attach for the page being attached", () => {
+test("relaunch-debug from the store is answered: exit while it starts the app, attach while it runs", () => {
   const dir = privateDir();
   const tizen = fakeTizen(dir);
   const service = load(
     { ...APP, debugStart: true, websiteURL: "https://site.example/tv", main: "tizenshelf/main.js" },
     tizen
   );
-  // Asked before the service started: nothing to relaunch with yet, and the page steps aside.
+  // Asked before the service started: nothing to relaunch with yet.
   tizen.command = "relaunch-debug";
   service.onRequest();
   assert.deepEqual(tizen.answers, [[["exit"]]]);
@@ -400,7 +400,7 @@ test("relaunch-debug is answered: exit for a page that must step aside, attach f
   service.onRequest();
   assert.deepEqual(tizen.answers, [[["exit", "stale"]]]);
   assert.equal(relaunchers[0].requests, 1);
-  // A relaunch under way: the asking page stays, no second relaunch, and the app comes to the front.
+  // A relaunch under way: no second relaunch, and the app comes to the front.
   relaunchers[0].busy = true;
   service.onRequest();
   assert.deepEqual(tizen.answers, [[["exit", "stale"]], [["attach"]]]);
@@ -421,6 +421,37 @@ test("relaunch-debug is answered: exit for a page that must step aside, attach f
   service.onRequest();
   assert.equal(relaunchers[0].requests, 2);
   assert.ok(events(dir).some(([event]) => event === "answer-failed"));
+});
+
+test("a site mod's page asks how it starts: attach while its relaunch runs, else the store takes over", () => {
+  const dir = privateDir();
+  const tizen = fakeTizen(dir);
+  const service = load(
+    { ...APP, debugStart: true, websiteURL: "https://site.example/tv", main: "tizenshelf/main.js" },
+    tizen
+  );
+  tizen.command = "begin";
+  // Asked before the service started: it cannot start the app with DevTools.
+  service.onRequest();
+  assert.deepEqual(tizen.answers, [[["fail"]]]);
+  tizen.answers.length = 0;
+  service.onStart();
+  service.onRequest();
+  // The page hands its start to the store, with the update to offer; nothing is started yet.
+  assert.deepEqual(tizen.answers, [[["store", "stale"]]]);
+  assert.equal(relaunchers[0].requests, 0);
+  relaunchers[0].busy = true;
+  service.onRequest();
+  assert.deepEqual(tizen.answers.at(-1), [["attach"]]);
+  assert.equal(relaunchers[0].requests, 0);
+  assert.deepEqual(tizen.fronts, [], "the page asking is the one in front");
+  // An app without debug start has nothing to begin.
+  const plainTizen = fakeTizen(privateDir());
+  const plain = load(APP, plainTizen);
+  plain.onStart();
+  plainTizen.command = "begin";
+  plain.onRequest();
+  assert.deepEqual(plainTizen.answers, [[["fail"]]]);
 });
 
 test("the relauncher's helpers: running apps, DevTools JSON, a pause, and a failure shown in the app", async (t) => {

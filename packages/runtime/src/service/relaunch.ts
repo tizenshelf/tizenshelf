@@ -31,12 +31,10 @@ export interface Relauncher {
   isBusy(): boolean;
 }
 
-// Short polls: each one the app has left, or DevTools has its page, sooner is that much sooner
-// to the site. The limits stay 3 s and 5 s.
+// Short looks at the app's state: each one the app has left, or DevTools has its page, sooner is
+// that much sooner to the site.
 const EXIT_POLL_MS = 50;
-const EXIT_POLLS = 60;
 const ATTACH_POLL_MS = 50;
-const ATTACH_POLLS = 100;
 const DEBUG_TIMEOUT_MS = 30000;
 const PORT = /port[^0-9]*(\d+)/i;
 
@@ -48,49 +46,47 @@ interface DebugTarget {
 export function createRelauncher(deps: RelaunchDeps): Relauncher {
   let busy = false;
 
-  // sdbd refuses "debug" while the app runs, and the page needs a moment to leave.
+  // sdbd refuses "debug" while the app runs: this waits until the app's page has left (it leaves
+  // once the store covers it), however long that takes. An app list the TV refuses is a failure.
   function waitForExit(): Promise<void> {
-    function poll(left: number): Promise<void> {
-      if (left <= 0) return Promise.resolve();
-      return deps.listRunningApps().then(
-        function (running) {
-          if (!running.some((id) => id === deps.appId)) return undefined;
-          return deps.sleep(EXIT_POLL_MS).then(function () {
-            return poll(left - 1);
-          });
-        },
-        function () {
-          // No list to wait on: give the page a short, fixed moment instead.
-          return deps.sleep(400);
-        }
-      );
-    }
-    return poll(EXIT_POLLS);
+    return isRunning().then(function (running) {
+      return running ? deps.sleep(EXIT_POLL_MS).then(waitForExit) : undefined;
+    });
+  }
+
+  function isRunning(): Promise<boolean> {
+    return deps.listRunningApps().then(
+      function (running) {
+        return running.some((id) => id === deps.appId);
+      },
+      function () {
+        throw new Error("APP_LIST");
+      }
+    );
   }
 
   function findTarget(port: string): Promise<string> {
-    function attempt(left: number): Promise<string> {
-      return deps.getJson("http://127.0.0.1:" + port + "/json").then(
-        function (list) {
-          const targets = Array.isArray(list) ? (list as DebugTarget[]) : [];
-          const page = targets.find(
-            (target) => target.type === "page" && typeof target.webSocketDebuggerUrl === "string"
-          );
-          if (page) return page.webSocketDebuggerUrl as string;
-          return retry(left);
-        },
-        function () {
-          return retry(left);
-        }
-      );
+    function attempt(): Promise<string> {
+      return deps.getJson("http://127.0.0.1:" + port + "/json").then(function (list) {
+        const targets = Array.isArray(list) ? (list as DebugTarget[]) : [];
+        const page = targets.find(
+          (target) => target.type === "page" && typeof target.webSocketDebuggerUrl === "string"
+        );
+        if (page) return page.webSocketDebuggerUrl as string;
+        return retry();
+      }, retry);
     }
-    function retry(left: number): Promise<string> {
-      if (left <= 1) return Promise.reject(new Error("CDP_NO_TARGET"));
-      return deps.sleep(ATTACH_POLL_MS).then(function () {
-        return attempt(left - 1);
-      });
+    // DevTools has the page once the app has loaded it; an app that ended has none to give.
+    function retry(): Promise<string> {
+      return deps
+        .sleep(ATTACH_POLL_MS)
+        .then(isRunning)
+        .then(function (running) {
+          if (!running) throw new Error("CDP_NO_TARGET");
+          return attempt();
+        });
     }
-    return attempt(ATTACH_POLLS);
+    return attempt();
   }
 
   function run(): Promise<void> {

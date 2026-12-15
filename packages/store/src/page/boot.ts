@@ -11,6 +11,7 @@
 
 import { asked, hostWindow, SELF, UPDATING } from "./updater-host";
 import { BASE, SERVICE_ID } from "./address";
+import { takeOverStart } from "./app-start";
 
 interface TizenStart {
   application?: {
@@ -72,6 +73,8 @@ const host: NonNullable<ReturnType<typeof hostWindow>["__osHost"]> = {
 };
 hostWindow().__osHost = host;
 window.addEventListener("appcontrol", loadIfAsked);
+window.addEventListener("appcontrol", takeOverStart);
+takeOverStart();
 window.addEventListener(
   "keydown",
   function () {

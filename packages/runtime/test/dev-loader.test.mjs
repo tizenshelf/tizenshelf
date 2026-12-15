@@ -4,9 +4,10 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { FakeElement, startShown } from "./fake-dom.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const built = path.join(here, "..", "build", "page", "dev-loader.js");
+const built = path.join(here, "..", "dist", "dev-loader.js");
 const bundle = readFileSync(built, "utf8");
 
 const ATTRS = {
@@ -19,7 +20,16 @@ const ATTRS = {
 
 // `answer` is the hello's status, "error", or a list of events the request sees in order.
 function run({ answer = 200, attrs = ATTRS, others = [], status = true, tizen } = {}) {
-  const out = { replaced: [], status: "", requests: [], listeners: {}, keys: [] };
+  const root = status ? new FakeElement("div") : null;
+  const out = {
+    replaced: [],
+    requests: [],
+    listeners: {},
+    keys: [],
+    get status() {
+      return root ? startShown(root).title : "";
+    }
+  };
   const script = { getAttribute: (name) => attrs[name] ?? null };
   const other = (src) => ({ getAttribute: (name) => (name === "src" ? src : null) });
   class XMLHttpRequest {
@@ -41,14 +51,8 @@ function run({ answer = 200, attrs = ATTRS, others = [], status = true, tizen } 
   const context = {
     document: {
       getElementsByTagName: () => [script, ...others.map(other)],
-      getElementById: () =>
-        status
-          ? {
-              set textContent(text) {
-                out.status = text;
-              }
-            }
-          : null,
+      getElementById: (id) => (id === "os-start" ? root : null),
+      createElement: (tagName) => new FakeElement(tagName),
       addEventListener: (type, fn) => (out.listeners[type] = fn),
       removeEventListener: (type) => delete out.listeners[type]
     },

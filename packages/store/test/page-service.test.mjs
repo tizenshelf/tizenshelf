@@ -302,6 +302,7 @@ function boot(options) {
         }
   };
   globalThis.XMLHttpRequest = Probe;
+  globalThis.document = { addEventListener() {} };
   const file = require.resolve("../build/page/boot.js");
   delete require.cache[file];
   require(file);
@@ -311,6 +312,7 @@ function boot(options) {
 afterEach(() => {
   delete globalThis.window;
   delete globalThis.XMLHttpRequest;
+  delete globalThis.document;
 });
 
 test("boot asks the service to start only when nothing answers its first probe", () => {

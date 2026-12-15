@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The strings a page of its own needs (the offer in an app, the update screen), from the store's
-// language files: { "<language code>": "<JSON of its strings>" }, for esbuild's define.
+// The strings a page of its own needs (an app's start screen, the offer in it, the update
+// screen), from the store's language files: { "<language code>": "<JSON of its strings>" },
+// for esbuild's define.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";

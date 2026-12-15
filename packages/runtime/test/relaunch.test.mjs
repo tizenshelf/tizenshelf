@@ -29,6 +29,8 @@ async function setup(options = {}) {
     onConnection: (value) => {
       connection = value;
       value.on("message", (text) => commands.push(JSON.parse(text)));
+      // DevTools closes when the app ends.
+      value.on("close", () => (launched = false));
     }
   });
   opened.push(server);
@@ -37,6 +39,7 @@ async function setup(options = {}) {
   const failures = [];
   let jsonTries = 0;
   let listCalls = 0;
+  let launched = false;
   const deps = {
     appId: "TsAAAAAAAA.App",
     config: {
@@ -48,11 +51,16 @@ async function setup(options = {}) {
     sdbShell: async (command, sdbOptions) => {
       sdbCalls.push([command, sdbOptions]);
       if (options.sdbError) throw Object.assign(new Error("sdb down"), { code: options.sdbError });
-      return options.sdbOutput ?? "launching... debug port: 33001\n";
+      const output = options.sdbOutput ?? "launching... debug port: 33001\n";
+      launched = /port/.test(output);
+      return output;
     },
     listRunningApps: async () => {
       listCalls += 1;
       if (options.listError) throw new Error("no list");
+      // Running until it has left (`runningFor` looks), then again once sdbd started it, unless
+      // it ended (`endsAfterDebug`).
+      if (launched) return options.endsAfterDebug ? [] : ["TsAAAAAAAA.App"];
       return listCalls <= (options.runningFor ?? 0) ? ["TsAAAAAAAA.App"] : [];
     },
     getJson: async (url) => {
@@ -182,33 +190,37 @@ test("a user agent is set before the navigation", async () => {
   await t.server.close();
 });
 
-test("the relaunch waits until the app has left, and the attach retries until the target is there", async () => {
+test("the relaunch waits until the app has left, and the attach retries while the app runs", async () => {
   const t = await setup({ runningFor: 3, jsonFailures: 4 });
   await t.relauncher.request();
   await t.settled();
-  assert.equal(t.counts().list, 4);
+  assert.equal(t.counts().list, 4 + 4, "4 looks until it left, one before each attach retry");
   assert.equal(t.counts().json, 5);
   assert.equal(t.commandsNamed("Page.navigate").length, 1);
   await t.server.close();
 });
 
-test("an app that never leaves is waited for a bounded time, and an answer that is not a list is retried", async () => {
-  const t = await setup({ runningFor: Infinity, jsonNotList: 2 });
+test("the relaunch waits as long as the page takes to leave, and an answer that is not a list is retried", async () => {
+  const t = await setup({ runningFor: 500, jsonNotList: 2 });
   await t.relauncher.request();
   await t.settled();
-  assert.equal(t.counts().list, 60);
+  assert.equal(t.counts().list, 501 + 2);
   assert.equal(t.sdbCalls.length, 1);
   assert.equal(t.counts().json, 3);
   assert.equal(t.commandsNamed("Page.navigate").length, 1);
   await t.server.close();
 });
 
-test("when the app list is unavailable the relaunch still goes ahead", async () => {
-  const t = await setup({ listError: true });
-  await t.relauncher.request();
-  await t.settled();
-  assert.equal(t.sdbCalls.length, 1);
-  await t.server.close();
+test("an app list the TV refuses, or an app that ends before DevTools has it, is a failure", async () => {
+  const noList = await setup({ listError: true });
+  await noList.relauncher.request();
+  assert.deepEqual(noList.failures, ["APP_LIST"]);
+  assert.equal(noList.sdbCalls.length, 0);
+  await noList.server.close();
+  const ended = await setup({ jsonFailures: 1, endsAfterDebug: true });
+  await ended.relauncher.request();
+  assert.deepEqual(ended.failures, ["CDP_NO_TARGET"]);
+  await ended.server.close();
 });
 
 test("an sdb failure is logged, reported once, and a new request is allowed", async () => {
@@ -227,7 +239,7 @@ test("an answer without a port, or no page target, is a failure", async () => {
   await noPort.relauncher.request();
   assert.deepEqual(noPort.failures, ["SDB_NO_PORT"]);
   await noPort.server.close();
-  const noPage = await setup({ targets: [{ type: "service_worker" }] });
+  const noPage = await setup({ targets: [{ type: "service_worker" }], endsAfterDebug: true });
   await noPage.relauncher.request();
   assert.deepEqual(noPage.failures, ["CDP_NO_TARGET"]);
   await noPage.server.close();

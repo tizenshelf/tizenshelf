@@ -136,7 +136,7 @@ test("an app module is packed with the layout of a widget of its own", () => {
   assert.equal(text(files, "service/service.js"), "/* service runtime */");
   assert.match(
     text(files, "index.html"),
-    /data-mode="app" data-package="[^"]+" data-name="Demo &lt;App&gt;" data-version="10.9.300" data-app-path="module\/app\/index.html" data-keys="Menu"/
+    /data-mode="app" data-package="[^"]+" data-entry="demo-app" data-name="Demo &lt;App&gt;" data-version="10.9.300" data-app-path="module\/app\/index.html" data-keys="Menu"/
   );
   assert.match(text(files, "index.html"), /href="tizenshelf\/start\.css"/);
   assert.match(text(files, "tizenshelf/start.html"), /href="start\.css"/);

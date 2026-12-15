@@ -21,7 +21,9 @@ await build({
   outfile: path.join(dist, "shim.js"),
   format: "iife",
   platform: "browser",
-  minify: true
+  charset: "utf8",
+  minify: true,
+  define: { TIZENSHELF_WORDS: words((key) => /^start\.app/.test(key)) }
 });
 await build({
   ...common,

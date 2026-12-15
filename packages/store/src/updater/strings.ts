@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The English of the update screen and of the offer in an app. Neither carries it this way: both
-// get their words, in every language, from the language files (runtime/scripts/words.mjs). This
-// is where those files' English comes from (translate-missing.mjs).
+// The English of the update screen, of the offer in an app and of an app's start screen. None
+// carries it this way: each gets its words, in every language, from the language files
+// (runtime/scripts/words.mjs). This is where those files' English comes from
+// (translate-missing.mjs).
 
 import { addStrings } from "../page/i18n";
 
@@ -31,5 +32,11 @@ addStrings({
   "ask.all": "Update all",
   // under one update's name; My apps is the tab's name (rail.myApps)
   "ask.later": "You can also update it later in My apps.",
-  "ask.urgent": "Important update for {name}"
+  "ask.urgent": "Important update for {name}",
+  // an app's own start screen ({name} is the app's name)
+  "start.app": "Starting {name}…",
+  "start.app.failed": "{name} could not start",
+  "start.app.retry": "Press OK to try again.",
+  // the start screen of an app that is only a background service
+  "start.app.running": "{name} is running. You can leave this screen."
 });
