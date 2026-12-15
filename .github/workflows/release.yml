@@ -8,10 +8,11 @@ name: release
 # The store is signed only when its secret exists; without it the release carries the unsigned
 # store. Without the Android keystore the release fails: the debug APK never ships. The jobs that hold the keys wait
 # for the owner's "Approve and deploy" in the `release` environment (one approval covers both).
-# One job needs a Mac (installer.yml, mac). When GitHub's Intel Macs give no runner, other-mac
-# runs it on the Apple silicon Macs. With no runner there either, nothing is published and the
-# run ends red; rerun.yml runs the Mac jobs again every 30 minutes for 12 hours, and the release
-# goes out when one comes. After that, "Re-run failed jobs" does the same by hand.
+# One job needs a Mac (installer.yml, mac): the two .dmg files. When GitHub's Intel Macs give no
+# runner, other-mac runs it on the Apple silicon Macs. With no runner there either, the release
+# goes out without the .dmg files (the Mac single files are built on Linux) and the run ends red;
+# rerun.yml runs the Mac jobs again every 30 minutes for 12 hours, and publish then adds the .dmg
+# files to the release. After that, "Re-run failed jobs" does the same by hand.
 # When it is red: the job's log names the step. A scan finding or a signing failure stops the
 # release; fix the cause on main and release a new version. Never re-tag.
 on:
@@ -209,11 +210,12 @@ jobs:
   publish:
     name: publish
     needs: [installers, other-mac, store, android-sign]
-    # Everything is built: by installers, or its mac job by other-mac when no Intel Mac came.
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.store.result == 'success' && needs.android-sign.result == 'success' && (needs.installers.result == 'success' || needs.other-mac.result == 'success') }}
+    # Everything but the .dmg files is built (step "built"); a Mac that never came holds nothing back.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.store.result == 'success' && needs.android-sign.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: read # list this run's artifacts
       contents: write # create the release and upload its files
       id-token: write # sign the provenance with this run's identity
       attestations: write # store the provenance with the repository
@@ -223,6 +225,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Every file but the .dmg files: a job that was cancelled (a time-out) leaves its file out.
+      - name: built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+        run: |
+          have=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" --paginate -q '.artifacts[].name')
+          for name in release-store release-android tizenshelf-installer-android \
+            tizenshelf-installer-{linux,windows,macos}-{x64,arm64} tizenshelf-installer-desktop-{linux,windows}-{x64,arm64}; do
+            grep -qx "$name" <<< "$have" || { echo "::error::$name was not built: re-run the failed jobs"; exit 1; }
+          done
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist

@@ -12,6 +12,17 @@ Versions: [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#0
 
 ## [Unreleased]
 
+### Fixed
+
+- A release goes out when GitHub has no Mac for its build. The `.dmg`
+  packages for the Mac are added to the release when a Mac builds them.
+
+### Known problems
+
+- This release can come without the `.dmg` packages for the Mac. Use the Mac
+  single file (Apple silicon or Intel) from the same release. Version 1.0
+  changes how the Mac packages are built.
+
 ## [0.9.0] - 2026-12-15
 
 ### New
