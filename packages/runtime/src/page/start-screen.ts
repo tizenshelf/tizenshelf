@@ -48,6 +48,16 @@ export interface StartApp {
   entry: string;
   /** The address of the app's icon, or "" for its letter tile. */
   icon: string;
+  /** The two colours from the app's icon ("#rrggbb,#rrggbb", packer start-colours.ts), or "". */
+  colours?: string;
+}
+
+const COLOURS = /^(#[0-9a-f]{6}),(#[0-9a-f]{6})$/;
+
+/** The screen's background for `colours` (as StartApp has them), or "" for the dark of start.css. */
+export function startBackground(colours: string): string {
+  const pair = COLOURS.exec(colours);
+  return pair ? "linear-gradient(135deg," + pair[1] + "," + pair[2] + ")" : "";
 }
 
 export interface StartScreen {
@@ -76,6 +86,7 @@ export function drawStart(
   const words: Words = wordsFor(all, tag);
   root.setAttribute("lang", wordsCode(all, tag));
   if (isRightToLeft(tag)) root.setAttribute("dir", "rtl");
+  root.style.background = startBackground(app.colours || "");
   const stage = add(root, "main", "stage");
   const icon = add(stage, "div", "icon");
   const tile = function (): void {

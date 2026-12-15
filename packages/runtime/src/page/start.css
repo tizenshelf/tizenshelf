@@ -15,6 +15,7 @@
   bottom: 0;
   z-index: 2147483647;
   overflow: hidden;
+  /* or the two colours of the app's icon (start-screen.ts startBackground) */
   background: #0d0c0b;
   color: #f5f5f7;
   font-family: "Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif;
