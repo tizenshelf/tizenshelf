@@ -15,6 +15,7 @@
 
 import type { Keys } from "./card";
 import type { Offer } from "./offer";
+import { openSite } from "./open-site";
 import { drawStart, fontNow, START_ICON_MAX, type StartScreen } from "./start-screen";
 
 /** The start screen's words in every language, as JSON (the build puts them in). */
@@ -28,6 +29,8 @@ interface Settings {
   version: string;
   appPath: string;
   website: string;
+  /** A site mod's script, from the package's root. */
+  main: string;
   debugStart: boolean;
   keys: string[];
   base: string;
@@ -74,6 +77,7 @@ function readSettings(script: HTMLScriptElement): Settings {
     version: get("version"),
     appPath: get("app-path"),
     website: get("website"),
+    main: get("main"),
     debugStart: get("debug-start") === "1",
     keys: get("keys") ? get("keys").split(",") : [],
     base: base,
@@ -318,37 +322,112 @@ function offerFirst(settings: Settings, then: () => void): void {
 // store covers it, or Home), so the next start is a new one and nothing waits for it to leave.
 let driven = false;
 let asking = false;
+// The site's window is open: this page is behind it, and stays.
+let opened = false;
 function beginDebug(settings: Settings): void {
   asking = true;
   askToBegin(settings, function (answer) {
     asking = false;
-    if (answer !== "attach" && document.hidden) {
-      remember(startKey(settings), "");
-      leave();
-      return;
-    }
-    if (answer === "attach") {
-      driven = true;
-      // DevTools drives this page now: the site replaces it, or a failure comes as an app control.
-      remember(startKey(settings), "");
-      return;
-    }
-    if (answer === "leave") {
-      // started again while the app's first start waits for this app to leave
-      remember(startKey(settings), "");
-      leave();
-      return;
-    }
-    if (answer === "store") {
-      remember(startKey(settings), String(shownAt));
-      iconPicture(settings, function (icon) {
-        handToStore(settings, icon);
-      });
-      return;
-    }
-    remember(startKey(settings), "");
-    showFailure(settings);
+    answered(settings, answer);
   });
+}
+
+function answered(settings: Settings, answer: string): void {
+  if (answer !== "attach" && document.hidden) {
+    remember(startKey(settings), "");
+    leave();
+    return;
+  }
+  startAs(settings, answer);
+}
+
+function startAs(settings: Settings, answer: string): void {
+  if (answer === "attach") {
+    driven = true;
+    // DevTools drives this page now: the site replaces it, or a failure comes as an app control.
+    remember(startKey(settings), "");
+    return;
+  }
+  if (answer === "leave") {
+    // started again while the app's first start waits for this app to leave
+    remember(startKey(settings), "");
+    leave();
+    return;
+  }
+  if (answer === "store") {
+    remember(startKey(settings), String(shownAt));
+    iconPicture(settings, function (icon) {
+      handToStore(settings, icon);
+    });
+    return;
+  }
+  remember(startKey(settings), "");
+  showFailure(settings);
+}
+
+// A site mod's start without DevTools: once this page has drawn its first frame (a window opened
+// before it stays black on Tizen 6.0), the site opens in a window of its own and this page adds the
+// mod's script to it (open-site.ts). The service is asked first, as for the DevTools start: a page
+// that DevTools drives, or one that must leave, does as before; when the window cannot be opened or
+// reached, the start goes on the DevTools way with the same answer.
+function beginOpen(settings: Settings): void {
+  let script: string | null = null;
+  let answer: string | null = null;
+  let drawn = false;
+  const go = function (): void {
+    if (script === null || answer === null || !drawn) return;
+    if (answer === "attach" || answer === "leave" || document.hidden || !script) {
+      answered(settings, answer);
+      return;
+    }
+    const kept = answer;
+    opened = true;
+    openSite(
+      settings.website,
+      script,
+      function () {
+        opened = false;
+        startAs(settings, kept);
+      },
+      // Back at the site's first screen: the app leaves, as it does on later TVs
+      leave
+    );
+  };
+  readPackageFile(settings.base + "../" + settings.main, function (text) {
+    script = text;
+    go();
+  });
+  window.addEventListener("load", function () {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        drawn = true;
+        go();
+      });
+    });
+  });
+  asking = true;
+  askToBegin(settings, function (given) {
+    asking = false;
+    answer = given;
+    go();
+  });
+}
+
+// A file of this package as text; "" when it cannot be read.
+function readPackageFile(url: string, done: (text: string) => void): void {
+  try {
+    const request = new XMLHttpRequest();
+    request.open("GET", url);
+    request.onload = function (): void {
+      done(request.responseText || "");
+    };
+    request.onerror = function (): void {
+      done("");
+    };
+    request.send();
+  } catch {
+    done("");
+  }
 }
 
 function leave(): void {
@@ -489,7 +568,7 @@ function main(): void {
     const since = Number(remember(startKey(settings)) || 0);
     watchForFailure(settings);
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden && !driven && !asking) leave();
+      if (document.hidden && !driven && !asking && !opened) leave();
     });
     // Back on the start screen ends this start: the TV shows where the person came from.
     window.addEventListener("keydown", function (event) {
@@ -506,7 +585,7 @@ function main(): void {
     const shown = startScreen(settings, since);
     if (shown) shown.starting();
     offerFirst(settings, function () {
-      beginDebug(settings);
+      beginOpen(settings);
     });
     return;
   }

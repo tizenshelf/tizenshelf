@@ -25,12 +25,15 @@ function run({
   language = "en-US",
   frozen = false,
   packageFiles = null,
+  files = {},
+  site = null,
   extra = {}
 } = {}) {
   const calls = [];
   const timers = [];
   const listeners = {};
   const window = {
+    open: () => site,
     addEventListener: (name, fn) => (listeners["window:" + name] ??= []).push(fn),
     removeEventListener: (name, fn) => {
       listeners["window:" + name] = listeners["window:" + name].filter((own) => own !== fn);
@@ -102,6 +105,14 @@ function run({
       });
     },
     localStorage,
+    requestAnimationFrame: (fn) => fn(),
+    XMLHttpRequest: function () {
+      this.open = (method, url) => (this.url = url);
+      this.send = () => {
+        this.responseText = files[this.url] ?? "";
+        (this.url in files ? this.onload : this.onerror)();
+      };
+    },
     location: { replace: (url) => calls.push(["replace", url]) },
     setTimeout: (fn, ms) => timers.push([fn, ms]),
     String,
@@ -157,8 +168,10 @@ function run({
   };
   if (frozen) Object.freeze(sandbox.tizen.application);
   vm.runInNewContext(bundle, sandbox, { filename: "shim.js" });
-  const hide = () => {
-    page.hidden = true;
+  // the page's first frame
+  (listeners["window:load"] ?? []).forEach((fn) => fn());
+  const hide = (hidden = true) => {
+    page.hidden = hidden;
     (listeners.visibilitychange ?? []).forEach((fn) => fn());
   };
   return {
@@ -493,4 +506,116 @@ test("a catalog widget's scripts reach their own services by the package id they
       `launchAppControl ${own}.Helper`
     ]);
   }
+});
+
+// A window of the site as the app's page reaches it: about:blank first, then each page of the site.
+function siteWindow({ unreachable = false, addFails = false, trustedTypes = false } = {}) {
+  const page = (url) => ({
+    URL: url,
+    readyState: "loading",
+    head: {
+      appendChild: (element) => {
+        if (addFails) throw new Error("refused");
+        win.added.push(element.text);
+      }
+    },
+    createElement: () => ({}),
+    write: () => undefined,
+    close: () => undefined
+  });
+  let current = page("about:blank");
+  let pagehide = null;
+  const win = {
+    added: [],
+    policies: [],
+    opener: "the app",
+    closed: false,
+    close: () => (win.closed = true),
+    get document() {
+      if (unreachable) throw new Error("denied");
+      return current;
+    },
+    location: { replace: (url) => (win.address = url) },
+    addEventListener: (name, fn) => name === "pagehide" && (pagehide = fn),
+    load: (url) => {
+      if (pagehide) pagehide();
+      pagehide = null;
+      current = page(url);
+    }
+  };
+  if (trustedTypes)
+    win.trustedTypes = {
+      createPolicy: (name, rules) => {
+        win.policies.push(name);
+        return { createScript: (text) => ({ trusted: rules.createScript(text) }) };
+      }
+    };
+  return win;
+}
+
+const MOD = { "data-main": "module/dist/userScript.js" };
+const MOD_FILE = { "tizenshelf/../module/dist/userScript.js": "tizentube()" };
+const tick = (result, times = 3) => {
+  for (let i = 0; i < times && result.timers.length; i += 1) result.timers.shift()[0]();
+};
+
+test("a site mod opens its site in a window of its own and adds its script to each page", () => {
+  for (const trustedTypes of [false, true]) {
+    const site = siteWindow({ trustedTypes });
+    const result = run({ extra: MOD, files: MOD_FILE, site });
+    assert.deepEqual(commands(result), ["TsAAAAAAAA.Svc cmd=begin"]);
+    assert.deepEqual(startOf(result), [], "no store, no second start");
+    assert.equal(site.address, "https://site.invalid/");
+    assert.equal(site.opener, null, "Back at the site's root leaves the app");
+    tick(result);
+    assert.deepEqual(site.added, [], "nothing in the black page before the site");
+    site.load("https://site.invalid/");
+    tick(result);
+    assert.deepEqual(site.added, [], "nothing while the site's page is still loading");
+    site.document.readyState = "interactive";
+    tick(result);
+    site.load("https://site.invalid/?again");
+    site.document.readyState = "complete";
+    tick(result);
+    const text = trustedTypes ? { trusted: "tizentube()" } : "tizentube()";
+    assert.deepEqual(site.added, [text, text]);
+    assert.deepEqual(site.policies, trustedTypes ? ["tizenshelf", "tizenshelf"] : []);
+    assert.deepEqual(result.timers, [], "nothing waits once the page has its script");
+    result.hide();
+    result.hide(false);
+    assert.equal(
+      result.calls.some(([name]) => name === "exit"),
+      false,
+      "the page stays behind the site, also when it shows again with the site's window open"
+    );
+    // Back at the site's first screen closes its window (Tizen 5.5, 6.0): the app leaves.
+    site.close();
+    site.load("about:blank");
+    tick(result);
+    assert.deepEqual(result.calls.at(-1), ["exit"]);
+  }
+});
+
+test("a site mod that cannot open or reach its window, or add its script, starts with DevTools", () => {
+  const worlds = {
+    "no window": { site: null },
+    "no access": { site: siteWindow({ unreachable: true }) },
+    "add refused": { site: siteWindow({ addFails: true }) },
+    "script not read": { site: siteWindow(), files: {} }
+  };
+  for (const [name, world] of Object.entries(worlds)) {
+    const result = run({ extra: MOD, files: MOD_FILE, ...world });
+    world.site?.load("https://site.invalid/");
+    if (world.site && name !== "no access") world.site.document.readyState = "interactive";
+    tick(result);
+    assert.match(startOf(result)[0] ?? "", STORE_START, name);
+    if (world.site) assert.equal(world.site.closed, name !== "script not read", name);
+    // the store covers the page: it leaves, and the service starts it again with DevTools
+    result.hide();
+    assert.deepEqual(result.calls.at(-1), ["exit"], name);
+  }
+  // A page DevTools drives opens no window.
+  const site = siteWindow();
+  run({ extra: MOD, files: MOD_FILE, site, answer: "attach" });
+  assert.equal(site.address, undefined);
 });

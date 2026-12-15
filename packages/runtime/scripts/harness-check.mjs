@@ -164,9 +164,10 @@ async function until(check, ms, what) {
 async function modsKeepsOffer() {
   const app = await open("ts-mods", mods);
   try {
-    // It hands the start to the store and leaves once the store covers it.
-    await until(() => app.lines.some((line) => / app exited$/.test(line)), 15000, "the exit");
-    const kept = await evaluate(`localStorage.getItem("os.offer.${app.packageId}")`, app.instance);
+    // Its page keeps the update from the service's answer as it opens the site.
+    const read = () => evaluate(`localStorage.getItem("os.offer.${app.packageId}")`, app.instance);
+    await until(async () => (await read()) !== null, 15000, "the kept update");
+    const kept = await read();
     if (kept !== NEWER + " en") throw new Error("kept for the next opening: " + String(kept));
     return "a site modification opened cold keeps " + kept;
   } catch (error) {
