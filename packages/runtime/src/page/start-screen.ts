@@ -50,6 +50,8 @@ export interface StartApp {
   icon: string;
   /** The two colours from the app's icon ("#rrggbb,#rrggbb", packer start-colours.ts), or "". */
   colours?: string;
+  /** The TV's launch screen showed the icon before this screen: it does not arrive again. */
+  launchScreen?: boolean;
 }
 
 const COLOURS = /^(#[0-9a-f]{6}),(#[0-9a-f]{6})$/;
@@ -114,7 +116,8 @@ export function drawStart(
   const show = function (text: string, under: string, still: boolean): void {
     title.textContent = text;
     hint.textContent = under;
-    root.className = "shown" + (taken ? " cont" : "") + (still ? " still" : "");
+    root.className =
+      "shown" + (taken ? " cont" : "") + (app.launchScreen ? " ls" : "") + (still ? " still" : "");
   };
   return {
     starting: function () {
