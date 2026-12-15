@@ -367,41 +367,55 @@ function startAs(settings: Settings, answer: string): void {
 
 // A site mod's start without DevTools: once this page has drawn its first frame (a window opened
 // before it stays black on Tizen 6.0), the site opens in a window of its own and this page adds the
-// mod's script to it (open-site.ts). The service is asked first, as for the DevTools start: a page
-// that DevTools drives, or one that must leave, does as before; when the window cannot be opened or
-// reached, the start goes on the DevTools way with the same answer.
+// mod's script to it (open-site.ts). The service is asked at the same time, as for the DevTools
+// start: a page that DevTools drives, or one that must leave, closes the window and does as before;
+// when the window cannot be opened or reached, the start goes on the DevTools way with the answer.
 function beginOpen(settings: Settings): void {
   let script: string | null = null;
-  let answer: string | null = null;
   let drawn = false;
-  const go = function (): void {
-    if (script === null || answer === null || !drawn) return;
-    if (answer === "attach" || answer === "leave" || document.hidden || !script) {
-      answered(settings, answer);
-      return;
+  let answer: string | null = null;
+  let site: "waiting" | "open" | "failed" | "not opened" | "decided" = "waiting";
+  let closeSite = function (): void {
+    // nothing open
+  };
+  const decide = function (): void {
+    if (answer === null || site === "waiting" || site === "decided") return;
+    if (site === "open" && answer !== "attach" && answer !== "leave") return;
+    closeSite();
+    opened = false;
+    if (site === "failed") startAs(settings, answer);
+    else answered(settings, answer);
+    site = "decided";
+  };
+  const open = function (): void {
+    if (script === null || !drawn) return;
+    if (document.hidden || !script || answer === "attach" || answer === "leave")
+      site = "not opened";
+    else {
+      site = "open";
+      opened = true;
+      closeSite = openSite(
+        settings.website,
+        script,
+        function () {
+          site = "failed";
+          decide();
+        },
+        // Back at the site's first screen: the app leaves, as it does on later TVs
+        leave
+      );
     }
-    const kept = answer;
-    opened = true;
-    openSite(
-      settings.website,
-      script,
-      function () {
-        opened = false;
-        startAs(settings, kept);
-      },
-      // Back at the site's first screen: the app leaves, as it does on later TVs
-      leave
-    );
+    decide();
   };
   readPackageFile(settings.base + "../" + settings.main, function (text) {
     script = text;
-    go();
+    open();
   });
   window.addEventListener("load", function () {
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         drawn = true;
-        go();
+        open();
       });
     });
   });
@@ -409,7 +423,7 @@ function beginOpen(settings: Settings): void {
   askToBegin(settings, function (given) {
     asking = false;
     answer = given;
-    go();
+    decide();
   });
 }
 

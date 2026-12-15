@@ -41,15 +41,21 @@ export function addScript(win: SiteWindow, doc: Document, script: string): void 
  * with the window closed again, when the window cannot be opened or reached or the first add
  * throws; after one add, a later document that cannot be reached is left as it is. `closed` is
  * called when the window closes: on Tizen 5.5 and 6.0 Back at the site's first screen closes it
- * instead of leaving the app.
+ * instead of leaving the app. The function returned closes the window and ends the wait, with
+ * neither call.
  */
 export function openSite(
   website: string,
   script: string,
   failed: () => void,
   closed: () => void
-): void {
+): () => void {
+  let stopped = false;
   let win: SiteWindow | null = null;
+  const stop = function (): void {
+    stopped = true;
+    closeQuietly(win);
+  };
   try {
     win = window.open("about:blank", "_blank");
     if (!win) throw new Error("no window");
@@ -61,7 +67,7 @@ export function openSite(
   } catch {
     closeQuietly(win);
     failed();
-    return;
+    return stop;
   }
   try {
     // Back at the site's root then leaves the app (Tizen 3.0 showed a white page with an opener).
@@ -76,8 +82,12 @@ export function openSite(
       closeQuietly(win);
       failed();
     },
-    closed
+    closed,
+    function () {
+      return stopped;
+    }
   );
+  return stop;
 }
 
 function closeQuietly(win: Window | null): void {
@@ -94,12 +104,14 @@ function addToEachPage(
   win: SiteWindow,
   script: string,
   failed: () => void,
-  closed: () => void
+  closed: () => void,
+  stopped: () => boolean
 ): void {
   let added: Document | null = null;
   const waitForDocument = function (): void {
     const since = new Date().getTime();
     const look = function (): void {
+      if (stopped()) return;
       if (win.closed) {
         closed();
         return;
