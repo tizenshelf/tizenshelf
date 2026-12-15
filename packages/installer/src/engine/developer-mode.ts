@@ -3,110 +3,41 @@
 
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
-import { noAddressMessage } from "./find";
+import { NO_ADDRESS } from "./find";
 import { OWN_ADDRESSES } from "./lock";
-import { RESTART, thisDevice, type Context, type Device, type Problem, type Row } from "./types";
+import { words, type Context, type Problem, type Row } from "./types";
 
 const PROBE_TIMEOUT_MS = 4000;
 
 /**
  * What to tell the person when the TV's sdb port does not answer this device: from the TV's REST
- * answer and how the connection failed (`failure`, the core's error code).
+ * answer and how the connection failed (`failure`, the core's error code). The value of an address
+ * problem is the Host PC IP the TV has.
  */
-function explain(
-  live: Tv | null,
-  hostIp: string,
-  device: Device = "computer",
-  failure: string | null = null
-): Problem {
-  if (!live) {
-    return {
-      code: "TV_SILENT",
-      message:
-        "The TV does not answer. Check that it is on and on the same network as " +
-        thisDevice(device) +
-        "."
-    };
-  }
-  if (!live.developerMode) {
-    return {
-      code: "DEVELOPER_MODE_OFF",
-      message:
-        "Developer mode is off. Turn it on and enter " + hostIp + " as the Host PC IP. " + RESTART
-    };
-  }
+function explain(live: Tv | null, hostIp: string, failure: string | null = null): Problem {
+  if (!live) return { code: "TV_SILENT", words: words("dev_hint_silent") };
+  if (!live.developerMode) return { code: "DEVELOPER_MODE_OFF", words: words("dev_title") };
   const own = live.developerIp ?? "";
   if (own === "0.0.0.0" || OWN_ADDRESSES.includes(own)) {
-    return {
-      code: "HOST_IP_LOCAL",
-      message:
-        "The TV trusts only itself (" +
-        own +
-        "). Change the Host PC IP to " +
-        hostIp +
-        ". " +
-        RESTART
-    };
+    return { code: "HOST_IP_LOCAL", words: words("problem_address_has", "127.0.0.1") };
   }
+  // Also what a phone sees after it changed network: the TV still has its old address.
   if (live.developerIp && live.developerIp !== hostIp) {
-    return {
-      code: "HOST_IP_OTHER",
-      message:
-        // Also what a phone sees after it changed network: the TV still has its old address.
-        "The TV trusts another address: " +
-        live.developerIp +
-        ". The address of " +
-        thisDevice(device) +
-        " is " +
-        hostIp +
-        ". Change the Host PC IP to " +
-        hostIp +
-        ". " +
-        RESTART
-    };
+    return { code: "HOST_IP_OTHER", words: words("problem_address_has", live.developerIp) };
   }
   // The TV accepts the connection and closes it at once: it does not trust this address yet, or
   // it still holds an earlier connection.
-  if (failure === "SDB_CLOSED") {
-    return {
-      code: "TV_CLOSES",
-      message:
-        "The TV trusts " +
-        thisDevice(device) +
-        " but does not let it connect yet. " +
-        RESTART +
-        " Make sure no other app or computer is connected to the TV, such as another installer or Tizen Studio."
-    };
-  }
+  if (failure === "SDB_CLOSED") return { code: "TV_CLOSES", words: words("dev_hint_restart") };
   if (failure === "SDB_TIMEOUT") {
-    return {
-      code: "TV_NO_ANSWER",
-      message:
-        "The TV trusts " +
-        thisDevice(device) +
-        " but does not answer it. Check that both are on the same network and not on a guest network, then try again."
-    };
+    return { code: "TV_NO_ANSWER", words: words("problem_network_body") };
   }
-  return {
-    code: "TV_NOT_RESTARTED",
-    message: "Developer mode looks right. " + RESTART
-  };
+  return { code: "TV_NOT_RESTARTED", words: words("dev_hint_restart") };
 }
 
-function rows(duid: string | null, problem: Problem | null): Row[] {
-  if (duid) {
-    return [
-      { id: "developer-mode", ok: true, detail: "Developer mode is on" },
-      { id: "install-service", ok: true, detail: "The TV's install service answers" }
-    ];
-  }
+function rows(duid: string | null): Row[] {
   return [
-    {
-      id: "developer-mode",
-      ok: false,
-      detail: problem ? problem.message : "Turn on Developer mode"
-    },
-    { id: "install-service", ok: false, detail: "Needs Developer mode first" }
+    { id: "developer-mode", ok: !!duid },
+    { id: "install-service", ok: !!duid }
   ];
 }
 
@@ -117,7 +48,7 @@ function rows(duid: string | null, problem: Problem | null): Row[] {
 export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<boolean> {
   const { tv } = ctx.state();
   if (!tv) return false;
-  if (!quiet) ctx.set({ busy: "Checking the TV" });
+  if (!quiet) ctx.set({ busy: words("dev_checking") });
   let duid: string | null = null;
   let failure: string | null = null;
   try {
@@ -135,17 +66,16 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
   // Asked at every check: a phone that changed network has another address than the one typed in.
   const hostIp = ctx.deps.hostIpFor(tv.ip);
   if (!hostIp) {
-    const problem = { code: "NO_HOST_IP", message: noAddressMessage(ctx.state().device) };
-    ctx.set({ busy: null, duid: null, problem, rows: rows(null, problem) });
+    ctx.set({ busy: null, duid: null, problem: NO_ADDRESS, rows: rows(null) });
     return false;
   }
   if (duid) {
-    ctx.set({ busy: null, hostIp, duid, problem: null, rows: rows(duid, null) });
+    ctx.set({ busy: null, hostIp, duid, problem: null, rows: rows(duid) });
     return true;
   }
   const live = await ctx.deps.probeTv(tv.ip);
-  const problem = explain(live, hostIp, ctx.state().device, failure);
-  ctx.set({ busy: null, hostIp, duid: null, problem, rows: rows(null, problem) });
+  const problem = explain(live, hostIp, failure);
+  ctx.set({ busy: null, hostIp, duid: null, problem, rows: rows(null) });
   return false;
 }
 
@@ -165,7 +95,7 @@ export function addressMoved(ctx: Context): boolean {
     progress: null,
     duid: null,
     hostIp: now ?? hostIp,
-    problem: now ? null : { code: "NO_HOST_IP", message: noAddressMessage(ctx.state().device) }
+    problem: now ? null : NO_ADDRESS
   });
   return true;
 }

@@ -10,6 +10,7 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.text.TextUtils
 import android.util.Base64
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
@@ -171,6 +172,9 @@ class TcpSocketPlugin : Plugin() {
         closeSignIn()
         workers.shutdownNow()
     }
+
+    /** A string of the installer's table, safe inside the callback's page. */
+    private fun say(id: Int): String = TextUtils.htmlEncode(context.getString(id))
 
     // Connects to the TV's sdbd and starts reading; every piece that arrives is sent to the page as "data".
     @PluginMethod
@@ -508,8 +512,8 @@ class TcpSocketPlugin : Plugin() {
                     answer = "http://localhost:$port$target"
                 } else if (method == "GET") {
                     status = 200
-                    page = "<!doctype html><meta charset=utf-8><title>Samsung sign-in</title><p>Paste Samsung's whole answer here, or into the installer.</p>" +
-                        "<form method=post><textarea name=code rows=6 cols=40></textarea><p><button>Send</button></p></form>"
+                    page = "<!doctype html><meta charset=utf-8><title>${say(R.string.paste_title)}</title><p>${say(R.string.callback_paste)}</p>" +
+                        "<form method=post><textarea name=code rows=6 cols=40></textarea><p><button>${say(R.string.paste_send)}</button></p></form>"
                 } else if (method == "POST" && length > 0 && length <= 8192) {
                     for (field in readBody(input, length).split("&")) {
                         if (field.startsWith("code=")) answer = URLDecoder.decode(field.substring(5), "UTF-8")
@@ -526,9 +530,9 @@ class TcpSocketPlugin : Plugin() {
                     status = 200
                     // The app comes back over the sign-in tab by itself; should Android keep it behind, a
                     // link takes the person back to it.
-                    page = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Signed in</title>" +
-                        "<p>Samsung's answer reached the installer. If it did not come to the front by itself: <a href=\"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" +
-                        context.packageName + ";end\">Go back to the TizenShelf installer</a>.</p>"
+                    page = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>${say(R.string.callback_done_title)}</title>" +
+                        "<p>${say(R.string.callback_return)} <a href=\"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" +
+                        context.packageName + ";end\">${say(R.string.callback_return_link)}</a></p>"
                 }
             }
             respond(client, status, "text/html; charset=utf-8", page.toByteArray())

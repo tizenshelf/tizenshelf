@@ -32,18 +32,11 @@ test("back returns to the step before, and the first step has none", async () =>
   engine.stop();
 });
 
-test("the words name the device the installer runs on", async () => {
-  const engine = createEngine(fakeDeps({ device: "phone", discover: () => Promise.resolve([]) }));
-  await engine.act({ type: "scan" });
-  assert.match(engine.state().problem.message, /make sure this phone is on the same/);
-  engine.stop();
-});
-
 test("a scan without a TV says so in words", async () => {
   const engine = createEngine(fakeDeps({ discover: () => Promise.resolve([]) }));
   await engine.act({ type: "scan" });
   assert.equal(engine.state().problem.code, "NO_TV");
-  assert.match(engine.state().problem.message, /same Wi-Fi/);
+  assert.equal(engine.state().problem.words.key, "find_none_body");
 });
 
 test("a TV that was not found cannot be chosen, nor one without a shared network", async () => {
@@ -78,7 +71,7 @@ test("a failing scan becomes a problem, not a crash", async () => {
     fakeDeps({ discover: () => Promise.reject(new Error("no network")) })
   );
   await engine.act({ type: "scan" });
-  assert.equal(engine.state().problem.message, "no network");
+  assert.deepEqual(engine.state().problem.words.values, ["no network"]);
   assert.equal(engine.state().busy, null);
 });
 

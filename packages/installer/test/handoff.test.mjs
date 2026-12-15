@@ -215,7 +215,7 @@ test("the store takes the certificate, proves it, and only then is Developer Mod
   assert.equal(outcome.identity.author.keyPem, IDENTITY_FILE.author.key);
   assert.equal(setup.engine.state().step, "lock");
   assert.ok(
-    !setup.engine.state().notices.some((notice) => notice.includes("Host PC IP")),
+    !setup.engine.state().notices.some((notice) => notice.key === "lock_unseen"),
     "the step is the lock step, not a note"
   );
   // The format the store side is told: hex names and key, pointer and descriptor.
@@ -252,10 +252,6 @@ test("a fetch that is never acknowledged means someone else may have the certifi
   await run(setup, (d) => call(d.url));
   const state = setup.engine.state();
   assert.equal(state.problem.code, "HANDOFF_CONTESTED");
-  assert.equal(
-    state.problem.message,
-    "Someone else may have taken the certificate. Create a new one."
-  );
   assert.equal(state.step, "sign-in");
   assert.equal(state.identity, null);
   // The descriptor and the pointer were overwritten, so the key is gone from the TV.
@@ -304,7 +300,6 @@ test("a store that never connects is told apart, with the files neutralised", as
   const state = setup.engine.state();
   assert.equal(state.step, "handoff");
   assert.equal(state.problem.code, "HANDOFF_TIMEOUT");
-  assert.match(state.problem.message, /never connected/);
   assert.equal(setup.files[POINTER], "{}");
   assert.equal(state.busy, null);
 });

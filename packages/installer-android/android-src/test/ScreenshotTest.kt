@@ -49,8 +49,11 @@ private fun state(step: String, build: JSONObject.() -> Unit = {}): String =
 private fun JSONObject.atTv(): JSONObject =
     put("tv", TV).put("tvs", JSONArray().put(TV)).put("hostIp", "192.0.2.24")
 
-private fun JSONObject.problem(code: String, message: String = ""): JSONObject =
-    put("problem", JSONObject().put("code", code).put("message", message))
+private fun words(key: String, vararg values: String): JSONObject =
+    JSONObject().put("key", key).put("values", JSONArray(values.toList()))
+
+private fun JSONObject.problem(code: String, vararg values: String): JSONObject =
+    put("problem", JSONObject().put("code", code).put("words", if (values.isEmpty()) words("done") else words("lock_hint_not_set", *values)))
 
 private fun JSONObject.signed(): JSONObject = atTv().put("duid", "D").put("identity", JSONObject())
 
@@ -62,7 +65,7 @@ class Shot(val json: String, val tap: String? = null, val waitMs: Long = 0, val 
 
 /** The states the screens draw differently; the same list the phone sweep fakes. */
 val STATES: Map<String, Shot> = linkedMapOf(
-    "find-searching" to Shot(state("find") { put("busy", "Looking for Samsung TVs on your network") }),
+    "find-searching" to Shot(state("find") { put("busy", words("find_looking")) }),
     "find-one" to Shot(state("find") { put("tvs", JSONArray().put(TV)) }),
     "find-update" to Shot(
         state("find") {
@@ -70,8 +73,8 @@ val STATES: Map<String, Shot> = linkedMapOf(
                 .put("update", JSONObject().put("version", "v0.9.1").put("url", "https://github.com/tizenshelf/tizenshelf/releases/tag/v0.9.1"))
         },
     ),
-    "find-none" to Shot(state("find") { problem("NO_TV", "No Samsung TV answered.") }),
-    "find-no-wifi" to Shot(state("find") { problem("NO_HOST_IP", "No address on the network.") }),
+    "find-none" to Shot(state("find") { problem("NO_TV") }),
+    "find-no-wifi" to Shot(state("find") { problem("NO_HOST_IP") }),
     "find-not-allowed" to Shot(state("find"), localNetworkRefused = true),
     "dev" to Shot(state("developer-mode") { atTv() }),
     "dev-late" to Shot(state("developer-mode") { atTv() }, waitMs = 31_000),
@@ -83,24 +86,24 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "signin-refused" to Shot(
         state("sign-in") {
             atTv().put("duid", "D").put("signInUrl", SIGN_IN)
-                .problem("CERT_REQUEST_FAILED", "Samsung did not give a certificate: HTTP 503")
+                .problem("CERT_REQUEST_FAILED")
         },
         tap = "Continue",
     ),
     "sending" to Shot(
         state("install") {
-            signed().put("busy", "Sending TizenShelf to the TV")
+            signed().put("busy", words("install_phase_send"))
                 .put("progress", JSONObject().put("sent", 7340032).put("total", 16777216))
         },
     ),
-    "installing" to Shot(state("install") { signed().put("busy", "Installing on the TV") }),
+    "installing" to Shot(state("install") { signed().put("busy", words("install_phase_install")) }),
     "install-tv-lost" to Shot(state("install") { signed().problem("SDB_UNREACHABLE") }),
     "install-no-space" to Shot(state("install") { signed().problem("INSTALL_STAGING_FAILED") }),
     "cancelled" to Shot(state("install") { signed().problem("INSTALL_CANCELLED") }),
     "other-cert" to Shot(state("install") { signed().problem("INSTALL_REFUSED_AUTHOR") }),
     "lock" to Shot(
         state("lock") {
-            signed().problem("LOCK_NOT_SET", "The TV's Host PC IP is still 192.0.2.24. Set it to 127.0.0.1.")
+            signed().problem("LOCK_NOT_SET", "192.0.2.24")
         },
     ),
     "lock-restart" to Shot(state("lock") { signed().problem("LOCK_NOT_RESTARTED") }),

@@ -54,11 +54,11 @@ test("signs, pushes with progress and installs the store, then goes on to the ha
 });
 
 test("each refusal of the TV has words and leaves the step open for another try", async () => {
-  for (const [code, pattern] of [
-    ["INSTALL_REFUSED_AUTHOR", /another certificate/],
-    ["INSTALL_REFUSED_CERT", /new certificate/],
-    ["INSTALL_STAGING_FAILED", /space/],
-    ["INSTALL_FAILED", /could not install it: odd line/]
+  for (const [code, said] of [
+    ["INSTALL_REFUSED_AUTHOR", { key: "fail_other_cert_body", values: [] }],
+    ["INSTALL_REFUSED_CERT", { key: "fail_cert_body", values: [] }],
+    ["INSTALL_STAGING_FAILED", { key: "fail_space_body", values: [] }],
+    ["INSTALL_FAILED", { key: "fail_install_said", values: ["odd line"] }]
   ]) {
     const pushed = [];
     const engine = await atInstall({
@@ -73,7 +73,7 @@ test("each refusal of the TV has words and leaves the step open for another try"
     assert.equal(pushed.at(-1), 0);
     assert.equal(engine.state().step, "install");
     assert.equal(engine.state().problem.code, code);
-    assert.match(engine.state().problem.message, pattern);
+    assert.deepEqual(engine.state().problem.words, said);
   }
 });
 
@@ -87,18 +87,18 @@ test("a broken connection while sending is a problem and a second try works", as
   });
   await engine.act({ type: "install" });
   assert.equal(engine.state().problem.code, "SDB_CLOSED");
-  assert.match(engine.state().problem.message, /closed the connection.*Tizen Studio/);
+  assert.equal(engine.state().problem.words.key, "fail_closed_body");
   assert.equal(engine.state().busy, null);
   await engine.act({ type: "install" });
   assert.equal(engine.state().step, "handoff");
 });
 
 test("each way the connection breaks has its own words and next step", async () => {
-  for (const [code, pattern] of [
-    ["SDB_UNREACHABLE", /stopped answering this computer\. Make sure the TV is on/],
-    ["SDB_TIMEOUT", /took too long.*closer to the Wi-Fi router/],
-    ["SDB_CLOSED", /closed the connection/],
-    ["SDB_PUSH_FAILED", /could not install it: full/]
+  for (const [code, said] of [
+    ["SDB_UNREACHABLE", { key: "fail_unreachable_body", values: [] }],
+    ["SDB_TIMEOUT", { key: "fail_timeout_body", values: [] }],
+    ["SDB_CLOSED", { key: "fail_closed_body", values: [] }],
+    ["SDB_PUSH_FAILED", { key: "fail_install_said", values: ["full"] }]
   ]) {
     const engine = await atInstall({
       sdbPush: (data) =>
@@ -106,8 +106,7 @@ test("each way the connection breaks has its own words and next step", async () 
     });
     await engine.act({ type: "install" });
     assert.equal(engine.state().problem.code, code);
-    assert.match(engine.state().problem.message, pattern);
-    assert.doesNotMatch(engine.state().problem.message, /Developer Mode/);
+    assert.deepEqual(engine.state().problem.words, said);
   }
 });
 

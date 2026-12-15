@@ -2,7 +2,7 @@
 // The installer's step machine: find, developer-mode, sign-in, install, handoff, done.
 
 import { checkDeveloperMode } from "./developer-mode";
-import { choose, chooseAddress, noAddressMessage, scan } from "./find";
+import { choose, chooseAddress, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
 import { checkLocked, lockedByHand } from "./lock";
@@ -11,6 +11,7 @@ import { cleanOld, resume, save } from "./store";
 import {
   initialState,
   previousStep,
+  words,
   type Context,
   type Deps,
   type InstallerState,
@@ -63,7 +64,7 @@ function restored(deps: Deps): InstallerState {
   if (hostIp) {
     return { ...state, step: "developer-mode", tv: saved.tv, hostIp, duid: saved.duid ?? null };
   }
-  return { ...state, problem: { code: "NO_HOST_IP", message: noAddressMessage(state.device) } };
+  return { ...state, problem: NO_ADDRESS };
 }
 
 /** The check by hand: of the lock on its step, else of Developer Mode, then the sign-in starts. */
@@ -136,7 +137,10 @@ async function perform(
 function showFailure(context: Context, error: unknown): void {
   context.set({
     busy: null,
-    problem: { code: "FAILED", message: error instanceof Error ? error.message : String(error) }
+    problem: {
+      code: "FAILED",
+      words: words("fail_unforeseen", error instanceof Error ? error.message : String(error))
+    }
   });
 }
 

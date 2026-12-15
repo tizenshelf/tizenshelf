@@ -3,6 +3,7 @@
 // page sends on every change (src/app.ts), and the actions sent back to it.
 package io.github.tizenshelf.tizenshelf.installer
 
+import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,7 +12,18 @@ import org.json.JSONObject
 
 data class Tv(val ip: String, val name: String, val model: String)
 
-data class Problem(val code: String, val message: String)
+/**
+ * A sentence the engine named (types.ts, Words): a key of installer_strings.xml and its values. The
+ * screens say it in the phone's language.
+ */
+data class Words(val key: String, val values: List<String>) {
+    fun text(context: Context): String {
+        val id = context.resources.getIdentifier(key, "string", context.packageName)
+        return if (id == 0) "" else context.getString(id, *values.toTypedArray())
+    }
+}
+
+data class Problem(val code: String, val words: Words)
 
 data class Progress(val sent: Long, val total: Long)
 
@@ -25,13 +37,13 @@ data class EngineState(
     val tvs: List<Tv> = emptyList(),
     val hostIp: String? = null,
     val duid: String? = null,
-    val busy: String? = null,
+    val busy: Words? = null,
     val hasIdentity: Boolean = false,
     val identityValidUntil: String? = null,
     val signInUrl: String? = null,
     val progress: Progress? = null,
     val problem: Problem? = null,
-    val notices: List<String> = emptyList(),
+    val notices: List<Words> = emptyList(),
     /** Back on Developer mode from a TV that answered: the engine checks only when asked. */
     val paused: Boolean = false,
     val update: Release? = null,
@@ -43,6 +55,11 @@ data class EngineState(
     companion object {
         private fun JSONObject.text(name: String): String? =
             if (isNull(name)) null else optString(name)
+
+        private fun words(json: JSONObject?): Words? = json?.let {
+            val values = it.optJSONArray("values") ?: JSONArray()
+            Words(it.optString("key"), (0 until values.length()).map(values::optString))
+        }
 
         private fun tv(json: JSONObject?): Tv? =
             json?.let { Tv(it.optString("ip"), it.optString("name"), it.optString("model")) }
@@ -61,13 +78,13 @@ data class EngineState(
                 tvs = (0 until tvs.length()).mapNotNull { tv(tvs.optJSONObject(it)) },
                 hostIp = json.text("hostIp"),
                 duid = json.text("duid"),
-                busy = json.text("busy"),
+                busy = words(json.optJSONObject("busy")),
                 hasIdentity = identity != null,
                 identityValidUntil = identity?.text("validUntil"),
                 signInUrl = json.text("signInUrl"),
                 progress = progress?.let { Progress(it.optLong("sent"), it.optLong("total")) },
-                problem = problem?.let { Problem(it.optString("code"), it.optString("message")) },
-                notices = (0 until notices.length()).map { notices.optString(it) },
+                problem = problem?.let { Problem(it.optString("code"), words(it.optJSONObject("words")) ?: Words("", emptyList())) },
+                notices = (0 until notices.length()).mapNotNull { words(notices.optJSONObject(it)) },
                 paused = json.optBoolean("paused"),
                 update = update?.let { Release(it.optString("version"), it.optString("url")) },
             )

@@ -113,6 +113,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -220,7 +221,7 @@ fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
 
 /** The find step's state: 0 looking, 1 no TV found, 2 no Wi-Fi, 3 TVs found. */
 private fun findState(state: EngineState): Int = when {
-    state.busy == "Looking for Samsung TVs on your network" -> 0
+    state.busy?.key == "find_looking" -> 0
     state.problem?.code == "NO_HOST_IP" -> 2
     state.tvs.isNotEmpty() -> 3
     state.problem != null -> 1
@@ -402,7 +403,7 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
             view.buzz(confirm = false)
             val why = when {
                 now.step == "handoff" -> blockedHandoff
-                now.busy == "Removing the old TizenShelf from the TV" -> blockedRemove
+                now.busy?.key == "install_removing" -> blockedRemove
                 else -> blockedInstall
             }
             scope.launch { snackbar.showSnackbar(why) }
@@ -482,16 +483,16 @@ private class ArtSpec(val art: Art, val address: String, val description: String
  * work before them (looking at the TV's apps, removing the other TizenShelf).
  */
 /** While the install can stop and leave the TV as it was (install.ts, cancel): nothing is installed yet. */
-private fun stoppable(state: EngineState): Boolean = state.step == "install" && state.busy in setOf(
-    "Looking at what the TV has installed",
-    "Signing TizenShelf for your TV",
-    "Sending TizenShelf to the TV",
+private fun stoppable(state: EngineState): Boolean = state.step == "install" && state.busy?.key in setOf(
+    "install_looking",
+    "install_phase_signing",
+    "install_phase_send",
 )
 
 private fun installPhase(state: EngineState): Int = when {
-    state.step == "handoff" || state.busy == "Installing on the TV" -> 2
-    state.progress != null || state.busy == "Sending TizenShelf to the TV" -> 1
-    state.busy == null || state.busy == "Signing TizenShelf for your TV" -> 0
+    state.step == "handoff" || state.busy?.key == "install_phase_install" -> 2
+    state.progress != null || state.busy?.key == "install_phase_send" -> 1
+    state.busy == null || state.busy.key == "install_phase_signing" -> 0
     else -> -1
 }
 
@@ -548,9 +549,8 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
 
 /** The Host PC IP the TV has instead of this phone's, when the engine could read it. */
 private fun tvAddress(state: EngineState): String? = when (state.problem?.code) {
-    "HOST_IP_LOCAL" -> "127.0.0.1"
-    "LOCK_NOT_SET" -> Regex("still ([0-9.]+)\\.").find(state.problem?.message.orEmpty())?.groupValues?.get(1)
-    else -> Regex("another address: ([0-9.]+)\\.").find(state.problem?.message.orEmpty())?.groupValues?.get(1)
+    "HOST_IP_LOCAL", "HOST_IP_OTHER", "LOCK_NOT_SET" -> state.problem.words.values.firstOrNull()
+    else -> null
 }
 
 /** The step's place in the flow, for the app bar; Done has none. */
@@ -749,6 +749,14 @@ private fun Body(text: String) = Body(AnnotatedString(text))
 
 @Composable
 private fun html(id: Int): AnnotatedString = AnnotatedString.fromHtml(stringResource(id))
+
+/** A sentence the engine named (its busy line, a notice, a problem), or "" for none. */
+@Composable
+private fun say(words: Words?): String {
+    // Read so that a change of the phone's language says it again.
+    LocalConfiguration.current
+    return words?.text(LocalContext.current).orEmpty()
+}
 
 /** A small line of text: what the screen adds beyond its acts. */
 @Composable
@@ -981,14 +989,14 @@ private fun FindPage(state: EngineState, memory: Memory) {
                     0 -> {
                         Headline(stringResource(R.string.find_looking))
                         Body(stringResource(R.string.find_body))
-                        if (state.busy == "Looking for Samsung TVs on your network") {
+                        if (state.busy?.key == "find_looking") {
                             Working("", Modifier.padding(top = 16.dp), spoken = stringResource(R.string.find_looking))
                         }
                     }
                     1 -> {
                         Headline(stringResource(R.string.find_none_title))
                         Body(stringResource(R.string.find_none_body))
-                        if (other != null) ErrorCard(stringResource(R.string.problem_generic_title), other.message)
+                        if (other != null) ErrorCard(stringResource(R.string.problem_generic_title), say(other.words))
                         InlineAction(stringResource(R.string.address_title), enabled = idle) { memory.addressOpen = true }
                     }
                     2 -> {
@@ -1002,7 +1010,7 @@ private fun FindPage(state: EngineState, memory: Memory) {
                     else -> {
                         Headline(stringResource(if (state.tvs.size == 1) R.string.find_one_title else R.string.find_many_title))
                         if (state.tvs.size == 1) OneTv(state.tvs.first()) else TvList(state.tvs, chosen) { memory.chosenIp = it }
-                        if (other != null) ErrorCard(stringResource(R.string.problem_generic_title), other.message)
+                        if (other != null) ErrorCard(stringResource(R.string.problem_generic_title), say(other.words))
                     }
                 }
             }
@@ -1062,7 +1070,7 @@ private fun AddressDialog(state: EngineState, memory: Memory) {
                 label = { Text(stringResource(R.string.address_label)) },
                 singleLine = true,
                 isError = wrong != null,
-                supportingText = { Text(wrong?.message ?: stringResource(R.string.address_where)) },
+                supportingText = { Text(if (wrong != null) say(wrong.words) else stringResource(R.string.address_where)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 enabled = !asking,
             )
@@ -1161,7 +1169,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                     }
                     else -> {
                         Headline(stringResource(R.string.problem_generic_title))
-                        ErrorCard(null, state.problem?.message.orEmpty())
+                        ErrorCard(null, say(state.problem?.words))
                     }
                 }
             }
@@ -1251,17 +1259,17 @@ private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Uni
     ) {
         Headline(stringResource(R.string.sign_in_title))
         AnimatedVisibility(asking, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Working(state.busy.orEmpty(), Modifier.padding(top = 4.dp, bottom = 16.dp))
+            Working(say(state.busy), Modifier.padding(top = 4.dp, bottom = 16.dp))
         }
         when {
             noAnswer -> Note(stringResource(R.string.sign_in_no_answer_title), stringResource(R.string.sign_in_no_answer_body))
             code == null -> Body(stringResource(R.string.sign_in_body))
             code == "CALLBACK_PORT_BUSY" -> Note(stringResource(R.string.sign_in_port_title), stringResource(R.string.sign_in_port_body))
-            code == "BAD_ANSWER" -> ErrorCard(stringResource(R.string.paste_title), state.problem?.message.orEmpty())
+            code == "BAD_ANSWER" -> ErrorCard(stringResource(R.string.paste_title), say(state.problem?.words))
             // What Samsung did, without its status codes; the line under it says what is kept.
             else -> ErrorCard(stringResource(R.string.sign_in_refused_title), stringResource(R.string.sign_in_refused_body))
         }
-        for (notice in state.notices) Mini(notice)
+        for (notice in state.notices) Mini(say(notice))
     }
 }
 
@@ -1288,7 +1296,7 @@ private fun PasteSheet(state: EngineState, memory: Memory) {
                 { text = it },
                 label = { Text(stringResource(R.string.paste_field)) },
                 isError = wrong != null,
-                supportingText = wrong?.let { { Text(it.message) } },
+                supportingText = wrong?.let { { Text(say(it.words)) } },
                 minLines = 3,
                 maxLines = 5,
                 enabled = !asking,
@@ -1375,7 +1383,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                         Body(stringResource(R.string.fail_other_cert_body))
                         Note(stringResource(R.string.replace_lost_title), stringResource(R.string.replace_lost_body))
                     } else {
-                        ErrorCard(null, if (body != null) stringResource(body) else state.problem?.message.orEmpty())
+                        ErrorCard(null, if (body != null) stringResource(body) else say(state.problem?.words))
                     }
                 } else {
                     Headline(stringResource(R.string.install_title))
@@ -1383,9 +1391,9 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                     // share. The rows below name the phase, so the line under the wave says only what they
                     // do not: the bytes, or the work before them.
                     Working(
-                        if (phase < 0) state.busy.orEmpty() else "",
+                        if (phase < 0) say(state.busy) else "",
                         Modifier.padding(top = 4.dp, bottom = 18.dp),
-                        spoken = state.busy,
+                        spoken = state.busy?.let { say(it) },
                         progress = progress?.let { it.sent.toFloat() / it.total },
                         amount = progress?.let { stringResource(R.string.install_sent, Formatter.formatShortFileSize(context, it.sent), Formatter.formatShortFileSize(context, it.total)) },
                     )
@@ -1445,7 +1453,7 @@ private fun DonePage(state: EngineState, leave: () -> Unit) {
         Headline(stringResource(R.string.done_title))
         Body(html(R.string.done_body))
         // What the engine adds: a new certificate's cost, or that the last step was not seen.
-        state.notices.forEach { Mini(it) }
+        state.notices.forEach { Mini(say(it)) }
     }
 }
 
