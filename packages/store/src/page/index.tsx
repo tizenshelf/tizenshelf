@@ -15,8 +15,7 @@ import { sharedStore } from "./state";
 import { FRAME } from "./tokens";
 import { askForFullRate } from "./display-rate";
 
-const root = document.getElementById("root");
-if (root) {
+function start(root: HTMLElement): void {
   installKeys({
     focus: focus,
     router: router,
@@ -56,4 +55,14 @@ if (root) {
   onStrings(() => {
     render(<Shell />, root);
   });
+}
+
+const root = document.getElementById("root");
+const host = hostWindow().__osHost;
+if (root) {
+  if (host)
+    host.afterStart(() => {
+      start(root);
+    });
+  else start(root);
 }

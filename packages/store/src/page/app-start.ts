@@ -4,8 +4,9 @@
 // comes forward with the page's own start screen (runtime start-screen.ts, the line where the page
 // had got to), the page leaves once it is covered, and the store asks the mod's service for the
 // DevTools start. The screen goes when the mod comes in front. A store opened only for this then
-// leaves too, so leaving the mod goes back to where the person was. Any app can send this request:
-// every value is checked and bounded, and it only draws text and a picture.
+// leaves too, so leaving the mod goes back to where the person was, and it does not start its own
+// page meanwhile, which held the screen back. Any app can send this request: every value is checked and bounded, and it only draws
+// text and a picture.
 
 import { drawStart, START_ICON_MAX } from "@tizenshelf/runtime/build/page/start-screen";
 
@@ -22,6 +23,10 @@ interface TizenStart {
   };
   ApplicationControl: new (op: string, uri: null, mime: null, cat: null, data: object[]) => object;
   ApplicationControlData: new (key: string, value: string[]) => object;
+  /** Tizen 5.0 and later. */
+  filesystem?: {
+    openFile(path: string, mode: string): { readData(): Uint8Array<ArrayBuffer>; close(): void };
+  };
 }
 
 export interface StartRequest {
@@ -77,11 +82,40 @@ function requested(): StartRequest | null {
   }
 }
 
+// The screen's font, ready for its first frame: a CSS font loads only once a layout needs it, and the
+// TV showed that first frame without the title. Read from the package's own file; a TV that cannot
+// (before Tizen 5.0) loads it as start.css says.
+function fontNow(api: TizenStart): void {
+  try {
+    if (!api.filesystem) return;
+    const file = api.filesystem.openFile("wgt-package/overpass.woff2", "r");
+    const bytes = file.readData();
+    file.close();
+    const fonts = document.fonts as unknown as { add(face: FontFace): void };
+    fonts.add(new FontFace("Overpass", bytes, { weight: "400 900" }));
+  } catch {
+    // as start.css says
+  }
+}
+
 let root: HTMLElement | null = null;
+// the request opened the store
+let opened = false;
 let leaveWhenCovered = false;
+// page.js's start, held while the screen of a store opened only for the start is up
+let held: (() => void) | null = null;
 function lift(): void {
   if (root?.parentNode) root.parentNode.removeChild(root);
   root = null;
+  const run = held;
+  held = null;
+  if (run) run();
+}
+
+/** Runs `run` (the store page's start) now, or once the screen of a store opened for it goes. */
+export function afterStart(run: () => void): void {
+  if (root && opened) held = run;
+  else run();
 }
 
 // Each request is drawn once: the store's request stays the same until the next one, so coming
@@ -98,14 +132,17 @@ function seen(request: StartRequest): boolean {
 }
 
 /**
- * Draws the start screen and starts the mod, when an app asked the store for that. `opened`: the
- * request opened the store, which leaves once the mod covers it.
+ * Draws the start screen and starts the mod, when an app asked the store for that. `openedForIt`:
+ * the request opened the store, which leaves once the mod covers it.
  */
-export function takeOverStart(opened = false): void {
+export function takeOverStart(openedForIt = false): void {
   const request = requested();
   const api = tizenApi();
   if (!request || !api || seen(request)) return;
   lift();
+  opened = openedForIt;
+  // (a store that ran before has the font)
+  if (opened) fontNow(api);
   root = document.createElement("div");
   root.id = "os-start";
   document.documentElement.appendChild(root);
@@ -154,6 +191,9 @@ document.addEventListener("visibilitychange", function () {
     takeOverStart();
     return;
   }
+  if (leaveWhenCovered) {
+    tizenApi()?.application.getCurrentApplication().exit();
+    return;
+  }
   lift();
-  if (leaveWhenCovered) tizenApi()?.application.getCurrentApplication().exit();
 });
