@@ -254,8 +254,8 @@
     "phone": "La TV non si è mai collegata a questo telefono. Apri TizenShelf sulla TV, poi riprova."
   },
   "fail_handoff_address": {
-    "computer": "L'indirizzo di questo computer sulla rete della TV non è un indirizzo di rete domestica (10.x.x.x, 172.16-31.x.x o 192.168.x.x), e la TV non accetta un certificato da altri indirizzi. Collega questo computer allo stesso router della TV, senza VPN, poi riprova.",
-    "phone": "L'indirizzo di questo telefono sul Wi-Fi della TV non è un indirizzo di rete domestica (10.x.x.x, 172.16-31.x.x o 192.168.x.x), e la TV non accetta un certificato da altri indirizzi. Collega questo telefono allo stesso router della TV, senza VPN, poi riprova."
+    "computer": "L'indirizzo di questo computer sulla rete della TV non è un indirizzo di rete domestica, e la TV non accetta un certificato da altri indirizzi. Collega questo computer allo stesso router della TV, senza VPN, poi riprova.",
+    "phone": "L'indirizzo di questo telefono sul Wi-Fi della TV non è un indirizzo di rete domestica, e la TV non accetta un certificato da altri indirizzi. Collega questo telefono allo stesso router della TV, senza VPN, poi riprova."
   },
   "lock_title": "Riporta la Developer mode sulla TV",
   "lock_body": "Un'ultima modifica, così la TV può aggiornare le app da sola.",

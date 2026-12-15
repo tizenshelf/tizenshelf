@@ -254,8 +254,8 @@
     "phone": "A tévé egyszer sem csatlakozott ehhez a telefonhoz. Nyisd meg a tévén a TizenShelf alkalmazást, majd próbáld újra."
   },
   "fail_handoff_address": {
-    "computer": "Ennek a számítógépnek a címe a tévé hálózatán nem otthoni hálózati cím (10.x.x.x, 172.16-31.x.x vagy 192.168.x.x), a tévé pedig más címről nem fogad el tanúsítványt. Csatlakoztasd ezt a számítógépet ugyanahhoz a routerhez, mint a tévét, VPN nélkül, majd próbáld újra.",
-    "phone": "Ennek a telefonnak a címe a tévé Wi-Fi-hálózatán nem otthoni hálózati cím (10.x.x.x, 172.16-31.x.x vagy 192.168.x.x), a tévé pedig más címről nem fogad el tanúsítványt. Csatlakoztasd ezt a telefont ugyanahhoz a routerhez, mint a tévét, VPN nélkül, majd próbáld újra."
+    "computer": "Ennek a számítógépnek a címe a tévé hálózatán nem otthoni hálózati cím, a tévé pedig más címről nem fogad el tanúsítványt. Csatlakoztasd ezt a számítógépet ugyanahhoz a routerhez, mint a tévét, VPN nélkül, majd próbáld újra.",
+    "phone": "Ennek a telefonnak a címe a tévé Wi-Fi-hálózatán nem otthoni hálózati cím, a tévé pedig más címről nem fogad el tanúsítványt. Csatlakoztasd ezt a telefont ugyanahhoz a routerhez, mint a tévét, VPN nélkül, majd próbáld újra."
   },
   "lock_title": "A Developer mode mutasson újra a tévére",
   "lock_body": "Még egy utolsó változtatás, hogy a tévé magától frissíthesse az alkalmazásokat.",

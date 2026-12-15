@@ -254,8 +254,8 @@
     "phone": "TV chưa hề kết nối với điện thoại này. Hãy mở TizenShelf trên TV rồi thử lại."
   },
   "fail_handoff_address": {
-    "computer": "Địa chỉ của máy tính này trên mạng của TV không phải địa chỉ mạng gia đình (10.x.x.x, 172.16-31.x.x hoặc 192.168.x.x), và TV không nhận chứng chỉ từ địa chỉ nào khác. Hãy kết nối máy tính này với cùng router với TV, không dùng VPN, rồi thử lại.",
-    "phone": "Địa chỉ của điện thoại này trên Wi-Fi của TV không phải địa chỉ mạng gia đình (10.x.x.x, 172.16-31.x.x hoặc 192.168.x.x), và TV không nhận chứng chỉ từ địa chỉ nào khác. Hãy kết nối điện thoại này với cùng router với TV, không dùng VPN, rồi thử lại."
+    "computer": "Địa chỉ của máy tính này trên mạng của TV không phải địa chỉ mạng gia đình, và TV không nhận chứng chỉ từ địa chỉ nào khác. Hãy kết nối máy tính này với cùng router với TV, không dùng VPN, rồi thử lại.",
+    "phone": "Địa chỉ của điện thoại này trên Wi-Fi của TV không phải địa chỉ mạng gia đình, và TV không nhận chứng chỉ từ địa chỉ nào khác. Hãy kết nối điện thoại này với cùng router với TV, không dùng VPN, rồi thử lại."
   },
   "lock_title": "Trỏ Developer mode về lại TV",
   "lock_body": "Một thay đổi cuối, để TV tự cập nhật được ứng dụng.",

@@ -254,8 +254,8 @@
     "phone": "TV bu telefona hiç bağlanmadı. TV'de TizenShelf'i açın, sonra yeniden deneyin."
   },
   "fail_handoff_address": {
-    "computer": "Bu bilgisayarın TV'nin ağındaki adresi bir ev ağı adresi değil (10.x.x.x, 172.16-31.x.x veya 192.168.x.x) ve TV başka hiçbir adresten sertifika almaz. Bu bilgisayarı VPN olmadan TV ile aynı yönlendiriciye bağlayın, sonra yeniden deneyin.",
-    "phone": "Bu telefonun TV'nin Wi-Fi ağındaki adresi bir ev ağı adresi değil (10.x.x.x, 172.16-31.x.x veya 192.168.x.x) ve TV başka hiçbir adresten sertifika almaz. Bu telefonu VPN olmadan TV ile aynı yönlendiriciye bağlayın, sonra yeniden deneyin."
+    "computer": "Bu bilgisayarın TV'nin ağındaki adresi bir ev ağı adresi değil ve TV başka hiçbir adresten sertifika almaz. Bu bilgisayarı VPN olmadan TV ile aynı yönlendiriciye bağlayın, sonra yeniden deneyin.",
+    "phone": "Bu telefonun TV'nin Wi-Fi ağındaki adresi bir ev ağı adresi değil ve TV başka hiçbir adresten sertifika almaz. Bu telefonu VPN olmadan TV ile aynı yönlendiriciye bağlayın, sonra yeniden deneyin."
   },
   "lock_title": "Developer mode yeniden TV'yi göstersin",
   "lock_body": "Son bir değişiklik kaldı; böylece TV uygulamaları kendisi güncelleyebilir.",

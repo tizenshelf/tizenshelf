@@ -254,8 +254,8 @@
     "phone": "Le téléviseur ne s'est jamais connecté à ce téléphone. Ouvrez TizenShelf sur le téléviseur, puis réessayez."
   },
   "fail_handoff_address": {
-    "computer": "L'adresse de cet ordinateur sur le réseau du téléviseur n'est pas une adresse de réseau domestique (10.x.x.x, 172.16-31.x.x ou 192.168.x.x), et le téléviseur n'accepte un certificat d'aucune autre adresse. Connectez cet ordinateur au même routeur que le téléviseur, sans VPN, puis réessayez.",
-    "phone": "L'adresse de ce téléphone sur le Wi-Fi du téléviseur n'est pas une adresse de réseau domestique (10.x.x.x, 172.16-31.x.x ou 192.168.x.x), et le téléviseur n'accepte un certificat d'aucune autre adresse. Connectez ce téléphone au même routeur que le téléviseur, sans VPN, puis réessayez."
+    "computer": "L'adresse de cet ordinateur sur le réseau du téléviseur n'est pas une adresse de réseau domestique, et le téléviseur n'accepte un certificat d'aucune autre adresse. Connectez cet ordinateur au même routeur que le téléviseur, sans VPN, puis réessayez.",
+    "phone": "L'adresse de ce téléphone sur le Wi-Fi du téléviseur n'est pas une adresse de réseau domestique, et le téléviseur n'accepte un certificat d'aucune autre adresse. Connectez ce téléphone au même routeur que le téléviseur, sans VPN, puis réessayez."
   },
   "lock_title": "Redirigez Developer mode vers le téléviseur",
   "lock_body": "Un dernier réglage, pour que le téléviseur puisse mettre les apps à jour tout seul.",

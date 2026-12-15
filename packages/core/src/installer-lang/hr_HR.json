@@ -254,8 +254,8 @@
     "phone": "Televizor se nijednom nije povezao s ovim telefonom. Otvorite TizenShelf na televizoru pa pokušajte ponovno."
   },
   "fail_handoff_address": {
-    "computer": "Adresa ovog računala na mreži televizora nije adresa kućne mreže (10.x.x.x, 172.16-31.x.x ili 192.168.x.x), a televizor ne prihvaća certifikat ni s jedne druge adrese. Spojite ovo računalo na isti usmjerivač kao televizor, bez VPN-a, pa pokušajte ponovno.",
-    "phone": "Adresa ovog telefona na Wi-Fi mreži televizora nije adresa kućne mreže (10.x.x.x, 172.16-31.x.x ili 192.168.x.x), a televizor ne prihvaća certifikat ni s jedne druge adrese. Spojite ovaj telefon na isti usmjerivač kao televizor, bez VPN-a, pa pokušajte ponovno."
+    "computer": "Adresa ovog računala na mreži televizora nije adresa kućne mreže, a televizor ne prihvaća certifikat ni s jedne druge adrese. Spojite ovo računalo na isti usmjerivač kao televizor, bez VPN-a, pa pokušajte ponovno.",
+    "phone": "Adresa ovog telefona na Wi-Fi mreži televizora nije adresa kućne mreže, a televizor ne prihvaća certifikat ni s jedne druge adrese. Spojite ovaj telefon na isti usmjerivač kao televizor, bez VPN-a, pa pokušajte ponovno."
   },
   "lock_title": "Usmjerite Developer mode natrag na televizor",
   "lock_body": "Još jedna promjena, da televizor sam ažurira aplikacije.",

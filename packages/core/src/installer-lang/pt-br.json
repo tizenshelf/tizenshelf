@@ -254,8 +254,8 @@
     "phone": "A TV nunca se conectou a este celular. Abra o TizenShelf na TV e tente de novo."
   },
   "fail_handoff_address": {
-    "computer": "O endereço deste computador na rede da TV não é um endereço de rede doméstica (10.x.x.x, 172.16-31.x.x ou 192.168.x.x), e a TV não aceita certificado de nenhum outro endereço. Conecte este computador ao mesmo roteador que a TV, sem VPN, e tente de novo.",
-    "phone": "O endereço deste celular no Wi-Fi da TV não é um endereço de rede doméstica (10.x.x.x, 172.16-31.x.x ou 192.168.x.x), e a TV não aceita certificado de nenhum outro endereço. Conecte este celular ao mesmo roteador que a TV, sem VPN, e tente de novo."
+    "computer": "O endereço deste computador na rede da TV não é um endereço de rede doméstica, e a TV não aceita certificado de nenhum outro endereço. Conecte este computador ao mesmo roteador que a TV, sem VPN, e tente de novo.",
+    "phone": "O endereço deste celular no Wi-Fi da TV não é um endereço de rede doméstica, e a TV não aceita certificado de nenhum outro endereço. Conecte este celular ao mesmo roteador que a TV, sem VPN, e tente de novo."
   },
   "lock_title": "Aponte o Developer mode de volta para a TV",
   "lock_body": "Uma última mudança, para a TV poder atualizar os apps sozinha.",

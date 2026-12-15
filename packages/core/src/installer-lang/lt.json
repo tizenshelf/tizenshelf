@@ -254,8 +254,8 @@
     "phone": "Televizorius taip ir neprisijungė prie šio telefono. Atidarykite TizenShelf televizoriuje ir bandykite dar kartą."
   },
   "fail_handoff_address": {
-    "computer": "Šio kompiuterio adresas televizoriaus tinkle nėra namų tinklo adresas (10.x.x.x, 172.16-31.x.x arba 192.168.x.x), o iš jokio kito adreso televizorius sertifikato nepriima. Prijunkite šį kompiuterį prie to paties maršrutizatoriaus kaip televizorius, be VPN, ir bandykite dar kartą.",
-    "phone": "Šio telefono adresas televizoriaus Wi-Fi tinkle nėra namų tinklo adresas (10.x.x.x, 172.16-31.x.x arba 192.168.x.x), o iš jokio kito adreso televizorius sertifikato nepriima. Prijunkite šį telefoną prie to paties maršrutizatoriaus kaip televizorius, be VPN, ir bandykite dar kartą."
+    "computer": "Šio kompiuterio adresas televizoriaus tinkle nėra namų tinklo adresas, o iš jokio kito adreso televizorius sertifikato nepriima. Prijunkite šį kompiuterį prie to paties maršrutizatoriaus kaip televizorius, be VPN, ir bandykite dar kartą.",
+    "phone": "Šio telefono adresas televizoriaus Wi-Fi tinkle nėra namų tinklo adresas, o iš jokio kito adreso televizorius sertifikato nepriima. Prijunkite šį telefoną prie to paties maršrutizatoriaus kaip televizorius, be VPN, ir bandykite dar kartą."
   },
   "lock_title": "Nukreipkite kūrėjo režimą atgal į televizorių",
   "lock_body": "Paskutinis pakeitimas, kad televizorius pats galėtų atnaujinti programas.",
