@@ -254,8 +254,8 @@
     "phone": "Telewizor nie połączył się z tym telefonem. Otwórz TizenShelf na telewizorze i spróbuj ponownie."
   },
   "fail_handoff_address": {
-    "computer": "Adres tego komputera w sieci telewizora nie jest adresem sieci domowej (10.x.x.x, 172.16-31.x.x lub 192.168.x.x), a telewizor nie przyjmuje certyfikatu z żadnego innego adresu. Podłącz ten komputer do tego samego routera co telewizor, bez VPN, i spróbuj ponownie.",
-    "phone": "Adres tego telefonu w sieci Wi-Fi telewizora nie jest adresem sieci domowej (10.x.x.x, 172.16-31.x.x lub 192.168.x.x), a telewizor nie przyjmuje certyfikatu z żadnego innego adresu. Podłącz ten telefon do tego samego routera co telewizor, bez VPN, i spróbuj ponownie."
+    "computer": "Adres tego komputera w sieci telewizora nie jest adresem sieci domowej, a telewizor nie przyjmuje certyfikatu z żadnego innego adresu. Podłącz ten komputer do tego samego routera co telewizor, bez VPN, i spróbuj ponownie.",
+    "phone": "Adres tego telefonu w sieci Wi-Fi telewizora nie jest adresem sieci domowej, a telewizor nie przyjmuje certyfikatu z żadnego innego adresu. Podłącz ten telefon do tego samego routera co telewizor, bez VPN, i spróbuj ponownie."
   },
   "lock_title": "Skieruj tryb Developer mode z powrotem na telewizor",
   "lock_body": "Ostatnia zmiana, aby telewizor mógł sam aktualizować aplikacje.",

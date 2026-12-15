@@ -254,8 +254,8 @@
     "phone": "De tv heeft nooit verbinding gemaakt met deze telefoon. Open TizenShelf op de tv en probeer het opnieuw."
   },
   "fail_handoff_address": {
-    "computer": "Het adres van deze computer op het netwerk van de tv is geen thuisnetwerkadres (10.x.x.x, 172.16-31.x.x of 192.168.x.x), en de tv neemt van geen enkel ander adres een certificaat aan. Verbind deze computer met dezelfde router als de tv, zonder VPN, en probeer het opnieuw.",
-    "phone": "Het adres van deze telefoon op het wifinetwerk van de tv is geen thuisnetwerkadres (10.x.x.x, 172.16-31.x.x of 192.168.x.x), en de tv neemt van geen enkel ander adres een certificaat aan. Verbind deze telefoon met dezelfde router als de tv, zonder VPN, en probeer het opnieuw."
+    "computer": "Het adres van deze computer op het netwerk van de tv is geen thuisnetwerkadres, en de tv neemt van geen enkel ander adres een certificaat aan. Verbind deze computer met dezelfde router als de tv, zonder VPN, en probeer het opnieuw.",
+    "phone": "Het adres van deze telefoon op het wifinetwerk van de tv is geen thuisnetwerkadres, en de tv neemt van geen enkel ander adres een certificaat aan. Verbind deze telefoon met dezelfde router als de tv, zonder VPN, en probeer het opnieuw."
   },
   "lock_title": "Richt Developer mode weer op de tv",
   "lock_body": "Nog één wijziging, zodat de tv apps zelf kan bijwerken.",

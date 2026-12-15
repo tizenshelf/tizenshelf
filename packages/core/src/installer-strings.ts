@@ -262,7 +262,7 @@ export const INSTALLER_STRINGS = {
   fail_handoff_never:
     "The TV never connected to {here}. Open TizenShelf on the TV, then try again.",
   fail_handoff_address:
-    "{Here}'s address on the TV's {network} is not a home-network address (10.x.x.x, 172.16-31.x.x or 192.168.x.x), and the TV takes a certificate from no other address. Connect {here} to the same router as the TV, without a VPN, then try again.",
+    "{Here}'s address on the TV's {network} is not a home-network address, and the TV takes a certificate from no other address. Connect {here} to the same router as the TV, without a VPN, then try again.",
 
   // 5. Developer mode back to the TV
   lock_title: "Point Developer mode back at the TV",

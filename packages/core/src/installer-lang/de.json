@@ -254,8 +254,8 @@
     "phone": "Der Fernseher hat sich nie mit diesem Handy verbunden. Öffne TizenShelf auf dem Fernseher und versuche es dann erneut."
   },
   "fail_handoff_address": {
-    "computer": "Die Adresse dieses Computers im Netzwerk des Fernsehers ist keine Heimnetzadresse (10.x.x.x, 172.16-31.x.x oder 192.168.x.x), und der Fernseher nimmt von keiner anderen Adresse ein Zertifikat an. Verbinde diesen Computer ohne VPN mit demselben Router wie den Fernseher und versuche es dann erneut.",
-    "phone": "Die Adresse dieses Handys im WLAN des Fernsehers ist keine Heimnetzadresse (10.x.x.x, 172.16-31.x.x oder 192.168.x.x), und der Fernseher nimmt von keiner anderen Adresse ein Zertifikat an. Verbinde dieses Handy ohne VPN mit demselben Router wie den Fernseher und versuche es dann erneut."
+    "computer": "Die Adresse dieses Computers im Netzwerk des Fernsehers ist keine Heimnetzadresse, und der Fernseher nimmt von keiner anderen Adresse ein Zertifikat an. Verbinde diesen Computer ohne VPN mit demselben Router wie den Fernseher und versuche es dann erneut.",
+    "phone": "Die Adresse dieses Handys im WLAN des Fernsehers ist keine Heimnetzadresse, und der Fernseher nimmt von keiner anderen Adresse ein Zertifikat an. Verbinde dieses Handy ohne VPN mit demselben Router wie den Fernseher und versuche es dann erneut."
   },
   "lock_title": "Developer mode wieder auf den Fernseher richten",
   "lock_body": "Eine letzte Änderung, damit der Fernseher Apps selbst aktualisieren kann.",

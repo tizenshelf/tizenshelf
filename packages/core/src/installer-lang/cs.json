@@ -254,8 +254,8 @@
     "phone": "Televizor se k tomuto telefonu vůbec nepřipojil. Otevřete TizenShelf na televizoru a zkuste to znovu."
   },
   "fail_handoff_address": {
-    "computer": "Adresa tohoto počítače v síti televizoru není adresa domácí sítě (10.x.x.x, 172.16-31.x.x nebo 192.168.x.x) a z jiné adresy televizor certifikát nepřijme. Připojte tento počítač ke stejnému routeru jako televizor, bez VPN, a zkuste to znovu.",
-    "phone": "Adresa tohoto telefonu v síti Wi-Fi televizoru není adresa domácí sítě (10.x.x.x, 172.16-31.x.x nebo 192.168.x.x) a z jiné adresy televizor certifikát nepřijme. Připojte tento telefon ke stejnému routeru jako televizor, bez VPN, a zkuste to znovu."
+    "computer": "Adresa tohoto počítače v síti televizoru není adresa domácí sítě a z jiné adresy televizor certifikát nepřijme. Připojte tento počítač ke stejnému routeru jako televizor, bez VPN, a zkuste to znovu.",
+    "phone": "Adresa tohoto telefonu v síti Wi-Fi televizoru není adresa domácí sítě a z jiné adresy televizor certifikát nepřijme. Připojte tento telefon ke stejnému routeru jako televizor, bez VPN, a zkuste to znovu."
   },
   "lock_title": "Nasměrujte režim Developer mode zpět na televizor",
   "lock_body": "Poslední změna, aby televizor mohl aplikace aktualizovat sám.",

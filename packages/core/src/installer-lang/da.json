@@ -254,8 +254,8 @@
     "phone": "Tv'et oprettede aldrig forbindelse til denne telefon. Åbn TizenShelf på tv'et, og prøv igen."
   },
   "fail_handoff_address": {
-    "computer": "Adressen på denne computer på tv'ets netværk er ikke en hjemmenetværksadresse (10.x.x.x, 172.16-31.x.x eller 192.168.x.x), og tv'et tager ikke imod et certifikat fra nogen anden adresse. Forbind denne computer til samme router som tv'et, uden VPN, og prøv igen.",
-    "phone": "Adressen på denne telefon på tv'ets Wi-Fi er ikke en hjemmenetværksadresse (10.x.x.x, 172.16-31.x.x eller 192.168.x.x), og tv'et tager ikke imod et certifikat fra nogen anden adresse. Forbind denne telefon til samme router som tv'et, uden VPN, og prøv igen."
+    "computer": "Adressen på denne computer på tv'ets netværk er ikke en hjemmenetværksadresse, og tv'et tager ikke imod et certifikat fra nogen anden adresse. Forbind denne computer til samme router som tv'et, uden VPN, og prøv igen.",
+    "phone": "Adressen på denne telefon på tv'ets Wi-Fi er ikke en hjemmenetværksadresse, og tv'et tager ikke imod et certifikat fra nogen anden adresse. Forbind denne telefon til samme router som tv'et, uden VPN, og prøv igen."
   },
   "lock_title": "Peg Developer mode tilbage mod tv'et",
   "lock_body": "En sidste ændring, så tv'et selv kan opdatere apps.",

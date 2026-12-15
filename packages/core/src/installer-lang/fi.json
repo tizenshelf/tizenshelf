@@ -254,8 +254,8 @@
     "phone": "Televisio ei ottanut lainkaan yhteyttä tähän puhelimeen. Avaa TizenShelf televisiossa ja yritä sitten uudelleen."
   },
   "fail_handoff_address": {
-    "computer": "Tämän tietokoneen osoite television verkossa ei ole kotiverkon osoite (10.x.x.x, 172.16-31.x.x tai 192.168.x.x), eikä televisio ota varmennetta vastaan mistään muusta osoitteesta. Yhdistä tämä tietokone samaan reitittimeen kuin televisio ilman VPN:ää ja yritä sitten uudelleen.",
-    "phone": "Tämän puhelimen osoite television Wi-Fi-verkossa ei ole kotiverkon osoite (10.x.x.x, 172.16-31.x.x tai 192.168.x.x), eikä televisio ota varmennetta vastaan mistään muusta osoitteesta. Yhdistä tämä puhelin samaan reitittimeen kuin televisio ilman VPN:ää ja yritä sitten uudelleen."
+    "computer": "Tämän tietokoneen osoite television verkossa ei ole kotiverkon osoite, eikä televisio ota varmennetta vastaan mistään muusta osoitteesta. Yhdistä tämä tietokone samaan reitittimeen kuin televisio ilman VPN:ää ja yritä sitten uudelleen.",
+    "phone": "Tämän puhelimen osoite television Wi-Fi-verkossa ei ole kotiverkon osoite, eikä televisio ota varmennetta vastaan mistään muusta osoitteesta. Yhdistä tämä puhelin samaan reitittimeen kuin televisio ilman VPN:ää ja yritä sitten uudelleen."
   },
   "lock_title": "Palauta Developer mode osoittamaan televisioon",
   "lock_body": "Vielä yksi muutos, jotta televisio voi päivittää sovellukset itse.",

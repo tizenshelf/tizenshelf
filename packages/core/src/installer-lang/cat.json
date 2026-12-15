@@ -254,8 +254,8 @@
     "phone": "El televisor no s'ha arribat a connectar a aquest telèfon. Obre TizenShelf al televisor i torna-ho a provar."
   },
   "fail_handoff_address": {
-    "computer": "L'adreça d'aquest ordinador a la xarxa del televisor no és una adreça de xarxa domèstica (10.x.x.x, 172.16-31.x.x o 192.168.x.x), i el televisor no accepta un certificat des de cap altra. Connecta aquest ordinador al mateix router que el televisor, sense VPN, i torna-ho a provar.",
-    "phone": "L'adreça d'aquest telèfon al Wi-Fi del televisor no és una adreça de xarxa domèstica (10.x.x.x, 172.16-31.x.x o 192.168.x.x), i el televisor no accepta un certificat des de cap altra. Connecta aquest telèfon al mateix router que el televisor, sense VPN, i torna-ho a provar."
+    "computer": "L'adreça d'aquest ordinador a la xarxa del televisor no és una adreça de xarxa domèstica, i el televisor no accepta un certificat des de cap altra. Connecta aquest ordinador al mateix router que el televisor, sense VPN, i torna-ho a provar.",
+    "phone": "L'adreça d'aquest telèfon al Wi-Fi del televisor no és una adreça de xarxa domèstica, i el televisor no accepta un certificat des de cap altra. Connecta aquest telèfon al mateix router que el televisor, sense VPN, i torna-ho a provar."
   },
   "lock_title": "Torna a apuntar Developer mode al televisor",
   "lock_body": "Un últim canvi, perquè el televisor pugui actualitzar les apps per si sol.",
