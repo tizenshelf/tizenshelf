@@ -175,6 +175,38 @@ test("a site modification is packed with the debug flag, the site and a wildcard
   assert.ok(files.has("module/dist/service.js"));
 });
 
+test("a site modification has Tizen's launch screen, its picture made from the icon", () => {
+  const entry = entryFor("demo-mod", "tizenbrew-mods", { debugStart: true });
+  const icon = readFileSync(new URL("fixtures/icon-rgba.png", import.meta.url));
+  const files = packModule({ entry, files: modsModule(), counter: 1, runtime, icon });
+  const colour = /data-colours="(#[0-9a-f]{6}),/.exec(text(files, "index.html"))[1];
+  assert.ok(
+    text(files, "config.xml").includes(
+      '<tizen:launch_screen ready_when="custom">\n' +
+        `    <tizen:ls_default background_color="${colour}" image="tizenshelf/launch.png"/>\n` +
+        "  </tizen:launch_screen>"
+    )
+  );
+  assert.equal(files.get("tizenshelf/launch.png").readUInt32BE(16), 1920);
+  // No icon: the start screen's dark.
+  const plain = packModule({ entry, files: modsModule(), counter: 1, runtime });
+  assert.match(
+    text(plain, "config.xml"),
+    /background_color="#0d0c0b" image="tizenshelf\/launch\.png"/
+  );
+  assert.ok(plain.has("tizenshelf/launch.png"));
+  // Other modules start as before.
+  const app = packModule({
+    entry: entryFor("demo-app", "tizenbrew-app"),
+    files: appModule(),
+    counter: 1,
+    runtime,
+    icon
+  });
+  assert.ok(!text(app, "config.xml").includes("launch_screen"));
+  assert.ok(!app.has("tizenshelf/launch.png"));
+});
+
 test("a service module is packed too", () => {
   const entry = entryFor("demo-svc", "tizenbrew-service");
   const modules = new Map([
