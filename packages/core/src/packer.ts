@@ -143,7 +143,8 @@ function shimAttributes(
   entry: CatalogEntry,
   manifest: ModuleManifest,
   packageId: string,
-  appPath: string | undefined
+  appPath: string | undefined,
+  main: string | undefined
 ): Record<string, string> {
   const attrs: Record<string, string> = {
     mode: manifest.packageType,
@@ -153,6 +154,7 @@ function shimAttributes(
     version: manifest.version
   };
   if (appPath !== undefined) attrs["app-path"] = "module/" + encodeURI(appPath);
+  if (main !== undefined) attrs.main = "module/" + encodeURI(main);
   if (manifest.websiteURL !== undefined) attrs.website = manifest.websiteURL;
   if (entry.debugStart) attrs["debug-start"] = "1";
   if (manifest.keys?.length) attrs.keys = manifest.keys.join(",");
@@ -182,7 +184,8 @@ export function packModule(input: PackInput): Map<string, Buffer> {
   const packageId = packageIdFor(entry.id);
   const origins = hostOrigins(entry.hosts);
   const isMods = manifest.packageType === "mods";
-  // A site modification is its script injected over DevTools; without the relaunch it is a bare browser.
+  // A site modification's script is added from the app's page, or injected over DevTools when the
+  // page cannot reach the site's window; without the relaunch that fallback is a bare browser.
   if (isMods && !entry.debugStart) {
     throw invalid(
       "A site modification needs debugStart: without it the module's script never runs"
@@ -201,14 +204,18 @@ export function packModule(input: PackInput): Map<string, Buffer> {
     privileges: union(entry.privileges.filter(isPublicPrivilege), RUNTIME_PRIVILEGES),
     accessOrigins: access,
     allowNavigation: access,
-    csp:
-      manifest.packageType === "app" ? `default-src ${sources}; script-src ${sources}` : undefined,
+    csp: isMods
+      ? // Tizen 3.0 puts the app's policy on the site's window as well: the site's own runs there.
+        "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'"
+      : manifest.packageType === "app"
+        ? `default-src ${sources}; script-src ${sources}`
+        : undefined,
     service: { src: "service/service.js", name: entry.name + " service" }
   });
 
   const out = new Map<string, Buffer>();
   out.set("config.xml", fromString(config));
-  const attrs = shimAttributes(entry, manifest, packageId, appPath);
+  const attrs = shimAttributes(entry, manifest, packageId, appPath, main);
   if (input.icon) attrs.icon = "tizenshelf/icon.png";
   out.set("index.html", fill(runtime.startScreen, "tizenshelf/", entry.name, attrs));
   out.set("tizenshelf/start.html", fill(runtime.startScreen, "", entry.name, attrs));

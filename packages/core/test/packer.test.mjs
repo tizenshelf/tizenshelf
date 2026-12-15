@@ -157,7 +157,12 @@ test("a site modification is packed with the debug flag, the site and a wildcard
     config,
     /<tizen:allow-navigation>https:\/\/api\.example\.com \*<\/tizen:allow-navigation>/
   );
-  assert.ok(!config.includes("content-security-policy"));
+  // The site's own inline scripts run in the window the app's page opens (Tizen 3.0 puts the
+  // app's policy on it).
+  assert.match(
+    config,
+    /<tizen:content-security-policy>default-src \* data: blob: &apos;unsafe-inline&apos; &apos;unsafe-eval&apos;<\/tizen:content-security-policy>/
+  );
   const app = JSON.parse(text(files, "tizenshelf/app.json"));
   assert.deepEqual(
     [app.websiteURL, app.main, app.debugStart, app.evaluateScriptOnDocumentStart, app.userAgent],
@@ -165,7 +170,7 @@ test("a site modification is packed with the debug flag, the site and a wildcard
   );
   assert.match(
     text(files, "index.html"),
-    /data-mode="mods".*data-website="https:\/\/youtube\.com\/tv".*data-debug-start="1"/
+    /data-mode="mods".*data-main="module\/dist\/user\.js".*data-website="https:\/\/youtube\.com\/tv".*data-debug-start="1"/
   );
   assert.ok(files.has("module/dist/service.js"));
 });
