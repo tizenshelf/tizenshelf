@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The installer's state and the things it needs from the outside, so every step can be tested with fakes.
 
+import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import type { IdentityFile, IdentityRequest } from "@tizenshelf/core/dist/samsung-cert";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
@@ -8,13 +9,17 @@ import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 /** What the installer runs on; the words for "this computer" follow it. */
 export type Device = "computer" | "phone";
 
-/** "this computer" or "this phone"; `start` capitalises it for the start of a sentence. */
-/** How to restart the TV, in the store's words: the Samsung logo does not show on every model. */
-export const RESTART =
-  "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.";
+/**
+ * A sentence of the installers' table (the core's installer-strings) and its values. The engine
+ * names the sentence; each screen says it in its own language.
+ */
+export interface Words {
+  key: InstallerString;
+  values: string[];
+}
 
-export function thisDevice(device: Device, start = false): string {
-  return (start ? "This " : "this ") + device;
+export function words(key: InstallerString, ...values: string[]): Words {
+  return { key, values };
 }
 
 export type StepId =
@@ -27,16 +32,16 @@ export function previousStep(step: StepId): StepId | null {
   return null;
 }
 
-/** The same rows, ids and wording as the store's health check shows. */
+/** The same rows and ids as the store's health check shows. */
 export interface Row {
   id: "developer-mode" | "install-service" | "certificate";
   ok: boolean;
-  detail: string;
 }
 
+/** What went wrong: a code the screens know, and a sentence for a screen that has none of its own. */
 export interface Problem {
   code: string;
-  message: string;
+  words: Words;
 }
 
 export interface InstallerState {
@@ -50,8 +55,8 @@ export interface InstallerState {
   hostIp: string | null;
   /** The TV's own id, read once the TV answers on its sdb port. */
   duid: string | null;
-  /** What runs now, in words, or null when the installer waits for something. */
-  busy: string | null;
+  /** What runs now, or null when the installer waits for something. */
+  busy: Words | null;
   /** The certificate the store will be signed with, or null before there is one. */
   identity: { validUntil: string | null } | null;
   /** Where the Samsung sign-in starts; set while the sign-in step waits. */
@@ -60,7 +65,7 @@ export interface InstallerState {
   rows: Row[];
   problem: Problem | null;
   /** Things the person should read, in order. */
-  notices: string[];
+  notices: Words[];
   /**
    * Back to Developer Mode from a TV that already answered: the background check waits for the
    * person (Check now, another TV), or it would carry them forward again at once.

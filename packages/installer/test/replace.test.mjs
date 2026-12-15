@@ -13,7 +13,6 @@ test("a TizenShelf from another certificate is asked about before the wait, then
   const { engine, sdbd, pushed } = await atInstall(tv);
   await engine.act({ type: "install" });
   assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
-  assert.match(engine.state().problem.message, /settings, its list of the apps it installed/);
   assert.deepEqual(pushed, [], "nothing is signed or sent before the person agreed");
   await engine.act({ type: "replace" });
   sdbd.close();
@@ -62,7 +61,6 @@ test("a TV that says it removed it but still lists it is not taken at its word",
   sdbd.close();
   assert.equal(engine.state().step, "install");
   assert.equal(engine.state().problem.code, "REMOVE_FAILED");
-  assert.match(engine.state().problem.message, /kept the old TizenShelf/);
 });
 
 test("removal is never run without the question first", async () => {

@@ -317,7 +317,7 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
   await until((state) => state.step === "done", "done");
 
   assert.ok(states.some((state) => state.progress && state.progress.sent === state.progress.total));
-  assert.ok(!last().notices.some((notice) => notice.includes("Host PC IP")));
+  assert.ok(!last().notices.some((notice) => notice.key === "lock_unseen"));
   const install = tv.seen.find((command) => command.startsWith("0 vd_appinstall TizenShelf "));
   assert.ok(install, "the TV was asked to install");
   // The store went out signed with the kept certificate, and its staged copy was blanked after.

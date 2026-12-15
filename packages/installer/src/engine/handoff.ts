@@ -11,7 +11,7 @@ import * as crypto from "node:crypto";
 import { addressMoved } from "./developer-mode";
 import { privateLan } from "./lan";
 import { forgetIdentity, toPlain } from "./store";
-import { thisDevice, type Context, type Device, type HandoffServer } from "./types";
+import { words, type Context, type HandoffServer } from "./types";
 
 export const SDK_TOOLS = "/home/owner/share/tmp/sdk_tools/";
 export const POINTER_PATH = SDK_TOOLS + "tizenshelf-handoff.json";
@@ -23,16 +23,6 @@ const PUSH_ATTEMPTS = 4;
 
 // The store installs and updates through the TV's own sdbd at 127.0.0.1, which answers only when the Host PC IP
 // is 127.0.0.1 (the store's health check says the same). Until then the store cannot install anything.
-function addressMessage(device: Device): string {
-  const here = thisDevice(device);
-  return (
-    thisDevice(device, true) +
-    "'s address on the TV's network is not a home-network address (10.x.x.x, 172.16-31.x.x or 192.168.x.x), and the TV does not take a certificate from anywhere else. Connect " +
-    here +
-    " to the same router as the TV, without a VPN, and try again."
-  );
-}
-const CONTESTED_MESSAGE = "Someone else may have taken the certificate. Create a new one.";
 
 /** The store has its certificate: it leaves the temp folder, and Developer Mode goes back to the TV (lock.ts). */
 export function finish(ctx: Context): void {
@@ -54,20 +44,6 @@ export function seal(plain: string, key: Buffer): Buffer {
       tag: cipher.getAuthTag().toString("base64"),
       data: data.toString("base64")
     })
-  );
-}
-
-function timeoutMessage(fetched: boolean, device: Device): string {
-  if (fetched) return CONTESTED_MESSAGE;
-  const firewall =
-    process.platform === "win32" || process.platform === "darwin"
-      ? " If " + thisDevice(device) + " asked whether to allow incoming connections, allow it."
-      : "";
-  return (
-    "The TV never connected to " +
-    thisDevice(device) +
-    ". Open TizenShelf on the TV and try again." +
-    firewall
   );
 }
 
@@ -107,12 +83,12 @@ export async function handoff(ctx: Context): Promise<void> {
   if (!(ctx.deps.allowHost ?? privateLan)(hostIp)) {
     ctx.set({
       busy: null,
-      problem: { code: "HANDOFF_ADDRESS", message: addressMessage(ctx.state().device) }
+      problem: { code: "HANDOFF_ADDRESS", words: words("fail_handoff_address") }
     });
     return;
   }
   try {
-    ctx.set({ busy: "Preparing the certificate for the TV", problem: null });
+    ctx.set({ busy: words("handoff_sending"), problem: null });
     server = await ctx.deps.serveHandoff({
       host: hostIp,
       tvIp: tv.ip,
@@ -123,7 +99,6 @@ export async function handoff(ctx: Context): Promise<void> {
     });
     // The files go first, then the store is started or reopened: it looks for the pointer whenever its page
     // starts the service, so a retry finds it too, and it never races the installer's sdb session.
-    ctx.set({ busy: "Leaving the certificate for the TV" });
     const base = "http://" + hostIp + ":" + String(server.port) + "/handoff/" + serveId;
     pushed = true;
     await pushSure(
@@ -131,15 +106,13 @@ export async function handoff(ctx: Context): Promise<void> {
       descriptorPath
     );
     await pushSure({ v: 1, file: descriptorPath.slice(SDK_TOOLS.length) }, POINTER_PATH);
-    ctx.set({ busy: "Starting TizenShelf on the TV" });
+    ctx.set({ busy: words("handoff_starting") });
     const launched = await ctx.deps.packageCommand("0 was_execute " + STORE_APP_ID, {
       host,
       timeoutMs: LAUNCH_TIMEOUT_MS
     });
     ctx.set({
-      busy: launched.ok
-        ? "Waiting for TizenShelf on the TV to take its certificate"
-        : "Waiting for TizenShelf on the TV to take its certificate. Open TizenShelf on the TV."
+      busy: words(launched.ok ? "handoff_waiting" : "handoff_waiting_open")
     });
     const timer: { id?: ReturnType<typeof setTimeout> } = {};
     const settled = [
@@ -178,25 +151,20 @@ export async function handoff(ctx: Context): Promise<void> {
         busy: null,
         step: "sign-in",
         identity: null,
-        problem: { code: "HANDOFF_CONTESTED", message: CONTESTED_MESSAGE }
+        problem: { code: "HANDOFF_CONTESTED", words: words("fail_contested_body") }
       });
     } else {
       ctx.set({
         busy: null,
-        problem: { code: "HANDOFF_TIMEOUT", message: timeoutMessage(false, ctx.state().device) }
+        problem: { code: "HANDOFF_TIMEOUT", words: words("fail_handoff_never") }
       });
     }
     if (outcome !== "acked" && outcome !== "notneeded") await neutralise(push, descriptorPath);
-  } catch (error) {
+  } catch {
     if (pushed) await neutralise(push, descriptorPath);
     ctx.set({
       busy: null,
-      problem: {
-        code: "HANDOFF_FAILED",
-        message:
-          "The certificate could not be handed over: " +
-          (error instanceof Error ? error.message : "unknown error")
-      }
+      problem: { code: "HANDOFF_FAILED", words: words("fail_handoff_body") }
     });
   } finally {
     if (server) await server.close();

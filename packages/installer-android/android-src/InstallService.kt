@@ -124,7 +124,7 @@ class InstallService : Service() {
             .setContentTitle(getString(R.string.install_title))
             .setContentText(
                 if (progress != null && name != null) getString(R.string.install_sending_to, name)
-                else state.busy ?: getString(R.string.install_title),
+                else state.busy?.text(this) ?: getString(R.string.install_title),
             )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -149,7 +149,7 @@ class InstallService : Service() {
             // The store has its certificate; the step on the TV is left, and the app opens at it again.
             state.step == "lock" -> getString(R.string.lock_notification_title) to getString(R.string.lock_notification)
             state.step == "done" -> getString(R.string.done_title) to getString(R.string.done_notification)
-            state.problem != null -> getString(R.string.install_stopped) to state.problem.message
+            state.problem != null -> getString(R.string.install_stopped) to state.problem.words.text(this)
             else -> return
         }
         val done = NotificationCompat.Builder(this, CHANNEL)

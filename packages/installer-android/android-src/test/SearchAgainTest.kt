@@ -39,8 +39,8 @@ class SearchAgainTest {
         JSONObject().put("device", "phone").put("step", "find").put("tvs", JSONArray()).put("rows", JSONArray())
             .put("notices", JSONArray()).apply(build).toString()
 
-    private val none = find { put("problem", JSONObject().put("code", "NO_TV").put("message", "No Samsung TV answered.")) }
-    private val searching = find { put("busy", "Looking for Samsung TVs on your network") }
+    private val none = find { put("problem", JSONObject().put("code", "NO_TV").put("words", JSONObject().put("key", "find_none_body").put("values", JSONArray()))) }
+    private val searching = find { put("busy", JSONObject().put("key", "find_looking").put("values", JSONArray())) }
 
     private val app = RuntimeEnvironment.getApplication()
     private val again = app.getString(R.string.find_search_again)
@@ -102,7 +102,7 @@ class SearchAgainTest {
         val rest = screen()
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText(checkNow).performClick()
-        compose.runOnUiThread { Engine.inject(dev { put("busy", "Checking the TV") }) }
+        compose.runOnUiThread { Engine.inject(dev { put("busy", JSONObject().put("key", "dev_checking").put("values", JSONArray())) }) }
         // The hold counts from the frame that took the press, a little before this clock's start.
         (1..6).forEach { frame ->
             compose.mainClock.advanceTimeBy(50)

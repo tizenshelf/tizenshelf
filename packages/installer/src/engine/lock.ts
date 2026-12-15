@@ -4,12 +4,12 @@
 // Host PC IP is 127.0.0.1 again and the TV restarted, the store cannot install anything.
 
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
-import { RESTART, thisDevice, type Context, type Problem } from "./types";
+import { words, type Context, type Problem } from "./types";
 
 const PROBE_TIMEOUT_MS = 4000;
 /** How long a TV back from a restart may still answer as it did before: its start takes this long. */
 const RESTART_SETTLE_MS = 40_000;
-const SILENT = "The TV does not answer. That is normal while it restarts.";
+const SILENT: Problem = { code: "LOCK_SILENT", words: words("dev_hint_silent") };
 /** The same answer for this long is late in the step: the four steps take a person less. */
 const LATE_MS = 3 * 60 * 1000;
 
@@ -18,8 +18,7 @@ const LATE_MS = 3 * 60 * 1000;
 export const OWN_ADDRESSES = ["127.0.0.1", "1.0.0.127"];
 
 /** Said when the person moves on without this device seeing the TV take the address. */
-export const UNSEEN_NOTICE =
-  "The installer did not see the TV take 127.0.0.1. TizenShelf checks it too: if it cannot install, Settings, Health check on the TV says what to do.";
+export const UNSEEN_NOTICE = words("lock_unseen");
 
 /**
  * Looks at the TV: its REST answer says which Host PC IP it has, and a restart shows as this device losing
@@ -29,33 +28,27 @@ export const UNSEEN_NOTICE =
 export async function checkLocked(ctx: Context, quiet = false): Promise<void> {
   const { tv, step } = ctx.state();
   if (step !== "lock" || !tv) return;
-  if (!quiet) ctx.set({ busy: "Checking the TV" });
+  if (!quiet) ctx.set({ busy: words("dev_checking") });
   const live = await ctx.deps.probeTv(tv.ip);
   if (!live) {
     // Gone: a restart under way. Its first answers when back are still the restart.
     ctx.secret.lockAway = true;
     ctx.secret.lockBack = undefined;
-    show(ctx, null, { code: "LOCK_SILENT", message: SILENT });
+    show(ctx, null, SILENT);
     return;
   }
   const tvNow = { ...tv, developerMode: live.developerMode, developerIp: live.developerIp };
   if (!live.developerMode) {
-    report(ctx, tvNow, {
-      code: "LOCK_OFF",
-      message:
-        "Developer mode is off, and TizenShelf installs apps through it. Turn it back on with Host PC IP 127.0.0.1. " +
-        RESTART
-    });
+    report(ctx, tvNow, { code: "LOCK_OFF", words: words("lock_hint_off") });
     return;
   }
   if (!live.developerIp || !OWN_ADDRESSES.includes(live.developerIp)) {
+    // The value is the Host PC IP the TV has, when it says one.
     report(ctx, tvNow, {
       code: "LOCK_NOT_SET",
-      message:
-        "The TV's Host PC IP is still " +
-        (live.developerIp ?? "another address") +
-        ". Set it to 127.0.0.1. " +
-        RESTART
+      words: live.developerIp
+        ? words("lock_hint_not_set", live.developerIp)
+        : words("lock_notification")
     });
     return;
   }
@@ -73,14 +66,10 @@ export async function checkLocked(ctx: Context, quiet = false): Promise<void> {
       ctx.set({ busy: null, tv: tvNow, problem: null, step: "done", lockLate: null });
       return;
     }
-    report(ctx, tvNow, { code: "LOCK_SILENT", message: SILENT });
+    report(ctx, tvNow, SILENT);
     return;
   }
-  report(ctx, tvNow, {
-    code: "LOCK_NOT_RESTARTED",
-    message:
-      "The TV has 127.0.0.1 and still takes " + thisDevice(ctx.state().device) + ". " + RESTART
-  });
+  report(ctx, tvNow, { code: "LOCK_NOT_RESTARTED", words: words("lock_hint_restart") });
 }
 
 /**
@@ -93,7 +82,7 @@ function report(ctx: Context, tv: Tv, problem: Problem): void {
     const now = ctx.deps.now().getTime();
     if (ctx.secret.lockBack === undefined) ctx.secret.lockBack = now;
     if (now - ctx.secret.lockBack < RESTART_SETTLE_MS) {
-      show(ctx, tv, { code: "LOCK_SILENT", message: SILENT });
+      show(ctx, tv, SILENT);
       return;
     }
     ctx.secret.lockAway = false;

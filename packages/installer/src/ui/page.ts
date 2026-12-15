@@ -26,6 +26,7 @@ import {
   primary,
   say,
   sayHtml,
+  sayWords,
   secondary,
   step,
   tvAddress,
@@ -45,8 +46,9 @@ export type { ViewExtras };
 
 /** The address entry: open when the person asks for it, in place of the step's own actions. */
 function addressSheet(state: InstallerState): string {
-  const asking = !!state.busy && state.busy.startsWith("Asking the TV at");
-  const wrong = state.problem?.code === "NO_TV_AT_ADDRESS" ? state.problem.message : null;
+  const asking = state.busy?.key === "address_asking";
+  const wrong =
+    state.problem?.code === "NO_TV_AT_ADDRESS" ? sayWords(state, state.problem.words) : null;
   return (
     '<form class="sheet" data-form="address" novalidate><h2 class="st">' +
     escapeHtml(say(state, "address_title")) +
@@ -66,7 +68,7 @@ function addressSheet(state: InstallerState): string {
     actions(
       button("sec", say(state, "cancel"), { "data-close": "" }),
       asking
-        ? wave(null, state.busy ?? "")
+        ? wave(null, sayWords(state, state.busy))
         : '<button type="submit" class="btn pri">' +
             escapeHtml(say(state, "address_go")) +
             "</button>"
@@ -118,13 +120,13 @@ function findNext(state: InstallerState, busy: boolean): string {
 function find(state: InstallerState): Page {
   const code = state.problem?.code;
   const busy = !!state.busy;
-  const scanning = state.busy === "Looking for Samsung TVs on your network";
+  const scanning = state.busy?.key === "find_looking";
   const again = (kind: string): string =>
     button(kind, say(state, "find_search_again"), { "data-act": act({ type: "scan" }) }, busy);
   // A problem the four states do not name (a failed scan, a TV gone from the list) shows as is.
   const other =
     state.problem && !["NO_TV", "NO_TV_AT_ADDRESS", "NO_HOST_IP"].includes(state.problem.code)
-      ? failure(state.problem.message)
+      ? failure(sayWords(state, state.problem.words))
       : "";
   let content: string;
   let main: string;
@@ -232,7 +234,9 @@ function developerProblem(state: InstallerState, code: string): string {
   } else if (code === "NO_HOST_IP") {
     content = headline(say(state, "wifi_title")) + body(sayHtml(state, "wifi_body"));
   } else {
-    content = headline(say(state, "problem_generic_title")) + failure(state.problem?.message ?? "");
+    content =
+      headline(say(state, "problem_generic_title")) +
+      failure(sayWords(state, state.problem?.words));
   }
   return (
     '<div class="content">' +
@@ -322,7 +326,7 @@ function ready(state: InstallerState): Page {
 
 /** The paste field for Samsung's answer, for when it cannot come back by itself. */
 function pasteSheet(state: InstallerState, open: boolean): string {
-  const wrong = state.problem?.code === "BAD_ANSWER" ? state.problem.message : null;
+  const wrong = state.problem?.code === "BAD_ANSWER" ? sayWords(state, state.problem.words) : null;
   const asking = !!state.busy;
   return (
     '<form class="sheet' +
@@ -342,7 +346,7 @@ function pasteSheet(state: InstallerState, open: boolean): string {
     actions(
       open ? "" : button("sec", say(state, "cancel"), { "data-close": "" }),
       asking
-        ? wave(null, state.busy ?? "")
+        ? wave(null, sayWords(state, state.busy))
         : '<button type="submit" class="btn pri">' +
             escapeHtml(say(state, "paste_send")) +
             "</button>"
@@ -374,7 +378,8 @@ function signInLink(
 
 /** What the sign-in step says under its headline: the wait, the note or what Samsung refused. */
 function signInLines(state: InstallerState, code: string | null): string {
-  let content = state.busy ? working(state.busy, state.busy) : "";
+  const busy = sayWords(state, state.busy);
+  let content = busy ? working(busy, busy) : "";
   if (code === null) {
     content +=
       body(sayHtml(state, "sign_in_body"), " if-answer") +
@@ -390,7 +395,7 @@ function signInLines(state: InstallerState, code: string | null): string {
     // What Samsung did, without its status codes; the line under it says what is kept.
     content += failure(say(state, "sign_in_refused_body"), say(state, "sign_in_refused_title"));
   }
-  return content + state.notices.map((notice) => mini(notice)).join("");
+  return content + state.notices.map((notice) => mini(sayWords(state, notice))).join("");
 }
 
 /** The sign-in's actions: one row while the answer may come by itself, one after it did not. */
@@ -502,7 +507,7 @@ function done(state: InstallerState, extras: ViewExtras): Page {
       '<div class="content">' +
       headline(say(state, "done_title")) +
       body(sayHtml(state, "done_body")) +
-      state.notices.map((text) => mini(text)).join("") +
+      state.notices.map((notice) => mini(sayWords(state, notice))).join("") +
       // In a browser the installer ends by itself a moment after this (server.ts, whenFinished).
       (extras.quits ? "" : mini(say(state, "done_finished"))) +
       "</div>" +

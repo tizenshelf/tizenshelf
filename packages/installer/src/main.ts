@@ -4,6 +4,11 @@
 import * as crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import * as path from "node:path";
+import {
+  installerLanguage,
+  installerText,
+  useInstallerLanguage
+} from "@tizenshelf/core/dist/installer-strings";
 import { loadAssets } from "./assets";
 import { createEngine } from "./engine/index";
 import { startUiServer, watchSignIn, whenFinished } from "./ui/server";
@@ -38,15 +43,15 @@ function openNetworkSettings(): void {
 
 export async function main(argv: string[]): Promise<number> {
   const selfCheck = argv.includes("--self-check");
+  // The terminal's lines are in the system's language, as the page is.
+  useInstallerLanguage(installerLanguage(Intl.DateTimeFormat().resolvedOptions().locale).code);
+  const elseOpen = (url: string): string =>
+    "\n" + installerText("terminal_address", "computer", url) + "\n";
   const assets = loadAssets();
   const dir = privateTempDir();
   const running = selfCheck ? null : await findRunning(dir);
   if (running) {
-    process.stdout.write(
-      "TizenShelf Installer is already running. Its page is open in your browser.\nIf it is not, open " +
-        running +
-        "\n"
-    );
+    process.stdout.write(installerText("terminal_running", "computer") + elseOpen(running));
     if (!argv.includes("--no-browser")) open(running);
     return 0;
   }
@@ -91,9 +96,7 @@ export async function main(argv: string[]): Promise<number> {
     if (engine.state().step === "find") void engine.act({ type: "scan" });
   }, NETWORK_POLL_MS);
   const unmark = markRunning(dir, ui.url);
-  process.stdout.write(
-    "TizenShelf Installer is open in your browser.\nIf it is not, open " + ui.url + "\n"
-  );
+  process.stdout.write(installerText("terminal_open", "computer") + elseOpen(ui.url));
   if (!argv.includes("--no-browser")) open(ui.url);
   // Ended by the person (Ctrl-C, the window closed) or by itself once TizenShelf is on the TV.
   await Promise.race([

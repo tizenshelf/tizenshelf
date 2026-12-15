@@ -2,9 +2,17 @@
 // The page's local server: 127.0.0.1 on a random port, every address behind a random token.
 
 import * as http from "node:http";
+import { installerText, type InstallerString } from "@tizenshelf/core/dist/installer-strings";
 import type { Action, Engine } from "../engine/index";
 import { CALLBACK_PATH, CALLBACK_PORT, signInNonce } from "../engine/sign-in";
-import { CLIENT_SCRIPT, renderPage, renderView, stylesheet, type ViewExtras } from "./page";
+import {
+  CLIENT_SCRIPT,
+  escapeHtml,
+  renderPage,
+  renderView,
+  stylesheet,
+  type ViewExtras
+} from "./page";
 
 export interface UiServer {
   /** The address to open in the browser. */
@@ -171,9 +179,29 @@ export function startUiServer(options: UiOptions): Promise<UiServer> {
   });
 }
 
-const PASTE_PAGE =
-  "<!doctype html><meta charset=utf-8><title>Samsung sign-in</title><p>Paste Samsung's whole answer here, or into the installer page.</p>" +
-  '<form method="post"><textarea name="code" rows="6" cols="60"></textarea><p><button>Send</button></p></form>';
+/** A plain page of the sign-in callback, in the installer's language. */
+function callbackPage(title: InstallerString, text: InstallerString, form = ""): string {
+  const say = (key: InstallerString): string => escapeHtml(installerText(key, "computer"));
+  return (
+    "<!doctype html><meta charset=utf-8><title>" +
+    say(title) +
+    "</title><p>" +
+    say(text) +
+    "</p>" +
+    form
+  );
+}
+
+/** Where Samsung's answer is pasted when the browser came back without it. */
+function pastePage(): string {
+  return callbackPage(
+    "paste_title",
+    "callback_paste",
+    '<form method="post"><textarea name="code" rows="6" cols="60"></textarea><p><button>' +
+      escapeHtml(installerText("paste_send", "computer")) +
+      "</button></p></form>"
+  );
+}
 
 /**
  * Catches Samsung's sign-in redirect for as long as the sign-in step waits, and for one answer only.
@@ -214,12 +242,7 @@ export function watchSignIn(
     response.on("finish", function () {
       void stop();
     });
-    send(
-      response,
-      200,
-      "text/html",
-      "<!doctype html><title>Signed in</title><p>Signed in. You can close this tab and go back to the TizenShelf installer.</p>"
-    );
+    send(response, 200, "text/html", callbackPage("callback_done_title", "callback_done"));
     void engine.act({ type: "answer", text });
   };
   const start = function (): void {
@@ -243,7 +266,7 @@ export function watchSignIn(
           "cache-control": "no-store",
           "content-security-policy": "default-src 'none'; form-action 'self'; base-uri 'none'"
         });
-        response.end(PASTE_PAGE);
+        response.end(pastePage());
       } else if (request.method === "POST") {
         let body = "";
         let tooBig = false;

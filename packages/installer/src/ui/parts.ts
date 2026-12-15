@@ -2,7 +2,7 @@
 // The installer page's building blocks: its words from the one table, headlines, buttons, the
 // progress wave, the numbered acts. Each returns markup; text is escaped here, never by the caller.
 
-import type { InstallerState } from "../engine/types";
+import type { InstallerState, Words } from "../engine/types";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { installerText, type InstallerString } from "@tizenshelf/core/dist/installer-strings";
 import { escapeHtml, type Art } from "./art";
@@ -47,6 +47,11 @@ export const EXTERNAL =
 /** A string of the installers' one table, for the device the page runs on, as plain text. */
 export function say(state: InstallerState, key: InstallerString, ...values: string[]): string {
   return installerText(key, state.device, ...values);
+}
+
+/** A sentence the engine named (its busy line, a notice, a problem), or "" for none. */
+export function sayWords(state: InstallerState, named: Words | null | undefined): string {
+  return named ? say(state, named.key, ...named.values) : "";
 }
 
 /** The same as markup: the table's own <b> stays, everything else is escaped. */
@@ -247,11 +252,10 @@ export interface Page {
 
 /** The TV's Host PC IP when the engine could read it and it is not this computer's. */
 export function tvAddress(state: InstallerState): string | null {
-  if (state.problem?.code === "HOST_IP_LOCAL") return "127.0.0.1";
-  const found = (
-    state.problem?.code === "LOCK_NOT_SET" ? /still ([0-9.]+)\./ : /another address: ([0-9.]+)\./
-  ).exec(state.problem?.message ?? "");
-  return found ? found[1] : null;
+  const problem = state.problem;
+  const named =
+    !!problem && ["HOST_IP_LOCAL", "HOST_IP_OTHER", "LOCK_NOT_SET"].includes(problem.code);
+  return (named && problem.words.values[0]) || null;
 }
 
 export function tvName(state: InstallerState, tv: Tv): string {

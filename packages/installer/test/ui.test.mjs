@@ -73,13 +73,19 @@ test("every step renders its words and its drawing of the TV", () => {
   assert.match(install, /data-ack data-act="\{&quot;type&quot;:&quot;install&quot;\}">Continue/);
 
   const done = renderView(
-    at("done", { identity: { validUntil: null }, notices: ["New certificate.", "Set it back."] }),
+    at("done", {
+      identity: { validUntil: null },
+      notices: [
+        { key: "sign_in_reinstall", values: [] },
+        { key: "lock_unseen", values: [] }
+      ]
+    }),
     NO_UPDATE
   );
   assert.match(done, /TizenShelf is on your TV/);
-  assert.match(done, /<p class="mini">New certificate\.<\/p>/);
+  assert.match(done, /<p class="mini">A new certificate means/);
   // The plain last screen: where the app is and the engine's own notices, nothing to act on.
-  assert.match(done, /<p class="mini">Set it back\.<\/p>/);
+  assert.match(done, /<p class="mini">The installer did not see the TV take 127\.0\.0\.1/);
   assert.match(done, /data-art="done"/);
   assert.doesNotMatch(done, /<button/);
 });
@@ -100,7 +106,10 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
   assert.doesNotMatch(lock, /Done on the TV|has not answered/);
   // Silent for three minutes, as the engine counts it: moving on by hand, in place of the wave.
   const unseen = renderView(
-    at("lock", { problem: { code: "LOCK_SILENT", message: "x" }, lockLate: "unseen" }),
+    at("lock", {
+      problem: { code: "LOCK_SILENT", words: { key: "done", values: [] } },
+      lockLate: "unseen"
+    }),
     NO_UPDATE
   );
   assert.match(
@@ -112,7 +121,10 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
   // Still this computer's address after three minutes: said, with no way past.
   const late = renderView(
     at("lock", {
-      problem: { code: "LOCK_NOT_SET", message: "The TV's Host PC IP is still 192.0.2.18. x" },
+      problem: {
+        code: "LOCK_NOT_SET",
+        words: { key: "lock_hint_not_set", values: ["192.0.2.18"] }
+      },
       lockLate: "not-set"
     }),
     NO_UPDATE
@@ -122,13 +134,13 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
   assert.doesNotMatch(lock, /data-back/);
   const notSet = renderView(
     at("lock", {
-      problem: { code: "LOCK_NOT_SET", message: "The TV's Host PC IP is still 192.0.2.50. x" }
+      problem: { code: "LOCK_NOT_SET", words: { key: "lock_hint_not_set", values: ["192.0.2.50"] } }
     }),
     NO_UPDATE
   );
   assert.match(notSet, /class="att" role="status">The TV has 192\.0\.2\.50 as Host PC IP/);
   const restart = renderView(
-    at("lock", { problem: { code: "LOCK_NOT_RESTARTED", message: "x" } }),
+    at("lock", { problem: { code: "LOCK_NOT_RESTARTED", words: { key: "done", values: [] } } }),
     NO_UPDATE
   );
   assert.match(restart, /data-art="restart"/);
@@ -138,14 +150,20 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
 
 test("the install stops while nothing is on the TV, and says so", () => {
   const sending = renderView(
-    at("install", { busy: "Sending TizenShelf to the TV", progress: { sent: 1, total: 4 } }),
+    at("install", {
+      busy: { key: "install_phase_send", values: [] },
+      progress: { sent: 1, total: 4 }
+    }),
     NO_UPDATE
   );
   assert.match(sending, /&quot;cancel&quot;\}">Stop/);
-  const installing = renderView(at("install", { busy: "Installing on the TV" }), NO_UPDATE);
+  const installing = renderView(
+    at("install", { busy: { key: "install_phase_install", values: [] } }),
+    NO_UPDATE
+  );
   assert.doesNotMatch(installing, /&quot;cancel&quot;/, "the TV does not stop once it installs");
   const stopped = renderView(
-    at("install", { problem: { code: "INSTALL_CANCELLED", message: "x" } }),
+    at("install", { problem: { code: "INSTALL_CANCELLED", words: { key: "done", values: [] } } }),
     NO_UPDATE
   );
   assert.match(
@@ -160,7 +178,7 @@ test("the install stops while nothing is on the TV, and says so", () => {
 
 test("the wave is the one progress, determinate only while bytes are counted", () => {
   const searching = renderView(
-    { ...initialState(), busy: "Looking for Samsung TVs on your network" },
+    { ...initialState(), busy: { key: "find_looking", values: [] } },
     NO_UPDATE
   );
   assert.match(searching, /<main lang="en" class="stage" data-step="find">/);
@@ -170,14 +188,20 @@ test("the wave is the one progress, determinate only while bytes are counted", (
   // The address can be typed while the search runs.
   assert.match(searching, /class="btn sec" data-open="address">Enter address/);
 
-  const signing = renderView(at("install", { busy: "Signing TizenShelf for your TV" }), NO_UPDATE);
+  const signing = renderView(
+    at("install", { busy: { key: "install_phase_signing", values: [] } }),
+    NO_UPDATE
+  );
   assert.equal(signing.match(/role="progressbar"/g).length, 1);
   assert.match(signing, /class="wave busy"/);
   assert.match(signing, /<li class="now"><i><\/i>Signing</);
   assert.doesNotMatch(signing, /on-ready/, "work under way is not interrupted by the tick");
 
   const sending = renderView(
-    at("install", { busy: "Sending TizenShelf to the TV", progress: { sent: 5e6, total: 1e7 } }),
+    at("install", {
+      busy: { key: "install_phase_send", values: [] },
+      progress: { sent: 5e6, total: 1e7 }
+    }),
     NO_UPDATE
   );
   assert.match(sending, /aria-valuenow="50" data-p="0\.500"/);
@@ -193,7 +217,7 @@ test("the wave is the one progress, determinate only while bytes are counted", (
 
 test("a failure is stated once, then what to do, with the action that does it", () => {
   const timeout = renderView(
-    at("install", { problem: { code: "SDB_TIMEOUT", message: "x" } }),
+    at("install", { problem: { code: "SDB_TIMEOUT", words: { key: "done", values: [] } } }),
     NO_UPDATE
   );
   assert.match(timeout, /<h1 class="hl" tabindex="-1">The TV took too long to answer<\/h1>/);
@@ -202,31 +226,38 @@ test("a failure is stated once, then what to do, with the action that does it", 
   assert.match(timeout, /&quot;install&quot;\}">Try again/);
   assert.match(timeout, /data-back/, "a failed install may go back to Developer Mode");
   const unreachable = renderView(
-    at("install", { problem: { code: "SDB_UNREACHABLE", message: "x" } }),
+    at("install", { problem: { code: "SDB_UNREACHABLE", words: { key: "done", values: [] } } }),
     NO_UPDATE
   );
   assert.match(unreachable, /The TV stopped answering this computer/);
   const contested = renderView(
-    at("handoff", { problem: { code: "HANDOFF_CONTESTED", message: "x" } }),
+    at("handoff", { problem: { code: "HANDOFF_CONTESTED", words: { key: "done", values: [] } } }),
     NO_UPDATE
   );
   assert.match(contested, /&quot;new-certificate&quot;\}">New certificate/);
   // A code the page does not know keeps the engine's own words.
   const other = renderView(
-    at("install", { problem: { code: "INSTALL_FAILED", message: "The TV could not install it." } }),
+    at("install", {
+      problem: { code: "INSTALL_FAILED", words: { key: "fail_install", values: [] } }
+    }),
     NO_UPDATE
   );
-  assert.match(other, /TizenShelf is not on the TV yet[^]*The TV could not install it\./);
+  assert.match(other, /TizenShelf is not on the TV yet[^]*The TV could not install TizenShelf\./);
   const wrong = renderView(
     at("developer-mode", {
-      problem: { code: "HOST_IP_OTHER", message: "The TV trusts another address: 192.0.2.50. x" }
+      problem: {
+        code: "HOST_IP_OTHER",
+        words: { key: "problem_address_has", values: ["192.0.2.50"] }
+      }
     }),
     NO_UPDATE
   );
   assert.match(wrong, /The TV has 192\.0\.2\.50 as Host PC IP/);
   assert.match(wrong, /data-art="address-wrong"/);
   const restart = renderView(
-    at("developer-mode", { problem: { code: "TV_NOT_RESTARTED", message: "x" } }),
+    at("developer-mode", {
+      problem: { code: "TV_NOT_RESTARTED", words: { key: "done", values: [] } }
+    }),
     NO_UPDATE
   );
   assert.match(restart, /class="att" role="status">The TV has the right address/);
@@ -235,7 +266,11 @@ test("a failure is stated once, then what to do, with the action that does it", 
 
 test("a TV the search does not reach can be typed in by its address", () => {
   const none = renderView(
-    { ...initialState(), hostIp: "192.0.2.18", problem: { code: "NO_TV", message: "x" } },
+    {
+      ...initialState(),
+      hostIp: "192.0.2.18",
+      problem: { code: "NO_TV", words: { key: "done", values: [] } }
+    },
     NO_UPDATE
   );
   assert.match(none, /No TV found/);
@@ -245,7 +280,7 @@ test("a TV the search does not reach can be typed in by its address", () => {
   const wrong = renderView(
     {
       ...initialState(),
-      problem: { code: "NO_TV_AT_ADDRESS", message: "No Samsung TV answers at 192.0.2.77." }
+      problem: { code: "NO_TV_AT_ADDRESS", words: { key: "address_none", values: ["192.0.2.77"] } }
     },
     NO_UPDATE
   );
@@ -267,7 +302,11 @@ test("a TV the search does not reach can be typed in by its address", () => {
 test("what comes from the TV or the network is escaped", () => {
   const evil = { ...TV, name: '<img src=x onerror="alert(1)">', model: "<b>" };
   const view = renderView(
-    { ...initialState(), tvs: [evil], problem: { code: "X", message: "<script>1</script>" } },
+    {
+      ...initialState(),
+      tvs: [evil],
+      problem: { code: "X", words: { key: "fail_unforeseen", values: ["<script>1</script>"] } }
+    },
     { update: { version: "v9<", url: "https://github.com/a/b?x=1&y=2" } }
   );
   assert.doesNotMatch(view, /<img|<script/);
@@ -543,7 +582,9 @@ test("a redraw keeps the nodes that did not change and changes only the rest", (
 
 test("a TizenShelf from another certificate is answered with one button that removes and installs", () => {
   const asked = renderView(
-    at("install", { problem: { code: "INSTALL_REFUSED_AUTHOR", message: "x" } }),
+    at("install", {
+      problem: { code: "INSTALL_REFUSED_AUTHOR", words: { key: "done", values: [] } }
+    }),
     NO_UPDATE
   );
   assert.match(asked, /Remove and install/);
@@ -625,7 +666,7 @@ test("with a VPN or a second network also covering the TV's address, the closest
 
 test("while the TV fetches its certificate, a system that asks first is told to allow it", () => {
   const waiting = at("handoff", {
-    busy: "Waiting for TizenShelf on the TV to take its certificate"
+    busy: { key: "handoff_waiting", values: [] }
   });
   assert.match(renderView(waiting, { update: null, firewall: true }), /allow them: the TV fetches/);
   assert.doesNotMatch(renderView(waiting, NO_UPDATE), /allow them/);

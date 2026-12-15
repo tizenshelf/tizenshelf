@@ -47,7 +47,7 @@ test("a stop while signing leaves the TV untouched and the step open", async () 
     { signWidget: () => new Promise((resolve) => (release = () => resolve(Buffer.from("x")))) }
   );
   const running = engine.act({ type: "install" });
-  await until(() => engine.state().busy === "Signing TizenShelf for your TV");
+  await until(() => engine.state().busy?.key === "install_phase_signing");
   await engine.act({ type: "cancel" });
   release();
   await running;
@@ -75,7 +75,7 @@ test("a stop while sending ends the push and blanks the half-sent file", async (
   );
   const running = engine.act({ type: "install" });
   await until(() => next !== undefined);
-  assert.equal(engine.state().busy, "Sending TizenShelf to the TV");
+  assert.equal(engine.state().busy.key, "install_phase_send");
   await engine.act({ type: "cancel" });
   next();
   await running;
@@ -90,7 +90,7 @@ test("a stop while sending ends the push and blanks the half-sent file", async (
 test("a stop once the TV installs is ignored: the install ends as it would", async () => {
   const { engine, sdbd } = await atInstall({ has: false });
   const running = engine.act({ type: "install" });
-  await until(() => engine.state().busy === "Installing on the TV");
+  await until(() => engine.state().busy?.key === "install_phase_install");
   await engine.act({ type: "cancel" });
   await running;
   sdbd.close();
@@ -137,7 +137,7 @@ test("an app killed while the TV installs installs over its own copy when opened
   });
   real.packageCommand = first.sdbd.deps.packageCommand;
   void first.engine.act({ type: "install" });
-  await until(() => first.engine.state().busy === "Installing on the TV");
+  await until(() => first.engine.state().busy?.key === "install_phase_install");
   first.engine.stop();
   const deps = { ...first.deps, packageCommand: first.sdbd.deps.packageCommand };
   const second = createEngine(deps);

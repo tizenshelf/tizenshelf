@@ -69,7 +69,7 @@ test("every problem code and busy line the screens tell apart comes from the eng
       : (engine + core).includes('"' + code + '"');
     assert.ok(found, "the engine never gives " + code);
   }
-  for (const line of all(kotlin, /busy == "([^"]+)"/g)) {
+  for (const line of all(kotlin, /busy\?\.key == "([^"]+)"/g)) {
     assert.ok(engine.includes('"' + line + '"'), "the engine never says " + line);
   }
 });

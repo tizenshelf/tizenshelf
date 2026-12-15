@@ -63,6 +63,10 @@ export const INSTALLER_STRINGS = {
   update_now: "Update to {1}",
   update_busy: "Updating to {1}",
   offline: "TizenShelf Installer has closed. Open it again to carry on.",
+  terminal_open: "TizenShelf Installer is open in your browser.",
+  terminal_running: "TizenShelf Installer is already running. Its page is open in your browser.",
+  terminal_address: "If it is not, open {1}",
+  fail_unforeseen: "Something went wrong that the installer did not expect: {1}",
 
   // What the TV shows in the drawings
   art_developer_mode: "Developer mode",
@@ -92,6 +96,7 @@ export const INSTALLER_STRINGS = {
   find_search_again: "Search again",
   find_enter_address: "Enter address",
   find_next: "Next",
+  find_unknown_tv: "That TV is no longer in the list. Search again.",
   find_none_title: "No TV found",
   find_none_body: "Turn the TV on, and put it on the same {network} as {here}.",
   find_wifi_title: "Connect to {theNetwork}",
@@ -106,6 +111,9 @@ export const INSTALLER_STRINGS = {
   address_where: "On the TV: Settings, General, Network, Network status, IP settings.",
   address_label: "TV address",
   address_go: "Connect",
+  address_asking: "Asking the TV at {1}",
+  address_none:
+    "No Samsung TV answers at {1}. On the TV, the address is under Settings, General, Network, Network status, IP settings.",
   wifi_title: "Connect {here} to the TV's {network}",
   wifi_body: "{Here} has no address on the TV's {network}.",
   wifi_settings: "Wi-Fi settings",
@@ -151,6 +159,9 @@ export const INSTALLER_STRINGS = {
   sign_in_title: "Sign in to Samsung",
   sign_in_body:
     "Samsung makes the certificate your TV checks apps against. Your password goes only to Samsung; the certificate stays on {here} and your TV.",
+  sign_in_reinstall:
+    "A new certificate means that apps installed with another one, such as Nuvio or TizenBrew, must be installed again.",
+  sign_in_asking: "Asking Samsung for the certificate",
   sign_in_paste_instead: "Paste instead",
   sign_in_go: "Sign in",
   sign_in_opens: "opens Samsung's page",
@@ -173,6 +184,14 @@ export const INSTALLER_STRINGS = {
   paste_from_clipboard: "Paste from clipboard",
   paste_field: "Samsung's answer",
   paste_send: "Send",
+  paste_wrong:
+    "That is not Samsung's answer. Paste the whole address of the page that Samsung showed after you signed in.",
+  callback_paste: "Paste Samsung's whole answer here, or into the installer.",
+  callback_done_title: "Signed in",
+  callback_done: "Signed in. You can close this tab and go back to TizenShelf Installer.",
+  callback_return:
+    "Samsung's answer reached the installer. If the installer did not come to the front by itself:",
+  callback_return_link: "Go back to the installer",
 
   // 4. Install
   install_title: "Installing TizenShelf",
@@ -183,6 +202,12 @@ export const INSTALLER_STRINGS = {
   install_phase_send: "Sending to the TV",
   install_phase_sent: "Sent to the TV",
   install_phase_install: "Installing on the TV",
+  install_looking: "Looking at what the TV has installed",
+  install_removing: "Removing the old TizenShelf from the TV",
+  handoff_sending: "Giving the TV its certificate",
+  handoff_starting: "Starting TizenShelf on the TV",
+  handoff_waiting: "Waiting for TizenShelf on the TV to take its certificate",
+  handoff_waiting_open: "Open TizenShelf on the TV. Its certificate is waiting for it.",
   install_leave: "You can leave this screen. A notification shows when it is done.",
   install_keep_on: "Keep the TV on. This takes about a minute.",
   install_firewall:
@@ -201,6 +226,8 @@ export const INSTALLER_STRINGS = {
   fail_cancelled_body: "Nothing was installed. The TV is as it was.",
   fail_generic_title: "TizenShelf is not on the TV yet",
   fail_generic_body: "Restart the TV, then try again.",
+  fail_install: "The TV could not install TizenShelf.",
+  fail_install_said: "The TV could not install TizenShelf. Its answer: {1}",
   fail_unreachable_title: "The TV stopped answering {here}",
   fail_unreachable_body:
     "Make sure the TV is on and {here} is still on the same {network}, then try again.",
@@ -232,6 +259,10 @@ export const INSTALLER_STRINGS = {
   fail_handoff_title: "TizenShelf on the TV did not take its certificate",
   fail_handoff_body:
     "The connection broke off while it was handed over. Keep the TV on, then try again.",
+  fail_handoff_never:
+    "The TV never connected to {here}. Open TizenShelf on the TV, then try again.",
+  fail_handoff_address:
+    "{Here}'s address on the TV's {network} is not a home-network address (10.x.x.x, 172.16-31.x.x or 192.168.x.x), and the TV takes a certificate from no other address. Connect {here} to the same router as the TV, without a VPN, then try again.",
 
   // 5. Developer mode back to the TV
   lock_title: "Point Developer mode back at the TV",
@@ -245,6 +276,8 @@ export const INSTALLER_STRINGS = {
   lock_still_waiting:
     "The TV has not answered for 3 minutes, so {here} cannot see whether it took 127.0.0.1. If you did all four steps, choose Done on the TV. TizenShelf on the TV checks it too, in Settings, Health check.",
   lock_by_hand: "Done on the TV",
+  lock_unseen:
+    "The installer did not see the TV take 127.0.0.1. TizenShelf checks it too: if it cannot install apps, Settings, Health check on the TV says what to do.",
   lock_notification_title: "One step left on the TV",
   lock_notification:
     "Set the Host PC IP back to 127.0.0.1 and restart the TV, so TizenShelf can install apps.",

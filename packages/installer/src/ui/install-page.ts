@@ -2,6 +2,7 @@
 // The install step's page: signing, sending and installing with their progress, the failures
 // with the one thing to do for each, and a stop the person chose.
 
+import { STOPPABLE } from "../engine/install";
 import type { InstallerState } from "../engine/types";
 import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
 import { escapeHtml } from "./art";
@@ -18,6 +19,7 @@ import {
   primary,
   say,
   sayHtml,
+  sayWords,
   secondary,
   size,
   type Page,
@@ -27,10 +29,10 @@ import {
 
 /** Signing, sending, then installing and the hand-off, from the engine's own busy lines; -1 before. */
 function installPhase(state: InstallerState): number {
-  const busy = state.busy;
-  if (state.step === "handoff" || busy === "Installing on the TV") return 2;
-  if (state.progress || busy === "Sending TizenShelf to the TV") return 1;
-  if (!busy || busy === "Signing TizenShelf for your TV") return 0;
+  const busy = state.busy?.key;
+  if (state.step === "handoff" || busy === "install_phase_install") return 2;
+  if (state.progress || busy === "install_phase_send") return 1;
+  if (!busy || busy === "install_phase_signing") return 0;
   return -1;
 }
 
@@ -49,13 +51,6 @@ const FAILURES: Partial<Record<string, [InstallerString, InstallerString | null]
   HANDOFF_FAILED: ["fail_handoff_title", "fail_handoff_body"],
   HANDOFF_ADDRESS: ["fail_handoff_title", null]
 };
-
-/** The busy lines during which the install can still stop with nothing on the TV. */
-const STOPPABLE = [
-  "Looking at what the TV has installed",
-  "Signing TizenShelf for your TV",
-  "Sending TizenShelf to the TV"
-];
 
 /** The person stopped the install: their own choice, not a failure. */
 function cancelled(state: InstallerState): Page {
@@ -86,13 +81,16 @@ function failureAction(state: InstallerState, code: string): string {
   });
 }
 
-function installFailure(state: InstallerState, code: string): string {
+function installFailure(state: InstallerState, code: string, extras: ViewExtras): string {
   const known = FAILURES[code];
   const title = say(state, known ? known[0] : "fail_generic_title");
   // The engine's own words for what it did not foresee, and then the one thing to do.
   const remedy = known?.[1]
     ? say(state, known[1])
-    : (state.problem?.message ?? "") + (known ? "" : " " + say(state, "fail_generic_body"));
+    : sayWords(state, state.problem?.words) +
+      // The TV fetches the certificate from this computer: the system's firewall may be in the way.
+      (code === "HANDOFF_TIMEOUT" && extras.firewall ? " " + say(state, "install_firewall") : "") +
+      (known ? "" : " " + say(state, "fail_generic_body"));
   const content =
     code === "INSTALL_REFUSED_AUTHOR"
       ? // A question, not a failure: what happens, then what it costs.
@@ -135,13 +133,14 @@ function phaseList(state: InstallerState, phase: number): string {
 function installProgress(state: InstallerState, extras: ViewExtras): string {
   const progress = state.progress && state.progress.total > 0 ? state.progress : null;
   const phase = installPhase(state);
+  const busy = sayWords(state, state.busy);
   return (
     '<div class="content">' +
     headline(say(state, "install_title")) +
     // Only the sending has a number; signing and installing show as going on, never as a share.
     working(
-      phase < 0 ? (state.busy ?? "") : "",
-      state.busy ?? say(state, "install_title"),
+      phase < 0 ? busy : "",
+      busy || say(state, "install_title"),
       progress ? progress.sent / progress.total : null,
       progress ? say(state, "install_sent", size(progress.sent), size(progress.total)) : ""
     ) +
@@ -153,7 +152,7 @@ function installProgress(state: InstallerState, extras: ViewExtras): string {
       : "") +
     "</div>" +
     // Until the TV installs, stopping leaves it as it was (install.ts, cancel).
-    (state.step === "install" && state.busy && STOPPABLE.includes(state.busy)
+    (state.step === "install" && state.busy && STOPPABLE.includes(state.busy.key)
       ? actions("", secondary(say(state, "install_stop"), { type: "cancel" }))
       : "")
   );
@@ -167,6 +166,6 @@ export function install(state: InstallerState, extras: ViewExtras): Page {
     // The question about the other TizenShelf is not a failure: no alert on the drawing.
     art: failed && code !== "INSTALL_REFUSED_AUTHOR" ? "install-failed" : "installing",
     description: say(state, "art_installing_desc"),
-    words: failed ? installFailure(state, code) : installProgress(state, extras)
+    words: failed ? installFailure(state, code, extras) : installProgress(state, extras)
   };
 }

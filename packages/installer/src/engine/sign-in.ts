@@ -6,7 +6,7 @@ import { certificateNotAfter } from "@tizenshelf/core/dist/device";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { parseAccessInfo } from "@tizenshelf/core/dist/samsung-cert";
 import { forgetIdentity, fromPlain, loadIdentity, saveIdentity } from "./store";
-import { thisDevice, type Context } from "./types";
+import { words, type Context, type Words } from "./types";
 
 export const CALLBACK_PORT = 4794;
 const SAMSUNG_SIGN_IN =
@@ -32,11 +32,7 @@ export function signInUrl(nonce: string): string {
 export function signInNonce(url: string | null): string | null {
   return /#([0-9a-f]{32})$/.exec(url ?? "")?.[1] ?? null;
 }
-const REINSTALL_NOTICE =
-  "A new certificate means apps signed with another one (Nuvio, TizenBrew) have to be installed again.";
-function day(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
+const REINSTALL_NOTICE = words("sign_in_reinstall");
 
 /** The first time a certificate of this identity stops working, or null when it cannot be read. */
 export function validUntil(identity: SigningIdentity): Date | null {
@@ -53,11 +49,7 @@ function useIdentity(ctx: Context, identity: SigningIdentity): void {
   const until = validUntil(identity);
   ctx.secret.identity = identity;
   const rows = ctx.state().rows.filter((row) => row.id !== "certificate");
-  rows.push({
-    id: "certificate",
-    ok: true,
-    detail: "A new certificate is ready" + (until ? ", valid until " + day(until) : "")
-  });
+  rows.push({ id: "certificate", ok: true });
   ctx.set({
     identity: { validUntil: until ? until.toISOString() : null },
     signInUrl: null,
@@ -67,7 +59,7 @@ function useIdentity(ctx: Context, identity: SigningIdentity): void {
   });
 }
 
-function askForSignIn(ctx: Context, notices: string[]): void {
+function askForSignIn(ctx: Context, notices: Words[]): void {
   ctx.secret.identity = null;
   ctx.set({
     step: "sign-in",
@@ -107,15 +99,7 @@ export function newCertificate(ctx: Context): void {
 export function signInBlocked(ctx: Context): void {
   // A problem already shown (Samsung's refusal, say) says more than this one.
   if (ctx.state().step !== "sign-in" || ctx.state().problem) return;
-  ctx.set({
-    problem: {
-      code: "CALLBACK_PORT_BUSY",
-      message:
-        "This page cannot get Samsung's answer by itself: another app on " +
-        thisDevice(ctx.state().device) +
-        " may use its port, and that app can see your sign-in. If you continue, paste Samsung's answer here after you sign in."
-    }
-  });
+  ctx.set({ problem: { code: "CALLBACK_PORT_BUSY", words: words("sign_in_port_body") } });
 }
 
 /** Samsung's answer, pasted or caught on the sign-in callback: makes the certificate for this TV. */
@@ -124,16 +108,10 @@ export async function submitAnswer(ctx: Context, text: string): Promise<void> {
   if (ctx.state().step !== "sign-in" || !tv || !duid) return;
   const info = parseAccessInfo(text);
   if (!info) {
-    ctx.set({
-      problem: {
-        code: "BAD_ANSWER",
-        message:
-          "That is not Samsung's answer. Paste the whole address of the page after you signed in."
-      }
-    });
+    ctx.set({ problem: { code: "BAD_ANSWER", words: words("paste_wrong") } });
     return;
   }
-  ctx.set({ busy: "Asking Samsung for the certificate", problem: null });
+  ctx.set({ busy: words("sign_in_asking"), problem: null });
   try {
     const keys = {
       author: await ctx.deps.generateKeyPair(),
@@ -150,10 +128,7 @@ export async function submitAnswer(ctx: Context, text: string): Promise<void> {
       busy: null,
       problem: {
         code: typeof code === "string" ? code : "CERT_REQUEST_FAILED",
-        message:
-          error instanceof Error
-            ? "Samsung did not give a certificate: " + error.message
-            : "Samsung did not give a certificate"
+        words: words("sign_in_refused_title")
       }
     });
   }
