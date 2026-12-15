@@ -3,10 +3,12 @@
 // refuses to start it with them while it runs, so the page hands its start to the store: the store
 // comes forward with the page's own start screen (runtime start-screen.ts, the line where the page
 // had got to), the page leaves once it is covered, and the store asks the mod's service for the
-// DevTools start. The screen goes when the mod comes in front. A store opened only for this then
-// leaves too, so leaving the mod goes back to where the person was, and it does not start its own
-// page meanwhile, which held the screen back. Any app can send this request: every value is
-// checked and bounded, and it only draws text and a picture.
+// DevTools start. The screen goes when the mod comes in front, and the store then leaves, also when
+// it ran before: a hidden page draws no frame, so the TV would keep this screen as the store's
+// picture and show it when the store is next opened. Leaving the mod goes back to the app list,
+// where the person came from. A store opened only for this does not start its own page meanwhile,
+// which held the screen back. Any app can send this request: every value is checked and bounded,
+// and it only draws text and a picture.
 
 import { drawStart, START_ICON_MAX } from "@tizenshelf/runtime/build/page/start-screen";
 
@@ -133,7 +135,7 @@ function seen(request: StartRequest): boolean {
 
 /**
  * Draws the start screen and starts the mod, when an app asked the store for that. `openedForIt`:
- * the request opened the store, which leaves once the mod covers it.
+ * the request opened the store, which then holds its own page back.
  */
 export function takeOverStart(openedForIt = false): void {
   const request = requested();
@@ -177,7 +179,7 @@ export function takeOverStart(openedForIt = false): void {
       request.packageId + ".Svc",
       function () {
         // the mod's service starts the app with DevTools once its page has left
-        leaveWhenCovered = opened;
+        leaveWhenCovered = true;
       },
       failed
     );
@@ -192,6 +194,7 @@ document.addEventListener("visibilitychange", function () {
     return;
   }
   if (leaveWhenCovered) {
+    leaveWhenCovered = false;
     tizenApi()?.application.getCurrentApplication().exit();
     return;
   }
