@@ -120,15 +120,14 @@ test("the store draws the app's screen where the app left it, asks for the start
   // The same request, seen again as the store becomes visible: drawn and asked once.
   listeners.visibilitychange();
   assert.equal(launches.length, 1);
+  assert.equal(exits, 0);
+  // Covered by the mod: it leaves although it ran before, because a hidden page draws nothing and
+  // the TV would show this screen the next time the store is opened.
   globalThis.document.hidden = true;
   listeners.visibilitychange();
-  assert.equal(screenOf(), null);
-  // Coming back to the store later shows the store.
+  assert.equal(exits, 1);
   globalThis.document.hidden = false;
-  listeners.visibilitychange();
-  assert.equal(screenOf(), null);
-  // It ran before the request, so it stays where it was.
-  assert.equal(exits, 0);
+  exits = 0;
 });
 
 test("a second handover with the same since is still taken (page 2 ended before it cleared it)", () => {
@@ -143,6 +142,8 @@ test("a second handover with the same since is still taken (page 2 ended before 
     globalThis.document.hidden = false;
   }
   assert.equal(launches.length, before + 2);
+  assert.equal(exits, 2);
+  exits = 0;
 });
 
 test("a store opened only for the start leaves when the app covers it, its page never started", () => {
