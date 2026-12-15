@@ -253,6 +253,15 @@ test("a start page DevTools does not drive leaves when hidden; Home while it ask
   assert.equal(exits(driven), 1);
 });
 
+test("Back on a start screen, a failure or the page DevTools drives, ends the start", () => {
+  for (const world of [{ answer: "store" }, { answer: "fail" }, { answer: "attach" }]) {
+    const result = run({ ...world, storage: { "os.start.TsAAAAAAAA": "5" } });
+    result.listeners["window:keydown"].forEach((fn) => fn({ keyCode: 10009 }));
+    assert.deepEqual(result.calls.at(-1), ["exit"], JSON.stringify(world));
+    assert.equal(result.storage["os.start.TsAAAAAAAA"], undefined);
+  }
+});
+
 test("a page started again while the first start waits for the app to leave goes at once", () => {
   const result = run({ answer: "leave", storage: { "os.start.TsAAAAAAAA": "5" } });
   assert.deepEqual(result.calls.at(-1), ["exit"]);

@@ -45,6 +45,7 @@ const EXIT_POLL_MS = 50;
 const ATTACH_POLL_MS = 50;
 const DEBUG_TIMEOUT_MS = 30000;
 const PORT = /port[^0-9]*(\d+)/i;
+const ENDED = "APP_ENDED";
 
 interface DebugTarget {
   type?: unknown;
@@ -85,13 +86,14 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
         return retry();
       }, retry);
     }
-    // DevTools has the page once the app has loaded it; an app that ended has none to give.
+    // DevTools has the page once the app has loaded it; an app that ended has none to give. It
+    // was left (Back on its start screen) or ended by the TV: no failure to bring back.
     function retry(): Promise<string> {
       return deps
         .sleep(ATTACH_POLL_MS)
         .then(isRunning)
         .then(function (running) {
-          if (!running) throw new Error("CDP_NO_TARGET");
+          if (!running) throw new Error(ENDED);
           return attempt();
         });
     }
@@ -158,7 +160,7 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
         phase = "idle";
         const code = (error as { code?: string }).code ?? (error as Error).message;
         deps.log("relaunch-failed", { reason: code });
-        deps.onFailure(code);
+        if (code !== ENDED) deps.onFailure(code);
       });
     }
   };
