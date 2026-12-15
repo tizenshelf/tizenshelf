@@ -3,6 +3,7 @@
 // that the screen's title (#f5f5f7) reads on them. Worked out once, when the app is packed.
 
 import * as zlib from "zlib";
+import { alloc } from "./buffers";
 
 const SIGNATURE = "89504e470d0a1a0a";
 /** The most pixels read along each side of the icon. */
@@ -68,7 +69,7 @@ function predict(filter: number, a: number, b: number, c: number): number {
 // The pixels of the inflated rows `raw` (each a filter byte and `row` bytes), or null.
 function unfilter(raw: Buffer, row: number, height: number, depth: number): Buffer | null {
   if (raw.length < (row + 1) * height) return null;
-  const data = Buffer.alloc(row * height);
+  const data = alloc(row * height);
   for (let y = 0; y < height; y += 1) {
     const filter = raw[y * (row + 1)];
     if (filter > 4) return null;
