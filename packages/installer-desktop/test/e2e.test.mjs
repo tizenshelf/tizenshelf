@@ -130,8 +130,11 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   const rootFile = path.join(dir, "root.json");
   fs.writeFileSync(rootFile, JSON.stringify(sigstore.trustedRoot));
   process.env.TIZENSHELF_TEST_ROOT = rootFile;
+  // A release build: a build without a release version (0.0.x) does not look for a newer one.
+  process.env.TIZENSHELF_VERSION = "v1.0.0";
   await build(engineOptions(out));
   delete process.env.TIZENSHELF_TEST_ROOT;
+  delete process.env.TIZENSHELF_VERSION;
   const PACKAGE = "tizenshelf-installer-linux-x64.flatpak";
   const sums =
     "ab".repeat(32) +

@@ -85,7 +85,9 @@ release has `latest.json` (GitHub's answer, with `tag_name`) and
 `SHA256SUMS.sigstore.json`. `localSigstore()` of `packages/catalog-tools`
 makes the trusted root and signs the list, with the identity
 `https://github.com/tizenshelf/tizenshelf/.github/workflows/release.yml@refs/tags/<tag>`.
-A release build sets neither variable.
+Set `TIZENSHELF_VERSION` to a release older than the fake one: a build without
+a release version (0.0.x) does not look for updates. A release build sets
+neither of the first two variables.
 
 ## Tests
 
