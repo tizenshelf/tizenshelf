@@ -108,7 +108,10 @@ function fakeTv(answer) {
 test("the shipped engine bundle finds the TV, installs TizenShelf and hands over the certificate", async () => {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? "/tmp"), "os-e2e-"));
   const out = path.join(dir, "app.js");
+  // A release build: a build without a release version (0.0.x) does not look for a newer one.
+  process.env.TIZENSHELF_VERSION = "v1.0.0";
   const options = bundleOptions(path.join(here, "..", "src", "app.ts"), out);
+  delete process.env.TIZENSHELF_VERSION;
   options.plugins = [
     {
       name: "fake-capacitor",

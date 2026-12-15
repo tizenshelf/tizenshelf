@@ -82,7 +82,10 @@ function getJson(url: string): Promise<unknown> {
   });
 }
 
-/** The newer release, or null; a cached answer under a day old is used. Never rejects. */
+/**
+ * The newer release, or null; a cached answer under a day old is used. Never rejects. A build
+ * without a release version (0.0.x: a local or CI build) is not a release, so none is newer.
+ */
 export async function checkForUpdate(options: {
   cacheFile: string;
   now: () => number;
@@ -90,6 +93,7 @@ export async function checkForUpdate(options: {
   current?: string;
 }): Promise<Latest | null> {
   const current = options.current ?? VERSION;
+  if (/^v?0\.0\./.test(current)) return null;
   try {
     const cached = JSON.parse(fs.readFileSync(options.cacheFile, "utf8")) as Cache;
     if (options.now() - cached.checkedAt < DAY_MS) {

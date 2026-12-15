@@ -63,3 +63,16 @@ test("the answer is kept for a day, and a failing network is no news", async () 
   assert.equal((await checkForUpdate(options)).version, "v1.2.0");
   assert.equal(asked, 2);
 });
+
+test("a build without a release version (0.0.x) is offered no release", async () => {
+  const cacheFile = path.join(tempDir("update-dev"), "u.json");
+  for (const current of ["0.0.0", "0.0.1"]) {
+    const found = await checkForUpdate({
+      cacheFile,
+      current,
+      now: () => 1_000_000,
+      fetchJson: () => Promise.resolve(release)
+    });
+    assert.equal(found, null, current);
+  }
+});
