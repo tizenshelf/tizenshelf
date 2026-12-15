@@ -11,6 +11,29 @@ const RUN_MS = 1500;
 /** The longest icon (a data address) an app hands to the store with its start. */
 export const START_ICON_MAX = 60000;
 
+/** Reads a file of the package at once (Tizen 5.0 and later). */
+export interface PackageFiles {
+  openFile?(path: string, mode: string): { readData(): Uint8Array<ArrayBuffer>; close(): void };
+}
+
+/**
+ * Adds the screen's font from the package file at `path`, ready for the first frame: a CSS font
+ * loads only once a layout needs it, and the TV showed that first frame without the title. A TV that
+ * cannot read it (before Tizen 5.0, or the read fails) loads it as start.css says.
+ */
+export function fontNow(files: PackageFiles | undefined, path: string): void {
+  try {
+    if (!files?.openFile) return;
+    const file = files.openFile(path, "r");
+    const bytes = file.readData();
+    file.close();
+    const fonts = document.fonts as unknown as { add(face: FontFace): void };
+    fonts.add(new FontFace("Overpass", bytes, { weight: "400 900" }));
+  } catch {
+    // as start.css says
+  }
+}
+
 export interface StartApp {
   name: string;
   /** The catalog entry's id: it picks the letter tile's colours. */

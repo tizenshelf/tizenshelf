@@ -15,7 +15,7 @@
 
 import type { Keys } from "./card";
 import type { Offer } from "./offer";
-import { drawStart, START_ICON_MAX, type StartScreen } from "./start-screen";
+import { drawStart, fontNow, START_ICON_MAX, type StartScreen } from "./start-screen";
 
 /** The start screen's words in every language, as JSON (the build puts them in). */
 declare const TIZENSHELF_WORDS: Record<string, string>;
@@ -139,6 +139,8 @@ function startScreen(settings: Settings, since?: number): StartScreen | null {
   if (!root) return null;
   const now = new Date().getTime();
   shownAt = since && since <= now ? since : now;
+  if (typeof tizen !== "undefined")
+    fontNow(tizen.filesystem, "wgt-package/tizenshelf/overpass.woff2");
   screen = drawStart(
     root,
     {

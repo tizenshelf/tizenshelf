@@ -44,6 +44,8 @@ interface TizenApi {
     ): void;
   };
   filesystem: {
+    /** Tizen 5.0 and later. */
+    openFile?(path: string, mode: string): { readData(): Uint8Array<ArrayBuffer>; close(): void };
     resolve(
       location: string,
       onSuccess: (file: TizenFileHandle) => void,
