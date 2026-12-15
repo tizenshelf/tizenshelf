@@ -13,11 +13,12 @@
 //   service  the store service's cold start: process start to the first /state (with a catalog of
 //            40 entries on disk), how long requiring its bundle takes, and how much of the start
 //            the disk took (no budget: it says why a start was slow).
-//   page     the store page in Chromium at the TV's CPU speed (CPU below): its script run
-//            (DOMContentLoaded), a cold open (no service running: the page starts it) and a warm
-//            one, to the first screen a person can use; then, over 40 focus moves, the 95th
-//            percentile of their latency (key press to the frame that shows it), the share of
-//            frames that missed a 60 Hz vsync meanwhile, and the heap.
+//   page     the store page in Chromium at the TV's CPU speed (CPU below): its load with its
+//            script run (the load event: the TV shows an app only after it), a cold open (no
+//            service running: the page starts it) and a warm one, to the first screen a person
+//            can use; then, over 40 focus moves, the 95th percentile of their latency (key press
+//            to the frame that shows it), the share of frames that missed a 60 Hz vsync
+//            meanwhile, and the heap.
 //   module   a packed app module's open (start screen, service start, then the module's own page
 //            running its script); a site modification's attach, measured on the service side with
 //            a fake TV (its exit, `0 debug` and DevTools target take fixed times): the time the
@@ -399,7 +400,7 @@ async function benchPage(browser) {
       await page.waitForFunction("window.__ready > 0", null, { timeout: 60000, polling: 50 });
       const warm = await page.evaluate("window.__ready");
       const script = await page.evaluate(
-        "performance.getEntriesByType('navigation')[0].domContentLoadedEventStart"
+        "performance.getEntriesByType('navigation')[0].loadEventStart"
       );
       // The keys are pressed once the start is over (the CPU at its steady rate, the start's own
       // work done): pressed 500 ms after the first screen, the first dozen fell into the start,
