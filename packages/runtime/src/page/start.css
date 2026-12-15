@@ -90,3 +90,12 @@ h1 {
     transform: translateX(340%);
   }
 }
+/* Hidden until the page knows it stays (shim.ts, setStatus). */
+.rail,
+.stage {
+  visibility: hidden;
+}
+.shown .rail,
+.shown .stage {
+  visibility: visible;
+}
