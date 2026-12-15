@@ -65,8 +65,10 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
   defect of the change. In the nightly run the same job fails `required`,
   and the "Automation status" issue reports it. For the nightly run and for
   a release, `rerun.yml` then runs the job again every 30 minutes, for 12
-  hours after the run started. A release publishes nothing before its `mac`
-  job passed, and goes out without a person when a Mac comes.
+  hours after the run started. A release does not wait for its `mac` job:
+  when no Mac came, it goes out without the `.dmg` files, and its Mac single
+  files have not been started on a Mac. When the `mac` job passes later,
+  `publish` runs again and adds the `.dmg` files to the release.
 - A pull request labelled `release` gets the full screen sweep from its next
   push.
 - Live signing with Sigstore's public services (in `floors`) runs only when
