@@ -39,8 +39,9 @@
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import { letterGradient } from "@tizenshelf/core/dist/letter-tile";
 import { addCss } from "./css";
-import { iconSource, iconState, letterGradient, letterHash, setIconSmall } from "./kit";
+import { iconSource, iconState, letterHash, setIconSmall } from "./kit";
 import { pictureUrl, whenDecoded } from "./picture";
 import { artColor } from "./entry-info";
 import { blurOnce } from "./blur";

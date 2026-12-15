@@ -13,6 +13,7 @@
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import { letterTileBackground } from "@tizenshelf/core/dist/letter-tile";
 import { Focusable } from "./focusable";
 import { sha256Hex } from "./hmac";
 import { Icon, type IconName } from "./icons";
@@ -203,21 +204,6 @@ export function Panel(props: PanelProps): VNode {
   );
 }
 
-const ICON_GRADIENTS = [
-  ["#ff6a4f", "#d0221f"],
-  ["#3a2873", "#120b28"],
-  ["#2a8cc4", "#0c2f4d"],
-  ["#6f3a8f", "#311845"],
-  ["#ff8a3d", "#b23a17"],
-  ["#2f9e6e", "#124a35"],
-  ["#497cfd", "#162a73"],
-  ["#da83be", "#6d2a57"]
-];
-function hash(text: string): number {
-  let n = 0;
-  for (let i = 0; i < text.length; i += 1) n = (n * 31 + text.charCodeAt(i)) % 2147483647;
-  return n;
-}
 // Entry id -> address of its kept icon; the page and the phone page set it from each new state.
 let iconSources: Record<string, string> = {};
 // Entry id -> true while the store is still fetching the icon it pins (no letter tile yet).
@@ -240,10 +226,6 @@ export function iconState(id: string): string {
 /** The address of the app's kept icon, if the store keeps one. */
 export function iconSource(id: string): string | undefined {
   return Object.prototype.hasOwnProperty.call(iconSources, id) ? iconSources[id] : undefined;
-}
-/** The two colours of the app's letter tile. */
-export function letterGradient(id: string): string[] {
-  return ICON_GRADIENTS[hash(id) % ICON_GRADIENTS.length];
 }
 
 const letters: Record<string, string> = {};
@@ -287,7 +269,6 @@ export function AppIcon(props: {
   glyph?: IconName;
   src?: string;
 }): VNode {
-  const g = ICON_GRADIENTS[hash(props.id) % ICON_GRADIENTS.length];
   const whole = props.src ?? iconSources[props.id];
   const src = whole && (iconSmall[whole] ?? whole);
   // the icon is on its way: a quiet plate, no letter that would change into the icon
@@ -300,7 +281,7 @@ export function AppIcon(props: {
       ? "url(" + src + ") center/cover"
       : waiting
         ? ev.plate
-        : "linear-gradient(155deg," + g[0] + "," + g[1] + ")",
+        : letterTileBackground(props.id),
     // no shadow at rest (only a focused thing lifts): a hairline, so a dark icon has an edge
     boxShadow: shadows.edge
   };
