@@ -44,6 +44,7 @@ export interface StartRequest {
 const PICTURE = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 const DONE = "os.start.done";
 const BACK_KEY = 10009;
+const OK_KEY = 13;
 const SERVICE = "http://tizen.org/appcontrol/operation/service";
 
 /** The start an app asked for with the app control `items`, or null when it asked for none. */
@@ -108,12 +109,15 @@ let opened = false;
 let leaveWhenCovered = false;
 // the start on screen
 let current: StartRequest | null = null;
+// asks again, after a failure: OK
+let retry: (() => void) | null = null;
 // page.js's start, held while the screen of a store opened only for the start is up
 let held: (() => void) | null = null;
 function lift(): void {
   if (root?.parentNode) root.parentNode.removeChild(root);
   root = null;
   current = null;
+  retry = null;
   window.removeEventListener("keydown", onKey, true);
   const run = held;
   held = null;
@@ -148,6 +152,12 @@ function tell(
 function onKey(event: KeyboardEvent): void {
   event.stopPropagation();
   event.preventDefault();
+  const again = retry;
+  if (event.keyCode === OK_KEY && again) {
+    retry = null;
+    again();
+    return;
+  }
   const api = tizenApi();
   if (event.keyCode !== BACK_KEY || !current || !api) return;
   tell(api, current.packageId, "cancel");
@@ -200,19 +210,23 @@ export function takeOverStart(openedForIt = false): void {
     navigator.language || "en",
     request.since
   );
-  screen.starting();
-  tell(
-    api,
-    request.packageId,
-    "relaunch-debug",
-    function () {
-      // the mod's service starts the app with DevTools once its page has left
-      leaveWhenCovered = true;
-    },
-    function () {
-      screen.failed(false);
-    }
-  );
+  const ask = function (): void {
+    screen.starting();
+    tell(
+      api,
+      request.packageId,
+      "relaunch-debug",
+      function () {
+        // the mod's service starts the app with DevTools once its page has left
+        leaveWhenCovered = true;
+      },
+      function () {
+        screen.failed(true);
+        retry = ask;
+      }
+    );
+  };
+  ask();
 }
 
 document.addEventListener("visibilitychange", function () {
