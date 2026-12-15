@@ -65,8 +65,8 @@ test("the start screen is a template with no inline script and external styles",
 test("the shim reads no file but its own font", () => {
   const shim = readFileSync(path.join(dist, "shim.js"), "utf8");
   assert.ok(!shim.includes("/home/owner/share"));
-  assert.deepEqual(shim.match(/filesystem[^)]*\)/g), [
-    'filesystem,"wgt-package/tizenshelf/overpass.woff2")'
+  assert.deepEqual(shim.match(/filesystem,"[^"]*"/g), [
+    'filesystem,"wgt-package/tizenshelf/overpass.woff2"'
   ]);
   assert.ok(shim.includes("/appcontrol/operation/service"));
 });

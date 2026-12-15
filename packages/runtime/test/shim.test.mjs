@@ -166,6 +166,8 @@ function run({
       tvinputdevice: { registerKeyBatch: (keys) => calls.push(["keys", keys.join(",")]) }
     }
   };
+  sandbox.document.defaultView = sandbox;
+  Object.defineProperty(start, "ownerDocument", { value: sandbox.document });
   if (frozen) Object.freeze(sandbox.tizen.application);
   vm.runInNewContext(bundle, sandbox, { filename: "shim.js" });
   // the page's first frame
@@ -510,23 +512,32 @@ test("a catalog widget's scripts reach their own services by the package id they
 
 // A window of the site as the app's page reaches it: about:blank first, then each page of the site.
 function siteWindow({ unreachable = false, addFails = false, trustedTypes = false } = {}) {
-  const page = (url) => ({
-    URL: url,
-    readyState: "loading",
-    head: {
-      appendChild: (element) => {
-        if (addFails) throw new Error("refused");
-        win.added.push(element.text);
-      }
-    },
-    createElement: () => ({}),
-    write: () => undefined,
-    close: () => undefined
-  });
+  const page = (url) => {
+    const body = new FakeElement("body");
+    return {
+      URL: url,
+      readyState: "loading",
+      head: {
+        appendChild: (element) => {
+          if (element.tagName !== "script") return (win.head[element.tagName] = element);
+          if (addFails) throw new Error("refused");
+          win.added.push(element.text);
+        }
+      },
+      body,
+      get root() {
+        return body.find("div");
+      },
+      createElement: (tagName) => new FakeElement(tagName),
+      write: () => undefined,
+      close: () => undefined
+    };
+  };
   let current = page("about:blank");
   let pagehide = null;
   const win = {
     added: [],
+    head: {},
     policies: [],
     opener: "the app",
     closed: false,
@@ -554,7 +565,10 @@ function siteWindow({ unreachable = false, addFails = false, trustedTypes = fals
 }
 
 const MOD = { "data-main": "module/dist/userScript.js" };
-const MOD_FILE = { "tizenshelf/../module/dist/userScript.js": "tizentube()" };
+const MOD_FILE = {
+  "tizenshelf/../module/dist/userScript.js": "tizentube()",
+  "tizenshelf/start.css": "#os-start{}"
+};
 const tick = (result, times = 3) => {
   for (let i = 0; i < times && result.timers.length; i += 1) result.timers.shift()[0]();
 };
@@ -567,13 +581,20 @@ test("a site mod opens its site in a window of its own and adds its script to ea
     assert.deepEqual(startOf(result), [], "no store, no second start");
     assert.equal(site.address, "https://site.invalid/");
     assert.equal(site.opener, null, "Back at the site's root leaves the app");
+    // The window shows this page's start screen, going on as it was, until the site draws.
+    const first = site.document;
+    assert.equal(startShown(first.root).title, result.screen().title);
+    assert.match(startShown(first.root).className, /^shown cont/);
+    assert.equal(site.head.base.href, "tizenshelf/");
+    assert.equal(site.head.style.textContent, "#os-start{}");
     tick(result);
-    assert.deepEqual(site.added, [], "nothing in the black page before the site");
+    assert.deepEqual(site.added, [], "nothing in the start screen before the site");
     site.load("https://site.invalid/");
     tick(result);
     assert.deepEqual(site.added, [], "nothing while the site's page is still loading");
     site.document.readyState = "interactive";
     tick(result);
+    assert.equal(result.screen().title, null, "Back out of the site passes no start screen");
     site.load("https://site.invalid/?again");
     site.document.readyState = "complete";
     tick(result);

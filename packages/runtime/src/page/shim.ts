@@ -143,9 +143,14 @@ function startScreen(settings: Settings, since?: number): StartScreen | null {
   if (!root) return null;
   const now = new Date().getTime();
   shownAt = since && since <= now ? since : now;
+  screen = drawStartIn(root, settings, since);
+  return screen;
+}
+
+function drawStartIn(root: HTMLElement, settings: Settings, since?: number): StartScreen {
   if (typeof tizen !== "undefined")
-    fontNow(tizen.filesystem, "wgt-package/tizenshelf/overpass.woff2");
-  screen = drawStart(
+    fontNow(tizen.filesystem, "wgt-package/tizenshelf/overpass.woff2", root.ownerDocument);
+  return drawStart(
     root,
     {
       name: settings.name,
@@ -156,7 +161,6 @@ function startScreen(settings: Settings, since?: number): StartScreen | null {
     navigator.language || "en",
     since
   );
-  return screen;
 }
 
 // The page's keys, watched before any of its own scripts can ask for them: until the offer holds
@@ -372,6 +376,7 @@ function startAs(settings: Settings, answer: string): void {
 // when the window cannot be opened or reached, the start goes on the DevTools way with the answer.
 function beginOpen(settings: Settings): void {
   let script: string | null = null;
+  let styles: string | null = null;
   let drawn = false;
   let answer: string | null = null;
   let site: "waiting" | "open" | "failed" | "not opened" | "decided" = "waiting";
@@ -388,27 +393,50 @@ function beginOpen(settings: Settings): void {
     site = "decided";
   };
   const open = function (): void {
-    if (script === null || !drawn) return;
+    if (script === null || styles === null || !drawn) return;
     if (document.hidden || !script || answer === "attach" || answer === "leave")
       site = "not opened";
     else {
       site = "open";
       opened = true;
-      closeSite = openSite(
-        settings.website,
-        script,
-        function () {
+      const css = styles;
+      closeSite = openSite(settings.website, script, {
+        // The same start screen, going on where this page's had got to, until the site draws.
+        draw: function (doc) {
+          doc.write("<!doctype html><html><head></head><body></body></html>");
+          doc.close();
+          const base = doc.createElement("base");
+          base.href = settings.base;
+          const style = doc.createElement("style");
+          style.textContent = css;
+          doc.head.appendChild(base);
+          doc.head.appendChild(style);
+          const root = doc.createElement("div");
+          root.id = "os-start";
+          doc.body.appendChild(root);
+          drawStartIn(root, settings, shownAt).starting();
+        },
+        // Nothing of this page shows again: Back out of the site passes it on the way to Home.
+        added: function () {
+          const root = document.getElementById("os-start");
+          if (root) root.innerHTML = "";
+        },
+        failed: function () {
           site = "failed";
           decide();
         },
         // Back at the site's first screen: the app leaves, as it does on later TVs
-        leave
-      );
+        closed: leave
+      });
     }
     decide();
   };
   readPackageFile(settings.base + "../" + settings.main, function (text) {
     script = text;
+    open();
+  });
+  readPackageFile(settings.base + "start.css", function (text) {
+    styles = text;
     open();
   });
   window.addEventListener("load", function () {

@@ -34,22 +34,26 @@ export function addScript(win: SiteWindow, doc: Document, script: string): void 
   doc.head.appendChild(element);
 }
 
+/** What the page does at each step of a site's window. */
+export interface SiteSteps {
+  /** Draws the window's first document: it shows until the site's first paint. */
+  draw: (doc: Document) => void;
+  /** The site's first page has the script. */
+  added: () => void;
+  /** The window could not be opened or reached, or the first add threw; the window is closed. */
+  failed: () => void;
+  /** The window closed: on Tizen 5.5 and 6.0 Back at the site's first screen closes it. */
+  closed: () => void;
+}
+
 /**
- * Opens `website` black first (the TV shows black, not white, until the site draws) and adds
- * `script` to each document of the site once the site's page is parsed: a mod may use the body as
- * it starts (TizenTube's MutationObserver threw on a page still loading on Tizen 5.5 to 6.5). `failed` is called,
- * with the window closed again, when the window cannot be opened or reached or the first add
- * throws; after one add, a later document that cannot be reached is left as it is. `closed` is
- * called when the window closes: on Tizen 5.5 and 6.0 Back at the site's first screen closes it
- * instead of leaving the app. The function returned closes the window and ends the wait, with
- * neither call.
+ * Opens `website` in a window whose first document `steps.draw` draws, and adds `script` to each
+ * document of the site once the site's page is parsed: a mod may use the body as it starts
+ * (TizenTube's MutationObserver threw on a page still loading on Tizen 5.5 to 6.5). After one add,
+ * a later document that cannot be reached is left as it is. The function returned closes the
+ * window and ends the wait, with no further step.
  */
-export function openSite(
-  website: string,
-  script: string,
-  failed: () => void,
-  closed: () => void
-): () => void {
+export function openSite(website: string, script: string, steps: SiteSteps): () => void {
   let stopped = false;
   let win: SiteWindow | null = null;
   const stop = function (): void {
@@ -59,14 +63,11 @@ export function openSite(
   try {
     win = window.open("about:blank", "_blank");
     if (!win) throw new Error("no window");
-    win.document.write(
-      "<!doctype html><html style='background:#000'><body style='background:#000'></body></html>"
-    );
-    win.document.close();
+    steps.draw(win.document);
     win.location.replace(website);
   } catch {
     closeQuietly(win);
-    failed();
+    steps.failed();
     return stop;
   }
   try {
@@ -78,11 +79,15 @@ export function openSite(
   addToEachPage(
     win,
     script,
-    function () {
-      closeQuietly(win);
-      failed();
+    {
+      draw: steps.draw,
+      added: steps.added,
+      failed: function () {
+        closeQuietly(win);
+        steps.failed();
+      },
+      closed: steps.closed
     },
-    closed,
     function () {
       return stopped;
     }
@@ -103,8 +108,7 @@ function closeQuietly(win: Window | null): void {
 function addToEachPage(
   win: SiteWindow,
   script: string,
-  failed: () => void,
-  closed: () => void,
+  steps: SiteSteps,
   stopped: () => boolean
 ): void {
   let added: Document | null = null;
@@ -113,7 +117,7 @@ function addToEachPage(
     const look = function (): void {
       if (stopped()) return;
       if (win.closed) {
-        closed();
+        steps.closed();
         return;
       }
       let doc: Document;
@@ -125,9 +129,10 @@ function addToEachPage(
         }
         addScript(win, doc, script);
       } catch {
-        if (!added) failed();
+        if (!added) steps.failed();
         return;
       }
+      if (!added) steps.added();
       added = doc;
       win.addEventListener("pagehide", waitForDocument);
     };
