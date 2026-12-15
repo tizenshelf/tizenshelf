@@ -175,8 +175,8 @@ function keepTold(told: Told, kept: string): string {
 
 addCss(
   [
-    ".rb{position:absolute;top:40px;z-index:2;max-width:1728px;height:112px;box-sizing:border-box;" +
-      "display:flex;align-items:center;padding:0 36px 0 20px;background:#1d1b19;" +
+    ".rb{position:absolute;top:40px;z-index:2;max-width:1728px;min-height:112px;box-sizing:border-box;" +
+      "display:flex;align-items:center;padding:16px 36px 16px 20px;background:#1d1b19;" +
       "border:1px solid #383634;border-radius:24px;box-shadow:0 18px 44px rgba(0,0,0,.55);" +
       "animation:rb-i " +
       String(ev.ms.card) +
@@ -188,8 +188,7 @@ addCss(
       "," +
       move("transform", ev.ms.card) +
       "}",
-    ".rb.low{top:136px}",
-    "html[dir=rtl] .rb{padding:0 20px 0 36px}",
+    "html[dir=rtl] .rb{padding:16px 20px 16px 36px}",
     "@keyframes rb-i{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}",
     ".rb-ic{display:flex;flex-shrink:0}",
     // several apps: their icons side by side, each with its own corners and an edge that shows a
@@ -204,9 +203,13 @@ addCss(
     ".rb-g{display:flex;align-items:center;justify-content:center;width:72px;height:72px;" +
       "border-radius:16px;background:rgba(255,255,255,.08)}",
     ".rb-t{min-width:0;margin-left:24px}",
-    // the title is never cut: the box grows to hold it (under the bar where it meets the tabs);
-    // the second line (names, or where they came from) ends in "..." where it does not fit
+    // the title is never cut: where it does not fit on one line it takes two and the second line
+    // goes; the second line (names, or where they came from) ends in "..." where it does not fit
     ".rb-t b{display:block;font-size:32px;font-weight:700;line-height:1.25;white-space:nowrap}",
+    ".rb.two .rb-t b{white-space:normal}",
+    ".rb.two .rb-t span{display:none}",
+    // and of several apps only the first icon stays, to give the title the room
+    ".rb.two .rb-ic.many>:not(:first-child){display:none}",
     ".rb-t span{display:block;max-width:700px;margin-top:2px;font-size:" +
       String(typeScale.secondary) +
       "px;line-height:1.25;color:" +
@@ -223,25 +226,29 @@ function BoxView(props: { box: Box; out: boolean; state: StoreState | null }): V
   const style = isRtl() ? { left: 96 } : { right: 96 };
   const state = props.state;
   const ref = useRef<HTMLDivElement>(null);
-  // beside the top bar's tabs where it fits there; where not (a long language), under the bar.
-  // Read once as the box comes in
-  const [low, setLow] = useState(false);
+  // beside the top bar's tabs, never under the bar: the box is as wide as the room there
+  const [room, setRoom] = useState(1728);
+  const [two, setTwo] = useState(false);
   useLayoutEffect(() => {
     const nav = document.querySelector(".os-nav");
-    const box = ref.current;
-    if (!nav || !box) return;
+    if (!nav) return;
     const n = nav.getBoundingClientRect();
-    const r = box.getBoundingClientRect();
-    const gap = (16 * window.innerWidth) / 1920;
-    setLow(n.bottom > 0 && (isRtl() ? r.right > n.left - gap : r.left < n.right + gap));
+    const k = window.innerWidth / 1920;
+    const edge = (isRtl() ? window.innerWidth - n.left : n.right) / k;
+    setRoom(Math.min(1728, 1920 - 96 - 16 - edge));
+    setTwo(false);
   }, [b]);
+  useLayoutEffect(() => {
+    const title = ref.current?.querySelector(".rb-t b");
+    if (title && !two && title.scrollWidth > title.clientWidth) setTwo(true);
+  }, [room, two]);
   return (
     <div
       ref={ref}
       class={
-        "rb" + (b.glyph === "warn" ? " warn" : "") + (low ? " low" : "") + (props.out ? " out" : "")
+        "rb" + (b.glyph === "warn" ? " warn" : "") + (two ? " two" : "") + (props.out ? " out" : "")
       }
-      style={style}
+      style={{ ...style, maxWidth: room }}
       data-layer="1"
     >
       <div class={"rb-ic" + (b.ids.length > 1 ? " many" : "")}>
