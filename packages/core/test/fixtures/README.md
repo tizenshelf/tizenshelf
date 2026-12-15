@@ -20,3 +20,6 @@ friendlyName: "UserCertificate" })`, the call tizen.js uses for Samsung
 - `distributor-san.der`: a throw-away self-signed certificate, DER, with the
   subject alternative names `URN:tizen:packageid=` and
   `URN:tizen:deviceid=TESTDUID01`, made with `openssl req -x509 -addext`.
+- `icon-rgba.png`, `icon-palette.png`: a 96x96 icon in two hues, teal and
+  magenta, with transparent corners, as an 8-bit RGBA PNG and as a palette PNG
+  (ImageMagick `-draw`, then `PNG32:` and `PNG8:`).

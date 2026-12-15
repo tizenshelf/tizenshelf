@@ -16,6 +16,7 @@ import { codedError } from "./errors";
 import { readModuleManifest, type ModuleManifest } from "./module-source";
 import { packageIdFor, widgetVersionFor } from "./package-id";
 import { attributeOf, parseXml, type XmlElement } from "./xml";
+import { startColours } from "./start-colours";
 
 export interface RuntimeFiles {
   /** The page shim, bundled (shim.js). */
@@ -216,7 +217,11 @@ export function packModule(input: PackInput): Map<string, Buffer> {
   const out = new Map<string, Buffer>();
   out.set("config.xml", fromString(config));
   const attrs = shimAttributes(entry, manifest, packageId, appPath, main);
-  if (input.icon) attrs.icon = "tizenshelf/icon.png";
+  if (input.icon) {
+    attrs.icon = "tizenshelf/icon.png";
+    const colours = startColours(input.icon);
+    if (colours) attrs.colours = colours.join(",");
+  }
   out.set("index.html", fill(runtime.startScreen, "tizenshelf/", entry.name, attrs));
   out.set("tizenshelf/start.html", fill(runtime.startScreen, "", entry.name, attrs));
   addRuntimeFiles(out, runtime);
