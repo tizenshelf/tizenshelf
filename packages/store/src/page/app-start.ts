@@ -10,7 +10,7 @@
 // which held the screen back. Any app can send this request: every value is checked and bounded,
 // and it only draws text and a picture.
 
-import { drawStart, START_ICON_MAX } from "@tizenshelf/runtime/build/page/start-screen";
+import { drawStart, fontNow, START_ICON_MAX } from "@tizenshelf/runtime/build/page/start-screen";
 
 /** The start screen's words in every language, as JSON (the build puts them in). */
 declare const TIZENSHELF_WORDS: Record<string, string>;
@@ -84,22 +84,6 @@ function requested(): StartRequest | null {
     return request ? startRequest(request.appControl.data) : null;
   } catch {
     return null;
-  }
-}
-
-// The screen's font, ready for its first frame: a CSS font loads only once a layout needs it, and the
-// TV showed that first frame without the title. Read from the package's own file; a TV that cannot
-// (before Tizen 5.0) loads it as start.css says.
-function fontNow(api: TizenStart): void {
-  try {
-    if (!api.filesystem) return;
-    const file = api.filesystem.openFile("wgt-package/overpass.woff2", "r");
-    const bytes = file.readData();
-    file.close();
-    const fonts = document.fonts as unknown as { add(face: FontFace): void };
-    fonts.add(new FontFace("Overpass", bytes, { weight: "400 900" }));
-  } catch {
-    // as start.css says
   }
 }
 
@@ -196,7 +180,7 @@ export function takeOverStart(openedForIt = false): void {
   lift();
   opened = openedForIt;
   // (a store that ran before has the font)
-  if (opened) fontNow(api);
+  if (opened) fontNow(api.filesystem, "wgt-package/overpass.woff2");
   current = request;
   leaveWhenCovered = false;
   window.addEventListener("keydown", onKey, true);

@@ -24,6 +24,7 @@ function run({
   onLine = true,
   language = "en-US",
   frozen = false,
+  packageFiles = null,
   extra = {}
 } = {}) {
   const calls = [];
@@ -85,6 +86,7 @@ function run({
             }
           : new FakeElement(tagName),
       documentElement: { appendChild: (child) => root.push(child) },
+      fonts: { add: (face) => calls.push(["font", face.family, face.size, face.weight]) },
       addEventListener: (name, fn) => (listeners[name] ??= []).push(fn),
       removeEventListener: () => undefined
     },
@@ -105,7 +107,13 @@ function run({
     String,
     Number,
     Date,
+    FontFace: function (family, data, descriptors) {
+      this.family = family;
+      this.size = data.length;
+      this.weight = descriptors.weight;
+    },
     tizen: {
+      ...(packageFiles ? { filesystem: packageFiles } : {}),
       ApplicationControl: function (operation, a, b, c, data) {
         this.operation = operation;
         this.data = data;
@@ -259,6 +267,38 @@ test("Back on a start screen, a failure or the page DevTools drives, ends the st
     result.listeners["window:keydown"].forEach((fn) => fn({ keyCode: 10009 }));
     assert.deepEqual(result.calls.at(-1), ["exit"], JSON.stringify(world));
     assert.equal(result.storage["os.start.TsAAAAAAAA"], undefined);
+  }
+});
+
+test("the start screen has its font from the package before its first frame", () => {
+  const opened = [];
+  const result = run({
+    packageFiles: {
+      openFile: (path, mode) => {
+        opened.push(path + " " + mode);
+        return { readData: () => new Uint8Array(39380), close: () => opened.push("closed") };
+      }
+    }
+  });
+  assert.deepEqual(opened, ["wgt-package/tizenshelf/overpass.woff2 r", "closed"]);
+  const font = result.calls.findIndex(([name]) => name === "font");
+  assert.deepEqual(result.calls[font], ["font", "Overpass", 39380, "400 900"]);
+  assert.ok(font < result.calls.findIndex(([name]) => name === "launchAppControl"));
+  // a TV that cannot read it draws the screen as before, the font as start.css says
+  for (const packageFiles of [
+    null,
+    {
+      openFile: () => {
+        throw new Error("NotFoundError");
+      }
+    }
+  ]) {
+    const plain = run({ packageFiles });
+    assert.equal(plain.screen().title, "Starting Demo…");
+    assert.equal(
+      plain.calls.some(([name]) => name === "font"),
+      false
+    );
   }
 });
 
