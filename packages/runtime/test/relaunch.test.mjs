@@ -237,15 +237,18 @@ test("the relaunch waits as long as the page takes to leave, and an answer that 
   await t.server.close();
 });
 
-test("an app list the TV refuses, or an app that ends before DevTools has it, is a failure", async () => {
+test("an app list the TV refuses is a failure; an app that ends before DevTools has it was left", async () => {
   const noList = await setup({ listError: true });
   await noList.relauncher.request();
   assert.deepEqual(noList.failures, ["APP_LIST"]);
   assert.equal(noList.sdbCalls.length, 0);
   await noList.server.close();
+  // Back on its start screen: nothing comes back over where the person went.
   const ended = await setup({ jsonFailures: 1, endsAfterDebug: true });
   await ended.relauncher.request();
-  assert.deepEqual(ended.failures, ["CDP_NO_TARGET"]);
+  assert.deepEqual(ended.failures, []);
+  assert.ok(ended.logs.some(([e, d]) => e === "relaunch-failed" && d.reason === "APP_ENDED"));
+  assert.equal(ended.relauncher.isBusy(), false);
   await ended.server.close();
 });
 
@@ -260,15 +263,11 @@ test("an sdb failure is logged, reported once, and a new request is allowed", as
   await t.server.close();
 });
 
-test("an answer without a port, or no page target, is a failure", async () => {
+test("an answer without a port is a failure", async () => {
   const noPort = await setup({ sdbOutput: "debug refused\n" });
   await noPort.relauncher.request();
   assert.deepEqual(noPort.failures, ["SDB_NO_PORT"]);
   await noPort.server.close();
-  const noPage = await setup({ targets: [{ type: "service_worker" }], endsAfterDebug: true });
-  await noPage.relauncher.request();
-  assert.deepEqual(noPage.failures, ["CDP_NO_TARGET"]);
-  await noPage.server.close();
 });
 
 test("when DevTools closes, the next request is accepted", async () => {

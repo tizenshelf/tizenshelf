@@ -44,6 +44,7 @@ const STORE_SERVICE = "TizenShelf.Svc";
 const STORE_APP = "TizenShelf.App";
 const SERVICE_WAIT_MS = 1500;
 const OK_KEY = 13;
+const BACK_KEY = 10009;
 const SERVICE_OPERATION = "http://tizen.org/appcontrol/operation/service";
 
 function ownScript(): HTMLScriptElement | null {
@@ -487,6 +488,12 @@ function main(): void {
     watchForFailure(settings);
     document.addEventListener("visibilitychange", function () {
       if (document.hidden && !driven && !asking) leave();
+    });
+    // Back on the start screen ends this start: the TV shows where the person came from.
+    window.addEventListener("keydown", function (event) {
+      if (event.keyCode !== BACK_KEY) return;
+      remember(startKey(settings), "");
+      leave();
     });
     if (launchData().error) {
       remember(startKey(settings), "");
