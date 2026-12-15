@@ -29,6 +29,14 @@ export interface Relauncher {
   /** Starts a relaunch unless one is under way. Resolves when the session is attached or the attempt failed. */
   request(): Promise<void>;
   isBusy(): boolean;
+  /** Whether DevTools drives the app now: it only needs to come to the front. */
+  isAttached(): boolean;
+  /**
+   * What a page of the app that asks how it starts is told while a relaunch is under way, null when
+   * none is: "leave" before sdbd started it (a page from the app list, which must go first), else
+   * "attach" (the page sdbd started).
+   */
+  pageAsks(): "attach" | "leave" | null;
 }
 
 // Short looks at the app's state: each one the app has left, or DevTools has its page, sooner is
@@ -44,7 +52,8 @@ interface DebugTarget {
 }
 
 export function createRelauncher(deps: RelaunchDeps): Relauncher {
-  let busy = false;
+  // idle; leave: waits for the app to leave; debug: sdbd starts it; attached: DevTools drives it
+  let phase: "idle" | "leave" | "debug" | "attached" = "idle";
 
   // sdbd refuses "debug" while the app runs: this waits until the app's page has left (it leaves
   // once the store covers it), however long that takes. An app list the TV refuses is a failure.
@@ -92,6 +101,7 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
   function run(): Promise<void> {
     return waitForExit()
       .then(function () {
+        phase = "debug";
         deps.log("debug-command");
         return deps.sdbShell("0 debug " + deps.appId, {
           timeoutMs: DEBUG_TIMEOUT_MS,
@@ -109,9 +119,10 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
         return deps.connect(url);
       })
       .then(function (client) {
+        phase = "attached";
         client.onClose(function () {
           deps.log("cdp-close");
-          busy = false;
+          phase = "idle";
         });
         startSession({
           client: client,
@@ -126,18 +137,25 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
 
   return {
     isBusy: function () {
-      return busy;
+      return phase !== "idle";
+    },
+    isAttached: function () {
+      return phase === "attached";
+    },
+    pageAsks: function () {
+      if (phase === "idle") return null;
+      return phase === "leave" ? "leave" : "attach";
     },
     request: function () {
-      if (busy) {
+      if (phase !== "idle") {
         deps.log("relaunch-ignored", { reason: "busy" });
         // The page that asked is waiting: tell it, so it does not hang on "Starting".
         deps.onFailure("BUSY");
         return Promise.resolve();
       }
-      busy = true;
+      phase = "leave";
       return run().catch(function (error: unknown) {
-        busy = false;
+        phase = "idle";
         const code = (error as { code?: string }).code ?? (error as Error).message;
         deps.log("relaunch-failed", { reason: code });
         deps.onFailure(code);

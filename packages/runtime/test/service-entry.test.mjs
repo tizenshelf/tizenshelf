@@ -45,7 +45,12 @@ sandbox.runModuleService = (code, options) => {
 relaunch.createRelauncher = (deps) => {
   const record = { deps, requests: 0 };
   relaunchers.push(record);
-  return { request: async () => (record.requests += 1), isBusy: () => record.busy === true };
+  return {
+    request: async () => (record.requests += 1),
+    isBusy: () => record.busy === true,
+    isAttached: () => record.attached === true,
+    pageAsks: () => record.asks ?? null
+  };
 };
 
 beforeEach(() => {
@@ -400,10 +405,15 @@ test("relaunch-debug from the store is answered: exit while it starts the app, a
   service.onRequest();
   assert.deepEqual(tizen.answers, [[["exit", "stale"]]]);
   assert.equal(relaunchers[0].requests, 1);
-  // A relaunch under way: no second relaunch, and the app comes to the front.
+  // A relaunch under way: no second relaunch. The app is not brought to the front before
+  // DevTools drives it (the TV would start it without them), and is after.
   relaunchers[0].busy = true;
   service.onRequest();
   assert.deepEqual(tizen.answers, [[["exit", "stale"]], [["attach"]]]);
+  assert.equal(relaunchers[0].requests, 1);
+  assert.deepEqual(tizen.fronts, []);
+  relaunchers[0].attached = true;
+  service.onRequest();
   assert.equal(relaunchers[0].requests, 1);
   assert.deepEqual(tizen.fronts, ["TsAAAAAAAA.App"]);
   tizen.frontFails = true;
@@ -423,7 +433,7 @@ test("relaunch-debug from the store is answered: exit while it starts the app, a
   assert.ok(events(dir).some(([event]) => event === "answer-failed"));
 });
 
-test("a site mod's page asks how it starts: attach while its relaunch runs, else the store takes over", () => {
+test("a site mod's page asks how it starts: attach or leave while its relaunch runs, else the store takes over", () => {
   const dir = privateDir();
   const tizen = fakeTizen(dir);
   const service = load(
@@ -440,9 +450,13 @@ test("a site mod's page asks how it starts: attach while its relaunch runs, else
   // The page hands its start to the store, with the update to offer; nothing is started yet.
   assert.deepEqual(tizen.answers, [[["store", "stale"]]]);
   assert.equal(relaunchers[0].requests, 0);
-  relaunchers[0].busy = true;
+  relaunchers[0].asks = "attach";
   service.onRequest();
   assert.deepEqual(tizen.answers.at(-1), [["attach"]]);
+  // A page started while the relaunch waits for the app to leave must go as well.
+  relaunchers[0].asks = "leave";
+  service.onRequest();
+  assert.deepEqual(tizen.answers.at(-1), [["leave"]]);
   assert.equal(relaunchers[0].requests, 0);
   assert.deepEqual(tizen.fronts, [], "the page asking is the one in front");
   // An app without debug start has nothing to begin.

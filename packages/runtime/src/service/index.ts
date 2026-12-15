@@ -276,10 +276,11 @@ export function onRequest(): void {
   sink.log("request", { cmd: command ?? null });
   endWhenIdle();
   if (request && command === "begin") {
-    // A site mod's page asks how it starts: the page the relaunch started stays and is driven;
-    // any other page has no DevTools and hands its start to the store, which asks for the
-    // relaunch once it covers the page.
-    if (relauncher?.isBusy() === true) answer(request.api, ["attach"]);
+    // A site mod's page asks how it starts: the page the relaunch started stays and is driven, a
+    // page started while the relaunch waits for the app to leave goes too; any other page has no
+    // DevTools and hands its start to the store, which asks for the relaunch once it covers the page.
+    const asks = relauncher?.pageAsks();
+    if (asks) answer(request.api, [asks]);
     else if (relauncher && config) answer(request.api, withNotice(config, "store"));
     else {
       answer(request.api, ["fail"]);
@@ -288,11 +289,11 @@ export function onRequest(): void {
   }
   if (request && command === "relaunch-debug") {
     if (config !== undefined && relauncher?.isBusy() === true) {
-      // A relaunch under way: the store asks again while the app runs with DevTools. The app
-      // comes to the front as it is.
+      // A relaunch under way: the store asks again. Once DevTools drives the app, it comes to the
+      // front as it is; before that, the start under way brings it.
       answer(request.api, ["attach"]);
       sink.log("relaunch-attaching");
-      toFront(request.api, config.packageId + ".App");
+      if (relauncher.isAttached()) toFront(request.api, config.packageId + ".App");
     } else {
       // The store asks (opened in the store, or taking over the start from the app's page).
       answer(request.api, config ? withNotice(config, "exit") : ["exit"]);

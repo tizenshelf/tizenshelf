@@ -267,7 +267,8 @@ function registerKeys(settings: Settings): void {
 
 // Asks the service how this site mod starts, and hands on its answer: "attach" (the service has
 // just started this very page with DevTools and drives it), "store" (the store takes the start
-// over: this page has no DevTools) or "fail" (the service could not be asked, or did not answer).
+// over: this page has no DevTools), "leave" (a start under way waits for this app to leave) or
+// "fail" (the service could not be asked, or did not answer).
 function askToBegin(settings: Settings, done: (answer: string) => void): void {
   sendToService(
     settings.service,
@@ -316,6 +317,12 @@ function beginDebug(settings: Settings): void {
       remember(startKey(settings), "");
       return;
     }
+    if (answer === "leave") {
+      // started again while the app's first start waits for this app to leave
+      remember(startKey(settings), "");
+      leave();
+      return;
+    }
     if (answer === "store") {
       remember(startKey(settings), String(shownAt));
       iconPicture(settings, function (icon) {
@@ -326,6 +333,14 @@ function beginDebug(settings: Settings): void {
     remember(startKey(settings), "");
     showFailure(settings);
   });
+}
+
+function leave(): void {
+  try {
+    if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().exit();
+  } catch {
+    // the TV ends it with its own key
+  }
 }
 
 function startKey(settings: Settings): string {
