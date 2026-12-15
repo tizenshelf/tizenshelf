@@ -29,6 +29,8 @@ export interface StartRequest {
   name: string;
   entry: string;
   since: number;
+  /** This handover's own name, new for each: the store takes each one once. */
+  id: string;
   icon: string;
 }
 
@@ -46,7 +48,9 @@ export function startRequest(items: { key: string; value: string[] }[]): StartRe
   const name = get("name");
   const since = get("since");
   const icon = get("icon");
+  const id = get("id");
   if (!/^[A-Za-z0-9]{10}$/.test(packageId) || !name || name.length > 80) return null;
+  if (!/^[a-z0-9]{1,20}$/.test(id)) return null;
   if (!/^[0-9]{1,15}$/.test(since) || get("entry").length > 100) return null;
   if (icon && (icon.length > START_ICON_MAX || !PICTURE.test(icon))) return null;
   return {
@@ -54,6 +58,7 @@ export function startRequest(items: { key: string; value: string[] }[]): StartRe
     name: name,
     entry: get("entry"),
     since: Number(since),
+    id: id,
     icon: icon
   };
 }
@@ -82,7 +87,7 @@ function lift(): void {
 // Each request is drawn once: the store's request stays the same until the next one, so coming
 // back to the store later shows the store.
 function seen(request: StartRequest): boolean {
-  const mark = request.packageId + " " + String(request.since);
+  const mark = request.packageId + " " + request.id;
   try {
     if (localStorage.getItem(DONE) === mark) return true;
     localStorage.setItem(DONE, mark);

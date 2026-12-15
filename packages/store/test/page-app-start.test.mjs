@@ -58,7 +58,17 @@ globalThis.window = {
 const { startRequest, takeOverStart } = require("../build/page/app-start.js");
 
 const data = (values) => Object.entries(values).map(([key, value]) => ({ key, value: [value] }));
-const GOOD = { start: "TsAAAAAAAA", name: "Demo", entry: "demo", since: "1000", icon: "" };
+const GOOD = {
+  start: "TsAAAAAAAA",
+  name: "Demo",
+  entry: "demo",
+  since: "1000",
+  id: "a1",
+  icon: ""
+};
+let handovers = 0;
+// a handover as page 1 sends it: its own id each time
+const handover = (values) => data({ ...GOOD, id: "h" + String((handovers += 1)), ...values });
 const screenOf = () => html.find("div");
 
 test("any app can ask: every value is checked and bounded", () => {
@@ -67,6 +77,7 @@ test("any app can ask: every value is checked and bounded", () => {
     name: "Demo",
     entry: "demo",
     since: 1000,
+    id: "a1",
     icon: ""
   });
   const png = "data:image/png;base64,iVBORw0KGgo=";
@@ -77,6 +88,9 @@ test("any app can ask: every value is checked and bounded", () => {
     { name: "" },
     { name: "x".repeat(81) },
     { since: "soon" },
+    { id: "" },
+    { id: "A1" },
+    { id: "x".repeat(21) },
     { entry: "e".repeat(101) },
     { icon: "javascript:alert(1)" },
     { icon: 'data:image/png;base64,AAAA");background:url(x' },
@@ -88,7 +102,7 @@ test("any app can ask: every value is checked and bounded", () => {
 });
 
 test("the store draws the app's screen where the app left it, asks for the start, and goes when covered", () => {
-  request = data({ ...GOOD, since: String(Date.now() - 700) });
+  request = handover({ since: String(Date.now() - 700) });
   takeOverStart();
   const shown = startShown(screenOf());
   assert.equal(screenOf().id, "os-start");
@@ -110,8 +124,22 @@ test("the store draws the app's screen where the app left it, asks for the start
   assert.equal(exits, 0);
 });
 
+test("a second handover with the same since is still taken (page 2 ended before it cleared it)", () => {
+  const since = String(Date.now() - 300);
+  const before = launches.length;
+  for (const id of ["s1", "s2"]) {
+    request = data({ ...GOOD, since, id });
+    takeOverStart();
+    assert.equal(startShown(screenOf()).title, "Starting Demo…");
+    globalThis.document.hidden = true;
+    listeners.visibilitychange();
+    globalThis.document.hidden = false;
+  }
+  assert.equal(launches.length, before + 2);
+});
+
 test("a store opened only for the start leaves when the app covers it", () => {
-  request = data({ ...GOOD, since: String(Date.now() - 100) });
+  request = handover({ since: String(Date.now() - 100) });
   takeOverStart(true);
   assert.equal(exits, 0);
   globalThis.document.hidden = true;
@@ -122,7 +150,7 @@ test("a store opened only for the start leaves when the app covers it", () => {
 
 test("a start the TV refuses says so; the next key shows the store and does nothing else", () => {
   refuse = true;
-  request = data({ ...GOOD, since: String(Date.now()) });
+  request = handover({ since: String(Date.now()) });
   takeOverStart();
   assert.deepEqual(
     [startShown(screenOf()).title, startShown(screenOf()).className],

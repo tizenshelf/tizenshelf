@@ -171,7 +171,8 @@ const serviceCalls = (result) =>
 
 const commands = (result) => serviceCalls(result).map(([, id, data]) => id + " " + data[0]);
 const CHECK = "TizenShelf.Svc cmd=check";
-const STORE_START = /^TizenShelf\.App start=TsAAAAAAAA,name=Demo,entry=,since=\d+,icon=$/;
+const STORE_START =
+  /^TizenShelf\.App start=TsAAAAAAAA,name=Demo,entry=,since=\d+,id=[a-z0-9]+,icon=$/;
 const startOf = (result) =>
   serviceCalls(result)
     .filter(([, id]) => id === "TizenShelf.App")
@@ -273,7 +274,10 @@ test("the start screen shows the app's icon, or the store's letter tile, in the 
   const own = run({ extra: { "data-icon": "tizenshelf/icon.png", "data-entry": "demo" } });
   assert.match(own.screen().icon, /tizenshelf\/icon\.png$/);
   // The store gets the icon as the page drew it; too large for an app control, a smaller JPEG.
-  assert.match(startOf(own)[0], /entry=demo,since=\d+,icon=data:image\/png;base64,A{1000}$/);
+  assert.match(
+    startOf(own)[0],
+    /entry=demo,since=\d+,id=[a-z0-9]+,icon=data:image\/png;base64,A{1000}$/
+  );
   const large = run({ pictureSize: 100000, extra: { "data-icon": "icon.png" } });
   assert.match(startOf(large)[0], /icon=data:image\/jpeg;base64,A{25000}$/);
   const huge = run({ pictureSize: 400000, extra: { "data-icon": "icon.png" } });
