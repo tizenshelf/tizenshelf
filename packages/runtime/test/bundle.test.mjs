@@ -62,10 +62,12 @@ test("the start screen is a template with no inline script and external styles",
   assert.equal(assets.get("overpass.woff2").subarray(0, 4).toString(), "wOF2");
 });
 
-test("the shim does not read the shared folder", () => {
+test("the shim reads no file but its own font", () => {
   const shim = readFileSync(path.join(dist, "shim.js"), "utf8");
   assert.ok(!shim.includes("/home/owner/share"));
-  assert.ok(!shim.includes("filesystem"));
+  assert.deepEqual(shim.match(/filesystem[^)]*\)/g), [
+    'filesystem,"wgt-package/tizenshelf/overpass.woff2")'
+  ]);
   assert.ok(shim.includes("/appcontrol/operation/service"));
 });
 
