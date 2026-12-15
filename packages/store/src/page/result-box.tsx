@@ -208,8 +208,11 @@ addCss(
     ".rb-t b{display:block;font-size:32px;font-weight:700;line-height:1.25;white-space:nowrap}",
     ".rb.two .rb-t b{white-space:normal}",
     ".rb.two .rb-t span{display:none}",
-    // and of several apps only the first icon stays, to give the title the room
+    // and of several apps only the first icon stays, to give the title the room; where one word
+    // is still too long (Greek at 130 %), the icon goes too
     ".rb.two .rb-ic.many>:not(:first-child){display:none}",
+    ".rb.bare .rb-ic,.rb.bare .rb-g{display:none}",
+    ".rb.bare .rb-t{margin:0}",
     ".rb-t span{display:block;max-width:700px;margin-top:2px;font-size:" +
       String(typeScale.secondary) +
       "px;line-height:1.25;color:" +
@@ -228,7 +231,8 @@ function BoxView(props: { box: Box; out: boolean; state: StoreState | null }): V
   const ref = useRef<HTMLDivElement>(null);
   // beside the top bar's tabs, never under the bar: the box is as wide as the room there
   const [room, setRoom] = useState(1728);
-  const [two, setTwo] = useState(false);
+  // 0: one line; 1: the title on two lines; 2: and no icon
+  const [fit, setFit] = useState(0);
   useLayoutEffect(() => {
     const nav = document.querySelector(".os-nav");
     if (!nav) return;
@@ -236,17 +240,21 @@ function BoxView(props: { box: Box; out: boolean; state: StoreState | null }): V
     const k = window.innerWidth / 1920;
     const edge = (isRtl() ? window.innerWidth - n.left : n.right) / k;
     setRoom(Math.min(1728, 1920 - 96 - 16 - edge));
-    setTwo(false);
+    setFit(0);
   }, [b]);
   useLayoutEffect(() => {
     const title = ref.current?.querySelector(".rb-t b");
-    if (title && !two && title.scrollWidth > title.clientWidth) setTwo(true);
-  }, [room, two]);
+    if (title && fit < 2 && title.scrollWidth > title.clientWidth) setFit(fit + 1);
+  }, [room, fit]);
   return (
     <div
       ref={ref}
       class={
-        "rb" + (b.glyph === "warn" ? " warn" : "") + (two ? " two" : "") + (props.out ? " out" : "")
+        "rb" +
+        (b.glyph === "warn" ? " warn" : "") +
+        (fit > 0 ? " two" : "") +
+        (fit > 1 ? " bare" : "") +
+        (props.out ? " out" : "")
       }
       style={{ ...style, maxWidth: room }}
       data-layer="1"
