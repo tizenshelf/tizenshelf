@@ -54,6 +54,7 @@ function run({
     ...extra
   };
   const status = { textContent: "" };
+  const body = { className: "" };
   const localStorage = {
     getItem: (key) => storage[key] ?? null,
     setItem: (key, value) => (storage[key] = String(value)),
@@ -63,6 +64,7 @@ function run({
     HTMLScriptElement,
     document: {
       currentScript: new HTMLScriptElement(attrs),
+      body,
       getElementById: (id) => (id === "os-status" ? status : (elements[id] ?? null)),
       getElementsByTagName: () => [],
       createElement: () => ({ style: {}, appendChild() {}, parentNode: null }),
@@ -121,7 +123,7 @@ function run({
   };
   if (frozen) Object.freeze(sandbox.tizen.application);
   vm.runInNewContext(bundle, sandbox, { filename: "shim.js" });
-  return { calls, timers, listeners, status, storage, root, window, tizen: sandbox.tizen };
+  return { calls, timers, listeners, status, body, storage, root, window, tizen: sandbox.tizen };
 }
 
 const serviceCalls = (result) =>
@@ -136,6 +138,20 @@ test("a normal launch of a site mod asks its service for the DevTools relaunch a
   );
   assert.deepEqual(result.calls.at(-1), ["exit"]);
   assert.match(result.storage["os.relaunch.TsAAAAAAAA"], /^\d+$/);
+});
+
+test("a site mod opened from the TV's app list shows its start screen once: on the relaunch", () => {
+  // The start screen stays hidden until the page shows it (start.css).
+  const css = readFileSync(path.join(here, "..", "src", "page", "start.css"), "utf8");
+  assert.match(css, /\.stage \{\s*visibility: hidden;/);
+  const first = run();
+  assert.deepEqual(first.calls.at(-1), ["exit"]);
+  assert.equal(first.body.className, "", "the page that steps aside shows nothing");
+  const relaunched = run({ storage: { ...first.storage } });
+  assert.equal(relaunched.body.className, "shown");
+  // Every other start shows it at once.
+  for (const options of [{ mode: "app" }, { debugStart: false }, { mode: "service" }])
+    assert.equal(run(options).body.className, "shown", JSON.stringify(options));
 });
 
 test("the debug-launched page sends nothing to the service and waits for DevTools to open the site", () => {

@@ -124,9 +124,13 @@ function sendToService(
   }
 }
 
+// The start screen is hidden until a status shows it (start.css): a site mod opened from the TV's
+// app list steps aside for its DevTools relaunch with none, so the person sees it once, not twice.
 function setStatus(text: string): void {
   const element = document.getElementById("os-status");
-  if (element) element.textContent = text;
+  if (!element) return;
+  element.textContent = text;
+  document.body.className = "shown";
 }
 
 // The page's keys, watched before any of its own scripts can ask for them: until the offer holds
@@ -295,7 +299,6 @@ function offerFirst(settings: Settings, then: () => void): void {
 function startRelaunch(settings: Settings): void {
   const flag = "os.relaunch." + settings.packageId;
   remember(flag, String(new Date().getTime()));
-  setStatus("Starting " + settings.name + "…");
   askRelaunch(settings, function (answer) {
     if (answer === "fail") {
       remember(flag, "");
@@ -331,6 +334,7 @@ function showFailure(settings: Settings): void {
   const retry = function (event: KeyboardEvent): void {
     if (event.keyCode !== OK_KEY) return;
     document.removeEventListener("keydown", retry);
+    setStatus("Starting " + settings.name + "…");
     startRelaunch(settings);
   };
   document.addEventListener("keydown", retry);
@@ -401,6 +405,7 @@ function main(): void {
     return;
   }
   // The first action of a normal launch: start the service, which never assumes another way of starting.
+  setStatus("Starting " + settings.name + "…");
   let proceeded = false;
   const proceed = function (): void {
     if (proceeded) return;
