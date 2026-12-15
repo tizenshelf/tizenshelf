@@ -15,7 +15,8 @@ let exits = 0;
 globalThis.TIZENSHELF_WORDS = {
   en: JSON.stringify({
     "start.app": "Starting {name}…",
-    "start.app.failed": "{name} could not start"
+    "start.app.failed": "{name} could not start",
+    "start.app.retry": "Press OK to try again."
   })
 };
 Object.defineProperty(globalThis, "navigator", {
@@ -234,6 +235,31 @@ test("Back on the start screen ends the start and the store leaves; no key reach
   listeners["window:keydown"](key(10009));
   assert.deepEqual(launches.slice(before), ["TsAAAAAAAA.Svc cmd=cancel"]);
   assert.equal(exits, 1);
+  exits = 0;
+});
+
+test("a start the TV refuses says so; OK tries again", () => {
+  refuse = true;
+  request = handover({ since: String(Date.now()) });
+  takeOverStart();
+  assert.deepEqual(
+    [startShown(screenOf()).title, startShown(screenOf()).hint],
+    ["Demo could not start", "Press OK to try again."]
+  );
+  const before = launches.length;
+  refuse = false;
+  listeners["window:keydown"](key(13));
+  assert.deepEqual(launches.slice(before), ["TsAAAAAAAA.Svc cmd=relaunch-debug"]);
+  assert.deepEqual(
+    [startShown(screenOf()).title, startShown(screenOf()).hint],
+    ["Starting Demo…", ""]
+  );
+  // OK while it starts does nothing more
+  listeners["window:keydown"](key(13));
+  assert.equal(launches.length, before + 1);
+  globalThis.document.hidden = true;
+  listeners.visibilitychange();
+  globalThis.document.hidden = false;
   exits = 0;
 });
 
