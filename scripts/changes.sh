@@ -27,7 +27,7 @@ if changed "$both|^packages/installer-android/"; then echo "android=true" >> "$G
 if changed "$both|^packages/installer-(desktop|android)/"; then echo "desktop=true" >> "$GITHUB_OUTPUT"; fi
 # What only a Mac shows: the Linux-built single files starting on macOS, and the desktop app's own
 # code and packaging (its macOS branches and the .dmg).
-if changed '^(scripts/build-sea\.mjs$|\.github/workflows/installer\.yml$|packages/installer-desktop/(src-tauri/|scripts/build\.mjs$))'; then
+if changed '^(scripts/build-sea\.mjs$|\.github/workflows/installer\.yml$|packages/installer-desktop/(src-tauri/|scripts/(build\.mjs|mac-tools\.sh)$))'; then
   echo "mac=true" >> "$GITHUB_OUTPUT"
 fi
 shown='^(docs/screens/|packages/store/src/|packages/store/scripts/(verify-screens|smooth|smooth-probe|bench-store)\.mjs$|scripts/bench-budgets\.json$|packages/installer-android/android-src/screenshots/|site/assets/(screens/|og\.jpg$)|\.github/workflows/ci\.yml$)'

@@ -359,6 +359,86 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The desktop app's two .dmg files, made on Linux as Firefox's builds make theirs: zig links the
+  # program against Apple's macOS SDK, rcodesign signs it, libdmg-hfsplus writes the .dmg
+  # (scripts/mac-tools.sh fetches the tools, each checked by its hash). It checks what Linux can
+  # read; only the mac job starts the app on a Mac. It runs where the mac job runs, except for a
+  # tag: release.yml publishes every file of the run, and until a Mac has started these .dmg files
+  # the release takes the mac job's. To reproduce: "The .dmg on Linux" in
+  # packages/installer-desktop/README.md.
+  mac-dmg:
+    name: mac-dmg
+    if: ${{ inputs.mac-runner != '' && !inputs.only-mac && !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No dependency cache: what this job builds is released.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # mkfs.hfsplus makes the empty volume, the libraries build libdmg-hfsplus, and llvm-objdump
+      # reads the programs' lowest macOS below.
+      - run: |
+          bash scripts/retry.sh sudo apt-get update
+          bash scripts/retry.sh sudo apt-get install -y --no-install-recommends hfsprogs libbz2-dev liblzma-dev llvm
+      # The tools (about 150 MB compressed) are kept by the hash of the script that pins them: a
+      # new pin fetches them again. A pull request's cache is its own, never main's.
+      - id: tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/mac-tools
+          key: mac-tools-${{ hashFiles('packages/installer-desktop/scripts/mac-tools.sh') }}
+      - if: steps.tools.outputs.cache-hit != 'true'
+        run: bash scripts/retry.sh bash packages/installer-desktop/scripts/mac-tools.sh ~/mac-tools
+      - if: steps.tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/mac-tools
+          key: ${{ steps.tools.outputs.cache-primary-key }}
+      - run: |
+          echo "$HOME/mac-tools/bin" >> "$GITHUB_PATH"
+          echo "SDKROOT=$HOME/mac-tools/sdk" >> "$GITHUB_ENV"
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: bash scripts/retry.sh npm ci --ignore-scripts
+      - run: npm run build
+      - run: bash ../../../scripts/retry.sh cargo fetch --locked
+        working-directory: packages/installer-desktop/src-tauri
+      - run: |
+          node packages/installer-desktop/scripts/build.mjs --bundle --target aarch64-apple-darwin
+          node packages/installer-desktop/scripts/build.mjs --bundle --target x86_64-apple-darwin
+          ls -l packages/installer-desktop/out/tizenshelf-installer-*
+      # What Linux can check in each .dmg: the volume as Tauri makes it, the program for its
+      # processor and lowest macOS (a build without MACOSX_DEPLOYMENT_TARGET asks for macOS 15),
+      # the ad hoc signature of the bundle, and the Info.plist macOS reads to start the app.
+      - run: |
+          for arch in x64 arm64; do
+            echo "== $arch"
+            7z x -y -o"$RUNNER_TEMP/$arch" "packages/installer-desktop/out/tizenshelf-installer-macos-$arch.dmg" > /dev/null
+            volume="$RUNNER_TEMP/$arch/TizenShelf Installer"
+            app="$volume/TizenShelf Installer.app"
+            ls -la "$volume" "$app/Contents" "$app/Contents/Resources"
+            # (7-Zip puts a link to an absolute path under its output folder.)
+            readlink "$volume/Applications" | grep '/Applications$'
+            test -s "$volume/.VolumeIcon.icns"
+            test -s "$app/Contents/Resources/icon.icns"
+            test -s "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+            if [ $arch = x64 ]; then machine=x86_64 minimum=10.13; else machine=arm64 minimum=11.0; fi
+            file "$app/Contents/MacOS/tizenshelf-installer" | grep "Mach-O 64-bit $machine executable"
+            llvm-objdump --macho --private-headers "$app/Contents/MacOS/tizenshelf-installer" | grep -E "^ *(minos|version) $minimum$"
+            rcodesign print-signature-info "$app" | grep -F "CodeSignatureFlags(ADHOC)"
+            python3 -I -c 'import plistlib, sys; p = plistlib.load(open(sys.argv[1], "rb")); print(p); assert p["CFBundleExecutable"] == "tizenshelf-installer" and p["CFBundleIdentifier"] == "io.github.tizenshelf.installer" and p["NSLocalNetworkUsageDescription"]' "$app/Contents/Info.plist"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tizenshelf-installer-desktop-macos-linux
+          path: packages/installer-desktop/out/tizenshelf-installer-*
+          if-no-files-found: error
+          retention-days: 7
+
   # The one job that needs a Mac. It makes the desktop app's two .dmg files, starts the app from
   # each, and starts the Mac single files that Linux built. An Intel Mac cannot start what is for
   # Apple silicon; an Apple silicon Mac starts both, the Intel ones under Rosetta 2.
