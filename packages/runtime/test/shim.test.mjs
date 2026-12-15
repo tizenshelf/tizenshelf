@@ -227,6 +227,13 @@ test("the page DevTools drives takes the screen over where it was, and waits for
   );
 });
 
+test("a page started again while the first start waits for the app to leave goes at once", () => {
+  const result = run({ answer: "leave", storage: { "os.start.TsAAAAAAAA": "5" } });
+  assert.deepEqual(result.calls.at(-1), ["exit"]);
+  assert.deepEqual(startOf(result), []);
+  assert.equal(result.storage["os.start.TsAAAAAAAA"], undefined);
+});
+
 test("a site mod opened in the store is started with DevTools at once and arrives as usual", () => {
   const result = run({ answer: "attach" });
   assert.equal(result.screen().className, "shown");

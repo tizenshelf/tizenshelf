@@ -57,6 +57,7 @@ async function setup(options = {}) {
     },
     listRunningApps: async () => {
       listCalls += 1;
+      options.peek?.("list", launched);
       if (options.listError) throw new Error("no list");
       // Running until it has left (`runningFor` looks), then again once sdbd started it, unless
       // it ended (`endsAfterDebug`).
@@ -65,6 +66,7 @@ async function setup(options = {}) {
     },
     getJson: async (url) => {
       jsonTries += 1;
+      options.peek?.("json", launched);
       assert.equal(url, "http://127.0.0.1:33001/json");
       if (jsonTries <= (options.jsonFailures ?? 0)) throw new Error("not yet");
       if (jsonTries <= (options.jsonNotList ?? 0)) return { not: "a list" };
@@ -130,6 +132,30 @@ test("a relaunch debug-starts the app once, injects at document start and naviga
   );
   assert.equal(t.commandsNamed("Page.addScriptToEvaluateOnNewDocument")[0].params.source, SCRIPT);
   assert.equal(t.commandsNamed("Page.navigate")[0].params.url, "https://site.invalid/tv");
+  await t.server.close();
+});
+
+test("a page that asks while the app has yet to leave is told to leave; the one sdbd started, to attach", async () => {
+  const told = [];
+  const t = await setup({
+    runningFor: 2,
+    jsonFailures: 1,
+    peek: (stage, launched) => told.push([stage, launched, t.relauncher.pageAsks()])
+  });
+  assert.equal(t.relauncher.pageAsks(), null);
+  await t.relauncher.request();
+  await t.settled();
+  assert.deepEqual(told.slice(0, 3), [
+    ["list", false, "leave"],
+    ["list", false, "leave"],
+    ["list", false, "leave"]
+  ]);
+  assert.deepEqual(
+    told.slice(3).map(([, , asks]) => asks),
+    told.slice(3).map(() => "attach")
+  );
+  assert.equal(t.relauncher.isAttached(), true);
+  assert.equal(t.relauncher.pageAsks(), "attach");
   await t.server.close();
 });
 
