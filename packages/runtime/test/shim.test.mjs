@@ -618,4 +618,21 @@ test("a site mod that cannot open or reach its window, or add its script, starts
   const site = siteWindow();
   run({ extra: MOD, files: MOD_FILE, site, answer: "attach" });
   assert.equal(site.address, undefined);
+  // One told so after its window opened closes the window, and DevTools drives it.
+  const late = siteWindow();
+  const driven = run({
+    extra: MOD,
+    files: MOD_FILE,
+    site: late,
+    answer: "attach",
+    answerAfterMs: 500
+  });
+  assert.equal(late.address, "https://site.invalid/");
+  tick(driven);
+  assert.equal(late.closed, true);
+  assert.deepEqual(startOf(driven), []);
+  assert.equal(
+    driven.calls.some(([name]) => name === "exit"),
+    false
+  );
 });
