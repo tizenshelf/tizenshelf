@@ -192,8 +192,8 @@ addCss(
       muted +
       "}",
     ".os-li-t{flex:1;min-width:0}",
-    // a long label wraps instead of running as a marquee
-    ".os-li-t>.os-mq{white-space:normal}",
+    // a long label, and the value under it, wrap instead of running as a marquee
+    ".os-li-t .os-mq{white-space:normal}",
     // the open pane's row, while focus is in the pane: full white words and a short bar at its
     // start, no plate (the plate is focus)
     ".os-li{position:relative}",
