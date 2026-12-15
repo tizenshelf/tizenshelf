@@ -8,9 +8,20 @@
 // files (README.md). It makes this system's packages (.deb and .rpm, .dmg, .msi) for this machine
 // or for --target, with the release version (TIZENSHELF_VERSION), into out/ under the names a
 // release gives them. --flatpak also makes the Flatpak bundle on Linux; it needs flatpak and the
-// GNOME runtime (README.md).
+// GNOME runtime (README.md). On Linux, --target aarch64-apple-darwin or x86_64-apple-darwin makes
+// the .dmg with the tools of scripts/mac-tools.sh (README.md).
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync
+} from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,8 +69,12 @@ export async function buildWeb(wwwDir, widgetFile) {
   copyFileSync(widgetFile, path.join(wwwDir, "widget.bin"));
 }
 
-function run(command, args, cwd = root) {
-  const result = spawnSync(command, args, { cwd, stdio: "inherit" });
+function run(command, args, cwd = root, env = {}) {
+  const result = spawnSync(command, args, {
+    cwd,
+    stdio: "inherit",
+    env: { ...process.env, ...env }
+  });
   if (result.status !== 0) throw new Error(command + " " + args.join(" ") + " failed");
 }
 
@@ -67,6 +82,7 @@ function tauri(args) {
   run(process.execPath, [require.resolve("@tauri-apps/cli/tauri.js"), ...args]);
 }
 
+const NAME = "TizenShelf Installer";
 const ID = "io.github.tizenshelf.installer";
 const BINARY = "tizenshelf-installer";
 /** The GNOME runtime the Flatpak runs on: it carries WebKitGTK 4.1. */
@@ -91,7 +107,6 @@ export function archOf(target, machine = process.arch) {
 
 /** Builds this system's packages and copies them to out/ under their release names. */
 function bundle(target) {
-  const kinds = KINDS[process.platform];
   // The licences of the JavaScript packages and Rust crates in the program, next to it.
   const noticesFile = path.join(root, "out", NOTICES);
   mkdirSync(path.dirname(noticesFile), { recursive: true });
@@ -107,6 +122,11 @@ function bundle(target) {
     version: widgetVersion(),
     bundle: { resources: { ["../out/" + NOTICES]: NOTICES } }
   };
+  if (process.platform !== "darwin" && target?.endsWith("-apple-darwin")) {
+    macOnLinux(target, config);
+    return;
+  }
+  const kinds = KINDS[process.platform];
   tauri(
     ["build", "--bundles", kinds.join(","), "--config", JSON.stringify(config)].concat(
       target ? ["--target", target] : []
@@ -124,6 +144,99 @@ function bundle(target) {
     );
   }
   return path.join(release, BINARY);
+}
+
+/** The lowest macOS for each processor, as Rust and Tauri set it: Apple silicon starts at 11. */
+const MAC_MINIMUM = { x64: "10.13", arm64: "11.0" };
+
+/**
+ * The .dmg on Linux, as Firefox's builds make theirs (Tauri makes a .dmg only on a Mac): the
+ * program linked by cargo-zigbuild against Apple's SDK (SDKROOT), the .app with the files and the
+ * Info.plist Tauri gives it, an ad hoc signature, and the volume written by libdmg-hfsplus.
+ */
+function macOnLinux(target, config) {
+  const arch = archOf(target);
+  run(
+    "cargo",
+    [
+      "zigbuild",
+      "--locked",
+      "--release",
+      "--features",
+      "tauri/custom-protocol",
+      "--target",
+      target
+    ],
+    path.join(root, "src-tauri"),
+    { TAURI_CONFIG: JSON.stringify(config), MACOSX_DEPLOYMENT_TARGET: MAC_MINIMUM[arch] }
+  );
+  const stage = path.join(root, "out", "dmg-" + arch);
+  rmSync(stage, { recursive: true, force: true });
+  const volume = path.join(stage, NAME);
+  const app = path.join(volume, NAME + ".app");
+  const contents = path.join(app, "Contents");
+  mkdirSync(path.join(contents, "MacOS"), { recursive: true });
+  mkdirSync(path.join(contents, "Resources"));
+  const icon = path.join(root, "src-tauri", "icons", "icon.icns");
+  copyFileSync(
+    path.join(root, "src-tauri", "target", target, "release", BINARY),
+    path.join(contents, "MacOS", BINARY)
+  );
+  copyFileSync(icon, path.join(contents, "Resources", "icon.icns"));
+  copyFileSync(path.join(root, "out", NOTICES), path.join(contents, "Resources", NOTICES));
+  // Tauri's keys, then the app's own from src-tauri/Info.plist.
+  const own = readFileSync(path.join(root, "src-tauri", "Info.plist"), "utf8");
+  const plist = (key, value) => `  <key>${key}</key>\n  ${value}\n`;
+  const string = (key, value) => plist(key, `<string>${value}</string>`);
+  writeFileSync(
+    path.join(contents, "Info.plist"),
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
+      '<plist version="1.0">\n<dict>\n' +
+      string("CFBundleDevelopmentRegion", "English") +
+      string("CFBundleDisplayName", NAME) +
+      string("CFBundleExecutable", BINARY) +
+      string("CFBundleIdentifier", ID) +
+      string("CFBundleInfoDictionaryVersion", "6.0") +
+      string("CFBundleName", NAME) +
+      string("CFBundlePackageType", "APPL") +
+      string("CFBundleShortVersionString", config.version) +
+      string("CFBundleVersion", config.version) +
+      plist("CSResourcesFileMapped", "<true/>") +
+      string("LSApplicationCategoryType", "public.app-category.utilities") +
+      string("LSMinimumSystemVersion", MAC_MINIMUM.x64) +
+      string("CFBundleIconFile", "icon.icns") +
+      plist("LSRequiresCarbon", "<true/>") +
+      plist("NSHighResolutionCapable", "<true/>") +
+      own.slice(own.indexOf("<dict>") + "<dict>\n".length, own.indexOf("</dict>")) +
+      "</dict>\n</plist>\n"
+  );
+  // Seals the program, Info.plist and Resources.
+  run("rcodesign", ["sign", app]);
+  // The volume as Tauri's: the app, a link to /Applications and the volume's icon.
+  symlinkSync("/Applications", path.join(volume, "Applications"));
+  copyFileSync(icon, path.join(volume, ".VolumeIcon.icns"));
+  // An empty HFS+ volume 2 % and 2 MB larger than the files, the files added, the flag that
+  // shows the volume's icon, then the compressed image (Firefox's mozpack/dmg.py).
+  let bytes = 0;
+  for (const name of readdirSync(volume, { recursive: true })) {
+    bytes += lstatSync(path.join(volume, name)).size;
+  }
+  const hfs = path.join(stage, "volume.hfs");
+  writeFileSync(hfs, "");
+  truncateSync(hfs, Math.ceil((bytes * 1.02) / 2 ** 20 + 2) * 2 ** 20);
+  run("mkfs.hfsplus", ["-v", NAME, hfs]);
+  // The link to /Applications goes in as a link, not as the folder it points to on this system.
+  run("hfsplus", [hfs, "--symlinks", "clone_link", "addall", volume]);
+  run("hfsplus", [hfs, "attr", "/", "C"]);
+  run("dmg", [
+    "-c",
+    "zlib",
+    "build",
+    hfs,
+    path.join(root, "out", packageName("darwin", arch, "dmg"))
+  ]);
+  rmSync(stage, { recursive: true, force: true });
 }
 
 /** The Flatpak bundle of the built program, on the GNOME runtime (installed from Flathub). */

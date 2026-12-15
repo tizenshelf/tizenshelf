@@ -74,6 +74,27 @@ when the page shows its first view, or fails after 60 seconds.
 
 The packages are not signed yet. macOS and Windows ask before the first start.
 
+### The `.dmg` on Linux
+
+Linux makes the two `.dmg` files too, as Firefox's builds do: zig links the
+program against Apple's macOS SDK, `rcodesign` signs it, and libdmg-hfsplus
+writes the `.dmg`. This works on x86_64 Linux only. It needs `mkfs.hfsplus`
+(Debian and Ubuntu: `sudo apt install hfsprogs`; Fedora:
+`sudo dnf install hfsplus-tools`), and to make the tools once, `git`, `cmake`,
+a C compiler and the zlib, bzip2, lzma and OpenSSL development files.
+
+```sh
+bash scripts/mac-tools.sh ~/mac-tools
+export PATH="$HOME/mac-tools/bin:$PATH" SDKROOT="$HOME/mac-tools/sdk"
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+node scripts/build.mjs --bundle --target aarch64-apple-darwin
+node scripts/build.mjs --bundle --target x86_64-apple-darwin
+```
+
+`scripts/mac-tools.sh` downloads the SDK from Apple and checks each download
+against its hash. The tools take about 1.3 GB. The program is built for macOS
+10.13 and newer on Intel, and for macOS 11 and newer on Apple silicon.
+
 ## Test an update
 
 A test build trusts a fake release instead of GitHub's: set
