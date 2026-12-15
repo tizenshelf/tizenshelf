@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The start of a site mod opened from the TV's app list. Its page has no DevTools and the TV
+// refuses to start it with them while it runs, so the page hands its start to the store: the store
+// comes forward with the page's own start screen (runtime start-screen.ts, the line where the page
+// had got to), the page leaves once it is covered, and the store asks the mod's service for the
+// DevTools start. The screen goes when the mod comes in front. Any app can send this request:
+// every value is checked and bounded, and it only draws text and a picture.
+
+import { drawStart, START_ICON_MAX } from "@tizenshelf/runtime/build/page/start-screen";
+
+/** The start screen's words in every language, as JSON (the build puts them in). */
+declare const TIZENSHELF_WORDS: Record<string, string>;
+
+interface TizenStart {
+  application: {
+    getCurrentApplication(): {
+      getRequestedAppControl(): { appControl: { data: { key: string; value: string[] }[] } } | null;
+    };
+    launchAppControl(control: object, appId: string, ok?: () => void, err?: () => void): void;
+  };
+  ApplicationControl: new (op: string, uri: null, mime: null, cat: null, data: object[]) => object;
+  ApplicationControlData: new (key: string, value: string[]) => object;
+}
+
+export interface StartRequest {
+  packageId: string;
+  name: string;
+  entry: string;
+  since: number;
+  icon: string;
+}
+
+const PICTURE = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
+const DONE = "os.start.done";
+
+/** The start an app asked for with the app control `items`, or null when it asked for none. */
+export function startRequest(items: { key: string; value: string[] }[]): StartRequest | null {
+  const get = function (key: string): string {
+    for (let i = 0; i < items.length; i += 1)
+      if (items[i].key === key && items[i].value.length) return items[i].value[0];
+    return "";
+  };
+  const packageId = get("start");
+  const name = get("name");
+  const since = get("since");
+  const icon = get("icon");
+  if (!/^[A-Za-z0-9]{10}$/.test(packageId) || !name || name.length > 80) return null;
+  if (!/^[0-9]{1,15}$/.test(since) || get("entry").length > 100) return null;
+  if (icon && (icon.length > START_ICON_MAX || !PICTURE.test(icon))) return null;
+  return {
+    packageId: packageId,
+    name: name,
+    entry: get("entry"),
+    since: Number(since),
+    icon: icon
+  };
+}
+
+function tizenApi(): TizenStart | null {
+  return (window as unknown as { tizen?: TizenStart }).tizen || null;
+}
+
+function requested(): StartRequest | null {
+  try {
+    const api = tizenApi();
+    const request = api?.application.getCurrentApplication().getRequestedAppControl();
+    return request ? startRequest(request.appControl.data) : null;
+  } catch {
+    return null;
+  }
+}
+
+let root: HTMLElement | null = null;
+function lift(): void {
+  if (root?.parentNode) root.parentNode.removeChild(root);
+  root = null;
+}
+
+// Each request is drawn once: the store's request stays the same until the next one, so coming
+// back to the store later shows the store.
+function seen(request: StartRequest): boolean {
+  const mark = request.packageId + " " + String(request.since);
+  try {
+    if (localStorage.getItem(DONE) === mark) return true;
+    localStorage.setItem(DONE, mark);
+  } catch {
+    // no storage: drawn on each look at the request
+  }
+  return false;
+}
+
+/** Draws the start screen and starts the mod, when an app asked the store for that. */
+export function takeOverStart(): void {
+  const request = requested();
+  const api = tizenApi();
+  if (!request || !api || seen(request)) return;
+  lift();
+  root = document.createElement("div");
+  root.id = "os-start";
+  document.documentElement.appendChild(root);
+  const screen = drawStart(
+    root,
+    { name: request.name, entry: request.entry || request.packageId, icon: request.icon },
+    TIZENSHELF_WORDS,
+    navigator.language || "en",
+    request.since
+  );
+  screen.starting();
+  const failed = function (): void {
+    screen.failed(false);
+    // the next key shows the store again, and does nothing else
+    const close = function (event: Event): void {
+      window.removeEventListener("keydown", close, true);
+      event.stopPropagation();
+      event.preventDefault();
+      lift();
+    };
+    window.addEventListener("keydown", close, true);
+  };
+  try {
+    api.application.launchAppControl(
+      new api.ApplicationControl(
+        "http://tizen.org/appcontrol/operation/service",
+        null,
+        null,
+        null,
+        [new api.ApplicationControlData("cmd", ["relaunch-debug"])]
+      ),
+      request.packageId + ".Svc",
+      function () {
+        // the mod's service starts the app with DevTools once its page has left
+      },
+      failed
+    );
+  } catch {
+    failed();
+  }
+}
+
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) lift();
+  else takeOverStart();
+});

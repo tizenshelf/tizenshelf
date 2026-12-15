@@ -1,101 +1,173 @@
-/* Station signage start screen: 1920 x 1080, navy ground, signage white, yellow only for progress. */
+/* The start screen of a packed app (start-screen.ts), in the store's Evening look (store/src/page
+   splash.tsx, css.ts .os-start). Drawn by the app's page and by the store's page, so every rule
+   is inside #os-start. Only transform and opacity move. */
+/* (the same face as the store's own, css.ts, so the store page has one) */
 @font-face {
   font-family: "Overpass";
   src: url(overpass.woff2) format("woff2");
   font-weight: 400 900;
-  font-display: swap;
 }
-html,
-body {
-  margin: 0;
-  height: 100%;
+#os-start {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2147483647;
   overflow: hidden;
-  background: #0a1830;
-  color: #f3f6fb;
-  font-family: "Overpass", sans-serif;
-  font-variant-numeric: tabular-nums;
+  background: #0d0c0b;
+  color: #f5f5f7;
+  font-family: "Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif;
 }
-.rail {
+#os-start .stage {
   position: absolute;
   left: 0;
   top: 0;
-  bottom: 0;
-  width: 136px;
-  padding: 54px 0;
+  width: 1920px;
+  height: 1080px;
+  padding: 0 96px;
   box-sizing: border-box;
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  background: linear-gradient(
-    90deg,
-    rgba(6, 15, 31, 0.92),
-    rgba(6, 15, 31, 0.6) 70%,
-    rgba(6, 15, 31, 0)
-  );
-}
-.logo {
-  width: 64px;
-  height: 64px;
-}
-.stage {
-  position: absolute;
-  left: 184px;
-  right: 96px;
-  top: 0;
-  bottom: 0;
-  display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
+  text-align: center;
+  visibility: hidden;
 }
-.cap {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: #9fb0cc;
+#os-start.shown .stage {
+  visibility: visible;
 }
-h1 {
-  margin: 12px 0 0;
-  font-size: 128px;
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-}
-.status {
-  margin: 20px 0 0;
-  font-size: 32px;
-  font-weight: 600;
-  color: #9fb0cc;
-}
-.bar {
-  margin-top: 40px;
-  width: 640px;
-  height: 6px;
-  border-radius: 3px;
-  background: #1c335c;
+/* The store's app icon (kit.tsx AppIcon) at rest: no shadow, a hairline so a dark icon has an
+   edge. Nothing moves for the first 200 ms, so a page that is gone at once is not a flash. */
+#os-start .icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 176px;
+  height: 176px;
+  margin-bottom: 48px;
+  border-radius: 39px;
   overflow: hidden;
+  animation: os-start-in 480ms cubic-bezier(0.2, 0.9, 0.25, 1) 200ms both;
 }
-.bar i {
+#os-start .icon:after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 39px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+#os-start .icon img {
   display: block;
+  width: 176px;
+  height: 176px;
+}
+/* No icon: the store's letter tile, the letter lowered by Overpass's .1 em of extra ascent onto
+   the tile's centre. */
+#os-start .icon span {
+  position: relative;
+  top: 0.1em;
+  font-size: 88px;
+  font-weight: 900;
+  color: #fff;
+}
+#os-start h1 {
+  margin: 0;
+  max-width: 1300px;
+  font-size: 68px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  animation: os-start-fade 420ms cubic-bezier(0.2, 0.9, 0.25, 1) 360ms both;
+}
+#os-start p {
+  margin: 16px 0 0;
+  max-width: 1100px;
+  font-size: 32px;
+  line-height: 1.4;
+  color: rgba(245, 245, 247, 0.62);
+  animation: os-start-fade 420ms cubic-bezier(0.2, 0.9, 0.25, 1) 360ms both;
+}
+#os-start p:empty {
+  display: none;
+}
+#os-start .run {
+  position: relative;
+  width: 504px;
+  height: 6px;
+  margin-top: 56px;
+  border-radius: 3px;
+  overflow: hidden;
+  direction: ltr;
+  background: rgba(255, 255, 255, 0.12);
+  animation: os-start-fade 420ms cubic-bezier(0.2, 0.9, 0.25, 1) 460ms both;
+}
+#os-start .run i {
+  position: absolute;
+  top: 0;
   width: 30%;
   height: 100%;
-  background: #ffc72c;
-  animation: os-slide 1.6s ease-in-out infinite;
+  border-radius: 3px;
+  background: #f5f5f7;
+  animation: os-start-run 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
-@keyframes os-slide {
+#os-start[dir="rtl"] .run {
+  transform: scaleX(-1);
+}
+/* A start that failed, or a service that runs: the line goes, the words stay. */
+#os-start.still .run {
+  visibility: hidden;
+}
+/* A page that takes over the screen another page showed: no arrival, and the line goes on where
+   it was (start-screen.ts sets its delay). */
+#os-start.cont .icon,
+#os-start.cont h1,
+#os-start.cont p,
+#os-start.cont .run {
+  animation: none;
+}
+@keyframes os-start-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes os-start-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes os-start-run {
   from {
     transform: translateX(-100%);
   }
   to {
-    transform: translateX(340%);
+    transform: translateX(334%);
   }
 }
-/* Hidden until the page knows it stays (shim.ts, setStatus). */
-.rail,
-.stage {
-  visibility: hidden;
+@media (prefers-reduced-motion: reduce) {
+  #os-start .run i {
+    transform: translateX(117%);
+    animation: os-start-pulse 1.6s ease-in-out infinite;
+  }
 }
-.shown .rail,
-.shown .stage {
-  visibility: visible;
+@keyframes os-start-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
 }

@@ -105,7 +105,7 @@ test("the runtime packs a module into pages with no inline script", () => {
   const packed = core.packModule({ entry, files, counter: 1, runtime: runtimeFiles() });
   for (const name of ["index.html", "tizenshelf/start.html"]) {
     const html = packed.get(name).toString("utf8");
-    assert.match(html, /<h1 id="os-name">Demo<\/h1>/);
+    assert.match(html, /<title>Demo<\/title>/);
     assert.ok(!html.includes("{{"));
     assert.ok(!/<script[^>]*>[^<]+<\/script>/i.test(html));
   }

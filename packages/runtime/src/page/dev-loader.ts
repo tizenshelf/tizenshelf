@@ -7,7 +7,7 @@
 // module with a reload client added to every page. When the computer cannot be reached the page
 // says which address it tried, and OK tries again.
 
-export {};
+import { drawStart, type StartScreen } from "./start-screen";
 
 const HELLO_TIMEOUT_MS = 6000;
 const OK_KEY = 13;
@@ -20,9 +20,17 @@ function ownScript(): HTMLScriptElement | null {
   return null;
 }
 
-function setStatus(text: string): void {
-  const element = document.getElementById("os-status");
-  if (element) element.textContent = text;
+// The start screen (start-screen.ts) with the loader's own words, in English like the rest of
+// the developer tools; none on a page without its root.
+let screen: StartScreen | null | undefined;
+function setStatus(name: string, text: string, still: boolean): void {
+  if (screen === undefined) {
+    const root = document.getElementById("os-start");
+    screen = root
+      ? drawStart(root, { name: name, entry: name, icon: "" }, { en: "{}" }, "en")
+      : null;
+  }
+  if (screen) screen.say(text, still);
 }
 
 function registerKeys(keys: string): void {
@@ -35,14 +43,16 @@ function registerKeys(keys: string): void {
 }
 
 function connect(url: string, appPath: string, name: string): void {
-  setStatus("DEV " + name + ": reaching " + url + "…");
+  setStatus(name, "DEV " + name + ": reaching " + url + "…", false);
   const request = new XMLHttpRequest();
   let settled = false;
   const failed = function (): void {
     if (settled) return;
     settled = true;
     setStatus(
-      "Cannot reach " + url + ". Allow that port in your computer's firewall, then press OK."
+      name,
+      "Cannot reach " + url + ". Allow that port in your computer's firewall, then press OK.",
+      true
     );
     const retry = function (event: KeyboardEvent): void {
       if (event.keyCode !== OK_KEY) return;

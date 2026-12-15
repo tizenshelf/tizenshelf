@@ -122,7 +122,8 @@ export async function bundlePage(entry, outfile, names = false) {
 }
 
 /**
- * Writes boot.js, page.js, updater.js, scale.js, page.css, page-rtl.css, overpass.woff2, index.html and lang-*.js into `outDir`;
+ * Writes boot.js, page.js, updater.js, scale.js, page.css, page-rtl.css, overpass.woff2, start.css, index.html and
+ * lang-*.js into `outDir`;
  * returns the file names. `names` keeps the page's function names (smooth.mjs's profiles).
  */
 export async function buildPage(outDir, { names = false } = {}) {
@@ -141,8 +142,10 @@ export async function buildPage(outDir, { names = false } = {}) {
     platform: "browser",
     target: "es5",
     logLevel: "warning",
+    charset: "utf8",
     legalComments: "none",
-    minify: true
+    minify: true,
+    define: { TIZENSHELF_WORDS: words((key) => /^start\.app/.test(key)) }
   });
   parse(readFileSync(path.join(outDir, "boot.js"), "utf8"), { ecmaVersion: 5 });
 
@@ -196,6 +199,11 @@ export async function buildPage(outDir, { names = false } = {}) {
     path.join(root, "..", "runtime", "fonts", "Overpass-latin.woff2"),
     path.join(outDir, "overpass.woff2")
   );
+  // the start screen of a site mod whose start the store takes over (app-start.ts)
+  copyFileSync(
+    path.join(root, "..", "runtime", "dist", "start.css"),
+    path.join(outDir, "start.css")
+  );
   // (scale.js: the thread pictures are scaled on, art.tsx)
   for (const name of ["index.html", "scale.js"])
     copyFileSync(path.join(root, "widget", name), path.join(outDir, name));
@@ -209,6 +217,7 @@ export async function buildPage(outDir, { names = false } = {}) {
     "page.css",
     "page-rtl.css",
     "overpass.woff2",
+    "start.css",
     "index.html"
   ].concat(languages);
 }

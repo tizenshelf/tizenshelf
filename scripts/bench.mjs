@@ -536,6 +536,8 @@ async function benchAttach() {
         return sleep(TV.debugMs).then(() => "debug: port: 39001\n");
       },
       listRunningApps: async () => {
+        // the page leaves after exitMs; sdbd starts the app again with DevTools
+        if (debugAt) return [appId];
         if (performance.now() - start >= TV.exitMs) {
           exitAt ||= performance.now();
           return [];

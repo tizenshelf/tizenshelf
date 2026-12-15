@@ -15,6 +15,10 @@
 
 import type { Keys } from "./card";
 import type { Offer } from "./offer";
+import { drawStart, START_ICON_MAX, type StartScreen } from "./start-screen";
+
+/** The start screen's words in every language, as JSON (the build puts them in). */
+declare const TIZENSHELF_WORDS: Record<string, string>;
 
 interface Settings {
   mode: string;
@@ -28,19 +32,17 @@ interface Settings {
   keys: string[];
   base: string;
   icon: string;
+  /** Whether the package carries the app's own icon (else the start screen draws its letter tile). */
+  ownIcon: boolean;
+  entry: string;
   oldPackage: string;
 }
 
 // The page asks its service again this long after each answer, while the store looks: 20 s in all.
 const LOOK_AGAIN_MS = [2000, 3000, 5000, 10000];
 const STORE_SERVICE = "TizenShelf.Svc";
-// Longer than the slowest `0 debug` (30 s) plus the page loading.
-const RELAUNCH_FRESH_MS = 45000;
+const STORE_APP = "TizenShelf.App";
 const SERVICE_WAIT_MS = 1500;
-// How long a page waits for its service's answer to a relaunch request before it steps aside anyway.
-// The TV hands the answer over 1.0 s after the request, 1.9 s when the request starts the service;
-// the answer carries the update to offer next time, so a page that leaves sooner loses it.
-const ANSWER_WAIT_MS = 5000;
 const OK_KEY = 13;
 const SERVICE_OPERATION = "http://tizen.org/appcontrol/operation/service";
 
@@ -75,6 +77,8 @@ function readSettings(script: HTMLScriptElement): Settings {
     keys: get("keys") ? get("keys").split(",") : [],
     base: base,
     icon: icon.href,
+    ownIcon: get("icon") !== "",
+    entry: get("entry"),
     oldPackage: get("old-package")
   };
 }
@@ -124,13 +128,28 @@ function sendToService(
   }
 }
 
-// The start screen is hidden until a status shows it (start.css): a site mod opened from the TV's
-// app list steps aside for its DevTools relaunch with none, so the person sees it once, not twice.
-function setStatus(text: string): void {
-  const element = document.getElementById("os-status");
-  if (!element) return;
-  element.textContent = text;
-  document.body.className = "shown";
+// The start screen, drawn once (start-screen.ts); none on a page without its root (a catalog
+// widget's own page). `since`: when another page of this app began to show it.
+let screen: StartScreen | null = null;
+let shownAt = 0;
+function startScreen(settings: Settings, since?: number): StartScreen | null {
+  if (screen) return screen;
+  const root = document.getElementById("os-start");
+  if (!root) return null;
+  const now = new Date().getTime();
+  shownAt = since && since <= now ? since : now;
+  screen = drawStart(
+    root,
+    {
+      name: settings.name,
+      entry: settings.entry || settings.packageId,
+      icon: settings.ownIcon ? settings.icon : ""
+    },
+    TIZENSHELF_WORDS,
+    navigator.language || "en",
+    since
+  );
+  return screen;
 }
 
 // The page's keys, watched before any of its own scripts can ask for them: until the offer holds
@@ -246,29 +265,19 @@ function registerKeys(settings: Settings): void {
   }
 }
 
-// Asks the service for the DevTools relaunch and hands on its answer: "exit" (step aside, it
-// relaunches this app), "attach" (it has just launched this very page with DevTools: stay) or
-// "fail" (the service could not be asked). A service that does not answer in time means "exit".
-function askRelaunch(settings: Settings, done: (answer: string) => void): void {
-  let answered = false;
-  const finish = function (answer: string): void {
-    if (answered) return;
-    answered = true;
-    done(answer);
-  };
+// Asks the service how this site mod starts, and hands on its answer: "attach" (the service has
+// just started this very page with DevTools and drives it), "store" (the store takes the start
+// over: this page has no DevTools) or "fail" (the service could not be asked, or did not answer).
+function askToBegin(settings: Settings, done: (answer: string) => void): void {
   sendToService(
     settings.service,
-    "relaunch-debug",
+    "begin",
     function (ok) {
-      if (!ok) finish("fail");
-      else
-        setTimeout(function () {
-          finish("exit");
-        }, ANSWER_WAIT_MS);
+      if (!ok) done("fail");
     },
     function (answer) {
       keepOffer(settings, answer);
-      finish(answer[0] || "exit");
+      done(answer[0] || "fail");
     }
   );
 }
@@ -296,56 +305,121 @@ function offerFirst(settings: Settings, then: () => void): void {
   showOffer(settings, { version: kept[0], language: kept[1] }, watchKeys(), then);
 }
 
-function startRelaunch(settings: Settings): void {
-  const flag = "os.relaunch." + settings.packageId;
-  remember(flag, String(new Date().getTime()));
-  askRelaunch(settings, function (answer) {
-    if (answer === "fail") {
-      remember(flag, "");
-      showFailure(settings);
-      return;
-    }
+// A site mod that needs DevTools. The TV's app list starts it without them, and sdbd refuses a
+// DevTools start while it runs: the store comes forward with this same screen (its app control
+// carries what the screen shows and when it began), this page leaves once the store covers it, and
+// the store has the app started again with DevTools. Every step waits for the one before it.
+function beginDebug(settings: Settings): void {
+  askToBegin(settings, function (answer) {
     if (answer === "attach") {
-      // The store started this app with DevTools itself: the service is about to drive this page.
-      remember(flag, "");
-      waitForSite(settings);
+      // DevTools drives this page now: the site replaces it, or a failure comes as an app control.
+      remember(startKey(settings), "");
       return;
     }
-    // sdbd refuses a debug start while the app runs, so the app steps aside.
+    if (answer === "store") {
+      remember(startKey(settings), String(shownAt));
+      iconPicture(settings, function (icon) {
+        handToStore(settings, icon);
+      });
+      return;
+    }
+    remember(startKey(settings), "");
+    showFailure(settings);
+  });
+}
+
+function startKey(settings: Settings): string {
+  return "os.start." + settings.packageId;
+}
+
+// The icon as the page shows it, as a data address the store can draw at once (it cannot read
+// this app's files); "" for the letter tile, or when it is too large for an app control.
+function iconPicture(settings: Settings, done: (picture: string) => void): void {
+  if (!settings.ownIcon) {
+    done("");
+    return;
+  }
+  const image = new Image();
+  image.onload = function (): void {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 176;
+      canvas.height = 176;
+      const context = canvas.getContext("2d");
+      if (!context) {
+        done("");
+        return;
+      }
+      context.drawImage(image, 0, 0, 176, 176);
+      let picture = canvas.toDataURL("image/png");
+      if (picture.length > START_ICON_MAX) picture = canvas.toDataURL("image/jpeg", 0.92);
+      done(picture.length <= START_ICON_MAX ? picture : "");
+    } catch {
+      done("");
+    }
+  };
+  image.onerror = function (): void {
+    done("");
+  };
+  image.src = settings.icon;
+}
+
+function handToStore(settings: Settings, icon: string): void {
+  const leaveWhenCovered = function (): void {
+    if (!document.hidden) return;
+    document.removeEventListener("visibilitychange", leaveWhenCovered);
     try {
       if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().exit();
     } catch {
       showFailure(settings);
     }
-  });
-}
-
-// A page that DevTools is about to drive: the start screen stays until the site replaces it, and
-// offers a retry if nothing comes.
-function waitForSite(settings: Settings): void {
-  setStatus("Starting " + settings.name + "…");
-  setTimeout(function () {
+  };
+  try {
+    if (typeof tizen === "undefined") throw new Error("no tizen");
+    tizen.application.launchAppControl(
+      new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/view", null, null, null, [
+        new tizen.ApplicationControlData("start", [settings.packageId]),
+        new tizen.ApplicationControlData("name", [settings.name]),
+        new tizen.ApplicationControlData("entry", [settings.entry]),
+        new tizen.ApplicationControlData("since", [String(shownAt)]),
+        new tizen.ApplicationControlData("icon", [icon])
+      ]),
+      STORE_APP,
+      function () {
+        document.addEventListener("visibilitychange", leaveWhenCovered);
+        leaveWhenCovered();
+      },
+      function () {
+        remember(startKey(settings), "");
+        showFailure(settings);
+      }
+    );
+  } catch {
+    remember(startKey(settings), "");
     showFailure(settings);
-  }, RELAUNCH_FRESH_MS);
+  }
 }
 
 function showFailure(settings: Settings): void {
-  setStatus("Could not start. Press OK to try again.");
+  const shown = startScreen(settings);
+  if (shown) shown.failed(true);
   const retry = function (event: KeyboardEvent): void {
     if (event.keyCode !== OK_KEY) return;
     document.removeEventListener("keydown", retry);
-    setStatus("Starting " + settings.name + "…");
-    startRelaunch(settings);
+    if (shown) shown.starting();
+    beginDebug(settings);
   };
   document.addEventListener("keydown", retry);
 }
 
-// A fresh flag means the service has just relaunched this app with DevTools and
-// is about to drive this very page. Such a page must not touch the service.
-function isDebugRun(settings: Settings): boolean {
-  if (settings.mode !== "mods" || !settings.debugStart) return false;
-  const stamp = Number(remember("os.relaunch." + settings.packageId) || 0);
-  return stamp > 0 && new Date().getTime() - stamp < RELAUNCH_FRESH_MS;
+// The service brings the app back, or tells the running page, with an error when it could not
+// start it with DevTools.
+function watchForFailure(settings: Settings): void {
+  window.addEventListener("appcontrol", function () {
+    if (!launchData().error) return;
+    remember(startKey(settings), "");
+    showFailure(settings);
+  });
 }
 
 // A catalog widget's scripts may start its own services by the package id it was written with;
@@ -384,35 +458,32 @@ function main(): void {
     return;
   }
   registerKeys(settings);
-  if (isDebugRun(settings)) {
-    remember("os.relaunch." + settings.packageId, "");
-    waitForSite(settings);
-    return;
-  }
-  const data = launchData();
-  if (data.error) {
-    // The service could not relaunch us with DevTools and brought the app back.
-    remember("os.relaunch." + settings.packageId, "");
-    showFailure(settings);
-    return;
-  }
-  // A site mod that needs DevTools asks its service for the relaunch at once: that request starts
-  // the service too, and this page steps aside as soon as it is sent, one app control earlier.
   if (settings.mode === "mods" && settings.debugStart) {
+    const since = Number(remember(startKey(settings)) || 0);
+    watchForFailure(settings);
+    if (launchData().error) {
+      remember(startKey(settings), "");
+      startScreen(settings, since);
+      showFailure(settings);
+      return;
+    }
+    const shown = startScreen(settings, since);
+    if (shown) shown.starting();
     offerFirst(settings, function () {
-      startRelaunch(settings);
+      beginDebug(settings);
     });
     return;
   }
   // The first action of a normal launch: start the service, which never assumes another way of starting.
-  setStatus("Starting " + settings.name + "…");
+  const shown = startScreen(settings);
+  if (shown) shown.starting();
   let proceeded = false;
   const proceed = function (): void {
     if (proceeded) return;
     proceeded = true;
     if (settings.mode === "app") location.replace(settings.appPath);
     else if (settings.mode === "mods") location.replace(settings.website);
-    else setStatus("Running. You can leave this screen.");
+    else if (shown) shown.running();
   };
   sendToService(settings.service, "start", proceed);
   setTimeout(proceed, SERVICE_WAIT_MS);

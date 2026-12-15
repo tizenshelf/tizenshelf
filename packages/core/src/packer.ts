@@ -148,6 +148,7 @@ function shimAttributes(
   const attrs: Record<string, string> = {
     mode: manifest.packageType,
     package: packageId,
+    entry: entry.id,
     name: entry.name,
     version: manifest.version
   };

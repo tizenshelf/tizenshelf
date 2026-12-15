@@ -275,16 +275,26 @@ export function onRequest(): void {
   const command = request?.cmd;
   sink.log("request", { cmd: command ?? null });
   endWhenIdle();
+  if (request && command === "begin") {
+    // A site mod's page asks how it starts: the page the relaunch started stays and is driven;
+    // any other page has no DevTools and hands its start to the store, which asks for the
+    // relaunch once it covers the page.
+    if (relauncher?.isBusy() === true) answer(request.api, ["attach"]);
+    else if (relauncher && config) answer(request.api, withNotice(config, "store"));
+    else {
+      answer(request.api, ["fail"]);
+      sink.log("relaunch-unavailable", { debugStart: config?.debugStart ?? null });
+    }
+  }
   if (request && command === "relaunch-debug") {
     if (config !== undefined && relauncher?.isBusy() === true) {
-      // A relaunch under way: this request comes from the very page it launched with DevTools (the
-      // store starts the relaunch itself), or from the store while the app already runs. The page
-      // stays, and the app comes to the front as it is.
+      // A relaunch under way: the store asks again while the app runs with DevTools. The app
+      // comes to the front as it is.
       answer(request.api, ["attach"]);
       sink.log("relaunch-attaching");
       toFront(request.api, config.packageId + ".App");
     } else {
-      // Any other page steps aside for the relaunch.
+      // The store asks (opened in the store, or taking over the start from the app's page).
       answer(request.api, config ? withNotice(config, "exit") : ["exit"]);
       if (relauncher) void relauncher.request();
       else sink.log("relaunch-unavailable", { debugStart: config?.debugStart ?? null });
