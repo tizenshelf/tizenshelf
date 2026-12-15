@@ -43,6 +43,8 @@ interface Settings {
   colours: string;
 }
 
+// A last wait for ready() (below), against a hang no path knows of: a start where it ends is a fault.
+const READY_LATEST_MS = 10000;
 // The page asks its service again this long after each answer, while the store looks: 20 s in all.
 const LOOK_AGAIN_MS = [2000, 3000, 5000, 10000];
 const STORE_SERVICE = "TizenShelf.Svc";
@@ -136,6 +138,51 @@ function sendToService(
   }
 }
 
+// A site mod's package has Tizen's launch screen (config.xml, packer launch-image.ts): the TV shows
+// the start screen's picture from the app's first instant until the page calls window.screen.show().
+// ready() is that call, and the only one. Every way a start goes ends in it once what shows next is
+// drawn: this page's own screen after its first frame, or the site's window after it has painted
+// (its first frame is white otherwise). A start that ends with the app leaving takes the launch
+// screen with it.
+let isReady = false;
+let readyTimer: ReturnType<typeof setTimeout> | undefined;
+let pageDrawn = false;
+let afterFirstFrame = function (): void {
+  // nothing waits for it
+};
+// The site's window may open: this page's screen does not show at its first frame.
+let holdForSite = false;
+function ready(why: string): void {
+  if (isReady) return;
+  isReady = true;
+  clearTimeout(readyTimer);
+  // the emulator proofs read this from the TV's log
+  console.log("tizenshelf: ready " + why);
+  try {
+    (window.screen as unknown as { show(): void }).show();
+  } catch {
+    // a TV without the launch screen's extension shows the page as it is
+  }
+}
+
+// This page's own screen is what shows next: at its first frame, or now when that is drawn.
+function showPage(why: string): void {
+  holdForSite = false;
+  if (pageDrawn) ready(why);
+}
+
+function watchFirstFrame(): void {
+  window.addEventListener("load", function () {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        pageDrawn = true;
+        if (!holdForSite) ready("page");
+        afterFirstFrame();
+      });
+    });
+  });
+}
+
 // The start screen, drawn once (start-screen.ts); none on a page without its root (a catalog
 // widget's own page). `since`: when another page of this app began to show it.
 let screen: StartScreen | null = null;
@@ -159,7 +206,8 @@ function drawStartIn(root: HTMLElement, settings: Settings, since?: number): Sta
       name: settings.name,
       entry: settings.entry || settings.packageId,
       icon: settings.ownIcon ? settings.icon : "",
-      colours: settings.colours
+      colours: settings.colours,
+      launchScreen: settings.mode === "mods"
     },
     TIZENSHELF_WORDS,
     navigator.language || "en",
@@ -381,7 +429,6 @@ function startAs(settings: Settings, answer: string): void {
 function beginOpen(settings: Settings): void {
   let script: string | null = null;
   let styles: string | null = null;
-  let drawn = false;
   let answer: string | null = null;
   let site: "waiting" | "open" | "failed" | "not opened" | "decided" = "waiting";
   let closeSite = function (): void {
@@ -392,15 +439,17 @@ function beginOpen(settings: Settings): void {
     if (site === "open" && answer !== "attach" && answer !== "leave") return;
     closeSite();
     opened = false;
+    if (answer !== "leave") showPage("start");
     if (site === "failed") startAs(settings, answer);
     else answered(settings, answer);
     site = "decided";
   };
   const open = function (): void {
-    if (script === null || styles === null || !drawn) return;
-    if (document.hidden || !script || answer === "attach" || answer === "leave")
+    if (script === null || styles === null || !pageDrawn) return;
+    if (document.hidden || !script || answer === "attach" || answer === "leave") {
       site = "not opened";
-    else {
+      if (answer !== "leave") showPage("start");
+    } else {
       site = "open";
       opened = true;
       const css = styles;
@@ -419,6 +468,9 @@ function beginOpen(settings: Settings): void {
           root.id = "os-start";
           doc.body.appendChild(root);
           drawStartIn(root, settings, shownAt).starting();
+        },
+        painted: function () {
+          ready("site");
         },
         // Nothing of this page shows again: Back out of the site passes it on the way to Home.
         added: function () {
@@ -443,14 +495,8 @@ function beginOpen(settings: Settings): void {
     styles = text;
     open();
   });
-  window.addEventListener("load", function () {
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        drawn = true;
-        open();
-      });
-    });
-  });
+  holdForSite = true;
+  afterFirstFrame = open;
   asking = true;
   askToBegin(settings, function (given) {
     asking = false;
@@ -612,6 +658,18 @@ function main(): void {
   }
   registerKeys(settings);
   if (settings.mode === "mods" && settings.debugStart) {
+    readyTimer = setTimeout(function () {
+      ready("timer");
+    }, READY_LATEST_MS);
+    watchFirstFrame();
+    // A fault in this page's own scripts before it is ready: the failure, on this page's screen.
+    const fault = function (): void {
+      if (isReady) return;
+      showFailure(settings);
+      showPage("fault");
+    };
+    window.addEventListener("error", fault);
+    window.addEventListener("unhandledrejection", fault);
     const since = Number(remember(startKey(settings)) || 0);
     watchForFailure(settings);
     document.addEventListener("visibilitychange", function () {

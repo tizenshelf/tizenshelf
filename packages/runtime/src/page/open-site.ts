@@ -15,10 +15,15 @@ interface ScriptPolicies {
   };
 }
 
-type SiteWindow = Window & { trustedTypes?: ScriptPolicies };
+type SiteWindow = Window & {
+  trustedTypes?: ScriptPolicies;
+  PerformancePaintTiming?: unknown;
+};
 
 // A site that never draws (no network) is not waited for longer than this.
 const DOCUMENT_WAIT_MS = 60000;
+/** How often the page looks whether the window has drawn, until it has. */
+const PAINT_LOOK_MS = 16;
 
 /** Adds `script` to `doc` as an inline script: through a Trusted Types policy when the site's window has them. */
 export function addScript(win: SiteWindow, doc: Document, script: string): void {
@@ -38,6 +43,8 @@ export function addScript(win: SiteWindow, doc: Document, script: string): void 
 export interface SiteSteps {
   /** Draws the window's first document: it shows until the site's first paint. */
   draw: (doc: Document) => void;
+  /** The window has put a frame on the screen: from now on it shows no white. */
+  painted: () => void;
   /** The site's first page has the script. */
   added: () => void;
   /** The window could not be opened or reached, or the first add threw; the window is closed. */
@@ -76,11 +83,15 @@ export function openSite(website: string, script: string, steps: SiteSteps): () 
   } catch {
     // the site's Back then stays in the app, as with a site the app navigates to
   }
+  whenPainted(win, steps.painted, function () {
+    return stopped;
+  });
   addToEachPage(
     win,
     script,
     {
       draw: steps.draw,
+      painted: steps.painted,
       added: steps.added,
       failed: function () {
         closeQuietly(win);
@@ -139,4 +150,41 @@ function addToEachPage(
     look();
   };
   waitForDocument();
+}
+
+// Calls `painted` once the window's document has a frame on the screen: its first paint entry, which
+// the engine adds once the frame is shown (Paint Timing, Chromium 60 and later: Tizen 5.0 on), or
+// else two animation frames of one document. A document that goes before then starts the look
+// again with the next one.
+function whenPainted(win: SiteWindow, painted: () => void, stopped: () => boolean): void {
+  let asked: Document | null = null;
+  let framed: Document | null = null;
+  const look = function (): void {
+    if (stopped() || win.closed) return;
+    try {
+      const doc = win.document;
+      if (win.PerformancePaintTiming) {
+        if (win.performance.getEntriesByType("paint").length) {
+          painted();
+          return;
+        }
+      } else if (framed === doc) {
+        painted();
+        return;
+      } else if (asked !== doc) {
+        asked = doc;
+        win.requestAnimationFrame(function () {
+          win.requestAnimationFrame(function () {
+            if (win.document === doc) framed = doc;
+          });
+        });
+      }
+    } catch {
+      // A document the page cannot read: no telling, so no wait (a first one fails the open).
+      painted();
+      return;
+    }
+    setTimeout(look, PAINT_LOOK_MS);
+  };
+  look();
 }

@@ -11,6 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const bundle = readFileSync(path.join(here, "..", "dist", "shim.js"), "utf8");
 // the start screen's colours as the packer writes them
 const COLOURS = "#19424d,#2b1d27";
+const READY_LATEST_MS = 10000;
 
 function run({
   mode = "mods",
@@ -33,8 +34,12 @@ function run({
 } = {}) {
   const calls = [];
   const timers = [];
+  const logs = [];
   const listeners = {};
+  let timerId = 0;
   const window = {
+    // Tizen's launch screen goes (shim.ts ready)
+    screen: { show: () => calls.push(["show"]) },
     open: () => site,
     addEventListener: (name, fn) => (listeners["window:" + name] ??= []).push(fn),
     removeEventListener: (name, fn) => {
@@ -116,7 +121,16 @@ function run({
       };
     },
     location: { replace: (url) => calls.push(["replace", url]) },
-    setTimeout: (fn, ms) => timers.push([fn, ms]),
+    setTimeout: (fn, ms) => {
+      timerId += 1;
+      timers.push([fn, ms, timerId]);
+      return timerId;
+    },
+    clearTimeout: (id) => {
+      const at = timers.findIndex((timer) => timer[2] === id);
+      if (at >= 0) timers.splice(at, 1);
+    },
+    console: { log: (text) => logs.push(text) },
     String,
     Number,
     Date,
@@ -181,6 +195,7 @@ function run({
   return {
     calls,
     timers,
+    logs,
     listeners,
     screen: () => startShown(start),
     hide,
@@ -207,7 +222,8 @@ test("a site mod opened from the TV's app list hands its start to the store and 
   const result = run();
   assert.deepEqual(result.calls[0], ["keys", "MediaPlay,MediaPause"]);
   assert.equal(result.screen().title, "Starting Demo…");
-  assert.equal(result.screen().className, "shown");
+  // under the TV's launch screen, which showed the icon already
+  assert.equal(result.screen().className, "shown ls");
   assert.deepEqual(commands(result)[0], "TsAAAAAAAA.Svc cmd=begin");
   // The store comes forward with this screen and the time it began to show.
   assert.match(startOf(result)[0], STORE_START);
@@ -228,7 +244,7 @@ test("the page DevTools drives takes the screen over where it was, and waits for
     answer: "attach",
     storage: { "os.start.TsAAAAAAAA": String(Date.now() - 2300) }
   });
-  assert.equal(result.screen().className, "shown cont", "no entrance");
+  assert.equal(result.screen().className, "shown cont ls", "no entrance");
   assert.equal(result.screen().title, "Starting Demo…");
   // the bar began to sweep at 0.84 s, so 2.3 s in it has swept 1.46 s
   const delay = Number(/^-(\d+)ms$/.exec(result.screen().delay)[1]);
@@ -249,7 +265,7 @@ test("the page DevTools drives takes the screen over where it was, and waits for
   result.listeners["window:appcontrol"][0]();
   assert.deepEqual(
     [result.screen().title, result.screen().hint, result.screen().className],
-    ["Demo could not start", "Press OK to try again.", "shown cont still"]
+    ["Demo could not start", "Press OK to try again.", "shown cont ls still"]
   );
 });
 
@@ -329,7 +345,7 @@ test("a page started again while the first start waits for the app to leave goes
 
 test("a site mod opened in the store is started with DevTools at once and arrives as usual", () => {
   const result = run({ answer: "attach" });
-  assert.equal(result.screen().className, "shown");
+  assert.equal(result.screen().className, "shown ls");
   assert.equal(result.screen().delay, null);
 });
 
@@ -363,7 +379,7 @@ test("an app the service brings back after a failed DevTools start shows the fai
   });
   assert.deepEqual(
     [result.screen().title, result.screen().className],
-    ["Demo could not start", "shown cont still"]
+    ["Demo could not start", "shown cont ls still"]
   );
   assert.deepEqual(serviceCalls(result), []);
   result.listeners.keydown[0]({ keyCode: 13 });
@@ -516,12 +532,18 @@ test("a catalog widget's scripts reach their own services by the package id they
 });
 
 // A window of the site as the app's page reaches it: about:blank first, then each page of the site.
-function siteWindow({ unreachable = false, addFails = false, trustedTypes = false } = {}) {
+function siteWindow({
+  unreachable = false,
+  addFails = false,
+  trustedTypes = false,
+  paintTiming = true
+} = {}) {
   const page = (url) => {
     const body = new FakeElement("body");
     return {
       URL: url,
       readyState: "loading",
+      paints: [],
       head: {
         appendChild: (element) => {
           if (element.tagName !== "script") return (win.head[element.tagName] = element);
@@ -552,6 +574,12 @@ function siteWindow({ unreachable = false, addFails = false, trustedTypes = fals
       return current;
     },
     location: { replace: (url) => (win.address = url) },
+    performance: { getEntriesByType: (type) => (type === "paint" ? current.paints : []) },
+    // the frames asked of the current page, drawn by frame()
+    frames: [],
+    requestAnimationFrame: (fn) => win.frames.push(fn),
+    frame: () => win.frames.splice(0).forEach((fn) => fn()),
+    paint: () => current.paints.push({ name: "first-paint" }),
     addEventListener: (name, fn) => name === "pagehide" && (pagehide = fn),
     load: (url) => {
       if (pagehide) pagehide();
@@ -559,6 +587,7 @@ function siteWindow({ unreachable = false, addFails = false, trustedTypes = fals
       current = page(url);
     }
   };
+  if (paintTiming) win.PerformancePaintTiming = function () {};
   if (trustedTypes)
     win.trustedTypes = {
       createPolicy: (name, rules) => {
@@ -574,8 +603,13 @@ const MOD_FILE = {
   "tizenshelf/../module/dist/userScript.js": "tizentube()",
   "tizenshelf/start.css": "#os-start{}"
 };
+// Runs the waits that are due, never the last wait for ready (shim.ts READY_LATEST_MS).
 const tick = (result, times = 3) => {
-  for (let i = 0; i < times && result.timers.length; i += 1) result.timers.shift()[0]();
+  for (let i = 0; i < times; i += 1) {
+    const at = result.timers.findIndex(([, ms]) => ms < READY_LATEST_MS);
+    if (at < 0) return;
+    result.timers.splice(at, 1)[0][0]();
+  }
 };
 
 test("a site mod opens its site in a window of its own and adds its script to each page", () => {
@@ -607,6 +641,8 @@ test("a site mod opens its site in a window of its own and adds its script to ea
     const text = trustedTypes ? { trusted: "tizentube()" } : "tizentube()";
     assert.deepEqual(site.added, [text, text]);
     assert.deepEqual(site.policies, trustedTypes ? ["tizenshelf", "tizenshelf"] : []);
+    site.paint();
+    tick(result);
     assert.deepEqual(result.timers, [], "nothing waits once the page has its script");
     result.hide();
     result.hide(false);
@@ -662,4 +698,82 @@ test("a site mod that cannot open or reach its window, or add its script, starts
     driven.calls.some(([name]) => name === "exit"),
     false
   );
+});
+
+test("every way a site mod's start goes ends the TV's launch screen once, after what shows next is drawn", () => {
+  const shows = (result) => result.calls.filter(([name]) => name === "show").length;
+  const exits = (result) => result.calls.filter(([name]) => name === "exit").length;
+  // Each way: the launch screen went once, or the app left with it; the last wait never ended it.
+  const ended = (result, name, by) => {
+    assert.equal(shows(result), by === "exit" ? 0 : 1, name);
+    if (by === "exit") assert.equal(exits(result), 1, name);
+    else assert.deepEqual(result.logs, ["tizenshelf: ready " + by], name);
+    assert.equal(
+      result.timers.some(([, ms]) => ms === READY_LATEST_MS),
+      by === "exit",
+      name
+    );
+  };
+  // The site's window: not before its first paint, which the page looks for (Tizen 5.0 on), or
+  // two frames of its page (Paint Timing came with Chromium 60).
+  for (const paintTiming of [true, false]) {
+    const site = siteWindow({ paintTiming });
+    const result = run({ extra: MOD, files: MOD_FILE, site });
+    tick(result);
+    assert.equal(shows(result), 0, "the window has not drawn yet");
+    if (paintTiming) site.paint();
+    else {
+      site.frame();
+      site.load("https://site.invalid/");
+      tick(result);
+      site.frame();
+      site.frame();
+    }
+    tick(result);
+    ended(result, "site window, paint timing " + paintTiming, "site");
+  }
+  // This page's own screen, at its first frame: no window, the store's handover, DevTools drives
+  // it, the failure, an app brought back with an error, an update offer.
+  // [world, what ends it]: "page" at the first frame, "start" once the start knows no window opens
+  const own = {
+    "no window": [{ extra: MOD, files: MOD_FILE, site: null }, "start"],
+    "store handover": [{}, "start"],
+    "DevTools drives it": [{ answer: "attach" }, "start"],
+    "no service": [{ answer: "fail" }, "start"],
+    "brought back with an error": [{ launch: { error: "SDB_NO_PORT" } }, "page"],
+    "update offer": [{ storage: { "os.offer.TsAAAAAAAA": "1.9.0 de" } }, "page"]
+  };
+  for (const [name, [world, by]] of Object.entries(own)) ended(run(world), name, by);
+  // Told to attach once the window is open: the window closes and this page shows.
+  const late = run({
+    extra: MOD,
+    files: MOD_FILE,
+    site: siteWindow(),
+    answer: "attach",
+    answerAfterMs: 500
+  });
+  tick(late);
+  ended(late, "attach after the window opened", "start");
+  // A page that must leave takes the launch screen with it.
+  ended(run({ answer: "leave", storage: { "os.start.TsAAAAAAAA": "5" } }), "leave", "exit");
+  // A fault in the page's scripts before it is ready: the failure, on this page's screen.
+  const faulty = run({ extra: MOD, files: MOD_FILE, site: siteWindow() });
+  faulty.listeners["window:error"][0]();
+  assert.equal(faulty.screen().title, "Demo could not start");
+  ended(faulty, "fault", "fault");
+  faulty.listeners["window:error"][0]();
+  assert.equal(shows(faulty), 1, "a later fault changes nothing");
+});
+
+test("after an update offer, the site opens in its window", () => {
+  const site = siteWindow();
+  const result = run({
+    extra: MOD,
+    files: MOD_FILE,
+    site,
+    storage: { "os.offer.TsAAAAAAAA": "1.9.0 de" }
+  });
+  assert.equal(site.address, undefined, "the offer comes first");
+  result.window.__tizenshelfOffer.later();
+  assert.equal(site.address, "https://site.invalid/");
 });

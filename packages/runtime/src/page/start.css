@@ -26,12 +26,13 @@
   top: 0;
   width: 1920px;
   height: 1080px;
-  padding: 0 96px;
+  /* The icon stays at 360 px whatever is under it (a title of two lines, a hint): the launch
+     screen's picture has it there (core launch-image.ts). One line of title centres the whole. */
+  padding: 360px 96px 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   text-align: center;
   visibility: hidden;
 }
@@ -138,6 +139,11 @@
 #os-start.cont .icon,
 #os-start.cont h1,
 #os-start.cont p {
+  animation: none;
+}
+/* A site mod's page under the TV's launch screen, which has drawn the icon already: only the words
+   and the line arrive. */
+#os-start.ls .icon {
   animation: none;
 }
 @keyframes os-start-in {
