@@ -3,6 +3,7 @@
 // phone installer draws it (installer-android/android-src/Art.kt), with this computer in place
 // of the phone. Drawn in 380 x 240 units; the TV body stays put while its screen changes.
 
+import { installerText } from "@tizenshelf/core/dist/installer-strings";
 import { tv } from "./tokens";
 
 export function escapeHtml(text: string): string {
@@ -287,19 +288,22 @@ function developer(art: Art, address: string, labels: Labels): string {
   return out;
 }
 
-export interface Labels {
+interface Labels {
   developerMode: string;
   hostPcIp: string;
   apps: string;
   appName: string;
 }
 
-const LABELS: Labels = {
-  developerMode: "Developer mode",
-  hostPcIp: "Host PC IP",
-  apps: "Apps",
-  appName: "TizenShelf"
-};
+/** What the TV's own screens say, in the page's language. */
+function labels(): Labels {
+  return {
+    developerMode: installerText("art_developer_mode", "computer"),
+    hostPcIp: installerText("art_host_pc_ip", "computer"),
+    apps: installerText("art_apps", "computer"),
+    appName: installerText("app_short_name", "computer")
+  };
+}
 
 function screenOf(art: Art, address: string): string {
   if (art === "found" || art === "no-tv") {
@@ -307,7 +311,7 @@ function screenOf(art: Art, address: string): string {
     return screen(found) + (found ? home() : "") + computer(found);
   }
   if (art === "developer" || art === "set" || art === "restart" || art === "address-wrong") {
-    return developer(art, address, LABELS);
+    return developer(art, address, labels());
   }
   if (art === "trusted") {
     return (
@@ -387,10 +391,10 @@ function screenOf(art: Art, address: string): string {
   return (
     screen(true) +
     rect(44, 22, 292, 92, 7, { fill: tv.appsWash, "fill-opacity": 0.1 }) +
-    text(LABELS.apps, 64, 58, 15, tv.panelTitle, { "font-weight": 600 }) +
+    text(labels().apps, 64, 58, 15, tv.panelTitle, { "font-weight": 600 }) +
     tiles +
     at(156, 116, el("g", { class: "drop" }, shadow(48, 48, 11) + mark(48))) +
-    text(LABELS.appName, 180, 177, 10, tv.appsLabel, { "text-anchor": "middle" })
+    text(labels().appName, 180, 177, 10, tv.appsLabel, { "text-anchor": "middle" })
   );
 }
 
