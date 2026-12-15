@@ -51,6 +51,15 @@ function tarEntry(name, text) {
 
 var checks = [
   [
+    "start screen colours from an icon",
+    function () {
+      var icon = fs.readFileSync(
+        path.join(__dirname, "..", "packages", "core", "test", "fixtures", "icon-rgba.png")
+      );
+      if (!core.startColours(icon)) throw new Error("no colours");
+    }
+  ],
+  [
     "version",
     function () {
       if (core.VERSION !== "0.0.0") throw new Error("unexpected version " + core.VERSION);
