@@ -12,19 +12,6 @@ Versions: [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#0
 
 ## [Unreleased]
 
-### Fixed
-
-- A release goes out when GitHub has no Mac for its build. The `.dmg`
-  packages for the Mac are added to the release when a Mac builds them.
-
-### Known problems
-
-- This release can come without the `.dmg` packages for the Mac. Use the Mac
-  single file (Apple silicon or Intel) from the same release. Version 1.0
-  changes how the Mac packages are built.
-
-## [0.9.0] - 2026-12-15
-
 ### New
 
 - The Install button shows how much of the download is done.
@@ -95,6 +82,8 @@ Versions: [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#0
 - When a start fails, OK tries it again.
 - When you open a second app while the first one still starts, only the second
   one opens.
+- A release goes out when GitHub has no Mac for its build. The `.dmg`
+  packages for the Mac are added to the release when a Mac builds them.
 
 ### Known problems
 
@@ -108,6 +97,13 @@ Versions: [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#0
   loading dots twice.
 - Home on a site modification's start screen can still let the site open over
   the TV's Home screen.
+- This release can come without the `.dmg` packages for the Mac. Use the Mac
+  single file (Apple silicon or Intel) from the same release. Version 1.0
+  changes how the Mac packages are built.
+
+## [0.9.0] - 2026-12-15
+
+Not published. Its changes are part of 0.9.1.
 
 ## [0.8.0] - 2026-12-09
 
@@ -440,7 +436,7 @@ Not published. Its changes are part of 0.5.0.
 - Community discovery, report triage, and a watch on upstreams that stop
   matching their entry.
 
-[0.9.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.9.0
+[0.9.0]: https://github.com/tizenshelf/tizenshelf/tree/v0.9.0
 [0.8.0]: https://github.com/tizenshelf/tizenshelf/tree/v0.8.0
 [0.7.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.7.0
 [0.6.0]: https://github.com/tizenshelf/tizenshelf/tree/v0.6.0
