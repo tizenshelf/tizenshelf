@@ -185,6 +185,9 @@
   "callback_return": "Samsung atsakymas pasiekė diegimo programą. Jei diegimo programa pati neatsidarė priekyje:",
   "callback_return_link": "Grįžti į diegimo programą",
   "install_title": "Diegiama TizenShelf",
+  "renew_title": "Atnaujinamas sertifikatas",
+  "renew_refused_title": "TizenShelf televizoriuje nepriėmė atnaujinto sertifikato",
+  "renew_refused_body": "Jūsų programos ir jų duomenys liko tokie, kokie buvo. Dar kartą prisijunkite prie Samsung, kad atnaujintumėte sertifikatą.",
   "install_sending_to": "Siunčiama į {1}",
   "install_sent": "{1} iš {2}",
   "install_phase_signing": "Pasirašoma",
@@ -198,6 +201,7 @@
   "handoff_starting": "Televizoriuje paleidžiama TizenShelf",
   "handoff_waiting": "Laukiama, kol TizenShelf televizoriuje priims sertifikatą",
   "handoff_waiting_open": "Atidarykite TizenShelf televizoriuje. Jos laukia sertifikatas.",
+  "handoff_asking_csr": "Prašoma sertifikato iš TizenShelf televizoriuje",
   "install_leave": "Šį ekraną galite palikti. Kai baigsime, pamatysite pranešimą.",
   "install_keep_on": "Laikykite televizorių įjungtą. Tai užtrunka apie minutę.",
   "install_firewall": {

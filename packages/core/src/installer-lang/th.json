@@ -185,6 +185,9 @@
   "callback_return": "ตัวติดตั้งได้รับคำตอบของ Samsung แล้ว หากตัวติดตั้งไม่ขึ้นมาด้านหน้าเอง:",
   "callback_return_link": "กลับไปที่ตัวติดตั้ง",
   "install_title": "กำลังติดตั้ง TizenShelf",
+  "renew_title": "กำลังต่ออายุใบรับรอง",
+  "renew_refused_title": "TizenShelf บนทีวีไม่รับใบรับรองที่ต่ออายุแล้ว",
+  "renew_refused_body": "แอปและข้อมูลของคุณยังอยู่เหมือนเดิม ลงชื่อเข้าใช้ Samsung อีกครั้งเพื่อต่ออายุใบรับรอง",
   "install_sending_to": "กำลังส่งไปยัง {1}",
   "install_sent": "{1} จาก {2}",
   "install_phase_signing": "กำลังลงนาม",
@@ -198,6 +201,7 @@
   "handoff_starting": "กำลังเปิด TizenShelf บนทีวี",
   "handoff_waiting": "กำลังรอให้ TizenShelf บนทีวีรับใบรับรอง",
   "handoff_waiting_open": "เปิด TizenShelf บนทีวี ใบรับรองรออยู่",
+  "handoff_asking_csr": "กำลังขอใบรับรองจาก TizenShelf บนทีวี",
   "install_leave": "ออกจากหน้านี้ได้ จะมีการแจ้งเตือนเมื่อเสร็จ",
   "install_keep_on": "เปิดทีวีทิ้งไว้ ใช้เวลาประมาณหนึ่งนาที",
   "install_firewall": {

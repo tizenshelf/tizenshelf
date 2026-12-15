@@ -185,6 +185,9 @@
   "callback_return": "Odpověď Samsungu dorazila do instalátoru. Pokud se instalátor sám nezobrazil v popředí:",
   "callback_return_link": "Zpět do instalátoru",
   "install_title": "Instalace TizenShelf",
+  "renew_title": "Obnovení certifikátu",
+  "renew_refused_title": "TizenShelf v televizi nepřijal obnovený certifikát",
+  "renew_refused_body": "Vaše aplikace a jejich data zůstaly beze změny. Přihlaste se znovu k Samsungu a certifikát obnovte.",
   "install_sending_to": "Odesílání do zařízení {1}",
   "install_sent": "{1} z {2}",
   "install_phase_signing": "Podepisování",
@@ -198,6 +201,7 @@
   "handoff_starting": "Spouští se TizenShelf na televizoru",
   "handoff_waiting": "Čeká se, až si TizenShelf na televizoru převezme certifikát",
   "handoff_waiting_open": "Otevřete TizenShelf na televizoru. Čeká tam na něj certifikát.",
+  "handoff_asking_csr": "Žádost o certifikát od TizenShelf v televizi",
   "install_leave": "Tuto obrazovku můžete opustit. Až bude hotovo, zobrazí se oznámení.",
   "install_keep_on": "Nechte televizor zapnutý. Potrvá to asi minutu.",
   "install_firewall": {

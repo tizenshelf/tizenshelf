@@ -185,6 +185,9 @@
   "callback_return": "Het antwoord van Samsung is bij het installatieprogramma aangekomen. Als het installatieprogramma niet vanzelf naar voren kwam:",
   "callback_return_link": "Terug naar het installatieprogramma",
   "install_title": "TizenShelf installeren",
+  "renew_title": "Certificaat vernieuwen",
+  "renew_refused_title": "TizenShelf op de tv heeft het vernieuwde certificaat niet aangenomen",
+  "renew_refused_body": "Je apps en hun gegevens zijn zoals ze waren. Meld je opnieuw aan bij Samsung om het certificaat te vernieuwen.",
   "install_sending_to": "Versturen naar {1}",
   "install_sent": "{1} van {2}",
   "install_phase_signing": "Ondertekenen",
@@ -198,6 +201,7 @@
   "handoff_starting": "TizenShelf starten op de tv",
   "handoff_waiting": "Wachten tot TizenShelf op de tv zijn certificaat overneemt",
   "handoff_waiting_open": "Open TizenShelf op de tv. Het certificaat ligt ervoor klaar.",
+  "handoff_asking_csr": "TizenShelf op de tv om zijn certificaat vragen",
   "install_leave": "Je kunt dit scherm verlaten. Je krijgt een melding als het klaar is.",
   "install_keep_on": "Laat de tv aan. Dit duurt ongeveer een minuut.",
   "install_firewall": {

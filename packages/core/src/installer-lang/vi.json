@@ -185,6 +185,9 @@
   "callback_return": "Phản hồi của Samsung đã đến trình cài đặt. Nếu trình cài đặt không tự hiện lên trước:",
   "callback_return_link": "Quay lại trình cài đặt",
   "install_title": "Đang cài đặt TizenShelf",
+  "renew_title": "Đang gia hạn chứng chỉ",
+  "renew_refused_title": "TizenShelf trên TV đã không nhận chứng chỉ vừa gia hạn",
+  "renew_refused_body": "Các ứng dụng và dữ liệu của bạn vẫn như cũ. Hãy đăng nhập lại vào Samsung để gia hạn chứng chỉ.",
   "install_sending_to": "Đang gửi tới {1}",
   "install_sent": "{1}/{2}",
   "install_phase_signing": "Đang ký",
@@ -198,6 +201,7 @@
   "handoff_starting": "Đang mở TizenShelf trên TV",
   "handoff_waiting": "Đang chờ TizenShelf trên TV nhận chứng chỉ",
   "handoff_waiting_open": "Hãy mở TizenShelf trên TV. Chứng chỉ đang chờ sẵn.",
+  "handoff_asking_csr": "Đang yêu cầu chứng chỉ từ TizenShelf trên TV",
   "install_leave": "Bạn có thể rời màn hình này. Sẽ có thông báo khi xong.",
   "install_keep_on": "Hãy để TV bật. Việc này mất khoảng một phút.",
   "install_firewall": {

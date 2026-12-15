@@ -185,6 +185,9 @@
   "callback_return": "A Samsung válasza megérkezett a telepítőhöz. Ha a telepítő nem került magától előtérbe:",
   "callback_return_link": "Vissza a telepítőhöz",
   "install_title": "A TizenShelf telepítése",
+  "renew_title": "A tanúsítvány megújítása",
+  "renew_refused_title": "A tévén lévő TizenShelf nem fogadta el a megújított tanúsítványt",
+  "renew_refused_body": "Az alkalmazásaid és azok adatai változatlanok. Jelentkezz be újra a Samsungnál a tanúsítvány megújításához.",
   "install_sending_to": "Küldés ide: {1}",
   "install_sent": "{1} / {2}",
   "install_phase_signing": "Aláírás",
@@ -198,6 +201,7 @@
   "handoff_starting": "A TizenShelf indítása a tévén",
   "handoff_waiting": "Várakozás, hogy a tévén lévő TizenShelf átvegye a tanúsítványát",
   "handoff_waiting_open": "Nyisd meg a tévén a TizenShelf alkalmazást. A tanúsítványa már várja.",
+  "handoff_asking_csr": "Tanúsítvány kérése a tévén lévő TizenShelftől",
   "install_leave": "Elhagyhatod ezt a képernyőt. Értesítés jelzi, ha kész.",
   "install_keep_on": "Hagyd bekapcsolva a tévét. Nagyjából egy percig tart.",
   "install_firewall": {

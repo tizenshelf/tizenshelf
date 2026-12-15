@@ -185,6 +185,9 @@
   "callback_return": "وصل ردّ Samsung إلى المثبّت. إذا لم يظهر المثبّت في المقدمة تلقائيًا:",
   "callback_return_link": "العودة إلى المثبّت",
   "install_title": "جارٍ تثبيت TizenShelf",
+  "renew_title": "تجديد الشهادة",
+  "renew_refused_title": "لم يقبل TizenShelf على التلفزيون الشهادة المجددة",
+  "renew_refused_body": "تطبيقاتك وبياناتها كما كانت. سجّل الدخول إلى Samsung مرة أخرى لتجديد الشهادة.",
   "install_sending_to": "جارٍ الإرسال إلى {1}",
   "install_sent": "{1} من {2}",
   "install_phase_signing": "جارٍ التوقيع",
@@ -198,6 +201,7 @@
   "handoff_starting": "جارٍ تشغيل TizenShelf على التلفزيون",
   "handoff_waiting": "في انتظار أن يستلم TizenShelf على التلفزيون شهادته",
   "handoff_waiting_open": "افتح TizenShelf على التلفزيون. شهادته في انتظاره.",
+  "handoff_asking_csr": "جارٍ طلب الشهادة من TizenShelf على التلفزيون",
   "install_leave": "يمكنك مغادرة هذه الشاشة. سيظهر إشعار عند الانتهاء.",
   "install_keep_on": "أبقِ التلفزيون مشغّلًا. يستغرق هذا نحو دقيقة.",
   "install_firewall": {

@@ -185,6 +185,9 @@
   "callback_return": "Samsungin vastaus saapui asennusohjelmaan. Jos asennusohjelma ei tullut itsestään etualalle:",
   "callback_return_link": "Palaa asennusohjelmaan",
   "install_title": "Asennetaan TizenShelf",
+  "renew_title": "Varmennetta uusitaan",
+  "renew_refused_title": "TizenShelf televisiossa ei ottanut uusittua varmennetta vastaan",
+  "renew_refused_body": "Sovelluksesi ja niiden tiedot ovat ennallaan. Kirjaudu Samsungille uudelleen uusiaksesi varmenteen.",
   "install_sending_to": "Lähetetään laitteeseen {1}",
   "install_sent": "{1} / {2}",
   "install_phase_signing": "Allekirjoitetaan",
@@ -198,6 +201,7 @@
   "handoff_starting": "Käynnistetään TizenShelf televisiossa",
   "handoff_waiting": "Odotetaan, että television TizenShelf hakee varmenteensa",
   "handoff_waiting_open": "Avaa TizenShelf televisiossa. Sen varmenne odottaa.",
+  "handoff_asking_csr": "Pyydetään varmennetta televisiossa olevalta TizenShelfiltä",
   "install_leave": "Voit poistua tästä näkymästä. Saat ilmoituksen, kun asennus on valmis.",
   "install_keep_on": "Pidä televisio päällä. Tämä kestää noin minuutin.",
   "install_firewall": {
