@@ -101,7 +101,10 @@ async function open(name, packed) {
   const home = path.join(work, name, "profiles");
   const profile = path.join(home, name);
   mkdirSync(path.join(profile, "owner", "share", "tizenshelf"), { recursive: true });
-  writeFileSync(path.join(profile, "profile.json"), JSON.stringify({ extends: "tizen-9" }));
+  writeFileSync(
+    path.join(profile, "profile.json"),
+    JSON.stringify({ extends: "tizen-9", installed: ["TizenShelf.App"] })
+  );
   writeFileSync(
     path.join(profile, "owner", "share", "tizenshelf", "updates.json"),
     JSON.stringify({
@@ -161,7 +164,7 @@ async function until(check, ms, what) {
 async function modsKeepsOffer() {
   const app = await open("ts-mods", mods);
   try {
-    // It asks its service for the relaunch and steps aside once the answer came.
+    // It hands the start to the store and leaves once the store covers it.
     await until(() => app.lines.some((line) => / app exited$/.test(line)), 15000, "the exit");
     const kept = await evaluate(`localStorage.getItem("os.offer.${app.packageId}")`, app.instance);
     if (kept !== NEWER + " en") throw new Error("kept for the next opening: " + String(kept));
