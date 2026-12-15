@@ -41,6 +41,9 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
   A screenshot that did not load says so too.
 - The documents have a page on which TVs work: Tizen 3.0 to 10, each tested in
   Samsung's TV emulator, and Tizen 9 also on a TV.
+- A site modification such as TizenTube shows one start screen, with its icon
+  and name, from the Apps list until the site appears. The TV's Home screen no
+  longer shows while the app restarts behind it.
 
 ### Fixed
 
@@ -72,6 +75,13 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
   debugger does.
 - The health check never opens with the focus on "Remove copy".
 - "Remove copy" in the health check asks again once the focus has left it.
+- After a site modification started, TizenShelf could open with that
+  modification's start screen. It now opens with its own.
+- Back on a site modification's start screen stops the start. Before, Back did
+  nothing.
+- When a start fails, OK tries it again.
+- When you open a second app while the first one still starts, only the second
+  one opens.
 
 ### Known problems
 
@@ -80,6 +90,11 @@ Versions: [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#0
   shows "Windows protected your PC": click More info, then Run anyway.
 - On a TV with Tizen 6.0, the update from an earlier version to this one needs
   one restart of the TV: the store tells you so. Later updates do not.
+- A site modification still restarts behind its start screen. On a TV with
+  Tizen 9 it took about 8 seconds to reach the site, and the TV showed its own
+  loading dots twice.
+- Home on a site modification's start screen can still let the site open over
+  the TV's Home screen.
 
 ## [0.8.0] - 2026-12-09
 
