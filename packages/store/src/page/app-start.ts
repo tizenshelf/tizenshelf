@@ -5,8 +5,8 @@
 // had got to), the page leaves once it is covered, and the store asks the mod's service for the
 // DevTools start. The screen goes when the mod comes in front. A store opened only for this then
 // leaves too, so leaving the mod goes back to where the person was, and it does not start its own
-// page meanwhile, which held the screen back. Any app can send this request: every value is checked and bounded, and it only draws
-// text and a picture.
+// page meanwhile, which held the screen back. Any app can send this request: every value is
+// checked and bounded, and it only draws text and a picture.
 
 import { drawStart, START_ICON_MAX } from "@tizenshelf/runtime/build/page/start-screen";
 
