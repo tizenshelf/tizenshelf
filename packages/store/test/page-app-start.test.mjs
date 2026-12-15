@@ -73,7 +73,8 @@ const GOOD = {
   entry: "demo",
   since: "1000",
   id: "a1",
-  icon: ""
+  icon: "",
+  colours: ""
 };
 let handovers = 0;
 // a handover as page 1 sends it: its own id each time
@@ -87,7 +88,8 @@ test("any app can ask: every value is checked and bounded", () => {
     entry: "demo",
     since: 1000,
     id: "a1",
-    icon: ""
+    icon: "",
+    colours: ""
   });
   const png = "data:image/png;base64,iVBORw0KGgo=";
   assert.equal(startRequest(data({ ...GOOD, icon: png })).icon, png);
@@ -104,17 +106,20 @@ test("any app can ask: every value is checked and bounded", () => {
     { icon: "javascript:alert(1)" },
     { icon: 'data:image/png;base64,AAAA");background:url(x' },
     { icon: "data:image/svg+xml;base64,AAAA" },
-    { icon: "data:image/png;base64," + "A".repeat(60000) }
+    { icon: "data:image/png;base64," + "A".repeat(60000) },
+    { colours: "red,blue" },
+    { colours: "#000000,#000000);background:url(x" }
   ]) {
     assert.equal(startRequest(data({ ...GOOD, ...bad })), null, JSON.stringify(bad).slice(0, 60));
   }
 });
 
 test("the store draws the app's screen where the app left it, asks for the start, and goes when covered", () => {
-  request = handover({ since: String(Date.now() - 700) });
+  request = handover({ since: String(Date.now() - 700), colours: "#19424d,#2b1d27" });
   takeOverStart();
   const shown = startShown(screenOf());
   assert.equal(screenOf().id, "os-start");
+  assert.equal(shown.background, "linear-gradient(135deg,#19424d,#2b1d27)");
   assert.deepEqual([shown.title, shown.className], ["Starting Demo…", "shown cont"]);
   assert.match(shown.tile, /^linear-gradient\(155deg,#[0-9a-f]{6},#[0-9a-f]{6}\) D$/);
   // 0.7 s in, the track is still drawing: the bar starts when it is drawn (0.84 s), not mid-sweep

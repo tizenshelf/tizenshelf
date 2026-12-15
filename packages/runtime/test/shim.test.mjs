@@ -9,6 +9,8 @@ import { FakeElement, startShown } from "./fake-dom.mjs";
 // The shipped shim.js run against a small fake of the page and of the Tizen API.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const bundle = readFileSync(path.join(here, "..", "dist", "shim.js"), "utf8");
+// the start screen's colours as the packer writes them
+const COLOURS = "#19424d,#2b1d27";
 
 function run({
   mode = "mods",
@@ -195,7 +197,7 @@ const serviceCalls = (result) =>
 const commands = (result) => serviceCalls(result).map(([, id, data]) => id + " " + data[0]);
 const CHECK = "TizenShelf.Svc cmd=check";
 const STORE_START =
-  /^TizenShelf\.App start=TsAAAAAAAA,name=Demo,entry=,since=\d+,id=[a-z0-9]+,icon=$/;
+  /^TizenShelf\.App start=TsAAAAAAAA,name=Demo,entry=,since=\d+,id=[a-z0-9]+,colours=[#0-9a-f,]*,icon=$/;
 const startOf = (result) =>
   serviceCalls(result)
     .filter(([, id]) => id === "TizenShelf.App")
@@ -369,12 +371,15 @@ test("an app the service brings back after a failed DevTools start shows the fai
 });
 
 test("the start screen shows the app's icon, or the store's letter tile, in the TV's language", () => {
-  const own = run({ extra: { "data-icon": "tizenshelf/icon.png", "data-entry": "demo" } });
+  const own = run({
+    extra: { "data-icon": "tizenshelf/icon.png", "data-entry": "demo", "data-colours": COLOURS }
+  });
   assert.match(own.screen().icon, /tizenshelf\/icon\.png$/);
+  assert.equal(own.screen().background, "linear-gradient(135deg,#19424d,#2b1d27)");
   // The store gets the icon as the page drew it; too large for an app control, a smaller JPEG.
   assert.match(
     startOf(own)[0],
-    /entry=demo,since=\d+,id=[a-z0-9]+,icon=data:image\/png;base64,A{1000}$/
+    /entry=demo,since=\d+,id=[a-z0-9]+,colours=#19424d,#2b1d27,icon=data:image\/png;base64,A{1000}$/
   );
   const large = run({ pictureSize: 100000, extra: { "data-icon": "icon.png" } });
   assert.match(startOf(large)[0], /icon=data:image\/jpeg;base64,A{25000}$/);
@@ -564,7 +569,7 @@ function siteWindow({ unreachable = false, addFails = false, trustedTypes = fals
   return win;
 }
 
-const MOD = { "data-main": "module/dist/userScript.js" };
+const MOD = { "data-main": "module/dist/userScript.js", "data-colours": COLOURS };
 const MOD_FILE = {
   "tizenshelf/../module/dist/userScript.js": "tizentube()",
   "tizenshelf/start.css": "#os-start{}"
@@ -585,6 +590,7 @@ test("a site mod opens its site in a window of its own and adds its script to ea
     const first = site.document;
     assert.equal(startShown(first.root).title, result.screen().title);
     assert.match(startShown(first.root).className, /^shown cont/);
+    assert.equal(startShown(first.root).background, "linear-gradient(135deg,#19424d,#2b1d27)");
     assert.equal(site.head.base.href, "tizenshelf/");
     assert.equal(site.head.style.textContent, "#os-start{}");
     tick(result);

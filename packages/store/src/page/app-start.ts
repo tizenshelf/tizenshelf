@@ -10,7 +10,12 @@
 // (boot.ts), which held the screen back. Any app can send this request: every value is checked and bounded,
 // and it only draws text and a picture.
 
-import { drawStart, fontNow, START_ICON_MAX } from "@tizenshelf/runtime/build/page/start-screen";
+import {
+  drawStart,
+  fontNow,
+  START_ICON_MAX,
+  startBackground
+} from "@tizenshelf/runtime/build/page/start-screen";
 
 /** The start screen's words in every language, as JSON (the build puts them in). */
 declare const TIZENSHELF_WORDS: Record<string, string>;
@@ -39,6 +44,8 @@ export interface StartRequest {
   /** This handover's own name, new for each: the store takes each one once. */
   id: string;
   icon: string;
+  /** The two colours from the app's icon, or "". */
+  colours: string;
 }
 
 const PICTURE = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -59,17 +66,20 @@ export function startRequest(items: { key: string; value: string[] }[]): StartRe
   const since = get("since");
   const icon = get("icon");
   const id = get("id");
+  const colours = get("colours");
   if (!/^[A-Za-z0-9]{10}$/.test(packageId) || !name || name.length > 80) return null;
   if (!/^[a-z0-9]{1,20}$/.test(id)) return null;
   if (!/^[0-9]{1,15}$/.test(since) || get("entry").length > 100) return null;
   if (icon && (icon.length > START_ICON_MAX || !PICTURE.test(icon))) return null;
+  if (colours && !startBackground(colours)) return null;
   return {
     packageId: packageId,
     name: name,
     entry: get("entry"),
     since: Number(since),
     id: id,
-    icon: icon
+    icon: icon,
+    colours: colours
   };
 }
 
@@ -189,7 +199,12 @@ export function takeOverStart(openedForIt = false): void {
   document.documentElement.appendChild(root);
   const screen = drawStart(
     root,
-    { name: request.name, entry: request.entry || request.packageId, icon: request.icon },
+    {
+      name: request.name,
+      entry: request.entry || request.packageId,
+      icon: request.icon,
+      colours: request.colours
+    },
     TIZENSHELF_WORDS,
     navigator.language || "en",
     request.since

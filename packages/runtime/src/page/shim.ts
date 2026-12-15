@@ -39,6 +39,8 @@ interface Settings {
   ownIcon: boolean;
   entry: string;
   oldPackage: string;
+  /** The start screen's two colours from the icon, or "". */
+  colours: string;
 }
 
 // The page asks its service again this long after each answer, while the store looks: 20 s in all.
@@ -84,7 +86,8 @@ function readSettings(script: HTMLScriptElement): Settings {
     icon: icon.href,
     ownIcon: get("icon") !== "",
     entry: get("entry"),
-    oldPackage: get("old-package")
+    oldPackage: get("old-package"),
+    colours: get("colours")
   };
 }
 
@@ -155,7 +158,8 @@ function drawStartIn(root: HTMLElement, settings: Settings, since?: number): Sta
     {
       name: settings.name,
       entry: settings.entry || settings.packageId,
-      icon: settings.ownIcon ? settings.icon : ""
+      icon: settings.ownIcon ? settings.icon : "",
+      colours: settings.colours
     },
     TIZENSHELF_WORDS,
     navigator.language || "en",
@@ -530,6 +534,7 @@ function handToStore(settings: Settings, icon: string): void {
         new tizen.ApplicationControlData("id", [
           new Date().getTime().toString(36) + Math.random().toString(36).slice(2, 10)
         ]),
+        new tizen.ApplicationControlData("colours", [settings.colours]),
         new tizen.ApplicationControlData("icon", [icon])
       ]),
       STORE_APP,

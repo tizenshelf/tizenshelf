@@ -58,6 +58,7 @@ export function startShown(root) {
   return {
     className: root.className,
     dir: root.getAttribute("dir"),
+    background: root.style.background,
     lang: root.getAttribute("lang"),
     icon: picture ? picture.src : null,
     tile: letter ? icon.style.backgroundImage + " " + letter.textContent : null,
