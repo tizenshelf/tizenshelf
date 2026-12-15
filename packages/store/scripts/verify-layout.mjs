@@ -360,7 +360,9 @@ export function measure(cfg) {
         Math.max(a.l, c.l) - Math.min(a.r, c.r),
         Math.max(a.t, c.t) - Math.min(a.b, c.b)
       );
-      if (gap >= 0 && gap < 8)
+      // Chromium places boxes on a grid of 1/64 px of the screen: at 1280 px a design gap of
+      // exactly 8 px measures a hair under 8, so the check allows that one step.
+      if (gap >= 0 && gap < 8 - 1 / 64 / k)
         out.overlap.push(
           label(pics[p].el) +
             " and " +
