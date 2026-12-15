@@ -227,6 +227,32 @@ test("the page DevTools drives takes the screen over where it was, and waits for
   );
 });
 
+test("a start page DevTools does not drive leaves when hidden; Home while it asks opens no store", () => {
+  const exits = (result) => result.calls.filter(([name]) => name === "exit").length;
+  const asking = run({ answerAfterMs: 1000 });
+  asking.hide();
+  assert.equal(exits(asking), 0, "the answer decides");
+  asking.timers.shift()[0]();
+  assert.deepEqual(startOf(asking), [], "no store over the TV's Home");
+  assert.equal(exits(asking), 1);
+  assert.equal(asking.storage["os.start.TsAAAAAAAA"], undefined);
+  const failed = run({ answer: "fail" });
+  failed.hide();
+  assert.equal(exits(failed), 1, "Home on the failure: the next start is a new one");
+  const driven = run({ answer: "attach" });
+  driven.hide();
+  assert.equal(exits(driven), 0, "DevTools drives it to the site behind Home");
+  driven.tizen.application.getCurrentApplication = () => ({
+    exit: () => driven.calls.push(["exit"]),
+    getRequestedAppControl: () => ({
+      appControl: { data: [{ key: "error", value: ["SDB_NO_PORT"] }] }
+    })
+  });
+  driven.listeners["window:appcontrol"][0]();
+  driven.hide();
+  assert.equal(exits(driven), 1);
+});
+
 test("a page started again while the first start waits for the app to leave goes at once", () => {
   const result = run({ answer: "leave", storage: { "os.start.TsAAAAAAAA": "5" } });
   assert.deepEqual(result.calls.at(-1), ["exit"]);
