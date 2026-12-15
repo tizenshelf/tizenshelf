@@ -38,7 +38,9 @@
   visibility: visible;
 }
 /* The store's app icon (kit.tsx AppIcon) at rest: no shadow, a hairline so a dark icon has an
-   edge. Nothing moves for the first 200 ms, so a page that is gone at once is not a flash. */
+   edge. Everything arrives in one move with the store's splash curves (splash.tsx os-sp-in,
+   os-sp-fade, os-sp-line): the icon grows in, the words fade in, the track draws from its start.
+   Nothing moves for the first 200 ms, so a page that is gone at once is not a flash. */
 #os-start .icon {
   position: relative;
   display: flex;
@@ -82,7 +84,7 @@
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.1;
-  animation: os-start-fade 420ms cubic-bezier(0.2, 0.9, 0.25, 1) 360ms both;
+  animation: os-start-fade 420ms cubic-bezier(0.2, 0.9, 0.25, 1) 200ms both;
 }
 #os-start p {
   margin: 16px 0 0;
@@ -90,7 +92,7 @@
   font-size: 32px;
   line-height: 1.4;
   color: rgba(245, 245, 247, 0.62);
-  animation: os-start-fade 420ms cubic-bezier(0.2, 0.9, 0.25, 1) 360ms both;
+  animation: os-start-fade 420ms cubic-bezier(0.2, 0.9, 0.25, 1) 200ms both;
 }
 #os-start p:empty {
   display: none;
@@ -104,30 +106,37 @@
   overflow: hidden;
   direction: ltr;
   background: rgba(255, 255, 255, 0.12);
-  animation: os-start-fade 420ms cubic-bezier(0.2, 0.9, 0.25, 1) 460ms both;
+  transform-origin: 0 50%;
+  animation: os-start-line 640ms cubic-bezier(0.2, 0.9, 0.25, 1) 200ms both;
 }
+#os-start[dir="rtl"] .run {
+  transform-origin: 100% 50%;
+}
+/* The bar sweeps once the track is drawn (840 ms, start-screen.ts LINE_AT), from the start's end. */
 #os-start .run i {
   position: absolute;
+  left: 0;
   top: 0;
   width: 30%;
   height: 100%;
   border-radius: 3px;
   background: #f5f5f7;
-  animation: os-start-run 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation: os-start-run 1.5s cubic-bezier(0.45, 0, 0.55, 1) 840ms infinite both;
 }
-#os-start[dir="rtl"] .run {
-  transform: scaleX(-1);
+#os-start[dir="rtl"] .run i {
+  left: auto;
+  right: 0;
+  animation-name: os-start-run-r;
 }
 /* A start that failed, or a service that runs: the line goes, the words stay. */
 #os-start.still .run {
   visibility: hidden;
 }
-/* A page that takes over the screen another page showed: no arrival, and the line goes on where
-   it was (start-screen.ts sets its delay). */
+/* A page that takes over the screen another page showed: no arrival, and the track and its bar go
+   on where they were (start-screen.ts sets their delays). */
 #os-start.cont .icon,
 #os-start.cont h1,
-#os-start.cont p,
-#os-start.cont .run {
+#os-start.cont p {
   animation: none;
 }
 @keyframes os-start-in {
@@ -148,6 +157,14 @@
     opacity: 1;
   }
 }
+@keyframes os-start-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
 @keyframes os-start-run {
   from {
     transform: translateX(-100%);
@@ -156,10 +173,27 @@
     transform: translateX(334%);
   }
 }
+@keyframes os-start-run-r {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(-334%);
+  }
+}
+/* As the splash: the same steps fade in place, and the bar rests in the middle and breathes. */
 @media (prefers-reduced-motion: reduce) {
-  #os-start .run i {
-    transform: translateX(117%);
-    animation: os-start-pulse 1.6s ease-in-out infinite;
+  #os-start .icon,
+  #os-start .run {
+    animation-name: os-start-fade;
+  }
+  #os-start .run i,
+  #os-start[dir="rtl"] .run i {
+    left: 35%;
+    right: auto;
+    animation-name: os-start-pulse;
+    animation-duration: 1.6s;
+    animation-timing-function: ease-in-out;
   }
 }
 @keyframes os-start-pulse {

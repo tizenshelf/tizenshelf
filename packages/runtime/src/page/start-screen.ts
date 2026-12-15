@@ -6,8 +6,10 @@
 import { letterTileBackground } from "@tizenshelf/core/dist/letter-tile";
 import { isRightToLeft, say, wordsCode, wordsFor, type Words } from "./words";
 
-/** One round of the running line (start.css .run i). */
-const RUN_MS = 1500;
+/** When the track begins to draw in (start.css .run). */
+const DRAW_AT = 200;
+/** When the track is drawn and its bar begins to sweep (start.css .run i). */
+const LINE_AT = 840;
 /** The longest icon (a data address) an app hands to the store with its start. */
 export const START_ICON_MAX = 60000;
 
@@ -83,10 +85,15 @@ export function drawStart(
   } else tile();
   const title = add(stage, "h1", "");
   const hint = add(stage, "p", "");
-  const car = add(add(stage, "div", "run"), "i", "");
+  const track = add(stage, "div", "run");
+  const car = add(track, "i", "");
   const now = new Date().getTime();
   const taken = since !== undefined && since > 0 && since <= now;
-  if (taken) car.style.animationDelay = "-" + String((now - since) % RUN_MS) + "ms";
+  // the track and its bar go on from where the other page had got to, so nothing jumps
+  if (taken) {
+    track.style.animationDelay = String(DRAW_AT - (now - since)) + "ms";
+    car.style.animationDelay = String(LINE_AT - (now - since)) + "ms";
+  }
   const show = function (text: string, under: string, still: boolean): void {
     title.textContent = text;
     hint.textContent = under;

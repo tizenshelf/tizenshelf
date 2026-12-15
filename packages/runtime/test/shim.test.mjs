@@ -213,8 +213,9 @@ test("the page DevTools drives takes the screen over where it was, and waits for
   });
   assert.equal(result.screen().className, "shown cont", "no entrance");
   assert.equal(result.screen().title, "Starting Demo…");
+  // the bar began to sweep at 0.84 s, so 2.3 s in it has swept 1.46 s
   const delay = Number(/^-(\d+)ms$/.exec(result.screen().delay)[1]);
-  assert.ok(delay >= 800 && delay < 900, "2.3 s into 1.5 s rounds is 0.8 s into one: " + delay);
+  assert.ok(delay >= 1460 && delay < 1560, "1.46 s into the sweep: " + delay);
   assert.equal(result.storage["os.start.TsAAAAAAAA"], undefined);
   assert.deepEqual(startOf(result), []);
   assert.equal(

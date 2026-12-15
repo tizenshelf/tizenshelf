@@ -116,7 +116,9 @@ test("the store draws the app's screen where the app left it, asks for the start
   assert.equal(screenOf().id, "os-start");
   assert.deepEqual([shown.title, shown.className], ["Starting Demo…", "shown cont"]);
   assert.match(shown.tile, /^linear-gradient\(155deg,#[0-9a-f]{6},#[0-9a-f]{6}\) D$/);
-  assert.match(shown.delay, /^-7\d\dms$/);
+  // 0.7 s in, the track is still drawing: the bar starts when it is drawn (0.84 s), not mid-sweep
+  const delay = Number(/^(-?\d+)ms$/.exec(shown.delay)[1]);
+  assert.ok(delay > 40 && delay <= 140, "the bar waits the rest of 0.84 s: " + delay);
   assert.deepEqual(launches, ["TsAAAAAAAA.Svc cmd=relaunch-debug"]);
   // The same request, seen again as the store becomes visible: drawn and asked once.
   listeners.visibilitychange();
