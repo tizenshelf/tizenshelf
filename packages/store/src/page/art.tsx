@@ -127,6 +127,7 @@ interface Image_ {
   img: Pic | null;
   /** Its pixels can be read (served with CORS); a tainted picture still draws. */
   readable: boolean;
+  sample?: Pic | HTMLCanvasElement;
 }
 // (one picture loads at a time: the queue below draws one job after another)
 const images: Record<string, Image_> = {};
@@ -311,7 +312,7 @@ function drawnSize(kind: ArtKind): [number, number] {
  * step from a picture many times larger skips pixels and shimmers (imageSmoothingQuality is
  * Chromium 54 and later).
  */
-function fitted(img: Pic, w: number, hh: number): Pic | HTMLCanvasElement {
+function fitted(img: Pic | HTMLCanvasElement, w: number, hh: number): Pic | HTMLCanvasElement {
   let src: Pic | HTMLCanvasElement = img;
   let sw = img.width;
   let sh = img.height;
@@ -343,7 +344,7 @@ export function copyOf(art: HTMLCanvasElement): HTMLCanvasElement {
 /** The icon on its own: the kept picture with rounded corners, or the letter tile. */
 function icon(
   c: CanvasRenderingContext2D,
-  img: Pic | null,
+  img: Pic | HTMLCanvasElement | null,
   entry: CatalogEntry,
   x: number,
   y: number,
@@ -392,6 +393,9 @@ interface Source {
 
 /** The size of the copy of an icon its field is decided from. */
 const SAMPLE = 48;
+/** The icon halved down for SAMPLE once: its field, fit and cut-out each read it. */
+const sampleOf = (image: Image_ & { img: Pic }): Pic | HTMLCanvasElement =>
+  image.sample ?? (image.sample = fitted(image.img, SAMPLE, SAMPLE));
 
 /** An app's field, decided once from its icon (or its letter tile) and kept. */
 const fields: Record<string, Field> = {};
@@ -408,7 +412,7 @@ function fieldFor(src: Source): Field {
   if ((!src.icon?.img || src.icon.readable) && iconState(e.id) !== "wait")
     try {
       const c = ctx(canvas(SAMPLE, SAMPLE));
-      icon(c, src.icon?.img ?? null, e, 0, 0, SAMPLE);
+      icon(c, src.icon?.img ? sampleOf(src.icon as Image_ & { img: Pic }) : null, e, 0, 0, SAMPLE);
       pixels = c.getImageData(0, 0, SAMPLE, SAMPLE).data;
     } catch {
       pixels = null;
@@ -452,7 +456,7 @@ function fitFor(src: Source, fld: Field): Fit {
   if (src.icon?.readable)
     try {
       const c = ctx(canvas(SAMPLE, SAMPLE));
-      c.drawImage(fitted(img, SAMPLE, SAMPLE), 0, 0, SAMPLE, SAMPLE);
+      c.drawImage(sampleOf(src.icon as Image_ & { img: Pic }), 0, 0, SAMPLE, SAMPLE);
       p = c.getImageData(0, 0, SAMPLE, SAMPLE).data;
     } catch {
       p = null;
@@ -736,7 +740,7 @@ function lit(src: Source, s: number): HTMLCanvasElement {
     fit.corners.every((rgb) => luminance(rgb) < WORDS_LUM)
   ) {
     const small = ctx(canvas(SAMPLE, SAMPLE));
-    icon(small, src.icon.img, src.entry, 0, 0, SAMPLE);
+    icon(small, sampleOf(src.icon as Image_ & { img: Pic }), src.entry, 0, 0, SAMPLE);
     const inner = cutOut(small, SAMPLE, fit.corners, 0, 0, SAMPLE);
     // (one whose drawing reaches its edges has no plain ground to take out)
     cut =
