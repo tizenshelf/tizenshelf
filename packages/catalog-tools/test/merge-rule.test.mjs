@@ -416,6 +416,21 @@ test("a widget's privileges must be what its own config.xml asks for", () => {
   );
 });
 
+test("an update that lists its widget's own privileges waits only for a new one", () => {
+  const READ = "http://tizen.org/privilege/filesystem.read";
+  const grown = { ...scan, privileges: [READ, INTERNET] };
+  const { reasons } = decideMerge(
+    input({ entry: { ...bumped, privileges: [READ, INTERNET] }, scan: grown })
+  );
+  assert.equal(reasons.length, 1, reasons.join(" | "));
+  assert.match(reasons[0], /new privilege.*filesystem\.read/);
+  const fewer = { ...scan, privileges: [] };
+  assert.deepEqual(
+    decideMerge(input({ entry: { ...bumped, privileges: [] }, scan: fewer })).reasons,
+    []
+  );
+});
+
 test("the revoked list only grows, and a revoked version cannot be pinned", () => {
   const revoked = { versions: ["v0.9.0"], reason: "bad" };
   const withRevoked = { ...previous, revoked };
