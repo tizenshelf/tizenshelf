@@ -17,7 +17,8 @@ function run({
   mode = "mods",
   debugStart = true,
   storage = {},
-  session = {},
+  // the app's process id (tizen.application.getCurrentApplication().contextId)
+  context = "100",
   launch = {},
   controlFails = false,
   answer = "store",
@@ -114,10 +115,6 @@ function run({
       });
     },
     localStorage,
-    sessionStorage: {
-      getItem: (key) => session[key] ?? null,
-      setItem: (key, value) => (session[key] = String(value))
-    },
     requestAnimationFrame: (fn) => fn(),
     XMLHttpRequest: function () {
       this.open = (method, url) => (this.url = url);
@@ -177,6 +174,7 @@ function run({
         },
         launch: (appId) => calls.push(["launch", appId]),
         getCurrentApplication: () => ({
+          contextId: context,
           exit: () => calls.push(["exit"]),
           getRequestedAppControl: () => ({
             appControl: {
@@ -670,21 +668,25 @@ test("a site mod opens its site in a window of its own and adds its script to ea
 
 test("a site mod opens its window only under the TV's launch screen, else it starts with DevTools", () => {
   // A package without the launch screen (Tizen 3.0), and this page loaded again in the running
-  // app after the launch screen went (Tizen 4.0 to 6.0 when started again): its session storage
-  // says so.
-  const session = {};
+  // app after the launch screen went (Tizen 4.0 to 6.0 when started again): the local storage
+  // keeps the process id of the start that ended the launch screen.
+  const storage = {};
   const first = siteWindow();
-  const opened = run({ extra: MOD, files: MOD_FILE, site: first, session });
+  const opened = run({ extra: MOD, files: MOD_FILE, site: first, storage });
   assert.equal(first.address, "https://site.invalid/", "the first start opens the window");
   // loaded again while the launch screen is still up: covered
   const again = siteWindow();
-  run({ extra: MOD, files: MOD_FILE, site: again, session });
+  run({ extra: MOD, files: MOD_FILE, site: again, storage });
   assert.equal(again.address, "https://site.invalid/", "a load under the launch screen opens it");
   first.paint();
   tick(opened);
+  // a new start of the app, in a new process: covered
+  const later = siteWindow();
+  run({ extra: MOD, files: MOD_FILE, site: later, storage: { ...storage }, context: "200" });
+  assert.equal(later.address, "https://site.invalid/", "a new process opens it");
   const worlds = {
     "no launch screen": { extra: { ...MOD, "data-launch-screen": "" } },
-    "loaded again": { extra: MOD, session }
+    "loaded again": { extra: MOD, storage }
   };
   for (const [name, world] of Object.entries(worlds)) {
     const site = siteWindow();
