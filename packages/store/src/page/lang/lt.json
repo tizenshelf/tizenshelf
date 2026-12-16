@@ -317,6 +317,8 @@
   "priv.power.title": "Laikyti televizorių įjungtą",
   "priv.productinfo.detail": "Gali skaityti televizoriaus modelį ir ID.",
   "priv.productinfo.title": "Televizoriaus modelis ir ID",
+  "priv.recorder.detail": "Gali įrašyti vaizdą ir garsą.",
+  "priv.recorder.title": "Įrašymas",
   "priv.system.detail": "Gali skaityti televizoriaus duomenis, pvz., atmintį, ekraną ir tinklą.",
   "priv.system.title": "Televizoriaus duomenys",
   "priv.tv.audio.detail": "Gali keisti garsumą, išjungti garsą ir pypsėti.",

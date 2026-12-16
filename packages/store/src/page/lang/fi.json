@@ -317,6 +317,8 @@
   "priv.power.title": "Television pitäminen hereillä",
   "priv.productinfo.detail": "Se voi lukea television mallin ja tunnuksen.",
   "priv.productinfo.title": "Television malli ja tunnus",
+  "priv.recorder.detail": "Se voi tallentaa videota ja ääntä.",
+  "priv.recorder.title": "Tallennus",
   "priv.system.detail": "Se voi lukea tietoja televisiosta, kuten tallennustilan, näytön ja verkon.",
   "priv.system.title": "Television tiedot",
   "priv.tv.audio.detail": "Se voi muuttaa äänenvoimakkuutta, mykistää äänen ja soittaa merkkiääniä.",

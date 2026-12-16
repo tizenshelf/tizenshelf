@@ -317,6 +317,8 @@
   "priv.power.title": "Holde tv'et vågent",
   "priv.productinfo.detail": "Den kan læse tv'ets model og id.",
   "priv.productinfo.title": "Tv'ets model og id",
+  "priv.recorder.detail": "Den kan optage video og lyd.",
+  "priv.recorder.title": "Optagelse",
   "priv.system.detail": "Den kan læse oplysninger om tv'et, f.eks. lager, skærm og netværk.",
   "priv.system.title": "Detaljer om tv'et",
   "priv.tv.audio.detail": "Den kan ændre lydstyrken, slå lyden fra og afspille bip.",

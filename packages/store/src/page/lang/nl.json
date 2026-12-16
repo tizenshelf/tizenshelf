@@ -317,6 +317,8 @@
   "priv.power.title": "De tv wakker houden",
   "priv.productinfo.detail": "Kan het model en de ID van de tv lezen.",
   "priv.productinfo.title": "Model en ID van de tv",
+  "priv.recorder.detail": "Kan video en geluid opnemen.",
+  "priv.recorder.title": "Opnemen",
   "priv.system.detail": "Kan gegevens over de tv lezen, zoals opslag, scherm en netwerk.",
   "priv.system.title": "Gegevens van de tv",
   "priv.tv.audio.detail": "Kan het volume wijzigen, het geluid dempen en piepjes laten horen.",

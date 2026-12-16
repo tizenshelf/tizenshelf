@@ -317,6 +317,8 @@
   "priv.power.title": "讓電視保持喚醒",
   "priv.productinfo.detail": "可以讀取電視的型號與 ID。",
   "priv.productinfo.title": "電視型號與 ID",
+  "priv.recorder.detail": "可以錄製影片和聲音。",
+  "priv.recorder.title": "錄製",
   "priv.system.detail": "可以讀取電視的資訊，例如儲存空間、螢幕和網路。",
   "priv.system.title": "電視詳細資料",
   "priv.tv.audio.detail": "可以變更音量、靜音及播放提示音。",

@@ -317,6 +317,8 @@
   "priv.power.title": "Nechat televizi vzhůru",
   "priv.productinfo.detail": "Může číst model a ID televizoru.",
   "priv.productinfo.title": "Model a ID televize",
+  "priv.recorder.detail": "Může nahrávat video a zvuk.",
+  "priv.recorder.title": "Nahrávání",
   "priv.system.detail": "Může číst údaje o televizi, například úložiště, obrazovku a síť.",
   "priv.system.title": "Údaje o televizi",
   "priv.tv.audio.detail": "Může měnit hlasitost, ztlumit zvuk a přehrát pípnutí.",

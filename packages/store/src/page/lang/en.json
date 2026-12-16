@@ -317,6 +317,8 @@
   "priv.power.title": "Keep the TV awake",
   "priv.productinfo.detail": "It can read the TV's model and its ID.",
   "priv.productinfo.title": "TV model and ID",
+  "priv.recorder.detail": "It can record video and sound.",
+  "priv.recorder.title": "Recording",
   "priv.system.detail": "It can read facts about the TV, such as its storage, screen and network.",
   "priv.system.title": "TV details",
   "priv.tv.audio.detail": "It can change the volume, mute the sound and play beeps.",

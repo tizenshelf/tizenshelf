@@ -317,6 +317,8 @@
   "priv.power.title": "A tévé ébren tartása",
   "priv.productinfo.detail": "Olvashatja a tévé típusát és azonosítóját.",
   "priv.productinfo.title": "A tévé típusa és azonosítója",
+  "priv.recorder.detail": "Videót és hangot vehet fel.",
+  "priv.recorder.title": "Felvétel",
   "priv.system.detail": "Olvashat adatokat a tévéről, például a tárhelyet, a képernyőt és a hálózatot.",
   "priv.system.title": "A tévé adatai",
   "priv.tv.audio.detail": "Módosíthatja a hangerőt, lenémíthatja a hangot és sípolhat.",

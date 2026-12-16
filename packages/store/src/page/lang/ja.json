@@ -317,6 +317,8 @@
   "priv.power.title": "テレビをスリープさせない",
   "priv.productinfo.detail": "テレビのモデルとIDを読み取れます。",
   "priv.productinfo.title": "テレビのモデルとID",
+  "priv.recorder.detail": "映像と音声を録画・録音できます。",
+  "priv.recorder.title": "録画・録音",
   "priv.system.detail": "ストレージ、画面、ネットワークなど、テレビの情報を読み取れます。",
   "priv.system.title": "テレビの詳細",
   "priv.tv.audio.detail": "音量の変更、消音、ビープ音の再生ができます。",

@@ -317,6 +317,8 @@
   "priv.power.title": "Mantenir el televisor encès",
   "priv.productinfo.detail": "Pot llegir el model i l'ID del televisor.",
   "priv.productinfo.title": "Model i ID del televisor",
+  "priv.recorder.detail": "Pot gravar vídeo i so.",
+  "priv.recorder.title": "Gravació",
   "priv.system.detail": "Pot llegir dades del televisor, com l'emmagatzematge, la pantalla i la xarxa.",
   "priv.system.title": "Dades del televisor",
   "priv.tv.audio.detail": "Pot canviar el volum, silenciar el so i fer xiulets.",

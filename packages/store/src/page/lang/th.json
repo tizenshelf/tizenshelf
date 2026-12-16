@@ -317,6 +317,8 @@
   "priv.power.title": "ไม่ให้ทีวีหลับ",
   "priv.productinfo.detail": "อ่านรุ่นและ ID ของทีวีได้",
   "priv.productinfo.title": "รุ่นและ ID ของทีวี",
+  "priv.recorder.detail": "บันทึกวิดีโอและเสียงได้",
+  "priv.recorder.title": "การบันทึก",
   "priv.system.detail": "อ่านข้อมูลของทีวีได้ เช่น พื้นที่จัดเก็บ หน้าจอ และเครือข่าย",
   "priv.system.title": "รายละเอียดทีวี",
   "priv.tv.audio.detail": "เปลี่ยนระดับเสียง ปิดเสียง และเล่นเสียงบี๊บได้",

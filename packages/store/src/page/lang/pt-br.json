@@ -317,6 +317,8 @@
   "priv.power.title": "Manter a TV ligada",
   "priv.productinfo.detail": "Pode ler o modelo e o ID da TV.",
   "priv.productinfo.title": "Modelo e ID da TV",
+  "priv.recorder.detail": "Pode gravar vídeo e som.",
+  "priv.recorder.title": "Gravação",
   "priv.system.detail": "Pode ler informações da TV, como armazenamento, tela e rede.",
   "priv.system.title": "Detalhes da TV",
   "priv.tv.audio.detail": "Pode mudar o volume, silenciar o som e tocar bipes.",
