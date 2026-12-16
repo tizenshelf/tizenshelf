@@ -167,6 +167,11 @@ function ready(why: string): void {
   // the emulator proofs read this from the TV's log
   console.log("tizenshelf: ready " + why);
   try {
+    sessionStorage.setItem(LAUNCH_SCREEN_WENT, "1");
+  } catch {
+    // every later load in this app is then taken for a first one
+  }
+  try {
     (window.screen as unknown as { show(): void }).show();
   } catch {
     // a TV without the launch screen's extension shows the page as it is
@@ -570,18 +575,20 @@ function beginOpen(settings: Settings, kept: Update | null): void {
 // Whether the TV's launch screen covers this start, so the site's window can open under it. The
 // window's first frames are not drawn on every TV (white on Tizen 3.0 to 5.0, black on 6.0), and
 // only the launch screen hides them. A package without it (Tizen 3.0, whose launch screen never
-// goes) has none. Nor has this page when the runtime loads it again in the running app (Tizen 4.0
-// to 6.0 do so when the app is started again: they close the site's window first), and its
-// session storage, kept for the app's life, tells it so. Such a start takes the DevTools way.
+// goes) has none. Nor has this page when the runtime loads it again in the running app after the
+// launch screen went (Tizen 4.0 to 6.0 do so when the app is started again: they close the site's
+// window first): ready() leaves a mark in the session storage, which lasts as long as the app.
+// Such a start takes the DevTools way. A load again while the launch screen is still up (started
+// twice at once) is covered.
+const LAUNCH_SCREEN_WENT = "os.launch-screen-went";
 function coveredStart(settings: Settings): boolean {
   if (!settings.launchScreen) return false;
   try {
-    if (sessionStorage.getItem("os.started")) return false;
-    sessionStorage.setItem("os.started", "1");
+    return !sessionStorage.getItem(LAUNCH_SCREEN_WENT);
   } catch {
     // no session storage: every start is a first one
+    return true;
   }
-  return true;
 }
 
 // A file of this package as text; "" when it cannot be read.
