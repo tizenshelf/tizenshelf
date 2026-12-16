@@ -32,6 +32,14 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 - Code: every job, but only the installers whose sources changed, the
   smoothness parts only for a page change, and only the screen renders whose
   inputs changed since they last passed.
+- The site's pictures (`site/assets/screens/`, `og.jpg`) are drawn again in
+  `smooth update,back,cold`. A picture that differs from the screens is a
+  notice, not a fault: the artifact `stale-pictures` has it as committed and
+  as drawn. A pull request does not commit pictures. The release pull request
+  (`release-pr`) draws them again and carries each one that changed, so the
+  README and the site show what the release ships. To draw them locally:
+  `node docs/screens/pictures.mjs` (it writes only the pictures that changed;
+  `--check` writes nothing and exits 2 when one changed).
 - `mac-dmg` in `installer.yml` makes the desktop app's two `.dmg` files on
   Linux, and a release publishes them. Zig links the program against Apple's
   macOS SDK, `rcodesign` signs it, and libdmg-hfsplus writes the `.dmg`.

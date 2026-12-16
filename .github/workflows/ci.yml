@@ -347,7 +347,8 @@ jobs:
 
   # How smooth the page is on the TV profile, in two parts on runners of their own (nothing else
   # may run beside a measurement); required joins them and holds them to the smooth.* budgets.
-  # The second part then checks the site's pictures against fresh renders.
+  # The second part then draws the site's pictures again: a picture that differs is a notice, not
+  # a fault (the release pull request draws them again, release-pr.yml).
   smooth-part:
     name: smooth ${{ matrix.part }}
     needs: changes
@@ -396,9 +397,13 @@ jobs:
         name: pictures
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
-        run: node docs/screens/pictures.mjs --check --stale-to "$RUNNER_TEMP/stale-pictures"
+        run: |
+          node docs/screens/pictures.mjs --check --stale-to "$RUNNER_TEMP/stale-pictures" || {
+            [ $? = 2 ] || exit 1
+            echo "::notice title=pictures::Pictures differ from these screens: the artifact stale-pictures has each one as committed and as drawn here. The release pull request draws them again."
+          }
       # each stale picture as committed and as this runner drew it
-      - if: failure() && strategy.job-index == 1
+      - if: always() && strategy.job-index == 1
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stale-pictures
@@ -406,7 +411,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - if: failure()
-        run: echo "::error::Reproduce with npm run build && node packages/store/scripts/smooth.mjs --art showcase --budget (needs TV_HARNESS). Stale pictures - node docs/screens/pictures.mjs, then commit them; the artifact stale-pictures has each one as committed and as drawn here"
+        run: echo "::error::Reproduce with npm run build && node packages/store/scripts/smooth.mjs --art showcase --budget (needs TV_HARNESS), or node docs/screens/pictures.mjs --check"
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled (a job inside installers or screens too), and passes when a path filter
