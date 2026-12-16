@@ -162,6 +162,15 @@ jobs:
           VERSION: ${{ steps.plan.outputs.version }}
           NOTES: ${{ steps.notes.outputs.changelog }}
         run: |
+          # A version that was tagged but whose release never published (the release stopped) is
+          # shipped by this one: its lists move under Unreleased first (release-notes.mjs, carry).
+          last=$(sed -nE 's/^## \[([0-9]+\.[0-9]+\.[0-9]+[^]]*)\] - .*/\1/p' CHANGELOG.md | head -1)
+          # (only on GitHub's "404": a release that could not be asked about is not carried)
+          if [ -n "$last" ] && git rev-parse -q --verify "refs/tags/v$last" > /dev/null &&
+            gh api "repos/$REPO/releases/tags/v$last" 2>&1 > /dev/null | grep -q "HTTP 404"; then
+            echo "v$last was tagged but not published: its changes go into $VERSION"
+            node scripts/release-notes.mjs --carry "$last" "${VERSION#v}"
+          fi
           # The changelog: the Unreleased lines now sit under the new version.
           # The version's heading, its place in the line of versions on top, and the link from its
           # heading to its release page.

@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { tempDir } from "../packages/core/test/temp-dir.mjs";
-import { LIMIT, body } from "./release-notes.mjs";
+import { LIMIT, body, carry } from "./release-notes.mjs";
 
 const script = fileURLToPath(new URL("release-notes.mjs", import.meta.url));
 
@@ -157,4 +157,65 @@ test("an older page keeps its own lists, folded", () => {
     /## Highlights\n\nCalmer\.\n\n<details>\n<summary>All changes<\/summary>\n\n### Store\n\n- Older thing\.\n/
   );
   assert.throws(() => body("v0.1.0", older, installers), /only the lists/);
+});
+
+test("an unpublished version's lists move under Unreleased, and its section says so", () => {
+  const text = `# Changelog
+
+## [Unreleased]
+
+### Fixed
+
+- Late fix.
+
+## [0.3.0] - 2026-12-16
+
+### New
+
+- Big thing.
+
+### Fixed
+
+- Old fix.
+
+## [0.2.0] - 2026-12-09
+
+### New
+
+- Earlier.
+
+[0.3.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.3.0
+[0.2.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.2.0
+`;
+  const carried = carry(text, "0.3.0", "0.3.1");
+  assert.equal(
+    carried,
+    `# Changelog
+
+## [Unreleased]
+
+### New
+
+- Big thing.
+
+### Fixed
+
+- Late fix.
+- Old fix.
+
+## [0.3.0] - 2026-12-16
+
+Not published. Its changes are part of 0.3.1.
+
+## [0.2.0] - 2026-12-09
+
+### New
+
+- Earlier.
+
+[0.3.0]: https://github.com/tizenshelf/tizenshelf/tree/v0.3.0
+[0.2.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.2.0
+`
+  );
+  assert.equal(carry(carried, "0.3.0", "0.3.1"), carried);
 });

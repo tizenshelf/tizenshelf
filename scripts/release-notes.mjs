@@ -5,7 +5,7 @@
 // to check the files. The lists come from the version's section of CHANGELOG.md. Fails when that
 // section is missing or empty, has text before its first list, or a list other than New, Fixed
 // and Known problems.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const REPO = "https://github.com/tizenshelf/tizenshelf";
@@ -193,7 +193,59 @@ Also in this release: \`tizenshelf-store-unsigned.wgt\`, the store as the instal
 `;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// A version that was tagged but never published (its release stopped) is shipped by the next one:
+// its lists move under Unreleased, after the lines already there, and its section says so. The
+// release pull request does this before it names the new version (release-pr.yml).
+export function carry(changelog, from, into) {
+  const lines = changelog.split("\n");
+  const open = lines.indexOf("## [Unreleased]");
+  const start = lines.findIndex((line) => line.startsWith(`## [${from}] - `));
+  if (open < 0 || start < open)
+    throw new Error(`CHANGELOG.md has no section for ${from} under Unreleased`);
+  let end = lines.findIndex((line, i) => i > start && line.startsWith("## ["));
+  if (end < 0) end = lines.length;
+  const lists = (block) => {
+    const found = new Map();
+    let current = null;
+    for (const line of block) {
+      if (line.startsWith("### ")) found.set(line.slice(4), (current = []));
+      else if (current) current.push(line);
+    }
+    for (const list of found.values()) {
+      while (list.length && !list[0].trim()) list.shift();
+      while (list.length && !list[list.length - 1].trim()) list.pop();
+    }
+    return found;
+  };
+  const before = lists(lines.slice(open + 1, start));
+  const moved = lists(lines.slice(start + 1, end));
+  if (!moved.size) return changelog;
+  const merged = [];
+  for (const name of LISTS) {
+    const list = [...(before.get(name) ?? []), ...(moved.get(name) ?? [])];
+    if (list.length) merged.push(`### ${name}`, "", ...list, "");
+  }
+  const link = (line) =>
+    line.startsWith(`[${from}]: `) ? `[${from}]: ${REPO}/tree/v${from}` : line;
+  return [
+    ...lines.slice(0, open + 1),
+    "",
+    ...merged,
+    lines[start],
+    "",
+    `Not published. Its changes are part of ${into}.`,
+    "",
+    ...lines.slice(end).map(link)
+  ].join("\n");
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === "--carry") {
+  // node scripts/release-notes.mjs --carry 0.10.0 0.10.1   (CHANGELOG.md is rewritten)
+  writeFileSync(
+    "CHANGELOG.md",
+    carry(readFileSync("CHANGELOG.md", "utf8"), process.argv[3], process.argv[4])
+  );
+} else if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const tag = process.argv[2];
   if (!/^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(tag || "")) {
     console.error("usage: <asset names> | node scripts/release-notes.mjs vX.Y.Z");
