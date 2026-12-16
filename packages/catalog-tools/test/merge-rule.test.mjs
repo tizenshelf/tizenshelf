@@ -159,6 +159,15 @@ test("npm and tag updates that match their sources could merge alone too", () =>
   assert.deepEqual(decideMerge(tagInput()).reasons, []);
 });
 
+// A new finding of a rule the approved version had too: shown, and no reason to wait.
+const noted = (change, pattern) => {
+  const decision = decideMerge(change);
+  assert.equal(decision.auto, true, decision.reasons.join(" | "));
+  assert.ok(
+    decision.notes.some((note) => pattern.test(note)),
+    decision.notes.join(" | ")
+  );
+};
 const one = (change, pattern) => {
   const decision = decideMerge(change);
   assert.equal(decision.auto, false);
@@ -495,7 +504,7 @@ test("an update of a listed community app merges like a reviewed one", () => {
   assert.deepEqual(decideMerge(community), { auto: true, reasons: [], notes: [] });
 });
 
-test("a finding is its quote: a renamed chunk is not new, a changed binary is", () => {
+test("a finding is its quote: a renamed chunk is not new, a changed binary is a note", () => {
   // Jellyfin 2026-12-09-0043 to 2026-12-12-0318: the same chunk under a new content-hashed name.
   const chunk = (file, fileHash) => ({
     rule: "obfuscation",
@@ -521,7 +530,7 @@ test("a finding is its quote: a renamed chunk is not new, a changed binary is", 
     excerpt: "not text and not a known media type"
   });
   const same = wasm("assets/libs/quickjs-mvp.wasm", "78feb781f833aca3");
-  one(
+  noted(
     input({
       previousScan: {
         ...scan,
@@ -536,7 +545,34 @@ test("a finding is its quote: a renamed chunk is not new, a changed binary is", 
   );
 });
 
-test("a quote copied to a second place is a new finding", () => {
+test("a new finding waits only when its rule never fired in the approved version", () => {
+  // OpenIPTV 2.1.4 to 2.2.0: a rebuilt bundle quotes the same parser anew.
+  const at = (rule, excerpt) => ({
+    rule,
+    file: "assets/index.js",
+    fileHash: "1",
+    line: 14,
+    excerpt
+  });
+  const before = { ...scan, findings: [at("obfuscation", "if(!s||typeof s!=`object`||s.forma")] };
+  const rebuilt = at(
+    "obfuscation",
+    "`),s;try{s=JSON.parse(o[0])}catch{return null}if(!s||typeof s!=`object`||s.forma"
+  );
+  noted(
+    input({ previousScan: before, scan: { ...scan, findings: [rebuilt] } }),
+    /1 new finding\(s\): `obfuscation`, of rules the approved version had too/
+  );
+  one(
+    input({
+      previousScan: before,
+      scan: { ...scan, findings: [rebuilt, at("child-process", 'require("child_process")')] }
+    }),
+    /1 new finding\(s\): `child-process`, of rules the approved version did not have/
+  );
+});
+
+test("a quote copied to a second place is a new finding, of a rule the app had: a note", () => {
   const call = (file) => ({
     rule: "remote-script",
     file,
@@ -544,7 +580,7 @@ test("a quote copied to a second place is a new finding", () => {
     line: 1,
     excerpt: "import(u)"
   });
-  one(
+  noted(
     input({
       previousScan: { ...scan, findings: [call("a.js")] },
       scan: { ...scan, findings: [call("a.js"), call("b.js")] }
@@ -632,7 +668,7 @@ test("a minifier's new short names do not make a quote new where the literal is 
     true
   );
   // Another address is another quote.
-  one(
+  noted(
     input({
       previousScan: { ...scan, findings: [before] },
       scan: { ...scan, findings: [at("loopback", after.excerpt.replace("127.0.0.1", "127.0.0.2"))] }
@@ -652,7 +688,7 @@ test("a minifier's new short names do not make a quote new where the literal is 
     // The excerpt starts inside a string: the domain after its closing quote is still text.
     ["remote-script", 'x.js";s.src=n+".ab.io/x.js";', 'x.js";s.src=n+".zz.io/x.js";']
   ]) {
-    one(
+    noted(
       input({
         previousScan: { ...scan, findings: [at(rule, was)] },
         scan: { ...scan, findings: [at(rule, now)] }
@@ -661,7 +697,7 @@ test("a minifier's new short names do not make a quote new where the literal is 
     );
   }
   // For eval the name is what runs: a new name is a new finding.
-  one(
+  noted(
     input({
       previousScan: { ...scan, findings: [at("eval", "x=eval(Qf)")] },
       scan: { ...scan, findings: [at("eval", "x=eval(qf)")] }
@@ -705,13 +741,13 @@ test("a finding in an unchanged file stays known; a changed file's findings are 
       .reasons,
     []
   );
-  one(
+  noted(
     input({ scan: { ...scan, findings: grown.findings }, previousScan: known }),
     /new finding\(s\): `eval`/
   );
   const swapped = scanPackage(new Map([["lib/x.node", Buffer.from("other binary")]]));
   const original = scanPackage(new Map([["lib/x.node", Buffer.from("first binary")]]));
-  one(
+  noted(
     input({
       scan: { ...scan, findings: swapped.findings },
       previousScan: { ...scan, findings: original.findings }

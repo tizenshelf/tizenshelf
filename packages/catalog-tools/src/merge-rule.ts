@@ -563,14 +563,25 @@ function newHosts(input: MergeInput, previous: CatalogEntry): string[] {
   return reasonIf(other.length > 0, `It talks to new domains: ${list(other)}.`);
 }
 
-function newScanFindings({ scan, previousScan }: MergeInput): string[] {
-  const findings = newFindings(scan, previousScan);
+// A rule that fired in the approved version was seen by a person there: a rebuilt bundle quotes
+// its code anew every release, so a new finding of that rule is a note. A rule that never fired
+// in the app is something it did not do before, and waits.
+function newFindingsBy(input: MergeInput, ruleFiredBefore: boolean): string[] {
+  const before = new Set((input.previousScan?.findings ?? []).map((finding) => finding.rule));
+  const findings = newFindings(input.scan, input.previousScan).filter(
+    (finding) => before.has(finding.rule) === ruleFiredBefore
+  );
   const rules = [...new Set(findings.map((finding) => finding.rule))];
+  const which = ruleFiredBefore
+    ? "rules the approved version had too"
+    : "rules the approved version did not have";
   return reasonIf(
     findings.length > 0,
-    `The scan found ${String(findings.length)} new finding(s): ${list(rules)}.`
+    `The scan found ${String(findings.length)} new finding(s): ${list(rules)}, of ${which}.`
   );
 }
+
+const newScanFindings = (input: MergeInput) => newFindingsBy(input, false);
 
 function changedManifest({ scan, previousScan }: MergeInput): string[] {
   const manifest = scan.manifest ?? {};
@@ -649,8 +660,9 @@ const RULES: Rule[] = [
  * the app is listed (the owner approved it when it was added, whatever its
  * badge), the pull request is the update bot's, GitHub and
  * npm confirm the source facts the entry states, every field but the version
- * pins is unchanged, nothing it asks for or talks to grew and no scan finding
- * is new, no scanner objects, and the entry's revocations only grew. Each
+ * pins is unchanged, nothing it asks for or talks to grew, no scan finding is
+ * of a rule the approved version did not have, no scanner objects, and the
+ * entry's revocations only grew. Each
  * failed condition adds one reason, in plain English.
  */
 export function decideMerge(input: MergeInput): MergeDecision {
@@ -668,6 +680,7 @@ function notesOf(input: MergeInput): string[] {
     if (same.length) notes.push(`New hosts of domains it already used: ${list(same)}.`);
     const links = added(scan.linkHosts, [...known, ...(previousScan?.linkHosts ?? [])]);
     if (links.length) notes.push(`New hosts named only in links or documents: ${list(links)}.`);
+    notes.push(...newFindingsBy(input, true));
   }
   if (!previous && homeReached(input).length) {
     notes.push(`It reaches the home network: ${list(homeReached(input))}.`);
