@@ -272,6 +272,8 @@ test("a focused item's label that does not fit pans in a loop, and stops when fo
   const timers = [];
   globalThis.document = doc;
   globalThis.getComputedStyle = () => ({ direction });
+  let reduced = false;
+  globalThis.window = { matchMedia: () => ({ matches: reduced }) };
   try {
     const box = doc.body.appendChild(doc.createElement("div"));
     const label = (id, text) =>
@@ -334,11 +336,21 @@ test("a focused item's label that does not fit pans in a loop, and stops when fo
     assert.equal(pans.at(-1).frames.at(-1).transform, "translateX(325px)");
     assert.equal(track.childNodes.at(-1).style["margin-right"], "25px");
     assert.equal(mq.style["-webkit-mask-image"], "linear-gradient(to right,transparent,#000 32%)");
+    // reduced motion: the label stays cut short, with its ellipsis
+    reduced = true;
+    focus.set("other");
+    await until(() => mq.className === "os-mq", "the marquee stops");
+    const started = pans.length;
+    focus.set("long");
+    await new Promise((done) => real.setTimeout(done, 50));
+    assert.equal(mq.className, "os-mq");
+    assert.equal(pans.length, started);
     preact.render(null, box);
   } finally {
     Object.assign(globalThis, real);
     delete globalThis.document;
     delete globalThis.getComputedStyle;
+    delete globalThis.window;
   }
 });
 
