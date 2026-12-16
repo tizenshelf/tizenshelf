@@ -239,7 +239,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # No dependency cache: what this job builds is released.
+      # No npm cache: what this job builds is released.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -260,17 +260,21 @@ jobs:
             "$RUNNER_TEMP/rustup-init.exe" -y --profile minimal
             echo "$USERPROFILE/.cargo/bin" >> "$GITHUB_PATH"
           fi
+      # The compiled Rust dependencies (about 80 s of the build on Linux, 4 minutes on Windows),
+      # by Cargo.lock, the compiler and the target. Not for a tag: a release builds from nothing.
+      # Only main saves, so a branch reads what main built and cannot leave anything for main.
+      # The app's own crate is never kept: it holds the page of this run.
+      - if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: packages/installer-desktop/src-tauri
+          key: ${{ matrix.target }}
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
       - run: bash scripts/retry.sh npm ci --ignore-scripts
       - run: npm run build
       # The page and the icons go into the program when it compiles: they come first.
       - run: node packages/installer-desktop/scripts/build.mjs
       - run: bash ../../../scripts/retry.sh cargo fetch --locked
-        working-directory: packages/installer-desktop/src-tauri
-      - if: matrix.target == 'linux-x64'
-        run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
         working-directory: packages/installer-desktop/src-tauri
       # Outside a release, Linux keeps the program's symbols and line tables, so the backtrace of
       # a crash (the step after the self-check) names functions. A tag builds as Cargo.toml says.
@@ -353,6 +357,45 @@ jobs:
           path: packages/installer-desktop/out/tizenshelf-installer-*
           if-no-files-found: error
           retention-days: 7
+
+  # The desktop app's Rust: format, lint and tests, beside the packages (desktop), not before them.
+  # It runs where desktop runs, on Linux only, as it did inside desktop linux-x64.
+  desktop-rust:
+    name: desktop rust
+    if: ${{ !inputs.skip-desktop }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # The system web view the app links to.
+      - run: |
+          bash scripts/retry.sh sudo apt-get update
+          bash scripts/retry.sh sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev
+      # As in desktop: main's compiled dependencies, for the checks' own profiles.
+      - if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: packages/installer-desktop/src-tauri
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      - run: bash scripts/retry.sh npm ci --ignore-scripts
+      - run: npm run build
+      # The page and the icons go into the program when it compiles, also for clippy.
+      - run: node packages/installer-desktop/scripts/build.mjs
+      - run: bash ../../../scripts/retry.sh cargo fetch --locked
+        working-directory: packages/installer-desktop/src-tauri
+      - run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+        working-directory: packages/installer-desktop/src-tauri
+      - if: failure()
+        run: echo "::error::Reproduce in packages/installer-desktop/src-tauri after npm run build && node packages/installer-desktop/scripts/build.mjs - cargo fmt --check, cargo clippy --locked --all-targets -- -D warnings, cargo test --locked"
 
   # The desktop app's two .dmg files, made on Linux as Firefox's builds make theirs: zig links the
   # program against Apple's macOS SDK, rcodesign signs it, libdmg-hfsplus writes the .dmg
