@@ -8,9 +8,11 @@
 //   node docs/screens/pictures.mjs [--check [--stale-to <dir>]] [--refresh-catalog]
 //
 // It builds the repository first (npm run build). The pictures go to site/assets/screens/, the
-// link preview to site/assets/og.jpg. --check writes nothing and exits 1 when a committed picture
-// differs from what the current renders give; with --stale-to, each such picture is written to
-// <dir> twice, as <name>.committed.jpg and <name>.fresh.jpg, to be looked at side by side.
+// link preview to site/assets/og.jpg; only a picture that differs from the committed one (stale,
+// below) is written, so a run changes no file when the screens did not change. --check writes
+// nothing and exits 2 when a committed picture is stale; with --stale-to, each such picture is
+// written to <dir> twice, as <name>.committed.jpg and <name>.fresh.jpg, to be looked at side by
+// side. The release pull request draws the pictures again (release-pr.yml).
 // --refresh-catalog first copies the catalog's published, signed entries into showcase.json.
 //
 // The same renders give the same bytes: fonts from the repository, icons pinned by their sha256,
@@ -221,11 +223,10 @@ try {
       if (p.rule) await textRule(tab, name);
       const jpg = withoutColourProfile(await tab.screenshot({ type: "jpeg", quality: 88 }));
       await tab.close();
-      if (flag("--check")) written.push([file, jpg]);
-      else writeFileSync(file, jpg);
+      written.push([file, jpg]);
     }
   }
-  if (flag("--check")) await check(browser, written);
+  await check(browser, written);
 } finally {
   await browser.close();
 }
@@ -254,11 +255,13 @@ async function textRule(tab, name) {
 
 /**
  * Committed pictures against fresh ones, as pixels: a JPEG encoder or a font rasteriser that
- * differs in the last bit between machines moves a few levels, a changed screen moves many.
+ * differs in the last bit between machines moves a few levels, a changed screen moves many. A
+ * stale or missing picture is written, or with --check only told.
  */
 async function check(browser, fresh) {
   const staleTo = option("--stale-to");
   const keep = (file, old, buf) => {
+    if (!flag("--check")) return writeFileSync(file, buf);
     if (!staleTo) return;
     mkdirSync(staleTo, { recursive: true });
     const base = path.join(staleTo, path.basename(file, ".jpg"));
@@ -267,13 +270,13 @@ async function check(browser, fresh) {
   };
   const tab = await browser.newPage();
   const data = (buf) => "data:image/jpeg;base64," + buf.toString("base64");
-  let failed = 0;
+  let changed = 0;
   for (const [file, buf] of fresh) {
     const rel = path.relative(repo, file);
     if (!existsSync(file)) {
       console.error(`${rel}: missing`);
       keep(file, null, buf);
-      failed += 1;
+      changed += 1;
       continue;
     }
     const old = readFileSync(file);
@@ -320,12 +323,12 @@ async function check(browser, fresh) {
     console.log(`${rel}: worst block ${diff.toFixed(1)} levels${stale ? ": stale" : ""}`);
     if (stale) {
       keep(file, old, buf);
-      failed += 1;
+      changed += 1;
     }
   }
-  if (failed > 0) {
+  if (changed > 0 && flag("--check")) {
     console.error("pictures are stale: run node docs/screens/pictures.mjs and commit the result");
-    process.exitCode = 1;
+    process.exitCode = 2;
   }
 }
 

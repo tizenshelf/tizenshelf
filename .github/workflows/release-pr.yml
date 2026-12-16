@@ -3,7 +3,9 @@ name: release-pr
 # Keeps one pull request "chore(release): vX.Y.Z" open while main has features, fixes or
 # performance work that no tag carries yet. The version comes from those Conventional Commits
 # (cliff.toml, [bump]); the pull request moves the changelog's Unreleased lines under it and
-# carries the release notes as its description.
+# carries the release notes as its description. It also draws the site's pictures again
+# (docs/screens/pictures.mjs) and carries each one that changed, so the README and the site show
+# what ships; a pull request does not have to.
 # The pull request merges only with the label `tv-pass`: the owner sets it after running that
 # build on a real TV, and every new commit on the branch takes it off again (job tv-pass).
 # A merged release commit is tagged only after ci finished green on exactly that commit (job tag);
@@ -43,7 +45,7 @@ jobs:
     name: release-pr
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     # One at a time, in order; a run that a later push replaced is made up for by that push's run.
     concurrency:
       group: release-pr
@@ -128,6 +130,30 @@ jobs:
           args: --unreleased --tag ${{ steps.plan.outputs.version }} --strip all
         env:
           OUTPUT: ${{ runner.temp }}/notes.md
+      # The pictures of what this release ships: those that changed are written (pictures.mjs).
+      - if: steps.plan.outputs.mode == 'pr'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tizenshelf/tv-harness
+          path: tv-harness
+          persist-credentials: false
+      - if: steps.plan.outputs.mode == 'pr'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - if: steps.plan.outputs.mode == 'pr'
+        run: |
+          bash scripts/retry.sh npm ci --ignore-scripts
+          (cd tv-harness && bash ../scripts/retry.sh npm ci --ignore-scripts --omit=dev)
+      - if: steps.plan.outputs.mode == 'pr'
+        uses: ./.github/actions/chromium # zizmor: ignore[self-repository] (actionlint 1.7.12 does not read $/)
+        with:
+          dir: tv-harness
+      - if: steps.plan.outputs.mode == 'pr'
+        name: pictures
+        env:
+          TV_HARNESS: ${{ github.workspace }}/tv-harness
+        run: node docs/screens/pictures.mjs
       - name: Open or update the release pull request
         if: steps.plan.outputs.mode == 'pr'
         env:
@@ -149,8 +175,15 @@ jobs:
           # moved onto it, so the pull request is always up to date with main.
           blob=$(jq -n --rawfile text "$RUNNER_TEMP/CHANGELOG.md" '{content: $text, encoding: "utf-8"}' |
             gh api "repos/$REPO/git/blobs" --input - --jq .sha)
-          tree=$(jq -n --arg base "$(git rev-parse "$GITHUB_SHA^{tree}")" --arg blob "$blob" \
-            '{base_tree: $base, tree: [{path: "CHANGELOG.md", mode: "100644", type: "blob", sha: $blob}]}' |
+          entries=$(jq -n --arg blob "$blob" '[{path: "CHANGELOG.md", mode: "100644", type: "blob", sha: $blob}]')
+          # and each picture the release draws differently
+          while IFS= read -r file; do
+            sha=$(jq -n --rawfile data <(base64 -w0 "$file") '{content: $data, encoding: "base64"}' |
+              gh api "repos/$REPO/git/blobs" --input - --jq .sha)
+            entries=$(jq --arg path "$file" --arg sha "$sha" '. + [{path: $path, mode: "100644", type: "blob", sha: $sha}]' <<< "$entries")
+          done < <(git ls-files --modified --others --exclude-standard -- site/assets)
+          tree=$(jq -n --arg base "$(git rev-parse "$GITHUB_SHA^{tree}")" --argjson tree "$entries" \
+            '{base_tree: $base, tree: $tree}' |
             gh api "repos/$REPO/git/trees" --input - --jq .sha)
           commit=$(jq -n --arg message "chore(release): $VERSION" --arg tree "$tree" --arg parent "$GITHUB_SHA" \
             '{message: $message, tree: $tree, parents: [$parent]}' |
