@@ -201,10 +201,12 @@ function Progress(props: { row: BoardRow }): VNode {
 
 addCss(
   [
-    // 116 px a row (the focused plate keeps 12 px clear of the next row's words); the plate reaches 28 px past the text on both sides. A full-width row does not
-    // scale (it would push its icon and its end off the lines the other rows keep)
-    ".ma-row{position:relative;display:flex;align-items:center;min-height:116px;margin:0 -28px;padding:0 28px;border-radius:" +
-      String(ev.radius.row) +
+    // 132 px a row (the focused plate keeps 12 px clear of the next row's words); the plate reaches
+    // 22 px past the text on both sides: the focused icon (80 px, grown 12 %) and its ring keep 12
+    // px of the plate clear all round. A full-width row does not scale (it would push its icon and
+    // its end off the lines the other rows keep)
+    ".ma-row{position:relative;display:flex;align-items:center;min-height:132px;margin:0 -22px;padding:0 22px;border-radius:" +
+      String(ev.radius.iconRow) +
       "px}",
     ".ma-row.x,.ma-row.f{background:" + ev.plate + "}",
     ".ma-row .os-appicon{flex:none}",
