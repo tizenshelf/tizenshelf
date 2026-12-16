@@ -31,7 +31,7 @@
 //   "entries": [{id, ...overrides}] (first in the catalog; an id of a sample, e.g. "long-app", moves it),
 //   "only": [ids] (the catalog holds just these apps),
 //   "health": [GET /health rows], "events": [{type,data}] (sent once the page listens; each one
-//   makes it read /state again), "later": {overrides} (/state from the second read on: what changed
+//   makes it read /state again), "later": {overrides} (/state from the page's second read on: what changed
 //   while the page showed), "shows": ".rb" (checked once this shows: what the change brings),
 //   "keys": ["ArrowDown"] ("ArrowEnd" and "ArrowStart" go along the reading direction), "perf": true,
 //   "focus": "rail-search" (the item the keys must leave focused), "open": "search" (the screen
@@ -670,10 +670,15 @@ const HEALTH = [
     fix: "refresh-catalog"
   }
 ];
-const snapshot = (render) => {
+// "later" counts the reads of one page's store: a render is shown on more than one page (the walk
+// and the marquees open their own), and the store of a page still open reads /state again (its
+// poll, a refresh). Counted per render, such a read came first on a slow machine, the next page's
+// store started from "later", and what changes between the reads (a phone that paired) never showed.
+const snapshot = (render, view) => {
   const fx = render.fx;
-  render.reads = (render.reads ?? 0) + 1;
-  const merged = { ...baseState, ...fx.state, ...(render.reads > 1 ? fx.later : {}) };
+  render.reads ??= {};
+  render.reads[view] = (render.reads[view] ?? 0) + 1;
+  const merged = { ...baseState, ...fx.state, ...(render.reads[view] > 1 ? fx.later : {}) };
   if (fx.entries) {
     // listed entries go first (a sample with the same id is moved there, with the overrides)
     const ids = fx.entries.map((e) => e.id);
@@ -718,7 +723,9 @@ const service = createServer((req, res) => {
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
   };
   const url = new URL(req.url, "http://x");
-  const render = renders.get(url.searchParams.get("r"));
+  // ?r=<render>.<view>: the render, and which time it is shown (show())
+  const [id, view] = (url.searchParams.get("r") ?? "").split(".");
+  const render = renders.get(id);
   if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
   const json = (body) => {
     res.writeHead(200, { ...cors, "Content-Type": "application/json" });
@@ -760,7 +767,7 @@ const service = createServer((req, res) => {
     res.writeHead(500, { ...cors, "Content-Type": "application/json" });
     return res.end(JSON.stringify({ code: "INTERNAL", message: "verify: failed on purpose" }));
   }
-  if (url.pathname === "/state") return json(snapshot(render));
+  if (url.pathname === "/state") return json(snapshot(render, view));
   if (url.pathname === "/health") return json(render.fx.health ?? HEALTH);
   if (url.pathname === "/events") {
     res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
@@ -893,7 +900,7 @@ todo.forEach((r, i) => {
 
 const initScript = (lang) => `window.__verifyLang = ${JSON.stringify(lang)};
 var renders = ${JSON.stringify(Object.fromEntries([...renders].map(([id, r]) => [id, r.fx.service ?? ""])))};
-window.__r = (location.search.match(/[?&]r=(\\d+)/) || [])[1];
+window.__r = (location.search.match(/[?&]r=([\\d.]+)/) || [])[1];
 var tag = function (u) { return u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + window.__r; };
 var open = XMLHttpRequest.prototype.open;
 XMLHttpRequest.prototype.open = function (m, u) { var a = [].slice.call(arguments); a[1] = tag(u); return open.apply(this, a); };
@@ -902,7 +909,7 @@ window.EventSource = function (u) { return new ES(tag(u)); };
 window.tizen = {
   filesystem: { resolve: function (p, ok, err) {
     if (/port-problem/.test(p)) {
-      var held = renders[window.__r] === "port";
+      var held = renders[String(window.__r).split(".")[0]] === "port";
       return held ? ok({ readAsText: function (cb) { cb(JSON.stringify({ at: new Date().toISOString() })); } }) : err(new Error("none"));
     }
     ok({ readAsText: function (cb) { cb(${JSON.stringify(TOKEN)} + "\\n"); } });
@@ -1406,15 +1413,16 @@ async function watchPolicy(page) {
 async function show(page, r) {
   const errors = [];
   page.__refused = [];
-  r.reads = 0;
+  r.views = (r.views ?? 0) + 1;
+  const view = r.id + "." + r.views;
   const onError = (e) => errors.push(String(e));
   page.on("pageerror", onError);
   const route = JSON.stringify(r.fx.route) + ", " + JSON.stringify(r.fx.params ?? {});
   if (page.__scale === r.scale && !r.fx.service) {
-    await page.evaluate(`window.__cls = {}; window.__os.swap(${JSON.stringify(r.id)}, ${route})`);
+    await page.evaluate(`window.__cls = {}; window.__os.swap(${JSON.stringify(view)}, ${route})`);
   } else {
     page.__scale = null;
-    await page.goto(pageBase + "/s" + r.scale + "/index.html?r=" + r.id);
+    await page.goto(pageBase + "/s" + r.scale + "/index.html?r=" + view);
     if (r.fx.service) {
       // The start screen: the service never gets ready, so there is no route to go to.
       // A problem screen shows after the splash, with its one button.
@@ -1443,7 +1451,7 @@ async function show(page, r) {
     for (let i = 0; i < 40; i += 1) {
       await calm(page, DRAWN + " && " + idle + " && " + ART_IN, { ms: 15000 });
       if (await page.evaluate(`!!document.querySelector(${JSON.stringify(r.fx.kept)})`)) break;
-      await page.evaluate(`window.__os.swap(${JSON.stringify(r.id)}, ${route})`);
+      await page.evaluate(`window.__os.swap(${JSON.stringify(view)}, ${route})`);
       await calm(page, `!!document.querySelector(${JSON.stringify(r.fx.kept)})`, { ms: 500 });
     }
   if (r.fx.keys) {
