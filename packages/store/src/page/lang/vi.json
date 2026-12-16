@@ -301,6 +301,8 @@
   "priv.ime.title": "Bàn phím trên màn hình",
   "priv.internet.detail": "Có thể tải trang và dữ liệu từ các trang web nó liệt kê.",
   "priv.internet.title": "Internet",
+  "priv.mediacapture.detail": "Có thể thu video và âm thanh từ camera hoặc micrô được kết nối với TV.",
+  "priv.mediacapture.title": "Camera và micrô",
   "priv.mediastorage.detail": "Có thể đọc, sửa và xóa tệp đa phương tiện lưu trên TV.",
   "priv.mediastorage.title": "Ảnh, video và nhạc của bạn",
   "priv.network.get.detail": "Có thể biết TV có đang trực tuyến không.",

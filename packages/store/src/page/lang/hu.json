@@ -301,6 +301,8 @@
   "priv.ime.title": "Képernyő-billentyűzet",
   "priv.internet.detail": "Betölthet oldalakat és adatokat az általa megadott webhelyekről.",
   "priv.internet.title": "Az internet",
+  "priv.mediacapture.detail": "Rögzíthet videót és hangot a tévéhez csatlakoztatott kamerából vagy mikrofonból.",
+  "priv.mediacapture.title": "Kamera és mikrofon",
   "priv.mediastorage.detail": "Olvashatja, módosíthatja és törölheti a tévén tárolt médiafájlokat.",
   "priv.mediastorage.title": "Fotóid, videóid és zenéid",
   "priv.network.get.detail": "Láthatja, hogy a tévé online van-e.",

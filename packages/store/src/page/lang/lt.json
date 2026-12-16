@@ -301,6 +301,8 @@
   "priv.ime.title": "Ekraninė klaviatūra",
   "priv.internet.detail": "Gali įkelti puslapius ir duomenis iš jos nurodytų svetainių.",
   "priv.internet.title": "Internetas",
+  "priv.mediacapture.detail": "Gali fiksuoti vaizdą ir garsą iš prie televizoriaus prijungtos kameros ar mikrofono.",
+  "priv.mediacapture.title": "Kamera ir mikrofonas",
   "priv.mediastorage.detail": "Gali skaityti, keisti ir trinti televizoriuje išsaugotus medijos failus.",
   "priv.mediastorage.title": "Jūsų nuotraukos, vaizdo įrašai ir muzika",
   "priv.network.get.detail": "Gali matyti, ar televizorius prijungtas prie interneto.",

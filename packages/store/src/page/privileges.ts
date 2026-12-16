@@ -29,6 +29,7 @@ const ICONS: Record<string, IconName> = {
   fullscreen: "play",
   ime: "remote",
   internet: "globe",
+  mediacapture: "warn",
   mediastorage: "warn",
   "network.get": "globe",
   notification: "info",
@@ -83,6 +84,9 @@ addStrings({
   "priv.ime.detail": "It can be the keyboard that you type with in other apps.",
   "priv.internet.title": "The internet",
   "priv.internet.detail": "It can load pages and data from the sites it lists.",
+  "priv.mediacapture.title": "Camera and microphone",
+  "priv.mediacapture.detail":
+    "It can capture video and sound from a camera or microphone connected to the TV.",
   "priv.mediastorage.title": "Your photos, videos and music",
   "priv.mediastorage.detail": "It can read, change and delete the media files saved on the TV.",
   "priv.network.get.title": "Network status",

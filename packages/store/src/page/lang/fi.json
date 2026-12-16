@@ -301,6 +301,8 @@
   "priv.ime.title": "Näyttönäppäimistö",
   "priv.internet.detail": "Se voi ladata sivuja ja tietoja luettelemiltaan sivustoilta.",
   "priv.internet.title": "Internet",
+  "priv.mediacapture.detail": "Se voi tallentaa kuvaa ja ääntä televisioon liitetystä kamerasta tai mikrofonista.",
+  "priv.mediacapture.title": "Kamera ja mikrofoni",
   "priv.mediastorage.detail": "Se voi lukea, muuttaa ja poistaa televisioon tallennettuja mediatiedostoja.",
   "priv.mediastorage.title": "Kuvasi, videosi ja musiikkisi",
   "priv.network.get.detail": "Se voi nähdä, onko televisio verkossa.",

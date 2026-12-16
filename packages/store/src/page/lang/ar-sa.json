@@ -301,6 +301,8 @@
   "priv.ime.title": "لوحة مفاتيح على الشاشة",
   "priv.internet.detail": "يمكنه تحميل الصفحات والبيانات من المواقع التي يذكرها.",
   "priv.internet.title": "الإنترنت",
+  "priv.mediacapture.detail": "يمكنه التقاط الفيديو والصوت من كاميرا أو ميكروفون متصل بالتلفاز.",
+  "priv.mediacapture.title": "الكاميرا والميكروفون",
   "priv.mediastorage.detail": "يمكنه قراءة ملفات الوسائط المحفوظة على التلفاز وتغييرها وحذفها.",
   "priv.mediastorage.title": "صورك وفيديوهاتك وموسيقاك",
   "priv.network.get.detail": "يمكنه معرفة ما إذا كان التلفاز متصلًا.",

@@ -301,6 +301,8 @@
   "priv.ime.title": "Teclat en pantalla",
   "priv.internet.detail": "Pot carregar pàgines i dades dels llocs que indica.",
   "priv.internet.title": "Internet",
+  "priv.mediacapture.detail": "Pot captar vídeo i so d'una càmera o un micròfon connectats al televisor.",
+  "priv.mediacapture.title": "Càmera i micròfon",
   "priv.mediastorage.detail": "Pot llegir, canviar i esborrar els fitxers multimèdia desats al televisor.",
   "priv.mediastorage.title": "Les teves fotos, vídeos i música",
   "priv.network.get.detail": "Pot veure si el televisor està connectat.",

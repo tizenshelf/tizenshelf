@@ -301,6 +301,8 @@
   "priv.ime.title": "Skærmtastatur",
   "priv.internet.detail": "Den kan hente sider og data fra de websteder, den angiver.",
   "priv.internet.title": "Internettet",
+  "priv.mediacapture.detail": "Den kan optage video og lyd fra et kamera eller en mikrofon, der er tilsluttet tv'et.",
+  "priv.mediacapture.title": "Kamera og mikrofon",
   "priv.mediastorage.detail": "Den kan læse, ændre og slette mediefiler, der er gemt på tv'et.",
   "priv.mediastorage.title": "Dine fotos, videoer og musik",
   "priv.network.get.detail": "Den kan se, om tv'et er online.",
