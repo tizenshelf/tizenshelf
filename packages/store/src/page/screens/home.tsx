@@ -173,12 +173,13 @@ function Home(): VNode | null {
         return;
       }
       setOut(true);
+      // the new app's words once the card's lift is over: nothing but the move during a move
       timer = setTimeout(() => {
         timer = undefined;
         memo.app = card;
         setApp(card);
         setOut(false);
-      }, ev.ms.text);
+      }, ev.ms.card);
     });
     return () => {
       off();
