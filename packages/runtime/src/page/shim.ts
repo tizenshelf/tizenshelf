@@ -456,6 +456,8 @@ function beginOpen(settings: Settings, kept: Update | null, hiddenUnderOwn: bool
   let styles: string | null = null;
   let answer: string | null = null;
   let site: "waiting" | "open" | "failed" | "not opened" | "decided" = "waiting";
+  let waitingForPaint = false;
+  let paintWaited = false;
   let closeSite = function (): void {
     // nothing open
   };
@@ -499,14 +501,24 @@ function beginOpen(settings: Settings, kept: Update | null, hiddenUnderOwn: bool
   };
   const open = function (): void {
     // once: a hidden page's first frame comes after its window opened
-    if (site !== "waiting" || script === null || styles === null) return;
+    if (site !== "waiting" || script === null || styles === null || waitingForPaint) return;
     if (!pageDrawn && !hiddenUnderOwn) return;
+    const painted = paintSeen();
+    if (painted === null && !paintWaited && !document.hidden) {
+      waitingForPaint = true;
+      waitForPaint(function () {
+        waitingForPaint = false;
+        paintWaited = true;
+        open();
+      });
+      return;
+    }
     if (
       (document.hidden && !hiddenUnderOwn) ||
       !script ||
       answer === "attach" ||
       answer === "leave" ||
-      !paintSeen()
+      !painted
     ) {
       site = "not opened";
       if (answer !== "leave") {
@@ -624,19 +636,44 @@ function launchScreenUp(): boolean {
   return mark[0] === appContext() && age >= 0 && age < READY_LATEST_MS;
 }
 
-// Whether this runtime shows when the site's window has painted. One with Paint Timing that gave
-// this page no paint entry by its drawn first frame (Tizen 5.5 to 7) gives none to the window
+// Whether this runtime shows when the site's window has painted; null: no paint entry yet. One
+// with Paint Timing that gives this page no paint entry (Tizen 5.5 to 7) gives none to the window
 // either, and no other signal there comes after the window's first frame is on the screen: such a
 // start takes the DevTools way. A runtime with no Paint Timing (Tizen 3.0, 4.0) counts frames.
 // Tizen 9 gives no entry to this page when it loads it again under the launch screen (the app
-// started a second time), but does to the window: an entry seen by an earlier load counts.
+// started a second time), but does to the window: an entry seen by an earlier load counts. Tizen 9
+// may also record the entry after the page's first frame (waitForPaint).
 const PAINTS = "os.paints";
-function paintSeen(): boolean {
+function paintSeen(): boolean | null {
   const own = window as Window & { PerformancePaintTiming?: unknown };
   if (!own.PerformancePaintTiming) return true;
-  if (own.performance.getEntriesByType("paint").length === 0) return remember(PAINTS) === "1";
+  if (own.performance.getEntriesByType("paint").length === 0)
+    return remember(PAINTS) === "1" ? true : null;
   remember(PAINTS, "1");
   return true;
+}
+
+// Calls `then` once the page's paint entry is recorded, or after PAINT_WAIT_MS without one. On
+// a Tizen 9 TV the entry came after the first frame on the first start after an install, and
+// that start took the DevTools way (the app started three times).
+const PAINT_WAIT_MS = 600;
+function waitForPaint(then: () => void): void {
+  let done = false;
+  let observer: PerformanceObserver | null = null;
+  const finish = function (): void {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    if (observer) observer.disconnect();
+    then();
+  };
+  const timer = setTimeout(finish, PAINT_WAIT_MS);
+  try {
+    observer = new PerformanceObserver(finish);
+    observer.observe({ entryTypes: ["paint"] });
+  } catch {
+    // no observer: the wait ends with the timer
+  }
 }
 
 // The id of this app's process ("" off the TV): a load again in the running app has the same.
