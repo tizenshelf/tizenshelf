@@ -31,11 +31,22 @@ function version(entry: CatalogEntry): string {
   return entry.source.type === "npm" ? entry.source.version : entry.source.tag;
 }
 
+// Notes with a "## Highlights" section (the store's own releases): its list is what is new for a
+// person; the rest is the download table and the full log.
+function highlightsOf(notes: string): string | undefined {
+  const lines = notes.split("\n").map((line) => line.trimEnd());
+  const start = lines.indexOf("## Highlights");
+  if (start === -1) return undefined;
+  const end = lines.findIndex((line, index) => index > start && /^[#<]/.test(line));
+  return lines.slice(start + 1, end === -1 ? undefined : end).join("\n");
+}
+
 /** Release notes as plain text of at most MAX_CHANGES characters, or undefined when empty. */
 export function plainChanges(notes: string): string | undefined {
   // Notes are another project's text: bounded before any pattern runs, comments cut by position,
   // and no angle bracket survives, so nothing in the result can be read as markup.
-  let text = notes.slice(0, 20000);
+  const bounded = notes.slice(0, 20000);
+  let text = highlightsOf(bounded) ?? bounded;
   for (let open = text.indexOf("<!--"); open !== -1; open = text.indexOf("<!--")) {
     const close = text.indexOf("-->", open + 4);
     text = text.slice(0, open) + (close === -1 ? "" : text.slice(close + 3));

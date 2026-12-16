@@ -230,3 +230,14 @@ test("release notes keep no markup, whatever the project wrote", () => {
   assert.equal(plainChanges(notes), "a  b alert(1) c");
   assert.ok(!/[<>]/.test(plainChanges("<".repeat(5000) + "!--".repeat(5000) + ">ok")));
 });
+
+test("the changes of notes with a Highlights section are its list", () => {
+  // The store's v0.9.0 notes: a download table, the highlights, then the full log.
+  const notes = readFileSync(
+    path.join(import.meta.dirname, "fixtures", "store-v0.9.0", "notes.md"),
+    "utf8"
+  );
+  const changes = plainChanges(notes);
+  assert.ok(changes.startsWith("- The Install button shows how much of the download is done."));
+  assert.ok(!/Download|System|SHA256SUMS/.test(changes), changes);
+});
