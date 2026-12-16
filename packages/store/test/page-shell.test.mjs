@@ -285,6 +285,26 @@ test("the top bar: tabs that go to their screens, the update count, steps away a
   }
 });
 
+test("the top bar shows while the focus is in it, also over a page left scrolled", async () => {
+  const { setBarHidden } = await import("../build/page/rail.js");
+  const { focus } = await import("../build/page/focus.js");
+  const el = { className: "os-bar" };
+  globalThis.document = { getElementById: (id) => (id === "os-bar" ? el : null) };
+  try {
+    focus.register("rail-my-apps", { x: 0, y: 0, w: 10, h: 10 });
+    focus.set("rail-my-apps");
+    setBarHidden(true);
+    assert.equal(el.className, "os-bar");
+    focus.register("row", { x: 0, y: 500, w: 10, h: 10 });
+    focus.set("row");
+    setBarHidden(true);
+    assert.equal(el.className, "os-bar hide");
+  } finally {
+    focus.clear();
+    delete globalThis.document;
+  }
+});
+
 test("FitText lands on the largest step that fits, then wraps what never fits", async () => {
   const { FitText } = await import("../build/page/kit.js");
   const preact = require("preact");
