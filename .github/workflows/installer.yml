@@ -179,6 +179,9 @@ jobs:
       # services.gradle.org refuses runners now and then), kept for pull requests and main only:
       # a tag's build, which is released, starts from nothing. Only main saves, so a branch reads
       # what main fetched and cannot leave anything for main or a release. Every file still goes through gradle/verification-metadata.xml.
+      # The key has no package-lock.json: each lock change saved a new 1.1 GB copy and filled the
+      # 10 GB of the repository's caches. A dependency change, also one from Capacitor's npm
+      # package, changes verification-metadata.xml.
       - if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         id: gradle
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -187,7 +190,7 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/9.8.2
             ~/.gradle/wrapper/dists
-          key: gradle-${{ runner.os }}-${{ hashFiles('packages/installer-android/android-src/**/*.gradle', 'packages/installer-android/android-src/gradle/verification-metadata.xml', 'packages/installer-android/scripts/android.mjs', 'package-lock.json') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('packages/installer-android/android-src/**/*.gradle', 'packages/installer-android/android-src/gradle/verification-metadata.xml', 'packages/installer-android/scripts/android.mjs') }}
           restore-keys: gradle-${{ runner.os }}-
       # Gradle fetches its distribution and the Android dependencies, Maven Central's from Google's
       # mirror first (android-src/gradle/mirror.gradle): Maven Central refuses shared runners with
