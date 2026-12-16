@@ -205,6 +205,8 @@ input:not([type=radio]):focus,textarea:focus{outline:${focus};outline-offset:-${
 @keyframes phase{to{-webkit-mask-position:${px(size.waveLength)} 0,0 0;mask-position:${px(size.waveLength)} 0,0 0}}
 @keyframes phase-busy{to{-webkit-mask-position:${px(size.waveLengthBusy)} 0,0 0;mask-position:${px(size.waveLengthBusy)} 0,0 0}}
 @keyframes glide{from{--x:0}to{--x:1}}
+@keyframes glide-left{from{left:-34%}to{left:100%}}
+@keyframes breath{from{opacity:1}to{opacity:0.4}}
 
 @media (max-width:${px(size.narrow)}){
 .bar{padding:0 ${px(size.space1)}}
@@ -217,12 +219,15 @@ input:not([type=radio]):focus,textarea:focus{outline:${focus};outline-offset:-${
 /* Without registered properties (Safari before 16.4, Firefox before 128) --p and --x cannot move:
    the share slides by its own width instead, and the busy wave rests in the middle, rolling in place. */
 .plain .wave i,.plain .wave::after{transition:width ${ms(motion.share)} linear,left ${ms(motion.share)} linear}
-.plain .wave.busy{animation:none;--x:0.5}
+.plain .wave.busy{animation:none}
+.plain .wave.busy::after{display:none}
+.plain .wave.busy i{animation:glide-left ${ms(motion.glide)} ${motion.glideCurve} infinite}
 /* A 27-inch 1440p screen at 100 %: the same layout, a quarter larger, so it is not a small island. */
 @media (min-width:${px(size.wide)}) and (min-height:${px(size.wideHeight)}){.bar,.stage{zoom:1.25}}
 @media (prefers-reduced-motion:reduce){
 *,*::before,*::after{animation:none!important;transition:none!important}
 .wave.busy{--x:0.5}
+.wave.busy i{animation:breath ${ms(motion.breath)} ease-in-out infinite alternate!important}
 }
 @media (forced-colors:active){
 .btn,.icon,.sheet,.list,.offline{border:${px(size.hairline)} solid ButtonText}

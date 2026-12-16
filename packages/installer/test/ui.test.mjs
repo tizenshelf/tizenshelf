@@ -12,6 +12,7 @@ const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
 const { initialState } = require("../build/engine/types.js");
 const { renderPage, renderView, escapeHtml } = require("../build/ui/page.js");
+const { stylesheet } = require("../build/ui/style.js");
 const { parseAction, startUiServer, watchSignIn, whenFinished } = require("../build/ui/server.js");
 const { privateTempDir, hostIpFor, findRunning, markRunning } = require("../build/wire.js");
 
@@ -174,6 +175,19 @@ test("the install stops while nothing is on the TV, and says so", () => {
   assert.match(stopped, /data-art="trusted"/);
   assert.match(stopped, /&quot;install&quot;\}">Install again/);
   assert.deepEqual(parseAction('{"type":"cancel"}'), { type: "cancel" });
+});
+
+test("the busy wave keeps moving under reduced motion and without registered properties", () => {
+  const css = stylesheet();
+  const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion:reduce)"));
+  assert.match(
+    reduced,
+    /\.wave\.busy i\{animation:breath [^}]*!important\}/,
+    "a slow breath of the head"
+  );
+  assert.match(css, /@keyframes breath\{from\{opacity:1\}to\{opacity:0\.4\}\}/, "opacity only");
+  assert.match(css, /\.plain \.wave\.busy i\{animation:glide-left /, "the head glides by left");
+  assert.match(css, /@keyframes glide-left\{from\{left:-34%\}to\{left:100%\}\}/);
 });
 
 test("the wave is the one progress, determinate only while bytes are counted", () => {
