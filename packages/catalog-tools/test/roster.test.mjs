@@ -9,6 +9,7 @@ import { entry, tempDir } from "./helpers.mjs";
 const require = createRequire(import.meta.url);
 const {
   buildRoster,
+  guessCategory,
   proposalBody,
   refreshEntry,
   gitBlobId,
@@ -256,6 +257,11 @@ test("the daily cap takes the likeliest apps first: stars and a recent release, 
     "bbb/stale-but-starred": "later",
     "pebeto/tizen-steam-link": "propose"
   });
+});
+
+test("a game that never says the word is still a game", () => {
+  // The name and summary of catalog pull request #202, which was offered as a tool.
+  assert.equal(guessCategory("Tic Tac Toe TV Tic Tac Toe TV (Tizen / Samsung TV)"), "games");
 });
 
 test("image addresses resolve inside the repository at the commit read, other hosts are left out", () => {
