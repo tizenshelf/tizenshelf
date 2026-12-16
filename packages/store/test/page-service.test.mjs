@@ -714,3 +714,48 @@ test("a store stopped while it connects stays as it was, and stops waiting", asy
   await new Promise((r) => setTimeout(r, 20));
   assert.ok(clock.now - at <= 1000, "kept polling: " + (clock.now - at) + " ms");
 });
+
+test("an older /state answer never replaces a newer one, and a stopped store reads no more", async () => {
+  const fake = fakeIo();
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  // each /state from here waits for its answer by hand, with the state as it was when asked
+  const asked = [];
+  const answer = fake.io.request;
+  fake.io.request = (method, path, token, body) =>
+    path === "/state"
+      ? new Promise((resolve) => {
+          fake.log.requests.push([method, path]);
+          const state = JSON.parse(JSON.stringify(fake.state));
+          asked.push(() => resolve({ status: 200, body: state }));
+        })
+      : answer(method, path, token, body);
+  const reads = () => fake.log.requests.filter(([, path]) => path === "/state").length;
+  fake.events().handler({ type: "catalog", data: {} });
+  await until(() => asked.length === 1, "the first read is asked");
+  fake.state.settings = { ...fake.state.settings, quietStart: "22:00" };
+  fake.events().handler({ type: "catalog", data: {} });
+  await until(() => asked.length === 2, "the second read is asked");
+  asked[1]();
+  await until(
+    () => store.view().state.settings.quietStart === "22:00",
+    "the newer answer is shown"
+  );
+  asked[0]();
+  await flush();
+  assert.equal(store.view().state.settings.quietStart, "22:00");
+  // an action that ends after the store stopped asks for nothing
+  let done;
+  fake.io.request = (method, path, token, body) =>
+    path === "/asked"
+      ? new Promise((resolve) => (done = resolve))
+      : answer(method, path, token, body);
+  const action = store.view().api.asked("x");
+  const before = reads();
+  store.stop();
+  done({ status: 200, body: { ok: true } });
+  await action;
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(reads(), before);
+});
