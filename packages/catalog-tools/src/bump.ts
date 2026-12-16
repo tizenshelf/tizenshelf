@@ -78,7 +78,8 @@ export function plainChanges(notes: string): string | undefined {
  * Everything but the version pins is copied from `entry`, `rollout` included
  * (publish stamps it later), except `released`, `changes` and `urgent`, which describe the old
  * version: the first two come from the new release when GitHub gives them, and are left out otherwise.
- * With `refresh`, the new version also gets the fields the tools make (refreshEntry). Throws when
+ * With `refresh`, the new version also gets the fields the tools make (refreshEntry) and, for a
+ * widget, the privileges its config.xml asks for. Throws when
  * the download does not match the digest or integrity upstream lists.
  */
 export async function bumpEntry(
@@ -109,7 +110,11 @@ export async function bumpEntry(
   const changes = latest.notes === undefined ? undefined : plainChanges(latest.notes);
   if (changes) next.changes = changes;
   const bumped = validateEntry(next);
-  return refresh ? refreshEntry(bumped, refresh, data) : bumped;
+  if (!refresh) return bumped;
+  // A widget's privileges are what its own config.xml asks for. The review compares them with the
+  // earlier version's package, so a new privilege still needs a person.
+  if (bumped.kind === "wgt") bumped.privileges = scanPackage(await refresh.unpack(data)).privileges;
+  return refreshEntry(bumped, refresh, data);
 }
 
 /** The notes of the release an entry lists, when GitHub has a release for its tag. */

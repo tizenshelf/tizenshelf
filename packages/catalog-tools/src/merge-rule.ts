@@ -515,8 +515,12 @@ function revokedByEntry({ entry }: MergeInput): string[] {
   );
 }
 
-function changedEntryFields({ entry }: MergeInput, previous: CatalogEntry): string[] {
-  const fields = changedFields(entry, previous);
+// A widget's privileges are its config.xml's (widgetPrivileges), and newPrivileges judges what grew:
+// an entry that lists exactly the widget's own has not changed a field a person set.
+function changedEntryFields({ entry, scan }: MergeInput, previous: CatalogEntry): string[] {
+  const own =
+    entry.kind === "wgt" && [...entry.privileges].sort().join() === scan.privileges.join();
+  const fields = changedFields(entry, previous).filter((field) => !(own && field === "privileges"));
   return reasonIf(
     fields.length > 0,
     `These entry fields changed (only the version pins may): ${list(fields)}.`

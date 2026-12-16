@@ -225,6 +225,24 @@ test("the bump command rewrites the entries that moved and reports each", async 
   assert.equal(await main(["bump"], () => undefined), 1);
 });
 
+test("a widget's bump lists the privileges its own config.xml asks for", async () => {
+  const config =
+    '<widget xmlns:tizen="http://tizen.org/ns/widgets">' +
+    '<tizen:privilege name="http://tizen.org/privilege/internet"/>' +
+    '<tizen:privilege name="http://tizen.org/privilege/filesystem.read"/></widget>';
+  const bumped = await bumpEntry(
+    { ...current, privileges: ["http://tizen.org/privilege/tv.inputdevice"] },
+    resolverFor(next),
+    download,
+    undefined,
+    { get: async () => ({}), unpack: async () => new Map([["config.xml", Buffer.from(config)]]) }
+  );
+  assert.deepEqual(bumped.privileges, [
+    "http://tizen.org/privilege/filesystem.read",
+    "http://tizen.org/privilege/internet"
+  ]);
+});
+
 test("release notes keep no markup, whatever the project wrote", () => {
   const notes = "a <!-- x --> b <scr<script>ipt>alert(1)</script> c <!-- open";
   assert.equal(plainChanges(notes), "a  b alert(1) c");
