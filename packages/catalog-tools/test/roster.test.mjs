@@ -74,6 +74,8 @@ test("every app the searches find gets a verdict, and a clean one an entry with 
     "own/pending": repo("own/pending"),
     "own/refused": repo("own/refused"),
     "own/a-heavy": repo("own/a-heavy"),
+    "own/b-heavy": repo("own/b-heavy"),
+    "own/c-heavy": repo("own/c-heavy"),
     "own/sources": repo("own/sources", { releases: { nodes: [] } }),
     "own/later": repo("own/later")
   };
@@ -112,6 +114,7 @@ test("every app the searches find gets a verdict, and a clean one an entry with 
       ["a.js", Buffer.from('require("child_process").exec("x")')]
     ])
   };
+  files["own/b-heavy"] = files["own/c-heavy"] = files["own/a-heavy"];
   const pictures = {
     "https://raw.githubusercontent.com/own/good-tv/v1.0.0/res/icon.png": icon,
     [`https://raw.githubusercontent.com/own/good-tv/${"c".repeat(40)}/docs/home.png`]: shot,
@@ -175,8 +178,12 @@ test("every app the searches find gets a verdict, and a clean one an entry with 
   assert.deepEqual(verdicts, {
     "own/forked": "no: A fork of another repository",
     "own/good-tv": "propose: Passes the rules and the static scan",
+    // Apps with a finding go to a person too, at most two a run, apart from the clean ones.
     "own/a-heavy":
-      "no: The static scan found child-process: a person reads the code before it is proposed",
+      "propose: The static scan found child-process: proposed for a person to read the code",
+    "own/b-heavy":
+      "propose: The static scan found child-process: proposed for a person to read the code",
+    "own/c-heavy": "later: Waits for the next run: at most 2 a run whose code a person reads first",
     "own/later": "later: Waits for the next run: at most 1 a run",
     "own/listed": "listed: The catalog lists it",
     "own/nolicence":
@@ -185,7 +192,12 @@ test("every app the searches find gets a verdict, and a clean one an entry with 
     "own/refused": "no: Clone of a listed app"
   });
   // A repository without a .wgt and an npm package without packageType are search hits, not apps.
-  assert.equal(roster.searched.hits, 10);
+  assert.equal(roster.searched.hits, 12);
+  const heavy = proposals.find((p) => p.entry.id === "a-heavy");
+  assert.match(
+    proposalBody(heavy.entry, heavy.facts),
+    /\n\n\*\*Read the code first\.\*\* The static scan found `child-process`;/
+  );
   const good = proposals.find((p) => p.entry.id === "good-tv").entry;
   assert.equal(good.summary, "A player for your own videos and more");
   assert.equal(good.category, "video");
