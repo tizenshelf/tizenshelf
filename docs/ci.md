@@ -32,39 +32,40 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 - Code: every job, but only the installers whose sources changed, the
   smoothness parts only for a page change, and only the screen renders whose
   inputs changed since they last passed.
-- One job needs a Mac: `mac` in `installer.yml`. It makes the desktop
-  app's two `.dmg` files and starts the app from each. It also starts the
-  Mac single files once with `--self-check`. It runs for a pull request that
-  changes what it builds (`scripts/build-sea.mjs`, `installer.yml`, or the
-  desktop app's `src-tauri/`, `scripts/build.mjs` and `scripts/mac-tools.sh`),
-  every night and for every release. It does not run for a push to `main`.
-- `mac-dmg` in `installer.yml` makes the same two `.dmg` files on Linux,
-  where `mac` runs but not for a tag. Zig links the program against Apple's
+- `mac-dmg` in `installer.yml` makes the desktop app's two `.dmg` files on
+  Linux, and a release publishes them. Zig links the program against Apple's
   macOS SDK, `rcodesign` signs it, and libdmg-hfsplus writes the `.dmg`.
   `packages/installer-desktop/scripts/mac-tools.sh` fetches the tools and
-  checks each by its hash. A release still takes the `.dmg` files of `mac`
-  until a Mac has started the ones from Linux. To run it locally: "The `.dmg`
-  on Linux" in `packages/installer-desktop/README.md`.
+  checks each by its hash. It runs for a pull request that changes what it
+  builds (`scripts/build-sea.mjs`, `installer.yml`, or the desktop app's
+  `src-tauri/`, `scripts/build.mjs` and `scripts/mac-tools.sh`), every night
+  and for every release. To run it locally: "The `.dmg` on Linux" in
+  `packages/installer-desktop/README.md`.
+- One job needs a Mac: `mac` in `installer.yml`. It starts the app from each
+  `.dmg` that `mac-dmg` made, and starts the Mac single files, both with
+  `--self-check`; it takes a picture of the window. It runs every night and
+  for every release, never for a pull request or a push to `main`, and it
+  makes nothing that ships.
 - Linux builds the two Mac single files, on every run that builds
   installers. `scripts/build-sea.mjs` puts the program into the official
   Node for the Mac, and `rcodesign` signs the file. Which check runs where:
 
-  | Check                                            | Linux job (every run) | `mac` job              |
-  | ------------------------------------------------ | --------------------- | ---------------------- |
-  | the file is a Mach-O file for its processor      | yes                   | no                     |
-  | the file has an ad hoc signature                 | yes                   | no                     |
-  | the Intel file starts (`--self-check`)           | no                    | yes (Rosetta 2 on Arm) |
-  | the Apple silicon file starts (`--self-check`)   | no                    | only on `macos-15`     |
-  | the `.dmg` files build, the app starts from them | no                    | yes                    |
+  | Check                                          | Linux job (every run) | `mac` job              |
+  | ---------------------------------------------- | --------------------- | ---------------------- |
+  | the file is a Mach-O file for its processor    | yes                   | no                     |
+  | the file has an ad hoc signature               | yes                   | no                     |
+  | the Intel file starts (`--self-check`)         | no                    | yes (Rosetta 2 on Arm) |
+  | the Apple silicon file starts (`--self-check`) | no                    | only on `macos-15`     |
+  | the app starts from the `.dmg` files           | no                    | yes                    |
 
   An Intel Mac cannot start a file for Apple silicon. Thus the Apple silicon
   files start only when the `mac` job runs on `macos-15`.
 
-  Each job checks the `.dmg` files it made:
+  The `.dmg` files are made once, on Linux, and checked in two places:
 
   | Check                                                        | `mac-dmg` (Linux) | `mac` (a Mac) |
   | ------------------------------------------------------------ | ----------------- | ------------- |
-  | the `.dmg` builds and holds the app, `Applications`, notices | yes               | yes           |
+  | the `.dmg` builds and holds the app, `Applications`, notices | yes               | opens it      |
   | the program is Mach-O for its processor, lowest macOS        | yes               | no            |
   | the app has an ad hoc signature, its `Info.plist` reads      | yes               | no            |
   | the app starts from the `.dmg` (`--self-check`), picture     | no                | yes           |
@@ -76,15 +77,12 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
   it on one pool by hand:
   `gh workflow run installer.yml --ref <branch> -f mac-runner=macos-15`.
 - When no pool gives a runner, `rerun.yml` runs the job again once. If it
-  gets no runner again, `required` lists it under "Not run" with the reason
-  and a warning, and does not fail the pull request: a missing runner is no
-  defect of the change. In the nightly run the same job fails `required`,
-  and the "Automation status" issue reports it. For the nightly run and for
-  a release, `rerun.yml` then runs the job again every 30 minutes, for 12
-  hours after the run started. A release does not wait for its `mac` job:
-  when no Mac came, it goes out without the `.dmg` files, and its Mac single
-  files have not been started on a Mac. When the `mac` job passes later,
-  `publish` runs again and adds the `.dmg` files to the release.
+  gets no runner again, the nightly run fails `required`, and the "Automation
+  status" issue reports it. For the nightly run and for a release, `rerun.yml`
+  then runs the job again every 30 minutes, for 12 hours after the run
+  started. A release does not wait for its `mac` job: Linux made every file,
+  so it goes out whole, but its Mac files have not been started on a Mac until
+  the job passes.
 - A pull request labelled `release` gets the full screen sweep from its next
   push.
 - Live signing with Sigstore's public services (in `floors`) runs only when
@@ -107,9 +105,8 @@ download shows before a release needs it.
 
 A pull request merges when the four required checks pass. `required` fails
 when any job of `ci` failed or was cancelled, also a job inside `installers`
-or `screens`. The exceptions are the `mac` job when it got no runner and
-passed on the other Mac pool, and a job that got no runner on its re-run,
-outside the nightly run: it is "not run", see above. To wait for the checks
+or `screens`. The exception is the `mac` job when it got no runner and
+passed on the other Mac pool. To wait for the checks
 from a shell, watch the `ci` run of the pull request's last commit:
 
 ```sh

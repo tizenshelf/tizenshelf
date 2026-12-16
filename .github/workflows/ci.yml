@@ -328,13 +328,14 @@ jobs:
     with:
       # GitHub's macOS runners can sit queued for hours, or never come (on 10 and 11 December no
       # Intel Mac came for 27 of 150 jobs; on 12 December no Apple silicon Mac came for 40 minutes;
-      # on 14 December no Mac of either kind came for hours). So Linux builds the Mac single files,
-      # and the one job that needs a Mac (installer.yml, mac) runs only for a pull request that
-      # changes what it builds (scripts/changes.sh, mac), every night and by hand: never for a push
-      # to main. When it gets no runner, other-mac tries the other pool. With no runner there
-      # either, and on the re-run, it is "not run" on a pull request; the nightly run stays red,
-      # rerun.yml tries again for 12 hours, and the alarm reports it.
-      mac-runner: ${{ github.event_name != 'push' && needs.changes.outputs.mac == 'true' && 'macos-15-intel' || '' }}
+      # on 14 December no Mac of either kind came for hours). So Linux builds the Mac single files
+      # and the .dmg files (mac-dmg), and the one job that needs a Mac (installer.yml, mac) only
+      # starts them: every night and by hand, never for a pull request or a push. When it gets no
+      # runner, other-mac tries the other pool. With no runner there either, the nightly run stays
+      # red, rerun.yml tries again for 12 hours, and the alarm reports it. mac-dmg runs for a pull
+      # request that changes what it builds (scripts/changes.sh, mac) and in the nightly run.
+      mac-runner: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'macos-15-intel' || '' }}
+      mac-dmg: ${{ github.event_name != 'push' && needs.changes.outputs.mac == 'true' }}
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
       skip-android: ${{ needs.changes.outputs.android != 'true' }}
       skip-desktop: ${{ needs.changes.outputs.desktop != 'true' }}
@@ -345,14 +346,15 @@ jobs:
   other-mac:
     name: other-mac
     needs: [changes, installers]
-    if: ${{ !cancelled() && github.event_name != 'push' && needs.changes.outputs.mac == 'true' && !contains(fromJSON('["success","failure","skipped"]'), needs.installers.result) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !contains(fromJSON('["success","failure","skipped"]'), needs.installers.result) }}
     permissions:
       contents: read
     uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
     with:
       mac-runner: macos-15
       only-mac: true
-      # (the mac job starts the single files only when the first call built them)
+      # (the mac job starts the single files only when the first call built them; the .dmg files
+      # are the first call's too)
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
 
   screens:

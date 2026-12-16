@@ -6,7 +6,7 @@ name: rerun
 # run's first attempt is re-run; any other failure is left as it is. It reads only annotations.
 # A release and the nightly ci run need a Mac, and GitHub has none for hours at times: every 30
 # minutes, a run of those two from the last 12 hours whose only fault is a job without a runner
-# gets its failed jobs run again, so a release waits for a Mac and no person presses re-run.
+# gets its failed jobs run again, so a Mac starts the release's files and no person presses re-run.
 # When it is red: the GitHub API failed; re-run the failed jobs of the original run by hand.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] no checkout, no artifacts: ids and annotations only
