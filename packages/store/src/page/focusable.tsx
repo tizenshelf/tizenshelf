@@ -8,7 +8,7 @@
 // of "f" comes from the class that uses Focusable (button, tile, row: see css.ts). Unmounting
 // unregisters it, and focus then moves to the nearest item (focus.ts). While focused, every
 // marquee label inside it (<Label>, class "os-mq") whose text does not fit pans in a loop, so a
-// label cut short with an ellipsis at rest can still be read in full.
+// label cut short with an ellipsis at rest can still be read in full (not under reduced motion).
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -57,11 +57,13 @@ export function layoutRect(el: HTMLElement): Rect {
  */
 const MARQUEE = { rest: 1000, speed: 100, ramp: 400, fade: 32 };
 
+const reducedMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /** Starts the marquee of one label if its text does not fit; returns the stopper. */
 function marquee(el: HTMLElement): () => void {
   const span = el.firstElementChild as HTMLElement | null;
   const box = el.clientWidth;
-  if (!span || el.scrollWidth - box <= 1) return () => undefined;
+  if (!span || el.scrollWidth - box <= 1 || reducedMotion()) return () => undefined;
   const rtl = getComputedStyle(el).direction === "rtl";
   const copy = span.cloneNode(true) as HTMLElement;
   copy.setAttribute("aria-hidden", "true");
