@@ -59,16 +59,17 @@ concurrency:
 jobs:
   single-file:
     if: ${{ !inputs.skip-single-file && !inputs.only-mac }}
-    name: ${{ matrix.target }}
-    # Linux builds the Mac files: the official Node for the Mac with the program put in, signed by
-    # rcodesign (build-sea.mjs). The mac job starts them.
+    name: ${{ matrix.target == 'linux-x64' && 'linux-x64, macos' || matrix.target }}
+    # The linux-x64 job also builds the two Mac files: the official Node for the Mac with the
+    # program put in, signed by rcodesign (build-sea.mjs). The mac job starts them. (One runner
+    # for the three: each job spent about 25 of its 40 s getting ready.)
     # zizmor reads a literal JSON map as obfuscation; it is the plain runner for each target.
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"ubuntu-latest","macos-x64":"ubuntu-latest","windows-x64":"windows-latest","windows-arm64":"windows-11-arm"}')[matrix.target] }} # zizmor: ignore[obfuscation]
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","windows-x64":"windows-latest","windows-arm64":"windows-11-arm"}')[matrix.target] }} # zizmor: ignore[obfuscation]
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        target: [linux-x64, linux-arm64, macos-arm64, macos-x64, windows-x64, windows-arm64]
+        target: [linux-x64, linux-arm64, windows-x64, windows-arm64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,7 +84,7 @@ jobs:
         shell: bash
       - run: npm run build
       # rcodesign signs a Mac file off a Mac: its release, checked against the hash written here.
-      - if: startsWith(matrix.target, 'macos-')
+      - if: matrix.target == 'linux-x64'
         env:
           NAME: apple-codesign-0.29.0-x86_64-unknown-linux-musl
           SHA256: dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
@@ -93,17 +94,15 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$NAME.tar.gz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/$NAME" >> "$GITHUB_PATH"
       - run: node scripts/build-sea.mjs out
-        env:
-          TIZENSHELF_SEA_PLATFORM: ${{ startsWith(matrix.target, 'macos-') && 'darwin' || '' }}
-          TIZENSHELF_SEA_ARCH: ${{ matrix.target == 'macos-arm64' && 'arm64' || matrix.target == 'macos-x64' && 'x64' || '' }}
-      # The Mac file is a Mach-O file for its processor and carries an ad hoc signature. (rcodesign
-      # verify fails on every ad hoc signature, Apple's own too: the mac job starts the file.)
-      - if: startsWith(matrix.target, 'macos-')
-        env:
-          ARCH: ${{ matrix.target == 'macos-arm64' && 'arm64' || 'x86_64' }}
+      # The Mac files are Mach-O files for their processor and carry an ad hoc signature. (rcodesign
+      # verify fails on every ad hoc signature, Apple's own too: the mac job starts the files.)
+      - if: matrix.target == 'linux-x64'
         run: |
-          file out/tizenshelf-installer-macos-* | grep "Mach-O 64-bit $ARCH executable"
-          rcodesign print-signature-info out/tizenshelf-installer-macos-* | grep -F "CodeSignatureFlags(ADHOC)"
+          for arch in arm64 x64; do
+            TIZENSHELF_SEA_PLATFORM=darwin TIZENSHELF_SEA_ARCH=$arch node scripts/build-sea.mjs out
+            file "out/tizenshelf-installer-macos-$arch" | grep "Mach-O 64-bit ${arch/x64/x86_64} executable"
+            rcodesign print-signature-info "out/tizenshelf-installer-macos-$arch" | grep -F "CodeSignatureFlags(ADHOC)"
+          done
       # The Windows file carries TizenShelf's name and icon instead of Node.js's (build-sea.mjs,
       # brandWindows), read back as Windows reads them, with the program still in it.
       - if: runner.os == 'Windows'
@@ -131,9 +130,10 @@ jobs:
           }
       # The file starts, finds what it carries and serves its page, without a browser or a TV. The
       # Mac files start in the mac job.
-      - if: ${{ !startsWith(matrix.target, 'macos-') }}
+      - env:
+          TARGET: ${{ matrix.target }}
         run: |
-          for file in out/tizenshelf-installer-*; do "./$file" --self-check; done
+          for file in out/tizenshelf-installer-"$TARGET"*; do "./$file" --self-check; done
         shell: bash
       # A zip made by upload-artifact drops the executable bit: Linux and macOS get a tar.gz that keeps it.
       # The licence notices go into the archive, or next to the Windows file.
@@ -149,7 +149,21 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tizenshelf-installer-${{ matrix.target }}
-          path: out/tizenshelf-installer-*
+          path: out/tizenshelf-installer-${{ matrix.target }}*
+          if-no-files-found: error
+          retention-days: 7
+      - if: matrix.target == 'linux-x64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tizenshelf-installer-macos-arm64
+          path: out/tizenshelf-installer-macos-arm64*
+          if-no-files-found: error
+          retention-days: 7
+      - if: matrix.target == 'linux-x64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tizenshelf-installer-macos-x64
+          path: out/tizenshelf-installer-macos-x64*
           if-no-files-found: error
           retention-days: 7
 
