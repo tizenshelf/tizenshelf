@@ -32,6 +32,10 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 - Code: every job, but only the installers whose sources changed, the
   smoothness parts only for a page change, and only the screen renders whose
   inputs changed since they last passed.
+- The desktop app's Rust is checked (`cargo fmt`, `clippy`, `cargo test`) in
+  `desktop rust` in `installer.yml`, beside the jobs that make its packages.
+  The desktop jobs keep the compiled Rust dependencies of `main` in the
+  Actions cache. Only a push to `main` saves them; a tag builds from nothing.
 - One job needs a Mac: `mac` in `installer.yml`. It makes the desktop
   app's two `.dmg` files and starts the app from each. It also starts the
   Mac single files once with `--self-check`. It runs for a pull request that
