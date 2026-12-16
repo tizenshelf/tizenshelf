@@ -17,6 +17,7 @@ function run({
   mode = "mods",
   debugStart = true,
   storage = {},
+  session = {},
   launch = {},
   controlFails = false,
   answer = "store",
@@ -113,6 +114,10 @@ function run({
       });
     },
     localStorage,
+    sessionStorage: {
+      getItem: (key) => session[key] ?? null,
+      setItem: (key, value) => (session[key] = String(value))
+    },
     requestAnimationFrame: (fn) => fn(),
     XMLHttpRequest: function () {
       this.open = (method, url) => (this.url = url);
@@ -660,6 +665,26 @@ test("a site mod opens its site in a window of its own and adds its script to ea
     site.load("about:blank");
     tick(result);
     assert.deepEqual(result.calls.at(-1), ["exit"]);
+  }
+});
+
+test("a site mod opens its window only under the TV's launch screen, else it starts with DevTools", () => {
+  // A package without the launch screen (Tizen 3.0), and this page loaded again in the running
+  // app (Tizen 4.0 to 6.0 when started again), whose session storage says so.
+  const session = {};
+  const first = siteWindow();
+  run({ extra: MOD, files: MOD_FILE, site: first, session });
+  assert.equal(first.address, "https://site.invalid/", "the first start opens the window");
+  const worlds = {
+    "no launch screen": { extra: { ...MOD, "data-launch-screen": "" } },
+    "loaded again": { extra: MOD, session }
+  };
+  for (const [name, world] of Object.entries(worlds)) {
+    const site = siteWindow();
+    const result = run({ files: MOD_FILE, site, ...world });
+    tick(result);
+    assert.equal(site.address, undefined, name);
+    assert.match(startOf(result)[0] ?? "", STORE_START, name);
   }
 });
 
