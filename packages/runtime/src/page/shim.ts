@@ -168,6 +168,7 @@ function ready(why: string): void {
   console.log("tizenshelf: ready " + why);
   try {
     localStorage.setItem(LAUNCH_SCREEN_WENT, appContext());
+    localStorage.removeItem(LAUNCH_SCREEN_UP);
   } catch {
     // every later load in this app is then taken for a first one
   }
@@ -446,7 +447,9 @@ function startAs(settings: Settings, answer: string): void {
 // An update kept for this start is offered first where the next screen is: over the start screen
 // in the site's window, before the site loads in it, so no window opens over a screen already
 // shown; on this page when no window opens.
-function beginOpen(settings: Settings, kept: Update | null): void {
+// `hiddenUnderOwn`: this page is hidden under this app's own launch screen (launchScreenUp), so it
+// draws no frame and does not wait for one; the launch screen covers the window as it opens.
+function beginOpen(settings: Settings, kept: Update | null, hiddenUnderOwn: boolean): void {
   let update = kept;
   let offering = false;
   let script: string | null = null;
@@ -495,8 +498,16 @@ function beginOpen(settings: Settings, kept: Update | null): void {
     site = "decided";
   };
   const open = function (): void {
-    if (script === null || styles === null || !pageDrawn) return;
-    if (document.hidden || !script || answer === "attach" || answer === "leave" || !paintSeen()) {
+    // once: a hidden page's first frame comes after its window opened
+    if (site !== "waiting" || script === null || styles === null) return;
+    if (!pageDrawn && !hiddenUnderOwn) return;
+    if (
+      (document.hidden && !hiddenUnderOwn) ||
+      !script ||
+      answer === "attach" ||
+      answer === "leave" ||
+      !paintSeen()
+    ) {
       site = "not opened";
       if (answer !== "leave") {
         showPage("start");
@@ -594,6 +605,16 @@ function coveredStart(settings: Settings): boolean {
     // no local storage: every start is a first one
     return true;
   }
+}
+
+// Whether this process's launch screen is still up: kept by the first load of a covered start and
+// cleared by ready(). Tizen 9 may load the page again hidden when the app is started twice at once
+// (it closes the first load's window and does not show the app's own again); such a load is still
+// under this app's launch screen, so its window opens as a visible load's does. A start in the
+// background is a new process and never matches.
+const LAUNCH_SCREEN_UP = "os.launch-screen-up";
+function launchScreenUp(): boolean {
+  return remember(LAUNCH_SCREEN_UP) === appContext();
 }
 
 // Whether this runtime shows when the site's window has painted. One with Paint Timing that gave
@@ -805,8 +826,12 @@ function main(): void {
     const shown = startScreen(settings, since);
     if (shown) shown.starting();
     const kept = keptOffer(settings);
-    if (coveredStart(settings)) beginOpen(settings, kept);
-    else if (kept) {
+    if (coveredStart(settings)) {
+      // read before this load keeps the mark: a first load hidden is a start in the background
+      const hiddenUnderOwn = document.hidden && launchScreenUp();
+      remember(LAUNCH_SCREEN_UP, appContext());
+      beginOpen(settings, kept, hiddenUnderOwn);
+    } else if (kept) {
       showOffer(settings, kept, watchKeys(), function () {
         beginDebug(settings);
       });

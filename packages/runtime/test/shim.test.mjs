@@ -34,6 +34,8 @@ function run({
   site = null,
   // this page's paint entries; null: no Paint Timing (Tizen 3.0, 4.0)
   pagePaints = null,
+  // the page loaded hidden (Tizen 9 loads it again so when started twice at once)
+  hidden = false,
   extra = {}
 } = {}) {
   const calls = [];
@@ -43,7 +45,13 @@ function run({
   let timerId = 0;
   const window = {
     // Tizen's launch screen goes (shim.ts ready)
-    screen: { show: () => calls.push(["show"]) },
+    // the runtime shows the app's window with it
+    screen: {
+      show: () => {
+        calls.push(["show"]);
+        page.hidden = false;
+      }
+    },
     open: () => site,
     ...(pagePaints && {
       PerformancePaintTiming: function () {},
@@ -78,7 +86,7 @@ function run({
   };
   const start = new FakeElement("div");
   const root = [];
-  const page = { hidden: false };
+  const page = { hidden };
   const localStorage = {
     getItem: (key) => storage[key] ?? null,
     setItem: (key, value) => (storage[key] = String(value)),
@@ -121,7 +129,8 @@ function run({
       });
     },
     localStorage,
-    requestAnimationFrame: (fn) => fn(),
+    // a hidden page draws no frame
+    requestAnimationFrame: (fn) => (page.hidden ? undefined : fn()),
     XMLHttpRequest: function () {
       this.open = (method, url) => (this.url = url);
       this.send = () => {
@@ -711,6 +720,18 @@ test("a site mod opens its window only under the TV's launch screen, else it sta
   const reloaded = siteWindow();
   run({ extra: MOD, files: MOD_FILE, site: reloaded, storage: painted, pagePaints: [] });
   assert.equal(reloaded.address, "https://site.invalid/", "an earlier load's paint entry counts");
+  // A load hidden from its start (Tizen 9 loads it again so when started twice at once) opens the
+  // window only under this process's own launch screen, still up.
+  const hiddenWorlds = {
+    "same process, launch screen up": [{ "os.launch-screen-up": "100" }, true],
+    "a new process (a start in the background)": [{ "os.launch-screen-up": "99" }, false],
+    "launch screen ended": [{ "os.launch-screen-went": "100" }, false]
+  };
+  for (const [name, [storage, opens]] of Object.entries(hiddenWorlds)) {
+    const site = siteWindow();
+    run({ extra: MOD, files: MOD_FILE, site, storage, hidden: true });
+    assert.equal(site.address, opens ? "https://site.invalid/" : undefined, name);
+  }
 });
 
 test("a site mod that cannot open or reach its window, or add its script, starts with DevTools", () => {
