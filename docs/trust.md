@@ -112,10 +112,13 @@ these must be true:
   badge.
 - Only the version pins changed.
 - The facts from GitHub and npm match the entry.
-- The app asks for nothing new and talks to no new host. The scan has no new
-  finding.
+- The app asks for nothing new and talks to no new domain. The scan has no new
+  finding of a rule that the approved version did not have. A new finding of a
+  rule that it had is a note in the comment.
 - The emulator run is clean at every clock setting. YARA, ClamAV and OSV are
-  clean.
+  clean. For the store's own release, signed by its release workflow, YARA,
+  scan findings and new hosts are notes: the store talks to the TV's installer
+  by design. New accesses still need a reviewer.
 - No `upstream-changed` issue is open for the app.
 
 If one rule fails, a reviewer decides, and the comment says which rule failed.
