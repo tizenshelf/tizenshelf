@@ -713,6 +713,15 @@ test("a site mod opens its window only under the TV's launch screen, else it sta
     assert.match(startOf(result)[0] ?? "", STORE_START, name);
     assert.equal(result.logs.length, 1, name + ": the launch screen went before the last wait");
   }
+  // An entry recorded after the page's first frame (Tizen 9, first start after an install): the
+  // page waits for it and opens the window.
+  const late = [];
+  const lateSite = siteWindow();
+  const waited = run({ extra: MOD, files: MOD_FILE, site: lateSite, pagePaints: late });
+  assert.equal(lateSite.address, undefined, "no window before the entry");
+  late.push({});
+  tick(waited, 1);
+  assert.equal(lateSite.address, "https://site.invalid/", "a late paint entry opens the window");
   // A load with no entry of its own where an earlier load had one (Tizen 9, loaded again under
   // the launch screen): the runtime paints, so the window opens.
   const painted = {};
