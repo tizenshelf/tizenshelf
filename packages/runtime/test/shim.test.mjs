@@ -723,8 +723,15 @@ test("a site mod opens its window only under the TV's launch screen, else it sta
   // A load hidden from its start (Tizen 9 loads it again so when started twice at once) opens the
   // window only under this process's own launch screen, still up.
   const hiddenWorlds = {
-    "same process, launch screen up": [{ "os.launch-screen-up": "100" }, true],
-    "a new process (a start in the background)": [{ "os.launch-screen-up": "99" }, false],
+    "same process, launch screen up": [{ "os.launch-screen-up": "100 " + Date.now() }, true],
+    "a new process (a start in the background)": [
+      { "os.launch-screen-up": "99 " + Date.now() },
+      false
+    ],
+    "the same process id after the TV started again": [
+      { "os.launch-screen-up": "100 " + (Date.now() - 60000) },
+      false
+    ],
     "launch screen ended": [{ "os.launch-screen-went": "100" }, false]
   };
   for (const [name, [storage, opens]] of Object.entries(hiddenWorlds)) {

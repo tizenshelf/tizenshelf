@@ -611,10 +611,17 @@ function coveredStart(settings: Settings): boolean {
 // cleared by ready(). Tizen 9 may load the page again hidden when the app is started twice at once
 // (it closes the first load's window and does not show the app's own again); such a load is still
 // under this app's launch screen, so its window opens as a visible load's does. A start in the
-// background is a new process and never matches.
+// background is a new process and never matches. The mark is "<process> <time>" and holds only for
+// READY_LATEST_MS: a process ended before ready() (the TV turned off under the launch screen) leaves
+// its mark, and a TV that starts again can give the same process id to a start in the background.
 const LAUNCH_SCREEN_UP = "os.launch-screen-up";
+function launchScreenMark(): string {
+  return appContext() + " " + String(Date.now());
+}
 function launchScreenUp(): boolean {
-  return remember(LAUNCH_SCREEN_UP) === appContext();
+  const mark = (remember(LAUNCH_SCREEN_UP) || "").split(" ");
+  const age = Date.now() - Number(mark[1]);
+  return mark[0] === appContext() && age >= 0 && age < READY_LATEST_MS;
 }
 
 // Whether this runtime shows when the site's window has painted. One with Paint Timing that gave
@@ -829,7 +836,7 @@ function main(): void {
     if (coveredStart(settings)) {
       // read before this load keeps the mark: a first load hidden is a start in the background
       const hiddenUnderOwn = document.hidden && launchScreenUp();
-      remember(LAUNCH_SCREEN_UP, appContext());
+      remember(LAUNCH_SCREEN_UP, launchScreenMark());
       beginOpen(settings, kept, hiddenUnderOwn);
     } else if (kept) {
       showOffer(settings, kept, watchKeys(), function () {
