@@ -513,6 +513,8 @@
   "updater.removing": "جارٍ إزالة {name}",
   "updater.store": "فتح TizenShelf",
   "updater.title": "جارٍ تحديث {name}",
+  "whatsNew.ok": "حسنًا",
+  "whatsNew.title": "الجديد في TizenShelf {v}",
   "withdrawn.remove": "لا يتوفر إصدار آمن بعد. أزله من التلفاز إلى أن يتوفر.",
   "withdrawn.title": "سُحب هذا الإصدار",
   "withdrawn.update": "حدّثه الآن، أو أزله من التلفاز."

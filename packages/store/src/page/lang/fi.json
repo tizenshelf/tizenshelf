@@ -513,6 +513,8 @@
   "updater.removing": "Poistetaan: {name}",
   "updater.store": "Avaa TizenShelf",
   "updater.title": "Päivitetään: {name}",
+  "whatsNew.ok": "OK",
+  "whatsNew.title": "Uutta TizenShelfissä {v}",
   "withdrawn.remove": "Turvallista versiota ei ole vielä tarjolla. Poista se televisiosta siihen asti.",
   "withdrawn.title": "Tämä versio on poistettu",
   "withdrawn.update": "Päivitä se nyt tai poista se televisiosta."

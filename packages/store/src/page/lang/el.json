@@ -513,6 +513,8 @@
   "updater.removing": "Αφαίρεση: {name}",
   "updater.store": "Άνοιγμα TizenShelf",
   "updater.title": "Ενημέρωση: {name}",
+  "whatsNew.ok": "OK",
+  "whatsNew.title": "Νέα στο TizenShelf {v}",
   "withdrawn.remove": "Δεν υπάρχει ακόμη ασφαλής έκδοση. Αφαιρέστε την από την τηλεόραση μέχρι να υπάρξει.",
   "withdrawn.title": "Αυτή η έκδοση αποσύρθηκε",
   "withdrawn.update": "Ενημερώστε την τώρα ή αφαιρέστε την από την τηλεόραση."

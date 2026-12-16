@@ -24,7 +24,7 @@ import {
   type StoreEvent,
   type StoreState
 } from "./api";
-import { iconAddresses } from "./entry-info";
+import { entryById, iconAddresses, installedApp, versionOf } from "./entry-info";
 import { setIconSources } from "./kit";
 import { setArtKeeper, setMade } from "./art";
 import { router } from "./router";
@@ -60,6 +60,18 @@ export interface StoreView {
   pairedAtStart?: number;
   /** Hides a failure for good: it is not shown again when the page next connects. */
   dismiss: (entryId: string) => void;
+}
+
+/**
+ * The store's version when its catalog entry says what is new in it and the page has not shown
+ * that yet; else "". The entry is of the newest version: it is about this one only once the
+ * store runs it.
+ */
+export function newToShow(state: StoreState): string {
+  const entry = entryById(state, SELF);
+  const running = installedApp(state, SELF)?.version.replace(/^v/, "");
+  if (!entry?.changes || running !== versionOf(entry)) return "";
+  return running === state.settings.newShown ? "" : running;
 }
 
 /** This page's version, from the TV's record of the package ("" outside a TV). */
@@ -165,11 +177,17 @@ export function createStore(io: Io): Store {
   let show = "";
   // First run opens once, at the first state read, while the person has not finished it (also
   // after an update from a store that never asked: its settings file reads as not finished).
+  // Else What is new opens, once for each version. A fresh install has nothing new: first run
+  // marks its version as shown too.
   let started = false;
-  const firstRun = (state: StoreState | null): void => {
+  const firstRun = (api: Api, state: StoreState | null): void => {
     if (started || !state) return;
     started = true;
-    if (!state.settings.firstRunDone && router.current().name === "home") router.go("first-run");
+    if (router.current().name !== "home") return;
+    const fresh = newToShow(state);
+    if (fresh) void api.setSettings({ newShown: fresh }).then(undefined, () => undefined);
+    if (!state.settings.firstRunDone) router.go("first-run");
+    else if (fresh) router.go("whats-new");
   };
   const refresh = (api: Api, wait = 150): void => {
     if (timer !== null) return;
@@ -185,7 +203,7 @@ export function createStore(io: Io): Store {
             delete ended[id];
           });
           set({ state: state, away: false, jobs: jobs });
-          firstRun(state);
+          firstRun(api, state);
           // an entry a computer sent is shown at once: the developer looks at the TV
           if (show && state.previews?.some((e) => e.id === show)) router.push("app", { id: show });
           show = "";
@@ -344,7 +362,7 @@ export function createStore(io: Io): Store {
               Object.keys(failures).forEach((id) => {
                 if (seen[id] !== failures[id].code) failed[id] = failures[id];
               });
-              firstRun(state);
+              firstRun(wrapped, state);
               set({
                 status: "ready",
                 state: state,

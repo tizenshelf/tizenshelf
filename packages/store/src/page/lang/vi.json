@@ -513,6 +513,8 @@
   "updater.removing": "Đang gỡ {name}",
   "updater.store": "Mở TizenShelf",
   "updater.title": "Đang cập nhật {name}",
+  "whatsNew.ok": "OK",
+  "whatsNew.title": "Có gì mới trong TizenShelf {v}",
   "withdrawn.remove": "Chưa có phiên bản an toàn. Hãy gỡ nó khỏi TV cho đến khi có.",
   "withdrawn.title": "Phiên bản này đã bị rút",
   "withdrawn.update": "Hãy cập nhật ngay hoặc gỡ nó khỏi TV."

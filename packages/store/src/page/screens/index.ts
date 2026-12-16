@@ -6,3 +6,4 @@ import "./my-apps";
 import "./search";
 import "./settings/index";
 import "./first-run";
+import "./whats-new";

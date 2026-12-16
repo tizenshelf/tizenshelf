@@ -53,6 +53,7 @@ export interface SettingsView {
   earlyGroup: boolean;
   defaultPolicy: Policy;
   firstRunDone: boolean;
+  newShown: string;
 }
 export interface CertificateView {
   validUntil: string | null;

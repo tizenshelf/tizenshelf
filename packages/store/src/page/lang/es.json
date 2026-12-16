@@ -513,6 +513,8 @@
   "updater.removing": "Quitando {name}",
   "updater.store": "Abrir TizenShelf",
   "updater.title": "Actualizando {name}",
+  "whatsNew.ok": "Aceptar",
+  "whatsNew.title": "Novedades de TizenShelf {v}",
   "withdrawn.remove": "Aún no hay una versión segura. Quítala del televisor hasta que la haya.",
   "withdrawn.title": "Esta versión se retiró",
   "withdrawn.update": "Actualízala ahora o quítala del televisor."

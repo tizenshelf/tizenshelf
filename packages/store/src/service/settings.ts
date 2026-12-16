@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// settings.json: quiet hours, the unreviewed switch, language, early group, first-run state.
+// settings.json: quiet hours, the unreviewed switch, language, early group, first-run state, and
+// the store version whose "What is new" was shown.
 
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { readJson, writeJsonAtomic } from "./state";
@@ -18,6 +19,8 @@ export interface Settings {
   defaultPolicy: "auto" | "ask" | "manual";
   /** The first-run screens were finished. */
   firstRunDone: boolean;
+  /** The store version whose "What is new" the page showed ("" for none). */
+  newShown: string;
 }
 
 export interface SettingsStore {
@@ -33,12 +36,14 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "auto",
   earlyGroup: false,
   defaultPolicy: "ask",
-  firstRunDone: false
+  firstRunDone: false,
+  newShown: ""
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 // "auto" follows the TV; otherwise a code of the page's languages: "it", "pt-BR", "sr-Latn".
 const LANGUAGE = /^(auto|[a-z]{2,3}(-[A-Za-z]{2,4})?)$/;
+const VERSION = /^[0-9A-Za-z.+-]{0,40}$/;
 
 function bad(key: string): Error {
   return codedError("BAD_REQUEST", "The setting " + key + " has a value that is not allowed");
@@ -52,6 +57,9 @@ function checked(key: keyof Settings, value: unknown): Settings[keyof Settings] 
       return value;
     case "language":
       if (typeof value !== "string" || !LANGUAGE.test(value)) throw bad(key);
+      return value;
+    case "newShown":
+      if (typeof value !== "string" || !VERSION.test(value)) throw bad(key);
       return value;
     case "defaultPolicy":
       if (value !== "auto" && value !== "ask" && value !== "manual") throw bad(key);

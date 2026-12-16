@@ -513,6 +513,8 @@
   "updater.removing": "Uklanjanje: {name}",
   "updater.store": "Otvori TizenShelf",
   "updater.title": "Ažuriranje: {name}",
+  "whatsNew.ok": "U redu",
+  "whatsNew.title": "Novo u TizenShelf {v}",
   "withdrawn.remove": "Sigurna verzija još nije ponuđena. Uklonite je s TV-a dok ne bude.",
   "withdrawn.title": "Ova verzija je povučena",
   "withdrawn.update": "Ažurirajte je sada ili je uklonite s TV-a."
