@@ -20,6 +20,10 @@ else
 fi
 # The image the catalog's scan uses (tizenshelf-catalog, scripts/scan-pr.sh).
 image="clamav/clamav:1.4@sha256:55e069d518bf0306ed598f1b8a3c686ec48dfa58361af2515ecc95df1ae0e9a8"
+# An empty Docker login: a runner's stored Docker Hub login went bad on 16 Dec 2026 ("authentication
+# required - incorrect username or password") and refused even this public image.
+DOCKER_CONFIG=$(mktemp -d)
+export DOCKER_CONFIG
 bash "$(dirname "$0")/retry.sh" docker pull -q "$image" || {
   echo "::error::could not pull $image"
   exit 2
