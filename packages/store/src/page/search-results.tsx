@@ -264,6 +264,8 @@ addCss(
     ".sr-row.f{background:" + ev.plate + "}",
     ".sr-hid{height:88px;font-size:" + String(typeScale.secondary) + "px;color:" + ev.muted + "}",
     ".sr-hid.f{color:" + ev.text + "}",
+    // high contrast: the white ring at its plate's edge (css.ts, as a row with no icon)
+    "html.os-hc .sr-hid.f{box-shadow:inset 0 0 0 4px #fff}",
     ".sr-none+.sr-hid{margin-top:24px}",
     ".sr-row .os-appicon{flex:none}",
     // (36 px after the icon: 12 px clear of its ring, which grows to the end side)

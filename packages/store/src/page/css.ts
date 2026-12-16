@@ -5,7 +5,7 @@
 // via `addCss(text)` (call it at module load, using the same tokens).
 
 /* eslint-disable @typescript-eslint/restrict-plus-operands -- px sizes join into CSS text */
-import { colors, ev, move, type } from "./tokens";
+import { colors, contrast, ev, move, type } from "./tokens";
 
 const c = colors;
 const extra: string[] = [];
@@ -40,6 +40,9 @@ const base = [
   // icon lifts and its text brightens; only buttons and keys turn white, so the one white thing
   // on screen is always small. Only the icon's transform animates.
   ".os-row.f{background:" + ev.plate + "}",
+  // high contrast (tokens.ts): the focus is one white ring. A row whose icon takes it (My apps')
+  // keeps that; any other row takes it at its plate's edge, inside the plate
+  "html.os-hc .os-row.f:not(.ma-row){box-shadow:inset 0 0 0 4px #fff}",
   // the icon grows from its start edge, which stays on the margin
   ".os-row .os-appicon{transform-origin:0 50%;transition:" + move("transform", ev.ms.focus) + "}",
   "html[dir=rtl] .os-row .os-appicon{transform-origin:100% 50%}",
@@ -225,14 +228,61 @@ export function repeatedTwins(css: string): string[] {
  * (i18n.ts), so a rule written for right to left names it by the attribute alone: 4 bytes less.
  */
 export function pageCss(): string {
-  return (
-    shared(
-      base
-        .concat(extra)
-        .join("\n")
-        .replace(/html\[dir=rtl\] /g, "[dir=rtl] ")
-    ) + "\n"
-  );
+  const css = base.concat(extra).join("\n");
+  // the rules written for high contrast by hand go last: they win over the twins of the same rule
+  const byHand = /[^{}]*os-hc[^{}]*\{[^{}]*\}/g;
+  const all = [css.replace(byHand, ""), contrastTwins(css)].concat(css.match(byHand) ?? []);
+  return shared(all.join("\n").replace(/html\[dir=rtl\] /g, "[dir=rtl] ")) + "\n";
+}
+
+/**
+ * The high-contrast twins (tokens.ts `contrast`): each property that a contrast value changes
+ * (colour, background, shadow) is written again, in every rule that sets it, under html.os-hc.
+ * Every twin is one class and one element more specific than its rule, so the twins beat every
+ * rule and among themselves they keep the cascade of the rules. Borders keep their hairlines. A
+ * rule written for high contrast by hand (html.os-hc in it) and at-rules have no twin.
+ */
+export function contrastTwins(css: string): string {
+  const rules: [string, string[]][] = [];
+  for (let at = 0, depth = 0, start = 0; at < css.length; at++) {
+    if (css[at] === "{") depth += 1;
+    else if (css[at] === "}" && --depth === 0) {
+      const rule = css.slice(start, at);
+      const open = rule.indexOf("{");
+      const sel = rule.slice(0, open).trim();
+      if (!sel.startsWith("@") && !sel.includes("os-hc"))
+        rules.push([sel, rule.slice(open + 1).split(";")]);
+      start = at + 1;
+    }
+  }
+  const family = (decl: string): string =>
+    decl
+      .slice(0, decl.indexOf(":"))
+      .trim()
+      .replace(/^-webkit-/, "")
+      .split("-")[0];
+  const swap = (decl: string): string =>
+    Object.keys(contrast).reduce((out, from) => out.split(from).join(contrast[from]), decl);
+  const changed = new Set<string>();
+  rules.forEach(([, decls]) => {
+    decls.forEach((decl) => {
+      if (swap(decl) !== decl && family(decl) !== "border") changed.add(family(decl));
+    });
+  });
+  const out: string[] = [];
+  rules.forEach(([sel, decls]) => {
+    const twin = decls.filter((decl) => changed.has(family(decl))).map(swap);
+    if (twin.length === 0) return;
+    const prefixed = sel
+      .split(",")
+      .map((one) => {
+        const part = one.trim();
+        return part.startsWith("html") ? "html.os-hc" + part.slice(4) : "html.os-hc " + part;
+      })
+      .join(",");
+    out.push(prefixed + "{" + twin.join(";") + "}");
+  });
+  return out.join("\n");
 }
 
 /**

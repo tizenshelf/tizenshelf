@@ -12,6 +12,7 @@
 //   npm run verify:screens -- [shots-dir] [--full] [--pr] [--screens home,settings] [--only text]
 //       [--locales it,de] [--sizes 1920,1280] [--scale 100,130] [--shard 1/4] [--jobs 8] [--shots fail|all|none] [--no-perf]
 //       [--full-speed] [--calibrate] [--profile tizen-9] [--fixtures dir] [--icons dir] [--key]
+//       [--contrast]
 //
 // Builds the page and serves it with a fake store service answering the states in
 // test/fixtures/screens/*.json. For each render it checks text (cut off, outside its box), sibling
@@ -42,6 +43,9 @@
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
 //   that answer 500), "service": "starting" | "impostor" | "port" (the start screen: /state never
 //   answers, /whoami fails its proof, or the service's port note says another program holds its port) } ] }
+//
+// --contrast renders with the TV's high contrast on (each render's name ends in "hc"): the focus
+// ring is then one solid white edge, and a tab at rest has white words as the open one has.
 //
 // Also: [--cache file[,more]] [--no-build] [--snapshot] (the report gets each render's DOM and
 // style digest: selection-check.mjs compares them).
@@ -127,6 +131,7 @@ const VALUED = [
   "--icons"
 ];
 const flag = (name) => args.includes(name);
+const contrast = args.includes("--contrast");
 const option = (name, fallback) => (flag(name) ? args[args.indexOf(name) + 1] : fallback);
 const list = (name) => option(name)?.split(",").filter(Boolean);
 const positional = args.filter((a, i) => !a.startsWith("--") && !VALUED.includes(args[i - 1]));
@@ -879,7 +884,7 @@ for (const r of all) {
     lang: r.lang,
     langFile: langFile(r.lang),
     size: String(r.size),
-    scale: String(r.scale)
+    scale: String(r.scale) + (contrast ? " hc" : "")
   });
   const seen = cache.classes[r.fx.id];
   if (seen && !styleOf.has(r.fx.id)) styleOf.set(r.fx.id, styleKey(rules, new Set(seen)));
@@ -889,8 +894,8 @@ const todo = sharded.filter((r) => !r.cached);
 const skipped = sharded.length - todo.length;
 todo.forEach((r, i) => {
   r.id = String(i);
-  r.name = r.fx.id + " " + r.lang + " " + r.size + " " + r.scale + "%";
-  r.file = [r.fx.id, r.lang, r.size, r.scale].join("_") + ".png";
+  r.name = r.fx.id + " " + r.lang + " " + r.size + " " + r.scale + "%" + (contrast ? " hc" : "");
+  r.file = [r.fx.id, r.lang, r.size, r.scale].concat(contrast ? ["hc"] : []).join("_") + ".png";
   r.hanging = [];
   r.reads = {};
   renders.set(r.id, r);
@@ -1127,7 +1132,8 @@ async function pictureEdges(page) {
  * The focused card's or row icon's ring, at rest (no transition running), read from a screenshot
  * in the middle of each side: the ring 6 px outside the box (4 px gap, 4 px ring) against the gap
  * 2 px out and the page 11 px out; the lowest of the four sides; and under a card, the room from
- * the ring to its name (8 px at least). Null when neither has focus.
+ * the ring to its name (8 px at least). Null when neither has focus. In high contrast the ring is
+ * solid, 8 px with no gap: there 2 px out is the ring too, and stands out from the page as well.
  */
 async function ringOf(page) {
   const rest = await page.addStyleTag({ content: "*{transition:none!important}" });
@@ -1154,7 +1160,10 @@ async function ringOf(page) {
     let outer = 21;
     for (const side of sides) {
       const ring = at(...side(6 * k));
-      inner = Math.min(inner, ratio(ring, at(...side(2 * k))));
+      inner = Math.min(
+        inner,
+        contrast ? ratio(at(...side(2 * k)), at(...side(11 * k))) : ratio(ring, at(...side(2 * k)))
+      );
       outer = Math.min(outer, ratio(ring, at(...side(11 * k))));
     }
     return { ...box, inner, outer };
@@ -1340,12 +1349,13 @@ const LIT =
 /** How the focus got where it is: its last moves, the keys and the screens (the page's hook). */
 const trailOf = (page) => page.evaluate("window.__trail.join(', ')");
 
-/** The TV's settings with Voice Guide on (webapis.tvinfo, as the TV gives it). */
-const VOICE_GUIDE_ON = `window.webapis = { tvinfo: {
-  TvInfoMenuKey: { VOICE_GUIDE_KEY: "VOICE_GUIDE_KEY", MOVING_TEXT_AND_IMAGE: "MOVING_TEXT_AND_IMAGE" },
-  getMenuValue: function (key) { return key === "VOICE_GUIDE_KEY" ? 1 : 0; },
+/** The TV's settings (webapis.tvinfo, as the TV gives it) with the keys in `on` set to 1. */
+const tvInfo = (on) => `window.webapis = { tvinfo: {
+  TvInfoMenuKey: { VOICE_GUIDE_KEY: "VOICE_GUIDE_KEY", ACCESSIBILITY_HIGH_CONTRAST: "ACCESSIBILITY_HIGH_CONTRAST" },
+  getMenuValue: function (key) { return ${JSON.stringify(on)}.indexOf(key) < 0 ? 0 : 1; },
   addCaptionChangeListener: function () { return 1; }
 } };`;
+const CONTRAST_ON = contrast ? ["ACCESSIBILITY_HIGH_CONTRAST"] : [];
 /** An app id or an item id is no name. */
 const ID_LIKE = /^[\w-]+(\.[\w-]+)+$|^[a-z]+(-[a-z0-9]+)+$/;
 
@@ -1687,7 +1697,7 @@ async function check(page, r) {
   }
   const rest = await page.addStyleTag({ content: REST_CSS });
   const found = await page.evaluate(
-    `(${measure.toString()})(${JSON.stringify({ grid: GRID, safe: SAFE, whole: r.lang !== "xl" })})`
+    `(${measure.toString()})(${JSON.stringify({ grid: GRID, safe: SAFE, whole: r.lang !== "xl", contrast })})`
   );
   // at rest, as the layout checks saw it (selection-check.mjs)
   if (flag("--snapshot")) {
@@ -1770,7 +1780,7 @@ async function check(page, r) {
     const own = await page.context().newPage();
     try {
       own.__refused = [];
-      await own.addInitScript(VOICE_GUIDE_ON);
+      await own.addInitScript(tvInfo(["VOICE_GUIDE_KEY"].concat(CONTRAST_ON)));
       await show(own, r).then((x) => x.stop());
       const { walked, bad, live } = await spokenWalk(own);
       record(
@@ -1881,6 +1891,7 @@ await Promise.all(
           holding ? void held.push(route) : route.abort().catch(() => {})
         );
         await context.addInitScript(initScript(r.lang));
+        if (contrast) await context.addInitScript(tvInfo(CONTRAST_ON));
         page = await context.newPage();
         await watchPolicy(page);
         key = want;

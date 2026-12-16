@@ -256,6 +256,7 @@ addCss(
     ".sr-q span{min-width:0;overflow:hidden}",
     // the placeholder a size down, so a long one fits the line at the largest text size
     ".sr-q em{font-size:36px;font-style:normal;color:rgba(255,255,255,.38)}",
+    "html.os-hc .sr-q em{color:#fff}",
     ".sr-q i{flex:none;width:3px;height:52px;margin:0 4px;background:" +
       ev.text +
       ";animation:sr-blink 1s steps(1) infinite}",
