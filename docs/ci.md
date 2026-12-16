@@ -5,21 +5,21 @@ command that does the same, and what to do when it is red. The `main` ruleset
 requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 `commitlint` (from `commits`) and `tv-pass` (from `release-pr`).
 
-| Workflow            | What it checks                                                                                                                                                              | When                                               | Locally                                                                           | When it is red                                                                                              |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `ci`                | format, lint, types, tests and coverage, TV Node floors, bench, smoothness, pictures, secrets                                                                               | pull request, push to `main`, nightly              | `npm test`, `npm run lint`, `npm run typecheck`                                   | The `required` summary names the job. The job's last step prints its command.                               |
-| `screens`           | every store screen state renders without layout faults (called by `ci`)                                                                                                     | with `ci`                                          | `npm run verify:screens -- --screens <name>` (needs tv-harness, see CONTRIBUTING) | The shard's log names the screen and the fault; its `screens-N` artifact has the pictures.                  |
-| `installer`         | the desktop and Android installers build and start; the desktop app's packages for each system start with `--self-check`, and its Rust tests (called by `ci` and `release`) | installer sources changed; a tag; by hand          | `npm run build && npm run build:installer`; for the desktop app, its README       | Build on the same system. Android needs JDK 21 and the Android SDK; the desktop app Rust and WebKitGTK 4.1. |
-| `codeql`            | code scanning of the JavaScript and the workflows                                                                                                                           | pull request, push to `main`, weekly               | none                                                                              | Security tab, Code scanning: fix the finding in the code.                                                   |
-| `commits`           | commit subjects and commit identities                                                                                                                                       | pull request, push to `main`                       | `npx commitlint --from origin/main`                                               | Reword the commit to `type(scope): lower case subject`, at most 60 characters.                              |
-| `release-pr`        | the release pull request; a release merges only after the TV pass                                                                                                           | push to `main`, pull request, after `ci`           | `node --test scripts/release.test.mjs`                                            | `tv-pass` stays in progress until the owner sets the label. Other jobs print the reason.                    |
-| `release`           | the published release, its sums, SBOM, provenance and virus scan                                                                                                            | a `v*` tag                                         | none                                                                              | The log names the step. Fix the cause on `main` and release a new version.                                  |
-| `pages`             | the site builds and agrees with the signed catalog                                                                                                                          | push to `main` that changes the site, daily        | `npm run docs`                                                                    | The log names the broken link or the file that differs.                                                     |
-| `alarm`             | one "Automation status" issue for any failed unattended run                                                                                                                 | hourly                                             | `node --test scripts/alarm.test.mjs`                                              | The next hour's run reports it.                                                                             |
-| `rerun`             | runs a job again when an outside service or no runner failed it                                                                                                             | after a failed `ci` or `commits`; every 30 minutes | none                                                                              | Re-run the failed jobs of the original run by hand.                                                         |
-| `dependabot`        | turns on auto-merge for Dependabot; the ruleset still decides                                                                                                               | Dependabot's pull requests                         | none                                                                              | Merge by hand once the checks pass.                                                                         |
-| `scorecard`         | the OpenSSF Scorecard                                                                                                                                                       | push to `main`, weekly                             | none                                                                              | The log names the step. A low score is in Code scanning, not a red run.                                     |
-| `sigstore-fixtures` | makes the signed test bundles the tests read                                                                                                                                | by hand                                            | none                                                                              | Sigstore or cosign failed. Run it again later.                                                              |
+| Workflow            | What it checks                                                                                                                                                                | When                                        | Locally                                                                           | When it is red                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `ci`                | format, lint, types, tests and coverage, TV Node floors, bench, smoothness, pictures, secrets                                                                                 | pull request, push to `main`, nightly       | `npm test`, `npm run lint`, `npm run typecheck`                                   | The `required` summary names the job. The job's last step prints its command.                               |
+| `screens`           | every store screen state renders without layout faults (called by `ci`)                                                                                                       | with `ci`                                   | `npm run verify:screens -- --screens <name>` (needs tv-harness, see CONTRIBUTING) | The shard's log names the screen and the fault; its `screens-N` artifact has the pictures.                  |
+| `installer`         | the desktop and Android installers build and start; the desktop app's Linux and Windows packages start with `--self-check`, and its Rust tests (called by `ci` and `release`) | installer sources changed; a tag; by hand   | `npm run build && npm run build:installer`; for the desktop app, its README       | Build on the same system. Android needs JDK 21 and the Android SDK; the desktop app Rust and WebKitGTK 4.1. |
+| `codeql`            | code scanning of the JavaScript and the workflows                                                                                                                             | pull request, push to `main`, weekly        | none                                                                              | Security tab, Code scanning: fix the finding in the code.                                                   |
+| `commits`           | commit subjects and commit identities                                                                                                                                         | pull request, push to `main`                | `npx commitlint --from origin/main`                                               | Reword the commit to `type(scope): lower case subject`, at most 60 characters.                              |
+| `release-pr`        | the release pull request; a release merges only after the TV pass                                                                                                             | push to `main`, pull request, after `ci`    | `node --test scripts/release.test.mjs`                                            | `tv-pass` stays in progress until the owner sets the label. Other jobs print the reason.                    |
+| `release`           | the published release, its sums, SBOM, provenance and virus scan                                                                                                              | a `v*` tag                                  | none                                                                              | The log names the step. Fix the cause on `main` and release a new version.                                  |
+| `pages`             | the site builds and agrees with the signed catalog                                                                                                                            | push to `main` that changes the site, daily | `npm run docs`                                                                    | The log names the broken link or the file that differs.                                                     |
+| `alarm`             | one "Automation status" issue for any failed unattended run                                                                                                                   | hourly                                      | `node --test scripts/alarm.test.mjs`                                              | The next hour's run reports it.                                                                             |
+| `rerun`             | runs a job again when an outside service or no runner failed it                                                                                                               | after a failed `ci` or `commits`            | none                                                                              | Re-run the failed jobs of the original run by hand.                                                         |
+| `dependabot`        | turns on auto-merge for Dependabot; the ruleset still decides                                                                                                                 | Dependabot's pull requests                  | none                                                                              | Merge by hand once the checks pass.                                                                         |
+| `scorecard`         | the OpenSSF Scorecard                                                                                                                                                         | push to `main`, weekly                      | none                                                                              | The log names the step. A low score is in Code scanning, not a red run.                                     |
+| `sigstore-fixtures` | makes the signed test bundles the tests read                                                                                                                                  | by hand                                     | none                                                                              | Sigstore or cosign failed. Run it again later.                                                              |
 
 ## What a pull request runs
 
@@ -41,48 +41,23 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
   `src-tauri/`, `scripts/build.mjs` and `scripts/mac-tools.sh`), every night
   and for every release. To run it locally: "The `.dmg` on Linux" in
   `packages/installer-desktop/README.md`.
-- One job needs a Mac: `mac` in `installer.yml`. It starts the app from each
-  `.dmg` that `mac-dmg` made, and starts the Mac single files, both with
-  `--self-check`; it takes a picture of the window. It runs every night and
-  for every release, never for a pull request or a push to `main`, and it
-  makes nothing that ships.
-- Linux builds the two Mac single files, on every run that builds
-  installers. `scripts/build-sea.mjs` puts the program into the official
-  Node for the Mac, and `rcodesign` signs the file. Which check runs where:
+- Nothing runs on a Mac. GitHub's Mac runners gave no runner for hours at
+  times, so the owner removed the `mac` job (16 December 2026). Linux builds
+  the two Mac single files on every run that builds installers:
+  `scripts/build-sea.mjs` puts the program into the official Node for the
+  Mac, and `rcodesign` signs the file. Linux checks what it can read:
 
-  | Check                                          | Linux job (every run) | `mac` job              |
-  | ---------------------------------------------- | --------------------- | ---------------------- |
-  | the file is a Mach-O file for its processor    | yes                   | no                     |
-  | the file has an ad hoc signature               | yes                   | no                     |
-  | the Intel file starts (`--self-check`)         | no                    | yes (Rosetta 2 on Arm) |
-  | the Apple silicon file starts (`--self-check`) | no                    | only on `macos-15`     |
-  | the app starts from the `.dmg` files           | no                    | yes                    |
+  | Check                                             | Single files | `mac-dmg` |
+  | ------------------------------------------------- | ------------ | --------- |
+  | the program is a Mach-O file for its processor    | yes          | yes       |
+  | it has an ad hoc signature                        | yes          | yes       |
+  | the `.dmg` holds the app, `Applications`, notices | -            | yes       |
+  | the lowest macOS, the app's `Info.plist`          | -            | yes       |
+  | the program starts (`--self-check`)               | no           | no        |
 
-  An Intel Mac cannot start a file for Apple silicon. Thus the Apple silicon
-  files start only when the `mac` job runs on `macos-15`.
+  No check starts a Mac file. A fault that only a Mac shows comes from users'
+  reports.
 
-  The `.dmg` files are made once, on Linux, and checked in two places:
-
-  | Check                                                        | `mac-dmg` (Linux) | `mac` (a Mac) |
-  | ------------------------------------------------------------ | ----------------- | ------------- |
-  | the `.dmg` builds and holds the app, `Applications`, notices | yes               | opens it      |
-  | the program is Mach-O for its processor, lowest macOS        | yes               | no            |
-  | the app has an ad hoc signature, its `Info.plist` reads      | yes               | no            |
-  | the app starts from the `.dmg` (`--self-check`), picture     | no                | yes           |
-
-- GitHub has two pools of Mac runners, Intel (`macos-15-intel`) and Apple
-  silicon (`macos-15`). At times a pool gives no runner for hours. The `mac`
-  job runs on the Intel pool. When it gets no runner, `other-mac` runs it on
-  the Apple silicon pool, and `required` passes when that job passed. To run
-  it on one pool by hand:
-  `gh workflow run installer.yml --ref <branch> -f mac-runner=macos-15`.
-- When no pool gives a runner, `rerun.yml` runs the job again once. If it
-  gets no runner again, the nightly run fails `required`, and the "Automation
-  status" issue reports it. For the nightly run and for a release, `rerun.yml`
-  then runs the job again every 30 minutes, for 12 hours after the run
-  started. A release does not wait for its `mac` job: Linux made every file,
-  so it goes out whole, but its Mac files have not been started on a Mac until
-  the job passes.
 - A pull request labelled `release` gets the full screen sweep from its next
   push.
 - Live signing with Sigstore's public services (in `floors`) runs only when
@@ -105,8 +80,7 @@ download shows before a release needs it.
 
 A pull request merges when the four required checks pass. `required` fails
 when any job of `ci` failed or was cancelled, also a job inside `installers`
-or `screens`. The exception is the `mac` job when it got no runner and
-passed on the other Mac pool. To wait for the checks
+or `screens`. To wait for the checks
 from a shell, watch the `ci` run of the pull request's last commit:
 
 ```sh

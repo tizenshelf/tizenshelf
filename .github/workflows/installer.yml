@@ -5,20 +5,12 @@ name: installer
 # When it is red: reproduce with npm ci && npm run build && npm run build:installer on the same
 # system, npm run build:installer-android (needs JDK 21 and the Android SDK), or for desktop the
 # commands in packages/installer-desktop/README.md (needs Rust and the WebKitGTK 4.1 files).
-# GitHub's Macs give no runner for hours at times, so Linux builds everything that ships, the two
-# .dmg files too (mac-dmg), and only one job needs a Mac (mac): it starts the Mac single files and
-# the app from the .dmg files that Linux made. It runs for a tag and every night, never for a pull
-# request or a push. GitHub has two pools of Macs, Intel (macos-15-intel) and Apple silicon
-# (macos-15): mac-runner names the one to use, and ci.yml and release.yml call this workflow again
-# with the other one when the job got no runner.
+# Nothing runs on a Mac: Linux builds everything that ships, the Mac single files and the two .dmg
+# files too (mac-dmg), and checks what Linux can read of them. That they start on a Mac is not
+# checked here; a fault there comes from users' reports.
 on:
   workflow_dispatch:
     inputs:
-      mac-runner:
-        description: The Mac pool for the mac job
-        type: choice
-        options: [macos-15-intel, macos-15]
-        default: macos-15-intel
       mac-dmg:
         description: Make the .dmg files on Linux
         type: boolean
@@ -36,18 +28,10 @@ on:
       skip-desktop:
         type: boolean
         default: false
-      mac-runner:
-        description: The Mac pool for the mac job; empty for no mac job
-        type: string
-        default: macos-15-intel
       mac-dmg:
         description: Make the .dmg files on Linux (mac-dmg)
         type: boolean
         default: true
-      only-mac:
-        description: Only the mac job (the call for the other Mac pool)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -61,15 +45,15 @@ env:
 # A newer run for the same branch or pull request replaces this one. The group is named, not
 # github.workflow: called from release.yml, that would be the caller's group (which calls it twice).
 concurrency:
-  group: installer-${{ github.event_name == 'pull_request' && github.ref || github.sha }}-${{ inputs.mac-runner }}-${{ inputs.only-mac }}
+  group: installer-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   single-file:
-    if: ${{ !inputs.skip-single-file && !inputs.only-mac }}
+    if: ${{ !inputs.skip-single-file }}
     name: ${{ matrix.target }}
     # Linux builds the Mac files: the official Node for the Mac with the program put in, signed by
-    # rcodesign (build-sea.mjs). The mac job starts them.
+    # rcodesign (build-sea.mjs).
     # zizmor reads a literal JSON map as obfuscation; it is the plain runner for each target.
     runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"ubuntu-latest","macos-x64":"ubuntu-latest","windows-x64":"windows-latest","windows-arm64":"windows-11-arm"}')[matrix.target] }} # zizmor: ignore[obfuscation]
     timeout-minutes: 40
@@ -105,7 +89,7 @@ jobs:
           TIZENSHELF_SEA_PLATFORM: ${{ startsWith(matrix.target, 'macos-') && 'darwin' || '' }}
           TIZENSHELF_SEA_ARCH: ${{ matrix.target == 'macos-arm64' && 'arm64' || matrix.target == 'macos-x64' && 'x64' || '' }}
       # The Mac file is a Mach-O file for its processor and carries an ad hoc signature. (rcodesign
-      # verify fails on every ad hoc signature, Apple's own too: the mac job starts the file.)
+      # verify fails on every ad hoc signature, Apple's own too.)
       - if: startsWith(matrix.target, 'macos-')
         env:
           ARCH: ${{ matrix.target == 'macos-arm64' && 'arm64' || 'x86_64' }}
@@ -138,7 +122,7 @@ jobs:
             Remove-Item $cert.PSPath
           }
       # The file starts, finds what it carries and serves its page, without a browser or a TV. The
-      # Mac files start in the mac job.
+      # Mac files cannot start on Linux.
       - if: ${{ !startsWith(matrix.target, 'macos-') }}
         run: |
           for file in out/tizenshelf-installer-*; do "./$file" --self-check; done
@@ -163,7 +147,7 @@ jobs:
 
   android:
     name: android
-    if: ${{ !inputs.skip-android && !inputs.only-mac }}
+    if: ${{ !inputs.skip-android }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -234,10 +218,10 @@ jobs:
 
   # The native desktop app (packages/installer-desktop): its packages for each system, each started
   # once with --self-check (it ends when its page drew the first view), and a picture of its window
-  # for review. Linux also checks and tests the Rust host. The mac job makes the .dmg files.
+  # for review. Linux also checks and tests the Rust host. mac-dmg makes the .dmg files.
   desktop:
     name: desktop ${{ matrix.target }}
-    if: ${{ !inputs.skip-desktop && !inputs.only-mac }}
+    if: ${{ !inputs.skip-desktop }}
     # zizmor reads a literal JSON map as obfuscation; it is the plain runner for each target.
     runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","windows-x64":"windows-latest","windows-arm64":"windows-11-arm"}')[matrix.target] }} # zizmor: ignore[obfuscation]
     timeout-minutes: 45
@@ -370,12 +354,12 @@ jobs:
   # The desktop app's two .dmg files, made on Linux as Firefox's builds make theirs: zig links the
   # program against Apple's macOS SDK, rcodesign signs it, libdmg-hfsplus writes the .dmg
   # (scripts/mac-tools.sh fetches the tools, each checked by its hash). It checks what Linux can
-  # read; the mac job starts the app from these files on a Mac. A release publishes them. It runs
+  # read; nothing starts the app on a Mac. A release publishes them. It runs
   # for a pull request that changes what it builds, every night and for a tag. To reproduce: "The
   # .dmg on Linux" in packages/installer-desktop/README.md.
   mac-dmg:
     name: mac-dmg
-    if: ${{ inputs.mac-dmg && !inputs.only-mac }}
+    if: ${{ inputs.mac-dmg }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -444,61 +428,4 @@ jobs:
           name: tizenshelf-installer-desktop-macos-linux
           path: packages/installer-desktop/out/tizenshelf-installer-*
           if-no-files-found: error
-          retention-days: 7
-
-  # The one job that needs a Mac. It starts the app from each .dmg that mac-dmg made (in the call
-  # for the other pool, the first call's) and starts the Mac single files that Linux built. An
-  # Intel Mac cannot start what is for Apple silicon; an Apple silicon Mac starts both, the Intel
-  # ones under Rosetta 2. It makes nothing that ships.
-  mac:
-    name: mac
-    needs: [single-file, mac-dmg]
-    if: ${{ !cancelled() && inputs.mac-runner != '' && needs.single-file.result != 'failure' && needs.mac-dmg.result != 'failure' }}
-    runs-on: ${{ inputs.mac-runner }}
-    timeout-minutes: 45
-    steps:
-      - run: arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
-      # The single files of this run, when it built them (the first call's, in the call for the
-      # other pool).
-      - if: ${{ !inputs.skip-single-file }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: tizenshelf-installer-macos-*
-          path: single
-          merge-multiple: true
-      - if: ${{ !inputs.skip-single-file }}
-        working-directory: single
-        run: |
-          for file in *.tar.gz; do tar -xzf "$file"; done
-          ./tizenshelf-installer-macos-x64 --self-check
-          if [ "$RUNNER_ARCH" = ARM64 ]; then ./tizenshelf-installer-macos-arm64 --self-check; fi
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: tizenshelf-installer-desktop-macos-linux
-          path: packages/installer-desktop/out
-      # The app as a person gets it: from the .dmg, so its name and menu are the bundle's. The one
-      # for this Mac goes in last: the picture below is of it.
-      - run: |
-          archs=x64
-          if [ "$RUNNER_ARCH" = ARM64 ]; then archs="x64 arm64"; fi
-          for arch in $archs; do
-            echo Y | PAGER="cat" hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "packages/installer-desktop/out/tizenshelf-installer-macos-$arch.dmg"
-            rm -rf "/Applications/TizenShelf Installer.app"
-            cp -R "$RUNNER_TEMP/dmg/TizenShelf Installer.app" /Applications/
-            hdiutil detach "$RUNNER_TEMP/dmg"
-            "/Applications/TizenShelf Installer.app/Contents/MacOS/tizenshelf-installer" --self-check
-            test -s "/Applications/TizenShelf Installer.app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
-          done
-      # A picture of the window, for review; never part of a release.
-      - if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        run: |
-          open "/Applications/TizenShelf Installer.app"
-          sleep 8
-          screencapture -x window.png
-          osascript -e 'quit app "TizenShelf Installer"'
-      - if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: desktop-window-macos
-          path: window.png
           retention-days: 7

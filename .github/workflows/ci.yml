@@ -1,7 +1,7 @@
 name: ci
 
 # The check of every change: each pull request, each push to main, and every night with nothing
-# changed (all installers, the Mac job, and npm audit of the development dependencies too), so a broken
+# changed (all installers, the .dmg files, and npm audit of the development dependencies too), so a broken
 # registry, runner or download shows up before a release needs it. The `required` job is the check
 # the main ruleset asks for. When it is red, its summary names the failed job; that job's last
 # step prints the command that reproduces it. docs/ci.md lists the jobs.
@@ -326,36 +326,13 @@ jobs:
     # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
     uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
     with:
-      # GitHub's macOS runners can sit queued for hours, or never come (on 10 and 11 December no
-      # Intel Mac came for 27 of 150 jobs; on 12 December no Apple silicon Mac came for 40 minutes;
-      # on 14 December no Mac of either kind came for hours). So Linux builds the Mac single files
-      # and the .dmg files (mac-dmg), and the one job that needs a Mac (installer.yml, mac) only
-      # starts them: every night and by hand, never for a pull request or a push. When it gets no
-      # runner, other-mac tries the other pool. With no runner there either, the nightly run stays
-      # red, rerun.yml tries again for 12 hours, and the alarm reports it. mac-dmg runs for a pull
-      # request that changes what it builds (scripts/changes.sh, mac) and in the nightly run.
-      mac-runner: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'macos-15-intel' || '' }}
+      # Nothing runs on a Mac: GitHub's Macs gave no runner for hours at times. Linux builds the Mac
+      # single files and the .dmg files (mac-dmg). mac-dmg runs for a pull request that changes
+      # what it builds (scripts/changes.sh, mac) and in the nightly run.
       mac-dmg: ${{ github.event_name != 'push' && needs.changes.outputs.mac == 'true' }}
       skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
       skip-android: ${{ needs.changes.outputs.android != 'true' }}
       skip-desktop: ${{ needs.changes.outputs.desktop != 'true' }}
-
-  # The mac job again, on GitHub's Apple silicon Macs, when its Intel Macs gave no runner. Then
-  # installers neither passed nor failed (its result is "abandoned", measured 14 December) and
-  # gives no outputs: the result is the only sign.
-  other-mac:
-    name: other-mac
-    needs: [changes, installers]
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !contains(fromJSON('["success","failure","skipped"]'), needs.installers.result) }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
-    with:
-      mac-runner: macos-15
-      only-mac: true
-      # (the mac job starts the single files only when the first call built them; the .dmg files
-      # are the first call's too)
-      skip-single-file: ${{ needs.changes.outputs.installer != 'true' }}
 
   screens:
     name: screens
@@ -425,15 +402,14 @@ jobs:
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled (a job inside installers or screens too), and passes when a path filter
-  # skipped one. The mac job, when it got no runner, passes when it passed on the other Mac pool
-  # (other-mac). Outside the nightly run, a job that got no runner on the re-run too
+  # skipped one. Outside the nightly run, a job that got no runner on the re-run too
   # (rerun.yml) is listed as not run, with the reason, and does not fail it: no runner is no defect
   # of the change.
   # It also keeps the screens' verdicts for the next run, and holds the smooth parts to the
   # smooth.* budgets. When it is red, its summary names the failed job.
   required:
     name: required
-    needs: [changes, check, bench, static, floors, installers, other-mac, screens, smooth-part]
+    needs: [changes, check, bench, static, floors, installers, screens, smooth-part]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -484,19 +460,15 @@ jobs:
           ATTEMPT: ${{ github.run_attempt }}
         run: |
           bad=$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "- \(.key): \(.value.result)"' <<< "$NEEDS")
-          # A called workflow does not report failure when one of its jobs was cancelled (a Mac
-          # that never got a runner): those are read from the run itself.
+          # A called workflow does not report failure when one of its jobs was cancelled (one that
+          # never got a runner): those are read from the run itself.
           inner=""
           notrun=""
-          # The jobs that passed, without the calling job's name: "mac" for "other-mac / mac".
-          passed=$(gh api "$JOBS" --paginate --jq '.jobs[] | select(.conclusion == "success") | .name | sub("^.* / "; "")')
           while IFS=$'\t' read -r id name; do
             [ -n "$id" ] || continue
             notes=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')
             if [[ "$notes" != *"not acquired by Runner"* ]]; then
               inner+="- $name: cancelled"$'\n'
-            elif grep -qFx -- "${name##* / }" <<< "$passed"; then
-              echo "$name: no runner came; it passed on the other Mac pool."
             elif [ "$EVENT" != schedule ] && [ "$ATTEMPT" -gt 1 ]; then
               notrun+="- $name: no runner came, on the re-run either"$'\n'
             else
