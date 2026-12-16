@@ -12,8 +12,6 @@ Versions: [0.10.0](#0100---2026-12-16) · [0.9.0](#090---2026-12-15) · [0.8.0](
 
 ## [Unreleased]
 
-## [0.10.0] - 2026-12-16
-
 ### New
 
 - A site modification such as TizenTube starts once, like any app. The TV shows
@@ -53,6 +51,10 @@ Versions: [0.10.0](#0100---2026-12-16) · [0.9.0](#090---2026-12-15) · [0.8.0](
   shows "Windows protected your PC": click More info, then Run anyway.
 - On a TV with Tizen 6.0, the update from an earlier version to this one needs
   one restart of the TV: the store tells you so. Later updates do not.
+
+## [0.10.0] - 2026-12-16
+
+Not published. Its changes are part of 0.10.1.
 
 ## [0.9.0] - 2026-12-15
 
@@ -471,7 +473,7 @@ Not published. Its changes are part of 0.5.0.
 - Community discovery, report triage, and a watch on upstreams that stop
   matching their entry.
 
-[0.10.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.10.0
+[0.10.0]: https://github.com/tizenshelf/tizenshelf/tree/v0.10.0
 [0.9.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.9.0
 [0.8.0]: https://github.com/tizenshelf/tizenshelf/tree/v0.8.0
 [0.7.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.7.0
