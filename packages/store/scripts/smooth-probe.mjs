@@ -10,7 +10,7 @@
 /** The probe, ES5 (it runs on a TV's Chromium too); window.__sm holds what it saw. */
 export const PROBE = `(function () {
   if (window.__sm) return;
-  var sm = window.__sm = { raf: [], keys: [], focus: [], hero: [], art: {}, marks: [], calls: [], bare: [] };
+  var sm = window.__sm = { raf: [], keys: [], focus: [], hero: [], art: {}, marks: [], calls: [], bare: [], fades: [] };
   var now = function () { return performance.now(); };
   // the page's own encodes and pixel reads on its thread: when, and which
   var count = function (owner, name) {
@@ -47,6 +47,8 @@ export const PROBE = `(function () {
       // (one just drawn is a canvas, with no address: a name of its own)
       if (pic) sm.hero.push([t, pic.getAttribute("src") || (pic.smName = pic.smName || "drawn " + sm.hero.length)]);
     }
+    // a backdrop slot turned on: one crossfade
+    if (has(el, "os-bd-l") && has(el, "on")) sm.fades.push(t);
     if (has(el, "os-art") && has(el, "on")) {
       var card = el.parentNode && el.parentNode.parentNode && el.parentNode.parentNode.parentNode;
       if (card && card.id) (sm.art[card.id] = sm.art[card.id] || []).push(t);
@@ -146,6 +148,12 @@ export const SCENARIOS = [
     keys: times(8, "down", HELD)
       .concat(times(8, "up", HELD))
       .concat([step(null, 1500)])
+  },
+  // Right held 2 s along the first row and let go: the backdrop changes once, after the rest
+  {
+    name: "hold-right",
+    setup: [step("down", 1500), step("down", 1500)],
+    keys: times(40, "end", HELD).concat([step(null, 1500)])
   }
 ];
 
@@ -228,6 +236,7 @@ export function summarizeProbe(sm, from, to) {
       ([t, name]) => t >= from && t <= to && name === "getImageData"
     ).length,
     unveiled: (sm.bare ?? []).filter((t) => t >= from && t <= to).length,
+    crossfades: (sm.fades ?? []).filter((t) => t >= from && t <= to).length,
     keyToFocusP50: round(pct(keyToFocus, 50)),
     keyToFocusMax: round(keyToFocus.length ? Math.max(...keyToFocus) : null),
     restToHero: heroDrawn === null ? null : round(heroDrawn - lastKey)
