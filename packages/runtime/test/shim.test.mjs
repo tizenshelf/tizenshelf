@@ -670,11 +670,18 @@ test("a site mod opens its site in a window of its own and adds its script to ea
 
 test("a site mod opens its window only under the TV's launch screen, else it starts with DevTools", () => {
   // A package without the launch screen (Tizen 3.0), and this page loaded again in the running
-  // app (Tizen 4.0 to 6.0 when started again), whose session storage says so.
+  // app after the launch screen went (Tizen 4.0 to 6.0 when started again): its session storage
+  // says so.
   const session = {};
   const first = siteWindow();
-  run({ extra: MOD, files: MOD_FILE, site: first, session });
+  const opened = run({ extra: MOD, files: MOD_FILE, site: first, session });
   assert.equal(first.address, "https://site.invalid/", "the first start opens the window");
+  // loaded again while the launch screen is still up: covered
+  const again = siteWindow();
+  run({ extra: MOD, files: MOD_FILE, site: again, session });
+  assert.equal(again.address, "https://site.invalid/", "a load under the launch screen opens it");
+  first.paint();
+  tick(opened);
   const worlds = {
     "no launch screen": { extra: { ...MOD, "data-launch-screen": "" } },
     "loaded again": { extra: MOD, session }
