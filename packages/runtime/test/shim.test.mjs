@@ -65,6 +65,7 @@ function run({
     "data-app-path": "module/app/index.html",
     "data-keys": "MediaPlay,MediaPause",
     ...(debugStart ? { "data-debug-start": "1" } : {}),
+    ...(mode === "mods" ? { "data-launch-screen": "1" } : {}),
     ...extra
   };
   const start = new FakeElement("div");

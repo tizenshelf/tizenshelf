@@ -18,6 +18,8 @@ export interface TizenFacade {
   launch: (appId: string) => Promise<void>;
   /** Sends a command to an app's service ("cmd" app control data), starting the service if needed. */
   command: (serviceId: string, cmd: string) => Promise<void>;
+  /** Whether the TV takes a site mod's launch screen away when its page asks (packer.ts). */
+  launchScreen: () => boolean;
 }
 
 interface StorageUnit {
@@ -174,6 +176,15 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
           reject
         );
       });
+    },
+    launchScreen: function () {
+      // Tizen 3.0 builds the launch screen twice and takes one away: the app stays behind the other.
+      try {
+        const version = api?.systeminfo.getCapability("http://tizen.org/feature/platform.version");
+        return parseFloat(String(version)) >= 4;
+      } catch {
+        return false;
+      }
     }
   };
 }
