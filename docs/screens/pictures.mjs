@@ -351,29 +351,37 @@ async function fetchIcons(entries) {
 /** The showcase states, rendered by the screen checker; returns the folder of PNGs. */
 function render(iconDir) {
   const out = path.join(tmp, "shots");
-  execFileSync(
-    process.execPath,
-    [
-      "--import",
-      pathToFileURL(path.join(here, "capture.mjs")).href,
-      path.join(repo, "packages/store/scripts/verify-screens.mjs"),
-      out,
-      ...[
-        "--fixtures",
-        here,
-        "--icons",
-        iconDir,
-        "--lang",
-        "en",
-        "--size",
-        "1920",
-        "--scale",
-        "100"
+  // (the checker's report is kept quiet, but a failed check prints what failed)
+  try {
+    execFileSync(
+      process.execPath,
+      [
+        "--import",
+        pathToFileURL(path.join(here, "capture.mjs")).href,
+        path.join(repo, "packages/store/scripts/verify-screens.mjs"),
+        out,
+        ...[
+          "--fixtures",
+          here,
+          "--icons",
+          iconDir,
+          "--lang",
+          "en",
+          "--size",
+          "1920",
+          "--scale",
+          "100"
+        ],
+        ...["--shots", "all", "--no-perf", "--cache", path.join(tmp, "verdicts.json")]
       ],
-      ...["--shots", "all", "--no-perf", "--cache", path.join(tmp, "verdicts.json")]
-    ],
-    { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, TV_HARNESS: harness } }
-  );
+      { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, TV_HARNESS: harness } }
+    );
+  } catch (error) {
+    const failed = String(error.stdout)
+      .split("\n")
+      .filter((l) => /^(FAIL| {5})/.test(l));
+    throw new Error("the screen checker failed:\n" + failed.join("\n"));
+  }
   const missing = showcase.states.filter(
     (s) => !readdirSync(out).includes(`showcase-${s.name}_en_1920_100.png`)
   );
