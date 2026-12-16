@@ -704,6 +704,13 @@ test("a site mod opens its window only under the TV's launch screen, else it sta
     assert.match(startOf(result)[0] ?? "", STORE_START, name);
     assert.equal(result.logs.length, 1, name + ": the launch screen went before the last wait");
   }
+  // A load with no entry of its own where an earlier load had one (Tizen 9, loaded again under
+  // the launch screen): the runtime paints, so the window opens.
+  const painted = {};
+  run({ extra: MOD, files: MOD_FILE, site: siteWindow(), storage: painted, pagePaints: [{}] });
+  const reloaded = siteWindow();
+  run({ extra: MOD, files: MOD_FILE, site: reloaded, storage: painted, pagePaints: [] });
+  assert.equal(reloaded.address, "https://site.invalid/", "an earlier load's paint entry counts");
 });
 
 test("a site mod that cannot open or reach its window, or add its script, starts with DevTools", () => {
