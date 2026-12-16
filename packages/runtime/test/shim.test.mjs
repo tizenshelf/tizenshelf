@@ -240,9 +240,9 @@ const startOf = (result) =>
 test("a site mod opened from the TV's app list hands its start to the store and leaves once covered", () => {
   const result = run();
   assert.deepEqual(result.calls[0], ["keys", "MediaPlay,MediaPause"]);
-  assert.equal(result.screen().title, "Starting Demo…");
-  // under the TV's launch screen, which showed the icon already
-  assert.equal(result.screen().className, "shown ls");
+  // under the TV's launch screen, which showed the icon already: the icon alone, no words, no line
+  assert.equal(result.screen().title, "");
+  assert.equal(result.screen().className, "shown ls still");
   assert.deepEqual(commands(result)[0], "TsAAAAAAAA.Svc cmd=begin");
   // The store comes forward with this screen and the time it began to show.
   assert.match(startOf(result)[0], STORE_START);
@@ -263,8 +263,8 @@ test("the page DevTools drives takes the screen over where it was, and waits for
     answer: "attach",
     storage: { "os.start.TsAAAAAAAA": String(Date.now() - 2300) }
   });
-  assert.equal(result.screen().className, "shown cont ls", "no entrance");
-  assert.equal(result.screen().title, "Starting Demo…");
+  assert.equal(result.screen().className, "shown cont ls still", "no entrance");
+  assert.equal(result.screen().title, "");
   // the bar began to sweep at 0.84 s, so 2.3 s in it has swept 1.46 s
   const delay = Number(/^-(\d+)ms$/.exec(result.screen().delay)[1]);
   assert.ok(delay >= 1460 && delay < 1560, "1.46 s into the sweep: " + delay);
@@ -346,7 +346,7 @@ test("the start screen has its font from the package before its first frame", ()
       }
     }
   ]) {
-    const plain = run({ packageFiles });
+    const plain = run({ packageFiles, extra: { "data-launch-screen": "" } });
     assert.equal(plain.screen().title, "Starting Demo…");
     assert.equal(
       plain.calls.some(([name]) => name === "font"),
@@ -364,7 +364,7 @@ test("a page started again while the first start waits for the app to leave goes
 
 test("a site mod opened in the store is started with DevTools at once and arrives as usual", () => {
   const result = run({ answer: "attach" });
-  assert.equal(result.screen().className, "shown ls");
+  assert.equal(result.screen().className, "shown ls still");
   assert.equal(result.screen().delay, null);
 });
 
@@ -427,11 +427,13 @@ test("the start screen shows the app's icon, or the store's letter tile, in the 
   });
   // the store's tile of "jellyfin" (core letter-tile.ts), its first letter in capitals
   assert.equal(letter.screen().tile, "linear-gradient(155deg,#497cfd,#162a73) J");
-  const arabic = run({ language: "ar-SA" });
+  // the words show on a page without the TV's launch screen
+  const words = { "data-launch-screen": "" };
+  const arabic = run({ language: "ar-SA", extra: words });
   assert.deepEqual([arabic.screen().dir, arabic.screen().lang], ["rtl", "ar"]);
   assert.notEqual(arabic.screen().title, "Starting Demo…");
   // A language the store does not have: English.
-  assert.equal(run({ language: "kl-GL" }).screen().title, "Starting Demo…");
+  assert.equal(run({ language: "kl-GL", extra: words }).screen().title, "Starting Demo…");
 });
 
 test("an app module forwards to its page after the service started, and a plain site goes to the site", () => {

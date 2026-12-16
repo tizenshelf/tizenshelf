@@ -121,7 +121,10 @@ export function drawStart(
   };
   return {
     starting: function () {
-      show(say(words, "start.app", app.name), "", false);
+      // Under the TV's launch screen (its picture is this screen without words): the icon alone,
+      // so the picture, this page and the site's window look the same until the site draws.
+      if (app.launchScreen) show("", "", true);
+      else show(say(words, "start.app", app.name), "", false);
     },
     failed: function (retry) {
       show(
