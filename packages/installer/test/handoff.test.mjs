@@ -198,6 +198,8 @@ test("a store that gives a request for its key gets a renewal: nothing is instal
     allowHost: () => true,
     handoffWaitMs: 10000,
     handoffAckMs: 10000,
+    // the engine goes on when the request comes; 20 ms (the helpers') was too short on a slow runner
+    csrWaitMs: 10000,
     signWidget: () => Promise.reject(new Error("a renewal signs nothing")),
     requestIdentity: (options) => (asked.push(options.keys.author), Promise.resolve(renewed)),
     // The store on the TV looks when the pointer is written.
