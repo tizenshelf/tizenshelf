@@ -5,11 +5,12 @@
 // the renders) captured and written as JPEG by the tv-harness's Chromium, so the same Chromium
 // draws, scales and encodes on every machine.
 //
-//   node docs/screens/pictures.mjs [--check] [--refresh-catalog]
+//   node docs/screens/pictures.mjs [--check [--stale-to <dir>]] [--refresh-catalog]
 //
 // It builds the repository first (npm run build). The pictures go to site/assets/screens/, the
 // link preview to site/assets/og.jpg. --check writes nothing and exits 1 when a committed picture
-// differs from what the current renders give.
+// differs from what the current renders give; with --stale-to, each such picture is written to
+// <dir> twice, as <name>.committed.jpg and <name>.fresh.jpg, to be looked at side by side.
 // --refresh-catalog first copies the catalog's published, signed entries into showcase.json.
 //
 // The same renders give the same bytes: fonts from the repository, icons pinned by their sha256,
@@ -37,6 +38,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.join(here, "..", "..");
 const require = createRequire(import.meta.url);
 const flag = (name) => process.argv.includes(name);
+const option = (name) => {
+  const at = process.argv.indexOf(name);
+  return at < 0 ? undefined : process.argv[at + 1];
+};
 const fixture = path.join(here, "showcase.json");
 const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
 const { chromium } = createRequire(path.join(harness, "package.json"))("playwright-core");
@@ -252,6 +257,14 @@ async function textRule(tab, name) {
  * differs in the last bit between machines moves a few levels, a changed screen moves many.
  */
 async function check(browser, fresh) {
+  const staleTo = option("--stale-to");
+  const keep = (file, old, buf) => {
+    if (!staleTo) return;
+    mkdirSync(staleTo, { recursive: true });
+    const base = path.join(staleTo, path.basename(file, ".jpg"));
+    if (old) writeFileSync(base + ".committed.jpg", old);
+    writeFileSync(base + ".fresh.jpg", buf);
+  };
   const tab = await browser.newPage();
   const data = (buf) => "data:image/jpeg;base64," + buf.toString("base64");
   let failed = 0;
@@ -259,6 +272,7 @@ async function check(browser, fresh) {
     const rel = path.relative(repo, file);
     if (!existsSync(file)) {
       console.error(`${rel}: missing`);
+      keep(file, null, buf);
       failed += 1;
       continue;
     }
@@ -304,7 +318,10 @@ async function check(browser, fresh) {
     // a pixel apart); one app renamed Moonlight to Moonlite moves a block 36 to 117
     const stale = diff > 32;
     console.log(`${rel}: worst block ${diff.toFixed(1)} levels${stale ? ": stale" : ""}`);
-    if (stale) failed += 1;
+    if (stale) {
+      keep(file, old, buf);
+      failed += 1;
+    }
   }
   if (failed > 0) {
     console.error("pictures are stale: run node docs/screens/pictures.mjs and commit the result");
