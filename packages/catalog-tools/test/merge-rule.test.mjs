@@ -412,7 +412,22 @@ test("a widget's privileges must be what its own config.xml asks for", () => {
       scan,
       previousScan: scan
     }),
-    /not the widget's own/
+    /not what the widget asks for \(missing: `internet`; extra: none\)/
+  );
+});
+
+test("an update that lists its widget's own privileges waits only for a new one", () => {
+  const READ = "http://tizen.org/privilege/filesystem.read";
+  const grown = { ...scan, privileges: [READ, INTERNET] };
+  const { reasons } = decideMerge(
+    input({ entry: { ...bumped, privileges: [READ, INTERNET] }, scan: grown })
+  );
+  assert.equal(reasons.length, 1, reasons.join(" | "));
+  assert.match(reasons[0], /new privilege.*filesystem\.read/);
+  const fewer = { ...scan, privileges: [] };
+  assert.deepEqual(
+    decideMerge(input({ entry: { ...bumped, privileges: [] }, scan: fewer })).reasons,
+    []
   );
 });
 
@@ -461,10 +476,7 @@ test("the revoked list only grows, and a revoked version cannot be pinned", () =
 test("a partner privilege goes to a person even when the last version asked for it too", () => {
   const kill = "http://tizen.org/privilege/appmanager.kill";
   const both = { ...scan, privileges: [kill] };
-  one(
-    tagInput({ scan: both, previousScan: both }),
-    /above the public level: `http:\/\/tizen\.org\/privilege\/appmanager\.kill`/
-  );
+  one(tagInput({ scan: both, previousScan: both }), /above the public level: `appmanager\.kill`/);
 });
 
 test("scanner results, new privileges, hosts and findings, and a changed manifest go to a person", () => {
@@ -479,7 +491,7 @@ test("scanner results, new privileges, hosts and findings, and a changed manifes
     input({
       scan: { ...scan, privileges: [INTERNET, "http://tizen.org/privilege/tv.inputdevice"] }
     }),
-    /new privileges: `http:\/\/tizen\.org\/privilege\/tv\.inputdevice`/
+    /1 new privilege\(s\): `tv\.inputdevice`/
   );
   one(
     input({ scan: { ...scan, hosts: [...scan.hosts, "evil.invalid"] } }),
@@ -819,7 +831,7 @@ test("the report has its sections in order and says what would happen", () => {
   assert.match(report, /- Added: `evil\.example\.invalid`/);
   assert.match(
     report,
-    /\*\*new\*\* `eval` in `x y\.js:1`: `@everyone \[click\]\(http:\/\/x\) # heading {2}tick `/
+    /- `eval`: 2, \*\*1 new\*\*\n {2}- \*\*new\*\* `x y\.js:1`: `@everyone \[click\]\(http:\/\/x\) # heading {2}tick `/
   );
   assert.match(report, /- ClamAV: clean/);
   assert.ok(!/^# /m.test(report));
@@ -850,7 +862,10 @@ test("the report has its sections in order and says what would happen", () => {
     }))
   };
   const long = input({ scan: many });
-  assert.match(renderReport({ ...long, decision: decideMerge(long) }), /and 10 more/);
+  assert.match(
+    renderReport({ ...long, decision: decideMerge(long) }),
+    /- `sdbd`: 60, \*\*60 new\*\*\n(?: {2}- \*\*new\*\* `a\.js:\d+`: `26101`\n){3} {2}- and 57 more/
+  );
 });
 
 test("the live resolver asks GitHub and npm read-only, with a stub standing in for the network", async () => {
@@ -923,10 +938,16 @@ test("the review card: icon, name, version change, a line of checks and links", 
     dynamic: dynamicFor(bumped)
   });
   const report = renderCard({ ...given, decision: decideMerge(given) });
-  assert.ok(
-    report.startsWith(`<img src="${icon.url}" width="64" height="64" align="right" alt="">`)
+  // On top the app, the version change and the decision; the rest under Details.
+  const [, details] = report.split("<details><summary>Details</summary>");
+  assert.match(
+    report,
+    /^\*\*`[^`]+`\*\* `demo-app` `v1\.0\.0` → `v1\.1\.0`\n\n\*\*Needs a person\.\*\*\n\n- These entry fields changed[^\n]*\n\n<details>/
   );
-  assert.match(report, /`v1\.0\.0` → `v1\.1\.0`/);
+  assert.ok(
+    details.includes(`<img src="${icon.url}" width="64" height="64" align="right" alt="">`)
+  );
+  assert.ok(report.trimEnd().endsWith("</details>"));
   assert.match(report, /privileges \+0 −0 · hosts \+0 −0 · findings 1 · ClamAV clean/);
   assert.match(report, /YARA no new match · dynamic clean · rebuild no recipe/);
   assert.match(
@@ -944,6 +965,17 @@ test("the review card: icon, name, version change, a line of checks and links", 
   assert.ok(!renderCard({ ...odd, decision: decideMerge(odd) }).includes("<img"));
   const fresh = input({ previous: undefined, previousScan: undefined });
   assert.match(renderCard({ ...fresh, decision: decideMerge(fresh) }), /new app at `v1\.1\.0`/);
+  // Many reasons: two on top and a count; every one is under Details.
+  const reasons = ["One.", "Two.", "Three.", "Four."];
+  const many = renderCard({ ...given, decision: { auto: false, reasons, notes: [] } });
+  const [top, rest] = many.split("<details>");
+  assert.deepEqual(top.trim().split("\n").filter(Boolean).slice(1), [
+    "**Needs a person.**",
+    "- One.",
+    "- Two.",
+    "- And 2 more reasons, under Details."
+  ]);
+  assert.match(rest, /- Three\.\n- Four\./);
 });
 
 test("a field added or dropped since the approved entry is a changed field", () => {
@@ -1000,7 +1032,7 @@ test("the report names a finding's file alone when it has no line, and shows wha
   };
   const moved = input({ scan: lineless, resolved: { ...resolvedFor(bumped), ownerId: 999 } });
   const report = renderReport({ ...moved, decision: decideMerge(moved) });
-  assert.match(report, /`eval` in `app\.js`: `eval\(x\)`/);
+  assert.match(report, /- `eval`: 1, \*\*1 new\*\*\n {2}- \*\*new\*\* `app\.js`: `eval\(x\)`/);
   assert.match(report, /- \*\*changed\*\*: owner id on GitHub: `1234` to `999`/);
 });
 

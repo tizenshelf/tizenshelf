@@ -15,7 +15,7 @@ test("an eval in the package: exit 1 and the finding in the report", async () =>
   const dir = moduleDir({ "app.js": "var x = eval(window.name);\n" });
   const { code, text } = await run(["check", dir]);
   assert.equal(code, 1);
-  assert.match(text, /`eval` in `app\.js:1`/);
+  assert.match(text, /- `eval`: 1, \*\*1 new\*\*\n {2}- \*\*new\*\* `app\.js:1`/);
 });
 
 test("--json is one machine-readable line", async () => {

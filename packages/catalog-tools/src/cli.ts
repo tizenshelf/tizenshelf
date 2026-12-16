@@ -39,7 +39,7 @@ import { bumpEntry, refreshEntry, type Download, type RefreshDeps } from "./bump
 import { dynamicRun, validateDynamicResult, type DynamicResult } from "./dynamic-run.js";
 import { decideMerge, type YaraResult } from "./merge-rule.js";
 import { dockerRunner, rebuild, type BuildRunner, type RebuildResult } from "./rebuild.js";
-import { renderCard, renderReport } from "./report.js";
+import { renderCard } from "./report.js";
 import { watchEntries } from "./watch.js";
 import { httpJson, liveResolver, type ResolvedFacts, type SourceResolver } from "./resolve.js";
 import { readPackageDir, scanPackage } from "./scan.js";
@@ -463,7 +463,7 @@ async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> 
     yara,
     rebuild: rebuilt
   };
-  writeFileSync(one(flags, "report"), renderCard(reportInput) + renderReport(reportInput));
+  writeFileSync(one(flags, "report"), renderCard(reportInput));
   // Whether the change merges is the report job's call (a switch and the head commit); this is the rule's.
   const label = decision.auto ? "auto-merge" : "needs-review";
   writeFileSync(

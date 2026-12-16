@@ -104,5 +104,5 @@ test("for the store's signed release, YARA, findings and hosts are notes; privil
     storeRelease: true,
     scan: { ...scan, privileges: [INTERNET, "http://tizen.org/privilege/filesystem.read"] }
   });
-  assert.match(asks.reasons.join(" | "), /new privileges/);
+  assert.match(asks.reasons.join(" | "), /new privilege/);
 });

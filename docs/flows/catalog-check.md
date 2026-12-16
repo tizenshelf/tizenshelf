@@ -39,9 +39,11 @@ in [bump.ts](../../packages/catalog-tools/src/bump.ts)).
    [merge-rule.ts](../../packages/catalog-tools/src/merge-rule.ts) applies
    each rule in order. Each rule that does not pass gives a reason. With no
    reason, the change can merge without a person.
-7. **Report.** `renderCard` and `renderReport` in
-   [report.ts](../../packages/catalog-tools/src/report.ts) write the report
-   for the pull request. The label is `auto-merge` or `needs-review`.
+7. **Report.** `renderCard` in
+   [report.ts](../../packages/catalog-tools/src/report.ts) writes the report
+   for the pull request: the decision and its reasons on top, and
+   `renderReport`'s full text under "Details". The label is `auto-merge` or
+   `needs-review`.
 8. **Publish.** After the merge, `publish` in
    [metadata.ts](../../packages/catalog-tools/src/metadata.ts) writes new
    catalog metadata and signs it with Sigstore (`cosignSigner` in

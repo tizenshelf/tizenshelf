@@ -16,7 +16,7 @@ import {
 import { observedHostsOf, type DynamicResult } from "./dynamic-run.js";
 import type { RebuildResult } from "./rebuild.js";
 import type { ResolvedFacts } from "./resolve.js";
-import type { ScanResult } from "./scan.js";
+import type { Finding, ScanResult } from "./scan.js";
 
 export interface ReportInput {
   entry: CatalogEntry;
@@ -33,6 +33,10 @@ export interface ReportInput {
 }
 
 const MAX_FINDINGS = 50;
+// The top of the comment: the app, the decision and this many reasons; the rest is under Details.
+const TOP_REASONS = 3;
+// Quoted code lines per finding rule; the count says how many there are.
+const EXAMPLES_PER_RULE = 3;
 
 function items(values: string[]): string {
   return values.length ? values.map(q).join(", ") : "none";
@@ -131,10 +135,6 @@ function glance(input: ReportInput): string {
 }
 
 /**
- * The top of the catalog's review comment: which app, which version, how it looks, one line of
- * checks and where to read more. Goes before renderReport's text.
- */
-/**
  * What a reviewer should ask for but need not wait on: the pictures of the entry's badge (prepared
  * art is expected for a reviewed app, not yet required) and a website GitHub names that the
  * entry's links leave out.
@@ -158,21 +158,34 @@ export function entryHints(entry: CatalogEntry, resolved?: ResolvedFacts | null)
   return hints;
 }
 
-export function renderCard(input: ReportInput): string {
-  const { entry, previous } = input;
-  const lines: string[] = [];
-  if (entry.icon && SAFE_URL.test(entry.icon.url)) {
-    lines.push(`<img src="${entry.icon.url}" width="64" height="64" align="right" alt="">`, "");
-  }
+/** The decision and its reasons in a few lines, each reason one sentence. */
+function top(input: ReportInput): string[] {
+  const { entry, previous, decision } = input;
   const version = previous
     ? `${q(versionOf(previous.source))} → ${q(versionOf(entry.source))}`
     : `new app at ${q(versionOf(entry.source))}`;
-  lines.push(
-    `**${q(entry.name)}** ${q(entry.id)} · ${q(entry.kind)} · ${q(entry.badge)} · ${version}`,
-    "",
-    glance(input),
-    ""
-  );
+  const lines = [`**${q(entry.name)}** ${q(entry.id)} ${version}`, ""];
+  if (decision.auto) return [...lines, "**Merges on its own.** Every check is clean.", ""];
+  const { reasons } = decision;
+  const shown = reasons.length > TOP_REASONS ? reasons.slice(0, TOP_REASONS - 1) : reasons;
+  lines.push("**Needs a person.**", "", ...shown.map((reason) => `- ${reason}`));
+  if (shown.length < reasons.length) {
+    lines.push(`- And ${String(reasons.length - shown.length)} more reasons, under Details.`);
+  }
+  return [...lines, ""];
+}
+
+/**
+ * The catalog's review comment: on top which app, which version, the decision and why; under
+ * Details how it looks, one line of checks, where to read more, and renderReport's text.
+ */
+export function renderCard(input: ReportInput): string {
+  const { entry, previous } = input;
+  const lines = [...top(input), "<details><summary>Details</summary>", ""];
+  if (entry.icon && SAFE_URL.test(entry.icon.url)) {
+    lines.push(`<img src="${entry.icon.url}" width="64" height="64" align="right" alt="">`, "");
+  }
+  lines.push(`${q(entry.kind)} · ${q(entry.badge)}`, "", glance(input), "");
   const effects = effectsFound(input);
   if (effects.length) {
     const fresh = input.previous ? added(effects, input.previous.effects ?? []) : [];
@@ -189,7 +202,40 @@ export function renderCard(input: ReportInput): string {
   if (links.length) lines.push(links.join(" · "), "");
   const hints = entryHints(input.entry, input.resolved);
   if (hints.length) lines.push(...hints.map((hint) => `- ${hint}`), "");
-  return lines.join("\n") + "\n";
+  return lines.join("\n") + "\n" + renderReport(input) + "\n</details>\n";
+}
+
+/** The findings grouped by rule, new ones first, with a few quoted lines each. */
+function findingLines(scan: ScanResult, previousScan?: ScanResult): string[] {
+  if (scan.findings.length === 0) return ["None."];
+  const fresh = new Set(newFindings(scan, previousScan));
+  const byRule = new Map<string, Finding[]>();
+  for (const finding of scan.findings) {
+    byRule.set(finding.rule, [...(byRule.get(finding.rule) ?? []), finding]);
+  }
+  const newCount = (findings: Finding[]) => findings.filter((finding) => fresh.has(finding)).length;
+  const groups = [...byRule].sort(
+    ([a, x], [b, y]) => newCount(y) - newCount(x) || y.length - x.length || (a < b ? -1 : 1)
+  );
+  const lines: string[] = [];
+  for (const [rule, findings] of groups) {
+    const count = newCount(findings);
+    lines.push(
+      `- ${q(rule)}: ${String(findings.length)}${count ? `, **${String(count)} new**` : ""}`
+    );
+    const ordered = [
+      ...findings.filter((finding) => fresh.has(finding)),
+      ...findings.filter((finding) => !fresh.has(finding))
+    ];
+    for (const finding of ordered.slice(0, EXAMPLES_PER_RULE)) {
+      const where = finding.line ? `${finding.file}:${String(finding.line)}` : finding.file;
+      lines.push(`  - ${fresh.has(finding) ? "**new** " : ""}${q(where)}: ${q(finding.excerpt)}`);
+    }
+    if (findings.length > EXAMPLES_PER_RULE) {
+      lines.push(`  - and ${String(findings.length - EXAMPLES_PER_RULE)} more`);
+    }
+  }
+  return lines;
 }
 
 /**
@@ -230,18 +276,7 @@ export function renderReport(input: ReportInput): string {
     ...changes(scan.hosts, previousScan?.hosts ?? previous?.hosts ?? []),
     ""
   );
-  const fresh = new Set(newFindings(scan, previousScan));
-  lines.push("## Findings", "");
-  if (scan.findings.length === 0) lines.push("None.");
-  for (const finding of scan.findings.slice(0, MAX_FINDINGS)) {
-    const where = finding.line ? `${finding.file}:${String(finding.line)}` : finding.file;
-    lines.push(
-      `- ${fresh.has(finding) ? "**new** " : ""}${q(finding.rule)} in ${q(where)}: ${q(finding.excerpt)}`
-    );
-  }
-  if (scan.findings.length > MAX_FINDINGS) {
-    lines.push(`- and ${String(scan.findings.length - MAX_FINDINGS)} more`);
-  }
+  lines.push("## Findings", "", ...findingLines(scan, previousScan));
   lines.push("", "## Scanners", "", `- ClamAV: ${external.clamav}`, `- OSV: ${external.osv}`);
   lines.push(...checkLines(input), "");
   lines.push("## Identity checks", "");
