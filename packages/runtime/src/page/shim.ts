@@ -600,9 +600,15 @@ function coveredStart(settings: Settings): boolean {
 // this page no paint entry by its drawn first frame (Tizen 5.5 to 7) gives none to the window
 // either, and no other signal there comes after the window's first frame is on the screen: such a
 // start takes the DevTools way. A runtime with no Paint Timing (Tizen 3.0, 4.0) counts frames.
+// Tizen 9 gives no entry to this page when it loads it again under the launch screen (the app
+// started a second time), but does to the window: an entry seen by an earlier load counts.
+const PAINTS = "os.paints";
 function paintSeen(): boolean {
   const own = window as Window & { PerformancePaintTiming?: unknown };
-  return !own.PerformancePaintTiming || own.performance.getEntriesByType("paint").length > 0;
+  if (!own.PerformancePaintTiming) return true;
+  if (own.performance.getEntriesByType("paint").length === 0) return remember(PAINTS) === "1";
+  remember(PAINTS, "1");
+  return true;
 }
 
 // The id of this app's process ("" off the TV): a load again in the running app has the same.
