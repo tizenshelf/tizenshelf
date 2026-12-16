@@ -29,6 +29,7 @@ interface TizenApi {
     ): void;
     launch(appId: string, onSuccess?: () => void, onError?: (error: Error) => void): void;
     getCurrentApplication(): {
+      contextId: string;
       exit(): void;
       getRequestedAppControl(): {
         appControl: { data: TizenAppControlData[] };

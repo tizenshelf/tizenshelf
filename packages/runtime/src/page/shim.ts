@@ -167,7 +167,7 @@ function ready(why: string): void {
   // the emulator proofs read this from the TV's log
   console.log("tizenshelf: ready " + why);
   try {
-    sessionStorage.setItem(LAUNCH_SCREEN_WENT, "1");
+    localStorage.setItem(LAUNCH_SCREEN_WENT, appContext());
   } catch {
     // every later load in this app is then taken for a first one
   }
@@ -577,17 +577,31 @@ function beginOpen(settings: Settings, kept: Update | null): void {
 // only the launch screen hides them. A package without it (Tizen 3.0, whose launch screen never
 // goes) has none. Nor has this page when the runtime loads it again in the running app after the
 // launch screen went (Tizen 4.0 to 6.0 do so when the app is started again: they close the site's
-// window first): ready() leaves a mark in the session storage, which lasts as long as the app.
-// Such a start takes the DevTools way. A load again while the launch screen is still up (started
-// twice at once) is covered.
+// window first): ready() keeps the app's process id (its context) in the local storage, and a load
+// in the same process finds it. A mark in the session storage did not last on Tizen 4.0: the load again
+// in the same process found none and opened the window over the site, white. Such a start takes the
+// DevTools way. A load again while the launch
+// screen is still up (started twice at once) is covered.
+// A cold start that gets the process id of the last start (after the TV restarts) takes the
+// DevTools way too: no flash, only the slower start.
 const LAUNCH_SCREEN_WENT = "os.launch-screen-went";
 function coveredStart(settings: Settings): boolean {
   if (!settings.launchScreen) return false;
   try {
-    return !sessionStorage.getItem(LAUNCH_SCREEN_WENT);
+    const went = localStorage.getItem(LAUNCH_SCREEN_WENT);
+    return !went || went !== appContext();
   } catch {
-    // no session storage: every start is a first one
+    // no local storage: every start is a first one
     return true;
+  }
+}
+
+// The id of this app's process ("" off the TV): a load again in the running app has the same.
+function appContext(): string {
+  try {
+    return typeof tizen !== "undefined" ? tizen.application.getCurrentApplication().contextId : "";
+  } catch {
+    return "";
   }
 }
 
