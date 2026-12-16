@@ -557,6 +557,9 @@ function siteWindow({
         return body.find("div");
       },
       createElement: (tagName) => new FakeElement(tagName),
+      get defaultView() {
+        return win;
+      },
       write: () => undefined,
       close: () => undefined
     };
@@ -742,7 +745,7 @@ test("every way a site mod's start goes ends the TV's launch screen once, after 
     "DevTools drives it": [{ answer: "attach" }, "start"],
     "no service": [{ answer: "fail" }, "start"],
     "brought back with an error": [{ launch: { error: "SDB_NO_PORT" } }, "page"],
-    "update offer": [{ storage: { "os.offer.TsAAAAAAAA": "1.9.0 de" } }, "page"]
+    "update offer, no window": [{ storage: { "os.offer.TsAAAAAAAA": "1.9.0 de" } }, "start"]
   };
   for (const [name, [world, by]] of Object.entries(own)) ended(run(world), name, by);
   // Told to attach once the window is open: the window closes and this page shows.
@@ -773,7 +776,7 @@ test("every way a site mod's start goes ends the TV's launch screen once, after 
   assert.equal(shows(faulty), 1, "a later fault changes nothing");
 });
 
-test("after an update offer, the site opens in its window", () => {
+test("an update offer shows in the site's window over its start screen, and the site loads after it", () => {
   const site = siteWindow();
   const result = run({
     extra: MOD,
@@ -781,7 +784,17 @@ test("after an update offer, the site opens in its window", () => {
     site,
     storage: { "os.offer.TsAAAAAAAA": "1.9.0 de" }
   });
+  const offer = result.window.__tizenshelfOffer;
+  // No window opens over a screen already shown: the offer is in the window's first document.
+  assert.equal(offer.doc, site.document);
+  assert.equal(startShown(site.document.root).title, result.screen().title);
   assert.equal(site.address, undefined, "the offer comes first");
-  result.window.__tizenshelfOffer.later();
+  assert.deepEqual(commands(result), [], "the start waits for the answer");
+  site.paint();
+  tick(result);
+  assert.deepEqual(result.logs, ["tizenshelf: ready site"]);
+  offer.later();
   assert.equal(site.address, "https://site.invalid/");
+  assert.deepEqual(commands(result), ["TsAAAAAAAA.Svc cmd=begin"]);
+  assert.deepEqual(startOf(result), [], "no store, no second start");
 });

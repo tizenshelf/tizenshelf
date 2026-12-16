@@ -41,8 +41,11 @@ export function addScript(win: SiteWindow, doc: Document, script: string): void 
 
 /** What the page does at each step of a site's window. */
 export interface SiteSteps {
-  /** Draws the window's first document: it shows until the site's first paint. */
-  draw: (doc: Document) => void;
+  /**
+   * Draws the window's first document, which shows until the site's first paint, and calls `go`
+   * when the site may load: at once, or after a question drawn there (an update offer).
+   */
+  draw: (doc: Document, go: () => void) => void;
   /** The window has put a frame on the screen: from now on it shows no white. */
   painted: () => void;
   /** The site's first page has the script. */
@@ -54,8 +57,8 @@ export interface SiteSteps {
 }
 
 /**
- * Opens `website` in a window whose first document `steps.draw` draws, and adds `script` to each
- * document of the site once the site's page is parsed: a mod may use the body as it starts
+ * Opens a window whose first document `steps.draw` draws, then `website` in it when the draw says
+ * so, and adds `script` to each document of the site once the site's page is parsed: a mod may use the body as it starts
  * (TizenTube's MutationObserver threw on a page still loading on Tizen 5.5 to 6.5). After one add,
  * a later document that cannot be reached is left as it is. The function returned closes the
  * window and ends the wait, with no further step.
@@ -67,42 +70,57 @@ export function openSite(website: string, script: string, steps: SiteSteps): () 
     stopped = true;
     closeQuietly(win);
   };
-  try {
-    win = window.open("about:blank", "_blank");
-    if (!win) throw new Error("no window");
-    steps.draw(win.document);
-    win.location.replace(website);
-  } catch {
+  const isStopped = function (): boolean {
+    return stopped;
+  };
+  const failed = function (): void {
     closeQuietly(win);
     steps.failed();
+  };
+  try {
+    win = window.open("about:blank", "_blank");
+  } catch {
+    // as no window
+  }
+  if (!win) {
+    failed();
+    return stop;
+  }
+  const site = win;
+  const go = function (): void {
+    if (stopped) return;
+    try {
+      site.location.replace(website);
+    } catch {
+      failed();
+      return;
+    }
+    addToEachPage(
+      site,
+      script,
+      {
+        draw: steps.draw,
+        painted: steps.painted,
+        added: steps.added,
+        failed: failed,
+        closed: steps.closed
+      },
+      isStopped
+    );
+  };
+  try {
+    steps.draw(site.document, go);
+  } catch {
+    failed();
     return stop;
   }
   try {
     // Back at the site's root then leaves the app (Tizen 3.0 showed a white page with an opener).
-    win.opener = null;
+    site.opener = null;
   } catch {
     // the site's Back then stays in the app, as with a site the app navigates to
   }
-  whenPainted(win, steps.painted, function () {
-    return stopped;
-  });
-  addToEachPage(
-    win,
-    script,
-    {
-      draw: steps.draw,
-      painted: steps.painted,
-      added: steps.added,
-      failed: function () {
-        closeQuietly(win);
-        steps.failed();
-      },
-      closed: steps.closed
-    },
-    function () {
-      return stopped;
-    }
-  );
+  whenPainted(site, steps.painted, isStopped);
   return stop;
 }
 
