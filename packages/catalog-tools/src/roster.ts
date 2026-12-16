@@ -363,7 +363,10 @@ async function searchNpm(now: Date, deps: RosterDeps): Promise<Found[]> {
 }
 
 const CATEGORY_WORDS: [Category, RegExp][] = [
-  ["games", /\b(game|games|gaming|emulat\w*|moonlight|retro|chess|steam)\b/i],
+  [
+    "games",
+    /\b(game|games|gaming|emulat\w*|moonlight|retro|chess|steam|arcade|puzzle|sudoku|tetris|solitaire|tic[ -]?tac[ -]?toe)\b/i
+  ],
   ["audio", /\b(music|radio|audio|podcasts?|spotify|songs?|karaoke)\b/i],
   ["photos", /\b(photos?|pictures?|gallery|slideshow|wallpapers?)\b/i],
   [
