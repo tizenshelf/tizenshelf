@@ -51,6 +51,8 @@ export function UpdatesPane(props: { state: StoreState; api: Api | null }): VNod
         <Stepper
           id="set-qs"
           label={t("settings.updates.from")}
+          less={t("quiet.earlierStart")}
+          more={t("quiet.laterStart")}
           value={s.quietStart}
           onMinus={() => {
             set({ quietStart: shiftTime(s.quietStart, -STEP_MIN) });
@@ -62,6 +64,8 @@ export function UpdatesPane(props: { state: StoreState; api: Api | null }): VNod
         <Stepper
           id="set-qe"
           label={t("settings.updates.until")}
+          less={t("quiet.earlierEnd")}
+          more={t("quiet.laterEnd")}
           value={s.quietEnd}
           onMinus={() => {
             set({ quietEnd: shiftTime(s.quietEnd, -STEP_MIN) });

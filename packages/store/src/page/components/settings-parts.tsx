@@ -6,6 +6,7 @@ import { h, type ComponentChildren, type VNode } from "preact";
 import { useState } from "preact/hooks";
 import { Focusable } from "../focusable";
 import { addCss } from "../css";
+import { addStrings } from "../i18n";
 import { Icon } from "../icons";
 import { Label } from "../kit";
 import { ev, type as typeScale } from "../tokens";
@@ -86,11 +87,23 @@ export function Segmented(props: {
   );
 }
 
-/** A value changed by two buttons (the remote has no keyboard): minus, the value, plus. */
+addStrings({
+  "quiet.earlierStart": "Earlier start",
+  "quiet.laterStart": "Later start",
+  "quiet.earlierEnd": "Earlier end",
+  "quiet.laterEnd": "Later end"
+});
+
+/**
+ * A value changed by two buttons (the remote has no keyboard): minus, the value, plus. `less` and
+ * `more` name the two buttons for Voice Guide.
+ */
 export function Stepper(props: {
   id: string;
   label: string;
   value: string;
+  less: string;
+  more: string;
   onMinus: () => void;
   onPlus: () => void;
 }): VNode {
@@ -101,12 +114,19 @@ export function Stepper(props: {
         id={props.id + "-m"}
         group="set-pane"
         class="os-btn os-sq"
+        label={props.less}
         onSelect={props.onMinus}
       >
         <span>{"−"}</span>
       </Focusable>
       <b>{props.value}</b>
-      <Focusable id={props.id + "-p"} group="set-pane" class="os-btn os-sq" onSelect={props.onPlus}>
+      <Focusable
+        id={props.id + "-p"}
+        group="set-pane"
+        class="os-btn os-sq"
+        label={props.more}
+        onSelect={props.onPlus}
+      >
         <span>+</span>
       </Focusable>
     </div>
