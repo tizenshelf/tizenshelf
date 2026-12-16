@@ -122,6 +122,7 @@ export function TopBar(props: {
     () =>
       focus.onChange((id) => {
         setInBar(isBar(id));
+        paintBar();
       }),
     []
   );
@@ -173,10 +174,20 @@ export function TopBar(props: {
   );
 }
 
-/** Hides the top bar while the page under it is scrolled (no re-render: a class on the bar). */
-export function setBarHidden(hidden: boolean): void {
+let barHidden: boolean | "always" = false;
+/**
+ * Hides the top bar while the page under it is scrolled (no re-render: a class on the bar);
+ * "always" also while the bar has the focus (a picture on the whole screen, which keeps the keys).
+ */
+export function setBarHidden(hidden: boolean | "always"): void {
+  barHidden = hidden;
+  paintBar();
+}
+/** The bar shows while the focus is in it, also over a page left scrolled (a tab reopens it). */
+function paintBar(): void {
   const bar = typeof document === "undefined" ? null : document.getElementById("os-bar");
-  if (bar) bar.className = "os-bar" + (hidden ? " hide" : "");
+  const hide = barHidden === "always" || (barHidden && !isBar(focus.current()));
+  if (bar) bar.className = "os-bar" + (hide ? " hide" : "");
 }
 
 const isBar = (id: string | null): boolean => id?.startsWith("rail-") === true;

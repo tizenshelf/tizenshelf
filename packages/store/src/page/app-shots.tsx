@@ -246,7 +246,7 @@ export function FullShot(props: {
 }): VNode {
   const [at, setAt] = useState(props.index);
   useLayoutEffect(() => {
-    setBarHidden(true);
+    setBarHidden("always");
     const stop = router.pushBack(() => (props.onClose(), true));
     const onKey = (e: KeyboardEvent): void => {
       if (e.keyCode < 37 || e.keyCode > 40) return;
