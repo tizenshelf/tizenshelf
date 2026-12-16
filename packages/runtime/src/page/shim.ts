@@ -449,6 +449,11 @@ function beginOpen(settings: Settings): void {
     if (document.hidden || !script || answer === "attach" || answer === "leave") {
       site = "not opened";
       if (answer !== "leave") showPage("start");
+    } else if (!navigator.onLine) {
+      // The window would show the browser's error page: the failure here instead; OK tries again.
+      site = "decided";
+      showFailure(settings);
+      showPage("offline");
     } else {
       site = "open";
       opened = true;

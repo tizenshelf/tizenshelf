@@ -754,6 +754,13 @@ test("every way a site mod's start goes ends the TV's launch screen once, after 
   });
   tick(late);
   ended(late, "attach after the window opened", "start");
+  // No network: the failure on this page's screen, not a window with the browser's error page.
+  const unopened = siteWindow();
+  const offline = run({ extra: MOD, files: MOD_FILE, site: unopened, onLine: false });
+  tick(offline);
+  assert.equal(unopened.address, undefined, "no window without a network");
+  assert.equal(offline.screen().title, "Demo could not start");
+  ended(offline, "no network", "offline");
   // A page that must leave takes the launch screen with it.
   ended(run({ answer: "leave", storage: { "os.start.TsAAAAAAAA": "5" } }), "leave", "exit");
   // A fault in the page's scripts before it is ready: the failure, on this page's screen.
