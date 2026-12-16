@@ -32,6 +32,8 @@ function run({
   packageFiles = null,
   files = {},
   site = null,
+  // this page's paint entries; null: no Paint Timing (Tizen 3.0, 4.0)
+  pagePaints = null,
   extra = {}
 } = {}) {
   const calls = [];
@@ -43,6 +45,10 @@ function run({
     // Tizen's launch screen goes (shim.ts ready)
     screen: { show: () => calls.push(["show"]) },
     open: () => site,
+    ...(pagePaints && {
+      PerformancePaintTiming: function () {},
+      performance: { getEntriesByType: (type) => (type === "paint" ? pagePaints : []) }
+    }),
     addEventListener: (name, fn) => (listeners["window:" + name] ??= []).push(fn),
     removeEventListener: (name, fn) => {
       listeners["window:" + name] = listeners["window:" + name].filter((own) => own !== fn);
@@ -672,7 +678,7 @@ test("a site mod opens its window only under the TV's launch screen, else it sta
   // keeps the process id of the start that ended the launch screen.
   const storage = {};
   const first = siteWindow();
-  const opened = run({ extra: MOD, files: MOD_FILE, site: first, storage });
+  const opened = run({ extra: MOD, files: MOD_FILE, site: first, storage, pagePaints: [{}] });
   assert.equal(first.address, "https://site.invalid/", "the first start opens the window");
   // loaded again while the launch screen is still up: covered
   const again = siteWindow();
@@ -686,7 +692,9 @@ test("a site mod opens its window only under the TV's launch screen, else it sta
   assert.equal(later.address, "https://site.invalid/", "a new process opens it");
   const worlds = {
     "no launch screen": { extra: { ...MOD, "data-launch-screen": "" } },
-    "loaded again": { extra: MOD, storage }
+    "loaded again": { extra: MOD, storage },
+    // Paint Timing with no entry for this page (Tizen 5.5 to 7): the window's paint is never seen
+    "no paint entry": { extra: MOD, pagePaints: [] }
   };
   for (const [name, world] of Object.entries(worlds)) {
     const site = siteWindow();
@@ -694,6 +702,7 @@ test("a site mod opens its window only under the TV's launch screen, else it sta
     tick(result);
     assert.equal(site.address, undefined, name);
     assert.match(startOf(result)[0] ?? "", STORE_START, name);
+    assert.equal(result.logs.length, 1, name + ": the launch screen went before the last wait");
   }
 });
 

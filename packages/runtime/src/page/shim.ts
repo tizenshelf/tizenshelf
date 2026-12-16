@@ -496,7 +496,7 @@ function beginOpen(settings: Settings, kept: Update | null): void {
   };
   const open = function (): void {
     if (script === null || styles === null || !pageDrawn) return;
-    if (document.hidden || !script || answer === "attach" || answer === "leave") {
+    if (document.hidden || !script || answer === "attach" || answer === "leave" || !paintSeen()) {
       site = "not opened";
       if (answer !== "leave") {
         showPage("start");
@@ -594,6 +594,15 @@ function coveredStart(settings: Settings): boolean {
     // no local storage: every start is a first one
     return true;
   }
+}
+
+// Whether this runtime shows when the site's window has painted. One with Paint Timing that gave
+// this page no paint entry by its drawn first frame (Tizen 5.5 to 7) gives none to the window
+// either, and no other signal there comes after the window's first frame is on the screen: such a
+// start takes the DevTools way. A runtime with no Paint Timing (Tizen 3.0, 4.0) counts frames.
+function paintSeen(): boolean {
+  const own = window as Window & { PerformancePaintTiming?: unknown };
+  return !own.PerformancePaintTiming || own.performance.getEntriesByType("paint").length > 0;
 }
 
 // The id of this app's process ("" off the TV): a load again in the running app has the same.
