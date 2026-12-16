@@ -170,7 +170,8 @@ const settle = () => new Promise((r) => setTimeout(r, 60));
 // what the page asked the service to do (not the drawings it gives the store to keep)
 const posts = () =>
   fake.log.requests
-    .filter((r) => r[0] === "POST" && !r[1].startsWith("/icon/"))
+    // (not the drawings the page gives the store to keep, nor the QR codes it asks it to work out)
+    .filter((r) => r[0] === "POST" && !r[1].startsWith("/icon/") && r[1] !== "/qr")
     .map((r) => [r[1], r[3]]);
 let prevented = 0;
 /** A remote key: the window's capturing listeners first, then the page's own on the document. */

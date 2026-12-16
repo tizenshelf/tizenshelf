@@ -10,8 +10,8 @@ import { addStrings, t } from "../../i18n";
 import type { StoreState } from "../../api";
 import { dayText, timeText } from "../../entry-info";
 import { Qr } from "../../search-qr";
+import { WEBSITE } from "../../help-link";
 
-const WEBSITE = "https://tizenshelf.github.io/tizenshelf/";
 const REPORT = "https://github.com/tizenshelf/tizenshelf/issues/new?template=bug.yml";
 /** The address as a person types it: no scheme, no form choice, no closing slash. */
 const shown = (url: string): string =>

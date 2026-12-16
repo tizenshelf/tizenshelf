@@ -187,6 +187,29 @@ test("every row of the health check has a title, whatever the service sends", ()
     assert.ok(keys.includes("settings.health." + id), id);
 });
 
+test("every failure and health row has its help section", () => {
+  const { FAIL_HELP, HEALTH_HELP } = require("../build/page/help-link.js");
+  const doc = readFileSync(path.join(here, "..", "..", "..", "docs", "troubleshooting.md"), "utf8");
+  // the ids the site gives the headings (GitHub's rule; a repeated heading would get "-1")
+  const ids = [...doc.matchAll(/^#{2,4} (.+)$/gm)].map((m) =>
+    m[1]
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+      .replace(/ /g, "-")
+  );
+  assert.equal(new Set(ids).size, ids.length, "no heading repeats another");
+  // fail.title, fail.remove and fail.undo are titles: the code under them follows the cause
+  const causes = Object.keys(read("en.json"))
+    .filter((key) => key.startsWith("fail.") && !["title", "remove", "undo"].includes(key.slice(5)))
+    .map((key) => key.slice(5));
+  const health = readFileSync(path.join(here, "..", "src", "service", "health.ts"), "utf8");
+  const rows = /interface HealthRow \{\s*id:([^;]*);/.exec(health)[1].match(/[\w-]+/g);
+  const anchors = causes
+    .map((key) => [key, FAIL_HELP[key]])
+    .concat(rows.filter((id) => id !== "port").map((id) => [id, HEALTH_HELP[id]]));
+  for (const [key, anchor] of anchors) assert.ok(ids.includes(anchor), key + " -> " + anchor);
+});
+
 test("the scan itself catches a literal", () => {
   const source = ts.createSourceFile(
     "x.tsx",

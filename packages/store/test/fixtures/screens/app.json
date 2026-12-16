@@ -60,6 +60,40 @@
       "focus": "app-cancel"
     },
     {
+      "name": "failed-author",
+      "params": { "id": "long-app" },
+      "events": [
+        {
+          "type": "queue",
+          "data": {
+            "entryId": "long-app",
+            "kind": "install",
+            "step": "failed",
+            "code": "INSTALL_REFUSED_AUTHOR",
+            "message": "x"
+          }
+        }
+      ]
+    },
+    {
+      "name": "failed-report-focus",
+      "params": { "id": "sample-player" },
+      "events": [
+        {
+          "type": "queue",
+          "data": {
+            "entryId": "sample-player",
+            "kind": "install",
+            "step": "failed",
+            "code": "HASH_MISMATCH",
+            "message": "x"
+          }
+        }
+      ],
+      "keys": ["ArrowEnd"],
+      "focus": "app-report-btn"
+    },
+    {
       "name": "scrolled",
       "params": {
         "id": "tizentube"
