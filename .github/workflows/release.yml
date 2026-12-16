@@ -226,7 +226,13 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      # Nothing goes out that ClamAV, with signatures fetched now, flags or could not scan.
+      # Nothing goes out that ClamAV flags or could not scan. Its signatures are fetched now, on top
+      # of those main's runs keep (ci.yml, clamav-signatures), which count if under 48 hours old.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/clamav-db
+          key: clamav-db-${{ github.run_id }}
+          restore-keys: clamav-db-
       - run: bash scripts/clamscan-dir.sh dist
       - run: |
           test -f dist/tizenshelf-installer-android.apk
