@@ -7,8 +7,12 @@ import type { Api, HealthRow } from "../../api";
 import { Button } from "../../kit";
 import { extras } from "../../components/settings-extras";
 import { Note, PaneHead, useAction, Warning } from "../../components/settings-parts";
+import { addCss } from "../../css";
 import { focus } from "../../focus";
-import { registerDrawn } from "../../focusable";
+import { focusComing, registerDrawn } from "../../focusable";
+import { HelpCode, healthHelp } from "../../help-link";
+import { router } from "../../router";
+import { type as typeScale } from "../../tokens";
 import { addStrings, language, t } from "../../i18n";
 import { longDate } from "./certificate";
 import { SELF_ID } from "../../board-model";
@@ -222,6 +226,31 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
   // a check run again keeps the last rows; only the summary line says it runs
   const again = useShown(load.busy && rows !== undefined);
   const [message, run] = useAction();
+  // the help codes of the rows that are not fine, in place of the rows: Close and Back return to
+  // the button that opened them, as the view is drawn
+  const [help, setHelp] = useState(false);
+  const helpFocus = useRef<string | null>(null);
+  const showHelp = (on: boolean): void => {
+    helpFocus.current = on ? "set-health-help-close" : "set-health-help";
+    focusComing(helpFocus.current);
+    // every button of the pane goes: the focus waits on the pane's row, not on the nearest row of
+    // the list, which would open that row's pane
+    focus.set("set-li-health");
+    setHelp(on);
+  };
+  useLayoutEffect(() => {
+    if (helpFocus.current === null) return undefined;
+    registerDrawn();
+    focus.set(helpFocus.current);
+    focusComing(null);
+    helpFocus.current = null;
+    // scrolled into view again once the pane's area has measured the new view (its
+    // MutationObserver's task was queued as the view was drawn, so it runs first)
+    void Promise.resolve().then(() => {
+      focus.repeat();
+    });
+    return help ? router.pushBack(() => (showHelp(false), true)) : undefined;
+  }, [help]);
   // removing the shared copy stops TizenBrew Installer: the first press says so, the second removes it
   const [armed, setArmed] = useState(false);
   // armed only while the focus stays on it: an OK much later must not remove the copy
@@ -255,6 +284,33 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
   // the catalog row after Refresh: it says how the download went in the summary line's words
   const refreshed = load.value?.refreshed === true;
   const start = rows && startAt(rows);
+  const bad = rows ? rows.filter((r) => !r.ok) : [];
+  if (help && bad.length > 0)
+    return (
+      <div>
+        <PaneHead title={t("help.scan")} lead={t("help.lead")} />
+        <div class="hh-qrs">
+          {bad.map((r) => (
+            <div key={r.id} class="hh-qr">
+              <HelpCode url={healthHelp(r.id)} size={296} quiet />
+              <b>{healthTitle(r.id)}</b>
+            </div>
+          ))}
+        </div>
+        <div class="os-sacts">
+          <Button
+            id="set-health-help-close"
+            group="set-pane"
+            kind="secondary"
+            remembered
+            label={t("app.close")}
+            onSelect={() => {
+              showHelp(false);
+            }}
+          />
+        </div>
+      </div>
+    );
   return (
     <div>
       <PaneHead title={t("settings.health")} />
@@ -277,6 +333,7 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
             ) : (
               <div class="os-sum">
                 {t("settings.health.sum", { ok: good, all: rows.length, time: at })}
+                {bad.length > 0 ? " " + t("help.scanAll") : ""}
               </div>
             )}
             <div class="os-hc">
@@ -336,8 +393,30 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
             if (!load.busy) load.reload();
           }}
         />
+        {bad.length > 0 ? (
+          <Button
+            id="set-health-help"
+            // a group of its own: Left from Check again still reaches the list (a row of one
+            // group keeps Left and Right inside it)
+            group="set-help"
+            kind="secondary"
+            label={t("help.scan")}
+            onSelect={() => {
+              showHelp(true);
+            }}
+          />
+        ) : null}
       </div>
       <Note text={armed ? t("settings.cert.removeWarn") : message} />
     </div>
   );
 }
+
+addCss(
+  ".hh-qrs{display:flex;flex-wrap:wrap;margin-top:40px}" +
+    ".hh-qr{flex:0 0 auto;width:296px;margin:0 48px 32px 0}" +
+    ".hh-qr .ap-help{margin:0}" +
+    ".hh-qr b{display:block;margin-top:20px;font-size:" +
+    String(typeScale.body) +
+    "px;font-weight:600;word-wrap:break-word}"
+);

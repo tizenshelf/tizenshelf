@@ -163,6 +163,9 @@ this step.
 
 ## The store
 
+A help code on the TV opens the part of this section for that problem. Scan
+it with your phone's camera.
+
 **"Another program is using TizenShelf's port."** Another app on the TV uses
 the store's port. The store did not trust its answer, so it sent nothing.
 Restart the TV, or remove the other app.
@@ -174,12 +177,6 @@ the port by itself once the other app lets it go.
 
 **"TizenShelf is not answering."** The store's service did not start within
 30 seconds. Press OK to try again. If it still does not start, restart the TV.
-
-**"No apps to show yet."** The store has no catalog yet. Check that the TV is
-online, then try again.
-
-**"Close the app first."** The store does not update, undo or remove an app
-while it runs. Close the app, then try again.
 
 **Automatic updates do not happen.** Check these points:
 
@@ -193,15 +190,6 @@ while it runs. Close the app, then try again.
   person waits 24 or 72 hours. See
   [Get new versions two days early](using-the-store.md#get-new-versions-two-days-early).
 
-**"The new version did not start. The previous version is back."** The store
-installed its update, but the new version did not start within two minutes. So
-the store installed the version that ran before, with your apps and settings.
-Nothing more is necessary. The store offers the update again later.
-
-**The store does not open after an update.** If the store does not open, and
-it did not put the previous version back, run the installer again on your
-phone or computer.
-
 **"It is too late to undo that."** An undo is possible for seven days after
 an update. After that, the store deletes the kept version.
 
@@ -209,16 +197,140 @@ an update. After that, the store deletes the kept version.
 undo needs a fresh catalog. Only then does the store know which versions are
 revoked.
 
-**"The earlier version has been withdrawn."** The catalog revoked the previous
-version. The store does not install a revoked version.
-
 **The updater is still on the TV after I removed the store.** The updater,
 `TizenShlfU`, is not in the TV's app list, so the remote cannot delete it.
 **Settings**, **Remove TizenShelf** removes it before you delete the store.
 If the store is already gone, delete it with `sdb`, see
 [Remove TizenShelf](using-the-store.md#remove-tizenshelf).
 
+### TV does not answer
+
+**"The TV did not answer in time."** The TV did not finish the install in
+time. It can be busy with a software update or with another app. Wait one
+minute, then try again. If it fails again, restart the TV.
+
+### Download
+
+**"The download did not finish."** The TV lost its internet connection, or
+the app's server stopped sending the file. Make sure that the TV is online,
+then try again.
+
+### App server
+
+**"The app's server did not answer."** The server that keeps the app's file
+sent an error. The problem is on that server, not on your TV. Try again
+later. If it fails for more than one day, report it in the
+[issues](https://github.com/tizenshelf/tizenshelf/issues).
+
+### Not the checked file
+
+**"The download is not the file the catalog checked."** The file that
+arrived has a different size or content than the file that the catalog
+checked. The store installed nothing. Often the app's server changed the
+file after the check. Try again later. If it fails again, report it in the
+[issues](https://github.com/tizenshelf/tizenshelf/issues).
+
+### TV software
+
+**"This TV's software does not accept the app."** The app needs a newer TV
+software, or a permission that this TV does not give. Update the TV's
+software: on the TV, open **Settings** > **Support** > **Software Update**.
+Then try again. If the TV has the newest software, the app does not work on
+this TV.
+
+### Free space
+
+**"The TV could not take the file."** The TV has too little free space for
+the app. The store needs room for three copies of the package while it
+installs. Remove apps that you do not use, then try again. **Settings** >
+**Health check** shows the free space.
+
+### Catalog
+
+**"No apps to show yet."** The store has no catalog yet. Check that the TV is
+online, then try again.
+
+**"The catalog is out of date."** The store installs and updates apps only
+with a catalog that it checked in the last two days. Connect the TV to the
+internet. The store gets a new catalog by itself, or choose **Refresh** in
+**Settings** > **Health check**.
+
+**"The app list is out of date."** The TV is online, but the catalog site
+has not signed a new list in time. Nothing is necessary: the store tries
+again by itself.
+
+### Close the app
+
+**"The app is open on the TV."** The store does not update, undo or remove an
+app while it runs. Close the app, then try again.
+
+### Not confirmed
+
+**"The TV took the app but did not confirm it."** The TV took the package,
+then stopped answering before it said that the install was done. Open
+**Apps** on the TV. If the app is there, it is installed. If it is not there,
+try again.
+
+### Updated too often
+
+**"This app was updated too many times on this TV."** The TV counts each
+install of an app, and the count has a limit. Remove the app, then install
+it again. The count starts again.
+
+### Signature
+
+**"The catalog's signature does not match."** The store checks that the
+catalog's own workflow signed each list. This list did not pass the check,
+so the store installed nothing. Try again later. If it fails for more than
+one day, report it in the [issues](https://github.com/tizenshelf/tizenshelf/issues).
+
+### Withdrawn
+
+**"The earlier version was withdrawn."** The catalog revoked the previous
+version. The store does not install a revoked version. Update the app
+instead.
+
+**"The catalog withdrew a version this TV runs."** The health check names
+the apps. Update each one in **My apps**. If no update is offered yet,
+remove the app until one is.
+
+### Previous version back
+
+**"The new version did not start. The previous version is back."** The store
+installed its update, but the new version did not start within two minutes. So
+the store installed the version that ran before, with your apps and settings.
+Nothing more is necessary. The store offers the update again later.
+
+### Store update
+
+**"The update of TizenShelf to … did not install."** The store could not
+install its own new version. Choose **Update** in the row of the health
+check to try again.
+
+**The store does not open after an update.** If the store does not open, and
+it did not put the previous version back, run the installer again on your
+phone or computer.
+
+### Older copies
+
+**"An older copy was installed outside the store."** Something on the TV
+installed an older version of an app that the store manages. The store puts
+the version back that it installed. Nothing more is necessary.
+
+### Store version
+
+**"TizenShelf … is older than …, which already ran on this TV."** Something
+on the TV installed an older copy of the store. Choose **Update** in the row
+of the health check to get the newest version again.
+
 ## The certificate
+
+### No certificate
+
+**"No certificate on this TV."** or **"No certificate yet."** The store needs a certificate to sign apps
+for this TV. Run the installer again on your phone or computer.
+
+### Certificate
 
 **"The certificate is for another TV."** Each certificate is made for one TV.
 Run the installer again for this TV.
@@ -230,12 +342,21 @@ installed again, the TV has Tizen 3.0, or the TizenShelf on the TV is older
 than 0.9 or did not answer. If it did not answer, open TizenShelf on the TV,
 then run the installer again.
 
-**"No certificate on this TV."** Run the installer again.
+### Other certificate
 
-**TizenBrew Installer cannot install any more.** Check **Settings** >
-**Certificate**. If TizenBrew Installer's certificate file is gone, this is
-expected: TizenBrew Installer, and apps that update themselves, sign with
-that file.
+**"The TV already has this app signed with another certificate."** The app
+came from somewhere else, for example TizenBrew Installer. The TV takes an
+update only with the certificate of the first install. Delete the app on the
+TV: open **Apps**, hold OK on the app, and choose **Delete**. Then install it
+in TizenShelf. The app's own data is deleted with it.
+
+### TV refused certificate
+
+**"The TV refused TizenShelf's certificate."** The TV does not trust the
+certificate that the store signs with. Often the certificate is for another
+TV, or the TV was reset. Run the installer again on your phone or computer.
+
+### Shared copy
 
 **The health check warns about the shared certificate copy.** TizenBrew
 Installer keeps its certificate and password in the TV's shared folder. Any
@@ -243,6 +364,17 @@ app on the TV can read them and use them to replace the apps that TizenBrew
 Installer installed. Remove the file with **Remove the copy** unless you
 still install with TizenBrew Installer. The store's own certificate is a
 different one and is not in that folder.
+
+**TizenBrew Installer cannot install any more.** Check **Settings** >
+**Certificate**. If TizenBrew Installer's certificate file is gone, this is
+expected: TizenBrew Installer, and apps that update themselves, sign with
+that file.
+
+### Handover
+
+**"The installer could not hand over the certificate."** The installer sent
+a certificate to the store, and the store could not take it. Open TizenShelf
+on the TV, then run the installer again.
 
 ## The phone page
 

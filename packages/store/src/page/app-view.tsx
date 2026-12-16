@@ -38,6 +38,7 @@ import {
   withdrawnAdvice
 } from "./install-problem";
 import { FailureReport } from "./report-failure";
+import { failHelp, HelpCode } from "./help-link";
 import { FRAME, ev, type as typeScale } from "./tokens";
 
 addStrings({
@@ -105,7 +106,11 @@ addCss(
     ev.text2 +
     "}" +
     ".ap-warn li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:36px;text-align:center;font-weight:700}" +
-    ".ap-end{margin-top:72px}"
+    ".ap-end{margin-top:72px}" +
+    // the help code at the end of a failure: the row's words keep their measure beside it
+    ".ap-fail{display:flex;align-items:flex-start;max-width:1728px}" +
+    ".ap-fail>.ap-r{flex:1 1 auto;max-width:1100px}" +
+    ".ap-fail>.ap-help{margin-top:18px}"
 );
 
 /** Who made it: a confirmed author by name with a tick, else whom the catalog says and who listed it. */
@@ -339,7 +344,7 @@ function appWarning(
 ): VNode | null {
   if (problem) {
     return (
-      <div class="ap-warn" role="alert">
+      <div class="ap-warn ap-fail" role="alert">
         {refusedBy(problem) ? (
           <Row icon="warn" tone="w" title={t("tv.title")} detail={t("tv.body")}>
             <TvSteps />
@@ -347,6 +352,7 @@ function appWarning(
         ) : (
           <Row icon="warn" tone="w" title={failTitle(failed)} detail={failText(problem)} />
         )}
+        <HelpCode url={failHelp(problem)} />
       </div>
     );
   }
