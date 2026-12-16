@@ -10,6 +10,8 @@ import { isRightToLeft, say, wordsFor } from "./words";
 
 /** What the shim leaves for this script, as window.__tizenshelfOffer. */
 export interface Offer {
+  /** Where the card shows: this page's document, or the site's window's first one. */
+  doc?: Document;
   base: string;
   icon: string;
   name: string;
@@ -55,6 +57,7 @@ if (offer) {
   const tag = offer.language === "auto" || !offer.language ? navigator.language : offer.language;
   const words = wordsFor(TIZENSHELF_WORDS, tag);
   showCard({
+    doc: offer.doc,
     base: offer.base,
     icon: offer.icon,
     title: say(words, "app.ready", offer.name + " " + offer.version.replace(/^v(?=\d)/, "")),

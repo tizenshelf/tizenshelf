@@ -21,6 +21,11 @@ import { drawStart, fontNow, START_ICON_MAX, type StartScreen } from "./start-sc
 /** The start screen's words in every language, as JSON (the build puts them in). */
 declare const TIZENSHELF_WORDS: Record<string, string>;
 
+interface Update {
+  version: string;
+  language: string;
+}
+
 interface Settings {
   mode: string;
   packageId: string;
@@ -218,9 +223,9 @@ function drawStartIn(root: HTMLElement, settings: Settings, since?: number): Sta
   );
 }
 
-// The page's keys, watched before any of its own scripts can ask for them: until the offer holds
-// them they go by, and the first one is noticed.
-function watchKeys(): Keys {
+// The keys of `target` (this page, or the site's window), watched before any of its own scripts
+// can ask for them: until the offer holds them they go by, and the first one is noticed.
+function watchKeys(target: Window = window): Keys {
   let holder: ((event: KeyboardEvent) => void) | null = null;
   let pressed = false;
   const onKey = function (event: Event): void {
@@ -229,7 +234,7 @@ function watchKeys(): Keys {
   };
   const names = ["keydown", "keypress", "keyup"];
   names.forEach(function (name) {
-    window.addEventListener(name, onKey, true);
+    target.addEventListener(name, onKey, true);
   });
   return {
     pressed: function () {
@@ -241,20 +246,27 @@ function watchKeys(): Keys {
     free: function () {
       holder = null;
       names.forEach(function (name) {
-        window.removeEventListener(name, onKey, true);
+        try {
+          target.removeEventListener(name, onKey, true);
+        } catch {
+          // the site's window has gone on to the site, and its listeners with it
+        }
       });
     }
   };
 }
 
-// Shows the offer of an update (offer.ts); `later` runs when the app goes on as it is.
+// Shows the offer of an update (offer.ts) in `doc`, this page's by default; `later` runs when the
+// app goes on as it is.
 function showOffer(
   settings: Settings,
-  update: { version: string; language: string },
+  update: Update,
   keys: Keys,
-  later: () => void
+  later: () => void,
+  doc?: Document
 ): void {
   (window as unknown as { __tizenshelfOffer?: Offer }).__tizenshelfOffer = {
+    doc: doc,
     base: settings.base,
     icon: settings.icon,
     name: settings.name,
@@ -359,17 +371,14 @@ function keepOffer(settings: Settings, answer: string[]): void {
   if (answer[1] === "stale") sendToService(STORE_SERVICE, "check");
 }
 
-function offerFirst(settings: Settings, then: () => void): void {
+// The update kept for this start, or null. Offline it could not be had; and it may be in place by now.
+function keptOffer(settings: Settings): Update | null {
   const key = "os.offer." + settings.packageId;
   const kept = (remember(key) || "").split(" ");
   remember(key, "");
-  // Offline it could not be had; and it may be in place by now.
-  if (!kept[0] || kept[0] === settings.version || !navigator.onLine) {
-    then();
-    return;
-  }
+  if (!kept[0] || kept[0] === settings.version || !navigator.onLine) return null;
   remember(key + ".shown", kept[0]);
-  showOffer(settings, { version: kept[0], language: kept[1] }, watchKeys(), then);
+  return { version: kept[0], language: kept[1] };
 }
 
 // A site mod that needs DevTools. The TV's app list starts it without them, and sdbd refuses a
@@ -429,7 +438,12 @@ function startAs(settings: Settings, answer: string): void {
 // mod's script to it (open-site.ts). The service is asked at the same time, as for the DevTools
 // start: a page that DevTools drives, or one that must leave, closes the window and does as before;
 // when the window cannot be opened or reached, the start goes on the DevTools way with the answer.
-function beginOpen(settings: Settings): void {
+// An update kept for this start is offered first where the next screen is: over the start screen
+// in the site's window, before the site loads in it, so no window opens over a screen already
+// shown; on this page when no window opens.
+function beginOpen(settings: Settings, kept: Update | null): void {
+  let update = kept;
+  let offering = false;
   let script: string | null = null;
   let styles: string | null = null;
   let answer: string | null = null;
@@ -437,8 +451,36 @@ function beginOpen(settings: Settings): void {
   let closeSite = function (): void {
     // nothing open
   };
+  const ask = function (): void {
+    asking = true;
+    askToBegin(settings, function (given) {
+      asking = false;
+      answer = given;
+      decide();
+    });
+  };
+  const offer = function (keys: Keys, doc: Document | undefined, then: () => void): void {
+    const asked = update;
+    update = null;
+    if (!asked) {
+      then();
+      return;
+    }
+    offering = true;
+    showOffer(
+      settings,
+      asked,
+      keys,
+      function () {
+        offering = false;
+        ask();
+        then();
+      },
+      doc
+    );
+  };
   const decide = function (): void {
-    if (answer === null || site === "waiting" || site === "decided") return;
+    if (offering || answer === null || site === "waiting" || site === "decided") return;
     if (site === "open" && answer !== "attach" && answer !== "leave") return;
     closeSite();
     opened = false;
@@ -451,7 +493,13 @@ function beginOpen(settings: Settings): void {
     if (script === null || styles === null || !pageDrawn) return;
     if (document.hidden || !script || answer === "attach" || answer === "leave") {
       site = "not opened";
-      if (answer !== "leave") showPage("start");
+      if (answer !== "leave") {
+        showPage("start");
+        if (!document.hidden) {
+          offer(watchKeys(), undefined, decide);
+          return;
+        }
+      }
     } else if (!navigator.onLine) {
       // The window would show the browser's error page: the failure here instead; OK tries again.
       site = "decided";
@@ -463,7 +511,7 @@ function beginOpen(settings: Settings): void {
       const css = styles;
       closeSite = openSite(settings.website, script, {
         // The same start screen, going on where this page's had got to, until the site draws.
-        draw: function (doc) {
+        draw: function (doc, go) {
           doc.write("<!doctype html><html><head></head><body></body></html>");
           doc.close();
           const base = doc.createElement("base");
@@ -476,6 +524,14 @@ function beginOpen(settings: Settings): void {
           root.id = "os-start";
           doc.body.appendChild(root);
           drawStartIn(root, settings, shownAt).starting();
+          if (!update) {
+            go();
+            return;
+          }
+          offer(watchKeys(doc.defaultView || window), doc, function () {
+            go();
+            decide();
+          });
         },
         painted: function () {
           ready("site");
@@ -487,7 +543,9 @@ function beginOpen(settings: Settings): void {
         },
         failed: function () {
           site = "failed";
-          decide();
+          // an offer not shown yet comes on this page, before the DevTools way
+          if (update) showPage("offer");
+          offer(watchKeys(), undefined, decide);
         },
         // Back at the site's first screen: the app leaves, as it does on later TVs
         closed: leave
@@ -505,12 +563,8 @@ function beginOpen(settings: Settings): void {
   });
   holdForSite = true;
   afterFirstFrame = open;
-  asking = true;
-  askToBegin(settings, function (given) {
-    asking = false;
-    answer = given;
-    decide();
-  });
+  // the service hears of this start once the offer has had its answer, as before the site's window
+  if (!update) ask();
 }
 
 // A file of this package as text; "" when it cannot be read.
@@ -697,9 +751,7 @@ function main(): void {
     }
     const shown = startScreen(settings, since);
     if (shown) shown.starting();
-    offerFirst(settings, function () {
-      beginOpen(settings);
-    });
+    beginOpen(settings, keptOffer(settings));
     return;
   }
   // The first action of a normal launch: start the service, which never assumes another way of starting.
