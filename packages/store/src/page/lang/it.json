@@ -301,6 +301,8 @@
   "priv.ime.title": "Tastiera su schermo",
   "priv.internet.detail": "Può caricare pagine e dati dai siti che elenca.",
   "priv.internet.title": "Internet",
+  "priv.mediacapture.detail": "Può acquisire video e audio da una fotocamera o da un microfono collegati alla TV.",
+  "priv.mediacapture.title": "Fotocamera e microfono",
   "priv.mediastorage.detail": "Può leggere, cambiare ed eliminare i file multimediali salvati sulla TV.",
   "priv.mediastorage.title": "Foto, video e musica",
   "priv.network.get.detail": "Può vedere se la TV è online.",

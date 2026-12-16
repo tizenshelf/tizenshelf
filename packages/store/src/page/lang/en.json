@@ -301,6 +301,8 @@
   "priv.ime.title": "On-screen keyboard",
   "priv.internet.detail": "It can load pages and data from the sites it lists.",
   "priv.internet.title": "The internet",
+  "priv.mediacapture.detail": "It can capture video and sound from a camera or microphone connected to the TV.",
+  "priv.mediacapture.title": "Camera and microphone",
   "priv.mediastorage.detail": "It can read, change and delete the media files saved on the TV.",
   "priv.mediastorage.title": "Your photos, videos and music",
   "priv.network.get.detail": "It can see whether the TV is online.",

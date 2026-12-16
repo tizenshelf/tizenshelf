@@ -301,6 +301,8 @@
   "priv.ime.title": "Clavier à l'écran",
   "priv.internet.detail": "Elle peut charger des pages et des données depuis les sites qu’elle liste.",
   "priv.internet.title": "Internet",
+  "priv.mediacapture.detail": "Elle peut capturer la vidéo et le son d'une caméra ou d'un microphone branchés sur la TV.",
+  "priv.mediacapture.title": "Caméra et microphone",
   "priv.mediastorage.detail": "Elle peut lire, modifier et supprimer les fichiers multimédias enregistrés sur la TV.",
   "priv.mediastorage.title": "Vos photos, vidéos et musiques",
   "priv.network.get.detail": "Elle peut savoir si la TV est en ligne.",

@@ -301,6 +301,8 @@
   "priv.ime.title": "Klávesnice na obrazovce",
   "priv.internet.detail": "Může načítat stránky a data z webů, které uvádí.",
   "priv.internet.title": "Internet",
+  "priv.mediacapture.detail": "Může zachytávat video a zvuk z kamery nebo mikrofonu připojeného k televizi.",
+  "priv.mediacapture.title": "Kamera a mikrofon",
   "priv.mediastorage.detail": "Může číst, měnit a mazat mediální soubory uložené v televizi.",
   "priv.mediastorage.title": "Vaše fotky, videa a hudba",
   "priv.network.get.detail": "Může zjistit, zda je televize online.",

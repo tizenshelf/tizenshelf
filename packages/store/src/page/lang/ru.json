@@ -301,6 +301,8 @@
   "priv.ime.title": "Экранная клавиатура",
   "priv.internet.detail": "Может загружать страницы и данные с указанных сайтов.",
   "priv.internet.title": "Интернет",
+  "priv.mediacapture.detail": "Может захватывать видео и звук с камеры или микрофона, подключённых к телевизору.",
+  "priv.mediacapture.title": "Камера и микрофон",
   "priv.mediastorage.detail": "Может читать, менять и удалять медиафайлы, сохранённые на телевизоре.",
   "priv.mediastorage.title": "Ваши фото, видео и музыка",
   "priv.network.get.detail": "Видит, подключён ли телевизор к сети.",

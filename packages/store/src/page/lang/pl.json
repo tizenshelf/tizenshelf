@@ -301,6 +301,8 @@
   "priv.ime.title": "Klawiatura ekranowa",
   "priv.internet.detail": "Może wczytywać strony i dane z witryn, które wymienia.",
   "priv.internet.title": "Internet",
+  "priv.mediacapture.detail": "Może przechwytywać obraz i dźwięk z kamery lub mikrofonu podłączonych do telewizora.",
+  "priv.mediacapture.title": "Kamera i mikrofon",
   "priv.mediastorage.detail": "Może czytać, zmieniać i usuwać pliki multimedialne zapisane na telewizorze.",
   "priv.mediastorage.title": "Twoje zdjęcia, filmy i muzyka",
   "priv.network.get.detail": "Widzi, czy telewizor jest online.",

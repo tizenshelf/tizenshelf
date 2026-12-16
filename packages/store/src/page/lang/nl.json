@@ -301,6 +301,8 @@
   "priv.ime.title": "Schermtoetsenbord",
   "priv.internet.detail": "Kan pagina’s en gegevens laden van de sites die hij opgeeft.",
   "priv.internet.title": "Internet",
+  "priv.mediacapture.detail": "Kan video en geluid opnemen van een camera of microfoon die op de tv is aangesloten.",
+  "priv.mediacapture.title": "Camera en microfoon",
   "priv.mediastorage.detail": "Kan de mediabestanden op de tv lezen, wijzigen en verwijderen.",
   "priv.mediastorage.title": "Je foto's, video's en muziek",
   "priv.network.get.detail": "Kan zien of de tv online is.",

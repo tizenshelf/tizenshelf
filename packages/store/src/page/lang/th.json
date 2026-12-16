@@ -301,6 +301,8 @@
   "priv.ime.title": "แป้นพิมพ์บนหน้าจอ",
   "priv.internet.detail": "โหลดหน้าเว็บและข้อมูลจากเว็บไซต์ที่ระบุไว้ได้",
   "priv.internet.title": "อินเทอร์เน็ต",
+  "priv.mediacapture.detail": "บันทึกภาพและเสียงจากกล้องหรือไมโครโฟนที่เชื่อมต่อกับทีวีได้",
+  "priv.mediacapture.title": "กล้องและไมโครโฟน",
   "priv.mediastorage.detail": "อ่าน แก้ไข และลบไฟล์สื่อที่บันทึกไว้บนทีวีได้",
   "priv.mediastorage.title": "รูปภาพ วิดีโอ และเพลงของคุณ",
   "priv.network.get.detail": "ดูได้ว่าทีวีออนไลน์อยู่หรือไม่",

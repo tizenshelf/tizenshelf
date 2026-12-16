@@ -301,6 +301,8 @@
   "priv.ime.title": "画面キーボード",
   "priv.internet.detail": "宣言したサイトのページやデータを読み込めます。",
   "priv.internet.title": "インターネット",
+  "priv.mediacapture.detail": "テレビに接続されたカメラやマイクから映像と音声を取り込めます。",
+  "priv.mediacapture.title": "カメラとマイク",
   "priv.mediastorage.detail": "テレビに保存されたメディアファイルを読み取り、変更、削除できます。",
   "priv.mediastorage.title": "写真、動画、音楽",
   "priv.network.get.detail": "テレビがオンラインかどうかを確認できます。",

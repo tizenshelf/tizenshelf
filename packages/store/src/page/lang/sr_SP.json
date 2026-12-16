@@ -301,6 +301,8 @@
   "priv.ime.title": "Тастатура на екрану",
   "priv.internet.detail": "Може да учитава странице и податке са сајтова које наведе.",
   "priv.internet.title": "Интернет",
+  "priv.mediacapture.detail": "Може да снима видео и звук са камере или микрофона повезаних са ТВ-ом.",
+  "priv.mediacapture.title": "Камера и микрофон",
   "priv.mediastorage.detail": "Може да чита, мења и брише медијске датотеке сачуване на ТВ-у.",
   "priv.mediastorage.title": "Ваше фотографије, видео записи и музика",
   "priv.network.get.detail": "Може да види да ли је ТВ на мрежи.",

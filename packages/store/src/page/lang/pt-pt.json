@@ -301,6 +301,8 @@
   "priv.ime.title": "Teclado no ecrã",
   "priv.internet.detail": "Pode carregar páginas e dados dos sites que indica.",
   "priv.internet.title": "Internet",
+  "priv.mediacapture.detail": "Pode captar vídeo e som de uma câmara ou de um microfone ligados à TV.",
+  "priv.mediacapture.title": "Câmara e microfone",
   "priv.mediastorage.detail": "Pode ler, alterar e apagar os ficheiros multimédia guardados na TV.",
   "priv.mediastorage.title": "As suas fotos, vídeos e músicas",
   "priv.network.get.detail": "Pode ver se a TV está online.",

@@ -301,6 +301,8 @@
   "priv.ime.title": "Ekran klavyesi",
   "priv.internet.detail": "Listelediği sitelerden sayfa ve veri yükleyebilir.",
   "priv.internet.title": "İnternet",
+  "priv.mediacapture.detail": "TV'ye bağlı bir kameradan veya mikrofondan video ve ses yakalayabilir.",
+  "priv.mediacapture.title": "Kamera ve mikrofon",
   "priv.mediastorage.detail": "TV'de kayıtlı medya dosyalarını okuyabilir, değiştirebilir ve silebilir.",
   "priv.mediastorage.title": "Fotoğraf, video ve müzikleriniz",
   "priv.network.get.detail": "TV'nin çevrimiçi olup olmadığını görebilir.",

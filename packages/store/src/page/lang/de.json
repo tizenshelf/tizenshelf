@@ -301,6 +301,8 @@
   "priv.ime.title": "Bildschirmtastatur",
   "priv.internet.detail": "Sie kann Seiten und Daten von den Websites laden, die sie angibt.",
   "priv.internet.title": "Das Internet",
+  "priv.mediacapture.detail": "Sie kann Video und Ton von einer Kamera oder einem Mikrofon aufnehmen, die am Fernseher angeschlossen sind.",
+  "priv.mediacapture.title": "Kamera und Mikrofon",
   "priv.mediastorage.detail": "Sie kann auf dem Fernseher gespeicherte Mediendateien lesen, ändern und löschen.",
   "priv.mediastorage.title": "Deine Fotos, Videos und Musik",
   "priv.network.get.detail": "Sie kann sehen, ob der Fernseher online ist.",
