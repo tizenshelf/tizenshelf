@@ -94,6 +94,10 @@ export function openLicense(id: string | undefined): string | undefined {
 
 // Scan rules that only say "this code is dynamic"; any other finding needs a person first.
 const LIGHT_RULES = new Set(["eval", "websocket", "new-function", "dynamic-code"]);
+// Apps with another finding go to the owner too (owner, 2026-12-16), with the finding on top; this
+// many a run, apart from maxProposals, so they never crowd out clean apps.
+const MAX_READ_FIRST = 2;
+const readFirst = (rules: string[]) => rules.filter((rule) => !LIGHT_RULES.has(rule));
 const MAX_PACKAGE_BYTES = 100 * 1024 * 1024;
 const MONTHS_24 = 730 * 86_400_000;
 const SEARCH_PAUSE_MS = 2100; // GitHub allows 30 searches a minute
@@ -481,6 +485,7 @@ export async function buildRoster(
   );
   const rows: RosterRow[] = [];
   const proposals: Proposal[] = [];
+  let readFirstCount = 0;
   const taken = new Set([...listed.ids, ...input.pulls.map((pull) => pull.id)]);
   const seen = new Set<string>();
   let checks = 0;
@@ -510,12 +515,20 @@ export async function buildRoster(
       continue;
     }
     const old = before.get(key);
-    if (old?.verdict === "no" && old.version === item.version) {
+    // A "no" for a static scan finding is from before such apps were proposed: check it again.
+    if (
+      old?.verdict === "no" &&
+      old.version === item.version &&
+      !old.reason.startsWith("The static scan found")
+    ) {
       rows.push(old);
       continue;
     }
     // Bounds the job: each check downloads a package. The rest keeps its turn for the next run.
-    if (proposals.length >= input.maxProposals || checks >= input.maxProposals * 10) {
+    if (
+      proposals.length - readFirstCount >= input.maxProposals ||
+      checks >= input.maxProposals * 10
+    ) {
       row("later", `Waits for the next run: at most ${String(input.maxProposals)} a run`);
       continue;
     }
@@ -526,9 +539,25 @@ export async function buildRoster(
         row("no", proposal);
         continue;
       }
+      const heavy = readFirst(proposal.facts.scanRules);
+      if (heavy.length > 0) {
+        if (readFirstCount >= MAX_READ_FIRST) {
+          row(
+            "later",
+            `Waits for the next run: at most ${String(MAX_READ_FIRST)} a run whose code a person reads first`
+          );
+          continue;
+        }
+        readFirstCount += 1;
+      }
       taken.add(id);
       proposals.push(proposal);
-      row("propose", "Passes the rules and the static scan");
+      row(
+        "propose",
+        heavy.length > 0
+          ? `The static scan found ${heavy.join(", ")}: proposed for a person to read the code`
+          : "Passes the rules and the static scan"
+      );
     } catch (error) {
       row("no", `Could not be checked: ${oneLine((error as Error).message, 200)}`);
     }
@@ -584,9 +613,6 @@ async function propose(
   }
   const scan = scanPackage(files);
   const rules = [...new Set(scan.findings.map((finding) => finding.rule))].sort();
-  const heavy = rules.filter((rule) => !LIGHT_RULES.has(rule));
-  if (heavy.length > 0)
-    return `The static scan found ${heavy.join(", ")}: a person reads the code before it is proposed`;
   const owner =
     latest.source.type === "npm"
       ? latest.source.maintainers.at(0)
@@ -681,9 +707,16 @@ export function proposalBody(entry: CatalogEntry, facts: Partial<ProposalFacts>)
       ? items.map((item) => code(item.replace(/^https?:\/\/[^/]+\/privilege\//, ""))).join(" ")
       : "none";
   const shots = entry.screenshots ?? [];
+  const heavy = readFirst(rules);
   const lines = [
     `**${plain(entry.name, 80)}** ${code(entry.id)}: ${plain(entry.summary, 200)}`,
     "",
+    ...(heavy.length
+      ? [
+          `**Read the code first.** The static scan found ${short(heavy)}; the full scan comment shows where.`,
+          ""
+        ]
+      : []),
     "| | |",
     "|---|---|",
     `| Source | ${where}, ${code(version)}${entry.released ? ` of ${entry.released}` : ""}${age ? ` (${age} days ago)` : ""} |`,
