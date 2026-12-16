@@ -93,6 +93,8 @@ export function FirstRun(): VNode | null {
         <Stepper
           id="fr-qs"
           label={t("firstrun.from")}
+          less={t("quiet.earlierStart")}
+          more={t("quiet.laterStart")}
           value={s.quietStart}
           onMinus={() => {
             set({ quietStart: shiftTime(s.quietStart, -30) });
@@ -104,6 +106,8 @@ export function FirstRun(): VNode | null {
         <Stepper
           id="fr-qe"
           label={t("firstrun.until")}
+          less={t("quiet.earlierEnd")}
+          more={t("quiet.laterEnd")}
           value={s.quietEnd}
           onMinus={() => {
             set({ quietEnd: shiftTime(s.quietEnd, -30) });

@@ -1351,8 +1351,9 @@ const ID_LIKE = /^[\w-]+(\.[\w-]+)+$|^[a-z]+(-[a-z0-9]+)+$/;
 
 /**
  * Gives the focus to every item of the screen in turn and reads the accessibility tree after each:
- * exactly one node is focused, and its name is words, not empty and not an id. `live` is the text
- * of the polite live region while a job runs on the screen (null: no job shows).
+ * exactly one node is focused, and its name is words: not empty, not a sign alone ("+"), not an
+ * id. `live` is the text of the polite live region while a job runs on the screen (null: no job
+ * shows).
  */
 async function spokenWalk(page) {
   const cdp = await page.context().newCDPSession(page);
@@ -1383,7 +1384,7 @@ async function spokenWalk(page) {
     );
     const names = focused.map((n) => String(n.name?.value ?? "").trim());
     if (focused.length !== 1) bad.push(id + ": " + focused.length + " focused");
-    else if (names[0] === "" || names[0] === id || ID_LIKE.test(names[0]))
+    else if (!/[\p{L}\p{N}]/u.test(names[0]) || names[0] === id || ID_LIKE.test(names[0]))
       bad.push(id + ": named " + JSON.stringify(names[0]));
   }
   const live = await page.evaluate(
