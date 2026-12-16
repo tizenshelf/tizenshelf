@@ -5,10 +5,10 @@ name: installer
 # When it is red: reproduce with npm ci && npm run build && npm run build:installer on the same
 # system, npm run build:installer-android (needs JDK 21 and the Android SDK), or for desktop the
 # commands in packages/installer-desktop/README.md (needs Rust and the WebKitGTK 4.1 files).
-# GitHub's Macs give no runner for hours at times, so only one job needs one (mac): the desktop
-# app's .dmg files link Apple's frameworks, and the Mac single files, which Linux builds, start
-# there once. It runs for a tag, every night and for a pull request that changes what it builds,
-# not for a push to main. GitHub has two pools of Macs, Intel (macos-15-intel) and Apple silicon
+# GitHub's Macs give no runner for hours at times, so Linux builds everything that ships, the two
+# .dmg files too (mac-dmg), and only one job needs a Mac (mac): it starts the Mac single files and
+# the app from the .dmg files that Linux made. It runs for a tag and every night, never for a pull
+# request or a push. GitHub has two pools of Macs, Intel (macos-15-intel) and Apple silicon
 # (macos-15): mac-runner names the one to use, and ci.yml and release.yml call this workflow again
 # with the other one when the job got no runner.
 on:
@@ -19,6 +19,10 @@ on:
         type: choice
         options: [macos-15-intel, macos-15]
         default: macos-15-intel
+      mac-dmg:
+        description: Make the .dmg files on Linux
+        type: boolean
+        default: true
   # ci.yml builds the installers through this workflow (on a pull request only when their sources
   # changed), release.yml a tag's installers.
   workflow_call:
@@ -36,6 +40,10 @@ on:
         description: The Mac pool for the mac job; empty for no mac job
         type: string
         default: macos-15-intel
+      mac-dmg:
+        description: Make the .dmg files on Linux (mac-dmg)
+        type: boolean
+        default: true
       only-mac:
         description: Only the mac job (the call for the other Mac pool)
         type: boolean
@@ -362,13 +370,12 @@ jobs:
   # The desktop app's two .dmg files, made on Linux as Firefox's builds make theirs: zig links the
   # program against Apple's macOS SDK, rcodesign signs it, libdmg-hfsplus writes the .dmg
   # (scripts/mac-tools.sh fetches the tools, each checked by its hash). It checks what Linux can
-  # read; only the mac job starts the app on a Mac. It runs where the mac job runs, except for a
-  # tag: release.yml publishes every file of the run, and until a Mac has started these .dmg files
-  # the release takes the mac job's. To reproduce: "The .dmg on Linux" in
-  # packages/installer-desktop/README.md.
+  # read; the mac job starts the app from these files on a Mac. A release publishes them. It runs
+  # for a pull request that changes what it builds, every night and for a tag. To reproduce: "The
+  # .dmg on Linux" in packages/installer-desktop/README.md.
   mac-dmg:
     name: mac-dmg
-    if: ${{ inputs.mac-runner != '' && !inputs.only-mac && !startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ inputs.mac-dmg && !inputs.only-mac }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -439,19 +446,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The one job that needs a Mac. It makes the desktop app's two .dmg files, starts the app from
-  # each, and starts the Mac single files that Linux built. An Intel Mac cannot start what is for
-  # Apple silicon; an Apple silicon Mac starts both, the Intel ones under Rosetta 2.
+  # The one job that needs a Mac. It starts the app from each .dmg that mac-dmg made (in the call
+  # for the other pool, the first call's) and starts the Mac single files that Linux built. An
+  # Intel Mac cannot start what is for Apple silicon; an Apple silicon Mac starts both, the Intel
+  # ones under Rosetta 2. It makes nothing that ships.
   mac:
     name: mac
-    needs: single-file
-    if: ${{ !cancelled() && inputs.mac-runner != '' && needs.single-file.result != 'failure' }}
+    needs: [single-file, mac-dmg]
+    if: ${{ !cancelled() && inputs.mac-runner != '' && needs.single-file.result != 'failure' && needs.mac-dmg.result != 'failure' }}
     runs-on: ${{ inputs.mac-runner }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - run: arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
       # The single files of this run, when it built them (the first call's, in the call for the
       # other pool).
@@ -467,22 +472,10 @@ jobs:
           for file in *.tar.gz; do tar -xzf "$file"; done
           ./tizenshelf-installer-macos-x64 --self-check
           if [ "$RUNNER_ARCH" = ARM64 ]; then ./tizenshelf-installer-macos-arm64 --self-check; fi
-      # No dependency cache: what this job builds is released.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          node-version: 24
-          package-manager-cache: false
-      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - run: bash scripts/retry.sh npm ci --ignore-scripts
-      - run: npm run build
-      # The page and the icons go into the program when it compiles: they come first.
-      - run: node packages/installer-desktop/scripts/build.mjs
-      - run: bash ../../../scripts/retry.sh cargo fetch --locked
-        working-directory: packages/installer-desktop/src-tauri
-      - run: |
-          node packages/installer-desktop/scripts/build.mjs --bundle --target aarch64-apple-darwin
-          node packages/installer-desktop/scripts/build.mjs --bundle --target x86_64-apple-darwin
-          ls -l packages/installer-desktop/out/tizenshelf-installer-*
+          name: tizenshelf-installer-desktop-macos-linux
+          path: packages/installer-desktop/out
       # The app as a person gets it: from the .dmg, so its name and menu are the bundle's. The one
       # for this Mac goes in last: the picture below is of it.
       - run: |
@@ -508,10 +501,4 @@ jobs:
         with:
           name: desktop-window-macos
           path: window.png
-          retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tizenshelf-installer-desktop-macos
-          path: packages/installer-desktop/out/tizenshelf-installer-*
-          if-no-files-found: error
           retention-days: 7
