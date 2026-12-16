@@ -99,8 +99,9 @@ const LINE_RULES: { rule: Rule; pattern: RegExp }[] = [
   },
   {
     rule: "dynamic-code",
+    // The global objects, not a property of that name (zlib's `e.window[a]` is its buffer).
     pattern:
-      /\b(?:window|globalThis|self|global|top|parent)\s*\[|\bset(?:Timeout|Interval)\s*\(\s*["'`]/g
+      /(?<![\w$.])(?:window|globalThis|self|global|top|parent)\s*\[|\bset(?:Timeout|Interval)\s*\(\s*["'`]/g
   },
   {
     rule: "remote-script",

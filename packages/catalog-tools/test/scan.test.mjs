@@ -191,6 +191,14 @@ test("the usual evasions are findings, every match on a line is recorded", () =>
   assert.ok(result.hosts.includes("cdn.example.invalid"));
 });
 
+test("a property named window is not the global window", () => {
+  // Nuvio 1.6.1: zlib's deflate keeps its buffer in `e.window`.
+  const zlib = "e.ins_h=e.window[a],e.ins_h=(e.ins_h<<e.hash_shift^e.window[a+1])&e.hash_mask;";
+  const rules = (code) => scanPackage(pkg({ "app.js": code })).findings.map((f) => f.rule);
+  assert.deepEqual(rules(zlib), []);
+  assert.deepEqual(rules("x=window[k]"), ["dynamic-code"]);
+});
+
 test("findings carry the hash of their file", () => {
   const a = scanPackage(pkg({ "a.js": "eval(1)" }));
   const b = scanPackage(pkg({ "a.js": "eval(1) " }));
