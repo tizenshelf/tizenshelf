@@ -26,6 +26,40 @@
       }
     },
     {
+      "name": "installing-download",
+      "params": { "id": "tizentube" },
+      "state": {
+        "queue": [
+          {
+            "entryId": "tizentube",
+            "kind": "install",
+            "reason": "user",
+            "state": "running",
+            "step": "download",
+            "percent": 40
+          }
+        ]
+      }
+    },
+    {
+      "name": "installing-cancel",
+      "params": { "id": "tizentube" },
+      "state": {
+        "queue": [
+          {
+            "entryId": "tizentube",
+            "kind": "install",
+            "reason": "user",
+            "state": "running",
+            "step": "download",
+            "percent": 40
+          }
+        ]
+      },
+      "keys": ["ArrowEnd"],
+      "focus": "app-cancel"
+    },
+    {
       "name": "scrolled",
       "params": {
         "id": "tizentube"
@@ -464,7 +498,7 @@
       "name": "report-back",
       "langs": ["en"],
       "params": { "id": "tizentube" },
-      "keys": ["ArrowEnd", "Enter", "Escape"],
+      "keys": ["ArrowEnd", "ArrowEnd", "Enter", "Escape"],
       "focus": "app-report-btn",
       "lands": true
     },

@@ -221,8 +221,9 @@ export function createStore(io: Io): Store {
       };
       const jobs = { ...view.jobs };
       const failed = { ...view.failed };
+      const end = data.step === "done" || data.step === "failed" || data.step === "cancelled";
       // (an ended job keeps its last step until the state is read again: no flash of the old button)
-      if (data.step !== "done" && data.step !== "failed") {
+      if (!end) {
         jobs[data.entryId] = { kind: data.kind, step: data.step, percent: data.percent };
         delete ended[data.entryId];
       } else if (data.entryId in jobs) ended[data.entryId] = true;
@@ -241,7 +242,7 @@ export function createStore(io: Io): Store {
       view = { ...view, jobs: jobs, failed: failed };
       soon();
       const listed = view.state?.queue.some((j) => j.entryId === data.entryId);
-      if (listed && data.step !== "done" && data.step !== "failed") return;
+      if (listed && !end) return;
     }
     // (a kept picture is shown at once: a burst of them arrives within a few tens of ms)
     refresh(api, event.type === "catalog" ? 30 : 150);

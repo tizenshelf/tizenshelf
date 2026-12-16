@@ -83,8 +83,8 @@ export interface UpdateResult {
 }
 
 export interface SelfUpdate {
-  /** What the queue runs for the store's own entry. */
-  run(job: Job, report: (event: StepEvent) => void): Promise<JobResult>;
+  /** What the queue runs for the store's own entry; `cancel` stops the download step. */
+  run(job: Job, report: (event: StepEvent) => void, cancel?: Promise<unknown>): Promise<JobResult>;
   /** The signed helper package, of version `counter` (exposed for tests). */
   buildHelper(identity: SigningIdentity, counter: number): Buffer;
   /**
@@ -428,7 +428,8 @@ function updateStore(
   helper: Helper,
   shared: SharedFiles,
   job: Job,
-  report: (event: StepEvent) => void
+  report: (event: StepEvent) => void,
+  cancel?: Promise<unknown>
 ): Promise<void> {
   if (job.kind !== "update") {
     return Promise.reject(codedError("UNSUPPORTED", "The store can only update itself"));
@@ -440,7 +441,7 @@ function updateStore(
       outOfDate(deps.catalog, "The catalog is out of date: connect the TV to the internet first")
     );
   }
-  return download(deps.catalog, entry, report).then(function (data) {
+  return download(deps.catalog, entry, report, cancel).then(function (data) {
     report({ step: "verify" });
     verifySha256(data, entry.artifact.sha256);
     return checkArchive(data).then(function () {
@@ -621,12 +622,12 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
   const helper = createHelper(deps);
 
   return {
-    run: function (job, report) {
+    run: function (job, report, cancel) {
       // The store cannot remove itself while it runs: the helper removes it, then itself.
       const work =
         job.kind === "remove"
           ? removeStore(deps, helper, shared)
-          : updateStore(deps, helper, shared, job, report);
+          : updateStore(deps, helper, shared, job, report, cancel);
       return work.then(
         function () {
           return { entryId: job.entryId, kind: job.kind, ok: true };

@@ -31,6 +31,8 @@ export interface ActionsDeps {
   tizen: TizenFacade;
   /** Queues a job unless another kind of job for that app waits or runs. */
   submit: (job: Job) => Promise<void>;
+  /** Stops the app's job while it downloads (queue.ts). */
+  cancel: (entryId: string) => boolean;
   /** Tells the installed apps what the store knows now (the notice file). */
   tellApps: () => void;
   refreshCatalog: () => Promise<void>;
@@ -139,6 +141,11 @@ export function createActions(d: ActionsDeps): Actions {
           });
         }
       );
+    },
+    cancel: function (entryId) {
+      // past its download the job goes on: a half install on the TV is worse than the wait
+      d.cancel(entryId);
+      return Promise.resolve();
     },
     asked: function (entryId) {
       d.asks.asked(entryId);

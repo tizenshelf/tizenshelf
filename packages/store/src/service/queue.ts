@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // One job at a time; a second request for an app that is already queued or running joins the first.
+// A job may be cancelled while it downloads: it ends with no failure, and the next job starts.
 
 import type { Job, JobResult, StepEvent } from "./installer";
 
 export type JobEvent =
-  | { entryId: string; kind: Job["kind"]; step: "queued" | "done" }
+  | { entryId: string; kind: Job["kind"]; step: "queued" | "done" | "cancelled" }
   | { entryId: string; kind: Job["kind"]; step: "failed"; code: string; message: string }
   | ({ entryId: string; kind: Job["kind"] } & StepEvent);
 
@@ -26,7 +27,8 @@ export interface JobFailure {
 }
 
 export interface QueueDeps {
-  run(job: Job, report: (event: StepEvent) => void): Promise<JobResult>;
+  /** Runs a job; a download stops and rejects with CANCELLED once `cancel` resolves. */
+  run(job: Job, report: (event: StepEvent) => void, cancel: Promise<void>): Promise<JobResult>;
 }
 
 export interface Queue {
@@ -39,6 +41,8 @@ export interface Queue {
    * was not listening when it failed (closed, reconnecting, the phone's install) still learns why.
    */
   failures(): Record<string, JobFailure>;
+  /** Stops the app's job while it downloads; false when it is in any other step, or has none. */
+  cancel: (entryId: string) => boolean;
   onChange(listener: (event: JobEvent) => void): void;
 }
 
@@ -46,6 +50,7 @@ interface Waiting {
   job: Job;
   promise: Promise<JobResult>;
   start(): Promise<void>;
+  stop(): void;
   view: JobView;
 }
 
@@ -107,8 +112,12 @@ export function createQueue(deps: QueueDeps): Queue {
         reason: job.reason,
         state: "queued"
       };
-      // Set by the promise's executor, which runs at once.
+      // Set by the promises' executors, which run at once.
       let start!: () => Promise<void>;
+      let stop!: () => void;
+      const cancel = new Promise<void>(function (resolve) {
+        stop = resolve;
+      });
       const promise = new Promise<JobResult>(function (resolve) {
         start = function () {
           view.state = "running";
@@ -116,11 +125,15 @@ export function createQueue(deps: QueueDeps): Queue {
           // A run that throws at once (not just one that rejects) is a failed job too.
           return Promise.resolve()
             .then(function () {
-              return deps.run(job, function (event) {
-                view.step = event.step;
-                if (event.percent !== undefined) view.percent = event.percent;
-                tell({ ...stamp, ...event });
-              });
+              return deps.run(
+                job,
+                function (event) {
+                  view.step = event.step;
+                  if (event.percent !== undefined) view.percent = event.percent;
+                  tell({ ...stamp, ...event });
+                },
+                cancel
+              );
             })
             .then(
               function (result) {
@@ -139,7 +152,8 @@ export function createQueue(deps: QueueDeps): Queue {
             .then(function (result) {
               const at = waiting.indexOf(item);
               if (at >= 0) waiting.splice(at, 1);
-              if (!result.ok) {
+              const cancelled = result.code === "CANCELLED";
+              if (!result.ok && !cancelled) {
                 failed[job.entryId] = {
                   kind: job.kind,
                   reason: job.reason,
@@ -147,8 +161,8 @@ export function createQueue(deps: QueueDeps): Queue {
                 };
               }
               tell(
-                result.ok
-                  ? { ...stamp, step: "done" }
+                result.ok || cancelled
+                  ? { ...stamp, step: result.ok ? "done" : "cancelled" }
                   : {
                       ...stamp,
                       step: "failed",
@@ -160,7 +174,7 @@ export function createQueue(deps: QueueDeps): Queue {
             });
         };
       });
-      const item: Waiting = { job: job, promise: promise, start: start, view: view };
+      const item: Waiting = { job: job, promise: promise, start: start, stop: stop, view: view };
       waiting.push(item);
       forget(job.entryId);
       tell({ entryId: job.entryId, kind: job.kind, step: "queued" });
@@ -176,6 +190,17 @@ export function createQueue(deps: QueueDeps): Queue {
         return item.job.entryId === entryId;
       });
       return found.length ? found[0].job : null;
+    },
+    cancel: function (entryId) {
+      const found = waiting.filter(function (item) {
+        return (
+          item.job.entryId === entryId &&
+          item.view.state === "running" &&
+          item.view.step === "download"
+        );
+      });
+      if (found.length) found[0].stop();
+      return found.length > 0;
     },
     failures: function () {
       const copy: Record<string, JobFailure> = {};

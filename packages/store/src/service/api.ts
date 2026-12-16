@@ -22,6 +22,8 @@ export interface StoreEvent {
 export interface StoreActions {
   install(entryId: string): Promise<void>;
   update(entryId: string): Promise<void>;
+  /** Stops the app's download; a job past its download goes on. */
+  cancel(entryId: string): Promise<void>;
   /** The person was asked about the app's update. */
   asked(entryId: string): Promise<void>;
   undo(entryId: string): Promise<void>;
@@ -204,6 +206,8 @@ function appRoute(actions: StoreActions, route: string, body: Body): Promise<unk
       return actions.install(entryIdOf(body));
     case "/update":
       return actions.update(entryIdOf(body));
+    case "/cancel":
+      return actions.cancel(entryIdOf(body));
     case "/asked":
       return actions.asked(entryIdOf(body));
     case "/undo":

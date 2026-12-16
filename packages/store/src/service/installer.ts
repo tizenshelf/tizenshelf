@@ -95,8 +95,8 @@ export interface SignedInstall {
 }
 
 export interface Installer {
-  /** install, update and remove; the queue calls this. */
-  run(job: Job, report: (event: StepEvent) => void): Promise<JobResult>;
+  /** install, update and remove; the queue calls this. `cancel` stops the download step. */
+  run(job: Job, report: (event: StepEvent) => void, cancel?: Promise<unknown>): Promise<JobResult>;
   /** Installs a signed package and does the bookkeeping of `mode`. */
   installSigned(input: SignedInstall, report: (event: StepEvent) => void): Promise<void>;
   /** Marks installs the TV never finished as installed or gone, by asking the TV. */
@@ -182,23 +182,32 @@ function appIdIn(signed: Buffer): string | undefined {
 
 /**
  * Downloads `entry`'s package, telling `report` how far it is in percent of the signed size: from
- * 0, then each time it moved 2 % or more, so a large package does not flood the page.
+ * 0, then each time it moved 2 % or more, so a large package does not flood the page. The package
+ * is held in memory only: a cancelled download leaves no file.
  */
 export function download(
   catalog: Pick<CatalogSync, "artifact">,
   entry: CatalogEntry,
-  report: (event: StepEvent) => void
+  report: (event: StepEvent) => void,
+  cancel?: Promise<unknown>
 ): Promise<Buffer> {
   let shown = 0;
   report({ step: "download", percent: 0 });
-  return catalog.artifact(entry, function (received) {
-    // A body longer than the signed size fails the size check after; the bar stops at 100.
-    const percent = Math.min(100, Math.floor((received * 100) / Math.max(1, entry.artifact.size)));
-    if (percent >= shown + 2) {
-      shown = percent;
-      report({ step: "download", percent: percent });
-    }
-  });
+  return catalog.artifact(
+    entry,
+    function (received) {
+      // A body longer than the signed size fails the size check after; the bar stops at 100.
+      const percent = Math.min(
+        100,
+        Math.floor((received * 100) / Math.max(1, entry.artifact.size))
+      );
+      if (percent >= shown + 2) {
+        shown = percent;
+        report({ step: "download", percent: percent });
+      }
+    },
+    cancel
+  );
 }
 
 type Report = (event: StepEvent) => void;
@@ -504,9 +513,10 @@ function build(
   entry: CatalogEntry,
   before: AppRecord | null,
   identity: SigningIdentity,
-  report: Report
+  report: Report,
+  cancel?: Promise<unknown>
 ): Promise<{ signed: Buffer; counter: number }> {
-  return download(d.catalog, entry, report)
+  return download(d.catalog, entry, report, cancel)
     .then(function (data) {
       report({ step: "verify" });
       verifySha256(data, entry.artifact.sha256);
@@ -549,7 +559,12 @@ function checkInstall(
   return { entry: entry, before: before };
 }
 
-function install(d: InstallerDeps, job: Job, report: Report): Promise<void> {
+function install(
+  d: InstallerDeps,
+  job: Job,
+  report: Report,
+  cancel?: Promise<unknown>
+): Promise<void> {
   let checked: { entry: CatalogEntry; before: AppRecord | null };
   try {
     checked = checkInstall(d, job);
@@ -565,7 +580,7 @@ function install(d: InstallerDeps, job: Job, report: Report): Promise<void> {
     const identity = signingIdentity(d);
     return roomFor(d, entry.artifact.size)
       .then(function () {
-        return build(d, entry, before, identity, report);
+        return build(d, entry, before, identity, report, cancel);
       })
       .then(function (built) {
         return installSigned(
@@ -664,7 +679,10 @@ function repair(d: InstallerDeps, job: Job, report: Report): Promise<void> {
   });
 }
 
-const RUNS: Record<Job["kind"], (d: InstallerDeps, job: Job, report: Report) => Promise<void>> = {
+const RUNS: Record<
+  Job["kind"],
+  (d: InstallerDeps, job: Job, report: Report, cancel?: Promise<unknown>) => Promise<void>
+> = {
   install: install,
   update: install,
   remove: remove,
@@ -676,8 +694,8 @@ const RUNS: Record<Job["kind"], (d: InstallerDeps, job: Job, report: Report) => 
 
 export function createInstaller(deps: InstallerDeps): Installer {
   return {
-    run: function (job, report) {
-      return RUNS[job.kind](deps, job, report).then(
+    run: function (job, report, cancel) {
+      return RUNS[job.kind](deps, job, report, cancel).then(
         function () {
           return { entryId: job.entryId, kind: job.kind, ok: true };
         },

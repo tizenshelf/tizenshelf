@@ -433,7 +433,7 @@ function useProblem(
   return { failed: failed, problem: problem, setExplain: setExplain };
 }
 
-/** The buttons under the header: the primary with its job's bar, Remove, Report. */
+/** The buttons under the header: the primary with its job's bar, Cancel or Remove, Report. */
 function appActions(
   installed: AppView | null,
   busy: boolean,
@@ -442,7 +442,9 @@ function appActions(
   onPrimary: () => void,
   open: (next: View) => void,
   failed: Failure | undefined,
-  preview: boolean
+  preview: boolean,
+  // only while it downloads: signing and the TV's install are not stopped halfway
+  onCancel: (() => void) | null
 ): VNode {
   return (
     <div class="ap-acts">
@@ -456,6 +458,15 @@ function appActions(
         <Label text={label} />
         {busy ? <JobBar job={job} /> : null}
       </Focusable>
+      {onCancel ? (
+        <Button
+          id="app-cancel"
+          group="app-actions"
+          kind="secondary"
+          label={t("community.cancel")}
+          onSelect={onCancel}
+        />
+      ) : null}
       {installed && !busy ? (
         <Button
           id="app-remove"
@@ -563,7 +574,12 @@ export function AppParts(props: {
               open,
               // the failure shows (not while the job runs again)
               problem ? failed : undefined,
-              isPreview(e)
+              isPreview(e),
+              busy && job?.step === "download"
+                ? () => {
+                    void props.store.api?.cancel(e.id);
+                  }
+                : null
             )}
             {busy ? <Stages job={job} /> : null}
             {appWarning(problem, failed, installed, action)}

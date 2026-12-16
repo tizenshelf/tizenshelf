@@ -87,6 +87,8 @@ export interface Api {
   keepArt(name: string, data: Blob): Promise<void>;
   install(entryId: string): Promise<void>;
   update(entryId: string): Promise<void>;
+  /** Stops the app's download; a job past its download goes on. */
+  cancel(entryId: string): Promise<void>;
   /** Tells the service that the person was asked about the app's update. */
   asked(entryId: string): Promise<void>;
   undo(entryId: string): Promise<void>;
@@ -148,6 +150,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     keepArt: (name, data) => post("/icon/" + name, data),
     install: (entryId) => post("/install", { entryId: entryId }),
     update: (entryId) => post("/update", { entryId: entryId }),
+    cancel: (entryId) => post("/cancel", { entryId: entryId }),
     asked: (entryId) => post("/asked", { entryId: entryId }),
     undo: (entryId) => post("/undo", { entryId: entryId }),
     remove: (entryId) => post("/remove", { entryId: entryId }),
