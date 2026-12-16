@@ -189,13 +189,17 @@ export function createStore(io: Io): Store {
     if (!state.settings.firstRunDone) router.go("first-run");
     else if (fresh) router.go("whats-new");
   };
+  // The newest /state read: two can be on their way, and an older answer that comes last is dropped.
+  let asked = 0;
   const refresh = (api: Api, wait = 150): void => {
-    if (timer !== null) return;
+    // (a stopped store's action can still end, and asks for nothing more)
+    if (stopped || timer !== null) return;
     timer = setTimeout(() => {
       timer = null;
+      const read = (asked += 1);
       api.state().then(
         (state) => {
-          if (stopped) return;
+          if (stopped || read !== asked) return;
           // an ended job's last step goes with the state that was read after its end
           const jobs = { ...view.jobs };
           Object.keys(ended).forEach((id) => {
@@ -328,9 +332,11 @@ export function createStore(io: Io): Store {
                         return;
                       }
                       // No answer: a failure only if the service is there; else it is restarting.
+                      if (stopped) return;
+                      const read = (asked += 1);
                       return api.state().then(
                         (state) => {
-                          if (!stopped) set({ state: state, away: false });
+                          if (!stopped && read === asked) set({ state: state, away: false });
                           notify();
                         },
                         () => {
