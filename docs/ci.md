@@ -119,6 +119,10 @@ changelog under that version.
 4. The tag starts `release`. It checks again that the tagged commit is on
    `main` and passed `ci`, then builds everything. It waits for a maintainer
    to approve the `release` environment before it signs and publishes.
+   Before it publishes, ClamAV scans every file (`scripts/clamscan-dir.sh`).
+   Its signatures are fetched then, on top of the copy each run of `main`
+   keeps (`clamav signatures` in `ci`). ClamAV's servers refuse a runner now
+   and then; the kept copy counts only if it is under 48 hours old.
 
 "Run workflow" on `release-pr` tags `main` without the pull request, but only
 when `ci` passed on that exact commit. A tag pushed by hand stops at the same

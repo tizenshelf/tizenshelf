@@ -413,6 +413,26 @@ jobs:
       - if: failure()
         run: echo "::error::Reproduce with npm run build && node packages/store/scripts/smooth.mjs --art showcase --budget (needs TV_HARNESS), or node docs/screens/pictures.mjs --check"
 
+  # ClamAV's signatures for the release's scan (scripts/clamscan-dir.sh, release.yml), kept in the
+  # Actions cache by each run of main: ClamAV's servers refuse a runner now and then, and a release
+  # then scans with these if they are under 48 hours old. Not for a pull request. When it is red:
+  # its log has freshclam's own lines; `CLAMAV_DB=/tmp/db bash scripts/clamscan-dir.sh --update`.
+  clamav-signatures:
+    name: clamav signatures
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/clamav-db
+          key: clamav-db-${{ github.run_id }}
+          restore-keys: clamav-db-
+      - run: bash scripts/clamscan-dir.sh --update
+
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled (a job inside installers or screens too), and passes when a path filter
   # skipped one. Outside the nightly run, a job that got no runner on the re-run too
