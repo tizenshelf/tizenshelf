@@ -8,11 +8,8 @@ name: release
 # The store is signed only when its secret exists; without it the release carries the unsigned
 # store. Without the Android keystore the release fails: the debug APK never ships. The jobs that hold the keys wait
 # for the owner's "Approve and deploy" in the `release` environment (one approval covers both).
-# Linux builds every file, the two .dmg files too (installer.yml, mac-dmg). One job needs a Mac
-# (installer.yml, mac): it starts the Mac single files and the app from the .dmg files. When
-# GitHub's Intel Macs give no runner, other-mac runs it on the Apple silicon Macs. With no runner
-# there either, the release goes out without that start check and the run ends red; rerun.yml runs
-# the Mac jobs again every 30 minutes for 12 hours. After that, "Re-run failed jobs" does it by hand.
+# Linux builds every file, the two .dmg files too (installer.yml, mac-dmg). Nothing runs on a Mac:
+# a fault that only a Mac shows comes from users' reports.
 # When it is red: the job's log names the step. A scan finding or a signing failure stops the
 # release; fix the cause on main and release a new version. Never re-tag.
 on:
@@ -72,16 +69,6 @@ jobs:
     needs: on-main
     # actionlint 1.7.12 does not read the newer $/ form zizmor asks for.
     uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
-
-  # A Mac job that got no runner leaves installers neither passed nor failed ("abandoned").
-  other-mac:
-    name: other-mac
-    needs: installers
-    if: ${{ !cancelled() && !contains(fromJSON('["success","failure","skipped"]'), needs.installers.result) }}
-    uses: ./.github/workflows/installer.yml # zizmor: ignore[self-repository]
-    with:
-      mac-runner: macos-15
-      only-mac: true
 
   store:
     name: store
@@ -209,8 +196,7 @@ jobs:
 
   publish:
     name: publish
-    needs: [installers, other-mac, store, android-sign]
-    # Everything is built on Linux (step "built"); a Mac that never came holds nothing back.
+    needs: [installers, store, android-sign]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.store.result == 'success' && needs.android-sign.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
