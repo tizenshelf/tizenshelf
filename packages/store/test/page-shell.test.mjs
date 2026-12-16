@@ -155,7 +155,8 @@ test("the page bundle is ES5 and its stylesheet has nothing Chromium 47 lacks", 
     "my-apps",
     "remove-store",
     "search",
-    "settings"
+    "settings",
+    "whats-new"
   ]);
   for (const name of screens)
     assert.ok(js.includes('name:"' + name + '"'), name + " not in page.js");

@@ -513,6 +513,8 @@
   "updater.removing": "กำลังลบ {name}",
   "updater.store": "เปิด TizenShelf",
   "updater.title": "กำลังอัปเดต {name}",
+  "whatsNew.ok": "ตกลง",
+  "whatsNew.title": "มีอะไรใหม่ใน TizenShelf {v}",
   "withdrawn.remove": "ยังไม่มีเวอร์ชันที่ปลอดภัย ลบออกจากทีวีไปก่อนจนกว่าจะมี",
   "withdrawn.title": "เวอร์ชันนี้ถูกถอนแล้ว",
   "withdrawn.update": "อัปเดตตอนนี้ หรือลบออกจากทีวี"

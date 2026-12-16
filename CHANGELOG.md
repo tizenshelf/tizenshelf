@@ -17,6 +17,7 @@ Versions: [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#0
 - Cancel stops an install while it downloads.
 - A failed install shows a code. Scan it with your phone to open the help for
   that problem. The health check has a code for each problem too.
+- After the store updates itself, it shows what is new, one time.
 - The Install button shows how much of the download is done.
 - An app that captures video and sound from a camera or microphone says so in plain words
   before you install it.

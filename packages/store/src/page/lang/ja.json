@@ -513,6 +513,8 @@
   "updater.removing": "{name}を削除しています",
   "updater.store": "TizenShelfを開く",
   "updater.title": "{name}を更新しています",
+  "whatsNew.ok": "OK",
+  "whatsNew.title": "TizenShelf {v} の新機能",
   "withdrawn.remove": "安全なバージョンはまだありません。提供されるまでテレビから削除してください。",
   "withdrawn.title": "このバージョンは取り下げられました",
   "withdrawn.update": "今すぐ更新するか、テレビから削除してください。"

@@ -1,0 +1,60 @@
+{
+  "screen": "whats-new",
+  "states": [
+    {
+      "name": "sheet",
+      "entries": [
+        {
+          "id": "tizenshelf",
+          "name": "TizenShelf",
+          "source": {
+            "type": "github-release",
+            "repo": "tizenshelf/tizenshelf",
+            "ownerId": 1,
+            "tag": "v0.11.0",
+            "asset": "x"
+          },
+          "changes": "- Cancel an install while it downloads.\n- A failed install shows a code. Scan it to open help for that problem on your phone.\n- Each problem in the health check has its own help code.\n- After an update, the store shows what is new, one time."
+        }
+      ]
+    },
+    {
+      "name": "sheet-ok",
+      "entries": [
+        {
+          "id": "tizenshelf",
+          "name": "TizenShelf",
+          "source": {
+            "type": "github-release",
+            "repo": "tizenshelf/tizenshelf",
+            "ownerId": 1,
+            "tag": "v0.11.0",
+            "asset": "x"
+          },
+          "changes": "- Cancel an install while it downloads.\n- A failed install shows a code. Scan it to open help for that problem on your phone.\n- Each problem in the health check has its own help code.\n- After an update, the store shows what is new, one time."
+        }
+      ],
+      "keys": ["Enter"],
+      "open": "home"
+    },
+    {
+      "name": "sheet-back",
+      "entries": [
+        {
+          "id": "tizenshelf",
+          "name": "TizenShelf",
+          "source": {
+            "type": "github-release",
+            "repo": "tizenshelf/tizenshelf",
+            "ownerId": 1,
+            "tag": "v0.11.0",
+            "asset": "x"
+          },
+          "changes": "- Cancel an install while it downloads.\n- A failed install shows a code. Scan it to open help for that problem on your phone.\n- Each problem in the health check has its own help code.\n- After an update, the store shows what is new, one time."
+        }
+      ],
+      "keys": ["Escape"],
+      "open": "home"
+    }
+  ]
+}

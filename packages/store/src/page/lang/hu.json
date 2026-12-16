@@ -513,6 +513,8 @@
   "updater.removing": "{name} eltávolítása",
   "updater.store": "TizenShelf megnyitása",
   "updater.title": "{name} frissítése",
+  "whatsNew.ok": "OK",
+  "whatsNew.title": "Újdonságok: TizenShelf {v}",
   "withdrawn.remove": "Még nincs biztonságos verzió. Addig távolítsa el a tévéről.",
   "withdrawn.title": "Ezt a verziót visszavonták",
   "withdrawn.update": "Frissítse most, vagy távolítsa el a tévéről."

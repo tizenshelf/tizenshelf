@@ -513,6 +513,8 @@
   "updater.removing": "{name} wordt verwijderd",
   "updater.store": "TizenShelf openen",
   "updater.title": "{name} wordt bijgewerkt",
+  "whatsNew.ok": "OK",
+  "whatsNew.title": "Nieuw in TizenShelf {v}",
   "withdrawn.remove": "Er is nog geen veilige versie. Verwijder hem van de tv tot er een is.",
   "withdrawn.title": "Deze versie is ingetrokken",
   "withdrawn.update": "Werk hem nu bij, of verwijder hem van de tv."

@@ -513,6 +513,8 @@
   "updater.removing": "{name} kaldırılıyor",
   "updater.store": "TizenShelf'i aç",
   "updater.title": "{name} güncelleniyor",
+  "whatsNew.ok": "Tamam",
+  "whatsNew.title": "TizenShelf {v} sürümünde yenilikler",
   "withdrawn.remove": "Henüz güvenli bir sürüm yok. O gelene kadar TV'den kaldırın.",
   "withdrawn.title": "Bu sürüm geri çekildi",
   "withdrawn.update": "Şimdi güncelleyin veya TV'den kaldırın."

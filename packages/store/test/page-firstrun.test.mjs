@@ -184,3 +184,50 @@ test("first run's choice for new apps starts on the one saved", async () => {
   assert.match(picked[0], /id="f-fr-pol-auto"/);
   store.stop();
 });
+
+test("what is new opens once per version, only with its changes", async () => {
+  const { fakeIo } = await import("./page-fake.mjs");
+  const { createStore, replaceShared } = require("../build/page/state.js");
+  const { router, screenFor } = require("../build/page/router.js");
+  require("../build/page/screens/index.js");
+  const preact = require("preact");
+  const self = (changes) => ({
+    id: "tizenshelf",
+    name: "TizenShelf",
+    source: { type: "github-release", repo: "tizenshelf/tizenshelf", tag: "v0.11.0", asset: "x" },
+    ...(changes === undefined ? {} : { changes })
+  });
+  const start = async (changes, shown, firstRunDone = true) => {
+    router.go("home");
+    const fake = fakeIo();
+    fake.state.apps = [{ entryId: "tizenshelf", version: "0.11.0" }];
+    fake.state.catalog = { entries: [self(changes)] };
+    fake.state.settings = { firstRunDone, newShown: shown };
+    const store = createStore(fake.io);
+    store.start();
+    await until(() => store.view().status === "ready", "the store is connected");
+    const saved = fake.log.requests.filter((r) => r[1] === "/settings").map((r) => r[3]);
+    return { store, opens: router.current().name, saved };
+  };
+  const lines = "- Cancel an install.\n- <b>Help</b> on your phone.";
+  const first = await start(lines, "");
+  assert.equal(first.opens, "whats-new");
+  assert.deepEqual(first.saved, [{ newShown: "0.11.0" }]);
+  // the lines are text: a tag in them is shown as written, never made into markup
+  replaceShared(first.store);
+  const html = render(preact.h(() => screenFor("whats-new").render({})));
+  assert.match(html, /New in TizenShelf/);
+  assert.match(html, /&lt;b>Help&lt;\/b> on your phone\./);
+  assert.doesNotMatch(html, /<b>/);
+  first.store.stop();
+  for (const [changes, shown, done, opens] of [
+    [lines, "0.11.0", true, "home"], // shown before
+    [undefined, "", true, "home"], // nothing new said
+    [lines, "", false, "first-run"] // a fresh install: first run, and nothing new later
+  ]) {
+    const again = await start(changes, shown, done);
+    assert.equal(again.opens, opens, JSON.stringify([changes, shown, done]));
+    assert.deepEqual(again.saved, opens === "first-run" ? [{ newShown: "0.11.0" }] : []);
+    again.store.stop();
+  }
+});

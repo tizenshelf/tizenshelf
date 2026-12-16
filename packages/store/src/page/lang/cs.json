@@ -513,6 +513,8 @@
   "updater.removing": "Odebírání: {name}",
   "updater.store": "Otevřít TizenShelf",
   "updater.title": "Aktualizace {name}",
+  "whatsNew.ok": "OK",
+  "whatsNew.title": "Novinky v TizenShelf {v}",
   "withdrawn.remove": "Bezpečná verze zatím není k dispozici. Do té doby ji z televize odeberte.",
   "withdrawn.title": "Tato verze byla stažena",
   "withdrawn.update": "Aktualizujte ji hned, nebo ji z televize odeberte."
