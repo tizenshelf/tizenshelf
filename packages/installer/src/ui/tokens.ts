@@ -185,6 +185,8 @@ export const motion = {
   state: 150,
   waveCycle: 1000,
   glide: 2000,
+  /** Half a breath of the busy wave under reduced motion (opacity only; a full cycle is twice this). */
+  breath: 1000,
   share: 500,
   pulse: 1200,
   draw: 700,
