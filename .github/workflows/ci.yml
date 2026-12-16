@@ -396,9 +396,17 @@ jobs:
         name: pictures
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
-        run: node docs/screens/pictures.mjs --check
+        run: node docs/screens/pictures.mjs --check --stale-to "$RUNNER_TEMP/stale-pictures"
+      # each stale picture as committed and as this runner drew it
+      - if: failure() && strategy.job-index == 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stale-pictures
+          path: ${{ runner.temp }}/stale-pictures
+          if-no-files-found: ignore
+          retention-days: 7
       - if: failure()
-        run: echo "::error::Reproduce with npm run build && node packages/store/scripts/smooth.mjs --art showcase --budget (needs TV_HARNESS). Stale pictures - node docs/screens/pictures.mjs, then commit them"
+        run: echo "::error::Reproduce with npm run build && node packages/store/scripts/smooth.mjs --art showcase --budget (needs TV_HARNESS). Stale pictures - node docs/screens/pictures.mjs, then commit them; the artifact stale-pictures has each one as committed and as drawn here"
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled (a job inside installers or screens too), and passes when a path filter
