@@ -14,14 +14,46 @@ Versions: [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#0
 
 ### New
 
+- A site modification such as TizenTube starts once, like any app. The TV shows
+  its icon while the site loads, and then the site. It no longer restarts
+  behind its start screen. On a TV with Tizen 9 the site shows 1 to 3 seconds
+  after the start. Before, it took about 8 seconds.
 - Cancel stops an install while it downloads.
 - A failed install shows a code. Scan it with your phone to open the help for
   that problem. The health check has a code for each problem too.
 - After the store updates itself, it shows what is new, one time.
-- The Install button shows how much of the download is done.
+- When the TV's Voice Guide is on, it reads the store: the name of each item,
+  the steps of an install and how it ended.
+- The store follows the TV's high contrast setting: white words, solid panels
+  and one white ring on the item that has the focus.
 - An app that captures video and sound from a camera or microphone says so in plain words
   before you install it.
 - An app that records video and sound says so in plain words before you install it.
+
+### Fixed
+
+- On a TV with Tizen 4.0 or later, when the installer renews the store's
+  certificate, the store keeps its own key. The apps that the store installed
+  keep their data and their updates.
+- The ring of the search row and of the My apps row stays inside its plate.
+- A site modification that starts without an internet connection says so.
+- The search animation of the installer for a computer keeps moving while it
+  looks for the TV.
+- Every release has the `.dmg` packages for the Mac.
+
+### Known problems
+
+- The installer packages are not signed yet. A Mac asks before the first start:
+  open System Settings, Privacy & Security, and click Open Anyway. Windows
+  shows "Windows protected your PC": click More info, then Run anyway.
+- On a TV with Tizen 6.0, the update from an earlier version to this one needs
+  one restart of the TV: the store tells you so. Later updates do not.
+
+## [0.9.0] - 2026-12-15
+
+### New
+
+- The Install button shows how much of the download is done.
 - A download that the network drops goes on from where it stopped.
 - Apps that nobody has reviewed are shown unless you turn them off in Settings.
   When they are off, Home and Search do not list them.
@@ -89,8 +121,6 @@ Versions: [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#0
 - When a start fails, OK tries it again.
 - When you open a second app while the first one still starts, only the second
   one opens.
-- A release goes out when GitHub has no Mac for its build. The `.dmg`
-  packages for the Mac are added to the release when a Mac builds them.
 
 ### Known problems
 
@@ -104,13 +134,6 @@ Versions: [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#0
   loading dots twice.
 - Home on a site modification's start screen can still let the site open over
   the TV's Home screen.
-- This release can come without the `.dmg` packages for the Mac. Use the Mac
-  single file (Apple silicon or Intel) from the same release. Version 1.0
-  changes how the Mac packages are built.
-
-## [0.9.0] - 2026-12-15
-
-Not published. Its changes are part of 0.9.1.
 
 ## [0.8.0] - 2026-12-09
 
@@ -443,7 +466,7 @@ Not published. Its changes are part of 0.5.0.
 - Community discovery, report triage, and a watch on upstreams that stop
   matching their entry.
 
-[0.9.0]: https://github.com/tizenshelf/tizenshelf/tree/v0.9.0
+[0.9.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.9.0
 [0.8.0]: https://github.com/tizenshelf/tizenshelf/tree/v0.8.0
 [0.7.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.7.0
 [0.6.0]: https://github.com/tizenshelf/tizenshelf/tree/v0.6.0
