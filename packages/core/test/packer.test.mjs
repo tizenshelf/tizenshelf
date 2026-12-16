@@ -178,7 +178,15 @@ test("a site modification is packed with the debug flag, the site and a wildcard
 test("a site modification has Tizen's launch screen, its picture made from the icon", () => {
   const entry = entryFor("demo-mod", "tizenbrew-mods", { debugStart: true });
   const icon = readFileSync(new URL("fixtures/icon-rgba.png", import.meta.url));
-  const files = packModule({ entry, files: modsModule(), counter: 1, runtime, icon });
+  const files = packModule({
+    entry,
+    files: modsModule(),
+    counter: 1,
+    runtime,
+    icon,
+    launchScreen: true
+  });
+  assert.match(text(files, "index.html"), /data-launch-screen="1"/);
   const colour = /data-colours="(#[0-9a-f]{6}),/.exec(text(files, "index.html"))[1];
   assert.ok(
     text(files, "config.xml").includes(
@@ -189,19 +197,25 @@ test("a site modification has Tizen's launch screen, its picture made from the i
   );
   assert.equal(files.get("tizenshelf/launch.png").readUInt32BE(16), 1920);
   // No icon: the start screen's dark.
-  const plain = packModule({ entry, files: modsModule(), counter: 1, runtime });
+  const plain = packModule({ entry, files: modsModule(), counter: 1, runtime, launchScreen: true });
   assert.match(
     text(plain, "config.xml"),
     /background_color="#0d0c0b" image="tizenshelf\/launch\.png"/
   );
   assert.ok(plain.has("tizenshelf/launch.png"));
+  // A TV that leaves the launch screen up (Tizen 3.0): none.
+  const old = packModule({ entry, files: modsModule(), counter: 1, runtime, icon });
+  assert.ok(!text(old, "config.xml").includes("launch_screen"));
+  assert.ok(!old.has("tizenshelf/launch.png"));
+  assert.doesNotMatch(text(old, "index.html"), /data-launch-screen/);
   // Other modules start as before.
   const app = packModule({
     entry: entryFor("demo-app", "tizenbrew-app"),
     files: appModule(),
     counter: 1,
     runtime,
-    icon
+    icon,
+    launchScreen: true
   });
   assert.ok(!text(app, "config.xml").includes("launch_screen"));
   assert.ok(!app.has("tizenshelf/launch.png"));
