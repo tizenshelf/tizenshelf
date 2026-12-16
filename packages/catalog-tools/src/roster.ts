@@ -159,6 +159,8 @@ interface Found {
   homepage?: string;
   ownerId?: number;
   version?: string;
+  /** When the version was published (ISO), when GitHub or npm says. */
+  releasedAt?: string;
 }
 
 export interface RosterDeps extends PictureDeps {
@@ -210,6 +212,8 @@ export function linkedRepos(markdown: string): string[] {
 async function searchGithub(deps: RosterDeps): Promise<Set<string>> {
   const repos = new Set<string>();
   for (const query of GITHUB_QUERIES) {
+    const before = repos.size;
+    let hits = 0;
     // GitHub answers at most 1000 results a search: ten pages.
     for (let page = 1; page <= 10; page += 1) {
       await deps.sleep(SEARCH_PAUSE_MS);
@@ -219,12 +223,16 @@ async function searchGithub(deps: RosterDeps): Promise<Set<string>> {
         )
       );
       const items = list(result.items);
+      hits += items.length;
       for (const item of items) {
         const name = obj(item).full_name;
         if (typeof name === "string" && GITHUB_NAME.test(name)) repos.add(name);
       }
       if (items.length < 100) break;
     }
+    deps.log(
+      `${query}: ${String(hits)} repositories, ${String(repos.size - before)} not found before`
+    );
   }
   for (const source of COMMUNITY_LISTS) {
     const readme = obj(await deps.get(`https://api.github.com/repos/${source}/readme`));
@@ -289,7 +297,8 @@ async function githubFacts(repos: string[], now: Date, deps: RosterDeps): Promis
           ? { homepage: repo.homepageUrl }
           : {}),
         ...(typeof ownerId === "number" ? { ownerId } : {}),
-        ...(newest ? { version: String(newest.tagName) } : {})
+        ...(newest ? { version: String(newest.tagName) } : {}),
+        ...(typeof newest?.publishedAt === "string" ? { releasedAt: newest.publishedAt } : {})
       };
       if (repo.isFork === true) item.no = "A fork of another repository";
       else if (repo.isArchived === true) item.no = "Archived by its owner";
@@ -341,7 +350,8 @@ async function searchNpm(now: Date, deps: RosterDeps): Promise<Found[]> {
       // A TizenBrew module says what it is in packageType; any other package is only a search hit.
       candidate: typeof manifest.packageType === "string",
       ...(openLicense(license) ? { license: openLicense(license) } : {}),
-      ...(typeof manifest.version === "string" ? { version: manifest.version } : {})
+      ...(typeof manifest.version === "string" ? { version: manifest.version } : {}),
+      ...(date ? { releasedAt: date } : {})
     };
     if (!item.license)
       item.no = `No open-source licence in package.json (${oneLine(license, 40) || "none"})`;
@@ -423,6 +433,20 @@ function knownVerdict(
   return item.no ? ["no", item.no] : undefined;
 }
 
+const RECENT_MS = 180 * 86_400_000;
+
+/**
+ * The order apps are checked in: more stars first (each doubling counts one), a release in the
+ * last 180 days counts two more; then by name.
+ */
+function byPromise(now: Date): (a: Found, b: Found) => number {
+  const score = (item: Found) =>
+    Math.log2(1 + (item.stars ?? 0)) +
+    (item.releasedAt && now.getTime() - Date.parse(item.releasedAt) < RECENT_MS ? 2 : 0);
+  return (a, b) =>
+    score(b) - score(a) || (a.upstream.toLowerCase() < b.upstream.toLowerCase() ? -1 : 1);
+}
+
 /** The roster's inputs besides the network. */
 export interface RosterInput {
   entriesDir: string;
@@ -457,7 +481,8 @@ export async function buildRoster(
   const taken = new Set([...listed.ids, ...input.pulls.map((pull) => pull.id)]);
   const seen = new Set<string>();
   let checks = 0;
-  for (const item of found) {
+  // Each run checks a few apps: the likeliest useful ones first, not the first by name.
+  for (const item of [...found].sort(byPromise(input.now))) {
     const key = item.upstream.toLowerCase();
     if (!item.candidate || seen.has(key)) continue;
     seen.add(key);
