@@ -65,8 +65,10 @@ else
   echo "skip=true" >> "$GITHUB_OUTPUT"
   exit 0
 fi
-# (a part sweep on five runners: fewer jobs wait for one of the organization's 20)
-if [ "$args" = --pr ]; then n=5; else n=8; fi
+# Eight runners for every sweep. A shard of the part sweep spends about a minute getting ready and
+# rendering its first pages, then about 2.5 renders a second: on five runners its 2,672 renders
+# made screens the last job of a pull request (6.4 min, p50).
+n=8
 {
   echo "args=$args"
   echo "shards=$(seq "$n" | jq -sc --arg n "$n" 'map("\(.)/" + $n)')"
