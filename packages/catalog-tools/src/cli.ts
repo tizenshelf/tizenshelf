@@ -44,6 +44,7 @@ import { watchEntries } from "./watch.js";
 import { httpJson, liveResolver, type ResolvedFacts, type SourceResolver } from "./resolve.js";
 import { readPackageDir, scanPackage } from "./scan.js";
 import { cosignSigner } from "./signer.js";
+import { isSignedStoreRelease } from "./store-release.js";
 
 type Flags = Map<string, string[]>;
 
@@ -178,6 +179,8 @@ export interface Deps {
   reports?: Parameters<typeof triageCommand>[2];
   /** Runs a rebuild; Docker and git unless a test stands in. */
   runner?: BuildRunner;
+  /** Whether the entry is the store's signed release; GitHub unless a test stands in. */
+  storeRelease?: (entry: CatalogEntry) => Promise<boolean>;
 }
 
 interface Run {
@@ -428,6 +431,7 @@ async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> 
   const revocations = flags.has("revocations")
     ? readRevocations(readFileSync(one(flags, "revocations")))
     : null;
+  const storeRelease = await (deps.storeRelease ?? isSignedStoreRelease)(entry);
   const decision = decideMerge({
     entry,
     previous,
@@ -443,7 +447,8 @@ async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> 
     yara,
     rebuild: rebuilt,
     revocations,
-    scannedSha
+    scannedSha,
+    storeRelease
   });
   const reportInput = {
     entry,

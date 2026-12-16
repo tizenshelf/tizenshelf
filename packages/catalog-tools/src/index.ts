@@ -16,3 +16,4 @@ export * from "./triage.js";
 export * from "./dynamic-run.js";
 export * from "./rebuild.js";
 export * from "./watch.js";
+export * from "./store-release.js";

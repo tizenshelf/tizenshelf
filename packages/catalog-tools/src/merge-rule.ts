@@ -55,6 +55,8 @@ export interface MergeInput {
   revocations?: RevocationList | null;
   /** The commit the scan ran on (the pull request's head then); the merge step compares it with the head at merge time. */
   scannedSha?: string;
+  /** The store's own release, signed by its release workflow (isSignedStoreRelease). */
+  storeRelease?: boolean;
 }
 
 export interface MergeDecision {
@@ -625,6 +627,14 @@ function osv({ external }: MergeInput): string[] {
   ];
 }
 
+const newHostsRule = onUpdate(newHosts);
+const newFindingsRule = onUpdate(newScanFindings);
+
+// The store talks to sdbd and the TV's shared folder by design, and YARA has rules for both. For
+// its own release, signed by its release workflow, what the scan says of its code is shown and
+// does not wait; new privileges and every check of its source still do.
+const STORE_NOTES: Rule[] = [yaraMatches, newHostsRule, newFindingsRule];
+
 /** The rules in the order their reasons are listed. */
 const RULES: Rule[] = [
   newApp,
@@ -643,11 +653,11 @@ const RULES: Rule[] = [
   onUpdate(pinsRevokedBefore),
   onUpdate(partnerPrivileges),
   onUpdate(newPrivileges),
-  onUpdate(newHosts),
+  newHostsRule,
   onUpdate(startsHomeNetwork),
   effectsAsFound,
   onUpdate(newEffects),
-  onUpdate(newScanFindings),
+  newFindingsRule,
   onUpdate(changedManifest),
   onUpdate(otherPeople),
   widgetPrivileges,
@@ -666,8 +676,10 @@ const RULES: Rule[] = [
  * failed condition adds one reason, in plain English.
  */
 export function decideMerge(input: MergeInput): MergeDecision {
-  const reasons = RULES.flatMap((rule) => rule(input));
-  return { auto: reasons.length === 0, reasons, notes: notesOf(input) };
+  const noted = input.storeRelease ? STORE_NOTES : [];
+  const reasons = RULES.filter((rule) => !noted.includes(rule)).flatMap((rule) => rule(input));
+  const notes = [...notesOf(input), ...noted.flatMap((rule) => rule(input))];
+  return { auto: reasons.length === 0, reasons, notes };
 }
 
 /** New hosts that do not stop a merge: same-owner hosts, and hosts named only in links. */
