@@ -175,6 +175,11 @@ export function TopBar(props: {
 }
 
 let barHidden: boolean | "always" = false;
+// A page left scrolled hides the bar; the next screen starts with it shown (its own scroll and
+// Home set it again).
+router.subscribe(() => {
+  setBarHidden(false);
+});
 /**
  * Hides the top bar while the page under it is scrolled (no re-render: a class on the bar);
  * "always" also while the bar has the focus (a picture on the whole screen, which keeps the keys).
