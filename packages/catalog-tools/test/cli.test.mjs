@@ -281,10 +281,10 @@ test("review writes the report and the rule's decision, with every check it need
     scannedSha: SHA
   });
   assert.match(readFileSync(report, "utf8"), /Can merge on its own/);
-  // The review card comes first, then the report.
+  // The decision on top, then the card and the report under Details.
   assert.match(
     readFileSync(report, "utf8"),
-    /^\*\*`[^`]+`\*\* `[a-z0-9-]+` · [^\n]+\n\nprivileges [\s\S]*\n## Decision\n/
+    /^\*\*`[^`]+`\*\* `[a-z0-9-]+` [^\n]+\n\n\*\*Merges on its own\.\*\*[^\n]*\n\n<details><summary>Details<\/summary>\n[\s\S]*\nprivileges [\s\S]*\n## Decision\n[\s\S]*<\/details>\n$/
   );
   assert.match(
     readFileSync(report, "utf8"),

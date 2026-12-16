@@ -351,6 +351,9 @@ function changedFields(entry: CatalogEntry, previous: CatalogEntry): string[] {
 }
 
 const list = (values: string[]) => values.map(q).join(", ");
+// A privilege by its last part (`filesystem.read`), as a person reads it; the report lists the full names.
+const privilegeList = (values: string[]) =>
+  list(values.map((name) => name.slice(name.lastIndexOf("/") + 1)));
 
 /** A merge rule: the reasons the input may not merge alone, none when it passes. */
 type Rule = (input: MergeInput) => string[];
@@ -546,13 +549,16 @@ function partnerPrivileges({ scan }: MergeInput): string[] {
   const partner = scan.privileges.filter((name) => !isPublicPrivilege(name));
   return reasonIf(
     partner.length > 0,
-    `It asks for privileges above the public level: ${list(partner)}.`
+    `It asks for privileges above the public level: ${privilegeList(partner)}.`
   );
 }
 
 function newPrivileges({ scan, previousScan }: MergeInput, previous: CatalogEntry): string[] {
   const privileges = added(scan.privileges, previousScan?.privileges ?? previous.privileges);
-  return reasonIf(privileges.length > 0, `It asks for new privileges: ${list(privileges)}.`);
+  return reasonIf(
+    privileges.length > 0,
+    `It asks for ${String(privileges.length)} new privilege(s): ${privilegeList(privileges)}.`
+  );
 }
 
 // The hosts the approved version named, declared and was seen to reach.
@@ -609,7 +615,7 @@ function widgetPrivileges({ entry, scan }: MergeInput): string[] {
   const declared = [...entry.privileges].sort();
   return reasonIf(
     entry.kind === "wgt" && scan.privileges.join(",") !== declared.join(","),
-    `The entry's privileges ${list(declared)} are not the widget's own ${list(scan.privileges)}.`
+    `The entry's privileges are not what the widget asks for (missing: ${privilegeList(removed(declared, scan.privileges)) || "none"}; extra: ${privilegeList(added(declared, scan.privileges)) || "none"}).`
   );
 }
 
@@ -618,7 +624,7 @@ function clamav({ external }: MergeInput): string[] {
   return [
     external.clamav === "infected"
       ? "ClamAV reports an infection."
-      : "ClamAV could not scan the package."
+      : "ClamAV could not scan the package; its log is in the scan run's scan-out artifact."
   ];
 }
 
