@@ -454,7 +454,9 @@ export function liftCut() {
  * screen, its size at rest and the top of the name under it (a card's), or null when focus is on
  * neither. `grow` is how much larger than at rest it is drawn and `gap` the room from its ring's
  * lower edge (8 px under the box) to the name, both in the frame's own pixels: a frame drawn
- * smaller (1280x720) does not shrink them. Its ring is read from a screenshot (verify-screens.mjs).
+ * smaller (1280x720) does not shrink them. `room` is the least room from the ring to the edge of
+ * the plate it sits on (a focused row's), null when it sits on none. Its ring is read from a
+ * screenshot (verify-screens.mjs).
  */
 export function focusRing() {
   var el = document.querySelector(
@@ -468,10 +470,31 @@ export function focusRing() {
   var least = el.className.indexOf("ap-pic") < 0 ? 1.1 : 1.02;
   var frame = document.querySelector(".os-frame").getBoundingClientRect().width / 1920;
   var lift = r.width / el.offsetWidth;
+  // a row draws its plate on the focused item itself: the ring (8 px out) stays inside it, room
+  // to spare on every side (left, top, right, bottom)
+  var plate = getComputedStyle(f).backgroundColor === "rgba(0, 0, 0, 0)" ? null : f;
+  var p = plate && plate.getBoundingClientRect();
+  var room = plate
+    ? [
+        r.left - 8 * lift - p.left,
+        r.top - 8 * lift - p.top,
+        p.right - r.right - 8 * lift,
+        p.bottom - r.bottom - 8 * lift
+      ].map(function (v) {
+        return v / frame;
+      })
+    : [];
   return {
     grow: lift / frame,
     least: least,
     gap: name ? (name.getBoundingClientRect().top - (r.bottom + 8 * lift)) / frame : null,
+    room: plate ? Math.min.apply(null, room) : null,
+    rooms: plate ? room.map(Math.round).join(" ") : "",
+    ring: [r.left - 8 * lift, r.top - 8 * lift, r.right + 8 * lift, r.bottom + 8 * lift].map(
+      function (v) {
+        return Math.round(v / frame);
+      }
+    ),
     id: f.id || f.className,
     l: r.left,
     t: r.top,

@@ -95,3 +95,19 @@ test("the focused card's lift and room are read in the frame's own pixels", { sk
     assert.ok(Math.abs(box.gap - 10.16) < 0.1, "gap " + String(box.gap));
   }
 });
+
+test("a focused row's icon ring is measured against the row's plate", { skip }, async () => {
+  // a 96 px icon lifted by 1.12 from its start edge in a 124 px row with 14 px of padding: the
+  // ring (8.96 px out) ends 0.72 px past the plate's top and 5 px inside its start
+  await page.setContent(
+    "<!doctype html><style>*{margin:0}body{background:#000}" +
+      ".os-frame{position:relative;width:1920px;height:1080px}" +
+      ".f{display:flex;align-items:center;height:124px;width:800px;padding:0 14px;margin:200px;" +
+      "background:rgba(255,255,255,.12)}.os-appicon{width:96px;height:96px;background:#246;" +
+      "transform-origin:0 50%;transform:scale(1.12)}</style>" +
+      '<div class="os-frame"><div class="f" id="f-row"><div class="os-appicon"></div></div></div>'
+  );
+  const box = await page.evaluate(`(${focusRing.toString()})()`);
+  assert.equal(box.id, "f-row");
+  assert.ok(Math.abs(box.room + 0.72) < 0.05, "room " + String(box.room));
+});
