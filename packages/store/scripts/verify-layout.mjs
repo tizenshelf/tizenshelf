@@ -15,7 +15,8 @@
 //   grid     [data-grid] boxes whose start edge is not on a grid line
 //   white    a white fill wider than 400 px on anything but a button or a tab: a slab, not focus
 //   states   an open item ([data-open]: a pane's row, the open tab, a chosen filter) with a plate,
-//            a sibling at rest with words as white as the open one's,
+//            a sibling at rest with words as white as the open one's (but in high contrast,
+//            cfg.contrast, where every word is white and the open one has its mark),
 //            or without full-white words, or a focused row, tab or filter without its plate
 //            Labels inside [data-whole] (the Settings list) show in full at rest in every shipped
 //            language (cfg.whole: all but the pseudo language), with no ellipsis to read them by.
@@ -399,7 +400,8 @@ export function measure(cfg) {
   Array.prototype.forEach.call(frame.querySelectorAll("[data-open]"), function (el) {
     // its siblings at rest (neither open nor focused) have muted words: white is for open
     Array.prototype.forEach.call(el.parentNode.children, function (o) {
-      if (o === el || o.hasAttribute("data-open") || o.classList.contains("f")) return;
+      if (cfg.contrast || o === el || o.hasAttribute("data-open") || o.classList.contains("f"))
+        return;
       if (o.id.indexOf("f-") !== 0 || !white(getComputedStyle(o).color)) return;
       out.states.push(label(o) + " is at rest with full-white words, as the open one");
     });

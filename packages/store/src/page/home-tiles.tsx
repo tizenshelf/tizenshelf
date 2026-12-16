@@ -124,6 +124,7 @@ addCss(
     ".hm-row .cat{margin-top:4px;font-size:" +
     String(typeScale.secondary) +
     "px;opacity:.62}" +
+    "html.os-hc .hm-row .cat:not(.warn){opacity:1;color:#fff}" +
     // its last job failed: the line says so instead, as the app page does
     ".hm-row .cat.warn{color:" +
     ev.attention +

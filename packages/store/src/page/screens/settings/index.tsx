@@ -215,6 +215,8 @@ addCss(
       String(ev.radius.panel) +
       "px}",
     ".os-pane-f.f{background:" + ev.panel + "}",
+    // high contrast: the white ring at its edge (css.ts, as a row with no icon)
+    "html.os-hc .os-pane-f.f{box-shadow:inset 0 0 0 4px #fff}",
     ".os-gap>.os-label{display:block;margin-bottom:16px}",
     ".os-gap .os-step+.os-step{margin-top:16px}",
     // three columns of plain rows; a row's plate hangs 24 px past its text, so the columns sit

@@ -5,12 +5,16 @@
 // so while Voice Guide is on, the focused item also takes DOM focus. While it is off nothing
 // changes: focus() costs a style pass and scrolls the parents that clip the item.
 //
+// High contrast puts the class os-hc on html: the stylesheet has a high-contrast twin of each
+// colour (css.ts, tokens.ts `contrast`).
+//
 // webapis.js is loaded after the page has drawn, so it costs the start nothing. A TV without it, or
 // a key the TV does not know, leaves the page as it is.
 
 import { focus } from "./focus";
 
 const VOICE = "VOICE_GUIDE_KEY";
+const CONTRAST = "ACCESSIBILITY_HIGH_CONTRAST";
 
 interface TvInfo {
   TvInfoMenuKey?: Record<string, string>;
@@ -60,11 +64,14 @@ function apply(key: string, value: number): void {
   if (key === VOICE) {
     voiceOn = value === 1;
     speakItem(focus.current());
+  } else {
+    const html = document.documentElement;
+    html.className = html.className.replace(/ ?os-hc\b/g, "") + (value === 1 ? " os-hc" : "");
   }
 }
 
 function watch(info: TvInfo): void {
-  [VOICE].forEach((name) => {
+  [VOICE, CONTRAST].forEach((name) => {
     const key = info.TvInfoMenuKey?.[name] ?? name;
     try {
       apply(name, info.getMenuValue(key));
@@ -87,6 +94,8 @@ export function watchTvSettings(): void {
     watch(api.tvinfo);
     return;
   }
+  // (Tizen 9 gives the page window.webapis itself. That a TV without it loads this script, under the
+  // page's script-src 'self', is not proven on a TV yet)
   const script = document.createElement("script");
   script.src = "$WEBAPIS/webapis/webapis.js";
   script.onload = (): void => {

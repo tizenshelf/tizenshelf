@@ -85,6 +85,8 @@ addCss(
     "}" +
     ".os-art.on{opacity:1}.os-art.now{transition:none}" +
     ".os-bd{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden}" +
+    // high contrast: the backdrop dimmed, so white words stand 7:1 or more over a white picture
+    "html.os-hc .os-bd:after{content:'';position:absolute;left:0;top:0;width:1920px;height:1080px;background:rgba(13,12,11,.72)}" +
     // each slot is a layer of its own, shown or hidden whole: a swap only changes which one shows,
     // so neither the page under it nor the slot going away is drawn again
     ".os-bd-l{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0;will-change:opacity}" +

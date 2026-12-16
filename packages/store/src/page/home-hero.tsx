@@ -23,9 +23,6 @@ const LONG_NAME = 16;
 /** The same beside the icon, in the 872 px left of it. */
 const LONG_NAME_ICON = 13;
 
-/** The meta line's colour (4.5:1 or more on every app's wash: field.ts). */
-const META = "rgba(245,245,247,.78)";
-
 /** Where the hero's words end and its buttons start. */
 const HERO = { textBottom: 446, buttons: 474 };
 
@@ -58,7 +55,7 @@ addCss(
     // the meta line: words with small dots between them, no badges
     // (brighter than other muted words: it stands on the app's wash, not on the dark ground)
     ".hm-meta{display:flex;align-items:center;font-size:24px;font-weight:600;white-space:nowrap;color:" +
-    META +
+    ev.meta +
     "}" +
     ".hm-meta>span{display:flex;align-items:center;flex:none}" +
     ".hm-meta>.x{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}" +
@@ -69,7 +66,7 @@ addCss(
     "}" +
     ".hm-fail svg{flex:none;margin-right:10px}" +
     ".hm-meta i{flex:none;width:5px;height:5px;margin:0 14px;border-radius:50%;background:" +
-    META +
+    ev.meta +
     "}" +
     ".hm-meta .ok{color:" +
     ev.passed +

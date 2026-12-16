@@ -388,6 +388,7 @@ addCss(
     ".os-btn.ma-f.f{color:" + ev.ink + "}",
     ".os-btn.ma-f.f:after{background:" + ev.text + "}",
     ".ma-f b{font-weight:600;opacity:.62}",
+    "html.os-hc .ma-f b{opacity:1}",
     ".ma-f .os-mq>span{position:relative}",
     // the chosen word's 2 px underline, under the text, not under the plate
     ".ma-f.on .os-mq>span:after{content:'';position:absolute;left:0;right:0;bottom:-6px;height:2px;background:currentColor}",

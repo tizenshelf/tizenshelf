@@ -36,6 +36,8 @@ export const ev = {
   /** Secondary text: the same white at 62 %; 80 % in a focused row. */
   muted: "rgba(245,245,247,.62)",
   mutedLit: "rgba(245,245,247,.8)",
+  /** Home's meta line (4.5:1 or more on every app's wash: field.ts). */
+  meta: "rgba(245,245,247,.78)",
   passed: "#f5f5f7",
   attention: "#ffbd6b",
   /** Text on the focused plate, the one white fill on screen. */
@@ -73,6 +75,27 @@ export const ev = {
   /** A square card: six across the safe area (6 x 248 + 5 x 48 = 1728). */
   card: { w: 248, h: 248, gap: 48 },
   family: '"Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif'
+};
+
+/**
+ * High contrast, the TV's accessibility setting (class os-hc on html, tv-settings.ts): each value on
+ * the left is drawn as the one on the right (css.ts). Words are white; fills are opaque, so no
+ * picture shows through them; the focus ring is solid white, with no gap of the ground in it.
+ */
+export const contrast: Record<string, string> = {
+  [ev.text2]: "#fff",
+  [ev.muted]: "#fff",
+  [ev.mutedLit]: "#fff",
+  [ev.meta]: "#fff",
+  [colors.text2]: "#fff",
+  [colors.muted]: "#fff",
+  [ev.panel]: "#1f1e1d",
+  [ev.fill]: "#3a3937",
+  [ev.sel]: "#373634",
+  [ev.row]: "#302f2d",
+  [ev.plate]: "#2e2d2b",
+  [ev.bar]: "#1e1c1a",
+  [ev.ring]: "0 0 0 8px #fff"
 };
 
 /** "transform 240ms cubic-bezier(...)": a transition of `prop` on one of the Evening timings. */
