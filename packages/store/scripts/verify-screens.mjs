@@ -69,6 +69,8 @@ import {
 } from "./verify-layout.mjs";
 /** Clear room around a focused, lifted plate (px in the 1920 frame): navigation rule. */
 const PLATE_ROOM = 12;
+/** Least room from a focused row icon's ring to the edge of the row's plate (px in the 1920 frame). */
+const RING_ROOM = 12;
 import { listenFree, routeService } from "./service-route.mjs";
 import {
   cssRules,
@@ -1149,7 +1151,7 @@ async function ringOf(page) {
       inner = Math.min(inner, ratio(ring, at(...side(2 * k))));
       outer = Math.min(outer, ratio(ring, at(...side(11 * k))));
     }
-    return { id: box.id, grow: box.grow, least: box.least, inner, outer, gap: box.gap };
+    return { ...box, inner, outer };
   } finally {
     await rest.evaluate((el) => el.remove());
   }
@@ -1488,7 +1490,7 @@ async function check(page, r) {
   record(r.name, "focus lift", cut === "", cut);
   // focus shows on any icon: the focused card or row icon is 10 % larger than at rest, and its
   // white ring stands out by 3:1 from what touches it on both sides (the gap of the ground
-  // inside, whatever is outside)
+  // inside, whatever is outside); in a row, the ring keeps 12 px of the row's plate clear all round
   const ring = await ringOf(page);
   if (ring)
     record(
@@ -1497,7 +1499,8 @@ async function check(page, r) {
       ring.grow >= ring.least &&
         ring.inner >= 3 &&
         ring.outer >= 3 &&
-        (ring.gap === null || ring.gap >= 8),
+        (ring.gap === null || ring.gap >= 8) &&
+        (ring.room === null || ring.room >= RING_ROOM),
       ring.id +
         " x" +
         ring.grow.toFixed(3) +
@@ -1506,7 +1509,11 @@ async function check(page, r) {
         " inside, " +
         ring.outer.toFixed(2) +
         " outside" +
-        (ring.gap === null ? "" : ", " + ring.gap.toFixed(1) + " px to the name")
+        (ring.gap === null ? "" : ", " + ring.gap.toFixed(1) + " px to the name") +
+        (ring.room === null ? "" : ", " + ring.rooms + " px to its plate") +
+        " [" +
+        ring.ring.join(",") +
+        "]"
     );
   // every card's edge stands out from the ground, and no rounded icon shows a notch of it
   const cards = await cardEdges(page);
