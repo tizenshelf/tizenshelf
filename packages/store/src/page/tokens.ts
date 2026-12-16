@@ -53,7 +53,8 @@ export const ev = {
   /** The top bar's track: dark enough that it reads over any picture behind it, light enough (with
    * its hairline) that a TV's black does not swallow it. */
   bar: "rgba(30,28,26,.9)",
-  radius: { button: 16, card: 22, row: 26, panel: 30, icon: 0.225 },
+  /** `iconRow`: a row whose icon takes the ring; its corner follows the ring's, 12 px out. */
+  radius: { button: 16, card: 22, row: 26, iconRow: 44, panel: 30, icon: 0.225 },
   /** Focus scale per kind of item. */
   // (a card's: 278 px from its 248, a whole number. The browser keeps a lifted card's drawing once it is
   // down; made for a part of a pixel, its thin rim is smeared for as long as it shows)

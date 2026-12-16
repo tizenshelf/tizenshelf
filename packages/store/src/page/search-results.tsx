@@ -31,11 +31,14 @@ addStrings({
     "{n, plural, one {# more match is not reviewed. Show it} other {# more matches are not reviewed. Show them}}"
 });
 
-/** A row: a 96 px icon with 14 px above and below. */
-const ROW_H = 124;
-/** The list starts at y 224 and shows six whole rows, "More below" under them. */
+/**
+ * A row: a 96 px icon with 27 px above and below. Focused, the icon grows by 12 % (5.8 px up and
+ * down) and its ring stands 9 px out: 12 px of the plate stay clear around it.
+ */
+const ROW_H = 150;
+/** The list starts at y 224 and shows five whole rows, "More below" under them. */
 export const LIST_TOP = 224;
-const ROWS = 6;
+const ROWS = 5;
 const HINT = 44;
 
 /** Room kept between a chip slid into view and the strip's edge. */
@@ -176,7 +179,7 @@ export function Results(props: {
   onOpen: (id: string) => void;
 }): VNode {
   return (
-    <ScrollArea max={ROWS * ROW_H + HINT} bleed={14}>
+    <ScrollArea max={ROWS * ROW_H + HINT} bleed={22}>
       {props.hits.map((e) => (
         <Focusable
           key={e.id}
@@ -252,18 +255,19 @@ addCss(
       String(typeScale.secondary) +
       "px}",
     ".sr-chip.off{opacity:.38}",
-    // a row: the plate runs 14 px past it on both sides
+    // a row: the plate runs 22 px past it on both sides, so the focused icon's ring has 12 px clear
     ".sr-row{display:flex;align-items:center;height:" +
       String(ROW_H) +
-      "px;padding:0 14px;margin:0 -14px;border-radius:" +
-      String(ev.radius.row) +
+      "px;padding:0 22px;margin:0 -22px;border-radius:" +
+      String(ev.radius.iconRow) +
       "px}",
     ".sr-row.f{background:" + ev.plate + "}",
     ".sr-hid{height:88px;font-size:" + String(typeScale.secondary) + "px;color:" + ev.muted + "}",
     ".sr-hid.f{color:" + ev.text + "}",
     ".sr-none+.sr-hid{margin-top:24px}",
     ".sr-row .os-appicon{flex:none}",
-    ".sr-tx{flex:1;min-width:0;margin:0 24px}",
+    // (36 px after the icon: 12 px clear of its ring, which grows to the end side)
+    ".sr-tx{flex:1;min-width:0;margin:0 24px;margin-left:36px}",
     ".sr-tx .nm{font-size:" + String(typeScale.head) + "px;line-height:1.2;font-weight:600}",
     ".sr-tx .nm.hl{color:" + ev.mutedLit + "}",
     ".sr-row.f .nm{font-weight:700}",
