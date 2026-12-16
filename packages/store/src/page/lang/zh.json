@@ -473,6 +473,7 @@
   "settings.updates.policy": "適用於新應用程式",
   "settings.updates.until": "到",
   "shots.failed": "此图片未能加载",
+  "shots.label": "截图 {n}/{count}",
   "shots.ours": "由 TizenShelf 拍摄",
   "shots.oursFull": "由 TizenShelf 在测试电视上拍摄，并非开发者提供",
   "start.app": "正在啟動 {name}…",

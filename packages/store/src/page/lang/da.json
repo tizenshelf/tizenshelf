@@ -473,6 +473,7 @@
   "settings.updates.policy": "Til nye apps",
   "settings.updates.until": "Til",
   "shots.failed": "Billedet blev ikke indlæst",
+  "shots.label": "Skærmbillede {n} af {count}",
   "shots.ours": "Taget af TizenShelf",
   "shots.oursFull": "Taget af TizenShelf på et test-tv, ikke af udviklerne",
   "start.app": "Starter {name}…",

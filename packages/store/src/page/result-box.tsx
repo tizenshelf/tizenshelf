@@ -6,13 +6,13 @@
 // store is behind another app: what ends then waits until the store shows again. On the app's own
 // page there is no box: its button and its failure view say it there.
 
-import { h, type VNode } from "preact";
+import { Fragment, h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { StoreState } from "./api";
 import { addCss } from "./css";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
-import { AppIcon } from "./kit";
+import { AppIcon, Spoken } from "./kit";
 import { router } from "./router";
 import { type Store, useStore } from "./state";
 import { SELF } from "./updater-host";
@@ -291,7 +291,7 @@ function BoxView(props: { box: Box; out: boolean; state: StoreState | null }): V
 let pairedTold: { of: Store; n: number } | null = null;
 
 /** The boxes, one at a time, in the shell over every screen: what the shell's `store` ended. */
-export function ResultBox(props: { store: Store }): VNode | null {
+export function ResultBox(props: { store: Store }): VNode {
   const store = useStore(props.store);
   const state = store.state;
   const [shown, setShown] = useState<{ box: Box; out: boolean } | null>(null);
@@ -357,5 +357,10 @@ export function ResultBox(props: { store: Store }): VNode | null {
     if (!shown) next();
   }, [state, visible]);
 
-  return shown ? <BoxView box={shown.box} out={shown.out} state={state} /> : null;
+  return (
+    <Fragment>
+      {shown ? <BoxView box={shown.box} out={shown.out} state={state} /> : null}
+      <Spoken text={shown ? shown.box.title + ", " + shown.box.line : ""} end />
+    </Fragment>
+  );
 }

@@ -473,6 +473,7 @@
   "settings.updates.policy": "สำหรับแอปใหม่",
   "settings.updates.until": "ถึง",
   "shots.failed": "โหลดภาพนี้ไม่ได้",
+  "shots.label": "ภาพหน้าจอ {n} จาก {count}",
   "shots.ours": "ถ่ายโดย TizenShelf",
   "shots.oursFull": "ถ่ายโดย TizenShelf บนทีวีทดสอบ ไม่ใช่โดยผู้สร้าง",
   "start.app": "กำลังเริ่ม {name}…",

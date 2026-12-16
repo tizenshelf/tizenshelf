@@ -473,6 +473,7 @@
   "settings.updates.policy": "Cho ứng dụng mới",
   "settings.updates.until": "Đến",
   "shots.failed": "Không tải được hình này",
+  "shots.label": "Ảnh chụp màn hình {n} trên {count}",
   "shots.ours": "Do TizenShelf chụp",
   "shots.oursFull": "Do TizenShelf chụp trên TV thử nghiệm, không phải của nhà phát triển",
   "start.app": "Đang khởi động {name}…",

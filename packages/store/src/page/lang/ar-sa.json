@@ -473,6 +473,7 @@
   "settings.updates.policy": "للتطبيقات الجديدة",
   "settings.updates.until": "إلى",
   "shots.failed": "لم يتم تحميل هذه الصورة",
+  "shots.label": "لقطة الشاشة {n} من {count}",
   "shots.ours": "التقطها TizenShelf",
   "shots.oursFull": "التقطها TizenShelf على تلفاز للاختبار، لا صانعو التطبيق",
   "start.app": "جارٍ تشغيل {name}…",

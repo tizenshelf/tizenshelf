@@ -251,6 +251,7 @@ async function reach(item, from) {
   focus.set(from);
 }
 
+// (never Mute or volume: a long press on Mute is the TV's accessibility shortcut)
 test("the page starts, asks Tizen for the colour and number keys and draws Home", async () => {
   // Before the service answers, a screen draws nothing (the Shell shows the splash instead).
   const { render } = require("preact-render-to-string");

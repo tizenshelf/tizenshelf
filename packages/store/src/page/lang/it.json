@@ -473,6 +473,7 @@
   "settings.updates.policy": "Per le nuove app",
   "settings.updates.until": "Alle",
   "shots.failed": "Questa immagine non si è caricata",
+  "shots.label": "Schermata {n} di {count}",
   "shots.ours": "Fatta da TizenShelf",
   "shots.oursFull": "Fatta da TizenShelf su un televisore di prova, non dagli autori",
   "start.app": "Avvio di {name}…",

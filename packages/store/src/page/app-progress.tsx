@@ -42,6 +42,11 @@ export function stepLabel(job: LiveJob | undefined): string {
   return t(key) === key ? t("app.step.install") : t(key);
 }
 
+/** The step in words without its percent: what Voice Guide hears, once a step (kit Spoken). */
+export function stepWords(job: LiveJob | undefined): string {
+  return stepLabel(job?.step === "download" ? { ...job, percent: undefined } : job);
+}
+
 /** The bar along the bottom edge of a primary button while its app's job runs. */
 export function JobBar(props: { job: LiveJob | undefined }): VNode {
   return (

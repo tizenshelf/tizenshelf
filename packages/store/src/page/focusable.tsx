@@ -30,6 +30,10 @@ export interface FocusableProps {
    * the focus plate unless it has the focus (the screens check looks for it). */
   open?: boolean;
   style?: Record<string, string | number>;
+  /** What the TV's Voice Guide says for the item, when its words are not enough (a card: name,
+   * category, state). Such an item has no role (role=""), so Tizen 3.0 reads no wrong one; an item
+   * read by its words is a button. */
+  label?: string;
   children?: ComponentChildren;
 }
 
@@ -229,6 +233,9 @@ export function Focusable(props: FocusableProps): VNode {
       id={"f-" + props.id}
       class={props.class + (focused ? " f" : "")}
       data-open={props.open ? "1" : undefined}
+      // (role="" is not in the type: it is no role, which Tizen 3.0 reads as the name alone)
+      {...({ role: props.label === undefined ? "button" : "" } as object)}
+      aria-label={props.label}
       style={props.style}
     >
       {props.children}

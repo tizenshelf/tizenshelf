@@ -22,13 +22,13 @@ import { focus } from "./focus";
 import { Focusable, focusComing, registerDrawn } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
-import { AppIcon, At, Button, Label, iconState } from "./kit";
+import { AppIcon, At, Button, Label, Spoken, iconState } from "./kit";
 import { setBarHidden } from "./rail";
 import { router } from "./router";
 import { SELF_ID } from "./board-model";
 import { ScrollArea, scrolled } from "./scroll";
 import type { Failure, LiveJob, StoreView } from "./state";
-import { JobBar, Stages, jobOf, stepLabel } from "./app-progress";
+import { JobBar, Stages, jobOf, stepLabel, stepWords } from "./app-progress";
 import {
   TvSteps,
   failText,
@@ -40,6 +40,7 @@ import {
 import { FailureReport } from "./report-failure";
 import { failHelp, HelpCode } from "./help-link";
 import { FRAME, ev, type as typeScale } from "./tokens";
+import { liveRegions } from "./tv-settings";
 
 addStrings({
   "app.kind.tizenbrew-mods": "Changes a website",
@@ -344,7 +345,7 @@ function appWarning(
 ): VNode | null {
   if (problem) {
     return (
-      <div class="ap-warn ap-fail" role="alert">
+      <div class="ap-warn ap-fail" role={liveRegions ? "alert" : undefined}>
         {refusedBy(problem) ? (
           <Row icon="warn" tone="w" title={t("tv.title")} detail={t("tv.body")}>
             <TvSteps />
@@ -358,7 +359,7 @@ function appWarning(
   }
   if (!installed?.withdrawn) return null;
   return (
-    <div class="ap-warn" role="alert">
+    <div class="ap-warn" role={liveRegions ? "alert" : undefined}>
       <Row
         icon="warn"
         tone="w"
@@ -501,6 +502,34 @@ function appActions(
   );
 }
 
+/**
+ * What Voice Guide hears of the app's job: each step once (not each percent), then how it ended.
+ * Empty before the first job of the page.
+ */
+function useJobWords(
+  name: string,
+  busy: boolean,
+  job: LiveJob | undefined,
+  failed: boolean
+): string {
+  const kind = useRef<string | null>(null);
+  if (busy) {
+    kind.current = job?.kind ?? "install";
+    return stepWords(job);
+  }
+  if (kind.current === null) return "";
+  if (failed)
+    return t(
+      kind.current === "remove"
+        ? "box.notRemoved"
+        : kind.current === "update"
+          ? "box.notUpdated"
+          : "box.notInstalled",
+      { name: name }
+    );
+  return kind.current === "remove" ? "" : t("box.installed", { name: name });
+}
+
 export function AppParts(props: {
   entry: CatalogEntry;
   state: StoreState;
@@ -544,6 +573,7 @@ export function AppParts(props: {
   const job = jobOf(props.store, e.id);
   const busy = action === "busy";
   const { failed, problem, setExplain } = useProblem(props.store, e.id, busy);
+  const words = useJobWords(e.name, busy, job, problem !== undefined);
   const other = otherView(views, e, props.store, installed, { list: shots, at: shot }, failed);
   if (other) return other;
   const open = views.open;
@@ -596,6 +626,7 @@ export function AppParts(props: {
           </div>
         </ScrollArea>
       </At>
+      <Spoken text={words} end={!busy} />
     </div>
   );
 }

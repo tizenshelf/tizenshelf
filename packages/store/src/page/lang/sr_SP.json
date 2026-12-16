@@ -473,6 +473,7 @@
   "settings.updates.policy": "За нове апликације",
   "settings.updates.until": "До",
   "shots.failed": "Ова слика се није учитала",
+  "shots.label": "Снимак екрана {n} од {count}",
   "shots.ours": "Снимио TizenShelf",
   "shots.oursFull": "Снимио TizenShelf на пробном телевизору, не аутори",
   "start.app": "{name} се покреће…",

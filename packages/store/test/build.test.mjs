@@ -35,6 +35,8 @@ test("the built widget names the store's app, service and privileges", async () 
   assert.match(xml, /<tizen:content src="service\/service\.js"\/>/);
   // Kept icons and screenshots are served by the service: the page may load images from it.
   assert.match(xml, /img-src &apos;self&apos; data: blob: http:\/\/127\.0\.0\.1:2790 /);
+  // Voice Guide reads the store: use.voiceguide keeps its default (on)
+  assert.doesNotMatch(xml, /use\.voiceguide/);
   assert.doesNotMatch(path.basename(file), /\.(wgt|zip)$/);
   // The licences of preact and the font ship with them.
   const notices = entryText(archive, "THIRD-PARTY-NOTICES.txt");

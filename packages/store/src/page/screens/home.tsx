@@ -98,6 +98,18 @@ function shelfWithPreviews(
   return (previewsOf(state) as CatalogEntry[]).concat(first ? shelfOf(all, first) : []);
 }
 
+/** What each card tells Voice Guide after its name: installed, or an update ready. */
+function ownedOf(state: StoreState | null): Record<string, string> {
+  const owned: Record<string, string> = {};
+  state?.apps.forEach((a) => {
+    if (a.status === "installed")
+      owned[a.entryId] = t(
+        a.updateVersion === null ? "common.installed" : "common.updateAvailable"
+      );
+  });
+  return owned;
+}
+
 function Home(): VNode | null {
   // a new store (the screen checker's next render; never on the TV) starts Home afresh
   if (memo.of !== sharedStore()) {
@@ -191,6 +203,8 @@ function Home(): VNode | null {
   useFailedPictures();
   // the apps whose last job failed: their cards say so
   const failedKey = Object.keys(store.failed ?? {}).join(",");
+  const owned = ownedOf(state);
+  const ownedKey = JSON.stringify(owned);
   // the icons kept and given up: a card drawn while its icon was on its way draws again
   const iconsKey = JSON.stringify(state?.icons ?? {});
   // the art prepared for the store, else the lit icon (a screenshot is never a hero)
@@ -291,15 +305,25 @@ function Home(): VNode | null {
       <Hero entry={hero} state={state} store={store} out={out} art={!!shot} />
       {/* the rows draw again only when what they show changes, not when the hero does */}
       {shelf.length > 0 ? (
-        <Same k={key + "|" + String(col) + "|" + failedKey + "|" + iconsKey}>
+        <Same k={key + "|" + String(col) + "|" + failedKey + "|" + iconsKey + "|" + ownedKey}>
           <At x={0} y={ROWS.shelf} w={1920} class="hm-sh">
-            <Shelf entries={shelf} col={col} failed={store.failed} />
+            <Shelf entries={shelf} col={col} failed={store.failed} owned={owned} />
           </At>
         </Same>
       ) : null}
       <Same
         k={
-          allKey + "|" + String(community) + "|" + String(allRow) + "|" + failedKey + "|" + iconsKey
+          allKey +
+          "|" +
+          String(community) +
+          "|" +
+          String(allRow) +
+          "|" +
+          failedKey +
+          "|" +
+          iconsKey +
+          "|" +
+          ownedKey
         }
       >
         <At x={0} y={allTop} w={1920} class={"hm-all" + (peeks ? " hm-peek" : "")}>
@@ -308,6 +332,7 @@ function Home(): VNode | null {
             community={community}
             row={allRow}
             failed={store.failed}
+            owned={owned}
             onCommunity={() => {
               router.push("search");
             }}

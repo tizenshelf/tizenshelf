@@ -473,6 +473,7 @@
   "settings.updates.policy": "Uusille sovelluksille",
   "settings.updates.until": "Asti",
   "shots.failed": "Tätä kuvaa ei voitu ladata",
+  "shots.label": "Kuvakaappaus {n}/{count}",
   "shots.ours": "TizenShelfin ottama",
   "shots.oursFull": "TizenShelfin ottama testitelevisiossa, ei tekijöiden",
   "start.app": "{name} käynnistyy…",

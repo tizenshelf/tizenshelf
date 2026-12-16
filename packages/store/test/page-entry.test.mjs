@@ -32,9 +32,10 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
     listeners.resize();
     assert.equal(root.style.transform, "");
 
+    // (and the TV's webapis.js, for its accessibility settings)
     assert.deepEqual(
       doc.head.childNodes.map((s) => s.src),
-      ["lang-it.js"]
+      ["$WEBAPIS/webapis/webapis.js", "lang-it.js"]
     );
     await until(() => store.view().status === "ready", "the store is ready");
     // Ready, but the strings are not: the splash stays, rather than a screen in English.

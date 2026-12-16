@@ -473,6 +473,7 @@
   "settings.updates.policy": "Dla nowych aplikacji",
   "settings.updates.until": "Do",
   "shots.failed": "Ten obraz się nie wczytał",
+  "shots.label": "Zrzut ekranu {n} z {count}",
   "shots.ours": "Wykonane przez TizenShelf",
   "shots.oursFull": "Wykonane przez TizenShelf na testowym telewizorze, nie przez twórców",
   "start.app": "Uruchamianie {name}…",
