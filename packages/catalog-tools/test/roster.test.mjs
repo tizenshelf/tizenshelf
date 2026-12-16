@@ -210,6 +210,54 @@ test("every app the searches find gets a verdict, and a clean one an entry with 
   );
 });
 
+test("the daily cap takes the likeliest apps first: stars and a recent release, not the name", async () => {
+  // As on 2026-12-16: a 76-star Steam Link client came after small repositories by name.
+  const old = { nodes: [{ ...repo("x").releases.nodes[0], publishedAt: "2025-06-01T00:00:00Z" }] };
+  const facts = {
+    "aaa/tictactoe": repo("aaa/tictactoe", { stargazerCount: 0 }),
+    "bbb/stale-but-starred": repo("bbb/stale-but-starred", { stargazerCount: 20, releases: old }),
+    "pebeto/tizen-steam-link": repo("pebeto/tizen-steam-link", { stargazerCount: 76 })
+  };
+  const entries = tempDir();
+  const { roster } = await buildRoster(
+    { entriesDir: entries, pulls: [], refused: {}, now: NOW, maxProposals: 1 },
+    {
+      get: async (url) => {
+        if (url.includes("/search/repositories"))
+          return url.includes("page=1") && url.includes("topic%3Atizen&")
+            ? { items: Object.keys(facts).map((full_name) => ({ full_name })) }
+            : { items: [] };
+        if (url.includes("/-/v1/search")) return { objects: [] };
+        if (url.endsWith("/readme")) return {};
+        throw new Error(`${url} answered 404`);
+      },
+      graphql: async (query) =>
+        Object.fromEntries(
+          [...query.matchAll(/(r\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\)/g)].map(
+            ([, alias, o, n]) => [alias, facts[`${o}/${n}`]]
+          )
+        ),
+      getBytes: async (url) => Buffer.from(url),
+      resolver: {
+        resolve: async () => ({}),
+        latest: async ({ source }) => ({
+          source: { ...source, ownerId: 42, tag: "v1.0.0", asset: "app.wgt" },
+          artifactUrl: `https://github.com/${source.repo}/releases/download/v1.0.0/app.wgt`
+        })
+      },
+      unpack: async () => new Map([["config.xml", Buffer.from(config)]]),
+      sleep: async () => {},
+      log: () => {}
+    }
+  );
+  const verdicts = Object.fromEntries(roster.rows.map((row) => [row.upstream, row.verdict]));
+  assert.deepEqual(verdicts, {
+    "aaa/tictactoe": "later",
+    "bbb/stale-but-starred": "later",
+    "pebeto/tizen-steam-link": "propose"
+  });
+});
+
 test("image addresses resolve inside the repository at the commit read, other hosts are left out", () => {
   const c = "c".repeat(40);
   assert.deepEqual(
