@@ -305,6 +305,28 @@ test("the top bar shows while the focus is in it, also over a page left scrolled
   }
 });
 
+test("a scrolled page's hidden top bar does not follow to the next screen", async () => {
+  const { setBarHidden } = await import("../build/page/rail.js");
+  const { focus } = await import("../build/page/focus.js");
+  const { router } = await import("../build/page/router.js");
+  const el = { className: "os-bar" };
+  globalThis.document = { getElementById: (id) => (id === "os-bar" ? el : null) };
+  try {
+    focus.register("row", { x: 0, y: 500, w: 10, h: 10 });
+    focus.set("row");
+    setBarHidden(true);
+    assert.equal(el.className, "os-bar hide");
+    router.go("search");
+    focus.register("key-q", { x: 0, y: 300, w: 10, h: 10 });
+    focus.set("key-q");
+    assert.equal(el.className, "os-bar");
+  } finally {
+    router.go("home");
+    focus.clear();
+    delete globalThis.document;
+  }
+});
+
 test("FitText lands on the largest step that fits, then wraps what never fits", async () => {
   const { FitText } = await import("../build/page/kit.js");
   const preact = require("preact");
