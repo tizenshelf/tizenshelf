@@ -1,0 +1,56 @@
+name: release-catalog
+
+# After `release` published a v* tag, this tells the catalog (tizenshelf/tizenshelf-catalog) at
+# once, so its update bot proposes the new store version now instead of at its next hourly run.
+# It sends a `tizenshelf-release` repository dispatch with the TizenShelf GitHub App's token.
+# The App's key is a secret of the `release-bot` environment, which only main may use, so this
+# runs on main after the tag's run and not in release.yml itself.
+# It is never red for a failed dispatch: it warns, and the catalog's hourly run still finds the
+# release. On a warning, check that the App is installed on tizenshelf-catalog with contents
+# write, then use "Re-run jobs".
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] main's own code and one API call; nothing of the run is read
+    workflows: [release]
+    types: [completed]
+
+permissions: {}
+
+# One dispatch per release run; a re-run waits for the first.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: dispatch
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      startsWith(github.event.workflow_run.head_branch, 'v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release-bot
+    permissions: {}
+    steps:
+      # A release run is the push of a tag vX.Y.Z; its head_branch is the tag.
+      - id: tag
+        env:
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: if [[ $TAG =~ ^v[0-9] ]]; then echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - id: app
+        if: steps.tag.outputs.ok == 'true'
+        # No token is a warning, not a red run: the hourly run still finds the release.
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.TIZENSHELF_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.TIZENSHELF_BOT_PRIVATE_KEY }}
+          owner: tizenshelf
+          repositories: tizenshelf-catalog
+          permission-contents: write
+      - if: steps.app.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          gh api repos/tizenshelf/tizenshelf-catalog/dispatches -f event_type=tizenshelf-release ||
+            echo "::warning::The catalog was not told of this release; its hourly run will find it."
