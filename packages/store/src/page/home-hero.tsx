@@ -11,12 +11,12 @@ import { actionFor, installedApp, isPreview, listed, textsOf } from "./entry-inf
 import { addCss } from "./css";
 import { t } from "./i18n";
 import { Icon } from "./icons";
-import { AppIcon, At, Button } from "./kit";
+import { AppIcon, At, Button, Spoken } from "./kit";
 import { notInstalled } from "./install-problem";
 import { router } from "./router";
 import { ev, move } from "./tokens";
 import type { StoreView } from "./state";
-import { JobBar, jobOf, stepLabel } from "./app-progress";
+import { JobBar, jobOf, stepLabel, stepWords } from "./app-progress";
 
 /** Names longer than this many characters are set smaller (96 px fits about 17 in 1000 px). */
 const LONG_NAME = 16;
@@ -218,6 +218,7 @@ export function Hero(props: {
         >
           {action === "busy" ? <JobBar job={job} /> : null}
         </Button>
+        <Spoken text={action === "busy" ? stepWords(job) : ""} />
         <Button
           id="home-details"
           group="home-actions"

@@ -65,7 +65,14 @@ export function measure(cfg) {
   function shown(el) {
     var s = getComputedStyle(el);
     var r = el.getBoundingClientRect();
-    return s.visibility !== "hidden" && s.display !== "none" && r.width > 0 && r.height > 0;
+    // (.os-sr: words for the TV's Voice Guide alone, kept off the screen)
+    return (
+      s.visibility !== "hidden" &&
+      s.display !== "none" &&
+      r.width > 0 &&
+      r.height > 0 &&
+      el.closest(".os-sr") === null
+    );
   }
   function inside(a, b, slack) {
     return a.l >= b.l - slack && a.r <= b.r + slack && a.t >= b.t - slack && a.b <= b.b + slack;

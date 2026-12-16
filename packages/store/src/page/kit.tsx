@@ -11,13 +11,14 @@
 //   Empty       a full-screen message: what happened, what to do, and buttons to do it.
 
 import { h, type ComponentChildren, type VNode } from "preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { letterTileBackground } from "@tizenshelf/core/dist/letter-tile";
 import { Focusable } from "./focusable";
 import { sha256Hex } from "./hmac";
 import { Icon, type IconName } from "./icons";
 import { isRtl } from "./i18n";
+import { liveRegions, speak } from "./tv-settings";
 import { GRID, TOP, colors, ev, mirrorX, radius, shadows, spanW } from "./tokens";
 
 type Style = Record<string, string | number>;
@@ -316,5 +317,22 @@ export function Empty(props: {
       <div class="os-acts">{props.children}</div>
       {props.status}
     </At>
+  );
+}
+
+/**
+ * Words for the TV's Voice Guide alone, read as they change: a polite live region on Tizen 4.0 and
+ * later. Tizen 3.0 has no working live region, so there words that tell an `end` take DOM focus
+ * while Voice Guide is on (the next key gives it back to the item).
+ */
+export function Spoken(props: { text: string; end?: boolean }): VNode {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (props.end && props.text !== "" && !liveRegions) speak(ref.current);
+  }, [props.text]);
+  return (
+    <div ref={ref} class="os-sr" aria-live={liveRegions ? "polite" : undefined}>
+      {props.text}
+    </div>
   );
 }

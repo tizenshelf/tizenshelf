@@ -473,6 +473,7 @@
   "settings.updates.policy": "Naujoms programoms",
   "settings.updates.until": "Iki",
   "shots.failed": "Šis vaizdas neįkeltas",
+  "shots.label": "Ekrano kopija {n} iš {count}",
   "shots.ours": "Užfiksavo TizenShelf",
   "shots.oursFull": "Užfiksavo TizenShelf bandomajame televizoriuje, ne kūrėjai",
   "start.app": "Paleidžiama {name}…",

@@ -12,7 +12,7 @@ import { focus } from "./focus";
 import { Focusable, focusAt } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
-import { At } from "./kit";
+import { At, Spoken } from "./kit";
 import { setBarHidden } from "./rail";
 import { pictureUrl, whenDecoded } from "./picture";
 import { router } from "./router";
@@ -87,8 +87,13 @@ addCss(
 addStrings({
   "shots.ours": "Taken by TizenShelf",
   "shots.oursFull": "Taken by TizenShelf on a test TV, not by the makers",
-  "shots.failed": "This picture did not load"
+  "shots.failed": "This picture did not load",
+  "shots.label": "Screenshot {n} of {count}"
 });
+
+/** What Voice Guide says for screenshot `i` of `count`. */
+const shotLabel = (i: number, count: number): string =>
+  t("shots.label", { n: String(i + 1), count: String(count) });
 
 /** The screenshot `sha` of the app was taken by TizenShelf, not by its makers. */
 const ours = (entry: CatalogEntry, sha: string): boolean =>
@@ -202,6 +207,7 @@ export function Screenshots(props: {
             id={"app-shot-" + String(i)}
             group="app-shots"
             class="ap-shot"
+            label={shotLabel(i, props.shas.length)}
             onSelect={() => {
               props.onOpen(i);
             }}
@@ -265,6 +271,7 @@ export function FullShot(props: {
         group="app-full"
         initial
         class="ap-full"
+        label={shotLabel(at, props.shas.length)}
         style={{
           position: "absolute",
           left: 0,
@@ -277,6 +284,8 @@ export function FullShot(props: {
       {ours(props.entry, props.shas[at]) ? (
         <Badge words={t("shots.oursFull")} class="ap-fby" />
       ) : null}
+      {/* the arrows change the picture, not the focus: Voice Guide hears which one shows */}
+      <Spoken text={shotLabel(at, props.shas.length)} />
     </At>
   );
 }

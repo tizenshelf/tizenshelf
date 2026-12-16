@@ -473,6 +473,7 @@
   "settings.updates.policy": "Για νέες εφαρμογές",
   "settings.updates.until": "Έως",
   "shots.failed": "Αυτή η εικόνα δεν φορτώθηκε",
+  "shots.label": "Στιγμιότυπο {n} από {count}",
   "shots.ours": "Από το TizenShelf",
   "shots.oursFull": "Τραβήχτηκε από το TizenShelf σε τηλεόραση δοκιμών, όχι από τους δημιουργούς",
   "start.app": "Εκκίνηση του {name}…",

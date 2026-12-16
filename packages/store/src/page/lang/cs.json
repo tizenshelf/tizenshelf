@@ -473,6 +473,7 @@
   "settings.updates.policy": "Pro nové aplikace",
   "settings.updates.until": "Do",
   "shots.failed": "Tento obrázek se nenačetl",
+  "shots.label": "Snímek obrazovky {n} z {count}",
   "shots.ours": "Pořídil TizenShelf",
   "shots.oursFull": "Pořídil TizenShelf na zkušební televizi, ne autoři aplikace",
   "start.app": "{name} se spouští…",

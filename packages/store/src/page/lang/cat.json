@@ -473,6 +473,7 @@
   "settings.updates.policy": "Per a les aplicacions noves",
   "settings.updates.until": "Fins a",
   "shots.failed": "Aquesta imatge no s'ha carregat",
+  "shots.label": "Captura {n} de {count}",
   "shots.ours": "Feta per TizenShelf",
   "shots.oursFull": "Feta per TizenShelf en un televisor de proves, no pels autors",
   "start.app": "S'està iniciant {name}…",

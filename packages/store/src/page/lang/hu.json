@@ -473,6 +473,7 @@
   "settings.updates.policy": "Új alkalmazásokhoz",
   "settings.updates.until": "Eddig",
   "shots.failed": "Ez a kép nem töltődött be",
+  "shots.label": "{n}. képernyőkép, összesen {count}",
   "shots.ours": "A TizenShelf készítette",
   "shots.oursFull": "A TizenShelf készítette egy teszt tévén, nem az alkotók",
   "start.app": "{name} indul…",

@@ -473,6 +473,7 @@
   "settings.updates.policy": "Yeni uygulamalar için",
   "settings.updates.until": "Bitiş",
   "shots.failed": "Bu resim yüklenmedi",
+  "shots.label": "Ekran görüntüsü {n}/{count}",
   "shots.ours": "TizenShelf çekti",
   "shots.oursFull": "Geliştiriciler değil, TizenShelf bir test TV'sinde çekti",
   "start.app": "{name} başlatılıyor…",

@@ -116,6 +116,10 @@ const base = [
   // boxes and its layers stay, so Back lays nothing out and draws nothing again (a TV's Back key
   // laid out 290 boxes and drew 27 tiles again, 100 ms before Home showed). It rises as it returns
   '.os-scr[data-held="1"]{animation:none;transform:translateX(-1920px)}',
+  // the item the TV's Voice Guide reads has DOM focus too (tv-settings.ts): the page draws its focus
+  ".os-frame :focus{outline:0}",
+  // words for Voice Guide alone (kit Spoken): in the page, not on the screen
+  ".os-sr{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}",
   // reduced motion: things change in place; only the backdrop still crossfades
   "@media (prefers-reduced-motion:reduce){.os-scr{animation:none}.os-btn,.ev *,.os-bar *{transition-duration:0s!important}}",
   ".os-appicon{display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-weight:900}",

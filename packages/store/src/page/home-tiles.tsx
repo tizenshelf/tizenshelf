@@ -195,13 +195,20 @@ function Card(props: {
   failed?: boolean;
   /** The group Up enters from the card (the shelf's: the hero's buttons). */
   up?: string;
+  /** Installed, or an update ready: said after the name and what it is (Voice Guide). */
+  owned?: string;
 }): VNode {
   const e = props.entry;
+  const what =
+    props.failed || isPreview(e)
+      ? t(props.failed ? "fail.title" : "preview.not")
+      : t("common." + (unreviewed(e) ? "community" : e.category));
   return (
     <Focusable
       id={props.id}
       group={props.group}
       up={props.up}
+      label={[e.name, what].concat(props.owned ?? []).join(", ")}
       column
       class={"hm-card" + (props.far ? " far" : "")}
       onSelect={() => {
@@ -216,11 +223,7 @@ function Card(props: {
       </div>
       <div class="lab">
         <Label text={e.name} isolate />
-        {props.failed || isPreview(e) ? (
-          <Label class="cat warn" text={t(props.failed ? "fail.title" : "preview.not")} />
-        ) : (
-          <Label class="cat" text={t("common." + (unreviewed(e) ? "community" : e.category))} />
-        )}
+        <Label class={"cat" + (props.failed || isPreview(e) ? " warn" : "")} text={what} />
       </div>
     </Focusable>
   );
@@ -231,6 +234,8 @@ export function Shelf(props: {
   col: number;
   /** Entry id to its last job's failure. */
   failed?: Record<string, Failure>;
+  /** Entry id to its installed state, for Voice Guide (Card). */
+  owned?: Record<string, string>;
 }): VNode {
   const n = props.entries.length;
   const pitch = CARD.w + CARD.gap;
@@ -259,6 +264,7 @@ export function Shelf(props: {
               group="home-cards"
               up="home-actions"
               failed={notInstalled(props.failed?.[e.id])}
+              owned={props.owned?.[e.id]}
               far={far(i)}
             />
           ))}
@@ -279,6 +285,7 @@ export function AllApps(props: {
   row: number;
   onCommunity: () => void;
   failed?: Record<string, Failure>;
+  owned?: Record<string, string>;
 }): VNode {
   const top = Math.max(0, props.row - 1);
   const far = (i: number): boolean => {
@@ -296,6 +303,7 @@ export function AllApps(props: {
             id={"home-all-" + e.id}
             group="home-all"
             failed={notInstalled(props.failed?.[e.id])}
+            owned={props.owned?.[e.id]}
             far={far(i)}
           />
         ))}

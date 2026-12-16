@@ -473,6 +473,7 @@
   "settings.updates.policy": "新しいアプリ向け",
   "settings.updates.until": "終了",
   "shots.failed": "この画像は読み込めませんでした",
+  "shots.label": "スクリーンショット {n}/{count}",
   "shots.ours": "TizenShelf が撮影",
   "shots.oursFull": "テスト用テレビで TizenShelf が撮影（制作者によるものではありません）",
   "start.app": "{name}を起動しています…",

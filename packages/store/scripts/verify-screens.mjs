@@ -1340,6 +1340,59 @@ const LIT =
 /** How the focus got where it is: its last moves, the keys and the screens (the page's hook). */
 const trailOf = (page) => page.evaluate("window.__trail.join(', ')");
 
+/** The TV's settings with Voice Guide on (webapis.tvinfo, as the TV gives it). */
+const VOICE_GUIDE_ON = `window.webapis = { tvinfo: {
+  TvInfoMenuKey: { VOICE_GUIDE_KEY: "VOICE_GUIDE_KEY", MOVING_TEXT_AND_IMAGE: "MOVING_TEXT_AND_IMAGE" },
+  getMenuValue: function (key) { return key === "VOICE_GUIDE_KEY" ? 1 : 0; },
+  addCaptionChangeListener: function () { return 1; }
+} };`;
+/** An app id or an item id is no name. */
+const ID_LIKE = /^[\w-]+(\.[\w-]+)+$|^[a-z]+(-[a-z0-9]+)+$/;
+
+/**
+ * Gives the focus to every item of the screen in turn and reads the accessibility tree after each:
+ * exactly one node is focused, and its name is words, not empty and not an id. `live` is the text
+ * of the polite live region while a job runs on the screen (null: no job shows).
+ */
+async function spokenWalk(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Accessibility.enable");
+  const ids = await page.evaluate(
+    "Array.prototype.map.call(document.querySelectorAll('[id^=\"f-\"]'), function (e) { return e.id.slice(2); })"
+  );
+  const bad = [];
+  let walked = 0;
+  for (const id of ids) {
+    if (!(await page.evaluate(`window.__os.focus.set(${JSON.stringify(id)})`))) continue;
+    await calm(page, DRAWN);
+    // (an item in the hidden top bar takes DOM focus once the bar shows, as the page under it has
+    // scrolled back to its top)
+    await calm(
+      page,
+      `document.activeElement === document.getElementById(${JSON.stringify("f-" + id)})`,
+      { ms: 6000 }
+    );
+    walked += 1;
+    const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+    // (the page itself is focused while no element is)
+    const focused = nodes.filter(
+      (n) =>
+        !n.ignored &&
+        n.role?.value !== "RootWebArea" &&
+        (n.properties ?? []).some((p) => p.name === "focused" && p.value.value)
+    );
+    const names = focused.map((n) => String(n.name?.value ?? "").trim());
+    if (focused.length !== 1) bad.push(id + ": " + focused.length + " focused");
+    else if (names[0] === "" || names[0] === id || ID_LIKE.test(names[0]))
+      bad.push(id + ": named " + JSON.stringify(names[0]));
+  }
+  const live = await page.evaluate(
+    "document.querySelector('.os-scr:not([data-held]) .ap-bar') ? Array.prototype.map.call(document.querySelectorAll('[aria-live=polite]'), function (e) { return e.textContent; }).join('').trim() : null"
+  );
+  await cdp.detach();
+  return { walked, bad, live };
+}
+
 /** Presses `key`, then waits until the page changed and is calm again; false when nothing did. */
 async function press(page, key) {
   const from = await page.evaluate("window.__mut");
@@ -1708,6 +1761,27 @@ async function check(page, r) {
         writeFileSync(path.join(outDir, r.file + ".walk.json"), JSON.stringify(walk, null, 1));
     } finally {
       await own.close();
+    }
+  }
+  // what the TV's Voice Guide reads: with it on, each item that takes the focus is the one focused
+  // node of the accessibility tree, with a name a person understands
+  if (r.size === 1920 && r.scale === 100 && r.lang === "en" && !r.fx.service) {
+    const own = await page.context().newPage();
+    try {
+      own.__refused = [];
+      await own.addInitScript(VOICE_GUIDE_ON);
+      await show(own, r).then((x) => x.stop());
+      const { walked, bad, live } = await spokenWalk(own);
+      record(
+        r.name,
+        "voice guide reads every item",
+        bad.length === 0,
+        bad.length + " of " + walked + ": " + bad.slice(0, 3).join("; ")
+      );
+      if (live !== null) record(r.name, "voice guide hears the job", live !== "", "no live text");
+    } finally {
+      await own.close();
+      await page.bringToFront();
     }
   }
   // last, as it moves the focus everywhere

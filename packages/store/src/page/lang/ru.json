@@ -473,6 +473,7 @@
   "settings.updates.policy": "Для новых приложений",
   "settings.updates.until": "До",
   "shots.failed": "Это изображение не загрузилось",
+  "shots.label": "Снимок экрана {n} из {count}",
   "shots.ours": "Снято TizenShelf",
   "shots.oursFull": "Снято TizenShelf на тестовом телевизоре, а не авторами",
   "start.app": "Запуск {name}…",

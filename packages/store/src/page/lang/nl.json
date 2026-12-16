@@ -473,6 +473,7 @@
   "settings.updates.policy": "Voor nieuwe apps",
   "settings.updates.until": "Tot",
   "shots.failed": "Deze afbeelding is niet geladen",
+  "shots.label": "Schermafbeelding {n} van {count}",
   "shots.ours": "Gemaakt door TizenShelf",
   "shots.oursFull": "Gemaakt door TizenShelf op een test-tv, niet door de makers",
   "start.app": "{name} wordt gestart…",

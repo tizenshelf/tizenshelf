@@ -14,6 +14,7 @@ import { hostWindow } from "./updater-host";
 import { sharedStore } from "./state";
 import { FRAME } from "./tokens";
 import { askForFullRate } from "./display-rate";
+import { watchTvSettings } from "./tv-settings";
 
 function start(root: HTMLElement): void {
   installKeys({
@@ -41,6 +42,7 @@ function start(root: HTMLElement): void {
   fit();
   window.addEventListener("resize", fit);
   render(<Shell />, root);
+  watchTvSettings();
   askForFullRate();
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) askForFullRate();
