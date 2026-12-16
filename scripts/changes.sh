@@ -20,7 +20,9 @@ if [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD |
   code=true
   echo "code=true" >> "$GITHUB_OUTPUT"
 fi
-both='^(packages/(core|runtime|installer|store/scripts)/|scripts/retry\.sh$|package(-lock)?\.json$|\.github/workflows/(ci|installer)\.yml$)'
+# Every installer carries the store widget: the store's sources and the scripts that build it, but
+# not its other scripts (the screen checks, smoothness).
+both='^(packages/(core|runtime|installer)/|packages/store/((src|helper|assets|ca|widget)/|package\.json$|scripts/build-(widget|page|phone)\.mjs$)|scripts/retry\.sh$|package(-lock)?\.json$|\.github/workflows/(ci|installer)\.yml$)'
 if changed "$both|^(packages/cli/|scripts/build-sea\.mjs$)"; then echo "installer=true" >> "$GITHUB_OUTPUT"; fi
 if changed "$both|^packages/installer-android/"; then echo "android=true" >> "$GITHUB_OUTPUT"; fi
 # The desktop app bundles the phone app's Node shims, so a change to those builds it too.
