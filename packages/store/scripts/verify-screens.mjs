@@ -670,10 +670,14 @@ const HEALTH = [
     fix: "refresh-catalog"
   }
 ];
-const snapshot = (render) => {
+// Each document counts its own reads (`doc`, tagged by the page): the shared page still shows the
+// render while the render's own page (the walk, the labels) starts, and its store reads again
+// after an action (Home's QR code, 2.5 s after it rests). Counted together, that read made the
+// own page's first read "later": a phone that paired before the page started, so no box.
+const snapshot = (render, doc) => {
   const fx = render.fx;
-  render.reads = (render.reads ?? 0) + 1;
-  const merged = { ...baseState, ...fx.state, ...(render.reads > 1 ? fx.later : {}) };
+  render.reads[doc] = (render.reads[doc] ?? 0) + 1;
+  const merged = { ...baseState, ...fx.state, ...(render.reads[doc] > 1 ? fx.later : {}) };
   if (fx.entries) {
     // listed entries go first (a sample with the same id is moved there, with the overrides)
     const ids = fx.entries.map((e) => e.id);
@@ -760,7 +764,7 @@ const service = createServer((req, res) => {
     res.writeHead(500, { ...cors, "Content-Type": "application/json" });
     return res.end(JSON.stringify({ code: "INTERNAL", message: "verify: failed on purpose" }));
   }
-  if (url.pathname === "/state") return json(snapshot(render));
+  if (url.pathname === "/state") return json(snapshot(render, url.searchParams.get("doc")));
   if (url.pathname === "/health") return json(render.fx.health ?? HEALTH);
   if (url.pathname === "/events") {
     res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
@@ -888,13 +892,15 @@ todo.forEach((r, i) => {
   r.name = r.fx.id + " " + r.lang + " " + r.size + " " + r.scale + "%";
   r.file = [r.fx.id, r.lang, r.size, r.scale].join("_") + ".png";
   r.hanging = [];
+  r.reads = {};
   renders.set(r.id, r);
 });
 
 const initScript = (lang) => `window.__verifyLang = ${JSON.stringify(lang)};
 var renders = ${JSON.stringify(Object.fromEntries([...renders].map(([id, r]) => [id, r.fx.service ?? ""])))};
 window.__r = (location.search.match(/[?&]r=(\\d+)/) || [])[1];
-var tag = function (u) { return u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + window.__r; };
+var doc = crypto.getRandomValues(new Uint32Array(1))[0];
+var tag = function (u) { return u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + window.__r + "&doc=" + doc; };
 var open = XMLHttpRequest.prototype.open;
 XMLHttpRequest.prototype.open = function (m, u) { var a = [].slice.call(arguments); a[1] = tag(u); return open.apply(this, a); };
 var ES = window.EventSource;
@@ -1406,7 +1412,7 @@ async function watchPolicy(page) {
 async function show(page, r) {
   const errors = [];
   page.__refused = [];
-  r.reads = 0;
+  r.reads = {};
   const onError = (e) => errors.push(String(e));
   page.on("pageerror", onError);
   const route = JSON.stringify(r.fx.route) + ", " + JSON.stringify(r.fx.params ?? {});
