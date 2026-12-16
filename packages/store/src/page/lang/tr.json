@@ -317,6 +317,8 @@
   "priv.power.title": "TV'yi uyanık tut",
   "priv.productinfo.detail": "TV'nin modelini ve kimliğini okuyabilir.",
   "priv.productinfo.title": "TV modeli ve kimliği",
+  "priv.recorder.detail": "Video ve ses kaydedebilir.",
+  "priv.recorder.title": "Kayıt",
   "priv.system.detail": "TV'nin depolama, ekran ve ağ gibi bilgilerini okuyabilir.",
   "priv.system.title": "TV ayrıntıları",
   "priv.tv.audio.detail": "Sesi değiştirebilir, sesi kapatabilir ve bip sesi çalabilir.",

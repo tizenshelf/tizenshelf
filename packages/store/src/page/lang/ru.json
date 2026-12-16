@@ -317,6 +317,8 @@
   "priv.power.title": "Не давать телевизору засыпать",
   "priv.productinfo.detail": "Может читать модель и ID телевизора.",
   "priv.productinfo.title": "Модель и ID телевизора",
+  "priv.recorder.detail": "Может записывать видео и звук.",
+  "priv.recorder.title": "Запись",
   "priv.system.detail": "Может читать данные о телевизоре, например память, экран и сеть.",
   "priv.system.title": "Данные телевизора",
   "priv.tv.audio.detail": "Может менять громкость, выключать звук и подавать звуковые сигналы.",

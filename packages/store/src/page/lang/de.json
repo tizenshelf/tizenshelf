@@ -317,6 +317,8 @@
   "priv.power.title": "Fernseher wach halten",
   "priv.productinfo.detail": "Sie kann das Modell und die ID des Fernsehers lesen.",
   "priv.productinfo.title": "Modell und ID des Fernsehers",
+  "priv.recorder.detail": "Sie kann Video und Ton aufnehmen.",
+  "priv.recorder.title": "Aufnahme",
   "priv.system.detail": "Sie kann Angaben zum Fernseher lesen, etwa Speicher, Bildschirm und Netzwerk.",
   "priv.system.title": "Details zum Fernseher",
   "priv.tv.audio.detail": "Sie kann die Lautstärke ändern, den Ton stummschalten und Signaltöne abspielen.",

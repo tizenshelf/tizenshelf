@@ -50,6 +50,7 @@ const ICONS: Record<string, IconName> = {
   drmplay: "lock",
   "network.public": "globe",
   productinfo: "info",
+  recorder: "warn",
   widgetdata: "lock"
 };
 
@@ -131,6 +132,8 @@ addStrings({
     "It can read the TV's network details, such as its IP address, MAC address and Wi-Fi name.",
   "priv.productinfo.title": "TV model and ID",
   "priv.productinfo.detail": "It can read the TV's model and its ID.",
+  "priv.recorder.title": "Recording",
+  "priv.recorder.detail": "It can record video and sound.",
   "priv.widgetdata.title": "Protected storage",
   "priv.widgetdata.detail": "It can save its data on the TV in an encrypted file.",
   "priv.unknown.detail": "TizenShelf has no plain description for this access yet."

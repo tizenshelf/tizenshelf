@@ -317,6 +317,8 @@
   "priv.power.title": "Држање ТВ-а будним",
   "priv.productinfo.detail": "Може да чита модел и ИД телевизора.",
   "priv.productinfo.title": "Модел и ИД ТВ-а",
+  "priv.recorder.detail": "Може да снима видео и звук.",
+  "priv.recorder.title": "Снимање",
   "priv.system.detail": "Може да чита податке о ТВ-у, нпр. меморију, екран и мрежу.",
   "priv.system.title": "Подаци о ТВ-у",
   "priv.tv.audio.detail": "Може да мења јачину звука, искључи звук и пушта звучне сигнале.",

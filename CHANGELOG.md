@@ -17,6 +17,7 @@ Versions: [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#0
 - The Install button shows how much of the download is done.
 - An app that captures video and sound from a camera or microphone says so in plain words
   before you install it.
+- An app that records video and sound says so in plain words before you install it.
 - A download that the network drops goes on from where it stopped.
 - Apps that nobody has reviewed are shown unless you turn them off in Settings.
   When they are off, Home and Search do not list them.

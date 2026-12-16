@@ -317,6 +317,8 @@
   "priv.power.title": "إبقاء التلفاز مستيقظًا",
   "priv.productinfo.detail": "يمكنه قراءة طراز التلفاز ومعرّفه.",
   "priv.productinfo.title": "طراز التلفاز ومعرّفه",
+  "priv.recorder.detail": "يمكنه تسجيل الفيديو والصوت.",
+  "priv.recorder.title": "التسجيل",
   "priv.system.detail": "يمكنه قراءة معلومات عن التلفاز، مثل التخزين والشاشة والشبكة.",
   "priv.system.title": "تفاصيل التلفاز",
   "priv.tv.audio.detail": "يمكنه تغيير مستوى الصوت وكتمه وتشغيل صفارات.",

@@ -317,6 +317,8 @@
   "priv.power.title": "Nie usypiaj telewizora",
   "priv.productinfo.detail": "Może odczytać model i ID telewizora.",
   "priv.productinfo.title": "Model i ID telewizora",
+  "priv.recorder.detail": "Może nagrywać obraz i dźwięk.",
+  "priv.recorder.title": "Nagrywanie",
   "priv.system.detail": "Może odczytać dane telewizora, np. pamięć, ekran i sieć.",
   "priv.system.title": "Dane telewizora",
   "priv.tv.audio.detail": "Może zmieniać głośność, wyciszać dźwięk i odtwarzać sygnały.",
