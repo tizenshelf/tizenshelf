@@ -93,8 +93,15 @@ export interface CatalogSync {
    * online, the list is late, and the store tries again by itself.
    */
   late(): boolean;
-  /** The artifact's bytes, checked against the entry's size and sha256; `onBytes` hears each piece. */
-  artifact(entry: CatalogEntry, onBytes?: (received: number) => void): Promise<Buffer>;
+  /**
+   * The artifact's bytes, checked against the entry's size and sha256; `onBytes` hears each piece.
+   * Once `cancel` resolves, the download stops and rejects with CANCELLED.
+   */
+  artifact(
+    entry: CatalogEntry,
+    onBytes?: (received: number) => void,
+    cancel?: Promise<unknown>
+  ): Promise<Buffer>;
 }
 
 export interface CatalogSyncDeps {
@@ -208,11 +215,12 @@ export function fetchLimits(maxBytes: number): {
 
 /** The bounded fetch over https (see `fetchLimits`); `ca` adds trusted roots for old TVs. */
 export function createFetch(ca?: string | string[]): Fetch {
-  return function (url, maxBytes, onBytes) {
+  return function (url, maxBytes, onBytes, cancel) {
     return httpFetch(url, maxBytes, {
       ...fetchLimits(maxBytes),
       ca: ca,
       onBytes: onBytes,
+      cancel: cancel,
       // a dropped download goes on from where it stopped; the hash check judges the result
       resume: true
     });
@@ -497,8 +505,9 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
       // An app the catalog no longer lists is still named by the signed revocation list.
       return revocationReason(listed ?? { id: entryId }, version, saved.revocations);
     },
-    artifact: function (entry, onBytes) {
-      return deps.fetch(entry.artifact.url, entry.artifact.size + 1, onBytes).then(function (data) {
+    artifact: function (entry, onBytes, cancel) {
+      const url = entry.artifact.url;
+      return deps.fetch(url, entry.artifact.size + 1, onBytes, cancel).then(function (data) {
         if (data === null) throw codedError("NOT_FOUND", entry.id + " has no download");
         if (data.length !== entry.artifact.size) {
           throw codedError("LENGTH_MISMATCH", entry.id + " does not have its listed size");

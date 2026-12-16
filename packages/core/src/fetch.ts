@@ -33,6 +33,8 @@ export interface HttpFetchOptions {
    * instead starts it over. The bytes are not checked here: the caller's hash judges them.
    */
   resume?: boolean;
+  /** Ends the request, the download so far thrown away, with CANCELLED once it resolves. */
+  cancel?: Promise<unknown>;
 }
 
 const MAX_REDIRECTS = 3;
@@ -224,6 +226,11 @@ export function httpFetch(
         if (request === current) dropped(codedError("FETCH_FAILED", error.message));
       });
     };
+    if (options?.cancel) {
+      void options.cancel.then(function () {
+        finish(codedError("CANCELLED", "The download was cancelled"));
+      });
+    }
     get(url, 0);
   });
 }

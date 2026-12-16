@@ -33,6 +33,7 @@ import { createStateView } from "./state-view";
 import { createStatusMirror } from "./test-status";
 import { createStoreHealth } from "./store-health";
 import type { TizenFacade } from "./tizen-facade";
+import { contains } from "./util";
 
 export interface StoreDeps {
   /** The private data folder. */
@@ -98,6 +99,8 @@ export interface RunningStore {
 }
 
 const CHECK_MS = 10 * 60 * 1000;
+/** The steps a job ends with. */
+const ENDS = ["done", "failed", "cancelled"];
 const START_DELAY_MS = 3000;
 const PORT_RETRY_MS = 30000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -283,6 +286,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     identity: identity,
     tizen: deps.tizen,
     submit: jobs.submit,
+    cancel: queue.cancel,
     tellApps: function () {
       tellApps();
     },
@@ -398,7 +402,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       const at = Date.now();
       if (lastStep === "") firstAt = at;
       log("job-step", event.step + " " + String(at - firstAt));
-      lastStep = event.step === "done" || event.step === "failed" ? "" : event.step;
+      lastStep = contains(ENDS, event.step) ? "" : event.step;
     }
     emit({ type: "queue", data: event });
     mirror("job", {

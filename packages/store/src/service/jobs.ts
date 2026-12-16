@@ -128,14 +128,14 @@ export function createJobs(d: JobsDeps): Jobs {
     log: d.log
   });
   const queue = createQueue({
-    run: function (job, report) {
+    run: function (job, report, cancel) {
       if (job.kind === "update") d.asks.trying(job.entryId);
       if (job.kind === "undo") return undo.run(job, report);
       if (job.kind === "install" && devApps.owns(job.entryId)) return devApps.run(job, report);
-      if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report);
+      if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report, cancel);
       const preview = job.kind === "install" ? d.previews.get(job.entryId) : null;
-      if (!preview) return installer.run(job, report);
-      return installer.run(job, report).then(function (result) {
+      if (!preview) return installer.run(job, report, cancel);
+      return installer.run(job, report, cancel).then(function (result) {
         const record = d.apps.get(job.entryId);
         // never updated by the store; removed with the other development apps
         if (result.ok && record) {

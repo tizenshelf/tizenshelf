@@ -14,6 +14,7 @@ Versions: [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#0
 
 ### New
 
+- Cancel stops an install while it downloads.
 - The Install button shows how much of the download is done.
 - An app that captures video and sound from a camera or microphone says so in plain words
   before you install it.

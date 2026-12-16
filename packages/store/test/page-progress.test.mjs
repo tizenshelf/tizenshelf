@@ -62,6 +62,8 @@ test("every code a failed job can carry has words, or is named here as one with 
     "BAD_METADATA",
     "BAD_PASSWORD",
     "BAD_REQUEST",
+    // a cancelled job ends with no failure: the page never shows its code
+    "CANCELLED",
     "CANONICAL_UNSUPPORTED",
     "CA_MISSING",
     "CERT_REQUEST_FAILED",

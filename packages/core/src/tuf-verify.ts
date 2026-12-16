@@ -26,7 +26,8 @@ import { verifyBundle, type SignerPolicy } from "./sigstore";
 export type Fetch = (
   url: string,
   maxBytes: number,
-  onBytes?: (received: number) => void
+  onBytes?: (received: number) => void,
+  cancel?: Promise<unknown>
 ) => Promise<Buffer | null>;
 
 /** What the client trusts: Sigstore's roots and the catalog's signing workflows. Ships with the store. */

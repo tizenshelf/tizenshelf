@@ -12,6 +12,7 @@ import fs, {
   utimesSync,
   writeFileSync
 } from "node:fs";
+import http from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -20,6 +21,7 @@ import { fakeCatalog, installerDeps, moduleArtifact, NOW, tempDir } from "./help
 const require = createRequire(import.meta.url);
 const core = require("@tizenshelf/core");
 const { createAppsStore } = require("../build/service/apps.js");
+const { createFetch } = require("../build/service/catalog-sync.js");
 const { createInstaller, KEEP_DAYS, withVersion } = require("../build/service/installer.js");
 const { createQueue } = require("../build/service/queue.js");
 const { ensureRealDir, stageFile, sweepStaged, unstage } = require("../build/service/stage.js");
@@ -1239,4 +1241,47 @@ test("an app with a version, or none, the store never gives is not installed ove
     assert.equal((await s.queue.enqueue(job("install"))).code, "INSTALL_REFUSED_AUTHOR");
   }
   assert.deepEqual(s.tv.commands, []);
+});
+
+test("cancel stops the download, leaves no trace, the next job runs", async (t) => {
+  const s = setup();
+  s.catalog.publish(moduleArtifact("next-app"));
+  const size = s.catalog.entry("demo-app").artifact.size;
+  // a server that sends half of the package, then holds the request open
+  let closed;
+  const gone = new Promise((resolve) => (closed = resolve));
+  const server = http.createServer((request, response) => {
+    request.socket.on("close", closed);
+    response.writeHead(200, { "content-length": String(size) });
+    response.write(Buffer.alloc(Math.floor(size / 2)));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const url = "http://127.0.0.1:" + String(server.address().port) + "/demo";
+  const fake = s.catalog.artifact;
+  s.catalog.artifact = (entry, onBytes, cancel) =>
+    entry.id === "demo-app" ? createFetch()(url, size + 1, onBytes, cancel) : fake(entry, onBytes);
+  let halfway;
+  const downloading = new Promise((resolve) => (halfway = resolve));
+  s.queue.onChange((event) => {
+    if (event.entryId === "demo-app" && event.percent >= 40) halfway();
+  });
+  const first = s.queue.enqueue(job("install"));
+  const next = s.queue.enqueue({ kind: "install", entryId: "next-app", reason: "user" });
+  await downloading;
+  const at = Date.now();
+  assert.equal(s.queue.cancel("demo-app"), true);
+  assert.equal((await first).code, "CANCELLED");
+  await gone;
+  assert.ok(Date.now() - at < 1000, "stopped within a second");
+  assert.equal((await next).ok, true);
+  const ends = s.events.filter((event) => event.entryId === "demo-app").map((event) => event.step);
+  assert.equal(ends[ends.length - 1], "cancelled");
+  assert.equal(ends.includes("failed"), false);
+  assert.deepEqual(Object.keys(s.queue.failures()), []);
+  assert.equal(s.apps.get("demo-app"), null);
+  assert.equal(s.apps.get("next-app").status, "installed");
+  assert.deepEqual(readdirSync(s.deps.stageDir), []);
+  // only one TV command, the next app's: the cancelled one never reached the TV
+  assert.equal(s.tv.commands.length, 1);
 });
