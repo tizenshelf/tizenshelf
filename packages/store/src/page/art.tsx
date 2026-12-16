@@ -1172,8 +1172,11 @@ const flying: Job[] = [];
 /** Drawing waits while the remote is in use: keys and the motion they start come first. */
 // (longer than the longest move a key starts, the 520 ms crossfade: a picture never lands in one)
 const QUIET_MS = 600;
-/** How long the remote rests before a hero's picture is decoded and its veil drawn: Home's own rest. */
-const HERO_REST_MS = 200;
+/**
+ * How long the remote rests before a hero's picture is decoded and its veil drawn: the card's lift
+ * is over by then, so no decode runs inside it.
+ */
+const HERO_REST_MS = ev.ms.card;
 /**
  * How long the remote rests before a picture a key held back is decoded after all: by then Home
  * has told the backdrop of its new hero, if the key moved to one.
@@ -1181,15 +1184,11 @@ const HERO_REST_MS = 200;
 const HERO_AGAIN_MS = 2 * HERO_REST_MS;
 // (by the time since the page opened: the time of day can be set back)
 let lastKey = -Infinity;
-/** How far apart the last two keys were (ms): the pace of a walk. */
-let keyGap = Infinity;
 if (typeof document !== "undefined") {
   document.addEventListener(
     "keydown",
     () => {
-      keyGap = performance.now() - lastKey;
       lastKey = performance.now();
-      heroAhead();
     },
     true
   );
@@ -1502,33 +1501,6 @@ function heroElement(url: string): HTMLImageElement {
   return img;
 }
 
-/**
- * How long after the key that moved to an app its hero's picture starts to decode, at the least:
- * longer than a held key repeats. Keys that come slower than that, yet within HERO_AGAIN_MS of
- * each other, are a walk too: the wait is a fifth over the time between the last two, so a decode
- * never starts while keys keep coming at their pace (on one core it would take the next key's
- * time).
- */
-const HERO_AHEAD_MS = 120;
-let aheadTimer: ReturnType<typeof setTimeout> | undefined;
-/**
- * Focus moved to an app with this hero picture (Home says so at the key, before its rest): the
- * picture is decoded during the rest, not after it, and is held by the time the hero asks for it.
- * The next key drops it.
- */
-export function heroAhead(shot?: string): void {
-  if (aheadTimer !== undefined) clearTimeout(aheadTimer);
-  aheadTimer = undefined;
-  const wait = keyGap < HERO_AGAIN_MS ? Math.max(HERO_AHEAD_MS, 1.2 * keyGap) : HERO_AHEAD_MS;
-  // (a slow walk: the picture is decoded at the rest, as before)
-  if (!shot || wait >= HERO_REST_MS) return;
-  const url = pictureUrl(shot);
-  aheadTimer = setTimeout(() => {
-    aheadTimer = undefined;
-    if (!held.some((x) => x.url === url)) whenDecoded(heroElement(url), () => undefined);
-  }, wait);
-}
-
 /** A drawn part of a hero as an element, given to `then` once it can show (an image: once decoded). */
 function partElement(
   kind: "hero" | "veil" | "lit",
@@ -1606,7 +1578,7 @@ const PARTS: ["hero", "veil", "lit"] = ["hero", "veil", "lit"];
 /**
  * The hero's picture under its veil: the catalog's file itself in an image element, shown at about
  * its own size (never copied, scaled down or encoded again). It is decoded once focus rests on its
- * app (Home's HERO_REST_MS; begun ahead of that by heroAhead), off the page's thread where the
+ * app (HERO_REST_MS, once the card's lift is over), off the page's thread where the
  * engine can, while its veil is drawn
  * (a first visit; a kept veil is there from the start), and fades in once both are in: no frame
  * waits on its decode, and it never stands unveiled behind the words. The veil goes in at once,
