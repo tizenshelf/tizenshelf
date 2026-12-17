@@ -122,9 +122,10 @@ export const INSTALLER_STRINGS = {
   dev_title: "Turn on Developer mode",
   dev_step_apps: "On the TV, open <b>Apps</b>.",
   dev_step_keys:
-    "On the remote, press [1][2][3][4][5]. No number keys? Press [123] to show them on the screen.",
-  dev_step_switch: "Turn <b>Developer mode</b> on. As the Host PC IP, enter:",
+    "Or press [1][2][3][4][5] on the remote. No number keys? Press [123] to show them on the screen.",
+  dev_step_switch: "Turn Developer mode on, then press [Down] to the Host PC IP.",
   dev_address_label: "{Here}'s address",
+  dev_or_enter: "Or enter {here}'s address:",
   dev_step_restart:
     "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
   dev_waiting: "Waiting for your TV",
@@ -272,7 +273,8 @@ export const INSTALLER_STRINGS = {
   // 5. Developer mode back to the TV
   lock_title: "Point Developer mode back at the TV",
   lock_body: "One last change, so the TV can update apps by itself.",
-  lock_step_address: "Leave <b>Developer mode</b> on and enter <b>127.0.0.1</b> as the Host PC IP.",
+  lock_step_address: "Leave Developer mode on, then press [Down] to the Host PC IP.",
+  lock_or_enter: "Or enter <b>127.0.0.1</b>.",
   lock_hint_off: "Developer mode is off. Turn it back on: TizenShelf installs apps through it.",
   lock_hint_not_set: "The TV has {1} as Host PC IP. Change it to 127.0.0.1.",
   lock_hint_still_here: "The TV still has {here}'s address. Change it to 127.0.0.1.",
@@ -288,17 +290,13 @@ export const INSTALLER_STRINGS = {
     "Set the Host PC IP back to 127.0.0.1 and restart the TV, so TizenShelf can install apps.",
 
   // On the Developer mode step and the last step: keys sent to the TV over the network
-  remote_title: "Let the installer type it on the TV",
-  remote_step_apps: "Open <b>Apps</b> on the TV, then:",
   remote_open: "Open Developer mode",
-  remote_step_address: "Turn Developer mode on, then press [Down] to the IP address. Then:",
-  remote_lock_step_address: "Press [Down] to the IP address. Then:",
   remote_type: "Type {1}",
   remote_allow: "Choose Allow on the TV.",
   remote_sending: "Pressing the keys on the TV",
   remote_denied: "The TV did not allow it. Press again and choose Allow.",
   remote_typed: "Check the address, choose OK, then restart the TV.",
-  remote_failed: "The TV did not answer. Do the steps above with the remote.",
+  remote_failed: "The TV did not answer. Use the remote instead.",
 
   // Done
   done_title: "TizenShelf is on your TV",

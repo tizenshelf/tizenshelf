@@ -97,11 +97,15 @@
   "wifi_settings": "Wi-Fi設定",
   "dev_title": "Developer modeをオンにする",
   "dev_step_apps": "テレビで<b>Apps</b>を開きます。",
-  "dev_step_keys": "リモコンで[1][2][3][4][5]を押します。数字ボタンがない場合は、[123]を押すと画面に表示されます。",
-  "dev_step_switch": "<b>Developer mode</b>をオンにします。Host PC IPには次を入力します：",
+  "dev_step_keys": "または、リモコンで[1][2][3][4][5]を押します。数字ボタンがない場合は、[123]を押すと画面に表示されます。",
+  "dev_step_switch": "Developer modeをオンにして、[Down]でHost PC IPまで移動します。",
   "dev_address_label": {
     "computer": "このパソコンのアドレス",
     "phone": "このスマートフォンのアドレス"
+  },
+  "dev_or_enter": {
+    "computer": "または、このパソコンのアドレスを入力します：",
+    "phone": "または、このスマートフォンのアドレスを入力します："
   },
   "dev_step_restart": "テレビを再起動します。リモコンの電源ボタンを、テレビの電源が切れてまた入るまで（約5秒）長押ししてください。",
   "dev_waiting": "テレビを待っています",
@@ -263,7 +267,8 @@
   },
   "lock_title": "Developer modeの接続先をテレビに戻す",
   "lock_body": "最後の設定です。これで、テレビが自分でアプリを更新できるようになります。",
-  "lock_step_address": "<b>Developer mode</b>はオンのままにして、Host PC IPに<b>127.0.0.1</b>を入力します。",
+  "lock_step_address": "Developer modeはオンのままにして、[Down]でHost PC IPまで移動します。",
+  "lock_or_enter": "または、<b>127.0.0.1</b>を入力します。",
   "lock_hint_off": "Developer modeがオフです。オンに戻してください。TizenShelfはDeveloper modeを使ってアプリをインストールします。",
   "lock_hint_not_set": "テレビのHost PC IPは{1}です。127.0.0.1に変更してください。",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "テレビの<b>Apps</b>から開いてください。これからは、インストールも更新もすべてテレビでリモコンを使って行います。",
   "done_notification": "テレビのAppsから開いてください。",
   "done_finished": "インストーラーは完了しました。このウィンドウは閉じてかまいません。",
-  "remote_title": "インストーラーにテレビで入力させる",
-  "remote_step_apps": "テレビで<b>Apps</b>を開いてから：",
   "remote_open": "Developer modeを開く",
-  "remote_step_address": "Developer modeをオンにして、[Down]でIPアドレスまで移動します。それから：",
-  "remote_lock_step_address": "[Down]でIPアドレスまで移動します。それから：",
   "remote_type": "{1}を入力",
   "remote_allow": "テレビで「許可」を選びます。",
   "remote_sending": "テレビのキーを押しています",
   "remote_denied": "テレビが許可しませんでした。もう一度押して「許可」を選んでください。",
   "remote_typed": "アドレスを確認し、OKを選んでから、テレビを再起動します。",
-  "remote_failed": "テレビが応答しません。上の手順をリモコンで行ってください。"
+  "remote_failed": "テレビが応答しません。リモコンで操作してください。"
 }

@@ -95,7 +95,7 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
   const lock = renderView(at("lock"), NO_UPDATE);
   assert.match(lock, /Point Developer mode back at the TV/);
   assert.match(lock, /data-art="set"[^]*>127\.0\.0\.1<\/text>/);
-  assert.match(lock, /enter <b>127\.0\.0\.1<\/b> as the Host PC IP/);
+  assert.match(lock, /Or enter <b>127\.0\.0\.1<\/b>\./);
   // The wait checks by itself: Check again shows only once the page has waited 30 seconds.
   assert.match(
     lock,
@@ -224,7 +224,7 @@ test("the wave is the one progress, determinate only while bytes are counted", (
   assert.doesNotMatch(sending, /data-act="\{&quot;type&quot;:&quot;install/);
 
   const phone = renderView(at("developer-mode", { device: "phone" }), NO_UPDATE);
-  assert.match(phone, /This phone&#39;s address/);
+  assert.match(phone, /Or enter this phone&#39;s address:/);
   assert.doesNotMatch(phone, /computer/);
   assert.match(renderPage(initialState(), NO_UPDATE), /<div id="app" data-step="find">/);
 });
@@ -352,18 +352,21 @@ test("the page script is plain and sends only what the server accepts", () => {
   assert.deepEqual(parseAction('{"type":"tv-type-address"}'), { type: "tv-type-address" });
 });
 
-test("the keys box types this device's address, or 127.0.0.1 on the last step, and says what to do", () => {
+test("the steps press keys on the TV: open, then type this device's address or 127.0.0.1", () => {
   const typeButton = (html) =>
     /data-act="([^"]*tv-type-address[^"]*)"[^>]*>([^<]*)</.exec(html)?.[2];
   assert.equal(typeButton(renderView(at("developer-mode"), NO_UPDATE)), "Type 192.0.2.18");
   assert.equal(typeButton(renderView(at("lock"), NO_UPDATE)), "Type 127.0.0.1");
-  // While the TV asks, both buttons wait; the line says what to do on the TV.
-  const asking = renderView(at("developer-mode", { remote: "allow" }), NO_UPDATE);
+  // While the TV asks, both buttons wait; the line under the pressed one says what to do.
+  const asking = renderView(
+    at("developer-mode", { remote: "allow", remoteFor: "type" }),
+    NO_UPDATE
+  );
   assert.doesNotMatch(asking, /tv-open-developer-mode|tv-type-address/);
-  assert.match(asking, /Choose Allow on the TV\./);
+  assert.match(asking, /Type 192\.0\.2\.18<\/button><p class="att" role="status">Choose Allow/);
   assert.match(
-    renderView(at("lock", { remote: "denied" }), NO_UPDATE),
-    /role="alert".*The TV did not allow it\. Press again and choose Allow\./s
+    renderView(at("lock", { remote: "denied", remoteFor: "open" }), NO_UPDATE),
+    /Open Developer mode<\/button><div class="err" role="alert">.*The TV did not allow it\./s
   );
 });
 

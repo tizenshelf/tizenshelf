@@ -51,6 +51,8 @@ data class EngineState(
     val update: Release? = null,
     /** What the keys sent to the TV did (types.ts, remote): allow, sending, typed, denied, failed. */
     val remote: String? = null,
+    /** The button [remote] answers: "open" the Developer Mode dialog or "type" the address. */
+    val remoteFor: String? = null,
 ) {
     /** The install is writing to the TV: leaving now would leave it half done. */
     val writing: Boolean
@@ -93,6 +95,7 @@ data class EngineState(
                 paused = json.optBoolean("paused"),
                 update = update?.let { Release(it.optString("version"), it.optString("url")) },
                 remote = json.text("remote"),
+                remoteFor = json.text("remoteFor"),
             )
         }
     }

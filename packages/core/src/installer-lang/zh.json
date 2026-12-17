@@ -97,11 +97,15 @@
   "wifi_settings": "Wi-Fi 設定",
   "dev_title": "開啟 Developer mode",
   "dev_step_apps": "在電視上開啟 <b>Apps</b>。",
-  "dev_step_keys": "在遙控器上按 [1][2][3][4][5]。沒有數字鍵嗎？按 [123] 即可在螢幕上顯示數字鍵。",
-  "dev_step_switch": "開啟 <b>Developer mode</b>。在 Host PC IP 輸入：",
+  "dev_step_keys": "或在遙控器上按 [1][2][3][4][5]。沒有數字鍵嗎？按 [123] 即可在螢幕上顯示數字鍵。",
+  "dev_step_switch": "開啟 Developer mode，然後按 [Down] 移到 Host PC IP。",
   "dev_address_label": {
     "computer": "這台電腦的位址",
     "phone": "這支手機的位址"
+  },
+  "dev_or_enter": {
+    "computer": "或輸入這台電腦的位址：",
+    "phone": "或輸入這支手機的位址："
   },
   "dev_step_restart": "請重新啟動電視：按住遙控器的電源鍵，直到電視關閉再重新開啟，約需 5 秒。",
   "dev_waiting": "正在等待你的電視",
@@ -263,7 +267,8 @@
   },
   "lock_title": "把 Developer mode 指回電視",
   "lock_body": "最後一項設定，讓電視可以自行更新應用程式。",
-  "lock_step_address": "讓 <b>Developer mode</b> 保持開啟，並在 Host PC IP 輸入 <b>127.0.0.1</b>。",
+  "lock_step_address": "讓 Developer mode 保持開啟，然後按 [Down] 移到 Host PC IP。",
+  "lock_or_enter": "或輸入 <b>127.0.0.1</b>。",
   "lock_hint_off": "Developer mode 是關閉的。請重新開啟：TizenShelf 要透過它來安裝應用程式。",
   "lock_hint_not_set": "電視的 Host PC IP 是 {1}。請改成 127.0.0.1。",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "從電視上的 <b>Apps</b> 開啟它。之後所有的安裝與更新，都在電視上用遙控器完成。",
   "done_notification": "從電視上的 Apps 開啟它。",
   "done_finished": "安裝程式已完成。你可以關閉這個視窗。",
-  "remote_title": "讓安裝程式在電視上輸入",
-  "remote_step_apps": "在電視上開啟 <b>Apps</b>，然後：",
   "remote_open": "開啟 Developer mode",
-  "remote_step_address": "開啟 Developer mode，然後按 [Down] 移到 IP 位址。然後：",
-  "remote_lock_step_address": "按 [Down] 移到 IP 位址。然後：",
   "remote_type": "輸入 {1}",
   "remote_allow": "在電視上選擇「允許」。",
   "remote_sending": "正在電視上按鍵",
   "remote_denied": "電視沒有允許。請再按一次並選擇「允許」。",
   "remote_typed": "請檢查位址，選擇 OK，然後重新啟動電視。",
-  "remote_failed": "電視沒有回應。請用遙控器完成上面的步驟。"
+  "remote_failed": "電視沒有回應。請改用遙控器。"
 }

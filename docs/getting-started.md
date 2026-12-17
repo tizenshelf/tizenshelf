@@ -91,10 +91,9 @@ On a computer and on an Android phone, the installer is an app. Both show the sa
    installer shows as the Host PC IP. Restart the TV: hold the power button
    on the remote until the TV turns off and on again, about 5 seconds. The
    installer checks the TV every 1.5 seconds
-   and continues when the TV trusts it. No number keys on the remote? Under
-   the steps, the installer can open Developer Mode and type the address on
-   the TV for you. The first time, the TV asks you to allow
-   "TizenShelf Installer".
+   and continues when the TV trusts it. In the steps, the buttons **Open
+   Developer mode** and **Type** do the key presses on the TV for you. The
+   first time, the TV asks you to allow "TizenShelf Installer".
 3. **Samsung sign-in.** The TV accepts only apps signed with a certificate made for
    that TV. Sign in to your Samsung account. Samsung makes a new certificate
    for TizenShelf. The installer always makes its own certificate and never

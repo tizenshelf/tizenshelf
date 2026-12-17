@@ -97,11 +97,15 @@
   "wifi_settings": "Paramètres Wi-Fi",
   "dev_title": "Activez Developer mode",
   "dev_step_apps": "Sur le téléviseur, ouvrez <b>Apps</b>.",
-  "dev_step_keys": "Sur la télécommande, appuyez sur [1][2][3][4][5]. Pas de touches numériques ? Appuyez sur [123] pour les afficher à l'écran.",
-  "dev_step_switch": "Activez <b>Developer mode</b>. Dans Host PC IP, saisissez :",
+  "dev_step_keys": "Ou, sur la télécommande, appuyez sur [1][2][3][4][5]. Pas de touches numériques ? Appuyez sur [123] pour les afficher à l'écran.",
+  "dev_step_switch": "Activez Developer mode, puis appuyez sur [Down] jusqu'à Host PC IP.",
   "dev_address_label": {
     "computer": "Adresse de cet ordinateur",
     "phone": "Adresse de ce téléphone"
+  },
+  "dev_or_enter": {
+    "computer": "Ou saisissez l'adresse de cet ordinateur :",
+    "phone": "Ou saisissez l'adresse de ce téléphone :"
   },
   "dev_step_restart": "Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
   "dev_waiting": "En attente de votre téléviseur",
@@ -263,7 +267,8 @@
   },
   "lock_title": "Redirigez Developer mode vers le téléviseur",
   "lock_body": "Un dernier réglage, pour que le téléviseur puisse mettre les apps à jour tout seul.",
-  "lock_step_address": "Laissez <b>Developer mode</b> activé et saisissez <b>127.0.0.1</b> comme Host PC IP.",
+  "lock_step_address": "Laissez Developer mode activé, puis appuyez sur [Down] jusqu'à Host PC IP.",
+  "lock_or_enter": "Ou saisissez <b>127.0.0.1</b>.",
   "lock_hint_off": "Developer mode est désactivé. Réactivez-le : TizenShelf en a besoin pour installer les apps.",
   "lock_hint_not_set": "Le téléviseur a {1} comme Host PC IP. Remplacez-la par 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "Ouvrez-le depuis <b>Apps</b> sur le téléviseur. Désormais, tout s'installe et se met à jour là, avec la télécommande.",
   "done_notification": "Ouvrez-le depuis Apps sur le téléviseur.",
   "done_finished": "L'installateur a terminé. Vous pouvez fermer cette fenêtre.",
-  "remote_title": "Laisser l'installateur le saisir sur le téléviseur",
-  "remote_step_apps": "Ouvrez <b>Apps</b> sur le téléviseur, puis :",
   "remote_open": "Ouvrir Developer mode",
-  "remote_step_address": "Activez Developer mode, puis appuyez sur [Down] jusqu'à l'adresse IP. Puis :",
-  "remote_lock_step_address": "Appuyez sur [Down] jusqu'à l'adresse IP. Puis :",
   "remote_type": "Saisir {1}",
   "remote_allow": "Choisissez Autoriser sur le téléviseur.",
   "remote_sending": "Envoi des touches au téléviseur",
   "remote_denied": "Le téléviseur ne l'a pas autorisé. Appuyez de nouveau et choisissez Autoriser.",
   "remote_typed": "Vérifiez l'adresse, choisissez OK, puis redémarrez le téléviseur.",
-  "remote_failed": "Le téléviseur ne répond pas. Suivez les étapes ci-dessus avec la télécommande."
+  "remote_failed": "Le téléviseur ne répond pas. Utilisez plutôt la télécommande."
 }

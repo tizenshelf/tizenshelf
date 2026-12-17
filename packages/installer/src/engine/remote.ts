@@ -16,7 +16,7 @@ export async function pressOnTv(ctx: Context, what: "open" | "type"): Promise<vo
   const keys = what === "type" && address ? addressKeys(address) : DEVELOPER_MODE_KEYS;
   const token = loadRemoteToken(ctx.deps.dir, tv.ip);
   // Without a token the TV first asks the person to allow this device.
-  ctx.set({ remote: token ? "sending" : "allow" });
+  ctx.set({ remote: token ? "sending" : "allow", remoteFor: what });
   try {
     const next = await ctx.deps.sendKeys(tv.ip, token, keys);
     if (next && next !== token) saveRemoteToken(ctx.deps.dir, tv.ip, next);

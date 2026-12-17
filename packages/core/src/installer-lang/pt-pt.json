@@ -97,11 +97,15 @@
   "wifi_settings": "Definições de Wi-Fi",
   "dev_title": "Ative o Developer mode",
   "dev_step_apps": "Na TV, abra <b>Apps</b>.",
-  "dev_step_keys": "No comando, prima [1][2][3][4][5]. Sem teclas numéricas? Prima [123] para as mostrar no ecrã.",
-  "dev_step_switch": "Ative o <b>Developer mode</b>. Em Host PC IP, introduza:",
+  "dev_step_keys": "Ou, no comando, prima [1][2][3][4][5]. Sem teclas numéricas? Prima [123] para as mostrar no ecrã.",
+  "dev_step_switch": "Ative o Developer mode e prima [Down] até Host PC IP.",
   "dev_address_label": {
     "computer": "Endereço deste computador",
     "phone": "Endereço deste telemóvel"
+  },
+  "dev_or_enter": {
+    "computer": "Ou introduza o endereço deste computador:",
+    "phone": "Ou introduza o endereço deste telemóvel:"
   },
   "dev_step_restart": "Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
   "dev_waiting": "A aguardar a sua TV",
@@ -263,7 +267,8 @@
   },
   "lock_title": "Volte a apontar o Developer mode para a TV",
   "lock_body": "Uma última mudança, para a TV poder atualizar as apps sozinha.",
-  "lock_step_address": "Deixe o <b>Developer mode</b> ativado e introduza <b>127.0.0.1</b> como Host PC IP.",
+  "lock_step_address": "Deixe o Developer mode ativado e prima [Down] até Host PC IP.",
+  "lock_or_enter": "Ou introduza <b>127.0.0.1</b>.",
   "lock_hint_off": "O Developer mode está desativado. Volte a ativá-lo: o TizenShelf instala as apps através dele.",
   "lock_hint_not_set": "A TV tem {1} como Host PC IP. Troque por 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "Abra-o em <b>Apps</b> na TV. A partir de agora, instala e atualiza tudo aí, com o comando.",
   "done_notification": "Abra-o em Apps na TV.",
   "done_finished": "O instalador terminou. Pode fechar esta janela.",
-  "remote_title": "Deixe o instalador escrever na TV",
-  "remote_step_apps": "Abra <b>Apps</b> na TV e depois:",
   "remote_open": "Abrir o Developer mode",
-  "remote_step_address": "Ative o Developer mode e prima [Down] até ao endereço IP. Depois:",
-  "remote_lock_step_address": "Prima [Down] até ao endereço IP. Depois:",
   "remote_type": "Escrever {1}",
   "remote_allow": "Escolha Permitir na TV.",
   "remote_sending": "A premir as teclas na TV",
   "remote_denied": "A TV não permitiu. Prima novamente e escolha Permitir.",
   "remote_typed": "Verifique o endereço, escolha OK e reinicie a TV.",
-  "remote_failed": "A TV não responde. Siga os passos acima com o comando."
+  "remote_failed": "A TV não responde. Use o comando."
 }

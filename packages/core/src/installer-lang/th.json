@@ -97,11 +97,15 @@
   "wifi_settings": "การตั้งค่า Wi-Fi",
   "dev_title": "เปิด Developer mode",
   "dev_step_apps": "บนทีวี เปิดเมนู <b>Apps</b>",
-  "dev_step_keys": "บนรีโมท กด [1][2][3][4][5] ถ้าไม่มีปุ่มตัวเลข ให้กด [123] เพื่อแสดงปุ่มตัวเลขบนหน้าจอ",
-  "dev_step_switch": "เปิด <b>Developer mode</b> ที่ช่อง Host PC IP ให้ใส่:",
+  "dev_step_keys": "หรือกด [1][2][3][4][5] บนรีโมท ถ้าไม่มีปุ่มตัวเลข ให้กด [123] เพื่อแสดงปุ่มตัวเลขบนหน้าจอ",
+  "dev_step_switch": "เปิด Developer mode แล้วกด [Down] ไปที่ช่อง Host PC IP",
   "dev_address_label": {
     "computer": "ที่อยู่ของคอมพิวเตอร์เครื่องนี้",
     "phone": "ที่อยู่ของโทรศัพท์เครื่องนี้"
+  },
+  "dev_or_enter": {
+    "computer": "หรือใส่ที่อยู่ของคอมพิวเตอร์เครื่องนี้:",
+    "phone": "หรือใส่ที่อยู่ของโทรศัพท์เครื่องนี้:"
   },
   "dev_step_restart": "รีสตาร์ททีวีโดยกดปุ่มเปิด/ปิดบนรีโมทค้างไว้ประมาณ 5 วินาที จนทีวีปิดแล้วเปิดขึ้นใหม่",
   "dev_waiting": "กำลังรอทีวีของคุณ",
@@ -263,7 +267,8 @@
   },
   "lock_title": "ตั้ง Developer mode ให้ชี้กลับมาที่ทีวี",
   "lock_body": "เปลี่ยนอีกอย่างเดียวเป็นขั้นสุดท้าย เพื่อให้ทีวีอัปเดตแอปได้เอง",
-  "lock_step_address": "เปิด <b>Developer mode</b> ทิ้งไว้ แล้วใส่ <b>127.0.0.1</b> เป็น Host PC IP",
+  "lock_step_address": "เปิด Developer mode ทิ้งไว้ แล้วกด [Down] ไปที่ช่อง Host PC IP",
+  "lock_or_enter": "หรือใส่ <b>127.0.0.1</b>",
   "lock_hint_off": "Developer mode ปิดอยู่ เปิดกลับมาอีกครั้ง เพราะ TizenShelf ติดตั้งแอปผ่านโหมดนี้",
   "lock_hint_not_set": "ทีวีตั้ง Host PC IP เป็น {1} เปลี่ยนเป็น 127.0.0.1",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "เปิดจาก <b>Apps</b> บนทีวี จากนี้ไปคุณติดตั้งและอัปเดตทุกอย่างที่นั่นได้ด้วยรีโมท",
   "done_notification": "เปิดจาก Apps บนทีวี",
   "done_finished": "ตัวติดตั้งทำงานเสร็จแล้ว ปิดหน้าต่างนี้ได้",
-  "remote_title": "ให้ตัวติดตั้งพิมพ์บนทีวีให้",
-  "remote_step_apps": "เปิด <b>Apps</b> บนทีวี แล้ว:",
   "remote_open": "เปิด Developer mode",
-  "remote_step_address": "เปิด Developer mode แล้วกด [Down] ไปที่ที่อยู่ IP จากนั้น:",
-  "remote_lock_step_address": "กด [Down] ไปที่ที่อยู่ IP จากนั้น:",
   "remote_type": "พิมพ์ {1}",
   "remote_allow": "เลือกอนุญาตบนทีวี",
   "remote_sending": "กำลังกดปุ่มบนทีวี",
   "remote_denied": "ทีวีไม่อนุญาต กดอีกครั้งแล้วเลือกอนุญาต",
   "remote_typed": "ตรวจสอบที่อยู่ เลือก OK แล้วรีสตาร์ททีวี",
-  "remote_failed": "ทีวีไม่ตอบสนอง ทำตามขั้นตอนด้านบนด้วยรีโมต"
+  "remote_failed": "ทีวีไม่ตอบสนอง ให้ใช้รีโมตแทน"
 }

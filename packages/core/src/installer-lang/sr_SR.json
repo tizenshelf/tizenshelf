@@ -97,11 +97,15 @@
   "wifi_settings": "Wi-Fi podešavanja",
   "dev_title": "Uključite režim za programere",
   "dev_step_apps": "Na televizoru otvorite <b>Apps</b>.",
-  "dev_step_keys": "Na daljinskom upravljaču pritisnite [1][2][3][4][5]. Nemate tastere sa brojevima? Pritisnite [123] da se prikažu na ekranu.",
-  "dev_step_switch": "Uključite <b>Developer mode</b>. Kao Host PC IP unesite:",
+  "dev_step_keys": "Ili na daljinskom upravljaču pritisnite [1][2][3][4][5]. Nemate tastere sa brojevima? Pritisnite [123] da se prikažu na ekranu.",
+  "dev_step_switch": "Uključite Developer mode, zatim pritisnite [Down] do Host PC IP.",
   "dev_address_label": {
     "computer": "Adresa ovog računara",
     "phone": "Adresa ovog telefona"
+  },
+  "dev_or_enter": {
+    "computer": "Ili unesite adresu ovog računara:",
+    "phone": "Ili unesite adresu ovog telefona:"
   },
   "dev_step_restart": "Ponovo pokrenite televizor: držite dugme za uključivanje na daljinskom upravljaču dok se televizor ne isključi i ponovo uključi, oko 5 sekundi.",
   "dev_waiting": "Čekanje na televizor",
@@ -263,7 +267,8 @@
   },
   "lock_title": "Prebacite režim za programere na sam televizor",
   "lock_body": "Još jedna, poslednja izmena, da bi televizor mogao sam da ažurira aplikacije.",
-  "lock_step_address": "Ostavite <b>Developer mode</b> uključen i unesite <b>127.0.0.1</b> kao Host PC IP.",
+  "lock_step_address": "Ostavite Developer mode uključen, zatim pritisnite [Down] do Host PC IP.",
+  "lock_or_enter": "Ili unesite <b>127.0.0.1</b>.",
   "lock_hint_off": "Režim za programere je isključen. Ponovo ga uključite: TizenShelf preko njega instalira aplikacije.",
   "lock_hint_not_set": "Televizor ima adresu {1} kao Host PC IP. Promenite je u 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "Otvorite ga u <b>Apps</b> na televizoru. Od sada sve instalirate i ažurirate tamo, daljinskim upravljačem.",
   "done_notification": "Otvorite ga u Apps na televizoru.",
   "done_finished": "Instalater je završio. Možete da zatvorite ovaj prozor.",
-  "remote_title": "Neka program za instalaciju upiše na televizoru",
-  "remote_step_apps": "Otvorite <b>Apps</b> na televizoru, zatim:",
   "remote_open": "Otvori Developer mode",
-  "remote_step_address": "Uključite Developer mode, zatim pritisnite [Down] do IP adrese. Zatim:",
-  "remote_lock_step_address": "Pritisnite [Down] do IP adrese. Zatim:",
   "remote_type": "Upiši {1}",
   "remote_allow": "Na televizoru izaberite Dozvoli.",
   "remote_sending": "Pritiskanje tastera na televizoru",
   "remote_denied": "Televizor to nije dozvolio. Pritisnite ponovo i izaberite Dozvoli.",
   "remote_typed": "Proverite adresu, izaberite OK, zatim ponovo pokrenite televizor.",
-  "remote_failed": "Televizor ne odgovara. Uradite gornje korake daljinskim upravljačem."
+  "remote_failed": "Televizor ne odgovara. Umesto toga koristite daljinski upravljač."
 }

@@ -97,11 +97,15 @@
   "wifi_settings": "Wi-Fi-asetukset",
   "dev_title": "Ota Developer mode käyttöön",
   "dev_step_apps": "Avaa televisiossa <b>Apps</b>.",
-  "dev_step_keys": "Paina kaukosäätimestä [1][2][3][4][5]. Eikö numeronäppäimiä ole? Paina [123], niin ne tulevat näytölle.",
-  "dev_step_switch": "Kytke <b>Developer mode</b> päälle. Kirjoita Host PC IP -kenttään:",
+  "dev_step_keys": "Tai paina kaukosäätimestä [1][2][3][4][5]. Eikö numeronäppäimiä ole? Paina [123], niin ne tulevat näytölle.",
+  "dev_step_switch": "Kytke Developer mode päälle ja paina [Down] Host PC IP -kenttään asti.",
   "dev_address_label": {
     "computer": "Tämän tietokoneen osoite",
     "phone": "Tämän puhelimen osoite"
+  },
+  "dev_or_enter": {
+    "computer": "Tai kirjoita tämän tietokoneen osoite:",
+    "phone": "Tai kirjoita tämän puhelimen osoite:"
   },
   "dev_step_restart": "Käynnistä televisio uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes televisio sammuu ja käynnistyy uudelleen, noin 5 sekuntia.",
   "dev_waiting": "Odotetaan televisiotasi",
@@ -263,7 +267,8 @@
   },
   "lock_title": "Palauta Developer mode osoittamaan televisioon",
   "lock_body": "Vielä yksi muutos, jotta televisio voi päivittää sovellukset itse.",
-  "lock_step_address": "Jätä <b>Developer mode</b> päälle ja kirjoita Host PC IP -kenttään <b>127.0.0.1</b>.",
+  "lock_step_address": "Jätä Developer mode päälle ja paina [Down] Host PC IP -kenttään asti.",
+  "lock_or_enter": "Tai kirjoita <b>127.0.0.1</b>.",
   "lock_hint_off": "Developer mode on pois päältä. Kytke se takaisin päälle: TizenShelf asentaa sovellukset sen kautta.",
   "lock_hint_not_set": "Television Host PC IP on {1}. Vaihda sen tilalle 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "Avaa se television kohdasta <b>Apps</b>. Tästä lähtien asennat ja päivität kaiken siellä kaukosäätimellä.",
   "done_notification": "Avaa se television kohdasta Apps.",
   "done_finished": "Asennus on valmis. Voit sulkea tämän ikkunan.",
-  "remote_title": "Anna asennusohjelman kirjoittaa se televisioon",
-  "remote_step_apps": "Avaa televisiossa <b>Apps</b>, sitten:",
   "remote_open": "Avaa Developer mode",
-  "remote_step_address": "Kytke Developer mode päälle ja paina [Down] IP-osoitteeseen asti. Sitten:",
-  "remote_lock_step_address": "Paina [Down] IP-osoitteeseen asti. Sitten:",
   "remote_type": "Kirjoita {1}",
   "remote_allow": "Valitse televisiossa Salli.",
   "remote_sending": "Painetaan näppäimiä televisiossa",
   "remote_denied": "Televisio ei sallinut sitä. Paina uudelleen ja valitse Salli.",
   "remote_typed": "Tarkista osoite, valitse OK ja käynnistä televisio uudelleen.",
-  "remote_failed": "Televisio ei vastaa. Tee yllä olevat vaiheet kaukosäätimellä."
+  "remote_failed": "Televisio ei vastaa. Käytä kaukosäädintä."
 }

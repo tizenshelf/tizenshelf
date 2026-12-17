@@ -112,6 +112,11 @@ b{font-weight:${font.strong};color:var(--on)}
 .steps>li{counter-increment:s;position:relative;padding-left:${px(size.stepBadge + size.space2)};margin-bottom:${px(size.space2)}}
 .steps>li::before{content:counter(s);position:absolute;left:0;top:-${px(size.space1 / 4)};width:${px(size.stepBadge)};height:${px(size.stepBadge)};border-radius:50%;background:var(--schh);display:grid;place-items:center;font-size:${px(size.small)};font-weight:${font.strong}}
 .att{color:var(--pri);font-size:${px(size.small)};margin-top:${px(size.space1 / 2)}}
+.press{margin-top:${px(size.space1)}}
+.steps>li.lead::before{top:${px((size.control - size.stepBadge) / 2)}}
+.lead>div>.press{margin-top:0}
+.press .err{margin:${px(size.space1)} 0 0}
+.or{margin-top:${px(size.space1)}}
 kbd{font:inherit;font-size:${px(size.small)};font-weight:${font.strong};display:inline-block;min-width:${font.keyWidth};text-align:center;line-height:1.6;padding:0 ${px(size.space1 / 2)};margin:0 ${px(size.hairline)};border-radius:${px(size.keyRadius)};background:var(--schh)}
 .addr{display:flex;align-items:center;gap:${px(size.space1)};margin-top:${px(size.space1 + size.space1 / 2)};padding:${px(size.space1 + size.space1 / 4)} ${px(size.space1)} ${px(size.space1 + size.space1 / 4)} ${px(size.space3)};border-radius:${px(size.radius)};background:var(--sch)}
 .addr>div{flex:1;min-width:0}
@@ -186,11 +191,6 @@ kbd{font:inherit;font-size:${px(size.small)};font-weight:${font.strong};display:
 #app[data-open] .own{display:none}
 .sheet .body{margin-bottom:0}
 .sheet .acts{margin-top:${px(size.space2)}}
-.remote{margin-top:${px(size.space3)};padding:${px(size.space3)};border-radius:${px(size.radius)};background:var(--scl)}
-.remote .body{margin:${px(size.space2)} 0 ${px(size.space1)}}
-.remote .st{margin:0}
-.remote .att{margin-top:${px(size.space2)}}
-.remote .err{margin:${px(size.space2)} 0 0}
 .st{font-size:${px(size.title)};font-weight:${font.medium};line-height:${font.leadingTight};margin:0 0 ${px(size.space1)}}
 label{display:block;font-size:${px(size.small)};font-weight:${font.medium};margin:${px(size.space2)} 0 ${px(size.space1)}}
 input:not([type=radio]),textarea{display:block;width:100%;font:inherit;color:var(--on);background:var(--sf);border:${px(size.hairline)} solid var(--ol);border-radius:${px(size.fieldRadius)};min-height:${px(size.control)};padding:0 ${px(size.space2)}}

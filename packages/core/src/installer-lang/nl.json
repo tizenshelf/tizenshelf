@@ -97,11 +97,15 @@
   "wifi_settings": "Wifi-instellingen",
   "dev_title": "Zet Developer mode aan",
   "dev_step_apps": "Open op de tv <b>Apps</b>.",
-  "dev_step_keys": "Druk op de afstandsbediening op [1][2][3][4][5]. Geen cijfertoetsen? Druk op [123] om ze op het scherm te tonen.",
-  "dev_step_switch": "Zet <b>Developer mode</b> aan. Voer als Host PC IP in:",
+  "dev_step_keys": "Of druk op de afstandsbediening op [1][2][3][4][5]. Geen cijfertoetsen? Druk op [123] om ze op het scherm te tonen.",
+  "dev_step_switch": "Zet Developer mode aan en druk op [Down] tot Host PC IP.",
   "dev_address_label": {
     "computer": "Adres van deze computer",
     "phone": "Adres van deze telefoon"
+  },
+  "dev_or_enter": {
+    "computer": "Of voer het adres van deze computer in:",
+    "phone": "Of voer het adres van deze telefoon in:"
   },
   "dev_step_restart": "Start de tv opnieuw op: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden.",
   "dev_waiting": "Wachten op je tv",
@@ -263,7 +267,8 @@
   },
   "lock_title": "Richt Developer mode weer op de tv",
   "lock_body": "Nog één wijziging, zodat de tv apps zelf kan bijwerken.",
-  "lock_step_address": "Laat <b>Developer mode</b> aan en voer <b>127.0.0.1</b> in als Host PC IP.",
+  "lock_step_address": "Laat Developer mode aan en druk op [Down] tot Host PC IP.",
+  "lock_or_enter": "Of voer <b>127.0.0.1</b> in.",
   "lock_hint_off": "Developer mode staat uit. Zet die weer aan: TizenShelf installeert er apps mee.",
   "lock_hint_not_set": "De tv heeft {1} als Host PC IP. Verander dat in 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "Open het via <b>Apps</b> op de tv. Voortaan doe je alle installaties en updates daar, met de afstandsbediening.",
   "done_notification": "Open het via Apps op de tv.",
   "done_finished": "Het installatieprogramma is klaar. Je kunt dit venster sluiten.",
-  "remote_title": "Laat het installatieprogramma het op de tv typen",
-  "remote_step_apps": "Open <b>Apps</b> op de tv en daarna:",
   "remote_open": "Developer mode openen",
-  "remote_step_address": "Zet Developer mode aan en druk op [Down] tot het IP-adres. Daarna:",
-  "remote_lock_step_address": "Druk op [Down] tot het IP-adres. Daarna:",
   "remote_type": "{1} typen",
   "remote_allow": "Kies Toestaan op de tv.",
   "remote_sending": "De toetsen worden op de tv ingedrukt",
   "remote_denied": "De tv stond het niet toe. Druk opnieuw en kies Toestaan.",
   "remote_typed": "Controleer het adres, kies OK en start de tv daarna opnieuw op.",
-  "remote_failed": "De tv antwoordt niet. Doe de stappen hierboven met de afstandsbediening."
+  "remote_failed": "De tv antwoordt niet. Gebruik de afstandsbediening."
 }

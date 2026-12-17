@@ -97,11 +97,15 @@
   "wifi_settings": "WLAN-Einstellungen",
   "dev_title": "Developer mode einschalten",
   "dev_step_apps": "Öffne am Fernseher <b>Apps</b>.",
-  "dev_step_keys": "Drücke auf der Fernbedienung [1][2][3][4][5]. Keine Zifferntasten? Drücke [123], um sie auf dem Bildschirm anzuzeigen.",
-  "dev_step_switch": "Schalte <b>Developer mode</b> ein. Gib als Host PC IP ein:",
+  "dev_step_keys": "Oder drücke auf der Fernbedienung [1][2][3][4][5]. Keine Zifferntasten? Drücke [123], um sie auf dem Bildschirm anzuzeigen.",
+  "dev_step_switch": "Schalte Developer mode ein und drücke [Down] bis Host PC IP.",
   "dev_address_label": {
     "computer": "Adresse dieses Computers",
     "phone": "Adresse dieses Handys"
+  },
+  "dev_or_enter": {
+    "computer": "Oder gib die Adresse dieses Computers ein:",
+    "phone": "Oder gib die Adresse dieses Handys ein:"
   },
   "dev_step_restart": "Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang.",
   "dev_waiting": "Warten auf deinen Fernseher",
@@ -263,7 +267,8 @@
   },
   "lock_title": "Developer mode wieder auf den Fernseher richten",
   "lock_body": "Eine letzte Änderung, damit der Fernseher Apps selbst aktualisieren kann.",
-  "lock_step_address": "Lass <b>Developer mode</b> an und gib <b>127.0.0.1</b> als Host PC IP ein.",
+  "lock_step_address": "Lass Developer mode an und drücke [Down] bis Host PC IP.",
+  "lock_or_enter": "Oder gib <b>127.0.0.1</b> ein.",
   "lock_hint_off": "Developer mode ist aus. Schalte ihn wieder ein: TizenShelf installiert Apps darüber.",
   "lock_hint_not_set": "Der Fernseher hat {1} als Host PC IP. Ändere sie auf 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "Öffne es unter <b>Apps</b> am Fernseher. Ab jetzt installierst und aktualisierst du alles dort, mit der Fernbedienung.",
   "done_notification": "Öffne es unter Apps am Fernseher.",
   "done_finished": "Der Installer ist fertig. Du kannst dieses Fenster schließen.",
-  "remote_title": "Lass das Installationsprogramm es am Fernseher eintippen",
-  "remote_step_apps": "Öffne am Fernseher <b>Apps</b>, dann:",
   "remote_open": "Developer mode öffnen",
-  "remote_step_address": "Schalte Developer mode ein und drücke [Down] bis zur IP-Adresse. Dann:",
-  "remote_lock_step_address": "Drücke [Down] bis zur IP-Adresse. Dann:",
   "remote_type": "{1} eintippen",
   "remote_allow": "Wähle am Fernseher Zulassen.",
   "remote_sending": "Die Tasten werden am Fernseher gedrückt",
   "remote_denied": "Der Fernseher hat es nicht zugelassen. Drücke noch einmal und wähle Zulassen.",
   "remote_typed": "Prüfe die Adresse, wähle OK und starte den Fernseher neu.",
-  "remote_failed": "Der Fernseher antwortet nicht. Führe die Schritte oben mit der Fernbedienung aus."
+  "remote_failed": "Der Fernseher antwortet nicht. Nutze stattdessen die Fernbedienung."
 }

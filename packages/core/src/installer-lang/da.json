@@ -97,11 +97,15 @@
   "wifi_settings": "Wi-Fi-indstillinger",
   "dev_title": "Slå Developer mode til",
   "dev_step_apps": "Åbn <b>Apps</b> på tv'et.",
-  "dev_step_keys": "Tryk [1][2][3][4][5] på fjernbetjeningen. Ingen taltaster? Tryk [123] for at vise dem på skærmen.",
-  "dev_step_switch": "Slå <b>Developer mode</b> til. Indtast som Host PC IP:",
+  "dev_step_keys": "Eller tryk [1][2][3][4][5] på fjernbetjeningen. Ingen taltaster? Tryk [123] for at vise dem på skærmen.",
+  "dev_step_switch": "Slå Developer mode til, og tryk [Down] ned til Host PC IP.",
   "dev_address_label": {
     "computer": "Adressen på denne computer",
     "phone": "Adressen på denne telefon"
+  },
+  "dev_or_enter": {
+    "computer": "Eller indtast adressen på denne computer:",
+    "phone": "Eller indtast adressen på denne telefon:"
   },
   "dev_step_restart": "Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder.",
   "dev_waiting": "Venter på dit tv",
@@ -263,7 +267,8 @@
   },
   "lock_title": "Peg Developer mode tilbage mod tv'et",
   "lock_body": "En sidste ændring, så tv'et selv kan opdatere apps.",
-  "lock_step_address": "Lad <b>Developer mode</b> være slået til, og indtast <b>127.0.0.1</b> som Host PC IP.",
+  "lock_step_address": "Lad Developer mode være slået til, og tryk [Down] ned til Host PC IP.",
+  "lock_or_enter": "Eller indtast <b>127.0.0.1</b>.",
   "lock_hint_off": "Developer mode er slået fra. Slå den til igen: TizenShelf installerer apps gennem den.",
   "lock_hint_not_set": "Tv'et har {1} som Host PC IP. Ret den til 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "Åbn det fra <b>Apps</b> på tv'et. Fra nu af installerer og opdaterer du alt dér, med fjernbetjeningen.",
   "done_notification": "Åbn det fra Apps på tv'et.",
   "done_finished": "Installationsprogrammet er færdigt. Du kan lukke dette vindue.",
-  "remote_title": "Lad installationsprogrammet skrive det på tv'et",
-  "remote_step_apps": "Åbn <b>Apps</b> på tv'et, og derefter:",
   "remote_open": "Åbn Developer mode",
-  "remote_step_address": "Slå Developer mode til, og tryk [Down] ned til IP-adressen. Derefter:",
-  "remote_lock_step_address": "Tryk [Down] ned til IP-adressen. Derefter:",
   "remote_type": "Skriv {1}",
   "remote_allow": "Vælg Tillad på tv'et.",
   "remote_sending": "Trykker på tasterne på tv'et",
   "remote_denied": "Tv'et tillod det ikke. Tryk igen, og vælg Tillad.",
   "remote_typed": "Tjek adressen, vælg OK, og genstart så tv'et.",
-  "remote_failed": "Tv'et svarer ikke. Følg trinene ovenfor med fjernbetjeningen."
+  "remote_failed": "Tv'et svarer ikke. Brug fjernbetjeningen i stedet."
 }
