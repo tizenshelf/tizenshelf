@@ -90,7 +90,7 @@ On a computer and on an Android phone, the installer is an app. Both show the sa
    `3` `4` `5`. Turn **Developer mode** on. Enter the address that the
    installer shows as the Host PC IP. Restart the TV: hold the power button
    on the remote until the TV turns off and on again, about 5 seconds. The
-   installer checks the TV every 3 seconds
+   installer checks the TV every 1.5 seconds
    and continues when the TV trusts it.
 3. **Samsung sign-in.** The TV accepts only apps signed with a certificate made for
    that TV. Sign in to your Samsung account. Samsung makes a new certificate
