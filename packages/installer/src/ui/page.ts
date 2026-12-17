@@ -275,13 +275,17 @@ function developerMode(state: InstallerState): Page {
       headline(say(state, "dev_title")) +
       '<ol class="steps">' +
       step(sayHtml(state, "dev_step_apps")) +
-      step(keys(say(state, "dev_step_keys"))) +
-      step(sayHtml(state, "dev_step_switch"), addressBox(state, hostIp)) +
+      step(press(state, "open", ""), orElse(keys(say(state, "dev_step_keys"))), null, true) +
+      step(
+        keys(say(state, "dev_step_switch")),
+        press(state, "type", hostIp) +
+          orElse(escapeHtml(say(state, "dev_or_enter"))) +
+          addressBox(state, hostIp, false)
+      ) +
       step(sayHtml(state, "dev_step_restart"), "", restartHint(state, code)) +
       "</ol>" +
       // Shown by the page after three minutes without an answer.
       mini(say(state, "dev_still_waiting"), " if-still") +
-      remoteBox(state, hostIp, false) +
       "</div>" +
       // Back here from a TV that answered: nothing is checked until the person asks.
       (state.paused && !checking
@@ -291,12 +295,12 @@ function developerMode(state: InstallerState): Page {
 }
 
 /**
- * Under the steps, for a TV that takes keys over the network: this device opens the Developer mode
- * dialog and types `address` in it. The steps above stay for a TV that does not.
+ * A button that presses keys on the TV for the person: "open" the Developer mode dialog, or "type"
+ * `address` into it. Under it, what the TV did with the last press of this button.
  */
-function remoteBox(state: InstallerState, address: string, lock: boolean): string {
-  const remote = state.remote;
-  const sending = remote === "allow" || remote === "sending";
+function press(state: InstallerState, what: "open" | "type", address: string): string {
+  const remote = state.remoteFor === what ? state.remote : null;
+  const sending = state.remote === "allow" || state.remote === "sending";
   const line =
     remote === "allow"
       ? say(state, "remote_allow")
@@ -312,28 +316,29 @@ function remoteBox(state: InstallerState, address: string, lock: boolean): strin
         ? say(state, "remote_failed")
         : null;
   return (
-    '<section class="remote" aria-labelledby="remote-title">' +
-    '<h2 class="st" id="remote-title">' +
-    escapeHtml(say(state, "remote_title")) +
-    "</h2>" +
-    body(sayHtml(state, "remote_step_apps")) +
-    button(
-      "ton",
-      say(state, "remote_open"),
-      { "data-act": act({ type: "tv-open-developer-mode" }) },
-      sending
-    ) +
-    body(keys(say(state, lock ? "remote_lock_step_address" : "remote_step_address"))) +
-    button(
-      "ton",
-      say(state, "remote_type", address),
-      { "data-act": act({ type: "tv-type-address" }) },
-      sending || !address
-    ) +
+    '<div class="press">' +
+    (what === "open"
+      ? button(
+          "ton",
+          say(state, "remote_open"),
+          { "data-act": act({ type: "tv-open-developer-mode" }) },
+          sending
+        )
+      : button(
+          "ton",
+          say(state, "remote_type", address),
+          { "data-act": act({ type: "tv-type-address" }) },
+          sending || !address
+        )) +
     (line ? '<p class="att" role="status">' + escapeHtml(line) + "</p>" : "") +
     (problem ? failure(problem) : "") +
-    "</section>"
+    "</div>"
   );
+}
+
+/** The other way to do what the button above it does: with the remote, or by hand. */
+function orElse(html: string): string {
+  return '<p class="or">' + html + "</p>";
 }
 
 /** The TV answered: the remote can go down. Shown before the sign-in or the install. */
@@ -526,13 +531,16 @@ function lock(state: InstallerState): Page {
       body(sayHtml(state, "lock_body")) +
       '<ol class="steps">' +
       step(sayHtml(state, "dev_step_apps")) +
-      step(keys(say(state, "dev_step_keys"))) +
-      step(sayHtml(state, "lock_step_address"), "", address) +
+      step(press(state, "open", ""), orElse(keys(say(state, "dev_step_keys"))), null, true) +
+      step(
+        keys(say(state, "lock_step_address")),
+        press(state, "type", "127.0.0.1") + orElse(sayHtml(state, "lock_or_enter")),
+        address
+      ) +
       step(sayHtml(state, "dev_step_restart"), "", power) +
       "</ol>" +
       // Only when the engine has not seen the TV for three minutes: the person says it is done.
       (unseen ? mini(say(state, "lock_still_waiting")) : "") +
-      remoteBox(state, "127.0.0.1", true) +
       "</div>" +
       (unseen
         ? actions(

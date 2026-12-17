@@ -97,11 +97,15 @@
   "wifi_settings": "Ustawienia Wi-Fi",
   "dev_title": "Włącz tryb Developer mode",
   "dev_step_apps": "Na telewizorze otwórz <b>Apps</b>.",
-  "dev_step_keys": "Na pilocie naciśnij [1][2][3][4][5]. Nie ma przycisków z cyframi? Naciśnij [123], aby pokazać je na ekranie.",
-  "dev_step_switch": "Włącz <b>Developer mode</b>. W polu Host PC IP wpisz:",
+  "dev_step_keys": "Albo na pilocie naciśnij [1][2][3][4][5]. Nie ma przycisków z cyframi? Naciśnij [123], aby pokazać je na ekranie.",
+  "dev_step_switch": "Włącz Developer mode i naciśnij [Down] do Host PC IP.",
   "dev_address_label": {
     "computer": "Adres tego komputera",
     "phone": "Adres tego telefonu"
+  },
+  "dev_or_enter": {
+    "computer": "Albo wpisz adres tego komputera:",
+    "phone": "Albo wpisz adres tego telefonu:"
   },
   "dev_step_restart": "Uruchom telewizor ponownie: przytrzymaj przycisk zasilania na pilocie, aż telewizor wyłączy się i włączy, około 5 sekund.",
   "dev_waiting": "Oczekiwanie na telewizor",
@@ -263,7 +267,8 @@
   },
   "lock_title": "Skieruj tryb Developer mode z powrotem na telewizor",
   "lock_body": "Ostatnia zmiana, aby telewizor mógł sam aktualizować aplikacje.",
-  "lock_step_address": "Zostaw <b>Developer mode</b> włączony i jako Host PC IP wpisz <b>127.0.0.1</b>.",
+  "lock_step_address": "Zostaw Developer mode włączony i naciśnij [Down] do Host PC IP.",
+  "lock_or_enter": "Albo wpisz <b>127.0.0.1</b>.",
   "lock_hint_off": "Tryb Developer mode jest wyłączony. Włącz go z powrotem: TizenShelf instaluje przez niego aplikacje.",
   "lock_hint_not_set": "Telewizor ma w polu Host PC IP adres {1}. Zmień go na 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "Otwórz go w <b>Apps</b> na telewizorze. Od teraz wszystko instalujesz i aktualizujesz tam, pilotem.",
   "done_notification": "Otwórz go w Apps na telewizorze.",
   "done_finished": "Instalator zakończył pracę. Możesz zamknąć to okno.",
-  "remote_title": "Pozwól instalatorowi wpisać to na telewizorze",
-  "remote_step_apps": "Otwórz <b>Apps</b> na telewizorze, a potem:",
   "remote_open": "Otwórz Developer mode",
-  "remote_step_address": "Włącz Developer mode i naciśnij [Down] do adresu IP. Potem:",
-  "remote_lock_step_address": "Naciśnij [Down] do adresu IP. Potem:",
   "remote_type": "Wpisz {1}",
   "remote_allow": "Wybierz Zezwól na telewizorze.",
   "remote_sending": "Naciskanie klawiszy na telewizorze",
   "remote_denied": "Telewizor na to nie zezwolił. Naciśnij ponownie i wybierz Zezwól.",
   "remote_typed": "Sprawdź adres, wybierz OK, a potem uruchom telewizor ponownie.",
-  "remote_failed": "Telewizor nie odpowiada. Wykonaj powyższe kroki pilotem."
+  "remote_failed": "Telewizor nie odpowiada. Użyj pilota."
 }

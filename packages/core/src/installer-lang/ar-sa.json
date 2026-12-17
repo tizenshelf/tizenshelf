@@ -97,11 +97,15 @@
   "wifi_settings": "إعدادات Wi-Fi",
   "dev_title": "فعّل وضع Developer mode",
   "dev_step_apps": "على التلفزيون، افتح <b>التطبيقات</b>.",
-  "dev_step_keys": "على جهاز التحكم، اضغط [1][2][3][4][5]. لا توجد أزرار أرقام؟ اضغط [123] لإظهارها على الشاشة.",
-  "dev_step_switch": "فعّل <b>Developer mode</b>. في خانة Host PC IP، أدخل:",
+  "dev_step_keys": "أو اضغط [1][2][3][4][5] على جهاز التحكم. لا توجد أزرار أرقام؟ اضغط [123] لإظهارها على الشاشة.",
+  "dev_step_switch": "فعّل Developer mode، ثم اضغط [Down] حتى خانة Host PC IP.",
   "dev_address_label": {
     "computer": "عنوان هذا الكمبيوتر",
     "phone": "عنوان هذا الهاتف"
+  },
+  "dev_or_enter": {
+    "computer": "أو أدخل عنوان هذا الكمبيوتر:",
+    "phone": "أو أدخل عنوان هذا الهاتف:"
   },
   "dev_step_restart": "أعد تشغيل التلفزيون: اضغط مطولًا على زر التشغيل في جهاز التحكم حتى ينطفئ التلفزيون ويعمل من جديد، نحو 5 ثوانٍ.",
   "dev_waiting": "في انتظار تلفزيونك",
@@ -263,7 +267,8 @@
   },
   "lock_title": "أعد توجيه وضع Developer mode إلى التلفزيون",
   "lock_body": "تغيير أخير، ليتمكن التلفزيون من تحديث التطبيقات بنفسه.",
-  "lock_step_address": "أبقِ <b>Developer mode</b> مفعّلًا وأدخل <b>127.0.0.1</b> في خانة Host PC IP.",
+  "lock_step_address": "أبقِ Developer mode مفعّلًا، ثم اضغط [Down] حتى خانة Host PC IP.",
+  "lock_or_enter": "أو أدخل <b>127.0.0.1</b>.",
   "lock_hint_off": "وضع Developer mode غير مفعّل. فعّله من جديد: يثبّت TizenShelf التطبيقات من خلاله.",
   "lock_hint_not_set": "قيمة Host PC IP على التلفزيون هي {1}. غيّرها إلى 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "افتحه من <b>التطبيقات</b> على التلفزيون. من الآن تثبّت كل شيء وتحدّثه هناك، بجهاز التحكم.",
   "done_notification": "افتحه من «التطبيقات» على التلفزيون.",
   "done_finished": "انتهى المثبّت. يمكنك إغلاق هذه النافذة.",
-  "remote_title": "دع المثبّت يكتبه على التلفزيون",
-  "remote_step_apps": "افتح <b>التطبيقات</b> على التلفزيون، ثم:",
   "remote_open": "افتح Developer mode",
-  "remote_step_address": "فعّل Developer mode، ثم اضغط [Down] حتى خانة عنوان IP. ثم:",
-  "remote_lock_step_address": "اضغط [Down] حتى خانة عنوان IP. ثم:",
   "remote_type": "اكتب {1}",
   "remote_allow": "اختر «سماح» على التلفزيون.",
   "remote_sending": "جارٍ ضغط الأزرار على التلفزيون",
   "remote_denied": "لم يسمح التلفزيون بذلك. اضغط مرة أخرى واختر «سماح».",
   "remote_typed": "تحقّق من العنوان، واختر OK، ثم أعد تشغيل التلفزيون.",
-  "remote_failed": "لم يردّ التلفزيون. نفّذ الخطوات أعلاه بجهاز التحكم."
+  "remote_failed": "لم يردّ التلفزيون. استخدم جهاز التحكم بدلًا من ذلك."
 }

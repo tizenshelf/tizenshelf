@@ -97,11 +97,15 @@
   "wifi_settings": "Configuració del Wi-Fi",
   "dev_title": "Activa Developer mode",
   "dev_step_apps": "Al televisor, obre <b>Apps</b>.",
-  "dev_step_keys": "Al comandament, prem [1][2][3][4][5]. No té botons numèrics? Prem [123] per mostrar-los a la pantalla.",
-  "dev_step_switch": "Activa <b>Developer mode</b>. Com a Host PC IP, introdueix:",
+  "dev_step_keys": "O bé, al comandament, prem [1][2][3][4][5]. No té botons numèrics? Prem [123] per mostrar-los a la pantalla.",
+  "dev_step_switch": "Activa Developer mode i prem [Down] fins a Host PC IP.",
   "dev_address_label": {
     "computer": "Adreça d'aquest ordinador",
     "phone": "Adreça d'aquest telèfon"
+  },
+  "dev_or_enter": {
+    "computer": "O bé introdueix l'adreça d'aquest ordinador:",
+    "phone": "O bé introdueix l'adreça d'aquest telèfon:"
   },
   "dev_step_restart": "Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que el televisor s'apagui i es torni a engegar, uns 5 segons.",
   "dev_waiting": "S'està esperant el teu televisor",
@@ -263,7 +267,8 @@
   },
   "lock_title": "Torna a apuntar Developer mode al televisor",
   "lock_body": "Un últim canvi, perquè el televisor pugui actualitzar les apps per si sol.",
-  "lock_step_address": "Deixa <b>Developer mode</b> activat i introdueix <b>127.0.0.1</b> com a Host PC IP.",
+  "lock_step_address": "Deixa Developer mode activat i prem [Down] fins a Host PC IP.",
+  "lock_or_enter": "O bé introdueix <b>127.0.0.1</b>.",
   "lock_hint_off": "Developer mode està desactivat. Torna'l a activar: TizenShelf el fa servir per instal·lar apps.",
   "lock_hint_not_set": "El televisor té {1} com a Host PC IP. Canvia-la per 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "Obre'l des d'<b>Apps</b> al televisor. A partir d'ara ho instal·les i ho actualitzes tot des d'allà, amb el comandament.",
   "done_notification": "Obre'l des d'Apps al televisor.",
   "done_finished": "L'instal·lador ha acabat. Pots tancar aquesta finestra.",
-  "remote_title": "Deixa que l'instal·lador ho escrigui al televisor",
-  "remote_step_apps": "Obre <b>Apps</b> al televisor i després:",
   "remote_open": "Obre Developer mode",
-  "remote_step_address": "Activa Developer mode i prem [Down] fins a l'adreça IP. Després:",
-  "remote_lock_step_address": "Prem [Down] fins a l'adreça IP. Després:",
   "remote_type": "Escriu {1}",
   "remote_allow": "Tria Permet al televisor.",
   "remote_sending": "S'estan prement les tecles al televisor",
   "remote_denied": "El televisor no ho ha permès. Torna a prémer i tria Permet.",
   "remote_typed": "Comprova l'adreça, tria OK i reinicia el televisor.",
-  "remote_failed": "El televisor no respon. Fes els passos de dalt amb el comandament."
+  "remote_failed": "El televisor no respon. Fes servir el comandament."
 }

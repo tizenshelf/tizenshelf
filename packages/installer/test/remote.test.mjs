@@ -50,6 +50,8 @@ test("the first press asks the TV to allow this device; the token is kept for th
     "KEY_1 KEY_9 KEY_2 KEY_RIGHT KEY_0 KEY_RIGHT KEY_2 KEY_RIGHT KEY_1 KEY_8"
   );
   assert.equal(engine.state().remote, "typed");
+  // The line goes under the button that was pressed.
+  assert.equal(engine.state().remoteFor, "type");
 });
 
 test("a TV that was not allowed, or did not answer, says which", async () => {

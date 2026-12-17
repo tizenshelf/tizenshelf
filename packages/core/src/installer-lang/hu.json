@@ -97,11 +97,15 @@
   "wifi_settings": "Wi-Fi-beállítások",
   "dev_title": "Kapcsold be a Developer mode beállítást",
   "dev_step_apps": "A tévén nyisd meg az <b>Apps</b> menüt.",
-  "dev_step_keys": "A távirányítón nyomd meg: [1][2][3][4][5]. Nincsenek számgombok? Nyomd meg a [123] gombot, hogy megjelenjenek a képernyőn.",
-  "dev_step_switch": "Kapcsold be a <b>Developer mode</b> beállítást. A Host PC IP mezőbe ezt írd:",
+  "dev_step_keys": "Vagy a távirányítón nyomd meg: [1][2][3][4][5]. Nincsenek számgombok? Nyomd meg a [123] gombot, hogy megjelenjenek a képernyőn.",
+  "dev_step_switch": "Kapcsold be a Developer mode beállítást, majd nyomd a [Down] gombot a Host PC IP mezőig.",
   "dev_address_label": {
     "computer": "Ennek a számítógépnek a címe",
     "phone": "Ennek a telefonnak a címe"
+  },
+  "dev_or_enter": {
+    "computer": "Vagy írd be ennek a számítógépnek a címét:",
+    "phone": "Vagy írd be ennek a telefonnak a címét:"
   },
   "dev_step_restart": "Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig.",
   "dev_waiting": "Várakozás a tévédre",
@@ -263,7 +267,8 @@
   },
   "lock_title": "A Developer mode mutasson újra a tévére",
   "lock_body": "Még egy utolsó változtatás, hogy a tévé magától frissíthesse az alkalmazásokat.",
-  "lock_step_address": "Hagyd bekapcsolva a <b>Developer mode</b> beállítást, és a Host PC IP mezőbe írd be: <b>127.0.0.1</b>.",
+  "lock_step_address": "Hagyd bekapcsolva a Developer mode beállítást, majd nyomd a [Down] gombot a Host PC IP mezőig.",
+  "lock_or_enter": "Vagy írd be: <b>127.0.0.1</b>.",
   "lock_hint_off": "A Developer mode ki van kapcsolva. Kapcsold vissza: a TizenShelf ezen keresztül telepít alkalmazásokat.",
   "lock_hint_not_set": "A tévén a Host PC IP értéke {1}. Írd át erre: 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "Nyisd meg a tévén az <b>Apps</b> menüből. Mostantól ott telepítesz és frissítesz mindent, a távirányítóval.",
   "done_notification": "Nyisd meg a tévén az Apps menüből.",
   "done_finished": "A telepítő végzett. Bezárhatod ezt az ablakot.",
-  "remote_title": "Hadd írja be a telepítő a tévén",
-  "remote_step_apps": "Nyisd meg a tévén az <b>Apps</b> menüt, majd:",
   "remote_open": "Developer mode megnyitása",
-  "remote_step_address": "Kapcsold be a Developer mode beállítást, majd nyomd a [Down] gombot az IP-címig. Utána:",
-  "remote_lock_step_address": "Nyomd a [Down] gombot az IP-címig. Utána:",
   "remote_type": "{1} beírása",
   "remote_allow": "Válaszd a tévén az Engedélyezés lehetőséget.",
   "remote_sending": "Gombnyomások küldése a tévére",
   "remote_denied": "A tévé nem engedélyezte. Nyomd meg újra, és válaszd az Engedélyezés lehetőséget.",
   "remote_typed": "Ellenőrizd a címet, válaszd az OK gombot, majd indítsd újra a tévét.",
-  "remote_failed": "A tévé nem válaszol. Végezd el a fenti lépéseket a távirányítóval."
+  "remote_failed": "A tévé nem válaszol. Használd inkább a távirányítót."
 }

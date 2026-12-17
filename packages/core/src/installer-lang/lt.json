@@ -97,11 +97,15 @@
   "wifi_settings": "Wi-Fi nustatymai",
   "dev_title": "Įjunkite kūrėjo režimą",
   "dev_step_apps": "Televizoriuje atidarykite <b>Apps</b>.",
-  "dev_step_keys": "Nuotolinio valdymo pulte paspauskite [1][2][3][4][5]. Nėra skaičių mygtukų? Paspauskite [123], kad jie būtų rodomi ekrane.",
-  "dev_step_switch": "Įjunkite <b>Kūrėjo režimą</b>. Kaip Host PC IP įveskite:",
+  "dev_step_keys": "Arba nuotolinio valdymo pulte paspauskite [1][2][3][4][5]. Nėra skaičių mygtukų? Paspauskite [123], kad jie būtų rodomi ekrane.",
+  "dev_step_switch": "Įjunkite Kūrėjo režimą, tada spauskite [Down] iki Host PC IP.",
   "dev_address_label": {
     "computer": "Šio kompiuterio adresas",
     "phone": "Šio telefono adresas"
+  },
+  "dev_or_enter": {
+    "computer": "Arba įveskite šio kompiuterio adresą:",
+    "phone": "Arba įveskite šio telefono adresą:"
   },
   "dev_step_restart": "Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes.",
   "dev_waiting": "Laukiame jūsų televizoriaus",
@@ -263,7 +267,8 @@
   },
   "lock_title": "Nukreipkite kūrėjo režimą atgal į televizorių",
   "lock_body": "Paskutinis pakeitimas, kad televizorius pats galėtų atnaujinti programas.",
-  "lock_step_address": "Palikite <b>Kūrėjo režimą</b> įjungtą ir kaip Host PC IP įveskite <b>127.0.0.1</b>.",
+  "lock_step_address": "Palikite Kūrėjo režimą įjungtą, tada spauskite [Down] iki Host PC IP.",
+  "lock_or_enter": "Arba įveskite <b>127.0.0.1</b>.",
   "lock_hint_off": "Kūrėjo režimas išjungtas. Įjunkite jį vėl: TizenShelf per jį diegia programas.",
   "lock_hint_not_set": "Televizoriuje kaip Host PC IP nustatytas {1}. Pakeiskite jį į 127.0.0.1.",
   "lock_hint_still_here": {
@@ -283,15 +288,11 @@
   "done_body": "Atidarykite ją iš <b>Apps</b> televizoriuje. Nuo šiol viską diegiate ir atnaujinate ten, nuotolinio valdymo pultu.",
   "done_notification": "Atidarykite ją iš Apps televizoriuje.",
   "done_finished": "Diegimo programa baigė darbą. Šį langą galite uždaryti.",
-  "remote_title": "Leiskite diegimo programai įvesti tai televizoriuje",
-  "remote_step_apps": "Televizoriuje atidarykite <b>Apps</b>, tada:",
   "remote_open": "Atidaryti Kūrėjo režimą",
-  "remote_step_address": "Įjunkite Kūrėjo režimą, tada spauskite [Down] iki IP adreso. Tada:",
-  "remote_lock_step_address": "Spauskite [Down] iki IP adreso. Tada:",
   "remote_type": "Įvesti {1}",
   "remote_allow": "Televizoriuje pasirinkite Leisti.",
   "remote_sending": "Spaudžiami televizoriaus mygtukai",
   "remote_denied": "Televizorius neleido. Paspauskite dar kartą ir pasirinkite Leisti.",
   "remote_typed": "Patikrinkite adresą, pasirinkite OK, tada paleiskite televizorių iš naujo.",
-  "remote_failed": "Televizorius neatsako. Atlikite aukščiau esančius veiksmus nuotolinio valdymo pultu."
+  "remote_failed": "Televizorius neatsako. Naudokite nuotolinio valdymo pultą."
 }

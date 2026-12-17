@@ -207,10 +207,18 @@ export function keys(text: string): string {
   });
 }
 
-/** A numbered act; `attention` is a line under it when the TV says this act is the one left. */
-export function step(html: string, extra = "", attention: string | null = null): string {
+/**
+ * A numbered act; `attention` is a line under it when the TV says this act is the one left. A
+ * `button` act starts with a button, and its number sits on the button's middle line.
+ */
+export function step(
+  html: string,
+  extra = "",
+  attention: string | null = null,
+  button = false
+): string {
   return (
-    "<li><div>" +
+    (button ? '<li class="lead"><div>' : "<li><div>") +
     html +
     "</div>" +
     extra +
@@ -219,13 +227,12 @@ export function step(html: string, extra = "", attention: string | null = null):
   );
 }
 
-/** This computer's address, large, with the clipboard one click away. */
-export function addressBox(state: InstallerState, address: string): string {
-  const label = say(state, "dev_address_label");
+/** This computer's address, large, with the clipboard one click away; `labelled` names it. */
+export function addressBox(state: InstallerState, address: string, labelled = true): string {
   return (
-    '<div class="addr"><div><p class="lbl">' +
-    escapeHtml(label) +
-    '</p><p class="ip">' +
+    '<div class="addr"><div>' +
+    (labelled ? '<p class="lbl">' + escapeHtml(say(state, "dev_address_label")) + "</p>" : "") +
+    '<p class="ip">' +
     escapeHtml(address) +
     '</p></div><button type="button" class="icon" data-copy="' +
     escapeHtml(address) +

@@ -83,6 +83,8 @@ export interface InstallerState {
    * person did not allow it, "failed" when the TV did not answer.
    */
   remote: "allow" | "sending" | "typed" | "denied" | "failed" | null;
+  /** The button `remote` answers: "open" the Developer Mode dialog or "type" the address. */
+  remoteFor: "open" | "type" | null;
 }
 
 /** What serves the sealed certificate to the TV; see docs/handoff.md. */
@@ -211,6 +213,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     notices: [],
     paused: false,
     lockLate: null,
-    remote: null
+    remote: null,
+    remoteFor: null
   };
 }

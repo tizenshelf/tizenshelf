@@ -799,7 +799,7 @@ private fun ErrorCard(title: String?, body: String) = Box(Modifier.semantics { l
 
 /** The phone's address, large, with the system clipboard one tap away; a new address rolls in. */
 @Composable
-private fun AddressBox(label: String, address: String, indent: Dp) {
+private fun AddressBox(label: String?, address: String, indent: Dp) {
     val context = LocalContext.current
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -809,7 +809,7 @@ private fun AddressBox(label: String, address: String, indent: Dp) {
     ) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (label != null) Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 AnimatedContent(
                     address,
                     transitionSpec = { fadeThrough() },
@@ -825,14 +825,26 @@ private fun AddressBox(label: String, address: String, indent: Dp) {
 
 /** A numbered act; [attention] puts a line under it when the TV says this act is the one left. */
 @Composable
-private fun Act(number: Int, text: AnnotatedString, attention: String? = null, inline: Map<String, InlineTextContent> = emptyMap()) {
+private fun Act(
+    number: Int,
+    text: AnnotatedString,
+    attention: String? = null,
+    inline: Map<String, InlineTextContent> = emptyMap(),
+    lead: (@Composable () -> Unit)? = null,
+    after: @Composable () -> Unit = {},
+) {
     // One stop for TalkBack: the number and its sentence.
     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(
-            Modifier.offset(y = (-2).dp).size(28.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+            // Beside a button, the number sits on the button's middle line.
+            Modifier.offset(y = if (lead != null) 10.dp else (-2).dp).size(28.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Text(number.toString(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
         Column {
+            if (lead != null) {
+                lead()
+                Spacer(Modifier.height(8.dp))
+            }
             Text(text, style = MaterialTheme.typography.bodyLarge, inlineContent = inline)
             AnimatedVisibility(attention != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 Text(
@@ -842,53 +854,54 @@ private fun Act(number: Int, text: AnnotatedString, attention: String? = null, i
                     modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
+            after()
         }
     }
 }
 
 /**
- * Under the steps, for a TV that takes keys over the network: the phone opens the Developer mode
- * dialog and types [address] in it. The steps above stay for a TV that does not.
+ * A button that presses keys on the TV for the person: "open" the Developer mode dialog, or "type"
+ * [address] into it. Under it, what the TV did with the last press of this button.
  */
 @Composable
-private fun RemoteBox(state: EngineState, address: String, lock: Boolean) {
+private fun Press(state: EngineState, what: String, address: String) {
+    val remote = state.remote.takeIf { state.remoteFor == what }
     val sending = state.remote == "allow" || state.remote == "sending"
-    val line = when (state.remote) {
+    val line = when (remote) {
         "allow" -> stringResource(R.string.remote_allow)
         "sending" -> stringResource(R.string.remote_sending)
         "typed" -> stringResource(R.string.remote_typed)
         else -> null
     }
-    val problem = when (state.remote) {
+    val problem = when (remote) {
         "denied" -> stringResource(R.string.remote_denied)
         "failed" -> stringResource(R.string.remote_failed)
         else -> null
     }
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
-    ) {
-        Column(Modifier.padding(20.dp)) {
-            Text(stringResource(R.string.remote_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Text(html(R.string.remote_step_apps), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+    Column {
+        if (what == "open") {
             Tonal(stringResource(R.string.remote_open), { Engine.act("tv-open-developer-mode") }, enabled = !sending)
-            val (keyText, inline) = keys(stringResource(if (lock) R.string.remote_lock_step_address else R.string.remote_step_address))
-            Text(keyText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, inlineContent = inline, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+        } else {
             Tonal(stringResource(R.string.remote_type, address), { Engine.act("tv-type-address") }, enabled = !sending && address.isNotEmpty())
-            AnimatedVisibility(line != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                Text(
-                    line.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-            AnimatedVisibility(problem != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                Box(Modifier.padding(top = 12.dp)) { ErrorCard(null, problem.orEmpty()) }
-            }
+        }
+        AnimatedVisibility(line != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Text(
+                line.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        AnimatedVisibility(problem != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Box(Modifier.padding(top = 8.dp)) { ErrorCard(null, problem.orEmpty()) }
         }
     }
+}
+
+/** The other way to do what the button above it does: with the remote, or by hand. */
+@Composable
+private fun OrElse(text: AnnotatedString, inline: Map<String, InlineTextContent> = emptyMap()) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, inlineContent = inline, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable
@@ -1187,18 +1200,26 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                         Headline(stringResource(R.string.dev_title))
                         Act(1, html(R.string.dev_step_apps))
                         val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
-                        Act(2, keyText, inline = inline)
+                        Act(2, keyText, inline = inline, lead = { Press(state, "open", "") })
+                        val (switchText, switchInline) = keys(stringResource(R.string.dev_step_switch))
                         Act(
                             3,
-                            html(R.string.dev_step_switch),
+                            switchText,
+                            inline = switchInline,
                             // Developer mode still off is what waiting looks like: no line for it.
                             attention = if (memory.firstHostIp != null && state.hostIp != null && state.hostIp != memory.firstHostIp) {
                                 stringResource(R.string.dev_address_changed)
                             } else {
                                 null
                             },
+                            after = {
+                                Spacer(Modifier.height(8.dp))
+                                Press(state, "type", hostIp)
+                                OrElse(AnnotatedString(stringResource(R.string.dev_or_enter)))
+                                Spacer(Modifier.height(8.dp))
+                                AddressBox(null, hostIp, indent = 0.dp)
+                            },
                         )
-                        AddressBox(stringResource(R.string.dev_address_label), hostIp, indent = 44.dp)
                         Act(
                             4,
                             AnnotatedString(stringResource(R.string.dev_step_restart)),
@@ -1211,7 +1232,6 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                         AnimatedVisibility(memory.stillWaiting, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Mini(stringResource(R.string.dev_still_waiting), live = true)
                         }
-                        RemoteBox(state, hostIp, lock = false)
                     }
                     "HOST_IP_OTHER", "HOST_IP_LOCAL" -> {
                         Headline(stringResource(R.string.problem_address_title))
@@ -1548,10 +1568,12 @@ private fun LockPage(state: EngineState, memory: Memory, open: (String) -> Unit)
         Body(stringResource(R.string.lock_body))
         Act(1, html(R.string.dev_step_apps))
         val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
-        Act(2, keyText, inline = inline)
+        Act(2, keyText, inline = inline, lead = { Press(state, "open", "") })
+        val (addressText, addressInline) = keys(stringResource(R.string.lock_step_address))
         Act(
             3,
-            html(R.string.lock_step_address),
+            addressText,
+            inline = addressInline,
             attention = when (code) {
                 "LOCK_OFF" -> stringResource(R.string.lock_hint_off)
                 // Still this phone's address is what waiting looks like: a line only for another one.
@@ -1559,6 +1581,11 @@ private fun LockPage(state: EngineState, memory: Memory, open: (String) -> Unit)
                 "LOCK_NOT_SET" -> tvAddress(state)?.takeIf { it != state.hostIp || late == LockLate.NOT_SET }
                     ?.let { stringResource(R.string.lock_hint_not_set, it) }
                 else -> null
+            },
+            after = {
+                Spacer(Modifier.height(8.dp))
+                Press(state, "type", LOCAL_IP)
+                OrElse(html(R.string.lock_or_enter))
             },
         )
         Act(
@@ -1573,6 +1600,5 @@ private fun LockPage(state: EngineState, memory: Memory, open: (String) -> Unit)
         AnimatedVisibility(unseen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Mini(stringResource(R.string.lock_still_waiting), live = true)
         }
-        RemoteBox(state, LOCAL_IP, lock = true)
     }
 }
