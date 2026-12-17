@@ -614,6 +614,7 @@ function siteWindow({
   };
   let current = page("about:blank");
   let pagehide = [];
+  const blur = [];
   // the current page goes hidden: as it unloads (after its pagehide), or the app goes behind another
   const hideCurrent = () => {
     current.hidden = true;
@@ -637,13 +638,21 @@ function siteWindow({
     requestAnimationFrame: (fn) => win.frames.push(fn),
     frame: () => win.frames.splice(0).forEach((fn) => fn()),
     paint: () => current.paints.push({ name: "first-paint" }),
-    addEventListener: (name, fn) => name === "pagehide" && pagehide.push(fn),
+    addEventListener: (name, fn) => {
+      if (name === "pagehide") pagehide.push(fn);
+      if (name === "blur") blur.push(fn);
+    },
     load: (url) => {
       pagehide.splice(0).forEach((fn) => fn());
+      blur.splice(0);
       hideCurrent();
       current = page(url);
     },
-    home: hideCurrent
+    // Home: the window loses the focus, then its page goes hidden
+    home: () => {
+      blur.splice(0).forEach((fn) => fn());
+      hideCurrent();
+    }
   };
   if (paintTiming) win.PerformancePaintTiming = function () {};
   if (trustedTypes)
@@ -717,7 +726,7 @@ test("a site mod opens its site in a window of its own and adds its script to ea
   }
 });
 
-test("Home closes a site mod's window, and the app shown again starts the site anew", () => {
+test("Home closes a site mod's window, and the app shown again starts the site anew", async () => {
   // A Tizen 9 TV showed the window black when the app was opened again, and ending the app at
   // Home lost a quick reopen to the exit. Once the window is closed, the TV shows this page.
   const exits = (result) => result.calls.filter(([name]) => name === "exit").length;
@@ -736,6 +745,9 @@ test("Home closes a site mod's window, and the app shown again starts the site a
       assert.equal(first.closed, false, "a page that unloads is not Home");
     }
     first.home();
+    // closed once the window's own listener has returned
+    assert.equal(first.closed, false, where);
+    await null;
     assert.equal(first.closed, true, where);
     assert.equal(second.address, undefined, "nothing starts behind Home");
     result.hide(false);
@@ -746,6 +758,14 @@ test("Home closes a site mod's window, and the app shown again starts the site a
     assert.deepEqual(commands(result), ["TsAAAAAAAA.Svc cmd=begin", "TsAAAAAAAA.Svc cmd=begin"]);
     assert.equal(exits(result), 0, where);
   }
+  // Tizen 4.0 closes the window itself to open the app again: hidden with no blur before it.
+  const closing = siteWindow();
+  run({ extra: MOD, files: MOD_FILE, site: [closing, siteWindow()] });
+  assert.equal(closing.document.changes.length, 1, "the page watches the window");
+  closing.document.hidden = true;
+  closing.document.changes.forEach((fn) => fn());
+  await null;
+  assert.equal(closing.closed, false, "the TV closes it");
 });
 
 test("a site mod opens its window only under the TV's launch screen, else it starts with DevTools", () => {

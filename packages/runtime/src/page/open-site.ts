@@ -179,12 +179,15 @@ function addToEachPage(
   waitForDocument();
 }
 
-// Calls `hidden` when the window's current document goes hidden while it stays: the app went
-// behind another (Home), or Tizen 4.0 closes the window as the app is opened again. A document
-// that unloads goes hidden too, after its beforeunload or pagehide.
+// Calls `hidden` when the window's current document goes hidden behind another app (Home): the
+// window lost the focus first (blur), and no navigation began (beforeunload or pagehide). Tizen 4.0
+// sends no blur before hidden when it closes the window to open the app again, and 4.0 and 6.0 do
+// not hide the window at Home. `hidden` comes as a microtask, once the window's own listener has
+// returned: Tizen 9's runtime crashed when the window was closed inside it.
 function whenHidden(win: SiteWindow, hidden: () => void, stopped: () => boolean): void {
   const doc = win.document;
   let unloading = false;
+  let away = false;
   const goes = function (): void {
     unloading = true;
   };
@@ -192,8 +195,17 @@ function whenHidden(win: SiteWindow, hidden: () => void, stopped: () => boolean)
   // may skip it and come with pagehide only
   win.addEventListener("beforeunload", goes);
   win.addEventListener("pagehide", goes);
+  win.addEventListener("blur", function () {
+    away = true;
+  });
+  win.addEventListener("focus", function () {
+    away = false;
+  });
   doc.addEventListener("visibilitychange", function () {
-    if (doc.hidden && !unloading && !win.closed && !stopped()) hidden();
+    if (!doc.hidden || !away || unloading) return;
+    void Promise.resolve().then(function () {
+      if (!win.closed && !stopped()) hidden();
+    });
   });
 }
 
