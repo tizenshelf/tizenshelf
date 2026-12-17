@@ -226,12 +226,17 @@ function developerProblem(state: InstallerState, code: string): string {
       body(
         has ? sayHtml(state, "problem_address_has", has) : sayHtml(state, "problem_address_unknown")
       ) +
-      body(sayHtml(state, "dev_step_apps")) +
-      press(state, "open", "") +
-      body(keys(say(state, "lock_step_address"))) +
-      press(state, "type", state.hostIp ?? "") +
-      orElse(escapeHtml(say(state, "dev_or_enter"))) +
-      addressBox(state, state.hostIp ?? "", false);
+      // The same acts as the step, with Developer mode already on.
+      '<ol class="steps">' +
+      step(sayHtml(state, "dev_step_apps")) +
+      step(press(state, "open", ""), orElse(keys(say(state, "dev_step_keys"))), null, true) +
+      step(
+        keys(say(state, "lock_step_address")),
+        press(state, "type", state.hostIp ?? "") +
+          orElse(escapeHtml(say(state, "dev_or_enter"))) +
+          addressBox(state, state.hostIp ?? "", false)
+      ) +
+      "</ol>";
   } else if (code === "TV_NO_ANSWER") {
     // The heading says it; the line under it, where to look.
     content =
