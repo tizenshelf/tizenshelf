@@ -599,6 +599,11 @@ function siteWindow({
         return body.find("div");
       },
       createElement: (tagName) => new FakeElement(tagName),
+      hidden: false,
+      changes: [],
+      addEventListener(name, fn) {
+        if (name === "visibilitychange") this.changes.push(fn);
+      },
       get defaultView() {
         return win;
       },
@@ -607,7 +612,12 @@ function siteWindow({
     };
   };
   let current = page("about:blank");
-  let pagehide = null;
+  let pagehide = [];
+  // the current page goes hidden: as it unloads (after its pagehide), or the app goes behind another
+  const hideCurrent = () => {
+    current.hidden = true;
+    current.changes.forEach((fn) => fn());
+  };
   const win = {
     added: [],
     head: {},
@@ -626,12 +636,13 @@ function siteWindow({
     requestAnimationFrame: (fn) => win.frames.push(fn),
     frame: () => win.frames.splice(0).forEach((fn) => fn()),
     paint: () => current.paints.push({ name: "first-paint" }),
-    addEventListener: (name, fn) => name === "pagehide" && (pagehide = fn),
+    addEventListener: (name, fn) => name === "pagehide" && pagehide.push(fn),
     load: (url) => {
-      if (pagehide) pagehide();
-      pagehide = null;
+      pagehide.splice(0).forEach((fn) => fn());
+      hideCurrent();
       current = page(url);
-    }
+    },
+    home: hideCurrent
   };
   if (paintTiming) win.PerformancePaintTiming = function () {};
   if (trustedTypes)
@@ -703,6 +714,26 @@ test("a site mod opens its site in a window of its own and adds its script to ea
     tick(result);
     assert.deepEqual(result.calls.at(-1), ["exit"]);
   }
+});
+
+test("a site mod's window that goes behind another app (Home) ends the app, so it opens anew", () => {
+  // On a Tizen 9 TV the app opened again after Home showed neither the window nor the page: black.
+  const exits = (result) => result.calls.filter(([name]) => name === "exit").length;
+  const onStart = siteWindow();
+  const starting = run({ extra: MOD, files: MOD_FILE, site: onStart });
+  onStart.home();
+  assert.equal(exits(starting), 1, "Home on the start screen in the window");
+  const onSite = siteWindow();
+  const watching = run({ extra: MOD, files: MOD_FILE, site: onSite });
+  onSite.load("https://site.invalid/");
+  onSite.document.readyState = "interactive";
+  tick(watching);
+  onSite.load("https://site.invalid/?next");
+  onSite.document.readyState = "complete";
+  tick(watching);
+  assert.equal(exits(watching), 0, "a page that unloads is not Home");
+  onSite.home();
+  assert.equal(exits(watching), 1, "Home on the site");
 });
 
 test("a site mod opens its window only under the TV's launch screen, else it starts with DevTools", () => {

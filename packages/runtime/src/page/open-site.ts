@@ -54,6 +54,11 @@ export interface SiteSteps {
   failed: () => void;
   /** The window closed: on Tizen 5.5 and 6.0 Back at the site's first screen closes it. */
   closed: () => void;
+  /**
+   * The window went behind another app (Home). The TV shows neither it nor the page again when
+   * the app is opened again (Tizen 9: both stay black).
+   */
+  hidden: () => void;
 }
 
 /**
@@ -103,13 +108,16 @@ export function openSite(website: string, script: string, steps: SiteSteps): () 
         painted: steps.painted,
         added: steps.added,
         failed: failed,
-        closed: steps.closed
+        closed: steps.closed,
+        hidden: steps.hidden
       },
       isStopped
     );
   };
   try {
     steps.draw(site.document, go);
+    // after the draw: document.write takes the listeners off its document
+    whenHidden(site, steps.hidden, isStopped);
   } catch {
     failed();
     return stop;
@@ -164,10 +172,24 @@ function addToEachPage(
       if (!added) steps.added();
       added = doc;
       win.addEventListener("pagehide", waitForDocument);
+      whenHidden(win, steps.hidden, stopped);
     };
     look();
   };
   waitForDocument();
+}
+
+// Calls `hidden` when the window's current document goes hidden while it stays: the app went
+// behind another. A document that unloads goes hidden too, after its pagehide.
+function whenHidden(win: SiteWindow, hidden: () => void, stopped: () => boolean): void {
+  const doc = win.document;
+  let unloading = false;
+  win.addEventListener("pagehide", function () {
+    unloading = true;
+  });
+  doc.addEventListener("visibilitychange", function () {
+    if (doc.hidden && !unloading && !stopped()) hidden();
+  });
 }
 
 // Calls `painted` once the window's document has a frame on the screen: its first paint entry, which
