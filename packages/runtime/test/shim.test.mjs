@@ -722,6 +722,7 @@ test("a site mod's window that goes behind another app (Home) ends the app, so i
   const onStart = siteWindow();
   const starting = run({ extra: MOD, files: MOD_FILE, site: onStart });
   onStart.home();
+  tick(starting);
   assert.equal(exits(starting), 1, "Home on the start screen in the window");
   const onSite = siteWindow();
   const watching = run({ extra: MOD, files: MOD_FILE, site: onSite });
@@ -733,7 +734,21 @@ test("a site mod's window that goes behind another app (Home) ends the app, so i
   tick(watching);
   assert.equal(exits(watching), 0, "a page that unloads is not Home");
   onSite.home();
+  tick(watching);
   assert.equal(exits(watching), 1, "Home on the site");
+  // A TV that does not end the app hides it and closes the window, so the next open shows this page.
+  const refused = siteWindow();
+  const stays = run({ extra: MOD, files: MOD_FILE, site: refused });
+  stays.tizen.application.getCurrentApplication = () => ({
+    exit: () => {
+      throw new Error("refused");
+    },
+    hide: () => stays.calls.push(["hide"])
+  });
+  refused.home();
+  tick(stays);
+  assert.equal(refused.closed, true);
+  assert.deepEqual(stays.calls.at(-1), ["hide"]);
 });
 
 test("a site mod opens its window only under the TV's launch screen, else it starts with DevTools", () => {
