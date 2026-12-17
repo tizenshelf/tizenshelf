@@ -96,8 +96,9 @@ test("connections without a host go to the TV itself; a hostname option is check
   const server = net.createServer((socket) => socket.end("hi"));
   t.after(() => server.close());
   assert.deepEqual(g.servers, [server], "the module's server is tracked so stop() closes it");
-  // "localhost", as the connection without a host uses: ::1 or 127.0.0.1 depending on Node.
-  await new Promise((resolve) => server.listen(0, "localhost", resolve));
+  // On every address of this machine: a connection without a host goes to "localhost", which is
+  // ::1 or 127.0.0.1 depending on the machine, and a server on "localhost" may take the other one.
+  await new Promise((resolve) => server.listen(0, resolve));
   const { port } = server.address();
   const text = await new Promise((resolve, reject) => {
     const socket = net.connect(port);
