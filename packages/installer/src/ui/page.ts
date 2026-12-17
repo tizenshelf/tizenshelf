@@ -226,7 +226,9 @@ function developerProblem(state: InstallerState, code: string): string {
       body(
         has ? sayHtml(state, "problem_address_has", has) : sayHtml(state, "problem_address_unknown")
       ) +
+      body(sayHtml(state, "dev_step_apps")) +
       press(state, "open", "") +
+      body(keys(say(state, "lock_step_address"))) +
       press(state, "type", state.hostIp ?? "") +
       orElse(escapeHtml(say(state, "dev_or_enter"))) +
       addressBox(state, state.hostIp ?? "", false);
