@@ -399,3 +399,12 @@ test("a message whose parts add up to more than 16 MiB fails with WS_TOO_LARGE",
   assert.equal((await failure).code, "WS_TOO_LARGE");
   await server.close();
 });
+
+test("a message in the same packet as the handshake's answer waits for the first handler", async () => {
+  const server = await startServer({ onConnection: (connection) => connection.send("first") });
+  const client = await connectWebSocket(server.url);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(await received(client), "first");
+  client.close();
+  await server.close();
+});
