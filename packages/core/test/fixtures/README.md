@@ -23,3 +23,6 @@ friendlyName: "UserCertificate" })`, the call tizen.js uses for Samsung
 - `icon-rgba.png`, `icon-palette.png`: a 96x96 icon in two hues, teal and
   magenta, with transparent corners, as an 8-bit RGBA PNG and as a palette PNG
   (ImageMagick `-draw`, then `PNG32:` and `PNG8:`).
+- `smart-view-tv-chain.pem`: what a Samsung TV (Tizen 9) sends on its remote
+  control port 8002: its certificate, then the root "SmartViewSDK Root CA G2"
+  that signed it. Read with `openssl s_client -showcerts -connect <tv>:8002`.

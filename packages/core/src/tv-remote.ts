@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The TV's remote control over the network: Samsung's Smart View channel, on Tizen TVs from 2018
+// (port 8002, TLS, a token) and the older plain one (port 8001, no token). The TV asks the person
+// once to allow the name; with the token it gives then, later connections need no question. The
+// TV closes a connection that stays unused for about 18 s: each call connects, sends and closes.
+
+import type * as net from "net";
+import * as buffers from "./buffers";
+import { codedError } from "./errors";
+import { connectWebSocket, type WebSocketClient } from "./websocket";
+
+/** The name the TV shows when it asks to allow the connection. */
+export const REMOTE_NAME = "TizenShelf Installer";
+export const REMOTE_TLS_PORT = 8002;
+export const REMOTE_PLAIN_PORT = 8001;
+
+/**
+ * The root the TV's certificate on port 8002 is signed with. The certificate names no address, so
+ * the connection trusts this root only and checks no host name.
+ */
+export const SMART_VIEW_ROOT =
+  "-----BEGIN CERTIFICATE-----\n" +
+  "MIIDsDCCApigAwIBAgIUMJRaXn1A8EKOpYBPUKKcBZs84dAwDQYJKoZIhvcNAQEN\n" +
+  "BQAwbzELMAkGA1UEBhMCS1IxHDAaBgNVBAoME1NhbXN1bmcgRWxlY3Ryb25pY3Mx\n" +
+  "IDAeBgNVBAsMF1Zpc3VhbCBEaXNwbGF5IEJ1c2luZXNzMSAwHgYDVQQDDBdTbWFy\n" +
+  "dFZpZXdTREsgUm9vdCBDQSBHMjAgFw0yMjA0MDcwMTMwMTlaGA8yMDcyMDMyNTAx\n" +
+  "MzAxOVowbzELMAkGA1UEBhMCS1IxHDAaBgNVBAoME1NhbXN1bmcgRWxlY3Ryb25p\n" +
+  "Y3MxIDAeBgNVBAsMF1Zpc3VhbCBEaXNwbGF5IEJ1c2luZXNzMSAwHgYDVQQDDBdT\n" +
+  "bWFydFZpZXdTREsgUm9vdCBDQSBHMjCCASIwDQYJKoZIhvcNAQEBBQADggEPADCC\n" +
+  "AQoCggEBAK6fAHwocr4JdCupjzkfR35Yc7vjXkNWlgULN2wlEq+rK3DDdEkj3GWZ\n" +
+  "X6zk9sTLyLP3ESQqWiQgU8Ph+IRPbchEi7safr+X+VdvNWb6cyayedVA2aL8pnxS\n" +
+  "OrlCrT7+0sWMkk9Mlc8aSVDW1hwQY7H205b77qG+N/u5F2YBevcYYi/V5RkGc67q\n" +
+  "RQ3pX+TpiiCpmuSIlNYae0mQT/NM2+x2mVJtszOlIJn1qWlpdsd/DyEWpTHeknoz\n" +
+  "OaFtc4vTeT0LD3FPK6TQDBU3xDmkItavtVEd1eQAwApQcjRDef8XyzvMFVLhYKyJ\n" +
+  "0WLMhWXjB1az14w6fZ9kdb4kmPpf9skCAwEAAaNCMEAwDwYDVR0TAQH/BAUwAwEB\n" +
+  "/zAOBgNVHQ8BAf8EBAMCAQYwHQYDVR0OBBYEFMetCgEe7JwvWp/J1O6cRw4Bx9OA\n" +
+  "MA0GCSqGSIb3DQEBDQUAA4IBAQCfR6LsaDacG4RczhNlL9L2dy+AKS1/MEtZQXuD\n" +
+  "EooAQG69vIoO6j3hvFMJP+YsrrOhS3WrjOhKAX2T6DmI/WwNqZiJMoDbTDhPaF51\n" +
+  "+npYX9Q4ZA7fhKADro988IF0e9kTKgOG7FeXg2VPyJFwxRgHTE5P0hUPfng9eyLl\n" +
+  "hQX2aa14VsB+IvauGctHPqPiMsVTAhbnT6twe+q7GDjKpweceuw5s/zYby/gH0wH\n" +
+  "WZTNCmk54BB+BEtYEzjW1jeyLoAHh4D00h0gauNTHUrN/Dy3QMYOAcfxLLVvZTNi\n" +
+  "/9+yY10pPCpi5L/W13klJP28BQZBG1vQvr0k0NkKsZSpQClI\n" +
+  "-----END CERTIFICATE-----\n";
+
+/**
+ * Opens a socket to the TV: on REMOTE_TLS_PORT a TLS one that trusts SMART_VIEW_ROOT only, on
+ * REMOTE_PLAIN_PORT a plain one. It emits "connect" when bytes can go.
+ */
+export type OpenRemoteSocket = (host: string, port: number) => net.Socket;
+
+export interface RemoteOptions {
+  /** The wait between two keys; the TV drops keys that come closer. 350 ms by default. */
+  gapMs?: number;
+  /** How long the person has to allow the connection on the TV; 60 s by default. */
+  allowMs?: number;
+}
+
+/** Pressed in Apps, these open the Developer Mode dialog. */
+export const DEVELOPER_MODE_KEYS = ["KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5"];
+
+/**
+ * The keys that type `address` into the Developer Mode dialog's four boxes from any of them: four
+ * Lefts reach the first box, then the digits of each part, with Right between the parts. What the
+ * boxes held is typed over. The focus ends on the last box.
+ */
+export function addressKeys(address: string): string[] {
+  const parts = address.split(".");
+  if (parts.length !== 4 || !parts.every((part) => /^\d{1,3}$/.test(part) && +part < 256)) {
+    throw codedError("REMOTE_ADDRESS", "Not an IPv4 address: " + address.slice(0, 40));
+  }
+  const keys = ["KEY_LEFT", "KEY_LEFT", "KEY_LEFT", "KEY_LEFT"];
+  parts.forEach(function (part, index) {
+    if (index > 0) keys.push("KEY_RIGHT");
+    part.split("").forEach(function (digit) {
+      keys.push("KEY_" + digit);
+    });
+  });
+  return keys;
+}
+
+const KEY_GAP_MS = 350;
+const ALLOW_WAIT_MS = 60 * 1000;
+const CONNECT_TIMEOUT_MS = 5000;
+/** After the person allowed it, the TV's question closes before keys reach the screen behind it. */
+const AFTER_ALLOW_MS = 1000;
+const TOKEN = /^[0-9A-Za-z]{1,64}$/;
+
+function wait(ms: number): Promise<void> {
+  return new Promise<void>(function (resolve) {
+    setTimeout(resolve, ms);
+  });
+}
+
+function open(
+  socket: OpenRemoteSocket,
+  host: string,
+  port: number,
+  token: string | null
+): Promise<WebSocketClient> {
+  const scheme = port === REMOTE_TLS_PORT ? "wss://" : "ws://";
+  const name = buffers.fromString(REMOTE_NAME).toString("base64");
+  const url =
+    scheme +
+    host +
+    ":" +
+    String(port) +
+    "/api/v2/channels/samsung.remote.control?name=" +
+    encodeURIComponent(name) +
+    (token ? "&token=" + encodeURIComponent(token) : "");
+  return connectWebSocket(url, {
+    timeoutMs: CONNECT_TIMEOUT_MS,
+    connect: function () {
+      return socket(host, port);
+    }
+  });
+}
+
+/** The TLS port first; a TV from before 2018 refuses it and has the plain one. */
+function connect(
+  socket: OpenRemoteSocket,
+  host: string,
+  token: string | null
+): Promise<WebSocketClient> {
+  return open(socket, host, REMOTE_TLS_PORT, token).catch(function (error: unknown) {
+    if ((error as { code?: unknown }).code !== "WS_CONNECT") throw error as Error;
+    return open(socket, host, REMOTE_PLAIN_PORT, null).catch(function () {
+      throw error as Error;
+    });
+  });
+}
+
+/**
+ * Resolves with the token the TV gives once it lets the connection in: at once with a token it
+ * knows, after the person allows it without one. REMOTE_DENIED when the person did not allow it in
+ * time, REMOTE_CLOSED when the TV closed the connection first.
+ */
+function admitted(client: WebSocketClient, allowMs: number): Promise<string | null> {
+  return new Promise<string | null>(function (resolve, reject) {
+    const timer = setTimeout(function () {
+      reject(codedError("REMOTE_DENIED", "The TV did not let the connection in"));
+    }, allowMs);
+    client.onMessage(function (text) {
+      let message: { event?: unknown; data?: { token?: unknown } };
+      try {
+        message = JSON.parse(text) as typeof message;
+      } catch {
+        return;
+      }
+      if (message.event === "ms.channel.connect") {
+        clearTimeout(timer);
+        const given = message.data?.token;
+        const token = typeof given === "string" || typeof given === "number" ? String(given) : "";
+        resolve(TOKEN.test(token) ? token : null);
+      } else if (
+        message.event === "ms.channel.timeOut" ||
+        message.event === "ms.channel.unauthorized"
+      ) {
+        clearTimeout(timer);
+        reject(codedError("REMOTE_DENIED", "The TV did not let the connection in"));
+      }
+    });
+    client.onClose(function () {
+      clearTimeout(timer);
+      reject(codedError("REMOTE_CLOSED", "The TV closed the connection"));
+    });
+  });
+}
+
+function press(client: WebSocketClient, key: string): void {
+  client.send(
+    JSON.stringify({
+      method: "ms.remote.control",
+      params: { Cmd: "Click", DataOfCmd: key, Option: "false", TypeOfRemote: "SendRemoteKey" }
+    })
+  );
+}
+
+/**
+ * Connects to the TV at `host`, waits until it lets this device in, presses `keys` one after the
+ * other and closes. Resolves with the token to use next time: the one the TV gave, else `token`.
+ * Rejects with WS_CONNECT or WS_TIMEOUT when the TV does not answer, or REMOTE_DENIED or
+ * REMOTE_CLOSED (see admitted).
+ */
+export function sendKeys(
+  socket: OpenRemoteSocket,
+  host: string,
+  token: string | null,
+  keys: string[],
+  options?: RemoteOptions
+): Promise<string | null> {
+  const gapMs = options?.gapMs ?? KEY_GAP_MS;
+  const allowMs = options?.allowMs || ALLOW_WAIT_MS;
+  return connect(socket, host, token).then(function (client) {
+    let next: string | null = token;
+    return admitted(client, allowMs)
+      .then(function (given) {
+        next = given || token;
+        return next === token ? undefined : wait(AFTER_ALLOW_MS);
+      })
+      .then(function () {
+        return keys.reduce(function (sent: Promise<void>, key, index) {
+          return sent.then(function () {
+            press(client, key);
+            return index === keys.length - 1 ? undefined : wait(gapMs);
+          });
+        }, Promise.resolve());
+      })
+      .then(
+        function () {
+          // The last key reaches the TV before the close does.
+          return wait(gapMs).then(function () {
+            client.close();
+            return next;
+          });
+        },
+        function (error: unknown) {
+          client.close();
+          throw error as Error;
+        }
+      );
+  });
+}
