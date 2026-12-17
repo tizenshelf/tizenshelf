@@ -75,8 +75,17 @@ async function setup(options = {}) {
       if (jsonTries <= (options.jsonNotList ?? 0)) return { not: "a list" };
       return (
         options.targets ?? [
+          ...(options.siteWindowFirst
+            ? [
+                {
+                  type: "page",
+                  url: "https://site.invalid/tv",
+                  webSocketDebuggerUrl: "ws://127.0.0.1:1/"
+                }
+              ]
+            : []),
           { type: "background_page", webSocketDebuggerUrl: "ws://127.0.0.1:1/ignored" },
-          { type: "page", webSocketDebuggerUrl: server.url }
+          { type: "page", url: "file:///index.html", webSocketDebuggerUrl: server.url }
         ]
       );
     },
@@ -316,6 +325,16 @@ test("an answer without a port is a failure", async () => {
   await noPort.relauncher.request();
   assert.deepEqual(noPort.failures, ["SDB_NO_PORT"]);
   await noPort.server.close();
+});
+
+test("DevTools on the site's own window is not the app's page: the app's page is driven", async () => {
+  // The app's page opens the site in a window of its own; DevTools lists that window first.
+  const t = await setup({ siteWindowFirst: true });
+  await t.relauncher.request();
+  await t.settled();
+  assert.deepEqual(t.failures, []);
+  assert.equal(t.commandsNamed("Page.navigate").length, 1);
+  await t.server.close();
 });
 
 test("when DevTools closes, the next request is accepted", async () => {

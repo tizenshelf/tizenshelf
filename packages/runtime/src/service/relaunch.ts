@@ -55,6 +55,7 @@ const CANCELLED = "CANCELLED";
 
 interface DebugTarget {
   type?: unknown;
+  url?: unknown;
   webSocketDebuggerUrl?: unknown;
 }
 
@@ -92,8 +93,13 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
     function attempt(): Promise<string> {
       return deps.getJson("http://127.0.0.1:" + port + "/json").then(function (list) {
         const targets = Array.isArray(list) ? (list as DebugTarget[]) : [];
+        // The app's own page: the site's window it opens is a page too, and may be listed first.
         const page = targets.find(
-          (target) => target.type === "page" && typeof target.webSocketDebuggerUrl === "string"
+          (target) =>
+            target.type === "page" &&
+            typeof target.url === "string" &&
+            target.url.startsWith("file://") &&
+            typeof target.webSocketDebuggerUrl === "string"
         );
         if (page) return page.webSocketDebuggerUrl as string;
         return retry();
