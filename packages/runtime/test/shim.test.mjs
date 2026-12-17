@@ -209,8 +209,8 @@ const serviceCalls = (result) =>
 
 const commands = (result) => serviceCalls(result).map(([, id, data]) => id + " " + data[0]);
 const CHECK = "TizenShelf.Svc cmd=check";
-const STORE_START =
-  /^TizenShelf\.App start=TsAAAAAAAA,name=Demo,entry=,since=\d+,id=[a-z0-9]+,colours=[#0-9a-f,]*,icon=$/;
+// no item with an empty value: Tizen 9 refuses the whole app control
+const STORE_START = /^TizenShelf\.App start=TsAAAAAAAA,name=Demo,since=\d+,id=[a-z0-9]+$/;
 const startOf = (result) =>
   serviceCalls(result)
     .filter(([, id]) => id === "TizenShelf.App")
@@ -420,8 +420,11 @@ test("the start screen shows the app's icon, or the store's letter tile, in the 
   const large = run({ pictureSize: 100000, extra: { "data-icon": "icon.png" } });
   assert.match(startOf(large)[0], /icon=data:image\/jpeg;base64,A{25000}$/);
   const huge = run({ pictureSize: 400000, extra: { "data-icon": "icon.png" } });
-  assert.match(startOf(huge)[0], /icon=$/);
-  assert.match(startOf(run({ iconLoads: false, extra: { "data-icon": "icon.png" } }))[0], /icon=$/);
+  assert.doesNotMatch(startOf(huge)[0], /icon=/);
+  assert.doesNotMatch(
+    startOf(run({ iconLoads: false, extra: { "data-icon": "icon.png" } }))[0],
+    /icon=/
+  );
   const letter = run({
     debugStart: false,
     extra: { "data-entry": "jellyfin", "data-name": "jellyfin" }

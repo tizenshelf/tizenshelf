@@ -448,20 +448,29 @@ function iconPicture(settings: Settings, done: (picture: string) => void): void 
 function handToStore(settings: Settings, icon: string): void {
   try {
     if (typeof tizen === "undefined") throw new Error("no tizen");
+    const items: Record<string, string> = {
+      start: settings.packageId,
+      name: settings.name,
+      entry: settings.entry,
+      since: String(shownAt),
+      // this handover's own name: the store takes each one once (since may repeat: page 2
+      // clears its copy, but a page that ends at once may not have written that yet)
+      id: new Date().getTime().toString(36) + Math.random().toString(36).slice(2, 10),
+      colours: settings.colours,
+      icon: icon
+    };
+    // Tizen 9 refuses an app control with an empty value; the store reads a missing item as empty.
+    const data = Object.keys(items)
+      .filter((key) => items[key] !== "")
+      .map((key) => new tizen.ApplicationControlData(key, [items[key]]));
     tizen.application.launchAppControl(
-      new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/view", null, null, null, [
-        new tizen.ApplicationControlData("start", [settings.packageId]),
-        new tizen.ApplicationControlData("name", [settings.name]),
-        new tizen.ApplicationControlData("entry", [settings.entry]),
-        new tizen.ApplicationControlData("since", [String(shownAt)]),
-        // this handover's own name: the store takes each one once (since may repeat: page 2
-        // clears its copy, but a page that ends at once may not have written that yet)
-        new tizen.ApplicationControlData("id", [
-          new Date().getTime().toString(36) + Math.random().toString(36).slice(2, 10)
-        ]),
-        new tizen.ApplicationControlData("colours", [settings.colours]),
-        new tizen.ApplicationControlData("icon", [icon])
-      ]),
+      new tizen.ApplicationControl(
+        "http://tizen.org/appcontrol/operation/view",
+        null,
+        null,
+        null,
+        data
+      ),
       STORE_APP,
       function () {
         // the page leaves once the store covers it
