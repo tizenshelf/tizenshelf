@@ -101,10 +101,12 @@ export class Socket {
     this.writes = this.writes.then(() => sent);
   }
 
-  write(data: Buffer): boolean {
+  // Node takes text too: the WebSocket handshake is written as a string.
+  write(data: Buffer | string): boolean {
     if (this.closed || this.ended) return false;
-    if (this.id) this.send(data);
-    else this.queue.push(data);
+    const bytes = typeof data === "string" ? Buffer.from(data) : data;
+    if (this.id) this.send(bytes);
+    else this.queue.push(bytes);
     return true;
   }
 
