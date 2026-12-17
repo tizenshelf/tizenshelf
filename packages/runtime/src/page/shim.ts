@@ -583,8 +583,18 @@ function beginOpen(settings: Settings, kept: Update | null, hiddenUnderOwn: bool
         },
         // Back at the site's first screen: the app leaves, as it does on later TVs
         closed: leave,
-        // Home: the next open is a new start
-        hidden: leave
+        // Home: the next open is a new start. A TV that does not end the app shows this page
+        // when it is opened again, not the hidden window, which it shows black.
+        hidden: function () {
+          if (leave()) return;
+          closeSite();
+          opened = false;
+          try {
+            if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().hide();
+          } catch {
+            // the TV shows the app as it is
+          }
+        }
       });
     }
     decide();
@@ -710,11 +720,15 @@ function readPackageFile(url: string, done: (text: string) => void): void {
   }
 }
 
-function leave(): void {
+/** Ends the app; false when the TV refused (or this is no TV). */
+function leave(): boolean {
+  if (typeof tizen === "undefined") return false;
   try {
-    if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().exit();
+    tizen.application.getCurrentApplication().exit();
+    return true;
   } catch {
     // the TV ends it with its own key
+    return false;
   }
 }
 

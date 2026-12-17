@@ -31,6 +31,7 @@ interface TizenApi {
     getCurrentApplication(): {
       contextId: string;
       exit(): void;
+      hide(): void;
       getRequestedAppControl(): {
         appControl: { data: TizenAppControlData[] };
         replyResult(data?: TizenAppControlData[]): void;
