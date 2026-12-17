@@ -15,6 +15,9 @@ export interface CdpOptions {
   log: Logger;
 }
 
+const LAUNCH_SCREEN_GOES =
+  "if (window.screen && typeof window.screen.show === 'function') window.screen.show();";
+
 interface Message {
   id?: number;
   method?: string;
@@ -58,6 +61,10 @@ export function startSession(options: CdpOptions): () => boolean {
   }
   if (options.atDocumentStart)
     send("Page.addScriptToEvaluateOnNewDocument", { source: options.script });
+  // The page DevTools drives is replaced before it may have drawn a frame, so it may never end the
+  // TV's launch screen itself (shim.ts ready), and the site cannot: it has no screen.show. The TV
+  // then keeps the launch screen over the site. It ends here, in the page, just before it goes.
+  send("Runtime.evaluate", { expression: LAUNCH_SCREEN_GOES });
   send("Page.navigate", { url: options.websiteURL });
   log("cdp-navigate", { url: options.websiteURL });
   return function () {

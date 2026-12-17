@@ -131,7 +131,12 @@ test("a relaunch debug-starts the app once, injects at document start and naviga
   assert.match(String(t.sdbCalls[0][1].doneMarker), /port/i);
   assert.deepEqual(
     t.commands.map((command) => command.method),
-    ["Page.enable", "Page.addScriptToEvaluateOnNewDocument", "Page.navigate"]
+    ["Page.enable", "Page.addScriptToEvaluateOnNewDocument", "Runtime.evaluate", "Page.navigate"]
+  );
+  // the page DevTools drives ends the TV's launch screen before the site replaces it
+  assert.match(
+    t.commandsNamed("Runtime.evaluate")[0].params.expression,
+    /window\.screen\.show\(\)/
   );
   assert.equal(t.commandsNamed("Page.addScriptToEvaluateOnNewDocument")[0].params.source, SCRIPT);
   assert.equal(t.commandsNamed("Page.navigate")[0].params.url, "https://site.invalid/tv");
@@ -225,6 +230,10 @@ test("a second request while one is under way is ignored and logged", async () =
   await t.server.close();
 });
 
+const scriptRuns = (t) =>
+  t.commandsNamed("Runtime.evaluate").filter((command) => command.params.expression === SCRIPT)
+    .length;
+
 test("a script registered for new documents is not injected again after reloads or in-site navigation", async () => {
   const t = await setup({ atStart: true });
   await t.relauncher.request();
@@ -233,7 +242,7 @@ test("a script registered for new documents is not injected again after reloads 
     t.connection().send(JSON.stringify({ method: "Page.loadEventFired", params: {} }));
   await t.settled();
   assert.equal(t.commandsNamed("Page.addScriptToEvaluateOnNewDocument").length, 1);
-  assert.equal(t.commandsNamed("Runtime.evaluate").length, 0);
+  assert.equal(scriptRuns(t), 0);
   await t.server.close();
 });
 
@@ -245,9 +254,7 @@ test("without document-start injection the script runs once per load, reloads in
   for (let i = 0; i < 3; i += 1)
     t.connection().send(JSON.stringify({ method: "Page.loadEventFired", params: {} }));
   await t.settled();
-  const evaluations = t.commandsNamed("Runtime.evaluate");
-  assert.equal(evaluations.length, 3);
-  assert.equal(evaluations[0].params.expression, SCRIPT);
+  assert.equal(scriptRuns(t), 3);
   await t.server.close();
 });
 
