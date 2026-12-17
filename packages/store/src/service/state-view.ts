@@ -12,7 +12,7 @@ import type { IconCache } from "./icons";
 import type { IdentityStore } from "./identity-store";
 import type { PhoneServer } from "./phone-server";
 import type { Previews } from "./previews";
-import type { Queue } from "./queue";
+import type { JobFailure, Queue } from "./queue";
 import { offeredUpdate } from "./scheduler";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
@@ -58,6 +58,14 @@ function catalogView(view: CatalogView | null, unreviewed: boolean): StoreState[
   };
 }
 
+function shownFailures(failures: Record<string, JobFailure>): Record<string, JobFailure> {
+  const shown: Record<string, JobFailure> = {};
+  Object.keys(failures).forEach(function (id) {
+    if (failures[id].reason !== "repack") shown[id] = failures[id];
+  });
+  return shown;
+}
+
 export function createStateView(d: StateDeps): () => StoreState {
   const listed = function (entryId: string): boolean {
     return (
@@ -89,9 +97,12 @@ export function createStateView(d: StateDeps): () => StoreState {
       apps: d.apps.list().map(function (record) {
         return appView(record, view);
       }),
-      queue: d.queue.list(),
+      // a repack is the store's own upkeep: the page never shows it
+      queue: d.queue.list().filter(function (job) {
+        return job.reason !== "repack";
+      }),
       // The last failure per app, until it is tried again: also for a page that was not listening.
-      failures: d.queue.failures(),
+      failures: shownFailures(d.queue.failures()),
       devtools: d.devApps.devtools(),
       catalog: catalogView(view, d.settings.get().unreviewed),
       // apart from the catalog: nobody approved them

@@ -16,7 +16,7 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
-import { fakeCatalog, installerDeps, moduleArtifact, NOW, tempDir } from "./helpers.mjs";
+import { fakeCatalog, installerDeps, moduleArtifact, NOW, runtime, tempDir } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const core = require("@tizenshelf/core");
@@ -70,6 +70,21 @@ test("too little free space fails before the download; a TV that cannot say inst
   assert.equal((await run(async () => Promise.reject(new Error("no systeminfo")))).result.ok, true);
   // no storage unit listed reads as 0: unknown, not full
   assert.equal((await run(async () => 0)).result.ok, true);
+});
+
+test("a repack packs the installed version again with the store's new runtime", async () => {
+  let shim = runtime.pageShim;
+  const s = setup({ deps: { runtime: () => ({ ...runtime, pageShim: shim }) } });
+  assert.equal((await s.queue.enqueue(job("install"))).ok, true);
+  assert.equal(s.apps.get("demo-app").runtime, core.packer.runtimeHash(runtime));
+  shim = Buffer.concat([runtime.pageShim, Buffer.from("\n// fixed")]);
+  assert.equal((await s.queue.enqueue(job("update", "repack"))).ok, true);
+  const record = s.apps.get("demo-app");
+  assert.equal(record.version, "1.0.0");
+  assert.equal(record.counter, 2);
+  assert.equal(record.runtime, core.packer.runtimeHash({ ...runtime, pageShim: shim }));
+  const packed = core.zip.readZip(s.tv.staged[1]).find((e) => e.name === "tizenshelf/shim.js");
+  assert.deepEqual(core.zip.inflateEntry(packed), shim);
 });
 
 test("an install runs download, verify, pack, sign and install in order, with the TV's percent", async () => {
@@ -265,6 +280,7 @@ test("a job that throws something odd, or fails without saying why, gets the gen
   assert.deepEqual(events.at(-1), {
     entryId: "quiet-app",
     kind: "install",
+    reason: "user",
     step: "failed",
     code: "INSTALL_FAILED",
     message: "The job failed"
@@ -661,6 +677,7 @@ test("a request of another kind for a busy app is refused, not dropped", async (
     {
       entryId: "demo-app",
       kind: "remove",
+      reason: "user",
       step: "failed",
       code: "JOB_RUNNING",
       message: "Another job for that app is already waiting or running"

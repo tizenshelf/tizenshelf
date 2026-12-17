@@ -129,7 +129,7 @@ export function createJobs(d: JobsDeps): Jobs {
   });
   const queue = createQueue({
     run: function (job, report, cancel) {
-      if (job.kind === "update") d.asks.trying(job.entryId);
+      if (job.kind === "update" && job.reason !== "repack") d.asks.trying(job.entryId);
       if (job.kind === "undo") return undo.run(job, report);
       if (job.kind === "install" && devApps.owns(job.entryId)) return devApps.run(job, report);
       if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report, cancel);

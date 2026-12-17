@@ -31,6 +31,8 @@ export interface AppRecord {
   installedAt: string;
   /** The widget version the store last saw in its own config.xml (the store's own record only). */
   widget?: string;
+  /** The runtime packed into the installed app (runtimeHash); without it, it counts as old. */
+  runtime?: string;
   /** sha256 of current/<packageId>.wgt, the signed package that is installed. */
   sha256?: string;
   /** Set while an install runs: the version and counter being installed. */

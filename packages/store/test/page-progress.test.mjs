@@ -88,6 +88,8 @@ test("every code a failed job can carry has words, or is named here as one with 
     "REMOTE_ADDRESS",
     "REMOTE_CLOSED",
     "REMOTE_DENIED",
+    // a repack is the store's own upkeep: its jobs and failures never reach the page
+    "REPACK_STALE",
     "REVOCATIONS_INVALID",
     "ROLLBACK",
     "TOO_MANY",

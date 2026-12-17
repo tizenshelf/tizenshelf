@@ -3,7 +3,7 @@
 
 import * as fs from "fs";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import type { RuntimeFiles } from "@tizenshelf/core/dist/packer";
+import { runtimeHash, type RuntimeFiles } from "@tizenshelf/core/dist/packer";
 import type { Fetch } from "@tizenshelf/core/dist/tuf-verify";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import { createActions } from "./actions";
@@ -159,6 +159,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     log("apps-save-failed", String(error));
   });
   const widget = readWidgetVersion(deps.widgetDir);
+  // The runtime this store packs apps with: an app packed with another is offered its version again.
+  const runtime = runtimeHash(deps.runtime());
   // The store's own record from an earlier version (written at each start, below): a store in use,
   // even when its person never changed a setting and so has no settings file.
   const own = apps.get(STORE_ENTRY_ID);
@@ -400,7 +402,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       log("job-step", event.step + " " + String(at - firstAt));
       lastStep = contains(ENDS, event.step) ? "" : event.step;
     }
-    emit({ type: "queue", data: event });
+    if (event.reason !== "repack") emit({ type: "queue", data: event });
     mirror("job", {
       step: event.step,
       entry: event.entryId,
@@ -465,6 +467,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         return String(refresher.checkedAt()) + settings.get().language;
       },
       localNow: deps.tizen.localNow,
+      runtime: runtime,
       intervalMs: deps.tickMs ?? TICK_MS
     });
     tellApps = function () {
