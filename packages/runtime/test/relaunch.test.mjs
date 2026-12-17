@@ -30,7 +30,7 @@ async function setup(options = {}) {
       connection = value;
       value.on("message", (text) => commands.push(JSON.parse(text)));
       // DevTools closes when the app ends.
-      value.on("close", () => (launched = false));
+      value.on("close", () => (launched = options.appOutlivesDevTools ?? false));
     }
   });
   opened.push(server);
@@ -335,6 +335,39 @@ test("DevTools on the site's own window is not the app's page: the app's page is
   assert.deepEqual(t.failures, []);
   assert.equal(t.commandsNamed("Page.navigate").length, 1);
   await t.server.close();
+});
+
+test("a session that closes before the page loaded, the app still running, is a failure; else not", async () => {
+  const early = await setup({ appOutlivesDevTools: true });
+  await early.relauncher.request();
+  await early.settled();
+  early.connection().close();
+  await early.until(() => !early.relauncher.isBusy(), "the relauncher to see DevTools close");
+  await early.until(() => early.failures.length > 0, "the failure");
+  assert.deepEqual(early.failures, ["CDP_CLOSED"]);
+  await early.server.close();
+  // Back on the start screen ends the app before the site loaded: it was left, nothing comes back
+  let left = false;
+  const ended = await setup({ appOutlivesDevTools: true, stillRunning: () => !left });
+  await ended.relauncher.request();
+  await ended.settled();
+  left = true;
+  ended.connection().close();
+  await ended.until(
+    () => ended.logs.some(([event]) => event === "cdp-close-before-load"),
+    "the relauncher to look at the app"
+  );
+  assert.deepEqual(ended.failures, []);
+  await ended.server.close();
+  const late = await setup();
+  await late.relauncher.request();
+  await late.settled();
+  late.connection().send(JSON.stringify({ method: "Page.loadEventFired", params: {} }));
+  await late.until(() => late.logs.some(([event]) => event === "page-load"), "the page to load");
+  late.connection().close();
+  await late.until(() => !late.relauncher.isBusy(), "the relauncher to see DevTools close");
+  assert.deepEqual(late.failures, []);
+  await late.server.close();
 });
 
 test("when DevTools closes, the next request is accepted", async () => {

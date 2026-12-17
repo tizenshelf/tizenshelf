@@ -25,11 +25,12 @@ interface Message {
  * Drives one page: user agent, injection, then the navigation. With
  * `atDocumentStart` the script is registered once and DevTools runs it in every
  * new document, so reloads and in-site navigation need nothing more; without it
- * the script is evaluated once per `Page.loadEventFired`.
+ * the script is evaluated once per `Page.loadEventFired`. Returns whether a page has loaded yet.
  */
-export function startSession(options: CdpOptions): void {
+export function startSession(options: CdpOptions): () => boolean {
   const { client, log } = options;
   let nextId = 0;
+  let loaded = false;
   const send = function (method: string, params?: object): void {
     nextId += 1;
     client.send(JSON.stringify({ id: nextId, method: method, params: params ?? {} }));
@@ -45,6 +46,7 @@ export function startSession(options: CdpOptions): void {
       log("cdp-error", { id: message.id ?? null, message: message.error.message ?? "" });
     if (message.method === "Page.loadEventFired") {
       log("page-load");
+      loaded = true;
       if (!options.atDocumentStart) send("Runtime.evaluate", { expression: options.script });
     }
   });
@@ -58,4 +60,7 @@ export function startSession(options: CdpOptions): void {
     send("Page.addScriptToEvaluateOnNewDocument", { source: options.script });
   send("Page.navigate", { url: options.websiteURL });
   log("cdp-navigate", { url: options.websiteURL });
+  return function () {
+    return loaded;
+  };
 }

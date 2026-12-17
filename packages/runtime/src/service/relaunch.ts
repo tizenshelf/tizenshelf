@@ -49,6 +49,7 @@ export interface Relauncher {
 const EXIT_POLL_MS = 50;
 const ATTACH_POLL_MS = 50;
 const DEBUG_TIMEOUT_MS = 30000;
+const CLOSE_SETTLE_MS = 1000;
 const PORT = /port[^0-9]*(\d+)/i;
 const ENDED = "APP_ENDED";
 const CANCELLED = "CANCELLED";
@@ -119,6 +120,21 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
     return attempt();
   }
 
+  // The app ends a moment after its DevTools session closes: looked at once it has had the time.
+  function failIfRunning(): Promise<void> {
+    return deps
+      .sleep(CLOSE_SETTLE_MS)
+      .then(isRunning)
+      .then(function (running) {
+        // a new start under way tells its own page
+        if (running && phase === "idle") deps.onFailure("CDP_CLOSED");
+        else deps.log("cdp-close-before-load", { running: running });
+      })
+      .catch(function (error: unknown) {
+        deps.log("relaunch-failed", { reason: (error as Error).message });
+      });
+  }
+
   function run(): Promise<void> {
     return waitForExit()
       .then(function () {
@@ -150,8 +166,11 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
         client.onClose(function () {
           deps.log("cdp-close");
           phase = "idle";
+          // Closed after a load, or with the app ended: the person left it. Closed before a load
+          // with the app still running: its page waits for a site that never comes.
+          if (!loaded()) void failIfRunning();
         });
-        startSession({
+        const loaded = startSession({
           client: client,
           websiteURL: deps.config.websiteURL,
           userAgent: deps.config.userAgent,
