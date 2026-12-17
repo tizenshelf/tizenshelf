@@ -22,6 +22,8 @@ type SiteWindow = Window & {
 
 // A site that never draws (no network) is not waited for longer than this.
 const DOCUMENT_WAIT_MS = 60000;
+/** How long after the window's document went hidden the page looks whether it still is. */
+const HIDDEN_LOOK_MS = 500;
 /** How often the page looks whether the window has drawn, until it has. */
 const PAINT_LOOK_MS = 16;
 
@@ -179,16 +181,25 @@ function addToEachPage(
   waitForDocument();
 }
 
-// Calls `hidden` when the window's current document goes hidden while it stays: the app went
-// behind another. A document that unloads goes hidden too, after its pagehide.
+// Calls `hidden` when the window's current document goes hidden and stays so: the app went
+// behind another. A document that unloads goes hidden too. Tizen 4.0 to 6.0
+// close the window as the app is opened again, and its document goes hidden before its pagehide:
+// the look comes a moment later, once the window is closed (or this page is loaded again).
 function whenHidden(win: SiteWindow, hidden: () => void, stopped: () => boolean): void {
   const doc = win.document;
   let unloading = false;
-  win.addEventListener("pagehide", function () {
+  const goes = function (): void {
     unloading = true;
-  });
+  };
+  // beforeunload comes as a navigation starts, before any unload step; a history navigation
+  // may skip it and come with pagehide only
+  win.addEventListener("beforeunload", goes);
+  win.addEventListener("pagehide", goes);
   doc.addEventListener("visibilitychange", function () {
-    if (doc.hidden && !unloading && !stopped()) hidden();
+    if (!doc.hidden) return;
+    setTimeout(function () {
+      if (doc.hidden && !unloading && !win.closed && !stopped()) hidden();
+    }, HIDDEN_LOOK_MS);
   });
 }
 
