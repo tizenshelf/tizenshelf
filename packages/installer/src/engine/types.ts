@@ -77,6 +77,12 @@ export interface InstallerState {
    * say it is done) or "not-set" (the TV still has this device's address).
    */
   lockLate: "unseen" | "not-set" | null;
+  /**
+   * Keys this device sends to the TV on the Developer Mode and last steps (remote.ts): "allow" while
+   * the TV asks the person to allow it, "sending", then "typed" after the address, "denied" when the
+   * person did not allow it, "failed" when the TV did not answer.
+   */
+  remote: "allow" | "sending" | "typed" | "denied" | "failed" | null;
 }
 
 /** What serves the sealed certificate to the TV; see docs/handoff.md. */
@@ -160,6 +166,11 @@ export interface Deps {
   handoffAckMs: number;
   /** How often the Developer Mode check repeats; 0 turns the repeat off. */
   pollMs: number;
+  /**
+   * Presses `keys` on the TV's remote control (the core's tv-remote sendKeys); resolves with the
+   * token to use next time.
+   */
+  sendKeys(tvIp: string, token: string | null, keys: string[]): Promise<string | null>;
 }
 
 /** The certificate in hand; it never goes into the state the page can read. */
@@ -199,6 +210,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     problem: null,
     notices: [],
     paused: false,
-    lockLate: null
+    lockLate: null,
+    remote: null
   };
 }

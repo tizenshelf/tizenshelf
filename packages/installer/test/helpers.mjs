@@ -43,6 +43,7 @@ export function fakeDeps(overrides = {}) {
     hostIpFor: () => "192.0.2.18",
     addresses: () => ["10.0.2.18"],
     pollMs: 0,
+    sendKeys: () => Promise.reject(Object.assign(new Error("no TV"), { code: "WS_CONNECT" })),
     ...overrides
   };
 }

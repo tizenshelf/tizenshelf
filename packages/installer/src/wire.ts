@@ -3,13 +3,16 @@
 
 import * as fs from "node:fs";
 import * as http from "node:http";
+import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
+import * as tls from "node:tls";
 import { signCheckedWgt } from "@tizenshelf/core/dist/sign";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { generateKeyPair, requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
 import { discoverTvs, parseTv, type Tv } from "@tizenshelf/core/dist/tv-discovery";
+import { REMOTE_TLS_PORT, sendKeys, SMART_VIEW_ROOT } from "@tizenshelf/core/dist/tv-remote";
 import type { Assets } from "./assets";
 import { hostIpFor } from "./host-ip";
 import { POLL_MS } from "./engine/index";
@@ -42,6 +45,13 @@ function probeTv(ip: string): Promise<Tv | null> {
   });
 }
 
+/** The TV's remote control: TLS that trusts Samsung's Smart View root only, or the plain port. */
+function remoteSocket(host: string, port: number): net.Socket {
+  if (port !== REMOTE_TLS_PORT) return net.connect({ host, port });
+  // The TV's certificate names no address: the root is what is checked.
+  return tls.connect({ host, port, ca: SMART_VIEW_ROOT, checkServerIdentity: () => undefined });
+}
+
 export function productionDeps(dir: string, assets: Assets): Deps {
   return {
     dir,
@@ -67,7 +77,8 @@ export function productionDeps(dir: string, assets: Assets): Deps {
     handoffWaitMs: HANDOFF_WAIT_MS,
     handoffAckMs: HANDOFF_ACK_MS,
     serveHandoff,
-    pollMs: POLL_MS
+    pollMs: POLL_MS,
+    sendKeys: (tvIp, token, keys) => sendKeys(remoteSocket, tvIp, token, keys)
   };
 }
 

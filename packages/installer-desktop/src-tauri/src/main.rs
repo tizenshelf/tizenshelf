@@ -40,9 +40,14 @@ struct Answer {
 }
 
 #[tauri::command]
-async fn tcp_connect(tcp: Host<'_>, host: String, port: u16) -> Result<u32, Failure> {
+async fn tcp_connect(
+    tcp: Host<'_>,
+    host: String,
+    port: u16,
+    ca: Option<String>,
+) -> Result<u32, Failure> {
     let tcp = tcp.inner().clone();
-    off_window(move || tcp.connect(&host, port)).await
+    off_window(move || tcp.connect(&host, port, ca.as_deref())).await
 }
 
 #[tauri::command]

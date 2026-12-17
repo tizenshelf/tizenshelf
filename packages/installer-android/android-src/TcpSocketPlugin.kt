@@ -31,7 +31,9 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLDecoder
+import java.security.KeyStore
 import java.security.MessageDigest
+import java.security.cert.CertificateFactory
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
@@ -41,6 +43,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.TrustManagerFactory
 
 private const val CONNECT_TIMEOUT_MS = 5000
 private const val READ_TIMEOUT_MS = 60000
@@ -177,23 +182,32 @@ class TcpSocketPlugin : Plugin() {
     /** A string of the installer's table, safe inside the callback's page. */
     private fun say(id: Int): String = TextUtils.htmlEncode(context.getString(id))
 
-    // Connects to the TV's sdbd and starts reading; every piece that arrives is sent to the page as "data".
+    // Connects to the TV's sdbd, or to its remote control (TLS on 8002, trusting the root `ca` given
+    // by the page only), and starts reading; every piece that arrives is sent to the page as "data".
     @PluginMethod
     fun connect(call: PluginCall) {
         val host = call.getString("host")
         val port = call.getInt("port", 0)!!
-        if (!privateHost(host) || port != 26101) {
-            call.reject("Only the TV's sdb port can be reached", "EHOSTUNREACH")
+        val ca = call.getString("ca")
+        val allowed = when (port) {
+            26101, 8001 -> ca == null
+            8002 -> ca != null
+            else -> false
+        }
+        if (!privateHost(host) || !allowed) {
+            call.reject("Only the TV's sdb and remote control ports can be reached", "EHOSTUNREACH")
             return
         }
         workers.execute {
-            val socket = Socket()
+            val plain = Socket()
+            var socket = plain
             try {
-                socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-                socket.tcpNoDelay = true
-                socket.soTimeout = READ_TIMEOUT_MS
+                plain.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
+                plain.tcpNoDelay = true
+                plain.soTimeout = READ_TIMEOUT_MS
+                if (ca != null) socket = tls(plain, host!!, port, ca)
             } catch (error: Exception) {
-                closeQuietly(socket)
+                closeQuietly(plain)
                 val code = if (error is SocketTimeoutException) "EHOSTUNREACH" else "ECONNREFUSED"
                 call.reject(error.message.toString(), code)
                 return@execute
@@ -221,6 +235,24 @@ class TcpSocketPlugin : Plugin() {
             conn.closeAfterWrites()
             emit("close", id)
         }
+    }
+
+    /**
+     * TLS over [plain] that trusts the root [ca] (PEM) only. A raw SSLSocket checks no host name: the
+     * TV's certificate names no address.
+     */
+    private fun tls(plain: Socket, host: String, port: Int, ca: String): SSLSocket {
+        val root = CertificateFactory.getInstance("X.509").generateCertificate(ca.byteInputStream())
+        val roots = KeyStore.getInstance(KeyStore.getDefaultType())
+        roots.load(null)
+        roots.setCertificateEntry("root", root)
+        val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+        trust.init(roots)
+        val context = SSLContext.getInstance("TLS")
+        context.init(null, trust.trustManagers, null)
+        val socket = context.socketFactory.createSocket(plain, host, port, true) as SSLSocket
+        socket.startHandshake()
+        return socket
     }
 
     @PluginMethod

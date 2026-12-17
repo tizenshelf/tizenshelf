@@ -13,7 +13,8 @@ window, or press Done on the last screen, the program stops.
   with the shims of the Android app (`packages/installer-android/src/shims`).
 - `src/tcp.ts` gives those shims the `Tcp` plugin of the Android app. Here the
   plugin is the Rust host, `src-tauri/src/tcp.rs`. It gives raw TCP to the
-  TV's debug bridge (sdbd), a one-shot server for the certificate handoff, the
+  TV's debug bridge (sdbd), a connection to the TV's remote control (TLS on
+  port 8002 that trusts only Samsung's Smart View root), a one-shot server for the certificate handoff, the
   TV's REST answer, Samsung's certificate request, the sign-in callback on
   `localhost:4794` and the network addresses of the computer. It connects only
   to private network addresses on the TV's ports, and to Samsung's

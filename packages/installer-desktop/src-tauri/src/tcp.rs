@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Raw TCP for the installer page, with the calls of the phone app's plugin
-// (packages/installer-android/src/tcp.ts): sockets to the TV's sdbd, a one-shot server for the
+// (packages/installer-android/src/tcp.ts): sockets to the TV's sdbd and its remote control, a
+// one-shot server for the
 // certificate handoff, the TV's REST answer, Samsung's certificate request, the sign-in callback
 // and this computer's addresses. The page may reach only what the installer needs: private
 // network addresses on the TV's ports, and Samsung's certificate service over https.
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use hmac::{Hmac, Mac};
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::client::WebPkiServerVerifier;
+use rustls::pki_types::pem::PemObject;
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::{
+    CertificateError, ClientConfig, ClientConnection, DigitallySignedStruct, RootCertStore,
+    SignatureScheme,
+};
 use serde::Serialize;
 use sha2::Sha256;
 use std::collections::HashMap;
@@ -18,6 +27,9 @@ use std::thread;
 use std::time::Duration;
 
 const SDB_PORT: u16 = 26101;
+/// The TV's remote control: plain on TVs from before 2018, TLS from then on.
+const REMOTE_PORT: u16 = 8001;
+const REMOTE_TLS_PORT: u16 = 8002;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_LINE: usize = 2048;
@@ -102,6 +114,8 @@ pub struct Tcp {
     emit: Emit,
     ids: AtomicU32,
     sockets: Mutex<HashMap<u32, TcpStream>>,
+    /// The TLS state of the sockets that have one; the bytes on the stream are its records.
+    tls: Mutex<HashMap<u32, Arc<Mutex<ClientConnection>>>>,
     servers: Mutex<HashMap<u32, Listener>>,
     sign_in: Mutex<Vec<Listener>>,
 }
@@ -233,12 +247,140 @@ fn hex_bytes(text: &str, length: usize) -> Option<Vec<u8>> {
 const SIGNED_IN: &str = "<!doctype html><meta charset=utf-8><title>Signed in</title><p>Signed in. You can close this tab and go back to the TizenShelf installer.</p>";
 const PASTE_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Samsung sign-in</title><p>Paste Samsung's whole answer here, or into the installer.</p><form method=post><textarea name=code rows=6 cols=60></textarea><p><button>Send</button></p></form>";
 
+/**
+ * Checks the TV's chain against the one root the page gave. The TV's certificate names no address,
+ * so a certificate that is right in all but its name passes.
+ */
+#[derive(Debug)]
+struct RootOnly(Arc<WebPkiServerVerifier>);
+
+impl ServerCertVerifier for RootOnly {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        server_name: &ServerName<'_>,
+        ocsp_response: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        // The chain is checked before the name: a name error means the chain was good.
+        match self
+            .0
+            .verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
+        {
+            Err(rustls::Error::InvalidCertificate(
+                CertificateError::NotValidForName | CertificateError::NotValidForNameContext { .. },
+            )) => Ok(ServerCertVerified::assertion()),
+            other => other,
+        }
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        signature: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.0.verify_tls12_signature(message, cert, signature)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        signature: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.0.verify_tls13_signature(message, cert, signature)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.0.supported_verify_schemes()
+    }
+}
+
+fn provider() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::aws_lc_rs::default_provider())
+}
+
+fn root_only(ca: &str) -> Result<Arc<RootOnly>, Failure> {
+    let mut roots = RootCertStore::empty();
+    let root =
+        CertificateDer::from_pem_slice(ca.as_bytes()).map_err(|error| fail("EINVAL", error))?;
+    roots.add(root).map_err(|error| fail("EINVAL", error))?;
+    let verifier = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider())
+        .build()
+        .map_err(|error| fail("EINVAL", error))?;
+    Ok(Arc::new(RootOnly(verifier)))
+}
+
+/// The TLS handshake on a connected stream, trusting the root `ca` (PEM) only.
+fn handshake(
+    stream: &mut TcpStream,
+    address: SocketAddr,
+    ca: &str,
+) -> Result<ClientConnection, Failure> {
+    let refused = |error: &dyn std::fmt::Display| fail("ECONNREFUSED", error);
+    let config = ClientConfig::builder_with_provider(provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|error| refused(&error))?
+        .dangerous()
+        .with_custom_certificate_verifier(root_only(ca)?)
+        .with_no_client_auth();
+    let mut tls =
+        ClientConnection::new(Arc::new(config), ServerName::IpAddress(address.ip().into()))
+            .map_err(|error| refused(&error))?;
+    stream
+        .set_read_timeout(Some(CONNECT_TIMEOUT))
+        .map_err(|error| refused(&error))?;
+    while tls.is_handshaking() {
+        tls.complete_io(stream).map_err(|error| refused(&error))?;
+    }
+    stream
+        .set_read_timeout(None)
+        .map_err(|error| refused(&error))?;
+    Ok(tls)
+}
+
+/// The plain bytes in the records that arrived; what TLS answers by itself goes out on `writer`.
+fn open_records(
+    tls: &mut ClientConnection,
+    mut records: &[u8],
+    writer: &mut TcpStream,
+) -> Result<Vec<u8>, String> {
+    let mut data = Vec::new();
+    while !records.is_empty() {
+        tls.read_tls(&mut records)
+            .map_err(|error| error.to_string())?;
+        tls.process_new_packets()
+            .map_err(|error| error.to_string())?;
+        match tls.reader().read_to_end(&mut data) {
+            Ok(_) => {}
+            Err(error) if error.kind() == ErrorKind::WouldBlock => {}
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    while tls.wants_write() {
+        tls.write_tls(writer).map_err(|error| error.to_string())?;
+    }
+    Ok(data)
+}
+
+/// Sends `bytes` as TLS records.
+fn seal(tls: &mut ClientConnection, bytes: &[u8], stream: &mut TcpStream) -> std::io::Result<()> {
+    tls.writer().write_all(bytes)?;
+    while tls.wants_write() {
+        tls.write_tls(stream)?;
+    }
+    Ok(())
+}
+
 impl Tcp {
     pub fn new(emit: Emit) -> Self {
         Tcp {
             emit,
             ids: AtomicU32::new(1),
             sockets: Mutex::new(HashMap::new()),
+            tls: Mutex::new(HashMap::new()),
             servers: Mutex::new(HashMap::new()),
             sign_in: Mutex::new(Vec::new()),
         }
@@ -248,67 +390,91 @@ impl Tcp {
         (self.emit)(event, payload);
     }
 
-    /// Connects to the TV's sdbd; every piece that arrives goes to the page as "data".
-    pub fn connect(self: &Arc<Self>, host: &str, port: u16) -> Result<u32, Failure> {
-        let address = match private_host(host) {
-            Some(address) if port == SDB_PORT => address,
-            _ => {
-                return Err(fail(
-                    "EHOSTUNREACH",
-                    "Only the TV's sdb port can be reached",
-                ))
+    /// Connects to the TV's sdbd, or to its remote control (with `ca` on the TLS port); every
+    /// piece that arrives goes to the page as "data".
+    pub fn connect(
+        self: &Arc<Self>,
+        host: &str,
+        port: u16,
+        ca: Option<&str>,
+    ) -> Result<u32, Failure> {
+        let address = private_host(host);
+        match (address, port, ca) {
+            (Some(address), SDB_PORT | REMOTE_PORT, None) => {
+                self.open(SocketAddr::from((address, port)), None)
             }
-        };
-        self.open(SocketAddr::from((address, port)))
+            (Some(address), REMOTE_TLS_PORT, Some(ca)) => {
+                self.open(SocketAddr::from((address, port)), Some(ca))
+            }
+            _ => Err(fail(
+                "EHOSTUNREACH",
+                "Only the TV's sdb and remote control ports can be reached",
+            )),
+        }
     }
 
-    fn open(self: &Arc<Self>, address: SocketAddr) -> Result<u32, Failure> {
-        let stream = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT).map_err(|error| {
-            let code = if error.kind() == ErrorKind::TimedOut {
-                "EHOSTUNREACH"
-            } else {
-                "ECONNREFUSED"
-            };
-            fail(code, error)
-        })?;
+    fn open(self: &Arc<Self>, address: SocketAddr, ca: Option<&str>) -> Result<u32, Failure> {
+        let mut stream =
+            TcpStream::connect_timeout(&address, CONNECT_TIMEOUT).map_err(|error| {
+                let code = if error.kind() == ErrorKind::TimedOut {
+                    "EHOSTUNREACH"
+                } else {
+                    "ECONNREFUSED"
+                };
+                fail(code, error)
+            })?;
         let _ = stream.set_nodelay(true);
+        let tls = match ca {
+            Some(ca) => Some(Arc::new(Mutex::new(handshake(&mut stream, address, ca)?))),
+            None => None,
+        };
         let mut reader = stream
+            .try_clone()
+            .map_err(|error| fail("ECONNRESET", error))?;
+        let mut writer = stream
             .try_clone()
             .map_err(|error| fail("ECONNRESET", error))?;
         let id = self.ids.fetch_add(1, Ordering::SeqCst);
         self.sockets.lock().unwrap().insert(id, stream);
+        if let Some(tls) = &tls {
+            self.tls.lock().unwrap().insert(id, tls.clone());
+        }
         let tcp = self.clone();
         thread::spawn(move || {
             let mut buffer = [0u8; 8192];
             loop {
-                match reader.read(&mut buffer) {
+                let read = match reader.read(&mut buffer) {
                     Ok(0) => break,
-                    Ok(read) => tcp.send(
+                    Ok(read) => read,
+                    Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                    Err(error) => {
+                        tcp.broken(id, error.to_string());
+                        break;
+                    }
+                };
+                let data = match &tls {
+                    None => Ok(buffer[..read].to_vec()),
+                    Some(tls) => {
+                        open_records(&mut tls.lock().unwrap(), &buffer[..read], &mut writer)
+                    }
+                };
+                match data {
+                    Ok(data) if data.is_empty() => {}
+                    Ok(data) => tcp.send(
                         "data",
                         Payload {
                             id,
-                            data: Some(BASE64.encode(&buffer[..read])),
+                            data: Some(BASE64.encode(&data)),
                             ..Payload::default()
                         },
                     ),
-                    Err(error) if error.kind() == ErrorKind::Interrupted => continue,
                     Err(error) => {
-                        // A socket the page closed is not an error.
-                        if tcp.sockets.lock().unwrap().contains_key(&id) {
-                            tcp.send(
-                                "error",
-                                Payload {
-                                    id,
-                                    message: Some(error.to_string()),
-                                    code: Some("ECONNRESET".into()),
-                                    ..Payload::default()
-                                },
-                            );
-                        }
+                        tcp.broken(id, error);
                         break;
                     }
                 }
             }
+            tcp.tls.lock().unwrap().remove(&id);
             if let Some(stream) = tcp.sockets.lock().unwrap().remove(&id) {
                 let _ = stream.shutdown(Shutdown::Both);
             }
@@ -323,6 +489,21 @@ impl Tcp {
         Ok(id)
     }
 
+    /// A socket the page closed is not an error.
+    fn broken(&self, id: u32, message: String) {
+        if self.sockets.lock().unwrap().contains_key(&id) {
+            self.send(
+                "error",
+                Payload {
+                    id,
+                    message: Some(message),
+                    code: Some("ECONNRESET".into()),
+                    ..Payload::default()
+                },
+            );
+        }
+    }
+
     fn stream(&self, id: u32) -> Option<TcpStream> {
         self.sockets.lock().unwrap().get(&id)?.try_clone().ok()
     }
@@ -333,7 +514,12 @@ impl Tcp {
         let mut stream = self
             .stream(id)
             .ok_or_else(|| fail("ECONNRESET", "closed"))?;
-        stream.write_all(&bytes).map_err(|error| {
+        let tls = self.tls.lock().unwrap().get(&id).cloned();
+        let sent = match tls {
+            None => stream.write_all(&bytes),
+            Some(tls) => seal(&mut tls.lock().unwrap(), &bytes, &mut stream),
+        };
+        sent.map_err(|error| {
             let _ = stream.shutdown(Shutdown::Both);
             fail("ECONNRESET", error)
         })
@@ -347,6 +533,7 @@ impl Tcp {
     }
 
     pub fn close(&self, id: u32) {
+        self.tls.lock().unwrap().remove(&id);
         if let Some(stream) = self.sockets.lock().unwrap().remove(&id) {
             let _ = stream.shutdown(Shutdown::Both);
         }
@@ -709,8 +896,12 @@ mod tests {
             ("127.0.0.1", SDB_PORT),
             ("10.0.0.1", 22),
             ("tv.local", SDB_PORT),
+            ("10.0.0.1", REMOTE_TLS_PORT),
         ] {
-            assert_eq!(tcp.connect(host, port).unwrap_err().code, "EHOSTUNREACH");
+            assert_eq!(
+                tcp.connect(host, port, None).unwrap_err().code,
+                "EHOSTUNREACH"
+            );
         }
         assert!(tcp.http_get("http://8.8.8.8:8001/api/v2/", 100).is_err());
         assert!(tcp.http_get("http://10.0.0.1:8001/other", 100).is_err());
@@ -727,6 +918,23 @@ mod tests {
                 .code,
             "EACCES"
         );
+    }
+
+    #[test]
+    fn the_tv_remote_certificate_passes_with_its_root_only() {
+        // As a Samsung TV sent it on port 8002: its certificate, then the root that signed it.
+        let chain = include_str!("../../../core/test/fixtures/smart-view-tv-chain.pem");
+        let root = &chain[chain.rfind("-----BEGIN").unwrap()..];
+        let leaf = CertificateDer::from_pem_slice(chain.as_bytes()).unwrap();
+        let tv = ServerName::IpAddress(Ipv4Addr::new(10, 0, 0, 9).into());
+        let check = |ca: &str| {
+            root_only(ca)
+                .unwrap()
+                .verify_server_cert(&leaf, &[], &tv, &[], UnixTime::now())
+        };
+        assert!(check(root).is_ok());
+        let other = include_str!("../../../core/ca/vd_tizen_dev_author_ca.cer");
+        assert!(check(other).is_err());
     }
 
     #[test]
@@ -791,7 +999,7 @@ mod tests {
             peer.write_all(&got).unwrap();
         });
         let (tcp, events) = tcp();
-        let id = tcp.open(address).unwrap();
+        let id = tcp.open(address, None).unwrap();
         tcp.write(id, &BASE64.encode(b"hello")).unwrap();
         // Half closed: the peer sees the end, answers, and closes its side.
         tcp.end(id);
