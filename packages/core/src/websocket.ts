@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A minimal RFC 6455 WebSocket client, enough to talk to Chrome DevTools on the TV itself.
 
-// ws:// only (DevTools listens on 127.0.0.1). Text messages in single or
+// ws:// (DevTools listens on 127.0.0.1), or wss:// over a TLS socket the caller opens (the TV's
+// remote control). Text messages in single or
 // fragmented frames, ping answered with pong, the close handshake, client
 // frames masked. Frames above 16 MiB are refused with WS_TOO_LARGE.
 
@@ -24,6 +25,11 @@ export interface WebSocketClient {
 export interface WebSocketOptions {
   /** How long the connection and the handshake may take; default 5,000 ms. */
   timeoutMs?: number;
+  /**
+   * Opens the connection in place of net.connect, for a socket the core cannot make (TLS with a
+   * root of the caller's, a socket of the app's own). It emits "connect" when bytes can go.
+   */
+  connect?: () => net.Socket;
 }
 
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -59,14 +65,15 @@ function frame(opcode: number, payload: Buffer): Buffer {
   return Buffer.concat([header, mask, body]);
 }
 
-/** Opens a WebSocket to a ws:// address; resolves when the handshake is done. */
+/** Opens a WebSocket to a ws:// address, or wss:// with `connect`; resolves when the handshake is done. */
 export function connectWebSocket(
   url: string,
   options?: WebSocketOptions
 ): Promise<WebSocketClient> {
   return new Promise<WebSocketClient>(function (resolve, reject) {
     const parsed = urlModule.parse(url);
-    if (parsed.protocol !== "ws:" || !parsed.hostname) {
+    const secure = parsed.protocol === "wss:" && !!options?.connect;
+    if ((parsed.protocol !== "ws:" && !secure) || !parsed.hostname) {
       reject(codedError("WS_HANDSHAKE", "Only ws:// addresses are supported"));
       return;
     }
@@ -76,7 +83,9 @@ export function connectWebSocket(
       .createHash("sha1")
       .update(key + GUID)
       .digest("base64");
-    const socket = net.connect({ host: parsed.hostname, port: Number(parsed.port) || 80 });
+    const socket = options?.connect
+      ? options.connect()
+      : net.connect({ host: parsed.hostname, port: Number(parsed.port) || 80 });
     const messageHandlers: ((text: string) => void)[] = [];
     // A message in the same packet as the handshake's answer comes before the caller could listen:
     // it waits here for the first handler.
