@@ -78,6 +78,9 @@ export function connectWebSocket(
       .digest("base64");
     const socket = net.connect({ host: parsed.hostname, port: Number(parsed.port) || 80 });
     const messageHandlers: ((text: string) => void)[] = [];
+    // A message in the same packet as the handshake's answer comes before the caller could listen:
+    // it waits here for the first handler.
+    let early: string[] = [];
     const closeHandlers: (() => void)[] = [];
     const errorHandlers: ((error: Error) => void)[] = [];
     let pending: Buffer = buffers.alloc(0);
@@ -138,6 +141,9 @@ export function connectWebSocket(
       },
       onMessage: function (handler) {
         messageHandlers.push(handler);
+        const held = early;
+        early = [];
+        held.forEach(handler);
       },
       onClose: function (handler) {
         closeHandlers.push(handler);
@@ -219,11 +225,11 @@ export function connectWebSocket(
       fragments = [];
       fragmentBytes = 0;
       fragmentOpcode = 0;
-      if (text !== null) {
-        messageHandlers.forEach(function (handler) {
-          handler(text);
-        });
-      }
+      if (text === null) return;
+      if (messageHandlers.length === 0) early.push(text);
+      messageHandlers.forEach(function (handler) {
+        handler(text);
+      });
     }
 
     function parseFrames(): void {
