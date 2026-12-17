@@ -226,7 +226,10 @@ function developerProblem(state: InstallerState, code: string): string {
       body(
         has ? sayHtml(state, "problem_address_has", has) : sayHtml(state, "problem_address_unknown")
       ) +
-      addressBox(state, state.hostIp ?? "");
+      press(state, "open", "") +
+      press(state, "type", state.hostIp ?? "") +
+      orElse(escapeHtml(say(state, "dev_or_enter"))) +
+      addressBox(state, state.hostIp ?? "", false);
   } else if (code === "TV_NO_ANSWER") {
     // The heading says it; the line under it, where to look.
     content =
