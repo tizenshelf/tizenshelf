@@ -34,7 +34,6 @@ globalThis.FontFace = function (family, data, descriptors) {
   this.weight = descriptors.weight;
 };
 globalThis.document = {
-  defaultView: globalThis,
   hidden: false,
   fonts: { add: (face) => fonts.push(face) },
   documentElement: html,

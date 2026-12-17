@@ -170,8 +170,7 @@ function shimAttributes(
   entry: CatalogEntry,
   manifest: ModuleManifest,
   packageId: string,
-  appPath: string | undefined,
-  main: string | undefined
+  appPath: string | undefined
 ): Record<string, string> {
   const attrs: Record<string, string> = {
     mode: manifest.packageType,
@@ -181,7 +180,6 @@ function shimAttributes(
     version: manifest.version
   };
   if (appPath !== undefined) attrs["app-path"] = "module/" + encodeURI(appPath);
-  if (main !== undefined) attrs.main = "module/" + encodeURI(main);
   if (manifest.websiteURL !== undefined) attrs.website = manifest.websiteURL;
   if (entry.debugStart) attrs["debug-start"] = "1";
   if (manifest.keys?.length) attrs.keys = manifest.keys.join(",");
@@ -191,8 +189,9 @@ function shimAttributes(
 const LAUNCH_IMAGE = "tizenshelf/launch.png";
 
 /** Packs a TizenBrew module (app, mods or service) as a widget of its own. */
-// A site mod's page opens the site in a second window, whose first frame the TV paints white:
-// the TV's launch screen covers both until the page is ready (shim.ts ready).
+// A site mod's start passes several pages (the app's, the store's, the app's again under DevTools):
+// the TV's launch screen shows the start screen's picture from the first instant until a page of
+// the app is ready (shim.ts ready, or the DevTools session just before it navigates).
 function launchScreenOf(wanted: boolean, colours: [string, string] | null) {
   return wanted ? { image: LAUNCH_IMAGE, colour: colours ? colours[0] : "#0d0c0b" } : undefined;
 }
@@ -219,8 +218,8 @@ export function packModule(input: PackInput): Map<string, Buffer> {
   const packageId = packageIdFor(entry.id);
   const origins = hostOrigins(entry.hosts);
   const isMods = manifest.packageType === "mods";
-  // A site modification's script is added from the app's page, or injected over DevTools when the
-  // page cannot reach the site's window; without the relaunch that fallback is a bare browser.
+  // A site modification's script is injected over DevTools; without the relaunch the site would run
+  // bare.
   if (isMods && !entry.debugStart) {
     throw invalid(
       "A site modification needs debugStart: without it the module's script never runs"
@@ -243,19 +242,15 @@ export function packModule(input: PackInput): Map<string, Buffer> {
     privileges: union(entry.privileges.filter(isPublicPrivilege), RUNTIME_PRIVILEGES),
     accessOrigins: access,
     allowNavigation: access,
-    csp: isMods
-      ? // Tizen 3.0 puts the app's policy on the site's window as well: the site's own runs there.
-        "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'"
-      : manifest.packageType === "app"
-        ? `default-src ${sources}; script-src ${sources}`
-        : undefined,
+    csp:
+      manifest.packageType === "app" ? `default-src ${sources}; script-src ${sources}` : undefined,
     service: { src: "service/service.js", name: entry.name + " service" },
     launchScreen: launchScreen
   });
 
   const out = new Map<string, Buffer>();
   out.set("config.xml", fromString(config));
-  const attrs = shimAttributes(entry, manifest, packageId, appPath, main);
+  const attrs = shimAttributes(entry, manifest, packageId, appPath);
   if (input.icon) attrs.icon = "tizenshelf/icon.png";
   if (colours) attrs.colours = colours.join(",");
   if (launchScreen) {
