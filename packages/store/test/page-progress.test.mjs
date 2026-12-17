@@ -84,6 +84,10 @@ test("every code a failed job can carry has words, or is named here as one with 
     "KEYS_NEEDED",
     "PULL_NOT_ENTRY",
     "PULL_NOT_SCANNED",
+    // the installer's key presses on the TV: its own lines say what happened
+    "REMOTE_ADDRESS",
+    "REMOTE_CLOSED",
+    "REMOTE_DENIED",
     "REVOCATIONS_INVALID",
     "ROLLBACK",
     "TOO_MANY",
