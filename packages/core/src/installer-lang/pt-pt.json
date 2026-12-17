@@ -282,5 +282,16 @@
   "done_title": "O TizenShelf está na sua TV",
   "done_body": "Abra-o em <b>Apps</b> na TV. A partir de agora, instala e atualiza tudo aí, com o comando.",
   "done_notification": "Abra-o em Apps na TV.",
-  "done_finished": "O instalador terminou. Pode fechar esta janela."
+  "done_finished": "O instalador terminou. Pode fechar esta janela.",
+  "remote_title": "Deixe o instalador escrever na TV",
+  "remote_step_apps": "Abra <b>Apps</b> na TV e depois:",
+  "remote_open": "Abrir o Developer mode",
+  "remote_step_address": "Ative o Developer mode e prima [Down] até ao endereço IP. Depois:",
+  "remote_lock_step_address": "Prima [Down] até ao endereço IP. Depois:",
+  "remote_type": "Escrever {1}",
+  "remote_allow": "Escolha Permitir na TV.",
+  "remote_sending": "A premir as teclas na TV",
+  "remote_denied": "A TV não permitiu. Prima novamente e escolha Permitir.",
+  "remote_typed": "Verifique o endereço, escolha OK e reinicie a TV.",
+  "remote_failed": "A TV não responde. Siga os passos acima com o comando."
 }

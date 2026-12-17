@@ -186,6 +186,11 @@ kbd{font:inherit;font-size:${px(size.small)};font-weight:${font.strong};display:
 #app[data-open] .own{display:none}
 .sheet .body{margin-bottom:0}
 .sheet .acts{margin-top:${px(size.space2)}}
+.remote{margin-top:${px(size.space3)};padding:${px(size.space3)};border-radius:${px(size.radius)};background:var(--scl)}
+.remote .body{margin:${px(size.space2)} 0 ${px(size.space1)}}
+.remote .st{margin:0}
+.remote .att{margin-top:${px(size.space2)}}
+.remote .err{margin:${px(size.space2)} 0 0}
 .st{font-size:${px(size.title)};font-weight:${font.medium};line-height:${font.leadingTight};margin:0 0 ${px(size.space1)}}
 label{display:block;font-size:${px(size.small)};font-weight:${font.medium};margin:${px(size.space2)} 0 ${px(size.space1)}}
 input:not([type=radio]),textarea{display:block;width:100%;font:inherit;color:var(--on);background:var(--sf);border:${px(size.hairline)} solid var(--ol);border-radius:${px(size.fieldRadius)};min-height:${px(size.control)};padding:0 ${px(size.space2)}}

@@ -282,5 +282,16 @@
   "done_title": "TizenShelfをテレビにインストールしました",
   "done_body": "テレビの<b>Apps</b>から開いてください。これからは、インストールも更新もすべてテレビでリモコンを使って行います。",
   "done_notification": "テレビのAppsから開いてください。",
-  "done_finished": "インストーラーは完了しました。このウィンドウは閉じてかまいません。"
+  "done_finished": "インストーラーは完了しました。このウィンドウは閉じてかまいません。",
+  "remote_title": "インストーラーにテレビで入力させる",
+  "remote_step_apps": "テレビで<b>Apps</b>を開いてから：",
+  "remote_open": "Developer modeを開く",
+  "remote_step_address": "Developer modeをオンにして、[Down]でIPアドレスまで移動します。それから：",
+  "remote_lock_step_address": "[Down]でIPアドレスまで移動します。それから：",
+  "remote_type": "{1}を入力",
+  "remote_allow": "テレビで「許可」を選びます。",
+  "remote_sending": "テレビのキーを押しています",
+  "remote_denied": "テレビが許可しませんでした。もう一度押して「許可」を選んでください。",
+  "remote_typed": "アドレスを確認し、OKを選んでから、テレビを再起動します。",
+  "remote_failed": "テレビが応答しません。上の手順をリモコンで行ってください。"
 }

@@ -282,5 +282,16 @@
   "done_title": "TizenShelf đã có trên TV của bạn",
   "done_body": "Mở TizenShelf từ <b>Ứng dụng</b> trên TV. Từ giờ bạn cài đặt và cập nhật mọi thứ ở đó, bằng điều khiển.",
   "done_notification": "Mở TizenShelf từ mục Ứng dụng trên TV.",
-  "done_finished": "Trình cài đặt đã xong. Bạn có thể đóng cửa sổ này."
+  "done_finished": "Trình cài đặt đã xong. Bạn có thể đóng cửa sổ này.",
+  "remote_title": "Để trình cài đặt nhập trên TV",
+  "remote_step_apps": "Mở <b>Ứng dụng</b> trên TV, rồi:",
+  "remote_open": "Mở Developer mode",
+  "remote_step_address": "Bật Developer mode, rồi nhấn [Down] đến địa chỉ IP. Sau đó:",
+  "remote_lock_step_address": "Nhấn [Down] đến địa chỉ IP. Sau đó:",
+  "remote_type": "Nhập {1}",
+  "remote_allow": "Chọn Cho phép trên TV.",
+  "remote_sending": "Đang nhấn phím trên TV",
+  "remote_denied": "TV không cho phép. Nhấn lại và chọn Cho phép.",
+  "remote_typed": "Kiểm tra địa chỉ, chọn OK, rồi khởi động lại TV.",
+  "remote_failed": "TV không phản hồi. Làm các bước ở trên bằng điều khiển."
 }

@@ -282,5 +282,16 @@
   "done_title": "TizenShelf on televisiossasi",
   "done_body": "Avaa se television kohdasta <b>Apps</b>. Tästä lähtien asennat ja päivität kaiken siellä kaukosäätimellä.",
   "done_notification": "Avaa se television kohdasta Apps.",
-  "done_finished": "Asennus on valmis. Voit sulkea tämän ikkunan."
+  "done_finished": "Asennus on valmis. Voit sulkea tämän ikkunan.",
+  "remote_title": "Anna asennusohjelman kirjoittaa se televisioon",
+  "remote_step_apps": "Avaa televisiossa <b>Apps</b>, sitten:",
+  "remote_open": "Avaa Developer mode",
+  "remote_step_address": "Kytke Developer mode päälle ja paina [Down] IP-osoitteeseen asti. Sitten:",
+  "remote_lock_step_address": "Paina [Down] IP-osoitteeseen asti. Sitten:",
+  "remote_type": "Kirjoita {1}",
+  "remote_allow": "Valitse televisiossa Salli.",
+  "remote_sending": "Painetaan näppäimiä televisiossa",
+  "remote_denied": "Televisio ei sallinut sitä. Paina uudelleen ja valitse Salli.",
+  "remote_typed": "Tarkista osoite, valitse OK ja käynnistä televisio uudelleen.",
+  "remote_failed": "Televisio ei vastaa. Tee yllä olevat vaiheet kaukosäätimellä."
 }

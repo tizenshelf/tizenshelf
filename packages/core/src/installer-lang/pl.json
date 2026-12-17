@@ -282,5 +282,16 @@
   "done_title": "TizenShelf jest na Twoim telewizorze",
   "done_body": "Otwórz go w <b>Apps</b> na telewizorze. Od teraz wszystko instalujesz i aktualizujesz tam, pilotem.",
   "done_notification": "Otwórz go w Apps na telewizorze.",
-  "done_finished": "Instalator zakończył pracę. Możesz zamknąć to okno."
+  "done_finished": "Instalator zakończył pracę. Możesz zamknąć to okno.",
+  "remote_title": "Pozwól instalatorowi wpisać to na telewizorze",
+  "remote_step_apps": "Otwórz <b>Apps</b> na telewizorze, a potem:",
+  "remote_open": "Otwórz Developer mode",
+  "remote_step_address": "Włącz Developer mode i naciśnij [Down] do adresu IP. Potem:",
+  "remote_lock_step_address": "Naciśnij [Down] do adresu IP. Potem:",
+  "remote_type": "Wpisz {1}",
+  "remote_allow": "Wybierz Zezwól na telewizorze.",
+  "remote_sending": "Naciskanie klawiszy na telewizorze",
+  "remote_denied": "Telewizor na to nie zezwolił. Naciśnij ponownie i wybierz Zezwól.",
+  "remote_typed": "Sprawdź adres, wybierz OK, a potem uruchom telewizor ponownie.",
+  "remote_failed": "Telewizor nie odpowiada. Wykonaj powyższe kroki pilotem."
 }

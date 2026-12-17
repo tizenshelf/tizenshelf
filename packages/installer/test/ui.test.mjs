@@ -349,6 +349,22 @@ test("the page script is plain and sends only what the server accepts", () => {
   assert.equal(parseAction('{"type":"drop-tables"}'), null);
   assert.equal(parseAction("not json"), null);
   assert.deepEqual(parseAction('{"type":"install","extra":1}'), { type: "install" });
+  assert.deepEqual(parseAction('{"type":"tv-type-address"}'), { type: "tv-type-address" });
+});
+
+test("the keys box types this device's address, or 127.0.0.1 on the last step, and says what to do", () => {
+  const typeButton = (html) =>
+    /data-act="([^"]*tv-type-address[^"]*)"[^>]*>([^<]*)</.exec(html)?.[2];
+  assert.equal(typeButton(renderView(at("developer-mode"), NO_UPDATE)), "Type 192.0.2.18");
+  assert.equal(typeButton(renderView(at("lock"), NO_UPDATE)), "Type 127.0.0.1");
+  // While the TV asks, both buttons wait; the line says what to do on the TV.
+  const asking = renderView(at("developer-mode", { remote: "allow" }), NO_UPDATE);
+  assert.doesNotMatch(asking, /tv-open-developer-mode|tv-type-address/);
+  assert.match(asking, /Choose Allow on the TV\./);
+  assert.match(
+    renderView(at("lock", { remote: "denied" }), NO_UPDATE),
+    /role="alert".*The TV did not allow it\. Press again and choose Allow\./s
+  );
 });
 
 function request(url, { method = "GET", headers = {}, body } = {}) {
