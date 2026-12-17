@@ -8,6 +8,8 @@ import { OWN_ADDRESSES } from "./lock";
 import { words, type Context, type Problem, type Row } from "./types";
 
 const PROBE_TIMEOUT_MS = 4000;
+/** How long the TV may take to trust this device after it shows its address, before a restart. */
+export const RESTART_AFTER_MS = 10_000;
 
 /**
  * What to tell the person when the TV's sdb port does not answer this device: from the TV's REST
@@ -70,12 +72,19 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
     return false;
   }
   if (duid) {
-    ctx.set({ busy: null, hostIp, duid, problem: null, rows: rows(duid) });
+    ctx.set({ busy: null, hostIp, duid, problem: null, rows: rows(duid), addressAt: null });
     return true;
   }
   const live = await ctx.deps.probeTv(tv.ip);
-  const problem = explain(live, hostIp, failure);
-  ctx.set({ busy: null, hostIp, duid: null, problem, rows: rows(null) });
+  let problem: Problem | null = explain(live, hostIp, failure);
+  // The TV has this device's address: it may trust it without a restart (Tizen 9 does at once).
+  let addressAt: number | null = null;
+  if (problem.code === "TV_NOT_RESTARTED" || problem.code === "TV_CLOSES") {
+    const now = ctx.deps.now().getTime();
+    addressAt = ctx.state().addressAt ?? now;
+    if (now - addressAt < RESTART_AFTER_MS) problem = null;
+  }
+  ctx.set({ busy: null, hostIp, duid: null, problem, rows: rows(null), addressAt });
   return false;
 }
 

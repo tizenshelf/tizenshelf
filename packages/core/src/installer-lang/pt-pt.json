@@ -122,12 +122,12 @@
   "dev_still_waiting": "Ainda sem resposta. Na maior parte das vezes, o endereço na TV tem um erro de escrita, ou o botão de alimentação não foi mantido premido durante cerca de 5 segundos.",
   "problem_address_title": "Verifique o endereço da TV",
   "problem_address_has": {
-    "computer": "A TV tem {1} como Host PC IP. Troque pelo endereço deste computador. Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
-    "phone": "A TV tem {1} como Host PC IP. Troque pelo endereço deste telemóvel. Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos."
+    "computer": "A TV tem {1} como Host PC IP. Troque pelo endereço deste computador.",
+    "phone": "A TV tem {1} como Host PC IP. Troque pelo endereço deste telemóvel."
   },
   "problem_address_unknown": {
-    "computer": "A TV não aceitou este computador. Em Host PC IP, introduza exatamente o endereço deste computador. Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
-    "phone": "A TV não aceitou este telemóvel. Em Host PC IP, introduza exatamente o endereço deste telemóvel. Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos."
+    "computer": "A TV não aceitou este computador. Em Host PC IP, introduza exatamente o endereço deste computador.",
+    "phone": "A TV não aceitou este telemóvel. Em Host PC IP, introduza exatamente o endereço deste telemóvel."
   },
   "problem_network_title": {
     "computer": "A TV não responde a este computador",

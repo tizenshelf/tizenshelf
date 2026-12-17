@@ -254,6 +254,11 @@ function developerProblem(state: InstallerState, code: string): string {
   );
 }
 
+/** Whether the TV needs a restart, or is in one: then the restart act shows. */
+function restarting(code: string | null): boolean {
+  return code === "TV_NOT_RESTARTED" || code === "TV_CLOSES" || code === "TV_SILENT";
+}
+
 /** The line under the restart act when the TV says that act is the one left. */
 function restartHint(state: InstallerState, code: string | null): string | null {
   if (code === "TV_NOT_RESTARTED" || code === "TV_CLOSES") return say(state, "dev_hint_restart");
@@ -287,7 +292,10 @@ function developerMode(state: InstallerState): Page {
           orElse(escapeHtml(say(state, "dev_or_enter"))) +
           addressBox(state, hostIp, false)
       ) +
-      step(sayHtml(state, "dev_step_restart"), "", restartHint(state, code)) +
+      // Only once the TV has had this device's address a while without trusting it.
+      (restarting(code)
+        ? step(sayHtml(state, "dev_step_restart"), "", restartHint(state, code))
+        : "") +
       "</ol>" +
       // Shown by the page after three minutes without an answer.
       mini(say(state, "dev_still_waiting"), " if-still") +

@@ -122,12 +122,12 @@
   "dev_still_waiting": "Nog steeds geen antwoord. Meestal staat er een tikfout in het adres op de tv, of is de aan/uit-knop niet ongeveer 5 seconden ingedrukt gehouden.",
   "problem_address_title": "Controleer het adres van de tv",
   "problem_address_has": {
-    "computer": "De tv heeft {1} als Host PC IP. Verander dat in het adres van deze computer. Start de tv opnieuw op: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden.",
-    "phone": "De tv heeft {1} als Host PC IP. Verander dat in het adres van deze telefoon. Start de tv opnieuw op: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden."
+    "computer": "De tv heeft {1} als Host PC IP. Verander dat in het adres van deze computer.",
+    "phone": "De tv heeft {1} als Host PC IP. Verander dat in het adres van deze telefoon."
   },
   "problem_address_unknown": {
-    "computer": "De tv heeft deze computer niet geaccepteerd. Stel Host PC IP precies in op het adres van deze computer. Start de tv opnieuw op: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden.",
-    "phone": "De tv heeft deze telefoon niet geaccepteerd. Stel Host PC IP precies in op het adres van deze telefoon. Start de tv opnieuw op: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden."
+    "computer": "De tv heeft deze computer niet geaccepteerd. Stel Host PC IP precies in op het adres van deze computer.",
+    "phone": "De tv heeft deze telefoon niet geaccepteerd. Stel Host PC IP precies in op het adres van deze telefoon."
   },
   "problem_network_title": {
     "computer": "De tv reageert niet op deze computer",

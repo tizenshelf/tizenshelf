@@ -122,12 +122,12 @@
   "dev_still_waiting": "Nadal brak odpowiedzi. Najczęściej w adresie wpisanym na telewizorze jest literówka albo przycisk zasilania nie był przytrzymany przez około 5 sekund.",
   "problem_address_title": "Sprawdź adres na telewizorze",
   "problem_address_has": {
-    "computer": "Telewizor ma w polu Host PC IP adres {1}. Zmień go na adres tego komputera. Uruchom telewizor ponownie: przytrzymaj przycisk zasilania na pilocie, aż telewizor wyłączy się i włączy, około 5 sekund.",
-    "phone": "Telewizor ma w polu Host PC IP adres {1}. Zmień go na adres tego telefonu. Uruchom telewizor ponownie: przytrzymaj przycisk zasilania na pilocie, aż telewizor wyłączy się i włączy, około 5 sekund."
+    "computer": "Telewizor ma w polu Host PC IP adres {1}. Zmień go na adres tego komputera.",
+    "phone": "Telewizor ma w polu Host PC IP adres {1}. Zmień go na adres tego telefonu."
   },
   "problem_address_unknown": {
-    "computer": "Telewizor nie zaakceptował tego komputera. W polu Host PC IP wpisz dokładnie adres tego komputera. Uruchom telewizor ponownie: przytrzymaj przycisk zasilania na pilocie, aż telewizor wyłączy się i włączy, około 5 sekund.",
-    "phone": "Telewizor nie zaakceptował tego telefonu. W polu Host PC IP wpisz dokładnie adres tego telefonu. Uruchom telewizor ponownie: przytrzymaj przycisk zasilania na pilocie, aż telewizor wyłączy się i włączy, około 5 sekund."
+    "computer": "Telewizor nie zaakceptował tego komputera. W polu Host PC IP wpisz dokładnie adres tego komputera.",
+    "phone": "Telewizor nie zaakceptował tego telefonu. W polu Host PC IP wpisz dokładnie adres tego telefonu."
   },
   "problem_network_title": {
     "computer": "Telewizor nie odpowiada temu komputerowi",

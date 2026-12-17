@@ -122,12 +122,12 @@
   "dev_still_waiting": "I dalje nema odgovora. Najčešće je adresa na televizoru pogrešno upisana ili tipka za uključivanje nije držana oko 5 sekundi.",
   "problem_address_title": "Provjerite adresu na televizoru",
   "problem_address_has": {
-    "computer": "Televizor ima {1} kao Host PC IP. Promijenite ga u adresu ovog računara. Ponovo pokrenite televizor: držite tipku za uključivanje na daljinskom upravljaču dok se televizor ne isključi i ponovo uključi, oko 5 sekundi.",
-    "phone": "Televizor ima {1} kao Host PC IP. Promijenite ga u adresu ovog telefona. Ponovo pokrenite televizor: držite tipku za uključivanje na daljinskom upravljaču dok se televizor ne isključi i ponovo uključi, oko 5 sekundi."
+    "computer": "Televizor ima {1} kao Host PC IP. Promijenite ga u adresu ovog računara.",
+    "phone": "Televizor ima {1} kao Host PC IP. Promijenite ga u adresu ovog telefona."
   },
   "problem_address_unknown": {
-    "computer": "Televizor nije prihvatio adresu ovog računara. Postavite Host PC IP tačno na adresu ovog računara. Ponovo pokrenite televizor: držite tipku za uključivanje na daljinskom upravljaču dok se televizor ne isključi i ponovo uključi, oko 5 sekundi.",
-    "phone": "Televizor nije prihvatio adresu ovog telefona. Postavite Host PC IP tačno na adresu ovog telefona. Ponovo pokrenite televizor: držite tipku za uključivanje na daljinskom upravljaču dok se televizor ne isključi i ponovo uključi, oko 5 sekundi."
+    "computer": "Televizor nije prihvatio adresu ovog računara. Postavite Host PC IP tačno na adresu ovog računara.",
+    "phone": "Televizor nije prihvatio adresu ovog telefona. Postavite Host PC IP tačno na adresu ovog telefona."
   },
   "problem_network_title": {
     "computer": "Televizor ne odgovara ovom računaru",

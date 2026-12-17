@@ -122,12 +122,12 @@
   "dev_still_waiting": "Hâlâ yanıt yok. Çoğu zaman TV'deki adres yanlış yazılmıştır ya da güç düğmesi yaklaşık 5 saniye basılı tutulmamıştır.",
   "problem_address_title": "TV'deki adresi denetleyin",
   "problem_address_has": {
-    "computer": "TV'de Host PC IP olarak {1} yazıyor. Bunu bu bilgisayarın adresiyle değiştirin. TV'yi yeniden başlatın: kumandadaki güç düğmesini TV kapanıp yeniden açılana kadar, yaklaşık 5 saniye basılı tutun.",
-    "phone": "TV'de Host PC IP olarak {1} yazıyor. Bunu bu telefonun adresiyle değiştirin. TV'yi yeniden başlatın: kumandadaki güç düğmesini TV kapanıp yeniden açılana kadar, yaklaşık 5 saniye basılı tutun."
+    "computer": "TV'de Host PC IP olarak {1} yazıyor. Bunu bu bilgisayarın adresiyle değiştirin.",
+    "phone": "TV'de Host PC IP olarak {1} yazıyor. Bunu bu telefonun adresiyle değiştirin."
   },
   "problem_address_unknown": {
-    "computer": "TV bu bilgisayarı kabul etmedi. Host PC IP alanına tam olarak bu bilgisayarın adresini girin. TV'yi yeniden başlatın: kumandadaki güç düğmesini TV kapanıp yeniden açılana kadar, yaklaşık 5 saniye basılı tutun.",
-    "phone": "TV bu telefonu kabul etmedi. Host PC IP alanına tam olarak bu telefonun adresini girin. TV'yi yeniden başlatın: kumandadaki güç düğmesini TV kapanıp yeniden açılana kadar, yaklaşık 5 saniye basılı tutun."
+    "computer": "TV bu bilgisayarı kabul etmedi. Host PC IP alanına tam olarak bu bilgisayarın adresini girin.",
+    "phone": "TV bu telefonu kabul etmedi. Host PC IP alanına tam olarak bu telefonun adresini girin."
   },
   "problem_network_title": {
     "computer": "TV bu bilgisayara yanıt vermiyor",

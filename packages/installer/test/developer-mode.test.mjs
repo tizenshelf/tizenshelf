@@ -62,11 +62,19 @@ test("each way the TV can refuse has its own words", async () => {
     [{ ...TV, developerIp: "192.0.2.18" }, "TV_NO_ANSWER", "SDB_TIMEOUT"]
   ];
   for (const [live, code, failure = "SDB_UNREACHABLE"] of cases) {
+    let now = Date.parse("2026-12-01T10:00:00Z");
     const engine = await atDeveloperMode({
+      now: () => new Date(now),
       sdbShell: () => Promise.reject(Object.assign(new Error("no"), { code: failure })),
       probeTv: () => Promise.resolve(live)
     });
     await engine.act({ type: "check" });
+    if (code === "TV_NOT_RESTARTED" || code === "TV_CLOSES") {
+      // With this device's address the TV may trust it at once: a restart is asked for later.
+      assert.equal(engine.state().problem, null);
+      now += 10_000;
+      await engine.act({ type: "check" });
+    }
     assert.equal(engine.state().problem.code, code);
   }
 });

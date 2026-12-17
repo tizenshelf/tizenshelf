@@ -122,12 +122,12 @@
   "dev_still_waiting": "Encara no hi ha resposta. Sovint l'adreça posada al televisor té una errada, o el botó d'engegada no s'ha mantingut premut uns 5 segons.",
   "problem_address_title": "Comprova l'adreça del televisor",
   "problem_address_has": {
-    "computer": "El televisor té {1} com a Host PC IP. Canvia-la per l'adreça d'aquest ordinador. Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que el televisor s'apagui i es torni a engegar, uns 5 segons.",
-    "phone": "El televisor té {1} com a Host PC IP. Canvia-la per l'adreça d'aquest telèfon. Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que el televisor s'apagui i es torni a engegar, uns 5 segons."
+    "computer": "El televisor té {1} com a Host PC IP. Canvia-la per l'adreça d'aquest ordinador.",
+    "phone": "El televisor té {1} com a Host PC IP. Canvia-la per l'adreça d'aquest telèfon."
   },
   "problem_address_unknown": {
-    "computer": "El televisor no ha acceptat aquest ordinador. Posa a Host PC IP exactament l'adreça d'aquest ordinador. Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que el televisor s'apagui i es torni a engegar, uns 5 segons.",
-    "phone": "El televisor no ha acceptat aquest telèfon. Posa a Host PC IP exactament l'adreça d'aquest telèfon. Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que el televisor s'apagui i es torni a engegar, uns 5 segons."
+    "computer": "El televisor no ha acceptat aquest ordinador. Posa a Host PC IP exactament l'adreça d'aquest ordinador.",
+    "phone": "El televisor no ha acceptat aquest telèfon. Posa a Host PC IP exactament l'adreça d'aquest telèfon."
   },
   "problem_network_title": {
     "computer": "El televisor no respon a aquest ordinador",

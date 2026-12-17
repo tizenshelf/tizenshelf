@@ -122,12 +122,12 @@
   "dev_still_waiting": "Stadig intet svar. Oftest er der en tastefejl i adressen på tv'et, eller tænd/sluk-knappen blev ikke holdt nede i cirka 5 sekunder.",
   "problem_address_title": "Tjek tv'ets adresse",
   "problem_address_has": {
-    "computer": "Tv'et har {1} som Host PC IP. Ret den til adressen på denne computer. Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder.",
-    "phone": "Tv'et har {1} som Host PC IP. Ret den til adressen på denne telefon. Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder."
+    "computer": "Tv'et har {1} som Host PC IP. Ret den til adressen på denne computer.",
+    "phone": "Tv'et har {1} som Host PC IP. Ret den til adressen på denne telefon."
   },
   "problem_address_unknown": {
-    "computer": "Tv'et accepterede ikke denne computer. Sæt Host PC IP til præcis adressen på denne computer. Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder.",
-    "phone": "Tv'et accepterede ikke denne telefon. Sæt Host PC IP til præcis adressen på denne telefon. Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder."
+    "computer": "Tv'et accepterede ikke denne computer. Sæt Host PC IP til præcis adressen på denne computer.",
+    "phone": "Tv'et accepterede ikke denne telefon. Sæt Host PC IP til præcis adressen på denne telefon."
   },
   "problem_network_title": {
     "computer": "Tv'et svarer ikke denne computer",

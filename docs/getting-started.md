@@ -88,10 +88,11 @@ On a computer and on an Android phone, the installer is an app. Both show the sa
    and on the same network.
 2. **Developer Mode.** On the TV, open **Apps**. On the remote, press `1` `2`
    `3` `4` `5`. Turn **Developer mode** on. Enter the address that the
-   installer shows as the Host PC IP. Restart the TV: hold the power button
-   on the remote until the TV turns off and on again, about 5 seconds. The
-   installer checks the TV every 1.5 seconds
-   and continues when the TV trusts it. In the steps, the buttons **Open
+   installer shows as the Host PC IP, and choose OK. The installer checks the
+   TV every 1.5 seconds and continues when the TV trusts it. Many TVs trust it
+   at once. If the TV does not trust it within 10 seconds, the installer asks
+   you to restart the TV: hold the power button on the remote until the TV
+   turns off and on again, about 5 seconds. In the steps, the buttons **Open
    Developer mode** and **Type** do the key presses on the TV for you. The
    first time, the TV asks you to allow "TizenShelf Installer".
 3. **Samsung sign-in.** The TV accepts only apps signed with a certificate made for

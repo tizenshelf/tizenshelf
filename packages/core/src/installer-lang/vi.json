@@ -122,12 +122,12 @@
   "dev_still_waiting": "Vẫn chưa có phản hồi. Thường là do địa chỉ trên TV bị gõ sai, hoặc nút nguồn chưa được giữ đủ khoảng 5 giây.",
   "problem_address_title": "Kiểm tra địa chỉ của TV",
   "problem_address_has": {
-    "computer": "TV đang để Host PC IP là {1}. Hãy đổi thành địa chỉ của máy tính này. Hãy khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây.",
-    "phone": "TV đang để Host PC IP là {1}. Hãy đổi thành địa chỉ của điện thoại này. Hãy khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây."
+    "computer": "TV đang để Host PC IP là {1}. Hãy đổi thành địa chỉ của máy tính này.",
+    "phone": "TV đang để Host PC IP là {1}. Hãy đổi thành địa chỉ của điện thoại này."
   },
   "problem_address_unknown": {
-    "computer": "TV không chấp nhận máy tính này. Hãy đặt Host PC IP đúng bằng địa chỉ của máy tính này. Hãy khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây.",
-    "phone": "TV không chấp nhận điện thoại này. Hãy đặt Host PC IP đúng bằng địa chỉ của điện thoại này. Hãy khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây."
+    "computer": "TV không chấp nhận máy tính này. Hãy đặt Host PC IP đúng bằng địa chỉ của máy tính này.",
+    "phone": "TV không chấp nhận điện thoại này. Hãy đặt Host PC IP đúng bằng địa chỉ của điện thoại này."
   },
   "problem_network_title": {
     "computer": "TV không trả lời máy tính này",

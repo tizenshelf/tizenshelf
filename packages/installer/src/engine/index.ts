@@ -217,7 +217,9 @@ export function createEngine(deps: Deps): Engine {
       if (keys.every((key) => JSON.stringify(state[key]) === JSON.stringify(patch[key]))) return;
       // What the keys on the TV did belongs to the step they were sent on.
       const remote =
-        patch.step && patch.step !== state.step ? { remote: null, remoteFor: null } : {};
+        patch.step && patch.step !== state.step
+          ? { remote: null, remoteFor: null, addressAt: null }
+          : {};
       state = { ...state, ...remote, ...patch };
       const mark = [state.step, state.tv?.ip, state.hostIp, state.duid].join("|");
       if (mark !== written) {

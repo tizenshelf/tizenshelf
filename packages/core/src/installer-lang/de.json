@@ -122,12 +122,12 @@
   "dev_still_waiting": "Noch keine Antwort. Meist hat die Adresse am Fernseher einen Tippfehler, oder die Ein-/Aus-Taste wurde nicht etwa 5 Sekunden lang gedrückt gehalten.",
   "problem_address_title": "Prüfe die Adresse des Fernsehers",
   "problem_address_has": {
-    "computer": "Der Fernseher hat {1} als Host PC IP. Ändere sie auf die Adresse dieses Computers. Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang.",
-    "phone": "Der Fernseher hat {1} als Host PC IP. Ändere sie auf die Adresse dieses Handys. Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang."
+    "computer": "Der Fernseher hat {1} als Host PC IP. Ändere sie auf die Adresse dieses Computers.",
+    "phone": "Der Fernseher hat {1} als Host PC IP. Ändere sie auf die Adresse dieses Handys."
   },
   "problem_address_unknown": {
-    "computer": "Der Fernseher hat diesen Computer nicht akzeptiert. Stelle die Host PC IP genau auf die Adresse dieses Computers ein. Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang.",
-    "phone": "Der Fernseher hat dieses Handy nicht akzeptiert. Stelle die Host PC IP genau auf die Adresse dieses Handys ein. Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang."
+    "computer": "Der Fernseher hat diesen Computer nicht akzeptiert. Stelle die Host PC IP genau auf die Adresse dieses Computers ein.",
+    "phone": "Der Fernseher hat dieses Handy nicht akzeptiert. Stelle die Host PC IP genau auf die Adresse dieses Handys ein."
   },
   "problem_network_title": {
     "computer": "Der Fernseher antwortet diesem Computer nicht",
