@@ -113,7 +113,7 @@
   "dev_late": "Vẫn đang chờ. Developer mode đã bật chưa, và TV đã khởi động lại chưa?",
   "dev_check_now": "Kiểm tra ngay",
   "check_again": "Kiểm tra lại",
-  "dev_hint_restart": "TV đã có đúng địa chỉ. Hãy khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây.",
+  "dev_hint_restart": "TV đã có đúng địa chỉ.",
   "dev_hint_silent": "TV không trả lời. Điều này bình thường khi TV đang khởi động lại.",
   "dev_address_changed": {
     "computer": "Máy tính này có địa chỉ mới. Hãy nhập địa chỉ mới trên TV.",

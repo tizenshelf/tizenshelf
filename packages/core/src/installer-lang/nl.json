@@ -113,7 +113,7 @@
   "dev_late": "Nog aan het wachten. Staat Developer mode aan, en is de tv opnieuw opgestart?",
   "dev_check_now": "Nu controleren",
   "check_again": "Opnieuw controleren",
-  "dev_hint_restart": "De tv heeft het juiste adres. Start de tv opnieuw op: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden.",
+  "dev_hint_restart": "De tv heeft het juiste adres.",
   "dev_hint_silent": "De tv antwoordt niet. Dat is normaal terwijl hij opnieuw opstart.",
   "dev_address_changed": {
     "computer": "Deze computer heeft een nieuw adres. Voer het nieuwe adres in op de tv.",

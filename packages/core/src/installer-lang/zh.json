@@ -113,7 +113,7 @@
   "dev_late": "仍在等待。Developer mode 開啟了嗎？電視重新啟動了嗎？",
   "dev_check_now": "立即檢查",
   "check_again": "再檢查一次",
-  "dev_hint_restart": "電視上的位址正確。請重新啟動電視：按住遙控器的電源鍵，直到電視關閉再重新開啟，約需 5 秒。",
+  "dev_hint_restart": "電視上的位址正確。",
   "dev_hint_silent": "電視沒有回應。重新啟動期間這是正常的。",
   "dev_address_changed": {
     "computer": "這台電腦的位址已變更。請在電視上輸入新的位址。",

@@ -113,7 +113,7 @@
   "dev_late": "Encara s'està esperant. Developer mode està activat i s'ha reiniciat el televisor?",
   "dev_check_now": "Comprova ara",
   "check_again": "Torna a comprovar",
-  "dev_hint_restart": "El televisor té l'adreça correcta. Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que el televisor s'apagui i es torni a engegar, uns 5 segons.",
+  "dev_hint_restart": "El televisor té l'adreça correcta.",
   "dev_hint_silent": "El televisor no respon. És normal mentre es reinicia.",
   "dev_address_changed": {
     "computer": "Aquest ordinador té una adreça nova. Introdueix-la al televisor.",

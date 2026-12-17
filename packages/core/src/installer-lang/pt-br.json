@@ -113,7 +113,7 @@
   "dev_late": "Ainda esperando. O Developer mode está ativado e a TV foi reiniciada?",
   "dev_check_now": "Verificar agora",
   "check_again": "Verificar de novo",
-  "dev_hint_restart": "A TV tem o endereço certo. Reinicie a TV: segure o botão liga/desliga do controle remoto até a TV desligar e ligar de novo, cerca de 5 segundos.",
+  "dev_hint_restart": "A TV tem o endereço certo.",
   "dev_hint_silent": "A TV não responde. Isso é normal enquanto ela reinicia.",
   "dev_address_changed": {
     "computer": "Este computador tem um endereço novo. Digite o novo na TV.",
