@@ -85,7 +85,7 @@ test("the address of this device is read again at every check", async () => {
   assert.deepEqual(engine.state().problem.words.values, ["192.0.2.18"]);
 });
 
-test("the check in the background is silent, tries once, waits longer and never overlaps", async () => {
+test("the check in the background is silent, tries once, keeps its pace and never overlaps", async () => {
   const asked = [];
   let running = 0;
   let most = 0;
@@ -114,9 +114,9 @@ test("the check in the background is silent, tries once, waits longer and never 
   // The first answer shows; after it only the check by hand does: its busy line, then the same answer.
   assert.equal(seen.filter((state) => state.busy).length, 1);
   assert.equal(seen.length, 3);
-  // The TV keeps refusing: the waits grow, up to four times the shortest.
+  // The TV keeps refusing: the waits stay short, so a change on the TV shows soon.
   const gaps = asked.slice(byHand + 1).map((call, index) => call.at - asked[byHand + index].at);
-  assert.ok(gaps.at(-1) >= 80 + 15 - 5, "waits grew: " + gaps.join(","));
+  assert.ok(Math.max(...gaps) < 80, "waits grew: " + gaps.join(","));
 });
 
 test("an answer that is not a TV id is not enough", async () => {

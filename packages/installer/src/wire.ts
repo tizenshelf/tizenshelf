@@ -12,10 +12,10 @@ import { generateKeyPair, requestIdentity } from "@tizenshelf/core/dist/samsung-
 import { discoverTvs, parseTv, type Tv } from "@tizenshelf/core/dist/tv-discovery";
 import type { Assets } from "./assets";
 import { hostIpFor } from "./host-ip";
+import { POLL_MS } from "./engine/index";
 import { serveHandoff } from "./engine/handoff-server";
 import type { Deps } from "./engine/types";
 
-const POLL_MS = 3000;
 // The store looks for the pointer for two minutes after it starts; a minute more for the person to open it.
 const HANDOFF_WAIT_MS = 3 * 60 * 1000;
 const HANDOFF_ACK_MS = 30 * 1000;

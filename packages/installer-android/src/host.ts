@@ -2,7 +2,12 @@
 // The installer's engine with its outside world made of the Tcp plugin: the same for the phone app
 // (app.ts) and the computer app (packages/installer-desktop), which differ only in what draws it.
 
-import { createEngine, type Action, type Engine } from "@tizenshelf/installer/build/engine/index";
+import {
+  createEngine,
+  POLL_MS,
+  type Action,
+  type Engine
+} from "@tizenshelf/installer/build/engine/index";
 import { hostIpFor } from "@tizenshelf/installer/build/host-ip";
 import {
   CALLBACK_PATH,
@@ -21,7 +26,6 @@ import { Tcp } from "./tcp";
 
 const HANDOFF_WAIT_MS = 3 * 60 * 1000;
 const HANDOFF_ACK_MS = 30 * 1000;
-const POLL_MS = 3000;
 
 async function httpGet(url: string, timeoutMs: number): Promise<string | null> {
   try {

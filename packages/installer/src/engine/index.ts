@@ -18,8 +18,11 @@ import {
   type Secret
 } from "./types";
 
-// The longest wait between background checks, as a multiple of the shortest.
-const POLL_BACKOFF = 4;
+/**
+ * How often the background check asks the TV: one REST call on the LAN, and one try of its sdb
+ * port. The screen follows a change on the TV within this and the TV's answer.
+ */
+export const POLL_MS = 1500;
 
 export type Action =
   | { type: "scan" }
@@ -152,9 +155,8 @@ export function createEngine(deps: Deps): Engine {
   let written = "";
 
   // While the Developer Mode step is open the check repeats by itself, in the background: one try,
-  // no busy line, never while an action runs, and further apart while the TV keeps refusing.
+  // no busy line, never while an action runs.
   let poller: ReturnType<typeof setTimeout> | null = null;
-  let pollMs = deps.pollMs;
   let polling: Promise<void> | null = null;
   let acting = 0;
   let running: Action["type"] | null = null;
@@ -168,7 +170,6 @@ export function createEngine(deps: Deps): Engine {
     if (!wanted) {
       if (poller) clearTimeout(poller);
       poller = null;
-      pollMs = deps.pollMs;
       return;
     }
     if (poller) return;
@@ -180,24 +181,18 @@ export function createEngine(deps: Deps): Engine {
       }
       const check =
         state.step === "lock"
-          ? checkLocked(context, true).then(() => state.step === "done")
+          ? checkLocked(context, true)
           : checkDeveloperMode(context, true).then(async function (passed) {
               if (passed) await startIdentity(context);
-              return passed;
             });
       polling = check
-        .then(function (passed) {
-          if (!passed) pollMs = Math.min(pollMs * 2, deps.pollMs * POLL_BACKOFF);
-        })
-        .catch(function () {
-          pollMs = Math.min(pollMs * 2, deps.pollMs * POLL_BACKOFF);
-        })
+        .catch(() => undefined)
         .then(function () {
           polling = null;
           poller = null;
           keepPolling();
         });
-    }, pollMs);
+    }, deps.pollMs);
     // Node's timer must not hold the process open; a browser's timer is a number without unref.
     if (typeof poller === "object" && "unref" in poller) poller.unref();
   }
@@ -232,10 +227,9 @@ export function createEngine(deps: Deps): Engine {
     // Anything the person does after a back is them going on: the background check may resume.
     if (state.paused && action.type !== "back") context.set({ paused: false });
     if (action.type === "check" && poller) {
-      // Checked by hand: the repeat starts over from its shortest wait.
+      // Checked by hand: the next repeat comes a whole wait after it.
       clearTimeout(poller);
       poller = null;
-      pollMs = deps.pollMs;
     }
     await perform(context, action);
   }
