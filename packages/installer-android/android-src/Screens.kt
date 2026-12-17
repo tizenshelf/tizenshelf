@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.format.Formatter
 import android.view.HapticFeedbackConstants
@@ -249,8 +250,15 @@ fun InstallerApp(open: (String) -> Unit, leave: () -> Unit) {
     // The state the screens draw: work that starts is shown once it has lasted HOLD_MS, as on the
     // page on a computer (installer-desktop/src/app.ts); anything else at once.
     var state by remember { mutableStateOf(live) }
+    // When the hold of the work that started ends: later states of the same work (progress, a new
+    // busy line) do not start it again, or a stream of them would hold the screen back.
+    val holdEnds = remember { LongArray(1) }
     LaunchedEffect(live) {
-        if (live.busy != null && state.busy == null) delay(HOLD_MS)
+        if (live.busy != null && state.busy == null) {
+            if (holdEnds[0] == 0L) holdEnds[0] = SystemClock.uptimeMillis() + HOLD_MS
+            delay(holdEnds[0] - SystemClock.uptimeMillis())
+        }
+        holdEnds[0] = 0L
         state = live
     }
     InstallerTheme {

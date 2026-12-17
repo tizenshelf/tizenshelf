@@ -33,14 +33,17 @@ async function start(): Promise<{ state(): InstallerState; act(action: Action): 
   let shown = engine.state();
   let hold: ReturnType<typeof setTimeout> | undefined;
   engine.subscribe((state) => {
-    clearTimeout(hold);
     if (state.busy && !shown.busy) {
-      hold = setTimeout(() => {
+      // Later states of the same work do not start the wait again: progress would hold it off.
+      hold ??= setTimeout(() => {
+        hold = undefined;
         shown = engine.state();
         changed();
       }, HOLD_MS);
       return;
     }
+    clearTimeout(hold);
+    hold = undefined;
     shown = state;
     changed();
   });
