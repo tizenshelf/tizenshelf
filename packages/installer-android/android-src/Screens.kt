@@ -1220,15 +1220,18 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                                 AddressBox(null, hostIp, indent = 0.dp)
                             },
                         )
-                        Act(
-                            4,
-                            AnnotatedString(stringResource(R.string.dev_step_restart)),
-                            attention = when (code) {
-                                "TV_NOT_RESTARTED", "TV_CLOSES" -> stringResource(R.string.dev_hint_restart)
-                                "TV_SILENT" -> stringResource(R.string.dev_hint_silent)
-                                else -> null
-                            },
-                        )
+                        // Only once the TV has had this phone's address a while without trusting it.
+                        AnimatedVisibility(code == "TV_NOT_RESTARTED" || code == "TV_CLOSES" || code == "TV_SILENT", enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                            Act(
+                                4,
+                                AnnotatedString(stringResource(R.string.dev_step_restart)),
+                                attention = when (code) {
+                                    "TV_NOT_RESTARTED", "TV_CLOSES" -> stringResource(R.string.dev_hint_restart)
+                                    "TV_SILENT" -> stringResource(R.string.dev_hint_silent)
+                                    else -> null
+                                },
+                            )
+                        }
                         AnimatedVisibility(memory.stillWaiting, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Mini(stringResource(R.string.dev_still_waiting), live = true)
                         }

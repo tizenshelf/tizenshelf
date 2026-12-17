@@ -122,12 +122,12 @@
   "dev_still_waiting": "仍然沒有回應。最常見的原因是電視上的位址打錯，或電源鍵沒有按住約 5 秒。",
   "problem_address_title": "檢查電視的位址",
   "problem_address_has": {
-    "computer": "電視的 Host PC IP 是 {1}。請改成這台電腦的位址。請重新啟動電視：按住遙控器的電源鍵，直到電視關閉再重新開啟，約需 5 秒。",
-    "phone": "電視的 Host PC IP 是 {1}。請改成這支手機的位址。請重新啟動電視：按住遙控器的電源鍵，直到電視關閉再重新開啟，約需 5 秒。"
+    "computer": "電視的 Host PC IP 是 {1}。請改成這台電腦的位址。",
+    "phone": "電視的 Host PC IP 是 {1}。請改成這支手機的位址。"
   },
   "problem_address_unknown": {
-    "computer": "電視不接受這台電腦。請把 Host PC IP 設成與這台電腦的位址完全相同。請重新啟動電視：按住遙控器的電源鍵，直到電視關閉再重新開啟，約需 5 秒。",
-    "phone": "電視不接受這支手機。請把 Host PC IP 設成與這支手機的位址完全相同。請重新啟動電視：按住遙控器的電源鍵，直到電視關閉再重新開啟，約需 5 秒。"
+    "computer": "電視不接受這台電腦。請把 Host PC IP 設成與這台電腦的位址完全相同。",
+    "phone": "電視不接受這支手機。請把 Host PC IP 設成與這支手機的位址完全相同。"
   },
   "problem_network_title": {
     "computer": "電視沒有回應這台電腦",

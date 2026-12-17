@@ -122,12 +122,12 @@
   "dev_still_waiting": "Ancora nessuna risposta. Di solito c'è un errore di battitura nell'indirizzo sulla TV, oppure il tasto di accensione non è stato tenuto premuto per circa 5 secondi.",
   "problem_address_title": "Controlla l'indirizzo della TV",
   "problem_address_has": {
-    "computer": "La TV ha {1} come Host PC IP. Sostituiscilo con l'indirizzo di questo computer. Riavvia la TV: tieni premuto il tasto di accensione del telecomando finché la TV non si spegne e si riaccende, circa 5 secondi.",
-    "phone": "La TV ha {1} come Host PC IP. Sostituiscilo con l'indirizzo di questo telefono. Riavvia la TV: tieni premuto il tasto di accensione del telecomando finché la TV non si spegne e si riaccende, circa 5 secondi."
+    "computer": "La TV ha {1} come Host PC IP. Sostituiscilo con l'indirizzo di questo computer.",
+    "phone": "La TV ha {1} come Host PC IP. Sostituiscilo con l'indirizzo di questo telefono."
   },
   "problem_address_unknown": {
-    "computer": "La TV non ha accettato questo computer. Come Host PC IP inserisci esattamente l'indirizzo di questo computer. Riavvia la TV: tieni premuto il tasto di accensione del telecomando finché la TV non si spegne e si riaccende, circa 5 secondi.",
-    "phone": "La TV non ha accettato questo telefono. Come Host PC IP inserisci esattamente l'indirizzo di questo telefono. Riavvia la TV: tieni premuto il tasto di accensione del telecomando finché la TV non si spegne e si riaccende, circa 5 secondi."
+    "computer": "La TV non ha accettato questo computer. Come Host PC IP inserisci esattamente l'indirizzo di questo computer.",
+    "phone": "La TV non ha accettato questo telefono. Come Host PC IP inserisci esattamente l'indirizzo di questo telefono."
   },
   "problem_network_title": {
     "computer": "La TV non risponde a questo computer",

@@ -122,12 +122,12 @@
   "dev_still_waiting": "Ainda sem resposta. Na maioria das vezes, o endereço na TV tem um erro de digitação, ou o botão liga/desliga não ficou pressionado por cerca de 5 segundos.",
   "problem_address_title": "Confira o endereço da TV",
   "problem_address_has": {
-    "computer": "A TV tem {1} como Host PC IP. Troque pelo endereço deste computador. Reinicie a TV: segure o botão liga/desliga do controle remoto até a TV desligar e ligar de novo, cerca de 5 segundos.",
-    "phone": "A TV tem {1} como Host PC IP. Troque pelo endereço deste celular. Reinicie a TV: segure o botão liga/desliga do controle remoto até a TV desligar e ligar de novo, cerca de 5 segundos."
+    "computer": "A TV tem {1} como Host PC IP. Troque pelo endereço deste computador.",
+    "phone": "A TV tem {1} como Host PC IP. Troque pelo endereço deste celular."
   },
   "problem_address_unknown": {
-    "computer": "A TV não aceitou este computador. Em Host PC IP, digite exatamente o endereço deste computador. Reinicie a TV: segure o botão liga/desliga do controle remoto até a TV desligar e ligar de novo, cerca de 5 segundos.",
-    "phone": "A TV não aceitou este celular. Em Host PC IP, digite exatamente o endereço deste celular. Reinicie a TV: segure o botão liga/desliga do controle remoto até a TV desligar e ligar de novo, cerca de 5 segundos."
+    "computer": "A TV não aceitou este computador. Em Host PC IP, digite exatamente o endereço deste computador.",
+    "phone": "A TV não aceitou este celular. Em Host PC IP, digite exatamente o endereço deste celular."
   },
   "problem_network_title": {
     "computer": "A TV não responde a este computador",

@@ -85,6 +85,11 @@ export interface InstallerState {
   remote: "allow" | "sending" | "typed" | "denied" | "failed" | null;
   /** The button `remote` answers: "open" the Developer Mode dialog or "type" the address. */
   remoteFor: "open" | "type" | null;
+  /**
+   * When the TV first showed this device's address as Host PC IP without trusting it yet (ms since
+   * the epoch). Many TVs trust it at once; a restart is asked for only after RESTART_AFTER_MS.
+   */
+  addressAt: number | null;
 }
 
 /** What serves the sealed certificate to the TV; see docs/handoff.md. */
@@ -214,6 +219,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     paused: false,
     lockLate: null,
     remote: null,
-    remoteFor: null
+    remoteFor: null,
+    addressAt: null
   };
 }

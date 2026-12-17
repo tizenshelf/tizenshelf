@@ -122,12 +122,12 @@
   "dev_still_waiting": "Sigue sin haber respuesta. Lo más habitual es que la dirección puesta en la TV tenga una errata, o que el botón de encendido no se haya mantenido pulsado unos 5 segundos.",
   "problem_address_title": "Comprueba la dirección de la TV",
   "problem_address_has": {
-    "computer": "La TV tiene {1} como Host PC IP. Cámbiala por la dirección de este ordenador. Reinicia la TV: mantén pulsado el botón de encendido del mando hasta que la TV se apague y se vuelva a encender, unos 5 segundos.",
-    "phone": "La TV tiene {1} como Host PC IP. Cámbiala por la dirección de este teléfono. Reinicia la TV: mantén pulsado el botón de encendido del mando hasta que la TV se apague y se vuelva a encender, unos 5 segundos."
+    "computer": "La TV tiene {1} como Host PC IP. Cámbiala por la dirección de este ordenador.",
+    "phone": "La TV tiene {1} como Host PC IP. Cámbiala por la dirección de este teléfono."
   },
   "problem_address_unknown": {
-    "computer": "La TV no aceptó este ordenador. Pon en Host PC IP exactamente la dirección de este ordenador. Reinicia la TV: mantén pulsado el botón de encendido del mando hasta que la TV se apague y se vuelva a encender, unos 5 segundos.",
-    "phone": "La TV no aceptó este teléfono. Pon en Host PC IP exactamente la dirección de este teléfono. Reinicia la TV: mantén pulsado el botón de encendido del mando hasta que la TV se apague y se vuelva a encender, unos 5 segundos."
+    "computer": "La TV no aceptó este ordenador. Pon en Host PC IP exactamente la dirección de este ordenador.",
+    "phone": "La TV no aceptó este teléfono. Pon en Host PC IP exactamente la dirección de este teléfono."
   },
   "problem_network_title": {
     "computer": "La TV no responde a este ordenador",

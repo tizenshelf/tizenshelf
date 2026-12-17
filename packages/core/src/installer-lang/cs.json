@@ -122,12 +122,12 @@
   "dev_still_waiting": "Stále žádná odpověď. Nejčastěji je v adrese zadané na televizoru překlep, nebo tlačítko napájení nebylo podržené asi 5 sekund.",
   "problem_address_title": "Zkontrolujte adresu na televizoru",
   "problem_address_has": {
-    "computer": "Televizor má v Host PC IP adresu {1}. Změňte ji na adresu tohoto počítače. Restartujte televizor: podržte tlačítko napájení na ovladači, dokud se televizor nevypne a znovu nezapne, asi 5 sekund.",
-    "phone": "Televizor má v Host PC IP adresu {1}. Změňte ji na adresu tohoto telefonu. Restartujte televizor: podržte tlačítko napájení na ovladači, dokud se televizor nevypne a znovu nezapne, asi 5 sekund."
+    "computer": "Televizor má v Host PC IP adresu {1}. Změňte ji na adresu tohoto počítače.",
+    "phone": "Televizor má v Host PC IP adresu {1}. Změňte ji na adresu tohoto telefonu."
   },
   "problem_address_unknown": {
-    "computer": "Televizor tento počítač nepřijal. Nastavte Host PC IP přesně na adresu tohoto počítače. Restartujte televizor: podržte tlačítko napájení na ovladači, dokud se televizor nevypne a znovu nezapne, asi 5 sekund.",
-    "phone": "Televizor tento telefon nepřijal. Nastavte Host PC IP přesně na adresu tohoto telefonu. Restartujte televizor: podržte tlačítko napájení na ovladači, dokud se televizor nevypne a znovu nezapne, asi 5 sekund."
+    "computer": "Televizor tento počítač nepřijal. Nastavte Host PC IP přesně na adresu tohoto počítače.",
+    "phone": "Televizor tento telefon nepřijal. Nastavte Host PC IP přesně na adresu tohoto telefonu."
   },
   "problem_network_title": {
     "computer": "Televizor neodpovídá tomuto počítači",

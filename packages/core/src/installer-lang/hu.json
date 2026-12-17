@@ -122,12 +122,12 @@
   "dev_still_waiting": "Még mindig nincs válasz. Legtöbbször elírás van a tévén megadott címben, vagy a bekapcsológomb nem volt nagyjából 5 másodpercig lenyomva.",
   "problem_address_title": "Ellenőrizd a címet a tévén",
   "problem_address_has": {
-    "computer": "A tévén a Host PC IP értéke {1}. Írd át ennek a számítógépnek a címére. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig.",
-    "phone": "A tévén a Host PC IP értéke {1}. Írd át ennek a telefonnak a címére. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig."
+    "computer": "A tévén a Host PC IP értéke {1}. Írd át ennek a számítógépnek a címére.",
+    "phone": "A tévén a Host PC IP értéke {1}. Írd át ennek a telefonnak a címére."
   },
   "problem_address_unknown": {
-    "computer": "A tévé nem fogadta el ezt a számítógépet. A Host PC IP pontosan ennek a számítógépnek a címe legyen. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig.",
-    "phone": "A tévé nem fogadta el ezt a telefont. A Host PC IP pontosan ennek a telefonnak a címe legyen. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig."
+    "computer": "A tévé nem fogadta el ezt a számítógépet. A Host PC IP pontosan ennek a számítógépnek a címe legyen.",
+    "phone": "A tévé nem fogadta el ezt a telefont. A Host PC IP pontosan ennek a telefonnak a címe legyen."
   },
   "problem_network_title": {
     "computer": "A tévé nem válaszol ennek a számítógépnek",

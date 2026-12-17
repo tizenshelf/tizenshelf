@@ -122,12 +122,12 @@
   "dev_still_waiting": "Vis dar nėra atsakymo. Dažniausiai televizoriuje įvestas adresas turi klaidą arba maitinimo mygtukas nebuvo laikomas apie 5 sekundes.",
   "problem_address_title": "Patikrinkite televizoriaus adresą",
   "problem_address_has": {
-    "computer": "Televizoriuje kaip Host PC IP nustatytas {1}. Pakeiskite jį į šio kompiuterio adresą. Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes.",
-    "phone": "Televizoriuje kaip Host PC IP nustatytas {1}. Pakeiskite jį į šio telefono adresą. Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes."
+    "computer": "Televizoriuje kaip Host PC IP nustatytas {1}. Pakeiskite jį į šio kompiuterio adresą.",
+    "phone": "Televizoriuje kaip Host PC IP nustatytas {1}. Pakeiskite jį į šio telefono adresą."
   },
   "problem_address_unknown": {
-    "computer": "Televizorius nepriėmė šio kompiuterio adreso. Nustatykite Host PC IP lygiai tokį, koks yra šio kompiuterio adresas. Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes.",
-    "phone": "Televizorius nepriėmė šio telefono adreso. Nustatykite Host PC IP lygiai tokį, koks yra šio telefono adresas. Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes."
+    "computer": "Televizorius nepriėmė šio kompiuterio adreso. Nustatykite Host PC IP lygiai tokį, koks yra šio kompiuterio adresas.",
+    "phone": "Televizorius nepriėmė šio telefono adreso. Nustatykite Host PC IP lygiai tokį, koks yra šio telefono adresas."
   },
   "problem_network_title": {
     "computer": "Televizorius neatsako šiam kompiuteriui",

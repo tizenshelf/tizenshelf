@@ -128,3 +128,49 @@ test("the TV back from its restart with 127.0.0.1 shows as done within 4 s", asy
   );
   assert.ok(worst <= LIMIT_MS, "worst " + worst + " ms");
 });
+
+/**
+ * The TV has this device's address from the start and trusts it after `trustMs` (never when
+ * null); returns whether a restart was asked for before the step ended, and the state then.
+ */
+async function restartAsked(trustMs, runMs) {
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.parse("2026-12-01T10:00:00Z") });
+  try {
+    const start = Date.now();
+    const engine = createEngine(
+      deps({
+        live: { ...TV, developerIp: HERE },
+        sdb: () =>
+          trustMs !== null && Date.now() - start >= trustMs
+            ? "TESTDUID123\n"
+            : refused("SDB_UNREACHABLE")
+      })
+    );
+    let asked = false;
+    engine.act({ type: "scan" }).then(() => engine.act({ type: "choose", ip: TV.ip }));
+    await runUntil(() => {
+      const state = engine.state();
+      if (state.problem?.code === "TV_NOT_RESTARTED") asked = true;
+      return state.step === "sign-in";
+    }, runMs);
+    const state = engine.state();
+    engine.stop();
+    return { asked, state };
+  } finally {
+    mock.timers.reset();
+  }
+}
+
+test("a TV that trusts the address at once is never asked to restart", async () => {
+  const { asked, state } = await restartAsked(2000, 15_000);
+  assert.equal(state.step, "sign-in");
+  assert.equal(asked, false);
+});
+
+test("a TV that does not trust the address in 10 s is asked to restart", async () => {
+  const early = await restartAsked(null, 9000);
+  assert.equal(early.asked, false);
+  // 10 s after the TV first showed the address, at the next check.
+  const late = await restartAsked(null, 10_000 + 2 * POLL_MS + 1000);
+  assert.equal(late.asked, true);
+});

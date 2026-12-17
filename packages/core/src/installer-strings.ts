@@ -140,10 +140,9 @@ export const INSTALLER_STRINGS = {
   dev_still_waiting:
     "Still no answer. Most often the address on the TV has a typo, or the power button was not held for about 5 seconds.",
   problem_address_title: "Check the TV's address",
-  problem_address_has:
-    "The TV has {1} as Host PC IP. Change it to {here}'s address. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
+  problem_address_has: "The TV has {1} as Host PC IP. Change it to {here}'s address.",
   problem_address_unknown:
-    "The TV did not accept {here}. Set the Host PC IP to exactly {here}'s address. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
+    "The TV did not accept {here}. Set the Host PC IP to exactly {here}'s address.",
   problem_network_title: "The TV does not answer {here}",
   problem_network_body:
     "The TV trusts {here}, so the network is in the way. Check that both are on the same {network}, not on a guest network, then try again.",

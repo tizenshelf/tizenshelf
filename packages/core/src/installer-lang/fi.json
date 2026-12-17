@@ -122,12 +122,12 @@
   "dev_still_waiting": "Vastausta ei vieläkään tule. Useimmiten televisioon kirjoitetussa osoitteessa on virhe tai virtapainiketta ei pidetty painettuna noin 5 sekuntia.",
   "problem_address_title": "Tarkista television osoite",
   "problem_address_has": {
-    "computer": "Television Host PC IP on {1}. Vaihda sen tilalle tämän tietokoneen osoite. Käynnistä televisio uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes televisio sammuu ja käynnistyy uudelleen, noin 5 sekuntia.",
-    "phone": "Television Host PC IP on {1}. Vaihda sen tilalle tämän puhelimen osoite. Käynnistä televisio uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes televisio sammuu ja käynnistyy uudelleen, noin 5 sekuntia."
+    "computer": "Television Host PC IP on {1}. Vaihda sen tilalle tämän tietokoneen osoite.",
+    "phone": "Television Host PC IP on {1}. Vaihda sen tilalle tämän puhelimen osoite."
   },
   "problem_address_unknown": {
-    "computer": "Televisio ei hyväksynyt tätä tietokonetta. Kirjoita Host PC IP -kenttään täsmälleen tämän tietokoneen osoite. Käynnistä televisio uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes televisio sammuu ja käynnistyy uudelleen, noin 5 sekuntia.",
-    "phone": "Televisio ei hyväksynyt tätä puhelinta. Kirjoita Host PC IP -kenttään täsmälleen tämän puhelimen osoite. Käynnistä televisio uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes televisio sammuu ja käynnistyy uudelleen, noin 5 sekuntia."
+    "computer": "Televisio ei hyväksynyt tätä tietokonetta. Kirjoita Host PC IP -kenttään täsmälleen tämän tietokoneen osoite.",
+    "phone": "Televisio ei hyväksynyt tätä puhelinta. Kirjoita Host PC IP -kenttään täsmälleen tämän puhelimen osoite."
   },
   "problem_network_title": {
     "computer": "Televisio ei vastaa tälle tietokoneelle",

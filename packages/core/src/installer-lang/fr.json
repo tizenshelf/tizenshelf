@@ -122,12 +122,12 @@
   "dev_still_waiting": "Toujours pas de réponse. Le plus souvent, l'adresse sur le téléviseur contient une faute de frappe, ou le bouton d'alimentation n'a pas été maintenu environ 5 secondes.",
   "problem_address_title": "Vérifiez l'adresse du téléviseur",
   "problem_address_has": {
-    "computer": "Le téléviseur a {1} comme Host PC IP. Remplacez-la par l'adresse de cet ordinateur. Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
-    "phone": "Le téléviseur a {1} comme Host PC IP. Remplacez-la par l'adresse de ce téléphone. Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes."
+    "computer": "Le téléviseur a {1} comme Host PC IP. Remplacez-la par l'adresse de cet ordinateur.",
+    "phone": "Le téléviseur a {1} comme Host PC IP. Remplacez-la par l'adresse de ce téléphone."
   },
   "problem_address_unknown": {
-    "computer": "Le téléviseur n'a pas accepté cet ordinateur. Dans Host PC IP, saisissez exactement l'adresse de cet ordinateur. Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
-    "phone": "Le téléviseur n'a pas accepté ce téléphone. Dans Host PC IP, saisissez exactement l'adresse de ce téléphone. Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes."
+    "computer": "Le téléviseur n'a pas accepté cet ordinateur. Dans Host PC IP, saisissez exactement l'adresse de cet ordinateur.",
+    "phone": "Le téléviseur n'a pas accepté ce téléphone. Dans Host PC IP, saisissez exactement l'adresse de ce téléphone."
   },
   "problem_network_title": {
     "computer": "Le téléviseur ne répond pas à cet ordinateur",
