@@ -1241,15 +1241,24 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                         // Name the TV's wrong number only when the engine read it.
                         val tvHas = tvAddress(state)
                         Body(if (tvHas != null) stringResource(R.string.problem_address_has, tvHas) else stringResource(R.string.problem_address_unknown))
-                        Body(html(R.string.dev_step_apps))
-                        Press(state, "open", "")
+                        // The same acts as the step, with Developer mode already on.
+                        Spacer(Modifier.height(8.dp))
+                        Act(1, html(R.string.dev_step_apps))
+                        val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
+                        Act(2, keyText, inline = inline, lead = { Press(state, "open", "") })
                         val (switchText, switchInline) = keys(stringResource(R.string.lock_step_address))
-                        OrElse(switchText, switchInline)
-                        Spacer(Modifier.height(8.dp))
-                        Press(state, "type", hostIp)
-                        OrElse(AnnotatedString(stringResource(R.string.dev_or_enter)))
-                        Spacer(Modifier.height(8.dp))
-                        AddressBox(null, hostIp, indent = 0.dp)
+                        Act(
+                            3,
+                            switchText,
+                            inline = switchInline,
+                            after = {
+                                Spacer(Modifier.height(8.dp))
+                                Press(state, "type", hostIp)
+                                OrElse(AnnotatedString(stringResource(R.string.dev_or_enter)))
+                                Spacer(Modifier.height(8.dp))
+                                AddressBox(null, hostIp, indent = 0.dp)
+                            },
+                        )
                     }
                     "TV_NO_ANSWER" -> {
                         Headline(stringResource(R.string.problem_network_title))
