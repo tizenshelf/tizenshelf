@@ -325,9 +325,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     settings: settings,
     subscribe: subscribe,
     emit: emit,
-    icon: function (sha256) {
-      return icons.read(sha256);
-    },
+    icon: icons.read,
     install: function (entryId) {
       return actions.install(entryId, "phone");
     },
@@ -344,9 +342,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       return loadToken(dir);
     },
     state: state,
-    icon: function (sha256) {
-      return icons.read(sha256);
-    },
+    icon: icons.read,
     keepMade: function (name, data) {
       return icons.keepMade(name, data);
     },
