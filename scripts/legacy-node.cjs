@@ -1277,8 +1277,15 @@ var checks = [
             return Promise.resolve("");
           }
         },
+        // the smallest runtime: the store hashes it as it starts
         runtime: function () {
-          throw new Error("not needed");
+          return {
+            pageShim: new Buffer("shim"),
+            serviceRuntime: new Buffer("service"),
+            startScreen: new Buffer("start"),
+            markPng: new Buffer(0),
+            assets: new Map([["start.css", new Buffer("css")]])
+          };
         },
         stageDir: path.join(dir, "stage"),
         now: function () {

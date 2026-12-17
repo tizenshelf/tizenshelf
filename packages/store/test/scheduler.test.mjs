@@ -90,6 +90,42 @@ test("only a later version is offered: never a lower or the same one", () => {
   assert.equal(laterVersion("stable", "stable"), false);
 });
 
+test("an app packed with another runtime is packed again in the quiet hours, whatever its policy", async () => {
+  const s = setup({ offer: ["auto-app", "ask-app", "manual-app", "auto-two"] });
+  s.apps.put(record("ask-app", "ask", "1.1.0"));
+  s.apps.put(record("manual-app", "manual", "1.1.0"));
+  s.apps.put({ ...record("auto-two", "auto", "1.1.0"), runtime: "new" });
+  s.apps.put({ ...record("dev-app", "manual", "1.1.0"), dev: true });
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => [],
+    enqueue: async (job) => {
+      s.enqueued.push(job);
+      return { entryId: job.entryId, kind: job.kind, ok: true };
+    },
+    wasAsked: () => false,
+    writeNotice: (list) => s.notices.push(list),
+    runtime: "new",
+    intervalMs: 0
+  });
+  await scheduler.tick(at(15, 0));
+  assert.deepEqual(s.enqueued, [], "only in the quiet hours");
+  // the auto app's catalog update is no repack; no runtime recorded counts as another runtime
+  assert.deepEqual(
+    s.notices[0].map((app) => app.packageId),
+    [core.packageIdFor("auto-app")]
+  );
+  await scheduler.tick(at(23, 45));
+  assert.deepEqual(s.enqueued, [
+    { kind: "update", entryId: "auto-app", reason: "quiet-hours" },
+    { kind: "update", entryId: "ask-app", reason: "repack" },
+    { kind: "update", entryId: "manual-app", reason: "repack" }
+  ]);
+  assert.equal(offeredUpdate(s.apps.get("manual-app"), s.catalog), null, "never shown");
+});
+
 test("quiet hours run across midnight, and a window inside one day works too", () => {
   const night = (h, m) => inQuietHours(at(h, m), "23:30", "07:00");
   assert.deepEqual(

@@ -24,6 +24,8 @@ export interface SchedulerDeps {
   writeNotice(apps: NoticeApp[]): void;
   /** Anything else the notice says: it is written again when this changes. */
   noticeStamp?: () => string;
+  /** The store's runtime (runtimeHash): an app packed with another is packed again. */
+  runtime?: string;
   /** 0 for none (tests call `tick` themselves); otherwise the first tick runs at once. */
   intervalMs: number;
 }
@@ -70,6 +72,24 @@ export function offeredUpdate(record: AppRecord, catalog: CatalogSync): CatalogE
   return record.skip !== undefined && sameVersion(entryVersion(entry), record.skip) ? null : entry;
 }
 
+/**
+ * The installed version's entry, when the app was packed with another runtime than the store's
+ * (runtimeHash). Packing it again is the store's own upkeep: never shown, for every policy, never
+ * a development app or the store, and never once the catalog offers another version.
+ */
+export function repackDue(
+  record: AppRecord,
+  catalog: CatalogSync,
+  runtime: string
+): CatalogEntry | null {
+  if (record.status !== "installed" || record.dev === true || record.entryId === STORE_ENTRY_ID) {
+    return null;
+  }
+  const entry = catalog.entry(record.entryId);
+  if (!entry || record.runtime === runtime) return null;
+  return sameVersion(entryVersion(entry), record.version) ? entry : null;
+}
+
 export function createScheduler(deps: SchedulerDeps): Scheduler {
   let ticking = false;
   let lastNotice = "";
@@ -103,6 +123,24 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     deps.writeNotice(list);
     lastNotice = written;
   };
+  const retryDue = function (entryId: string, version: string, now: Date): boolean {
+    const last = failed[entryId];
+    return (
+      !last || !sameVersion(last.version, version) || now.getTime() - last.at >= RETRY_AFTER_MS
+    );
+  };
+  const repacksDue = function (now: Date) {
+    const runtime = deps.runtime;
+    if (runtime === undefined) return [];
+    const due: { record: AppRecord; entry: CatalogEntry; reason: Job["reason"] }[] = [];
+    deps.apps.list().forEach(function (record) {
+      const entry = repackDue(record, deps.catalog, runtime);
+      if (entry && retryDue(record.entryId, record.version, now)) {
+        due.push({ record: record, entry: entry, reason: "repack" });
+      }
+    });
+    return due;
+  };
   const tick = function (now: Date): Promise<void> {
     if (ticking) return Promise.resolve();
     ticking = true;
@@ -111,11 +149,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const waiting = waitingNow();
     const due = waiting
       .filter(function (item) {
-        const last = failed[item.record.entryId];
-        const retry =
-          !last ||
-          !sameVersion(last.version, entryVersion(item.entry)) ||
-          now.getTime() - last.at >= RETRY_AFTER_MS;
+        const retry = retryDue(item.record.entryId, entryVersion(item.entry), now);
         // An app found on the TV (no known version) waits for the person's first update.
         const rolledBack = item.record.rolledBack;
         const failedToStart =
@@ -124,9 +158,10 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
           item.record.policy === "auto" && item.record.version !== "" && retry && !failedToStart
         );
       })
-      .map(function (item) {
-        return item;
-      });
+      .map(function (item): { record: AppRecord; entry: CatalogEntry; reason: Job["reason"] } {
+        return { ...item, reason: "quiet-hours" };
+      })
+      .concat(repacksDue(now));
     const finish = function (): void {
       ticking = false;
     };
@@ -175,7 +210,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
             if (!allowed) return false;
             const entryId = item.record.entryId;
             return deps
-              .enqueue({ kind: "update", entryId: entryId, reason: "quiet-hours" })
+              .enqueue({ kind: "update", entryId: entryId, reason: item.reason })
               .then(function (result) {
                 // Another job for the app was queued: that is no failure of this update.
                 if (result.ok || result.code === "JOB_RUNNING") failed[entryId] = undefined;

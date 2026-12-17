@@ -8,6 +8,7 @@
 // catalog entry declares, and loads the update-notice shim into the page it starts on.
 // The result is a Map of file names to bytes for writeZip and signCheckedWgt.
 
+import * as crypto from "crypto";
 import { isPublicPrivilege, type CatalogEntry } from "./catalog";
 import { fromString } from "./buffers";
 import { REPACK_PRIVILEGES, RUNTIME_PRIVILEGES } from "./privileges";
@@ -31,6 +32,28 @@ export interface RuntimeFiles {
   devLoader?: Buffer;
   /** More files for the tizenshelf folder: the style sheets and the font. */
   assets?: Map<string, Buffer>;
+}
+
+/**
+ * sha256 over every runtime file, each with its name and length: an app packed with other
+ * runtime files has another hash, so the store knows to pack it again.
+ */
+export function runtimeHash(runtime: RuntimeFiles): string {
+  const files = new Map<string, Buffer>([
+    ["shim.js", runtime.pageShim],
+    ["service.js", runtime.serviceRuntime],
+    ["start.html", runtime.startScreen],
+    ["mark.png", runtime.markPng]
+  ]);
+  if (runtime.devLoader) files.set("dev-loader.js", runtime.devLoader);
+  (runtime.assets ?? new Map<string, Buffer>()).forEach(function (data, name) {
+    files.set("assets/" + name, data);
+  });
+  const digest = crypto.createHash("sha256");
+  files.forEach(function (data, name) {
+    digest.update(name + "\0" + String(data.length) + "\0").update(data);
+  });
+  return digest.digest("hex");
 }
 
 export interface PackInput {

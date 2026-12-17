@@ -6,7 +6,12 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import { codedError, type CodedError } from "@tizenshelf/core/dist/errors";
 import { sha256Hex, verifySha256 } from "@tizenshelf/core/dist/hash";
-import { packModule, repackWgt, type RuntimeFiles } from "@tizenshelf/core/dist/packer";
+import {
+  packModule,
+  repackWgt,
+  runtimeHash,
+  type RuntimeFiles
+} from "@tizenshelf/core/dist/packer";
 import { counterOf, packageIdFor, widgetVersionFor } from "@tizenshelf/core/dist/package-id";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import type { PackageResult, SdbOptions } from "@tizenshelf/core/dist/sdb";
@@ -17,7 +22,7 @@ import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import { stageFile, unstage } from "./stage";
 import { appIdOf, type AppRecord, type AppsStore, type PreviousVersion } from "./apps";
 import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
-import { entryVersion, outOfDate, type CatalogSync } from "./catalog-sync";
+import { entryVersion, outOfDate, sameVersion, type CatalogSync } from "./catalog-sync";
 import { withPackageKind } from "./community";
 import {
   currentFile,
@@ -34,7 +39,8 @@ import {
 export interface Job {
   kind: "install" | "update" | "undo" | "remove" | "repair";
   entryId: string;
-  reason: "user" | "quiet-hours" | "first-run" | "repair" | "phone";
+  /** "repack": the installed version packed again with the store's new runtime, never shown. */
+  reason: "user" | "quiet-hours" | "first-run" | "repair" | "phone" | "repack";
 }
 
 export interface JobResult {
@@ -92,6 +98,8 @@ export interface SignedInstall {
   mode: "install" | "update" | "undo" | "repair";
   /** The policy a first install gets instead of the default setting. */
   policy?: "auto" | "ask" | "manual";
+  /** The runtime packed into `signed` (runtimeHash), when it is known. */
+  runtime?: string;
 }
 
 export interface Installer {
@@ -419,6 +427,7 @@ function commit(
   };
   const appId = appIdIn(input.signed) ?? before?.appId;
   if (appId !== undefined) record.appId = appId;
+  if (input.runtime !== undefined) record.runtime = input.runtime;
   // An undone version is not offered again (and not re-applied in quiet hours) until another comes.
   if (input.mode === "undo" && before) record.skip = before.version;
   const current = currentFile(d, input.packageId);
@@ -492,18 +501,20 @@ function pack(
   entry: CatalogEntry,
   files: Map<string, Buffer>,
   counter: number
-): Promise<Map<string, Buffer>> {
+): Promise<{ packed: Map<string, Buffer>; runtime: string }> {
   const icon = entry.kind === "wgt" || !d.icon ? Promise.resolve(null) : d.icon(entry);
   return icon.then(function (image) {
+    const runtime = d.runtime();
     const input = {
       entry: withPackageKind(entry, files),
       files: files,
       counter: counter,
-      runtime: d.runtime(),
+      runtime: runtime,
       icon: image ?? undefined,
       launchScreen: d.launchScreen ? d.launchScreen() : false
     };
-    return entry.kind === "wgt" ? repackWgt(input) : packModule(input);
+    const packed = entry.kind === "wgt" ? repackWgt(input) : packModule(input);
+    return { packed: packed, runtime: runtimeHash(runtime) };
   });
 }
 
@@ -515,7 +526,7 @@ function build(
   identity: SigningIdentity,
   report: Report,
   cancel?: Promise<unknown>
-): Promise<{ signed: Buffer; counter: number }> {
+): Promise<{ signed: Buffer; counter: number; runtime: string }> {
   return download(d.catalog, entry, report, cancel)
     .then(function (data) {
       report({ step: "verify" });
@@ -528,11 +539,15 @@ function build(
         ? Promise.resolve(before.counter + 1)
         : firstCounter(d, packedAppId(entry, files));
       return counted.then(function (counter) {
-        return pack(d, entry, files, counter).then(function (packed) {
+        return pack(d, entry, files, counter).then(function (result) {
           report({ step: "sign" });
           // The packed files are the store's own, in memory: signed as they are, not zipped,
           // checked and unzipped again first.
-          return { signed: signFiles(packed, identity), counter: counter };
+          return {
+            signed: signFiles(result.packed, identity),
+            counter: counter,
+            runtime: result.runtime
+          };
         });
       });
     });
@@ -555,6 +570,10 @@ function checkInstall(
   }
   if (job.kind === "install" && before) {
     throw codedError("JOB_RUNNING", "That app is already installed");
+  }
+  // A repack packs the version installed: the author's newer one waits for the person's rule.
+  if (job.reason === "repack" && !sameVersion(entryVersion(entry), before?.version ?? "")) {
+    throw codedError("REPACK_STALE", "The catalog offers another version now");
   }
   return { entry: entry, before: before };
 }
@@ -591,9 +610,11 @@ function install(
             version: entryVersion(entry),
             counter: built.counter,
             signed: built.signed,
-            mode: job.kind === "update" ? "update" : "install",
+            // a repack is the same version again: what can be undone to stays
+            mode: job.reason === "repack" ? "repair" : job.kind === "update" ? "update" : "install",
             // Nobody reviewed a community app: its updates are only ever offered, never applied quietly.
-            policy: entry.badge === "community" ? "ask" : undefined
+            policy: entry.badge === "community" ? "ask" : undefined,
+            runtime: built.runtime
           },
           report
         );
@@ -672,7 +693,9 @@ function repair(d: InstallerDeps, job: Job, report: Report): Promise<void> {
           version: record.version,
           counter: counter,
           signed: signed,
-          mode: "repair"
+          mode: "repair",
+          // the kept package again: the runtime it was packed with
+          runtime: record.runtime
         };
         return installSigned(d, again, report);
       });

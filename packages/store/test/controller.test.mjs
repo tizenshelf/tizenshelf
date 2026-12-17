@@ -299,6 +299,53 @@ test("every field the screen fixtures give the page is in the real state", async
   }
 });
 
+test("a store started with a new runtime packs a manual app again unseen, and undo skips the repack", async () => {
+  const s = await running();
+  await s.call("POST", "/catalog/refresh");
+  await s.call("POST", "/install", { entryId: "demo-app" });
+  await s.idle();
+  await s.call("POST", "/update", { entryId: "demo-app" });
+  await s.idle();
+  await s.call("POST", "/policy", { entryId: "demo-app", policy: "manual" });
+  s.store.stop();
+  const files = runtimeFiles(path.join(widgetDir, "runtime"));
+  const shim = Buffer.concat([files.pageShim, Buffer.from("\n// fixed")]);
+  const shimOf = (signed) =>
+    core.zip.inflateEntry(core.zip.readZip(signed).find((e) => e.name === "tizenshelf/shim.js"));
+  const again = await startStore({
+    ...s.deps,
+    runtime: () => ({ ...files, pageShim: shim }),
+    tizen: { ...s.deps.tizen, localNow: () => new Date(2026, 11, 1, 2, 0) },
+    tickMs: 3600000
+  });
+  try {
+    const demo = async () => again.state().apps.find((app) => app.entryId === "demo-app");
+    await s.until(async () => (await demo()).counter === 3);
+    assert.deepEqual(shimOf(s.tv.staged.at(-1)), shim);
+    const repacked = await demo();
+    assert.equal(repacked.updateVersion, null);
+    assert.equal(repacked.ask, null);
+    // what undo goes back to is still the version before the update, not the repack
+    assert.equal(repacked.previous.counter, 1);
+    const undo = await new Promise((resolve, reject) => {
+      const headers = { "X-TizenShelf-Token": s.token() };
+      const options = {
+        host: "127.0.0.1",
+        port: again.api.port,
+        path: "/undo",
+        method: "POST",
+        headers
+      };
+      http.request(options, resolve).on("error", reject).end('{"entryId":"demo-app"}');
+    });
+    assert.equal(undo.statusCode, 200);
+    await s.until(async () => (await demo()).counter === 4);
+    assert.deepEqual(shimOf(s.tv.staged.at(-1)), files.pageShim);
+  } finally {
+    again.stop();
+  }
+});
+
 test("an update can be undone through the api", async () => {
   const s = await running();
   try {
@@ -337,7 +384,7 @@ test("events reach the page: queue steps, then the catalog", async () => {
     assert.match(text, /event: catalog\ndata: {"fetchedAt":/);
     assert.match(
       text,
-      /event: queue\ndata: {"entryId":"demo-app","kind":"install","step":"queued"}/
+      /event: queue\ndata: {"entryId":"demo-app","kind":"install","reason":"user","step":"queued"}/
     );
     assert.match(text, /"step":"install","percent":90/);
     assert.match(text, /"step":"done"/);

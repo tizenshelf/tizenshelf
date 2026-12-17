@@ -4,10 +4,16 @@
 
 import type { Job, JobResult, StepEvent } from "./installer";
 
+interface JobStamp {
+  entryId: string;
+  kind: Job["kind"];
+  reason: Job["reason"];
+}
+
 export type JobEvent =
-  | { entryId: string; kind: Job["kind"]; step: "queued" | "done" | "cancelled" }
-  | { entryId: string; kind: Job["kind"]; step: "failed"; code: string; message: string }
-  | ({ entryId: string; kind: Job["kind"] } & StepEvent);
+  | (JobStamp & { step: "queued" | "done" | "cancelled" })
+  | (JobStamp & { step: "failed"; code: string; message: string })
+  | (JobStamp & StepEvent);
 
 export interface JobView {
   entryId: string;
@@ -99,6 +105,7 @@ export function createQueue(deps: QueueDeps): Queue {
           tell({
             entryId: job.entryId,
             kind: job.kind,
+            reason: job.reason,
             step: "failed",
             code: refused.code,
             message: refused.message
@@ -121,7 +128,7 @@ export function createQueue(deps: QueueDeps): Queue {
       const promise = new Promise<JobResult>(function (resolve) {
         start = function () {
           view.state = "running";
-          const stamp = { entryId: job.entryId, kind: job.kind };
+          const stamp = { entryId: job.entryId, kind: job.kind, reason: job.reason };
           // A run that throws at once (not just one that rejects) is a failed job too.
           return Promise.resolve()
             .then(function () {
@@ -142,7 +149,8 @@ export function createQueue(deps: QueueDeps): Queue {
               function (error: unknown) {
                 const coded = error as { code?: unknown; message?: unknown };
                 return {
-                  ...stamp,
+                  entryId: job.entryId,
+                  kind: job.kind,
                   ok: false,
                   code: typeof coded.code === "string" ? coded.code : "INSTALL_FAILED",
                   message: typeof coded.message === "string" ? coded.message : "The job failed"
@@ -177,7 +185,7 @@ export function createQueue(deps: QueueDeps): Queue {
       const item: Waiting = { job: job, promise: promise, start: start, stop: stop, view: view };
       waiting.push(item);
       forget(job.entryId);
-      tell({ entryId: job.entryId, kind: job.kind, step: "queued" });
+      tell({ entryId: job.entryId, kind: job.kind, reason: job.reason, step: "queued" });
       tail = tail
         .then(function () {
           return item.start();
