@@ -555,16 +555,21 @@ async function benchAttach() {
               }
             ]
           : [],
-      connect: async () => ({
-        send: (text) => {
-          const method = JSON.parse(text).method;
-          if (method === "Page.addScriptToEvaluateOnNewDocument") scriptAt = performance.now();
-          if (method === "Page.navigate") navigateAt = performance.now();
-        },
-        onMessage: () => {},
-        onClose: () => {},
-        close: () => {}
-      }),
+      connect: async () => {
+        let answer = () => {};
+        return {
+          send: (text) => {
+            const { id, method } = JSON.parse(text);
+            if (method === "Page.addScriptToEvaluateOnNewDocument") scriptAt = performance.now();
+            if (method === "Page.navigate") navigateAt = performance.now();
+            // the page answers each command, as DevTools does: after the send, over the socket
+            queueMicrotask(() => answer(JSON.stringify({ id, result: {} })));
+          },
+          onMessage: (handler) => (answer = handler),
+          onClose: () => {},
+          close: () => {}
+        };
+      },
       sleep,
       log: () => {},
       onFailure: (reason) => {

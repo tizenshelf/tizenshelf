@@ -34,9 +34,16 @@ export function startSession(options: CdpOptions): () => boolean {
   const { client, log } = options;
   let nextId = 0;
   let loaded = false;
-  const send = function (method: string, params?: object): void {
+  // the id of the call that ends the launch screen; the navigation follows its answer
+  let launchScreenGone = 0;
+  const send = function (method: string, params?: object): number {
     nextId += 1;
     client.send(JSON.stringify({ id: nextId, method: method, params: params ?? {} }));
+    return nextId;
+  };
+  const navigate = function (): void {
+    send("Page.navigate", { url: options.websiteURL });
+    log("cdp-navigate", { url: options.websiteURL });
   };
   client.onMessage(function (text) {
     let message: Message;
@@ -47,6 +54,10 @@ export function startSession(options: CdpOptions): () => boolean {
     }
     if (message.error)
       log("cdp-error", { id: message.id ?? null, message: message.error.message ?? "" });
+    if (message.id !== undefined && message.id === launchScreenGone) {
+      launchScreenGone = 0;
+      navigate();
+    }
     if (message.method === "Page.loadEventFired") {
       log("page-load");
       loaded = true;
@@ -64,9 +75,8 @@ export function startSession(options: CdpOptions): () => boolean {
   // The page DevTools drives is replaced before it may have drawn a frame, so it may never end the
   // TV's launch screen itself (shim.ts ready), and the site cannot: it has no screen.show. The TV
   // then keeps the launch screen over the site. It ends here, in the page, just before it goes.
-  send("Runtime.evaluate", { expression: LAUNCH_SCREEN_GOES });
-  send("Page.navigate", { url: options.websiteURL });
-  log("cdp-navigate", { url: options.websiteURL });
+  // The navigation waits for its answer: sent at once, it overtook the call in the page.
+  launchScreenGone = send("Runtime.evaluate", { expression: LAUNCH_SCREEN_GOES });
   return function () {
     return loaded;
   };

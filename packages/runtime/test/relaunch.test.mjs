@@ -20,15 +20,19 @@ afterEach(async () => {
       .catch(() => undefined);
 });
 
-// A fake page: records every DevTools command, can simulate reloads, and a fake
-// sdb and app list around it.
+// A fake page: records every DevTools command and answers it (options.silent: answers none), can
+// simulate reloads, and a fake sdb and app list around it.
 async function setup(options = {}) {
   const commands = [];
   let connection;
   const server = await startServer({
     onConnection: (value) => {
       connection = value;
-      value.on("message", (text) => commands.push(JSON.parse(text)));
+      value.on("message", (text) => {
+        const command = JSON.parse(text);
+        commands.push(command);
+        if (!options.silent) value.send(JSON.stringify({ id: command.id, result: {} }));
+      });
       // DevTools closes when the app ends.
       value.on("close", () => (launched = options.appOutlivesDevTools ?? false));
     }
@@ -138,6 +142,13 @@ test("a relaunch debug-starts the app once, injects at document start and naviga
     t.commandsNamed("Runtime.evaluate")[0].params.expression,
     /window\.screen\.show\(\)/
   );
+  // and the navigation waits for that call's answer
+  const quiet = await setup({ silent: true });
+  await quiet.relauncher.request();
+  await quiet.settled();
+  assert.equal(quiet.commandsNamed("Runtime.evaluate").length, 1);
+  assert.equal(quiet.commandsNamed("Page.navigate").length, 0);
+  await quiet.server.close();
   assert.equal(t.commandsNamed("Page.addScriptToEvaluateOnNewDocument")[0].params.source, SCRIPT);
   assert.equal(t.commandsNamed("Page.navigate")[0].params.url, "https://site.invalid/tv");
   await t.server.close();
