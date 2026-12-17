@@ -48,7 +48,7 @@ export interface IconCache {
   /** Entry id to the hashes of its kept screenshots, in the entry's order, for entries with any. */
   screenshots(entries: CatalogEntry[]): Record<string, string[]>;
   /** The kept icon or screenshot with this hash, or null. */
-  read(sha256: string): Buffer | null;
+  read: (sha256: string) => Buffer | null;
   /** The entry's icon: the kept one, or downloaded and checked now; null when it has none or it fails. */
   iconOf(entry: CatalogEntry): Promise<Buffer | null>;
   /** The page's drawings kept, by name (MADE). */
