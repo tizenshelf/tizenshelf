@@ -19,24 +19,18 @@ export interface PackageFiles {
 }
 
 /**
- * Adds the screen's font from the package file at `path` to `doc`, ready for the first frame: a CSS
- * font loads only once a layout needs it, and the TV showed that first frame without the title. A
- * TV that cannot read it (before Tizen 5.0, or the read fails) loads it as start.css says.
+ * Adds the screen's font from the package file at `path`, ready for the first frame: a CSS font
+ * loads only once a layout needs it, and the TV showed that first frame without the title. A TV that
+ * cannot read it (before Tizen 5.0, or the read fails) loads it as start.css says.
  */
-export function fontNow(
-  files: PackageFiles | undefined,
-  path: string,
-  doc: Document = document
-): void {
+export function fontNow(files: PackageFiles | undefined, path: string): void {
   try {
     if (!files?.openFile) return;
     const file = files.openFile(path, "r");
     const bytes = file.readData();
     file.close();
-    // A face of the document's own window: a window this page opened has its own.
-    const view = doc.defaultView as unknown as { FontFace: typeof FontFace };
-    const fonts = doc.fonts as unknown as { add(face: FontFace): void };
-    fonts.add(new view.FontFace("Overpass", bytes, { weight: "400 900" }));
+    const fonts = document.fonts as unknown as { add(face: FontFace): void };
+    fonts.add(new FontFace("Overpass", bytes, { weight: "400 900" }));
   } catch {
     // as start.css says
   }
@@ -122,7 +116,7 @@ export function drawStart(
   return {
     starting: function () {
       // Under the TV's launch screen (its picture is this screen without words): the icon alone,
-      // so the picture, this page and the site's window look the same until the site draws.
+      // so the picture and every page of the start look the same until the site draws.
       if (app.launchScreen) show("", "", true);
       else show(say(words, "start.app", app.name), "", false);
     },
@@ -143,7 +137,7 @@ export function drawStart(
 }
 
 function add(parent: HTMLElement, tag: string, className: string): HTMLElement {
-  const element = parent.ownerDocument.createElement(tag);
+  const element = document.createElement(tag);
   if (className) element.className = className;
   parent.appendChild(element);
   return element;

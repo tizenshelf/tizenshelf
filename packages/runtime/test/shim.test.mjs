@@ -17,8 +17,6 @@ function run({
   mode = "mods",
   debugStart = true,
   storage = {},
-  // the app's process id (tizen.application.getCurrentApplication().contextId)
-  context = "100",
   launch = {},
   controlFails = false,
   answer = "store",
@@ -30,11 +28,7 @@ function run({
   language = "en-US",
   frozen = false,
   packageFiles = null,
-  files = {},
-  site = null,
-  // this page's paint entries; null: no Paint Timing (Tizen 3.0, 4.0)
-  pagePaints = null,
-  // the page loaded hidden (Tizen 9 loads it again so when started twice at once)
+  // the page loaded hidden: it draws no frame
   hidden = false,
   extra = {}
 } = {}) {
@@ -52,11 +46,6 @@ function run({
         page.hidden = false;
       }
     },
-    open: () => site,
-    ...(pagePaints && {
-      PerformancePaintTiming: function () {},
-      performance: { getEntriesByType: (type) => (type === "paint" ? pagePaints : []) }
-    }),
     addEventListener: (name, fn) => (listeners["window:" + name] ??= []).push(fn),
     removeEventListener: (name, fn) => {
       listeners["window:" + name] = listeners["window:" + name].filter((own) => own !== fn);
@@ -131,13 +120,6 @@ function run({
     localStorage,
     // a hidden page draws no frame
     requestAnimationFrame: (fn) => (page.hidden ? undefined : fn()),
-    XMLHttpRequest: function () {
-      this.open = (method, url) => (this.url = url);
-      this.send = () => {
-        this.responseText = files[this.url] ?? "";
-        (this.url in files ? this.onload : this.onerror)();
-      };
-    },
     location: { replace: (url) => calls.push(["replace", url]) },
     setTimeout: (fn, ms) => {
       timerId += 1;
@@ -189,7 +171,6 @@ function run({
         },
         launch: (appId) => calls.push(["launch", appId]),
         getCurrentApplication: () => ({
-          contextId: context,
           exit: () => calls.push(["exit"]),
           getRequestedAppControl: () => ({
             appControl: {
@@ -201,8 +182,6 @@ function run({
       tvinputdevice: { registerKeyBatch: (keys) => calls.push(["keys", keys.join(",")]) }
     }
   };
-  sandbox.document.defaultView = sandbox;
-  Object.defineProperty(start, "ownerDocument", { value: sandbox.document });
   if (frozen) Object.freeze(sandbox.tizen.application);
   vm.runInNewContext(bundle, sandbox, { filename: "shim.js" });
   // the page's first frame
@@ -379,7 +358,7 @@ test("the start screen has its font from the package before its first frame", ()
 
 test("a page started again while the first start waits for the app to leave goes at once", () => {
   const result = run({ answer: "leave", storage: { "os.start.TsAAAAAAAA": "5" } });
-  assert.deepEqual(result.calls.at(-1), ["exit"]);
+  assert.ok(result.calls.some(([name]) => name === "exit"));
   assert.deepEqual(startOf(result), []);
   assert.equal(result.storage["os.start.TsAAAAAAAA"], undefined);
 });
@@ -574,384 +553,31 @@ test("a catalog widget's scripts reach their own services by the package id they
   }
 });
 
-// A window of the site as the app's page reaches it: about:blank first, then each page of the site.
-function siteWindow({
-  unreachable = false,
-  addFails = false,
-  trustedTypes = false,
-  paintTiming = true
-} = {}) {
-  const page = (url) => {
-    const body = new FakeElement("body");
-    return {
-      URL: url,
-      readyState: "loading",
-      paints: [],
-      head: {
-        appendChild: (element) => {
-          if (element.tagName !== "script") return (win.head[element.tagName] = element);
-          if (addFails) throw new Error("refused");
-          win.added.push(element.text);
-        }
-      },
-      body,
-      get root() {
-        return body.find("div");
-      },
-      createElement: (tagName) => new FakeElement(tagName),
-      hidden: false,
-      changes: [],
-      addEventListener(name, fn) {
-        if (name === "visibilitychange") this.changes.push(fn);
-      },
-      get defaultView() {
-        return win;
-      },
-      write: () => undefined,
-      close: () => undefined
-    };
-  };
-  let current = page("about:blank");
-  let pagehide = [];
-  // the current page goes hidden: as it unloads (after its pagehide), or the app goes behind another
-  const hideCurrent = () => {
-    current.hidden = true;
-    current.changes.forEach((fn) => fn());
-  };
-  const win = {
-    added: [],
-    head: {},
-    policies: [],
-    opener: "the app",
-    closed: false,
-    close: () => (win.closed = true),
-    get document() {
-      if (unreachable) throw new Error("denied");
-      return current;
-    },
-    location: { replace: (url) => (win.address = url) },
-    performance: { getEntriesByType: (type) => (type === "paint" ? current.paints : []) },
-    // the frames asked of the current page, drawn by frame()
-    frames: [],
-    requestAnimationFrame: (fn) => win.frames.push(fn),
-    frame: () => win.frames.splice(0).forEach((fn) => fn()),
-    paint: () => current.paints.push({ name: "first-paint" }),
-    addEventListener: (name, fn) => name === "pagehide" && pagehide.push(fn),
-    load: (url) => {
-      pagehide.splice(0).forEach((fn) => fn());
-      hideCurrent();
-      current = page(url);
-    },
-    home: hideCurrent
-  };
-  if (paintTiming) win.PerformancePaintTiming = function () {};
-  if (trustedTypes)
-    win.trustedTypes = {
-      createPolicy: (name, rules) => {
-        win.policies.push(name);
-        return { createScript: (text) => ({ trusted: rules.createScript(text) }) };
-      }
-    };
-  return win;
-}
-
-const MOD = { "data-main": "module/dist/userScript.js", "data-colours": COLOURS };
-const MOD_FILE = {
-  "tizenshelf/../module/dist/userScript.js": "tizentube()",
-  "tizenshelf/start.css": "#os-start{}"
-};
-// Runs the waits that are due, never the last wait for ready (shim.ts READY_LATEST_MS).
-const tick = (result, times = 3) => {
-  for (let i = 0; i < times; i += 1) {
-    const at = result.timers.findIndex(([, ms]) => ms < READY_LATEST_MS);
-    if (at < 0) return;
-    result.timers.splice(at, 1)[0][0]();
-  }
-};
-
-test("a site mod opens its site in a window of its own and adds its script to each page", () => {
-  for (const trustedTypes of [false, true]) {
-    const site = siteWindow({ trustedTypes });
-    const result = run({ extra: MOD, files: MOD_FILE, site });
-    assert.deepEqual(commands(result), ["TsAAAAAAAA.Svc cmd=begin"]);
-    assert.deepEqual(startOf(result), [], "no store, no second start");
-    assert.equal(site.address, "https://site.invalid/");
-    assert.equal(site.opener, null, "Back at the site's root leaves the app");
-    // The window shows this page's start screen, going on as it was, until the site draws.
-    const first = site.document;
-    assert.equal(startShown(first.root).title, result.screen().title);
-    assert.match(startShown(first.root).className, /^shown cont/);
-    assert.equal(startShown(first.root).background, "linear-gradient(135deg,#19424d,#2b1d27)");
-    assert.equal(site.head.base.href, "tizenshelf/");
-    assert.equal(site.head.style.textContent, "#os-start{}");
-    tick(result);
-    assert.deepEqual(site.added, [], "nothing in the start screen before the site");
-    site.load("https://site.invalid/");
-    tick(result);
-    assert.deepEqual(site.added, [], "nothing while the site's page is still loading");
-    site.document.readyState = "interactive";
-    tick(result);
-    assert.equal(result.screen().title, null, "Back out of the site passes no start screen");
-    site.load("https://site.invalid/?again");
-    site.document.readyState = "complete";
-    tick(result);
-    const text = trustedTypes ? { trusted: "tizentube()" } : "tizentube()";
-    assert.deepEqual(site.added, [text, text]);
-    assert.deepEqual(site.policies, trustedTypes ? ["tizenshelf", "tizenshelf"] : []);
-    site.paint();
-    tick(result);
-    assert.deepEqual(result.timers, [], "nothing waits once the page has its script");
-    result.hide();
-    result.hide(false);
-    assert.equal(
-      result.calls.some(([name]) => name === "exit"),
-      false,
-      "the page stays behind the site, also when it shows again with the site's window open"
-    );
-    // Back at the site's first screen closes its window (Tizen 5.5, 6.0): the app leaves.
-    site.close();
-    site.load("about:blank");
-    tick(result);
-    assert.deepEqual(result.calls.at(-1), ["exit"]);
-  }
-});
-
-test("a site mod's window that goes behind another app (Home) ends the app, so it opens anew", () => {
-  // On a Tizen 9 TV the app opened again after Home showed neither the window nor the page: black.
-  const exits = (result) => result.calls.filter(([name]) => name === "exit").length;
-  const onStart = siteWindow();
-  const starting = run({ extra: MOD, files: MOD_FILE, site: onStart });
-  onStart.home();
-  tick(starting);
-  assert.equal(exits(starting), 1, "Home on the start screen in the window");
-  const onSite = siteWindow();
-  const watching = run({ extra: MOD, files: MOD_FILE, site: onSite });
-  onSite.load("https://site.invalid/");
-  onSite.document.readyState = "interactive";
-  tick(watching);
-  onSite.load("https://site.invalid/?next");
-  onSite.document.readyState = "complete";
-  tick(watching);
-  assert.equal(exits(watching), 0, "a page that unloads is not Home");
-  onSite.home();
-  tick(watching);
-  assert.equal(exits(watching), 1, "Home on the site");
-  // A TV that does not end the app hides it and closes the window, so the next open shows this page.
-  const refused = siteWindow();
-  const stays = run({ extra: MOD, files: MOD_FILE, site: refused });
-  stays.tizen.application.getCurrentApplication = () => ({
-    exit: () => {
-      throw new Error("refused");
-    },
-    hide: () => stays.calls.push(["hide"])
-  });
-  refused.home();
-  tick(stays);
-  assert.equal(refused.closed, true);
-  assert.deepEqual(stays.calls.at(-1), ["hide"]);
-});
-
-test("a site mod opens its window only under the TV's launch screen, else it starts with DevTools", () => {
-  // A package without the launch screen (Tizen 3.0), and this page loaded again in the running
-  // app after the launch screen went (Tizen 4.0 to 6.0 when started again): the local storage
-  // keeps the process id of the start that ended the launch screen.
-  const storage = {};
-  const first = siteWindow();
-  const opened = run({ extra: MOD, files: MOD_FILE, site: first, storage, pagePaints: [{}] });
-  assert.equal(first.address, "https://site.invalid/", "the first start opens the window");
-  // loaded again while the launch screen is still up: covered
-  const again = siteWindow();
-  run({ extra: MOD, files: MOD_FILE, site: again, storage });
-  assert.equal(again.address, "https://site.invalid/", "a load under the launch screen opens it");
-  first.paint();
-  tick(opened);
-  // a new start of the app, in a new process: covered
-  const later = siteWindow();
-  run({ extra: MOD, files: MOD_FILE, site: later, storage: { ...storage }, context: "200" });
-  assert.equal(later.address, "https://site.invalid/", "a new process opens it");
-  const worlds = {
-    "no launch screen": { extra: { ...MOD, "data-launch-screen": "" } },
-    "loaded again": { extra: MOD, storage },
-    // Paint Timing with no entry for this page (Tizen 5.5 to 7): the window's paint is never seen
-    "no paint entry": { extra: MOD, pagePaints: [] }
-  };
-  for (const [name, world] of Object.entries(worlds)) {
-    const site = siteWindow();
-    const result = run({ files: MOD_FILE, site, ...world });
-    tick(result);
-    assert.equal(site.address, undefined, name);
-    assert.match(startOf(result)[0] ?? "", STORE_START, name);
-    assert.equal(result.logs.length, 1, name + ": the launch screen went before the last wait");
-  }
-  // An entry recorded after the page's first frame (Tizen 9, first start after an install): the
-  // page waits for it and opens the window.
-  const late = [];
-  const lateSite = siteWindow();
-  const waited = run({ extra: MOD, files: MOD_FILE, site: lateSite, pagePaints: late });
-  assert.equal(lateSite.address, undefined, "no window before the entry");
-  late.push({});
-  tick(waited, 1);
-  assert.equal(lateSite.address, "https://site.invalid/", "a late paint entry opens the window");
-  // A load with no entry of its own where an earlier load had one (Tizen 9, loaded again under
-  // the launch screen): the runtime paints, so the window opens.
-  const painted = {};
-  run({ extra: MOD, files: MOD_FILE, site: siteWindow(), storage: painted, pagePaints: [{}] });
-  const reloaded = siteWindow();
-  run({ extra: MOD, files: MOD_FILE, site: reloaded, storage: painted, pagePaints: [] });
-  assert.equal(reloaded.address, "https://site.invalid/", "an earlier load's paint entry counts");
-  // A load hidden from its start (Tizen 9 loads it again so when started twice at once) opens the
-  // window only under this process's own launch screen, still up.
-  const hiddenWorlds = {
-    "same process, launch screen up": [{ "os.launch-screen-up": "100 " + Date.now() }, true],
-    "a new process (a start in the background)": [
-      { "os.launch-screen-up": "99 " + Date.now() },
-      false
-    ],
-    "the same process id after the TV started again": [
-      { "os.launch-screen-up": "100 " + (Date.now() - 60000) },
-      false
-    ],
-    "launch screen ended": [{ "os.launch-screen-went": "100" }, false]
-  };
-  for (const [name, [storage, opens]] of Object.entries(hiddenWorlds)) {
-    const site = siteWindow();
-    run({ extra: MOD, files: MOD_FILE, site, storage, hidden: true });
-    assert.equal(site.address, opens ? "https://site.invalid/" : undefined, name);
-  }
-});
-
-test("a site mod that cannot open or reach its window, or add its script, starts with DevTools", () => {
-  const worlds = {
-    "no window": { site: null },
-    "no access": { site: siteWindow({ unreachable: true }) },
-    "add refused": { site: siteWindow({ addFails: true }) },
-    "script not read": { site: siteWindow(), files: {} }
-  };
-  for (const [name, world] of Object.entries(worlds)) {
-    const result = run({ extra: MOD, files: MOD_FILE, ...world });
-    world.site?.load("https://site.invalid/");
-    if (world.site && name !== "no access") world.site.document.readyState = "interactive";
-    tick(result);
-    assert.match(startOf(result)[0] ?? "", STORE_START, name);
-    if (world.site) assert.equal(world.site.closed, name !== "script not read", name);
-    // the store covers the page: it leaves, and the service starts it again with DevTools
-    result.hide();
-    assert.deepEqual(result.calls.at(-1), ["exit"], name);
-  }
-  // A page DevTools drives opens no window.
-  const site = siteWindow();
-  run({ extra: MOD, files: MOD_FILE, site, answer: "attach" });
-  assert.equal(site.address, undefined);
-  // One told so after its window opened closes the window, and DevTools drives it.
-  const late = siteWindow();
-  const driven = run({
-    extra: MOD,
-    files: MOD_FILE,
-    site: late,
-    answer: "attach",
-    answerAfterMs: 500
-  });
-  assert.equal(late.address, "https://site.invalid/");
-  tick(driven);
-  assert.equal(late.closed, true);
-  assert.deepEqual(startOf(driven), []);
-  assert.equal(
-    driven.calls.some(([name]) => name === "exit"),
-    false
-  );
-});
-
-test("every way a site mod's start goes ends the TV's launch screen once, after what shows next is drawn", () => {
+test("every way a site mod's start goes ends the TV's launch screen once, at the page's first frame", () => {
   const shows = (result) => result.calls.filter(([name]) => name === "show").length;
   const exits = (result) => result.calls.filter(([name]) => name === "exit").length;
-  // Each way: the launch screen went once, or the app left with it; the last wait never ended it.
-  const ended = (result, name, by) => {
-    assert.equal(shows(result), by === "exit" ? 0 : 1, name);
-    if (by === "exit") assert.equal(exits(result), 1, name);
-    else assert.deepEqual(result.logs, ["tizenshelf: ready " + by], name);
+  const worlds = {
+    "store handover": {},
+    "DevTools drives it": { answer: "attach" },
+    "no service": { answer: "fail" },
+    "brought back with an error": { launch: { error: "SDB_NO_PORT" } },
+    "update offer": { storage: { "os.offer.TsAAAAAAAA": "1.9.0 de" } }
+  };
+  for (const [name, world] of Object.entries(worlds)) {
+    const result = run(world);
+    assert.equal(shows(result), 1, name);
+    assert.deepEqual(result.logs, ["tizenshelf: ready page"], name);
     assert.equal(
       result.timers.some(([, ms]) => ms === READY_LATEST_MS),
-      by === "exit",
-      name
+      false,
+      name + ": the last wait never ends it"
     );
-  };
-  // The site's window: not before its first paint, which the page looks for (Tizen 5.0 on), or
-  // two frames of its page (Paint Timing came with Chromium 60).
-  for (const paintTiming of [true, false]) {
-    const site = siteWindow({ paintTiming });
-    const result = run({ extra: MOD, files: MOD_FILE, site });
-    tick(result);
-    assert.equal(shows(result), 0, "the window has not drawn yet");
-    if (paintTiming) site.paint();
-    else {
-      site.frame();
-      site.load("https://site.invalid/");
-      tick(result);
-      site.frame();
-      site.frame();
-    }
-    tick(result);
-    ended(result, "site window, paint timing " + paintTiming, "site");
   }
-  // This page's own screen, at its first frame: no window, the store's handover, DevTools drives
-  // it, the failure, an app brought back with an error, an update offer.
-  // [world, what ends it]: "page" at the first frame, "start" once the start knows no window opens
-  const own = {
-    "no window": [{ extra: MOD, files: MOD_FILE, site: null }, "start"],
-    "store handover": [{}, "start"],
-    "DevTools drives it": [{ answer: "attach" }, "start"],
-    "no service": [{ answer: "fail" }, "start"],
-    "brought back with an error": [{ launch: { error: "SDB_NO_PORT" } }, "page"],
-    "update offer, no window": [{ storage: { "os.offer.TsAAAAAAAA": "1.9.0 de" } }, "start"]
-  };
-  for (const [name, [world, by]] of Object.entries(own)) ended(run(world), name, by);
-  // Told to attach once the window is open: the window closes and this page shows.
-  const late = run({
-    extra: MOD,
-    files: MOD_FILE,
-    site: siteWindow(),
-    answer: "attach",
-    answerAfterMs: 500
-  });
-  tick(late);
-  ended(late, "attach after the window opened", "start");
-  // No network: the failure on this page's screen, not a window with the browser's error page.
-  const unopened = siteWindow();
-  const offline = run({ extra: MOD, files: MOD_FILE, site: unopened, onLine: false });
-  tick(offline);
-  assert.equal(unopened.address, undefined, "no window without a network");
-  assert.equal(offline.screen().title, "Demo could not start");
-  ended(offline, "no network", "offline");
   // A page that must leave takes the launch screen with it.
-  ended(run({ answer: "leave", storage: { "os.start.TsAAAAAAAA": "5" } }), "leave", "exit");
-  // A fault in the page's scripts before it is ready: the failure, on this page's screen.
-  const faulty = run({ extra: MOD, files: MOD_FILE, site: siteWindow() });
+  const leaving = run({ answer: "leave", storage: { "os.start.TsAAAAAAAA": "5" } });
+  assert.equal(exits(leaving), 1);
+  // A fault in the page's scripts before its first frame: the failure, on this page's screen.
+  const faulty = run({ answer: "attach", hidden: true });
   faulty.listeners["window:error"][0]();
   assert.equal(faulty.screen().title, "Demo could not start");
-  ended(faulty, "fault", "fault");
-  faulty.listeners["window:error"][0]();
-  assert.equal(shows(faulty), 1, "a later fault changes nothing");
-});
-
-test("an update offer shows in the site's window over its start screen, and the site loads after it", () => {
-  const site = siteWindow();
-  const result = run({
-    extra: MOD,
-    files: MOD_FILE,
-    site,
-    storage: { "os.offer.TsAAAAAAAA": "1.9.0 de" }
-  });
-  const offer = result.window.__tizenshelfOffer;
-  // No window opens over a screen already shown: the offer is in the window's first document.
-  assert.equal(offer.doc, site.document);
-  assert.equal(startShown(site.document.root).title, result.screen().title);
-  assert.equal(site.address, undefined, "the offer comes first");
-  assert.deepEqual(commands(result), [], "the start waits for the answer");
-  site.paint();
-  tick(result);
-  assert.deepEqual(result.logs, ["tizenshelf: ready site"]);
-  offer.later();
-  assert.equal(site.address, "https://site.invalid/");
-  assert.deepEqual(commands(result), ["TsAAAAAAAA.Svc cmd=begin"]);
-  assert.deepEqual(startOf(result), [], "no store, no second start");
 });

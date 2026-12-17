@@ -15,7 +15,6 @@
 
 import type { Keys } from "./card";
 import type { Offer } from "./offer";
-import { openSite } from "./open-site";
 import { drawStart, fontNow, START_ICON_MAX, type StartScreen } from "./start-screen";
 
 /** The start screen's words in every language, as JSON (the build puts them in). */
@@ -34,8 +33,6 @@ interface Settings {
   version: string;
   appPath: string;
   website: string;
-  /** A site mod's script, from the package's root. */
-  main: string;
   debugStart: boolean;
   keys: string[];
   base: string;
@@ -91,7 +88,6 @@ function readSettings(script: HTMLScriptElement): Settings {
     version: get("version"),
     appPath: get("app-path"),
     website: get("website"),
-    main: get("main"),
     debugStart: get("debug-start") === "1",
     keys: get("keys") ? get("keys").split(",") : [],
     base: base,
@@ -151,18 +147,10 @@ function sendToService(
 
 // A site mod's package has Tizen's launch screen (config.xml, packer launch-image.ts): the TV shows
 // the start screen's picture from the app's first instant until the page calls window.screen.show().
-// ready() is that call, and the only one. Every way a start goes ends in it once what shows next is
-// drawn: this page's own screen after its first frame, or the site's window after it has painted
-// (its first frame is white otherwise). A start that ends with the app leaving takes the launch
-// screen with it.
+// ready() is that call, and the only one: at this page's first frame, once its screen is drawn. A
+// start that ends with the app leaving takes the launch screen with it.
 let isReady = false;
 let readyTimer: ReturnType<typeof setTimeout> | undefined;
-let pageDrawn = false;
-let afterFirstFrame = function (): void {
-  // nothing waits for it
-};
-// The site's window may open: this page's screen does not show at its first frame.
-let holdForSite = false;
 function ready(why: string): void {
   if (isReady) return;
   isReady = true;
@@ -170,31 +158,17 @@ function ready(why: string): void {
   // the emulator proofs read this from the TV's log
   console.log("tizenshelf: ready " + why);
   try {
-    localStorage.setItem(LAUNCH_SCREEN_WENT, appContext());
-    localStorage.removeItem(LAUNCH_SCREEN_UP);
-  } catch {
-    // every later load in this app is then taken for a first one
-  }
-  try {
     (window.screen as unknown as { show(): void }).show();
   } catch {
     // a TV without the launch screen's extension shows the page as it is
   }
 }
 
-// This page's own screen is what shows next: at its first frame, or now when that is drawn.
-function showPage(why: string): void {
-  holdForSite = false;
-  if (pageDrawn) ready(why);
-}
-
 function watchFirstFrame(): void {
   window.addEventListener("load", function () {
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
-        pageDrawn = true;
-        if (!holdForSite) ready("page");
-        afterFirstFrame();
+        ready("page");
       });
     });
   });
@@ -210,14 +184,9 @@ function startScreen(settings: Settings, since?: number): StartScreen | null {
   if (!root) return null;
   const now = new Date().getTime();
   shownAt = since && since <= now ? since : now;
-  screen = drawStartIn(root, settings, since);
-  return screen;
-}
-
-function drawStartIn(root: HTMLElement, settings: Settings, since?: number): StartScreen {
   if (typeof tizen !== "undefined")
-    fontNow(tizen.filesystem, "wgt-package/tizenshelf/overpass.woff2", root.ownerDocument);
-  return drawStart(
+    fontNow(tizen.filesystem, "wgt-package/tizenshelf/overpass.woff2");
+  screen = drawStart(
     root,
     {
       name: settings.name,
@@ -230,11 +199,12 @@ function drawStartIn(root: HTMLElement, settings: Settings, since?: number): Sta
     navigator.language || "en",
     since
   );
+  return screen;
 }
 
-// The keys of `target` (this page, or the site's window), watched before any of its own scripts
-// can ask for them: until the offer holds them they go by, and the first one is noticed.
-function watchKeys(target: Window = window): Keys {
+// The page's keys, watched before any of its own scripts can ask for them: until the offer holds
+// them they go by, and the first one is noticed.
+function watchKeys(): Keys {
   let holder: ((event: KeyboardEvent) => void) | null = null;
   let pressed = false;
   const onKey = function (event: Event): void {
@@ -243,7 +213,7 @@ function watchKeys(target: Window = window): Keys {
   };
   const names = ["keydown", "keypress", "keyup"];
   names.forEach(function (name) {
-    target.addEventListener(name, onKey, true);
+    window.addEventListener(name, onKey, true);
   });
   return {
     pressed: function () {
@@ -255,27 +225,15 @@ function watchKeys(target: Window = window): Keys {
     free: function () {
       holder = null;
       names.forEach(function (name) {
-        try {
-          target.removeEventListener(name, onKey, true);
-        } catch {
-          // the site's window has gone on to the site, and its listeners with it
-        }
+        window.removeEventListener(name, onKey, true);
       });
     }
   };
 }
 
-// Shows the offer of an update (offer.ts) in `doc`, this page's by default; `later` runs when the
-// app goes on as it is.
-function showOffer(
-  settings: Settings,
-  update: Update,
-  keys: Keys,
-  later: () => void,
-  doc?: Document
-): void {
+// Shows the offer of an update (offer.ts); `later` runs when the app goes on as it is.
+function showOffer(settings: Settings, update: Update, keys: Keys, later: () => void): void {
   (window as unknown as { __tizenshelfOffer?: Offer }).__tizenshelfOffer = {
-    doc: doc,
     base: settings.base,
     icon: settings.icon,
     name: settings.name,
@@ -399,8 +357,6 @@ function keptOffer(settings: Settings): Update | null {
 // store covers it, or Home), so the next start is a new one and nothing waits for it to leave.
 let driven = false;
 let asking = false;
-// The site's window is open: this page is behind it, and stays until the window goes hidden.
-let opened = false;
 function beginDebug(settings: Settings): void {
   asking = true;
   askToBegin(settings, function (answer) {
@@ -415,10 +371,6 @@ function answered(settings: Settings, answer: string): void {
     leave();
     return;
   }
-  startAs(settings, answer);
-}
-
-function startAs(settings: Settings, answer: string): void {
   if (answer === "attach") {
     driven = true;
     // DevTools drives this page now: the site replaces it, or a failure comes as an app control.
@@ -443,281 +395,6 @@ function startAs(settings: Settings, answer: string): void {
   }
   remember(startKey(settings), "");
   showFailure(settings);
-}
-
-// A site mod's start without DevTools: once this page has drawn its first frame (a window opened
-// before it stays black on Tizen 6.0), the site opens in a window of its own and this page adds the
-// mod's script to it (open-site.ts). The service is asked at the same time, as for the DevTools
-// start: a page that DevTools drives, or one that must leave, closes the window and does as before;
-// when the window cannot be opened or reached, the start goes on the DevTools way with the answer.
-// An update kept for this start is offered first where the next screen is: over the start screen
-// in the site's window, before the site loads in it, so no window opens over a screen already
-// shown; on this page when no window opens.
-// `hiddenUnderOwn`: this page is hidden under this app's own launch screen (launchScreenUp), so it
-// draws no frame and does not wait for one; the launch screen covers the window as it opens.
-function beginOpen(settings: Settings, kept: Update | null, hiddenUnderOwn: boolean): void {
-  let update = kept;
-  let offering = false;
-  let script: string | null = null;
-  let styles: string | null = null;
-  let answer: string | null = null;
-  let site: "waiting" | "open" | "failed" | "not opened" | "decided" = "waiting";
-  let waitingForPaint = false;
-  let paintWaited = false;
-  let closeSite = function (): void {
-    // nothing open
-  };
-  const ask = function (): void {
-    asking = true;
-    askToBegin(settings, function (given) {
-      asking = false;
-      answer = given;
-      decide();
-    });
-  };
-  const offer = function (keys: Keys, doc: Document | undefined, then: () => void): void {
-    const asked = update;
-    update = null;
-    if (!asked) {
-      then();
-      return;
-    }
-    offering = true;
-    showOffer(
-      settings,
-      asked,
-      keys,
-      function () {
-        offering = false;
-        ask();
-        then();
-      },
-      doc
-    );
-  };
-  const decide = function (): void {
-    if (offering || answer === null || site === "waiting" || site === "decided") return;
-    if (site === "open" && answer !== "attach" && answer !== "leave") return;
-    closeSite();
-    opened = false;
-    if (answer !== "leave") showPage("start");
-    if (site === "failed") startAs(settings, answer);
-    else answered(settings, answer);
-    site = "decided";
-  };
-  const open = function (): void {
-    // once: a hidden page's first frame comes after its window opened
-    if (site !== "waiting" || script === null || styles === null || waitingForPaint) return;
-    if (!pageDrawn && !hiddenUnderOwn) return;
-    const painted = paintSeen();
-    if (painted === null && !paintWaited && !document.hidden) {
-      waitingForPaint = true;
-      waitForPaint(function () {
-        waitingForPaint = false;
-        paintWaited = true;
-        open();
-      });
-      return;
-    }
-    if (
-      (document.hidden && !hiddenUnderOwn) ||
-      !script ||
-      answer === "attach" ||
-      answer === "leave" ||
-      !painted
-    ) {
-      site = "not opened";
-      if (answer !== "leave") {
-        showPage("start");
-        if (!document.hidden) {
-          offer(watchKeys(), undefined, decide);
-          return;
-        }
-      }
-    } else if (!navigator.onLine) {
-      // The window would show the browser's error page: the failure here instead; OK tries again.
-      site = "decided";
-      showFailure(settings);
-      showPage("offline");
-    } else {
-      site = "open";
-      opened = true;
-      const css = styles;
-      closeSite = openSite(settings.website, script, {
-        // The same start screen, going on where this page's had got to, until the site draws.
-        draw: function (doc, go) {
-          doc.write("<!doctype html><html><head></head><body></body></html>");
-          doc.close();
-          const base = doc.createElement("base");
-          base.href = settings.base;
-          const style = doc.createElement("style");
-          style.textContent = css;
-          doc.head.appendChild(base);
-          doc.head.appendChild(style);
-          const root = doc.createElement("div");
-          root.id = "os-start";
-          doc.body.appendChild(root);
-          drawStartIn(root, settings, shownAt).starting();
-          if (!update) {
-            go();
-            return;
-          }
-          offer(watchKeys(doc.defaultView || window), doc, function () {
-            go();
-            decide();
-          });
-        },
-        painted: function () {
-          ready("site");
-        },
-        // Nothing of this page shows again: Back out of the site passes it on the way to Home.
-        added: function () {
-          const root = document.getElementById("os-start");
-          if (root) root.innerHTML = "";
-        },
-        failed: function () {
-          site = "failed";
-          // an offer not shown yet comes on this page, before the DevTools way
-          if (update) showPage("offer");
-          offer(watchKeys(), undefined, decide);
-        },
-        // Back at the site's first screen: the app leaves, as it does on later TVs
-        closed: leave,
-        // Home: the next open is a new start. A TV that does not end the app shows this page
-        // when it is opened again, not the hidden window, which it shows black.
-        hidden: function () {
-          if (leave()) return;
-          closeSite();
-          opened = false;
-          try {
-            if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().hide();
-          } catch {
-            // the TV shows the app as it is
-          }
-        }
-      });
-    }
-    decide();
-  };
-  readPackageFile(settings.base + "../" + settings.main, function (text) {
-    script = text;
-    open();
-  });
-  readPackageFile(settings.base + "start.css", function (text) {
-    styles = text;
-    open();
-  });
-  holdForSite = true;
-  afterFirstFrame = open;
-  // the service hears of this start once the offer has had its answer, as before the site's window
-  if (!update) ask();
-}
-
-// Whether the TV's launch screen covers this start, so the site's window can open under it. The
-// window's first frames are not drawn on every TV (white on Tizen 3.0 to 5.0, black on 6.0), and
-// only the launch screen hides them. A package without it (Tizen 3.0, whose launch screen never
-// goes) has none. Nor has this page when the runtime loads it again in the running app after the
-// launch screen went (Tizen 4.0 to 6.0 do so when the app is started again: they close the site's
-// window first): ready() keeps the app's process id (its context) in the local storage, and a load
-// in the same process finds it. A mark in the session storage did not last on Tizen 4.0: the load again
-// in the same process found none and opened the window over the site, white. Such a start takes the
-// DevTools way. A load again while the launch
-// screen is still up (started twice at once) is covered.
-// A cold start that gets the process id of the last start (after the TV restarts) takes the
-// DevTools way too: no flash, only the slower start.
-const LAUNCH_SCREEN_WENT = "os.launch-screen-went";
-function coveredStart(settings: Settings): boolean {
-  if (!settings.launchScreen) return false;
-  try {
-    const went = localStorage.getItem(LAUNCH_SCREEN_WENT);
-    return !went || went !== appContext();
-  } catch {
-    // no local storage: every start is a first one
-    return true;
-  }
-}
-
-// Whether this process's launch screen is still up: kept by the first load of a covered start and
-// cleared by ready(). Tizen 9 may load the page again hidden when the app is started twice at once
-// (it closes the first load's window and does not show the app's own again); such a load is still
-// under this app's launch screen, so its window opens as a visible load's does. A start in the
-// background is a new process and never matches. The mark is "<process> <time>" and holds only for
-// READY_LATEST_MS: a process ended before ready() (the TV turned off under the launch screen) leaves
-// its mark, and a TV that starts again can give the same process id to a start in the background.
-const LAUNCH_SCREEN_UP = "os.launch-screen-up";
-function launchScreenMark(): string {
-  return appContext() + " " + String(Date.now());
-}
-function launchScreenUp(): boolean {
-  const mark = (remember(LAUNCH_SCREEN_UP) || "").split(" ");
-  const age = Date.now() - Number(mark[1]);
-  return mark[0] === appContext() && age >= 0 && age < READY_LATEST_MS;
-}
-
-// Whether this runtime shows when the site's window has painted; null: no paint entry yet. One
-// with Paint Timing that gives this page no paint entry (Tizen 5.5 to 7) gives none to the window
-// either, and no other signal there comes after the window's first frame is on the screen: such a
-// start takes the DevTools way. A runtime with no Paint Timing (Tizen 3.0, 4.0) counts frames.
-// Tizen 9 gives no entry to this page when it loads it again under the launch screen (the app
-// started a second time), but does to the window: an entry seen by an earlier load counts. Tizen 9
-// may also record the entry after the page's first frame (waitForPaint).
-const PAINTS = "os.paints";
-function paintSeen(): boolean | null {
-  const own = window as Window & { PerformancePaintTiming?: unknown };
-  if (!own.PerformancePaintTiming) return true;
-  if (own.performance.getEntriesByType("paint").length === 0)
-    return remember(PAINTS) === "1" ? true : null;
-  remember(PAINTS, "1");
-  return true;
-}
-
-// Calls `then` once the page's paint entry is recorded, or after PAINT_WAIT_MS without one. On
-// a Tizen 9 TV the entry came after the first frame on the first start after an install, and
-// that start took the DevTools way (the app started three times).
-const PAINT_WAIT_MS = 600;
-function waitForPaint(then: () => void): void {
-  let done = false;
-  let observer: PerformanceObserver | null = null;
-  const finish = function (): void {
-    if (done) return;
-    done = true;
-    clearTimeout(timer);
-    if (observer) observer.disconnect();
-    then();
-  };
-  const timer = setTimeout(finish, PAINT_WAIT_MS);
-  try {
-    observer = new PerformanceObserver(finish);
-    observer.observe({ entryTypes: ["paint"] });
-  } catch {
-    // no observer: the wait ends with the timer
-  }
-}
-
-// The id of this app's process ("" off the TV): a load again in the running app has the same.
-function appContext(): string {
-  try {
-    return typeof tizen !== "undefined" ? tizen.application.getCurrentApplication().contextId : "";
-  } catch {
-    return "";
-  }
-}
-
-// A file of this package as text; "" when it cannot be read.
-function readPackageFile(url: string, done: (text: string) => void): void {
-  try {
-    const request = new XMLHttpRequest();
-    request.open("GET", url);
-    request.onload = function (): void {
-      done(request.responseText || "");
-    };
-    request.onerror = function (): void {
-      done("");
-    };
-    request.send();
-  } catch {
-    done("");
-  }
 }
 
 /** Ends the app; false when the TV refused (or this is no TV). */
@@ -866,16 +543,14 @@ function main(): void {
     watchFirstFrame();
     // A fault in this page's own scripts before it is ready: the failure, on this page's screen.
     const fault = function (): void {
-      if (isReady) return;
-      showFailure(settings);
-      showPage("fault");
+      if (!isReady) showFailure(settings);
     };
     window.addEventListener("error", fault);
     window.addEventListener("unhandledrejection", fault);
     const since = Number(remember(startKey(settings)) || 0);
     watchForFailure(settings);
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden && !driven && !asking && !opened) leave();
+      if (document.hidden && !driven && !asking) leave();
     });
     // Back on the start screen ends this start: the TV shows where the person came from.
     window.addEventListener("keydown", function (event) {
@@ -892,12 +567,7 @@ function main(): void {
     const shown = startScreen(settings, since);
     if (shown) shown.starting();
     const kept = keptOffer(settings);
-    if (coveredStart(settings)) {
-      // read before this load keeps the mark: a first load hidden is a start in the background
-      const hiddenUnderOwn = document.hidden && launchScreenUp();
-      remember(LAUNCH_SCREEN_UP, launchScreenMark());
-      beginOpen(settings, kept, hiddenUnderOwn);
-    } else if (kept) {
+    if (kept) {
       showOffer(settings, kept, watchKeys(), function () {
         beginDebug(settings);
       });
