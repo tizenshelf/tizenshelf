@@ -113,7 +113,7 @@
   "dev_late": "Még tart a várakozás. Be van kapcsolva a Developer mode, és újraindult a tévé?",
   "dev_check_now": "Ellenőrzés most",
   "check_again": "Ellenőrzés újra",
-  "dev_hint_restart": "A tévén a megfelelő cím van. Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig.",
+  "dev_hint_restart": "A tévén a megfelelő cím van.",
   "dev_hint_silent": "A tévé nem válaszol. Újraindulás közben ez normális.",
   "dev_address_changed": {
     "computer": "Ennek a számítógépnek új címe van. Add meg az új címet a tévén.",

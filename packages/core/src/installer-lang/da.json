@@ -113,7 +113,7 @@
   "dev_late": "Venter stadig. Er Developer mode slået til, og er tv'et genstartet?",
   "dev_check_now": "Tjek nu",
   "check_again": "Tjek igen",
-  "dev_hint_restart": "Tv'et har den rigtige adresse. Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder.",
+  "dev_hint_restart": "Tv'et har den rigtige adresse.",
   "dev_hint_silent": "Tv'et svarer ikke. Det er normalt, mens det genstarter.",
   "dev_address_changed": {
     "computer": "Denne computer har en ny adresse. Indtast den nye på tv'et.",

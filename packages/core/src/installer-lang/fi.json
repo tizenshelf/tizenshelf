@@ -113,7 +113,7 @@
   "dev_late": "Odotetaan yhä. Onko Developer mode päällä, ja käynnistyikö televisio uudelleen?",
   "dev_check_now": "Tarkista nyt",
   "check_again": "Tarkista uudelleen",
-  "dev_hint_restart": "Televisiossa on oikea osoite. Käynnistä televisio uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes televisio sammuu ja käynnistyy uudelleen, noin 5 sekuntia.",
+  "dev_hint_restart": "Televisiossa on oikea osoite.",
   "dev_hint_silent": "Televisio ei vastaa. Se on normaalia uudelleenkäynnistyksen aikana.",
   "dev_address_changed": {
     "computer": "Tällä tietokoneella on uusi osoite. Kirjoita uusi osoite televisioon.",

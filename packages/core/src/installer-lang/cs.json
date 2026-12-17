@@ -113,7 +113,7 @@
   "dev_late": "Stále se čeká. Je režim Developer mode zapnutý a restartoval se televizor?",
   "dev_check_now": "Zkontrolovat teď",
   "check_again": "Zkontrolovat znovu",
-  "dev_hint_restart": "Televizor má správnou adresu. Restartujte televizor: podržte tlačítko napájení na ovladači, dokud se televizor nevypne a znovu nezapne, asi 5 sekund.",
+  "dev_hint_restart": "Televizor má správnou adresu.",
   "dev_hint_silent": "Televizor neodpovídá. To je při restartu normální.",
   "dev_address_changed": {
     "computer": "Tento počítač má novou adresu. Zadejte ji na televizoru.",

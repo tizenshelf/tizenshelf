@@ -113,7 +113,7 @@
   "dev_late": "Ancora in attesa. La Developer mode è attiva e la TV è stata riavviata?",
   "dev_check_now": "Controlla ora",
   "check_again": "Controlla di nuovo",
-  "dev_hint_restart": "La TV ha l'indirizzo giusto. Riavvia la TV: tieni premuto il tasto di accensione del telecomando finché la TV non si spegne e si riaccende, circa 5 secondi.",
+  "dev_hint_restart": "La TV ha l'indirizzo giusto.",
   "dev_hint_silent": "La TV non risponde. È normale mentre si riavvia.",
   "dev_address_changed": {
     "computer": "Questo computer ha un nuovo indirizzo. Inseriscilo sulla TV.",

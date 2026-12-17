@@ -113,7 +113,7 @@
   "dev_late": "Čekanje još traje. Da li je režim za programere uključen i da li se televizor ponovo pokrenuo?",
   "dev_check_now": "Proveri sada",
   "check_again": "Proveri ponovo",
-  "dev_hint_restart": "Televizor ima ispravnu adresu. Ponovo pokrenite televizor: držite dugme za uključivanje na daljinskom upravljaču dok se televizor ne isključi i ponovo uključi, oko 5 sekundi.",
+  "dev_hint_restart": "Televizor ima ispravnu adresu.",
   "dev_hint_silent": "Televizor ne odgovara. To je normalno dok se ponovo pokreće.",
   "dev_address_changed": {
     "computer": "Ovaj računar ima novu adresu. Unesite novu adresu na televizoru.",

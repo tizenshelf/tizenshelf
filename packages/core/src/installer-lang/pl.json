@@ -113,7 +113,7 @@
   "dev_late": "Oczekiwanie wciąż trwa. Czy tryb Developer mode jest włączony i czy telewizor uruchomił się ponownie?",
   "dev_check_now": "Sprawdź teraz",
   "check_again": "Sprawdź ponownie",
-  "dev_hint_restart": "Telewizor ma właściwy adres. Uruchom telewizor ponownie: przytrzymaj przycisk zasilania na pilocie, aż telewizor wyłączy się i włączy, około 5 sekund.",
+  "dev_hint_restart": "Telewizor ma właściwy adres.",
   "dev_hint_silent": "Telewizor nie odpowiada. To normalne podczas ponownego uruchamiania.",
   "dev_address_changed": {
     "computer": "Ten komputer ma nowy adres. Wpisz go na telewizorze.",
