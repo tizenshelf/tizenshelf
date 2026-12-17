@@ -10,9 +10,6 @@ export class FakeElement {
     this.own = "";
     this.parentNode = null;
   }
-  get ownerDocument() {
-    return { createElement: (tagName) => new FakeElement(tagName) };
-  }
   appendChild(child) {
     child.parentNode = this;
     this.children.push(child);

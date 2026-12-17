@@ -18,8 +18,6 @@ export interface Keys {
 }
 
 export interface Card {
-  /** The document it shows in: this page's, or that of a window this page opened. */
-  doc?: Document;
   /** The folder of offer.css, as the page reaches it. */
   base: string;
   icon: string;
@@ -54,7 +52,7 @@ const BACK = 10009;
 const ESCAPE = 27;
 
 function box(parent: HTMLElement, name: string, text?: string): HTMLElement {
-  const element = parent.ownerDocument.createElement("div");
+  const element = document.createElement("div");
   element.className = name;
   if (text !== undefined) element.textContent = text;
   parent.appendChild(element);
@@ -63,8 +61,7 @@ function box(parent: HTMLElement, name: string, text?: string): HTMLElement {
 
 // Without its styles there is no card: the page goes on as if nothing had been found.
 function withStyle(card: Card, then: (styled: boolean) => void): void {
-  const doc = card.doc || document;
-  const link = doc.createElement("link");
+  const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = card.base + "offer.css";
   link.onload = function () {
@@ -73,21 +70,20 @@ function withStyle(card: Card, then: (styled: boolean) => void): void {
   link.onerror = function () {
     then(false);
   };
-  doc.documentElement.appendChild(link);
+  document.documentElement.appendChild(link);
 }
 
 // Draws the card; what it returns takes it away as "later", if it is still up.
 function draw(card: Card): () => void {
   const asks = !card.keys.pressed();
-  const doc = card.doc || document;
-  const root = doc.createElement("div");
+  const root = document.createElement("div");
   root.className = "ts-offer" + (card.rightToLeft ? " r" : "");
   root.dir = card.rightToLeft ? "rtl" : "ltr";
   // The card is drawn for 1920 pixels; a page laid out for 1280 shows it at the same size on the TV.
-  const k = (doc.defaultView || window).innerWidth / 1920;
+  const k = window.innerWidth / 1920;
   if (k > 0 && k !== 1) root.style.transform = "scale(" + String(k) + ")";
   const plate = box(root, "ts-plate");
-  const icon = doc.createElement("img");
+  const icon = document.createElement("img");
   icon.className = "ts-icon";
   icon.alt = "";
   icon.src = card.icon;
@@ -113,10 +109,10 @@ function draw(card: Card): () => void {
   };
   focus(card.urgent ? 0 : 1);
   // A frame of the page's own has the keys while it has the focus: the card takes it, and gives it back.
-  const before = doc.activeElement as HTMLElement | null;
+  const before = document.activeElement as HTMLElement | null;
   const framed = asks && before !== null && before.tagName === "IFRAME";
   root.tabIndex = -1;
-  doc.documentElement.appendChild(root);
+  document.documentElement.appendChild(root);
   if (framed) root.focus();
   // The browser must have drawn it out of sight once for it to come in.
   root.getBoundingClientRect();
