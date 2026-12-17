@@ -18,6 +18,8 @@ serde = { version = "1", features = ["derive"] }
 sha2 = "0.10"
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
+# The TV's remote control on port 8002: TLS that trusts the root the page gives only.
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std"] }
 # rustls with its own roots: no system TLS library to name in each package.
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 

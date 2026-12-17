@@ -57,6 +57,8 @@ export function parseAction(text: string): Action | null {
     case "back":
     case "cancel":
     case "locked":
+    case "tv-open-developer-mode":
+    case "tv-type-address":
       return { type: body.type };
     case "choose":
       return typeof body.ip === "string" && IPV4.test(body.ip)

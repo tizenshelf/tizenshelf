@@ -24,7 +24,9 @@ function inOrder<T>(id: number, call: () => Promise<T>): Promise<T> {
 }
 
 const Tcp: TcpPlugin = {
-  connect: async ({ host, port }) => ({ id: await invoke<number>("tcp_connect", { host, port }) }),
+  connect: async ({ host, port, ca }) => ({
+    id: await invoke<number>("tcp_connect", { host, port, ca: ca ?? null })
+  }),
   write: async ({ id, data }) => {
     await inOrder(id, () => invoke("tcp_write", { id, data }));
   },

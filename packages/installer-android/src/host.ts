@@ -20,8 +20,11 @@ import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
 import { signCheckedWgt } from "@tizenshelf/core/dist/sign";
 import { discoverTvs, parseTv } from "@tizenshelf/core/dist/tv-discovery";
+import { REMOTE_TLS_PORT, sendKeys, SMART_VIEW_ROOT } from "@tizenshelf/core/dist/tv-remote";
 import authorCa from "../../core/ca/vd_tizen_dev_author_ca.cer";
 import distributorCa from "../../core/ca/vd_tizen_dev_partner2.crt";
+import type { Socket as NodeSocket } from "node:net";
+import { Socket } from "./shims/net";
 import { Tcp } from "./tcp";
 
 const HANDOFF_WAIT_MS = 3 * 60 * 1000;
@@ -185,7 +188,21 @@ export async function startEngine(device: Device): Promise<Host> {
     },
     handoffAckMs: HANDOFF_ACK_MS,
     handoffWaitMs: HANDOFF_WAIT_MS,
-    pollMs: POLL_MS
+    pollMs: POLL_MS,
+    // The TV's remote control: on its TLS port the app trusts Samsung's Smart View root only.
+    sendKeys: (tvIp, token, keys) =>
+      sendKeys(
+        (host, port) =>
+          // The bundle gives this shim for Node's net everywhere: it is the core's socket here.
+          new Socket(
+            host,
+            port,
+            port === REMOTE_TLS_PORT ? SMART_VIEW_ROOT : undefined
+          ) as unknown as NodeSocket,
+        tvIp,
+        token,
+        keys
+      )
   };
   const engine = createEngine(deps);
   // The device joined or left a network: on the find step the search starts again by itself.

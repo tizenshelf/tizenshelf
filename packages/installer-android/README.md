@@ -12,8 +12,10 @@ never shown.
 - `src/shims` and a small Kotlin plugin replace Node's `net`, `fs`, `os` and
   the HTTP calls. The plugin is `android-src/TcpSocketPlugin.kt`.
 - The plugin gives the engine raw TCP to the TV's debug bridge (sdbd), a
-  one-shot server for the certificate handoff, plain HTTP calls without CORS,
-  and the phone's network addresses.
+  connection to the TV's remote control (TLS on port 8002 that trusts only
+  Samsung's Smart View root, or plain on port 8001), a one-shot server for the
+  certificate handoff, plain HTTP calls without CORS, and the phone's network
+  addresses.
 - The core's zlib comes from `browserify-zlib`.
 - The core's crypto comes from `src/shims/crypto.ts`. It gives only the calls
   that the engine makes: hashes, PBKDF2, AES, 3DES decryption and RSA-SHA512

@@ -35,9 +35,10 @@ export class Socket {
   // Settles once every write sent so far has reached the plugin's socket (or failed).
   private writes: Promise<unknown> = Promise.resolve();
 
-  constructor(host: string, port: number) {
+  /** `ca`: a TLS connection that trusts this root (PEM) only, and checks no host name. */
+  constructor(host: string, port: number, ca?: string) {
     listen();
-    Tcp.connect({ host, port }).then(
+    Tcp.connect({ host, port, ...(ca ? { ca } : {}) }).then(
       (answer) => {
         this.id = answer.id;
         sockets.set(answer.id, this);

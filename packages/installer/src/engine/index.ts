@@ -6,6 +6,7 @@ import { choose, chooseAddress, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
 import { checkLocked, lockedByHand } from "./lock";
+import { pressOnTv } from "./remote";
 import { newCertificate, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
 import {
@@ -37,6 +38,8 @@ export type Action =
   | { type: "install" }
   | { type: "replace" }
   | { type: "handoff" }
+  | { type: "tv-open-developer-mode" }
+  | { type: "tv-type-address" }
   | { type: "back" };
 
 export interface Engine {
@@ -129,6 +132,12 @@ async function perform(
     case "back":
       goBack(context);
       return;
+    case "tv-open-developer-mode":
+      await pressOnTv(context, "open");
+      return;
+    case "tv-type-address":
+      await pressOnTv(context, "type");
+      return;
     case "sign-in-blocked":
       signInBlocked(context);
       return;
@@ -206,7 +215,9 @@ export function createEngine(deps: Deps): Engine {
       // What changes nothing is not passed on: the page sees a state only when it differs.
       const keys = Object.keys(patch) as (keyof InstallerState)[];
       if (keys.every((key) => JSON.stringify(state[key]) === JSON.stringify(patch[key]))) return;
-      state = { ...state, ...patch };
+      // What the keys on the TV did belongs to the step they were sent on.
+      const remote = patch.step && patch.step !== state.step ? { remote: null } : {};
+      state = { ...state, ...remote, ...patch };
       const mark = [state.step, state.tv?.ip, state.hostIp, state.duid].join("|");
       if (mark !== written) {
         written = mark;

@@ -227,3 +227,22 @@ export function installedHere(root: string, ip: string): boolean {
     return false;
   }
 }
+
+/**
+ * The token the TV's remote control gave this device. It is kept apart from the progress and is
+ * not cleaned with it: with it, the TV does not ask the person again.
+ */
+export function loadRemoteToken(root: string, ip: string): string | null {
+  try {
+    const token = fs.readFileSync(path.join(tvDir(root, ip), "remote-token"), "utf8");
+    return /^[0-9A-Za-z]{1,64}$/.test(token) ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveRemoteToken(root: string, ip: string, token: string): void {
+  const dir = tvDir(root, ip);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(dir, "remote-token"), token, { mode: 0o600 });
+}

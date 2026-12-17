@@ -11,7 +11,11 @@ export interface NetworkInterfaceInfo {
 }
 
 export interface TcpPlugin {
-  connect(options: { host: string; port: number }): Promise<{ id: number }>;
+  /**
+   * The TV's sdb port; or its remote control: port 8001, or 8002 with `ca`, a TLS connection that
+   * trusts that root (PEM) only and checks no host name (the TV's certificate names no address).
+   */
+  connect(options: { host: string; port: number; ca?: string }): Promise<{ id: number }>;
   write(options: { id: number; data: string }): Promise<void>;
   /** Sends what is queued, then closes this side only; "close" follows when the TV closes its side. */
   end(options: { id: number }): Promise<void>;
