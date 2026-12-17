@@ -547,7 +547,13 @@ async function benchAttach() {
       },
       getJson: async () =>
         debugAt && performance.now() - debugAt >= TV.debugMs + TV.targetMs
-          ? [{ type: "page", webSocketDebuggerUrl: "ws://127.0.0.1:39001/page" }]
+          ? [
+              {
+                type: "page",
+                url: "file:///index.html",
+                webSocketDebuggerUrl: "ws://127.0.0.1:39001/page"
+              }
+            ]
           : [],
       connect: async () => ({
         send: (text) => {
