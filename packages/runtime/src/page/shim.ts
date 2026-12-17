@@ -401,6 +401,8 @@ let driven = false;
 let asking = false;
 // The site's window is open: this page is behind it, and stays until the window goes hidden.
 let opened = false;
+// The site's window closed at Home: the site starts again when this page shows again.
+let startAgain: (() => void) | null = null;
 function beginDebug(settings: Settings): void {
   asking = true;
   askToBegin(settings, function (answer) {
@@ -583,17 +585,22 @@ function beginOpen(settings: Settings, kept: Update | null, hiddenUnderOwn: bool
         },
         // Back at the site's first screen: the app leaves, as it does on later TVs
         closed: leave,
-        // Home: the next open is a new start. A TV that does not end the app shows this page
-        // when it is opened again, not the hidden window, which it shows black.
+        // Home: only the window closes. The TV shows this page when the app is opened again,
+        // and the site starts again from there, as at a first start.
         hidden: function () {
-          if (leave()) return;
           closeSite();
           opened = false;
-          try {
-            if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().hide();
-          } catch {
-            // the TV shows the app as it is
-          }
+          startAgain = function () {
+            startAgain = null;
+            // no launch screen covers an app opened again: the start screen says what happens
+            settings.launchScreen = false;
+            const root = document.getElementById("os-start");
+            if (root) root.innerHTML = "";
+            screen = null;
+            const shown = startScreen(settings);
+            if (shown) shown.starting();
+            beginOpen(settings, keptOffer(settings), false);
+          };
         }
       });
     }
@@ -720,15 +727,11 @@ function readPackageFile(url: string, done: (text: string) => void): void {
   }
 }
 
-/** Ends the app; false when the TV refused (or this is no TV). */
-function leave(): boolean {
-  if (typeof tizen === "undefined") return false;
+function leave(): void {
   try {
-    tizen.application.getCurrentApplication().exit();
-    return true;
+    if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().exit();
   } catch {
     // the TV ends it with its own key
-    return false;
   }
 }
 
@@ -875,7 +878,8 @@ function main(): void {
     const since = Number(remember(startKey(settings)) || 0);
     watchForFailure(settings);
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden && !driven && !asking && !opened) leave();
+      if (!document.hidden && startAgain) startAgain();
+      else if (document.hidden && !driven && !asking && !opened && !startAgain) leave();
     });
     // Back on the start screen ends this start: the TV shows where the person came from.
     window.addEventListener("keydown", function (event) {

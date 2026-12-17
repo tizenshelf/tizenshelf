@@ -52,7 +52,8 @@ function run({
         page.hidden = false;
       }
     },
-    open: () => site,
+    // a list: one window for each open
+    open: () => (Array.isArray(site) ? site.shift() : site),
     ...(pagePaints && {
       PerformancePaintTiming: function () {},
       performance: { getEntriesByType: (type) => (type === "paint" ? pagePaints : []) }
@@ -716,39 +717,35 @@ test("a site mod opens its site in a window of its own and adds its script to ea
   }
 });
 
-test("a site mod's window that goes behind another app (Home) ends the app, so it opens anew", () => {
-  // On a Tizen 9 TV the app opened again after Home showed neither the window nor the page: black.
+test("Home closes a site mod's window, and the app shown again starts the site anew", () => {
+  // A Tizen 9 TV showed the window black when the app was opened again, and ending the app at
+  // Home lost a quick reopen to the exit. Once the window is closed, the TV shows this page.
   const exits = (result) => result.calls.filter(([name]) => name === "exit").length;
-  const onStart = siteWindow();
-  const starting = run({ extra: MOD, files: MOD_FILE, site: onStart });
-  onStart.home();
-  tick(starting);
-  assert.equal(exits(starting), 1, "Home on the start screen in the window");
-  const onSite = siteWindow();
-  const watching = run({ extra: MOD, files: MOD_FILE, site: onSite });
-  onSite.load("https://site.invalid/");
-  onSite.document.readyState = "interactive";
-  tick(watching);
-  onSite.load("https://site.invalid/?next");
-  onSite.document.readyState = "complete";
-  tick(watching);
-  assert.equal(exits(watching), 0, "a page that unloads is not Home");
-  onSite.home();
-  tick(watching);
-  assert.equal(exits(watching), 1, "Home on the site");
-  // A TV that does not end the app hides it and closes the window, so the next open shows this page.
-  const refused = siteWindow();
-  const stays = run({ extra: MOD, files: MOD_FILE, site: refused });
-  stays.tizen.application.getCurrentApplication = () => ({
-    exit: () => {
-      throw new Error("refused");
-    },
-    hide: () => stays.calls.push(["hide"])
-  });
-  refused.home();
-  tick(stays);
-  assert.equal(refused.closed, true);
-  assert.deepEqual(stays.calls.at(-1), ["hide"]);
+  for (const where of ["start screen", "site"]) {
+    const first = siteWindow();
+    const second = siteWindow();
+    const result = run({ extra: MOD, files: MOD_FILE, site: [first, second] });
+    result.hide();
+    if (where === "site") {
+      first.load("https://site.invalid/");
+      first.document.readyState = "interactive";
+      tick(result);
+      first.load("https://site.invalid/?next");
+      first.document.readyState = "complete";
+      tick(result);
+      assert.equal(first.closed, false, "a page that unloads is not Home");
+    }
+    first.home();
+    assert.equal(first.closed, true, where);
+    assert.equal(second.address, undefined, "nothing starts behind Home");
+    result.hide(false);
+    assert.match(result.screen().title, /Demo/, "the start screen says what happens");
+    assert.doesNotMatch(result.screen().className, / ls/, "no launch screen covers it");
+    tick(result);
+    assert.equal(second.address, "https://site.invalid/", where);
+    assert.deepEqual(commands(result), ["TsAAAAAAAA.Svc cmd=begin", "TsAAAAAAAA.Svc cmd=begin"]);
+    assert.equal(exits(result), 0, where);
+  }
 });
 
 test("a site mod opens its window only under the TV's launch screen, else it starts with DevTools", () => {

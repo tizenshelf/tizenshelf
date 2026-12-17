@@ -22,8 +22,6 @@ type SiteWindow = Window & {
 
 // A site that never draws (no network) is not waited for longer than this.
 const DOCUMENT_WAIT_MS = 60000;
-/** How long after the window's document went hidden the page looks whether it still is. */
-const HIDDEN_LOOK_MS = 500;
 /** How often the page looks whether the window has drawn, until it has. */
 const PAINT_LOOK_MS = 16;
 
@@ -57,8 +55,8 @@ export interface SiteSteps {
   /** The window closed: on Tizen 5.5 and 6.0 Back at the site's first screen closes it. */
   closed: () => void;
   /**
-   * The window went behind another app (Home). The TV shows neither it nor the page again when
-   * the app is opened again (Tizen 9: both stay black).
+   * The window went behind another app (Home). The TV does not show it again when the app is
+   * opened again (Tizen 9: black), but it shows the page once the window is closed.
    */
   hidden: () => void;
 }
@@ -181,10 +179,9 @@ function addToEachPage(
   waitForDocument();
 }
 
-// Calls `hidden` when the window's current document goes hidden and stays so: the app went
-// behind another. A document that unloads goes hidden too. Tizen 4.0 to 6.0
-// close the window as the app is opened again, and its document goes hidden before its pagehide:
-// the look comes a moment later, once the window is closed (or this page is loaded again).
+// Calls `hidden` when the window's current document goes hidden while it stays: the app went
+// behind another (Home), or Tizen 4.0 closes the window as the app is opened again. A document
+// that unloads goes hidden too, after its beforeunload or pagehide.
 function whenHidden(win: SiteWindow, hidden: () => void, stopped: () => boolean): void {
   const doc = win.document;
   let unloading = false;
@@ -196,10 +193,7 @@ function whenHidden(win: SiteWindow, hidden: () => void, stopped: () => boolean)
   win.addEventListener("beforeunload", goes);
   win.addEventListener("pagehide", goes);
   doc.addEventListener("visibilitychange", function () {
-    if (!doc.hidden) return;
-    setTimeout(function () {
-      if (doc.hidden && !unloading && !win.closed && !stopped()) hidden();
-    }, HIDDEN_LOOK_MS);
+    if (doc.hidden && !unloading && !win.closed && !stopped()) hidden();
   });
 }
 
