@@ -335,3 +335,57 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
 function password() {
   return JSON.parse(fs.readFileSync(path.join(fixtures, "identities.json"), "utf8")).password;
 }
+
+test("text written to a socket reaches the plugin as base64 of its bytes", async () => {
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? "/tmp"), "os-net-"));
+  const out = path.join(dir, "net.js");
+  await build({
+    entryPoints: [path.join(here, "..", "src", "shims", "net.ts")],
+    outfile: out,
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    logLevel: "silent",
+    plugins: [
+      {
+        name: "fake-tcp",
+        setup(builder) {
+          builder.onResolve({ filter: /^\.\.\/tcp$/ }, () => ({
+            path: path.join(here, "fake-tcp.ts")
+          }));
+        }
+      }
+    ]
+  });
+  const written = [];
+  const bridge = {
+    connect: () => 1,
+    write: (id, data) => {
+      written.push(data);
+      return Promise.resolve();
+    },
+    end: () => {},
+    close: () => {},
+    on: () => {}
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(out, "utf8"), {
+    module,
+    exports: module.exports,
+    bridge,
+    Buffer,
+    require,
+    setTimeout,
+    Promise
+  });
+  const socket = module.exports.connect({ host: TV_IP, port: 8001 });
+  await new Promise((resolve) => socket.on("connect", resolve));
+  socket.write("GET / HTTP/1.1\r\n\r\n");
+  socket.write(Buffer.from([0, 255]));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(
+    written.map((data) => Buffer.from(data, "base64").toString("latin1")),
+    ["GET / HTTP/1.1\r\n\r\n", "\u0000ÿ"]
+  );
+  fs.rmSync(dir, { recursive: true });
+});

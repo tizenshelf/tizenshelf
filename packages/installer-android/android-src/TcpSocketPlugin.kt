@@ -258,7 +258,13 @@ class TcpSocketPlugin : Plugin() {
     @PluginMethod
     fun write(call: PluginCall) {
         val conn = sockets[call.getInt("id", 0)]
-        val data = decode(call.getString("data", "")!!)
+        // Bad input from the page is refused: an exception here would end the app.
+        val data = try {
+            decode(call.getString("data", "")!!)
+        } catch (error: IllegalArgumentException) {
+            call.reject("data is not base64", "EINVAL")
+            return
+        }
         if (conn == null) {
             call.reject("closed", "ECONNRESET")
             return
