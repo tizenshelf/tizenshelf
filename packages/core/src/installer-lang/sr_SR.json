@@ -282,5 +282,16 @@
   "done_title": "TizenShelf je na vašem televizoru",
   "done_body": "Otvorite ga u <b>Apps</b> na televizoru. Od sada sve instalirate i ažurirate tamo, daljinskim upravljačem.",
   "done_notification": "Otvorite ga u Apps na televizoru.",
-  "done_finished": "Instalater je završio. Možete da zatvorite ovaj prozor."
+  "done_finished": "Instalater je završio. Možete da zatvorite ovaj prozor.",
+  "remote_title": "Neka program za instalaciju upiše na televizoru",
+  "remote_step_apps": "Otvorite <b>Apps</b> na televizoru, zatim:",
+  "remote_open": "Otvori Developer mode",
+  "remote_step_address": "Uključite Developer mode, zatim pritisnite [Down] do IP adrese. Zatim:",
+  "remote_lock_step_address": "Pritisnite [Down] do IP adrese. Zatim:",
+  "remote_type": "Upiši {1}",
+  "remote_allow": "Na televizoru izaberite Dozvoli.",
+  "remote_sending": "Pritiskanje tastera na televizoru",
+  "remote_denied": "Televizor to nije dozvolio. Pritisnite ponovo i izaberite Dozvoli.",
+  "remote_typed": "Proverite adresu, izaberite OK, zatim ponovo pokrenite televizor.",
+  "remote_failed": "Televizor ne odgovara. Uradite gornje korake daljinskim upravljačem."
 }

@@ -282,5 +282,16 @@
   "done_title": "TizenShelf อยู่บนทีวีของคุณแล้ว",
   "done_body": "เปิดจาก <b>Apps</b> บนทีวี จากนี้ไปคุณติดตั้งและอัปเดตทุกอย่างที่นั่นได้ด้วยรีโมท",
   "done_notification": "เปิดจาก Apps บนทีวี",
-  "done_finished": "ตัวติดตั้งทำงานเสร็จแล้ว ปิดหน้าต่างนี้ได้"
+  "done_finished": "ตัวติดตั้งทำงานเสร็จแล้ว ปิดหน้าต่างนี้ได้",
+  "remote_title": "ให้ตัวติดตั้งพิมพ์บนทีวีให้",
+  "remote_step_apps": "เปิด <b>Apps</b> บนทีวี แล้ว:",
+  "remote_open": "เปิด Developer mode",
+  "remote_step_address": "เปิด Developer mode แล้วกด [Down] ไปที่ที่อยู่ IP จากนั้น:",
+  "remote_lock_step_address": "กด [Down] ไปที่ที่อยู่ IP จากนั้น:",
+  "remote_type": "พิมพ์ {1}",
+  "remote_allow": "เลือกอนุญาตบนทีวี",
+  "remote_sending": "กำลังกดปุ่มบนทีวี",
+  "remote_denied": "ทีวีไม่อนุญาต กดอีกครั้งแล้วเลือกอนุญาต",
+  "remote_typed": "ตรวจสอบที่อยู่ เลือก OK แล้วรีสตาร์ททีวี",
+  "remote_failed": "ทีวีไม่ตอบสนอง ทำตามขั้นตอนด้านบนด้วยรีโมต"
 }

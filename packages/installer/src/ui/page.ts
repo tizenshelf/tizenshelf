@@ -281,12 +281,59 @@ function developerMode(state: InstallerState): Page {
       "</ol>" +
       // Shown by the page after three minutes without an answer.
       mini(say(state, "dev_still_waiting"), " if-still") +
+      remoteBox(state, hostIp, false) +
       "</div>" +
       // Back here from a TV that answered: nothing is checked until the person asks.
       (state.paused && !checking
         ? actions("", primary(say(state, "dev_check_now"), { type: "check" }))
         : '<div class="acts wait">' + waitLine(state, checking) + "</div>")
   };
+}
+
+/**
+ * Under the steps, for a TV that takes keys over the network: this device opens the Developer mode
+ * dialog and types `address` in it. The steps above stay for a TV that does not.
+ */
+function remoteBox(state: InstallerState, address: string, lock: boolean): string {
+  const remote = state.remote;
+  const sending = remote === "allow" || remote === "sending";
+  const line =
+    remote === "allow"
+      ? say(state, "remote_allow")
+      : remote === "sending"
+        ? say(state, "remote_sending")
+        : remote === "typed"
+          ? say(state, "remote_typed")
+          : null;
+  const problem =
+    remote === "denied"
+      ? say(state, "remote_denied")
+      : remote === "failed"
+        ? say(state, "remote_failed")
+        : null;
+  return (
+    '<section class="remote" aria-labelledby="remote-title">' +
+    '<h2 class="st" id="remote-title">' +
+    escapeHtml(say(state, "remote_title")) +
+    "</h2>" +
+    body(sayHtml(state, "remote_step_apps")) +
+    button(
+      "ton",
+      say(state, "remote_open"),
+      { "data-act": act({ type: "tv-open-developer-mode" }) },
+      sending
+    ) +
+    body(keys(say(state, lock ? "remote_lock_step_address" : "remote_step_address"))) +
+    button(
+      "ton",
+      say(state, "remote_type", address),
+      { "data-act": act({ type: "tv-type-address" }) },
+      sending || !address
+    ) +
+    (line ? '<p class="att" role="status">' + escapeHtml(line) + "</p>" : "") +
+    (problem ? failure(problem) : "") +
+    "</section>"
+  );
 }
 
 /** The TV answered: the remote can go down. Shown before the sign-in or the install. */
@@ -485,6 +532,7 @@ function lock(state: InstallerState): Page {
       "</ol>" +
       // Only when the engine has not seen the TV for three minutes: the person says it is done.
       (unseen ? mini(say(state, "lock_still_waiting")) : "") +
+      remoteBox(state, "127.0.0.1", true) +
       "</div>" +
       (unseen
         ? actions(

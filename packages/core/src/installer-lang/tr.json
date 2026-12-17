@@ -282,5 +282,16 @@
   "done_title": "TizenShelf TV'nizde",
   "done_body": "TV'de <b>Apps</b> ekranından açın. Bundan sonra her şeyi orada, kumandayla yükler ve güncellersiniz.",
   "done_notification": "TV'de Apps ekranından açın.",
-  "done_finished": "Yükleyici işini bitirdi. Bu pencereyi kapatabilirsiniz."
+  "done_finished": "Yükleyici işini bitirdi. Bu pencereyi kapatabilirsiniz.",
+  "remote_title": "Yükleyici bunu TV'ye yazsın",
+  "remote_step_apps": "TV'de <b>Apps</b> ekranını açın, sonra:",
+  "remote_open": "Developer mode'u aç",
+  "remote_step_address": "Developer mode'u açın, sonra IP adresine kadar [Down] tuşuna basın. Sonra:",
+  "remote_lock_step_address": "IP adresine kadar [Down] tuşuna basın. Sonra:",
+  "remote_type": "{1} yaz",
+  "remote_allow": "TV'de İzin ver'i seçin.",
+  "remote_sending": "Tuşlar TV'de basılıyor",
+  "remote_denied": "TV izin vermedi. Yeniden basın ve İzin ver'i seçin.",
+  "remote_typed": "Adresi denetleyin, OK'i seçin, sonra TV'yi yeniden başlatın.",
+  "remote_failed": "TV yanıt vermiyor. Yukarıdaki adımları kumandayla yapın."
 }

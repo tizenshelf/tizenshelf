@@ -282,5 +282,16 @@
   "done_title": "TizenShelf ist auf deinem Fernseher",
   "done_body": "Öffne es unter <b>Apps</b> am Fernseher. Ab jetzt installierst und aktualisierst du alles dort, mit der Fernbedienung.",
   "done_notification": "Öffne es unter Apps am Fernseher.",
-  "done_finished": "Der Installer ist fertig. Du kannst dieses Fenster schließen."
+  "done_finished": "Der Installer ist fertig. Du kannst dieses Fenster schließen.",
+  "remote_title": "Lass das Installationsprogramm es am Fernseher eintippen",
+  "remote_step_apps": "Öffne am Fernseher <b>Apps</b>, dann:",
+  "remote_open": "Developer mode öffnen",
+  "remote_step_address": "Schalte Developer mode ein und drücke [Down] bis zur IP-Adresse. Dann:",
+  "remote_lock_step_address": "Drücke [Down] bis zur IP-Adresse. Dann:",
+  "remote_type": "{1} eintippen",
+  "remote_allow": "Wähle am Fernseher Zulassen.",
+  "remote_sending": "Die Tasten werden am Fernseher gedrückt",
+  "remote_denied": "Der Fernseher hat es nicht zugelassen. Drücke noch einmal und wähle Zulassen.",
+  "remote_typed": "Prüfe die Adresse, wähle OK und starte den Fernseher neu.",
+  "remote_failed": "Der Fernseher antwortet nicht. Führe die Schritte oben mit der Fernbedienung aus."
 }

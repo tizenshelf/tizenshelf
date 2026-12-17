@@ -282,5 +282,16 @@
   "done_title": "TizenShelf yra jūsų televizoriuje",
   "done_body": "Atidarykite ją iš <b>Apps</b> televizoriuje. Nuo šiol viską diegiate ir atnaujinate ten, nuotolinio valdymo pultu.",
   "done_notification": "Atidarykite ją iš Apps televizoriuje.",
-  "done_finished": "Diegimo programa baigė darbą. Šį langą galite uždaryti."
+  "done_finished": "Diegimo programa baigė darbą. Šį langą galite uždaryti.",
+  "remote_title": "Leiskite diegimo programai įvesti tai televizoriuje",
+  "remote_step_apps": "Televizoriuje atidarykite <b>Apps</b>, tada:",
+  "remote_open": "Atidaryti Kūrėjo režimą",
+  "remote_step_address": "Įjunkite Kūrėjo režimą, tada spauskite [Down] iki IP adreso. Tada:",
+  "remote_lock_step_address": "Spauskite [Down] iki IP adreso. Tada:",
+  "remote_type": "Įvesti {1}",
+  "remote_allow": "Televizoriuje pasirinkite Leisti.",
+  "remote_sending": "Spaudžiami televizoriaus mygtukai",
+  "remote_denied": "Televizorius neleido. Paspauskite dar kartą ir pasirinkite Leisti.",
+  "remote_typed": "Patikrinkite adresą, pasirinkite OK, tada paleiskite televizorių iš naujo.",
+  "remote_failed": "Televizorius neatsako. Atlikite aukščiau esančius veiksmus nuotolinio valdymo pultu."
 }

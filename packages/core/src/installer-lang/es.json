@@ -282,5 +282,16 @@
   "done_title": "TizenShelf está en tu TV",
   "done_body": "Ábrelo desde <b>Apps</b> en la TV. A partir de ahora instalas y actualizas todo desde ahí, con el mando.",
   "done_notification": "Ábrelo desde Apps en la TV.",
-  "done_finished": "El instalador ha terminado. Puedes cerrar esta ventana."
+  "done_finished": "El instalador ha terminado. Puedes cerrar esta ventana.",
+  "remote_title": "Deja que el instalador lo escriba en la TV",
+  "remote_step_apps": "Abre <b>Apps</b> en la TV y luego:",
+  "remote_open": "Abrir Developer mode",
+  "remote_step_address": "Activa Developer mode y pulsa [Down] hasta la dirección IP. Luego:",
+  "remote_lock_step_address": "Pulsa [Down] hasta la dirección IP. Luego:",
+  "remote_type": "Escribir {1}",
+  "remote_allow": "Elige Permitir en la TV.",
+  "remote_sending": "Pulsando las teclas en la TV",
+  "remote_denied": "La TV no lo permitió. Pulsa de nuevo y elige Permitir.",
+  "remote_typed": "Comprueba la dirección, elige OK y reinicia la TV.",
+  "remote_failed": "La TV no responde. Haz los pasos de arriba con el mando."
 }

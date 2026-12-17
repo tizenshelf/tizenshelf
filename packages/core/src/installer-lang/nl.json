@@ -282,5 +282,16 @@
   "done_title": "TizenShelf staat op je tv",
   "done_body": "Open het via <b>Apps</b> op de tv. Voortaan doe je alle installaties en updates daar, met de afstandsbediening.",
   "done_notification": "Open het via Apps op de tv.",
-  "done_finished": "Het installatieprogramma is klaar. Je kunt dit venster sluiten."
+  "done_finished": "Het installatieprogramma is klaar. Je kunt dit venster sluiten.",
+  "remote_title": "Laat het installatieprogramma het op de tv typen",
+  "remote_step_apps": "Open <b>Apps</b> op de tv en daarna:",
+  "remote_open": "Developer mode openen",
+  "remote_step_address": "Zet Developer mode aan en druk op [Down] tot het IP-adres. Daarna:",
+  "remote_lock_step_address": "Druk op [Down] tot het IP-adres. Daarna:",
+  "remote_type": "{1} typen",
+  "remote_allow": "Kies Toestaan op de tv.",
+  "remote_sending": "De toetsen worden op de tv ingedrukt",
+  "remote_denied": "De tv stond het niet toe. Druk opnieuw en kies Toestaan.",
+  "remote_typed": "Controleer het adres, kies OK en start de tv daarna opnieuw op.",
+  "remote_failed": "De tv antwoordt niet. Doe de stappen hierboven met de afstandsbediening."
 }

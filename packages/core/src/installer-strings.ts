@@ -287,6 +287,19 @@ export const INSTALLER_STRINGS = {
   lock_notification:
     "Set the Host PC IP back to 127.0.0.1 and restart the TV, so TizenShelf can install apps.",
 
+  // On the Developer mode step and the last step: keys sent to the TV over the network
+  remote_title: "Let the installer type it on the TV",
+  remote_step_apps: "Open <b>Apps</b> on the TV, then:",
+  remote_open: "Open Developer mode",
+  remote_step_address: "Turn Developer mode on, then press [Down] to the IP address. Then:",
+  remote_lock_step_address: "Press [Down] to the IP address. Then:",
+  remote_type: "Type {1}",
+  remote_allow: "Choose Allow on the TV.",
+  remote_sending: "Pressing the keys on the TV",
+  remote_denied: "The TV did not allow it. Press again and choose Allow.",
+  remote_typed: "Check the address, choose OK, then restart the TV.",
+  remote_failed: "The TV did not answer. Do the steps above with the remote.",
+
   // Done
   done_title: "TizenShelf is on your TV",
   done_body:

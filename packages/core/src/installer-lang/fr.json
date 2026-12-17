@@ -282,5 +282,16 @@
   "done_title": "TizenShelf est sur votre téléviseur",
   "done_body": "Ouvrez-le depuis <b>Apps</b> sur le téléviseur. Désormais, tout s'installe et se met à jour là, avec la télécommande.",
   "done_notification": "Ouvrez-le depuis Apps sur le téléviseur.",
-  "done_finished": "L'installateur a terminé. Vous pouvez fermer cette fenêtre."
+  "done_finished": "L'installateur a terminé. Vous pouvez fermer cette fenêtre.",
+  "remote_title": "Laisser l'installateur le saisir sur le téléviseur",
+  "remote_step_apps": "Ouvrez <b>Apps</b> sur le téléviseur, puis :",
+  "remote_open": "Ouvrir Developer mode",
+  "remote_step_address": "Activez Developer mode, puis appuyez sur [Down] jusqu'à l'adresse IP. Puis :",
+  "remote_lock_step_address": "Appuyez sur [Down] jusqu'à l'adresse IP. Puis :",
+  "remote_type": "Saisir {1}",
+  "remote_allow": "Choisissez Autoriser sur le téléviseur.",
+  "remote_sending": "Envoi des touches au téléviseur",
+  "remote_denied": "Le téléviseur ne l'a pas autorisé. Appuyez de nouveau et choisissez Autoriser.",
+  "remote_typed": "Vérifiez l'adresse, choisissez OK, puis redémarrez le téléviseur.",
+  "remote_failed": "Le téléviseur ne répond pas. Suivez les étapes ci-dessus avec la télécommande."
 }

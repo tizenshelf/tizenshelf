@@ -49,6 +49,8 @@ data class EngineState(
     /** Back on Developer mode from a TV that answered: the engine checks only when asked. */
     val paused: Boolean = false,
     val update: Release? = null,
+    /** What the keys sent to the TV did (types.ts, remote): allow, sending, typed, denied, failed. */
+    val remote: String? = null,
 ) {
     /** The install is writing to the TV: leaving now would leave it half done. */
     val writing: Boolean
@@ -90,6 +92,7 @@ data class EngineState(
                 notices = (0 until notices.length()).mapNotNull { words(notices.optJSONObject(it)) },
                 paused = json.optBoolean("paused"),
                 update = update?.let { Release(it.optString("version"), it.optString("url")) },
+                remote = json.text("remote"),
             )
         }
     }

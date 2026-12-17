@@ -282,5 +282,16 @@
   "done_title": "A TizenShelf a tévéden van",
   "done_body": "Nyisd meg a tévén az <b>Apps</b> menüből. Mostantól ott telepítesz és frissítesz mindent, a távirányítóval.",
   "done_notification": "Nyisd meg a tévén az Apps menüből.",
-  "done_finished": "A telepítő végzett. Bezárhatod ezt az ablakot."
+  "done_finished": "A telepítő végzett. Bezárhatod ezt az ablakot.",
+  "remote_title": "Hadd írja be a telepítő a tévén",
+  "remote_step_apps": "Nyisd meg a tévén az <b>Apps</b> menüt, majd:",
+  "remote_open": "Developer mode megnyitása",
+  "remote_step_address": "Kapcsold be a Developer mode beállítást, majd nyomd a [Down] gombot az IP-címig. Utána:",
+  "remote_lock_step_address": "Nyomd a [Down] gombot az IP-címig. Utána:",
+  "remote_type": "{1} beírása",
+  "remote_allow": "Válaszd a tévén az Engedélyezés lehetőséget.",
+  "remote_sending": "Gombnyomások küldése a tévére",
+  "remote_denied": "A tévé nem engedélyezte. Nyomd meg újra, és válaszd az Engedélyezés lehetőséget.",
+  "remote_typed": "Ellenőrizd a címet, válaszd az OK gombot, majd indítsd újra a tévét.",
+  "remote_failed": "A tévé nem válaszol. Végezd el a fenti lépéseket a távirányítóval."
 }

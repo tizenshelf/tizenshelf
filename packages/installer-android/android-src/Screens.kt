@@ -846,6 +846,58 @@ private fun Act(number: Int, text: AnnotatedString, attention: String? = null, i
     }
 }
 
+/**
+ * Under the steps, for a TV that takes keys over the network: the phone opens the Developer mode
+ * dialog and types [address] in it. The steps above stay for a TV that does not.
+ */
+@Composable
+private fun RemoteBox(state: EngineState, address: String, lock: Boolean) {
+    val sending = state.remote == "allow" || state.remote == "sending"
+    val line = when (state.remote) {
+        "allow" -> stringResource(R.string.remote_allow)
+        "sending" -> stringResource(R.string.remote_sending)
+        "typed" -> stringResource(R.string.remote_typed)
+        else -> null
+    }
+    val problem = when (state.remote) {
+        "denied" -> stringResource(R.string.remote_denied)
+        "failed" -> stringResource(R.string.remote_failed)
+        else -> null
+    }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Text(stringResource(R.string.remote_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            Text(html(R.string.remote_step_apps), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+            Tonal(stringResource(R.string.remote_open), { Engine.act("tv-open-developer-mode") }, enabled = !sending)
+            val (keyText, inline) = keys(stringResource(if (lock) R.string.remote_lock_step_address else R.string.remote_step_address))
+            Text(keyText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, inlineContent = inline, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+            Tonal(stringResource(R.string.remote_type, address), { Engine.act("tv-type-address") }, enabled = !sending && address.isNotEmpty())
+            AnimatedVisibility(line != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Text(
+                    line.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            AnimatedVisibility(problem != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Box(Modifier.padding(top = 12.dp)) { ErrorCard(null, problem.orEmpty()) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tonal(text: String, onClick: () -> Unit, enabled: Boolean) {
+    FilledTonalButton(onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 24.dp)) {
+        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp))
+    }
+}
+
 /** A possible cause and what to do about it: a plain line, not a numbered act. */
 @Composable
 private fun Cause(text: String) {
@@ -1159,6 +1211,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                         AnimatedVisibility(memory.stillWaiting, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Mini(stringResource(R.string.dev_still_waiting), live = true)
                         }
+                        RemoteBox(state, hostIp, lock = false)
                     }
                     "HOST_IP_OTHER", "HOST_IP_LOCAL" -> {
                         Headline(stringResource(R.string.problem_address_title))
@@ -1520,5 +1573,6 @@ private fun LockPage(state: EngineState, memory: Memory, open: (String) -> Unit)
         AnimatedVisibility(unseen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Mini(stringResource(R.string.lock_still_waiting), live = true)
         }
+        RemoteBox(state, LOCAL_IP, lock = true)
     }
 }

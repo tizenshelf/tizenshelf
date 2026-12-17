@@ -282,5 +282,16 @@
   "done_title": "TizenShelf és al teu televisor",
   "done_body": "Obre'l des d'<b>Apps</b> al televisor. A partir d'ara ho instal·les i ho actualitzes tot des d'allà, amb el comandament.",
   "done_notification": "Obre'l des d'Apps al televisor.",
-  "done_finished": "L'instal·lador ha acabat. Pots tancar aquesta finestra."
+  "done_finished": "L'instal·lador ha acabat. Pots tancar aquesta finestra.",
+  "remote_title": "Deixa que l'instal·lador ho escrigui al televisor",
+  "remote_step_apps": "Obre <b>Apps</b> al televisor i després:",
+  "remote_open": "Obre Developer mode",
+  "remote_step_address": "Activa Developer mode i prem [Down] fins a l'adreça IP. Després:",
+  "remote_lock_step_address": "Prem [Down] fins a l'adreça IP. Després:",
+  "remote_type": "Escriu {1}",
+  "remote_allow": "Tria Permet al televisor.",
+  "remote_sending": "S'estan prement les tecles al televisor",
+  "remote_denied": "El televisor no ho ha permès. Torna a prémer i tria Permet.",
+  "remote_typed": "Comprova l'adreça, tria OK i reinicia el televisor.",
+  "remote_failed": "El televisor no respon. Fes els passos de dalt amb el comandament."
 }
