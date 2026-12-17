@@ -268,6 +268,8 @@ test("a failure is stated once, then what to do, with the action that does it", 
   );
   assert.match(wrong, /The TV has 192\.0\.2\.50 as Host PC IP/);
   assert.match(wrong, /data-art="address-wrong"/);
+  // The TV can be fixed from here too: the same two buttons as the steps.
+  assert.match(wrong, /Open Developer mode<\/button>[^]*Type 192\.0\.2\.18<\/button>/);
   const restart = renderView(
     at("developer-mode", {
       problem: { code: "TV_NOT_RESTARTED", words: { key: "done", values: [] } }

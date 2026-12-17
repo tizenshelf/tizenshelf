@@ -1238,7 +1238,12 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                         // Name the TV's wrong number only when the engine read it.
                         val tvHas = tvAddress(state)
                         Body(if (tvHas != null) stringResource(R.string.problem_address_has, tvHas) else stringResource(R.string.problem_address_unknown))
-                        AddressBox(stringResource(R.string.dev_address_label), hostIp, indent = 0.dp)
+                        Press(state, "open", "")
+                        Spacer(Modifier.height(8.dp))
+                        Press(state, "type", hostIp)
+                        OrElse(AnnotatedString(stringResource(R.string.dev_or_enter)))
+                        Spacer(Modifier.height(8.dp))
+                        AddressBox(null, hostIp, indent = 0.dp)
                     }
                     "TV_NO_ANSWER" -> {
                         Headline(stringResource(R.string.problem_network_title))
