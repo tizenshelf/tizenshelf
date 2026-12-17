@@ -274,7 +274,11 @@ test("the page DevTools drives takes the screen over where it was, and waits for
     result.calls.some(([name]) => name === "exit" || name === "replace"),
     false
   );
-  assert.deepEqual(result.timers, [], "no timeout: a failure comes from the service");
+  assert.deepEqual(
+    result.timers.map(([, ms]) => ms),
+    [15000],
+    "the only wait: for the site to replace the page"
+  );
   // The service tells the running page when it could not start it with DevTools.
   result.tizen.application.getCurrentApplication = () => ({
     getRequestedAppControl: () => ({
@@ -286,6 +290,24 @@ test("the page DevTools drives takes the screen over where it was, and waits for
     [result.screen().title, result.screen().hint, result.screen().className],
     ["Demo could not start", "Press OK to try again.", "shown cont ls still"]
   );
+  // a failure already shown: the wait for the site shows nothing more
+  const keys = result.listeners.keydown.length;
+  result.timers.shift()[0]();
+  assert.equal(result.listeners.keydown.length, keys);
+});
+
+test("a page told that DevTools drives it, and not replaced by the site in 15 s, shows the failure", () => {
+  const result = run({ answer: "attach" });
+  assert.equal(result.screen().title, "");
+  const [wait, ms] = result.timers.shift();
+  assert.equal(ms, 15000);
+  wait();
+  assert.deepEqual(
+    [result.screen().title, result.screen().hint],
+    ["Demo could not start", "Press OK to try again."]
+  );
+  result.listeners.keydown.at(-1)({ keyCode: 13 });
+  assert.equal(commands(result).at(-1), "TsAAAAAAAA.Svc cmd=begin", "OK asks again");
 });
 
 test("a start page DevTools does not drive leaves when hidden; Home while it asks opens no store", () => {

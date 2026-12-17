@@ -52,6 +52,9 @@ interface Settings {
 
 // A last wait for ready() (below), against a hang no path knows of: a start where it ends is a fault.
 const READY_LATEST_MS = 10000;
+// A page told that DevTools drives it is replaced by the site well before this; still here, it is
+// not driven (DevTools took another page, or the service stopped) and the start failed.
+const DRIVEN_LATEST_MS = 15000;
 // The page asks its service again this long after each answer, while the store looks: 20 s in all.
 const LOOK_AGAIN_MS = [2000, 3000, 5000, 10000];
 const STORE_SERVICE = "TizenShelf.Svc";
@@ -420,6 +423,9 @@ function startAs(settings: Settings, answer: string): void {
     driven = true;
     // DevTools drives this page now: the site replaces it, or a failure comes as an app control.
     remember(startKey(settings), "");
+    setTimeout(function () {
+      if (driven) showFailure(settings);
+    }, DRIVEN_LATEST_MS);
     return;
   }
   if (answer === "leave") {
