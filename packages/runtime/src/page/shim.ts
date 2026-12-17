@@ -399,7 +399,7 @@ function keptOffer(settings: Settings): Update | null {
 // store covers it, or Home), so the next start is a new one and nothing waits for it to leave.
 let driven = false;
 let asking = false;
-// The site's window is open: this page is behind it, and stays.
+// The site's window is open: this page is behind it, and stays until the window goes hidden.
 let opened = false;
 function beginDebug(settings: Settings): void {
   asking = true;
@@ -582,7 +582,9 @@ function beginOpen(settings: Settings, kept: Update | null, hiddenUnderOwn: bool
           offer(watchKeys(), undefined, decide);
         },
         // Back at the site's first screen: the app leaves, as it does on later TVs
-        closed: leave
+        closed: leave,
+        // Home: the next open is a new start
+        hidden: leave
       });
     }
     decide();
