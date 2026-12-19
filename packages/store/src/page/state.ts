@@ -107,7 +107,7 @@ export interface Store {
   retry(): void;
 }
 
-const READS: (keyof Api)[] = ["state", "events", "health", "keepArt"];
+const READS: (keyof Api)[] = ["state", "events", "health", "keepArt", "look"];
 
 // Failures the person dismissed, by entry id to code. A failure stays in the service's state until
 // the app's next job, so without this one dismissed would come back every time the page connects.

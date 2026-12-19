@@ -31,6 +31,8 @@ export interface StoreActions {
   setPolicy(entryId: string, policy: Policy): Promise<void>;
   setSettings(patch: Record<string, unknown>): Promise<void>;
   refreshCatalog(): Promise<void>;
+  /** Looks whether the store's apps are still on the TV: while the store was away, some can be gone. */
+  look(): Promise<void>;
   health(): Promise<unknown>;
   open(entryId: string): Promise<void>;
   certRemoveShared(): Promise<{ removed: boolean }>;
@@ -240,6 +242,8 @@ function storeRoute(actions: StoreActions, route: string, body: Body): Promise<u
       return actions.setSettings(body);
     case "/catalog/refresh":
       return actions.refreshCatalog();
+    case "/look":
+      return actions.look();
     case "/dev/install":
       return actions.devInstall(body);
     case "/dev/remove-all":

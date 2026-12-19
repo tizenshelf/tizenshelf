@@ -241,6 +241,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     installer: installer,
     queue: queue,
     begin: jobs.begin,
+    emit: emit,
     log: log,
     mirror: mirror
   });
@@ -295,7 +296,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     refreshCatalog: function () {
       return catalog.refresh().then(refresher.tell);
     },
-    health: health.check,
+    health: health,
     now: now
   });
   const state = createStateView({
@@ -352,6 +353,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     subscribe: function (listener) {
       pageSeen = true;
       refresher.refreshOld();
+      void health.checkTampered();
       phoneWindow.streamOpened();
       const unsubscribe = subscribe(listener);
       let gone = false;
@@ -411,7 +413,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     });
     if (event.step === "done" || event.step === "failed") {
       tellApps();
-      health.checkTampered();
+      void health.checkTampered();
     }
     // What a refused install met on the TV.
     if (event.step === "failed") lookForApps();
@@ -439,7 +441,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   // sdbd serves one session at a time and the TV is busy right after the service starts.
   const afterStartDelay = function (): void {
     void health.check();
-    health.checkTampered();
+    void health.checkTampered();
     lookForApps();
     // What an abandoned update of the store left (an update under way has a fresh plan),
     // and the helper installed ahead of the next update, so that one need not.

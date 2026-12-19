@@ -96,6 +96,8 @@ export interface Api {
   setPolicy(entryId: string, policy: Policy): Promise<void>;
   setSettings(patch: Partial<SettingsView>): Promise<void>;
   refreshCatalog(): Promise<void>;
+  /** The store is on the screen again: the service compares its apps with the TV's. */
+  look(): Promise<void>;
   health(): Promise<HealthRow[]>;
   /** Starts an installed app; rejects NOT_INSTALLED when the store has no such app. */
   open(entryId: string): Promise<void>;
@@ -157,6 +159,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     setPolicy: (entryId, policy) => post("/policy", { entryId: entryId, policy: policy }),
     setSettings: (patch) => post("/settings", patch),
     refreshCatalog: () => post("/catalog/refresh"),
+    look: () => post("/look"),
     health: () => call("GET", "/health") as Promise<HealthRow[]>,
     open: (entryId) => post("/open", { entryId: entryId }),
     removeSharedCopy: () => post("/certificate/remove-shared"),

@@ -44,9 +44,17 @@ function start(root: HTMLElement): void {
   render(<Shell />, root);
   watchTvSettings();
   askForFullRate();
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) askForFullRate();
-  });
+  const shown = (): void => {
+    if (document.hidden) return;
+    askForFullRate();
+    sharedStore()
+      .view()
+      .api?.look()
+      .catch(() => undefined);
+  };
+  // Tizen 5.5 and 6.0 show Home over the store, which stays visible: only the focus tells
+  document.addEventListener("visibilitychange", shown);
+  window.addEventListener("focus", shown);
   // The update screen (boot.ts loads it) follows this store.
   hostWindow().__osHost?.attach(sharedStore(), router);
   // The TV's language arrives asynchronously: draw again once it is known.
