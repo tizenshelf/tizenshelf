@@ -480,7 +480,6 @@
   "shots.label": "Ekrano kopija {n} iš {count}",
   "shots.ours": "Užfiksavo TizenShelf",
   "shots.oursFull": "Užfiksavo TizenShelf bandomajame televizoriuje, ne kūrėjai",
-  "start.app": "Paleidžiama {name}…",
   "start.app.failed": "{name} nepasileido",
   "start.app.retry": "Paspauskite OK, kad bandytumėte dar kartą.",
   "start.app.running": "{name} veikia. Galite išeiti iš šio ekrano.",

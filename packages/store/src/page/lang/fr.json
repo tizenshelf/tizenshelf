@@ -480,7 +480,6 @@
   "shots.label": "Capture d’écran {n} sur {count}",
   "shots.ours": "Prise par TizenShelf",
   "shots.oursFull": "Prise par TizenShelf sur un téléviseur de test, pas par les auteurs",
-  "start.app": "Démarrage de {name}…",
   "start.app.failed": "{name} n’a pas pu démarrer",
   "start.app.retry": "Appuyez sur OK pour réessayer.",
   "start.app.running": "{name} est en cours d’exécution. Vous pouvez quitter cet écran.",

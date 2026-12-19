@@ -30,7 +30,6 @@ const launches = [];
 let exits = 0;
 globalThis.TIZENSHELF_WORDS = {
   en: JSON.stringify({
-    "start.app": "Starting {name}…",
     "start.app.failed": "{name} could not start",
     "start.app.retry": "Press OK to try again."
   })
@@ -90,7 +89,6 @@ const GOOD = {
   start: "TsAAAAAAAA",
   name: "Demo",
   entry: "demo",
-  since: "1000",
   id: "a1",
   icon: "",
   colours: ""
@@ -105,7 +103,6 @@ test("any app can ask: every value is checked and bounded", () => {
     packageId: "TsAAAAAAAA",
     name: "Demo",
     entry: "demo",
-    since: 1000,
     id: "a1",
     icon: "",
     colours: ""
@@ -117,7 +114,6 @@ test("any app can ask: every value is checked and bounded", () => {
     { start: "../x" },
     { name: "" },
     { name: "x".repeat(81) },
-    { since: "soon" },
     { id: "" },
     { id: "A1" },
     { id: "x".repeat(21) },
@@ -134,16 +130,13 @@ test("any app can ask: every value is checked and bounded", () => {
 });
 
 test("the store draws the app's screen where the app left it, asks for the start, and goes when covered", () => {
-  request = handover({ since: String(Date.now() - 700), colours: "#19424d,#2b1d27" });
+  request = handover({ colours: "#19424d,#2b1d27" });
   takeOverStart();
   const shown = startShown(screenOf());
   assert.equal(screenOf().id, "os-start");
   assert.equal(shown.background, "linear-gradient(135deg,#19424d,#2b1d27)");
-  assert.deepEqual([shown.title, shown.className], ["Starting Demo…", "shown cont"]);
+  assert.deepEqual([shown.title, shown.className], ["", "shown still"]);
   assert.match(shown.tile, /^linear-gradient\(155deg,#[0-9a-f]{6},#[0-9a-f]{6}\) D$/);
-  // 0.7 s in, the track is still drawing: the bar starts when it is drawn (0.84 s), not mid-sweep
-  const delay = Number(/^(-?\d+)ms$/.exec(shown.delay)[1]);
-  assert.ok(delay > 40 && delay <= 140, "the bar waits the rest of 0.84 s: " + delay);
   assert.deepEqual(launches, ["TsAAAAAAAA.Svc cmd=relaunch-debug"]);
   // The same request, seen again as the store becomes visible: drawn and asked once.
   listeners.visibilitychange();
@@ -158,13 +151,12 @@ test("the store draws the app's screen where the app left it, asks for the start
   exits = 0;
 });
 
-test("a second handover with the same since is still taken (page 2 ended before it cleared it)", () => {
-  const since = String(Date.now() - 300);
+test("a second handover of the same app is still taken", () => {
   const before = launches.length;
   for (const id of ["s1", "s2"]) {
-    request = data({ ...GOOD, since, id });
+    request = data({ ...GOOD, id });
     takeOverStart();
-    assert.equal(startShown(screenOf()).title, "Starting Demo…");
+    assert.equal(startShown(screenOf()).title, "");
     globalThis.document.hidden = true;
     listeners.visibilitychange();
     globalThis.document.hidden = false;
@@ -175,7 +167,7 @@ test("a second handover with the same since is still taken (page 2 ended before 
 });
 
 test("a store opened only for the start leaves when the app covers it, its page never started", () => {
-  request = handover({ since: String(Date.now() - 100) });
+  request = handover();
   takeOverStart(true);
   let started = 0;
   afterStart(() => started++);
@@ -194,7 +186,7 @@ test("a store opened for a start has the screen's font from the package before i
       return { readData: () => new Uint8Array(39380), close: () => opened.push("closed") };
     }
   };
-  request = handover({ since: String(Date.now()) });
+  request = handover();
   takeOverStart(true);
   assert.deepEqual(opened, ["wgt-package/overpass.woff2 r", "closed"]);
   assert.deepEqual({ ...fonts.at(-1) }, { family: "Overpass", size: 39380, weight: "400 900" });
@@ -209,31 +201,31 @@ test("a store opened for a start has the screen's font from the package before i
     }
   ]) {
     globalThis.window.tizen.filesystem = filesystem;
-    request = handover({ since: String(Date.now()) });
+    request = handover();
     takeOverStart(true);
-    assert.equal(startShown(screenOf()).title, "Starting Demo…");
+    assert.equal(startShown(screenOf()).title, "");
   }
   assert.equal(fonts.length, added);
   // a store that ran before has it
   globalThis.window.tizen.filesystem = { openFile: () => assert.fail("read again") };
-  request = handover({ since: String(Date.now()) });
+  request = handover();
   takeOverStart();
   delete globalThis.window.tizen.filesystem;
 });
 
 test("a start of another app while one is on screen cancels that one", () => {
-  request = handover({ since: String(Date.now()) });
+  request = handover();
   takeOverStart();
   const before = launches.length;
-  request = handover({ start: "TsBBBBBBBB", name: "Other", since: String(Date.now()) });
+  request = handover({ start: "TsBBBBBBBB", name: "Other" });
   takeOverStart();
   assert.deepEqual(launches.slice(before), [
     "TsAAAAAAAA.Svc cmd=cancel",
     "TsBBBBBBBB.Svc cmd=relaunch-debug"
   ]);
-  assert.equal(startShown(screenOf()).title, "Starting Other…");
+  assert.equal(startShown(screenOf()).title, "");
   // the same app again: its start goes on
-  request = handover({ start: "TsBBBBBBBB", name: "Other", since: String(Date.now()) });
+  request = handover({ start: "TsBBBBBBBB", name: "Other" });
   takeOverStart();
   assert.deepEqual(launches.slice(before + 2), ["TsBBBBBBBB.Svc cmd=relaunch-debug"]);
   globalThis.document.hidden = true;
@@ -253,7 +245,7 @@ const key = (keyCode) => ({
 
 test("Back on the start screen ends the start and the store leaves; no key reaches the store's page", () => {
   exits = 0;
-  request = handover({ since: String(Date.now()) });
+  request = handover();
   takeOverStart();
   const before = launches.length;
   const down = key(40);
@@ -267,10 +259,10 @@ test("Back on the start screen ends the start and the store leaves; no key reach
 
 test("a TV that refuses the store's request is no failure: the mod's page asked, and the store goes", () => {
   refuse = true;
-  request = handover({ since: String(Date.now()) });
+  request = handover();
   takeOverStart();
   refuse = false;
-  assert.equal(startShown(screenOf()).title, "Starting Demo…");
+  assert.equal(startShown(screenOf()).title, "");
   globalThis.document.hidden = true;
   listeners.visibilitychange();
   globalThis.document.hidden = false;
@@ -281,10 +273,10 @@ test("a TV that refuses the store's request is no failure: the mod's page asked,
 });
 
 test("a mod that does not come says so; OK starts it again", () => {
-  request = handover({ since: String(Date.now()) });
+  request = handover();
   takeOverStart();
   tick(39999);
-  assert.equal(startShown(screenOf()).title, "Starting Demo…");
+  assert.equal(startShown(screenOf()).title, "");
   tick(1);
   assert.deepEqual(
     [startShown(screenOf()).title, startShown(screenOf()).hint],
@@ -293,10 +285,7 @@ test("a mod that does not come says so; OK starts it again", () => {
   const before = launches.length;
   listeners["window:keydown"](key(13));
   assert.deepEqual(launches.slice(before), ["TsAAAAAAAA.App"]);
-  assert.deepEqual(
-    [startShown(screenOf()).title, startShown(screenOf()).hint],
-    ["Starting Demo…", ""]
-  );
+  assert.deepEqual([startShown(screenOf()).title, startShown(screenOf()).hint], ["", ""]);
   // OK while it starts does nothing more
   listeners["window:keydown"](key(13));
   assert.equal(launches.length, before + 1);
@@ -308,14 +297,14 @@ test("a mod that does not come says so; OK starts it again", () => {
 
 test("a mod that does not come says so; Back goes back where the person came from", () => {
   exits = 0;
-  request = handover({ since: String(Date.now()) });
+  request = handover();
   takeOverStart(true);
   tick(40000);
   let started = 0;
   afterStart(() => started++);
   assert.deepEqual(
     [startShown(screenOf()).title, startShown(screenOf()).className],
-    ["Demo could not start", "shown cont still"]
+    ["Demo could not start", "shown still"]
   );
   const down = key(40);
   listeners["window:keydown"](down);
@@ -351,7 +340,7 @@ test("a store opened for a start loads its page and asks for its service only on
   };
   const body = new FakeElement("body");
   globalThis.document.body = body;
-  request = handover({ since: String(Date.now()) });
+  request = handover();
   require("../build/page/boot.js");
   tick(40000);
   assert.equal(startShown(screenOf()).title, "Demo could not start");

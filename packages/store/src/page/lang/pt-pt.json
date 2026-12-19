@@ -480,7 +480,6 @@
   "shots.label": "Captura de ecrã {n} de {count}",
   "shots.ours": "Captada pelo TizenShelf",
   "shots.oursFull": "Captada pelo TizenShelf numa televisão de teste, não pelos criadores",
-  "start.app": "A iniciar {name}…",
   "start.app.failed": "Não foi possível iniciar {name}",
   "start.app.retry": "Prima OK para tentar novamente.",
   "start.app.running": "{name} está em execução. Pode sair deste ecrã.",

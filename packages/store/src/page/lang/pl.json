@@ -480,7 +480,6 @@
   "shots.label": "Zrzut ekranu {n} z {count}",
   "shots.ours": "Wykonane przez TizenShelf",
   "shots.oursFull": "Wykonane przez TizenShelf na testowym telewizorze, nie przez twórców",
-  "start.app": "Uruchamianie {name}…",
   "start.app.failed": "Nie udało się uruchomić {name}",
   "start.app.retry": "Naciśnij OK, aby spróbować ponownie.",
   "start.app.running": "{name} działa. Możesz opuścić ten ekran.",

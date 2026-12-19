@@ -34,7 +34,6 @@ addStrings({
   "ask.later": "You can also update it later in My apps.",
   "ask.urgent": "Important update for {name}",
   // an app's own start screen ({name} is the app's name)
-  "start.app": "Starting {name}…",
   "start.app.failed": "{name} could not start",
   "start.app.retry": "Press OK to try again.",
   // the start screen of an app that is only a background service
