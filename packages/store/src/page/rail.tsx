@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Navigation chrome: the top bar over every screen (mark, then Home / My apps with the update
-// count / Search / Settings); over a scene of its own (first run) only the mark. Its focus ids
+// Navigation chrome: the top bar over every screen (mark, then Home / My apps / Search /
+// Settings); over a scene of its own (first run) only the mark. Its focus ids
 // are "rail-*".
 
 import { h, type VNode } from "preact";
@@ -88,11 +88,11 @@ addCss(
     ev.ink +
     "}" +
     ".os-tab.f:after{opacity:1}" +
-    // the update count: a number, not an alert
-    ".os-tab em{margin-left:10px;font-style:normal;color:" +
-    ev.muted +
+    // an app has an update: a dot in the tab's own room, so the bar keeps its width
+    ".os-tab i{position:absolute;right:14px;top:21px;width:8px;height:8px;border-radius:4px;background:" +
+    ev.text +
     "}" +
-    ".os-tab.f em{color:" +
+    ".os-tab.f i{background:" +
     ev.ink +
     "}"
 );
@@ -105,12 +105,13 @@ const TABS: { id: RailItem; key: string; icon?: IconName }[] = [
 ];
 
 /**
- * The top bar: the mark, then Home / My apps (with its update count) / Search / Settings in one
+ * The top bar: the mark, then Home / My apps (a dot: an update waits) / Search / Settings in one
  * pill centred at the top. Focus ids stay "rail-*". `hidden` while the page is scrolled down.
  */
 export function TopBar(props: {
   selected?: RailItem;
-  updates: number;
+  /** An installed app has an update. */
+  updates?: boolean;
   brandOnly?: boolean;
   /** The catalog's download time, when the store could not update it for a day. */
   staleSince?: string;
@@ -147,6 +148,11 @@ export function TopBar(props: {
               <Focusable
                 key={tab.id}
                 id={"rail-" + tab.id}
+                label={
+                  tab.id === "my-apps" && props.updates
+                    ? t(tab.key) + ", " + t("common.updateAvailable")
+                    : undefined
+                }
                 group="rail"
                 remembered={props.selected === tab.id}
                 open={props.selected === tab.id}
@@ -164,7 +170,7 @@ export function TopBar(props: {
                 ) : (
                   <span>{t(tab.key)}</span>
                 )}
-                {tab.id === "my-apps" && props.updates > 0 ? <em>{props.updates}</em> : null}
+                {tab.id === "my-apps" && props.updates ? <i /> : null}
               </Focusable>
             ))}
           </div>

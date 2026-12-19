@@ -60,7 +60,7 @@ export function StartScreen(props: { problem?: StartProblem; onRetry?: () => voi
     const key = "start." + props.problem;
     return (
       <div>
-        <TopBar brandOnly updates={0} />
+        <TopBar brandOnly />
         <Empty title={t(key + ".title")} lead={t(key + ".body")}>
           <Button
             id="start-retry"
@@ -189,9 +189,6 @@ export function Shell(props: { store?: Store }): VNode {
   useEffect(() => {
     if (!art) setBackdrop(null);
   }, [art]);
-  const updates = store.state
-    ? store.state.apps.filter((app) => app.updateVersion !== null).length
-    : 0;
   return (
     <div class="os-frame">
       {store.status === "impostor" || store.status === "port" || store.status === "silent" ? (
@@ -237,7 +234,7 @@ export function Shell(props: { store?: Store }): VNode {
           ) : null}
           <TopBar
             selected={screen?.rail}
-            updates={updates}
+            updates={store.state.apps.some((app) => app.updateVersion !== null)}
             brandOnly={screen?.scene}
             staleSince={staleSince(store.state.catalog)}
           />
