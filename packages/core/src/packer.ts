@@ -165,7 +165,8 @@ function shimAttributes(
   entry: CatalogEntry,
   manifest: ModuleManifest,
   packageId: string,
-  appPath: string | undefined
+  appPath: string | undefined,
+  main: string | undefined
 ): Record<string, string> {
   const attrs: Record<string, string> = {
     mode: manifest.packageType,
@@ -176,7 +177,8 @@ function shimAttributes(
   };
   if (appPath !== undefined) attrs["app-path"] = "module/" + encodeURI(appPath);
   if (manifest.websiteURL !== undefined) attrs.website = manifest.websiteURL;
-  if (entry.debugStart) attrs["debug-start"] = "1";
+  if (main !== undefined) attrs.main = "module/" + encodeURI(main);
+  if (manifest.evaluateScriptOnDocumentStart) attrs["document-start"] = "1";
   if (manifest.keys?.length) attrs.keys = manifest.keys.join(",");
   return attrs;
 }
@@ -232,7 +234,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
 
   const out = new Map<string, Buffer>();
   out.set("config.xml", fromString(config));
-  const attrs = shimAttributes(entry, manifest, packageId, appPath);
+  const attrs = shimAttributes(entry, manifest, packageId, appPath, main);
   if (input.icon) attrs.icon = "tizenshelf/icon.png";
   if (colours) attrs.colours = colours.join(",");
   out.set("index.html", fill(runtime.startScreen, "tizenshelf/", entry.name, attrs));

@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The page a site mod's website is shown in, a document of the website's own origin (open-site.ts).
+// The website is in a frame under the app's start screen, which goes once the website shows
+// something. The mod is added to each document the website loads, so also after it loads itself again.
+
+import { FAILED, type HostStart } from "./host-start";
+import { screenIn } from "./start-screen";
+import { leave } from "./tizen-calls";
+import { keepUpdate, lookForUpdate } from "./update";
+
+interface TrustedTypes {
+  createPolicy(
+    name: string,
+    rules: { createScript(text: string): string }
+  ): { createScript(text: string): string };
+}
+
+const LOOK_MS = 10;
+const MOD_LATEST_MS = 15000;
+const OK_KEY = 13;
+const BACK_KEY = 10009;
+
+// A website in a frame may send its parent a message with the options form, parent.postMessage(m, {
+// targetOrigin }). Tizen 3.0 to 5.5 refuse it, and YouTube's start stops there.
+function acceptMessageOptions(): void {
+  try {
+    window.postMessage("", { targetOrigin: location.origin });
+  } catch {
+    const post = window.postMessage.bind(window) as (
+      message: unknown,
+      target: string,
+      transfer?: Transferable[]
+    ) => void;
+    window.postMessage = function (
+      message: unknown,
+      target?: string | WindowPostMessageOptions,
+      transfer?: Transferable[]
+    ): void {
+      if (typeof target === "string") post(message, target, transfer);
+      else post(message, target?.targetOrigin ?? "/", target?.transfer);
+    };
+  }
+}
+
+function showSite(start: HostStart, root: HTMLElement): void {
+  const screen = screenIn(root, start.name, start.words);
+  let frame: HTMLIFrameElement;
+  // the website's document that has the mod
+  let modded: Document | null = null;
+  // a document without the mod is on its way
+  let awaited = false;
+  let covered = true;
+  let failed = false;
+  let nextLook: ReturnType<typeof setTimeout>;
+  let limit: ReturnType<typeof setTimeout>;
+
+  function keysToSite(): void {
+    frame.focus();
+    frame.contentWindow?.focus();
+  }
+
+  // The window's focus event gives the keys on. To take the window's focus when it has it would
+  // fire that event for each call, without end.
+  function giveKeys(): void {
+    if (document.hasFocus()) keysToSite();
+    else window.focus();
+  }
+
+  function awaitDocument(): void {
+    awaited = true;
+    limit = setTimeout(fail, MOD_LATEST_MS);
+    nextLook = setTimeout(look, LOOK_MS);
+  }
+
+  function takesMod(page: Document): boolean {
+    if (page === modded || !/^https?:/.test(page.URL)) return false;
+    return start.atDocumentStart
+      ? (page.documentElement as Element | null) !== null
+      : page.readyState !== "loading";
+  }
+
+  function addMod(page: Document): void {
+    const site = page.defaultView as Window & { trustedTypes?: TrustedTypes };
+    const policy = site.trustedTypes?.createPolicy("tizenshelf", {
+      createScript: function (text) {
+        return text;
+      }
+    });
+    const script = page.createElement("script");
+    script.text = policy ? policy.createScript(start.script) : start.script;
+    ((page.head as Element | null) ?? page.documentElement).appendChild(script);
+    modded = page;
+    awaited = false;
+    clearTimeout(limit);
+    site.addEventListener("pagehide", awaitDocument);
+    giveKeys();
+  }
+
+  function look(): void {
+    clearTimeout(nextLook);
+    const page = frame.contentDocument;
+    if (!page) {
+      // the browser's error page: the website cannot be reached, or refuses the frame
+      fail();
+      return;
+    }
+    if (awaited && takesMod(page)) addMod(page);
+    if (!awaited && covered && (page.body as HTMLElement | null)?.innerText.trim()) uncover();
+    if (awaited || covered) nextLook = setTimeout(look, LOOK_MS);
+  }
+
+  function uncover(): void {
+    covered = false;
+    root.style.display = "none";
+    giveKeys();
+    lookForUpdate(start.service, function (update) {
+      keepUpdate(localStorage, update);
+    });
+  }
+
+  function open(): void {
+    failed = false;
+    screen.starting();
+    frame = document.createElement("iframe");
+    // for every origin: without one it is the address's own, which may only lead to the website's
+    frame.allow = "autoplay *; encrypted-media *; fullscreen *";
+    frame.src = start.website;
+    frame.onload = function () {
+      look();
+      if (failed) return;
+      // loaded, and no document of the website: an error page that this one may read
+      if (awaited) fail();
+      else if (covered) uncover();
+      else giveKeys();
+    };
+    document.body.appendChild(frame);
+    awaitDocument();
+  }
+
+  function fail(): void {
+    failed = true;
+    covered = true;
+    // The website's pagehide comes with this, and waits for a document: the waits end after it.
+    document.body.removeChild(frame);
+    clearTimeout(nextLook);
+    clearTimeout(limit);
+    // the app asks the website for its address again at its next start
+    localStorage.setItem(FAILED, "1");
+    screen.failed(true);
+    root.style.display = "";
+    window.focus();
+  }
+
+  window.addEventListener("focus", keysToSite);
+  window.addEventListener("keydown", function (event) {
+    if (!covered) return;
+    if (event.keyCode === BACK_KEY) leave();
+    if (event.keyCode === OK_KEY && failed) open();
+  });
+  open();
+}
+
+const holder = window as unknown as { __tizenshelfHost?: HostStart };
+const start = holder.__tizenshelfHost;
+const root = document.getElementById("os-start");
+if (start && root) {
+  delete holder.__tizenshelfHost;
+  acceptMessageOptions();
+  showSite(start, root);
+}

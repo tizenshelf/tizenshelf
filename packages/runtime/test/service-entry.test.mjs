@@ -245,7 +245,7 @@ test("the page's question is answered with the update to offer, once, and launch
   const tizen = fakeTizen(privateDir(), { resolve: "fails" });
   const service = load(APP, tizen);
   service.onStart();
-  tizen.command = "start";
+  tizen.command = "notice";
   service.onRequest();
   assert.deepEqual(tizen.answers.pop(), [["ask", "1.9.0", "de"]]);
   service.onRequest();
@@ -255,7 +255,7 @@ test("the page's question is answered with the update to offer, once, and launch
   again.onRequest();
   assert.deepEqual(tizen.answers.pop(), [["fresh"]], "the next start remembers it");
   rmSync(path.join(shared, "updates.json"));
-  tizen.command = "start";
+  tizen.command = "notice";
   service.onRequest();
   assert.deepEqual(tizen.answers.pop(), [["stale"]]);
   assert.deepEqual(tizen.launched, []);
@@ -303,7 +303,7 @@ test("a widget's notice service ends 30 s after it was last asked; a module's se
   const service = load({ ...APP, kind: "wgt", serviceFile: null }, tizen);
   service.onStart();
   clock.tick(20000);
-  tizen.command = "start";
+  tizen.command = "notice";
   service.onRequest();
   clock.tick(29999);
   assert.equal(tizen.exits, 0, "asked 30 s ago, not yet");
@@ -577,7 +577,7 @@ test("a missing app.json stops nothing: no service, no relauncher, requests are 
   const tizen = fakeTizen(privateDir());
   const service = load(null, tizen);
   service.onStart();
-  tizen.command = "start";
+  tizen.command = "notice";
   service.onRequest();
   tizen.command = "relaunch-debug";
   service.onRequest();

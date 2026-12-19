@@ -333,7 +333,7 @@ export function onRequest(): void {
     if (relauncher) relauncher.cancel();
   }
   // The page asks whether there is an update to offer.
-  if (request && (command === "start" || command === "notice") && config) {
+  if (request && command === "notice" && config) {
     answer(request.api, dueNotice(config.packageId, new Date().getTime()));
   }
 }
