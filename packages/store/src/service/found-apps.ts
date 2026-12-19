@@ -6,6 +6,7 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { counterOf, packageIdFor } from "@tizenshelf/core/dist/package-id";
 import type { StoreEvent } from "./api";
 import type { AppsStore } from "./apps";
+import type { Sdb } from "./jobs";
 import type { TizenFacade } from "./tizen-facade";
 import type { Queue } from "./queue";
 import { STORE_ENTRY_ID } from "./self-update";
@@ -17,32 +18,42 @@ export interface FoundAppsDeps {
   apps: AppsStore;
   queue: Pick<Queue, "active">;
   settings: SettingsStore;
-  tizen: Pick<TizenFacade, "installedApps" | "appInfo">;
+  tizen: Pick<TizenFacade, "appInfo">;
+  sdb: Pick<Sdb, "sdbShell">;
   now: () => Date;
   log: (event: string, detail?: unknown) => void;
   emit: (event: StoreEvent) => void;
 }
 
-interface TvApp {
-  id: string;
-  packageId?: string;
+const LIST_TIMEOUT_MS = 5000;
+
+/**
+ * The ids of the apps on the TV that have a tile. Asked of sdbd and not of the Tizen API: its
+ * `getAppsInfo` can end a service on Tizen 3.0 to 5.5 (Node.js 4 crashes after the answer).
+ */
+function appIds(d: FoundAppsDeps): Promise<string[]> {
+  return d.sdb.sdbShell("0 vd_applist", { timeoutMs: LIST_TIMEOUT_MS }).then(function (output) {
+    return (output.match(/app_tizen_id\s*=\s*[\w.]+/g) ?? []).map(function (line) {
+      return line.replace(/^.*=\s*/, "");
+    });
+  });
 }
 
-function recordIfFound(d: FoundAppsDeps, entry: CatalogEntry, list: TvApp[]): Promise<void> {
+function recordIfFound(d: FoundAppsDeps, entry: CatalogEntry, ids: string[]): Promise<void> {
   const packageId = packageIdFor(entry.id);
-  const own = list.find(function (app) {
+  const own = ids.find(function (id) {
     // the store's own services beside the app, should the TV list them with a tile
-    return app.packageId === packageId && !/\.(Svc|TsNotice)$/.test(app.id);
+    return id.startsWith(packageId + ".") && !/\.(Svc|TsNotice)$/.test(id);
   });
   if (!own) return Promise.resolve();
   // Asked again, for this app alone: the list may be older than a removal that just finished.
-  return d.tizen.appInfo(own.id).then(function (info) {
+  return d.tizen.appInfo(own).then(function (info) {
     const counter = counterOf(info?.version ?? "");
     if (counter === null || d.apps.get(entry.id) || d.queue.active(entry.id)) return;
     d.apps.put({
       entryId: entry.id,
       packageId: packageId,
-      appId: own.id,
+      appId: own,
       version: "",
       counter: counter,
       status: "installed",
@@ -54,21 +65,40 @@ function recordIfFound(d: FoundAppsDeps, entry: CatalogEntry, list: TvApp[]): Pr
   });
 }
 
-export function findApps(d: FoundAppsDeps): void {
+function findApps(d: FoundAppsDeps): void {
   const wanted = d.shown().filter(function (entry) {
     return entry.id !== STORE_ENTRY_ID && !d.apps.get(entry.id);
   });
   if (!wanted.length) return;
-  d.tizen
-    .installedApps()
-    .then(function (list) {
+  appIds(d)
+    .then(function (ids) {
       return Promise.all(
         wanted.map(function (entry) {
-          return recordIfFound(d, entry, list);
+          return recordIfFound(d, entry, ids);
         })
       );
     })
     .then(undefined, function (error: unknown) {
       d.log("find-apps-failed", String(error));
     });
+}
+
+export interface AppFinder {
+  /** Looks for the first time. Until then look() does nothing: sdbd is not for use yet. */
+  start: () => void;
+  look: () => void;
+}
+
+export function createAppFinder(d: FoundAppsDeps): AppFinder {
+  let started = false;
+  const look = function (): void {
+    if (started) findApps(d);
+  };
+  return {
+    start: function () {
+      started = true;
+      look();
+    },
+    look: look
+  };
 }

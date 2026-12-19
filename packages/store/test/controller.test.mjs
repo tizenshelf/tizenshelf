@@ -19,6 +19,7 @@ import test from "node:test";
 import { buildWidget } from "../scripts/build-widget.mjs";
 import {
   catalogSite,
+  appList,
   fakeTv,
   MIRRORS,
   moduleArtifact,
@@ -114,7 +115,6 @@ async function running({
       runningApps: async () => [...tv.running],
       platformVersion: () => "9.0",
       appInfo: tv.appInfo,
-      installedApps: tv.installedApps,
       freeSpace: async () => 500 * 1024 * 1024,
       localNow: () => new Date(NOW),
       launch: async (id) => {
@@ -126,7 +126,7 @@ async function running({
     },
     sdb: {
       packageCommand: tv.sdb.packageCommand,
-      sdbShell: async () => "0 getduid\nABCDEF123456XYZ\n"
+      sdbShell: tv.sdbShell
     },
     runtime: () => runtimeFiles(path.join(widgetDir, "runtime")),
     stageDir: path.join(dir, "sdk_tools"),
@@ -438,7 +438,6 @@ test("a second start of the service finds the port taken and leaves the token al
       tizen: {
         runningApps: async () => [],
         appInfo: async () => null,
-        installedApps: async () => [],
         freeSpace: async () => 0
       },
       sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
@@ -640,7 +639,6 @@ test("another program on the store's port is not taken for a twin, is reported, 
     widgetDir,
     fetch: async () => null,
     tizen: {
-      installedApps: async () => [],
       runningApps: async () => [],
       appInfo: async () => null,
       freeSpace: async () => 0,
@@ -1569,7 +1567,6 @@ test("an app found changed outside the store stays flagged in health while the T
       sdbShell: async () => "0 getduid\nABCDEF123456XYZ\n"
     },
     tizen: {
-      installedApps: async () => [],
       runningApps: async () => [],
       appInfo: tv.appInfo,
       freeSpace: async () => 500 * 1024 * 1024,
@@ -1615,7 +1612,6 @@ test("the port of another program with no token of ours, or one that cannot be u
     tizen: {
       runningApps: async () => [],
       appInfo: async () => null,
-      installedApps: async () => [],
       freeSpace: async () => 0
     },
     sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
@@ -1666,7 +1662,6 @@ test("without a port the store takes its own, and reports another program on it"
       tizen: {
         runningApps: async () => [],
         appInfo: async () => null,
-        installedApps: async () => [],
         freeSpace: async () => 0
       },
       sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
@@ -1792,7 +1787,6 @@ test("installs the TV cannot be asked about are left for the next check, which s
         })
       ),
     tizen: {
-      installedApps: async () => [],
       runningApps: async () => [],
       appInfo: async () => Promise.reject(new Error("tizen is busy")),
       freeSpace: async () => 0,
@@ -2243,9 +2237,9 @@ test("a package with a version the store never gives is not taken for its own", 
 });
 
 test("an app removed while the TV listed its apps is not found, and a TV that cannot list them is only logged", async () => {
-  let list = async () => [{ id: FOUND + ".App", packageId: FOUND }];
+  let list = async () => appList(FOUND + ".App");
   const s = await running();
-  s.deps.tizen.installedApps = () => list();
+  s.deps.sdb.sdbShell = () => list();
   try {
     await s.call("POST", "/catalog/refresh");
     await new Promise((resolve) => setTimeout(resolve, 50));

@@ -157,6 +157,12 @@ export function fakeCatalog(...artifacts) {
   return catalog;
 }
 
+/** What sdbd answers to `0 vd_applist`, as a TV with Tizen 9 writes it. */
+export const appList = (...ids) =>
+  ids
+    .map((id) => `--------------app_tizen_id                          =${id}-------------\r\n`)
+    .join("");
+
 /** A TV's installer and app list: records commands, prints percent lines, can be told to fail. */
 export function fakeTv() {
   const tv = {
@@ -216,8 +222,8 @@ export function fakeTv() {
         return { ok: true, code: null, line: "", output: "", accepted: true };
       }
     },
-    installedApps: async () =>
-      [...tv.installed.keys()].map((id) => ({ id, packageId: id.split(".")[0] })),
+    sdbShell: async (command) =>
+      command === "0 vd_applist" ? appList(...tv.installed.keys()) : "0 getduid\nABCDEF123456XYZ\n",
     isRunning: async (appId) => tv.running.has(appId),
     appInfoError: null,
     appInfo: async (appId) => {
