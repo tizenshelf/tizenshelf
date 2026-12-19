@@ -102,7 +102,7 @@ test("it asks with Later focused, keeps every key, and gives them back", { skip 
   await page.keyboard.press("ArrowDown");
   assert.equal(await seen(page), "keydown40 keyup40");
   assert.deepEqual(await sent(page), [
-    "TsAAAAAAAA.TsNotice cmd=start",
+    "TsAAAAAAAA.TsNotice cmd=notice",
     "TizenShelf.Svc cmd=check",
     "TsAAAAAAAA.TsNotice cmd=notice"
   ]);

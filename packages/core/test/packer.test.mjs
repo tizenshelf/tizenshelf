@@ -142,7 +142,7 @@ test("an app module is packed with the layout of a widget of its own", () => {
   assert.match(text(files, "tizenshelf/start.html"), /href="start\.css"/);
 });
 
-test("a site modification is packed with the debug flag, the site and a wildcard origin", () => {
+test("a site modification is packed with the site, its script and a wildcard origin", () => {
   const entry = entryFor("demo-mod", "tizenbrew-mods", { debugStart: true });
   const files = packModule({
     entry,
@@ -164,7 +164,7 @@ test("a site modification is packed with the debug flag, the site and a wildcard
   );
   assert.match(
     text(files, "index.html"),
-    /data-mode="mods".*data-website="https:\/\/youtube\.com\/tv".*data-debug-start="1"/
+    /data-mode="mods".*data-website="https:\/\/youtube\.com\/tv" data-main="module\/dist\/user\.js" data-document-start="1"/
   );
   assert.ok(files.has("module/dist/service.js"));
 });

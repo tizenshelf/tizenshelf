@@ -3,27 +3,24 @@
 
 // It is an external script (an inline one did not run on a debug launch) that
 // reads its settings from data- attributes of its own script tag. Modes:
-// app (forward to the module's page), mods (start screen, then the site, with
-// a DevTools relaunch when the entry needs one), service (start screen only)
-// and notice (a catalog widget: only the look for an update).
+// app (forward to the module's page), mods (the site with the module's script,
+// in this window; with a DevTools relaunch for a site that cannot be in a
+// frame), service (start screen only) and notice (a catalog widget: only the
+// look for an update).
 //
-// The page never reads the shared folder (it has no file privilege): the
-// service reads the store's notice file and answers the page's app control.
-// When that file is old, the page starts the store's service, which looks at
-// the catalog and writes the file again; no store comes on screen. What there
-// is to say is in a script of its own (offer.js), loaded only then.
+// What there is to say about an update is in a script of its own (offer.js),
+// loaded only then.
 
 import type { Keys } from "./card";
 import type { Offer } from "./offer";
+import { prepareSite } from "./open-site";
 import { drawStart, fontNow, START_ICON_MAX, type StartScreen } from "./start-screen";
+import { leave, sendToService } from "./tizen-calls";
+import { lookForUpdate, STORE_SERVICE, takeUpdate, type Update } from "./update";
+import { wordsFor } from "./words";
 
 /** The start screen's words in every language, as JSON (the build puts them in). */
 declare const TIZENSHELF_WORDS: Record<string, string>;
-
-interface Update {
-  version: string;
-  language: string;
-}
 
 interface Settings {
   mode: string;
@@ -33,7 +30,9 @@ interface Settings {
   version: string;
   appPath: string;
   website: string;
-  debugStart: boolean;
+  /** The address of a site mod's script, and whether it runs before the website's own. */
+  main: string;
+  atDocumentStart: boolean;
   keys: string[];
   base: string;
   icon: string;
@@ -49,14 +48,10 @@ interface Settings {
 // not driven (DevTools took another page, or the service stopped) and the start failed. The same for
 // a page whose question is not answered: Tizen 6.0 loses one asked while the service is loaded.
 const DRIVEN_LATEST_MS = 15000;
-// The page asks its service again this long after each answer, while the store looks: 20 s in all.
-const LOOK_AGAIN_MS = [2000, 3000, 5000, 10000];
-const STORE_SERVICE = "TizenShelf.Svc";
 const STORE_APP = "TizenShelf.App";
 const SERVICE_WAIT_MS = 1500;
 const OK_KEY = 13;
 const BACK_KEY = 10009;
-const SERVICE_OPERATION = "http://tizen.org/appcontrol/operation/service";
 
 function ownScript(): HTMLScriptElement | null {
   if (document.currentScript instanceof HTMLScriptElement) return document.currentScript;
@@ -75,8 +70,11 @@ function readSettings(script: HTMLScriptElement): Settings {
   const packageId = get("package");
   // Whole addresses: the page may move on to another one, or set a base of its own.
   const base = script.src.slice(0, script.src.lastIndexOf("/") + 1);
-  const icon = document.createElement("a");
-  icon.href = get("icon") || base + "mark.png";
+  const whole = function (address: string): string {
+    const link = document.createElement("a");
+    link.href = address;
+    return link.href;
+  };
   return {
     mode: get("mode"),
     packageId: packageId,
@@ -85,10 +83,11 @@ function readSettings(script: HTMLScriptElement): Settings {
     version: get("version"),
     appPath: get("app-path"),
     website: get("website"),
-    debugStart: get("debug-start") === "1",
+    main: whole(get("main")),
+    atDocumentStart: get("document-start") === "1",
     keys: get("keys") ? get("keys").split(",") : [],
     base: base,
-    icon: icon.href,
+    icon: whole(get("icon") || base + "mark.png"),
     ownIcon: get("icon") !== "",
     entry: get("entry"),
     oldPackage: get("old-package"),
@@ -105,43 +104,6 @@ function remember(key: string, value?: string): string | null {
     return null;
   }
   return null;
-}
-
-function sendToService(
-  service: string,
-  command: string,
-  done?: (ok: boolean) => void,
-  answered?: (answer: string[]) => void
-): void {
-  if (typeof tizen === "undefined") {
-    if (done) done(false);
-    return;
-  }
-  // null, not undefined: Tizen 3.0 refuses the call with a TypeMismatchError for a missing callback
-  const reply = !answered
-    ? null
-    : {
-        onsuccess: function (data: TizenAppControlData[]): void {
-          const item = data.find((entry) => entry.key === "answer");
-          answered(item ? item.value : []);
-        },
-        onfailure: function (): void {
-          answered([]);
-        }
-      };
-  try {
-    const control = new tizen.ApplicationControl(SERVICE_OPERATION, null, null, null, [
-      new tizen.ApplicationControlData("cmd", [command])
-    ]);
-    const settle = function (ok: boolean): () => void {
-      return function () {
-        if (done) done(ok);
-      };
-    };
-    tizen.application.launchAppControl(control, service, settle(true), settle(false), reply);
-  } catch {
-    if (done) done(false);
-  }
 }
 
 // The start screen, drawn once (start-screen.ts); none on a page without its root (a catalog
@@ -221,30 +183,22 @@ function showOffer(settings: Settings, update: Update, keys: Keys, later: () => 
   document.documentElement.appendChild(script);
 }
 
-// The look for an update as the app opens. Nothing found yet and the store has not looked lately:
-// the store's service looks, and this page asks again a few times. An update found before any key
-// was pressed asks for an answer; a later one only says so.
-function lookForUpdate(settings: Settings): void {
+// The look for an update as a catalog widget opens. One found before any key was pressed asks for an
+// answer; a later one only says so.
+function offerUpdate(settings: Settings): void {
   const keys = watchKeys();
-  let asked = 0;
-  let sent = false;
   const look = function (): void {
-    sendToService(settings.service, asked ? "notice" : "start", undefined, function (answer) {
-      if (answer[0] === "ask") {
-        showOffer(settings, { version: answer[1], language: answer[2] }, keys, function () {
+    lookForUpdate(
+      settings.service,
+      function (update) {
+        showOffer(settings, update, keys, function () {
           // the app goes on by itself
         });
-        return;
+      },
+      function () {
+        keys.free();
       }
-      if (answer[0] === "stale" && !sent) {
-        sent = true;
-        sendToService(STORE_SERVICE, "check");
-      }
-      if (answer[0] === "stale" && asked < LOOK_AGAIN_MS.length) {
-        setTimeout(look, LOOK_AGAIN_MS[asked]);
-        asked += 1;
-      } else keys.free();
-    });
+    );
   };
   // The app's own start comes first.
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", look);
@@ -326,12 +280,12 @@ function keptOffer(settings: Settings): Update | null {
   return { version: kept[0], language: kept[1] };
 }
 
-// A site mod that needs DevTools. The TV's app list starts it without them, and sdbd refuses a
-// DevTools start while it runs: the store comes forward with this same screen (its app control
-// carries what the screen shows and when it began), this page leaves once the store covers it, and
-// its service starts it again with DevTools. The page asks for that before the store comes: the
-// service waits for the page to leave, and a covered page has no time left. It cannot be left to the
-// store: up to Tizen 6.5 no app may start the service of another package.
+// A site that cannot be in a frame needs DevTools. The TV's app list starts the app without them, and
+// sdbd refuses a DevTools start while it runs: the store comes forward with this same screen (its
+// app control carries what the screen shows and when it began), this page leaves once the store
+// covers it, and its service starts it again with DevTools. The page asks for that before the store
+// comes: the service waits for the page to leave, and a covered page has no time left. It cannot be
+// left to the store: up to Tizen 6.5 no app may start the service of another package.
 //
 // A page DevTools does not drive is of no use behind another app: it leaves when it is hidden (the
 // store covers it, or Home), so the next start is a new one and nothing waits for it to leave.
@@ -396,18 +350,6 @@ function handoverFailed(settings: Settings): void {
 function leaveForGood(settings: Settings): void {
   if (waiting) sendToService(settings.service, "cancel");
   leave();
-}
-
-/** Ends the app; false when the TV refused (or this is no TV). */
-function leave(): boolean {
-  if (typeof tizen === "undefined") return false;
-  try {
-    tizen.application.getCurrentApplication().exit();
-    return true;
-  } catch {
-    // the TV ends it with its own key
-    return false;
-  }
 }
 
 function startKey(settings: Settings): string {
@@ -534,55 +476,107 @@ function mapOldPackage(settings: Settings): void {
   }
 }
 
+// `since`: when an earlier page of this start began to show the screen.
+function startWithDevtools(settings: Settings, since?: number): void {
+  watchForFailure(settings);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden || driven || asking) return;
+    if (uncovered) leaveForGood(settings);
+    else leave();
+  });
+  // Back on the start screen ends this start: the TV shows where the person came from.
+  window.addEventListener("keydown", function (event) {
+    if (event.keyCode !== BACK_KEY) return;
+    remember(startKey(settings), "");
+    leaveForGood(settings);
+  });
+  const shown = startScreen(settings, since);
+  if (launchData().error) {
+    remember(startKey(settings), "");
+    showFailure(settings);
+    return;
+  }
+  if (shown) shown.starting();
+  const kept = keptOffer(settings);
+  if (kept) {
+    showOffer(settings, kept, watchKeys(), function () {
+      beginDebug(settings);
+    });
+  } else beginDebug(settings);
+}
+
+// The website in this window, under the start screen until it shows something. An update the app
+// heard of while it last ran is offered before.
+function openSite(settings: Settings, root: HTMLElement, shown: StartScreen): void {
+  let failed = false;
+  const open = function (): void {
+    failed = false;
+    shown.starting();
+    prepareSite({
+      website: settings.website,
+      main: settings.main,
+      atDocumentStart: settings.atDocumentStart,
+      service: settings.service,
+      name: settings.name,
+      words: wordsFor(TIZENSHELF_WORDS, navigator.language || "en"),
+      base: settings.base,
+      screen: root
+    })
+      .then(function (site) {
+        if (!site) {
+          window.removeEventListener("keydown", onKey);
+          startWithDevtools(settings);
+          return;
+        }
+        const go = function (): void {
+          location.replace(site.address);
+        };
+        const kept = takeUpdate(site.storage, settings.version);
+        if (kept) showOffer(settings, kept, watchKeys(), go);
+        else go();
+      })
+      .catch(function () {
+        failed = true;
+        shown.failed(true);
+      });
+  };
+  const onKey = function (event: KeyboardEvent): void {
+    if (event.keyCode === BACK_KEY) leave();
+    if (event.keyCode === OK_KEY && failed) open();
+  };
+  window.addEventListener("keydown", onKey);
+  open();
+}
+
 function main(): void {
   const script = ownScript();
   if (!script) return;
   const settings = readSettings(script);
   if (settings.mode === "notice") {
     mapOldPackage(settings);
-    lookForUpdate(settings);
+    offerUpdate(settings);
     return;
   }
   registerKeys(settings);
-  if (settings.mode === "mods" && settings.debugStart) {
-    const since = Number(remember(startKey(settings)) || 0);
-    watchForFailure(settings);
-    document.addEventListener("visibilitychange", function () {
-      if (!document.hidden || driven || asking) return;
-      if (uncovered) leaveForGood(settings);
-      else leave();
-    });
-    // Back on the start screen ends this start: the TV shows where the person came from.
-    window.addEventListener("keydown", function (event) {
-      if (event.keyCode !== BACK_KEY) return;
-      remember(startKey(settings), "");
-      leaveForGood(settings);
-    });
-    if (launchData().error) {
-      remember(startKey(settings), "");
-      startScreen(settings, since);
-      showFailure(settings);
-      return;
-    }
-    const shown = startScreen(settings, since);
-    if (shown) shown.starting();
-    const kept = keptOffer(settings);
-    if (kept) {
-      showOffer(settings, kept, watchKeys(), function () {
-        beginDebug(settings);
-      });
-    } else beginDebug(settings);
+  const since = Number(remember(startKey(settings)) || 0);
+  if (settings.mode === "mods" && (since || launchData().error)) {
+    startWithDevtools(settings, since);
     return;
   }
   // The first action of a normal launch: start the service, which never assumes another way of starting.
   const shown = startScreen(settings);
+  const root = document.getElementById("os-start");
+  if (settings.mode === "mods" && shown && root) {
+    sendToService(settings.service, "start");
+    openSite(settings, root, shown);
+    return;
+  }
   if (shown) shown.starting();
   let proceeded = false;
   const proceed = function (): void {
     if (proceeded) return;
     proceeded = true;
     if (settings.mode === "app") location.replace(settings.appPath);
-    else if (settings.mode === "mods") location.replace(settings.website);
     else if (shown) shown.running();
   };
   sendToService(settings.service, "start", proceed);

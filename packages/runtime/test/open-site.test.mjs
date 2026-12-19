@@ -1,0 +1,199 @@
+// A site mod's start in Chromium, from the app's page to the website with the mod, in one window.
+// Web security is off, as a TV has it for an app's own page.
+/* global window, document */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import path from "node:path";
+import test, { after } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
+// Playwright needs Node 20; on older Nodes, or without its Chromium, the whole file skips.
+const { findChromium } =
+  parseInt(process.versions.node, 10) >= 20
+    ? await import("../../tizen-emulator/dist/index.js")
+    : {};
+const skip = findChromium?.() ? false : "no Chromium installed, or Node below 20";
+const { chromium } = skip ? {} : await import("playwright-core");
+
+// app.test serves the package; site.test is the website, which the running test answers for.
+let site;
+const server = createServer((request, response) => {
+  if (request.url === "/favicon.ico") return response.writeHead(404).end();
+  if (request.headers.host === "app.test") return servePackage(request.url, response);
+  site.asked.push(request.method + " " + request.headers.host + request.url);
+  if (site.down) return request.socket.destroy();
+  // as youtube.com does
+  if (request.headers.host === "site.test")
+    return response.writeHead(301, { Location: "http://www.site.test" + request.url }).end();
+  if (request.url === "/robots.txt") return response.writeHead(200, site.robotsHeaders).end();
+  return response.writeHead(200, { "Content-Type": "text/html", ...site.headers }).end(SITE);
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+// a file that skips its tests ends all the same
+server.unref();
+const browser = skip
+  ? null
+  : await chromium.launch({
+      executablePath: findChromium(),
+      args: [
+        "--disable-web-security",
+        "--disable-site-isolation-trials",
+        `--host-resolver-rules=MAP *.test 127.0.0.1:${server.address().port}`
+      ]
+    });
+after(() => browser?.close());
+
+const NAME = "</script><b id=no>Demo & \u2028";
+const attribute = (text) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="tizenshelf/start.css"></head>
+<body><div id="os-start"></div><script src="tizenshelf/shim.js" data-mode="mods"
+  data-package="TsAAAAAAAA" data-name="${attribute(NAME)}" data-version="1.0.0"
+  data-icon="tizenshelf/icon.png" data-website="http://site.test/tv" data-main="module/mod.js"
+></script></body></html>`;
+// a mod with everything that could end its script early
+const MOD = `window.mods = (window.mods || 0) + 1; window.text = "</script>\u2028<!--";`;
+const SITE = `<!doctype html><body><p>The site</p><script>
+  window.keys = []; addEventListener("keydown", function (e) { keys.push(e.keyCode); });
+</script></body>`;
+const TIZEN = `window.tizen = {
+  ApplicationControl: function (op, a, b, c, data) { this.data = data; },
+  ApplicationControlData: function (key, value) { this.key = key; this.value = value; },
+  application: {
+    getCurrentApplication: function () {
+      return { exit: function () {}, getRequestedAppControl: function () { return { appControl: { data: [] } }; } };
+    },
+    launchAppControl: function (control, id, ok, bad, reply) {
+      (window.sent = window.sent || []).push(control.data[0].value[0]);
+      if (reply) setTimeout(function () {
+        reply.onsuccess([{ key: "answer", value: ["ask", "1.2.0", "en"] }]);
+      }, 0);
+    }
+  }
+};`;
+
+function servePackage(url, response) {
+  if (url === "/") return response.writeHead(200, { "Content-Type": "text/html" }).end(PAGE);
+  if (url === "/module/mod.js") return response.end(MOD);
+  const name = path.basename(url);
+  const type = { ".css": "text/css", ".png": "image/png" }[path.extname(name)];
+  if (type) response.setHeader("Content-Type", type);
+  return response.end(readFileSync(path.join(dist, name === "icon.png" ? "mark.png" : name)));
+}
+
+/** The app on a TV of its own, and the website: its headers, and whether it is down. */
+async function tv(answers = {}) {
+  site = { ...answers, asked: [] };
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  await context.addInitScript(`if (window === top) { ${TIZEN} }`);
+  const open = async () => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    await page.goto("http://app.test/");
+    return page;
+  };
+  return { open, close: () => context.close() };
+}
+
+const uncovered = (page) =>
+  page.waitForFunction(
+    () => window.frames[0]?.mods && document.getElementById("os-start").style.display === "none"
+  );
+const title = (page) =>
+  page.waitForFunction(() => document.querySelector("#os-start h1").textContent);
+
+test(
+  "the site opens in the app's window with the mod, the keys and the app's screen",
+  { skip },
+  async () => {
+    const own = await tv({
+      headers: {
+        "X-Frame-Options": "SAMEORIGIN",
+        "Content-Security-Policy": "require-trusted-types-for 'script'"
+      }
+    });
+    const page = await own.open();
+    await uncovered(page);
+    const seen = await page.evaluate(() => ({
+      origin: window.origin,
+      address: window.frames[0].location.href,
+      mods: window.frames[0].mods,
+      text: window.frames[0].text,
+      icon: document.querySelector("#os-start img").src.slice(0, 22),
+      size: document.querySelector("iframe").getBoundingClientRect().toJSON(),
+      markup: document.getElementById("no")
+    }));
+    assert.equal(seen.origin, "http://www.site.test");
+    assert.equal(seen.address, "http://www.site.test/tv");
+    assert.equal(seen.mods, 1);
+    assert.equal(seen.text, "</script>\u2028<!--");
+    assert.equal(seen.icon, "data:image/png;base64,");
+    assert.deepEqual([seen.size.width, seen.size.height], [1920, 1080]);
+    assert.equal(seen.markup, null, "a name is never markup");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await page.evaluate(() => Array.from(window.frames[0].keys)), [13]);
+    // the site loads itself again
+    await page.evaluate(() => {
+      window.frames[0].mods = 0;
+      window.frames[0].location.reload();
+    });
+    await page.waitForFunction(() => window.frames[0].mods === 1);
+    await own.close();
+  }
+);
+
+test("the next start asks nothing, and offers the update heard of before", { skip }, async () => {
+  const own = await tv();
+  const first = await own.open();
+  await uncovered(first);
+  await first.waitForFunction(() => localStorage.getItem("tizenshelf.offer") === "1.2.0 en");
+  await first.close();
+  assert.equal(site.asked.filter((line) => line.startsWith("HEAD")).length, 2, "and its redirect");
+  site.asked.length = 0;
+  const next = await own.open();
+  await next.waitForSelector(".ts-plate.on");
+  assert.deepEqual(site.asked, ["GET www.site.test/robots.txt"]);
+  assert.equal(new URL(next.url()).host, "app.test", "the site waits for the answer");
+  await next.waitForTimeout(700);
+  await next.keyboard.press("Enter");
+  await uncovered(next);
+  await own.close();
+});
+
+test("a site that cannot be in a frame goes on with DevTools", { skip }, async () => {
+  // as mewdew does, and as twitch.tv does for its robots.txt alone
+  for (const answers of [
+    { headers: { "X-Frame-Options": "DENY" } },
+    { robotsHeaders: { "X-Frame-Options": "SAMEORIGIN" } }
+  ]) {
+    const own = await tv(answers);
+    const page = await own.open();
+    await page.waitForFunction(() => window.sent.includes("begin"));
+    assert.equal(new URL(page.url()).host, "app.test");
+    await own.close();
+  }
+});
+
+test("a site that is down says so, and OK opens it once it is back", { skip }, async () => {
+  const own = await tv({ down: true });
+  const page = await own.open();
+  await title(page);
+  assert.match(await page.textContent("#os-start h1"), /could not start/);
+  site.down = false;
+  await page.keyboard.press("Enter");
+  await uncovered(page);
+  // it goes down while it runs
+  site.down = true;
+  await page.evaluate(() => window.frames[0].location.reload());
+  await title(page);
+  site.down = false;
+  await page.keyboard.press("Enter");
+  await uncovered(page);
+  // the kept address may be the reason: the next start asks for it again, before it offers the update
+  await page.close();
+  site.asked.length = 0;
+  await (await own.open()).waitForSelector(".ts-plate.on");
+  assert.ok(site.asked.includes("HEAD site.test/tv"));
+  await own.close();
+});

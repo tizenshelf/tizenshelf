@@ -1,5 +1,5 @@
 // Bundles what ships inside every packed app into dist/: the page shim, the
-// service runtime, the start screen, its styles and font, the mark and
+// host document's script, the service runtime, the start screen, its styles and font, the mark and
 // files.js. tsc has already lowered the sources to ES5 in build/; esbuild only
 // joins them, and the result is checked to parse as ES5.
 import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -24,6 +24,15 @@ await build({
   charset: "utf8",
   minify: true,
   define: { TIZENSHELF_WORDS: words((key) => /^start\.app/.test(key)) }
+});
+await build({
+  ...common,
+  entryPoints: [path.join(root, "build", "page", "host.js")],
+  outfile: path.join(dist, "host.js"),
+  format: "iife",
+  platform: "browser",
+  charset: "utf8",
+  minify: true
 });
 await build({
   ...common,
@@ -70,7 +79,7 @@ const copies = [
 for (const [from, to] of copies) copyFileSync(path.join(root, from), path.join(dist, to));
 
 // The bundles run on Tizen 5.5 (Chromium 56, Node 4.4.3): anything past ES5 is a bug.
-for (const name of ["shim.js", "offer.js", "dev-loader.js", "service.js", "files.js"]) {
+for (const name of ["shim.js", "host.js", "offer.js", "dev-loader.js", "service.js", "files.js"]) {
   parse(readFileSync(path.join(dist, name), "utf8"), { ecmaVersion: 5 });
 }
 console.log("runtime bundled: " + copies.length + " files, shim.js and service.js parse as ES5");
