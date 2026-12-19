@@ -121,15 +121,18 @@ function sendToService(
     if (done) done(false);
     return;
   }
-  const reply = answered && {
-    onsuccess: function (data: TizenAppControlData[]): void {
-      const item = data.find((entry) => entry.key === "answer");
-      answered(item ? item.value : []);
-    },
-    onfailure: function (): void {
-      answered([]);
-    }
-  };
+  // null, not undefined: Tizen 3.0 refuses the call with a TypeMismatchError for a missing callback
+  const reply = !answered
+    ? null
+    : {
+        onsuccess: function (data: TizenAppControlData[]): void {
+          const item = data.find((entry) => entry.key === "answer");
+          answered(item ? item.value : []);
+        },
+        onfailure: function (): void {
+          answered([]);
+        }
+      };
   try {
     const control = new tizen.ApplicationControl(SERVICE_OPERATION, null, null, null, [
       new tizen.ApplicationControlData("cmd", [command])
