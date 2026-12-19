@@ -44,6 +44,8 @@ export interface JobView {
   state: "queued" | "running";
   step?: string;
   percent?: number;
+  /** The person asked for it just now and the service has not confirmed it yet (state.ts). */
+  asked?: true;
 }
 export interface SettingsView {
   quietStart: string;

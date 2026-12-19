@@ -70,7 +70,7 @@ export const ev = {
   /** Curves and durations; nothing else moves. */
   ease: "cubic-bezier(.2,.9,.25,1)",
   fadeEase: "cubic-bezier(.4,0,.2,1)",
-  ms: { focus: 240, card: 260, scroll: 420, fade: 520, text: 200, enter: 360 },
+  ms: { press: 70, focus: 240, card: 260, scroll: 420, fade: 520, text: 200, enter: 360 },
   safe: { x: 96, top: 48, bottom: 1026 },
   /** A square card: six across the safe area (6 x 248 + 5 x 48 = 1728). */
   card: { w: 248, h: 248, gap: 48 },

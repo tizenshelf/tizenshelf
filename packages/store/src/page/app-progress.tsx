@@ -29,7 +29,7 @@ export function jobOf(view: StoreView, id: string): LiveJob | undefined {
   const queued = view.state?.queue.find((j) => j.entryId === id);
   if (!queued) return undefined;
   const step = queued.state === "queued" ? "queued" : (queued.step ?? "install");
-  return { kind: queued.kind, step: step, percent: queued.percent };
+  return { kind: queued.kind, step: step, percent: queued.percent, asked: queued.asked };
 }
 
 /** The button's words for the step a job is on. */
