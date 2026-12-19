@@ -8,9 +8,11 @@ release page, where the downloads are; the newest is
 [the latest release](https://github.com/tizenshelf/tizenshelf/releases/latest). A version that
 says "Not published" has no release page and no downloads: its heading links to its source.
 
-Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#060---2026-12-05) · [0.5.2](#052---2026-12-04) · [0.5.1](#051---2026-12-04) · [0.5.0](#050---2026-12-04) · [0.4.0](#040---2026-12-02) · [0.3.0](#030---2026-12-02) · [0.2.0](#020---2026-12-02) · [0.1.0](#010---2026-12-02)
+Versions: [0.11.0](#0110---2026-12-19) · [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0](#090---2026-12-15) · [0.8.0](#080---2026-12-09) · [0.7.0](#070---2026-12-08) · [0.6.0](#060---2026-12-05) · [0.5.2](#052---2026-12-04) · [0.5.1](#051---2026-12-04) · [0.5.0](#050---2026-12-04) · [0.4.0](#040---2026-12-02) · [0.3.0](#030---2026-12-02) · [0.2.0](#020---2026-12-02) · [0.1.0](#010---2026-12-02)
 
 ## [Unreleased]
+
+## [0.11.0] - 2026-12-19
 
 ## [0.10.1] - 2026-12-16
 
@@ -475,6 +477,7 @@ Not published. Its changes are part of 0.5.0.
 - Community discovery, report triage, and a watch on upstreams that stop
   matching their entry.
 
+[0.11.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.11.0
 [0.10.1]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.10.1
 [0.10.0]: https://github.com/tizenshelf/tizenshelf/tree/v0.10.0
 [0.9.0]: https://github.com/tizenshelf/tizenshelf/releases/tag/v0.9.0
