@@ -62,8 +62,6 @@ export interface PackInput {
   /** The store's install counter for this app, from 1. */
   counter: number;
   runtime: RuntimeFiles;
-  /** A user agent for a site modification to present. */
-  userAgent?: string;
   /** The app's own icon (a PNG the store checked against the entry's pin) for its home-screen tile. */
   icon?: Buffer;
   /** The TV takes Tizen's launch screen away when the page asks: a site modification gets one. */
@@ -274,7 +272,6 @@ export function packModule(input: PackInput): Map<string, Buffer> {
           evaluateScriptOnDocumentStart: manifest.evaluateScriptOnDocumentStart === true,
           keys: manifest.keys ?? [],
           hosts: entry.hosts,
-          userAgent: input.userAgent ?? null,
           debugStart: entry.debugStart,
           moduleVersion: manifest.version
         },
@@ -591,7 +588,6 @@ export function repackWgt(input: PackInput): Map<string, Buffer> {
           evaluateScriptOnDocumentStart: false,
           keys: [],
           hosts: entry.hosts,
-          userAgent: null,
           debugStart: false,
           moduleVersion: "",
           startPage: declared

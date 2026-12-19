@@ -528,7 +528,6 @@ async function benchAttach() {
       appId,
       config: {
         websiteURL: "https://site.example/",
-        userAgent: null,
         evaluateScriptOnDocumentStart: true
       },
       readScript: () => "window.__mod = 1;",

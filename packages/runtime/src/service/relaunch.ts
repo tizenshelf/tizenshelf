@@ -11,7 +11,7 @@ export interface RelaunchDeps {
   appId: string;
   /** The TV's Tizen version ("6.0"), or null when the TV does not say. */
   platformVersion: string | null;
-  config: { websiteURL: string; userAgent: string | null; evaluateScriptOnDocumentStart: boolean };
+  config: { websiteURL: string; evaluateScriptOnDocumentStart: boolean };
   /** The text of the module's main script. */
   readScript(): string;
   sdbShell(command: string, options?: SdbOptions): Promise<string>;
@@ -176,7 +176,6 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
         const loaded = startSession({
           client: client,
           websiteURL: deps.config.websiteURL,
-          userAgent: deps.config.userAgent,
           script: deps.readScript(),
           atDocumentStart: deps.config.evaluateScriptOnDocumentStart,
           log: deps.log

@@ -148,8 +148,7 @@ test("a site modification is packed with the debug flag, the site and a wildcard
     entry,
     files: modsModule({ evaluateScriptOnDocumentStart: true }),
     counter: 1,
-    runtime,
-    userAgent: "Mozilla/5.0 (Test)"
+    runtime
   });
   const config = text(files, "config.xml");
   assert.match(config, /<access origin="\*"/);
@@ -160,8 +159,8 @@ test("a site modification is packed with the debug flag, the site and a wildcard
   assert.ok(!config.includes("content-security-policy"));
   const app = JSON.parse(text(files, "tizenshelf/app.json"));
   assert.deepEqual(
-    [app.websiteURL, app.main, app.debugStart, app.evaluateScriptOnDocumentStart, app.userAgent],
-    ["https://youtube.com/tv", "module/dist/user.js", true, true, "Mozilla/5.0 (Test)"]
+    [app.websiteURL, app.main, app.debugStart, app.evaluateScriptOnDocumentStart],
+    ["https://youtube.com/tv", "module/dist/user.js", true, true]
   );
   assert.match(
     text(files, "index.html"),
