@@ -347,8 +347,7 @@ test("right to left: the top bar and the start screen mirror, translated", async
   const i18n = await import("../build/page/i18n.js");
   const { TopBar } = await import("../build/page/rail.js");
   const { StartScreen } = await import("../build/page/shell.js");
-  const html = () =>
-    render(h("div", null, [h(TopBar, { selected: "home", updates: 3 }), h(StartScreen)]));
+  const html = () => render(h("div", null, [h(TopBar, { selected: "home" }), h(StartScreen)]));
   assert.match(html(), /class="os-brand" style="position:absolute;top:58px;left:96px;"/);
   i18n.setLanguage("ar");
   const rtl = html();

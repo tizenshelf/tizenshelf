@@ -413,8 +413,8 @@ test("one update: Later has the focus, and the page gets no key", { skip }, asyn
   await page.keyboard.press("Enter");
   await gone(page);
   assert.deepEqual(await sent(page, posts, 1), ["asked nuvio"]);
-  // it waits in My apps, with the count on the tab
-  assert.match(await page.textContent("#os-bar"), /My apps2/);
+  // it waits in My apps, with the dot on the tab
+  assert.match(await page.getAttribute("#f-rail-my-apps", "aria-label"), /Update available/);
   // the keys are the page's again, and nothing more is asked this time
   await page.waitForTimeout(900);
   await page.keyboard.press("ArrowDown");
