@@ -480,7 +480,6 @@
   "shots.label": "Ảnh chụp màn hình {n} trên {count}",
   "shots.ours": "Do TizenShelf chụp",
   "shots.oursFull": "Do TizenShelf chụp trên TV thử nghiệm, không phải của nhà phát triển",
-  "start.app": "Đang khởi động {name}…",
   "start.app.failed": "Không thể khởi động {name}",
   "start.app.retry": "Nhấn OK để thử lại.",
   "start.app.running": "{name} đang chạy. Bạn có thể rời màn hình này.",

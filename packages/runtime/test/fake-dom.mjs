@@ -60,7 +60,6 @@ export function startShown(root) {
     icon: picture ? picture.src : null,
     tile: letter ? icon.style.backgroundImage + " " + letter.textContent : null,
     title: root.find("h1")?.textContent ?? null,
-    hint: root.find("p")?.textContent ?? null,
-    delay: root.find("i")?.style.animationDelay ?? null
+    hint: root.find("p")?.textContent ?? null
   };
 }

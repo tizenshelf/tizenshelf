@@ -6,10 +6,6 @@
 import { letterTileBackground } from "@tizenshelf/core/dist/letter-tile";
 import { isRightToLeft, say, wordsCode, wordsFor, type Words } from "./words";
 
-/** When the track begins to draw in (start.css .run). */
-const DRAW_AT = 200;
-/** When the track is drawn and its bar begins to sweep (start.css .run i). */
-const LINE_AT = 840;
 /** The longest icon (a data address) an app hands to the store with its start. */
 export const START_ICON_MAX = 60000;
 
@@ -44,8 +40,6 @@ export interface StartApp {
   icon: string;
   /** The two colours from the app's icon ("#rrggbb,#rrggbb", packer start-colours.ts), or "". */
   colours?: string;
-  /** The TV's launch screen showed the icon before this screen: it does not arrive again. */
-  launchScreen?: boolean;
 }
 
 const COLOURS = /^(#[0-9a-f]{6}),(#[0-9a-f]{6})$/;
@@ -57,7 +51,7 @@ export function startBackground(colours: string): string {
 }
 
 export interface StartScreen {
-  /** "Starting <name>…" with the running line. */
+  /** The icon alone. */
   starting(): void;
   /** "<name> could not start", with `retry` under it when given. */
   failed(retry: boolean): void;
@@ -69,15 +63,13 @@ export interface StartScreen {
 
 /**
  * Draws the start screen into `root` (an empty element with the id os-start) in the language of
- * `tag`, from `all` (every language's words as JSON). With `since`, the time another page began to
- * show this screen, it takes that screen over as it is: no entrance, the line where it had got to.
+ * `tag`, from `all` (every language's words as JSON).
  */
 export function drawStart(
   root: HTMLElement,
   app: StartApp,
   all: Record<string, string>,
-  tag: string,
-  since?: number
+  tag: string
 ): StartScreen {
   const words: Words = wordsFor(all, tag);
   root.setAttribute("lang", wordsCode(all, tag));
@@ -98,27 +90,17 @@ export function drawStart(
   } else tile();
   const title = add(stage, "h1", "");
   const hint = add(stage, "p", "");
-  const track = add(stage, "div", "run");
-  const car = add(track, "i", "");
-  const now = new Date().getTime();
-  const taken = since !== undefined && since > 0 && since <= now;
-  // the track and its bar go on from where the other page had got to, so nothing jumps
-  if (taken) {
-    track.style.animationDelay = String(DRAW_AT - (now - since)) + "ms";
-    car.style.animationDelay = String(LINE_AT - (now - since)) + "ms";
-  }
+  add(add(stage, "div", "run"), "i", "");
   const show = function (text: string, under: string, still: boolean): void {
     title.textContent = text;
     hint.textContent = under;
-    root.className =
-      "shown" + (taken ? " cont" : "") + (app.launchScreen ? " ls" : "") + (still ? " still" : "");
+    root.className = "shown" + (still ? " still" : "");
   };
   return {
     starting: function () {
-      // Under the TV's launch screen (its picture is this screen without words): the icon alone,
-      // so the picture and every page of the start look the same until the site draws.
-      if (app.launchScreen) show("", "", true);
-      else show(say(words, "start.app", app.name), "", false);
+      // As the TV's own launch picture, which cannot move or say more: the TV, the app and the store
+      // show this screen in turn, and it must not change between them.
+      show("", "", true);
     },
     failed: function (retry) {
       show(

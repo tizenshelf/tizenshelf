@@ -480,7 +480,6 @@
   "shots.label": "Στιγμιότυπο {n} από {count}",
   "shots.ours": "Από το TizenShelf",
   "shots.oursFull": "Τραβήχτηκε από το TizenShelf σε τηλεόραση δοκιμών, όχι από τους δημιουργούς",
-  "start.app": "Εκκίνηση του {name}…",
   "start.app.failed": "Δεν ήταν δυνατή η εκκίνηση του {name}",
   "start.app.retry": "Πατήστε OK για να δοκιμάσετε ξανά.",
   "start.app.running": "Το {name} εκτελείται. Μπορείτε να φύγετε από αυτή την οθόνη.",

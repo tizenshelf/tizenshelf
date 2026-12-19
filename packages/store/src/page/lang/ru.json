@@ -480,7 +480,6 @@
   "shots.label": "Снимок экрана {n} из {count}",
   "shots.ours": "Снято TizenShelf",
   "shots.oursFull": "Снято TizenShelf на тестовом телевизоре, а не авторами",
-  "start.app": "Запуск {name}…",
   "start.app.failed": "Не удалось запустить {name}",
   "start.app.retry": "Нажмите OK, чтобы повторить попытку.",
   "start.app.running": "{name} работает. Этот экран можно закрыть.",

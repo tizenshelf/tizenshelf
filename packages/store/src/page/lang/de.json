@@ -480,7 +480,6 @@
   "shots.label": "Bildschirmfoto {n} von {count}",
   "shots.ours": "Aufgenommen von TizenShelf",
   "shots.oursFull": "Von TizenShelf auf einem Testfernseher aufgenommen, nicht von den Entwicklern",
-  "start.app": "{name} wird gestartet…",
   "start.app.failed": "{name} konnte nicht starten",
   "start.app.retry": "Drücke OK, um es erneut zu versuchen.",
   "start.app.running": "{name} läuft. Du kannst diesen Bildschirm verlassen.",

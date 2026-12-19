@@ -253,10 +253,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
   const attrs = shimAttributes(entry, manifest, packageId, appPath);
   if (input.icon) attrs.icon = "tizenshelf/icon.png";
   if (colours) attrs.colours = colours.join(",");
-  if (launchScreen) {
-    attrs["launch-screen"] = "1";
-    out.set(LAUNCH_IMAGE, launchImage(colours, png));
-  }
+  if (launchScreen) out.set(LAUNCH_IMAGE, launchImage(colours, png));
   out.set("index.html", fill(runtime.startScreen, "tizenshelf/", entry.name, attrs));
   out.set("tizenshelf/start.html", fill(runtime.startScreen, "", entry.name, attrs));
   addRuntimeFiles(out, runtime);
