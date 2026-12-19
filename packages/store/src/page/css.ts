@@ -94,6 +94,10 @@ const base = [
   ".os-btn.f:before,.os-btn.f:after{transform:scale(" + String(ev.lift.button) + ")}",
   ".os-btn.f:before{opacity:1;visibility:visible;transition-delay:0s}",
   ".os-btn.f:after{background:" + ev.text + "}",
+  // pressed: back down to its size at rest, at once (keys.ts takes the class off again)
+  ".os-btn.f.p:before,.os-btn.f.p:after{transform:scale(1);transition-duration:" +
+    String(ev.ms.press) +
+    "ms}",
   ".os-btn>*+*{margin-left:14px}",
   // Overpass's ascender is taller than its descender, so a line centred in a box sits about
   // .1 em high (3 px on a 30 px label). The words of buttons and tabs come down by that much;

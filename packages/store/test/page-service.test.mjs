@@ -75,6 +75,41 @@ test("job steps reach the screens once per frame; only the end of a job reads th
   store.stop();
 });
 
+test("a job shows from the press on, until the service says how it goes or refuses it", async () => {
+  const fake = fakeIo();
+  const store = createStore(fake.io);
+  const base = fake.io.request;
+  let answer;
+  fake.io.request = async (method, path, token, body) => {
+    if (method === "POST") await new Promise((resolve) => (answer = resolve));
+    const reply = await base(method, path, token, body);
+    return { ...reply, body: JSON.parse(JSON.stringify(reply.body)) };
+  };
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  const rows = () => store.view().state.queue.map((job) => [job.entryId, job.kind, job.asked]);
+  const installing = store.view().api.install("x");
+  assert.deepEqual(rows(), [["x", "install", true]], "at once, before any answer");
+  // a state read before the service took the job does not hide it
+  fake.events().handler({ type: "catalog", data: null });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual(rows(), [["x", "install", true]]);
+  fake.state.queue = [{ entryId: "x", kind: "install", reason: "user", state: "running" }];
+  answer();
+  await installing;
+  await until(() => rows()[0][2] === undefined, "the service's own row");
+  assert.equal(rows().length, 1);
+  // a refusal (the fake's 409) takes it back
+  const undoing = store.view().api.undo("y");
+  assert.equal(rows().length, 2);
+  await until(() => answer, "the request");
+  answer();
+  await undoing;
+  assert.deepEqual(rows(), [["x", "install", undefined]]);
+  assert.equal(store.view().notice, "UNDO_EXPIRED");
+  store.stop();
+});
+
 test("a failure from while no page listened shows once, and a dismissed one stays dismissed", async () => {
   const kept = {};
   globalThis.localStorage = {
