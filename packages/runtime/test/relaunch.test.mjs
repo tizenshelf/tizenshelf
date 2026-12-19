@@ -89,7 +89,8 @@ async function setup(options = {}) {
     sleep: async () => undefined,
     log: (event, detail) => logs.push([event, detail]),
     onPort: options.onPort,
-    onFailure: (reason) => failures.push(reason)
+    onFailure: (reason) => failures.push(reason),
+    onIdle: () => logs.push(["idle", failures.length])
   };
   const relauncher = createRelauncher(deps);
   const commandsNamed = (method) => commands.filter((command) => command.method === method);
@@ -334,6 +335,7 @@ test("an sdb failure is logged, reported once, and a new request is allowed", as
   const t = await setup({ sdbError: "SDB_UNREACHABLE" });
   await t.relauncher.request();
   assert.deepEqual(t.failures, ["SDB_UNREACHABLE"]);
+  assert.deepEqual(t.logs.at(-1), ["idle", 1], "over once the failure was told");
   assert.equal(t.relauncher.isBusy(), false);
   assert.ok(t.logs.some(([event]) => event === "relaunch-failed"));
   await t.relauncher.request();
@@ -378,6 +380,7 @@ test("a session that closes before the page loaded, the app still running, is a 
   late.connection().close();
   await late.until(() => !late.relauncher.isBusy(), "the relauncher to see DevTools close");
   assert.deepEqual(late.failures, []);
+  assert.deepEqual(late.logs.at(-1), ["idle", 0]);
   await late.server.close();
 });
 

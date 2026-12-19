@@ -45,17 +45,19 @@ let idleEnd: ReturnType<typeof setTimeout> | undefined;
 // process held on the TV. The page starts it again with its next question.
 const IDLE_END_MS = 30000;
 
+function end(): void {
+  sink.log("service-idle-end");
+  try {
+    if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().exit();
+  } catch (error) {
+    sink.log("service-end-failed", String(error));
+  }
+}
+
 function endWhenIdle(): void {
   if (config?.serviceFile !== null || relauncher !== undefined) return;
   if (idleEnd !== undefined) clearTimeout(idleEnd);
-  idleEnd = setTimeout(function () {
-    sink.log("service-idle-end");
-    try {
-      if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().exit();
-    } catch (error) {
-      sink.log("service-end-failed", String(error));
-    }
-  }, IDLE_END_MS);
+  idleEnd = setTimeout(end, IDLE_END_MS);
   // The wait alone does not keep a service alive: the TV keeps it, until it ends.
   idleEnd.unref();
 }
@@ -68,6 +70,13 @@ function platformVersion(): string | null {
   } catch {
     return null;
   }
+}
+
+// Tizen 6.0 hands a service the request that loads it, and loses every later one while it is loaded.
+// So there the first question of a site mod's page starts the relaunch too, and the service ends
+// once that start is over: the next one loads it again.
+function hearsOneRequest(): boolean {
+  return platformVersion()?.startsWith("6.0") === true;
 }
 
 function readConfig(): AppConfig {
@@ -180,6 +189,9 @@ function makeRelauncher(app: AppConfig): Relauncher | undefined {
     },
     onFailure: function (reason) {
       relaunchFailed(app, reason);
+    },
+    onIdle: function () {
+      if (hearsOneRequest()) end();
     }
   });
 }
@@ -308,8 +320,10 @@ export function onRequest(): void {
     // DevTools and hands its start to the store, which asks for the relaunch once it covers the page.
     const asks = relauncher?.pageAsks();
     if (asks) answer(request.api, [asks]);
-    else if (relauncher && config) answer(request.api, withNotice(config, "store"));
-    else {
+    else if (relauncher && config) {
+      answer(request.api, withNotice(config, "store"));
+      if (hearsOneRequest()) void relauncher.request();
+    } else {
       answer(request.api, ["fail"]);
       sink.log("relaunch-unavailable", { debugStart: config?.debugStart ?? null });
     }

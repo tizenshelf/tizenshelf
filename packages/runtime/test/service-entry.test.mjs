@@ -474,6 +474,33 @@ test("a site mod's page asks how it starts: attach or leave while its relaunch r
   assert.deepEqual(plainTizen.answers, [[["fail"]]]);
 });
 
+test("Tizen 6.0 delivers one request: the page's question starts the relaunch, and the service ends after it", () => {
+  for (const [version, requests] of [
+    ["6.0", 1],
+    ["6.5", 0]
+  ]) {
+    const tizen = fakeTizen(privateDir(), { version });
+    const service = load(
+      {
+        ...APP,
+        debugStart: true,
+        websiteURL: "https://site.example/tv",
+        main: "tizenshelf/main.js"
+      },
+      tizen
+    );
+    service.onStart();
+    tizen.command = "begin";
+    service.onRequest();
+    const relauncher = relaunchers.at(-1);
+    assert.deepEqual(tizen.answers, [[["store", "stale"]]]);
+    assert.equal(relauncher.requests, requests, version);
+    assert.equal(tizen.exits, 0);
+    relauncher.deps.onIdle();
+    assert.equal(tizen.exits, requests, version);
+  }
+});
+
 test("the relauncher's helpers: running apps, DevTools JSON, a pause, and a failure shown in the app", async (t) => {
   const dir = privateDir();
   const tizen = fakeTizen(dir);
