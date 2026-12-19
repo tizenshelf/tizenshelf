@@ -12,6 +12,11 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 
 ## [Unreleased]
 
+### New
+
+- Install, Update and Remove show at once that your press counted
+- My apps has a dot when an update waits, in place of a number
+
 ### Fixed
 
 - The start of an app looks the same from its first moment until the app draws: its icon on its

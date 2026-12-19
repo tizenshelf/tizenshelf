@@ -110,6 +110,9 @@ addCss(
     String(ev.lift.card) +
     ")}" +
     ".hm-row .f .art:after{opacity:1}" +
+    ".hm-row .f.p .art{transform:scale(1.04);transition-duration:" +
+    String(ev.ms.press) +
+    "ms}" +
     // the cards keep their moving parts in layers of their own, so a lift neither makes nor drops
     // layers, and the rest of the screen is not drawn again when one ends
     ".hm-card .art{will-change:transform}.hm-card .art:after{will-change:opacity}" +

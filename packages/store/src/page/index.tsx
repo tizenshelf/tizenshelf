@@ -12,14 +12,25 @@ import { Shell } from "./shell";
 import { barDown, followBar, trackContent } from "./rail";
 import { hostWindow } from "./updater-host";
 import { sharedStore } from "./state";
-import { FRAME } from "./tokens";
+import { ev, FRAME } from "./tokens";
 import { askForFullRate } from "./display-rate";
 import { watchTvSettings } from "./tv-settings";
+
+/** Pushes the item down for a moment (class "p", css.ts): the key was heard, whatever comes of it. */
+function press(id: string | null): void {
+  const item = id === null ? null : document.getElementById("f-" + id);
+  if (!item) return;
+  item.classList.add("p");
+  setTimeout(() => {
+    item.classList.remove("p");
+  }, 2 * ev.ms.press);
+}
 
 function start(root: HTMLElement): void {
   installKeys({
     focus: focus,
     router: router,
+    pressed: press,
     scroll: (dir) => barDown(focus, dir) || scrollFirst(focus, dir)
   });
   backToBar(router, focus);

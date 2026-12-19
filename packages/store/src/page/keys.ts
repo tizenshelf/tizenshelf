@@ -50,6 +50,8 @@ export interface KeyDeps {
   /** Leaves the app (tizen.application.getCurrentApplication().exit()). */
   exit(): void;
   onColor?(color: "red" | "green" | "yellow" | "blue"): void;
+  /** Runs as OK goes down on the focused item, before what it does. */
+  pressed?(id: string | null): void;
   /** Runs before a move; true when it used the key (a scroll region scrolled instead). */
   scroll?(dir: Dir): boolean;
 }
@@ -101,6 +103,8 @@ export function installKeys(deps: Omit<KeyDeps, "exit">): () => void {
     );
   }
   const listener = (event: KeyboardEvent): void => {
+    if (!event.repeat && keyAction(event.keyCode)?.type === "select")
+      deps.pressed?.(deps.focus.current());
     if (handleKey(event.keyCode, full)) event.preventDefault();
   };
   document.addEventListener("keydown", listener);
