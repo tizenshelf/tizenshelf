@@ -227,6 +227,9 @@ test("a site mod opened from the TV's app list hands its start to the store and 
   assert.match(startOf(result)[0], STORE_START);
   const since = Number(/since=(\d+)/.exec(startOf(result)[0])[1]);
   assert.equal(result.storage["os.start.TsAAAAAAAA"], String(since));
+  // the page asks its own service, and before the store: covered, it has no time left
+  assert.equal(commands(result)[1], "TsAAAAAAAA.Svc cmd=relaunch-debug");
+  assert.match(commands(result)[2], /^TizenShelf\.App /);
   assert.equal(
     result.calls.some(([name]) => name === "exit"),
     false,
@@ -322,6 +325,19 @@ test("Back on a start screen, a failure or the page DevTools drives, ends the st
     assert.deepEqual(result.calls.at(-1), ["exit"], JSON.stringify(world));
     assert.equal(result.storage["os.start.TsAAAAAAAA"], undefined);
   }
+});
+
+test("a page that asked for its start and is then left by the person takes that back", () => {
+  const cancel = "TsAAAAAAAA.Svc cmd=cancel";
+  const back = run();
+  back.listeners["window:keydown"].forEach((fn) => fn({ keyCode: 10009 }));
+  assert.equal(commands(back).at(-1), cancel);
+  const home = run({ storeRefuses: true });
+  home.hide();
+  assert.equal(commands(home).at(-1), cancel);
+  const covered = run();
+  covered.hide();
+  assert.equal(commands(covered).includes(cancel), false, "the store covers it: the start goes on");
 });
 
 test("the start screen has its font from the package before its first frame", () => {

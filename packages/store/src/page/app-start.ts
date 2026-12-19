@@ -2,8 +2,10 @@
 // The start of a site mod opened from the TV's app list. Its page has no DevTools and the TV
 // refuses to start it with them while it runs, so the page hands its start to the store: the store
 // comes forward with the page's own start screen (runtime start-screen.ts, the line where the page
-// had got to), the page leaves once it is covered, and the store asks the mod's service for the
-// DevTools start. The screen goes when the mod comes in front, and the store then leaves, also when
+// had got to), the page leaves once it is covered, and the mod's service starts it with DevTools.
+// The page asks its service for that; the store asks too, for a mod made before the page did, and
+// a TV that refuses the store's request (up to Tizen 6.5, for the service of another package) is
+// no failure: only a mod that does not come is. The screen goes when the mod comes in front, and the store then leaves, also when
 // it ran before: a hidden page draws no frame, so the TV would keep this screen as the store's
 // picture and show it when the store is next opened. Leaving the mod goes back to the app list,
 // where the person came from. A store opened only for this does not load its own page meanwhile
@@ -26,6 +28,7 @@ interface TizenStart {
       getRequestedAppControl(): { appControl: { data: { key: string; value: string[] }[] } } | null;
       exit(): void;
     };
+    launch(appId: string, ok?: () => void, err?: () => void): void;
     launchAppControl(control: object, appId: string, ok?: () => void, err?: () => void): void;
   };
   ApplicationControl: new (op: string, uri: null, mime: null, cat: null, data: object[]) => object;
@@ -52,6 +55,8 @@ const PICTURE = /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 const DONE = "os.start.done";
 const BACK_KEY = 10009;
 const OK_KEY = 13;
+// The service gives the TV 30 s to start the mod and then brings it back with the reason.
+const ARRIVES_MS = 40000;
 const SERVICE = "http://tizen.org/appcontrol/operation/service";
 
 /** The start an app asked for with the app control `items`, or null when it asked for none. */
@@ -105,6 +110,7 @@ let leaveWhenCovered = false;
 let current: StartRequest | null = null;
 // asks again, after a failure: OK
 let retry: (() => void) | null = null;
+let overdue: ReturnType<typeof setTimeout> | undefined;
 // the page's load (boot.ts), held while the screen of a store opened only for the start is up
 let held: (() => void) | null = null;
 function lift(): void {
@@ -112,6 +118,7 @@ function lift(): void {
   root = null;
   current = null;
   retry = null;
+  clearTimeout(overdue);
   window.removeEventListener("keydown", onKey, true);
   const run = held;
   held = null;
@@ -209,23 +216,23 @@ export function takeOverStart(openedForIt = false): void {
     navigator.language || "en",
     request.since
   );
-  const ask = function (): void {
+  const wait = function (): void {
     screen.starting();
-    tell(
-      api,
-      request.packageId,
-      "relaunch-debug",
-      function () {
-        // the mod's service starts the app with DevTools once its page has left
-        leaveWhenCovered = true;
-      },
-      function () {
-        screen.failed(true);
-        retry = ask;
-      }
-    );
+    overdue = setTimeout(function () {
+      leaveWhenCovered = false;
+      screen.failed(true);
+      // the mod from the start: its page hands over again
+      retry = function (): void {
+        wait();
+        api.application.launch(request.packageId + ".App");
+      };
+    }, ARRIVES_MS);
   };
-  ask();
+  wait();
+  const asked = function (): void {
+    leaveWhenCovered = true;
+  };
+  tell(api, request.packageId, "relaunch-debug", asked, asked);
 }
 
 document.addEventListener("visibilitychange", function () {
