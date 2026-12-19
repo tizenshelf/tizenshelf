@@ -156,7 +156,10 @@ test("a site modification is packed with the site, its script and a wildcard ori
     config,
     /<tizen:allow-navigation>https:\/\/api\.example\.com \*<\/tizen:allow-navigation>/
   );
-  assert.ok(!config.includes("content-security-policy"));
+  // the TV's own policy would refuse the website's scripts and the start screen's icon
+  assert.ok(
+    config.includes("default-src * data: blob: &apos;unsafe-inline&apos; &apos;unsafe-eval&apos;")
+  );
   const app = JSON.parse(text(files, "tizenshelf/app.json"));
   assert.deepEqual(
     [app.websiteURL, app.main, app.debugStart, app.evaluateScriptOnDocumentStart],

@@ -183,6 +183,11 @@ function shimAttributes(
   return attrs;
 }
 
+// The TV sets a package's policy late, on the page it then finds, which may already be the website's
+// (Tizen 5.0: its scripts refused, a black screen). Without one here it is the TV's own, which allows no
+// inline script and no data address. The website's own policy holds as well.
+const SITE_POLICY = "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'";
+
 /** Packs a TizenBrew module (app, mods or service) as a widget of its own. */
 export function packModule(input: PackInput): Map<string, Buffer> {
   const { entry, files, runtime } = input;
@@ -227,8 +232,11 @@ export function packModule(input: PackInput): Map<string, Buffer> {
     privileges: union(entry.privileges.filter(isPublicPrivilege), RUNTIME_PRIVILEGES),
     accessOrigins: access,
     allowNavigation: access,
-    csp:
-      manifest.packageType === "app" ? `default-src ${sources}; script-src ${sources}` : undefined,
+    csp: isMods
+      ? SITE_POLICY
+      : manifest.packageType === "app"
+        ? `default-src ${sources}; script-src ${sources}`
+        : undefined,
     service: { src: "service/service.js", name: entry.name + " service" }
   });
 
