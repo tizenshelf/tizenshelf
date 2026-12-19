@@ -50,7 +50,8 @@ interface Settings {
 // A last wait for ready() (below), against a hang no path knows of: a start where it ends is a fault.
 const READY_LATEST_MS = 10000;
 // A page told that DevTools drives it is replaced by the site well before this; still here, it is
-// not driven (DevTools took another page, or the service stopped) and the start failed.
+// not driven (DevTools took another page, or the service stopped) and the start failed. The same for
+// a page whose question is not answered: Tizen 6.0 loses one asked while the service is loaded.
 const DRIVEN_LATEST_MS = 15000;
 // The page asks its service again this long after each answer, while the store looks: 20 s in all.
 const LOOK_AGAIN_MS = [2000, 3000, 5000, 10000];
@@ -318,15 +319,25 @@ function registerKeys(settings: Settings): void {
 // over: this page has no DevTools), "leave" (a start under way waits for this app to leave) or
 // "fail" (the service could not be asked, or did not answer).
 function askToBegin(settings: Settings, done: (answer: string) => void): void {
+  let over = false;
+  const settle = function (answer: string): void {
+    if (over) return;
+    over = true;
+    clearTimeout(limit);
+    done(answer);
+  };
+  const limit = setTimeout(function () {
+    settle("fail");
+  }, DRIVEN_LATEST_MS);
   sendToService(
     settings.service,
     "begin",
     function (ok) {
-      if (!ok) done("fail");
+      if (!ok) settle("fail");
     },
     function (answer) {
       keepOffer(settings, answer);
-      done(answer[0] || "fail");
+      settle(answer[0] || "fail");
     }
   );
 }
