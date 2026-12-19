@@ -136,18 +136,20 @@ export function prepareSite(site: SiteMod): Promise<PreparedSite | null> {
       name: site.name,
       words: site.words
     };
+    // The screen is written by a script, so it comes whole: the TV gets this document in pieces, and
+    // drew the background alone while the icon's bytes were still on their way (seen on 6.0 and 6.5).
     const page =
       '<!doctype html><html><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=1920"><style>' +
       HOST_STYLE +
       style +
-      "</style></head><body>" +
-      screen +
-      "<script>window.__tizenshelfHost=" +
+      "</style><script>document.write(" +
+      literal(screen) +
+      ")</script><script>window.__tizenshelfHost=" +
       literal(start) +
       ";" +
       host +
-      "</script></body></html>";
+      "</script></html>";
     return {
       address: origin.URL.createObjectURL(new origin.Blob([page], { type: "text/html" })),
       storage: origin.localStorage
