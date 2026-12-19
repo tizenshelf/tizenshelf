@@ -60,6 +60,16 @@ function endWhenIdle(): void {
   idleEnd.unref();
 }
 
+function platformVersion(): string | null {
+  try {
+    if (typeof tizen === "undefined") return null;
+    const key = "http://tizen.org/feature/platform.version";
+    return String(tizen.systeminfo.getCapability(key));
+  } catch {
+    return null;
+  }
+}
+
 function readConfig(): AppConfig {
   const file = path.join(__dirname, "..", "tizenshelf", "app.json");
   return JSON.parse(fs.readFileSync(file, "utf8")) as AppConfig;
@@ -144,6 +154,7 @@ function makeRelauncher(app: AppConfig): Relauncher | undefined {
   const scriptPath = path.join(__dirname, "..", app.main);
   return createRelauncher({
     appId: app.packageId + ".App",
+    platformVersion: platformVersion(),
     config: {
       websiteURL: app.websiteURL,
       userAgent: app.userAgent,

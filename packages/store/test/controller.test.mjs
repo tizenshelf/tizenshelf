@@ -112,6 +112,7 @@ async function running({
     fetch,
     tizen: {
       runningApps: async () => [...tv.running],
+      platformVersion: () => "9.0",
       appInfo: tv.appInfo,
       installedApps: tv.installedApps,
       freeSpace: async () => 500 * 1024 * 1024,

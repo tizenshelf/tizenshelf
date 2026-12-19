@@ -99,7 +99,7 @@ function load(app, tizen) {
 }
 
 // What a TV gives the service; `resolve` is how wgt-private answers.
-function fakeTizen(dir, { resolve = "ok", launchFails = false } = {}) {
+function fakeTizen(dir, { resolve = "ok", launchFails = false, version = "9.0" } = {}) {
   const fake = {
     command: undefined,
     launched: [],
@@ -115,6 +115,7 @@ function fakeTizen(dir, { resolve = "ok", launchFails = false } = {}) {
       this.key = key;
       this.value = value;
     },
+    systeminfo: { getCapability: () => version },
     application: {
       launchAppControl(control, appId) {
         if (launchFails) throw new Error("launch refused");

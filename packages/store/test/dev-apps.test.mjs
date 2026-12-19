@@ -31,6 +31,7 @@ test("a request is checked, a refused queue forgets it, and an id of another app
     runtime: () => ({}),
     isRunning: async () => false,
     sdbShell: async () => "",
+    platformVersion: () => "9.0",
     submit: async () => {
       if (refuse) throw Object.assign(new Error("busy"), { code: "JOB_RUNNING" });
     },
@@ -67,22 +68,26 @@ test("DevTools stops on stop() and a failing debug command leaves it off", async
   };
   let fail = false;
   const submitted = [];
+  const commands = [];
   const dev = createDevApps({
     apps,
     installer: {},
     identity: () => null,
     runtime: () => ({}),
     isRunning: async () => false,
-    sdbShell: async () => {
+    sdbShell: async (command) => {
+      commands.push(command);
       if (fail) throw new Error("sdb");
       return "";
     },
+    platformVersion: () => "3.0",
     submit: async (job) => submitted.push(job.entryId),
     now: () => new Date(0),
     log: () => {}
   });
   await dev.setDevtools("a", true);
   assert.deepEqual(Object.keys(dev.devtools()), ["a"]);
+  assert.deepEqual(commands, ["0 debug TsDevAAAAA.App 0"], "Tizen 3.0 wants a last argument");
   fail = true;
   await assert.rejects(dev.setDevtools("a", true), /sdb/);
   dev.stop();
@@ -101,6 +106,7 @@ test("DevTools turns itself off after an hour, and says so in the log", async ()
     runtime: () => ({}),
     isRunning: async () => false,
     sdbShell: async () => "",
+    platformVersion: () => "9.0",
     submit: async () => {},
     now: () => new Date(0),
     log: (event, detail) => logs.push([event, detail])
@@ -142,6 +148,7 @@ test("a development app that is running is not replaced, a failure of any kind i
       return running;
     },
     sdbShell: async () => "",
+    platformVersion: () => "9.0",
     submit: async (job) => {
       if (job.kind === "remove" && job.entryId === "dev-a") throw new Error("busy");
       if (job.kind === "remove") removed.push(job.entryId);

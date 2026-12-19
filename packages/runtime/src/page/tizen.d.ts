@@ -38,6 +38,7 @@ interface TizenApi {
       };
     };
   };
+  systeminfo: { getCapability(key: string): unknown };
   tvinputdevice: {
     registerKeyBatch(
       keys: string[],

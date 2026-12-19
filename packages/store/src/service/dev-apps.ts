@@ -8,6 +8,7 @@ import { codedError } from "@tizenshelf/core/dist/errors";
 import { DEV_URL, devPackageIdFor, packDevModule } from "@tizenshelf/core/dist/dev-pack";
 import type { RuntimeFiles } from "@tizenshelf/core/dist/packer";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
+import { debugCommand } from "@tizenshelf/core/dist/sdb";
 import { signFiles } from "@tizenshelf/core/dist/sign";
 import { appIdOf, type AppsStore } from "./apps";
 import { type Installer, type Job, type JobResult, type StepEvent } from "./installer";
@@ -33,6 +34,7 @@ export interface DevAppsDeps {
   runtime(): RuntimeFiles;
   isRunning(appId: string): Promise<boolean>;
   sdbShell(command: string, options: { timeoutMs: number }): Promise<string>;
+  platformVersion(): string | null;
   /** Queues a job for the one install queue; a rejection carries a `code`. */
   submit(job: Job): Promise<void>;
   now(): Date;
@@ -210,7 +212,8 @@ export function createDevApps(deps: DevAppsDeps): DevApps {
       const appId = appIdOf(record);
       return deps.isRunning(appId).then(function (busy) {
         if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first");
-        return deps.sdbShell("0 debug " + appId, { timeoutMs: DEBUG_TIMEOUT_MS }).then(function () {
+        const command = debugCommand(appId, deps.platformVersion());
+        return deps.sdbShell(command, { timeoutMs: DEBUG_TIMEOUT_MS }).then(function () {
           clear(entryId);
           expiry.set(entryId, new Date(deps.now().getTime() + DEVTOOLS_MS).toISOString());
           timers.set(

@@ -46,6 +46,7 @@ async function setup(options = {}) {
   let launched = false;
   const deps = {
     appId: "TsAAAAAAAA.App",
+    platformVersion: options.platformVersion ?? "9.0",
     config: {
       websiteURL: "https://site.invalid/tv",
       userAgent: options.userAgent ?? null,
@@ -152,6 +153,17 @@ test("a relaunch debug-starts the app once, injects at document start and naviga
   assert.equal(t.commandsNamed("Page.addScriptToEvaluateOnNewDocument")[0].params.source, SCRIPT);
   assert.equal(t.commandsNamed("Page.navigate")[0].params.url, "https://site.invalid/tv");
   await t.server.close();
+});
+
+test("only Tizen 3.0 gets a last argument with the DevTools start", async () => {
+  for (const [platformVersion, command] of [
+    ["3.0", "0 debug TsAAAAAAAA.App 0"],
+    ["4.0", "0 debug TsAAAAAAAA.App"]
+  ]) {
+    const t = await setup({ platformVersion });
+    await t.relauncher.request();
+    assert.equal(t.sdbCalls[0][0], command);
+  }
 });
 
 test("a page that asks while the app has yet to leave is told to leave; the one sdbd started, to attach", async () => {

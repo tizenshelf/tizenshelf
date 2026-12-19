@@ -232,6 +232,14 @@ export function sdbShell(command: string, options?: SdbOptions): Promise<string>
   });
 }
 
+/**
+ * The command that starts `appId` with DevTools. Tizen 3.0's sdbd starts nothing, and says nothing,
+ * without a last argument (a wait it then ignores); later ones refuse it.
+ */
+export function debugCommand(appId: string, platformVersion: string | null): string {
+  return "0 debug " + appId + (platformVersion?.startsWith("3.") ? " 0" : "");
+}
+
 // The one session this process has open or waiting for its turn.
 let sessions: Promise<unknown> = Promise.resolve();
 
