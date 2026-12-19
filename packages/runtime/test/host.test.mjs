@@ -261,6 +261,15 @@ test("the site has the keys; OK and Back on the host are not for it then", () =>
   assert.ok(!result.calls.includes("exit"));
 });
 
+test("the website's page that goes with the app is not a failed start", () => {
+  const result = run();
+  result.load(siteDocument({ text: "here" }));
+  result.look();
+  result.load(null);
+  result.look();
+  assert.equal(result.stored["tizenshelf.failed"], undefined);
+});
+
 test("an engine without the options form of postMessage gets it", () => {
   const result = run({ optionsForm: false });
   result.calls.length = 0;

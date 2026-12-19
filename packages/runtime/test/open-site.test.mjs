@@ -190,10 +190,18 @@ test("a site that is down says so, and OK opens it once it is back", { skip }, a
   site.down = false;
   await page.keyboard.press("Enter");
   await uncovered(page);
-  // the kept address may be the reason: the next start asks for it again, before it offers the update
   await page.close();
+  // from now on it refuses the frame: the kept address may be the reason, so the next start asks again
+  site.headers = { "X-Frame-Options": "DENY" };
+  const refused = await own.open();
+  await refused.waitForSelector(".ts-plate.on");
+  await refused.waitForTimeout(700);
+  await refused.keyboard.press("Enter");
+  await title(refused);
+  await refused.close();
+  site.headers = {};
   site.asked.length = 0;
-  await (await own.open()).waitForSelector(".ts-plate.on");
+  await uncovered(await own.open());
   assert.ok(site.asked.includes("HEAD site.test/tv"));
   await own.close();
 });
