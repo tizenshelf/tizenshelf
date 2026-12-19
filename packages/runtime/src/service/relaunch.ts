@@ -25,6 +25,8 @@ export interface RelaunchDeps {
   onPort?: (port: number) => void;
   /** Called when a relaunch fails: the app is not running with DevTools. */
   onFailure(reason: string): void;
+  /** Called when a start is over: it failed (after onFailure), or the app it started has ended. */
+  onIdle(): void;
 }
 
 export interface Relauncher {
@@ -131,6 +133,10 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
       });
   }
 
+  function ended(): void {
+    if (phase === "idle") deps.onIdle();
+  }
+
   function run(): Promise<void> {
     return waitForExit()
       .then(function () {
@@ -164,7 +170,8 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
           phase = "idle";
           // Closed after a load, or with the app ended: the person left it. Closed before a load
           // with the app still running: its page waits for a site that never comes.
-          if (!loaded()) void failIfRunning();
+          if (loaded()) ended();
+          else void failIfRunning().then(ended);
         });
         const loaded = startSession({
           client: client,
@@ -208,6 +215,7 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
         const code = (error as { code?: string }).code ?? (error as Error).message;
         deps.log("relaunch-failed", { reason: code });
         if (code !== ENDED && code !== CANCELLED) deps.onFailure(code);
+        ended();
       });
     }
   };
