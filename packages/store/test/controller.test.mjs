@@ -515,6 +515,36 @@ test("without a certificate installs say so, and the health row asks for one", a
   }
 });
 
+test("an app removed outside the store leaves the list as the store is opened, or shown again", async () => {
+  const s = await running();
+  const listed = async () => (await s.call("GET", "/state")).body.apps.map((app) => app.entryId);
+  const install = async () => {
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    assert.ok((await listed()).includes("demo-app"));
+    s.tv.installed.delete(core.packageIdFor("demo-app") + ".App");
+  };
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await install();
+    let told = "";
+    const events = http.get({
+      host: "127.0.0.1",
+      port: s.store.api.port,
+      path: "/events?token=" + s.token()
+    });
+    events.on("response", (response) => response.on("data", (chunk) => (told += chunk)));
+    await s.until(async () => !(await listed()).includes("demo-app"));
+    await s.until(() => told.includes("event: catalog"));
+    await install();
+    await s.call("POST", "/look");
+    assert.ok(!(await listed()).includes("demo-app"));
+    events.destroy();
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("an app reinstalled from an older copy is flagged and put back by the store", async () => {
   const s = await running({ checkMs: 20 });
   try {

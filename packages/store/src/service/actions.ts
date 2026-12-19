@@ -8,12 +8,12 @@ import { appIdOf, type AppRecord, type AppsStore } from "./apps";
 import type { Asks } from "./asks";
 import type { CatalogSync } from "./catalog-sync";
 import type { DevApps } from "./dev-apps";
-import type { HealthRow } from "./health";
 import type { IdentityStore } from "./identity-store";
 import type { Job } from "./installer";
 import type { Previews } from "./previews";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
+import type { StoreHealth } from "./store-health";
 import type { TizenFacade } from "./tizen-facade";
 import type { Undo } from "./undo";
 
@@ -36,7 +36,7 @@ export interface ActionsDeps {
   /** Tells the installed apps what the store knows now (the notice file). */
   tellApps: () => void;
   refreshCatalog: () => Promise<void>;
-  health: () => Promise<HealthRow[]>;
+  health: Pick<StoreHealth, "check" | "checkTampered">;
   /** The store's clock. */
   now: () => Date;
 }
@@ -187,7 +187,8 @@ export function createActions(d: ActionsDeps): Actions {
       }, resolved);
     },
     refreshCatalog: d.refreshCatalog,
-    health: d.health,
+    look: d.health.checkTampered,
+    health: d.health.check,
     open: function (entryId) {
       return checked(
         function () {

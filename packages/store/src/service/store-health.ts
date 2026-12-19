@@ -3,6 +3,7 @@
 // itself: withdrawn versions, apps changed outside the store (put back a few times), the
 // certificate handoff, a downgrade of the store and a failed self-update.
 
+import type { StoreEvent } from "./api";
 import type { AppRecord, AppsStore } from "./apps";
 import type { CatalogSync } from "./catalog-sync";
 import { checkHealth, type HealthDeps, type HealthRow } from "./health";
@@ -20,6 +21,7 @@ export interface StoreHealthDeps {
   installer: Pick<Installer, "findTampered">;
   queue: Pick<Queue, "active">;
   begin: (job: Job) => void;
+  emit: (event: StoreEvent) => void;
   log: (event: string, detail?: unknown) => void;
   mirror: StatusMirror;
 }
@@ -40,7 +42,7 @@ export interface StoreHealth {
   /** Why the catalog withdrew the version an app runs, or null (never for a development app). */
   withdrawn: (record: AppRecord) => string | null;
   /** Looks for apps changed outside the store and queues their repair. */
-  checkTampered: () => void;
+  checkTampered: () => Promise<void>;
 }
 
 function problemRow(id: "withdrawn" | "tampered", names: string[]): HealthRow {
@@ -127,9 +129,17 @@ export function createStoreHealth(d: StoreHealthDeps): StoreHealth {
     },
     withdrawn: withdrawn,
     checkTampered: function () {
-      d.installer.findTampered().then(found, function (error: unknown) {
-        d.log("tamper-check-failed", String(error));
-      });
+      const had = d.apps.list().length;
+      return d.installer.findTampered().then(
+        function (list) {
+          found(list);
+          // an app removed outside the store: the page reads the state again
+          if (d.apps.list().length < had) d.emit({ type: "catalog", data: null });
+        },
+        function (error: unknown) {
+          d.log("tamper-check-failed", String(error));
+        }
+      );
     }
   };
 }
