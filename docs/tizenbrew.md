@@ -42,13 +42,35 @@ with your TV's certificate and installs it. Each kind of module runs in its
 own way:
 
 - **App module** (`app`): the app opens the module's page.
-- **Site modification** (`mods`): the app opens the website and injects the
-  module's script. To do this, the app restarts itself with DevTools on. The
-  app page in the store warns you: **Starts with the debugger open, so anyone
-  on your network can inspect it.** Use site modifications only on a network
-  that you trust.
+- **Site modification** (`mods`): the app opens the website in its own window
+  and adds the module's script to each page of it. See
+  [How a site modification starts](#how-a-site-modification-starts).
 - **Service module** (`service`): the module's service runs inside the app's
   own service, behind a guard.
+
+### How a site modification starts
+
+1. The app's page shows the app's icon. It asks the website where its address
+   ends: `https://youtube.com/tv` ends on `www.youtube.com`. It keeps the
+   answer for the next start.
+2. It loads a small page of that origin (`robots.txt`) in a hidden frame. In
+   that origin it makes the host document, and goes there. The window stays
+   the same, and so does the icon on it.
+3. The host document has the website in a frame that fills the window. It adds
+   the module's script to each page that the website loads. The icon goes when
+   the website shows its first text, or when it has loaded.
+
+Some websites cannot be in a frame: their headers refuse every frame
+(`X-Frame-Options: DENY`, or `frame-ancestors 'none'`), or the app cannot read
+the small page of step 2. Then the app restarts itself with DevTools on, and
+DevTools adds the script. Anyone on your network can then inspect the app, so
+use such a module only on a network that you trust.
+
+When the website does not open in 15 seconds, the app says so. **OK** tries
+again and **Back** leaves the app.
+
+The code is in `packages/runtime/src/page`: `open-site.ts` for steps 1 and 2,
+`host.ts` for step 3.
 
 ### The service guard
 
