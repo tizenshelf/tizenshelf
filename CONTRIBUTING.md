@@ -154,6 +154,7 @@ new dependency and add its text to `LICENSES/<SPDX name>.txt`.
 
 - [docs/architecture.md](docs/architecture.md): which package does what.
 - [docs/flows/](docs/flows/install-an-app.md): three flows, one function at a time.
+- [docs/design.md](docs/design.md): how a screen looks, moves and shows the focus.
 - [docs/developers.md](docs/developers.md): the CLI, packing and submitting an
   app.
 - [docs/ci.md](docs/ci.md): each CI check, and how a release goes out.

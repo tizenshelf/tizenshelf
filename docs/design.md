@@ -1,0 +1,85 @@
+# Design
+
+How the store looks and moves on a TV, and the limits that a change to a screen
+must keep. The values are in
+[`packages/store/src/page/tokens.ts`](../packages/store/src/page/tokens.ts).
+Use a token. Do not write a new colour, radius or duration in a screen.
+
+The look has a name: Evening. The room is dark and warm, the apps' pictures
+bring the colour, and the thing with the focus lifts.
+
+## Colour
+
+- The ground is a warm near-black. Text is white. Secondary text is the same
+  white, less opaque, never a grey of its own.
+- Colour comes from the apps' pictures and icons. The store adds none.
+- Terracotta belongs to the mark and the phone page only.
+- Amber means attention: a warning or a failure. Success is white text with a
+  tick.
+- Never use colour alone to say something. Put a word or a sign with it.
+
+## Type
+
+- Overpass, with the TV's own fonts for other scripts.
+- A person reads from three metres: 24 px is the smallest size and 32 px is
+  body text, on a 1920x1080 frame.
+- At most four sizes on a screen. Steps closer than 8 px do not look like
+  different levels.
+
+## Layout
+
+- The frame is 1920x1080, with 96 px free at the left and the right.
+- Use the 12-column grid: `colX` and `spanW` in `tokens.ts`.
+- Arabic mirrors the page. Use `mirrorX` and the reading direction, never
+  "left" for "start".
+- Text grows to 130 % and a translation can be 40 % longer than English.
+  Nothing may be cut, except a name that pans while it has the focus.
+
+## Focus
+
+The focus is the pointer. A person must find it at once, from the sofa.
+
+- Exactly one item has the focus, and it shows in one way: one ring, or one
+  plate. Never both, and never a ring that sticks out of its box.
+- A button or a key turns white. A row takes a translucent plate and its icon
+  lifts. A card lifts and takes the white ring. So the one white thing on the
+  screen is small.
+- The words of a focused button do not move and do not scale.
+- The focus never goes to nothing. When an item leaves, the nearest one takes
+  it ([`focus.ts`](../packages/store/src/page/focus.ts)).
+- Back always goes one step back. Up and Down leave no row out.
+
+## Motion
+
+- Only `transform` and `opacity` animate. Everything else makes the TV draw
+  again in each frame.
+- Motion shows what changed: the focus, a scroll, a new screen. Nothing moves
+  for decoration.
+- A shadow is drawn once, on a layer of its own. Its opacity changes, the
+  shadow does not.
+- The TV's setting for less motion is obeyed.
+
+## What the TV's browser cannot do
+
+The oldest browser is Chromium 47. The build stops on CSS variables,
+`display: grid`, `gap` and `backdrop-filter`. Use flex boxes and margins.
+
+## Words
+
+- Say what happens and what to do next. Leave out a sentence that nobody acts
+  on.
+- A button says what it does: **Install**, not **OK**.
+- One thing has one name on every screen. The
+  [glossary](glossary.md) lists the names.
+
+## Check a change
+
+Look at the pictures of each screen that you changed, at full size, also in
+Arabic and at 130 %. Then look at the focused item alone at 200 %.
+
+```sh
+npm run verify:screens -- <folder for the pictures> --screens home --locales en,ar --sizes 1920 --shots all
+```
+
+The check finds cut text, boxes on top of each other and a focus that goes
+nowhere. It does not see that a screen is ugly or unclear. You do.
