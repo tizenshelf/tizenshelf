@@ -5,7 +5,7 @@ import test from "node:test";
 const require = createRequire(import.meta.url);
 const { createTizenFacade } = require("../build/service/tizen-facade.js");
 
-test("a site mod gets the launch screen only on a TV that takes it away (not Tizen 3.0)", () => {
+test("a site mod gets the launch screen only on a TV that takes it away (not Tizen 3.0 or 8)", () => {
   const on = (version) =>
     createTizenFacade({
       systeminfo: {
@@ -16,10 +16,11 @@ test("a site mod gets the launch screen only on a TV that takes it away (not Tiz
         }
       }
     }).launchScreen();
-  assert.deepEqual(["3.0", "4.0", "6.5", "9.0", new Error("NotSupportedError")].map(on), [
+  assert.deepEqual(["3.0", "4.0", "6.5", "8.0", "9.0", new Error("NotSupportedError")].map(on), [
     false,
     true,
     true,
+    false,
     true,
     false
   ]);
