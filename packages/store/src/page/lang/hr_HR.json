@@ -480,7 +480,6 @@
   "shots.label": "Snimka zaslona {n} od {count}",
   "shots.ours": "Snimio TizenShelf",
   "shots.oursFull": "Snimio TizenShelf na probnom televizoru, ne autori",
-  "start.app": "{name} se pokreće…",
   "start.app.failed": "{name} se ne može pokrenuti",
   "start.app.retry": "Pritisnite OK za ponovni pokušaj.",
   "start.app.running": "{name} radi. Možete napustiti ovaj zaslon.",

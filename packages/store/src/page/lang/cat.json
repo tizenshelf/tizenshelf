@@ -480,7 +480,6 @@
   "shots.label": "Captura {n} de {count}",
   "shots.ours": "Feta per TizenShelf",
   "shots.oursFull": "Feta per TizenShelf en un televisor de proves, no pels autors",
-  "start.app": "S'està iniciant {name}…",
   "start.app.failed": "{name} no s'ha pogut iniciar",
   "start.app.retry": "Premeu OK per tornar-ho a provar.",
   "start.app.running": "{name} s'està executant. Podeu sortir d'aquesta pantalla.",

@@ -43,8 +43,6 @@ interface Settings {
   oldPackage: string;
   /** The start screen's two colours from the icon, or "". */
   colours: string;
-  /** Tizen's launch screen shows until ready(): the start screen continues its picture. */
-  launchScreen: boolean;
 }
 
 // A last wait for ready() (below), against a hang no path knows of: a start where it ends is a fault.
@@ -96,8 +94,7 @@ function readSettings(script: HTMLScriptElement): Settings {
     ownIcon: get("icon") !== "",
     entry: get("entry"),
     oldPackage: get("old-package"),
-    colours: get("colours"),
-    launchScreen: get("launch-screen") === "1"
+    colours: get("colours")
   };
 }
 
@@ -196,12 +193,10 @@ function startScreen(settings: Settings, since?: number): StartScreen | null {
       name: settings.name,
       entry: settings.entry || settings.packageId,
       icon: settings.ownIcon ? settings.icon : "",
-      colours: settings.colours,
-      launchScreen: settings.launchScreen
+      colours: settings.colours
     },
     TIZENSHELF_WORDS,
-    navigator.language || "en",
-    since
+    navigator.language || "en"
   );
   return screen;
 }

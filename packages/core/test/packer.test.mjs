@@ -181,7 +181,6 @@ test("a site modification has Tizen's launch screen, its picture made from the i
     icon,
     launchScreen: true
   });
-  assert.match(text(files, "index.html"), /data-launch-screen="1"/);
   const colour = /data-colours="(#[0-9a-f]{6}),/.exec(text(files, "index.html"))[1];
   assert.ok(
     text(files, "config.xml").includes(
@@ -202,7 +201,6 @@ test("a site modification has Tizen's launch screen, its picture made from the i
   const old = packModule({ entry, files: modsModule(), counter: 1, runtime, icon });
   assert.ok(!text(old, "config.xml").includes("launch_screen"));
   assert.ok(!old.has("tizenshelf/launch.png"));
-  assert.doesNotMatch(text(old, "index.html"), /data-launch-screen/);
   // Other modules start as before.
   const app = packModule({
     entry: entryFor("demo-app", "tizenbrew-app"),

@@ -70,7 +70,6 @@ function run({
     "data-app-path": "module/app/index.html",
     "data-keys": "MediaPlay,MediaPause",
     ...(debugStart ? { "data-debug-start": "1" } : {}),
-    ...(mode === "mods" ? { "data-launch-screen": "1" } : {}),
     ...extra
   };
   const start = new FakeElement("div");
@@ -224,7 +223,7 @@ test("a site mod opened from the TV's app list hands its start to the store and 
   assert.deepEqual(result.calls[0], ["keys", "MediaPlay,MediaPause"]);
   // under the TV's launch screen, which showed the icon already: the icon alone, no words, no line
   assert.equal(result.screen().title, "");
-  assert.equal(result.screen().className, "shown ls still");
+  assert.equal(result.screen().className, "shown still");
   assert.deepEqual(commands(result)[0], "TsAAAAAAAA.Svc cmd=begin");
   // The store comes forward with this screen and the time it began to show.
   assert.match(startOf(result)[0], STORE_START);
@@ -248,11 +247,8 @@ test("the page DevTools drives takes the screen over where it was, and waits for
     answer: "attach",
     storage: { "os.start.TsAAAAAAAA": String(Date.now() - 2300) }
   });
-  assert.equal(result.screen().className, "shown cont ls still", "no entrance");
+  assert.equal(result.screen().className, "shown still");
   assert.equal(result.screen().title, "");
-  // the bar began to sweep at 0.84 s, so 2.3 s in it has swept 1.46 s
-  const delay = Number(/^-(\d+)ms$/.exec(result.screen().delay)[1]);
-  assert.ok(delay >= 1460 && delay < 1560, "1.46 s into the sweep: " + delay);
   assert.equal(result.storage["os.start.TsAAAAAAAA"], undefined);
   assert.deepEqual(startOf(result), []);
   assert.equal(
@@ -273,7 +269,7 @@ test("the page DevTools drives takes the screen over where it was, and waits for
   result.listeners["window:appcontrol"][0]();
   assert.deepEqual(
     [result.screen().title, result.screen().hint, result.screen().className],
-    ["Demo could not start", "Press OK to try again.", "shown cont ls still"]
+    ["Demo could not start", "Press OK to try again.", "shown still"]
   );
   // a failure already shown: the wait for the site shows nothing more
   const keys = result.listeners.keydown.length;
@@ -380,8 +376,8 @@ test("the start screen has its font from the package before its first frame", ()
       }
     }
   ]) {
-    const plain = run({ packageFiles, extra: { "data-launch-screen": "" } });
-    assert.equal(plain.screen().title, "Starting Demo…");
+    const plain = run({ packageFiles });
+    assert.equal(plain.screen().className, "shown still");
     assert.equal(
       plain.calls.some(([name]) => name === "font"),
       false
@@ -398,8 +394,7 @@ test("a page started again while the first start waits for the app to leave goes
 
 test("a site mod opened in the store is started with DevTools at once and arrives as usual", () => {
   const result = run({ answer: "attach" });
-  assert.equal(result.screen().className, "shown ls still");
-  assert.equal(result.screen().delay, null);
+  assert.equal(result.screen().className, "shown still");
 });
 
 test("a start that cannot go on shows the failure and stays; OK tries again", () => {
@@ -432,7 +427,7 @@ test("an app the service brings back after a failed DevTools start shows the fai
   });
   assert.deepEqual(
     [result.screen().title, result.screen().className],
-    ["Demo could not start", "shown cont ls still"]
+    ["Demo could not start", "shown still"]
   );
   assert.deepEqual(serviceCalls(result), []);
   result.listeners.keydown[0]({ keyCode: 13 });
@@ -464,13 +459,12 @@ test("the start screen shows the app's icon, or the store's letter tile, in the 
   });
   // the store's tile of "jellyfin" (core letter-tile.ts), its first letter in capitals
   assert.equal(letter.screen().tile, "linear-gradient(155deg,#497cfd,#162a73) J");
-  // the words show on a page without the TV's launch screen
-  const words = { "data-launch-screen": "" };
-  const arabic = run({ language: "ar-SA", extra: words });
+  const launch = { error: "SDB_NO_PORT" };
+  const arabic = run({ language: "ar-SA", launch });
   assert.deepEqual([arabic.screen().dir, arabic.screen().lang], ["rtl", "ar"]);
-  assert.notEqual(arabic.screen().title, "Starting Demo…");
+  assert.notEqual(arabic.screen().title, "Demo could not start");
   // A language the store does not have: English.
-  assert.equal(run({ language: "kl-GL", extra: words }).screen().title, "Starting Demo…");
+  assert.equal(run({ language: "kl-GL", launch }).screen().title, "Demo could not start");
 });
 
 test("an app module forwards to its page after the service started, and a plain site goes to the site", () => {

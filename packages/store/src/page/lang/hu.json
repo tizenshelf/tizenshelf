@@ -480,7 +480,6 @@
   "shots.label": "{n}. képernyőkép, összesen {count}",
   "shots.ours": "A TizenShelf készítette",
   "shots.oursFull": "A TizenShelf készítette egy teszt tévén, nem az alkotók",
-  "start.app": "{name} indul…",
   "start.app.failed": "{name} nem tudott elindulni",
   "start.app.retry": "Nyomd meg az OK gombot az újrapróbálkozáshoz.",
   "start.app.running": "{name} fut. Elhagyhatod ezt a képernyőt.",

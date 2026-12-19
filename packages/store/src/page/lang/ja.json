@@ -480,7 +480,6 @@
   "shots.label": "スクリーンショット {n}/{count}",
   "shots.ours": "TizenShelf が撮影",
   "shots.oursFull": "テスト用テレビで TizenShelf が撮影（制作者によるものではありません）",
-  "start.app": "{name}を起動しています…",
   "start.app.failed": "{name}を起動できませんでした",
   "start.app.retry": "もう一度試すには OK を押してください。",
   "start.app.running": "{name}は実行中です。この画面を閉じてもかまいません。",

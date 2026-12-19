@@ -480,7 +480,6 @@
   "shots.label": "Snímek obrazovky {n} z {count}",
   "shots.ours": "Pořídil TizenShelf",
   "shots.oursFull": "Pořídil TizenShelf na zkušební televizi, ne autoři aplikace",
-  "start.app": "{name} se spouští…",
   "start.app.failed": "{name} se nepodařilo spustit",
   "start.app.retry": "Stiskněte OK a zkuste to znovu.",
   "start.app.running": "{name} běží. Tuto obrazovku můžete opustit.",
