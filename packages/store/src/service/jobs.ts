@@ -51,7 +51,10 @@ export interface JobsDeps {
   identity: () => SigningIdentity | null;
   runtime: () => RuntimeFiles;
   sdb: Sdb;
-  tizen: Pick<TizenFacade, "runningApps" | "appInfo" | "freeSpace" | "launchScreen">;
+  tizen: Pick<
+    TizenFacade,
+    "runningApps" | "appInfo" | "freeSpace" | "launchScreen" | "platformVersion"
+  >;
   /** The store's clock. */
   now: () => Date;
   /** The helper has the store's update: the package this service runs from is about to change. */
@@ -180,6 +183,7 @@ export function createJobs(d: JobsDeps): Jobs {
     runtime: d.runtime,
     isRunning: isRunning,
     sdbShell: d.sdb.sdbShell,
+    platformVersion: d.tizen.platformVersion,
     submit: submit,
     now: d.now,
     log: d.log

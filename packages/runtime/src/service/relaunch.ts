@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Relaunches the app with DevTools through the TV's own sdbd, then drives it (spike V4, tightened).
 
-import type { SdbOptions } from "@tizenshelf/core/dist/sdb";
+import { debugCommand, type SdbOptions } from "@tizenshelf/core/dist/sdb";
 import type { WebSocketClient } from "@tizenshelf/core/dist/websocket";
 import { startSession } from "./cdp";
 import type { Logger } from "./log";
@@ -9,6 +9,8 @@ import type { Logger } from "./log";
 export interface RelaunchDeps {
   /** "<packageId>.App" */
   appId: string;
+  /** The TV's Tizen version ("6.0"), or null when the TV does not say. */
+  platformVersion: string | null;
   config: { websiteURL: string; userAgent: string | null; evaluateScriptOnDocumentStart: boolean };
   /** The text of the module's main script. */
   readScript(): string;
@@ -135,7 +137,7 @@ export function createRelauncher(deps: RelaunchDeps): Relauncher {
         unlessCancelled();
         phase = "debug";
         deps.log("debug-command");
-        return deps.sdbShell("0 debug " + deps.appId, {
+        return deps.sdbShell(debugCommand(deps.appId, deps.platformVersion), {
           timeoutMs: DEBUG_TIMEOUT_MS,
           doneMarker: PORT
         });
