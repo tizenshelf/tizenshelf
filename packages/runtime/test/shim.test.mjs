@@ -295,12 +295,26 @@ test("a page told that DevTools drives it, and not replaced by the site in 15 s,
   assert.equal(commands(result).at(-1), "TsAAAAAAAA.Svc cmd=begin", "OK asks again");
 });
 
+test("a question the service never answers shows the failure after 15 s, and a later answer changes nothing", () => {
+  const silent = run({ answer: "none" });
+  assert.equal(silent.timers.length, 1);
+  const [wait, ms] = silent.timers.shift();
+  assert.equal(ms, 15000);
+  wait();
+  assert.equal(silent.screen().title, "Demo could not start");
+  const late = run({ answerAfterMs: 20000 });
+  late.timers.find(([, ms]) => ms === 15000)[0]();
+  late.timers.find(([, ms]) => ms === 20000)[0]();
+  assert.equal(late.screen().title, "Demo could not start");
+  assert.deepEqual(startOf(late), []);
+});
+
 test("a start page DevTools does not drive leaves when hidden; Home while it asks opens no store", () => {
   const exits = (result) => result.calls.filter(([name]) => name === "exit").length;
   const asking = run({ answerAfterMs: 1000 });
   asking.hide();
   assert.equal(exits(asking), 0, "the answer decides");
-  asking.timers.shift()[0]();
+  asking.timers.find(([, ms]) => ms === 1000)[0]();
   assert.deepEqual(startOf(asking), [], "no store over the TV's Home");
   assert.equal(exits(asking), 1);
   assert.equal(asking.storage["os.start.TsAAAAAAAA"], undefined);
