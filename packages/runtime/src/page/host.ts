@@ -96,6 +96,13 @@ function showSite(start: HostStart, root: HTMLElement): void {
     giveKeys();
   }
 
+  // Words whose font is still on its way are not drawn yet. To read them first lays the page out,
+  // which is what asks for the font.
+  function showsText(page: Document): boolean {
+    const body = page.body as HTMLElement | null;
+    return Boolean(body?.innerText.trim()) && page.fonts.status === "loaded";
+  }
+
   function look(): void {
     clearTimeout(nextLook);
     const page = frame.contentDocument;
@@ -105,7 +112,7 @@ function showSite(start: HostStart, root: HTMLElement): void {
       return;
     }
     if (awaited && takesMod(page)) addMod(page);
-    if (!awaited && covered && (page.body as HTMLElement | null)?.innerText.trim()) uncover();
+    if (!awaited && covered && showsText(page)) uncover();
     if (awaited || covered) nextLook = setTimeout(look, LOOK_MS);
   }
 
