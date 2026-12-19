@@ -31,7 +31,9 @@ async function setup(options = {}) {
       value.on("message", (text) => {
         const command = JSON.parse(text);
         commands.push(command);
-        if (!options.silent) value.send(JSON.stringify({ id: command.id, result: {} }));
+        const state = command.method === "Runtime.evaluate" && options.readyStates?.shift();
+        const result = state ? { result: { type: "string", value: state } } : {};
+        if (!options.silent) value.send(JSON.stringify({ id: command.id, result }));
       });
       // DevTools closes when the app ends.
       value.on("close", () => (launched = options.appOutlivesDevTools ?? false));
@@ -154,6 +156,22 @@ test("a relaunch debug-starts the app once, injects at document start and naviga
   assert.equal(t.commandsNamed("Page.addScriptToEvaluateOnNewDocument")[0].params.source, SCRIPT);
   assert.equal(t.commandsNamed("Page.navigate")[0].params.url, "https://site.invalid/tv");
   await t.server.close();
+});
+
+test("the site opens only once the app's own page has loaded", async () => {
+  const t = await setup({ readyStates: ["interactive", "complete"], atStart: false });
+  await t.relauncher.request();
+  await t.settled();
+  assert.equal(t.commandsNamed("Page.navigate").length, 0);
+  const load = () =>
+    t.connection().send(JSON.stringify({ method: "Page.loadEventFired", params: {} }));
+  load();
+  await t.settled();
+  assert.equal(t.commandsNamed("Page.navigate").length, 1);
+  assert.equal(scriptRuns(t), 0, "the module's script is for the site, not for the app's page");
+  load();
+  await t.settled();
+  assert.equal(scriptRuns(t), 1);
 });
 
 test("only Tizen 3.0 gets a last argument with the DevTools start", async () => {

@@ -12,6 +12,11 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A site modification such as TizenTube no longer opens with a black screen now and then (seen on
+  TVs from 2019)
+
 ## [0.10.1] - 2026-12-16
 
 ### New
