@@ -14,9 +14,6 @@ export interface CdpOptions {
   log: Logger;
 }
 
-const LAUNCH_SCREEN_GOES =
-  "if (window.screen && typeof window.screen.show === 'function') window.screen.show();";
-
 interface Message {
   id?: number;
   method?: string;
@@ -35,12 +32,9 @@ export function startSession(options: CdpOptions): () => boolean {
   let nextId = 0;
   let loaded = false;
   let atSite = false;
-  // the id of the call that ends the launch screen; the navigation follows its answer
-  let launchScreenGone = 0;
-  const send = function (method: string, params?: object): number {
+  const send = function (method: string, params?: object): void {
     nextId += 1;
     client.send(JSON.stringify({ id: nextId, method: method, params: params ?? {} }));
-    return nextId;
   };
   const navigate = function (): void {
     send("Page.navigate", { url: options.websiteURL });
@@ -55,10 +49,6 @@ export function startSession(options: CdpOptions): () => boolean {
     }
     if (message.error)
       log("cdp-error", { id: message.id ?? null, message: message.error.message ?? "" });
-    if (message.id !== undefined && message.id === launchScreenGone) {
-      launchScreenGone = 0;
-      navigate();
-    }
     const frame = message.method === "Page.frameNavigated" ? message.params?.frame : undefined;
     if (frame && !frame.parentId) {
       // Some TVs load the app's own page again when the running app is opened again (seen on 3.0)
@@ -76,11 +66,7 @@ export function startSession(options: CdpOptions): () => boolean {
   send("Page.enable");
   if (options.atDocumentStart)
     send("Page.addScriptToEvaluateOnNewDocument", { source: options.script });
-  // The page DevTools drives is replaced before it may have drawn a frame, so it may never end the
-  // TV's launch screen itself (shim.ts ready), and the site cannot: it has no screen.show. The TV
-  // then keeps the launch screen over the site. It ends here, in the page, just before it goes.
-  // The navigation waits for its answer: sent at once, it overtook the call in the page.
-  launchScreenGone = send("Runtime.evaluate", { expression: LAUNCH_SCREEN_GOES });
+  navigate();
   return function () {
     return loaded;
   };

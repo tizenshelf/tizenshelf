@@ -31,11 +31,6 @@ export interface WidgetConfig {
   service?: { id?: string; src: string; name: string };
   /** Defaults to "2.3". */
   requiredVersion?: string;
-  /**
-   * Tizen's launch screen: `image` (a file of the widget) on `colour` from the app's first instant
-   * until the page calls window.screen.show().
-   */
-  launchScreen?: { image: string; colour: string };
 }
 
 export type ReadConfig = Pick<
@@ -113,19 +108,6 @@ export function buildConfigXml(config: WidgetConfig): string {
     '  <icon src="' + escapeXml(config.icon) + '"/>',
     "  <name>" + escapeXml(config.appName) + "</name>"
   );
-  if (config.launchScreen) {
-    if (!/^#[0-9a-f]{6}$/.test(config.launchScreen.colour))
-      throw invalid("The launch screen's colour must be #rrggbb");
-    lines.push(
-      '  <tizen:launch_screen ready_when="custom">',
-      '    <tizen:ls_default background_color="' +
-        config.launchScreen.colour +
-        '" image="' +
-        escapeXml(config.launchScreen.image) +
-        '"/>',
-      "  </tizen:launch_screen>"
-    );
-  }
   config.accessOrigins.forEach(function (origin) {
     lines.push('  <access origin="' + escapeXml(origin) + '" subdomains="true"/>');
   });

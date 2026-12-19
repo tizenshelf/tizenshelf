@@ -136,20 +136,8 @@ test("a relaunch debug-starts the app once, injects at document start and naviga
   assert.match(String(t.sdbCalls[0][1].doneMarker), /port/i);
   assert.deepEqual(
     t.commands.map((command) => command.method),
-    ["Page.enable", "Page.addScriptToEvaluateOnNewDocument", "Runtime.evaluate", "Page.navigate"]
+    ["Page.enable", "Page.addScriptToEvaluateOnNewDocument", "Page.navigate"]
   );
-  // the page DevTools drives ends the TV's launch screen before the site replaces it
-  assert.match(
-    t.commandsNamed("Runtime.evaluate")[0].params.expression,
-    /window\.screen\.show\(\)/
-  );
-  // and the navigation waits for that call's answer
-  const quiet = await setup({ silent: true });
-  await quiet.relauncher.request();
-  await quiet.settled();
-  assert.equal(quiet.commandsNamed("Runtime.evaluate").length, 1);
-  assert.equal(quiet.commandsNamed("Page.navigate").length, 0);
-  await quiet.server.close();
   assert.equal(t.commandsNamed("Page.addScriptToEvaluateOnNewDocument")[0].params.source, SCRIPT);
   assert.equal(t.commandsNamed("Page.navigate")[0].params.url, "https://site.invalid/tv");
   await t.server.close();

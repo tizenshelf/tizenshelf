@@ -45,8 +45,6 @@ interface Settings {
   colours: string;
 }
 
-// A last wait for ready() (below), against a hang no path knows of: a start where it ends is a fault.
-const READY_LATEST_MS = 10000;
 // A page told that DevTools drives it is replaced by the site well before this; still here, it is
 // not driven (DevTools took another page, or the service stopped) and the start failed. The same for
 // a page whose question is not answered: Tizen 6.0 loses one asked while the service is loaded.
@@ -144,35 +142,6 @@ function sendToService(
   } catch {
     if (done) done(false);
   }
-}
-
-// A site mod's package has Tizen's launch screen (config.xml, packer launch-image.ts): the TV shows
-// the start screen's picture from the app's first instant until the page calls window.screen.show().
-// ready() is that call, and the only one: at this page's first frame, once its screen is drawn. A
-// start that ends with the app leaving takes the launch screen with it.
-let isReady = false;
-let readyTimer: ReturnType<typeof setTimeout> | undefined;
-function ready(why: string): void {
-  if (isReady) return;
-  isReady = true;
-  clearTimeout(readyTimer);
-  // the emulator proofs read this from the TV's log
-  console.log("tizenshelf: ready " + why);
-  try {
-    (window.screen as unknown as { show(): void }).show();
-  } catch {
-    // a TV without the launch screen's extension shows the page as it is
-  }
-}
-
-function watchFirstFrame(): void {
-  window.addEventListener("load", function () {
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        ready("page");
-      });
-    });
-  });
 }
 
 // The start screen, drawn once (start-screen.ts); none on a page without its root (a catalog
@@ -576,16 +545,6 @@ function main(): void {
   }
   registerKeys(settings);
   if (settings.mode === "mods" && settings.debugStart) {
-    readyTimer = setTimeout(function () {
-      ready("timer");
-    }, READY_LATEST_MS);
-    watchFirstFrame();
-    // A fault in this page's own scripts before it is ready: the failure, on this page's screen.
-    const fault = function (): void {
-      if (!isReady) showFailure(settings);
-    };
-    window.addEventListener("error", fault);
-    window.addEventListener("unhandledrejection", fault);
     const since = Number(remember(startKey(settings)) || 0);
     watchForFailure(settings);
     document.addEventListener("visibilitychange", function () {
