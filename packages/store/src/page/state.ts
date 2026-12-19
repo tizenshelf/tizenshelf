@@ -107,7 +107,7 @@ export interface Store {
   retry(): void;
 }
 
-const READS: (keyof Api)[] = ["state", "events", "health", "keepArt"];
+const READS: (keyof Api)[] = ["state", "events", "health", "keepArt", "look"];
 
 // Failures the person dismissed, by entry id to code. A failure stays in the service's state until
 // the app's next job, so without this one dismissed would come back every time the page connects.
@@ -222,9 +222,17 @@ export function createStore(io: Io): Store {
   /** No answer at all (no HTTP status): the service is not there, which is not the action's fault. */
   const unanswered = (error: unknown): boolean =>
     (Object(error) as { status?: unknown }).status === undefined;
+  // A service that restarts itself answers again in a second or two. One that crashed does not:
+  // the page starts it, and again every 10 seconds.
+  let tries = 0;
   const away = (api: Api): void => {
-    if (!view.away) set({ away: true, notice: "" });
+    if (!view.away) {
+      tries = 0;
+      set({ away: true, notice: "" });
+    }
     if (timer !== null) return;
+    tries += 1;
+    if (tries % 10 === 3) io.startService().catch(() => undefined);
     timer = setTimeout(() => {
       timer = null;
       refresh(api);

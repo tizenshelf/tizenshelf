@@ -9,8 +9,6 @@ export interface TizenFacade {
   /** The TV's local time. */
   localNow: () => Date;
   appInfo: (appId: string) => Promise<{ version?: string } | null>;
-  /** Every app on the TV that has a tile. */
-  installedApps: () => Promise<{ id: string; packageId?: string }[]>;
   freeSpace: () => Promise<number>;
   /** The TV's Tizen version ("6.0"), or null when the TV does not say. */
   platformVersion: () => string | null;
@@ -40,22 +38,6 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
           resolve(
             contexts.map(function (context) {
               return context.appId;
-            })
-          );
-        }, reject);
-      });
-    },
-    installedApps: function () {
-      return new Promise<{ id: string; packageId?: string }[]>(function (resolve, reject) {
-        if (!api) {
-          reject(new Error("The Tizen API is not available"));
-          return;
-        }
-        // Asks for no privilege, like the two calls around it.
-        api.application.getAppsInfo(function (apps) {
-          resolve(
-            apps.filter(function (app) {
-              return app.show !== false;
             })
           );
         }, reject);

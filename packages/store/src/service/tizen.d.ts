@@ -33,10 +33,6 @@ interface TizenApi {
       onSuccess: (contexts: TizenApplicationContext[]) => void,
       onError?: (error: Error) => void
     ): void;
-    getAppsInfo(
-      onSuccess: (apps: TizenApplicationInformation[]) => void,
-      onError?: (error: Error) => void
-    ): void;
     /** Synchronous: throws NotFoundError when no such app is installed. */
     getAppInfo(appId: string): TizenApplicationInformation;
     getCurrentApplication(): {

@@ -13,7 +13,7 @@ import { createAsks } from "./asks";
 import { createCatalogRefresh, REFRESH_MS, REFRESH_RETRY_MS } from "./catalog-refresh";
 import { createCatalogSync, MIRRORS, type CatalogSync } from "./catalog-sync";
 import { createClock } from "./clock";
-import { findApps } from "./found-apps";
+import { createAppFinder } from "./found-apps";
 import { createHandoffWatch, watchPointer, type HandoffDeps } from "./handoff";
 import { createIconCache, type IconCache } from "./icons";
 import { createIdentityStore, type IdentityStore } from "./identity-store";
@@ -241,21 +241,21 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     installer: installer,
     queue: queue,
     begin: jobs.begin,
+    emit: emit,
     log: log,
     mirror: mirror
   });
-  const lookForApps = function (): void {
-    findApps({
-      shown: shown,
-      apps: apps,
-      queue: queue,
-      settings: settings,
-      tizen: deps.tizen,
-      now: now,
-      log: log,
-      emit: emit
-    });
-  };
+  const finder = createAppFinder({
+    shown: shown,
+    apps: apps,
+    queue: queue,
+    settings: settings,
+    tizen: deps.tizen,
+    sdb: deps.sdb,
+    now: now,
+    log: log,
+    emit: emit
+  });
   // What the installed apps are told (the notice file), once the scheduler keeps it.
   let tellApps = function (): void {
     // not yet: the scheduler writes it as it starts
@@ -270,7 +270,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     log: log,
     refreshed: function () {
       tellApps();
-      lookForApps();
+      finder.look();
     },
     refreshMs: deps.refreshMs ?? REFRESH_MS,
     retryMs: deps.refreshRetryMs ?? REFRESH_RETRY_MS
@@ -295,7 +295,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     refreshCatalog: function () {
       return catalog.refresh().then(refresher.tell);
     },
-    health: health.check,
+    health: health,
     now: now
   });
   const state = createStateView({
@@ -352,6 +352,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     subscribe: function (listener) {
       pageSeen = true;
       refresher.refreshOld();
+      void health.checkTampered();
       phoneWindow.streamOpened();
       const unsubscribe = subscribe(listener);
       let gone = false;
@@ -411,10 +412,10 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     });
     if (event.step === "done" || event.step === "failed") {
       tellApps();
-      health.checkTampered();
+      void health.checkTampered();
     }
     // What a refused install met on the TV.
-    if (event.step === "failed") lookForApps();
+    if (event.step === "failed") finder.look();
   };
 
   const lookForHandoff = createHandoffWatch({
@@ -439,8 +440,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   // sdbd serves one session at a time and the TV is busy right after the service starts.
   const afterStartDelay = function (): void {
     void health.check();
-    health.checkTampered();
-    lookForApps();
+    void health.checkTampered();
+    finder.start();
     // What an abandoned update of the store left (an update under way has a fresh plan),
     // and the helper installed ahead of the next update, so that one need not.
     selfUpdate.prepare().then(undefined, function (error: unknown) {
