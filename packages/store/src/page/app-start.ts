@@ -48,7 +48,6 @@ export interface StartRequest {
   packageId: string;
   name: string;
   entry: string;
-  since: number;
   /** This handover's own name, new for each: the store takes each one once. */
   id: string;
   icon: string;
@@ -73,20 +72,18 @@ export function startRequest(items: { key: string; value: string[] }[]): StartRe
   };
   const packageId = get("start");
   const name = get("name");
-  const since = get("since");
   const icon = get("icon");
   const id = get("id");
   const colours = get("colours");
   if (!/^[A-Za-z0-9]{10}$/.test(packageId) || !name || name.length > 80) return null;
   if (!/^[a-z0-9]{1,20}$/.test(id)) return null;
-  if (!/^[0-9]{1,15}$/.test(since) || get("entry").length > 100) return null;
+  if (get("entry").length > 100) return null;
   if (icon && (icon.length > START_ICON_MAX || !PICTURE.test(icon))) return null;
   if (colours && !startBackground(colours)) return null;
   return {
     packageId: packageId,
     name: name,
     entry: get("entry"),
-    since: Number(since),
     id: id,
     icon: icon,
     colours: colours
@@ -219,8 +216,7 @@ export function takeOverStart(openedForIt = false): void {
       colours: request.colours
     },
     TIZENSHELF_WORDS,
-    navigator.language || "en",
-    request.since
+    navigator.language || "en"
   );
   const wait = function (): void {
     screen.starting();
