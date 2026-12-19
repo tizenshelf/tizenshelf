@@ -78,7 +78,6 @@ const APP = {
   evaluateScriptOnDocumentStart: false,
   keys: [],
   hosts: ["api.example"],
-  userAgent: null,
   debugStart: false,
   moduleVersion: "1.0.0"
 };
@@ -359,7 +358,6 @@ test("relaunch-debug goes to the relauncher only for an app packed for debug sta
   assert.equal(relaunchers[0].deps.appId, "TsAAAAAAAA.App");
   assert.deepEqual(relaunchers[0].deps.config, {
     websiteURL: "https://site.example/tv",
-    userAgent: null,
     evaluateScriptOnDocumentStart: false
   });
   assert.equal(relaunchers[0].deps.readScript(), "window.mod = 1;");
