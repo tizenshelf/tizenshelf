@@ -208,16 +208,15 @@ test("the screen kit renders on the grid, mirrors in right-to-left and translate
       h(kit.Panel, { step: 3, corner: "strip" }, "q"),
       h(kit.AppIcon, { id: "tizentube", name: "TizenTube", size: 180 }),
       h(kit.AppIcon, { id: "x", name: "X", size: 64, glyph: "gear" }),
-      h(TopBar, { selected: "home", updates: 3 })
+      h(TopBar, { selected: "home" })
     ])
   );
   assert.match(html, /class="os-btn pri"/);
-  assert.match(html, /<em>3<\/em>/);
   assert.match(html, />T</);
   assert.equal(focus.current(), null); // server rendering registers nothing
 });
 
-test("the top bar: tabs that go to their screens, the update count, steps away and back", async () => {
+test("the top bar: tabs that go to their screens, steps away and back", async () => {
   const { TopBar, barDown, landing, setBarHidden, trackContent } =
     await import("../build/page/rail.js");
   const { createFocus } = await import("../build/page/focus.js");
@@ -230,16 +229,14 @@ test("the top bar: tabs that go to their screens, the update count, steps away a
       selects[v.props.id] = v.props.onSelect;
     if (before) before(v);
   };
-  const bar = render(h(TopBar, { selected: "my-apps", updates: 2 }));
-  const lone = render(h(TopBar, { selected: "home", updates: 0 }));
+  const bar = render(h(TopBar, { selected: "my-apps", updates: true }));
   options.vnode = before;
   assert.match(bar, /id="os-bar"/);
-  assert.match(bar, /<em>2<\/em>/);
-  assert.doesNotMatch(lone, /<em>/);
+  assert.match(bar, /id="f-rail-my-apps"[^>]*aria-label="My apps, Update available"/);
   // a scene of its own (first run): the mark only, nothing to navigate to
-  const scene = render(h(TopBar, { updates: 2, brandOnly: true }));
+  const scene = render(h(TopBar, { brandOnly: true }));
   assert.match(scene, /TizenShelf/);
-  assert.doesNotMatch(scene, /rail-home|<em>/);
+  assert.doesNotMatch(scene, /rail-home/);
   const went = [];
   const go = router.go;
   router.go = (name) => went.push(name);
