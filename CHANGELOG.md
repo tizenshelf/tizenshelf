@@ -18,6 +18,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   colours. Before, the words and the line came and went, and the icon arrived late on some TVs
 - A site modification such as TizenTube opens in one window, with one start. Before, the app
   started, the store came over it, and the app started again
+- An app that you removed outside the store leaves My apps as soon as you open the store
 
 ## [0.10.1] - 2026-12-16
 
