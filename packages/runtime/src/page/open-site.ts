@@ -99,18 +99,6 @@ function originOf(website: string): Promise<OriginWindow | null> {
   }, ask);
 }
 
-// Tizen 5.0 sets the app's own content policy late, on the page it then finds: a page left before it
-// has loaded hands that policy to the next one, whose scripts are then refused.
-function pageLoaded(): Promise<void> {
-  return new Promise(function (resolve) {
-    if (document.readyState === "complete") resolve();
-    else
-      window.addEventListener("load", function () {
-        resolve();
-      });
-  });
-}
-
 /** `value` as a script's literal that can end neither the script element nor a line. */
 function literal(value: unknown): string {
   return JSON.stringify(value)
@@ -137,8 +125,7 @@ export function prepareSite(site: SiteMod): Promise<PreparedSite | null> {
     readAs(site.base + "start.css", "readAsText"),
     readAs(site.base + "host.js", "readAsText"),
     readAs(site.main, "readAsText"),
-    screenMarkup(site.screen),
-    pageLoaded()
+    screenMarkup(site.screen)
   ]).then(function ([origin, style, host, script, screen]) {
     if (!origin) return null;
     const start: HostStart = {
