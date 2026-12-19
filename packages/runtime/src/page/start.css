@@ -26,8 +26,8 @@
   top: 0;
   width: 1920px;
   height: 1080px;
-  /* The icon stays at 360 px whatever is under it (a title of two lines, a hint): the launch
-     screen's picture has it there (core launch-image.ts). One line of title centres the whole. */
+  /* The icon stays at 360 px whatever is under it (a title of two lines, a hint). One line of title
+     centres the whole. */
   padding: 360px 96px 0;
   box-sizing: border-box;
   display: flex;

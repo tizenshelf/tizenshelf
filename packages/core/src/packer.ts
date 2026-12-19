@@ -17,7 +17,6 @@ import { codedError } from "./errors";
 import { readModuleManifest, type ModuleManifest } from "./module-source";
 import { packageIdFor, widgetVersionFor } from "./package-id";
 import { attributeOf, parseXml, type XmlElement } from "./xml";
-import { launchImage } from "./launch-image";
 import { readPng, startColours } from "./start-colours";
 
 export interface RuntimeFiles {
@@ -64,8 +63,6 @@ export interface PackInput {
   runtime: RuntimeFiles;
   /** The app's own icon (a PNG the store checked against the entry's pin) for its home-screen tile. */
   icon?: Buffer;
-  /** The TV takes Tizen's launch screen away when the page asks: a site modification gets one. */
-  launchScreen?: boolean;
 }
 
 const KIND_TO_TYPE: Record<string, string> = {
@@ -184,16 +181,7 @@ function shimAttributes(
   return attrs;
 }
 
-const LAUNCH_IMAGE = "tizenshelf/launch.png";
-
 /** Packs a TizenBrew module (app, mods or service) as a widget of its own. */
-// A site mod's start passes several pages (the app's, the store's, the app's again under DevTools):
-// the TV's launch screen shows the start screen's picture from the first instant until a page of
-// the app is ready (shim.ts ready, or the DevTools session just before it navigates).
-function launchScreenOf(wanted: boolean, colours: [string, string] | null) {
-  return wanted ? { image: LAUNCH_IMAGE, colour: colours ? colours[0] : "#0d0c0b" } : undefined;
-}
-
 export function packModule(input: PackInput): Map<string, Buffer> {
   const { entry, files, runtime } = input;
   const packageJson = files.get("package.json");
@@ -226,10 +214,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
   // A site modification may go wherever its site goes: the known limit of the format.
   const access = isMods ? union(origins, ["*"]) : origins;
   const sources = ["'self'"].concat(origins).join(" ");
-  // the icon is read once, for the start screen's colours and the launch screen's picture
-  const png = input.icon ? readPng(input.icon) : null;
-  const colours = startColours(png);
-  const launchScreen = launchScreenOf(isMods && input.launchScreen === true, colours);
+  const colours = startColours(input.icon ? readPng(input.icon) : null);
   const config = buildConfigXml({
     packageId,
     appName: entry.name,
@@ -242,8 +227,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
     allowNavigation: access,
     csp:
       manifest.packageType === "app" ? `default-src ${sources}; script-src ${sources}` : undefined,
-    service: { src: "service/service.js", name: entry.name + " service" },
-    launchScreen: launchScreen
+    service: { src: "service/service.js", name: entry.name + " service" }
   });
 
   const out = new Map<string, Buffer>();
@@ -251,7 +235,6 @@ export function packModule(input: PackInput): Map<string, Buffer> {
   const attrs = shimAttributes(entry, manifest, packageId, appPath);
   if (input.icon) attrs.icon = "tizenshelf/icon.png";
   if (colours) attrs.colours = colours.join(",");
-  if (launchScreen) out.set(LAUNCH_IMAGE, launchImage(colours, png));
   out.set("index.html", fill(runtime.startScreen, "tizenshelf/", entry.name, attrs));
   out.set("tizenshelf/start.html", fill(runtime.startScreen, "", entry.name, attrs));
   addRuntimeFiles(out, runtime);
