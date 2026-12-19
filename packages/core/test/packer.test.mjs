@@ -19,7 +19,7 @@ const runtime = {
   serviceRuntime: Buffer.from("/* service runtime */"),
   startScreen: Buffer.from(
     '<!doctype html><html><head><link rel="stylesheet" href="{{o}}start.css"></head>' +
-      '<body><h1>{{name}}</h1><script src="{{o}}shim.js" {{attrs}}></script></body></html>'
+      '<body><h1>{{name}}</h1>{{start}}<script src="{{o}}shim.js" {{attrs}}></script></body></html>'
   ),
   markPng: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
   assets: new Map([["start.css", Buffer.from("body{}")]])
@@ -140,6 +140,8 @@ test("an app module is packed with the layout of a widget of its own", () => {
   );
   assert.match(text(files, "index.html"), /href="tizenshelf\/start\.css"/);
   assert.match(text(files, "tizenshelf/start.html"), /href="start\.css"/);
+  assert.match(text(files, "index.html"), /<div class="icon"><span>D<\/span><\/div>/);
+  assert.match(text(files, "tizenshelf/start.css"), /#os-start \.icon\{background-image:linear/);
 });
 
 test("a site modification is packed with the site, its script and a wildcard origin", () => {
@@ -708,6 +710,15 @@ test("a packed module's tile and start screen show the app's own icon when the s
   assert.match(text(files, "config.xml"), /<icon src="tizenshelf\/icon\.png"\/>/);
   // the icon's two hues, for the start screen's background (start-colours.test.mjs)
   assert.match(text(files, "index.html"), /data-colours="#[0-9a-f]{6},#[0-9a-f]{6}"/);
+  // all of it is in the page and its style: the first picture does not wait for the script
+  assert.match(
+    text(files, "index.html"),
+    /<main class="stage"><div class="icon"><img src="tizenshelf\/icon\.png" alt=""><\/div>/
+  );
+  assert.match(
+    text(files, "tizenshelf/start.css"),
+    /^body\{\}#os-start\{background:linear-gradient\(135deg,#[0-9a-f]{6},#[0-9a-f]{6}\)\}\n$/
+  );
   const plain = packModule({ entry, files: appModule(), counter: 1, runtime });
   assert.equal(plain.get("tizenshelf/icon.png"), undefined);
   assert.match(text(plain, "config.xml"), /<icon src="tizenshelf\/mark\.png"\/>/);

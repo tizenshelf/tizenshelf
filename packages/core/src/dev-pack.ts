@@ -11,6 +11,7 @@ import { buildConfigXml } from "./config-xml";
 import { codedError } from "./errors";
 import { packageIdFor, widgetVersionFor } from "./package-id";
 import type { RuntimeFiles } from "./packer";
+import { htmlEscape } from "./start-markup";
 
 export interface DevPackInput {
   /** The dev app's id: lowercase letters, digits and hyphens. */
@@ -37,15 +38,6 @@ const DEV_PRIVILEGES = [
 /** "TsDev" and five base32 characters of the id's hash: ten characters, a range of its own. */
 export function devPackageIdFor(id: string): string {
   return "TsDev" + packageIdFor(id).slice(2, 7);
-}
-
-function escape(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 function checkedPath(path: string): string {
@@ -92,7 +84,7 @@ export function packDevModule(input: DevPackInput): Map<string, Buffer> {
   if (input.keys?.length) attrs.keys = input.keys.join(",");
   const attributes = Object.keys(attrs)
     .map(function (key) {
-      return "data-" + key + '="' + escape(attrs[key]) + '"';
+      return "data-" + key + '="' + htmlEscape(attrs[key]) + '"';
     })
     .join(" ");
   const page = function (prefix: string): Buffer {
@@ -106,8 +98,9 @@ export function packDevModule(input: DevPackInput): Map<string, Buffer> {
           return prefix;
         })
         .replace(/\{\{name\}\}/g, function () {
-          return escape(name);
+          return htmlEscape(name);
         })
+        .replace(/\{\{start\}\}/g, "")
         .replace(/\{\{attrs\}\}/g, function () {
           return attributes;
         })
