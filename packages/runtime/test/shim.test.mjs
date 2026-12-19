@@ -9,12 +9,15 @@ import { FakeElement, startShown } from "./fake-dom.mjs";
 // The shipped shim.js run against a small fake of the page and of the Tizen API.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const bundle = readFileSync(path.join(here, "..", "dist", "shim.js"), "utf8");
+// kept by a page that hands its start over, for the page DevTools drives
+const STARTED = "os.start.TsAAAAAAAA";
 // the start screen's colours as the packer writes them
 const COLOURS = "#19424d,#2b1d27";
 
 function run({
   mode = "mods",
-  debugStart = true,
+  // a start that goes on with DevTools, as after a site that refuses every frame
+  devtools = mode === "mods",
   storage = {},
   launch = {},
   controlFails = false,
@@ -57,12 +60,13 @@ function run({
     "data-website": "https://site.invalid/",
     "data-app-path": "module/app/index.html",
     "data-keys": "MediaPlay,MediaPause",
-    ...(debugStart ? { "data-debug-start": "1" } : {}),
+    "data-main": "module/mod.js",
     ...extra
   };
   const start = new FakeElement("div");
   const root = [];
   const page = { hidden: false };
+  if (devtools) storage[STARTED] ??= String(Date.now());
   const localStorage = {
     getItem: (key) => storage[key] ?? null,
     setItem: (key, value) => (storage[key] = String(value)),
@@ -203,7 +207,7 @@ const startOf = (result) =>
 test("a site mod opened from the TV's app list hands its start to the store and leaves once covered", () => {
   const result = run();
   assert.deepEqual(result.calls[0], ["keys", "MediaPlay,MediaPause"]);
-  // the icon alone, no words, no line
+  // under the TV's launch screen, which showed the icon already: the icon alone, no words, no line
   assert.equal(result.screen().title, "");
   assert.equal(result.screen().className, "shown still");
   assert.deepEqual(commands(result)[0], "TsAAAAAAAA.Svc cmd=begin");
@@ -436,7 +440,7 @@ test("the start screen shows the app's icon, or the store's letter tile, in the 
     /icon=/
   );
   const letter = run({
-    debugStart: false,
+    devtools: false,
     extra: { "data-entry": "jellyfin", "data-name": "jellyfin" }
   });
   // the store's tile of "jellyfin" (core letter-tile.ts), its first letter in capitals
@@ -449,38 +453,34 @@ test("the start screen shows the app's icon, or the store's letter tile, in the 
   assert.equal(run({ language: "kl-GL", launch }).screen().title, "Demo could not start");
 });
 
-test("an app module forwards to its page after the service started, and a plain site goes to the site", () => {
-  assert.deepEqual(run({ mode: "app", debugStart: false }).calls.at(-1), [
+test("an app module forwards to its page after the service started", () => {
+  assert.deepEqual(run({ mode: "app", devtools: false }).calls.at(-1), [
     "replace",
     "module/app/index.html"
   ]);
-  assert.deepEqual(run({ mode: "mods", debugStart: false }).calls.at(-1), [
-    "replace",
-    "https://site.invalid/"
-  ]);
-  const service = run({ mode: "service", debugStart: false });
+  const service = run({ mode: "service", devtools: false });
   assert.equal(service.screen().title, "Demo is running. You can leave this screen.");
 });
 
 test("a catalog widget asks its service once when the store has just looked", () => {
   const result = run({
     mode: "notice",
-    debugStart: false,
+    devtools: false,
     answer: ["fresh"],
     extra: { "data-service": "TsAAAAAAAA.TsNotice" }
   });
-  assert.deepEqual(commands(result), ["TsAAAAAAAA.TsNotice cmd=start"]);
+  assert.deepEqual(commands(result), ["TsAAAAAAAA.TsNotice cmd=notice"]);
   assert.deepEqual(result.timers, []);
   assert.deepEqual(result.root, [], "nothing of ours is on the page");
   assert.equal(result.listeners["window:keydown"].length, 0);
 });
 
 test("an old look starts the store's service, once, and the page asks again for 20 s", () => {
-  const result = run({ mode: "notice", debugStart: false, answer: ["stale"] });
+  const result = run({ mode: "notice", devtools: false, answer: ["stale"] });
   for (let i = 0; i < result.timers.length; i += 1) result.timers[i][0]();
   const own = "TsAAAAAAAA.Svc cmd=";
   assert.deepEqual(commands(result), [
-    own + "start",
+    own + "notice",
     CHECK,
     own + "notice",
     own + "notice",
@@ -495,7 +495,7 @@ test("an old look starts the store's service, once, and the page asks again for 
 });
 
 test("an update loads the offer, which takes keys only if none was pressed before", () => {
-  const options = { mode: "notice", debugStart: false, answer: ["ask", "1.9.0", "de"] };
+  const options = { mode: "notice", devtools: false, answer: ["ask", "1.9.0", "de"] };
   const result = run({ ...options, extra: { "data-icon": "icon.png" } });
   assert.equal(result.root[0].src, "tizenshelf/offer.js");
   const offer = result.window.__tizenshelfOffer;
@@ -543,7 +543,7 @@ test("a catalog widget's scripts reach their own services by the package id they
   for (const frozen of [false, true]) {
     const { calls, tizen } = run({
       mode: "notice",
-      debugStart: false,
+      devtools: false,
       frozen,
       extra: { "data-old-package": "OldPkg1234" }
     });

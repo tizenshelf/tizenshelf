@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Packed apps on the tv-harness, held to the TV's rules (privileges, a service's reply 2 s after a
 // request that starts it, services that run until they end):
-//   - a site modification opened cold keeps the update its service names for its next opening;
+//   - a site modification opened cold shows its website with the mod, and keeps the update its
+//     service names for its next opening;
 //   - a catalog widget's notice service is gone after 30 s in which nobody asked it anything.
 // Both apps run at once, each with a profile of its own in a temporary folder; about 45 s.
 //
@@ -9,10 +10,12 @@
 //                                                      tv-harness checkout, ../tv-harness by default)
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { chromium } from "playwright-core";
 
 const require = createRequire(import.meta.url);
 const runtime = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -20,7 +23,6 @@ const repo = path.join(runtime, "..", "..");
 const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
 const core = require(path.join(repo, "packages", "core", "dist", "index.js"));
 const { runtimeFiles } = require(path.join(runtime, "dist", "files.js"));
-const { evaluate } = await import(pathToFileURL(path.join(harness, "src", "remote.mjs")).href);
 const { sessionFile } = await import(pathToFileURL(path.join(harness, "src", "run.mjs")).href);
 
 const NEWER = "9.9.9";
@@ -49,12 +51,18 @@ function entry(id, kind, extra) {
   });
 }
 
+// The website of the site modification.
+const site = createServer((request, response) => {
+  response.setHeader("Content-Type", request.url === "/robots.txt" ? "text/plain" : "text/html");
+  response.end(request.url === "/robots.txt" ? "" : "<!doctype html><p>The site</p>");
+});
+await new Promise((resolve) => site.listen(0, "127.0.0.1", resolve));
+const SITE = `http://127.0.0.1:${site.address().port}/`;
+
 const files = (list) => new Map(list.map(([name, text]) => [name, Buffer.from(text)]));
 const mods = core.packModule({
   entry: entry("check-mods", "tizenbrew-mods", {
-    debugStart: true,
-    hosts: ["site.invalid"],
-    siteHosts: ["site.invalid"]
+    debugStart: true
   }),
   files: files([
     [
@@ -64,7 +72,7 @@ const mods = core.packModule({
         version: "1.0.0",
         appName: "Check",
         packageType: "mods",
-        websiteURL: "https://site.invalid/",
+        websiteURL: SITE,
         main: "main.js"
       })
     ],
@@ -144,12 +152,21 @@ async function open(name, packed) {
   child.stdout.on("data", seen);
   child.stderr.on("data", seen);
   await until(() => lines.some((line) => / on .* at http/.test(line)), 30000, name + " to open");
-  const { origin } = JSON.parse(readFileSync(sessionFile(instance), "utf8"));
+  const { origin, cdp } = JSON.parse(readFileSync(sessionFile(instance), "utf8"));
   const running = async () => {
     const answer = await fetch(origin + "/__harness/services", { method: "POST" });
     return (await answer.json()).running;
   };
-  return { packageId, instance, lines, running, stop: () => child.kill("SIGTERM") };
+  // The app's page wherever it went: a site modification leaves the harness's address.
+  const evaluate = async (code) => {
+    const browser = await chromium.connectOverCDP(cdp);
+    try {
+      return await browser.contexts()[0].pages()[0].evaluate(code);
+    } finally {
+      await browser.close();
+    }
+  };
+  return { packageId, evaluate, lines, running, stop: () => child.kill("SIGTERM") };
 }
 
 async function until(check, ms, what) {
@@ -164,10 +181,11 @@ async function until(check, ms, what) {
 async function modsKeepsOffer() {
   const app = await open("ts-mods", mods);
   try {
-    // Its page keeps the update from the service's answer as it opens the site.
-    const read = () => evaluate(`localStorage.getItem("os.offer.${app.packageId}")`, app.instance);
-    await until(async () => (await read()) !== null, 15000, "the kept update");
-    const kept = await read();
+    const read = (code) => app.evaluate(code).catch(() => null);
+    await until(() => read("window.frames[0].mod === 1"), 15000, "the site with the mod");
+    const offer = 'localStorage.getItem("tizenshelf.offer")';
+    await until(() => read(offer), 15000, "the kept update");
+    const kept = await read(offer);
     if (kept !== NEWER + " en") throw new Error("kept for the next opening: " + String(kept));
     return "a site modification opened cold keeps " + kept;
   } catch (error) {
@@ -209,5 +227,6 @@ try {
   }
   process.exitCode = failed ? 1 : 0;
 } finally {
+  site.close();
   rmSync(work, { recursive: true, force: true });
 }

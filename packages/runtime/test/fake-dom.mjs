@@ -25,6 +25,26 @@ export class FakeElement {
   getAttribute(name) {
     return this.attributes[name] ?? null;
   }
+  cloneNode() {
+    const copy = new FakeElement(this.tagName);
+    Object.assign(copy, this, { children: [], attributes: { ...this.attributes } });
+    this.children.forEach((child) => copy.appendChild(child.cloneNode()));
+    return copy;
+  }
+  /** Enough of the real thing to see what a page is made of. */
+  get outerHTML() {
+    const escaped = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const src = this.src ? ` src="${escaped(this.src)}"` : "";
+    const inner = escaped(this.own) + this.children.map((child) => child.outerHTML).join("");
+    return `<${this.tagName}${src}>${inner}</${this.tagName}>`;
+  }
+  getElementsByTagName(tagName) {
+    const found = this.find(tagName);
+    return found ? [found] : [];
+  }
+  querySelector(tagName) {
+    return this.find(tagName);
+  }
   set innerHTML(value) {
     this.children = [];
     this.own = value;
@@ -61,5 +81,14 @@ export function startShown(root) {
     tile: letter ? icon.style.backgroundImage + " " + letter.textContent : null,
     title: root.find("h1")?.textContent ?? null,
     hint: root.find("p")?.textContent ?? null
+  };
+}
+
+/** A page's storage over the plain object `items`. */
+export function fakeStorage(items = {}) {
+  return {
+    getItem: (key) => items[key] ?? null,
+    setItem: (key, value) => (items[key] = String(value)),
+    removeItem: (key) => delete items[key]
   };
 }

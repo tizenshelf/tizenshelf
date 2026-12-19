@@ -88,9 +88,16 @@ export function drawStart(
     picture.onerror = tile;
     picture.src = app.icon;
   } else tile();
-  const title = add(stage, "h1", "");
-  const hint = add(stage, "p", "");
+  add(stage, "h1", "");
+  add(stage, "p", "");
   add(add(stage, "div", "run"), "i", "");
+  return screenIn(root, app.name, words);
+}
+
+/** The start screen of the app `name` that `root` holds already, as drawStart drew it. */
+export function screenIn(root: HTMLElement, name: string, words: Words): StartScreen {
+  const title = root.getElementsByTagName("h1")[0];
+  const hint = root.getElementsByTagName("p")[0];
   const show = function (text: string, under: string, still: boolean): void {
     title.textContent = text;
     hint.textContent = under;
@@ -98,19 +105,15 @@ export function drawStart(
   };
   return {
     starting: function () {
-      // As the TV's own launch picture, which cannot move or say more: the TV, the app and the store
-      // show this screen in turn, and it must not change between them.
+      // Nothing that moves or speaks: the pages of a start show this screen in turn, and it must not
+      // change between them.
       show("", "", true);
     },
     failed: function (retry) {
-      show(
-        say(words, "start.app.failed", app.name),
-        retry ? say(words, "start.app.retry") : "",
-        true
-      );
+      show(say(words, "start.app.failed", name), retry ? say(words, "start.app.retry") : "", true);
     },
     running: function () {
-      show(say(words, "start.app.running", app.name), "", true);
+      show(say(words, "start.app.running", name), "", true);
     },
     say: function (text, still) {
       show(text, "", still);
