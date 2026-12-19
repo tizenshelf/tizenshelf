@@ -16,6 +16,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 
 - The start of an app looks the same from its first moment until the app draws: its icon on its
   colours. Before, the words and the line came and went, and the icon arrived late on some TVs
+- A site modification such as TizenTube opens in one window, with one start. Before, the app
+  started, the store came over it, and the app started again
 
 ## [0.10.1] - 2026-12-16
 

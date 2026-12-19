@@ -160,9 +160,10 @@ data that we can lose.
   only to the declared hosts. It blocks the debug bridge, the store's API and
   `child_process`. The guard is a fence against mistakes, not a security
   boundary (see below).
-- **Site modifications.** A module that changes a website runs in a browser
-  with DevTools on. The app page in the store shows a warning before the
-  install.
+- **Site modifications.** A module that changes a website runs inside that
+  website: it can read and do what the website can. When the website
+  cannot be in a frame, the app starts with DevTools on. The app page in the store
+  shows a warning before the install.
 
 ### Installers
 
@@ -270,8 +271,8 @@ after it checks the signature.
   security boundary. Code that tries to escape can reach the real `Function`
   through objects that the guard gives it. The scan flags the usual ways to
   do that. The review and the emulator run are the real defence.
-- **DevTools on the network.** A site modification, or an app with "DevTools
-  per app", runs with its debugger open. Anyone on your network can then act
+- **DevTools on the network.** A site modification whose website cannot be in
+  a frame, or an app with "DevTools per app", runs with its debugger open. Anyone on your network can then act
   as that app. Use these only on networks that you trust.
 - **Malware already on the TV** can read the files of the certificate
   handoff before the store deletes them. See [Certificate handoff](../handoff.md).
