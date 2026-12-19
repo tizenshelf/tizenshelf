@@ -21,7 +21,7 @@ interface TizenApi {
       appId: string | null,
       onSuccess?: () => void,
       onError?: (error: Error) => void,
-      reply?: { onsuccess(data: TizenAppControlData[]): void; onfailure(): void }
+      reply?: { onsuccess(data: TizenAppControlData[]): void; onfailure(): void } | null
     ): void;
     getAppsContext(
       onSuccess: (contexts: { appId: string }[]) => void,

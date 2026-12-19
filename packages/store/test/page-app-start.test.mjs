@@ -73,9 +73,12 @@ globalThis.window = {
         exit: () => exits++
       }),
       launch: (appId) => launches.push(appId),
-      launchAppControl: (control, appId, ok, fail) => {
+      launchAppControl: (...args) => {
+        // as Tizen 3.0 checks them: a callback may be null or left out, not undefined
+        if (args.includes(undefined)) throw new Error("TypeMismatchError");
+        const [control, appId, ok, fail] = args;
         launches.push(appId + " " + control.data.map((d) => d.key + "=" + d.value[0]).join(","));
-        (refuse ? fail : ok)();
+        (refuse ? fail : ok)?.();
       }
     }
   }

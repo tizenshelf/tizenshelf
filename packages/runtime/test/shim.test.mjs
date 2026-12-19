@@ -150,7 +150,10 @@ function run({
         this.value = value;
       },
       application: {
-        launchAppControl: (control, appId, ok, fail, reply) => {
+        launchAppControl: (...args) => {
+          // as Tizen 3.0 checks them: a callback may be null or left out, not undefined
+          if (args.includes(undefined)) throw new Error("TypeMismatchError");
+          const [control, appId, ok, fail, reply] = args;
           calls.push([
             "launchAppControl",
             appId,

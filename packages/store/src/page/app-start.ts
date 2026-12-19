@@ -29,7 +29,12 @@ interface TizenStart {
       exit(): void;
     };
     launch(appId: string, ok?: () => void, err?: () => void): void;
-    launchAppControl(control: object, appId: string, ok?: () => void, err?: () => void): void;
+    launchAppControl(
+      control: object,
+      appId: string,
+      ok: (() => void) | null,
+      err: (() => void) | null
+    ): void;
   };
   ApplicationControl: new (op: string, uri: null, mime: null, cat: null, data: object[]) => object;
   ApplicationControlData: new (key: string, value: string[]) => object;
@@ -139,8 +144,9 @@ function tell(
         new api.ApplicationControlData("cmd", [command])
       ]),
       packageId + ".Svc",
-      ok,
-      failed
+      // null, not undefined: Tizen 3.0 refuses the call for a missing callback
+      ok || null,
+      failed || null
     );
   } catch {
     if (failed) failed();
