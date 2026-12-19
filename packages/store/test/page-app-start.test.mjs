@@ -4,6 +4,22 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import { FakeElement, startShown } from "../../runtime/test/fake-dom.mjs";
 
+// A clock of the test's own (the TV's Node test runner has no mock timers): `tick` moves it on.
+let now = 0;
+let timers = [];
+globalThis.setTimeout = (fn, ms) => {
+  const timer = { fn, at: now + ms };
+  timers.push(timer);
+  return timer;
+};
+globalThis.clearTimeout = (timer) => (timers = timers.filter((other) => other !== timer));
+const tick = (ms) => {
+  now += ms;
+  const due = timers.filter((timer) => timer.at <= now);
+  timers = timers.filter((timer) => timer.at > now);
+  due.forEach((timer) => timer.fn());
+};
+
 const require = createRequire(import.meta.url);
 const listeners = {};
 const html = new FakeElement("html");
@@ -56,6 +72,7 @@ globalThis.window = {
         getRequestedAppControl: () => ({ appControl: { data: request } }),
         exit: () => exits++
       }),
+      launch: (appId) => launches.push(appId),
       launchAppControl: (control, appId, ok, fail) => {
         launches.push(appId + " " + control.data.map((d) => d.key + "=" + d.value[0]).join(","));
         (refuse ? fail : ok)();
@@ -245,18 +262,34 @@ test("Back on the start screen ends the start and the store leaves; no key reach
   exits = 0;
 });
 
-test("a start the TV refuses says so; OK tries again", () => {
+test("a TV that refuses the store's request is no failure: the mod's page asked, and the store goes", () => {
   refuse = true;
   request = handover({ since: String(Date.now()) });
   takeOverStart();
+  refuse = false;
+  assert.equal(startShown(screenOf()).title, "Starting Demo…");
+  globalThis.document.hidden = true;
+  listeners.visibilitychange();
+  globalThis.document.hidden = false;
+  assert.equal(exits, 1);
+  exits = 0;
+  tick(40000);
+  assert.equal(screenOf()?.id, "os-start", "nothing changes after it");
+});
+
+test("a mod that does not come says so; OK starts it again", () => {
+  request = handover({ since: String(Date.now()) });
+  takeOverStart();
+  tick(39999);
+  assert.equal(startShown(screenOf()).title, "Starting Demo…");
+  tick(1);
   assert.deepEqual(
     [startShown(screenOf()).title, startShown(screenOf()).hint],
     ["Demo could not start", "Press OK to try again."]
   );
   const before = launches.length;
-  refuse = false;
   listeners["window:keydown"](key(13));
-  assert.deepEqual(launches.slice(before), ["TsAAAAAAAA.Svc cmd=relaunch-debug"]);
+  assert.deepEqual(launches.slice(before), ["TsAAAAAAAA.App"]);
   assert.deepEqual(
     [startShown(screenOf()).title, startShown(screenOf()).hint],
     ["Starting Demo…", ""]
@@ -270,11 +303,11 @@ test("a start the TV refuses says so; OK tries again", () => {
   exits = 0;
 });
 
-test("a start the TV refuses says so; Back goes back where the person came from", () => {
+test("a mod that does not come says so; Back goes back where the person came from", () => {
   exits = 0;
-  refuse = true;
   request = handover({ since: String(Date.now()) });
   takeOverStart(true);
+  tick(40000);
   let started = 0;
   afterStart(() => started++);
   assert.deepEqual(
@@ -288,7 +321,6 @@ test("a start the TV refuses says so; Back goes back where the person came from"
   listeners["window:keydown"](key(10009));
   assert.deepEqual([exits, started], [1, 0]);
   exits = 0;
-  refuse = false;
   // the screen gone, the store's page starts at once
   globalThis.document.hidden = true;
   listeners.visibilitychange();
@@ -316,9 +348,9 @@ test("a store opened for a start loads its page and asks for its service only on
   };
   const body = new FakeElement("body");
   globalThis.document.body = body;
-  refuse = true;
   request = handover({ since: String(Date.now()) });
   require("../build/page/boot.js");
+  tick(40000);
   assert.equal(startShown(screenOf()).title, "Demo could not start");
   assert.deepEqual([body.find("script"), probes.length], [null, 0]);
   // the person leaves with Home: the store stays behind with its own page
@@ -326,7 +358,6 @@ test("a store opened for a start loads its page and asks for its service only on
   listeners.visibilitychange();
   globalThis.document.hidden = false;
   assert.deepEqual([body.find("script").src, probes.length], ["page.js", 1]);
-  refuse = false;
   delete globalThis.XMLHttpRequest;
   delete globalThis.document.body;
 });

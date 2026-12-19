@@ -351,14 +351,21 @@ function keptOffer(settings: Settings): Update | null {
 // A site mod that needs DevTools. The TV's app list starts it without them, and sdbd refuses a
 // DevTools start while it runs: the store comes forward with this same screen (its app control
 // carries what the screen shows and when it began), this page leaves once the store covers it, and
-// the store has the app started again with DevTools. Every step waits for the one before it.
+// its service starts it again with DevTools. The page asks for that before the store comes: the
+// service waits for the page to leave, and a covered page has no time left. It cannot be left to the
+// store: up to Tizen 6.5 no app may start the service of another package.
 //
 // A page DevTools does not drive is of no use behind another app: it leaves when it is hidden (the
 // store covers it, or Home), so the next start is a new one and nothing waits for it to leave.
 let driven = false;
 let asking = false;
+// the service waits for this app to leave, and then starts it again
+let waiting = false;
+// the store did not come: a page that leaves now was left by the person
+let uncovered = false;
 function beginDebug(settings: Settings): void {
   asking = true;
+  uncovered = false;
   askToBegin(settings, function (answer) {
     asking = false;
     answered(settings, answer);
@@ -389,12 +396,28 @@ function answered(settings: Settings, answer: string): void {
   if (answer === "store") {
     remember(startKey(settings), String(shownAt));
     iconPicture(settings, function (icon) {
-      handToStore(settings, icon);
+      sendToService(settings.service, "relaunch-debug", function (ok) {
+        waiting = ok;
+        if (ok) handToStore(settings, icon);
+        else handoverFailed(settings);
+      });
     });
     return;
   }
   remember(startKey(settings), "");
   showFailure(settings);
+}
+
+function handoverFailed(settings: Settings): void {
+  uncovered = true;
+  remember(startKey(settings), "");
+  showFailure(settings);
+}
+
+// The person left: the service must not bring the app back.
+function leaveForGood(settings: Settings): void {
+  if (waiting) sendToService(settings.service, "cancel");
+  leave();
 }
 
 /** Ends the app; false when the TV refused (or this is no TV). */
@@ -476,13 +499,11 @@ function handToStore(settings: Settings, icon: string): void {
         // the page leaves once the store covers it
       },
       function () {
-        remember(startKey(settings), "");
-        showFailure(settings);
+        handoverFailed(settings);
       }
     );
   } catch {
-    remember(startKey(settings), "");
-    showFailure(settings);
+    handoverFailed(settings);
   }
 }
 
@@ -559,13 +580,15 @@ function main(): void {
     const since = Number(remember(startKey(settings)) || 0);
     watchForFailure(settings);
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden && !driven && !asking) leave();
+      if (!document.hidden || driven || asking) return;
+      if (uncovered) leaveForGood(settings);
+      else leave();
     });
     // Back on the start screen ends this start: the TV shows where the person came from.
     window.addEventListener("keydown", function (event) {
       if (event.keyCode !== BACK_KEY) return;
       remember(startKey(settings), "");
-      leave();
+      leaveForGood(settings);
     });
     if (launchData().error) {
       remember(startKey(settings), "");
