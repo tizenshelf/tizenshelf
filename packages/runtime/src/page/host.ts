@@ -158,8 +158,9 @@ function showSite(start: HostStart, root: HTMLElement): void {
     clearTimeout(nextLook);
     clearTimeout(limit);
     clearTimeout(wordless);
-    // the app asks the website for its address again at its next start
-    localStorage.setItem(FAILED, "1");
+    // No document of the website at all: its address may have changed, and the next start asks for it.
+    // Not when one came and went, as it does each time the app closes.
+    if (!modded) localStorage.setItem(FAILED, "1");
     screen.failed(true);
     root.style.display = "";
     window.focus();
