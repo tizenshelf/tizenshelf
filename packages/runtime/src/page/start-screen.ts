@@ -4,6 +4,7 @@
 // what happens, and the store's running line. Both draw it from here, so it is the same screen.
 
 import { letterTileBackground } from "@tizenshelf/core/dist/letter-tile";
+import { iconMarkup, startBackground, startMarkup } from "@tizenshelf/core/dist/start-markup";
 import { isRightToLeft, say, wordsCode, wordsFor, type Words } from "./words";
 
 /** The longest icon (a data address) an app hands to the store with its start. */
@@ -42,14 +43,6 @@ export interface StartApp {
   colours?: string;
 }
 
-const COLOURS = /^(#[0-9a-f]{6}),(#[0-9a-f]{6})$/;
-
-/** The screen's background for `colours` (as StartApp has them), or "" for the dark of start.css. */
-export function startBackground(colours: string): string {
-  const pair = COLOURS.exec(colours);
-  return pair ? "linear-gradient(135deg," + pair[1] + "," + pair[2] + ")" : "";
-}
-
 export interface StartScreen {
   /** The icon alone. */
   starting(): void;
@@ -75,22 +68,16 @@ export function drawStart(
   root.setAttribute("lang", wordsCode(all, tag));
   if (isRightToLeft(tag)) root.setAttribute("dir", "rtl");
   root.style.background = startBackground(app.colours || "");
-  const stage = add(root, "main", "stage");
-  const icon = add(stage, "div", "icon");
+  // (an app's own page has it from the packer)
+  if (!root.firstChild) root.innerHTML = startMarkup(app.name, app.icon);
+  const icon = root.getElementsByTagName("div")[0];
   const tile = function (): void {
-    icon.innerHTML = "";
+    icon.innerHTML = iconMarkup(app.name, "");
     icon.style.backgroundImage = letterTileBackground(app.entry);
-    add(icon, "span", "").textContent = app.name.charAt(0).toUpperCase();
   };
-  if (app.icon) {
-    const picture = add(icon, "img", "") as HTMLImageElement;
-    picture.alt = "";
-    picture.onerror = tile;
-    picture.src = app.icon;
-  } else tile();
-  add(stage, "h1", "");
-  add(stage, "p", "");
-  add(add(stage, "div", "run"), "i", "");
+  const picture = root.getElementsByTagName("img")[0] as HTMLImageElement | undefined;
+  if (picture) picture.onerror = tile;
+  else tile();
   return screenIn(root, app.name, words);
 }
 
@@ -119,11 +106,4 @@ export function screenIn(root: HTMLElement, name: string, words: Words): StartSc
       show(text, "", still);
     }
   };
-}
-
-function add(parent: HTMLElement, tag: string, className: string): HTMLElement {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  parent.appendChild(element);
-  return element;
 }

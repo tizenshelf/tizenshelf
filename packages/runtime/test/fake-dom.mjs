@@ -45,9 +45,24 @@ export class FakeElement {
   querySelector(tagName) {
     return this.find(tagName);
   }
+  get firstChild() {
+    return this.children[0] ?? null;
+  }
+  /** Reads the plain markup of core's start-markup.ts. */
   set innerHTML(value) {
     this.children = [];
-    this.own = value;
+    this.own = "";
+    const open = [this];
+    for (const [, end, tag, attributes, text] of value.matchAll(/<(\/?)(\w+)([^>]*)>|([^<]+)/g)) {
+      if (text) open[0].own += text;
+      else if (end) open.shift();
+      else {
+        const element = open[0].appendChild(new FakeElement(tag));
+        element.className = /class="([^"]*)"/.exec(attributes)?.[1] ?? "";
+        element.src = /src="([^"]*)"/.exec(attributes)?.[1];
+        if (tag !== "img") open.unshift(element);
+      }
+    }
   }
   set textContent(value) {
     this.children = [];

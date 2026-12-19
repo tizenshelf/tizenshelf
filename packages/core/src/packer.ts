@@ -17,7 +17,9 @@ import { codedError } from "./errors";
 import { readModuleManifest, type ModuleManifest } from "./module-source";
 import { packageIdFor, widgetVersionFor } from "./package-id";
 import { attributeOf, parseXml, type XmlElement } from "./xml";
+import { letterTileBackground } from "./letter-tile";
 import { readPng, startColours } from "./start-colours";
+import { htmlEscape, startBackground, startMarkup } from "./start-markup";
 
 export interface RuntimeFiles {
   /** The page shim, bundled (shim.js). */
@@ -75,15 +77,6 @@ function invalid(message: string): Error {
   return codedError("PACK_INVALID", message);
 }
 
-function htmlEscape(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 // A path a module names must stay inside the package and exist in it.
 function modulePath(files: Map<string, Buffer>, value: string | undefined, what: string): string {
   /* c8 ignore next -- readModuleManifest already refuses a module without the field its type needs */
@@ -138,6 +131,7 @@ function fill(
   name: string,
   attrs: Record<string, string>
 ): Buffer {
+  const icon = attrs.icon ? prefix + "icon.png" : "";
   const attributes = Object.keys(attrs)
     .map(function (key) {
       return `data-${key}="${htmlEscape(attrs[key])}"`;
@@ -149,6 +143,7 @@ function fill(
       .toString("utf8")
       .replace(/\{\{o\}\}/g, () => prefix)
       .replace(/\{\{name\}\}/g, () => htmlEscape(name))
+      .replace(/\{\{start\}\}/g, () => startMarkup(name, icon))
       .replace(/\{\{attrs\}\}/g, () => attributes)
   );
 }
@@ -159,6 +154,16 @@ function addRuntimeFiles(out: Map<string, Buffer>, runtime: RuntimeFiles): void 
   (runtime.assets ?? new Map<string, Buffer>()).forEach(function (data, name) {
     out.set("tizenshelf/" + name, data);
   });
+}
+
+// The app's own colours of the start screen, for the first picture: a rule in the file, as a module's
+// policy may refuse a style in the page.
+function startStyle(css: Buffer, entryId: string, colours: string, icon: boolean): Buffer {
+  const background = startBackground(colours);
+  const rules =
+    (background ? "#os-start{background:" + background + "}\n" : "") +
+    (icon ? "" : "#os-start .icon{background-image:" + letterTileBackground(entryId) + "}\n");
+  return Buffer.concat([css, fromString(rules)]);
 }
 
 function shimAttributes(
@@ -248,6 +253,12 @@ export function packModule(input: PackInput): Map<string, Buffer> {
   out.set("index.html", fill(runtime.startScreen, "tizenshelf/", entry.name, attrs));
   out.set("tizenshelf/start.html", fill(runtime.startScreen, "", entry.name, attrs));
   addRuntimeFiles(out, runtime);
+  const css = out.get("tizenshelf/start.css");
+  if (css)
+    out.set(
+      "tizenshelf/start.css",
+      startStyle(css, entry.id, attrs.colours || "", input.icon !== undefined)
+    );
   if (input.icon) out.set("tizenshelf/icon.png", input.icon);
   out.set(
     "tizenshelf/app.json",
