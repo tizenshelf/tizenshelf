@@ -32,6 +32,7 @@ const NAV = {
   "Build and contribute": [
     "developers",
     "architecture",
+    "design",
     "flows/install-an-app",
     "flows/update-the-store",
     "flows/catalog-check",

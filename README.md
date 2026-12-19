@@ -81,6 +81,10 @@ The last command writes an installer for your own system to
 [CONTRIBUTING.md](CONTRIBUTING.md) has the checks to run before a pull
 request.
 
+Parts of this project are written with AI tools. A maintainer decides what
+merges; tests and real TVs check it. To work on it with an agent of your own,
+see [AGENTS.md](AGENTS.md).
+
 ## Licence
 
 GPL-3.0-only. TizenShelf builds on
