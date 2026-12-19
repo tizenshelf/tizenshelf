@@ -11,6 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const bundle = readFileSync(path.join(here, "..", "dist", "host.js"), "utf8");
 const MOD = "window.mod = 1;";
 const MOD_LATEST_MS = 15000;
+const WORDS_LATEST_MS = 5000;
 
 function drawnScreen() {
   const root = new FakeElement("div");
@@ -107,6 +108,7 @@ function run({ atDocumentStart = false, answers = [["fresh"]], optionsForm = tru
     /** The next look at the site's document. */
     look: () => tick(10),
     latest: () => tick(MOD_LATEST_MS),
+    wordless: () => tick(WORDS_LATEST_MS),
     /** The site loads a document; null is one that cannot be read. */
     load(site) {
       const frame = frames.at(-1);
@@ -164,10 +166,12 @@ test("the mod is added once the site's document is read, and the cover goes at i
   assert.equal(result.timers.size, 0, "nothing looks or waits while the site runs");
 });
 
-test("a site without text is shown once it has loaded", () => {
+test("a loaded site without text is shown after five seconds", () => {
   const result = run();
   result.load(siteDocument());
   result.frames[0].onload();
+  assert.ok(covered(result), "its words may still come");
+  result.wordless();
   assert.ok(!covered(result));
 });
 

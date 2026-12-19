@@ -17,6 +17,9 @@ interface TrustedTypes {
 
 const LOOK_MS = 10;
 const MOD_LATEST_MS = 15000;
+// A loaded website that has no words yet may still be at its own logo, as YouTube is. One that never
+// has any is shown after this.
+const WORDS_LATEST_MS = 5000;
 const OK_KEY = 13;
 const BACK_KEY = 10009;
 
@@ -53,6 +56,7 @@ function showSite(start: HostStart, root: HTMLElement): void {
   let failed = false;
   let nextLook: ReturnType<typeof setTimeout>;
   let limit: ReturnType<typeof setTimeout>;
+  let wordless: ReturnType<typeof setTimeout>;
 
   function keysToSite(): void {
     frame.focus();
@@ -68,6 +72,7 @@ function showSite(start: HostStart, root: HTMLElement): void {
 
   function awaitDocument(): void {
     awaited = true;
+    clearTimeout(wordless);
     limit = setTimeout(fail, MOD_LATEST_MS);
     nextLook = setTimeout(look, LOOK_MS);
   }
@@ -118,6 +123,7 @@ function showSite(start: HostStart, root: HTMLElement): void {
 
   function uncover(): void {
     covered = false;
+    clearTimeout(wordless);
     root.style.display = "none";
     giveKeys();
     lookForUpdate(start.service, function (update) {
@@ -137,7 +143,7 @@ function showSite(start: HostStart, root: HTMLElement): void {
       if (failed) return;
       // loaded, and no document of the website: an error page that this one may read
       if (awaited) fail();
-      else if (covered) uncover();
+      else if (covered) wordless = setTimeout(uncover, WORDS_LATEST_MS);
       else giveKeys();
     };
     document.body.appendChild(frame);
@@ -151,6 +157,7 @@ function showSite(start: HostStart, root: HTMLElement): void {
     document.body.removeChild(frame);
     clearTimeout(nextLook);
     clearTimeout(limit);
+    clearTimeout(wordless);
     // the app asks the website for its address again at its next start
     localStorage.setItem(FAILED, "1");
     screen.failed(true);
