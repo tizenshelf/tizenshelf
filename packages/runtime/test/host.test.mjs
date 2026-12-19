@@ -131,6 +131,7 @@ function siteDocument({ readyState = "interactive", text = "", trustedTypes } = 
     documentElement: {},
     head: { appendChild: (script) => scripts.push(script.text) },
     body: { innerText: text },
+    fonts: { status: "loaded" },
     createElement: () => ({}),
     defaultView: {
       trustedTypes,
@@ -154,6 +155,10 @@ test("the mod is added once the site's document is read, and the cover goes at i
   assert.deepEqual(site.scripts, [MOD]);
   assert.ok(covered(result));
   site.body.innerText = "YouTube";
+  site.fonts.status = "loading";
+  result.look();
+  assert.ok(covered(result), "words without their font are not drawn yet");
+  site.fonts.status = "loaded";
   result.look();
   assert.ok(!covered(result));
   assert.equal(result.timers.size, 0, "nothing looks or waits while the site runs");
