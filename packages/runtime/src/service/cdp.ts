@@ -21,6 +21,7 @@ const LAUNCH_SCREEN_GOES =
 interface Message {
   id?: number;
   method?: string;
+  params?: { frame?: { url?: string; parentId?: string } };
   error?: { message?: string };
 }
 
@@ -34,6 +35,7 @@ export function startSession(options: CdpOptions): () => boolean {
   const { client, log } = options;
   let nextId = 0;
   let loaded = false;
+  let atSite = false;
   // the id of the call that ends the launch screen; the navigation follows its answer
   let launchScreenGone = 0;
   const send = function (method: string, params?: object): number {
@@ -57,6 +59,13 @@ export function startSession(options: CdpOptions): () => boolean {
     if (message.id !== undefined && message.id === launchScreenGone) {
       launchScreenGone = 0;
       navigate();
+    }
+    const frame = message.method === "Page.frameNavigated" ? message.params?.frame : undefined;
+    if (frame && !frame.parentId) {
+      // Some TVs load the app's own page again when the running app is opened again (seen on 3.0)
+      const ownPage = frame.url?.startsWith("file:") === true;
+      if (ownPage && atSite) navigate();
+      atSite = !ownPage;
     }
     if (message.method === "Page.loadEventFired") {
       log("page-load");

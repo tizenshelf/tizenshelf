@@ -270,6 +270,27 @@ test("a script registered for new documents is not injected again after reloads 
   await t.server.close();
 });
 
+test("the site opens again when the TV loads the app's own page again, and only then", async () => {
+  const t = await setup();
+  await t.relauncher.request();
+  await t.settled();
+  const navigated = (url, parentId) =>
+    t
+      .connection()
+      .send(
+        JSON.stringify({ method: "Page.frameNavigated", params: { frame: { url, parentId } } })
+      );
+  navigated("file:///index.html");
+  navigated("https://site.invalid/tv");
+  navigated("file:///frame.html", "1");
+  navigated("https://site.invalid/two");
+  await t.settled();
+  assert.equal(t.commandsNamed("Page.navigate").length, 1);
+  navigated("file:///index.html");
+  await t.settled();
+  assert.equal(t.commandsNamed("Page.navigate").length, 2);
+});
+
 test("without document-start injection the script runs once per load, reloads included", async () => {
   const t = await setup({ atStart: false });
   await t.relauncher.request();
