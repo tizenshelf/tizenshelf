@@ -49,7 +49,6 @@ async function setup(options = {}) {
     platformVersion: options.platformVersion ?? "9.0",
     config: {
       websiteURL: "https://site.invalid/tv",
-      userAgent: options.userAgent ?? null,
       evaluateScriptOnDocumentStart: options.atStart ?? true
     },
     readScript: () => SCRIPT,
@@ -300,19 +299,6 @@ test("without document-start injection the script runs once per load, reloads in
     t.connection().send(JSON.stringify({ method: "Page.loadEventFired", params: {} }));
   await t.settled();
   assert.equal(scriptRuns(t), 3);
-  await t.server.close();
-});
-
-test("a user agent is set before the navigation", async () => {
-  const t = await setup({ userAgent: "Mozilla/5.0 (Test)" });
-  await t.relauncher.request();
-  await t.settled();
-  const methods = t.commands.map((command) => command.method);
-  assert.ok(methods.indexOf("Network.setUserAgentOverride") < methods.indexOf("Page.navigate"));
-  assert.equal(
-    t.commandsNamed("Network.setUserAgentOverride")[0].params.userAgent,
-    "Mozilla/5.0 (Test)"
-  );
   await t.server.close();
 });
 

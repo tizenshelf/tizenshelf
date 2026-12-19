@@ -7,7 +7,6 @@ import type { Logger } from "./log";
 export interface CdpOptions {
   client: WebSocketClient;
   websiteURL: string;
-  userAgent: string | null;
   /** The module's main script. */
   script: string;
   /** Register it for every new document, or evaluate it after every load. */
@@ -26,7 +25,7 @@ interface Message {
 }
 
 /**
- * Drives one page: user agent, injection, then the navigation. With
+ * Drives one page: injection, then the navigation. With
  * `atDocumentStart` the script is registered once and DevTools runs it in every
  * new document, so reloads and in-site navigation need nothing more; without it
  * the script is evaluated once per `Page.loadEventFired`. Returns whether a page has loaded yet.
@@ -75,10 +74,6 @@ export function startSession(options: CdpOptions): () => boolean {
   });
   log("cdp-open");
   send("Page.enable");
-  if (options.userAgent !== null) {
-    send("Network.enable");
-    send("Network.setUserAgentOverride", { userAgent: options.userAgent });
-  }
   if (options.atDocumentStart)
     send("Page.addScriptToEvaluateOnNewDocument", { source: options.script });
   // The page DevTools drives is replaced before it may have drawn a frame, so it may never end the

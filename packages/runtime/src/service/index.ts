@@ -27,7 +27,6 @@ export interface AppConfig {
   keys: string[];
   /** The hosts the catalog entry declares; the guard lets the module service reach these. */
   hosts?: string[];
-  userAgent: string | null;
   debugStart: boolean;
   moduleVersion: string;
 }
@@ -166,7 +165,6 @@ function makeRelauncher(app: AppConfig): Relauncher | undefined {
     platformVersion: platformVersion(),
     config: {
       websiteURL: app.websiteURL,
-      userAgent: app.userAgent,
       evaluateScriptOnDocumentStart: app.evaluateScriptOnDocumentStart
     },
     readScript: function () {
