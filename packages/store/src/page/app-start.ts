@@ -12,12 +12,8 @@
 // (boot.ts), which held the screen back. Any app can send this request: every value is checked and bounded,
 // and it only draws text and a picture.
 
-import {
-  drawStart,
-  fontNow,
-  START_ICON_MAX,
-  startBackground
-} from "@tizenshelf/runtime/build/page/start-screen";
+import { startBackground } from "@tizenshelf/core/dist/start-markup";
+import { drawStart, fontNow, START_ICON_MAX } from "@tizenshelf/runtime/build/page/start-screen";
 
 /** The start screen's words in every language, as JSON (the build puts them in). */
 declare const TIZENSHELF_WORDS: Record<string, string>;
