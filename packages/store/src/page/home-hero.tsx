@@ -156,7 +156,10 @@ export function Hero(props: {
   const primary = (): void => {
     if (failed) props.store.dismiss(entry.id);
     if (api && action === "open") void api.open(entry.id);
-    else if (action === "busy") router.push("my-apps");
+    else if (action === "busy") {
+      // (a second press of the same Install opens nothing)
+      if (!job?.asked) router.push("my-apps");
+    }
     // an app nobody reviewed installs only from its page, after the warning
     else if (action === "install" && entry.badge === "community")
       router.push("app", { id: entry.id, ask: "1" });

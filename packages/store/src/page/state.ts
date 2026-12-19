@@ -22,6 +22,7 @@ import {
   type ConnectStatus,
   type Io,
   type StoreEvent,
+  type JobView,
   type StoreState
 } from "./api";
 import { entryById, iconAddresses, installedApp, versionOf } from "./entry-info";
@@ -34,6 +35,8 @@ export interface LiveJob {
   kind: string;
   step: string;
   percent?: number;
+  /** Asked for just now, not confirmed by the service yet. */
+  asked?: true;
 }
 /** The last job of an app, when it failed: what it was ("install", "remove"...) and why. */
 export interface Failure {
@@ -108,6 +111,7 @@ export interface Store {
 }
 
 const READS: (keyof Api)[] = ["state", "events", "health", "keepArt"];
+const JOBS: (keyof Api)[] = ["install", "update", "undo", "remove"];
 
 // Failures the person dismissed, by entry id to code. A failure stays in the service's state until
 // the app's next job, so without this one dismissed would come back every time the page connects.
@@ -147,6 +151,36 @@ export function createStore(io: Io): Store {
   let poll: ReturnType<typeof setInterval> | null = null;
   let again = (): void => {
     // Nothing to start over before connect() first waits.
+  };
+  // Jobs the person asked for that the service has not answered yet, by entry id: every screen shows
+  // them from the key press on. On a TV the answer and the state read after it take long enough to
+  // wonder whether the press counted.
+  const asking: Record<string, JobView> = {};
+  const withAsked = (state: StoreState): StoreState => {
+    const queue = state.queue.filter((job) => !job.asked);
+    const waiting = Object.keys(asking).filter((id) => !queue.some((job) => job.entryId === id));
+    return { ...state, queue: queue.concat(waiting.map((id) => asking[id])) };
+  };
+  const ask = (kind: string, entryId: string): void => {
+    if (!view.state || view.state.queue.some((job) => job.entryId === entryId)) return;
+    const first = kind === "install" || kind === "update" ? "download" : kind;
+    asking[entryId] = {
+      entryId: entryId,
+      kind: kind,
+      reason: "user",
+      state: view.state.queue.length ? "queued" : "running",
+      step: first,
+      asked: true
+    };
+    const failed = { ...view.failed };
+    delete failed[entryId];
+    set({ state: withAsked(view.state), failed: failed });
+  };
+  /** The service answered: its state, or its refusal, takes over. */
+  const answered = (entryId: string, refused: boolean): void => {
+    if (!(entryId in asking)) return;
+    delete asking[entryId];
+    if (refused && view.state) set({ state: withAsked(view.state) });
   };
   const set = (patch: Partial<StoreView>): void => {
     if (patch.state && oldService(patch.state)) {
@@ -206,7 +240,7 @@ export function createStore(io: Io): Store {
             delete jobs[id];
             delete ended[id];
           });
-          set({ state: state, away: false, jobs: jobs });
+          set({ state: withAsked(state), away: false, jobs: jobs });
           firstRun(api, state);
           // an entry a computer sent is shown at once: the developer looks at the TV
           if (show && state.previews?.some((e) => e.id === show)) router.push("app", { id: show });
@@ -241,6 +275,7 @@ export function createStore(io: Io): Store {
         percent?: number;
         code?: string;
       };
+      answered(data.entryId, false);
       const jobs = { ...view.jobs };
       const failed = { ...view.failed };
       const end = data.step === "done" || data.step === "failed" || data.step === "cancelled";
@@ -312,13 +347,17 @@ export function createStore(io: Io): Store {
                 const original = api[key] as (...args: unknown[]) => Promise<unknown>;
                 (wrapped as unknown as Record<string, unknown>)[key] = (
                   ...args: unknown[]
-                ): Promise<unknown> =>
-                  original(...args).then(
+                ): Promise<unknown> => {
+                  const job = JOBS.includes(key);
+                  if (job) ask(key, args[0] as string);
+                  return original(...args).then(
                     (result) => {
+                      if (job) answered(args[0] as string, false);
                       refresh(api);
                       return result;
                     },
                     (error: unknown) => {
+                      if (job) answered(args[0] as string, true);
                       const notify = (): void => {
                         set({ notice: (error as { code?: string }).code ?? "FAILED" });
                         if (noticeTimer !== null) clearTimeout(noticeTimer);
@@ -336,7 +375,8 @@ export function createStore(io: Io): Store {
                       const read = (asked += 1);
                       return api.state().then(
                         (state) => {
-                          if (!stopped && read === asked) set({ state: state, away: false });
+                          if (!stopped && read === asked)
+                            set({ state: withAsked(state), away: false });
                           notify();
                         },
                         () => {
@@ -345,6 +385,7 @@ export function createStore(io: Io): Store {
                       );
                     }
                   );
+                };
               });
               unsubscribe = api.events(
                 (event) => {

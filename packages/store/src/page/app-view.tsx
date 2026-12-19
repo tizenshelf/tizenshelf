@@ -241,8 +241,10 @@ function pressPrimary(p: Primary): void {
   }
   // The service opens it (a debugger-start mod through its own service, in one launch).
   if (api && p.action === "open") void api.open(p.entry.id);
-  else if (p.action === "busy") router.push("my-apps");
-  else runJob(p);
+  else if (p.action === "busy") {
+    // (a second press of the same Install opens nothing)
+    if (!jobOf(p.props.store, p.entry.id)?.asked) router.push("my-apps");
+  } else runJob(p);
 }
 
 /** A view that takes the page until it closes; null for the page itself. */
@@ -611,7 +613,7 @@ export function AppParts(props: {
               // the failure shows (not while the job runs again)
               problem ? failed : undefined,
               isPreview(e),
-              busy && job?.step === "download"
+              busy && job?.step === "download" && !job.asked
                 ? () => {
                     void props.store.api?.cancel(e.id);
                   }
