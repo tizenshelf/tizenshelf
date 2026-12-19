@@ -213,6 +213,25 @@ test("a service that restarted proves its new token before writing it: no impost
   assert.equal(fake.log.requests.filter(([, p, t]) => p !== "/whoami" && t === "old").length, 0);
 });
 
+test("a service that stopped for good is started again by the page", async () => {
+  const { fake, svc } = restartable();
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  const before = fake.log.started;
+  fake.io.startService = async () => {
+    fake.log.started += 1;
+    svc.up = true;
+  };
+  svc.up = false;
+  fake.events().onError();
+  await until(() => store.view().away === true, "the page says it is away");
+  assert.equal(fake.log.started, before, "a restart after an update gets its time");
+  await until(() => store.view().away === false, "the store is back");
+  assert.equal(fake.log.started, before + 1);
+  store.stop();
+});
+
 test("while the service restarts after an update the page says it is back in a moment, never a failure", async () => {
   const { fake, svc } = restartable();
   const store = createStore(fake.io);
