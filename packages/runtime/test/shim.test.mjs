@@ -11,7 +11,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const bundle = readFileSync(path.join(here, "..", "dist", "shim.js"), "utf8");
 // the start screen's colours as the packer writes them
 const COLOURS = "#19424d,#2b1d27";
-const READY_LATEST_MS = 10000;
 
 function run({
   mode = "mods",
@@ -28,24 +27,13 @@ function run({
   language = "en-US",
   frozen = false,
   packageFiles = null,
-  // the page loaded hidden: it draws no frame
-  hidden = false,
   extra = {}
 } = {}) {
   const calls = [];
   const timers = [];
-  const logs = [];
   const listeners = {};
   let timerId = 0;
   const window = {
-    // Tizen's launch screen goes (shim.ts ready)
-    // the runtime shows the app's window with it
-    screen: {
-      show: () => {
-        calls.push(["show"]);
-        page.hidden = false;
-      }
-    },
     addEventListener: (name, fn) => (listeners["window:" + name] ??= []).push(fn),
     removeEventListener: (name, fn) => {
       listeners["window:" + name] = listeners["window:" + name].filter((own) => own !== fn);
@@ -74,7 +62,7 @@ function run({
   };
   const start = new FakeElement("div");
   const root = [];
-  const page = { hidden };
+  const page = { hidden: false };
   const localStorage = {
     getItem: (key) => storage[key] ?? null,
     setItem: (key, value) => (storage[key] = String(value)),
@@ -117,8 +105,6 @@ function run({
       });
     },
     localStorage,
-    // a hidden page draws no frame
-    requestAnimationFrame: (fn) => (page.hidden ? undefined : fn()),
     location: { replace: (url) => calls.push(["replace", url]) },
     setTimeout: (fn, ms) => {
       timerId += 1;
@@ -129,7 +115,6 @@ function run({
       const at = timers.findIndex((timer) => timer[2] === id);
       if (at >= 0) timers.splice(at, 1);
     },
-    console: { log: (text) => logs.push(text) },
     String,
     Number,
     Date,
@@ -186,8 +171,6 @@ function run({
   };
   if (frozen) Object.freeze(sandbox.tizen.application);
   vm.runInNewContext(bundle, sandbox, { filename: "shim.js" });
-  // the page's first frame
-  (listeners["window:load"] ?? []).forEach((fn) => fn());
   const hide = (hidden = true) => {
     page.hidden = hidden;
     (listeners.visibilitychange ?? []).forEach((fn) => fn());
@@ -195,7 +178,6 @@ function run({
   return {
     calls,
     timers,
-    logs,
     listeners,
     screen: () => startShown(start),
     hide,
@@ -221,7 +203,7 @@ const startOf = (result) =>
 test("a site mod opened from the TV's app list hands its start to the store and leaves once covered", () => {
   const result = run();
   assert.deepEqual(result.calls[0], ["keys", "MediaPlay,MediaPause"]);
-  // under the TV's launch screen, which showed the icon already: the icon alone, no words, no line
+  // the icon alone, no words, no line
   assert.equal(result.screen().title, "");
   assert.equal(result.screen().className, "shown still");
   assert.deepEqual(commands(result)[0], "TsAAAAAAAA.Svc cmd=begin");
@@ -581,33 +563,4 @@ test("a catalog widget's scripts reach their own services by the package id they
       `launchAppControl ${own}.Helper`
     ]);
   }
-});
-
-test("every way a site mod's start goes ends the TV's launch screen once, at the page's first frame", () => {
-  const shows = (result) => result.calls.filter(([name]) => name === "show").length;
-  const exits = (result) => result.calls.filter(([name]) => name === "exit").length;
-  const worlds = {
-    "store handover": {},
-    "DevTools drives it": { answer: "attach" },
-    "no service": { answer: "fail" },
-    "brought back with an error": { launch: { error: "SDB_NO_PORT" } },
-    "update offer": { storage: { "os.offer.TsAAAAAAAA": "1.9.0 de" } }
-  };
-  for (const [name, world] of Object.entries(worlds)) {
-    const result = run(world);
-    assert.equal(shows(result), 1, name);
-    assert.deepEqual(result.logs, ["tizenshelf: ready page"], name);
-    assert.equal(
-      result.timers.some(([, ms]) => ms === READY_LATEST_MS),
-      false,
-      name + ": the last wait never ends it"
-    );
-  }
-  // A page that must leave takes the launch screen with it.
-  const leaving = run({ answer: "leave", storage: { "os.start.TsAAAAAAAA": "5" } });
-  assert.equal(exits(leaving), 1);
-  // A fault in the page's scripts before its first frame: the failure, on this page's screen.
-  const faulty = run({ answer: "attach", hidden: true });
-  faulty.listeners["window:error"][0]();
-  assert.equal(faulty.screen().title, "Demo could not start");
 });

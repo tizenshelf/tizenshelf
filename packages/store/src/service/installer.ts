@@ -77,8 +77,6 @@ export interface InstallerDeps {
   defaultPolicy?: () => "auto" | "ask" | "manual";
   /** The app's own icon for its home-screen tile, checked against the entry's pin; null for the mark. */
   icon?: (entry: CatalogEntry) => Promise<Buffer | null>;
-  /** Whether the TV takes a site mod's launch screen away when its page asks; else it has none. */
-  launchScreen?: () => boolean;
   /** Free bytes on the TV's app storage; a TV that cannot say installs as before. */
   freeSpace?: () => Promise<number>;
   /** Waits (tests make it instant). */
@@ -510,8 +508,7 @@ function pack(
       files: files,
       counter: counter,
       runtime: runtime,
-      icon: image ?? undefined,
-      launchScreen: d.launchScreen ? d.launchScreen() : false
+      icon: image ?? undefined
     };
     const packed = entry.kind === "wgt" ? repackWgt(input) : packModule(input);
     return { packed: packed, runtime: runtimeHash(runtime) };
