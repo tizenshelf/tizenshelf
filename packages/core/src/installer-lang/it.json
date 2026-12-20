@@ -325,7 +325,7 @@
   "updated_title": "TizenShelf è stato aggiornato",
   "updated_version": "Sulla TV c'è la versione {1}",
   "warn_title": "Configurarlo da capo cancella i suoi dati",
-  "warn_body": "Il certificato del TizenShelf su questa TV non si può rinnovare. Con uno nuovo, la TV vuole che la copia vecchia sia rimossa.",
+  "warn_body": "Il certificato di TizenShelf su questa TV non si può rinnovare. Con uno nuovo, la TV vuole che la copia vecchia sia rimossa.",
   "warn_settings": "Le impostazioni di TizenShelf si cancellano",
   "warn_apps": "Ogni app che ha installato va installata di nuovo per aggiornarsi; i suoi accessi si perdono",
   "warn_ask": "Per ora non si rimuove nulla. L'installer chiede ancora prima di farlo.",
