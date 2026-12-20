@@ -12,6 +12,7 @@ const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixtures = path.join(here, "..", "..", "core", "test", "fixtures");
 const core = require("@tizenshelf/core");
+const { parseCsr, publicKeyPem } = core.x509;
 
 // The shim as the app bundles it, with the browser Buffer, loaded as a CommonJS module.
 async function loadShim() {
@@ -160,6 +161,26 @@ test("the crypto shim gives the bytes of Node's crypto", async (t) => {
       );
     }
     assert.throws(() => shim.createSign("RSA-SHA256"));
+  });
+
+  await t.test("RSA-SHA512 checks, as for the request of a store on the TV", async () => {
+    const [keys, other] = await Promise.all([
+      core.samsungCert.generateKeyPair(),
+      core.samsungCert.generateKeyPair()
+    ]);
+    const { info, publicKey, signature } = parseCsr(core.samsungCert.buildAuthorCsr(keys));
+    const check = (data, spki, sign) =>
+      shim.createVerify("RSA-SHA512").update(data).verify(publicKeyPem(spki), sign);
+    assert.equal(check(info, publicKey, signature), true);
+    assert.equal(check(Buffer.concat([info, Buffer.alloc(1)]), publicKey, signature), false);
+    assert.equal(
+      check(info, parseCsr(core.samsungCert.buildAuthorCsr(other)).publicKey, signature),
+      false
+    );
+    const changed = Buffer.from(signature);
+    changed[100] ^= 1;
+    assert.equal(check(info, publicKey, changed), false);
+    assert.equal(check(info, publicKey, signature.subarray(1)), false);
   });
 
   await t.test("ECDSA checks as Node's, on P-256 and P-384", () => {

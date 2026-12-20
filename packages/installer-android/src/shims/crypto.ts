@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The part of Node's crypto that the engine calls in the page, built on @noble (audited) and des.js:
 // hashes, PBKDF2, random bytes, AES-GCM, AES-CBC and 3DES-CBC (signing keys in PKCS#12 files),
-// RSA-SHA512 signatures (widget signatures and the certificate request), and ECDSA P-256 and
-// P-384 checks (the Sigstore signature of the desktop installer's updates). Anything else throws.
+// RSA-SHA512 signatures (widget signatures and the certificate request) and their check (the
+// request that the store on the TV sends for a renewal), and ECDSA P-256 and P-384 checks (the Sigstore signature of the desktop installer's updates). Anything else throws.
 
 import { cbc, gcm } from "@noble/ciphers/aes.js";
 import { p256, p384 } from "@noble/curves/nist.js";
@@ -193,6 +193,34 @@ const RSA_ENCRYPTION = "06092a864886f70d0101010500";
 // The DER DigestInfo prefix of a SHA-512 digest (RFC 8017 section 9.2, note 1).
 const SHA512_INFO = Buffer.from("3051300d060960864801650304020305000440", "hex");
 
+// The number that a signature by a key of `size` bytes stands for: RFC 8017 section 9.2.
+function encodedSha512(message: Buffer, size: number): bigint {
+  const info = Buffer.concat([SHA512_INFO, sha512(message)]);
+  if (size < info.length + 11) throw new Error("Key too small");
+  return big(
+    Buffer.concat([
+      Buffer.from([0, 1]),
+      Buffer.alloc(size - info.length - 3, 0xff),
+      Buffer.from([0]),
+      info
+    ])
+  );
+}
+
+const byteLength = (n: bigint): number => Math.ceil(n.toString(16).length / 2);
+
+// RFC 8017 section 8.2.2, with the key of a SubjectPublicKeyInfo.
+function verifyRsaSha512(message: Buffer, spki: Buffer, signature: Uint8Array): boolean {
+  const [algorithm, key] = items(items(spki)[0].value);
+  if (Buffer.from(algorithm.value).toString("hex") !== RSA_ENCRYPTION) {
+    throw new Error("Only RSA keys are supported");
+  }
+  const [n, e] = items(items(key.value.subarray(1))[0].value).map((item) => big(item.value));
+  const size = byteLength(n);
+  const s = big(signature);
+  return signature.length === size && s < n && power(s, e, n) === encodedSha512(message, size);
+}
+
 // RSASSA-PKCS1-v1_5 with SHA-512 and an unencrypted PKCS#8 key, as RFC 8017 section 8.2.1.
 // The private operation is blinded and its result checked, as OpenSSL does.
 function signRsaSha512(message: Buffer, keyPem: string): Buffer {
@@ -205,16 +233,8 @@ function signRsaSha512(message: Buffer, keyPem: string): Buffer {
   const [n, e, , p, q, dp, dq, qinv] = items(items(pkcs8[2].value)[0].value)
     .slice(1)
     .map((item) => big(item.value));
-  const size = Math.ceil(n.toString(16).length / 2);
-  const info = Buffer.concat([SHA512_INFO, sha512(message)]);
-  if (size < info.length + 11) throw new Error("Key too small");
-  const encoded = Buffer.concat([
-    Buffer.from([0, 1]),
-    Buffer.alloc(size - info.length - 3, 0xff),
-    Buffer.from([0]),
-    info
-  ]);
-  const m = big(encoded);
+  const size = byteLength(n);
+  const m = encodedSha512(message, size);
   let r = 0n;
   while (r < 2n) r = big(randomBytes(size)) % n;
   const blinded = (m * power(r, e, n)) % n;
@@ -257,9 +277,12 @@ class Verify {
     this.chunks.push(bytes(data, encoding));
     return this;
   }
-  /** An ECDSA check: `keyPem` is a P-256 or P-384 public key, `signature` DER. */
+  /** RSA-SHA512, or an ECDSA check: `keyPem` is a P-256 or P-384 public key, `signature` DER. */
   verify(keyPem: string, signature: Uint8Array): boolean {
     const spki = Buffer.from(keyPem.replace(/-----[A-Z ]+-----|\s/g, ""), "base64");
+    if (this.algorithm === "RSA-SHA512") {
+      return verifyRsaSha512(Buffer.concat(this.chunks), spki, signature);
+    }
     const curve = spki.includes(P256_OID) ? p256 : spki.includes(P384_OID) ? p384 : null;
     if (!curve) throw new Error("Only P-256 and P-384 keys are checked");
     const point = spki.subarray(spki.length - (curve === p256 ? 65 : 97));
