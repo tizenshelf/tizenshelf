@@ -1,7 +1,9 @@
 # TizenBrew modules
 
-TizenShelf reads the same module format as TizenBrew. It packs each module
-into an app of its own, with its own tile on the home screen.
+For a person who uses TizenBrew, and for a person who makes modules: how the
+two differ, how to move, and how TizenShelf runs a module. TizenShelf reads
+the same module format as TizenBrew. It packs each module into an app of its
+own, with its own tile on the home screen.
 
 ## TizenBrew and TizenShelf
 
@@ -15,6 +17,19 @@ TizenShelf installs each one as an app of its own:
 | What it installs    | Modules that you add by npm or GitHub name | Catalog apps: TizenBrew modules packed as apps, and TV apps               |
 | How apps are vetted | You choose what to trust                   | Pinned by hash, scanned, signed in public; Reviewed apps read by a person |
 | Status              | Released and in wide use                   | Released in December 2026                                                 |
+
+## Move from TizenBrew
+
+You do not have to choose. TizenShelf and TizenBrew can stay on the same TV.
+
+- **The certificate.** The installer always makes a new certificate for
+  TizenShelf. It does not use the one that TizenBrew Installer made.
+  TizenBrew and the apps it installed keep working, and TizenBrew stays
+  installed until you remove it. To have the store update one of those
+  apps, install it again through TizenShelf.
+- **To move a module**, open its app in the store (for example TizenTube) and
+  choose **Install**. The packed app is a separate app from the module in
+  TizenBrew, with its own data. Open it from its tile.
 
 ## The module format
 
@@ -65,19 +80,6 @@ The guard limits what a module's service can do:
 The guard is a fence, not a security boundary. It stops honest mistakes and
 the escapes that reviews found. Code that is written to escape can still find
 a way. This is why the catalog review also reads the module's code.
-
-## Move from TizenBrew
-
-You do not have to choose. TizenShelf and TizenBrew can stay on the same TV.
-
-- **The certificate.** The installer always makes a new certificate for
-  TizenShelf. It does not use the one that TizenBrew Installer made.
-  TizenBrew and the apps it installed keep working, and TizenBrew stays
-  installed until you remove it. To have the store update one of those
-  apps, install it again through TizenShelf.
-- **To move a module**, open its app in the store (for example TizenTube) and
-  choose **Install**. The packed app is a separate app from the module in
-  TizenBrew, with its own data. Open it from its tile.
 
 ## Make a module for TizenShelf
 
