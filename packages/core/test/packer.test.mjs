@@ -717,11 +717,23 @@ test("a packed module's tile and start screen show the app's own icon when the s
   );
   assert.match(
     text(files, "tizenshelf/start.css"),
-    /^body\{\}#os-start\{background:linear-gradient\(135deg,#[0-9a-f]{6},#[0-9a-f]{6}\)\}\n$/
+    /^body\{\}html\{background:#[0-9a-f]{6}\}\n#os-start\{background:linear-gradient\(135deg,#[0-9a-f]{6},#[0-9a-f]{6}\)\}\n$/
+  );
+  // the page's own colour lies between the two
+  const [, first, second] = /data-colours="#(\w{6}),#(\w{6})"/.exec(text(files, "index.html"));
+  const mean = [0, 2, 4].map((at) =>
+    ((parseInt(first.substr(at, 2), 16) + parseInt(second.substr(at, 2), 16)) >> 1)
+      .toString(16)
+      .padStart(2, "0")
+  );
+  assert.ok(
+    text(files, "tizenshelf/start.css").includes("html{background:#" + mean.join("") + "}")
   );
   const plain = packModule({ entry, files: appModule(), counter: 1, runtime });
   assert.equal(plain.get("tizenshelf/icon.png"), undefined);
   assert.match(text(plain, "config.xml"), /<icon src="tizenshelf\/mark\.png"\/>/);
+  // the page's own colour, which the TV shows before the screen is drawn: the dark of start.css
+  assert.match(text(plain, "tizenshelf/start.css"), /^body\{\}html\{background:#0d0c0b\}\n/);
 });
 
 test("an app without a service or runtime assets, open to any host, packs without them", () => {
