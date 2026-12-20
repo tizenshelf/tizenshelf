@@ -1,9 +1,18 @@
 # Troubleshooting and questions
 
-Each entry below starts with the message or the problem, in bold. Short answers to
-common questions are under [Questions](#questions).
+For a person with a message on a screen: find the message, then do what its
+entry says. Each entry starts with the message or the problem, in bold.
 
-Start with the health check when the store does not install or update apps:
+| Where you see the message            | Go to                                           |
+| ------------------------------------ | ----------------------------------------------- |
+| In the installer on a computer       | [The first install](#the-first-install)         |
+| In the installer on an Android phone | [The Android installer](#the-android-installer) |
+| In TizenShelf on the TV              | [The store](#the-store)                         |
+| On the TV, about the certificate     | [The certificate](#the-certificate)             |
+| On the phone page                    | [The phone page](#the-phone-page)               |
+| Nowhere: you have a question         | [Questions](#questions)                         |
+
+When the store does not install or update apps, start with the health check:
 **Settings** > **Health check**. Each row that is not fine says what to do.
 
 ## The first install
@@ -199,8 +208,9 @@ revoked.
 
 **The updater is still on the TV after I removed the store.** The updater,
 `TizenShlfU`, is not in the TV's app list, so the remote cannot delete it.
-**Settings**, **Remove TizenShelf** removes it before you delete the store.
-If the store is already gone, delete it with `sdb`, see
+**Settings** > **Remove TizenShelf** removes the store and the updater
+together. If you deleted the store in the TV's **Apps** screen, delete the
+updater with `sdb`, see
 [Remove TizenShelf](using-the-store.md#remove-tizenshelf).
 
 ### TV does not answer
