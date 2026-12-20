@@ -1418,11 +1418,13 @@ async function press(page, key) {
 /**
  * Focuses every kind of control in turn: the ones whose label moves when focused, with how far.
  * Controls of one kind (same class, size and length of label, such as a keyboard's letter keys)
- * move alike, so the first of each kind stands for the rest.
+ * move alike, so the first of each kind stands for the rest. Home, which waits beside the frame under
+ * another screen, has no control that can take the focus.
  */
 async function labelsMoved(page) {
   const ids = await page.evaluate(
     "(function () { var seen = {}; return Array.prototype.filter.call(document.querySelectorAll('[id^=\"f-\"]'), function (e) {" +
+      " if (e.closest('[data-held]')) return false;" +
       " var k = e.className + ' ' + e.offsetWidth + 'x' + e.offsetHeight + ' ' + e.textContent.length;" +
       " if (seen[k]) return false; seen[k] = true; return true; }).map(function (e) { return e.id; }); })()"
   );
