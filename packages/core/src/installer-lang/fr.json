@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Terminé sur le téléviseur",
   "lock_unseen": "L'installateur n'a pas vu le téléviseur prendre 127.0.0.1. TizenShelf le vérifie aussi : s'il ne peut pas installer d'apps, Paramètres, Bilan de santé sur le téléviseur indique quoi faire.",
+  "lock_restarted": "J'ai redémarré le téléviseur",
+  "lock_restart_unseen": "L'installateur n'a pas vu le téléviseur redémarrer. TizenShelf le vérifie aussi : s'il ne peut pas installer d'apps, Paramètres, Bilan de santé sur le téléviseur indique quoi faire.",
   "lock_notification_title": "Une dernière étape sur le téléviseur",
   "lock_notification": "Remettez Host PC IP sur 127.0.0.1 et redémarrez le téléviseur, pour que TizenShelf puisse installer des apps.",
   "done_title": "TizenShelf est sur votre téléviseur",

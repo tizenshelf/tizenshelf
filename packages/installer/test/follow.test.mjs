@@ -34,12 +34,12 @@ async function runUntil(done, maxMs) {
 }
 
 /**
- * The longest time from a change on the TV to the screen, over changes made at each moment of the
- * first `spanMs` (every phase of the check's waits). `tv.change` is called at that moment.
+ * The longest time from a change on the TV to the screen, over changes made at each moment from
+ * `fromMs` to `toMs` (every phase of the check's waits). `tv.change` is called at that moment.
  */
-async function worstDelay(make, spanMs, reached) {
+async function worstDelay(make, fromMs, toMs, reached) {
   let worst = 0;
-  for (let at = 0; at <= spanMs; at += 500) {
+  for (let at = fromMs; at <= toMs; at += 500) {
     mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.parse("2026-12-01T10:00:00Z") });
     try {
       const { engine, tv } = make();
@@ -79,6 +79,7 @@ test("Developer Mode set on the TV shows within 4 s", async () => {
       engine.act({ type: "scan" }).then(() => engine.act({ type: "choose", ip: TV.ip }));
       return { engine, tv };
     },
+    0,
     30_000,
     (state) => state.step === "sign-in"
   );
@@ -103,6 +104,7 @@ test("127.0.0.1 entered on the TV shows within 4 s", async () => {
       };
       return { engine: atLock(tv), tv };
     },
+    0,
     30_000,
     (state) => state.problem?.code === "LOCK_NOT_RESTARTED"
   );
@@ -112,18 +114,19 @@ test("127.0.0.1 entered on the TV shows within 4 s", async () => {
 test("the TV back from its restart with 127.0.0.1 shows as done within 4 s", async () => {
   const worst = await worstDelay(
     () => {
-      // The restart: the TV is gone for 30 s, then answers with the new address and refuses sdb.
+      // The TV has the address and refuses this device already; it is gone from 5 s to the change.
       const tv = {
         live: { ...TV, developerIp: "127.0.0.1" },
-        silent: true,
         sdb: () => refused("SDB_CLOSED"),
         change() {
           tv.silent = false;
         }
       };
+      setTimeout(() => (tv.silent = true), 5000);
       return { engine: atLock(tv), tv };
     },
-    30_000,
+    35_000,
+    40_000,
     (state) => state.step === "done"
   );
   assert.ok(worst <= LIMIT_MS, "worst " + worst + " ms");

@@ -146,6 +146,17 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
   );
   assert.match(restart, /data-art="restart"/);
   assert.match(restart, /The TV has 127\.0\.0\.1\. Restart the TV: hold the power button/);
+  assert.doesNotMatch(restart, /I restarted the TV/);
+  // Half a minute with the address right and no restart seen: the person may say there was one.
+  const missed = renderView(
+    at("lock", {
+      problem: { code: "LOCK_NOT_RESTARTED", words: { key: "done", values: [] } },
+      lockLate: "restart"
+    }),
+    NO_UPDATE
+  );
+  assert.match(missed, /&quot;locked&quot;\}">I restarted the TV/);
+  assert.match(missed, /<p class="mini">The installer did not see the TV restart/);
   assert.deepEqual(parseAction('{"type":"locked"}'), { type: "locked" });
 });
 

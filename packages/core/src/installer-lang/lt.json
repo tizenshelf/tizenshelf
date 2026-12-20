@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Atlikta televizoriuje",
   "lock_unseen": "Diegimo programa nematė, kad televizorius priėmė 127.0.0.1. TizenShelf tai taip pat tikrina: jei ji negali diegti programų, televizoriuje Nustatymai, Būklės patikra nurodys, ką daryti.",
+  "lock_restarted": "Televizorius paleistas iš naujo",
+  "lock_restart_unseen": "Diegimo programa nematė, kad televizorius pasileido iš naujo. TizenShelf tai taip pat tikrina: jei ji negali diegti programų, televizoriuje Nustatymai, Būklės patikra nurodys, ką daryti.",
   "lock_notification_title": "Televizoriuje liko vienas veiksmas",
   "lock_notification": "Nustatykite Host PC IP atgal į 127.0.0.1 ir paleiskite televizorių iš naujo, kad TizenShelf galėtų diegti programas.",
   "done_title": "TizenShelf yra jūsų televizoriuje",

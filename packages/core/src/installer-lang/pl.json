@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Gotowe na telewizorze",
   "lock_unseen": "Instalator nie zobaczył, że telewizor przyjął adres 127.0.0.1. TizenShelf też to sprawdza: jeśli nie może instalować aplikacji, na telewizorze Ustawienia, Kontrola stanu podpowie, co zrobić.",
+  "lock_restarted": "Telewizor uruchomiony ponownie",
+  "lock_restart_unseen": "Instalator nie zobaczył ponownego uruchomienia telewizora. TizenShelf też to sprawdza: jeśli nie może instalować aplikacji, na telewizorze Ustawienia, Kontrola stanu podpowie, co zrobić.",
   "lock_notification_title": "Został jeden krok na telewizorze",
   "lock_notification": "Ustaw Host PC IP z powrotem na 127.0.0.1 i uruchom telewizor ponownie, aby TizenShelf mógł instalować aplikacje.",
   "done_title": "TizenShelf jest na Twoim telewizorze",

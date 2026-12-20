@@ -283,6 +283,9 @@ export const INSTALLER_STRINGS = {
   lock_by_hand: "Done on the TV",
   lock_unseen:
     "The installer did not see the TV take 127.0.0.1. TizenShelf checks it too: if it cannot install apps, Settings, Health check on the TV says what to do.",
+  lock_restarted: "I restarted the TV",
+  lock_restart_unseen:
+    "The installer did not see the TV restart. TizenShelf checks it too: if it cannot install apps, Settings, Health check on the TV says what to do.",
   lock_notification_title: "One step left on the TV",
   lock_notification:
     "Set the Host PC IP back to 127.0.0.1 and restart the TV, so TizenShelf can install apps.",

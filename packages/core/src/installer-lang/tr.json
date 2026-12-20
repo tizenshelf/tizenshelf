@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "TV'de bitti",
   "lock_unseen": "Yükleyici, TV'nin 127.0.0.1 adresini aldığını göremedi. TizenShelf de bunu denetler: uygulama yükleyemezse TV'de Ayarlar, Durum denetimi ne yapılacağını söyler.",
+  "lock_restarted": "TV'yi yeniden başlattım",
+  "lock_restart_unseen": "Yükleyici, TV'nin yeniden başladığını göremedi. TizenShelf de bunu denetler: uygulama yükleyemezse TV'de Ayarlar, Durum denetimi ne yapılacağını söyler.",
   "lock_notification_title": "TV'de bir adım kaldı",
   "lock_notification": "TizenShelf'in uygulama yükleyebilmesi için Host PC IP değerini yeniden 127.0.0.1 yapın ve TV'yi yeniden başlatın.",
   "done_title": "TizenShelf TV'nizde",
