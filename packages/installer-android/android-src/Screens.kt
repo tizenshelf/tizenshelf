@@ -601,9 +601,9 @@ private fun Stack(
         var tight by remember(page, maxWidth, maxHeight) { mutableStateOf(false) }
         val artHeight by animateDpAsState(if (tight) minOf(160.dp, fullArt) else fullArt, tween(300, easing = Emphasized), label = "art")
         val art = @Composable { modifier: Modifier -> TvArt(spec.art, spec.address, spec.description, modifier) }
-        val words = @Composable { shown: Page ->
+        val words = @Composable { shown: Page, own: EngineState ->
             CompositionLocalProvider(LocalOverflow provides { if (shown == page && !wide) tight = true }) {
-                PageBody(shown, state, memory, open, leave, onAck)
+                PageBody(shown, own, memory, open, leave, onAck)
             }
         }
         val body = @Composable {
@@ -612,9 +612,15 @@ private fun Stack(
                     targetState = page,
                     transitionSpec = { fadeThrough() using SizeTransform(clip = false) },
                     label = "steps",
-                ) { words(it) }
+                ) { shown ->
+                    // A step on its way out keeps the state it had: the next step's is not for it, and
+                    // drawing its words anew would cost the frame in which the new step is made.
+                    val own = remember { arrayOf(state) }
+                    if (shown == page) own[0] = state
+                    words(shown, own[0])
+                }
             } else {
-                words(page)
+                words(page, state)
             }
         }
         Column(Modifier.fillMaxSize()) {
@@ -741,7 +747,10 @@ private fun Body(text: AnnotatedString) {
 private fun Body(text: String) = Body(AnnotatedString(text))
 
 @Composable
-private fun html(id: Int): AnnotatedString = AnnotatedString.fromHtml(stringResource(id))
+private fun html(id: Int): AnnotatedString {
+    val text = stringResource(id)
+    return remember(text) { AnnotatedString.fromHtml(text) }
+}
 
 /** A sentence the engine named (its busy line, a notice, a problem), or "" for none. */
 @Composable
@@ -941,6 +950,11 @@ private fun InlineAction(text: String, enabled: Boolean = true, onClick: () -> U
  */
 @Composable
 private fun keys(text: String): Pair<AnnotatedString, Map<String, InlineTextContent>> {
+    val container = MaterialTheme.colorScheme.surfaceContainerHighest
+    return remember(text, container) { keys(text, container) }
+}
+
+private fun keys(text: String, container: Color): Pair<AnnotatedString, Map<String, InlineTextContent>> {
     val cap = Regex("\\[([^\\]]+)\\]")
     val matches = Regex("(\\[[^\\]]+\\])+").findAll(text).toList()
     val runs = matches.map { run -> cap.findAll(run.value).map { it.groupValues[1] }.toList() }
@@ -953,7 +967,6 @@ private fun keys(text: String): Pair<AnnotatedString, Map<String, InlineTextCont
         }
         append(text.substring(at))
     }
-    val container = MaterialTheme.colorScheme.surfaceContainerHighest
     val inline = runs.distinct().associate { caps ->
         val widths = caps.map { 0.6f + 0.62f * it.length }
         "keys:" + caps.joinToString(",") to InlineTextContent(Placeholder(widths.sum().em, 1.45.em, PlaceholderVerticalAlign.TextCenter)) {
