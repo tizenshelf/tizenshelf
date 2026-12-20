@@ -85,6 +85,7 @@ export const INSTALLER_STRINGS = {
   art_lock: "The TV's Developer mode screen, on, with Host PC IP 127.0.0.1",
   art_lock_restart:
     "The TV's Developer mode screen, on, with Host PC IP 127.0.0.1; the TV needs a restart",
+  art_restarting: "The TV, dark while it restarts",
   art_done: "TizenShelf among the apps on the TV",
 
   // 1. Find your TV
@@ -270,22 +271,25 @@ export const INSTALLER_STRINGS = {
 
   // 5. Developer mode back to the TV
   lock_title: "Point Developer mode back at the TV",
-  lock_body: "One last change, so the TV can update apps by itself.",
+  lock_body:
+    "Two steps are left: this address, then a restart. Until both are done, TizenShelf cannot install apps.",
+  lock_waiting: "Waiting for the TV to have 127.0.0.1",
   lock_step_address: "Leave Developer mode on, then press [Down] to the Host PC IP.",
   lock_or_enter: "Or enter <b>127.0.0.1</b>.",
   lock_hint_off: "Developer mode is off. Turn it back on: TizenShelf installs apps through it.",
   lock_hint_not_set: "The TV has {1} as Host PC IP. Change it to 127.0.0.1.",
   lock_hint_still_here: "The TV still has {here}'s address. Change it to 127.0.0.1.",
-  lock_hint_restart:
-    "The TV has 127.0.0.1. Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
-  lock_still_waiting:
-    "The TV has not answered for 3 minutes, so {here} cannot see whether it took 127.0.0.1. If you did all four steps, choose Done on the TV. TizenShelf on the TV checks it too, in Settings, Health check.",
-  lock_by_hand: "Done on the TV",
-  lock_unseen:
-    "The installer did not see the TV take 127.0.0.1. TizenShelf checks it too: if it cannot install apps, Settings, Health check on the TV says what to do.",
+  restart_title: "Now restart the TV",
+  restart_body: "The address is right. TizenShelf can install apps only after a restart.",
+  restart_hold: "Hold the <b>power button</b> on the remote for about 5 seconds.",
+  restart_release: "Let go when the TV has turned off and on again.",
+  restart_waiting: "Waiting for the TV to turn off",
+  restarting_title: "The TV is restarting",
+  restarting_body: "This takes one to two minutes. Nothing to do now: keep the installer open.",
+  restarting_waiting: "Waiting for the TV to come back",
+  restart_missed: "Restarted it already? The installer did not see it.",
+  lock_still_waiting: "The TV has not answered for 3 minutes. Is it on, and did it restart?",
   lock_restarted: "I restarted the TV",
-  lock_restart_unseen:
-    "The installer did not see the TV restart. TizenShelf checks it too: if it cannot install apps, Settings, Health check on the TV says what to do.",
   lock_notification_title: "One step left on the TV",
   lock_notification:
     "Set the Host PC IP back to 127.0.0.1 and restart the TV, so TizenShelf can install apps.",
@@ -293,16 +297,27 @@ export const INSTALLER_STRINGS = {
   // On the Developer mode step and the last step: keys sent to the TV over the network
   remote_open: "Open Developer mode",
   remote_type: "Type {1}",
-  remote_allow: "Choose Allow on the TV.",
+  remote_connecting: "Connecting to the TV",
+  remote_allow: "The TV asks for permission. Choose <b>Allow</b> on the TV.",
   remote_sending: "Pressing the keys on the TV",
-  remote_denied: "The TV did not allow it. Press again and choose Allow.",
-  remote_typed: "Check the address, choose OK, then restart the TV.",
-  remote_failed: "The TV did not answer. Use the remote instead.",
+  remote_sent_open: "Keys sent. Is the Developer mode box open on the TV?",
+  remote_sent_type: "Address sent. Check it on the TV, then choose <b>OK</b>.",
+  remote_denied: "The TV did not allow it. Press again, then choose <b>Allow</b>.",
+  remote_failed: "The TV did not answer. Is it on? Press again.",
 
   // Done
-  done_title: "TizenShelf is on your TV",
+  done_title: "TizenShelf is ready",
   done_body:
     "Open it from <b>Apps</b> on the TV. From now on you install and update everything there, with the remote.",
+  done_on_tv: "TizenShelf is on the TV",
+  done_restarted: "The TV restarted and can install apps",
+  unproven_title: "Check one thing on the TV",
+  unproven_body:
+    "The installer did not see the TV restart. Without a restart, TizenShelf cannot install apps.",
+  unproven_row: "Restart not seen",
+  unproven_check:
+    "On the TV, open TizenShelf, then <b>Settings</b>, <b>Health check</b>. It says whether the TV needs a restart.",
+  unproven_back: "Back to the restart",
   done_notification: "Open it from Apps on the TV.",
   done_finished: "The installer has finished. You can close this window."
 };

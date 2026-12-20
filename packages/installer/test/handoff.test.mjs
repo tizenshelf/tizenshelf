@@ -305,10 +305,6 @@ test("the store takes the certificate, proves it, and only then is Developer Mod
   assert.equal(outcome.ack.status, 204);
   assert.equal(outcome.identity.author.keyPem, IDENTITY_FILE.author.key);
   assert.equal(setup.engine.state().step, "lock");
-  assert.ok(
-    !setup.engine.state().notices.some((notice) => notice.key === "lock_unseen"),
-    "the step is the lock step, not a note"
-  );
   // The format the store side is told: hex names and key, pointer and descriptor.
   assert.match(pointer.file, /^[0-9a-f]{32}\.json$/);
   assert.equal(pointer.v, 1);

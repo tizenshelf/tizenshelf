@@ -15,10 +15,14 @@ const RESTART_SETTLE_MS = 40_000;
  * changes access point, or an answer lost on bad Wi-Fi, costs a few seconds.
  */
 const RESTART_MIN_MS = 15_000;
+/** Silent this long with the address right, the TV has gone: less may be one answer lost on the network. */
+const GONE_MS = 3000;
 /** Silent checks further apart than this are two silences: this device slept between them. */
 const SILENCE_GAP_MS = 10_000;
 const SILENT: Problem = { code: "LOCK_SILENT", words: words("dev_hint_silent") };
-const NOT_RESTARTED: Problem = { code: "LOCK_NOT_RESTARTED", words: words("lock_hint_restart") };
+const NOT_RESTARTED: Problem = { code: "LOCK_NOT_RESTARTED", words: words("restart_body") };
+/** Silent after it had the address, or back and still starting: the restart, seen as it happens. */
+const RESTARTING: Problem = { code: "LOCK_RESTARTING", words: words("restarting_title") };
 /** The same answer for this long is late in the step: the four steps take a person less. */
 const LATE_MS = 3 * 60 * 1000;
 /** With the address right and no restart seen for this long, the person may say the TV restarted. */
@@ -27,10 +31,6 @@ const RESTART_LATE_MS = 30_000;
 // The TV's REST answer may give this address in either byte order; Nuvio's self-update, which reads the same
 // field on real TVs, accepts both.
 export const OWN_ADDRESSES = ["127.0.0.1", "1.0.0.127"];
-
-/** Said when the person moves on without this device seeing the TV take the address, or restart. */
-export const UNSEEN_NOTICE = words("lock_unseen");
-export const RESTART_UNSEEN_NOTICE = words("lock_restart_unseen");
 
 /**
  * Looks at the TV and moves to done once three things hold: its REST answer gives 127.0.0.1 as Host
@@ -43,8 +43,10 @@ export async function checkLocked(ctx: Context, quiet = false): Promise<void> {
   if (!quiet) ctx.set({ busy: words("dev_checking") });
   const live = await ctx.deps.probeTv(tv.ip);
   if (!live) {
-    noteSilence(ctx, tv.ip);
-    show(ctx, null, SILENT);
+    const gone = noteSilence(ctx, tv.ip);
+    if (!ctx.secret.lock?.own) show(ctx, null, SILENT);
+    else if (gone) show(ctx, null, RESTARTING);
+    else ctx.set({ busy: null });
     return;
   }
   const own = live.developerMode && OWN_ADDRESSES.includes(live.developerIp ?? "");
@@ -52,7 +54,7 @@ export async function checkLocked(ctx: Context, quiet = false): Promise<void> {
   const tvNow = { ...tv, developerMode: live.developerMode, developerIp: live.developerIp };
   // While the TV starts, its answers may be the old ones: the restart is what to say.
   const report = (problem: Problem): void => {
-    show(ctx, tvNow, starting ? SILENT : problem);
+    show(ctx, tvNow, !starting ? problem : ctx.secret.lock?.restarted ? RESTARTING : SILENT);
   };
   if (!live.developerMode) {
     report({ code: "LOCK_OFF", words: words("lock_hint_off") });
@@ -76,10 +78,10 @@ export async function checkLocked(ctx: Context, quiet = false): Promise<void> {
     });
   } catch (error) {
     const code = (error as { code?: unknown }).code;
-    if (code !== "SDB_CLOSED" && code !== "SDB_UNREACHABLE") {
-      report(SILENT);
-    } else if (ctx.secret.lock?.restarted) {
-      ctx.set({ busy: null, tv: tvNow, problem: null, step: "done", lockLate: null });
+    const refused = code === "SDB_CLOSED" || code === "SDB_UNREACHABLE";
+    if (ctx.secret.lock?.restarted) {
+      if (refused) finish(ctx, true, tvNow);
+      else show(ctx, tvNow, RESTARTING);
     } else {
       show(ctx, tvNow, NOT_RESTARTED, true);
     }
@@ -90,17 +92,21 @@ export async function checkLocked(ctx: Context, quiet = false): Promise<void> {
   report(NOT_RESTARTED);
 }
 
-/** The TV did not answer: counted only while this device is on the TV's network. */
-function noteSilence(ctx: Context, tvIp: string): void {
+/**
+ * The TV did not answer: counted only while this device is on the TV's network. Returns whether it
+ * has been silent for longer than a lost answer.
+ */
+function noteSilence(ctx: Context, tvIp: string): boolean {
   const lock = (ctx.secret.lock ??= {});
   if (!ctx.deps.hostIpFor(tvIp)) {
     lock.silent = undefined;
-    return;
+    return false;
   }
   const now = ctx.deps.now().getTime();
   if (!lock.silent || now - lock.silent.last > SILENCE_GAP_MS)
     lock.silent = { first: now, last: now };
   else lock.silent.last = now;
+  return now - lock.silent.first >= GONE_MS;
 }
 
 /**
@@ -124,33 +130,46 @@ function noteAnswer(ctx: Context, own: boolean): boolean {
 
 /**
  * Shows the answer, and whether it is late: the same code for LATE_MS, or for RESTART_LATE_MS when
- * the TV has the address and refuses this device (`refused`), so that only the restart was not seen.
+ * the TV has the address and does not let this device in (`shut`), so that only the restart was not
+ * seen.
  * Late silence is the TV out of sight; late LOCK_NOT_SET is the TV saying the steps are not done.
  */
-function show(ctx: Context, tv: Tv | null, problem: Problem, refused = false): void {
+function show(ctx: Context, tv: Tv | null, problem: Problem, shut = false): void {
   const now = ctx.deps.now().getTime();
   const same = ctx.state().problem?.code === problem.code && ctx.secret.lockSince !== undefined;
   if (!same) ctx.secret.lockSince = now;
   const held = now - (ctx.secret.lockSince ?? now);
   let lockLate: InstallerState["lockLate"] = null;
-  if (refused && held >= RESTART_LATE_MS) lockLate = "restart";
-  else if (held >= LATE_MS && problem.code === "LOCK_SILENT") lockLate = "unseen";
+  if (shut && held >= RESTART_LATE_MS) lockLate = "restart";
+  else if (
+    held >= LATE_MS &&
+    (problem.code === "LOCK_SILENT" || problem.code === "LOCK_RESTARTING")
+  )
+    lockLate = "unseen";
   else if (held >= LATE_MS && problem.code === "LOCK_NOT_SET") lockLate = "not-set";
   ctx.set({ busy: null, ...(tv ? { tv } : {}), problem, lockLate });
 }
 
-/** The person says the TV is set and restarted, when this device could not see it. */
-export function lockedByHand(ctx: Context): void {
-  const { step, problem, notices } = ctx.state();
-  if (step !== "lock") return;
+/** The last screen; `restartSeen` says what it may promise. */
+function finish(ctx: Context, restartSeen: boolean, tv: Tv | null): void {
   ctx.set({
     busy: null,
+    ...(tv ? { tv } : {}),
     problem: null,
     step: "done",
     lockLate: null,
-    notices: [
-      ...notices,
-      problem?.code === NOT_RESTARTED.code ? RESTART_UNSEEN_NOTICE : UNSEEN_NOTICE
-    ]
+    restartSeen
   });
+}
+
+/** The person says the TV restarted, when this device could not see it. */
+export function lockedByHand(ctx: Context): void {
+  if (ctx.state().step === "lock") finish(ctx, false, null);
+}
+
+/** From a last screen that did not see the restart, back to it: the checks start again. */
+export function backToRestart(ctx: Context): void {
+  if (ctx.state().restartSeen) return;
+  ctx.secret.lockSince = undefined;
+  ctx.set({ step: "lock", problem: NOT_RESTARTED });
 }

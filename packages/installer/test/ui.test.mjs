@@ -28,10 +28,10 @@ const at = (step, patch = {}) => ({
 });
 
 test("Done closes the app's own window; in a browser the page says the installer has finished", () => {
-  const app = renderView(at("done"), { ...NO_UPDATE, quits: true });
+  const app = renderView(at("done", { restartSeen: true }), { ...NO_UPDATE, quits: true });
   assert.match(app, /<button type="button" class="btn pri" data-quit>Done<\/button>/);
   assert.doesNotMatch(app, /close this window/);
-  const browser = renderView(at("done"), NO_UPDATE);
+  const browser = renderView(at("done", { restartSeen: true }), NO_UPDATE);
   assert.doesNotMatch(browser, /data-quit/);
   assert.match(browser, /You can close this window\./);
 });
@@ -72,23 +72,19 @@ test("every step renders its words and its drawing of the TV", () => {
   );
   assert.match(install, /valid until <span class="nw">2027-03-01/);
   assert.match(install, /data-ack data-act="\{&quot;type&quot;:&quot;install&quot;\}">Continue/);
+});
 
-  const done = renderView(
-    at("done", {
-      identity: { validUntil: null },
-      notices: [
-        { key: "sign_in_reinstall", values: [] },
-        { key: "lock_unseen", values: [] }
-      ]
-    }),
-    NO_UPDATE
-  );
-  assert.match(done, /TizenShelf is on your TV/);
-  assert.match(done, /<p class="mini">A new certificate means/);
-  // The plain last screen: where the app is and the engine's own notices, nothing to act on.
-  assert.match(done, /<p class="mini">The installer did not see the TV take 127\.0\.0\.1/);
+test("the last screen says what was seen, and leads back to a restart that was not", () => {
+  const done = renderView(at("done", { restartSeen: true }), NO_UPDATE);
+  assert.match(done, /TizenShelf is ready/);
+  assert.match(done, /The TV restarted and can install apps/);
   assert.match(done, /data-art="done"/);
-  assert.doesNotMatch(done, /<button/);
+  assert.doesNotMatch(done, /<button|Restart not seen/);
+  const unseen = renderView(at("done"), { ...NO_UPDATE, quits: true });
+  assert.match(unseen, /<h1[^>]*>Check one thing on the TV/);
+  assert.match(unseen, /<li class="miss">[^]*Restart not seen/);
+  assert.doesNotMatch(unseen, /TizenShelf is ready|can install apps</);
+  assert.match(unseen, /&quot;back&quot;\}">Back to the restart<[^]*data-quit>Done</);
 });
 
 test("Developer Mode back to the TV is drawn like the Developer Mode step, with the TV's own address", () => {
@@ -96,67 +92,43 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
   assert.match(lock, /Point Developer mode back at the TV/);
   assert.match(lock, /data-art="set"[^]*>127\.0\.0\.1<\/text>/);
   assert.match(lock, /Or enter <b>127\.0\.0\.1<\/b>\./);
-  // The wait checks by itself: Check again shows only once the page has waited 30 seconds.
-  assert.match(
-    lock,
-    /class="btn sec if-late" data-act="\{&quot;type&quot;:&quot;check&quot;\}">Check again/
-  );
-  assert.doesNotMatch(lock, /Check now/);
   // Waiting while the engine sees the TV: the wave, and no way past the step.
   assert.match(lock, /class="working"/);
-  assert.doesNotMatch(lock, /Done on the TV|has not answered/);
-  // Silent for three minutes, as the engine counts it: moving on by hand, in place of the wave.
-  const unseen = renderView(
-    at("lock", {
-      problem: { code: "LOCK_SILENT", words: { key: "done", values: [] } },
-      lockLate: "unseen"
-    }),
-    NO_UPDATE
-  );
-  assert.match(
-    unseen,
-    /class="btn sec" data-act="\{&quot;type&quot;:&quot;locked&quot;\}">Done on the TV/
-  );
-  assert.match(unseen, /has not answered for 3 minutes/);
-  assert.doesNotMatch(unseen, /class="working"/);
+  assert.doesNotMatch(lock, /I restarted the TV|data-back/);
+  const notSet = (value, lockLate = null) =>
+    renderView(
+      at("lock", {
+        problem: { code: "LOCK_NOT_SET", words: { key: "lock_hint_not_set", values: [value] } },
+        lockLate
+      }),
+      NO_UPDATE
+    );
+  assert.match(notSet("192.0.2.50"), /class="att" role="status">The TV has 192\.0\.2\.50 as Host/);
+  assert.doesNotMatch(notSet("192.0.2.18"), /class="att"/);
   // Still this computer's address after three minutes: said, with no way past.
-  const late = renderView(
-    at("lock", {
-      problem: {
-        code: "LOCK_NOT_SET",
-        words: { key: "lock_hint_not_set", values: ["192.0.2.18"] }
-      },
-      lockLate: "not-set"
-    }),
-    NO_UPDATE
-  );
+  const late = notSet("192.0.2.18", "not-set");
   assert.match(late, /class="att" role="status">The TV still has this computer(&#39;|')s address/);
-  assert.doesNotMatch(late, /Done on the TV/);
-  assert.doesNotMatch(lock, /data-back/);
-  const notSet = renderView(
-    at("lock", {
-      problem: { code: "LOCK_NOT_SET", words: { key: "lock_hint_not_set", values: ["192.0.2.50"] } }
-    }),
-    NO_UPDATE
-  );
-  assert.match(notSet, /class="att" role="status">The TV has 192\.0\.2\.50 as Host PC IP/);
-  const restart = renderView(
-    at("lock", { problem: { code: "LOCK_NOT_RESTARTED", words: { key: "done", values: [] } } }),
-    NO_UPDATE
-  );
-  assert.match(restart, /data-art="restart"/);
-  assert.match(restart, /The TV has 127\.0\.0\.1\. Restart the TV: hold the power button/);
-  assert.doesNotMatch(restart, /I restarted the TV/);
+  assert.doesNotMatch(late, /I restarted the TV/);
+});
+
+test("the restart is a page of its own, then the TV on its way back", () => {
+  const at_ = (code, lockLate = null) =>
+    renderView(at("lock", { problem: { code, words: { key: "done", values: [] } }, lockLate }), {
+      ...NO_UPDATE
+    });
+  const restart = at_("LOCK_NOT_RESTARTED");
+  assert.match(restart, /data-art="restart-now"/);
+  assert.match(restart, /<h1[^>]*>Now restart the TV/);
+  assert.match(restart, /Hold the <b>power button<\/b>/);
+  assert.doesNotMatch(restart, /Open Developer mode|I restarted the TV/);
   // Half a minute with the address right and no restart seen: the person may say there was one.
-  const missed = renderView(
-    at("lock", {
-      problem: { code: "LOCK_NOT_RESTARTED", words: { key: "done", values: [] } },
-      lockLate: "restart"
-    }),
-    NO_UPDATE
-  );
-  assert.match(missed, /&quot;locked&quot;\}">I restarted the TV/);
-  assert.match(missed, /<p class="mini">The installer did not see the TV restart/);
+  const missed = at_("LOCK_NOT_RESTARTED", "restart");
+  assert.match(missed, /did not see it[^]*&quot;locked&quot;\}">I restarted the TV/);
+  assert.doesNotMatch(missed, /class="working"/);
+  const away = at_("LOCK_RESTARTING");
+  assert.match(away, /data-art="restarting"/);
+  assert.match(away, /Waiting for the TV to come back/);
+  assert.match(at_("LOCK_RESTARTING", "unseen"), /3 minutes[^]*I restarted the TV/);
   assert.deepEqual(parseAction('{"type":"locked"}'), { type: "locked" });
 });
 
@@ -370,17 +342,26 @@ test("the steps press keys on the TV: open, then type this device's address or 1
     /data-act="([^"]*tv-type-address[^"]*)"[^>]*>([^<]*)</.exec(html)?.[2];
   assert.equal(typeButton(renderView(at("developer-mode"), NO_UPDATE)), "Type 192.0.2.18");
   assert.equal(typeButton(renderView(at("lock"), NO_UPDATE)), "Type 127.0.0.1");
-  // While the TV asks, both buttons wait; the line under the pressed one says what to do.
-  const asking = renderView(
-    at("developer-mode", { remote: "allow", remoteFor: "type" }),
-    NO_UPDATE
-  );
-  assert.doesNotMatch(asking, /tv-open-developer-mode|tv-type-address/);
-  assert.match(asking, /Type 192\.0\.2\.18<\/button><p class="att" role="status">Choose Allow/);
-  assert.match(
-    renderView(at("lock", { remote: "denied", remoteFor: "open" }), NO_UPDATE),
-    /Open Developer mode<\/button><div class="err" role="alert">.*The TV did not allow it\./s
-  );
+  const pressed = (remote, remoteFor = "type") =>
+    renderView(at("developer-mode", { remote, remoteFor }), NO_UPDATE);
+  // From the press until the keys are there, both buttons wait, and the pressed one says what goes on.
+  for (const [remote, words] of [
+    ["connecting", "Connecting to the TV"],
+    ["allow", "The TV asks for permission\\. Choose <b>Allow</b>"],
+    ["sending", "Pressing the keys on the TV"]
+  ]) {
+    const html = pressed(remote);
+    assert.doesNotMatch(html, /tv-open-developer-mode|tv-type-address/, remote);
+    assert.match(
+      html,
+      new RegExp('held" disabled>Type 192[^]*role="status"><p class="said[^]*' + words)
+    );
+  }
+  assert.match(pressed("sent", "open"), /Is the Developer mode box open on the TV\?/);
+  assert.match(pressed("sent"), /Address sent\. Check it on the TV, then choose <b>OK<\/b>/);
+  // Without the TV's help the remote is the way again.
+  assert.match(pressed("failed", "open"), /did not answer[^]*<\/p><p class="or">Or press/);
+  assert.match(pressed("denied", "open"), /did not allow it[^]*<\/p><p class="or">Or press/);
 });
 
 function request(url, { method = "GET", headers = {}, body } = {}) {
@@ -720,7 +701,7 @@ test("while the TV fetches its certificate, a system that asks first is told to 
 
 test("the installer ends after Done once its page is gone, or after a grace, and never before Done", async () => {
   const listeners = new Set();
-  let state = { ...initialState(), step: "lock", tv: TV };
+  let state = { ...initialState(), step: "lock", tv: TV, restartSeen: true };
   const engine = {
     state: () => state,
     subscribe: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
@@ -750,12 +731,24 @@ test("the installer ends after Done once its page is gone, or after a grace, and
     const quiet = { ended: false };
     void whenFinished(engine, ui, { goneMs: 60, graceMs: 60000 }).then(() => (quiet.ended = true));
     await until(() => quiet.ended, "no page ends it");
+    // A restart that was not seen: an open page, with its way back, is not closed under the person.
+    state = { ...state, restartSeen: false };
+    const open = setInterval(() => void fetch(ui.url + "view").catch(() => undefined), 20);
+    let closed = false;
+    void whenFinished(engine, ui, { goneMs: 250, graceMs: 100 }).then(() => (closed = true));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    clearInterval(open);
+    assert.equal(closed, false);
+    await until(() => closed, "the closed page ends it");
   } finally {
     clearInterval(asking);
     await ui.close();
   }
   // The page says the work is over and the window can go.
-  assert.match(renderView(at("done"), NO_UPDATE), /You can close this window/);
+  assert.match(
+    renderView(at("done", { restartSeen: true }), NO_UPDATE),
+    /You can close this window/
+  );
 });
 
 test("the page speaks the system's language where the store has it, else English", () => {

@@ -155,19 +155,20 @@ TV and moves on by itself when both are done.
 **"The TV has … as Host PC IP."** Open Developer Mode on the TV again and
 change the Host PC IP to `127.0.0.1`. Leave Developer mode on.
 
-**"The TV has 127.0.0.1."** The address is right, but the store can install
-apps only after a restart. Restart the TV: hold the power button on the remote until the TV turns off and
-on again, about 5 seconds.
+**"Now restart the TV."** The address is right, but the store can install
+apps only after a restart. Hold the power button on the remote until the TV
+turns off and on again, about 5 seconds.
 
 **"Developer mode is off."** Turn it back on with Host PC IP `127.0.0.1`.
 The store installs apps through it.
 
 **The installer does not see the restart.** This happens when the phone slept,
-or the installer was closed, while the TV restarted. If the TV has the
-address, **I restarted the TV** shows after half a minute. If the TV does not
-answer at all, **Done on the TV** shows after three minutes. The store checks it too: on the TV, open
-**Settings** > **Health check**. The **Developer Mode** row says what to do
-if the address is still wrong.
+or the installer was closed, while the TV restarted. **I restarted the TV**
+shows after half a minute, or after three minutes when the TV does not answer
+at all. The last screen then says **Check one thing on the TV**: open
+TizenShelf on the TV, then **Settings** > **Health check**. The **Developer
+Mode** row says what to do. **Back to the restart** goes back, so that the
+installer can see the next restart.
 
 **You closed the installer before this step.** Open it again: it opens at
 this step.

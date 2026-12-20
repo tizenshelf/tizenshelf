@@ -24,6 +24,8 @@ export type Art =
   | "developer"
   | "set"
   | "restart"
+  | "restart-now"
+  | "restarting"
   | "address-wrong"
   | "trusted"
   | "sign-in"
@@ -198,8 +200,11 @@ function computer(searching: boolean): string {
   return at(18, 136, arcs + lid + base);
 }
 
-/** The remote, the power button or keys 1 to 5 being the ones left to press. */
-function remote(power: boolean): string {
+/**
+ * The remote, the power button or keys 1 to 5 being the ones left to press; `near` where the power
+ * button is all that the page is about.
+ */
+function remote(power: boolean, near = false): string {
   let keys = "";
   let n = 0;
   for (const y of [30, 38, 46, 54]) {
@@ -213,28 +218,26 @@ function remote(power: boolean): string {
       n++;
     }
   }
-  return at(
-    306,
-    118,
+  const drawn =
     shadow(32, 100, 16) +
-      rect(0, 0, 32, 100, 16, { fill: "url(#shell)", stroke: tv.remoteRim, "stroke-width": 1 }) +
-      el("circle", { cx: 16, cy: 15, r: 4, fill: tv.remotePower }) +
-      (power
-        ? el("circle", { class: "pk pulse", cx: 16, cy: 15, r: 8, fill: "none", "stroke-width": 2 })
-        : "") +
-      keys +
-      el("circle", {
-        cx: 16,
-        cy: 78,
-        r: 8,
-        fill: "none",
-        stroke: tv.remoteKey,
-        "stroke-width": 1.6
-      }) +
-      el("circle", { cx: 16, cy: 78, r: 3, fill: tv.remoteKey }),
-    {},
-    12
-  );
+    rect(0, 0, 32, 100, 16, { fill: "url(#shell)", stroke: tv.remoteRim, "stroke-width": 1 }) +
+    el("circle", { cx: 16, cy: 15, r: 4, fill: tv.remotePower }) +
+    (power
+      ? el("circle", { class: "pk pulse", cx: 16, cy: 15, r: 8, fill: "none", "stroke-width": 2 })
+      : "") +
+    keys +
+    el("circle", {
+      cx: 16,
+      cy: 78,
+      r: 8,
+      fill: "none",
+      stroke: tv.remoteKey,
+      "stroke-width": 1.6
+    }) +
+    el("circle", { cx: 16, cy: 78, r: 3, fill: tv.remoteKey });
+  return near
+    ? at(296, 34, el("g", { transform: "scale(1.62)" }, drawn), {}, 10)
+    : at(306, 118, drawn, {}, 12);
 }
 
 /** The TV's Developer mode screen: off, set, set and waiting for the restart, or set wrong. */
@@ -283,7 +286,7 @@ function developer(art: Art, address: string, labels: Labels): string {
       rect(264, 130.5, 2, 5, 0, { fill: tv.alertInk }) +
       rect(264, 137, 2, 2, 0, { fill: tv.alertInk });
   } else if (art !== "set") {
-    out += remote(!off);
+    out += remote(!off, art === "restart-now");
   }
   return out;
 }
@@ -310,8 +313,28 @@ function screenOf(art: Art, address: string): string {
     const found = art === "found";
     return screen(found) + (found ? home() : "") + computer(found);
   }
-  if (art === "developer" || art === "set" || art === "restart" || art === "address-wrong") {
+  if (
+    art === "developer" ||
+    art === "set" ||
+    art === "restart" ||
+    art === "restart-now" ||
+    art === "address-wrong"
+  ) {
     return developer(art, address, labels());
+  }
+  if (art === "restarting") {
+    const ring = { cx: 190, cy: 103, r: 20, fill: "none", "stroke-width": 4 };
+    return (
+      rect(44, 22, 292, 162, 7, { fill: tv.dark }) +
+      el("circle", { ...ring, stroke: tv.litCentre }) +
+      el("path", {
+        class: "pk",
+        d: "M190 83a20 20 0 0 1 17.3 30",
+        fill: "none",
+        "stroke-width": 4,
+        "stroke-linecap": "round"
+      })
+    );
   }
   if (art === "trusted") {
     return (

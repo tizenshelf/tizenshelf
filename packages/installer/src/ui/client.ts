@@ -151,7 +151,7 @@ export const CLIENT_SCRIPT = `(function () {
       clearTimeout(still);
       clearTimeout(late);
       // The wait checks by itself: Check again and the likeliest question come after 30 seconds.
-      if (now === "developer-mode" || now === "lock") late = setTimeout(function () { app.setAttribute("data-late", ""); }, 30000);
+      if (now === "developer-mode") late = setTimeout(function () { app.setAttribute("data-late", ""); }, 30000);
       // Three minutes without an answer: the page says what usually went wrong, or how to move on.
       // The lock step needs none: the engine says when its answer is late (lockLate).
       if (now === "developer-mode") still = setTimeout(function () { app.setAttribute("data-still", ""); }, 180000);
@@ -187,7 +187,11 @@ export const CLIENT_SCRIPT = `(function () {
     var fade = moved(html);
     drawn = html;
     paint(app, html, ${String(motion.enterWindow)});
-    if (fade && sameStep) enter();
+    if (fade && sameStep) {
+      enter();
+      // The button that was pressed went with the old words: focus goes on at the new ones.
+      if (document.activeElement === document.body) heading();
+    }
     settle(false);
   }
   function show(html) {

@@ -369,7 +369,7 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   hostPcIp = "127.0.0.1";
   tv.server.close();
   await act({ type: "check" });
-  await until((html) => html.includes("The TV has 127.0.0.1. Restart the TV"), "the restart");
+  await until((html) => html.includes("Now restart the TV"), "the restart");
   silent = 5;
   await until((html) => {
     void act({ type: "check" });

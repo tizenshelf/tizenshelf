@@ -78,7 +78,7 @@ export function productionDeps(dir: string, assets: Assets): Deps {
     handoffAckMs: HANDOFF_ACK_MS,
     serveHandoff,
     pollMs: POLL_MS,
-    sendKeys: (tvIp, token, keys) => sendKeys(remoteSocket, tvIp, token, keys)
+    sendKeys: (tvIp, token, keys, onStep) => sendKeys(remoteSocket, tvIp, token, keys, { onStep })
   };
 }
 

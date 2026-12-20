@@ -78,6 +78,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -110,6 +111,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -285,7 +287,7 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     }
     var lastPage by remember { mutableStateOf(page) }
     LaunchedEffect(page) {
-        if (page != lastPage && (page == Page.READY || page == Page.DONE)) view.buzz(confirm = true)
+        if (page != lastPage && (page == Page.READY || (page == Page.DONE && state.restartSeen))) view.buzz(confirm = true)
         if ((page == Page.DEVELOPER || page == Page.LOCK) && lastPage != page) {
             memory.firstHostIp = state.hostIp
             memory.stillWaiting = false
@@ -301,17 +303,12 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     // The remote in one hand, eyes on the TV: the phone stays awake while Developer Mode is set up.
     val remoteInHand = page == Page.DEVELOPER || page == Page.LOCK
     // Paused after a back, the phone is not waiting for the TV: no "still no answer" either.
-    val waiting = remoteInHand && !state.paused
+    val waiting = page == Page.DEVELOPER && !state.paused
     DisposableEffect(remoteInHand) {
         view.keepScreenOn = remoteInHand
         onDispose { view.keepScreenOn = false }
     }
-    // On the last step the wait counts only while the TV gives the same answer: a new one starts it over.
-    LaunchedEffect(waiting, if (page == Page.LOCK) state.problem?.code else null) {
-        if (page == Page.LOCK) {
-            memory.stillWaiting = false
-            memory.late = false
-        }
+    LaunchedEffect(waiting) {
         if (waiting) {
             delay(LATE_MS)
             memory.late = true
@@ -529,16 +526,17 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
         Page.INSTALL -> if (code == "INSTALL_CANCELLED") ArtSpec(Art.TRUSTED, "", stringResource(R.string.art_trusted)) else ArtSpec(
             if (code != null && !state.writing) Art.INSTALL_FAILED else Art.INSTALLING, "", stringResource(R.string.art_installing_desc),
         )
-        Page.LOCK -> {
-            // The same drawing as the first Developer Mode step, now with the TV's own address.
-            val restart = code == "LOCK_NOT_RESTARTED" || code == "LOCK_SILENT"
-            ArtSpec(
-                if (restart) Art.RESTART else Art.SET,
-                LOCAL_IP,
-                stringResource(if (restart) R.string.art_lock_restart else R.string.art_lock),
-            )
+        // The same drawing as the first Developer Mode step, now with the TV's own address.
+        Page.LOCK -> when (code) {
+            "LOCK_NOT_RESTARTED" -> ArtSpec(Art.RESTART_NOW, LOCAL_IP, stringResource(R.string.art_lock_restart))
+            "LOCK_RESTARTING" -> ArtSpec(Art.RESTARTING, "", stringResource(R.string.art_restarting))
+            else -> ArtSpec(Art.SET, LOCAL_IP, stringResource(R.string.art_lock))
         }
-        Page.DONE -> ArtSpec(Art.DONE, "", stringResource(R.string.art_done))
+        Page.DONE -> if (state.restartSeen) {
+            ArtSpec(Art.DONE, "", stringResource(R.string.art_done))
+        } else {
+            ArtSpec(Art.RESTART_NOW, LOCAL_IP, stringResource(R.string.art_lock_restart))
+        }
     }
 }
 
@@ -673,7 +671,7 @@ private fun PageBody(page: Page, state: EngineState, memory: Memory, open: (Stri
             Page.READY -> ReadyPage(state, onAck)
             Page.SIGN_IN -> SignInPage(state, memory, open)
             Page.INSTALL -> InstallPage(state, open)
-            Page.LOCK -> LockPage(state, memory, open)
+            Page.LOCK -> LockPage(state)
             Page.DONE -> DonePage(state, leave)
         }
     }
@@ -814,7 +812,7 @@ private fun AddressBox(label: String?, address: String, indent: Dp) {
 @Composable
 private fun Act(
     number: Int,
-    text: AnnotatedString,
+    text: AnnotatedString? = null,
     attention: String? = null,
     inline: Map<String, InlineTextContent> = emptyMap(),
     lead: (@Composable () -> Unit)? = null,
@@ -828,11 +826,8 @@ private fun Act(
             contentAlignment = Alignment.Center,
         ) { Text(number.toString(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
         Column {
-            if (lead != null) {
-                lead()
-                Spacer(Modifier.height(8.dp))
-            }
-            Text(text, style = MaterialTheme.typography.bodyLarge, inlineContent = inline)
+            lead?.invoke()
+            if (text != null) Text(text, style = MaterialTheme.typography.bodyLarge, inlineContent = inline)
             AnimatedVisibility(attention != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 Text(
                     attention.orEmpty(),
@@ -848,52 +843,80 @@ private fun Act(
 
 /**
  * A button that presses keys on the TV for the person: "open" the Developer mode dialog, or "type"
- * [address] into it. Under it, what the TV did with the last press of this button.
+ * [address] into it. Under it stands [other], the way to do it by hand, until the button is pressed:
+ * then what the TV does stands there, in the same room, so nothing below moves for a short answer.
  */
 @Composable
-private fun Press(state: EngineState, what: String, address: String) {
+private fun Press(state: EngineState, what: String, address: String, other: @Composable () -> Unit) {
     val remote = state.remote.takeIf { state.remoteFor == what }
-    val sending = state.remote == "allow" || state.remote == "sending"
-    val line = when (remote) {
-        "allow" -> stringResource(R.string.remote_allow)
-        "sending" -> stringResource(R.string.remote_sending)
-        "typed" -> stringResource(R.string.remote_typed)
-        else -> null
-    }
-    val problem = when (remote) {
-        "denied" -> stringResource(R.string.remote_denied)
-        "failed" -> stringResource(R.string.remote_failed)
-        else -> null
-    }
+    val working = state.remote in setOf("connecting", "allow", "sending")
     Column {
-        if (what == "open") {
-            Tonal(stringResource(R.string.remote_open), { Engine.act("tv-open-developer-mode") }, enabled = !sending)
-        } else {
-            Tonal(stringResource(R.string.remote_type, address), { Engine.act("tv-type-address") }, enabled = !sending && address.isNotEmpty())
+        Tonal(
+            if (what == "open") stringResource(R.string.remote_open) else stringResource(R.string.remote_type, address),
+            { Engine.act(if (what == "open") "tv-open-developer-mode" else "tv-type-address") },
+            enabled = !working && (what == "open" || address.isNotEmpty()),
+            held = working && remote != null,
+        )
+        Box(Modifier.padding(top = 8.dp)) {
+            if (remote == null) {
+                other()
+            } else {
+                Box(Modifier.alpha(0f).clearAndSetSemantics {}) { other() }
+                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    when (remote) {
+                        "connecting" -> Answer(null, R.string.remote_connecting)
+                        "allow" -> Answer(Icons.tv, R.string.remote_allow, strong = true)
+                        "sending" -> Answer(null, R.string.remote_sending)
+                        "sent" -> Answer(Icons.check, if (what == "open") R.string.remote_sent_open else R.string.remote_sent_type, LocalExtra.current.ok)
+                        else -> {
+                            Answer(Icons.error, if (remote == "denied") R.string.remote_denied else R.string.remote_failed, MaterialTheme.colorScheme.error)
+                            other()
+                        }
+                    }
+                }
+            }
         }
-        AnimatedVisibility(line != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Text(
-                line.orEmpty(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            )
+    }
+}
+
+/** What the TV does with a press: a mark, a dot while it is under way, and a sentence. */
+@Composable
+private fun Answer(mark: ImageVector?, text: Int, tint: Color = MaterialTheme.colorScheme.primary, strong: Boolean = false) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Mark(Modifier.size(20.dp)) {
+            if (mark != null) Icon(mark, null, tint = tint) else Box(Modifier.size(10.dp).background(tint, CircleShape))
         }
-        AnimatedVisibility(problem != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Box(Modifier.padding(top = 8.dp)) { ErrorCard(null, problem.orEmpty()) }
-        }
+        Text(html(text), style = MaterialTheme.typography.bodyLarge, fontWeight = if (strong) FontWeight.Medium else null)
+    }
+}
+
+/** A mark on the middle of the first line of the text beside it, whatever the text size. */
+@Composable
+private fun Mark(modifier: Modifier, content: @Composable () -> Unit) {
+    val line = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
+    Box(Modifier.heightIn(min = line), contentAlignment = Alignment.Center) {
+        Box(modifier, contentAlignment = Alignment.Center) { content() }
     }
 }
 
 /** The other way to do what the button above it does: with the remote, or by hand. */
 @Composable
 private fun OrElse(text: AnnotatedString, inline: Map<String, InlineTextContent> = emptyMap()) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, inlineContent = inline, modifier = Modifier.padding(top = 8.dp))
+    Text(text, style = MaterialTheme.typography.bodyLarge, inlineContent = inline)
 }
 
+/** [held]: pressed and at work, so it keeps its words in full strength while it cannot be pressed. */
 @Composable
-private fun Tonal(text: String, onClick: () -> Unit, enabled: Boolean) {
-    FilledTonalButton(onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 24.dp)) {
+private fun Tonal(text: String, onClick: () -> Unit, enabled: Boolean = true, held: Boolean = false) {
+    val colours = if (held) {
+        ButtonDefaults.filledTonalButtonColors(
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface,
+        )
+    } else {
+        ButtonDefaults.filledTonalButtonColors()
+    }
+    FilledTonalButton(onClick, enabled = enabled, colors = colours, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 24.dp)) {
         Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp))
     }
 }
@@ -1187,7 +1210,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                         Headline(stringResource(R.string.dev_title))
                         Act(1, html(R.string.dev_step_apps))
                         val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
-                        Act(2, keyText, inline = inline, lead = { Press(state, "open", "") })
+                        Act(2, lead = { Press(state, "open", "") { OrElse(keyText, inline) } })
                         val (switchText, switchInline) = keys(stringResource(R.string.dev_step_switch))
                         Act(
                             3,
@@ -1201,8 +1224,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                             },
                             after = {
                                 Spacer(Modifier.height(8.dp))
-                                Press(state, "type", hostIp)
-                                OrElse(AnnotatedString(stringResource(R.string.dev_or_enter)))
+                                Press(state, "type", hostIp) { OrElse(AnnotatedString(stringResource(R.string.dev_or_enter))) }
                                 Spacer(Modifier.height(8.dp))
                                 AddressBox(null, hostIp, indent = 0.dp)
                             },
@@ -1232,7 +1254,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                         Spacer(Modifier.height(8.dp))
                         Act(1, html(R.string.dev_step_apps))
                         val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
-                        Act(2, keyText, inline = inline, lead = { Press(state, "open", "") })
+                        Act(2, lead = { Press(state, "open", "") { OrElse(keyText, inline) } })
                         val (switchText, switchInline) = keys(stringResource(R.string.lock_step_address))
                         Act(
                             3,
@@ -1240,8 +1262,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                             inline = switchInline,
                             after = {
                                 Spacer(Modifier.height(8.dp))
-                                Press(state, "type", hostIp)
-                                OrElse(AnnotatedString(stringResource(R.string.dev_or_enter)))
+                                Press(state, "type", hostIp) { OrElse(AnnotatedString(stringResource(R.string.dev_or_enter))) }
                                 Spacer(Modifier.height(8.dp))
                                 AddressBox(null, hostIp, indent = 0.dp)
                             },
@@ -1536,79 +1557,126 @@ private fun Phase(index: Int, current: Int, text: String) {
 
 @Composable
 private fun DonePage(state: EngineState, leave: () -> Unit) {
+    val seen = state.restartSeen
     StepFrame(
         actions = {
-            Spacer(Modifier.weight(1f))
-            Primary(stringResource(R.string.done), leave)
+            if (seen) {
+                Spacer(Modifier.weight(1f))
+                Primary(stringResource(R.string.done), leave)
+            } else {
+                Secondary(stringResource(R.string.done), leave)
+                Spacer(Modifier.weight(1f))
+                Primary(stringResource(R.string.unproven_back), { Engine.act("back") })
+            }
         },
     ) {
-        Headline(stringResource(R.string.done_title))
-        Body(html(R.string.done_body))
-        // What the engine adds: a new certificate's cost, or that the last step was not seen.
-        state.notices.forEach { Mini(say(it)) }
+        Headline(stringResource(if (seen) R.string.done_title else R.string.unproven_title))
+        Body(html(if (seen) R.string.done_body else R.string.unproven_body))
+        Seen(Icons.check, LocalExtra.current.ok, stringResource(R.string.done_on_tv))
+        if (seen) {
+            Seen(Icons.check, LocalExtra.current.ok, stringResource(R.string.done_restarted))
+        } else {
+            Seen(Icons.error, MaterialTheme.colorScheme.primary, stringResource(R.string.unproven_row), strong = true)
+            Spacer(Modifier.height(16.dp))
+            Body(html(R.string.unproven_check))
+        }
+    }
+}
+
+/** One line of what the installer saw. */
+@Composable
+private fun Seen(mark: ImageVector, tint: Color, text: String, strong: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Mark(Modifier.size(22.dp)) { Icon(mark, null, tint = tint) }
+        Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = if (strong) FontWeight.Medium else null)
     }
 }
 
 // ---- 6. Developer Mode back to the TV ---------------------------------------------------------
 
+/**
+ * The last step has three moments, each with its own words: the address, the restart, and the TV on
+ * its way back. Where the engine cannot see the restart, the person may say that there was one.
+ */
 @Composable
-private fun LockPage(state: EngineState, memory: Memory, open: (String) -> Unit) {
+private fun LockPage(state: EngineState) {
     val code = state.problem?.code
-    val checking = state.busy != null
-    // What the person may say instead of the engine: the line, and the button that says it.
-    val byHand = when (state.lockLate) {
-        "unseen" -> R.string.lock_still_waiting to R.string.lock_by_hand
-        "restart" -> R.string.lock_restart_unseen to R.string.lock_restarted
+    val moment = code.takeIf { it == "LOCK_NOT_RESTARTED" || it == "LOCK_RESTARTING" }
+    val missed = when (state.lockLate) {
+        "restart" -> R.string.restart_missed
+        "unseen" -> R.string.lock_still_waiting
         else -> null
     }
     StepFrame(
         actions = {
-            ActionRow(Modifier.weight(1f)) {
-                if (byHand != null) {
-                    Secondary(stringResource(byHand.second), { Engine.act("locked") })
-                    Spacer(Modifier.weight(1f))
-                    Secondary(stringResource(R.string.check_again), { Engine.act("check") }, enabled = !checking)
-                } else {
-                    WaitLine(checking, memory.late)
+            if (missed != null) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(missed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    Tonal(stringResource(R.string.lock_restarted), { Engine.act("locked") })
                 }
+            } else {
+                Working(
+                    stringResource(
+                        when (moment) {
+                            "LOCK_NOT_RESTARTED" -> R.string.restart_waiting
+                            "LOCK_RESTARTING" -> R.string.restarting_waiting
+                            else -> R.string.lock_waiting
+                        },
+                    ),
+                    Modifier.weight(1f),
+                )
             }
         },
     ) {
-        Headline(stringResource(R.string.lock_title))
-        Body(stringResource(R.string.lock_body))
-        Act(1, html(R.string.dev_step_apps))
-        val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
-        Act(2, keyText, inline = inline, lead = { Press(state, "open", "") })
-        val (addressText, addressInline) = keys(stringResource(R.string.lock_step_address))
-        Act(
-            3,
-            addressText,
-            inline = addressInline,
-            attention = when (code) {
-                "LOCK_OFF" -> stringResource(R.string.lock_hint_off)
-                // Still this phone's address is what waiting looks like: a line only for another one.
-                // ...until it has been a while: then the TV still having it is worth saying.
-                "LOCK_NOT_SET" -> tvAddress(state)?.takeIf { it != state.hostIp || state.lockLate == "not-set" }
-                    ?.let { stringResource(R.string.lock_hint_not_set, it) }
-                else -> null
-            },
-            after = {
-                Spacer(Modifier.height(8.dp))
-                Press(state, "type", LOCAL_IP)
-                OrElse(html(R.string.lock_or_enter))
-            },
-        )
-        Act(
-            4,
-            AnnotatedString(stringResource(R.string.dev_step_restart)),
-            attention = when (code) {
-                "LOCK_NOT_RESTARTED" -> stringResource(R.string.lock_hint_restart)
-                "LOCK_SILENT" -> stringResource(R.string.dev_hint_silent)
-                else -> null
-            },
-        )
-        AnimatedVisibility(byHand != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            byHand?.let { Mini(stringResource(it.first), live = true) }
+        AnimatedContent(moment, transitionSpec = { fadeThrough() }, label = "lock state") { shown ->
+            Column {
+                when (shown) {
+                    "LOCK_NOT_RESTARTED" -> {
+                        Headline(stringResource(R.string.restart_title))
+                        Body(stringResource(R.string.restart_body))
+                        Act(1, html(R.string.restart_hold))
+                        Act(2, AnnotatedString(stringResource(R.string.restart_release)))
+                    }
+                    "LOCK_RESTARTING" -> {
+                        Headline(stringResource(R.string.restarting_title))
+                        Body(stringResource(R.string.restarting_body))
+                    }
+                    else -> LockAddress(state, code)
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun LockAddress(state: EngineState, code: String?) {
+    Headline(stringResource(R.string.lock_title))
+    Body(stringResource(R.string.lock_body))
+    Act(1, html(R.string.dev_step_apps))
+    val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
+    Act(2, lead = { Press(state, "open", "") { OrElse(keyText, inline) } })
+    val (addressText, addressInline) = keys(stringResource(R.string.lock_step_address))
+    Act(
+        3,
+        addressText,
+        inline = addressInline,
+        attention = when (code) {
+            "LOCK_OFF" -> stringResource(R.string.lock_hint_off)
+            "LOCK_SILENT" -> stringResource(R.string.dev_hint_silent)
+            // Still this phone's address is what waiting looks like, until it has been a while: then
+            // the TV still having it is worth saying.
+            "LOCK_NOT_SET" -> tvAddress(state)?.takeIf { it != state.hostIp || state.lockLate == "not-set" }
+                ?.let { stringResource(R.string.lock_hint_not_set, it) }
+            else -> null
+        },
+        after = {
+            Spacer(Modifier.height(8.dp))
+            Press(state, "type", LOCAL_IP) { OrElse(html(R.string.lock_or_enter)) }
+        },
+    )
 }

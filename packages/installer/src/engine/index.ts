@@ -5,7 +5,7 @@ import { checkDeveloperMode } from "./developer-mode";
 import { choose, chooseAddress, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
-import { checkLocked, lockedByHand } from "./lock";
+import { backToRestart, checkLocked, lockedByHand } from "./lock";
 import { pressOnTv } from "./remote";
 import { newCertificate, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
@@ -85,6 +85,10 @@ async function thenHandoff(context: Context, installed: Promise<boolean>): Promi
 }
 
 function goBack(context: Context): void {
+  if (context.state().step === "done") {
+    backToRestart(context);
+    return;
+  }
   const step = previousStep(context.state().step);
   if (!step) return;
   context.set({
@@ -96,11 +100,10 @@ function goBack(context: Context): void {
   });
 }
 
-/** The work of one action. Cancel is not here: it is for the work that runs now. */
-async function perform(
-  context: Context,
-  action: Exclude<Action, { type: "cancel" }>
-): Promise<void> {
+/** The actions that wait for their turn; the others are answered at once (act). */
+type Queued = Exclude<Action, { type: "cancel" | "tv-open-developer-mode" | "tv-type-address" }>;
+
+async function perform(context: Context, action: Queued): Promise<void> {
   switch (action.type) {
     case "scan":
       await scan(context);
@@ -131,12 +134,6 @@ async function perform(
       return;
     case "back":
       goBack(context);
-      return;
-    case "tv-open-developer-mode":
-      await pressOnTv(context, "open");
-      return;
-    case "tv-type-address":
-      await pressOnTv(context, "type");
       return;
     case "sign-in-blocked":
       signInBlocked(context);
@@ -169,7 +166,7 @@ export function createEngine(deps: Deps): Engine {
   let polling: Promise<void> | null = null;
   let acting = 0;
   let running: Action["type"] | null = null;
-  let held: { action: Action; step: InstallerState["step"] } | null = null;
+  let held: { action: Queued; step: InstallerState["step"] } | null = null;
   let stopped = false;
   function keepPolling(): void {
     const wanted =
@@ -232,10 +229,7 @@ export function createEngine(deps: Deps): Engine {
   };
 
   /** The work of an action, once a background check has ended; none when its step has gone. */
-  async function runNow(
-    action: Exclude<Action, { type: "cancel" }>,
-    step: InstallerState["step"]
-  ): Promise<void> {
+  async function runNow(action: Queued, step: InstallerState["step"]): Promise<void> {
     if (polling) await polling;
     if (state.step !== step) return;
     // Anything the person does after a back is them going on: the background check may resume.
@@ -260,6 +254,11 @@ export function createEngine(deps: Deps): Engine {
       // Not queued: it is for the work that runs now.
       if (action.type === "cancel") {
         cancel(context);
+        return;
+      }
+      // Nor are these: a button that reaches the TV answers the moment it is pressed.
+      if (action.type === "tv-open-developer-mode" || action.type === "tv-type-address") {
+        await pressOnTv(context, action.type === "tv-type-address" ? "type" : "open");
         return;
       }
       // One piece of work at a time. What the screen asks for meanwhile is not lost: a screen that

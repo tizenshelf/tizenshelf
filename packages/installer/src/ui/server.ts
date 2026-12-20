@@ -341,7 +341,7 @@ export function watchSignIn(
 /**
  * Resolves when the installer's work is over: Done reached, and its page gone (no page has asked
  * for a moment; an open page asks every second) or, with a page left open, a short grace after
- * Done. Never before Done: the lock step waits for the TV as long as it takes.
+ * a Done with nothing left to do. Never before Done: the lock step waits for the TV as long as it takes.
  */
 export function whenFinished(
   engine: Engine,
@@ -358,7 +358,9 @@ export function whenFinished(
         }
         const now = Date.now();
         since ??= now;
-        if (now - ui.seen() >= timing.goneMs || now - since >= timing.graceMs) {
+        // Where the restart was not seen, the page has a way back to it: it stays while it is open.
+        const over = engine.state().restartSeen && now - since >= timing.graceMs;
+        if (now - ui.seen() >= timing.goneMs || over) {
           clearInterval(timer);
           resolve();
         }

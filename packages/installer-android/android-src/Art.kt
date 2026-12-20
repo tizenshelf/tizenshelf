@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** What the TV shows. */
-enum class Art { FOUND, NO_TV, DEVELOPER, SET, RESTART, ADDRESS_WRONG, TRUSTED, SIGN_IN, INSTALLING, INSTALL_FAILED, DONE }
+enum class Art { FOUND, NO_TV, DEVELOPER, SET, RESTART, RESTART_NOW, RESTARTING, ADDRESS_WRONG, TRUSTED, SIGN_IN, INSTALLING, INSTALL_FAILED, DONE }
 
 private const val W = 380f
 private const val H = 240f
@@ -209,10 +209,11 @@ private fun Screen(art: Art, address: String) {
                         drawRoundRect(primary, Offset(9f, 76f), Size(28f, 10f), CornerRadius(5f))
                     }
                 }
-                Art.DEVELOPER, Art.SET, Art.RESTART, Art.ADDRESS_WRONG -> {
+                Art.DEVELOPER, Art.SET, Art.RESTART, Art.RESTART_NOW, Art.ADDRESS_WRONG -> {
                     // DEVELOPER: still off, the switch is the next thing to press and the address waits
                     // to be typed. SET: on, with this phone's address. RESTART: the same, and the power
-                    // button is left to press. ADDRESS_WRONG: on, with the TV's own wrong address.
+                    // button is left to press. RESTART_NOW: that is all that is left, so the remote comes
+                    // nearer. ADDRESS_WRONG: on, with the TV's own wrong address.
                     val wrong = art == Art.ADDRESS_WRONG
                     val off = art == Art.DEVELOPER
                     screen(lit = false)
@@ -250,8 +251,13 @@ private fun Screen(art: Art, address: String) {
                         drawRect(Color(0xFF2A0D0B), Offset(264f, 130.5f), Size(2f, 5f))
                         drawRect(Color(0xFF2A0D0B), Offset(264f, 137f), Size(2f, 2f))
                     } else if (art != Art.SET) {
-                        remote(primary, power = !off, pulse = pulse)
+                        remote(primary, power = !off, pulse = pulse, near = art == Art.RESTART_NOW)
                     }
+                }
+                Art.RESTARTING -> {
+                    drawRoundRect(Color(0xFF08090B), screenOrigin, screenSize, CornerRadius(7f))
+                    drawCircle(Color(0xFF3A3F4A), 20f, Offset(190f, 103f), style = Stroke(4f))
+                    drawArc(primary, -90f, 120f, false, Offset(170f, 83f), Size(40f, 40f), style = Stroke(4f, cap = StrokeCap.Round))
                 }
                 Art.TRUSTED -> {
                     screen(lit = false)
@@ -312,10 +318,20 @@ private fun Screen(art: Art, address: String) {
 
 /**
  * The remote, about as long as the phone and a third as wide as it is long. [power]: the power
- * button is the key left to press; otherwise keys 1 to 5 are.
+ * button is the key left to press; otherwise keys 1 to 5 are. [near]: the power button is all that
+ * the page is about.
  */
-private fun DrawScope.remote(primary: Color, power: Boolean, pulse: Float) {
-    withTransform({ translate(306f, 118f); rotate(12f, Offset.Zero) }) {
+private fun DrawScope.remote(primary: Color, power: Boolean, pulse: Float, near: Boolean) {
+    withTransform({
+        if (near) {
+            translate(296f, 34f)
+            rotate(10f, Offset.Zero)
+            scale(1.62f, 1.62f, Offset.Zero)
+        } else {
+            translate(306f, 118f)
+            rotate(12f, Offset.Zero)
+        }
+    }) {
         val size = Size(32f, 100f)
         shadow(size, 16f)
         val shell = Brush.horizontalGradient(listOf(Color(0xFFF4F1EC), Color(0xFFD9D4CC)), 0f, 32f)

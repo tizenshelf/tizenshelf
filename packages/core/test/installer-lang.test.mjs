@@ -10,6 +10,7 @@ import test from "node:test";
 import { INSTALLER_STRINGS } from "../dist/installer-strings.js";
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "installer-lang");
+const storeDir = path.join(dir, "..", "..", "..", "store", "src", "page", "lang");
 const DEVICE_WORDS = /\{(here|Here|network|theNetwork)\}/;
 const marks = (text) => (text.match(/\{[12]\}|<\/?b>|\[[^\]]+\]/g) ?? []).sort().join(" ");
 
@@ -18,6 +19,11 @@ for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".json")))
     const table = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
     for (const key of Object.keys(INSTALLER_STRINGS)) {
       assert.ok(key in table, file + ": no translation of " + key);
+    }
+    // The last screen sends the person through the store's own menu: its words, in this language.
+    const store = JSON.parse(fs.readFileSync(path.join(storeDir, file), "utf8"));
+    for (const name of [store["rail.settings"], store["settings.health"]]) {
+      assert.ok(table.unproven_check.includes("<b>" + name + "</b>"), file + ": no menu " + name);
     }
     for (const [key, value] of Object.entries(table)) {
       const english = INSTALLER_STRINGS[key];
