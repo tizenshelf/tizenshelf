@@ -1,5 +1,8 @@
 # Translating TizenShelf
 
+For a person who adds a language or corrects a text: where the files are, how
+a text is written, and how to check it.
+
 The store speaks the languages of TizenBrew's own interface. Every language is one JSON file in
 `packages/store/src/page/lang/`, named as in TizenBrew's `src/lang`:
 
