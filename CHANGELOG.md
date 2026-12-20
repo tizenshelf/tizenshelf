@@ -28,6 +28,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   it said "Updating, back in a moment" until you closed it
 - On TVs from 2017 to 2020, that part stopped often in the first second after its start, and an
   install that you chose then was lost
+- The installer ends only when the TV has restarted. Before, some TVs let it say that all was ready
+  while the store could not install an app yet
 
 ## [0.10.1] - 2026-12-16
 
