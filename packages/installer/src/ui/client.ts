@@ -173,6 +173,7 @@ export const CLIENT_SCRIPT = `(function () {
   var leaving = 0;
   var pending = "";
   var drawn = "";
+  var told = "";
   function part(pattern, html) {
     var found = pattern.exec(html);
     return found ? found[1] : "";
@@ -193,6 +194,11 @@ export const CLIENT_SCRIPT = `(function () {
       if (document.activeElement === document.body) heading();
     }
     settle(false);
+    // What the TV does with a press stands under its button: with large text, or in a low window, that
+    // may be under the edge.
+    var said = app.querySelector(".said");
+    if (said && said.textContent !== told) said.scrollIntoView({ block: "nearest" });
+    told = said ? said.textContent : "";
   }
   function show(html) {
     pending = html;
