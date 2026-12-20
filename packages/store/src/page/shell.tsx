@@ -111,8 +111,8 @@ export function Shell(props: { store?: Store }): VNode {
   applyLanguage(store.state ? store.state.settings.language : "auto");
   const [route, setRoute] = useState(router.current());
   // every opening draws the screen anew, the same route too (Home's tab on Home), except Home
-  // under a screen opened from it: it stays drawn, held off the frame (css.ts), and shows again
-  // as it was when Back comes to it (building it again took a TV's Back key 160 ms, and its
+  // under any other screen: it stays drawn, held off the frame (css.ts), and shows again as it was
+  // when Back or its tab comes to it (building it again took a TV's Back key 160 ms, and its
   // garbage as long again)
   const [opened, setOpened] = useState(0);
   const [home, setHome] = useState({ key: 0, kept: route.name === "home" });
@@ -138,9 +138,9 @@ export function Shell(props: { store?: Store }): VNode {
       focus.clear();
       const left = last;
       last = router.current();
-      // (Home's tab on Home, or Home after another top-level screen: a new Home)
-      if (last.name === "home" && !(kept && left.name !== "home")) homeKey += 1;
-      kept = last.name === "home" || (kept && router.depth() > 1);
+      // (Home's tab on Home: a new Home)
+      if (last.name === "home" && left.name === "home") homeKey += 1;
+      kept = kept || last.name === "home";
       setHome({ key: homeKey, kept: kept });
       setRoute(last);
       setOpened((n) => n + 1);

@@ -224,7 +224,13 @@ async function go(name, params) {
   await settle();
 }
 const stateReads = () => fake.log.requests.filter((r) => r[1] === "/state").length;
-const text = () => root.textContent;
+// (what is on the frame: Home waits beside it while another screen shows, and draws again as it returns)
+const wordsOf = (node) => {
+  if (node.nodeType === 3) return node.data;
+  if (node.getAttribute?.("data-held") === "1") return "";
+  return node.childNodes.map(wordsOf).join("");
+};
+const text = () => wordsOf(root);
 // Each check waits for the page to get there: renders, effects and refreshes take their own time.
 const has = (words) => until(() => text().includes(words), words + " is on screen");
 const shows = (pattern) => until(() => pattern.test(text()), pattern + " is on screen");
@@ -596,6 +602,20 @@ test("the app page names a withdrawn version, its reason and what to do", async 
   await go("app", { id: "mine" });
   await has(t("withdrawn.title"));
   await has("It sent data home");
+  await refresh(before);
+});
+
+test("Home comes back from another tab as it was, with the state of now", async () => {
+  const before = { ...fake.state };
+  await go("home");
+  await until(() => focus.current()?.startsWith("home-"), "Home drew");
+  const button = doc.getElementById("f-home-primary");
+  await go("settings");
+  await until(() => button.closest('[data-held="1"]'), "Home waits beside the frame");
+  await refresh({ ...before, updateError: null });
+  await go("home");
+  assert.equal(doc.getElementById("f-home-primary"), button, "the same Home");
+  assert.equal(button.closest('[data-held="1"]'), null);
   await refresh(before);
 });
 
