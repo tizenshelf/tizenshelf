@@ -1,8 +1,8 @@
 # For developers
 
-For people who make TV apps or TizenBrew modules, and for people who work on
-TizenShelf itself: the `tizenshelf` command, building from source and
-contributing.
+For people who make TV apps or TizenBrew modules: how to check your app, run
+it on your TV and propose it to the catalog, with the `tizenshelf` command.
+To work on TizenShelf itself, read [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## The `tizenshelf` command
 
@@ -211,60 +211,26 @@ its network to the hosts that its catalog entry declares.
 
 ## Build from source
 
-Use Node 22 or newer. The code that runs on the TV compiles to ES5. It must
-also run on Node 4.4.3, the runtime of Tizen 5.5 services. CI checks that.
+The `tizenshelf` command is not on npm yet. To build it, use Node 22 or
+newer:
 
 ```sh
+git clone https://github.com/tizenshelf/tizenshelf.git
+cd tizenshelf
 npm ci
-npm test                          # build, then every test
-npm run lint                      # formatting and ESLint
-npm run build:installer           # one installer file for this system
-npm run build:installer-android   # the Android installer (needs an Android SDK)
+npm run build
 node packages/cli/dist/cli.js help
 ```
 
-`npm run build:installer` writes `packages/installer/out/tizenshelf-installer-<os>-<arch>`
-(with `.exe` on Windows). Run `npm run build` first.
-
-TypeScript is pinned to 5.9.x, because later versions drop `target: ES5`.
-
-### The packages
-
-| Package                                                       | What it is                                                                  |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| [`packages/core`](../packages/core)                           | Zip, signing, certificates, sdb, catalog verification, the module packer.   |
-| [`packages/runtime`](../packages/runtime)                     | The start page and service runtime inside every packed app.                 |
-| [`packages/store`](../packages/store)                         | The store app on the TV: service, page, phone page, updater helper.         |
-| [`packages/installer`](../packages/installer)                 | The installer for the first install, on a computer.                         |
-| [`packages/installer-android`](../packages/installer-android) | The same installer as an Android app.                                       |
-| [`packages/cli`](../packages/cli)                             | The `tizenshelf` command: `check`, `pack`, `dev`, `submit`.                 |
-| [`packages/catalog-tools`](../packages/catalog-tools)         | Signs and checks the catalog: Sigstore, scans, rebuilds, the merge rule.    |
-| [`packages/tizen-emulator`](../packages/tizen-emulator)       | Runs a Tizen TV app in Chromium at a TV's speed, for tests and the catalog. |
-
-[Architecture](architecture.md) explains how the packages work together.
-
-### The documentation
-
-These pages are the Markdown files in `docs/`. To see them as on the
-website while you write, run `npm run docs:dev` and open the address that it
-shows. The page reloads when you save a file.
-
-`npm run docs` builds the website's pages into `site/docs/` with
-[Starlight](https://starlight.astro.build) and checks every link and anchor.
-It fails on a broken link. CI runs it too. The sidebar is in
-`site-docs/astro.config.mjs`: add a new page there, or the build fails.
-
-The site has its own packages in `site-docs/`, so the store does not need
-them. Both commands install them the first time. After a change to
-`site-docs/package-lock.json`, run `npm ci --prefix site-docs` again.
+To build an installer, to run the tests or to see these pages as on the
+website, read [CONTRIBUTING.md](../CONTRIBUTING.md#set-up).
+[Architecture](architecture.md#packages) lists the packages.
 
 ## Contributing
 
-Read [CONTRIBUTING.md](../CONTRIBUTING.md) for the
-commit rules and the Node 4.4.3 rules, and the
-[code of conduct](../CODE_OF_CONDUCT.md). Add a line to
-[CHANGELOG.md](../CHANGELOG.md) for a change that people will notice. To
-translate the store, read [Translating](TRANSLATING.md).
+[CONTRIBUTING.md](../CONTRIBUTING.md) has the set-up, the checks and the
+rules for commits. To translate the store, read
+[Translating](TRANSLATING.md).
 
 ## Security
 
