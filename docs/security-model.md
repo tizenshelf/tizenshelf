@@ -1,7 +1,8 @@
 # How it stays safe
 
-An app passes seven protections on its way from its author to your TV. Each
-section below names the code that does it. The
+For a person who reads the code: the seven protections that an app passes on
+its way from its author to your TV, each with the files that do it.
+[Catalog and trust](trust.md) explains them for everyone, and the
 [threat model](security/threat-model.md) has the attackers and the known
 limits.
 
@@ -74,16 +75,10 @@ Code: `packages/store/src/service/previews.ts`.
 ## 4. Sigstore keyless signing
 
 Nobody holds a key that signs the catalog. The catalog's `publish` and
-`timestamp` workflows sign it on `main`:
-
-1. GitHub gives the workflow an identity token.
-2. Sigstore's Fulcio service gives the workflow a certificate for ten
-   minutes.
-3. The workflow signs the catalog metadata.
-4. The signature goes into Sigstore's public Rekor log.
-
-Each signature is public. Anyone can look for a signature that no workflow
-run explains. Branch protection on `main` is the signing control.
+`timestamp` workflows sign it on `main`, and each signature goes into
+Sigstore's public Rekor log. So anyone can look for a signature that no
+workflow run explains. Branch protection on `main` is the signing control.
+[The catalog's signature](trust.md#the-catalogs-signature) has the steps.
 
 Code: `packages/catalog-tools/src/signer.ts` and `metadata.ts`, and
 `.github/workflows/publish.yml` in the catalog.
@@ -91,20 +86,11 @@ Code: `packages/catalog-tools/src/signer.ts` and `metadata.ts`, and
 ## 5. The checks on the TV
 
 The store has Sigstore's trusted root built in. It checks each catalog file
-offline:
-
-- The certificate chains to a Fulcio CA in the trusted root.
-- The certificate names the catalog's `publish` or `timestamp` workflow on
-  `refs/heads/main`, and GitHub's token issuer.
-- Rekor's signed timestamp and inclusion proof are correct.
-- The signature covers the exact bytes.
-
-Then the store applies the rules of TUF (The Update Framework). A version
-number never goes down. The timestamp expires after one day. The timestamp
-pins the targets file by hash, and the targets file pins every entry. The
-store reads two mirrors and keeps the newest copy that verifies. It refuses
-an expiry or a version too far ahead, so one rogue signature cannot freeze
-the catalog.
+offline: the certificate, the workflow that it names, Rekor's proof and the
+signature. Then it applies the rules of TUF (The Update Framework), so an
+older catalog or one rogue signature cannot take the place of the real one.
+[The catalog's signature](trust.md#the-catalogs-signature) lists each check
+and each rule.
 
 Before each install the store also checks that:
 
@@ -138,15 +124,10 @@ version and the catalog's reason, and asks to update or remove it. Code:
 
 ## 7. Undo
 
-If an update breaks an app, **Undo update** in **My apps** installs the
-previous version again. The app keeps its data. The store allows an undo only
-when all of these are true:
-
-- the update was less than seven days ago;
-- the app is closed;
-- the catalog on the TV is fresh, so the store knows the newest revocations;
-- the previous version is not revoked;
-- the kept file still has its hash.
+If an update breaks an app, **Undo update** installs the previous version
+again, and the app keeps its data. The store allows it only for seven days,
+with a fresh catalog, and never to a revoked version or a changed file.
+[Undo an update](using-the-store.md#undo-an-update) lists the rules.
 
 Code: `packages/store/src/service/undo.ts`.
 
