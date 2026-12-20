@@ -36,9 +36,10 @@ flowchart LR
 | `packages/core`              | everywhere            | Zip, tar, `config.xml`, signing, certificates, sdb, TV discovery, the catalog, the packer. |
 | `packages/runtime`           | inside every app      | The start page, the page shim and the guarded service runtime of a packed app.             |
 | `packages/store`             | TV                    | The store: its service, its page, the phone page and the updater helper app.               |
-| `packages/installer`         | Windows, macOS, Linux | The first install, with its UI in a local browser page.                                    |
-| `packages/installer-android` | Android               | The same installer in a WebView.                                                           |
-| `packages/cli`               | developer computers   | The `tizenshelf` command: `check`, `pack`, `dev`, `submit`.                                |
+| `packages/installer`         | Windows, macOS, Linux | The engine and the page of the first install. As one file, it opens the page in a browser. |
+| `packages/installer-desktop` | Windows, macOS, Linux | The installer that people download: the same engine and page in one native window.         |
+| `packages/installer-android` | Android               | The same engine behind native Android screens.                                             |
+| `packages/cli`               | developer computers   | The `tizenshelf` command: `check`, `pack`, `dev`, `preview`, `submit`.                     |
 | `packages/catalog-tools`     | catalog CI            | The `tizenshelf-catalog` command: scan, rebuild, run, merge rule, report, sign.            |
 | `packages/tizen-emulator`    | CI, laptops           | Runs a Tizen TV app in Chromium with stand-ins for the TV's web APIs.                      |
 
