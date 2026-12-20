@@ -19,30 +19,28 @@ const NAV = {
   "Use TizenShelf": [
     "index",
     "getting-started",
-    "using-the-store",
-    "tizenbrew",
-    "trust",
-    "security-model",
-    "troubleshooting",
-    "privacy",
-    "versioning",
     "compatibility",
-    "glossary"
+    "using-the-store",
+    "troubleshooting",
+    "tizenbrew",
+    "privacy",
+    "versioning"
   ],
-  "Build and contribute": [
-    "developers",
+  "Make apps": ["developers"],
+  "Work on the code": [
     "architecture",
-    "design",
     "flows/install-an-app",
     "flows/update-the-store",
     "flows/catalog-check",
-    "ci",
+    "design",
     "translating",
-    "handoff"
+    "ci",
+    "handoff",
+    "glossary"
   ],
-  Security: ["security/threat-model", "security/trust-recovery"]
+  Security: ["trust", "security-model", "security/threat-model", "security/trust-recovery"]
 };
-const LABEL = { index: "Overview", handoff: "Certificate handoff" };
+const LABEL = { index: "All documents", handoff: "Certificate handoff" };
 
 const slugOf = (file) =>
   relative(DOCS, file).split(sep).join("/").replace(/\.md$/, "").toLowerCase();
