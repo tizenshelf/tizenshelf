@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A TV that has TizenShelf already: found and opened over its REST port, updated by itself there.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { fakeDeps, LISTED, TV } from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+const { createEngine } = require("../build/engine/index.js");
+const { save } = require("../build/engine/store.js");
+
+/** A TV whose REST answer about TizenShelf is `tv.app`; a press that works makes it `tv.opens`. */
+function storeTv(app) {
+  const tv = { app, opens: { running: true, visible: true }, asked: [], clock: Date.now() };
+  tv.askForStore = (ip, open) => {
+    assert.equal(ip, TV.ip);
+    tv.asked.push(open ? "open" : "ask");
+    // Each question takes the TV 3 s on the engine's clock.
+    tv.clock += 3000;
+    if (tv.app && open && tv.opens) tv.app = { ...tv.app, ...tv.opens };
+    return Promise.resolve(tv.app ? JSON.stringify({ id: "TizenShelf.App", ...tv.app }) : null);
+  };
+  return tv;
+}
+
+// The owner's TV, Tizen 9, with TizenShelf closed.
+const CLOSED = { name: "TizenShelf", running: false, version: "0.10.1", visible: false };
+
+async function chosen(tv, overrides = {}) {
+  const deps = fakeDeps({
+    askForStore: tv.askForStore,
+    now: () => new Date(tv.clock),
+    ...overrides
+  });
+  const engine = createEngine(deps);
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: TV.ip });
+  return { engine, deps };
+}
+
+async function until(reached) {
+  for (let tries = 0; !reached(); tries += 1) {
+    if (tries > 500) throw new Error("the engine never got there");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
+test("a TV with an older TizenShelf is opened with one press more, and ends when it says a new version", async () => {
+  const tv = storeTv(CLOSED);
+  const { engine } = await chosen(tv, {
+    pollMs: 5,
+    sdbShell: () => assert.fail("no Developer Mode"),
+    requestIdentity: () => assert.fail("no sign-in")
+  });
+  assert.equal(engine.state().step, "there");
+  assert.deepEqual(engine.state().store, { version: "0.10.1", before: "0.10.1", old: true });
+  const pressed = engine.act({ type: "open-store" });
+  assert.equal(engine.state().opening, "opening", "said before the TV is asked");
+  void engine.act({ type: "open-store" });
+  await pressed;
+  assert.equal(engine.state().opening, "open");
+  assert.equal(tv.asked.filter((one) => one === "open").length, 1, "a second press does nothing");
+  // The TV is busy with the update, then back.
+  tv.app = null;
+  const asked = tv.asked.length;
+  await until(() => tv.asked.length > asked + 1);
+  assert.equal(engine.state().step, "there");
+  tv.app = { ...CLOSED, version: "0.11.0" };
+  await until(() => engine.state().step === "done");
+  assert.deepEqual(engine.state().store, { version: "0.11.0", before: "0.10.1", old: true });
+  engine.stop();
+});
+
+test("the same or a newer TizenShelf has nothing to install", async () => {
+  for (const version of ["0.11.0", "0.12.0"]) {
+    const { engine } = await chosen(storeTv({ ...CLOSED, version }));
+    assert.equal(engine.state().step, "there");
+    assert.equal(engine.state().store.old, false);
+    engine.stop();
+  }
+});
+
+test("a TV that does not say it has TizenShelf goes on to Developer Mode, without a message", async () => {
+  for (const app of [null, { version: "newest" }, { version: 11 }]) {
+    const { engine } = await chosen(storeTv(app));
+    const { step, problem, busy, store } = engine.state();
+    assert.deepEqual(
+      { step, problem, busy, store },
+      {
+        step: "developer-mode",
+        problem: null,
+        busy: null,
+        store: null
+      }
+    );
+    engine.stop();
+  }
+});
+
+test("opened is what the TV shows after the press, or a TV that does not say", async () => {
+  const cases = [
+    [{}, { running: true, visible: true }, "open"],
+    [{}, { running: true, visible: false }, "open"],
+    [{}, { visible: undefined }, "open"],
+    [{}, { running: undefined }, "open"],
+    [{}, null, "failed"],
+    // It ran behind another app already: that it runs says nothing about the press.
+    [{ running: true }, null, "failed"],
+    [{ running: true }, { visible: true }, "open"]
+  ];
+  for (const [before, opens, outcome] of cases) {
+    const tv = storeTv({ ...CLOSED, ...before });
+    tv.opens = opens;
+    const { engine } = await chosen(tv);
+    await engine.act({ type: "open-store" });
+    assert.equal(engine.state().opening, outcome, JSON.stringify([before, opens]));
+    engine.stop();
+  }
+});
+
+test("a TV that went off is said at once, and the next press opens it", async () => {
+  const tv = storeTv(CLOSED);
+  const { engine } = await chosen(tv);
+  tv.app = null;
+  await engine.act({ type: "open-store" });
+  assert.equal(engine.state().opening, "failed");
+  assert.deepEqual(tv.asked.slice(1), ["ask", "open", "ask"]);
+  tv.app = CLOSED;
+  await engine.act({ type: "open-store" });
+  assert.equal(engine.state().opening, "open");
+  engine.stop();
+});
+
+test("set up again goes through Developer Mode to the warning, and back leads to the page before", async () => {
+  const tv = storeTv(CLOSED);
+  const { engine } = await chosen(tv, {
+    sdbShell: (command) => Promise.resolve(command === "0 vd_applist" ? LISTED : "TESTDUID123\n")
+  });
+  await engine.act({ type: "set-up-again" });
+  assert.equal(engine.state().step, "developer-mode");
+  await engine.act({ type: "back" });
+  assert.equal(engine.state().step, "there");
+  await engine.act({ type: "set-up-again" });
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().step, "warning");
+  assert.equal(engine.state().signInUrl, null, "no sign-in before the person chose");
+  await engine.act({ type: "back" });
+  assert.equal(engine.state().step, "there");
+  await engine.act({ type: "set-up-again" });
+  await engine.act({ type: "check" });
+  await engine.act({ type: "set-up-again" });
+  assert.equal(engine.state().step, "sign-in");
+  assert.ok(engine.state().signInUrl);
+  engine.stop();
+});
+
+test("an installer closed on the page of a TV with TizenShelf opens on the search", async () => {
+  const { engine, deps } = await chosen(storeTv(CLOSED));
+  engine.stop();
+  assert.equal(createEngine(deps).state().step, "find");
+});
+
+/** The last step after a renewal, opened again, on a TV that then restarts with its own address. */
+async function restarted(tv) {
+  let silent = 0;
+  const own = { ...TV, developerIp: "127.0.0.1" };
+  const deps = fakeDeps({
+    askForStore: tv.askForStore,
+    now: () => new Date(tv.clock),
+    probeTv: () => {
+      tv.clock += 5000;
+      return Promise.resolve(silent-- > 0 ? null : own);
+    },
+    sdbShell: () => Promise.reject(Object.assign(new Error("off"), { code: "SDB_UNREACHABLE" }))
+  });
+  const identity = { validUntil: null, renewal: true };
+  save(deps.dir, { step: "lock", tv: TV, hostIp: "192.0.2.18", duid: "TESTDUID123", identity });
+  const engine = createEngine(deps);
+  await engine.act({ type: "check" });
+  silent = 5;
+  for (let check = 0; check < 7; check += 1) await engine.act({ type: "check" });
+  return engine;
+}
+
+test("a renewal opens the older store after the restart, and never says that it is ready", async () => {
+  const tv = storeTv(CLOSED);
+  const engine = await restarted(tv);
+  assert.equal(engine.state().step, "there");
+  await until(() => engine.state().opening === "open");
+  assert.ok(tv.asked.includes("open"));
+  engine.stop();
+});
+
+test("the last step says the version the TV has, when it says one", async () => {
+  const same = await restarted(storeTv({ ...CLOSED, version: "0.11.0" }));
+  assert.equal(same.state().step, "done");
+  assert.equal(same.state().store.version, "0.11.0");
+  const unsaid = await restarted(storeTv(null));
+  assert.equal(unsaid.state().step, "done");
+  assert.equal(unsaid.state().store, null);
+  assert.equal(unsaid.state().identity.renewal, true, "known again after the installer was closed");
+});

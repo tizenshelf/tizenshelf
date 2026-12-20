@@ -18,14 +18,14 @@ async function atSignIn(overrides) {
   return { engine, deps };
 }
 
-test("without a saved certificate the Samsung sign-in is asked for, with what a new one costs", async () => {
-  const { engine } = await atSignIn();
+test("without a saved certificate the Samsung sign-in is asked for at once on a TV without TizenShelf", async () => {
+  const { engine } = await atSignIn({ csrWaitMs: 60_000 });
   assert.equal(engine.state().step, "sign-in");
   assert.match(
     engine.state().signInUrl,
     /^https:\/\/account\.samsung\.com\/.*redirect_uri=http:\/\/localhost:4794\/signin\/callback#[0-9a-f]{32}$/
   );
-  assert.deepEqual(engine.state().notices, [{ key: "sign_in_reinstall", values: [] }]);
+  assert.deepEqual(engine.state().notices, [], "nothing was installed with another certificate");
 });
 
 test("a sign-in whose answer the phone cannot catch stays, with a warning and the paste field", async () => {
@@ -88,12 +88,22 @@ test("a refusal from Samsung is shown in its words", async () => {
   assert.equal(engine.state().problem.code, "CERT_REFUSED");
 });
 
-test("a new certificate can be asked for instead of the saved one, with the warning", async () => {
+test("a new certificate can be asked for instead of the saved one", async () => {
   const { engine } = await atSignIn({ requestIdentity: () => Promise.resolve(identityFile) });
   await engine.act({ type: "answer", text: '{"access_token":"t","userId":"u"}' });
   assert.equal(engine.state().step, "install");
   await engine.act({ type: "new-certificate" });
   assert.equal(engine.state().step, "sign-in");
-  assert.equal(engine.state().notices[0].key, "sign_in_reinstall");
   assert.equal(engine.state().identity, null);
+});
+
+test("a TV that does not say what it has is asked for its certificate, then says what a new one costs", async () => {
+  const { engine } = await atSignIn({
+    sdbShell: (command) =>
+      command === "0 vd_applist"
+        ? Promise.reject(new Error("no list"))
+        : Promise.resolve("TESTDUID123\n")
+  });
+  assert.equal(engine.state().step, "sign-in");
+  assert.deepEqual(engine.state().notices, [{ key: "sign_in_reinstall", values: [] }]);
 });

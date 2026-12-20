@@ -14,12 +14,13 @@ never shown.
 - The plugin gives the engine raw TCP to the TV's debug bridge (sdbd), a
   connection to the TV's remote control (TLS on port 8002 that trusts only
   Samsung's Smart View root, or plain on port 8001), a one-shot server for the
-  certificate handoff, plain HTTP calls without CORS, and the phone's network
+  certificate handoff, plain HTTP calls without CORS (the TV's REST answer, and
+  whether it has TizenShelf, which it can open there), and the phone's network
   addresses.
 - The core's zlib comes from `browserify-zlib`.
 - The core's crypto comes from `src/shims/crypto.ts`. It gives only the calls
-  that the engine makes: hashes, PBKDF2, AES, 3DES decryption and RSA-SHA512
-  signatures. It builds on `@noble/hashes`, `@noble/ciphers` and `des.js`.
+  that the engine makes: hashes, PBKDF2, AES, 3DES decryption, RSA-SHA512
+  signatures and their check, and ECDSA checks. It builds on `@noble/hashes`, `@noble/ciphers` and `des.js`.
 - While the install writes to the TV, `InstallService.kt` runs as a
   foreground service with a progress notification.
 
@@ -64,6 +65,13 @@ The APK is `out/tizenshelf-installer-android-debug.apk`. It is a debug build,
 signed with the debug key, for trying the app. It is not a release.
 `node packages/installer-android/scripts/android.mjs` without `--apk` stops
 after preparing the project, for opening it in Android Studio.
+
+`node packages/installer-android/scripts/android.mjs --apk --release` builds
+the release, without a signature. R8 shrinks it: `android-src/proguard-rules.pro`
+says what stays, and `android-src/res/raw/keep.xml` keeps the sentences, which
+the engine names only while the app runs. A missing rule breaks the release and
+not the debug build. So sign a release with a debug key and go through a setup
+with it after a change to the plugin, to the rules or to a library.
 
 A debug build takes a state by hand, for looking at every screen without a
 TV: `adb shell am start -n io.github.tizenshelf.tizenshelf.installer/.MainActivity --es fake <base64 of the state JSON>`.

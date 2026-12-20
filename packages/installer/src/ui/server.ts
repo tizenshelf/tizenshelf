@@ -37,6 +37,23 @@ const MAX_ANSWER_CHARS = 8192;
 const MAX_ADDRESS_CHARS = 64;
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
+/** The actions that are a name and nothing more. */
+const PLAIN = [
+  "scan",
+  "check",
+  "install",
+  "replace",
+  "handoff",
+  "open-store",
+  "set-up-again",
+  "new-certificate",
+  "back",
+  "cancel",
+  "locked",
+  "tv-open-developer-mode",
+  "tv-type-address"
+] as const;
+
 /** The action in a request body, or null when it is not one the page can send. */
 export function parseAction(text: string): Action | null {
   let value: unknown;
@@ -47,19 +64,9 @@ export function parseAction(text: string): Action | null {
   }
   if (typeof value !== "object" || value === null) return null;
   const body = value as { type?: unknown; ip?: unknown; text?: unknown };
+  const plain = PLAIN.find((type) => type === body.type);
+  if (plain) return { type: plain };
   switch (body.type) {
-    case "scan":
-    case "check":
-    case "install":
-    case "replace":
-    case "handoff":
-    case "new-certificate":
-    case "back":
-    case "cancel":
-    case "locked":
-    case "tv-open-developer-mode":
-    case "tv-type-address":
-      return { type: body.type };
     case "choose":
       return typeof body.ip === "string" && IPV4.test(body.ip)
         ? { type: "choose", ip: body.ip }
@@ -359,7 +366,9 @@ export function whenFinished(
         const now = Date.now();
         since ??= now;
         // Where the restart was not seen, the page has a way back to it: it stays while it is open.
-        const over = engine.state().restartSeen && now - since >= timing.graceMs;
+        const { restartSeen, store } = engine.state();
+        const over =
+          (restartSeen || store?.version !== store?.before) && now - since >= timing.graceMs;
         if (now - ui.seen() >= timing.goneMs || over) {
           clearInterval(timer);
           resolve();

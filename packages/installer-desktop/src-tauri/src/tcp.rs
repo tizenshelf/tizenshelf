@@ -24,7 +24,7 @@ use std::net::{IpAddr, Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const SDB_PORT: u16 = 26101;
 /// The TV's remote control: plain on TVs from before 2018, TLS from then on.
@@ -35,9 +35,12 @@ const CLIENT_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_LINE: usize = 2048;
 const MAX_HEADERS: usize = 32;
 const MAX_ACK_BODY: usize = 256;
+const MAX_CSR: usize = 4096;
 const MAX_ANSWER: usize = 8192;
 const MAX_TV_ANSWER: usize = 64 * 1024;
 const MAX_SAMSUNG_ANSWER: u64 = 1024 * 1024;
+/// The TV's REST address of TizenShelf (packages/core/src/tv-discovery.ts).
+const STORE_REST_PATH: &str = "/api/v2/applications/TizenShelf.App";
 const SAMSUNG_HOST: &str = "svdca.samsungqbe.com";
 const SIGN_IN_PATH: &str = "/signin/callback";
 
@@ -51,6 +54,9 @@ pub struct Payload {
     pub code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// The certificate request of the store on the TV ("csr").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub csr: Option<String>,
 }
 
 /// A refused call, as the page's Node shims read it: `code` like Node's, and a message.
@@ -374,6 +380,48 @@ fn seal(tls: &mut ClientConnection, bytes: &[u8], stream: &mut TcpStream) -> std
     Ok(())
 }
 
+/// One call to the TV's REST port, bounded in length and, as a whole, in time.
+fn tv_rest(
+    address: SocketAddr,
+    method: &str,
+    path: &str,
+    timeout_ms: u64,
+) -> Result<(u16, String), Failure> {
+    let unreachable = |error: std::io::Error| fail("EHOSTUNREACH", error);
+    let timeout = Duration::from_millis(timeout_ms.max(1));
+    let end = Instant::now() + timeout;
+    let mut stream = TcpStream::connect_timeout(&address, timeout).map_err(unreachable)?;
+    stream
+        .write_all(
+            format!("{method} {path} HTTP/1.0\r\nHost: {address}\r\nContent-Length: 0\r\n\r\n")
+                .as_bytes(),
+        )
+        .map_err(unreachable)?;
+    let mut bytes = Vec::new();
+    let mut buffer = [0u8; 4096];
+    while bytes.len() < MAX_TV_ANSWER {
+        let left = end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(unreachable(ErrorKind::TimedOut.into()));
+        }
+        stream.set_read_timeout(Some(left)).map_err(unreachable)?;
+        match stream.read(&mut buffer).map_err(unreachable)? {
+            0 => break,
+            read => bytes.extend_from_slice(&buffer[..read]),
+        }
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    let status = text
+        .strip_prefix("HTTP/")
+        .and_then(|rest| rest.get(4..7))
+        .and_then(|code| code.parse().ok());
+    let body = text
+        .split_once("\r\n\r\n")
+        .map(|(_, body)| body)
+        .unwrap_or("");
+    Ok((status.unwrap_or(0), body.to_string()))
+}
+
 impl Tcp {
     pub fn new(emit: Emit) -> Self {
         Tcp {
@@ -540,7 +588,8 @@ impl Tcp {
     }
 
     /// Serves the sealed certificate at /handoff/<serveId> to the TV only and takes its
-    /// acknowledgement (docs/handoff.md); reports "fetched", "acked", "notneeded" and "contested".
+    /// acknowledgement (docs/handoff.md); reports "fetched", "acked", "notneeded" and "contested",
+    /// and "csr" with the certificate request the store posts when it is asked for one.
     pub fn serve_once(
         self: &Arc<Self>,
         host: &str,
@@ -578,6 +627,7 @@ impl Tcp {
         let base = format!("/handoff/{serve_id}");
         let ack = mac(&key, &format!("ack{serve_id}"));
         let not_needed = mac(&key, &format!("notneeded{serve_id}"));
+        let serve_id = serve_id.to_string();
         let tcp = self.clone();
         let contest = move |tcp: &Tcp, state: &mut Handoff| {
             if !state.contested && !state.done {
@@ -601,6 +651,7 @@ impl Tcp {
             let mut status = 404;
             let mut payload: &[u8] = &[];
             let mut event = None;
+            let mut csr = None;
             if request.method == "GET" && request.target == base {
                 let mut handoff = state.lock().unwrap();
                 if !from_tv || handoff.fetched {
@@ -635,6 +686,23 @@ impl Tcp {
                     status = 403;
                     contest(&tcp, &mut handoff);
                 }
+            } else if let Some(given) = request
+                .target
+                .strip_prefix(&format!("{base}/csr/"))
+                .filter(|_| request.method == "POST")
+            {
+                // The store's certificate request for a renewal; the MAC in the path covers the body.
+                // It is read even when refused, as the acknowledgement is.
+                status = 403;
+                if request.length <= MAX_CSR {
+                    let body = read_body(&mut client, request.length);
+                    let text = String::from_utf8_lossy(&body).into_owned();
+                    if from_tv && same(given, &mac(&key, &format!("csr{serve_id}{text}"))) {
+                        status = 204;
+                        event = Some("csr");
+                        csr = Some(text);
+                    }
+                }
             }
             respond(&mut client, status, "application/json", payload);
             // Fetched means the TV got all of it: only then is a second fetch a second fetch.
@@ -662,6 +730,7 @@ impl Tcp {
                     event,
                     Payload {
                         id,
+                        csr,
                         ..Payload::default()
                     },
                 );
@@ -769,31 +838,20 @@ impl Tcp {
             .and_then(|rest| rest.strip_suffix(":8001/api/v2/"))
             .ok_or_else(refused)?;
         let address = private_host(host).ok_or_else(refused)?;
-        let timeout = Duration::from_millis(timeout_ms.max(1));
-        let unreachable = |error: std::io::Error| fail("EHOSTUNREACH", error);
-        let mut stream = TcpStream::connect_timeout(&SocketAddr::from((address, 8001)), timeout)
-            .map_err(unreachable)?;
-        stream
-            .set_read_timeout(Some(timeout))
-            .map_err(unreachable)?;
-        stream
-            .write_all(format!("GET /api/v2/ HTTP/1.0\r\nHost: {host}:8001\r\n\r\n").as_bytes())
-            .map_err(unreachable)?;
-        let mut bytes = Vec::new();
-        stream
-            .take(MAX_TV_ANSWER as u64)
-            .read_to_end(&mut bytes)
-            .map_err(unreachable)?;
-        let text = String::from_utf8_lossy(&bytes);
-        let status = text
-            .strip_prefix("HTTP/")
-            .and_then(|rest| rest.get(4..7))
-            .and_then(|code| code.parse().ok());
-        let body = text
-            .split_once("\r\n\r\n")
-            .map(|(_, body)| body)
-            .unwrap_or("");
-        Ok((status.unwrap_or(0), body.to_string()))
+        tv_rest((address, 8001).into(), "GET", "/api/v2/", timeout_ms)
+    }
+
+    /// TizenShelf on the TV, by the same port: asked for, or opened there with `open`.
+    pub fn tv_store(
+        &self,
+        host: &str,
+        open: bool,
+        timeout_ms: u64,
+    ) -> Result<(u16, String), Failure> {
+        let address = private_host(host)
+            .ok_or_else(|| fail("EACCES", "Only a TV on the home network can be asked"))?;
+        let method = if open { "POST" } else { "GET" };
+        tv_rest((address, 8001).into(), method, STORE_REST_PATH, timeout_ms)
     }
 
     /// Samsung's certificate request: https to their service only; the answer comes back as base64.
@@ -905,6 +963,9 @@ mod tests {
         }
         assert!(tcp.http_get("http://8.8.8.8:8001/api/v2/", 100).is_err());
         assert!(tcp.http_get("http://10.0.0.1:8001/other", 100).is_err());
+        for host in ["8.8.8.8", "127.0.0.1", "tv.local", "10.0.0.1:8001/other?"] {
+            assert_eq!(tcp.tv_store(host, true, 100).unwrap_err().code, "EACCES");
+        }
         let none = HashMap::new();
         assert_eq!(
             tcp.http_post("https://example.com/x", &none, "")
@@ -986,6 +1047,85 @@ mod tests {
         tcp.stop_serving(id);
         thread::sleep(Duration::from_millis(100));
         TcpListener::bind(at).expect("the handoff port is closed after stopping");
+    }
+
+    #[test]
+    fn the_handoff_takes_the_stores_certificate_request_with_its_mac_only() {
+        let key = vec![7u8; 32];
+        let serve = "0123456789abcdef0123456789abcdef";
+        let loopback = Ipv4Addr::LOCALHOST;
+        let post = |port: u16, mac: &str, body: &str| {
+            let head = format!("POST /handoff/{serve}/csr/{mac} HTTP/1.1\r\ncontent-length: ");
+            let request = format!("{head}{}\r\n\r\n{body}", body.len());
+            http(SocketAddr::from((loopback, port)), &request)[..12].to_string()
+        };
+        let right = |body: &str| mac(&key, &format!("csr{serve}{body}"));
+        let pem = "-----BEGIN CERTIFICATE REQUEST-----\nQQ==\n-----END CERTIFICATE REQUEST-----\n";
+
+        let (tcp, events) = tcp();
+        let serving = |tv| {
+            tcp.serve(loopback, tv, serve, key.clone(), vec![], 60_000)
+                .unwrap()
+        };
+        let (id, port) = serving(loopback);
+        assert_eq!(post(port, &right("another body"), pem), "HTTP/1.1 403");
+        assert_eq!(post(port, "", pem), "HTTP/1.1 403");
+        let long = format!(
+            "POST /handoff/{serve}/csr/{} HTTP/1.1\r\ncontent-length: {}\r\n\r\n",
+            right(&"x".repeat(MAX_CSR + 1)),
+            MAX_CSR + 1
+        );
+        let refused = http(SocketAddr::from((loopback, port)), &long);
+        assert!(refused.starts_with("HTTP/1.1 403"));
+        // None of these says that the certificate was taken: the first event is the right request.
+        assert_eq!(post(port, &right(pem), pem), "HTTP/1.1 204");
+        let (event, payload) = next(&events);
+        assert_eq!(
+            (event.as_str(), payload.id, payload.csr.as_deref()),
+            ("csr", id, Some(pem))
+        );
+        // A store without a certificate, or on a TV that cannot renew, sends an empty one.
+        assert_eq!(post(port, &right(""), ""), "HTTP/1.1 204");
+        assert_eq!(next(&events).1.csr.as_deref(), Some(""));
+
+        let (_, other) = serving(Ipv4Addr::new(10, 0, 0, 9));
+        assert_eq!(post(other, &right(pem), pem), "HTTP/1.1 403");
+    }
+
+    #[test]
+    fn the_tv_is_asked_for_the_store_and_a_slow_or_long_answer_ends() {
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = server.local_addr().unwrap();
+        thread::spawn(move || {
+            for client in server.incoming() {
+                let mut client = client.unwrap();
+                let request = read_request(&mut client).unwrap();
+                match request.target.as_str() {
+                    "/slow" => {
+                        // A byte now and then: each read is quick, the whole is not.
+                        while client.write_all(b"x").is_ok() {
+                            thread::sleep(Duration::from_millis(20));
+                        }
+                    }
+                    "/long" => while client.write_all(&[b'x'; 4096]).is_ok() {},
+                    target => {
+                        let said = format!("{} {target}", request.method);
+                        respond(&mut client, 200, "application/json", said.as_bytes());
+                    }
+                }
+            }
+        });
+        for method in ["GET", "POST"] {
+            let (status, body) = tv_rest(address, method, STORE_REST_PATH, 2000).unwrap();
+            assert_eq!(status, 200);
+            assert_eq!(
+                body,
+                format!("{method} /api/v2/applications/TizenShelf.App")
+            );
+        }
+        assert!(tv_rest(address, "GET", "/slow", 200).is_err());
+        let (_, body) = tv_rest(address, "GET", "/long", 5000).unwrap();
+        assert!(body.len() <= MAX_TV_ANSWER);
     }
 
     #[test]

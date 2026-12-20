@@ -76,6 +76,27 @@ Some routers keep devices apart, so the phone cannot see the TV. Then choose
 **"Connect this phone to Wi-Fi."** The phone has no address on a home network.
 Mobile data cannot reach the TV. Connect to the TV's Wi-Fi.
 
+### TizenShelf is already on the TV
+
+The TV told the installer that it has TizenShelf. **Open on the TV** opens it.
+The store updates itself: on the TV, open **My apps** > **Updates**, choose
+TizenShelf, then **Update**. A new version reaches the TVs in stages, so it can
+take some days until the update shows.
+
+**"The TV did not open it."** Wake the TV with its remote, then press again.
+
+**It does not work.** Choose this when the store does not open, does not
+update, or asks you to run the installer again, for example for its
+certificate. The installer goes on with Developer Mode. Then it asks the store
+for its certificate request:
+
+- The store answers: you sign in to Samsung, and the store gets a renewed
+  certificate. Your apps and settings stay, and the store installs its own
+  update after the restart.
+- The store does not answer, or the TV has Tizen 3.0: **"Setting it up again
+  deletes its data"** says what is lost, before you sign in. **Back** leaves
+  the TV as it is. The installer asks one more time before it removes the store.
+
 ### Turn on Developer Mode
 
 The TV installs an app from a phone only when Developer Mode names that
@@ -322,7 +343,7 @@ check to try again.
 
 **The store does not open after an update.** If the store does not open, and
 it did not put the previous version back, run the installer again on your
-phone or computer.
+phone or computer and choose **It does not work**.
 
 ### Older copies
 
@@ -346,14 +367,14 @@ for this TV. Run the installer again on your phone or computer.
 ### Certificate
 
 **"The certificate is for another TV."** Each certificate is made for one TV.
-Run the installer again for this TV.
+Run the installer again for this TV and choose **It does not work**.
 
 **"The certificate ends on …" or "The certificate has expired."** Run the
-installer again to renew the certificate. On a TV with Tizen 4.0 or newer,
-your apps and their data stay. If the installer says that apps must be
-installed again, the TV has Tizen 3.0, or the TizenShelf on the TV is older
-than 0.9 or did not answer. If it did not answer, open TizenShelf on the TV,
-then run the installer again.
+installer again and choose **It does not work** to renew the certificate. On a
+TV with Tizen 4.0 or newer, your apps and their data stay. If the installer
+says that setting it up again deletes the data, the TV has Tizen 3.0, or the
+TizenShelf on the TV is older than 0.9 or did not answer. If it did not
+answer, choose **Back**, open TizenShelf on the TV, then try again.
 
 ### Other certificate
 
@@ -367,7 +388,8 @@ in TizenShelf. The app's own data is deleted with it.
 
 **"The TV refused TizenShelf's certificate."** The TV does not trust the
 certificate that the store signs with. Often the certificate is for another
-TV, or the TV was reset. Run the installer again on your phone or computer.
+TV, or the TV was reset. Run the installer again on your phone or computer
+and choose **It does not work**.
 
 ### Shared copy
 

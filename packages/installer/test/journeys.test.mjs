@@ -36,6 +36,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function fakeTv(pollMs) {
   const tv = {
     found: true,
+    app: null,
     trusts: null,
     has: false,
     silent: 0,
@@ -59,6 +60,10 @@ function fakeTv(pollMs) {
       clock += 5000;
       return Promise.resolve(null);
     },
+    askForStore: () =>
+      Promise.resolve(
+        tv.app && JSON.stringify({ id: "TizenShelf.App", version: tv.app, visible: true })
+      ),
     sdbShell: (command) => {
       if (!sdbOpen()) return fail("SDB_CLOSED");
       if (command === "0 vd_applist")
@@ -314,11 +319,33 @@ test("Stop while sending leaves the TV as it was", { skip }, async (t) => {
 test("TizenShelf already on the TV is a question first", { skip }, async (t) => {
   const { tv, page } = await open(t);
   tv.has = true;
-  await toSignIn(page, tv);
-  await signInByPaste(page);
+  await heading(page, "Is this your TV?");
+  await press(page, "Next");
+  await heading(page, "Turn on Developer mode");
+  tv.trusts = HERE;
+  // It gave no request for its key: what goes is said first, and the sign-in opens at once after it.
+  await heading(page, "Setting it up again deletes its data");
+  await press(page, "Set it up again");
+  await heading(page, "Sign in to Samsung");
+  await press(page, "Paste instead");
+  await page.fill("#answer", ANSWER);
+  await press(page, "Send");
   await heading(page, /already on the TV|another certificate/i);
   await press(page, "Remove and install");
   await heading(page, "Point Developer mode back at the TV");
+});
+
+test("a TV that has TizenShelf opens it, and says when it is updated", { skip }, async (t) => {
+  const { tv, page } = await open(t, 200, { app: "0.10.1" });
+  await heading(page, "Is this your TV?");
+  await press(page, "Next");
+  await heading(page, "TizenShelf is already on the TV");
+  await focusIsHeading(page);
+  await press(page, "Open on the TV");
+  await heading(page, "Update TizenShelf on the TV");
+  tv.app = "0.11.0";
+  await heading(page, "TizenShelf is updated");
+  await page.getByText("Version 0.11.0 is on the TV").waitFor();
 });
 
 test("a reload in each step opens where the engine is", { skip }, async (t) => {

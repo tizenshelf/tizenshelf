@@ -6,8 +6,9 @@ import { certificateNotAfter } from "@tizenshelf/core/dist/device";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { parseAccessInfo, readAuthorCsr } from "@tizenshelf/core/dist/samsung-cert";
 import { askCsr, handoff } from "./handoff";
+import { listed } from "./install";
 import { forgetIdentity, fromPlain, isRenewal, loadIdentity, saveIdentity } from "./store";
-import { words, type Context } from "./types";
+import { words, type Context, type Words } from "./types";
 
 export const CALLBACK_PORT = 4794;
 const SAMSUNG_SIGN_IN =
@@ -66,19 +67,42 @@ async function useIdentity(ctx: Context, identity: SigningIdentity): Promise<voi
   if (renewal) await handoff(ctx);
 }
 
-/** Asks for Samsung's sign-in: for a renewal when the store on the TV gave a request for its key, else for a new key. */
-async function askForSignIn(ctx: Context): Promise<void> {
+/** The sign-in step; `notices` says what a new certificate costs, where that was not said before it. */
+function toSignIn(ctx: Context, notices: Words[]): void {
+  ctx.set({
+    step: "sign-in",
+    busy: null,
+    identity: null,
+    signInUrl: signInUrl(crypto.randomBytes(16).toString("hex")),
+    notices,
+    problem: null
+  });
+}
+
+/**
+ * Asks for Samsung's sign-in: for a renewal when the store on the TV gave a request for its key, else
+ * for a new key. A store that gave none has to be removed for a new key: the person is warned first.
+ */
+async function askForSignIn(ctx: Context, host: string): Promise<void> {
   ctx.secret.identity = null;
+  ctx.secret.authorCsr = null;
+  ctx.set({ busy: words("install_looking") });
+  const there = await listed(ctx, host);
+  if (there === false) {
+    toSignIn(ctx, []);
+    return;
+  }
   const answer = await askCsr(ctx);
   // Only a request for TizenShelf, signed by its own key, goes to Samsung.
   ctx.secret.authorCsr = answer === null ? null : readAuthorCsr(answer);
-  ctx.set({
-    step: "sign-in",
-    identity: null,
-    signInUrl: signInUrl(crypto.randomBytes(16).toString("hex")),
-    notices: ctx.secret.authorCsr ? [] : [REINSTALL_NOTICE],
-    problem: null
-  });
+  if (ctx.secret.authorCsr) toSignIn(ctx, []);
+  else if (there) ctx.set({ step: "warning", busy: null, identity: null, problem: null });
+  else toSignIn(ctx, [REINSTALL_NOTICE]);
+}
+
+/** The person read the warning and wants a new certificate. */
+export function signInAnew(ctx: Context): void {
+  toSignIn(ctx, []);
 }
 
 /** Called once the TV answers: picks up the certificate saved for this TV, or asks for Samsung's sign-in. */
@@ -91,7 +115,7 @@ export async function startIdentity(ctx: Context): Promise<void> {
     await useIdentity(ctx, saved);
     return;
   }
-  await askForSignIn(ctx);
+  await askForSignIn(ctx, tv.ip);
 }
 
 /** The person wants a new certificate instead of the one in hand. */
@@ -99,7 +123,7 @@ export async function newCertificate(ctx: Context): Promise<void> {
   const { step, tv } = ctx.state();
   if ((step !== "install" && step !== "handoff") || !tv) return;
   forgetIdentity(ctx.deps.dir, tv.ip);
-  await askForSignIn(ctx);
+  await askForSignIn(ctx, tv.ip);
 }
 
 /**

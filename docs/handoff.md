@@ -111,7 +111,10 @@ app. A new author key means that each app must be removed and installed again,
 and its data is lost. So the author key stays on the TV, and a renewal makes a
 new certificate for that key.
 
-Order on the installer's side, before the Samsung sign-in:
+The installer first reads the TV's list of apps (`0 vd_applist`). When
+TizenShelf is not in it, there is nothing to renew: the installer asks nothing
+and continues as at a first setup. Order on the installer's side, before the
+Samsung sign-in:
 
 1. serve (the same server, with nothing to fetch);
 2. write the pointer and a descriptor that has `"want": "csr"`;
@@ -135,8 +138,9 @@ from `tizen.systeminfo.getCapability("http://tizen.org/feature/platform.version"
 
 The installer uses the answer only when it is a request with that subject and
 nothing else, signed by its own key. It sends the request to Samsung instead
-of one for a new key. If there is no answer (no store, or a store older than
-0.9), the installer makes a new key and continues as at a first setup.
+of one for a new key. If there is no usable answer (a store older than 0.9, or
+an empty body), the installer says what a new key deletes on the TV. Only when
+the person agrees does it make a new key and continue as at a first setup.
 
 After Samsung's answer, the installer gives the certificate to the store with
 the usual exchange (files, fetch, acknowledgement). The sealed JSON has
@@ -156,3 +160,9 @@ replaces the certificates and the distributor key. A renewal for another key
 is refused (`IDENTITY_NOT_OURS`), the store sends no acknowledgement, and the
 installer says that the TV did not take the renewed certificate. The apps and
 their data are not changed.
+
+A renewal installs nothing, because the key to sign with is on the TV only.
+After the restart the installer asks the TV for the version of TizenShelf
+(`GET http://<tv>:8001/api/v2/applications/TizenShelf.App`). When it is older
+than the version in the installer, the installer opens the store (`POST` to
+the same address), and the store installs its own update.

@@ -43,14 +43,20 @@ rmSync(path.join(root, "www"), { recursive: true, force: true });
 await buildWeb(path.join(root, "www"), widget.file);
 
 if (!existsSync(path.join(root, "android"))) run(npx, ["cap", "add", "android"], root);
-// The generated project says 1.0 (code 1): the APK carries the release's version instead. The
-// release is not shrunk: R8 turns on only together with a run of the app on a device.
+// The generated project says 1.0 (code 1): the APK carries the release's version instead. R8 shrinks
+// the release (the template turns it on), its unused resources too.
 const version = androidVersion();
 const gradleFile = path.join(root, "android", "app", "build.gradle");
 let appGradle = readFileSync(gradleFile, "utf8")
   .replace(/versionCode \d+/, "versionCode " + version.code)
   .replace(/versionName "[^"]*"/, 'versionName "' + version.name + '"')
-  .replace(/minifyEnabled true/, "minifyEnabled false");
+  .replace(
+    /minifyEnabled true\n(?!\s*shrinkResources)/,
+    "minifyEnabled true\n            shrinkResources true\n"
+  );
+if (!appGradle.includes("shrinkResources true")) {
+  throw new Error("The Capacitor template no longer shrinks the release: update android.mjs");
+}
 const javaDir = path.join(
   root,
   "android",
@@ -125,6 +131,10 @@ for (const script of ["screenshots.gradle", "notices.gradle"]) {
   copyFileSync(path.join(root, "android-src", script), path.join(root, "android", "app", script));
 }
 writeFileSync(gradleFile, appGradle);
+copyFileSync(
+  path.join(root, "android-src", "proguard-rules.pro"),
+  path.join(root, "android", "app", "proguard-rules.pro")
+);
 // The JavaScript part of the APK's licence notices; notices.gradle adds the Maven modules.
 writeFileSync(
   path.join(root, "android", "app", "third-party-notices-npm.txt"),

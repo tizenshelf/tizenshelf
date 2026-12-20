@@ -162,6 +162,7 @@ private const val HELP_URL = "https://tizenshelf.github.io/tizenshelf/docs/troub
 /** The part of the troubleshooting page (docs/troubleshooting.md, "The Android installer") for each screen. */
 private fun helpFor(page: Page): String = HELP_URL + when (page) {
     Page.FIND -> "#find-your-tv"
+    Page.THERE, Page.WARNING -> "#tizenshelf-is-already-on-the-tv"
     Page.DEVELOPER, Page.READY -> "#turn-on-developer-mode"
     Page.SIGN_IN -> "#sign-in-to-samsung"
     Page.INSTALL -> "#installing-tizenshelf"
@@ -186,7 +187,7 @@ private const val STILL_WAITING_MS = 3 * 60 * 1000L
 private const val RETURN_WAIT_MS = 3000L
 
 /** The screens, in order; the engine's steps map onto them (pageFor). */
-enum class Page { FIND, DEVELOPER, READY, SIGN_IN, INSTALL, LOCK, DONE }
+enum class Page { FIND, THERE, DEVELOPER, READY, WARNING, SIGN_IN, INSTALL, LOCK, DONE }
 
 /** What the screens remember beyond the engine's state. */
 @Stable
@@ -206,6 +207,8 @@ class Memory {
 
 fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
     "find" -> Page.FIND
+    "there" -> Page.THERE
+    "warning" -> Page.WARNING
     "developer-mode" -> Page.DEVELOPER
     "sign-in" -> if (acked) Page.SIGN_IN else Page.READY
     "install" -> if (acked || state.busy != null || state.problem != null) Page.INSTALL else Page.READY
@@ -292,7 +295,7 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     }
     var lastPage by remember { mutableStateOf(page) }
     LaunchedEffect(page) {
-        if (page != lastPage && (page == Page.READY || (page == Page.DONE && state.restartSeen))) view.buzz(confirm = true)
+        if (page != lastPage && (page == Page.READY || (page == Page.DONE && (state.restartSeen || state.updated)))) view.buzz(confirm = true)
         if ((page == Page.DEVELOPER || page == Page.LOCK) && lastPage != page) {
             memory.firstHostIp = state.hostIp
             memory.stillWaiting = false
@@ -347,13 +350,15 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     }
 
     val back: (() -> Unit)? = when (page) {
-        Page.DEVELOPER, Page.READY -> { { Engine.act("back") } }
+        Page.THERE, Page.DEVELOPER, Page.READY, Page.WARNING -> { { Engine.act("back") } }
         Page.SIGN_IN -> { { acked = false } }
-        Page.INSTALL -> if (!state.writing && previousStep(state.step) != null) { { Engine.act("back") } } else null
+        Page.INSTALL -> if (!state.writing && previousStep(state.step, state.store != null) != null) { { Engine.act("back") } } else null
         else -> null
     }
     val backPage = if (back == null) null else when (page) {
-        Page.DEVELOPER -> Page.FIND
+        Page.THERE -> Page.FIND
+        Page.DEVELOPER -> if (state.store != null) Page.THERE else Page.FIND
+        Page.WARNING -> if (state.store != null) Page.THERE else Page.DEVELOPER
         Page.READY, Page.INSTALL -> Page.DEVELOPER
         Page.SIGN_IN -> Page.READY
         else -> null
@@ -525,8 +530,9 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
                 ),
             )
         }
+        Page.THERE -> ArtSpec(Art.DONE, "", stringResource(R.string.art_done))
         Page.READY -> ArtSpec(Art.TRUSTED, "", stringResource(R.string.art_trusted))
-        Page.SIGN_IN -> ArtSpec(Art.SIGN_IN, "", stringResource(R.string.art_sign_in))
+        Page.WARNING, Page.SIGN_IN -> ArtSpec(Art.SIGN_IN, "", stringResource(R.string.art_sign_in))
         // Stopped before the TV had anything: the TV as it was, still trusting this phone.
         Page.INSTALL -> if (code == "INSTALL_CANCELLED") ArtSpec(Art.TRUSTED, "", stringResource(R.string.art_trusted)) else ArtSpec(
             if (code != null && !state.writing) Art.INSTALL_FAILED else Art.INSTALLING, "", stringResource(R.string.art_installing_desc),
@@ -537,7 +543,7 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
             "LOCK_RESTARTING" -> ArtSpec(Art.RESTARTING, "", stringResource(R.string.art_restarting))
             else -> ArtSpec(Art.SET, LOCAL_IP, stringResource(R.string.art_lock))
         }
-        Page.DONE -> if (state.restartSeen) {
+        Page.DONE -> if (state.restartSeen || state.updated) {
             ArtSpec(Art.DONE, "", stringResource(R.string.art_done))
         } else {
             ArtSpec(Art.RESTART_NOW, LOCAL_IP, stringResource(R.string.art_lock_restart))
@@ -553,9 +559,9 @@ private fun tvAddress(state: EngineState): String? = when (state.problem?.code) 
 
 /** The step's place in the flow, for the app bar; Done has none. */
 private fun stepNumber(page: Page): Int? = when (page) {
-    Page.FIND -> 1
+    Page.FIND, Page.THERE -> 1
     Page.DEVELOPER, Page.READY -> 2
-    Page.SIGN_IN -> 3
+    Page.WARNING, Page.SIGN_IN -> 3
     Page.INSTALL -> 4
     Page.LOCK -> 5
     Page.DONE -> null
@@ -570,7 +576,7 @@ private class TopBar(val icon: ImageVector?, val label: Int, val onClick: () -> 
 
 private fun topFor(page: Page, state: EngineState, back: (() -> Unit)?, leave: () -> Unit): TopBar = when (page) {
     Page.FIND -> TopBar(Icons.close, R.string.nav_close, leave, help = true)
-    Page.DEVELOPER, Page.READY, Page.SIGN_IN -> TopBar(Icons.back, R.string.nav_back, { back?.invoke() }, help = true)
+    Page.THERE, Page.DEVELOPER, Page.READY, Page.WARNING, Page.SIGN_IN -> TopBar(Icons.back, R.string.nav_back, { back?.invoke() }, help = true)
     Page.INSTALL -> if (state.problem != null && !state.writing && back != null) TopBar(Icons.back, R.string.nav_back, back, help = true) else TopBar(null, 0, {}, help = false)
     Page.LOCK -> TopBar(Icons.close, R.string.nav_close, leave, help = true)
     Page.DONE -> TopBar(null, 0, {}, help = false)
@@ -678,8 +684,10 @@ private fun PageBody(page: Page, state: EngineState, memory: Memory, open: (Stri
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         when (page) {
             Page.FIND -> FindPage(state, memory)
+            Page.THERE -> TherePage(state, leave)
             Page.DEVELOPER -> DeveloperPage(state, memory, open)
             Page.READY -> ReadyPage(state, onAck)
+            Page.WARNING -> WarningPage(onAck)
             Page.SIGN_IN -> SignInPage(state, memory, open)
             Page.INSTALL -> InstallPage(state, open)
             Page.LOCK -> LockPage(state)
@@ -1000,9 +1008,25 @@ private fun keys(text: String, container: Color): Pair<AnnotatedString, Map<Stri
     return string to inline
 }
 
+/** [held]: as for [Tonal]. */
 @Composable
-private fun Primary(text: String, onClick: () -> Unit, enabled: Boolean = true, trailing: ImageVector? = null, trailingLabel: String? = null) {
-    Button(onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 24.dp)) {
+private fun Primary(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    trailing: ImageVector? = null,
+    trailingLabel: String? = null,
+    held: Boolean = false,
+) {
+    val colours = if (held) {
+        ButtonDefaults.buttonColors(
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface,
+        )
+    } else {
+        ButtonDefaults.buttonColors()
+    }
+    Button(onClick, enabled = enabled && !held, colors = colours, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 24.dp)) {
         Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp))
         if (trailing != null) {
             Spacer(Modifier.width(8.dp))
@@ -1196,6 +1220,76 @@ private fun AddressDialog(state: EngineState, memory: Memory) {
     )
 }
 
+// ---- TizenShelf is on the TV already ----------------------------------------------------------------
+
+/**
+ * Open it on the TV, where it updates itself. Once an older one is open, the page says where its
+ * update is; the way to set it up again stays beside it.
+ */
+@Composable
+private fun TherePage(state: EngineState, leave: () -> Unit) {
+    val open = state.opening == "open"
+    val old = state.store?.old == true
+    StepFrame(
+        actions = {
+            Secondary(stringResource(R.string.there_broken), { Engine.act("set-up-again") })
+            Spacer(Modifier.weight(1f))
+            if (open) {
+                Primary(stringResource(R.string.done), leave)
+            } else {
+                Primary(stringResource(R.string.there_open), { Engine.act("open-store") }, held = state.opening == "opening")
+            }
+        },
+    ) {
+        AnimatedContent(open && old, transitionSpec = { fadeThrough() }, label = "there state") { update ->
+            Column {
+                if (update) {
+                    Headline(stringResource(R.string.update_title))
+                    Body(stringResource(R.string.update_body))
+                    Act(1, html(R.string.update_list))
+                    Act(2, html(R.string.update_go))
+                    Spacer(Modifier.height(4.dp))
+                    Mini(stringResource(R.string.update_none))
+                } else {
+                    Headline(stringResource(R.string.fail_other_cert_title))
+                    Body(stringResource(if (old) R.string.there_body else R.string.there_current, state.store?.version.orEmpty()))
+                    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        when (state.opening) {
+                            "opening" -> Answer(null, R.string.there_opening)
+                            "failed" -> Answer(Icons.error, R.string.there_failed, MaterialTheme.colorScheme.error)
+                            "open" -> Answer(Icons.check, R.string.there_opened, LocalExtra.current.ok)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A new certificate deletes what the TizenShelf on the TV has: said before the sign-in, the way back first. */
+@Composable
+private fun WarningPage(onAck: () -> Unit) {
+    StepFrame(
+        actions = {
+            // Read and chosen here: the sign-in opens at once, without "Your TV trusts this phone".
+            Secondary(stringResource(R.string.warn_go), {
+                onAck()
+                Engine.act("set-up-again")
+            })
+            Spacer(Modifier.weight(1f))
+            Primary(stringResource(R.string.nav_back), { Engine.act("back") })
+        },
+    ) {
+        Headline(stringResource(R.string.warn_title))
+        Body(stringResource(R.string.warn_body))
+        for (lost in listOf(R.string.warn_settings, R.string.warn_apps)) {
+            Seen(Icons.error, MaterialTheme.colorScheme.primary, stringResource(lost), strong = true)
+        }
+        Spacer(Modifier.height(16.dp))
+        Body(stringResource(R.string.warn_ask))
+    }
+}
+
 // ---- 2. Developer Mode --------------------------------------------------------------------------
 
 @Composable
@@ -1222,7 +1316,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                         Spacer(Modifier.weight(1f))
                         Primary(stringResource(R.string.dev_check_now), { Engine.act("check") })
                     } else {
-                        WaitLine(checking, memory.late)
+                        WaitLine(state.busy, memory.late)
                     }
                 }
             }
@@ -1320,20 +1414,15 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
  * the line asks the likeliest question and a quiet Check again appears.
  */
 @Composable
-private fun FlowRowScope.WaitLine(checking: Boolean, late: Boolean) {
+private fun FlowRowScope.WaitLine(busy: Words?, late: Boolean) {
     Working(
-        stringResource(
-            when {
-                checking -> R.string.dev_checking
-                late -> R.string.dev_late
-                else -> R.string.dev_waiting
-            },
-        ),
+        // At work, the engine says on what: the check, or TizenShelf asked for its certificate.
+        if (busy != null) say(busy) else stringResource(if (late) R.string.dev_late else R.string.dev_waiting),
         // Room for the question beside Check again, or Check again goes under it.
         Modifier.weight(1f).widthIn(min = 200.dp),
     )
     AnimatedVisibility(late, enter = fadeIn(), exit = fadeOut()) {
-        Secondary(stringResource(R.string.check_again), { Engine.act("check") }, enabled = !checking)
+        Secondary(stringResource(R.string.check_again), { Engine.act("check") }, enabled = busy == null)
     }
 }
 
@@ -1584,12 +1673,19 @@ private fun Phase(index: Int, current: Int, text: String) {
 
 // ---- Done -----------------------------------------------------------------------------------
 
+/**
+ * What was seen: the version the TV names, and its restart. A restart that was not seen comes first,
+ * with the way back; an update on the TV needed none.
+ */
 @Composable
 private fun DonePage(state: EngineState, leave: () -> Unit) {
     val seen = state.restartSeen
+    val over = seen || state.updated
+    // A renewal installs nothing: without the TV's word for its version it is not "ready".
+    val renewed = state.renewal && state.store == null
     StepFrame(
         actions = {
-            if (seen) {
+            if (over) {
                 Spacer(Modifier.weight(1f))
                 Primary(stringResource(R.string.done), leave)
             } else {
@@ -1599,12 +1695,22 @@ private fun DonePage(state: EngineState, leave: () -> Unit) {
             }
         },
     ) {
-        Headline(stringResource(if (seen) R.string.done_title else R.string.unproven_title))
-        Body(html(if (seen) R.string.done_body else R.string.unproven_body))
-        Seen(Icons.check, LocalExtra.current.ok, stringResource(R.string.done_on_tv))
+        Headline(
+            stringResource(
+                when {
+                    state.updated -> R.string.updated_title
+                    !seen -> R.string.unproven_title
+                    renewed -> R.string.renewed_title
+                    else -> R.string.done_title
+                },
+            ),
+        )
+        if (!state.updated) Body(html(if (!seen) R.string.unproven_body else if (renewed) R.string.renewed_body else R.string.done_body))
+        val version = state.store?.version
+        Seen(Icons.check, LocalExtra.current.ok, if (version != null) stringResource(R.string.updated_version, version) else stringResource(R.string.done_on_tv))
         if (seen) {
             Seen(Icons.check, LocalExtra.current.ok, stringResource(R.string.done_restarted))
-        } else {
+        } else if (!over) {
             Seen(Icons.error, MaterialTheme.colorScheme.primary, stringResource(R.string.unproven_row), strong = true)
             Spacer(Modifier.height(16.dp))
             Body(html(R.string.unproven_check))

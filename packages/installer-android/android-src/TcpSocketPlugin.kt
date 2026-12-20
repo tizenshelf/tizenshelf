@@ -10,6 +10,7 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.Base64
 import com.getcapacitor.JSArray
@@ -57,7 +58,11 @@ private const val MAX_CSR = 4096
 private const val SAMSUNG_HOST = "svdca.samsungqbe.com"
 
 private val IPV4 = Regex("\\d{1,3}(\\.\\d{1,3}){3}")
-private val TV_REST = Regex("^http://([0-9.]+):8001(/api/v2/)$")
+private val TV_REST = Regex("^http://([0-9.]+):8001/api/v2/$")
+private const val MAX_TV_ANSWER = 64 * 1024
+
+/** The TV's REST address of TizenShelf (packages/core/src/tv-discovery.ts). */
+private const val STORE_REST_PATH = "/api/v2/applications/TizenShelf.App"
 private val ACK_MAC = Regex("\"mac\"\\s*:\\s*\"([0-9a-f]{64})\"")
 
 private fun decode(text: String): ByteArray = Base64.decode(text, Base64.NO_WRAP)
@@ -616,17 +621,36 @@ class TcpSocketPlugin : Plugin() {
             call.reject("Only the TV's REST answer can be read")
             return
         }
-        val (host, apiPath) = match.destructured
+        tvRest(call, match.groupValues[1], "GET", "/api/v2/", timeout)
+    }
+
+    // TizenShelf on the TV, by the same port: asked for, or opened there with `open`.
+    @PluginMethod
+    fun tvStore(call: PluginCall) {
+        val host = call.getString("host")
+        if (!privateHost(host)) {
+            call.reject("Only a TV on the home network can be asked")
+            return
+        }
+        tvRest(call, host!!, if (call.getBoolean("open", false)!!) "POST" else "GET", STORE_REST_PATH, call.getInt("timeoutMs", 2000)!!)
+    }
+
+    /** One call to the TV's REST port, bounded in length and, as a whole, in time. */
+    private fun tvRest(call: PluginCall, host: String, method: String, path: String, timeout: Int) {
         workers.execute {
             try {
                 Socket().use { socket ->
+                    val end = SystemClock.elapsedRealtime() + timeout
                     socket.connect(InetSocketAddress(host, 8001), timeout)
-                    socket.soTimeout = timeout
-                    socket.getOutputStream().write("GET $apiPath HTTP/1.0\r\nHost: $host:8001\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+                    socket.getOutputStream()
+                        .write("$method $path HTTP/1.0\r\nHost: $host:8001\r\nContent-Length: 0\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
                     val bytes = ByteArrayOutputStream()
                     val buffer = ByteArray(4096)
                     val input = socket.getInputStream()
-                    while (bytes.size() < 64 * 1024) {
+                    while (bytes.size() < MAX_TV_ANSWER) {
+                        val left = end - SystemClock.elapsedRealtime()
+                        if (left <= 0) throw SocketTimeoutException("the TV took too long")
+                        socket.soTimeout = left.toInt()
                         val read = input.read(buffer)
                         if (read <= 0) break
                         bytes.write(buffer, 0, read)
