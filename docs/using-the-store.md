@@ -201,7 +201,9 @@ read. [Shared copy](troubleshooting.md#shared-copy) tells when to remove it.
 The store's own certificate stays in the store's private data. Other apps
 cannot read it there, and it never leaves the TV.
 
-To renew the certificate, run the installer on your phone or computer again.
+To renew the certificate, run the installer on your phone or computer again
+and choose **It does not work** on the page that says that the TV has
+TizenShelf.
 [Certificate](troubleshooting.md#certificate) tells when your apps and their
 data stay.
 

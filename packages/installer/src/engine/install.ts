@@ -66,10 +66,10 @@ function failure(code: string, line: string): Problem {
 
 /**
  * Whether the TV lists TizenShelf (sdbd's `vd_applist`, one block per app with its
- * `app_tizen_id`). The list has no author, so this alone does not say whose it is; false when the
+ * `app_tizen_id`). The list has no author, so this alone does not say whose it is; null when the
  * TV does not answer.
  */
-async function listed(ctx: Context, host: string): Promise<boolean> {
+export async function listed(ctx: Context, host: string): Promise<boolean | null> {
   try {
     const output = await ctx.deps.sdbShell("0 vd_applist", {
       host,
@@ -78,7 +78,7 @@ async function listed(ctx: Context, host: string): Promise<boolean> {
     });
     return new RegExp("app_tizen_id\\s*=\\s*" + PACKAGE_ID + "\\.App\\b").test(output);
   } catch {
-    return false;
+    return null;
   }
 }
 

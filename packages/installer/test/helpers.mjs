@@ -27,6 +27,8 @@ export function fakeDeps(overrides = {}) {
     dir: tempDir(),
     discover: () => Promise.resolve([TV]),
     probeTv: () => Promise.resolve(TV),
+    askForStore: () => Promise.resolve(null),
+    version: "0.11.0",
     sdbShell: () => Promise.resolve("TESTDUID123\n"),
     readWidget: () => Promise.resolve(Buffer.from("unsigned")),
     signWidget: (widget) => Promise.resolve(Buffer.concat([Buffer.from("signed:"), widget])),
@@ -178,6 +180,9 @@ export async function atInstall(tv, overrides = {}) {
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
   await engine.act({ type: "check" });
+  // A TizenShelf that gives no request for its key: the warning before the sign-in, taken.
+  if (tv.has) assert.equal(engine.state().step, "warning");
+  await engine.act({ type: "set-up-again" });
   await engine.act({ type: "answer", text: '{"access_token":"t","userId":"u"}' });
   assert.equal(engine.state().step, "install");
   return { engine, sdbd, pushed, deps };

@@ -14,12 +14,13 @@ never shown.
 - The plugin gives the engine raw TCP to the TV's debug bridge (sdbd), a
   connection to the TV's remote control (TLS on port 8002 that trusts only
   Samsung's Smart View root, or plain on port 8001), a one-shot server for the
-  certificate handoff, plain HTTP calls without CORS, and the phone's network
+  certificate handoff, plain HTTP calls without CORS (the TV's REST answer, and
+  whether it has TizenShelf, which it can open there), and the phone's network
   addresses.
 - The core's zlib comes from `browserify-zlib`.
 - The core's crypto comes from `src/shims/crypto.ts`. It gives only the calls
-  that the engine makes: hashes, PBKDF2, AES, 3DES decryption and RSA-SHA512
-  signatures. It builds on `@noble/hashes`, `@noble/ciphers` and `des.js`.
+  that the engine makes: hashes, PBKDF2, AES, 3DES decryption, RSA-SHA512
+  signatures and their check, and ECDSA checks. It builds on `@noble/hashes`, `@noble/ciphers` and `des.js`.
 - While the install writes to the TV, `InstallService.kt` runs as a
   foreground service with a progress notification.
 

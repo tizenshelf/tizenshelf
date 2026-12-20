@@ -21,15 +21,17 @@ const installs = (seen) => seen.filter((command) => command.startsWith("0 vd_app
 
 test("a stop while it looks at the TV's list sends nothing", async () => {
   let answer;
+  let looking = false;
   const { engine, sdbd, pushed } = await atInstall(
     { has: false },
     {
       sdbShell: (command) =>
-        command === "0 vd_applist"
+        command === "0 vd_applist" && looking
           ? new Promise((resolve) => (answer = resolve))
           : Promise.resolve("TESTDUID123\n")
     }
   );
+  looking = true;
   const running = engine.act({ type: "install" });
   await until(() => answer !== undefined);
   await engine.act({ type: "cancel" });
@@ -148,8 +150,9 @@ test("an app killed while the TV installs installs over its own copy when opened
   first.sdbd.close();
   // Past the install: the copy was its own, so it was not offered for removal (this test's handoff stops at the address).
   assert.equal(second.state().step, "handoff");
-  // The fake sdbd saw the second run only install: no look at the list first.
+  // The fake sdbd saw the second run only install: the looks at the list, before the sign-in and
+  // before the install, are the first run's.
   assert.equal(installs(first.sdbd.seen).length, 1);
-  assert.equal(first.sdbd.seen.filter((command) => command === "0 vd_applist").length, 1);
+  assert.equal(first.sdbd.seen.filter((command) => command === "0 vd_applist").length, 2);
   assert.equal(second.state().tv.ip, TV.ip);
 });

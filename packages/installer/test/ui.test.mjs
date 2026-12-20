@@ -87,6 +87,66 @@ test("the last screen says what was seen, and leads back to a restart that was n
   assert.match(unseen, /&quot;back&quot;\}">Back to the restart<[^]*data-quit>Done</);
 });
 
+test("a TV that has TizenShelf opens it there, and the press answers on the page", () => {
+  const store = { version: "0.10.1", before: "0.10.1", old: true };
+  const there = (patch = {}, extras = {}) =>
+    renderView(at("there", { store, ...patch }), { ...NO_UPDATE, ...extras });
+  const first = there();
+  assert.match(first, /<h1[^>]*>TizenShelf is already on the TV</);
+  assert.match(first, /Version 0\.10\.1\. It updates itself on the TV/);
+  assert.match(
+    first,
+    /&quot;open-store&quot;\}">Open on the TV<[^]*set-up-again[^]*>It does not work</
+  );
+  assert.match(first, /Step 1 of 5/);
+  assert.match(there({ opening: "opening" }), /class="btn pri held" disabled>Open on the TV/);
+  assert.match(there({ opening: "opening" }), /Opening TizenShelf on the TV/);
+  const failed = there({ opening: "failed" });
+  assert.match(
+    failed,
+    /role="status"><p class="said bad">[^]*did not open it[^]*&quot;open-store&quot;\}">Open on the TV/
+  );
+  const update = there({ opening: "open" }, { quits: true });
+  assert.match(update, /<h1[^>]*>Update TizenShelf on the TV</);
+  assert.match(update, /Open <b>My apps<\/b>, then <b>Updates<\/b>/);
+  assert.match(update, /in the next days\.[^]*data-quit>Done<[^]*>It does not work</);
+  assert.doesNotMatch(update, /0\.11/, "no promise of a version");
+  // Nothing to install: no words about an update.
+  const current = { store: { ...store, old: false } };
+  assert.match(there(current), /Nothing has to be installed/);
+  const open = there({ ...current, opening: "open" }, { quits: true });
+  assert.match(open, /TizenShelf is open on the TV\.[^]*data-quit>Done</);
+  assert.doesNotMatch(open, /Update TizenShelf/);
+  assert.deepEqual(parseAction('{"type":"open-store"}'), { type: "open-store" });
+  assert.deepEqual(parseAction('{"type":"set-up-again"}'), { type: "set-up-again" });
+});
+
+test("what a new certificate deletes is said before the sign-in, and Back is the main button", () => {
+  const warning = renderView(at("warning"), NO_UPDATE);
+  assert.match(warning, /<h1[^>]*>Setting it up again deletes its data</);
+  assert.equal(warning.match(/<li class="miss">/g).length, 2);
+  assert.match(warning, /class="btn pri" data-act="\{&quot;type&quot;:&quot;back&quot;\}">Back</);
+  assert.match(
+    warning,
+    /class="btn sec" data-ack data-act="[^"]*set-up-again[^"]*">Set it up again</
+  );
+  assert.match(warning, /Step 3 of 5/);
+});
+
+test("the last screen says the version the TV has, and is not ready after a renewal alone", () => {
+  const done = (patch) => renderView(at("done", patch), { ...NO_UPDATE, quits: true });
+  const store = { version: "0.11.0", before: "0.10.1", old: true };
+  const updated = done({ store });
+  assert.match(updated, /<h1[^>]*>TizenShelf is updated<[^]*Version 0\.11\.0 is on the TV/);
+  assert.doesNotMatch(updated, /Restart|restarted/);
+  const same = { version: "0.11.0", before: "0.11.0", old: false };
+  const installed = done({ restartSeen: true, store: same });
+  assert.match(installed, /TizenShelf is ready[^]*Version 0\.11\.0 is on the TV/);
+  const renewed = done({ restartSeen: true, identity: { validUntil: null, renewal: true } });
+  assert.match(renewed, /<h1[^>]*>The certificate is renewed</);
+  assert.doesNotMatch(renewed, /is ready/);
+});
+
 test("Developer Mode back to the TV is drawn like the Developer Mode step, with the TV's own address", () => {
   const lock = renderView(at("lock"), NO_UPDATE);
   assert.match(lock, /Point Developer mode back at the TV/);

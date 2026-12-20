@@ -30,6 +30,9 @@ data class Progress(val sent: Long, val total: Long)
 /** A newer installer than this one: its tag and its release page on github.com (src/app.ts). */
 data class Release(val version: String, val url: String)
 
+/** The TizenShelf the TV says it has (types.ts, store): now, when first asked, and whether older than ours. */
+data class StoreOnTv(val version: String, val before: String, val old: Boolean)
+
 /** The engine's InstallerState (packages/installer/src/engine/types.ts), the fields the screens use. */
 data class EngineState(
     val step: String = "find",
@@ -45,6 +48,9 @@ data class EngineState(
     val signInUrl: String? = null,
     val progress: Progress? = null,
     val problem: Problem? = null,
+    val store: StoreOnTv? = null,
+    /** Opening it on the TV (types.ts, opening): opening, open, failed. */
+    val opening: String? = null,
     val notices: List<Words> = emptyList(),
     /** Back on Developer mode from a TV that answered: the engine checks only when asked. */
     val paused: Boolean = false,
@@ -61,6 +67,10 @@ data class EngineState(
     /** The install is writing to the TV: leaving now would leave it half done. */
     val writing: Boolean
         get() = busy != null && (step == "install" || step == "handoff")
+
+    /** The TV says a higher version than when it was first asked: it updated itself. */
+    val updated: Boolean
+        get() = store != null && store.version != store.before
 
     companion object {
         private fun JSONObject.text(name: String): String? =
@@ -82,6 +92,7 @@ data class EngineState(
             val problem = json.optJSONObject("problem")
             val notices = json.optJSONArray("notices") ?: JSONArray()
             val update = json.optJSONObject("update")
+            val store = json.optJSONObject("store")
             return EngineState(
                 step = json.optString("step", "find"),
                 tv = tv(json.optJSONObject("tv")),
@@ -95,6 +106,8 @@ data class EngineState(
                 signInUrl = json.text("signInUrl"),
                 progress = progress?.let { Progress(it.optLong("sent"), it.optLong("total")) },
                 problem = problem?.let { Problem(it.optString("code"), words(it.optJSONObject("words")) ?: Words("", emptyList())) },
+                store = store?.let { StoreOnTv(it.optString("version"), it.optString("before"), it.optBoolean("old")) },
+                opening = json.text("opening"),
                 notices = (0 until notices.length()).mapNotNull { words(notices.optJSONObject(it)) },
                 paused = json.optBoolean("paused"),
                 lockLate = json.text("lockLate"),
@@ -108,8 +121,10 @@ data class EngineState(
 }
 
 /** The step a back press returns to in the engine (previousStep in types.ts), or null. */
-fun previousStep(step: String): String? = when (step) {
-    "developer-mode" -> "find"
+fun previousStep(step: String, there: Boolean): String? = when (step) {
+    "there" -> "find"
+    "developer-mode" -> if (there) "there" else "find"
+    "warning" -> if (there) "there" else "developer-mode"
     "sign-in", "install" -> "developer-mode"
     "done" -> "lock"
     else -> null
@@ -183,7 +198,7 @@ object Engine {
         if (fake) {
             Log.i("TizenShelf", "fake engine: $type")
             val now = mutable.value ?: return
-            if (type == "back") previousStep(now.step)?.let { mutable.value = now.copy(step = it, problem = null) }
+            if (type == "back") previousStep(now.step, now.store != null)?.let { mutable.value = now.copy(step = it, problem = null) }
             return
         }
         val action = JSONObject().put("type", type)

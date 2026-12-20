@@ -20,10 +20,16 @@ for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".json")))
     for (const key of Object.keys(INSTALLER_STRINGS)) {
       assert.ok(key in table, file + ": no translation of " + key);
     }
-    // The last screen sends the person through the store's own menu: its words, in this language.
+    // These sentences send the person through the store's own menu: its words, in this language.
     const store = JSON.parse(fs.readFileSync(path.join(storeDir, file), "utf8"));
-    for (const name of [store["rail.settings"], store["settings.health"]]) {
-      assert.ok(table.unproven_check.includes("<b>" + name + "</b>"), file + ": no menu " + name);
+    for (const [key, names] of Object.entries({
+      unproven_check: ["rail.settings", "settings.health"],
+      update_list: ["rail.myApps", "myApps.tab.updates"],
+      update_go: ["common.update"]
+    })) {
+      for (const name of names) {
+        assert.ok(table[key].includes("<b>" + store[name] + "</b>"), file + ": no " + store[name]);
+      }
     }
     for (const [key, value] of Object.entries(table)) {
       const english = INSTALLER_STRINGS[key];

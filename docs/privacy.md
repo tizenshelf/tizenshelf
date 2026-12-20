@@ -48,7 +48,7 @@ The installer on a computer and the Android installer contact:
 | ------------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `account.samsung.com`          | When you sign in to Samsung, in your browser | Your Samsung sign-in. Your password goes only to Samsung.                                                |
 | `svdca.samsungqbe.com`         | After the sign-in                            | The TV's device ID, the email of your Samsung account and Samsung's sign-in token, to make a certificate |
-| Your TV, on your home network  | During the setup                             | The store, signed with the new certificate                                                               |
+| Your TV, on your home network  | During the setup                             | Whether it has TizenShelf, and the store, signed with the new certificate                                |
 | `api.github.com`, `github.com` | At most once a day                           | A request for the latest release, without a sign-in                                                      |
 
 The store is inside the installer. The installer does not download it.
