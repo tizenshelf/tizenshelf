@@ -109,6 +109,31 @@ export function parseTv(ip: string, text: string): Tv | null {
   };
 }
 
+/** What the TV says about TizenShelf on it; `running` and `visible` are null when it does not say. */
+export interface StoreOnTv {
+  version: string;
+  running: boolean | null;
+  visible: boolean | null;
+}
+
+/** The TV's REST address for TizenShelf: GET says whether it is there, POST opens it. */
+export const STORE_REST_PATH = "/api/v2/applications/TizenShelf.App";
+
+/** The TV's answer at STORE_REST_PATH, or null when it does not name a TizenShelf with a version. */
+export function parseStoreOnTv(text: string): StoreOnTv | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const app = parsed as Record<string, unknown> | null;
+  if (app?.id !== "TizenShelf.App" || typeof app.version !== "string") return null;
+  if (!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(app.version)) return null;
+  const said = (value: unknown): boolean | null => (typeof value === "boolean" ? value : null);
+  return { version: app.version, running: said(app.running), visible: said(app.visible) };
+}
+
 function ssdpSearch(timeoutMs: number): Promise<string[]> {
   return new Promise<string[]>(function (resolve) {
     const found = new Set<string>();

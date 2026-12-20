@@ -14,6 +14,7 @@ import {
   CALLBACK_PORT,
   signInNonce
 } from "@tizenshelf/installer/build/engine/sign-in";
+import { VERSION } from "@tizenshelf/installer/build/update-check";
 import type { Deps, Device } from "@tizenshelf/installer/build/engine/types";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
@@ -93,6 +94,15 @@ export async function startEngine(device: Device): Promise<Host> {
       const text = await httpGet("http://" + ip + ":8001/api/v2/", 2000);
       return text === null ? null : parseTv(ip, text);
     },
+    askForStore: async (host, open, timeoutMs) => {
+      try {
+        const answer = await Tcp.tvStore({ host, open, timeoutMs });
+        return answer.status === 200 ? answer.body : null;
+      } catch {
+        return null;
+      }
+    },
+    version: VERSION,
     hostIpFor: (tvIp) => hostIpFor(tvIp, { all: interfaces }),
     addresses: () => interfaces.map((entry) => entry.address),
     sdbShell: async (command, options) => {

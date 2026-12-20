@@ -48,6 +48,7 @@ const Tcp: TcpPlugin = {
     await invoke("tcp_stop_sign_in");
   },
   httpGet: ({ url, timeoutMs }) => invoke("tcp_http_get", { url, timeoutMs }),
+  tvStore: ({ host, open, timeoutMs }) => invoke("tcp_tv_store", { host, open, timeoutMs }),
   httpPost: ({ url, headers, body }) => invoke("tcp_http_post", { url, headers, body }),
   interfaces: async () => ({ list: await invoke<NetworkInterfaceInfo[]>("tcp_interfaces") }),
   addListener: async (event, handler) => {

@@ -133,6 +133,13 @@ export interface Deps {
   discover(): Promise<Tv[]>;
   /** The TV's own REST answer at this address, or null. */
   probeTv(ip: string): Promise<Tv | null>;
+  /**
+   * The TV's own REST answer about TizenShelf on it (the core's parseStoreOnTv reads it), or null;
+   * with `open` the TV is asked to open it. Needs no Developer Mode.
+   */
+  askForStore(ip: string, open: boolean, timeoutMs: number): Promise<string | null>;
+  /** The version of the TizenShelf this installer carries. */
+  version: string;
   /** This computer's address as the TV at `tvIp` sees it. */
   hostIpFor(tvIp: string): string | null;
   /** This device's addresses on the networks a TV can share with it: none from mobile data. */
