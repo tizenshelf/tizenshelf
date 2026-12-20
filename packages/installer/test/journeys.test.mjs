@@ -38,17 +38,27 @@ function fakeTv(pollMs) {
     found: true,
     trusts: null,
     has: false,
-    restarted: false,
+    silent: 0,
     install: "ok",
     push: "ok",
     handoff: "ack",
     samsung: "ok",
     pushes: 0
   };
-  const sdbOpen = () => tv.trusts === HERE || (tv.trusts === "127.0.0.1" && !tv.restarted);
+  // As on Tizen 9, a new address counts at once: the TV refuses this computer before any restart.
+  const sdbOpen = () => tv.trusts === HERE;
+  // A restart is some checks without an answer, each 5 s on the engine's clock.
+  let clock = Date.parse("2026-12-01T10:00:00Z");
+  tv.restart = () => (tv.silent = 5);
   const deps = fakeDeps({
     discover: () => pause(150).then(() => (tv.found ? [TV] : [])),
-    probeTv: () => Promise.resolve({ ...TV, developerIp: tv.trusts }),
+    now: () => new Date(clock),
+    probeTv: () => {
+      if (!tv.silent) return Promise.resolve({ ...TV, developerIp: tv.trusts });
+      tv.silent -= 1;
+      clock += 5000;
+      return Promise.resolve(null);
+    },
     sdbShell: (command) => {
       if (!sdbOpen()) return fail("SDB_CLOSED");
       if (command === "0 vd_applist")
@@ -207,7 +217,8 @@ test("from the first page to Done, with the lock step", { skip }, async (t) => {
   await page.waitForSelector(".wave[data-p]", { timeout: 4000 });
   await heading(page, "Point Developer mode back at the TV");
   tv.trusts = "127.0.0.1";
-  tv.restarted = true;
+  await page.waitForSelector("text=The TV has 127.0.0.1. Restart the TV", { timeout: 4000 });
+  tv.restart();
   await heading(page, "TizenShelf is on your TV");
 });
 
@@ -283,7 +294,8 @@ test("each failure says what happened, and its button tries again", { skip }, as
   tv.trusts = "192.0.2.77";
   await page.waitForSelector("#app .att", { timeout: 4000 });
   tv.trusts = "127.0.0.1";
-  tv.restarted = true;
+  await page.waitForSelector("text=The TV has 127.0.0.1. Restart the TV", { timeout: 4000 });
+  tv.restart();
   await heading(page, "TizenShelf is on your TV");
 });
 
@@ -337,7 +349,8 @@ test("a reload in each step opens where the engine is", { skip }, async (t) => {
   await page.reload();
   await heading(page, "Point Developer mode back at the TV");
   tv.trusts = "127.0.0.1";
-  tv.restarted = true;
+  await page.waitForSelector("text=The TV has 127.0.0.1. Restart the TV", { timeout: 4000 });
+  tv.restart();
   await heading(page, "TizenShelf is on your TV");
   await page.reload();
   await heading(page, "TizenShelf is on your TV");

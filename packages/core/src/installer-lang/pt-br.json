@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Concluído na TV",
   "lock_unseen": "O instalador não viu a TV aceitar 127.0.0.1. O TizenShelf também confere isso: se ele não conseguir instalar apps, Configurações, Verificação de integridade na TV diz o que fazer.",
+  "lock_restarted": "Reiniciei a TV",
+  "lock_restart_unseen": "O instalador não viu a TV reiniciar. O TizenShelf também confere isso: se ele não conseguir instalar apps, Configurações, Verificação de integridade na TV diz o que fazer.",
   "lock_notification_title": "Falta uma etapa na TV",
   "lock_notification": "Volte o Host PC IP para 127.0.0.1 e reinicie a TV, para o TizenShelf poder instalar apps.",
   "done_title": "O TizenShelf está na sua TV",

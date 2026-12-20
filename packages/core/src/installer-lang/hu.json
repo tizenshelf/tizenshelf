@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Kész a tévén",
   "lock_unseen": "A telepítő nem látta, hogy a tévé átvette a 127.0.0.1 címet. A TizenShelf is ellenőrzi ezt: ha nem tud alkalmazásokat telepíteni, a tévén a Beállítások, Állapotellenőrzés megmondja, mi a teendő.",
+  "lock_restarted": "Újraindítottam a tévét",
+  "lock_restart_unseen": "A telepítő nem látta, hogy a tévé újraindult. A TizenShelf is ellenőrzi ezt: ha nem tud alkalmazásokat telepíteni, a tévén a Beállítások, Állapotellenőrzés megmondja, mi a teendő.",
   "lock_notification_title": "Egy lépés van hátra a tévén",
   "lock_notification": "Állítsd vissza a Host PC IP értékét erre: 127.0.0.1, és indítsd újra a tévét, hogy a TizenShelf telepíthessen alkalmazásokat.",
   "done_title": "A TizenShelf a tévéden van",

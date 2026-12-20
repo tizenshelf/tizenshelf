@@ -152,6 +152,8 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
     (emit.handlers[event] ?? []).forEach((handler) => handler(payload));
   let served = null;
   let hostPcIp = PHONE_IP;
+  let silent = 0;
+  let clockMs = 0;
   // The phone opens the installer on mobile data, then joins the TV's Wi-Fi.
   let onWifi = false;
   const tv = await fakeTv((command) => {
@@ -212,8 +214,14 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
           ? [{ family: "IPv4", internal: false, address: PHONE_IP, netmask: "255.255.255.0" }]
           : []
       }),
-    httpGet: ({ url }) =>
-      Promise.resolve(
+    httpGet: ({ url }) => {
+      if (silent) {
+        // Each check of a TV that restarts is 5 s on the page's clock.
+        silent -= 1;
+        clockMs += 5000;
+        return Promise.reject(new Error("no answer"));
+      }
+      return Promise.resolve(
         url === "http://" + TV_IP + ":8001/api/v2/"
           ? {
               status: 200,
@@ -227,7 +235,8 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
               })
             }
           : { status: 404, body: "" }
-      ),
+      );
+    },
     serveOnce: (options) => {
       served = options;
       return Promise.resolve({ id: 1, port: 41000 });
@@ -270,6 +279,11 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
     }
   });
   context.window = context;
+  context.Date = class extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [Date.now() + clockMs]));
+    }
+  };
   vm.runInContext(fs.readFileSync(out, "utf8"), context);
 
   const last = () => states.at(-1);
@@ -314,7 +328,12 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
   hostPcIp = "127.0.0.1";
   tv.server.close();
   act({ type: "check" });
-  await until((state) => state.step === "done", "done");
+  await until((state) => state.problem?.code === "LOCK_NOT_RESTARTED", "the restart asked for");
+  silent = 5;
+  await until((state) => {
+    act({ type: "check" });
+    return state.step === "done";
+  }, "done");
 
   assert.ok(states.some((state) => state.progress && state.progress.sent === state.progress.total));
   assert.ok(!last().notices.some((notice) => notice.key === "lock_unseen"));

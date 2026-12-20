@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Đã xong trên TV",
   "lock_unseen": "Trình cài đặt chưa thấy TV nhận 127.0.0.1. TizenShelf cũng kiểm tra việc này: nếu không cài được ứng dụng, mục Cài đặt, Kiểm tra tình trạng trên TV sẽ cho biết cần làm gì.",
+  "lock_restarted": "Tôi đã khởi động lại TV",
+  "lock_restart_unseen": "Trình cài đặt chưa thấy TV khởi động lại. TizenShelf cũng kiểm tra việc này: nếu không cài được ứng dụng, mục Cài đặt, Kiểm tra tình trạng trên TV sẽ cho biết cần làm gì.",
   "lock_notification_title": "Còn một bước trên TV",
   "lock_notification": "Hãy đặt Host PC IP về lại 127.0.0.1 và khởi động lại TV, để TizenShelf cài được ứng dụng.",
   "done_title": "TizenShelf đã có trên TV của bạn",

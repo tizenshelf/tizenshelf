@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Tehty televisiossa",
   "lock_unseen": "Asennusohjelma ei nähnyt, että televisio otti osoitteen 127.0.0.1 käyttöön. Myös TizenShelf tarkistaa asian: jos se ei voi asentaa sovelluksia, television kohta Asetukset, Kuntotarkistus kertoo, mitä tehdä.",
+  "lock_restarted": "Käynnistin television uudelleen",
+  "lock_restart_unseen": "Asennusohjelma ei nähnyt television käynnistyvän uudelleen. Myös TizenShelf tarkistaa asian: jos se ei voi asentaa sovelluksia, television kohta Asetukset, Kuntotarkistus kertoo, mitä tehdä.",
   "lock_notification_title": "Televisiossa on vielä yksi vaihe",
   "lock_notification": "Vaihda Host PC IP takaisin osoitteeksi 127.0.0.1 ja käynnistä televisio uudelleen, jotta TizenShelf voi asentaa sovelluksia.",
   "done_title": "TizenShelf on televisiossasi",

@@ -48,6 +48,8 @@ data class EngineState(
     val notices: List<Words> = emptyList(),
     /** Back on Developer mode from a TV that answered: the engine checks only when asked. */
     val paused: Boolean = false,
+    /** The last step's answer has held for a while (types.ts, lockLate): unseen, restart, not-set. */
+    val lockLate: String? = null,
     val update: Release? = null,
     /** What the keys sent to the TV did (types.ts, remote): allow, sending, typed, denied, failed. */
     val remote: String? = null,
@@ -93,6 +95,7 @@ data class EngineState(
                 problem = problem?.let { Problem(it.optString("code"), words(it.optJSONObject("words")) ?: Words("", emptyList())) },
                 notices = (0 until notices.length()).mapNotNull { words(notices.optJSONObject(it)) },
                 paused = json.optBoolean("paused"),
+                lockLate = json.text("lockLate"),
                 update = update?.let { Release(it.optString("version"), it.optString("url")) },
                 remote = json.text("remote"),
                 remoteFor = json.text("remoteFor"),
