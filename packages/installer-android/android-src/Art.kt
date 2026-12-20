@@ -3,6 +3,7 @@
 // the design's 380 x 240 units; the TV body stays put while what is on its screen crossfades.
 package io.github.tizenshelf.tizenshelf.installer
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +60,9 @@ enum class Art { FOUND, NO_TV, DEVELOPER, SET, RESTART, RESTART_NOW, RESTARTING,
 
 private const val W = 380f
 private const val H = 240f
+
+/** How strong the light on the key to press is. */
+private const val LIGHT = 0.45f
 
 private fun svg(d: String): Path = PathParser().parsePathString(d).toPath()
 
@@ -174,8 +177,14 @@ private fun Screen(art: Art, address: String) {
     val apps = stringResource(R.string.art_apps)
     val appName = stringResource(R.string.app_short_name)
 
-    val forever = rememberInfiniteTransition(label = "art loop")
-    val pulse by forever.animateFloat(0.45f, 0f, infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Reverse), label = "pulse")
+    // Only the drawings with a key left to press have a light on it. It comes and goes, and stands
+    // still on a phone with animations turned off.
+    val pulse = if (art in setOf(Art.DEVELOPER, Art.RESTART, Art.RESTART_NOW) && ValueAnimator.areAnimatorsEnabled()) {
+        rememberInfiniteTransition(label = "art loop")
+            .animateFloat(LIGHT, 0f, infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Reverse), label = "pulse")
+    } else {
+        null
+    }
     // One-time entrances: the tick draws itself, the app drops onto the shelf.
     val entrance = remember(art) { Animatable(0f) }
     LaunchedEffect(art) {
@@ -224,7 +233,7 @@ private fun Screen(art: Art, address: String) {
                     if (off) {
                         drawRoundRect(Color(0xFF4A505B), Offset(246f, 87f), Size(30f, 16f), CornerRadius(8f))
                         drawCircle(Color(0xFFB9BDC5), 6f, Offset(254f, 95f))
-                        drawRoundRect(primary, Offset(241f, 82f), Size(40f, 26f), CornerRadius(13f), alpha = pulse, style = Stroke(2f))
+                        drawRoundRect(primary, Offset(241f, 82f), Size(40f, 26f), CornerRadius(13f), alpha = pulse?.value ?: LIGHT, style = Stroke(2f))
                     } else {
                         drawRoundRect(if (wrong) Color(0xFFE0703A) else primary, Offset(246f, 87f), Size(30f, 16f), CornerRadius(8f))
                         drawCircle(Color.White, 6f, Offset(268f, 95f))
@@ -251,7 +260,7 @@ private fun Screen(art: Art, address: String) {
                         drawRect(Color(0xFF2A0D0B), Offset(264f, 130.5f), Size(2f, 5f))
                         drawRect(Color(0xFF2A0D0B), Offset(264f, 137f), Size(2f, 2f))
                     } else if (art != Art.SET) {
-                        remote(primary, power = !off, pulse = pulse, near = art == Art.RESTART_NOW)
+                        remote(primary, power = !off, pulse = pulse?.value ?: LIGHT, near = art == Art.RESTART_NOW)
                     }
                 }
                 Art.RESTARTING -> {
