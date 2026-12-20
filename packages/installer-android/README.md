@@ -66,6 +66,13 @@ signed with the debug key, for trying the app. It is not a release.
 `node packages/installer-android/scripts/android.mjs` without `--apk` stops
 after preparing the project, for opening it in Android Studio.
 
+`node packages/installer-android/scripts/android.mjs --apk --release` builds
+the release, without a signature. R8 shrinks it: `android-src/proguard-rules.pro`
+says what stays, and `android-src/res/raw/keep.xml` keeps the sentences, which
+the engine names only while the app runs. A missing rule breaks the release and
+not the debug build. So sign a release with a debug key and go through a setup
+with it after a change to the plugin, to the rules or to a library.
+
 A debug build takes a state by hand, for looking at every screen without a
 TV: `adb shell am start -n io.github.tizenshelf.tizenshelf.installer/.MainActivity --es fake <base64 of the state JSON>`.
 
