@@ -119,7 +119,7 @@ const base = [
     "ms " +
     ev.ease +
     " backwards}",
-  // Home under a screen opened from it is moved off the frame, not taken out of the page: its
+  // Home under another screen is moved off the frame, not taken out of the page: its
   // boxes and its layers stay, so Back lays nothing out and draws nothing again (a TV's Back key
   // laid out 290 boxes and drew 27 tiles again, 100 ms before Home showed). It rises as it returns
   '.os-scr[data-held="1"]{animation:none;transform:translateX(-1920px)}',
