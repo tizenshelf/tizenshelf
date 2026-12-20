@@ -3,7 +3,7 @@
 A free, open-source app store for Samsung TVs. You set it up once from a
 phone or a computer. After that, you install and update apps with the remote.
 
-https://github.com/user-attachments/assets/d1724da8-00e6-4c9c-be96-b6fb1d7b1895
+[![TizenShelf on a TV, in 46 seconds. Select it to play the film.](docs/assets/readme-film.gif)](https://github.com/user-attachments/assets/d1724da8-00e6-4c9c-be96-b6fb1d7b1895)
 
 [![Latest release](https://img.shields.io/github/v/release/tizenshelf/tizenshelf?label=release)](https://github.com/tizenshelf/tizenshelf/releases/latest)
 [![Installer downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Ftizenshelf.github.io%2Ftizenshelf%2Fdownloads.json)](https://github.com/tizenshelf/tizenshelf/releases)
