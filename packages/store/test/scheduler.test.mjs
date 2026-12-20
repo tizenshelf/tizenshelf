@@ -408,6 +408,11 @@ test("a quiet-hours update that met another job of the app is tried again at the
 });
 
 test("a start tells the apps; updates wait for the timer, which reads the TV's clock", async (t) => {
+  // The test moves the timer itself: a slow machine cannot tick before the start is checked.
+  const realSetInterval = globalThis.setInterval;
+  let fire;
+  globalThis.setInterval = (callback) => ((fire = callback), 0);
+  t.after(() => (globalThis.setInterval = realSetInterval));
   const s = setup();
   const queued = [];
   let notices = 0;
@@ -434,6 +439,7 @@ test("a start tells the apps; updates wait for the timer, which reads the TV's c
   // what a tick at the start would queue is queued by now
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(queued, []);
+  fire();
   await update;
   assert.equal(queued[0], "auto-app");
 });
