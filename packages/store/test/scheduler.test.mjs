@@ -407,9 +407,12 @@ test("a quiet-hours update that met another job of the app is tried again at the
   assert.deepEqual(tried, ["JOB_RUNNING", "INSTALL_REFUSED_CERT"]);
 });
 
-test("the timer reads the TV's local clock", async () => {
+test("a start tells the apps; updates wait for the timer, which reads the TV's clock", async (t) => {
   const s = setup();
   const queued = [];
+  let notices = 0;
+  let updated;
+  const update = new Promise((resolve) => (updated = resolve));
   const scheduler = createScheduler({
     apps: s.apps,
     catalog: s.catalog,
@@ -417,17 +420,22 @@ test("the timer reads the TV's local clock", async () => {
     runningApps: async () => [],
     enqueue: async (job) => {
       queued.push(job.entryId);
+      updated();
       return { entryId: job.entryId, kind: job.kind, ok: true };
     },
     wasAsked: (record) => record.asked === true,
-    writeNotice: () => {},
+    writeNotice: () => (notices += 1),
     // The process's clock may be UTC; the TV's says it is the middle of the night.
     localNow: () => at(1, 0),
-    intervalMs: 60000
+    intervalMs: 50
   });
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  scheduler.stop();
-  assert.deepEqual(queued, ["auto-app"]);
+  t.after(scheduler.stop);
+  assert.equal(notices, 1);
+  // what a tick at the start would queue is queued by now
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(queued, []);
+  await update;
+  assert.equal(queued[0], "auto-app");
 });
 
 test("a timer ticks until it is stopped", async () => {

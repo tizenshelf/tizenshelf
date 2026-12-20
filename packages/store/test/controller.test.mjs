@@ -317,7 +317,7 @@ test("a store started with a new runtime packs a manual app again unseen, and un
     ...s.deps,
     runtime: () => ({ ...files, pageShim: shim }),
     tizen: { ...s.deps.tizen, localNow: () => new Date(2026, 11, 1, 2, 0) },
-    tickMs: 3600000
+    tickMs: 20
   });
   try {
     const demo = async () => again.state().apps.find((app) => app.entryId === "demo-app");

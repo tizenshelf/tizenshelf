@@ -26,7 +26,7 @@ export interface SchedulerDeps {
   noticeStamp?: () => string;
   /** The store's runtime (runtimeHash): an app packed with another is packed again. */
   runtime?: string;
-  /** 0 for none (tests call `tick` themselves); otherwise the first tick runs at once. */
+  /** 0 for none (tests call `tick` themselves). */
   intervalMs: number;
 }
 
@@ -238,7 +238,9 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     timer = setInterval(function () {
       void tick(local());
     }, deps.intervalMs);
-    void tick(local());
+    // No tick yet: the service starts when a person turns the TV on or has just updated the store,
+    // and the TV closes an app while it installs over it.
+    notice();
   }
   return {
     tick: tick,
