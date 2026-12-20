@@ -174,7 +174,7 @@ export const INSTALLER_STRINGS = {
   // Before the sign-in: the TizenShelf on the TV gave no request for its key
   warn_title: "Setting it up again deletes its data",
   warn_body:
-    "The certificate of the TizenShelf on this TV cannot be renewed. With a new one, the TV wants the old copy removed.",
+    "The certificate of TizenShelf on this TV cannot be renewed. With a new one, the TV wants the old copy removed.",
   warn_settings: "TizenShelf's settings are deleted",
   warn_apps:
     "Each app it installed must be installed again to get updates; the app's sign-ins are lost",
