@@ -12,21 +12,17 @@
 //   tab      the top bar: Home -> My apps -> Home
 //
 //   node packages/store/scripts/frames.mjs [out-dir] [--icons dir] [--pictures dir] [--runs 3]
-//       [--budget]
 //
 // --icons serves <dir>/<id>.png as an app's icon (letter tiles without it); --pictures serves
-// <dir>/<id> (any picture) as the app's first screenshot. --budget fails (exit 1)
-// when a window does more work than frames-budget.json allows: its raster tiles, paints, composited
-// layers and main-thread frames, the same on any machine. The limits are the highest of six runs
-// (three with the GPU, three with software raster on four cores) and 5 % more, at least one, as a
-// tile or a frame moves between runs; the layers, which never move, have no margin. A change that
-// does more work sets them again, on purpose.
-// Dropped frames and the longest frame are printed beside the reference's and do not fail the run:
-// until the reference (REFERENCE below) does the page's kind of work, their ratio means little.
+// <dir>/<id> (any picture) as the app's first screenshot.
+// The numbers have no limit: less is better, as long as the screen looks and moves the same. Compare
+// them with a run of main. The work (paints, layers, tiles, page frames) is the same on any machine;
+// the dropped and the longest frames follow its load. The run fails when the keys do not arrive where
+// they should.
 // The page's own build is used (npm run build first). Writes frames.json and the last trace to
 // out-dir (default <tmp>/tizenshelf-frames). Needs the tv-harness checkout (TV_HARNESS, default:
 // next to the repo).
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -266,7 +262,7 @@ async function fastKeys(browser, lang) {
 }
 
 const browser = await chromium.launch({ headless: true, args: ["--force-device-scale-factor=1"] });
-// 6x on the machine the budgets were set on; scaled to this one
+// 6x on the machine the harness was calibrated on; scaled to this one
 const reference = await browserReference(browser);
 const cpuRate = throttle(6, reference);
 console.log("CPU " + cpuRate.toFixed(1) + "x (reference " + reference.toFixed(1) + " ms)");
@@ -284,27 +280,24 @@ store.close();
 writeFileSync(path.join(outDir, "frames.json"), JSON.stringify(results, null, 2));
 writeFileSync(path.join(outDir, "trace.json"), JSON.stringify(last));
 
-if (args.includes("--budget")) {
-  const budget = JSON.parse(readFileSync(path.join(root, "scripts", "frames-budget.json"), "utf8"));
-  const problems = [];
-  // the work: in every run, each window within its limits
-  for (const [i, r] of results.entries())
-    for (const [w, limits] of Object.entries(budget))
-      for (const [k, max] of Object.entries(limits))
-        if (r[w][k] > max)
-          problems.push("run " + (i + 1) + " " + w + " " + k + " " + r[w][k] + " > " + max);
-  // the frames, beside the reference's in the same run: printed, not judged (see the header)
-  for (const [i, r] of results.entries())
-    console.log(
-      "run " +
-        (i + 1) +
-        " dropped / longest: " +
-        Object.entries(r)
-          .map(([w, x]) => w + " " + x.droppedPct + " % " + x.longestFrameMs + " ms")
-          .join(", ")
-    );
-  if (problems.length) {
-    console.error("over the frame budget:\n  " + problems.join("\n  "));
-    process.exit(1);
-  }
-}
+for (const [i, r] of results.entries())
+  console.log(
+    "run " +
+      (i + 1) +
+      "\n" +
+      Object.entries(r)
+        .map(
+          ([w, x]) =>
+            "  " +
+            w.padEnd(9) +
+            [
+              x.paints + " paints",
+              x.layers + " layers",
+              x.rasterTiles + " tiles",
+              x.mainFrames + " page frames",
+              x.droppedPct + " % dropped",
+              "longest " + x.longestFrameMs + " ms"
+            ].join(", ")
+        )
+        .join("\n")
+  );

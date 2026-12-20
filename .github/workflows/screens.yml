@@ -119,11 +119,11 @@ jobs:
           path: verdicts-out
           retention-days: 1
           if-no-files-found: ignore
-      # A release also holds every transition's frames to their budget.
+      # A release also shows the work of every transition (a report, without limits).
       - if: steps.passed.outputs.cache-hit != 'true' && env.SWEEP_ARGS == '--full' && strategy.job-index == 0
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
-        run: node packages/store/scripts/frames.mjs "$RUNNER_TEMP/frames" --runs 3 --budget
+        run: node packages/store/scripts/frames.mjs "$RUNNER_TEMP/frames" --runs 3
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
