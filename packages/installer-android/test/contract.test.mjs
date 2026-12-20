@@ -92,3 +92,14 @@ test("every help link opens a part of the troubleshooting page that exists", () 
   assert.ok(anchors.length >= 4);
   for (const anchor of anchors) assert.ok(slugs.includes(anchor), anchor);
 });
+
+test("the phone and the computer ask the TV for TizenShelf at the core's address", () => {
+  const { STORE_REST_PATH } = require("@tizenshelf/core/dist/tv-discovery.js");
+  const hosts = [
+    path.join(here, "..", "android-src", "TcpSocketPlugin.kt"),
+    path.join(packages, "installer-desktop", "src-tauri", "src", "tcp.rs")
+  ];
+  for (const host of hosts) {
+    assert.ok(read(host).includes(' = "' + STORE_REST_PATH + '"'), host);
+  }
+});

@@ -11,38 +11,68 @@ import { signCheckedWgt } from "@tizenshelf/core/dist/sign";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { generateKeyPair, requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
-import { discoverTvs, parseTv, type Tv } from "@tizenshelf/core/dist/tv-discovery";
+import { discoverTvs, parseTv, STORE_REST_PATH, type Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { REMOTE_TLS_PORT, sendKeys, SMART_VIEW_ROOT } from "@tizenshelf/core/dist/tv-remote";
 import type { Assets } from "./assets";
 import { hostIpFor } from "./host-ip";
+import { privateLan } from "./engine/lan";
 import { POLL_MS } from "./engine/index";
 import { serveHandoff } from "./engine/handoff-server";
 import type { Deps } from "./engine/types";
+import { VERSION } from "./update-check";
 
 // The store looks for the pointer for two minutes after it starts; a minute more for the person to open it.
 const HANDOFF_WAIT_MS = 3 * 60 * 1000;
 const HANDOFF_ACK_MS = 30 * 1000;
 
-function probeTv(ip: string): Promise<Tv | null> {
-  return new Promise<Tv | null>(function (resolve) {
-    const request = http.get("http://" + ip + ":8001/api/v2/", function (response) {
-      let text = "";
-      response.setEncoding("utf8");
-      response.on("data", function (piece: string) {
-        text += piece;
-        if (text.length > 64 * 1024) request.destroy();
-      });
-      response.on("end", function () {
-        resolve(response.statusCode === 200 ? parseTv(ip, text) : null);
-      });
-    });
-    request.setTimeout(2000, function () {
-      request.destroy();
-    });
+/** A call to the TV's REST port, bounded in time and length; null for anything but a whole 200. */
+function tvRest(
+  ip: string,
+  path: string,
+  method: "GET" | "POST",
+  timeoutMs: number,
+  port = 8001
+): Promise<string | null> {
+  return new Promise<string | null>(function (resolve) {
+    const request = http.request(
+      { host: ip, port, path, method, signal: AbortSignal.timeout(timeoutMs) },
+      function (response) {
+        let text = "";
+        response.setEncoding("utf8");
+        response.on("data", function (piece: string) {
+          text += piece;
+          if (text.length <= 64 * 1024) return;
+          resolve(null);
+          request.destroy();
+        });
+        response.on("error", function () {
+          resolve(null);
+        });
+        response.on("end", function () {
+          resolve(response.statusCode === 200 ? text : null);
+        });
+      }
+    );
     request.on("error", function () {
       resolve(null);
     });
+    request.end();
   });
+}
+
+async function probeTv(ip: string): Promise<Tv | null> {
+  const text = await tvRest(ip, "/api/v2/", "GET", 2000);
+  return text === null ? null : parseTv(ip, text);
+}
+
+/** TizenShelf on the TV as the TV's REST port tells it, or opened there with `open`. */
+export function askForStore(
+  ip: string,
+  open: boolean,
+  timeoutMs: number,
+  port?: number
+): Promise<string | null> {
+  return tvRest(ip, STORE_REST_PATH, open ? "POST" : "GET", timeoutMs, port);
 }
 
 /** The TV's remote control: TLS that trusts Samsung's Smart View root only, or the plain port. */
@@ -57,6 +87,9 @@ export function productionDeps(dir: string, assets: Assets): Deps {
     dir,
     discover: () => discoverTvs(),
     probeTv,
+    askForStore: (ip, open, timeoutMs) =>
+      privateLan(ip) ? askForStore(ip, open, timeoutMs) : Promise.resolve(null),
+    version: VERSION,
     hostIpFor: (tvIp) => hostIpFor(tvIp, os.networkInterfaces()),
     addresses: () =>
       Object.values(os.networkInterfaces()).flatMap((list) =>

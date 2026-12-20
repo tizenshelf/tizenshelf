@@ -41,6 +41,12 @@ export interface TcpPlugin {
   listenSignIn(options: { path: string; port: number }): Promise<void>;
   stopSignIn(): Promise<void>;
   httpGet(options: { url: string; timeoutMs: number }): Promise<{ status: number; body: string }>;
+  /** TizenShelf on the TV at `host`, by the TV's REST port: asked for, or opened with `open`. */
+  tvStore(options: {
+    host: string;
+    open: boolean;
+    timeoutMs: number;
+  }): Promise<{ status: number; body: string }>;
   httpPost(options: {
     url: string;
     headers: Record<string, string>;

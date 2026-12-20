@@ -24,7 +24,7 @@ use std::net::{IpAddr, Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const SDB_PORT: u16 = 26101;
 /// The TV's remote control: plain on TVs from before 2018, TLS from then on.
@@ -38,6 +38,8 @@ const MAX_ACK_BODY: usize = 256;
 const MAX_ANSWER: usize = 8192;
 const MAX_TV_ANSWER: usize = 64 * 1024;
 const MAX_SAMSUNG_ANSWER: u64 = 1024 * 1024;
+/// The TV's REST address of TizenShelf (packages/core/src/tv-discovery.ts).
+const STORE_REST_PATH: &str = "/api/v2/applications/TizenShelf.App";
 const SAMSUNG_HOST: &str = "svdca.samsungqbe.com";
 const SIGN_IN_PATH: &str = "/signin/callback";
 
@@ -372,6 +374,48 @@ fn seal(tls: &mut ClientConnection, bytes: &[u8], stream: &mut TcpStream) -> std
         tls.write_tls(stream)?;
     }
     Ok(())
+}
+
+/// One call to the TV's REST port, bounded in length and, as a whole, in time.
+fn tv_rest(
+    address: SocketAddr,
+    method: &str,
+    path: &str,
+    timeout_ms: u64,
+) -> Result<(u16, String), Failure> {
+    let unreachable = |error: std::io::Error| fail("EHOSTUNREACH", error);
+    let timeout = Duration::from_millis(timeout_ms.max(1));
+    let end = Instant::now() + timeout;
+    let mut stream = TcpStream::connect_timeout(&address, timeout).map_err(unreachable)?;
+    stream
+        .write_all(
+            format!("{method} {path} HTTP/1.0\r\nHost: {address}\r\nContent-Length: 0\r\n\r\n")
+                .as_bytes(),
+        )
+        .map_err(unreachable)?;
+    let mut bytes = Vec::new();
+    let mut buffer = [0u8; 4096];
+    while bytes.len() < MAX_TV_ANSWER {
+        let left = end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(unreachable(ErrorKind::TimedOut.into()));
+        }
+        stream.set_read_timeout(Some(left)).map_err(unreachable)?;
+        match stream.read(&mut buffer).map_err(unreachable)? {
+            0 => break,
+            read => bytes.extend_from_slice(&buffer[..read]),
+        }
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    let status = text
+        .strip_prefix("HTTP/")
+        .and_then(|rest| rest.get(4..7))
+        .and_then(|code| code.parse().ok());
+    let body = text
+        .split_once("\r\n\r\n")
+        .map(|(_, body)| body)
+        .unwrap_or("");
+    Ok((status.unwrap_or(0), body.to_string()))
 }
 
 impl Tcp {
@@ -769,31 +813,20 @@ impl Tcp {
             .and_then(|rest| rest.strip_suffix(":8001/api/v2/"))
             .ok_or_else(refused)?;
         let address = private_host(host).ok_or_else(refused)?;
-        let timeout = Duration::from_millis(timeout_ms.max(1));
-        let unreachable = |error: std::io::Error| fail("EHOSTUNREACH", error);
-        let mut stream = TcpStream::connect_timeout(&SocketAddr::from((address, 8001)), timeout)
-            .map_err(unreachable)?;
-        stream
-            .set_read_timeout(Some(timeout))
-            .map_err(unreachable)?;
-        stream
-            .write_all(format!("GET /api/v2/ HTTP/1.0\r\nHost: {host}:8001\r\n\r\n").as_bytes())
-            .map_err(unreachable)?;
-        let mut bytes = Vec::new();
-        stream
-            .take(MAX_TV_ANSWER as u64)
-            .read_to_end(&mut bytes)
-            .map_err(unreachable)?;
-        let text = String::from_utf8_lossy(&bytes);
-        let status = text
-            .strip_prefix("HTTP/")
-            .and_then(|rest| rest.get(4..7))
-            .and_then(|code| code.parse().ok());
-        let body = text
-            .split_once("\r\n\r\n")
-            .map(|(_, body)| body)
-            .unwrap_or("");
-        Ok((status.unwrap_or(0), body.to_string()))
+        tv_rest((address, 8001).into(), "GET", "/api/v2/", timeout_ms)
+    }
+
+    /// TizenShelf on the TV, by the same port: asked for, or opened there with `open`.
+    pub fn tv_store(
+        &self,
+        host: &str,
+        open: bool,
+        timeout_ms: u64,
+    ) -> Result<(u16, String), Failure> {
+        let address = private_host(host)
+            .ok_or_else(|| fail("EACCES", "Only a TV on the home network can be asked"))?;
+        let method = if open { "POST" } else { "GET" };
+        tv_rest((address, 8001).into(), method, STORE_REST_PATH, timeout_ms)
     }
 
     /// Samsung's certificate request: https to their service only; the answer comes back as base64.
@@ -905,6 +938,9 @@ mod tests {
         }
         assert!(tcp.http_get("http://8.8.8.8:8001/api/v2/", 100).is_err());
         assert!(tcp.http_get("http://10.0.0.1:8001/other", 100).is_err());
+        for host in ["8.8.8.8", "127.0.0.1", "tv.local", "10.0.0.1:8001/other?"] {
+            assert_eq!(tcp.tv_store(host, true, 100).unwrap_err().code, "EACCES");
+        }
         let none = HashMap::new();
         assert_eq!(
             tcp.http_post("https://example.com/x", &none, "")
@@ -986,6 +1022,42 @@ mod tests {
         tcp.stop_serving(id);
         thread::sleep(Duration::from_millis(100));
         TcpListener::bind(at).expect("the handoff port is closed after stopping");
+    }
+
+    #[test]
+    fn the_tv_is_asked_for_the_store_and_a_slow_or_long_answer_ends() {
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = server.local_addr().unwrap();
+        thread::spawn(move || {
+            for client in server.incoming() {
+                let mut client = client.unwrap();
+                let request = read_request(&mut client).unwrap();
+                match request.target.as_str() {
+                    "/slow" => {
+                        // A byte now and then: each read is quick, the whole is not.
+                        while client.write_all(b"x").is_ok() {
+                            thread::sleep(Duration::from_millis(20));
+                        }
+                    }
+                    "/long" => while client.write_all(&[b'x'; 4096]).is_ok() {},
+                    target => {
+                        let said = format!("{} {target}", request.method);
+                        respond(&mut client, 200, "application/json", said.as_bytes());
+                    }
+                }
+            }
+        });
+        for method in ["GET", "POST"] {
+            let (status, body) = tv_rest(address, method, STORE_REST_PATH, 2000).unwrap();
+            assert_eq!(status, 200);
+            assert_eq!(
+                body,
+                format!("{method} /api/v2/applications/TizenShelf.App")
+            );
+        }
+        assert!(tv_rest(address, "GET", "/slow", 200).is_err());
+        let (_, body) = tv_rest(address, "GET", "/long", 5000).unwrap();
+        assert!(body.len() <= MAX_TV_ANSWER);
     }
 
     #[test]

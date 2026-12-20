@@ -7,7 +7,13 @@ import os from "node:os";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
-const { discoverTvs, lanPrefixes, parseTv, subnetPrefix } = require("../dist/tv-discovery.js");
+const {
+  discoverTvs,
+  lanPrefixes,
+  parseStoreOnTv,
+  parseTv,
+  subnetPrefix
+} = require("../dist/tv-discovery.js");
 
 const answer = (device) => JSON.stringify({ device });
 const TV = {
@@ -214,4 +220,29 @@ test("without options this computer's LAN is scanned; SSDP that fails gives no a
   t.mock.method(os, "networkInterfaces", () => ({}));
   fakeUdp(t, (socket) => socket.emit("error", new Error("EADDRINUSE")));
   assert.deepEqual(await discoverTvs({ timeoutMs: 5000 }), []);
+});
+
+test("the TV's answer about TizenShelf is read strictly", () => {
+  const said = { id: "TizenShelf.App", name: "TizenShelf", version: "0.11.0" };
+  const read = (change) => parseStoreOnTv(JSON.stringify({ ...said, ...change }));
+  assert.deepEqual(read({ running: false, visible: true }), {
+    version: "0.11.0",
+    running: false,
+    visible: true
+  });
+  assert.deepEqual(read({ visible: "yes" }), { version: "0.11.0", running: null, visible: null });
+  for (const change of [
+    { id: "Other.App" },
+    { version: undefined },
+    { version: 11 },
+    { version: "0.11" },
+    { version: "0.11.0<b>" },
+    { version: "0.11.0\n" },
+    { version: "1".repeat(9) + ".0.0" }
+  ]) {
+    assert.equal(read(change), null, JSON.stringify(change));
+  }
+  for (const text of ["", "null", "[]", '{"code":404,"message":"Not found error."}']) {
+    assert.equal(parseStoreOnTv(text), null, text);
+  }
 });
