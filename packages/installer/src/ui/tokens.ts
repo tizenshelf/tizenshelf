@@ -76,6 +76,8 @@ export const tv = {
   litEdge: "#14161b",
   dimTop: "#2a2f38",
   dimBottom: "#121418",
+  /** The screen while the TV restarts. */
+  dark: "#08090b",
   gloss: "rgba(255, 255, 255, 0.1)",
   shadow: "#000000",
   white: "#ffffff",

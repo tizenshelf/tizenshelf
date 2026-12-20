@@ -29,6 +29,8 @@ export type StepId =
 export function previousStep(step: StepId): StepId | null {
   if (step === "developer-mode") return "find";
   if (step === "sign-in" || step === "install") return "developer-mode";
+  // Only from a last screen that did not see the restart.
+  if (step === "done") return "lock";
   return null;
 }
 
@@ -72,18 +74,20 @@ export interface InstallerState {
    * person (Check now, another TV), or it would carry them forward again at once.
    */
   paused: boolean;
+  /** On the last screen: this device saw the TV restart with its own address, so it can install apps. */
+  restartSeen: boolean;
   /**
    * The last step's answer has held for a while: "unseen" (the TV silent for three minutes) or
-   * "restart" (the address right for half a minute, no restart seen), where the person may say it is
-   * done; "not-set" (the TV still has this device's address after three minutes).
+   * "restart" (the address right for half a minute, no restart seen), where the person may say that
+   * the TV restarted; "not-set" (the TV still has this device's address after three minutes).
    */
   lockLate: "unseen" | "restart" | "not-set" | null;
   /**
-   * Keys this device sends to the TV on the Developer Mode and last steps (remote.ts): "allow" while
-   * the TV asks the person to allow it, "sending", then "typed" after the address, "denied" when the
-   * person did not allow it, "failed" when the TV did not answer.
+   * Keys this device sends to the TV on the Developer Mode and last steps (remote.ts): "connecting"
+   * from the press, "allow" while the TV asks the person to allow it, "sending", then "sent";
+   * "denied" when the person did not allow it, "failed" when the TV did not answer.
    */
-  remote: "allow" | "sending" | "typed" | "denied" | "failed" | null;
+  remote: "connecting" | "allow" | "sending" | "sent" | "denied" | "failed" | null;
   /** The button `remote` answers: "open" the Developer Mode dialog or "type" the address. */
   remoteFor: "open" | "type" | null;
   /**
@@ -176,9 +180,14 @@ export interface Deps {
   pollMs: number;
   /**
    * Presses `keys` on the TV's remote control (the core's tv-remote sendKeys); resolves with the
-   * token to use next time.
+   * token to use next time. `onStep`: the TV asks the person, or the keys go.
    */
-  sendKeys(tvIp: string, token: string | null, keys: string[]): Promise<string | null>;
+  sendKeys(
+    tvIp: string,
+    token: string | null,
+    keys: string[],
+    onStep: (step: "allow" | "sending") => void
+  ): Promise<string | null>;
 }
 
 /** The certificate in hand; it never goes into the state the page can read. */
@@ -226,6 +235,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     problem: null,
     notices: [],
     paused: false,
+    restartSeen: false,
     lockLate: null,
     remote: null,
     remoteFor: null,

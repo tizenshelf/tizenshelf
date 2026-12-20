@@ -77,6 +77,9 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "find-no-wifi" to Shot(state("find") { problem("NO_HOST_IP") }),
     "find-not-allowed" to Shot(state("find"), localNetworkRefused = true),
     "dev" to Shot(state("developer-mode") { atTv() }),
+    "dev-connecting" to Shot(state("developer-mode") { atTv().put("remote", "connecting").put("remoteFor", "open") }),
+    "dev-allow" to Shot(state("developer-mode") { atTv().put("remote", "allow").put("remoteFor", "open") }),
+    "dev-silent" to Shot(state("developer-mode") { atTv().put("remote", "failed").put("remoteFor", "open") }),
     "dev-late" to Shot(state("developer-mode") { atTv() }, waitMs = 31_000),
     "dev-paused" to Shot(state("developer-mode") { atTv().put("paused", true) }),
     "dev-restart" to Shot(state("developer-mode") { atTv().problem("TV_NOT_RESTARTED") }),
@@ -107,9 +110,13 @@ val STATES: Map<String, Shot> = linkedMapOf(
         },
     ),
     "lock-restart" to Shot(state("lock") { signed().problem("LOCK_NOT_RESTARTED") }),
+    "lock-typing" to Shot(state("lock") { signed().problem("LOCK_NOT_SET", "192.0.2.24").put("remote", "sending").put("remoteFor", "type") }),
+    "lock-sent" to Shot(state("lock") { signed().problem("LOCK_NOT_SET", "192.0.2.24").put("remote", "sent").put("remoteFor", "type") }),
+    "lock-restarting" to Shot(state("lock") { signed().problem("LOCK_RESTARTING") }),
     "lock-restart-late" to Shot(state("lock") { signed().problem("LOCK_NOT_RESTARTED").put("lockLate", "restart") }),
     "lock-off" to Shot(state("lock") { signed().problem("LOCK_OFF") }),
-    "done" to Shot(state("done") { atTv().put("duid", "D") }),
+    "done" to Shot(state("done") { atTv().put("duid", "D").put("restartSeen", true) }),
+    "done-unseen" to Shot(state("done") { atTv().put("duid", "D") }),
 )
 
 /** The steps with the most words: their last line must never sit under the actions. */

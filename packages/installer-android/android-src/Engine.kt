@@ -51,7 +51,9 @@ data class EngineState(
     /** The last step's answer has held for a while (types.ts, lockLate): unseen, restart, not-set. */
     val lockLate: String? = null,
     val update: Release? = null,
-    /** What the keys sent to the TV did (types.ts, remote): allow, sending, typed, denied, failed. */
+    /** On the last screen: the engine saw the TV restart, so the TV can install apps. */
+    val restartSeen: Boolean = false,
+    /** What the keys sent to the TV do (types.ts, remote): connecting, allow, sending, sent, denied, failed. */
     val remote: String? = null,
     /** The button [remote] answers: "open" the Developer Mode dialog or "type" the address. */
     val remoteFor: String? = null,
@@ -96,6 +98,7 @@ data class EngineState(
                 notices = (0 until notices.length()).mapNotNull { words(notices.optJSONObject(it)) },
                 paused = json.optBoolean("paused"),
                 lockLate = json.text("lockLate"),
+                restartSeen = json.optBoolean("restartSeen"),
                 update = update?.let { Release(it.optString("version"), it.optString("url")) },
                 remote = json.text("remote"),
                 remoteFor = json.text("remoteFor"),
@@ -108,6 +111,7 @@ data class EngineState(
 fun previousStep(step: String): String? = when (step) {
     "developer-mode" -> "find"
     "sign-in", "install" -> "developer-mode"
+    "done" -> "lock"
     else -> null
 }
 

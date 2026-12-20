@@ -28,7 +28,8 @@ test("back returns to the step before, and the first step has none", async () =>
   assert.equal(engine.state().step, "find");
   assert.equal(previousStep("find"), null);
   assert.equal(previousStep("sign-in"), "developer-mode");
-  assert.equal(previousStep("done"), null);
+  assert.equal(previousStep("done"), "lock", "back to the restart");
+  assert.equal(previousStep("lock"), null);
   engine.stop();
 });
 

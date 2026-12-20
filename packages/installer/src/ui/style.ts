@@ -115,8 +115,15 @@ b{font-weight:${font.strong};color:var(--on)}
 .press{margin-top:${px(size.space1)}}
 .steps>li.lead::before{top:${px((size.control - size.stepBadge) / 2)}}
 .lead>div>.press{margin-top:0}
-.press .err{margin:${px(size.space1)} 0 0}
-.or{margin-top:${px(size.space1)}}
+.answer{display:grid;margin-top:${px(size.space1)}}
+.answer>*{grid-area:1/1;min-width:0}
+.keep{visibility:hidden}
+.said{display:flex;gap:${px(size.space1)}}
+.said+.or{margin-top:${px(size.space1)}}
+.said .ic{margin-top:${px(size.space1 / 4)}}
+.said.ask{font-weight:${font.medium}}
+.said.ask .ic{fill:var(--pri)}.said.ok .ic{fill:var(--ok)}.said.bad .ic{fill:var(--err)}
+.dot{flex:none;width:${px(size.phaseDot)};height:${px(size.phaseDot)};margin:${px(size.space1)} ${px((size.icon - size.phaseDot) / 2)} 0;border-radius:50%;background:var(--pri)}
 kbd{font:inherit;font-size:${px(size.small)};font-weight:${font.strong};display:inline-block;min-width:${font.keyWidth};text-align:center;line-height:1.6;padding:0 ${px(size.space1 / 2)};margin:0 ${px(size.hairline)};border-radius:${px(size.keyRadius)};background:var(--schh)}
 .addr{display:flex;align-items:center;gap:${px(size.space1)};margin-top:${px(size.space1 + size.space1 / 2)};padding:${px(size.space1 + size.space1 / 4)} ${px(size.space1)} ${px(size.space1 + size.space1 / 4)} ${px(size.space3)};border-radius:${px(size.radius)};background:var(--sch)}
 .addr>div{flex:1;min-width:0}
@@ -156,10 +163,11 @@ kbd{font:inherit;font-size:${px(size.small)};font-weight:${font.strong};display:
 
 .phases{list-style:none;margin:${px(size.space1)} 0 ${px(size.space2)};padding:0}
 .phases li{display:flex;align-items:center;gap:${px(size.space2)};padding:${px(size.space1 / 2 + size.space1 / 4)} 0;color:var(--onv)}
-.phases .done,.phases .now{color:var(--on)}
-.phases .now{font-weight:${font.medium}}
+.phases .done,.phases .now,.phases .miss{color:var(--on)}
+.phases .now,.phases .miss{font-weight:${font.medium}}
 .phases .ic,.phases i{width:${px(size.phaseIcon)};height:${px(size.phaseIcon)};flex:none}
 .phases .ic{fill:var(--ok)}
+.phases .miss .ic{fill:var(--pri)}
 .phases i{display:grid;place-items:center}
 .phases i::before{content:"";width:${px(size.phaseRing)};height:${px(size.phaseRing)};border-radius:50%;border:${px(size.focus)} dashed var(--ol)}
 .phases .now i::before{width:${px(size.phaseDot)};height:${px(size.phaseDot)};border:0;background:var(--pri)}
@@ -167,6 +175,8 @@ kbd{font:inherit;font-size:${px(size.small)};font-weight:${font.strong};display:
 .acts{display:flex;align-items:center;gap:${px(size.space1)};margin-top:${px(size.space3)};min-height:${px(size.control)}}
 .acts .working{flex:1;margin:0 ${px(size.space2)} 0 0}
 .acts .working p{margin-top:${px(size.space1 / 2)}}
+.acts.stack{flex-direction:column;align-items:flex-start}
+.stack .mini{margin:0}
 .acts>.wave{width:${px(size.space12)}}
 .btn{font:inherit;font-weight:${font.medium};display:inline-flex;align-items:center;justify-content:center;gap:${px(size.space1)};min-height:${px(size.control)};padding:0 ${px(size.space3)};border:0;border-radius:${full};text-decoration:none;white-space:nowrap;cursor:pointer;transition:box-shadow ${ms(motion.state)},background-color ${ms(motion.state)}}
 .pri{background:var(--pri);color:var(--onpri)}
@@ -177,6 +187,7 @@ kbd{font:inherit;font-size:${px(size.small)};font-weight:${font.strong};display:
 .trail{width:${px(size.space2 + size.space1 / 4)};height:${px(size.space2 + size.space1 / 4)}}
 .btn:disabled{background:var(--sc);background:${mix("var(--on)", 12)};color:var(--onv);color:${mix("var(--on)", 38)};cursor:default}
 .sec:disabled{background:transparent}
+.held:disabled{background:var(--schh);color:var(--on)}
 :focus-visible{outline:${focus};outline-offset:${px(size.focus)}}
 @media (hover:hover){
 .btn:not(:disabled):hover,.icon:hover,.tvrow:hover{box-shadow:inset 0 0 0 ${px(size.page)} ${mix("currentColor", 8)}}

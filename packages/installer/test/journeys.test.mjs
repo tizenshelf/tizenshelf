@@ -217,9 +217,9 @@ test("from the first page to Done, with the lock step", { skip }, async (t) => {
   await page.waitForSelector(".wave[data-p]", { timeout: 4000 });
   await heading(page, "Point Developer mode back at the TV");
   tv.trusts = "127.0.0.1";
-  await page.waitForSelector("text=The TV has 127.0.0.1. Restart the TV", { timeout: 4000 });
+  await heading(page, "Now restart the TV");
   tv.restart();
-  await heading(page, "TizenShelf is on your TV");
+  await heading(page, "TizenShelf is ready");
 });
 
 // At the installer's own pace: Developer Mode is checked every 3 s.
@@ -289,14 +289,14 @@ test("each failure says what happened, and its button tries again", { skip }, as
   await press(page, "Try again");
   await heading(page, "Point Developer mode back at the TV");
   // The TV is seen with this computer's address: waiting, and no way past the step.
-  assert.equal(await page.isVisible("text=Done on the TV"), false);
+  assert.equal(await page.isVisible("text=I restarted the TV"), false);
   // The TV trusts another computer now: said on the lock step, which goes on by itself once done.
   tv.trusts = "192.0.2.77";
   await page.waitForSelector("#app .att", { timeout: 4000 });
   tv.trusts = "127.0.0.1";
-  await page.waitForSelector("text=The TV has 127.0.0.1. Restart the TV", { timeout: 4000 });
+  await heading(page, "Now restart the TV");
   tv.restart();
-  await heading(page, "TizenShelf is on your TV");
+  await heading(page, "TizenShelf is ready");
 });
 
 test("Stop while sending leaves the TV as it was", { skip }, async (t) => {
@@ -349,11 +349,11 @@ test("a reload in each step opens where the engine is", { skip }, async (t) => {
   await page.reload();
   await heading(page, "Point Developer mode back at the TV");
   tv.trusts = "127.0.0.1";
-  await page.waitForSelector("text=The TV has 127.0.0.1. Restart the TV", { timeout: 4000 });
+  await heading(page, "Now restart the TV");
   tv.restart();
-  await heading(page, "TizenShelf is on your TV");
+  await heading(page, "TizenShelf is ready");
   await page.reload();
-  await heading(page, "TizenShelf is on your TV");
+  await heading(page, "TizenShelf is ready");
 });
 
 test("two tabs show the same step, whichever one is used", { skip }, async (t) => {
