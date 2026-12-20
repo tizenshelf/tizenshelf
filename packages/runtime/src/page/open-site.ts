@@ -141,8 +141,9 @@ export function prepareSite(site: SiteMod): Promise<PreparedSite | null> {
     const page =
       '<!doctype html><html><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=1920"><style>' +
-      HOST_STYLE +
+      // (after the start screen's style, which has the colour of the app's own page)
       style +
+      HOST_STYLE +
       "</style><script>document.write(" +
       literal(screen) +
       ")</script><script>window.__tizenshelfHost=" +

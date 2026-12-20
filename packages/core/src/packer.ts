@@ -19,7 +19,7 @@ import { packageIdFor, widgetVersionFor } from "./package-id";
 import { attributeOf, parseXml, type XmlElement } from "./xml";
 import { letterTileBackground } from "./letter-tile";
 import { readPng, startColours } from "./start-colours";
-import { htmlEscape, startBackground, startMarkup } from "./start-markup";
+import { htmlEscape, startBackground, startColour, startMarkup } from "./start-markup";
 
 export interface RuntimeFiles {
   /** The page shim, bundled (shim.js). */
@@ -160,7 +160,12 @@ function addRuntimeFiles(out: Map<string, Buffer>, runtime: RuntimeFiles): void 
 // policy may refuse a style in the page.
 function startStyle(css: Buffer, entryId: string, colours: string, icon: boolean): Buffer {
   const background = startBackground(colours);
+  // A TV shows a page's plain colour while it still draws the page's first picture, and black when
+  // the page has none: Tizen 9 did for 0.2 s of each start, under a screen that is all one layer.
   const rules =
+    "html{background:" +
+    startColour(colours) +
+    "}\n" +
     (background ? "#os-start{background:" + background + "}\n" : "") +
     (icon ? "" : "#os-start .icon{background-image:" + letterTileBackground(entryId) + "}\n");
   return Buffer.concat([css, fromString(rules)]);

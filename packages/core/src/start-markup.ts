@@ -30,6 +30,17 @@ export function startMarkup(name: string, icon: string): string {
 
 const COLOURS = /^(#[0-9a-f]{6}),(#[0-9a-f]{6})$/;
 
+/** The colour between two colours ("#rrggbb,#rrggbb"), or the dark of start.css. */
+export function startColour(colours: string): string {
+  const pair = COLOURS.exec(colours);
+  if (!pair) return "#0d0c0b";
+  const mean = [1, 3, 5].map(function (at) {
+    const both = parseInt(pair[1].substr(at, 2), 16) + parseInt(pair[2].substr(at, 2), 16);
+    return ("0" + (both >> 1).toString(16)).slice(-2);
+  });
+  return "#" + mean.join("");
+}
+
 /** The screen's background for two colours ("#rrggbb,#rrggbb"), or "" for the dark of start.css. */
 export function startBackground(colours: string): string {
   const pair = COLOURS.exec(colours);
