@@ -90,7 +90,9 @@ Change them in **Settings** > **Updates and quiet hours**, in steps of 30
 minutes.
 
 Every five minutes, while the store's service runs, the store looks for apps
-set to **Automatic** that have an update. It installs an update only when all
+set to **Automatic** that have an update. The first look is five minutes after
+the service starts, because the TV closes an app while it installs a new
+version of it. The store installs an update only when all
 of these are true:
 
 - The TV's clock is inside the quiet hours.
