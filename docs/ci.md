@@ -1,7 +1,8 @@
 # Continuous integration
 
-Each workflow in `.github/workflows/`: what it checks, when it runs, the local
-command that does the same, and what to do when it is red. The `main` ruleset
+For a contributor with a red check, and for a maintainer: each workflow in
+`.github/workflows/`, what it checks, when it runs, the local command that
+does the same, and what to do when it is red. The `main` ruleset
 requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 `commitlint` (from `commits`) and `tv-pass` (from `release-pr`).
 
@@ -54,9 +55,8 @@ requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
   `src-tauri/`, `scripts/build.mjs` and `scripts/mac-tools.sh`), every night
   and for every release. To run it locally: "The `.dmg` on Linux" in
   `packages/installer-desktop/README.md`.
-- Nothing runs on a Mac. GitHub's Mac runners gave no runner for hours at
-  times, so the owner removed the `mac` job (16 December 2026). Linux builds
-  the two Mac single files on every run that builds installers:
+- Nothing runs on a Mac. Linux builds the two Mac single files on every run
+  that builds installers:
   `scripts/build-sea.mjs` puts the program into the official Node for the
   Mac, and `rcodesign` signs the file. Linux checks what it can read:
 
