@@ -19,6 +19,10 @@ const { chromium } = skip ? {} : await import("playwright-core");
 
 // app.test serves the package; site.test is the website, which the running test answers for.
 let site;
+const MOVED = {
+  "/tv": "http://www.site.test/tv",
+  "/robots.txt": "http://www.site.test/robots.txt"
+};
 const server = createServer((request, response) => {
   if (request.url === "/favicon.ico") return response.writeHead(404).end();
   if (request.headers.host === "app.test") return servePackage(request.url, response);
@@ -26,7 +30,7 @@ const server = createServer((request, response) => {
   if (site.down) return request.socket.destroy();
   // as youtube.com does
   if (request.headers.host === "site.test")
-    return response.writeHead(301, { Location: "http://www.site.test" + request.url }).end();
+    return response.writeHead(301, { Location: MOVED[request.url] }).end();
   if (request.url === "/robots.txt") return response.writeHead(200, site.robotsHeaders).end();
   return response.writeHead(200, { "Content-Type": "text/html", ...site.headers }).end(SITE);
 });
