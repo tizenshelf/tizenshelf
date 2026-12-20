@@ -1,9 +1,9 @@
 # Catalog and trust
 
-Where the apps come from, how the catalog checks them, how the catalog is
-signed and what your TV checks before an install.
-[How it stays safe](security-model.md) is the short version, with the code
-that does each step.
+For a person who wants to know why to trust an app from the store: where the
+apps come from, how the catalog checks them, how the catalog is signed and
+what your TV checks before an install. [How it stays safe](security-model.md)
+names the code that does each step.
 
 The catalog is live at
 [tizenshelf.github.io/tizenshelf-catalog](https://tizenshelf.github.io/tizenshelf-catalog/).
@@ -38,26 +38,25 @@ Each app is one JSON file in its `apps/` folder.
 Every app shows its badge, its author and what it can access before you
 install it.
 
-| Badge         | What it means                                                                                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Verified**  | Rebuilt from its source and identical to the published file, clean in the TV emulator, confirmed by its author, and approved by a reviewer once. |
-| **Reviewed**  | Scanned, and a reviewer looked at the package and its entry.                                                                                     |
-| **Community** | Static scan only: no malware scanner or emulator run. Nobody reviewed it.                                                                        |
+| Badge         | What it means                                                                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Verified**  | Rebuilt from its source and identical to the published file, clean in the TV emulator, confirmed by its author, and approved by a reviewer once.                 |
+| **Reviewed**  | Scanned, and a reviewer looked at the package and its entry.                                                                                                     |
+| **Community** | Scanned as every app is: the static scan, the malware scanners and the run in the TV emulator. The owner approved the listing. Nobody read the package in depth. |
 
 No app has the **Verified** badge yet. The catalog tools refuse the badge
 without a matching rebuild and the author's confirmation file.
 
-The TV shows **Community** apps with the others and installs one only after a
-full warning. The phone page shows them only while **Show unreviewed apps** is
-on. A Community app listed in the
-catalog gets new versions from the update bot, and the store installs them as
-the app's update setting says.
+The store shows **Community** apps with the others while **Show unreviewed
+apps** is on, as it is at first, and installs one only after a full warning.
+A Community app gets new versions from the update bot, and the store
+installs them as the app's update setting says.
 
-The catalog tools can also publish a second list of Community apps, found
-by a search of GitHub and npm instead of an entry in `apps/`. The store
-would show those apps only while **Show unreviewed apps** is on, and never
-update them. That search does not run yet,
-so every app in the catalog today has an entry.
+Every day, the catalog searches GitHub and npm for apps and proposes each
+one that it finds as an entry, in a pull request that the owner approves.
+The catalog tools can also publish such apps as a second list, without an
+entry in `apps/`. The store would never update the apps of that list. The
+catalog does not publish it, so every app in the catalog today has an entry.
 
 ## What the app page shows
 
@@ -85,14 +84,10 @@ that its catalog entry lists.
    you.
 2. The scan runs without any secret. It downloads the file and checks the
    pinned size and hash. Then it:
-   - reads every file of the package for risky code: privileges, hosts,
-     `eval`, remote scripts, `child_process`, the shared folder, the debug
-     bridge and its protocol, connections to the TV itself, obfuscated code
-     and native binaries,
-   - flags any privilege above the public level,
-   - runs ClamAV, OSV-Scanner and YARA,
-   - looks up the package on VirusTotal by its hash, when the catalog has a
-     VirusTotal key. It never uploads the package,
+   - reads every file of the package for risky code, and flags any privilege
+     above the public level,
+   - runs ClamAV, OSV-Scanner and YARA, and looks up the package on
+     VirusTotal when the catalog has a key,
    - runs the app in the TV emulator with the clock set to now, +30, +90 and
      +365 days. Every request to a host that the entry does not declare is a
      finding,
@@ -100,32 +95,32 @@ that its catalog entry lists.
    - compares the version with the earlier one,
    - asks GitHub and npm directly about the source. It never takes these facts
      from the pull request.
+
+   The catalog's
+   [review document](https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/review.md#the-scan)
+   has each check in full.
+
 3. A bot comment shows the result as a review card.
 4. A reviewer reviews a new app and approves it.
 
 ### When an update merges alone
 
-An update from the catalog's update bot can merge without a reviewer. All of
-these must be true:
+An update from the catalog's update bot can merge without a reviewer only
+when all of these are true:
 
-- A reviewer approved the app before. It has the **Reviewed** or **Verified**
-  badge.
-- Only the version pins changed.
-- The facts from GitHub and npm match the entry.
-- The app asks for nothing new and talks to no new domain. The scan has no new
-  finding of a rule that the approved version did not have. A new finding of a
-  rule that it had is a note in the comment.
-- The emulator run is clean at every clock setting. YARA, ClamAV and OSV are
-  clean. For the store's own release, signed by its release workflow, YARA,
-  scan findings and new hosts are notes: the store talks to the TV's installer
-  by design. New accesses still need a reviewer.
+- A reviewer approved the app before.
+- Only the version pins changed, and the facts from GitHub and npm match the
+  entry.
+- The app asks for nothing new and talks to no new domain, and the scan has
+  no finding of a new kind.
+- The emulator run and the malware scanners are clean.
 - No `upstream-changed` issue is open for the app.
 
 If one rule fails, a reviewer decides, and the comment says which rule failed.
 A version that merged alone reaches TVs later. The early group gets it 24
-hours after the merge, and everyone else 72 hours after. The full rules are in the
-catalog's
-[review document](https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/review.md).
+hours after the merge, and everyone else 72 hours after. The rules in full,
+with the exception for the store's own release, are in the catalog's
+[merge document](https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/merging.md).
 
 Every day, the catalog asks GitHub and npm again about every app. If an owner,
 a tag, a release file or an npm maintainer changed, it opens an
