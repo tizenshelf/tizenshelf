@@ -53,6 +53,8 @@ export interface RemoteOptions {
   gapMs?: number;
   /** How long the person has to allow the connection on the TV; 60 s by default. */
   allowMs?: number;
+  /** Told what happens once the TV answers: "allow" while it asks the person, then "sending". */
+  onStep?: (step: "allow" | "sending") => void;
 }
 
 /** Pressed in Apps, these open the Developer Mode dialog. */
@@ -81,6 +83,8 @@ export function addressKeys(address: string): string[] {
 const KEY_GAP_MS = 350;
 const ALLOW_WAIT_MS = 60 * 1000;
 const CONNECT_TIMEOUT_MS = 5000;
+/** A TV that knows this device lets it in at once; after this long, it is asking the person. */
+const ASK_AFTER_MS = 1000;
 /** After the person allowed it, the TV's question closes before keys reach the screen behind it. */
 const AFTER_ALLOW_MS = 1000;
 const TOKEN = /^[0-9A-Za-z]{1,64}$/;
@@ -134,9 +138,15 @@ function connect(
  * knows, after the person allows it without one. REMOTE_DENIED when the person did not allow it in
  * time, REMOTE_CLOSED when the TV closed the connection first.
  */
-function admitted(client: WebSocketClient, allowMs: number): Promise<string | null> {
+function admitted(
+  client: WebSocketClient,
+  allowMs: number,
+  asking: () => void
+): Promise<string | null> {
   return new Promise<string | null>(function (resolve, reject) {
+    const ask = setTimeout(asking, ASK_AFTER_MS);
     const timer = setTimeout(function () {
+      clearTimeout(ask);
       reject(codedError("REMOTE_DENIED", "The TV did not let the connection in"));
     }, allowMs);
     client.onMessage(function (text) {
@@ -147,6 +157,7 @@ function admitted(client: WebSocketClient, allowMs: number): Promise<string | nu
         return;
       }
       if (message.event === "ms.channel.connect") {
+        clearTimeout(ask);
         clearTimeout(timer);
         const given = message.data?.token;
         const token = typeof given === "string" || typeof given === "number" ? String(given) : "";
@@ -155,11 +166,13 @@ function admitted(client: WebSocketClient, allowMs: number): Promise<string | nu
         message.event === "ms.channel.timeOut" ||
         message.event === "ms.channel.unauthorized"
       ) {
+        clearTimeout(ask);
         clearTimeout(timer);
         reject(codedError("REMOTE_DENIED", "The TV did not let the connection in"));
       }
     });
     client.onClose(function () {
+      clearTimeout(ask);
       clearTimeout(timer);
       reject(codedError("REMOTE_CLOSED", "The TV closed the connection"));
     });
@@ -192,8 +205,11 @@ export function sendKeys(
   const allowMs = options?.allowMs || ALLOW_WAIT_MS;
   return connect(socket, host, token).then(function (client) {
     let next: string | null = token;
-    return admitted(client, allowMs)
+    return admitted(client, allowMs, function () {
+      options?.onStep?.("allow");
+    })
       .then(function (given) {
+        options?.onStep?.("sending");
         next = given || token;
         return next === token ? undefined : wait(AFTER_ALLOW_MS);
       })

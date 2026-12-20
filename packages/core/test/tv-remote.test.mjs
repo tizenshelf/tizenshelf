@@ -63,6 +63,29 @@ test("the first connection gives the token the TV hands out once the person allo
   await tv.server.close();
 });
 
+test("it says when the TV asks the person, and when the keys go", async () => {
+  const known = await fakeTv({ event: "ms.channel.connect", data: { token: "11223344" } });
+  const steps = [];
+  await sendKeys(to(known.server.port), "127.0.0.1", "11223344", ["KEY_1"], {
+    gapMs: 0,
+    onStep: (step) => steps.push(step)
+  });
+  assert.deepEqual(steps, ["sending"]);
+  await known.server.close();
+
+  const asks = await fakeTv(null);
+  const asked = [];
+  await assert.rejects(
+    sendKeys(to(asks.server.port), "127.0.0.1", null, ["KEY_1"], {
+      allowMs: 1500,
+      onStep: (step) => asked.push(step)
+    }),
+    { code: "REMOTE_DENIED" }
+  );
+  assert.deepEqual(asked, ["allow"]);
+  await asks.server.close();
+});
+
 test("a person who does not allow it in time is REMOTE_DENIED, and no key goes", async () => {
   for (const first of [
     { event: "ms.channel.timeOut" },
