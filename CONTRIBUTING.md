@@ -180,6 +180,22 @@ The site has its own packages in `site-docs/`, so the store does not need
 them. Both commands install them the first time. After a change to
 `site-docs/package-lock.json`, run `npm ci --prefix site-docs` again.
 
+### Words
+
+Text for people, on a screen or in a document, follows these rules:
+
+- Write short sentences: one fact in each, in the active voice and the
+  present tense. Address the reader as "you".
+- Use one word for one thing. [docs/glossary.md](docs/glossary.md) lists the
+  words, and the words not to use.
+- Say what the person does before you say why. Number the steps, and start
+  each with the verb.
+- Write a name on the TV in **bold**, as the store's `en.json` spells it.
+- Leave out a sentence that nobody acts on, and a claim without its proof
+  on the page or one link away.
+- A page says in its first two lines who it is for and what it does. Keep it
+  under about 1,500 words.
+
 ## Where the rest is
 
 | You want to know                                       | Read                                         |
