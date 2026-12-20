@@ -45,6 +45,18 @@ cd tizenshelf
 npm ci
 ```
 
+To make an installer from your copy:
+
+```sh
+npm run build
+npm run build:installer           # one installer file for this system
+npm run build:installer-android   # the Android installer (needs an Android SDK)
+```
+
+`npm run build:installer` writes
+`packages/installer/out/tizenshelf-installer-<os>-<arch>` (with `.exe` on
+Windows).
+
 ## The three commands
 
 ```sh
@@ -139,6 +151,9 @@ Node 4.4.3. Compiled code must not use:
   `String.prototype.padStart` at run time;
 - a runtime dependency: `packages/core/package.json` has no `dependencies`.
 
+TypeScript is pinned to 5.9.x, because later versions drop `target: ES5`. CI
+checks the Node 4.4.3 floor.
+
 In tests, LAN addresses use `192.0.2.x`. Fixtures are never named `*.wgt` or
 `*.zip`.
 
@@ -150,11 +165,28 @@ files (`scripts/notices.mjs`, and `android-src/notices.gradle` of the Android
 installer). When a build stops with "no licence text", read the licence of the
 new dependency and add its text to `LICENSES/<SPDX name>.txt`.
 
+### Documents
+
+The pages in `docs/` are also the website's pages. To see them as on the
+website while you write, run `npm run docs:dev` and open the address that it
+shows. The page reloads when you save a file.
+
+`npm run docs` builds the website's pages into `site/docs/` with
+[Starlight](https://starlight.astro.build) and checks every link and anchor.
+It fails on a broken link. CI runs it too. The sidebar is in
+`site-docs/astro.config.mjs`: add a new page there, or the build fails.
+
+The site has its own packages in `site-docs/`, so the store does not need
+them. Both commands install them the first time. After a change to
+`site-docs/package-lock.json`, run `npm ci --prefix site-docs` again.
+
 ## Where the rest is
 
-- [docs/architecture.md](docs/architecture.md): which package does what.
-- [docs/flows/](docs/flows/install-an-app.md): three flows, one function at a time.
-- [docs/design.md](docs/design.md): how a screen looks, moves and shows the focus.
-- [docs/developers.md](docs/developers.md): the CLI, packing and submitting an
-  app.
-- [docs/ci.md](docs/ci.md): each CI check, and how a release goes out.
+| You want to know                                       | Read                                         |
+| ------------------------------------------------------ | -------------------------------------------- |
+| Which package does what                                | [docs/architecture.md](docs/architecture.md) |
+| What happens in an install or an update                | [docs/flows/](docs/flows/install-an-app.md)  |
+| How a screen looks, moves and shows the focus          | [docs/design.md](docs/design.md)             |
+| What each CI check does, and how a release goes out    | [docs/ci.md](docs/ci.md)                     |
+| How the `tizenshelf` command checks and submits an app | [docs/developers.md](docs/developers.md)     |
+| Every other page                                       | [docs/index.md](docs/index.md)               |

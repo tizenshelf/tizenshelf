@@ -9,4 +9,6 @@ your browser.
 - macOS: `tar -xzf tizenshelf-installer-macos-*.tar.gz`, then
   `xattr -d com.apple.quarantine tizenshelf-installer-macos-*` once, then `./tizenshelf-installer-macos-*`.
 
-The Android app is in `../installer-android`; the exchange with the store is in `../../docs/handoff.md`.
+The installer that people download is the native app in `../installer-desktop`. It runs this package's engine and
+page in one window. The Android app is in `../installer-android`; the exchange with the store is in
+`../../docs/handoff.md`.
