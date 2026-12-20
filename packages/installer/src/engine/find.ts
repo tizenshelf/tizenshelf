@@ -2,6 +2,7 @@
 // Step 1: find the TV on the local network and choose one.
 
 import { privateLan } from "./lan";
+import { findStore } from "./there";
 import { words, type Context, type Problem } from "./types";
 
 export const NO_ADDRESS: Problem = { code: "NO_HOST_IP", words: words("wifi_body") };
@@ -25,22 +26,34 @@ export async function scan(ctx: Context): Promise<void> {
   });
 }
 
-/** Chooses the TV with this address; the next step starts when it has been chosen. */
-export function choose(ctx: Context, ip: string): boolean {
+/**
+ * Chooses the TV with this address. One that says it has TizenShelf opens the page for it; any
+ * other goes on to Developer Mode.
+ */
+export async function choose(ctx: Context, ip: string): Promise<void> {
   const tv = ctx.state().tvs.find(function (candidate) {
     return candidate.ip === ip;
   });
   if (!tv) {
     ctx.set({ problem: { code: "UNKNOWN_TV", words: words("find_unknown_tv") } });
-    return false;
+    return;
   }
   const hostIp = ctx.deps.hostIpFor(ip);
   if (!hostIp) {
-    ctx.set({ problem: NO_ADDRESS });
-    return false;
+    ctx.set({ busy: null, problem: NO_ADDRESS });
+    return;
   }
-  ctx.set({ tv, hostIp, step: "developer-mode", problem: null, rows: [], notices: [] });
-  return true;
+  ctx.set({
+    tv,
+    hostIp,
+    busy: ctx.state().busy ?? words("dev_checking"),
+    problem: null,
+    rows: [],
+    notices: [],
+    store: null
+  });
+  if (await findStore(ctx, ip)) return;
+  ctx.set({ busy: null, step: "developer-mode" });
 }
 
 /**
@@ -59,6 +72,6 @@ export async function chooseAddress(ctx: Context, ip: string): Promise<void> {
     return;
   }
   const tvs = ctx.state().tvs.filter((known) => known.ip !== tv.ip);
-  ctx.set({ busy: null, tvs: tvs.concat([tv]) });
-  choose(ctx, tv.ip);
+  ctx.set({ tvs: tvs.concat([tv]) });
+  await choose(ctx, tv.ip);
 }

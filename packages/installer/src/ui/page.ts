@@ -187,7 +187,7 @@ const DEVELOPER_PROBLEMS = [
  */
 function waitLine(state: InstallerState, checking: boolean): string {
   if (checking) {
-    const text = say(state, "dev_checking");
+    const text = sayWords(state, state.busy);
     return working(text, text) + button("sec if-late", say(state, "check_again"), {}, true);
   }
   return (
@@ -361,6 +361,101 @@ const DOT = '<i class="dot"></i>';
 
 function answer(kind: string, mark: string, html: string): string {
   return '<p class="said ' + kind + '">' + mark + "<span>" + html + "</span></p>";
+}
+
+/** What the TV does with the press of "Open on the TV". */
+function openAnswer(state: InstallerState): string {
+  const said =
+    state.opening === "opening"
+      ? answer("work", DOT, sayHtml(state, "there_opening"))
+      : state.opening === "failed"
+        ? answer("bad", icon(ERROR), sayHtml(state, "there_failed"))
+        : state.opening === "open"
+          ? answer("ok", icon(CHECK), sayHtml(state, "there_opened"))
+          : "";
+  // The longest answer keeps its room from the start: the buttons do not move under the pointer.
+  return (
+    '<div class="answer"><div role="status">' +
+    said +
+    '</div><div class="keep" aria-hidden="true">' +
+    answer("bad", icon(ERROR), sayHtml(state, "there_failed")) +
+    "</div></div>"
+  );
+}
+
+/**
+ * The TV has TizenShelf already: open it there, where it updates itself. Once an older one is open,
+ * the page says where its update is; the way to set it up again stays beside it.
+ */
+function there(state: InstallerState, extras: ViewExtras): Page {
+  const store = state.store;
+  const open = state.opening === "open";
+  const broken = secondary(say(state, "there_broken"), { type: "set-up-again" });
+  const finish = extras.quits ? button("pri", say(state, "done"), { "data-quit": "" }) : "";
+  const page = { art: "done" as const, description: say(state, "art_done") };
+  if (open && store?.old) {
+    return {
+      ...page,
+      words:
+        '<div class="content">' +
+        headline(say(state, "update_title")) +
+        body(sayHtml(state, "update_body")) +
+        '<ol class="steps">' +
+        step(sayHtml(state, "update_list")) +
+        step(sayHtml(state, "update_go")) +
+        "</ol>" +
+        mini(say(state, "update_none")) +
+        "</div>" +
+        actions(broken, finish)
+    };
+  }
+  const opening = state.opening === "opening";
+  const main = open
+    ? finish
+    : button(
+        opening ? "pri held" : "pri",
+        say(state, "there_open"),
+        { "data-act": act({ type: "open-store" }) },
+        opening
+      );
+  return {
+    ...page,
+    words:
+      '<div class="content">' +
+      headline(say(state, "fail_other_cert_title")) +
+      body(sayHtml(state, store?.old ? "there_body" : "there_current", store?.version ?? "")) +
+      openAnswer(state) +
+      "</div>" +
+      actions(broken, main)
+  };
+}
+
+/** A new certificate deletes what the TizenShelf on the TV has: said before the sign-in, the way back first. */
+function warning(state: InstallerState): Page {
+  const lost = (key: "warn_settings" | "warn_apps"): string =>
+    '<li class="miss">' + icon(ERROR) + "<span>" + escapeHtml(say(state, key)) + "</span></li>";
+  return {
+    art: "sign-in",
+    description: say(state, "art_sign_in"),
+    words:
+      '<div class="content">' +
+      headline(say(state, "warn_title")) +
+      body(sayHtml(state, "warn_body")) +
+      '<ul class="phases">' +
+      lost("warn_settings") +
+      lost("warn_apps") +
+      "</ul>" +
+      body(sayHtml(state, "warn_ask")) +
+      "</div>" +
+      actions(
+        // Read and chosen here: the sign-in opens at once, without "Your TV trusts this computer".
+        button("sec", say(state, "warn_go"), {
+          "data-ack": "",
+          "data-act": act({ type: "set-up-again" })
+        }),
+        primary(say(state, "nav_back"), { type: "back" })
+      )
+  };
 }
 
 /** The other way to do what the button above it does: with the remote, or by hand. */
@@ -621,21 +716,24 @@ function restart(state: InstallerState, foot: string): Page {
   };
 }
 
-/** The last screen says what was seen; a restart that was not seen comes first, with the way back. */
+/**
+ * The last screen says what was seen: the version the TV names, and its restart. A restart that was not
+ * seen comes first, with the way back; an update on the TV needed none.
+ */
 function done(state: InstallerState, extras: ViewExtras): Page {
-  const seen = state.restartSeen;
+  const { restartSeen: seen, store } = state;
   const row = (kind: string, path: string, text: string): string =>
     '<li class="' + kind + '">' + icon(path) + "<span>" + escapeHtml(text) + "</span></li>";
-  const rows =
-    '<ul class="phases">' +
-    row("done", CHECK, say(state, "done_on_tv")) +
-    (seen
-      ? row("done", CHECK, say(state, "done_restarted"))
-      : row("miss", ERROR, say(state, "unproven_row"))) +
-    "</ul>";
+  // The TV's own answer, where it gave one.
+  const version = row(
+    "done",
+    CHECK,
+    store ? say(state, "updated_version", store.version) : say(state, "done_on_tv")
+  );
   const quit = (kind: string): string =>
     extras.quits ? button(kind, say(state, "done"), { "data-quit": "" }) : "";
-  if (!seen) {
+  const updated = !!store && store.version !== store.before;
+  if (!seen && !updated) {
     return {
       art: "restart-now",
       address: "127.0.0.1",
@@ -644,20 +742,30 @@ function done(state: InstallerState, extras: ViewExtras): Page {
         '<div class="content">' +
         headline(say(state, "unproven_title")) +
         body(sayHtml(state, "unproven_body")) +
-        rows +
+        '<ul class="phases">' +
+        version +
+        row("miss", ERROR, say(state, "unproven_row")) +
+        "</ul>" +
         body(sayHtml(state, "unproven_check")) +
         "</div>" +
         actions(quit("sec"), primary(say(state, "unproven_back"), { type: "back" }))
     };
   }
+  const renewed = state.identity?.renewal === true && !store;
+  const words = updated
+    ? headline(say(state, "updated_title"))
+    : headline(say(state, renewed ? "renewed_title" : "done_title")) +
+      body(sayHtml(state, renewed ? "renewed_body" : "done_body"));
   return {
     art: "done",
     description: say(state, "art_done"),
     words:
       '<div class="content">' +
-      headline(say(state, "done_title")) +
-      body(sayHtml(state, "done_body")) +
-      rows +
+      words +
+      '<ul class="phases">' +
+      version +
+      (seen ? row("done", CHECK, say(state, "done_restarted")) : "") +
+      "</ul>" +
       // In a browser the installer ends by itself a moment after this (server.ts, whenFinished).
       (extras.quits ? "" : mini(say(state, "done_finished"))) +
       "</div>" +
@@ -667,7 +775,9 @@ function done(state: InstallerState, extras: ViewExtras): Page {
 
 function work(state: InstallerState, extras: ViewExtras): Page {
   if (state.step === "find") return find(state);
+  if (state.step === "there") return there(state, extras);
   if (state.step === "developer-mode") return developerMode(state);
+  if (state.step === "warning") return warning(state);
   if (state.step === "sign-in") return signIn(state);
   if (state.step === "install" || state.step === "handoff") return install(state, extras);
   if (state.step === "lock") return lock(state);
@@ -682,9 +792,9 @@ function readyFirst(state: InstallerState): boolean {
 
 /** The step's place in the flow, as the Android app's bar shows it; Done has none. */
 function stepNumber(state: InstallerState): number | null {
-  if (state.step === "find") return 1;
+  if (state.step === "find" || state.step === "there") return 1;
   if (state.step === "developer-mode") return 2;
-  if (state.step === "sign-in") return 3;
+  if (state.step === "warning" || state.step === "sign-in") return 3;
   if (state.step === "install" || state.step === "handoff") return 4;
   if (state.step === "lock") return 5;
   return null;
@@ -702,7 +812,9 @@ function position(state: InstallerState, number: number, extra = ""): string {
 
 function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: string): string {
   const back =
+    state.step === "there" ||
     state.step === "developer-mode" ||
+    state.step === "warning" ||
     state.step === "sign-in" ||
     (state.step === "install" && !state.busy && (!!state.problem || first));
   const left = back

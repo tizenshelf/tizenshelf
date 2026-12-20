@@ -183,7 +183,8 @@ data that we can lose.
 - **Android.** The plugin:
   - opens raw sockets only to the debug port of private addresses;
   - serves the certificate only to the TV's address;
-  - reads only the TV's own REST answer;
+  - reads only the TV's own REST answer and its answer about TizenShelf, and
+    can ask it to open TizenShelf and no other app;
   - posts only to Samsung's certificate service.
 
   Cleartext HTTP is off for the WebView. Backups do not include the app data.

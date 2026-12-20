@@ -5,7 +5,7 @@ import http from "node:http";
 import path from "node:path";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { fakeDeps, tempDir } from "./helpers.mjs";
+import { fakeDeps, LISTED, tempDir } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
@@ -61,7 +61,7 @@ function call(url, { method = "GET", body, headers = {} } = {}) {
 }
 
 // Walks a new certificate to the handoff step. `log` records, in order, what the installer asks of the TV.
-async function atHandoff(overrides = {}, tv = TV) {
+async function atHandoff(overrides = {}, tv = TV, listed = "") {
   const log = [];
   const files = {};
   const deps = fakeDeps({
@@ -69,6 +69,7 @@ async function atHandoff(overrides = {}, tv = TV) {
     probeTv: () => Promise.resolve(TV),
     hostIpFor: () => "127.0.0.1",
     requestIdentity: () => Promise.resolve(IDENTITY_FILE),
+    sdbShell: (command) => Promise.resolve(command === "0 vd_applist" ? listed : "TESTDUID123\n"),
     // The test "TV" is this computer's loopback: the address rule is tested on its own below.
     allowHost: () => true,
     pushRetryMs: 5,
@@ -90,12 +91,15 @@ async function atHandoff(overrides = {}, tv = TV) {
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: tv.ip });
   await engine.act({ type: "check" });
+  // The warning, where the TV has a TizenShelf that did not answer.
+  assert.equal(engine.state().step, listed ? "warning" : "sign-in");
+  await engine.act({ type: "set-up-again" });
   await engine.act({
     type: "answer",
     text: '{"access_token":"t","userId":"u","inputEmailID":"a@example.com"}'
   });
-  // Before the sign-in the installer asked the store for its certificate request, and nothing
-  // answered: what that left on the "TV" is kept apart from what the handoff does.
+  // What asking a store for its certificate request left on the "TV" is kept apart from what the
+  // handoff does.
   const asked = { ...files };
   for (const remote of Object.keys(files)) delete files[remote];
   log.length = 0;
@@ -179,10 +183,15 @@ test("a store that gives a request for its key gets a renewal: nothing is instal
     first
   );
   // A TizenShelf on the TV that does not answer (an older one): a new key, with the warning.
-  const silent = await atHandoff({ csrWaitMs: 30 });
+  const silent = await atHandoff({ csrWaitMs: 30 }, TV, LISTED);
   assert.equal(silent.engine.state().step, "install");
   assert.equal(silent.asked[POINTER], "{}");
   silent.engine.stop();
+  // A TV without TizenShelf is not asked: nothing is written there and nothing waited for.
+  const without = await atHandoff({ csrWaitMs: 60_000 });
+  assert.deepEqual(without.asked, {});
+  assert.deepEqual(without.engine.state().notices, []);
+  without.engine.stop();
 
   const asked = [];
   const taken = [];
@@ -198,6 +207,7 @@ test("a store that gives a request for its key gets a renewal: nothing is instal
     allowHost: () => true,
     handoffWaitMs: 10000,
     handoffAckMs: 10000,
+    sdbShell: (command) => Promise.resolve(command === "0 vd_applist" ? LISTED : "TESTDUID123\n"),
     // the engine goes on when the request comes; 20 ms (the helpers') was too short on a slow runner
     csrWaitMs: 10000,
     signWidget: () => Promise.reject(new Error("a renewal signs nothing")),

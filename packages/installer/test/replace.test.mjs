@@ -6,7 +6,11 @@ import { atInstall, DONE, REFUSED, TV } from "./helpers.mjs";
 const require = createRequire(import.meta.url);
 const { markInstalled } = require("../build/engine/store.js");
 
-const installCommands = (seen) => seen.filter((command) => command !== "0 getduid");
+/** The commands of the install: after the TV's id, and the look at its apps before the sign-in. */
+const installCommands = (seen) => {
+  assert.deepEqual(seen.slice(0, 2), ["0 getduid", "0 vd_applist"]);
+  return seen.slice(2).filter((command) => command !== "0 was_execute TizenShelf.App");
+};
 
 test("a TizenShelf from another certificate is asked about before the wait, then removed and replaced", async () => {
   const tv = { has: true };
@@ -39,7 +43,7 @@ test("the copy this certificate installed is not offered for removal", async () 
   await engine.act({ type: "install" });
   sdbd.close();
   assert.equal(engine.state().step, "handoff");
-  assert.ok(!sdbd.seen.includes("0 vd_applist"));
+  assert.ok(!installCommands(sdbd.seen).includes("0 vd_applist"));
 });
 
 test("a refusal the list did not foresee offers the same removal", async () => {

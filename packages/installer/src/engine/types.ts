@@ -22,12 +22,29 @@ export function words(key: InstallerString, ...values: string[]): Words {
   return { key, values };
 }
 
+/**
+ * "there": the TV has TizenShelf already (there.ts). "warning": a new certificate removes the one on
+ * the TV, said before the sign-in. A first install has neither.
+ */
 export type StepId =
-  "find" | "developer-mode" | "sign-in" | "install" | "handoff" | "lock" | "done";
+  | "find"
+  | "there"
+  | "developer-mode"
+  | "warning"
+  | "sign-in"
+  | "install"
+  | "handoff"
+  | "lock"
+  | "done";
 
-/** The step a back press returns to, or null where back leaves the installer. */
-export function previousStep(step: StepId): StepId | null {
-  if (step === "developer-mode") return "find";
+/**
+ * The step a back press returns to, or null where back leaves the installer. `there`: the TV said
+ * that it has TizenShelf.
+ */
+export function previousStep(step: StepId, there = false): StepId | null {
+  if (step === "there") return "find";
+  if (step === "developer-mode") return there ? "there" : "find";
+  if (step === "warning") return there ? "there" : "developer-mode";
   if (step === "sign-in" || step === "install") return "developer-mode";
   // Only from a last screen that did not see the restart.
   if (step === "done") return "lock";
@@ -67,6 +84,13 @@ export interface InstallerState {
   progress: { sent: number; total: number } | null;
   rows: Row[];
   problem: Problem | null;
+  /**
+   * The TizenShelf that the TV says it has: its version now and when it was first asked, and whether
+   * that was older than the one this installer carries. Null while the TV has not said.
+   */
+  store: { version: string; before: string; old: boolean } | null;
+  /** Opening it on the TV: asked, seen open, or not opened. */
+  opening: "opening" | "open" | "failed" | null;
   /** Things the person should read, in order. */
   notices: Words[];
   /**
@@ -240,6 +264,8 @@ export function initialState(device: Device = "computer"): InstallerState {
     progress: null,
     rows: [],
     problem: null,
+    store: null,
+    opening: null,
     notices: [],
     paused: false,
     restartSeen: false,

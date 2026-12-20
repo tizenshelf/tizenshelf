@@ -7,8 +7,9 @@ import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
 import { backToRestart, checkLocked, lockedByHand } from "./lock";
 import { pressOnTv } from "./remote";
-import { newCertificate, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
+import { newCertificate, signInAnew, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
+import { checkUpdated, openOnTv, showStore } from "./there";
 import {
   initialState,
   previousStep,
@@ -38,6 +39,8 @@ export type Action =
   | { type: "install" }
   | { type: "replace" }
   | { type: "handoff" }
+  | { type: "open-store" }
+  | { type: "set-up-again" }
   | { type: "tv-open-developer-mode" }
   | { type: "tv-type-address" }
   | { type: "back" };
@@ -63,9 +66,12 @@ function restored(deps: Deps): InstallerState {
   // Whatever step it was at, the TV is asked again first: the address of this computer may have
   // changed, and the certificate and the TV's id are read again by the steps that follow.
   const hostIp = deps.hostIpFor(saved.tv.ip);
+  // Nothing was done on that TV yet: the search finds it, and asks it again.
+  if (saved.step === "find" || saved.step === "there") return state;
   // The store is on the TV and has its certificate: only Developer Mode is left, and it needs no address here.
   if (saved.step === "lock") {
-    return { ...state, step: "lock", tv: saved.tv, hostIp, duid: saved.duid ?? null };
+    const identity = saved.renewal ? { validUntil: null, renewal: true } : null;
+    return { ...state, step: "lock", tv: saved.tv, hostIp, duid: saved.duid ?? null, identity };
   }
   if (hostIp) {
     return { ...state, step: "developer-mode", tv: saved.tv, hostIp, duid: saved.duid ?? null };
@@ -89,8 +95,13 @@ function goBack(context: Context): void {
     backToRestart(context);
     return;
   }
-  const step = previousStep(context.state().step);
+  const { store } = context.state();
+  const step = previousStep(context.state().step, !!store);
   if (!step) return;
+  if (step === "there" && store) {
+    showStore(context, store.version);
+    return;
+  }
   context.set({
     step,
     problem: null,
@@ -100,8 +111,17 @@ function goBack(context: Context): void {
   });
 }
 
+/** The person wants today's steps on a TV that has TizenShelf, or a new certificate after the warning. */
+function setUpAgain(context: Context): void {
+  if (context.state().step === "there") context.set({ step: "developer-mode", opening: null });
+  else if (context.state().step === "warning") signInAnew(context);
+}
+
 /** The actions that wait for their turn; the others are answered at once (act). */
-type Queued = Exclude<Action, { type: "cancel" | "tv-open-developer-mode" | "tv-type-address" }>;
+type Queued = Exclude<
+  Action,
+  { type: "cancel" | "open-store" | "tv-open-developer-mode" | "tv-type-address" }
+>;
 
 async function perform(context: Context, action: Queued): Promise<void> {
   switch (action.type) {
@@ -109,7 +129,7 @@ async function perform(context: Context, action: Queued): Promise<void> {
       await scan(context);
       return;
     case "choose":
-      choose(context, action.ip);
+      await choose(context, action.ip);
       return;
     case "address":
       await chooseAddress(context, action.ip);
@@ -118,7 +138,7 @@ async function perform(context: Context, action: Queued): Promise<void> {
       await checkNow(context);
       return;
     case "locked":
-      lockedByHand(context);
+      await lockedByHand(context);
       return;
     case "answer":
       await submitAnswer(context, action.text);
@@ -131,6 +151,9 @@ async function perform(context: Context, action: Queued): Promise<void> {
       return;
     case "handoff":
       await handoff(context);
+      return;
+    case "set-up-again":
+      setUpAgain(context);
       return;
     case "back":
       goBack(context);
@@ -168,10 +191,17 @@ export function createEngine(deps: Deps): Engine {
   let running: Action["type"] | null = null;
   let held: { action: Queued; step: InstallerState["step"] } | null = null;
   let stopped = false;
+  async function quietCheck(): Promise<void> {
+    if (state.step === "lock") await checkLocked(context, true);
+    else if (state.step === "there") await checkUpdated(context);
+    else if (await checkDeveloperMode(context, true)) await startIdentity(context);
+  }
   function keepPolling(): void {
     const wanted =
       !stopped &&
-      (state.step === "lock" || (state.step === "developer-mode" && !state.paused)) &&
+      (state.step === "lock" ||
+        (state.step === "there" && state.opening === "open") ||
+        (state.step === "developer-mode" && !state.paused)) &&
       deps.pollMs > 0;
     if (!wanted) {
       if (poller) clearTimeout(poller);
@@ -185,13 +215,7 @@ export function createEngine(deps: Deps): Engine {
         keepPolling();
         return;
       }
-      const check =
-        state.step === "lock"
-          ? checkLocked(context, true)
-          : checkDeveloperMode(context, true).then(async function (passed) {
-              if (passed) await startIdentity(context);
-            });
-      polling = check
+      polling = quietCheck()
         .catch(() => undefined)
         .then(function () {
           polling = null;
@@ -257,6 +281,10 @@ export function createEngine(deps: Deps): Engine {
         return;
       }
       // Nor are these: a button that reaches the TV answers the moment it is pressed.
+      if (action.type === "open-store") {
+        await openOnTv(context);
+        return;
+      }
       if (action.type === "tv-open-developer-mode" || action.type === "tv-type-address") {
         await pressOnTv(context, action.type === "tv-type-address" ? "type" : "open");
         return;

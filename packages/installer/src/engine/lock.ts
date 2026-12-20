@@ -5,6 +5,7 @@
 // restart itself has to be seen: the TV gone from the network for a while.
 
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
+import { beside, openOnTv, showStore, storeOnTv } from "./there";
 import { words, type Context, type InstallerState, type Problem } from "./types";
 
 const PROBE_TIMEOUT_MS = 4000;
@@ -80,7 +81,7 @@ export async function checkLocked(ctx: Context, quiet = false): Promise<void> {
     const code = (error as { code?: unknown }).code;
     const refused = code === "SDB_CLOSED" || code === "SDB_UNREACHABLE";
     if (ctx.secret.lock?.restarted) {
-      if (refused) finish(ctx, true, tvNow);
+      if (refused) await finish(ctx, true, tvNow);
       else show(ctx, tvNow, RESTARTING);
     } else {
       show(ctx, tvNow, NOT_RESTARTED, true);
@@ -150,21 +151,26 @@ function show(ctx: Context, tv: Tv | null, problem: Problem, shut = false): void
   ctx.set({ busy: null, ...(tv ? { tv } : {}), problem, lockLate });
 }
 
-/** The last screen; `restartSeen` says what it may promise. */
-function finish(ctx: Context, restartSeen: boolean, tv: Tv | null): void {
-  ctx.set({
-    busy: null,
-    ...(tv ? { tv } : {}),
-    problem: null,
-    step: "done",
-    lockLate: null,
-    restartSeen
-  });
+/**
+ * The last screen; `restartSeen` says what it may promise. A renewal installs nothing: a TV that still
+ * has an older TizenShelf goes to the page where that one updates itself, opened on the TV.
+ */
+async function finish(ctx: Context, restartSeen: boolean, tv: Tv | null): Promise<void> {
+  const ip = ctx.state().tv?.ip;
+  const there = ip ? await storeOnTv(ctx, ip) : null;
+  const store = there && beside(ctx, there.version);
+  ctx.set({ ...(tv ? { tv } : {}), lockLate: null, restartSeen, store });
+  if (restartSeen && store?.old) {
+    showStore(ctx, store.version);
+    void openOnTv(ctx);
+    return;
+  }
+  ctx.set({ busy: null, problem: null, step: "done" });
 }
 
 /** The person says the TV restarted, when this device could not see it. */
-export function lockedByHand(ctx: Context): void {
-  if (ctx.state().step === "lock") finish(ctx, false, null);
+export async function lockedByHand(ctx: Context): Promise<void> {
+  if (ctx.state().step === "lock") await finish(ctx, false, null);
 }
 
 /** From a last screen that did not see the restart, back to it: the checks start again. */

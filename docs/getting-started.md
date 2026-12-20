@@ -112,6 +112,11 @@ phone.
    and updates apps through the TV's own address, so now only the TV itself
    can install apps.
 
+If the TV has TizenShelf already, the installer says so after step 1. Choose
+**Open on the TV**: the store updates itself there and keeps its settings and
+your apps. You do not need Developer Mode or a sign-in for this.
+**It does not work** goes on with the steps above.
+
 If you use TizenBrew: the installer always makes its own certificate and
 never uses the one that TizenBrew Installer made. Apps that TizenBrew
 installed keep working. To have the store update one of them, install it

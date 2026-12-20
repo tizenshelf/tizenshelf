@@ -14,6 +14,8 @@ interface Saved {
   tv: Tv;
   hostIp: string | null;
   duid?: string | null;
+  /** The TV got a renewed certificate: nothing was installed. */
+  renewal?: boolean;
 }
 
 /** The folder of one TV below `root`; the address is the only thing in its name. */
@@ -30,7 +32,8 @@ export function save(root: string, state: InstallerState): void {
     step: state.step,
     tv: state.tv,
     hostIp: state.hostIp,
-    duid: state.duid
+    duid: state.duid,
+    renewal: state.identity?.renewal
   };
   const file = path.join(dir, "state.json");
   fs.writeFileSync(file + ".part", JSON.stringify(saved), { mode: 0o600 });

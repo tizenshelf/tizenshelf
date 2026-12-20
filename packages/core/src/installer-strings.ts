@@ -119,6 +119,22 @@ export const INSTALLER_STRINGS = {
   wifi_body: "{Here} has no address on the TV's {network}.",
   wifi_settings: "Wi-Fi settings",
 
+  // A TV that has TizenShelf already: opened there, it updates itself. The menu words are the store's.
+  there_body: "Version {1}. It updates itself on the TV and keeps its settings and apps.",
+  there_current: "Version {1}. Nothing has to be installed.",
+  there_open: "Open on the TV",
+  there_broken: "It does not work",
+  there_opening: "Opening TizenShelf on the TV",
+  there_opened: "TizenShelf is open on the TV.",
+  there_failed: "The TV did not open it. Is the TV on? Press again.",
+  update_title: "Update TizenShelf on the TV",
+  update_body: "TizenShelf is open on the TV. Take the remote: the rest happens there.",
+  update_list: "Open <b>My apps</b>, then <b>Updates</b>.",
+  update_go: "Choose TizenShelf, then <b>Update</b>.",
+  update_none: "No update there yet? It comes by itself in the next days.",
+  updated_title: "TizenShelf is updated",
+  updated_version: "Version {1} is on the TV",
+
   // 2. Developer mode
   dev_title: "Turn on Developer mode",
   dev_step_apps: "On the TV, open <b>Apps</b>.",
@@ -154,6 +170,16 @@ export const INSTALLER_STRINGS = {
   ready_cert_until:
     "{Here} already has a certificate for this TV, valid until {1}. TizenShelf is installed with it.",
   ready_cert: "{Here} already has a certificate for this TV. TizenShelf is installed with it.",
+
+  // Before the sign-in: the TizenShelf on the TV gave no request for its key
+  warn_title: "Setting it up again deletes its data",
+  warn_body:
+    "The certificate of the TizenShelf on this TV cannot be renewed. With a new one, the TV wants the old copy removed.",
+  warn_settings: "TizenShelf's settings are deleted",
+  warn_apps:
+    "Each app it installed must be installed again to get updates; the app's sign-ins are lost",
+  warn_ask: "Nothing is removed yet. The installer asks again before it removes it.",
+  warn_go: "Set it up again",
 
   // 3. Samsung sign-in
   sign_in_title: "Sign in to Samsung",
@@ -311,6 +337,8 @@ export const INSTALLER_STRINGS = {
     "Open it from <b>Apps</b> on the TV. From now on you install and update everything there, with the remote.",
   done_on_tv: "TizenShelf is on the TV",
   done_restarted: "The TV restarted and can install apps",
+  renewed_title: "The certificate is renewed",
+  renewed_body: "Open TizenShelf from <b>Apps</b> on the TV. It updates itself there.",
   unproven_title: "Check one thing on the TV",
   unproven_body:
     "The installer did not see the TV restart. Without a restart, TizenShelf cannot install apps.",

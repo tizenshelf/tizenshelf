@@ -55,6 +55,9 @@ private fun words(key: String, vararg values: String): JSONObject =
 private fun JSONObject.problem(code: String, vararg values: String): JSONObject =
     put("problem", JSONObject().put("code", code).put("words", if (values.isEmpty()) words("done") else words("lock_hint_not_set", *values)))
 
+private fun JSONObject.there(now: String = "0.10.1", old: Boolean = true): JSONObject =
+    atTv().put("store", JSONObject().put("version", now).put("before", "0.10.1").put("old", old))
+
 private fun JSONObject.signed(): JSONObject = atTv().put("duid", "D").put("identity", JSONObject())
 
 /**
@@ -76,6 +79,13 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "find-none" to Shot(state("find") { problem("NO_TV") }),
     "find-no-wifi" to Shot(state("find") { problem("NO_HOST_IP") }),
     "find-not-allowed" to Shot(state("find"), localNetworkRefused = true),
+    "there" to Shot(state("there") { there() }),
+    "there-opening" to Shot(state("there") { there().put("opening", "opening") }),
+    "there-failed" to Shot(state("there") { there().put("opening", "failed") }),
+    "there-update" to Shot(state("there") { there().put("opening", "open") }),
+    "there-current" to Shot(state("there") { there(old = false) }),
+    "there-updated" to Shot(state("done") { there(now = "0.11.0") }),
+    "warning" to Shot(state("warning") { there() }),
     "dev" to Shot(state("developer-mode") { atTv() }),
     "dev-connecting" to Shot(state("developer-mode") { atTv().put("remote", "connecting").put("remoteFor", "open") }),
     "dev-allow" to Shot(state("developer-mode") { atTv().put("remote", "allow").put("remoteFor", "open") }),
@@ -120,7 +130,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
 )
 
 /** The steps with the most words: their last line must never sit under the actions. */
-private val LONGEST = listOf("dev", "dev-problem", "lock")
+private val LONGEST = listOf("dev", "dev-problem", "lock", "warning")
 
 /** Robolectric knows only the manifest's activities: the compose rule's empty one joins them. */
 internal object EmptyActivity : TestRule {
