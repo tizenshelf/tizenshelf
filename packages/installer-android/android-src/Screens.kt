@@ -70,6 +70,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -173,6 +175,9 @@ private const val LATE_MS = 30 * 1000L
 
 /** Work shows only once it has run this long: work that ends sooner changes nothing on the screen. */
 private const val HOLD_MS = 400L
+
+/** How long the words take to grow or shrink to what they hold. */
+private const val GROW_MS = 300
 
 /** After this long on Developer Mode without an answer, the screen says what usually went wrong. */
 private const val STILL_WAITING_MS = 3 * 60 * 1000L
@@ -694,7 +699,7 @@ private fun StepFrame(actions: @Composable FlowRowScope.() -> Unit, content: @Co
     }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("words"), horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 24.dp).animateContentSize(tween(300, easing = Emphasized)), content = content)
+            Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 24.dp).animateContentSize(tween(GROW_MS, easing = Emphasized)), content = content)
             Spacer(Modifier.height(16.dp).testTag("end"))
         }
         // More words under the actions: a hairline says so, as Material's bottom bars do.
@@ -827,11 +832,14 @@ private fun Act(
     lead: (@Composable () -> Unit)? = null,
     after: @Composable () -> Unit = {},
 ) {
+    // The number grows with the text. It sits on the middle of the first line, or of the button.
+    val (badge, line) = with(LocalDensity.current) {
+        MaterialTheme.typography.labelLarge.lineHeight.toDp() + 8.dp to MaterialTheme.typography.bodyLarge.lineHeight.toDp()
+    }
     // One stop for TalkBack: the number and its sentence.
     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(
-            // Beside a button, the number sits on the button's middle line.
-            Modifier.offset(y = if (lead != null) 10.dp else (-2).dp).size(28.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+            Modifier.offset(y = ((if (lead != null) 48.dp else line) - badge) / 2).size(badge).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Text(number.toString(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
         Column {
@@ -866,7 +874,15 @@ private fun Press(state: EngineState, what: String, address: String, other: @Com
             enabled = !working && (what == "open" || address.isNotEmpty()),
             held = working && remote != null,
         )
-        Box(Modifier.padding(top = 8.dp)) {
+        // With large text the answer may stand under the edge of the screen: it comes into view, once
+        // the words' column has grown to hold it (animateContentSize in StepFrame).
+        val view = remember { BringIntoViewRequester() }
+        LaunchedEffect(remote) {
+            if (remote == null) return@LaunchedEffect
+            delay(GROW_MS.toLong())
+            view.bringIntoView()
+        }
+        Box(Modifier.padding(top = 8.dp).bringIntoViewRequester(view)) {
             if (remote == null) {
                 other()
             } else {
