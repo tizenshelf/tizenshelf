@@ -35,6 +35,7 @@ const CLIENT_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_LINE: usize = 2048;
 const MAX_HEADERS: usize = 32;
 const MAX_ACK_BODY: usize = 256;
+const MAX_CSR: usize = 4096;
 const MAX_ANSWER: usize = 8192;
 const MAX_TV_ANSWER: usize = 64 * 1024;
 const MAX_SAMSUNG_ANSWER: u64 = 1024 * 1024;
@@ -53,6 +54,9 @@ pub struct Payload {
     pub code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// The certificate request of the store on the TV ("csr").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub csr: Option<String>,
 }
 
 /// A refused call, as the page's Node shims read it: `code` like Node's, and a message.
@@ -584,7 +588,8 @@ impl Tcp {
     }
 
     /// Serves the sealed certificate at /handoff/<serveId> to the TV only and takes its
-    /// acknowledgement (docs/handoff.md); reports "fetched", "acked", "notneeded" and "contested".
+    /// acknowledgement (docs/handoff.md); reports "fetched", "acked", "notneeded" and "contested",
+    /// and "csr" with the certificate request the store posts when it is asked for one.
     pub fn serve_once(
         self: &Arc<Self>,
         host: &str,
@@ -622,6 +627,7 @@ impl Tcp {
         let base = format!("/handoff/{serve_id}");
         let ack = mac(&key, &format!("ack{serve_id}"));
         let not_needed = mac(&key, &format!("notneeded{serve_id}"));
+        let serve_id = serve_id.to_string();
         let tcp = self.clone();
         let contest = move |tcp: &Tcp, state: &mut Handoff| {
             if !state.contested && !state.done {
@@ -645,6 +651,7 @@ impl Tcp {
             let mut status = 404;
             let mut payload: &[u8] = &[];
             let mut event = None;
+            let mut csr = None;
             if request.method == "GET" && request.target == base {
                 let mut handoff = state.lock().unwrap();
                 if !from_tv || handoff.fetched {
@@ -679,6 +686,23 @@ impl Tcp {
                     status = 403;
                     contest(&tcp, &mut handoff);
                 }
+            } else if let Some(given) = request
+                .target
+                .strip_prefix(&format!("{base}/csr/"))
+                .filter(|_| request.method == "POST")
+            {
+                // The store's certificate request for a renewal; the MAC in the path covers the body.
+                // It is read even when refused, as the acknowledgement is.
+                status = 403;
+                if request.length <= MAX_CSR {
+                    let body = read_body(&mut client, request.length);
+                    let text = String::from_utf8_lossy(&body).into_owned();
+                    if from_tv && same(given, &mac(&key, &format!("csr{serve_id}{text}"))) {
+                        status = 204;
+                        event = Some("csr");
+                        csr = Some(text);
+                    }
+                }
             }
             respond(&mut client, status, "application/json", payload);
             // Fetched means the TV got all of it: only then is a second fetch a second fetch.
@@ -706,6 +730,7 @@ impl Tcp {
                     event,
                     Payload {
                         id,
+                        csr,
                         ..Payload::default()
                     },
                 );
@@ -1022,6 +1047,49 @@ mod tests {
         tcp.stop_serving(id);
         thread::sleep(Duration::from_millis(100));
         TcpListener::bind(at).expect("the handoff port is closed after stopping");
+    }
+
+    #[test]
+    fn the_handoff_takes_the_stores_certificate_request_with_its_mac_only() {
+        let key = vec![7u8; 32];
+        let serve = "0123456789abcdef0123456789abcdef";
+        let loopback = Ipv4Addr::LOCALHOST;
+        let post = |port: u16, mac: &str, body: &str| {
+            let head = format!("POST /handoff/{serve}/csr/{mac} HTTP/1.1\r\ncontent-length: ");
+            let request = format!("{head}{}\r\n\r\n{body}", body.len());
+            http(SocketAddr::from((loopback, port)), &request)[..12].to_string()
+        };
+        let right = |body: &str| mac(&key, &format!("csr{serve}{body}"));
+        let pem = "-----BEGIN CERTIFICATE REQUEST-----\nQQ==\n-----END CERTIFICATE REQUEST-----\n";
+
+        let (tcp, events) = tcp();
+        let serving = |tv| {
+            tcp.serve(loopback, tv, serve, key.clone(), vec![], 60_000)
+                .unwrap()
+        };
+        let (id, port) = serving(loopback);
+        assert_eq!(post(port, &right("another body"), pem), "HTTP/1.1 403");
+        assert_eq!(post(port, "", pem), "HTTP/1.1 403");
+        let long = format!(
+            "POST /handoff/{serve}/csr/{} HTTP/1.1\r\ncontent-length: {}\r\n\r\n",
+            right(&"x".repeat(MAX_CSR + 1)),
+            MAX_CSR + 1
+        );
+        let refused = http(SocketAddr::from((loopback, port)), &long);
+        assert!(refused.starts_with("HTTP/1.1 403"));
+        // None of these says that the certificate was taken: the first event is the right request.
+        assert_eq!(post(port, &right(pem), pem), "HTTP/1.1 204");
+        let (event, payload) = next(&events);
+        assert_eq!(
+            (event.as_str(), payload.id, payload.csr.as_deref()),
+            ("csr", id, Some(pem))
+        );
+        // A store without a certificate, or on a TV that cannot renew, sends an empty one.
+        assert_eq!(post(port, &right(""), ""), "HTTP/1.1 204");
+        assert_eq!(next(&events).1.csr.as_deref(), Some(""));
+
+        let (_, other) = serving(Ipv4Addr::new(10, 0, 0, 9));
+        assert_eq!(post(other, &right(pem), pem), "HTTP/1.1 403");
     }
 
     #[test]
