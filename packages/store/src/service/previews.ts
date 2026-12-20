@@ -11,14 +11,16 @@ import type { Fetch } from "@tizenshelf/core/dist/tuf-verify";
 
 const REPO = "tizenshelf/tizenshelf-catalog";
 const API = "https://api.github.com/repos/" + REPO;
+// One page of 100, GitHub's most: a minute's refresh of more pages would pass its 60 an hour. 77
+// waiting pull requests answered with 371 KB (21 Dec).
 const SEARCH =
-  "https://api.github.com/search/issues?per_page=30&q=repo:" +
+  "https://api.github.com/search/issues?per_page=100&q=repo:" +
   REPO +
   "+is:pr+is:open+label:needs-review";
 /** A pull request list is fetched again after a minute: GitHub allows 60 requests an hour. */
 const LIST_MS = 60000;
 const MAX_PREVIEWS = 3;
-const MAX_ANSWER = 512 * 1024;
+const MAX_ANSWER = 1024 * 1024;
 const ENTRY_FILE = /^apps\/([a-z0-9][a-z0-9-]{1,38}[a-z0-9])\.json$/;
 const LOGIN = /^[A-Za-z0-9-]{1,39}(\[bot\])?$/;
 const SHA = /^[0-9a-f]{40}$/;

@@ -2272,7 +2272,7 @@ test("previews: a waiting pull request and an entry file show apart from the cat
   const sent = moduleArtifact("sent-app");
   const s = await running({
     serve: {
-      "https://api.github.com/search/issues?per_page=30&q=repo:tizenshelf/tizenshelf-catalog+is:pr+is:open+label:needs-review":
+      "https://api.github.com/search/issues?per_page=100&q=repo:tizenshelf/tizenshelf-catalog+is:pr+is:open+label:needs-review":
         github("search.json"),
       [api + "/pulls/142"]: github("pull-142.json"),
       [api + "/pulls/142/files"]: github("files-142.json"),
