@@ -88,6 +88,13 @@ addCss(
     ev.ink +
     "}" +
     ".os-tab.f:after{opacity:1}" +
+    // how many apps a category of the search screen has
+    ".os-tab em{margin-left:10px;font-style:normal;color:" +
+    ev.muted +
+    "}" +
+    ".os-tab.f em{color:" +
+    ev.ink +
+    "}" +
     // an app has an update: a dot in the tab's own room, so the bar keeps its width
     ".os-tab i{position:absolute;right:14px;top:21px;width:8px;height:8px;border-radius:4px;background:" +
     ev.text +
