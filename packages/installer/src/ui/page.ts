@@ -532,7 +532,13 @@ function lock(state: InstallerState): Page {
         : other && other !== state.hostIp
           ? say(state, "lock_hint_not_set", other)
           : null;
-  const unseen = state.lockLate === "unseen";
+  // What the person may say instead of the engine, and the line above the button that says it.
+  const byHand =
+    state.lockLate === "unseen"
+      ? { line: say(state, "lock_still_waiting"), button: say(state, "lock_by_hand") }
+      : state.lockLate === "restart"
+        ? { line: say(state, "lock_restart_unseen"), button: say(state, "lock_restarted") }
+        : null;
   const power =
     code === "LOCK_NOT_RESTARTED"
       ? say(state, "lock_hint_restart")
@@ -557,10 +563,9 @@ function lock(state: InstallerState): Page {
       ) +
       step(sayHtml(state, "dev_step_restart"), "", power) +
       "</ol>" +
-      // Only when the engine has not seen the TV for three minutes: the person says it is done.
-      (unseen ? mini(say(state, "lock_still_waiting")) : "") +
+      (byHand ? mini(byHand.line) : "") +
       "</div>" +
-      (unseen
+      (byHand
         ? actions(
             button(
               "sec",
@@ -568,7 +573,7 @@ function lock(state: InstallerState): Page {
               { "data-act": act({ type: "check" }) },
               checking
             ),
-            button("sec", say(state, "lock_by_hand"), { "data-act": act({ type: "locked" }) })
+            button("sec", byHand.button, { "data-act": act({ type: "locked" }) })
           )
         : '<div class="acts wait">' + waitLine(state, checking) + "</div>")
   };

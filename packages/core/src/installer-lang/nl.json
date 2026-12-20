@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Klaar op de tv",
   "lock_unseen": "Het installatieprogramma zag niet dat de tv 127.0.0.1 heeft overgenomen. TizenShelf controleert het ook: als het geen apps kan installeren, staat op de tv bij Instellingen, Statuscontrole wat je moet doen.",
+  "lock_restarted": "Ik heb de tv opnieuw opgestart",
+  "lock_restart_unseen": "Het installatieprogramma zag de tv niet opnieuw opstarten. TizenShelf controleert het ook: als het geen apps kan installeren, staat op de tv bij Instellingen, Statuscontrole wat je moet doen.",
   "lock_notification_title": "Nog één stap op de tv",
   "lock_notification": "Zet Host PC IP terug op 127.0.0.1 en start de tv opnieuw op, zodat TizenShelf apps kan installeren.",
   "done_title": "TizenShelf staat op je tv",

@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Færdig på tv'et",
   "lock_unseen": "Installationsprogrammet så ikke tv'et tage imod 127.0.0.1. TizenShelf tjekker det også: hvis det ikke kan installere apps, står der under Indstillinger, Systemtjek på tv'et, hvad du skal gøre.",
+  "lock_restarted": "Jeg har genstartet tv'et",
+  "lock_restart_unseen": "Installationsprogrammet så ikke tv'et genstarte. TizenShelf tjekker det også: hvis det ikke kan installere apps, står der under Indstillinger, Systemtjek på tv'et, hvad du skal gøre.",
   "lock_notification_title": "Et trin mere på tv'et",
   "lock_notification": "Sæt Host PC IP tilbage til 127.0.0.1, og genstart tv'et, så TizenShelf kan installere apps.",
   "done_title": "TizenShelf er på dit tv",

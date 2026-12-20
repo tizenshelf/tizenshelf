@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Am Fernseher erledigt",
   "lock_unseen": "Der Installer hat nicht gesehen, dass der Fernseher 127.0.0.1 übernommen hat. TizenShelf prüft es auch: Wenn es keine Apps installieren kann, steht am Fernseher unter Einstellungen, Systemprüfung, was zu tun ist.",
+  "lock_restarted": "Ich habe den Fernseher neu gestartet",
+  "lock_restart_unseen": "Der Installer hat nicht gesehen, dass der Fernseher neu gestartet ist. TizenShelf prüft es auch: Wenn es keine Apps installieren kann, steht am Fernseher unter Einstellungen, Systemprüfung, was zu tun ist.",
   "lock_notification_title": "Noch ein Schritt am Fernseher",
   "lock_notification": "Stelle die Host PC IP wieder auf 127.0.0.1 und starte den Fernseher neu, damit TizenShelf Apps installieren kann.",
   "done_title": "TizenShelf ist auf deinem Fernseher",

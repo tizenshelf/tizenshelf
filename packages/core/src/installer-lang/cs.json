@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Hotovo na televizoru",
   "lock_unseen": "Instalátor neviděl, že televizor přijal adresu 127.0.0.1. TizenShelf to také kontroluje: pokud nemůže instalovat aplikace, Nastavení, Kontrola stavu na televizoru řekne, co dělat.",
+  "lock_restarted": "Televizor je restartovaný",
+  "lock_restart_unseen": "Instalátor neviděl, že se televizor restartoval. TizenShelf to také kontroluje: pokud nemůže instalovat aplikace, Nastavení, Kontrola stavu na televizoru řekne, co dělat.",
   "lock_notification_title": "Na televizoru zbývá jeden krok",
   "lock_notification": "Nastavte Host PC IP zpět na 127.0.0.1 a restartujte televizor, aby TizenShelf mohl instalovat aplikace.",
   "done_title": "TizenShelf je ve vašem televizoru",

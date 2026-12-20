@@ -73,10 +73,11 @@ export interface InstallerState {
    */
   paused: boolean;
   /**
-   * The last step's answer has held for three minutes: "unseen" (the TV silent, so the person may
-   * say it is done) or "not-set" (the TV still has this device's address).
+   * The last step's answer has held for a while: "unseen" (the TV silent for three minutes) or
+   * "restart" (the address right for half a minute, no restart seen), where the person may say it is
+   * done; "not-set" (the TV still has this device's address after three minutes).
    */
-  lockLate: "unseen" | "not-set" | null;
+  lockLate: "unseen" | "restart" | "not-set" | null;
   /**
    * Keys this device sends to the TV on the Developer Mode and last steps (remote.ts): "allow" while
    * the TV asks the person to allow it, "sending", then "typed" after the address, "denied" when the
@@ -187,9 +188,17 @@ export interface Secret {
   authorCsr?: Buffer | null;
   /** The person asked to stop the install (install.ts, cancel). */
   cancel?: boolean;
-  /** The TV went away during the last step, and when it answered again (lock.ts). */
-  lockAway?: boolean;
-  lockBack?: number;
+  /** What the last step has seen of the TV (lock.ts). */
+  lock?: {
+    /** The silence under way: its first and its last check without an answer. */
+    silent?: { first: number; last: number };
+    /** When the TV answered again after a restart. */
+    back?: number;
+    /** Its last answer had its own address as Host PC IP. */
+    own?: boolean;
+    /** It restarted with that address. */
+    restarted?: boolean;
+  };
   /** Since when the last step has had its present answer (lock.ts). */
   lockSince?: number;
 }

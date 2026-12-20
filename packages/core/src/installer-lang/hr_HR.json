@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Gotovo na televizoru",
   "lock_unseen": "Instalacijski program nije vidio da je televizor prihvatio 127.0.0.1. TizenShelf to također provjerava: ako ne može instalirati aplikacije, Postavke, Provjera stanja na televizoru pokazuje što učiniti.",
+  "lock_restarted": "Televizor je ponovno pokrenut",
+  "lock_restart_unseen": "Instalacijski program nije vidio da se televizor ponovno pokrenuo. TizenShelf to također provjerava: ako ne može instalirati aplikacije, Postavke, Provjera stanja na televizoru pokazuje što učiniti.",
   "lock_notification_title": "Ostao je još jedan korak na televizoru",
   "lock_notification": "Vratite Host PC IP na 127.0.0.1 i ponovno pokrenite televizor da TizenShelf može instalirati aplikacije.",
   "done_title": "TizenShelf je na vašem televizoru",

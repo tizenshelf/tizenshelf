@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "在電視上完成",
   "lock_unseen": "安裝程式沒有看到電視改用 127.0.0.1。TizenShelf 也會檢查：如果它無法安裝應用程式，電視上「設定」的「健康檢查」會說明該怎麼做。",
+  "lock_restarted": "我已重新啟動電視",
+  "lock_restart_unseen": "安裝程式沒有看到電視重新啟動。TizenShelf 也會檢查：如果它無法安裝應用程式，電視上「設定」的「健康檢查」會說明該怎麼做。",
   "lock_notification_title": "電視上還有一步",
   "lock_notification": "請把 Host PC IP 改回 127.0.0.1 並重新啟動電視，TizenShelf 才能安裝應用程式。",
   "done_title": "TizenShelf 已安裝到你的電視",

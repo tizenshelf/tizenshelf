@@ -186,6 +186,8 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   };
   let served = null;
   let hostPcIp = COMPUTER_IP;
+  let silent = 0;
+  let clockMs = 0;
   let online = false;
   const tv = await fakeTv((command) => {
     if (command === "0 getduid") return "TESTDUID123\n";
@@ -229,8 +231,14 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
       online
         ? [{ family: "IPv4", internal: false, address: COMPUTER_IP, netmask: "255.255.255.0" }]
         : [{ family: "IPv4", internal: true, address: "127.0.0.1", netmask: "255.0.0.0" }],
-    tcp_http_get: ({ url }) =>
-      url === "http://" + TV_IP + ":8001/api/v2/"
+    tcp_http_get: ({ url }) => {
+      if (silent) {
+        // Each check of a TV that restarts is 5 s on the page's clock.
+        silent -= 1;
+        clockMs += 5000;
+        throw new Error("no answer");
+      }
+      return url === "http://" + TV_IP + ":8001/api/v2/"
         ? {
             status: 200,
             body: JSON.stringify({
@@ -242,7 +250,8 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
               }
             })
           }
-        : { status: 404, body: "" },
+        : { status: 404, body: "" };
+    },
     tcp_serve_once: (options) => {
       served = options;
       return { id: 1, port: 41000 };
@@ -313,6 +322,11 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
     }
   });
   context.window = context;
+  context.Date = class extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [Date.now() + clockMs]));
+    }
+  };
   context.dispatchEvent = () => true;
   context.Event = class {};
   vm.runInContext(fs.readFileSync(out, "utf8"), context);
@@ -355,7 +369,12 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   hostPcIp = "127.0.0.1";
   tv.server.close();
   await act({ type: "check" });
-  await until(step("done"), "done");
+  await until((html) => html.includes("The TV has 127.0.0.1. Restart the TV"), "the restart");
+  silent = 5;
+  await until((html) => {
+    void act({ type: "check" });
+    return step("done")(html);
+  }, "done");
 
   const install = tv.seen.find((command) => command.startsWith("0 vd_appinstall TizenShelf "));
   assert.ok(install, "the TV was asked to install");

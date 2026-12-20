@@ -282,6 +282,8 @@
   },
   "lock_by_hand": "Fatto sulla TV",
   "lock_unseen": "L'installer non ha visto la TV accettare 127.0.0.1. Lo controlla anche TizenShelf: se non riesce a installare le app, sulla TV trovi cosa fare in Impostazioni, Controllo dello stato.",
+  "lock_restarted": "Ho riavviato la TV",
+  "lock_restart_unseen": "L'installer non ha visto la TV riavviarsi. Lo controlla anche TizenShelf: se non riesce a installare le app, sulla TV trovi cosa fare in Impostazioni, Controllo dello stato.",
   "lock_notification_title": "Manca un ultimo passo sulla TV",
   "lock_notification": "Reimposta Host PC IP su 127.0.0.1 e riavvia la TV, così TizenShelf può installare le app.",
   "done_title": "TizenShelf è sulla tua TV",
