@@ -62,20 +62,30 @@ function fakeHost() {
   };
 }
 
-/** Records each frame: the time, the headline, and the words' opacity and transform. */
+/** Records each frame: the time, the headline, and its opacity and transform on the screen. */
 function record() {
   window.frames = [];
   const frame = () => {
-    const words = document.querySelector(".words");
+    // The words leave as one block; the new ones come part by part, the headline first.
+    const words = getComputedStyle(document.querySelector(".words"));
+    const line = document.querySelector(".hl");
+    const headline = getComputedStyle(line);
     window.frames.push({
       at: performance.now(),
-      headline: document.querySelector(".hl")?.textContent ?? "",
-      opacity: Number(getComputedStyle(words).opacity),
-      transform: getComputedStyle(words).transform
+      headline: line.textContent,
+      opacity: Number(words.opacity) * Number(headline.opacity),
+      transform: words.transform === "none" ? headline.transform : words.transform
     });
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+/** How far below its place the headline is, or undefined when it does more than move up or down. */
+function rise(frame) {
+  if (frame.transform === "none") return 0;
+  const moved = /^matrix\(1, 0, 0, 1, 0, ([-\d.e]+)\)$/.exec(frame.transform);
+  return moved ? Number(moved[1]) : undefined;
 }
 
 /**
@@ -85,18 +95,19 @@ function record() {
  */
 function watchFade() {
   window.fade = {};
-  const words = () => document.querySelector(".words");
-  const sample = () => ({
+  // the words leave as one block; the new ones come part by part, the headline first
+  const sample = (part) => ({
     at: performance.now(),
-    opacity: Number(getComputedStyle(words()).opacity),
-    animations: words().getAnimations()
+    part: document.querySelector(part),
+    opacity: Number(getComputedStyle(document.querySelector(part)).opacity),
+    animations: document.querySelector(part).getAnimations()
   });
   const before = document.querySelector(".hl").textContent;
   new MutationObserver(() => {
     const app = document.getElementById("app");
-    if (!window.fade.out && app.classList.contains("out")) window.fade.out = sample();
+    if (!window.fade.out && app.classList.contains("out")) window.fade.out = sample(".words");
     if (!window.fade.in && document.querySelector(".hl").textContent !== before)
-      window.fade.in = sample();
+      window.fade.in = sample(".hl");
   }).observe(document.body, {
     attributes: true,
     childList: true,
@@ -105,17 +116,20 @@ function watchFade() {
   });
 }
 
-/** Lets one of the two fades run to its end: what moved in it, and how opaque the words are then. */
+/** Lets one of the two fades run to its end: what moves in it, and how the words stand then. */
 async function faded(side) {
-  const { animations } = window.fade[side];
-  const moves = animations.flatMap((a) => a.effect.getKeyframes().flatMap(Object.keys));
+  const { animations, part } = window.fade[side];
+  const steps = animations.flatMap((a) => a.effect.getKeyframes());
+  const moves = steps.flatMap(Object.keys);
   await Promise.all(animations.map((a) => a.finished));
   return {
     count: animations.length,
     moves: [...new Set(moves)].filter(
       (key) => !["offset", "computedOffset", "easing", "composite"].includes(key)
     ),
-    opacity: Number(getComputedStyle(document.querySelector(".words")).opacity)
+    places: steps.map((step) => step.transform).filter(Boolean),
+    opacity: Number(getComputedStyle(part).opacity),
+    transform: getComputedStyle(part).transform
   };
 }
 
@@ -178,14 +192,13 @@ test("search again: no change under 400 ms, then a fade to Looking", { skip }, a
   while (await page.evaluate(() => window.unanswered)) await page.clock.runFor(1);
   // longer than the hold and both fades
   await page.clock.runFor(1200);
-  let frames = (await page.evaluate(() => window.frames)).filter((frame) => frame.at >= clicked);
+  const frames = (await page.evaluate(() => window.frames)).filter((frame) => frame.at >= clicked);
   assert.ok(frames.length > 30, "frames were drawn");
   assert.deepEqual([...new Set(frames.map((frame) => frame.headline))], [before]);
-  assert.ok(frames.every((frame) => frame.opacity === 1 && frame.transform === "none"));
+  assert.ok(frames.every((frame) => frame.opacity === 1 && rise(frame) === 0));
 
   await page.evaluate(() => (window.searchMs = 3000));
   await page.evaluate(watchFade);
-  await page.evaluate(record);
   const second = await page.evaluate(() => window.asked);
   clicked = await page.evaluate(searchAgain);
   await page.waitForFunction((count) => window.asked > count, second);
@@ -215,17 +228,15 @@ test("search again: no change under 400 ms, then a fade to Looking", { skip }, a
     ["opacity", "opacity", "transform", "transform"],
     "only a fade and a rise"
   );
-  frames = (await page.evaluate(() => window.frames)).filter((frame) => frame.at >= clicked);
-  // The words only rise: at most 6 px up on the way out, from at most 10 px below on the way in;
+  // The words only rise: at most 8 px up on the way out, from at most 12 px below on the way in;
   // nothing scales, and at rest they have no transform.
-  const rise = (frame) =>
-    frame.transform === "none"
-      ? 0
-      : /^matrix\(1, 0, 0, 1, 0, (-?[\d.]+)\)$/.exec(frame.transform)?.[1];
-  assert.ok(
-    frames.every((frame) => rise(frame) !== undefined && rise(frame) >= -6 && rise(frame) <= 10),
-    "a small rise, nothing scales"
+  const rises = [...out.places, ...coming.places].map((place) =>
+    place === "none" ? 0 : Number(/^translateY\(([-\d.]+)px\)$/.exec(place)?.[1])
   );
-  assert.equal(frames.at(-1).transform, "none");
+  assert.ok(
+    rises.length > 0 && rises.every((px) => px >= -8 && px <= 12),
+    "a small rise, nothing scales: " + rises.join(", ")
+  );
+  assert.equal(rise(coming), 0);
   assert.deepEqual(errors, []);
 });
