@@ -202,6 +202,8 @@ ${segments()}
 
 .words{grid-column:1;grid-row:1;min-width:0;display:flex;flex-direction:column}
 .words>.acts{order:9}
+/* The sign-in keeps its presses in one block, hidden while the paste field is open. */
+div.own:not(.acts){flex:1;display:flex;flex-direction:column}
 .hl{font-size:${px(size.headline)};font-weight:${font.heavy};line-height:1.12;letter-spacing:${font.trackingTight};margin:0 0 ${px(size.space1 + 2)};text-wrap:balance}
 .hl:focus{outline:none}
 .body{color:var(--t2);margin-bottom:${px(size.space2)};max-width:${px(size.line)};text-wrap:pretty}
@@ -280,7 +282,10 @@ kbd{font:inherit;font-size:${px(size.small - 2)};font-weight:${font.strong};disp
 .ref,.bar .sec{min-width:0;min-height:${px(size.touch)};padding:0 ${px(size.space1 + 2)};border:0;box-shadow:none;background:none;color:var(--l)}
 .inline{margin:0 0 ${px(size.space1)}}
 .trail{width:${px(size.space2)};height:${px(size.space2)}}
-.btn:disabled{opacity:0.38;cursor:default}
+/* Quiet, yet opaque: words may lie under a press. */
+.btn:disabled{cursor:default}
+.pri:disabled{background:color-mix(in srgb,var(--pl) 38%,var(--g))}
+.sec:disabled{color:var(--m);box-shadow:inset 0 0 0 ${px(1.5)} var(--h)}
 :focus-visible{outline:${focus};outline-offset:${px(3)}}
 @media (hover:hover){
 .btn:not(:disabled):hover,.tvrow:hover{background-image:linear-gradient(${mix("currentColor", 8)},${mix("currentColor", 8)})}
@@ -293,7 +298,7 @@ kbd{font:inherit;font-size:${px(size.small - 2)};font-weight:${font.strong};disp
 #app[data-step=done]+.offline{display:none}
 .sheet{display:none}
 #app[data-open=address] [data-form=address],#app[data-open=paste] [data-form=paste],.sheet.open{display:block}
-#app[data-open] .own,#app[data-open=address] .content,#app[data-open=paste] .content[data-idle]{display:none}
+#app[data-open] .own.own,#app[data-open=address] .content,#app[data-open=paste] .content[data-idle]{display:none}
 input:not([type=radio]),textarea{display:block;width:100%;max-width:${px(size.line)};margin:${px(size.space2 + 2)} 0 0;font:inherit;font-variant-numeric:tabular-nums;color:var(--t);background:var(--r);border:0;box-shadow:inset 0 0 0 ${px(size.hairline)} var(--h);border-radius:${px(size.radius)};min-height:${px(size.control)};padding:0 ${px(size.space2 + 2)}}
 textarea{padding:${px(size.space2 - 2)} ${px(size.space2 + 2)};resize:vertical;min-height:${px(size.space8 * 2)}}
 input::placeholder,textarea::placeholder{color:var(--m)}
@@ -317,9 +322,11 @@ ${stagger}
 .art{width:100%;aspect-ratio:1000/720;max-height:38vh}
 .words{flex:1;padding:${px(28)} ${px(12)} 0}
 .words>.acts.wait{margin-top:${px(size.space2 + 2)};padding-top:0}
-/* The actions float at the bottom while the words scroll under them, behind a fade into the ground;
-   in the flow, so the last line ends above them once scrolled to the end. */
-.words>.acts:not(.wait){position:sticky;bottom:0;z-index:1;margin-top:auto;padding:${px(28)} 0 ${px(20)};background:linear-gradient(${mix("var(--g)", 0)},var(--g) ${px(28)});flex-direction:column;align-items:stretch}
+/* The presses float over the words, which scroll beneath them down to the window's edge and only dim
+   there; in the flow, so the last line ends above them once scrolled to the end. */
+:is(.words,.own)>.acts:not(.wait){position:sticky;bottom:0;z-index:1;margin-top:auto;padding:${px(28)} 0 ${px(20)};background:linear-gradient(${mix("var(--g)", 0)},${mix("var(--g)", 70)});pointer-events:none;flex-direction:column;align-items:stretch}
+.words .acts:not(.wait) .btn{pointer-events:auto;box-shadow:0 ${px(4)} ${px(12)} ${mix("black", 18)}}
+.words .acts:not(.wait) .sec{box-shadow:inset 0 0 0 ${px(1.5)} var(--m),0 ${px(4)} ${px(12)} ${mix("black", 18)}}
 .hl{font-size:${px(size.narrowHeadline)}}
 .parts{font-size:${px(size.narrowAddress)}}
 .acts .btn{flex:none;width:100%;min-width:0}

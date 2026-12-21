@@ -167,7 +167,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.LayoutDirection
@@ -852,28 +851,40 @@ private fun StepFrame(
         }
         return
     }
-    // The actions float over the words: the words scroll under them, behind a fade into the ground,
-    // and end the actions' height (navigation bar included) above the bottom, so the last line clears.
+    // The actions float over the words: the words scroll beneath them, down to the screen's edge, and
+    // end the actions' height (navigation bar included) above it, so the last line clears.
     var bar by remember { mutableIntStateOf(0) }
+    // Whether words run on beneath the presses; read as they are drawn (before the first measure, maxValue is Int.MAX_VALUE).
+    val over = remember(scroll) { { scroll.maxValue in 1 until Int.MAX_VALUE } }
     val ground = MaterialTheme.colorScheme.surface
     Box(Modifier.fillMaxSize()) {
         Box(
-            Modifier.fillMaxSize().verticalScroll(scroll).testTag("words")
+            Modifier.fillMaxSize()
+                .drawWithContent {
+                    drawContent()
+                    // Words that went up fade out under the drawing, not cut through a line.
+                    val edge = 24.dp.toPx()
+                    val gone = minOf(1f, scroll.value / edge)
+                    if (gone > 0f) drawRect(Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)), endY = edge), size = size.copy(height = edge), alpha = gone)
+                }
+                .verticalScroll(scroll).testTag("words")
                 .padding(start = 24.dp, end = 24.dp, top = 28.dp)
                 .padding(bottom = with(LocalDensity.current) { bar.toDp() } + 8.dp),
         ) {
             words()
         }
-        ActionRow(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bar = it.height }
-                .drawBehind {
-                    // Clear at the top, the ground from a third down: one gradient, no blur, no layer.
-                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.35f to ground))
-                }
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .entering(2).padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 20.dp).testTag("actions"),
-            actions,
-        )
+        CompositionLocalProvider(LocalLifted provides over) {
+            ActionRow(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bar = it.height }
+                    .drawBehind {
+                        // The presses are opaque; the words around them only dim, so the eye goes to the press.
+                        if (over()) drawRect(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.75f to ground.copy(alpha = 0.7f), 1f to ground.copy(alpha = 0.85f)))
+                    }
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                    .entering(2).padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 20.dp).testTag("actions"),
+                actions,
+            )
+        }
     }
 }
 
@@ -1204,6 +1215,18 @@ private fun keys(text: String, container: Color): Pair<AnnotatedString, Map<Stri
 /** Every press is a pill 56 dp high, as the store's. */
 private val PillShape = RoundedCornerShape(28.dp)
 
+/** Whether words run on beneath the presses: then a soft shadow lifts them, else they lie on the ground. */
+private val LocalLifted = staticCompositionLocalOf { { false } }
+
+@Composable
+private fun Modifier.lifted(): Modifier {
+    val over = LocalLifted.current
+    return graphicsLayer {
+        shape = PillShape
+        shadowElevation = if (over()) 6.dp.toPx() else 0f
+    }
+}
+
 /**
  * The one main action of a screen: a white plate (dark in the light theme), as wide as the words on
  * a phone. [held]: pressed and at work; the button gives way to the line that says what is going on
@@ -1226,7 +1249,8 @@ private fun Primary(
     val colours = ButtonDefaults.buttonColors(
         containerColor = extra.plate,
         contentColor = extra.onPlate,
-        disabledContainerColor = extra.plate.copy(alpha = 0.38f),
+        // Opaque, as words may lie under it.
+        disabledContainerColor = extra.plate.copy(alpha = 0.38f).compositeOver(MaterialTheme.colorScheme.surface),
         disabledContentColor = extra.onPlate,
     )
     val width = if (LocalWide.current) Modifier.widthIn(min = 220.dp) else Modifier.fillMaxWidth()
@@ -1235,7 +1259,7 @@ private fun Primary(
         enabled = enabled,
         colors = colours,
         shape = PillShape,
-        modifier = width.heightIn(min = 56.dp).focusRing(PillShape),
+        modifier = width.heightIn(min = 56.dp).focusRing(PillShape).lifted(),
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center)
@@ -1259,8 +1283,8 @@ private fun Secondary(text: String, onClick: () -> Unit, enabled: Boolean = true
         enabled = enabled,
         shape = PillShape,
         border = BorderStroke(1.5.dp, if (enabled) extra.muted else extra.hair),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = extra.raised, contentColor = MaterialTheme.colorScheme.onSurface),
-        modifier = width.heightIn(min = 56.dp).focusRing(PillShape),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = extra.raised, contentColor = MaterialTheme.colorScheme.onSurface, disabledContainerColor = extra.raised),
+        modifier = width.heightIn(min = 56.dp).focusRing(PillShape).lifted(),
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
