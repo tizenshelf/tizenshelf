@@ -55,6 +55,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
@@ -776,7 +777,7 @@ private fun TopBar(page: Page, state: EngineState, open: (String) -> Unit, modif
             // step, the install included: the install goes on while the page is open.
             val update = state.update
             if (update != null) {
-                TextButton({ open(update.url) }, Modifier.widthIn(max = 200.dp).heightIn(min = 48.dp).focusRing(RoundedCornerShape(8.dp))) {
+                TextButton({ open(update.url) }, Modifier.weight(1.2f, fill = false).heightIn(min = 48.dp).focusRing(RoundedCornerShape(8.dp)), shape = RoundedCornerShape(8.dp)) {
                     Text(stringResource(R.string.update_out, update.version), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                 }
             }
@@ -1177,6 +1178,13 @@ private fun Answer(mark: ImageVector?, text: Int, tint: Color = LocalExtra.curre
         }
         Text(html(text), style = MaterialTheme.typography.bodyLarge, fontWeight = if (strong) FontWeight.Medium else null)
     }
+}
+
+/** The dot of a line that says what goes on (15 sp, aligned by its baseline): half a capital's height above it. */
+@Composable
+private fun RowScope.Dot() {
+    val rise = with(LocalDensity.current) { 5.sp.roundToPx() }
+    Box(Modifier.alignBy { it.measuredHeight / 2 + rise }.size(8.dp).background(LocalExtra.current.accent, CircleShape))
 }
 
 /** A mark on the middle of the first line of the text beside it, whatever the text size. */
@@ -1677,9 +1685,9 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
 /** A wait that ends by itself: the line under way, a still dot and what it waits for. */
 @Composable
 private fun Waiting(text: String) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(8.dp).background(LocalExtra.current.accent, CircleShape))
-        Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Dot()
+        Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.alignByBaseline())
     }
 }
 
@@ -1891,12 +1899,12 @@ private fun ProgressWell(words: String, share: Float?, spoken: String) {
                 if (share != null) progressBarRangeInfo = ProgressBarRangeInfo(share.coerceIn(0f, 1f), 0f..1f)
             },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).background(LocalExtra.current.accent, CircleShape))
+        Row {
+            Dot()
             Spacer(Modifier.width(10.dp))
-            Text(words, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(words, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).alignByBaseline())
             if (share != null) {
-                Text(NumberFormat.getPercentInstance().format(share), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(NumberFormat.getPercentInstance().format(share), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.alignByBaseline())
             }
         }
         if (share != null) Bar(share, MaterialTheme.colorScheme.onSurface, Modifier.padding(top = 10.dp))
@@ -1928,8 +1936,6 @@ private fun Stages(current: Int) {
                         index < current -> MaterialTheme.colorScheme.onSurfaceVariant
                         else -> LocalExtra.current.muted
                     },
-                    maxLines = 1,
-                    softWrap = false,
                 )
             }
         }
