@@ -87,10 +87,15 @@ for (const example of [path.join("test", "java", "com"), "androidTest"]) {
 cpSync(path.join(root, "android-src", "test"), testDir, { recursive: true });
 // The screens are Compose: the Compose compiler joins the generated Gradle project. Android's Gradle
 // plugin compiles Kotlin itself, with the Kotlin plugin it finds on the classpath.
-const KOTLIN = "2.4.21";
-const ROBORAZZI = "1.81.0";
+const KOTLIN = "2.5.0";
+const ROBORAZZI = "1.82.0";
 const rootGradle = path.join(root, "android", "build.gradle");
-let rootText = readFileSync(rootGradle, "utf8");
+// Capacitor's template lags Android's Gradle plugin too: the build takes the current one.
+const AGP = "9.5.3";
+let rootText = readFileSync(rootGradle, "utf8").replace(
+  /classpath 'com\.android\.tools\.build:gradle:[^']*'/,
+  "classpath 'com.android.tools.build:gradle:" + AGP + "'"
+);
 if (!rootText.includes("kotlin-gradle-plugin")) {
   rootText = rootText.replace(
     /(classpath 'com\.android\.tools\.build:gradle:[^']*')/,
@@ -105,14 +110,14 @@ if (!rootText.includes("kotlin-gradle-plugin")) {
   if (!rootText.includes("kotlin-gradle-plugin")) {
     throw new Error("The Capacitor template moved its classpath: update android.mjs");
   }
-  writeFileSync(rootGradle, rootText);
 }
+writeFileSync(rootGradle, rootText);
 const COMPOSE_LIBS = [
-  "platform('androidx.compose:compose-bom:2026.03.00')",
+  "platform('androidx.compose:compose-bom:2026.12.00')",
   "'androidx.compose.material3:material3'",
   "'androidx.compose.animation:animation'",
-  "'androidx.activity:activity-compose:1.11.0'",
-  "'androidx.browser:browser:1.9.0'"
+  "'androidx.activity:activity-compose:1.13.1'",
+  "'androidx.browser:browser:1.10.0'"
 ];
 if (!appGradle.includes("kotlin.plugin.compose")) {
   appGradle = appGradle
@@ -126,6 +131,12 @@ if (!appGradle.includes("kotlin.plugin.compose")) {
       "\ndependencies {\n" + COMPOSE_LIBS.map((lib) => "    implementation " + lib + "\n").join("")
     );
 }
+// Compose 1.13 needs Android 37.1's APIs at compile time; Capacitor's template names 37.0. The
+// target stays 37.
+appGradle = appGradle.replace(
+  /^ {4}compileSdk = rootProject\.ext\.compileSdkVersion$/m,
+  "    compileSdk {\n        version = release(37) { minorApiLevel = 2 }\n    }"
+);
 for (const script of ["screenshots.gradle", "notices.gradle"]) {
   if (!appGradle.includes(script)) appGradle += "\napply from: '" + script + "'\n";
   copyFileSync(path.join(root, "android-src", script), path.join(root, "android", "app", script));
@@ -214,15 +225,15 @@ writeFileSync(manifest, xml);
 // compileDebugUnitTestSources verifyRoborazziDebug` after a Capacitor, Kotlin or floor change),
 // and no Google services plugin, which the app does not use.
 const GRADLE = {
-  url: "https\\://services.gradle.org/distributions/gradle-9.8.2-all.zip",
-  sha256: "a1bb7e9651ef09e4cd9a62d471564e0ee23b5757e5f21fd7358d7cfc21018fdf"
+  url: "https\\://services.gradle.org/distributions/gradle-9.9.4-all.zip",
+  sha256: "69da9326e9172e435e986b750a438985ebd0b5ba2b908150f4e04b3be18f15d1"
 };
 const wrapper = path.join(root, "android", "gradle", "wrapper", "gradle-wrapper.properties");
 let properties = readFileSync(wrapper, "utf8");
-if (!properties.includes("distributionUrl=" + GRADLE.url + "\n")) {
-  throw new Error("The Capacitor template moved to another Gradle: update GRADLE in android.mjs");
-}
-properties = properties.replace(/^distributionSha256Sum=.*\n/m, "");
+// Capacitor's template lags Gradle's releases: the build takes the current one.
+properties = properties
+  .replace(/^distributionUrl=.*\n/m, "distributionUrl=" + GRADLE.url + "\n")
+  .replace(/^distributionSha256Sum=.*\n/m, "");
 writeFileSync(wrapper, properties + "distributionSha256Sum=" + GRADLE.sha256 + "\n");
 copyFileSync(
   path.join(root, "android-src", "gradle", "verification-metadata.xml"),

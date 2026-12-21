@@ -195,7 +195,7 @@ jobs:
         with:
           path: |
             ~/.gradle/caches/modules-2
-            ~/.gradle/caches/9.8.2
+            ~/.gradle/caches/9.9.4
             ~/.gradle/wrapper/dists
           key: gradle-${{ runner.os }}-${{ hashFiles('packages/installer-android/android-src/**/*.gradle', 'packages/installer-android/android-src/gradle/verification-metadata.xml', 'packages/installer-android/scripts/android.mjs') }}
           restore-keys: gradle-${{ runner.os }}-
@@ -218,7 +218,7 @@ jobs:
         with:
           path: |
             ~/.gradle/caches/modules-2
-            ~/.gradle/caches/9.8.2
+            ~/.gradle/caches/9.9.4
             ~/.gradle/wrapper/dists
           key: ${{ steps.gradle.outputs.cache-primary-key }}
       - if: ${{ failure() }}
