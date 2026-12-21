@@ -86,6 +86,7 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
   }
   const { duid, failure } = await asked;
   if (duid) {
+    ctx.secret.duid = duid;
     ctx.set({ busy: null, hostIp, duid, problem: null, rows: rows(duid), addressAt: null });
     return true;
   }

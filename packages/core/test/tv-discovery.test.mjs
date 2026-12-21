@@ -246,3 +246,24 @@ test("the TV's answer about TizenShelf is read strictly", () => {
     assert.equal(parseStoreOnTv(text), null, text);
   }
 });
+
+test("parseTv keeps the TV's id and Wi-Fi address, and drops what is not one", () => {
+  const ok = parseTv(
+    "192.0.2.9",
+    answer({ modelName: "X", id: "uuid:0a1b2c3d-1111", wifiMac: "AA:BB:CC:DD:EE:0F" })
+  );
+  assert.equal(ok.id, "uuid:0a1b2c3d-1111");
+  assert.equal(ok.wifiMac, "aa:bb:cc:dd:ee:0f");
+  const top = parseTv(
+    "192.0.2.9",
+    JSON.stringify({ id: "uuid:top-level-1", device: { modelName: "X" } })
+  );
+  assert.equal(top.id, "uuid:top-level-1");
+  const bad = parseTv(
+    "192.0.2.9",
+    answer({ modelName: "X", id: "<img src=x onerror=1>", wifiMac: "x".repeat(500) })
+  );
+  assert.equal(bad.id, undefined);
+  assert.equal(bad.wifiMac, undefined);
+  assert.equal(parseTv("192.0.2.9", answer({ modelName: "X", id: "a".repeat(65) })).id, undefined);
+});
