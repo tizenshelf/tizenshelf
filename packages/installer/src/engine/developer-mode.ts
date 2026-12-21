@@ -51,31 +51,44 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
   const { tv } = ctx.state();
   if (!tv) return false;
   if (!quiet) ctx.set({ busy: words("dev_checking") });
-  let duid: string | null = null;
-  let failure: string | null = null;
-  try {
-    duid = parseDuid(
-      await ctx.deps.sdbShell("0 getduid", {
-        host: tv.ip,
-        timeoutMs: PROBE_TIMEOUT_MS,
-        ...(quiet ? { attempts: 1 } : {})
-      })
+  // The TV's REST answer and its sdb port are asked together: a TV that is gone is known from the
+  // first one in 2 s, and shown then, while the sdb try still ends by itself.
+  const asked: Promise<{ duid: string | null; failure: string | null }> = ctx.deps
+    .sdbShell("0 getduid", {
+      host: tv.ip,
+      timeoutMs: PROBE_TIMEOUT_MS,
+      ...(quiet ? { attempts: 1 } : {})
+    })
+    .then(
+      (text) => ({ duid: parseDuid(text), failure: null }),
+      (error: unknown) => {
+        const code = (error as { code?: unknown }).code;
+        return { duid: null, failure: typeof code === "string" ? code : null };
+      }
     );
-  } catch (error) {
-    const code = (error as { code?: unknown }).code;
-    failure = typeof code === "string" ? code : null;
-  }
+  const live = await ctx.deps.probeTv(tv.ip);
   // Asked at every check: a phone that changed network has another address than the one typed in.
   const hostIp = ctx.deps.hostIpFor(tv.ip);
   if (!hostIp) {
     ctx.set({ busy: null, duid: null, problem: NO_ADDRESS, rows: rows(null) });
     return false;
   }
+  if (!live) {
+    ctx.set({
+      busy: null,
+      hostIp,
+      duid: null,
+      problem: explain(null, hostIp),
+      rows: rows(null),
+      addressAt: null
+    });
+  }
+  const { duid, failure } = await asked;
   if (duid) {
     ctx.set({ busy: null, hostIp, duid, problem: null, rows: rows(duid), addressAt: null });
     return true;
   }
-  const live = await ctx.deps.probeTv(tv.ip);
+  if (!live) return false;
   let problem: Problem | null = explain(live, hostIp, failure);
   // The TV has this device's address: it may trust it without a restart (Tizen 9 does at once).
   let addressAt: number | null = null;

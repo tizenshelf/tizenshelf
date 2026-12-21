@@ -79,9 +79,20 @@ function restored(deps: Deps): InstallerState {
   return { ...state, problem: NO_ADDRESS };
 }
 
+/** The last step's check; off the network it says so instead of reading the TV's silence. */
+async function lockCheck(context: Context, quiet: boolean): Promise<void> {
+  const { tv } = context.state();
+  // Off the network, the TV's silence says nothing about the TV: the person is told that instead.
+  if (tv && !context.deps.hostIpFor(tv.ip)) {
+    context.set({ busy: null, problem: NO_ADDRESS });
+    return;
+  }
+  await checkLocked(context, quiet);
+}
+
 /** The check by hand: of the lock on its step, else of Developer Mode, then the sign-in starts. */
 async function checkNow(context: Context): Promise<void> {
-  if (context.state().step === "lock") await checkLocked(context);
+  if (context.state().step === "lock") await lockCheck(context, false);
   else if (await checkDeveloperMode(context)) await startIdentity(context);
 }
 
@@ -192,9 +203,23 @@ export function createEngine(deps: Deps): Engine {
   let held: { action: Queued; step: InstallerState["step"] } | null = null;
   let stopped = false;
   async function quietCheck(): Promise<void> {
-    if (state.step === "lock") await checkLocked(context, true);
+    if (state.step === "lock") await lockCheck(context, true);
     else if (state.step === "there") await checkUpdated(context);
     else if (await checkDeveloperMode(context, true)) await startIdentity(context);
+  }
+  function runPoll(): void {
+    if (acting) {
+      poller = null;
+      keepPolling();
+      return;
+    }
+    polling = quietCheck()
+      .catch(() => undefined)
+      .then(function () {
+        polling = null;
+        poller = null;
+        keepPolling();
+      });
   }
   function keepPolling(): void {
     const wanted =
@@ -209,20 +234,7 @@ export function createEngine(deps: Deps): Engine {
       return;
     }
     if (poller) return;
-    poller = setTimeout(function () {
-      if (acting) {
-        poller = null;
-        keepPolling();
-        return;
-      }
-      polling = quietCheck()
-        .catch(() => undefined)
-        .then(function () {
-          polling = null;
-          poller = null;
-          keepPolling();
-        });
-    }, deps.pollMs);
+    poller = setTimeout(runPoll, deps.pollMs);
     // Node's timer must not hold the process open; a browser's timer is a number without unref.
     if (typeof poller === "object" && "unref" in poller) poller.unref();
   }
