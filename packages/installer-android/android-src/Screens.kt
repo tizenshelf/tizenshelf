@@ -1063,27 +1063,32 @@ private fun AddressParts(address: String, state: EngineState) {
     val parts = address.split(".")
     val typed = state.typed?.parts
     val extra = LocalExtra.current
-    val style = AddressLargeStyle
     // An address reads left to right in every language.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(
-            Modifier.padding(top = 10.dp, bottom = 14.dp).clearAndSetSemantics { contentDescription = address },
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            parts.forEachIndexed { index, part ->
-                if (index > 0) Text(".", style = style, color = extra.muted, modifier = Modifier.padding(horizontal = 2.dp).padding(bottom = 10.dp))
-                // A part lights once it is whole on the TV: the focus has moved on to the next box.
-                val done = state.remote == "sent" || (typed?.getOrNull(index)?.isNotEmpty() == true && (state.typed?.focus ?: -1) > index)
-                val lit by animateFloatAsState(if (done) 1f else 0f, tween(360, easing = ExpoOut), label = "part")
-                Column(Modifier.width(IntrinsicSize.Max)) {
-                    Text(part, style = style, modifier = Modifier.graphicsLayer { alpha = 0.22f + 0.78f * lit; compositingStrategy = CompositingStrategy.ModulateAlpha })
-                    Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp).background(extra.hair, RoundedCornerShape(1.dp))) {
-                        Box(
-                            Modifier.fillMaxSize().graphicsLayer {
-                                scaleX = lit
-                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                            }.background(extra.accent, RoundedCornerShape(1.dp)),
-                        )
+        BoxWithConstraints(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
+            // 48 sp, or as large as the address fits on one line: by the font's own widths, as measuring shapes it twice.
+            val ems = address.sumOf { if (it == '1') 0.42 else if (it == '.') 0.26 else 0.65 }.toFloat()
+            val size = with(LocalDensity.current) { minOf(48.sp.toPx(), (maxWidth - 12.dp).toPx() / ems).toSp() }
+            val style = AddressLargeStyle.copy(fontSize = size, lineHeight = size * 1.15f)
+            Row(
+                Modifier.padding(top = 2.dp, bottom = 10.dp).clearAndSetSemantics { contentDescription = address },
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                parts.forEachIndexed { index, part ->
+                    if (index > 0) Text(".", style = style, color = extra.muted, modifier = Modifier.padding(horizontal = 2.dp).padding(bottom = 10.dp))
+                    // A part lights once it is whole on the TV: the focus has moved on to the next box.
+                    val done = state.remote == "sent" || (typed?.getOrNull(index)?.isNotEmpty() == true && (state.typed?.focus ?: -1) > index)
+                    val lit by animateFloatAsState(if (done) 1f else 0f, tween(360, easing = ExpoOut), label = "part")
+                    Column(Modifier.width(IntrinsicSize.Max)) {
+                        Text(part, style = style, modifier = Modifier.graphicsLayer { alpha = 0.22f + 0.78f * lit; compositingStrategy = CompositingStrategy.ModulateAlpha })
+                        Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp).background(extra.hair, RoundedCornerShape(1.dp))) {
+                            Box(
+                                Modifier.fillMaxSize().graphicsLayer {
+                                    scaleX = lit
+                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                                }.background(extra.accent, RoundedCornerShape(1.dp)),
+                            )
+                        }
                     }
                 }
             }

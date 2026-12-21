@@ -215,7 +215,8 @@ div.own:not(.acts){flex:1;display:flex;flex-direction:column}
 .err .ic{fill:var(--bad);margin-top:${px(size.space1 / 4 + 1)}}
 #app:not([data-late]) .if-late,#app[data-late] .if-early,#app:not([data-still]) .if-still,#app[data-still] .if-waiting,#app:not([data-noanswer]) .if-noanswer,#app[data-noanswer] .if-answer,#app:not([data-tab]) .if-tab,#app[data-tab] .if-notab{display:none}
 
-.parts{direction:ltr;width:fit-content;display:flex;align-items:flex-end;gap:${px(4)};margin:${px(size.space2 + 2)} 0 ${px(size.space1)};font-size:${px(size.addressLarge)};line-height:1;font-weight:${font.heavy};letter-spacing:${font.trackingTight};-webkit-user-select:all;user-select:all}
+.parts{direction:ltr;width:fit-content;font-variant-numeric:normal;display:flex;align-items:flex-end;gap:${px(4)};margin:${px(size.space2 + 2)} 0 ${px(size.space1)};font-size:${px(size.addressLarge)};line-height:1;font-weight:${font.heavy};letter-spacing:${font.trackingTight};-webkit-user-select:all;user-select:all}
+.parts.long{font-size:${px(size.addressLong)}}
 .part{position:relative;padding-bottom:${px(10)};opacity:.22;transition:opacity 200ms linear}
 .part.lit{opacity:1}
 .part i{position:absolute;left:0;right:0;bottom:0;height:${px(2)};border-radius:${px(1)};background:var(--h)}
@@ -329,6 +330,7 @@ ${stagger}
 .words .acts:not(.wait) .sec{box-shadow:inset 0 0 0 ${px(1.5)} var(--m),0 ${px(4)} ${px(12)} ${mix("black", 18)}}
 .hl{font-size:${px(size.narrowHeadline)}}
 .parts{font-size:${px(size.narrowAddress)}}
+.parts.long{font-size:${px(size.narrowAddressLong)}}
 .acts .btn{flex:none;width:100%;min-width:0}
 }
 @media (min-width:${px(size.narrow + 1)}){.bar,.sl{width:42%}}

@@ -130,6 +130,9 @@ export const size = {
   /** The address to check on the TV, read across the room: the largest text on its screen. */
   addressLarge: 60,
   narrowAddress: 48,
+  /** An address of more than 12 characters, which would not fit on one line. */
+  addressLong: 50,
+  narrowAddressLong: 38,
   /** The main button: tall enough for a pointer and a finger, and wide enough to be the main one. */
   control: 56,
   controlWidth: 240,

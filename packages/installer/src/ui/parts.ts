@@ -233,7 +233,9 @@ export function addressParts(state: InstallerState, address: string): string {
   const focus = state.typed?.focus ?? -1;
   const parts = address.split(".");
   return (
-    '<p class="parts" role="img" aria-label="' +
+    '<p class="parts' +
+    (address.length > 12 ? " long" : "") +
+    '" role="img" aria-label="' +
     escapeHtml(address) +
     '">' +
     parts
