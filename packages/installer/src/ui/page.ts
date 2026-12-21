@@ -425,6 +425,17 @@ function there(state: InstallerState, extras: ViewExtras): Page {
   const broken = secondary(say(state, "there_broken"), { type: "set-up-again" });
   const finish = extras.quits ? button("pri", say(state, "done"), { "data-quit": "" }) : "";
   const page = { art: "done" as const, description: say(state, "art_done") };
+  if (state.refused) {
+    return {
+      ...page,
+      words:
+        '<div class="content">' +
+        headline(say(state, "fail_other_cert_title")) +
+        failure(say(state, "there_refused")) +
+        "</div>" +
+        actions(broken, primary(say(state, "there_finish"), { type: "point-back" }))
+    };
+  }
   if (open && store?.old) {
     return {
       ...page,
@@ -699,10 +710,49 @@ function lock(state: InstallerState): Page {
       "</div>"
     );
   };
+  if (state.lockLate === "unsaid" || AFTER_RESTART.includes(state.problem?.code ?? "")) {
+    return { ...afterRestart(state, foot), art: "restart-now", address: "127.0.0.1" };
+  }
   return lockAddress(
     state,
     foot(say(state, LOCK_FOOT[state.problem?.code ?? ""] ?? "lock_waiting"))
   );
+}
+
+const AFTER_RESTART = ["LOCK_ASKING", "LOCK_OPEN", "LOCK_STANDBY"];
+
+/** The TV came back with its own address: what TizenShelf there says of it, or the one act left. */
+function afterRestart(
+  state: InstallerState,
+  foot: (text: string) => string
+): Pick<Page, "description" | "words"> {
+  let words: string;
+  if (state.lockLate === "unsaid") {
+    words =
+      '<div class="content">' +
+      headline(say(state, "lock_unsaid_title")) +
+      body(sayHtml(state, "lock_unsaid_body")) +
+      "</div>" +
+      actions(
+        secondary(say(state, "yes"), { type: "still-asks" }),
+        primary(say(state, "no"), { type: "locked" })
+      );
+  } else if (state.problem?.code === "LOCK_STANDBY") {
+    words =
+      '<div class="content">' +
+      headline(say(state, "lock_standby_title")) +
+      body(sayHtml(state, "lock_standby_body")) +
+      body(sayHtml(state, "dev_step_restart")) +
+      "</div>" +
+      foot(say(state, "dev_waiting_restart"));
+  } else {
+    words =
+      '<div class="content">' +
+      headline(say(state, state.problem?.code === "LOCK_OPEN" ? "lock_open" : "dev_checking")) +
+      "</div>" +
+      foot(say(state, "lock_asking"));
+  }
+  return { description: say(state, "art_lock"), words };
 }
 
 // Off the network the steps above wait for nothing; a silent TV is restarting.
@@ -829,6 +879,7 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: st
     state.step === "developer-mode" ||
     state.step === "warning" ||
     state.step === "sign-in" ||
+    (state.step === "lock" && !!state.store) ||
     (state.step === "install" && !state.busy && (!!state.problem || first));
   const number = stepNumber(state);
   // Before Continue, the TV's answer still belongs to Developer Mode.

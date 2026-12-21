@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf je v televizoru",
   "done_restarted": "Televizor se restartoval a může instalovat aplikace",
   "unproven_title": "Zkontrolujte jednu věc na televizoru",
-  "unproven_body": "Instalátor neviděl, že se televizor restartoval. Bez restartu TizenShelf nemůže instalovat aplikace.",
-  "unproven_row": "Restart nebyl zaznamenán",
+  "unproven_body": "TizenShelf v televizoru nepotvrdil, že může instalovat aplikace. Bez restartu nemůže.",
+  "unproven_row": "Televizor to nepotvrdil",
   "unproven_check": "Na televizoru otevřete TizenShelf a potom <b>Nastavení</b>, <b>Kontrola stavu</b>. Tam zjistíte, zda televizor potřebuje restart.",
   "unproven_back": "Zpět k restartu",
   "done_notification": "Otevřete ho v Apps na televizoru.",
@@ -319,5 +319,15 @@
   "warn_ask": "Zatím se nic neodebírá. Instalátor se před odebráním zeptá znovu.",
   "warn_go": "Nastavit znovu",
   "renewed_title": "Certifikát je obnovený",
-  "renewed_body": "Otevřete TizenShelf v <b>Apps</b> na televizoru. Tam se aktualizuje sám."
+  "renewed_body": "Otevřete TizenShelf v <b>Apps</b> na televizoru. Tam se aktualizuje sám.",
+  "lock_asking": "Dotaz na TizenShelf v televizoru",
+  "lock_standby_title": "Televizor je ještě potřeba restartovat",
+  "lock_standby_body": "Byl jen v pohotovostním režimu.",
+  "lock_unsaid_title": "Žádá TizenShelf v televizoru stále o Developer mode?",
+  "lock_unsaid_body": "Neodpověděl. Otevřete ho na televizoru a podívejte se.",
+  "yes": "Ano",
+  "no": "Ne",
+  "there_refused": "Zatím nemůže instalovat ani aktualizovat aplikace: televizor mu to nedovolí.",
+  "there_finish": "Dokončit nastavení",
+  "lock_open": "Otevřete TizenShelf na televizoru"
 }

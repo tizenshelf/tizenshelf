@@ -107,9 +107,9 @@ phone.
    your network ([certificate handoff](handoff.md)).
 5. **Developer Mode back to the TV.** On the TV, open Developer Mode again,
    leave it on, set the Host PC IP to `127.0.0.1` and restart the TV. The
-   installer checks the TV and finishes when it sees both. The store installs
-   and updates apps through the TV's own address, so now only the TV itself
-   can install apps.
+   installer finishes when the store on the TV says that it can install apps.
+   The store installs and updates apps through the TV's own address, so now
+   only the TV itself can install apps.
 
 If the TV has TizenShelf already, the installer says so after step 1. Choose
 **Open on the TV**: the store updates itself there and keeps its settings and

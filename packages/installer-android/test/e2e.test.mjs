@@ -215,6 +215,12 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
           : []
       }),
     httpGet: ({ url }) => {
+      // TizenShelf on the TV: let in once the TV has restarted with its own address.
+      if (url === "http://" + TV_IP + ":2792/ready") {
+        return silent || hostPcIp !== "127.0.0.1"
+          ? Promise.reject(new Error("no answer"))
+          : Promise.resolve({ status: 200, body: '{"v":1,"tv":true}' });
+      }
       if (silent) {
         // Each check of a TV that restarts is 5 s on the page's clock.
         silent -= 1;

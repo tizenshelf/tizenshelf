@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf staat op de tv",
   "done_restarted": "De tv is opnieuw opgestart en kan apps installeren",
   "unproven_title": "Controleer één ding op de tv",
-  "unproven_body": "Het installatieprogramma zag de tv niet opnieuw opstarten. Zonder herstart kan TizenShelf geen apps installeren.",
-  "unproven_row": "Herstart niet gezien",
+  "unproven_body": "TizenShelf op de tv heeft niet bevestigd dat het apps kan installeren. Zonder herstart kan het dat niet.",
+  "unproven_row": "Niet bevestigd door de tv",
   "unproven_check": "Open op de tv TizenShelf en daarna <b>Instellingen</b>, <b>Statuscontrole</b>. Daar staat of de tv opnieuw moet opstarten.",
   "unproven_back": "Terug naar de herstart",
   "done_notification": "Open het via Apps op de tv.",
@@ -319,5 +319,15 @@
   "warn_ask": "Er is nog niets verwijderd. Het installatieprogramma vraagt het opnieuw voordat het dat doet.",
   "warn_go": "Opnieuw instellen",
   "renewed_title": "Het certificaat is vernieuwd",
-  "renewed_body": "Open TizenShelf via <b>Apps</b> op de tv. Het werkt zichzelf daar bij."
+  "renewed_body": "Open TizenShelf via <b>Apps</b> op de tv. Het werkt zichzelf daar bij.",
+  "lock_asking": "TizenShelf op de tv wordt gevraagd",
+  "lock_standby_title": "De tv moet nog opnieuw opstarten",
+  "lock_standby_body": "Hij stond alleen op stand-by.",
+  "lock_unsaid_title": "Vraagt TizenShelf op de tv nog om Developer mode?",
+  "lock_unsaid_body": "Het gaf geen antwoord. Open het op de tv en kijk.",
+  "yes": "Ja",
+  "no": "Nee",
+  "there_refused": "Het kan nog geen apps installeren of bijwerken: de tv staat het niet toe.",
+  "there_finish": "Installatie afronden",
+  "lock_open": "Open TizenShelf op de tv"
 }

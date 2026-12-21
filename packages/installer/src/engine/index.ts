@@ -5,11 +5,11 @@ import { checkDeveloperMode } from "./developer-mode";
 import { choose, chooseAddress, followTv, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
-import { backToRestart, checkLocked, lockedByHand } from "./lock";
+import { backToRestart, checkLocked, lockedByHand, pointBack, stillAsks } from "./lock";
 import { noDialog, pressOnTv, resumeOnTv } from "./remote";
 import { newCertificate, signInAnew, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
-import { checkUpdated, openOnTv, showStore } from "./there";
+import { checkUpdated, openOnTv, showStore, within } from "./there";
 import {
   initialState,
   previousStep,
@@ -25,6 +25,8 @@ import {
  * port. The screen follows a change on the TV within this and the TV's answer.
  */
 export const POLL_MS = 1500;
+/** The longest a background check may take, a search for a lost TV included: the next one starts then. */
+const CHECK_LIMIT_MS = 30_000;
 
 export type Action =
   | { type: "scan" }
@@ -36,11 +38,13 @@ export type Action =
   | { type: "new-certificate" }
   | { type: "cancel" }
   | { type: "locked" }
+  | { type: "still-asks" }
   | { type: "install" }
   | { type: "replace" }
   | { type: "handoff" }
   | { type: "open-store" }
   | { type: "set-up-again" }
+  | { type: "point-back" }
   | { type: "tv-set-up" }
   | { type: "tv-type-address" }
   | { type: "tv-no-dialog" }
@@ -166,6 +170,9 @@ async function perform(context: Context, action: Queued): Promise<void> {
     case "locked":
       await lockedByHand(context);
       return;
+    case "still-asks":
+      stillAsks(context);
+      return;
     case "answer":
       await submitAnswer(context, action.text);
       return;
@@ -180,6 +187,9 @@ async function perform(context: Context, action: Queued): Promise<void> {
       return;
     case "set-up-again":
       setUpAgain(context);
+      return;
+    case "point-back":
+      pointBack(context);
       return;
     case "back":
       goBack(context);
@@ -228,13 +238,14 @@ export function createEngine(deps: Deps): Engine {
       keepPolling();
       return;
     }
-    polling = quietCheck()
-      .catch(() => undefined)
-      .then(function () {
-        polling = null;
-        poller = null;
-        keepPolling();
-      });
+    polling = within(
+      CHECK_LIMIT_MS,
+      quietCheck().then(() => null)
+    ).then(function () {
+      polling = null;
+      poller = null;
+      keepPolling();
+    });
   }
   function keepPolling(): void {
     const wanted =

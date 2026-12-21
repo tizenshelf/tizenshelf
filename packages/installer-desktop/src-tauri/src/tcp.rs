@@ -832,15 +832,20 @@ impl Tcp {
         }
     }
 
-    /// The TV's REST answer: plain HTTP to a private address on port 8001 only.
+    /// The TV's REST answer, or what TizenShelf on it says of itself (docs/handoff.md, "Ready"):
+    /// plain HTTP to a private address, on their two ports and paths only.
     pub fn http_get(&self, url: &str, timeout_ms: u64) -> Result<(u16, String), Failure> {
-        let refused = || fail("EACCES", "Only the TV's REST answer can be read");
-        let host = url
-            .strip_prefix("http://")
-            .and_then(|rest| rest.strip_suffix(":8001/api/v2/"))
+        let refused = || fail("EACCES", "Only the TV's own answers can be read");
+        let rest = url.strip_prefix("http://").ok_or_else(refused)?;
+        let (host, port, path) = [(8001, "/api/v2/"), (2792, "/ready")]
+            .into_iter()
+            .find_map(|(port, path)| {
+                let host = rest.strip_suffix(&format!(":{port}{path}"))?;
+                Some((host, port, path))
+            })
             .ok_or_else(refused)?;
         let address = private_host(host).ok_or_else(refused)?;
-        tv_rest((address, 8001).into(), "GET", "/api/v2/", timeout_ms)
+        tv_rest((address, port).into(), "GET", path, timeout_ms)
     }
 
     /// One app on the TV (TV_APPS), by the same port: asked for (GET), opened (POST) or closed
@@ -974,7 +979,14 @@ mod tests {
             );
         }
         assert!(tcp.http_get("http://8.8.8.8:8001/api/v2/", 100).is_err());
-        assert!(tcp.http_get("http://10.0.0.1:8001/other", 100).is_err());
+        for url in [
+            "http://10.0.0.1:8001/other",
+            "http://10.0.0.1:8001/ready",
+            "http://10.0.0.1:2792/123456/",
+            "http://8.8.8.8:2792/ready",
+        ] {
+            assert_eq!(tcp.http_get(url, 100).unwrap_err().code, "EACCES", "{url}");
+        }
         for host in ["8.8.8.8", "127.0.0.1", "tv.local", "10.0.0.1:8001/other?"] {
             assert_eq!(
                 tcp.tv_app(host, "TizenShelf.App", "POST", 100)

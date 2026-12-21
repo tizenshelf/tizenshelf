@@ -372,6 +372,7 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     val back: (() -> Unit)? = when (page) {
         Page.THERE, Page.DEVELOPER, Page.READY, Page.WARNING -> { { Engine.act("back") } }
         Page.SIGN_IN -> { { acked = false } }
+        Page.LOCK -> if (state.store != null) { { Engine.act("back") } } else null
         Page.INSTALL -> if (!state.writing && previousStep(state.step, state.store != null) != null) { { Engine.act("back") } } else null
         else -> null
     }
@@ -381,6 +382,7 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
         Page.WARNING -> if (state.store != null) Page.THERE else Page.DEVELOPER
         Page.READY, Page.INSTALL -> Page.DEVELOPER
         Page.SIGN_IN -> Page.READY
+        Page.LOCK -> Page.THERE
         else -> null
     }
 
@@ -631,7 +633,7 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
             }
             ArtSpec(TvView(Scene.HOME, shelf = true, share = share, failed = code != null && !state.writing), stringResource(R.string.art_installing_desc))
         }
-        Page.LOCK -> ArtSpec(dialogView(state, LOCAL_IP, null), stringResource(R.string.art_lock))
+        Page.LOCK -> ArtSpec(dialogView(if (afterRestart(state)) state.copy(remote = "sent") else state, LOCAL_IP, null), stringResource(R.string.art_lock))
         Page.DONE -> if (state.restartSeen || state.updated) {
             ArtSpec(TvView(Scene.HOME, shelf = true, focused = true), stringResource(R.string.art_done))
         } else {
@@ -1514,7 +1516,9 @@ private fun TherePage(state: EngineState, leave: () -> Unit) {
     val old = state.store?.old == true
     StepFrame(
         actions = {
-            if (open) {
+            if (state.refused) {
+                Primary(stringResource(R.string.there_finish), { Engine.act("point-back") })
+            } else if (open) {
                 Primary(stringResource(R.string.done), leave)
             } else if (state.opening != "opening") {
                 Primary(stringResource(R.string.there_open), { Engine.act("open-store") })
@@ -1522,7 +1526,7 @@ private fun TherePage(state: EngineState, leave: () -> Unit) {
             Secondary(stringResource(R.string.there_broken), { Engine.act("set-up-again") })
         },
     ) {
-        AnimatedContent(open && old, transitionSpec = { fadeThrough() }, label = "there state") { update ->
+        AnimatedContent(open && old && !state.refused, transitionSpec = { fadeThrough() }, label = "there state") { update ->
             Column {
                 if (update) {
                     Headline(stringResource(R.string.update_title))
@@ -1533,6 +1537,10 @@ private fun TherePage(state: EngineState, leave: () -> Unit) {
                     Mini(stringResource(R.string.update_none))
                 } else {
                     Headline(stringResource(R.string.fail_other_cert_title))
+                    if (state.refused) {
+                        Note(null, stringResource(R.string.there_refused), Icons.error, LocalExtra.current.bad)
+                        return@Column
+                    }
                     val version = state.store?.version
                     // A store built without a release says nothing of its version.
                     Body(
@@ -1982,12 +1990,53 @@ private fun Seen(mark: ImageVector, tint: Color, text: String, strong: Boolean =
 
 // ---- 6. Developer Mode back to the TV ---------------------------------------------------------
 
+/** The TV came back with its own address, and only TizenShelf there can say whether it restarted. */
+private fun afterRestart(state: EngineState): Boolean =
+    state.lockLate == "unsaid" || state.problem?.code in setOf("LOCK_ASKING", "LOCK_OPEN", "LOCK_STANDBY")
+
+/** What TizenShelf on the TV says of the step, or the one act left. */
+@Composable
+private fun AfterRestartPage(state: EngineState) {
+    val unsaid = state.lockLate == "unsaid"
+    val standby = !unsaid && state.problem?.code == "LOCK_STANDBY"
+    val missed = state.lockLate == "unseen"
+    StepFrame(
+        actions = {
+            if (unsaid) {
+                Primary(stringResource(R.string.no), { Engine.act("locked") })
+                Secondary(stringResource(R.string.yes), { Engine.act("still-asks") })
+            } else if (missed) {
+                Primary(stringResource(R.string.lock_restarted), { Engine.act("locked") })
+            }
+        },
+        status = {
+            if (missed) {
+                Mini(stringResource(R.string.lock_still_waiting), live = true)
+            } else if (!unsaid) {
+                Waiting(stringResource(if (standby) R.string.dev_waiting_restart else R.string.lock_asking))
+            }
+        },
+        news = state.lockLate.takeIf { missed },
+    ) {
+        Headline(stringResource(if (unsaid) R.string.lock_unsaid_title else if (standby) R.string.lock_standby_title else if (state.problem?.code == "LOCK_OPEN") R.string.lock_open else R.string.dev_checking))
+        if (unsaid) Body(stringResource(R.string.lock_unsaid_body))
+        if (standby) {
+            Body(stringResource(R.string.lock_standby_body))
+            Body(stringResource(R.string.dev_step_restart))
+        }
+    }
+}
+
 /**
  * The last step: the address and the restart, the same stages as Developer Mode. Where the engine
  * cannot see the restart, the person may say that there was one.
  */
 @Composable
 private fun LockPage(state: EngineState) {
+    if (afterRestart(state)) {
+        AfterRestartPage(state)
+        return
+    }
     val code = state.problem?.code
     val missed = when (state.lockLate) {
         "restart" -> R.string.restart_missed

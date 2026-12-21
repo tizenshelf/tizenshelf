@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf je na televizoru",
   "done_restarted": "Televizor se ponovno pokrenuo i može instalirati aplikacije",
   "unproven_title": "Provjerite jednu stvar na televizoru",
-  "unproven_body": "Instalacijski program nije vidio da se televizor ponovno pokrenuo. Bez toga TizenShelf ne može instalirati aplikacije.",
-  "unproven_row": "Ponovno pokretanje nije viđeno",
+  "unproven_body": "TizenShelf na televizoru nije potvrdio da može instalirati aplikacije. Bez ponovnog pokretanja ne može.",
+  "unproven_row": "Televizor nije potvrdio",
   "unproven_check": "Na televizoru otvorite TizenShelf, zatim <b>Postavke</b>, <b>Provjera stanja</b>. Ondje piše treba li televizor ponovno pokrenuti.",
   "unproven_back": "Natrag na ponovno pokretanje",
   "done_notification": "Otvorite ga na televizoru, u izborniku Aplikacije.",
@@ -319,5 +319,15 @@
   "warn_ask": "Još ništa nije uklonjeno. Instalacijski program ponovno pita prije uklanjanja.",
   "warn_go": "Postavi ponovno",
   "renewed_title": "Certifikat je obnovljen",
-  "renewed_body": "Otvorite TizenShelf na televizoru, u izborniku <b>Aplikacije</b>. Ondje se ažurira sam."
+  "renewed_body": "Otvorite TizenShelf na televizoru, u izborniku <b>Aplikacije</b>. Ondje se ažurira sam.",
+  "lock_asking": "Provjera s TizenShelfom na televizoru",
+  "lock_standby_title": "Televizor još treba ponovno pokrenuti",
+  "lock_standby_body": "Bio je samo u stanju mirovanja.",
+  "lock_unsaid_title": "Traži li TizenShelf na televizoru i dalje Developer mode?",
+  "lock_unsaid_body": "Nije odgovorio. Otvorite ga na televizoru i pogledajte.",
+  "yes": "Da",
+  "no": "Ne",
+  "there_refused": "Još ne može instalirati ni ažurirati aplikacije: televizor mu to ne dopušta.",
+  "there_finish": "Dovrši postavljanje",
+  "lock_open": "Otvorite TizenShelf na televizoru"
 }

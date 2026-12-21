@@ -275,8 +275,8 @@
   "done_on_tv": "A TizenShelf a tévén van",
   "done_restarted": "A tévé újraindult, és tud alkalmazásokat telepíteni",
   "unproven_title": "Ellenőrizz egy dolgot a tévén",
-  "unproven_body": "A telepítő nem látta, hogy a tévé újraindult. Újraindítás nélkül a TizenShelf nem tud alkalmazásokat telepíteni.",
-  "unproven_row": "Újraindítás nem látszott",
+  "unproven_body": "A tévén lévő TizenShelf nem erősítette meg, hogy tud alkalmazásokat telepíteni. Újraindítás nélkül nem tud.",
+  "unproven_row": "A tévé nem erősítette meg",
   "unproven_check": "A tévén nyisd meg a TizenShelfet, majd: <b>Beállítások</b>, <b>Állapotellenőrzés</b>. Ott látod, hogy újra kell-e indítani a tévét.",
   "unproven_back": "Vissza az újraindításhoz",
   "done_notification": "Nyisd meg a tévén az Apps menüből.",
@@ -319,5 +319,15 @@
   "warn_ask": "Még semmi sem lett eltávolítva. A telepítő újra megkérdez, mielőtt eltávolítja.",
   "warn_go": "Beállítás újra",
   "renewed_title": "A tanúsítvány megújult",
-  "renewed_body": "Nyisd meg a TizenShelfet a tévén az <b>Apps</b> menüből. Ott magától frissül."
+  "renewed_body": "Nyisd meg a TizenShelfet a tévén az <b>Apps</b> menüből. Ott magától frissül.",
+  "lock_asking": "A tévén lévő TizenShelf megkérdezése",
+  "lock_standby_title": "A tévét még újra kell indítani",
+  "lock_standby_body": "Csak készenléti módban volt.",
+  "lock_unsaid_title": "A tévén a TizenShelf még mindig kéri a Developer mode-ot?",
+  "lock_unsaid_body": "Nem válaszolt. Nyissa meg a tévén, és nézze meg.",
+  "yes": "Igen",
+  "no": "Nem",
+  "there_refused": "Még nem tud alkalmazásokat telepíteni vagy frissíteni: a tévé nem engedi.",
+  "there_finish": "Beállítás befejezése",
+  "lock_open": "Nyissa meg a TizenShelfet a tévén"
 }

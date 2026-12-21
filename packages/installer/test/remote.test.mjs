@@ -213,6 +213,8 @@ test("the TV is checked on while it asks the person, and a late answer does not 
   const deps = fakeDeps({
     pollMs: 5,
     probeTv: () => Promise.resolve(tv.live),
+    askReady: () =>
+      Promise.resolve(tv.live.developerIp === "127.0.0.1" ? '{"v":1,"tv":true}' : null),
     sdbShell: () => Promise.reject(Object.assign(new Error("no"), { code: "SDB_CLOSED" })),
     sendKeys: () =>
       new Promise((_, reject) => {

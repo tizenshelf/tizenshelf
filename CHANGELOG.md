@@ -86,8 +86,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   it said "Updating, back in a moment" until you closed it
 - On TVs from 2017 to 2020, that part stopped often in the first second after its start, and an
   install that you chose then was lost
-- The installer ends only when the TV has restarted. Before, some TVs let it say that all was ready
-  while the store could not install an app yet
+- The installer ends when the store on the TV says that it can install apps. Before, a TV that was only
+  in standby counted as restarted, and a TV that did restart was sometimes not seen
 - The store goes on by itself when the TV has restarted, and says when only the restart is missing
 - When the TV loses power in the middle of an update and the app is gone after it, the store says so
   and **Install** brings the app back. Before, the app left My apps without a word

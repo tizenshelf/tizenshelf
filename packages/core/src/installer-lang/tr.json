@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf TV'de",
   "done_restarted": "TV yeniden başladı ve uygulama yükleyebilir",
   "unproven_title": "TV'de bir şeyi denetleyin",
-  "unproven_body": "Yükleyici, TV'nin yeniden başladığını göremedi. Yeniden başlatma olmadan TizenShelf uygulama yükleyemez.",
-  "unproven_row": "Yeniden başlatma görülmedi",
+  "unproven_body": "TV'deki TizenShelf uygulama yükleyebildiğini doğrulamadı. Yeniden başlatma olmadan yükleyemez.",
+  "unproven_row": "TV doğrulamadı",
   "unproven_check": "TV'de TizenShelf'i açın, sonra <b>Ayarlar</b>, <b>Sağlık denetimi</b> bölümüne gidin. TV'nin yeniden başlatılması gerekip gerekmediği orada yazar.",
   "unproven_back": "Yeniden başlatmaya dön",
   "done_notification": "TV'de Apps ekranından açın.",
@@ -319,5 +319,15 @@
   "warn_ask": "Henüz hiçbir şey kaldırılmadı. Yükleyici, kaldırmadan önce yeniden sorar.",
   "warn_go": "Yeniden kur",
   "renewed_title": "Sertifika yenilendi",
-  "renewed_body": "TizenShelf'i TV'de <b>Apps</b> ekranından açın. Orada kendini günceller."
+  "renewed_body": "TizenShelf'i TV'de <b>Apps</b> ekranından açın. Orada kendini günceller.",
+  "lock_asking": "TV'deki TizenShelf'e soruluyor",
+  "lock_standby_title": "TV'nin hâlâ yeniden başlatılması gerekiyor",
+  "lock_standby_body": "Yalnızca bekleme modundaydı.",
+  "lock_unsaid_title": "TV'deki TizenShelf hâlâ Developer mode istiyor mu?",
+  "lock_unsaid_body": "Yanıt vermedi. TV'de açıp bakın.",
+  "yes": "Evet",
+  "no": "Hayır",
+  "there_refused": "Henüz uygulama yükleyemiyor veya güncelleyemiyor: TV izin vermiyor.",
+  "there_finish": "Kurulumu tamamla",
+  "lock_open": "TV'de TizenShelf'i açın"
 }

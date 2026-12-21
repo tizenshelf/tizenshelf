@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf jest na telewizorze",
   "done_restarted": "Telewizor uruchomił się ponownie i może instalować aplikacje",
   "unproven_title": "Sprawdź jedną rzecz na telewizorze",
-  "unproven_body": "Instalator nie zobaczył ponownego uruchomienia telewizora. Bez niego TizenShelf nie może instalować aplikacji.",
-  "unproven_row": "Nie widziano ponownego uruchomienia",
+  "unproven_body": "TizenShelf na telewizorze nie potwierdził, że może instalować aplikacje. Bez ponownego uruchomienia nie może.",
+  "unproven_row": "Telewizor nie potwierdził",
   "unproven_check": "Na telewizorze otwórz TizenShelf, a potem <b>Ustawienia</b>, <b>Kontrola stanu</b>. Tam zobaczysz, czy trzeba uruchomić telewizor ponownie.",
   "unproven_back": "Wróć do ponownego uruchomienia",
   "done_notification": "Otwórz go w Apps na telewizorze.",
@@ -319,5 +319,15 @@
   "warn_ask": "Na razie nic nie jest usuwane. Instalator zapyta ponownie, zanim to zrobi.",
   "warn_go": "Skonfiguruj ponownie",
   "renewed_title": "Certyfikat jest odnowiony",
-  "renewed_body": "Otwórz TizenShelf w <b>Apps</b> na telewizorze. Tam zaktualizuje się sam."
+  "renewed_body": "Otwórz TizenShelf w <b>Apps</b> na telewizorze. Tam zaktualizuje się sam.",
+  "lock_asking": "Pytanie do TizenShelf na telewizorze",
+  "lock_standby_title": "Telewizor trzeba jeszcze uruchomić ponownie",
+  "lock_standby_body": "Był tylko w trybie czuwania.",
+  "lock_unsaid_title": "Czy TizenShelf na telewizorze nadal prosi o Developer mode?",
+  "lock_unsaid_body": "Nie odpowiedział. Otwórz go na telewizorze i sprawdź.",
+  "yes": "Tak",
+  "no": "Nie",
+  "there_refused": "Nie może jeszcze instalować ani aktualizować aplikacji: telewizor na to nie pozwala.",
+  "there_finish": "Dokończ konfigurację",
+  "lock_open": "Otwórz TizenShelf na telewizorze"
 }
