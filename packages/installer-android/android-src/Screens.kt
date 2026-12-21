@@ -1871,10 +1871,15 @@ private fun ProgressWell(words: String, share: Float?, spoken: String) {
     }
 }
 
-/** Signed, sent, installing: the ones done with a tick, the phase under way in the text colour. */
+/** Signed, sent, installing: the ones done with a tick, the phase under way in the text colour. Large text wraps between them. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Stages(current: Int) {
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp, start = 4.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = 14.dp).clearAndSetSemantics {},
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         val words = listOf(
             if (current > 0) R.string.install_phase_signed else R.string.install_phase_signing,
             if (current > 1) R.string.install_stage_sent else R.string.install_stage_sending,
@@ -1891,6 +1896,8 @@ private fun Stages(current: Int) {
                         index < current -> MaterialTheme.colorScheme.onSurfaceVariant
                         else -> LocalExtra.current.muted
                     },
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
