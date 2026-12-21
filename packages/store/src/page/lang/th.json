@@ -70,6 +70,7 @@
   "app.step.install": "กำลังติดตั้ง",
   "app.step.pack": "กำลังแพ็กสำหรับทีวีเครื่องนี้",
   "app.step.queued": "รอคิว",
+  "app.step.ready": "กำลังเตรียมพร้อม",
   "app.step.remove": "กำลังลบ",
   "app.step.sign": "กำลังลงนามสำหรับทีวีเครื่องนี้",
   "app.step.verify": "กำลังตรวจสอบไฟล์",

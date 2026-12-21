@@ -70,6 +70,7 @@
   "app.step.install": "Diegiama",
   "app.step.pack": "Pakuojama šiam televizoriui",
   "app.step.queued": "Laukia eilėje",
+  "app.step.ready": "Ruošiamasi",
   "app.step.remove": "Šalinama",
   "app.step.sign": "Pasirašoma šiam televizoriui",
   "app.step.verify": "Tikrinamas failas",

@@ -33,6 +33,7 @@ import { SELF } from "./updater-host";
 
 export interface LiveJob {
   kind: string;
+  /** The service's step, "queued" while other jobs go first, "ready" before the first step. */
   step: string;
   percent?: number;
   /** Asked for just now, not confirmed by the service yet. */
@@ -163,13 +164,11 @@ export function createStore(io: Io): Store {
   };
   const ask = (kind: string, entryId: string): void => {
     if (!view.state || view.state.queue.some((job) => job.entryId === entryId)) return;
-    const first = kind === "install" || kind === "update" ? "download" : kind;
     asking[entryId] = {
       entryId: entryId,
       kind: kind,
       reason: "user",
       state: view.state.queue.length ? "queued" : "running",
-      step: first,
       asked: true
     };
     const failed = { ...view.failed };

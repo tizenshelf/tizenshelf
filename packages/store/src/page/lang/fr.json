@@ -70,6 +70,7 @@
   "app.step.install": "Installation",
   "app.step.pack": "Préparation pour ce téléviseur",
   "app.step.queued": "En file d'attente",
+  "app.step.ready": "Préparation",
   "app.step.remove": "Suppression",
   "app.step.sign": "Signature pour ce téléviseur",
   "app.step.verify": "Vérification du fichier",
