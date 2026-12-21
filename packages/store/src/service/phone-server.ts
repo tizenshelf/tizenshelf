@@ -12,6 +12,7 @@
 import * as crypto from "crypto";
 import * as fs from "fs";
 import * as http from "http";
+import type { Socket } from "net";
 import * as os from "os";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { READY_PATH, READY_PORT } from "@tizenshelf/core/dist/store-ready";
@@ -186,9 +187,19 @@ function has(table: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(table, key);
 }
 
+/** For a request whose work failed in a way nobody foresaw: logged, and its connection dropped. */
+function dropRequest(deps: PhoneDeps, response: http.ServerResponse): (error: unknown) => void {
+  // read now: an answer that ended has no socket any more
+  const socket = response.socket;
+  return function (error) {
+    deps.log("phone-request-failed", String(error));
+    if (socket) socket.destroy();
+  };
+}
+
 /** Answers a request that queues a job: 409 while another runs, 500 for the unexpected, else 400. */
-function answerQueued(response: http.ServerResponse, queued: Promise<void>): void {
-  queued.then(
+function answerQueued(deps: PhoneDeps, response: http.ServerResponse, queued: Promise<void>): void {
+  const answered = queued.then(
     function () {
       send(response, 200, { ok: true });
     },
@@ -199,6 +210,7 @@ function answerQueued(response: http.ServerResponse, queued: Promise<void>): voi
       fail(response, status, text);
     }
   );
+  answered.then(undefined, dropRequest(deps, response));
 }
 
 // A connection that is already gone has no address: it counts as "undefined".
@@ -446,7 +458,7 @@ function install(
     }
     return deps.install(id);
   });
-  answerQueued(response, queued);
+  answerQueued(deps, response, queued);
 }
 
 function devInstall(
@@ -472,7 +484,7 @@ function devInstall(
     }
     return installDev(body);
   });
-  answerQueued(response, queued);
+  answerQueued(deps, response, queued);
 }
 
 function devPreview(
@@ -502,7 +514,8 @@ function devPreview(
         const coded = error as { code?: unknown; message?: unknown };
         send(response, 400, { code: coded.code, message: String(coded.message) });
       }
-    );
+    )
+    .then(undefined, dropRequest(deps, response));
 }
 
 /** What a paired phone may ask, by "<method> <route>". */
@@ -546,14 +559,16 @@ function serveRoute(
     return;
   }
   if (request.method === "POST" && route === "pair") {
-    readBody(request).then(
-      function (body) {
-        pair(run, request, response, body);
-      },
-      function () {
-        fail(response, 400, "BAD_REQUEST");
-      }
-    );
+    readBody(request)
+      .then(
+        function (body) {
+          pair(run, request, response, body);
+        },
+        function () {
+          fail(response, 400, "BAD_REQUEST");
+        }
+      )
+      .then(undefined, dropRequest(run.deps, response));
     return;
   }
   if (!session) {
@@ -596,10 +611,13 @@ function serveReady(
     notFound(response);
     return;
   }
-  void deps.ready().then(function (tv) {
-    if (tv === null) fail(response, 503, "NOT_KNOWN");
-    else send(response, 200, { v: 1, tv: tv });
-  });
+  deps
+    .ready()
+    .then(function (tv) {
+      if (tv === null) fail(response, 503, "NOT_KNOWN");
+      else send(response, 200, { v: 1, tv: tv });
+    })
+    .then(undefined, dropRequest(deps, response));
 }
 
 /** Whether the request is for this host and, when it says, from this page's origin. */
@@ -632,19 +650,17 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     paired: 0,
     device: ""
   };
-  let listening = false;
+  // "<address>:<port>" while the server listens, else "". Kept as text: a server that was closed has
+  // no address, and a connection that is still open can ask it after that.
+  let host = "";
   let closed = false;
   let settle!: (ok: boolean) => void;
+  const sockets: Socket[] = [];
 
-  const hostHeader = function (): string {
-    // Only asked while the server listens (a request, or the url once listening).
-    return address + ":" + String((server.address() as { port: number }).port);
-  };
-
-  const server = http.createServer(function (request, response) {
+  const answer = function (request: http.IncomingMessage, response: http.ServerResponse): void {
     const path = String(request.url).split("?")[0];
     // A page from another origin, or for another host: nothing to see.
-    if (!fromThisPage(request, hostHeader())) {
+    if (!fromThisPage(request, host)) {
       notFound(response);
       return;
     }
@@ -659,11 +675,33 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     if (!(session && inBase) && refuseWhileLocked(run, request, response)) return;
     if (inBase) serveRoute(run, request, response, path.substring(run.base.length), session);
     else outsideBase(run, request, response, path);
+  };
+  const server = http.createServer(function (request, response) {
+    if (closed) {
+      request.socket.destroy();
+      return;
+    }
+    // Whatever a request does, it ends here: thrown further, it would end the store's whole service.
+    try {
+      answer(request, response);
+    } catch (error) {
+      dropRequest(deps, response)(error);
+    }
+  });
+  server.on("connection", function (socket: Socket) {
+    if (closed) {
+      socket.destroy();
+      return;
+    }
+    sockets.push(socket);
+    socket.on("close", function () {
+      sockets.splice(sockets.indexOf(socket), 1);
+    });
   });
 
   const phone: PhoneServer = {
     get url() {
-      return listening ? "http://" + hostHeader() + run.base : "";
+      return host === "" ? "" : "http://" + host + run.base;
     },
     get code() {
       return run.pairing.code();
@@ -679,7 +717,7 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     },
     ready: new Promise<boolean>(function (resolve) {
       settle = resolve;
-      server.once("error", function (error: unknown) {
+      server.on("error", function (error: unknown) {
         // A listen error always carries its errno code (EADDRINUSE, EADDRNOTAVAIL, ...).
         deps.log("phone-server-failed", String((error as { code?: unknown }).code));
         resolve(false);
@@ -692,7 +730,7 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
           server.close();
           return;
         }
-        listening = true;
+        host = address + ":" + String((server.address() as { port: number }).port);
         resolve(true);
       });
     }),
@@ -701,11 +739,23 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
       run.pairing.stop();
       // Not listening yet: ready answers false now.
       settle(false);
-      listening = false;
-      run.streams.forEach(function (stream) {
-        stream.end();
-      });
+      host = "";
       server.close();
+      // The event streams end as a phone expects; every other connection is dropped (Node 4 has no
+      // closeAllConnections). A stream that does not end is refused at its next request.
+      const ending = run.streams.map(function (stream) {
+        const socket = stream.socket;
+        stream.end(function () {
+          if (socket) socket.destroy();
+        });
+        return socket;
+      });
+      sockets.slice().forEach(function (socket) {
+        const isEnding = ending.some(function (one) {
+          return one === socket;
+        });
+        if (!isEnding) socket.destroy();
+      });
     }
   };
   return phone;

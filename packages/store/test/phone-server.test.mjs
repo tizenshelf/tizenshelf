@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import net from "node:net";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -758,4 +759,88 @@ test("however many ask, the TV is tried once at a time and once in a while", asy
   busy = true;
   assert.equal(await ready(), null);
   assert.equal(probes, 4);
+});
+
+/** A connection kept open by hand; `said` is what came back, `closed` resolves once it is gone. */
+async function heldOpen(ctx) {
+  const socket = net.connect(ctx.phone.port, "127.0.0.1");
+  const held = { said: "", ask: (path) => socket.write(askFor(path)) };
+  const askFor = (path) => "GET " + path + " HTTP/1.1\r\nHost: " + ctx.base.host + "\r\n\r\n";
+  socket.on("data", (data) => (held.said += data));
+  socket.on("error", () => {});
+  held.closed = new Promise((resolve) => socket.on("close", resolve));
+  await new Promise((resolve) => socket.on("connect", resolve));
+  return held;
+}
+
+const soon = (done) =>
+  Promise.race([done.then(() => true), new Promise((resolve) => setTimeout(resolve, 3000, false))]);
+
+test("a closed server drops its open connections and answers nothing on them", async () => {
+  let answer;
+  const ctx = await start({ ready: () => new Promise((resolve) => (answer = resolve)) });
+  const idle = await heldOpen(ctx);
+  idle.ask("/favicon.ico");
+  while (!idle.said.includes("404")) await new Promise((resolve) => setTimeout(resolve, 5));
+  // The installer asks /ready again and again, also while the store closes.
+  const waiting = await heldOpen(ctx);
+  waiting.ask("/ready");
+  while (!answer) await new Promise((resolve) => setTimeout(resolve, 5));
+  const before = idle.said;
+  ctx.phone.close();
+  idle.ask("/ready");
+  answer(true);
+  assert.equal(await soon(idle.closed), true, "the idle connection is dropped");
+  assert.equal(await soon(waiting.closed), true, "so is the one that waits");
+  assert.equal(idle.said, before);
+  assert.equal(waiting.said, "");
+  assert.equal(ctx.phone.url, "");
+});
+
+test("a request handled after the close does not throw", async () => {
+  const ctx = await start();
+  const { Server } = http;
+  const emit = Server.prototype.emit;
+  let server;
+  Server.prototype.emit = function (...args) {
+    server = this;
+    return emit.apply(this, args);
+  };
+  try {
+    await call(ctx, { raw: "/favicon.ico" });
+  } finally {
+    Server.prototype.emit = emit;
+  }
+  ctx.phone.close();
+  // A request already read from its socket as the server closed.
+  let dropped = false;
+  const socket = { destroy: () => (dropped = true), remoteAddress: "127.0.0.1" };
+  server.emit("request", { url: "/ready", method: "GET", headers: {}, socket }, { socket });
+  assert.equal(dropped, true);
+});
+
+test("a handler that throws or rejects costs its connection, not the service", async () => {
+  const boom = () => {
+    throw new Error("boom");
+  };
+  const logs = [];
+  const log = (event, detail) => logs.push([event, detail]);
+  const ctx = await start({ ready: () => Promise.reject(new Error("boom")), state: boom, log });
+  const lost = /socket hang up|ECONNRESET/;
+  await assert.rejects(call(ctx, { raw: "/ready" }), lost);
+  const cookie = await paired(ctx);
+  await assert.rejects(call(ctx, { route: "state", cookie }), lost);
+  assert.deepEqual(
+    logs.filter(([event]) => event === "phone-request-failed"),
+    [
+      ["phone-request-failed", "Error: boom"],
+      ["phone-request-failed", "Error: boom"]
+    ]
+  );
+  assert.equal((await call(ctx, {})).status, 200, "the server goes on");
+  ctx.phone.close();
+  const sync = await start({ ready: boom });
+  await assert.rejects(call(sync, { raw: "/ready" }), lost);
+  assert.equal((await call(sync, {})).status, 200);
+  sync.phone.close();
 });
