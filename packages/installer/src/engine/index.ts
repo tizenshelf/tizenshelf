@@ -6,7 +6,7 @@ import { choose, chooseAddress, followTv, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
 import { backToRestart, checkLocked, lockedByHand } from "./lock";
-import { pressOnTv } from "./remote";
+import { pressOnTv, resumeOnTv } from "./remote";
 import { newCertificate, signInAnew, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
 import { checkUpdated, openOnTv, showStore } from "./there";
@@ -301,12 +301,13 @@ export function createEngine(deps: Deps): Engine {
         return;
       }
       // The page is in front again after a time away, where its timers were slowed or stopped: the
-      // check that is waiting for its turn runs now.
+      // check that is waiting for its turn runs now, and a set-up cut meanwhile starts again.
       if (action.type === "wake") {
         if (poller && !polling && !acting) {
           clearTimeout(poller);
           runPoll();
         }
+        await resumeOnTv(context);
         return;
       }
       // Nor are these: a button that reaches the TV answers the moment it is pressed.

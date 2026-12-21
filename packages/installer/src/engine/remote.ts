@@ -96,6 +96,16 @@ async function openApps(ctx: Context, ip: string): Promise<string | null> {
 }
 
 /**
+ * The page is in front again: a set-up that stopped because the TV was out of reach (a phone app in
+ * the background has its connections cut by Android) starts again once the TV answers.
+ */
+export async function resumeOnTv(ctx: Context): Promise<void> {
+  const { tv, remote, remoteFor, remoteStop } = ctx.state();
+  if (!tv || remote !== null || remoteFor !== "set-up" || remoteStop !== "silent") return;
+  if (await ctx.deps.probeTv(tv.ip)) await pressOnTv(ctx, "set-up");
+}
+
+/**
  * One press at a time: "set-up" opens Apps and the dialog and types the address, "type" only types
  * it into a dialog the person opened. It runs beside the background check. Each key group goes only
  * after the TV said what it needs: Apps in front before the digits and before the address.
@@ -132,44 +142,76 @@ export async function pressOnTv(ctx: Context, what: "set-up" | "type"): Promise<
     if (next && next !== token) saveRemoteToken(ctx.deps.dir, tv.ip, next);
     token = next ?? token;
   };
-  // Developer mode was off at the press: the person's On then proves the dialog open.
-  let off = false;
-  try {
+
+  /** The keys of one press: whether Developer mode was off at its start, null when it stopped. */
+  const keys = async (): Promise<boolean | null> => {
     if (what === "set-up") {
+      // A TV that has the address already needs no key.
+      if (await follow(ctx, address, mine, 2)) {
+        say({ remote: null });
+        return null;
+      }
       const id = await openApps(ctx, tv.ip);
       if (!id) {
         await stop();
-        return;
+        return null;
       }
       await send(DEVELOPER_MODE_KEYS);
       // The person may have left Apps meanwhile: then the keys would land elsewhere.
       const after = await settled(ctx, tv.ip, id);
       if (after !== "front") {
         await stop(after === "silent");
-        return;
+        return null;
       }
     }
     // Developer mode off: the person chooses On first. A box that is typed and then passed through
     // on the way up to On is emptied (Tizen 3.0), and an address box may take no digits while off.
-    off = !(await follow(ctx, address, mine, 1));
+    const off = !(await follow(ctx, address, mine, 1));
     if (off) {
       if (!(await ctx.deps.probeTv(tv.ip))) {
         await stop();
-        return;
+        return null;
       }
       say({ remote: "on" });
       if (!(await follow(ctx, address, mine, 1, FOLLOW_MS))) {
         say({ remote: null });
-        return;
+        return null;
       }
     }
     await send(keysFor(address, await dialogOpen()));
     say({ remote: "sent" });
+    return off;
+  };
+
+  let off: boolean | null;
+  try {
+    off = await keys();
   } catch (error) {
     const code = (error as { code?: unknown }).code;
-    say({ remote: code === "REMOTE_DENIED" ? "denied" : "failed" });
-    return;
+    if (code === "REMOTE_DENIED") {
+      say({ remote: "denied" });
+      return;
+    }
+    // Keys cut part-way (a phone app in the background has its connections cut by Android): what
+    // is on the TV's screen is not known, so a set-up starts again with Apps opened anew, once the
+    // TV answers; until then it stops as silent, and resumeOnTv starts it when the page is back.
+    if (what !== "set-up" || code !== "REMOTE_CLOSED") {
+      say({ remote: "failed" });
+      return;
+    }
+    if (!(await ctx.deps.probeTv(tv.ip))) {
+      await stop(true);
+      return;
+    }
+    say({ remote: "connecting", remoteSeen: 0 });
+    try {
+      off = await keys();
+    } catch (again) {
+      say({ remote: (again as { code?: unknown }).code === "REMOTE_DENIED" ? "denied" : "failed" });
+      return;
+    }
   }
+  if (off === null) return;
   // The person's OK is followed beside the press. On proved the dialog open; without it (Developer
   // mode was on) an address the TV still does not have after NOT_TAKEN_MS went nowhere: the dialog
   // did not open, and the steps with the remote are shown.
