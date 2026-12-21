@@ -108,7 +108,7 @@ test("a TV that has TizenShelf opens it there, and the press answers on the page
   // A store built without a release says no version.
   const unreleased = there({ store: { version: "0.0.1", before: "0.0.1", old: false } });
   assert.match(unreleased, /<p class="body">Nothing has to be installed\.<\/p>/);
-  assert.match(there({ opening: "opening" }), /class="btn pri held" disabled>Open on the TV/);
+  assert.doesNotMatch(there({ opening: "opening" }), />Open on the TV</, "no state in a button");
   assert.match(there({ opening: "opening" }), /Opening TizenShelf on the TV/);
   const failed = there({ opening: "failed" });
   assert.match(

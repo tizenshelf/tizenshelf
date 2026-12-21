@@ -441,15 +441,12 @@ function there(state: InstallerState, extras: ViewExtras): Page {
         actions(broken, finish)
     };
   }
-  const opening = state.opening === "opening";
+  // While the TV opens it, the line above says so; the press comes back when there is something to press.
   const main = open
     ? finish
-    : button(
-        opening ? "pri held" : "pri",
-        say(state, "there_open"),
-        { "data-act": act({ type: "open-store" }) },
-        opening
-      );
+    : state.opening === "opening"
+      ? ""
+      : primary(say(state, "there_open"), { type: "open-store" });
   return {
     ...page,
     words:
