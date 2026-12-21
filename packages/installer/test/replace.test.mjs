@@ -58,6 +58,37 @@ test("a refusal the list did not foresee offers the same removal", async () => {
   assert.equal(engine.state().step, "handoff");
 });
 
+test("a refusal without a reason offers the removal where TizenShelf is on the TV", async () => {
+  // Tizen 4.0 and 3.0; the copy there is taken for this installer's own, so nothing was asked before.
+  for (const line of ["install failed[118012]\n", "app_id[TizenShelf] install failed[118]\n"]) {
+    const tv = { has: true, install: line };
+    const { engine, sdbd, deps } = await atInstall(tv);
+    markInstalled(deps.dir, TV.ip);
+    await engine.act({ type: "install" });
+    assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR", line);
+    tv.install = DONE;
+    await engine.act({ type: "replace" });
+    sdbd.close();
+    assert.equal(engine.state().step, "handoff");
+  }
+});
+
+test("other refusals keep their own words", async () => {
+  const cases = [
+    [true, "install failed[118, -12], reason: Check certificate error\n", "INSTALL_REFUSED_CERT"],
+    [true, "install failed[118, -4]\n", "INSTALL_FAILED"],
+    [false, "install failed[118]\n", "INSTALL_FAILED"],
+    [false, "install failed[118012]\n", "INSTALL_REFUSED_CERT"]
+  ];
+  for (const [has, install, code] of cases) {
+    const { engine, sdbd, deps } = await atInstall({ has, install });
+    markInstalled(deps.dir, TV.ip);
+    await engine.act({ type: "install" });
+    sdbd.close();
+    assert.equal(engine.state().problem.code, code, install);
+  }
+});
+
 test("a TV that says it removed it but still lists it is not taken at its word", async () => {
   const { engine, sdbd } = await atInstall({ has: true, keeps: true });
   await engine.act({ type: "install" });

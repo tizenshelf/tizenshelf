@@ -83,6 +83,21 @@ export async function listed(ctx: Context, host: string): Promise<boolean | null
 }
 
 /**
+ * Whether a refusal may be about another certificate, though the TV does not say so: Tizen 4.0 answers
+ * "install failed[118012]" and 3.0 "install failed[118]", without a reason. With a TizenShelf on the TV
+ * the person is asked whether to replace it, as where the TV gives the reason.
+ */
+async function refusedAsOther(
+  ctx: Context,
+  host: string,
+  code: string | null,
+  line: string
+): Promise<boolean> {
+  if (code !== "INSTALL_FAILED" && code !== "INSTALL_REFUSED_CERT") return false;
+  return /\[\s*118(012)?\s*\]\s*$/.test(line) && (await listed(ctx, host)) === true;
+}
+
+/**
  * Signs the bundled store with the certificate in hand and installs it. True when the TV says it
  * is installed. A TizenShelf already on the TV that this certificate did not install was signed
  * by another author (every certificate here has its own key), and the TV would refuse: the
@@ -139,7 +154,10 @@ export async function install(ctx: Context, checked = false): Promise<boolean> {
       timeoutMs: INSTALL_TIMEOUT_MS
     });
     if (!result.ok) {
-      ctx.set({ busy: null, problem: failure(result.code ?? "INSTALL_FAILED", result.line) });
+      const problem = (await refusedAsOther(ctx, host, result.code, result.line))
+        ? failure("INSTALL_REFUSED_AUTHOR", "")
+        : failure(result.code ?? "INSTALL_FAILED", result.line);
+      ctx.set({ busy: null, problem });
       return false;
     }
     ctx.set({ busy: null, problem: null, step: "handoff" });
