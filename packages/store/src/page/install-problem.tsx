@@ -5,7 +5,7 @@
 // that pointing at the phone. Its words are the installer's last step (packages/installer).
 
 import { h, type VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { HealthRow, StoreState } from "./api";
 import { addCss } from "./css";
 import { SAME } from "./fail-codes";
@@ -22,6 +22,8 @@ addStrings({
   "tv.step3": "Leave Developer mode on and enter 127.0.0.1 as the Host PC IP.",
   "tv.step4":
     "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
+  "tv.again": "Still here after the restart? Set the address again, then restart:",
+  "health.needs-restart": "The TV has the right address, but it has not restarted since.",
   "fail.title": "It did not install",
   "fail.remove": "It was not removed",
   "fail.undo": "The update was not undone",
@@ -79,27 +81,74 @@ export function failText(code: string): string {
   return t(key) === key ? t("notice.failed") : t(key);
 }
 
+/** How often a step that waits for the TV asks it again. */
+const WATCH_MS = 5000;
+
+/** Asks for the health rows every WATCH_MS while `on`, one question at a time; no answer tells nothing. */
+export function useTvWatch(
+  on: boolean,
+  health: () => Promise<HealthRow[]>,
+  told: (rows: HealthRow[]) => void
+): void {
+  // the timer outlives a render: it calls what the last one gave
+  const latest = useRef({ health, told });
+  latest.current = { health, told };
+  useEffect(() => {
+    if (!on) return undefined;
+    let asking = false;
+    const timer = setInterval(() => {
+      if (asking) return;
+      asking = true;
+      void latest.current
+        .health()
+        .then(
+          (rows) => {
+            latest.current.told(rows);
+          },
+          () => undefined
+        )
+        .then(() => {
+          asking = false;
+        });
+    }, WATCH_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [on]);
+}
+
+export interface TvRefuses {
+  refuses: boolean;
+  /** Its address is right: only the restart is missing. */
+  restart: boolean;
+  check: () => void;
+}
+
 /**
  * Whether the TV refuses the store's connection: what the service's last health check said, until
- * the person checks again here. Returns it and the check.
+ * it is checked again here, by the person or (while `watching`) by itself.
  */
 export function useTvRefuses(
   state: StoreState | null,
-  health: () => Promise<HealthRow[]>
-): [boolean, () => void] {
-  const [checked, setChecked] = useState<boolean | null>(null);
-  const refuses = checked === null ? state?.health?.tv === false : !checked;
-  const check = (): void => {
-    health().then(
-      (rows) => {
-        setChecked(tvFromRows(rows));
-      },
-      () => {
-        // no answer: what was known stays
-      }
-    );
+  health: () => Promise<HealthRow[]>,
+  watching: boolean
+): TvRefuses {
+  const [checked, setChecked] = useState<{ refuses: boolean; restart: boolean } | null>(null);
+  const told = (rows: HealthRow[]): void => {
+    setChecked({
+      refuses: !tvFromRows(rows),
+      restart: rows.some((row) => row.code === "needs-restart")
+    });
   };
-  return [refuses, check];
+  useTvWatch(watching, health, told);
+  const last = state?.health;
+  return {
+    ...(checked ?? { refuses: last?.tv === false, restart: last?.restart === true }),
+    check: () => {
+      // no answer: what was known stays
+      health().then(told, () => undefined);
+    }
+  };
 }
 
 addCss(
@@ -125,17 +174,32 @@ addCss(
     ev.fill +
     "}" +
     ".os-prob p+p{margin-top:8px}" +
+    ".os-prob .first{color:" +
+    ev.text +
+    ";font-weight:700}" +
+    ".os-prob .again{margin-top:28px}" +
     ".os-prob .os-acts{margin-top:24px}"
 );
 
-/** The four acts that point Developer Mode back at the TV. */
-export function TvSteps(): VNode {
-  return (
+/**
+ * The four acts that point Developer Mode back at the TV. With `restart` its address is right, so the
+ * restart comes first; the others follow for a TV whose dialog was changed after it started.
+ */
+export function TvSteps(props: { restart?: boolean }): VNode {
+  const steps = (
     <ol>
-      {[1, 2, 3, 4].map((n) => (
+      {(props.restart ? [1, 2, 3] : [1, 2, 3, 4]).map((n) => (
         <li key={n}>{t("tv.step" + String(n))}</li>
       ))}
     </ol>
+  );
+  if (!props.restart) return steps;
+  return (
+    <div>
+      <p class="first">{t("tv.step4")}</p>
+      <p class="again">{t("tv.again")}</p>
+      {steps}
+    </div>
   );
 }
 

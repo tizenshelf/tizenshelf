@@ -13,7 +13,43 @@
           "tv": false
         }
       },
-      "keys": ["Enter"]
+      "keys": ["Enter"],
+      "health": [
+        {
+          "id": "developer-mode",
+          "ok": false,
+          "code": "dev-off"
+        },
+        {
+          "id": "install-service",
+          "ok": false,
+          "code": "needs-dev"
+        }
+      ]
+    },
+    {
+      "name": "tv-restart",
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 1,
+          "tv": false,
+          "restart": true
+        }
+      },
+      "keys": ["Enter"],
+      "health": [
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": false,
+          "code": "needs-restart"
+        }
+      ]
     }
   ]
 }

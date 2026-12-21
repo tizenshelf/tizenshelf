@@ -70,6 +70,8 @@ export interface StoreDeps {
   onLate?: (store: RunningStore) => void;
   /** The helper has the store's update: the package this service runs from is about to change. */
   handedOver?: () => void;
+  /** Whether the TV says it has its own address in Developer mode (tv-rest.ts). */
+  hasOwnAddress: () => Promise<boolean>;
   /** Test seam: replaces the handoff's network calls, window and address rule. */
   handoffDeps?: Partial<HandoffDeps>;
   /** 0 turns the timers off (tests). */
@@ -233,6 +235,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const health = createStoreHealth({
     tv: {
       sdbShell: deps.sdb.sdbShell,
+      hasOwnAddress: deps.hasOwnAddress,
       freeSpace: deps.tizen.freeSpace,
       identity: identity.status,
       now: now

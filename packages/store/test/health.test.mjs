@@ -24,6 +24,7 @@ const goodView = {
 function deps(overrides = {}) {
   return {
     sdbShell: async () => "0 getduid\n" + DUID + "\n",
+    hasOwnAddress: async () => false,
     freeSpace: async () => MIN_FREE_BYTES * 3,
     identity: () => goodIdentity,
     catalog: { current: () => goodView },
@@ -102,6 +103,47 @@ test("developer mode and the install service come from one probe of the TV", asy
   const odd = byId(await checkHealth(deps({ sdbShell: async () => "error: no such command\n" })));
   assert.equal(odd["developer-mode"].ok, true);
   assert.equal(odd["install-service"].ok, false);
+});
+
+test("a TV with its own address that still refuses needs only the restart", async () => {
+  const rows = async (code, own) =>
+    byId(
+      await checkHealth(
+        deps({
+          sdbShell: async () => Promise.reject(Object.assign(new Error("no"), { code })),
+          hasOwnAddress: async () => own
+        })
+      )
+    );
+  for (const code of ["SDB_CLOSED", "SDB_UNREACHABLE"]) {
+    const right = await rows(code, true);
+    assert.equal(right["developer-mode"].ok, true);
+    assert.equal(right["install-service"].ok, false);
+    assert.equal(right["install-service"].code, "needs-restart");
+    assert.notEqual((await rows(code, false))["install-service"].code, "needs-restart");
+  }
+  // Too slow is not refused.
+  assert.equal((await rows("SDB_TIMEOUT", true))["install-service"].code, "no-answer");
+});
+
+test("the TV's own address is read from its REST port, in either byte order", async (t) => {
+  const http = await import("node:http");
+  const { hasOwnAddress } = require("../build/service/tv-rest.js");
+  let body = "";
+  const server = http.createServer((_request, response) => response.end(body));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const says = (text) => {
+    body = text;
+    return hasOwnAddress("http://127.0.0.1:" + server.address().port);
+  };
+  const device = (developerMode, developerIP) =>
+    JSON.stringify({ device: { developerMode, developerIP } });
+  assert.equal(await says(device("1", "127.0.0.1")), true);
+  assert.equal(await says(device("1", "1.0.0.127")), true);
+  for (const text of [device("0", "127.0.0.1"), device("1", "192.0.2.18"), "{}", "null", "no"])
+    assert.equal(await says(text), false, text);
+  assert.equal(await hasOwnAddress("http://127.0.0.1:1"), false);
 });
 
 test("free space is a row of its own", async () => {

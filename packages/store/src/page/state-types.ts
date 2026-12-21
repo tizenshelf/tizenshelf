@@ -114,7 +114,7 @@ export interface StoreState {
   release?: boolean;
   certificate: CertificateView;
   /** `tv` false: the TV refuses the store's own connection (Developer Mode points elsewhere). */
-  health: { ok: boolean; problems: number; tv?: boolean } | null;
+  health: { ok: boolean; problems: number; tv?: boolean; restart?: boolean } | null;
   /** App ids with DevTools on and when each switches off (ISO). */
   devtools?: Record<string, string>;
   /** Entry id to its last job's failure, kept until another job for it starts. */
