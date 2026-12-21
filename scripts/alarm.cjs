@@ -71,14 +71,21 @@ function failedBefore(run, runs) {
 function verdict(runs, periodHours, now, since = 0) {
   const unattended = runs.filter((run) => UNATTENDED.has(run.event));
   const pullRequestOnly = unattended.length === 0;
+  // A push that passed says nothing of what only the scheduled run checks (the nightly run's screens
+  // in every language, for one): below it, a scheduled failure still counts.
+  let pushed = false;
   for (const run of runs) {
     if (run.status !== "completed" || NOT_A_RESULT.has(run.conclusion)) continue;
     const counts =
       UNATTENDED.has(run.event) ||
       run.conclusion === "startup_failure" ||
       (pullRequestOnly && run.conclusion === "success");
-    if (!counts) continue;
-    if (run.conclusion === "success") break;
+    if (!counts || (pushed && run.event !== "schedule")) continue;
+    if (run.conclusion === "success" && run.event !== "push") break;
+    if (run.conclusion === "success") {
+      pushed = true;
+      continue;
+    }
     if (run.conclusion === "cancelled" && superseded(run, runs)) continue;
     // One failed scheduled run is not yet an alarm: an outside service that refused it once is
     // cleared by the next run. Two in a row are (and a schedule with no success for twice its
@@ -94,7 +101,7 @@ function verdict(runs, periodHours, now, since = 0) {
     };
   }
   if (periodHours) {
-    const success = unattended.find((run) => run.conclusion === "success");
+    const success = unattended.find((run) => run.conclusion === "success" && run.event !== "push");
     // GitHub starts scheduled runs late when it is busy (hourly ones here often two hours
     // apart), so a schedule gets that delay on top of its two periods.
     const limit = 2 * periodHours + SCHEDULE_DELAY_HOURS;
