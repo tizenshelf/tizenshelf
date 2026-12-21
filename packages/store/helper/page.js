@@ -13,6 +13,8 @@
   var TOKEN = ""; // @@TOKEN@@
   // The store's language, "auto" for the TV's.
   var LANGUAGE = "auto"; // @@LANGUAGE@@
+  // What the store asked for, as the service will read and check it: only the words depend on it.
+  var PLAN_URL = "file:///home/owner/share/tizenshelf-updater/plan.json";
   var RETRY_URL = "http://127.0.0.1:2791/retry?token=" + TOKEN;
   // A question on the TV's own loopback: asked often, so each step shows as soon as it begins.
   var POLL_MS = 250;
@@ -27,7 +29,8 @@
   var screen = null;
   var failed = false;
   var opened = false;
-  var removing = false;
+  // "update" or "remove"; "" while it is not known: then the screen has no words.
+  var kind = plannedKind();
   var startedAt = Date.now();
   // For the store's log: when this script began, and each start of the service ("method.time"),
   // sent with every state question until the service has kept them.
@@ -38,25 +41,54 @@
   // The time is the page's own, so a TV that sets its clock meanwhile changes nothing.
   var waited = 0;
 
+  function plannedKind() {
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", PLAN_URL, false);
+      xhr.send();
+      return JSON.parse(xhr.responseText).kind === "remove" ? "remove" : "update";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function title() {
+    return (
+      kind && words.say(kind === "remove" ? "updater.removing" : "updater.title", "TizenShelf")
+    );
+  }
+
+  function line() {
+    return kind && words.say(kind === "remove" ? "app.step.remove" : "app.step.install");
+  }
+
+  // The service says what it does: it is right, whatever the plan's file said.
+  function know(what) {
+    if (kind === what) return;
+    kind = what;
+    screen.title(title());
+    screen.line(line());
+    if (kind === "update") screen.tiles(4);
+  }
+
   function draw() {
     if (screen) screen.remove();
     failed = false;
     waited = 0;
     screen = window.__osUpdater.createScreen({
-      title: words.say("updater.title", "TizenShelf"),
-      line: words.say("app.step.install"),
-      landed: 4,
+      title: title(),
+      line: line(),
+      // an update goes on where the store's own screen stopped
+      landed: kind === "update" ? 4 : 0,
       rightToLeft: words.rightToLeft
     });
   }
 
   function render(state) {
     if (failed) return;
-    if (state.step === "removing" && !removing) {
-      removing = true;
-      screen.title(words.say("updater.removing", "TizenShelf"));
-      screen.line(words.say("app.step.remove"));
-    } else if (state.step === "removed") {
+    if (state.step === "removing") know("remove");
+    else if (state.step === "installing") know("update");
+    else if (state.step === "removed") {
       // The helper uninstalls itself next, which ends this page; the TV's home comes back.
       screen.done(words.say("updater.removed", "TizenShelf"), null, exitApp);
       failed = true;
@@ -64,7 +96,9 @@
       failed = true;
       screen.fail(
         words.fail(state.errorCode || ""),
-        removing ? words.say("updater.notRemoved", "TizenShelf") : words.say("updater.failed"),
+        kind === "remove"
+          ? words.say("updater.notRemoved", "TizenShelf")
+          : words.say("updater.failed"),
         [
           { label: words.say("start.retry"), act: retry },
           { label: words.say("updater.store"), act: openStore }
@@ -72,6 +106,7 @@
       );
     } else if (state.step === "opening" || state.step === "done") {
       if (!opened) {
+        know("update");
         screen.tiles(5);
         screen.line(words.say("updater.opening", "TizenShelf"));
       }

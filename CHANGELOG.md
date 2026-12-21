@@ -26,6 +26,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - A site modification such as TizenTube opens in one window, with one start. Before, the app
   started, the store came over it, and the app started again
 - After a new install of TizenShelf, the apps that are still on the TV are not told as "installed"
+- Remove TizenShelf says "Removing" from its first moment. Before, it said "Updating" first
 - An app that you removed outside the store leaves My apps as soon as you open the store
 - When the part of the store that runs in the background stops, the store starts it again. Before,
   it said "Updating, back in a moment" until you closed it
