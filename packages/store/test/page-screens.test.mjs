@@ -417,6 +417,38 @@ test("Voice Guide hears of an install only when one ended", async () => {
   }
 });
 
+test("the store goes only once the apps that go with it are gone", async () => {
+  const own = app("tizenshelf");
+  const apps = [own, app("a"), app("b")];
+  const removed = () =>
+    posts()
+      .filter((c) => c[0] === "/remove")
+      .map((c) => c[1].entryId);
+  const job = (entryId) => ({ entryId, kind: "remove", reason: "user", state: "running" });
+  await refresh({ apps });
+  await go("remove-store");
+  const before = removed().length;
+  await press("rm-apps");
+  await press("rm-yes");
+  await has(t("app.step.remove"));
+  await refresh({ apps: [own, app("b")], queue: [job("b")] });
+  assert.deepEqual(removed().slice(before), ["a", "b"]);
+  // the TV keeps one: the store stays with it, and Remove can be pressed again
+  await refresh({ apps: [own, app("b")] });
+  await until(() => !text().includes(t("app.step.remove")), "nothing is removed any more");
+  assert.deepEqual(removed().slice(before), ["a", "b"]);
+  await press("rm-yes");
+  await refresh({ apps: [own] });
+  await until(() => removed().at(-1) === "tizenshelf", "the store goes last");
+  // its removal failed: the screen says so
+  await refresh({ apps: [own] });
+  fake.events().handler({
+    type: "queue",
+    data: { entryId: "tizenshelf", kind: "remove", step: "failed", code: "SDB_TIMEOUT" }
+  });
+  await has("It was not removed. The TV did not answer in time.");
+});
+
 test("a removed app that did not install again says so and offers it", async () => {
   const catalog = { entries: [entry("old", "reviewed")], fetchedAt: "", expires: "", stale: false };
   await refresh({ apps: [], catalog });
