@@ -6,7 +6,7 @@
 import { UNRELEASED } from "../engine/there";
 import type { InstallerState } from "../engine/types";
 import { installerLanguage, useInstallerLanguage } from "@tizenshelf/core/dist/installer-strings";
-import { escapeHtml, tvBody, tvScreen } from "./art";
+import { escapeHtml, tvDefs, tvWindow } from "./art";
 import { install } from "./install-page";
 import {
   CHECK,
@@ -16,7 +16,7 @@ import {
   TV,
   act,
   actions,
-  addressBox,
+  addressParts,
   body,
   button,
   failure,
@@ -333,17 +333,26 @@ function guided(
   const open = (kind: string): string =>
     button(kind, say(state, "guided_open"), { "data-act": act({ type: "tv-set-up" }) }, working);
   const attention = hint ? '<p class="att" role="status">' + escapeHtml(hint) + "</p>" : "";
-  if (remote === "sent") {
+  // The check starts with the first typed digit: the address lights part by part as keys go.
+  const lighting =
+    remote === "sending" && state.remoteFor === "type" && !!state.typed?.parts.some(Boolean);
+  if (remote === "sent" || lighting) {
+    // "...then choose OK:" leads into the address above it here.
+    const check = sayHtml(state, "auto_check").replace(/[:\uFF1A]\s*$/, "");
     return (
       '<div class="content">' +
       headline(say(state, "guided_check_title")) +
-      '<ol class="steps">' +
-      step(sayHtml(state, "auto_check"), addressBox(state, address, false, true)) +
-      step(sayHtml(state, "dev_step_restart"), "", hint) +
-      "</ol>" +
+      addressParts(state, address) +
+      (remote === "sent"
+        ? '<ol class="steps">' +
+          step(check) +
+          step(sayHtml(state, "dev_step_restart"), "", hint) +
+          "</ol>"
+        : "") +
       "</div>" +
-      actions(type(say(state, "guided_again"), "sec"), "") +
-      foot
+      (remote === "sent"
+        ? foot + actions(type(say(state, "guided_again"), "sec"), "")
+        : pressStatus(state))
     );
   }
   if (remote === "on" || remote === "no-dialog" || typing) {
@@ -844,7 +853,14 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: st
       : first
         ? position(state, 2, " on-ready") + position(state, number, " on-work")
         : position(state, number);
-  const line = (n: number, extra = ""): string => '<i class="s' + String(n) + extra + '"></i>';
+  // One segment per step: the steps done in the text colour, the one under way in orange.
+  const line = (n: number, extra = ""): string =>
+    '<span class="segs s' +
+    String(n) +
+    extra +
+    '">' +
+    "<i></i><i></i><i></i><i></i><i></i>" +
+    "</span>";
   const done = there
     ? ""
     : '<div class="sl" aria-hidden="true"' +
@@ -852,7 +868,7 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: st
       ">" +
       (number !== null && first
         ? line(2, " on-ready") + line(number, " on-work")
-        : line(number ?? 5)) +
+        : line(number ?? 6)) +
       "</div>";
   const install = extras.update?.install;
   const update = !extras.update
@@ -903,7 +919,8 @@ export function renderView(state: InstallerState, extras: ViewExtras): string {
   const pages = first ? [ready(state), page] : [page];
   const art = pages
     .map((shown, index) =>
-      tvScreen(
+      tvWindow(
+        state,
         shown.art,
         shown.address ?? "",
         shown.description,
@@ -930,7 +947,7 @@ export function renderView(state: InstallerState, extras: ViewExtras): string {
     state.step +
     // The drawing is of the TV, laid out as the TV shows it: never mirrored.
     '"><div class="art" dir="ltr">' +
-    tvBody() +
+    tvDefs +
     art +
     "</div>" +
     words +
