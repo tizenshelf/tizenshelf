@@ -234,7 +234,7 @@
   "fail_space_body": "Lösche am Fernseher eine App, die du nicht mehr brauchst, und versuche es dann erneut.",
   "fail_other_cert_title": "TizenShelf ist schon auf dem Fernseher",
   "fail_other_cert_body": "Es hat ein anderes Zertifikat. Entferne es zuerst, dann passt das neue.",
-  "replace_lost_body": "<b>Beim Entfernen werden</b> die Einstellungen von TizenShelf und die Update-Kopien gelöscht. Die Apps bleiben, aber das neue TizenShelf kann sie nicht aktualisieren.",
+  "replace_lost_body": "<b>Beim Entfernen werden</b> die Einstellungen von TizenShelf und die Update-Kopien gelöscht. Die Apps bleiben, aber ihr nächstes Update löscht ihre Daten.",
   "replace_action": "Entfernen und installieren",
   "fail_remove_title": "Der Fernseher hat das alte TizenShelf behalten",
   "fail_remove_body": "Lösche es am Fernseher (Apps, halte OK auf TizenShelf gedrückt) und versuche es dann erneut.",

@@ -234,7 +234,7 @@
   "fail_space_body": "Ištrinkite televizoriuje nebenaudojamą programą ir bandykite dar kartą.",
   "fail_other_cert_title": "TizenShelf jau yra televizoriuje",
   "fail_other_cert_body": "Jis turi kitą sertifikatą. Pirmiausia jį pašalinkite, tada tiks naujas.",
-  "replace_lost_body": "<b>Pašalinus ištrinami</b> TizenShelf nustatymai ir atnaujinimų kopijos. Programos lieka, bet naujoji TizenShelf negali jų atnaujinti.",
+  "replace_lost_body": "<b>Pašalinus ištrinami</b> TizenShelf nustatymai ir atnaujinimų kopijos. Programos lieka, bet kitas jų atnaujinimas ištrina jų duomenis.",
   "replace_action": "Pašalinti ir įdiegti",
   "fail_remove_title": "Televizorius paliko seną TizenShelf",
   "fail_remove_body": "Ištrinkite ją televizoriuje (Apps, palaikykite OK ant TizenShelf) ir bandykite dar kartą.",

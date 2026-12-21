@@ -234,7 +234,7 @@
   "fail_space_body": "請在電視上刪除不再使用的應用程式，然後再試一次。",
   "fail_other_cert_title": "電視上已經有 TizenShelf",
   "fail_other_cert_body": "它使用另一個憑證。請先移除它，新的才能使用。",
-  "replace_lost_body": "<b>移除後會刪除</b> TizenShelf 的設定和更新副本。應用程式會保留，但新的 TizenShelf 無法更新它們。",
+  "replace_lost_body": "<b>移除後會刪除</b> TizenShelf 的設定和更新副本。應用程式會保留，但下次更新會刪除它們的資料。",
   "replace_action": "移除並安裝",
   "fail_remove_title": "舊的 TizenShelf 還在電視上",
   "fail_remove_body": "請在電視上刪除它（Apps，在 TizenShelf 上長按 OK），然後再試一次。",

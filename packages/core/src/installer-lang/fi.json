@@ -234,7 +234,7 @@
   "fail_space_body": "Poista televisiosta sovellus, jota et enää käytä, ja yritä sitten uudelleen.",
   "fail_other_cert_title": "TizenShelf on jo televisiossa",
   "fail_other_cert_body": "Siinä on toinen varmenne. Poista se ensin, sitten uusi sopii.",
-  "replace_lost_body": "<b>Poistaminen poistaa</b> TizenShelfin asetukset ja päivitysten kopiot. Sovellukset jäävät, mutta uusi TizenShelf ei voi päivittää niitä.",
+  "replace_lost_body": "<b>Poistaminen poistaa</b> TizenShelfin asetukset ja päivitysten kopiot. Sovellukset jäävät, mutta niiden seuraava päivitys poistaa niiden tiedot.",
   "replace_action": "Poista ja asenna",
   "fail_remove_title": "Vanha TizenShelf jäi televisioon",
   "fail_remove_body": "Poista se televisiosta (Apps, pidä OK painettuna TizenShelfin kohdalla) ja yritä sitten uudelleen.",

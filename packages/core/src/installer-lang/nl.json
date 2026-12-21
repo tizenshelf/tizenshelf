@@ -234,7 +234,7 @@
   "fail_space_body": "Verwijder op de tv een app die je niet meer gebruikt en probeer het opnieuw.",
   "fail_other_cert_title": "TizenShelf staat al op de tv",
   "fail_other_cert_body": "Het heeft een ander certificaat. Verwijder het eerst, dan past het nieuwe.",
-  "replace_lost_body": "<b>Verwijderen wist</b> de instellingen van TizenShelf en de updatekopieën. De apps blijven, maar de nieuwe TizenShelf kan ze niet bijwerken.",
+  "replace_lost_body": "<b>Verwijderen wist</b> de instellingen van TizenShelf en de updatekopieën. De apps blijven, maar hun volgende update wist hun gegevens.",
   "replace_action": "Verwijderen en installeren",
   "fail_remove_title": "De tv heeft het oude TizenShelf behouden",
   "fail_remove_body": "Verwijder het op de tv (Apps, houd OK ingedrukt op TizenShelf) en probeer het opnieuw.",
