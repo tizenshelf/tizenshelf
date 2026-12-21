@@ -2,7 +2,7 @@
 // The few lines the page runs in the browser: show the current view, send what the person does,
 // and keep what only the page knows: the open sheet, the step acknowledged, the time waited.
 
-import { motion } from "./tokens";
+import { motion, size } from "./tokens";
 
 // The little of the DOM these two use; the package builds without the DOM types.
 interface Box {
@@ -128,18 +128,42 @@ export const CLIENT_SCRIPT = `(function () {
     app.style.setProperty("--since", "0ms");
     if (app.offsetWidth >= 0) app.className = "in";
   }
-  // What the server's markup cannot carry: the bar's share, the drawing's change, the step's start.
+  // The window onto the TV shows 970 of the TV's units across on a narrow page, 1047 on a wide one.
+  function fit() {
+    var win = visible(".win");
+    if (!win) return;
+    var html = document.documentElement;
+    var root = html.style;
+    root.setProperty("--ww", String(win.clientWidth));
+    root.setProperty("--wh", String(win.clientHeight));
+    var z = String(win.clientWidth / (innerWidth > ${String(size.narrow)} ? 1047 : 970));
+    if (root.getPropertyValue("--z") === z) return;
+    html.removeAttribute("data-fit");
+    root.setProperty("--z", z);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { html.setAttribute("data-fit", ""); }); });
+  }
+  addEventListener("resize", fit);
+  var calm = matchMedia("(prefers-reduced-motion: reduce)");
+  // What the server's markup cannot carry: the bar's share, the window's scale, a digit that lands.
   function settle(first) {
     var waves = app.querySelectorAll(".pb[data-p]");
     for (var i = 0; i < waves.length; i++) waves[i].style.setProperty("--p", waves[i].getAttribute("data-p"));
-    var screens = app.querySelectorAll(".scr");
-    for (var j = 0; j < screens.length; j++) {
-      var art = screens[j].getAttribute("data-art");
-      if (arts[j] !== undefined && arts[j] !== art && screens[j].getClientRects().length) {
-        screens[j].classList.remove("swap");
-        if (screens[j].getBoundingClientRect().width >= 0) screens[j].classList.add("swap");
+    // The camera and the new tile's share, as custom properties: the page may carry no inline style.
+    var wins = app.querySelectorAll(".win[data-cx]");
+    for (var k = 0; k < wins.length; k++) {
+      wins[k].style.setProperty("--cx", wins[k].getAttribute("data-cx"));
+      wins[k].style.setProperty("--cy", wins[k].getAttribute("data-cy"));
+      wins[k].style.setProperty("--share", wins[k].getAttribute("data-share"));
+    }
+    fit();
+    // A part typed into a box of the TV's dialog drops in from above, as the key reaches the TV.
+    var digits = app.querySelectorAll(".tb .v");
+    for (var j = 0; j < digits.length; j++) {
+      var now = digits[j].textContent;
+      if (!first && arts[j] !== undefined && arts[j] !== now && digits[j].animate) {
+        digits[j].animate(calm.matches ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateY(-${String(motion.drop)}px)" }, { opacity: 1, transform: "none" }], { duration: calm.matches ? ${String(motion.reduced)} : 220, easing: "${motion.decelerate}" });
       }
-      arts[j] = art;
+      arts[j] = now;
     }
     var now = app.getAttribute("data-step");
     if (now !== step || first) {
@@ -253,15 +277,8 @@ export const CLIENT_SCRIPT = `(function () {
     if (opener) opener.focus();
   }
   document.addEventListener("click", function (event) {
-    var target = event.target.closest("[data-copy],[data-quit],[data-settings],[data-update],[data-open],[data-close],[data-ack],[data-choose],[data-signin],[data-act]");
+    var target = event.target.closest("[data-quit],[data-settings],[data-update],[data-open],[data-close],[data-ack],[data-choose],[data-signin],[data-act]");
     if (!target || target.disabled) return;
-    if (target.hasAttribute("data-copy")) {
-      if (navigator.clipboard) navigator.clipboard.writeText(target.getAttribute("data-copy"));
-      target.classList.add("copied");
-      var said = target.parentNode.querySelector(".sr");
-      if (said) said.textContent = "Copied";
-      return;
-    }
     if (target.hasAttribute("data-update")) {
       fetch(base + "update", { method: "POST" });
       return;

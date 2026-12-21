@@ -35,8 +35,6 @@ export function icon(path: string, extra = ""): string {
     '"/></svg>'
   );
 }
-const COPY =
-  "M9 18q-.8 0-1.4-.6T7 16V4q0-.8.6-1.4T9 2h9q.8 0 1.4.6T20 4v12q0 .8-.6 1.4T18 18zm0-2h9V4H9zm-4 6q-.8 0-1.4-.6T3 20V6h2v14h11v2z";
 export const CHECK = "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z";
 export const ERROR =
   "M12 17q.4 0 .7-.3t.3-.7-.3-.7-.7-.3-.7.3-.3.7.3.7.7.3zm-1-4h2V7h-2zm1 9a10 10 0 1 1 0-20 10 10 0 0 1 0 20z";
@@ -161,29 +159,37 @@ export function actions(quiet: string, main: string, extra = ""): string {
 }
 
 /**
- * Work going on: the main button, held, says what it is; while the share done is known, a thin bar
- * inside it shows it. The client sets the share as --p from data-p, as the page may carry no
- * inline style. `spoken` is what a screen reader hears when the words show less.
+ * Work going on, as a line of its own under the words (a state is never shown inside a button): a
+ * still dot and what it is.
  */
-export function working(text: string, spoken: string, share: number | null = null): string {
-  const bar =
-    share === null
+export function working(text: string, spoken = text): string {
+  return (
+    '<p class="waiting" role="status"><i class="dot"></i>' + escapeHtml(text || spoken) + "</p>"
+  );
+}
+
+/**
+ * The install's progress, a line under the words and nothing that looks pressable: the phase, and
+ * while the share done is known, its number and a 4 px bar under them. The client sets the share as --p from data-p, as
+ * the page may carry no inline style. `spoken` is what a screen reader hears.
+ */
+export function well(text: string, spoken: string, share: number | null): string {
+  return (
+    '<div class="well"><span role="status">' +
+    escapeHtml(text || spoken) +
+    "</span>" +
+    (share === null
       ? ""
-      : '<span class="pb" role="progressbar" aria-label="' +
+      : '<span class="pct">' +
+        escapeHtml(new Intl.NumberFormat(undefined, { style: "percent" }).format(share)) +
+        '</span><span class="pb" role="progressbar" aria-label="' +
         escapeHtml(spoken) +
         '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
         String(Math.round(share * 100)) +
         '" data-p="' +
         share.toFixed(3) +
-        '"><i></i></span>';
-  return (
-    '<button type="button" class="btn pri held' +
-    (bar ? " withbar" : "") +
-    '" disabled><span role="status">' +
-    escapeHtml(text || spoken) +
-    "</span>" +
-    bar +
-    "</button>"
+        '"><i></i></span>') +
+    "</div>"
   );
 }
 
@@ -217,28 +223,31 @@ export function step(
   );
 }
 
-/** This computer's address, with the clipboard one click away; `labelled` names it, `large` is to check it by. */
-export function addressBox(
-  state: InstallerState,
-  address: string,
-  labelled = true,
-  large = false
-): string {
+/**
+ * The address to compare with the TV, the largest text on the screen: one line under each part, in
+ * orange once the part is typed on the TV (state.typed). A screen reader reads it as one address.
+ */
+export function addressParts(state: InstallerState, address: string): string {
+  // A part lights once it is whole on the TV: the focus has moved on to the next box.
+  const typed = state.typed?.parts ?? [];
+  const focus = state.typed?.focus ?? -1;
+  const parts = address.split(".");
   return (
-    '<div class="addr' +
-    (large ? " big" : "") +
-    '"><div>' +
-    (labelled ? '<p class="lbl">' + escapeHtml(say(state, "dev_address_label")) + "</p>" : "") +
-    '<p class="ip">' +
+    '<p class="parts" role="img" aria-label="' +
     escapeHtml(address) +
-    '</p></div><button type="button" class="icon" data-copy="' +
-    escapeHtml(address) +
-    '" aria-label="' +
-    escapeHtml(say(state, "copy_address")) +
     '">' +
-    icon(COPY, " c0") +
-    icon(CHECK, " c1") +
-    '</button><span class="sr" role="status"></span></div>'
+    parts
+      .map(
+        (part, i) =>
+          (i ? '<span class="pd">.</span>' : "") +
+          '<span class="part' +
+          (state.remote === "sent" || (typed[i] && focus > i) ? " lit" : "") +
+          '">' +
+          escapeHtml(part) +
+          "<i></i></span>"
+      )
+      .join("") +
+    "</p>"
   );
 }
 

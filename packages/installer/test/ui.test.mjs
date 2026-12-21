@@ -159,16 +159,22 @@ test("the last screen says the version the TV has, and is not ready after a rene
 test("Developer Mode back to the TV is drawn like the Developer Mode step, with the TV's own address", () => {
   const lock = renderView(at("lock"), NO_UPDATE);
   assert.match(lock, /Point Developer mode back at the TV/);
-  // Before the typing, the TV as it reported; the typed address once it is typed.
-  const reported = renderView(at("lock", { tv: { ...TV, developerIp: "192.0.2.18" } }), NO_UPDATE);
-  assert.match(reported, /data-art="developer-on"[^]*>192\.0\.2\.18<\/text>/);
+  // Before any key, the TV's Apps, where the person goes; once the dialog's keys went, the dialog
+  // as the TV reported it, the focus on the switch; the typed address once it is typed.
+  const reported = (more) =>
+    renderView(at("lock", { tv: { ...TV, developerIp: "192.0.2.18" }, ...more }), NO_UPDATE);
+  assert.match(reported(), /data-scene="apps"/);
+  assert.match(
+    reported({ remote: "on", remoteFor: "set-up" }),
+    /data-scene="dialog" data-focus="sw"[^]*<span class="v">192<\/span>/
+  );
   // Where to go on the TV, then the press that opens the dialog.
   assert.match(lock, /open <b>Apps<\/b>[^]*>Open Developer mode<\/button>/);
   assert.doesNotMatch(lock, /I restarted the TV|data-can-back/);
   // Typed: the address to check, the restart, and the wait for the TV.
   const typed = renderView(at("lock", { remote: "sent", remoteFor: "type" }), NO_UPDATE);
-  assert.match(typed, /class="ip">127\.0\.0\.1<[^]*Restart the TV: hold the power button/);
-  assert.match(typed, /data-art="set"[^]*>127\.0\.0\.1<\/text>/);
+  assert.match(typed, /aria-label="127\.0\.0\.1"[^]*Restart the TV: hold the power button/);
+  assert.match(typed, /data-art="set"[^]*<span class="v">127<[^]*<span class="v">1</);
   assert.match(
     typed,
     /class="waiting" role="status"><i class="dot"><\/i>Waiting for the TV to have 127/
@@ -235,23 +241,23 @@ test("the install stops while nothing is on the TV, and says so", () => {
 
 test("a step change moves the words only where motion is welcome; nothing loops", () => {
   const css = stylesheet();
-  assert.match(css, /\.in \.words\{animation:fadein [^}]*,rise /);
+  assert.match(css, /\.in \.words>\*,\.in \.content>\*\{animation:fadein [^}]*,rise /);
   const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion:reduce)"));
-  assert.doesNotMatch(reduced.match(/\.in \.words\{[^}]*\}/)[0], /rise/, "opacity only");
-  assert.match(reduced, /\.out \.words\{transform:none\}/);
+  assert.doesNotMatch(reduced.match(/\.in \.words>\*[^{]*\{[^}]*\}/)[0], /rise/, "opacity only");
+  assert.match(reduced, /\.out \.words\{transform:none;/);
+  // The camera over the TV only pans: its transition is on a translate, never a new scale.
+  assert.doesNotMatch(reduced.match(/\.cam\{[^}]*\}/)[0], /transform/, "the camera cuts");
   assert.doesNotMatch(css, /infinite/);
 });
 
-test("the main button holds the work, with a bar only while bytes are counted", () => {
+test("work is a line under the words, the install a well with a bar only while bytes are counted", () => {
   const searching = renderView(
     { ...initialState(), busy: { key: "find_looking", values: [] } },
     NO_UPDATE
   );
   assert.match(searching, /<main lang="en" class="stage" data-step="find">/);
-  assert.match(
-    searching,
-    /class="btn pri held" disabled><span role="status">Searching<\/span><\/button>/
-  );
+  assert.match(searching, /class="waiting" role="status"><i class="dot"><\/i>Searching<\/p>/);
+  assert.doesNotMatch(searching, /held/, "no state inside a button");
   assert.doesNotMatch(searching, /role="progressbar"/);
   assert.doesNotMatch(searching, />Next</, "no Next before there is a TV");
   // The address can be typed while the search runs.
@@ -262,7 +268,7 @@ test("the main button holds the work, with a bar only while bytes are counted", 
     NO_UPDATE
   );
   assert.doesNotMatch(signing, /role="progressbar"/);
-  assert.match(signing, /<span role="status">Signing<\/span>/);
+  assert.match(signing, /<div class="well"><span role="status">Signing<\/span><\/div>/);
   assert.match(signing, /<p class="stages" aria-hidden="true"><span class="on">Signing</);
   assert.doesNotMatch(signing, /on-ready/, "work under way is not interrupted by the tick");
 
@@ -277,8 +283,11 @@ test("the main button holds the work, with a bar only while bytes are counted", 
     sending,
     /aria-label="Sending to the TV, 5\.0 MB of 10\.0 MB"[^>]*aria-valuenow="50" data-p="0\.500"/
   );
-  assert.match(sending, /<span role="status">Sending to the TV 50%<\/span>/);
-  assert.match(sending, /<span>Signed<\/span><span class="on">Sending</);
+  assert.match(
+    sending,
+    /<span role="status">Sending to the TV<\/span><span class="pct">50%<\/span>/
+  );
+  assert.match(sending, /<span class="was"><svg[^]*<\/svg>Signed<\/span><span class="on">Sending</);
   assert.doesNotMatch(sending, /data-act="\{&quot;type&quot;:&quot;install/);
 
   const phone = renderView(
@@ -410,6 +419,10 @@ test("every colour and size comes from the tokens module", () => {
   }
   const page = renderPage(initialState(), NO_UPDATE);
   assert.match(page, /<link rel="stylesheet" href="style.css">/);
+  // The page's content policy allows no inline style: the drawing's places are classes.
+  for (const state of [initialState(), at("developer-mode", { remote: "sent" }), at("done")]) {
+    assert.doesNotMatch(renderView(state, NO_UPDATE), /\sstyle=/);
+  }
   // The page carries the store's font as it is in the runtime package.
   const { OVERPASS_WOFF2 } = require("../build/ui/font.js");
   const font = path.join(here, "..", "..", "runtime", "fonts", "Overpass-latin.woff2");
@@ -469,7 +482,19 @@ test("one page per act on the TV; what a press does is a line of its own, never 
   assert.equal(button(manual, "tv-set-up"), "Open Developer mode");
   // Typed: the person checks the address, large, chooses OK and restarts. Nothing says it is saved.
   const typed = pressed("sent", { remoteFor: "type" });
-  assert.match(typed, /shows this address, then choose <b>OK<\/b>:[^]*class="ip">192\.0\.2\.18</);
+  assert.match(
+    typed,
+    /aria-label="192\.0\.2\.18">[^]*shows this address, then choose <b>OK<\/b><\/div>/
+  );
+  assert.doesNotMatch(typed, /data-copy/, "the person types with the remote, not by pasting");
+  // While the keys go, the address lights part by part as each part reaches the TV.
+  const typing = pressed("sending", {
+    remoteFor: "type",
+    typed: { focus: 1, parts: ["192", "0", "", ""] }
+  });
+  assert.match(typing, /class="part lit">192<[^]*class="part">0<[^]*class="part">2</);
+  assert.match(typing, /data-focus="b1"[^]*<span class="v">192<\/span>/);
+  assert.doesNotMatch(typing, /Type again|Restart the TV/, "the acts come once the keys went");
   assert.match(typed, /Restart the TV[^]*>Type again<\/button>/);
   assert.doesNotMatch(typed, /saved|right address|Developer mode on</);
   assert.match(typed, /data-art="set"/);

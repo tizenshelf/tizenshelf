@@ -54,36 +54,56 @@ export const dark: Scheme = {
   bad: "#ff9b8f"
 };
 
-/** The TV's own colours: the same in both schemes, as a TV screen is dark in any room. */
+/** The TV's own colours (installer-android/android-src/Art.kt): the same in both schemes, as a TV screen is dark in any room. */
 export const tv = {
-  bezel: "#1d1b1a",
-  stand: "#2b2826",
-  glassTop: "#262a31",
-  glassBottom: "#121316",
-  /** The screen while the TV restarts. */
-  dark: "#08090b",
-  white: "#ffffff",
-  tile: "#3a3633",
-  tileBack: "#2b2826",
-  focusRing: "#f5f5f7",
-  panel: "#2f3238",
-  panelTitle: "#f5f5f7",
-  panelText: "#d6d5d8",
-  panelRule: "rgba(255, 255, 255, 0.1)",
-  switchOff: "#4a4d55",
-  field: "#1a1c20",
-  /** The TV's own focus, and Developer mode on. */
+  glass: "#050506",
+  body: "#0a0a0b",
+  rim: "#2c2c2e",
+  edge: "rgba(255, 255, 255, 0.08)",
+  ink: "#f4f4f4",
+  ink2: "#e4e6ea",
+  ink3: "#b9bdc5",
+  zero: "#6b717c",
+  dialog: "#2b2f36",
+  well: "#1a1d23",
+  key: "#3b4049",
+  line: "#4a505b",
+  boxDot: "#8a909a",
+  appTile: "#262a31",
+  scrim: "rgba(0, 0, 0, 0.72)",
+  black: "#040405",
+  led: "#ff3b30",
+  ledGlow: "rgba(255, 59, 48, 0.4)",
+  /** The TV's own focus. */
   focus: "#ff8a4c",
-  dim: "#9d9c9f",
-  bar: "#5b5f69",
-  passed: "#82e09f",
-  /** The panel's shadow on the page. */
-  shadow: "rgba(0, 0, 0, 0.35)",
   bad: "#ff9b8f",
-  /** The mark's tile, top left to bottom right. */
+  /** Words on a white plate on the TV (the switch's chosen side). */
+  onWhite: "#151413",
+  /** Home's light: warm from the featured picture, cool from the top left, on a dark ground. */
+  homeWarm: "rgba(255, 138, 76, 0.2)",
+  homeCool: "rgba(90, 120, 190, 0.3)",
+  homeTop: "#1d2430",
+  homeBottom: "#0c0e12",
+  appsTop: "#1a1f27",
+  appsBottom: "#0b0d11",
+  /** Over the new tile, lifting as the install goes. */
+  veil: "rgba(10, 12, 16, 0.74)",
+  gloss: "rgba(255, 255, 255, 0.05)",
+  clear: "rgba(255, 255, 255, 0)",
+  white: "#ffffff",
+  /** The TizenShelf mark's tile, top left to bottom right. */
   markLight: "#ffc58a",
   markMid: "#ff8a4c",
-  markDeep: "#e5532e"
+  markDeep: "#e5532e",
+  /** App tiles without names or logos, top left to bottom right. */
+  tiles: [
+    ["#5b8def", "#2f5bc4"],
+    ["#e5484d", "#9e2a2f"],
+    ["#3fb68b", "#1e7a5a"],
+    ["#8e6be8", "#5a3db3"],
+    ["#f2b33d", "#b9781b"],
+    ["#4cc3d9", "#237f93"]
+  ]
 } as const;
 
 /** Pixels. Space runs on a base of 8. */
@@ -98,12 +118,13 @@ export const size = {
   space11: 88,
   small: 16,
   body: 18,
-  /** Two lines of a long headline still fit beside the drawing. */
-  headline: 38,
+  /** Two lines of a long headline still fit beside the window. */
+  headline: 44,
   narrowHeadline: 32,
   address: 17,
-  /** The address to check on the TV, read across the room. */
-  addressLarge: 32,
+  /** The address to check on the TV, read across the room: the largest text on its screen. */
+  addressLarge: 60,
+  narrowAddress: 48,
   /** The main button: tall enough for a pointer and a finger, and wide enough to be the main one. */
   control: 56,
   controlWidth: 240,
@@ -112,6 +133,8 @@ export const size = {
   stepLine: 2,
   progress: 4,
   radius: 14,
+  /** Presses are pills, as the store's. */
+  pill: 28,
   keyRadius: 5,
   stepBadge: 24,
   icon: 20,
@@ -146,23 +169,32 @@ export const font = {
   leading: "1.45",
   leadingTight: "1.14",
   tracking: "-0.01em",
+  /** The headline and the address: large type set a little tighter. */
+  trackingTight: "-0.02em",
+  /** The step's place in the bar. */
+  trackingLabel: "0.01em",
   keyWidth: "1.7em"
 } as const;
 
 /**
- * Milliseconds and curves. A step change is 300 ms: the old words leave in 90 ms, 6 px up, the new
- * ones come from 10 px below in 210 ms. Nothing loops.
+ * Milliseconds and curves. A step change: the old words leave 8 px up in 120 ms, the new ones come
+ * from 12 px below in 320 ms, one part 40 ms after the other. The camera over the TV pans in 760 ms.
+ * Nothing loops. Reduced motion: opacity only, at most 180 ms.
  */
 export const motion = {
-  fadeOut: 90,
-  fadeIn: 210,
-  leaveRise: 6,
-  enterRise: 10,
+  fadeOut: 120,
+  fadeIn: 320,
+  leaveRise: 8,
+  enterRise: 12,
+  stagger: 40,
   /** How long after a step change a redraw still belongs to its entrance. */
-  enterWindow: 210,
-  art: 300,
+  enterWindow: 520,
+  camera: 760,
   state: 150,
-  share: 500,
-  decelerate: "cubic-bezier(0.2, 0.9, 0.25, 1)",
+  share: 260,
+  reduced: 180,
+  /** A typed digit drops into its box from this far above. */
+  drop: 14,
+  decelerate: "cubic-bezier(0.16, 1, 0.3, 1)",
   accelerate: "cubic-bezier(0.4, 0, 1, 1)"
 } as const;
