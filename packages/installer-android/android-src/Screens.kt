@@ -25,10 +25,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -71,7 +71,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
@@ -129,11 +129,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -170,6 +175,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -611,11 +617,12 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
         }
         Page.THERE -> ArtSpec(TvView(Scene.HOME, shelf = true, focused = true), stringResource(R.string.art_done))
         // The TV came back from its restart: Home, as it is now.
-        Page.READY -> ArtSpec(TvView(Scene.HOME), stringResource(R.string.art_trusted))
-        Page.WARNING, Page.SIGN_IN -> ArtSpec(TvView(Scene.HOME), stringResource(R.string.art_sign_in))
+        Page.READY -> ArtSpec(TvView(Scene.HOME, trusted = true), stringResource(R.string.art_trusted))
+        Page.WARNING -> ArtSpec(TvView(Scene.HOME, shelf = true), stringResource(R.string.art_done))
+        Page.SIGN_IN -> ArtSpec(TvView(Scene.HOME, certificate = state.tv?.model.orEmpty()), stringResource(R.string.art_sign_in))
         // Stopped before the TV had anything: the TV as it was.
         Page.INSTALL -> if (code == "INSTALL_CANCELLED") {
-            ArtSpec(TvView(Scene.HOME), stringResource(R.string.art_trusted))
+            ArtSpec(TvView(Scene.HOME, trusted = true), stringResource(R.string.art_trusted))
         } else {
             val share = when {
                 state.step == "handoff" || installPhase(state) >= 2 -> 1f
@@ -656,9 +663,6 @@ private const val UNRELEASED = "0.0.1"
 /** On a wide window the words stand beside the drawing, in the middle of its height. */
 private val LocalWide = staticCompositionLocalOf { false }
 
-/** A step's words call this when they do not fit under the full drawing. */
-private val LocalOverflow = staticCompositionLocalOf<() -> Unit> { {} }
-
 /** Help is offered while the person can act on it: not while the TV installs, and not at the end. */
 private fun helpShown(page: Page, state: EngineState): Boolean = when (page) {
     Page.INSTALL -> state.problem != null && !state.writing
@@ -689,13 +693,10 @@ private fun Stack(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
     ) {
         val wide = maxWidth >= 600.dp && maxWidth > maxHeight
-        // Large text needs the room more than the drawing does: the drawing gives some of it back.
-        val fullArt = minOf(318.dp, maxHeight * if (LocalDensity.current.fontScale > 1.5f) 0.26f else 0.36f)
-        // Words that do not fit under the full drawing get the room of a smaller one; past that, they scroll.
-        var tight by remember(page, maxWidth, maxHeight) { mutableStateOf(false) }
-        val artHeight by animateDpAsState(if (tight) minOf(260.dp, fullArt) else fullArt, tween(300, easing = Emphasized), label = "art")
+        // As high as its picture, one height for every step; large text needs the room more than the drawing does.
+        val artHeight = minOf((maxWidth - 24.dp) * WINDOW_RATIO, maxHeight * if (LocalDensity.current.fontScale > 1.5f) 0.26f else 0.36f)
         val words = @Composable { shown: Page, own: EngineState ->
-            CompositionLocalProvider(LocalOverflow provides { if (shown == page && !wide) tight = true }, LocalWide provides wide) {
+            CompositionLocalProvider(LocalWide provides wide) {
                 PageBody(shown, own, memory, open, leave, onAck)
             }
         }
@@ -830,10 +831,6 @@ private fun StepFrame(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
-    val overflow by rememberUpdatedState(LocalOverflow.current)
-    LaunchedEffect(scroll) {
-        snapshotFlow { scroll.maxValue }.first { it > 0 }
-        overflow()
     }
     val wide = LocalWide.current
     val words = @Composable {

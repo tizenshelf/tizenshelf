@@ -2,9 +2,9 @@
 // The TV, close, as the phone installer draws it (installer-android/android-src/Art.kt): a window
 // onto its screen, laid out in the TV's own 1648 x 948 units. What is on the screen follows the
 // engine's state (Home, Apps, the Developer mode dialog with its four boxes, the restart, the new
-// tile) and a camera pans the window to what matters. The markup only says what is shown
-// (data-scene, data-focus, ...); the stylesheet moves it, with transform and opacity only, and the
-// camera only translates. Nothing moves by itself while the installer waits.
+// tile, the certificate) and a camera pans the window to what matters. The markup only says what is
+// shown (data-scene, data-focus, ...); the stylesheet moves it, with transform and opacity only, and
+// the camera (client.ts, fit) only translates. Nothing moves by itself while the installer waits.
 
 import { installerText } from "@tizenshelf/core/dist/installer-strings";
 import type { InstallerState } from "../engine/types";
@@ -35,6 +35,7 @@ export type Art =
   | "address-wrong"
   | "trusted"
   | "sign-in"
+  | "there"
   | "installing"
   | "install-failed"
   | "stopped"
@@ -54,9 +55,12 @@ interface TvView {
   failed: boolean;
   focused: boolean;
   dim: boolean;
+  /** A tick: the TV took this device. */
+  trusted: boolean;
+  /** Samsung's certificate over Home, for the TV of this model. */
+  certificate: string | null;
 }
 
-const BOX = [64, 278, 492, 706];
 const NONE = [false, false, false, false];
 const ALL = [true, true, true, true];
 
@@ -79,6 +83,8 @@ function view(scene: Scene, more: Partial<TvView> = {}): TvView {
     failed: false,
     focused: false,
     dim: false,
+    trusted: false,
+    certificate: null,
     ...more
   };
 }
@@ -117,9 +123,10 @@ function dialogView(state: InstallerState, art: Art, address: string): TvView {
 
 function tvView(state: InstallerState, art: Art, address: string): TvView {
   if (art === "search" || art === "no-tv" || art === "wifi") return view("home", { dim: true });
-  if (art === "found" || art === "trusted" || art === "sign-in" || art === "stopped") {
-    return view("home");
-  }
+  if (art === "found") return view("home");
+  if (art === "trusted" || art === "stopped") return view("home", { trusted: true });
+  if (art === "sign-in") return view("home", { certificate: state.tv?.model ?? "" });
+  if (art === "there") return view("home", { shelf: true });
   if (art === "installing" || art === "install-failed") {
     const progress = state.progress;
     const share =
@@ -132,21 +139,6 @@ function tvView(state: InstallerState, art: Art, address: string): TvView {
   }
   if (art === "done") return view("home", { shelf: true, focused: true });
   return dialogView(state, art, address);
-}
-
-/**
- * Where the camera looks (TV units). In the dialog it leans towards the focused box, always to the
- * right as the typing goes, and never so far that the dialog leaves the window.
- */
-function camera(shown: TvView): [number, number] {
-  // Home: the row of tiles and the TV's lower edge kept out; Apps: its title and the first tiles.
-  if (shown.scene === "home") return shown.shelf ? [754, 500] : [724, 500];
-  if (shown.scene === "apps") return [615, 440];
-  // The restart: the dark screen and, under it, the TV's standby light.
-  if (shown.scene === "black") return [824, 660];
-  if (shown.focus === null || shown.focus < 0) return [824, 474];
-  // The window is 1047 units wide on a computer: 45 units of room on each side of the dialog.
-  return [824 + Math.min(45, Math.max(0, BOX[shown.focus] + 85 - 470) * 0.35), 494];
 }
 
 function box(i: number, value: string, typed: boolean): string {
@@ -162,23 +154,49 @@ function box(i: number, value: string, typed: boolean): string {
   );
 }
 
+/** What a TV has apps for, not real apps: other apps' marks are not ours to draw (Art.kt, APPS). */
+const GLYPHS = [
+  "M8 5v14l11-7z",
+  "M12 3v10.55a4 4 0 1 0 2 3.45V7h4V3z",
+  "M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5z",
+  "M7.5 6h9a4 4 0 0 1 4 3.5l1 7A2.4 2.4 0 0 1 17.5 18.3L15 16H9l-2.5 2.3A2.4 2.4 0 0 1 2.5 16.5l1-7a4 4 0 0 1 4-3.5z",
+  "M19.35 10.04a7.5 7.5 0 0 0-14-2A6 6 0 0 0 6 20h13a5 5 0 0 0 .35-9.96z"
+];
+const CHECK = "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z";
+
+function glyph(path: string): string {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+}
+
+function app(place: string, index: number): string {
+  const i = index % GLYPHS.length;
+  return '<i class="' + place + " c" + String(i) + '">' + glyph(GLYPHS[i]) + "</i>";
+}
+
 /**
- * Six app tiles without names or logos (other apps' marks are not ours to draw), TizenShelf fourth.
+ * Five apps and TizenShelf in the second place, where the row makes room for it once it is there.
  * Places are classes (the stylesheet's): the page carries no inline style.
  */
-function tiles(shelf: boolean): string {
-  let out = "";
-  let other = 0;
-  for (let i = 0; i < (shelf ? 7 : 6); i++) {
-    if (shelf && i === 3) {
-      out +=
-        '<div class="tile p3 mine"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tsm"/></svg>' +
-        '<i class="veil"></i><i class="alert"></i></div><i class="tring"></i><span class="tlabel">TizenShelf</span>';
-    } else {
-      out += '<div class="tile p' + String(i) + " c" + String(other++ % 6) + '"></div>';
-    }
-  }
-  return out;
+function tiles(): string {
+  return (
+    GLYPHS.map((_, i) => app("tile p" + String(i), i)).join("") +
+    '<div class="new"><div class="tile p1 mine"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tsm"/></svg>' +
+    '<span class="under"><i class="veil"></i></span><i class="alert"></i></div><i class="tring"></i><span class="tlabel">TizenShelf</span></div>'
+  );
+}
+
+/** Samsung's certificate for this TV, a sheet of paper with its seal: what the sign-in gets. */
+function certificate(model: string | null): string {
+  return (
+    '<div class="ly dark"></div><div class="cert"><span class="cs">Samsung</span><span class="cm">' +
+    escapeHtml(model ?? "") +
+    '</span><i class="cl l1"></i><i class="cl l2"></i><i class="cl l3"></i>' +
+    '<svg viewBox="0 0 132 164" aria-hidden="true"><path class="rib" d="M30 90v74l20-14 14 14V100zM102 90v74l-20-14-14 14V100z"/>' +
+    '<circle class="seal" cx="66" cy="62" r="60"/><circle class="edge" cx="66" cy="62" r="48"/>' +
+    '<path class="ok" transform="translate(36 32) scale(2.5)" d="' +
+    CHECK +
+    '"/></svg></div>'
+  );
 }
 
 function apps(): string {
@@ -192,7 +210,7 @@ function apps(): string {
         " k" +
         String(c) +
         '">' +
-        (k % 4 === 3 ? "" : '<i class="c' + String(k % 6) + '"></i>') +
+        (k % 4 === 3 ? "" : app("", k)) +
         "</div>";
     }
   }
@@ -231,7 +249,6 @@ export function tvWindow(
   extra = ""
 ): string {
   const shown = tvView(state, art, address);
-  const [cx, cy] = camera(shown);
   const developerMode = escapeHtml(installerText("art_developer_mode", "computer"));
   const attrs =
     ' data-art="' +
@@ -245,7 +262,9 @@ export function tvWindow(
     (shown.shelf ? " data-shelf" : "") +
     (shown.focused ? " data-focused" : "") +
     (shown.failed ? " data-failed" : "") +
-    (shown.dim ? " data-dim" : "");
+    (shown.dim ? " data-dim" : "") +
+    (shown.trusted ? " data-trusted" : "") +
+    (shown.certificate === null ? "" : " data-cert");
   return (
     '<div class="win' +
     extra +
@@ -253,17 +272,21 @@ export function tvWindow(
     escapeHtml(description) +
     '"' +
     attrs +
-    // The page's script sets these as custom properties (client.ts, settle).
-    ' data-cx="' +
-    String(cx) +
-    '" data-cy="' +
-    String(cy) +
-    '" data-share="' +
+    // The page's script sets it as a custom property (client.ts, settle).
+    ' data-share="' +
     String(Math.round(shown.share * 1000) / 1000) +
     '"><div class="cam"><div class="tvb">' +
     '<div class="scr">' +
-    '<div class="ly home"><span class="clock">20:14</span>' +
-    tiles(shown.shelf) +
+    '<div class="ly home"><span class="h1">' +
+    escapeHtml(installerText("art_tonight", "computer")) +
+    '</span><span class="h3">' +
+    escapeHtml(installerText("art_continue", "computer")) +
+    "</span>" +
+    tiles() +
+    '<i class="tick">' +
+    glyph(CHECK) +
+    "</i>" +
+    certificate(shown.certificate) +
     "</div>" +
     '<div class="ly apps"><span class="h2">' +
     escapeHtml(installerText("art_apps", "computer")) +
@@ -284,7 +307,7 @@ export function tvWindow(
     shown.boxes.map((value, i) => box(i, value, shown.typed[i])).join("") +
     '<span class="key ok">OK</span><span class="key cancel">Cancel</span>' +
     '<i class="ring rsw"></i><i class="ring rbox"></i></div>' +
-    '<div class="ly black"></div><div class="ly gloss"></div>' +
+    '<div class="ly black"></div>' +
     '</div><i class="led"></i></div></div></div>'
   );
 }
