@@ -1,7 +1,7 @@
 # How it stays safe
 
-For a person who reads the code: the seven protections that an app passes on
-its way from its author to your TV, each with the files that do it.
+The seven protections that an app passes on its way from its author to your
+TV, each with the files that do it.
 [Catalog and trust](trust.md) explains them for everyone, and the
 [threat model](security/threat-model.md) has the attackers and the known
 limits.

@@ -1,7 +1,6 @@
 # TizenShelf documentation
 
-Every page, sorted by what you want to do. To set up a TV, start with
-[Getting started](getting-started.md).
+To set up a TV, start with [Getting started](getting-started.md).
 
 ## Use the store
 

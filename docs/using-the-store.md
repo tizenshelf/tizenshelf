@@ -1,8 +1,6 @@
 # Using the store
 
-For the person with the remote: how to find, install, update, undo and
-remove apps, and what each part of Settings does. The names in **bold** are
-the names on the TV screen.
+The names in **bold** are the names on the TV screen.
 
 ## The screens
 

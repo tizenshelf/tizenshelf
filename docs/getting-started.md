@@ -1,8 +1,7 @@
 # Getting started
 
-For the owner of a Samsung TV: each step from the download to the first run
-of the store. You install TizenShelf once, from a computer or an Android
-phone. After that, the TV installs and updates apps by itself.
+You install TizenShelf once, from a computer or an Android phone. After that,
+the TV installs and updates apps by itself.
 
 ## What you need
 

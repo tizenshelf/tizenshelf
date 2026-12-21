@@ -1,7 +1,6 @@
 # Troubleshooting and questions
 
-For a person with a message on a screen: find the message, then do what its
-entry says. Each entry starts with the message or the problem, in bold.
+Find the message on your screen, in bold, and do what its entry says.
 
 | Where you see the message            | Go to                                           |
 | ------------------------------------ | ----------------------------------------------- |

@@ -1,9 +1,7 @@
 # Privacy
 
-TizenShelf has no account, no server of its own and no telemetry. This page
-lists each address that the store, the installers and the `tizenshelf`
-command contact, and each thing that they keep. Each host that they contact
-sees your IP address, as with any download.
+TizenShelf has no account, no server of its own and no telemetry. Each host
+below sees your IP address, as with any download.
 
 ## The store on the TV
 

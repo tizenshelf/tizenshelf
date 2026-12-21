@@ -1,8 +1,6 @@
 # TizenBrew modules
 
-For a person who uses TizenBrew, and for a person who makes modules: how the
-two differ, how to move, and how TizenShelf runs a module. TizenShelf reads
-the same module format as TizenBrew. It packs each module into an app of its
+TizenShelf reads the same module format as TizenBrew. It packs each module into an app of its
 own, with its own tile on the home screen.
 
 ## TizenBrew and TizenShelf
