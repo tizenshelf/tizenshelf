@@ -187,7 +187,7 @@ a{color:var(--l)}
 .fill{flex:1}
 .pos{color:var(--t2);font-size:${px(15)};font-weight:${font.strong};letter-spacing:${font.trackingLabel}}
 .bar .sec,.bar .ref{font-size:${px(15)};color:var(--t2)}
-.sl{flex:none;padding:0 ${px(size.space6 - 8)}}
+.sl{flex:none;min-height:${px(size.stepLine)};padding:0 ${px(size.space6 - 8)}}
 .segs{display:flex;gap:${px(4)}}
 .segs i{flex:1;height:${px(size.stepLine)};border-radius:${px(1)};background:var(--h);position:relative;overflow:hidden}
 .segs i::before{content:"";position:absolute;inset:0;background:var(--t);transform-origin:0 0;transform:scaleX(0);transition:transform 420ms ${expo}}
@@ -244,7 +244,7 @@ kbd{font:inherit;font-size:${px(size.small - 2)};font-weight:${font.strong};disp
 
 .list{display:grid;gap:${px(size.space1 + 2)};margin:${px(size.space2 + 6)} 0 0;padding:0;border:0;min-width:0;max-width:${px(size.line)}}
 .list.one,.tvrow{min-height:${px(72)};padding:${px(size.space2 - 2)} ${px(size.space2 + 2)};border-radius:${px(18)};box-shadow:inset 0 0 0 ${px(1)} var(--h)}
-.list.one{background:var(--r);box-shadow:inset 0 0 0 ${px(1.5)} var(--t2)}
+.list.one{gap:0;background:var(--r);box-shadow:inset 0 0 0 ${px(1.5)} var(--t2)}
 .tvn{display:block;font-weight:${font.strong}}
 .tvm{display:block;font-size:${px(14)};color:var(--m)}
 .tvrow{display:block;cursor:pointer}

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -111,7 +112,7 @@ fun InstallerTheme(content: @Composable () -> Unit) {
     // The title 32/36 extra bold, the line under it 18/26, as the store's pages.
     val type = Typography(
         displayLarge = base.displayLarge.over(), displayMedium = base.displayMedium.over(), displaySmall = base.displaySmall.over(),
-        headlineLarge = TextStyle(fontFamily = Overpass, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.01).em),
+        headlineLarge = TextStyle(fontFamily = Overpass, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.01).em, lineBreak = LineBreak.Heading),
         headlineMedium = base.headlineMedium.over(), headlineSmall = base.headlineSmall.over().copy(fontWeight = FontWeight.ExtraBold),
         titleLarge = base.titleLarge.over(),
         titleMedium = TextStyle(fontFamily = Overpass, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
