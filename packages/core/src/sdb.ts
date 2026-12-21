@@ -326,8 +326,14 @@ export function parsePackageOutput(output: string): PackageResult {
   // (say /tmp/author.wgt) must not turn a failure into a certificate refusal.
   let code = "INSTALL_FAILED";
   // "install failed[118, -11], reason: Author certificate not match": the
-  // update is signed by another author than the installed app.
-  if (/author certificate not match|install failed\s*\[\s*118\s*,\s*-11\s*\]/i.test(failedLine)) {
+  // update is signed by another author than the installed app. Tizen 5.0 says it with -12, the
+  // number of an untrusted root: "Package with the same id and different certificate has been
+  // already installed".
+  if (
+    /author certificate not match|same id and different certificate|install failed\s*\[\s*118\s*,\s*-11\s*\]/i.test(
+      failedLine
+    )
+  ) {
     code = "INSTALL_REFUSED_AUTHOR";
   } else if (/install failed\s*\[\s*(?:118019|118\s*,\s*-?19)\s*\]/i.test(failedLine)) {
     code = "INSTALL_REFUSED_PLATFORM";
