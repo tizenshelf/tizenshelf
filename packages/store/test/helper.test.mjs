@@ -692,16 +692,19 @@ test("a lock left behind by a crash is taken over after a quarter of an hour", (
   }));
 
 // Runs the helper page's script with a fake TV: `version` is what tizen.systeminfo reports;
-// the service never answers unless `answer` is set.
-function runPage({ version, bridge = {}, webService = false }) {
+// the service never answers unless `answer` is set; `plan` is the plan's file, null when the page
+// cannot read it.
+function runPage({ version, bridge = {}, webService = false, plan = {} }) {
   const script = readFileSync(path.join(here, "..", "helper", "page.js"), "utf8");
   let clock = 1000;
   let timers = [];
   const starts = [];
   const requests = [];
   const shown = [];
+  const titles = [];
   const page = {
     answer: null,
+    titles,
     starts,
     requests,
     shown,
@@ -722,6 +725,11 @@ function runPage({ version, bridge = {}, webService = false }) {
       this.url = url;
     }
     send() {
+      if (this.url.startsWith("file:")) {
+        if (plan === null) throw new Error("NetworkError");
+        this.responseText = JSON.stringify(plan);
+        return;
+      }
       requests.push(this.method + " " + this.url);
       const answer = page.answer;
       timers.push({
@@ -748,6 +756,7 @@ function runPage({ version, bridge = {}, webService = false }) {
       }),
       createScreen: (options) => {
         shown.push(["screen", options.landed, options.line, options.rightToLeft]);
+        titles.push(options.title);
         return {
           remove: () => shown.push(["removed"]),
           tiles: (count) => shown.push(["tiles", count]),
@@ -874,8 +883,35 @@ test("the helper page shows the store opening, and an install that never ends as
   assert.equal(stuck.shown.filter(([what]) => what === "fail").length, 1);
 });
 
+test("the helper page's first words are true", () => {
+  const run = (plan) => runPage({ version: "9.0", bridge: { Service: true }, plan });
+  const removal = run({ kind: "remove" });
+  assert.deepEqual(removal.titles, ["updater.removing:TizenShelf"]);
+  assert.deepEqual(removal.shown, [["screen", 0, "app.step.remove", false]]);
+  // a removal that failed is tried again as one
+  removal.answer = { returnValue: true, step: "failed", errorCode: "UNINSTALL_FAILED" };
+  removal.advance(500);
+  assert.equal(removal.shown.at(-1)[3], "updater.notRemoved:TizenShelf");
+  removal.button(0);
+  removal.advance(500);
+  assert.deepEqual(removal.titles, Array(2).fill("updater.removing:TizenShelf"));
+  assert.deepEqual(run({}).titles, ["updater.title:TizenShelf"]);
+  // not known: no words until the service says it
+  const unknown = run(null);
+  unknown.answer = { returnValue: true, step: "starting" };
+  unknown.advance(500);
+  assert.deepEqual([unknown.titles, unknown.shown], [[""], [["screen", 0, "", false]]]);
+  unknown.answer = { returnValue: true, step: "installing" };
+  unknown.advance(500);
+  assert.deepEqual(unknown.shown.slice(1), [
+    ["title", "updater.title:TizenShelf"],
+    ["line", "app.step.install"],
+    ["tiles", 4]
+  ]);
+});
+
 test("the helper page says it removes the store, then ends", () => {
-  const page = runPage({ version: "9.0", bridge: { Service: true } });
+  const page = runPage({ version: "9.0", bridge: { Service: true }, plan: null });
   page.answer = { returnValue: true, step: "removing" };
   page.advance(500);
   page.answer = { returnValue: true, step: "removed" };
