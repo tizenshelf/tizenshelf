@@ -218,10 +218,7 @@
   "fail_generic_body": "TV'yi yeniden başlatın, sonra yeniden deneyin.",
   "fail_install": "TV, TizenShelf'i yükleyemedi.",
   "fail_install_said": "TV, TizenShelf'i yükleyemedi. TV'nin yanıtı: {1}",
-  "fail_unreachable_title": {
-    "computer": "TV artık bu bilgisayara yanıt vermiyor",
-    "phone": "TV artık bu telefona yanıt vermiyor"
-  },
+  "fail_unreachable_title": "TV artık yanıt vermiyor",
   "fail_unreachable_body": {
     "computer": "TV'nin açık olduğundan ve bu bilgisayarın hâlâ aynı ağda olduğundan emin olun, sonra yeniden deneyin.",
     "phone": "TV'nin açık olduğundan ve bu telefonun hâlâ aynı Wi-Fi ağında olduğundan emin olun, sonra yeniden deneyin."

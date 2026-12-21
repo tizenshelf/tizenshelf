@@ -218,10 +218,7 @@
   "fail_generic_body": "Indítsd újra a tévét, majd próbáld újra.",
   "fail_install": "A tévé nem tudta telepíteni a TizenShelf alkalmazást.",
   "fail_install_said": "A tévé nem tudta telepíteni a TizenShelf alkalmazást. A válasza: {1}",
-  "fail_unreachable_title": {
-    "computer": "A tévé már nem válaszol ennek a számítógépnek",
-    "phone": "A tévé már nem válaszol ennek a telefonnak"
-  },
+  "fail_unreachable_title": "A tévé már nem válaszol",
   "fail_unreachable_body": {
     "computer": "Ellenőrizd, hogy a tévé be van kapcsolva, és ez a számítógép még mindig ugyanazon a hálózaton van, majd próbáld újra.",
     "phone": "Ellenőrizd, hogy a tévé be van kapcsolva, és ez a telefon még mindig ugyanazon a Wi-Fi-hálózaton van, majd próbáld újra."

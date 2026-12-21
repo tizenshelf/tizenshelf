@@ -218,10 +218,7 @@
   "fail_generic_body": "テレビを再起動して、もう一度お試しください。",
   "fail_install": "テレビがTizenShelfをインストールできませんでした。",
   "fail_install_said": "テレビがTizenShelfをインストールできませんでした。テレビの応答：{1}",
-  "fail_unreachable_title": {
-    "computer": "テレビがこのパソコンに応答しなくなりました",
-    "phone": "テレビがこのスマートフォンに応答しなくなりました"
-  },
+  "fail_unreachable_title": "テレビが応答しなくなりました",
   "fail_unreachable_body": {
     "computer": "テレビの電源が入っていて、このパソコンが同じネットワークにあることを確認してから、もう一度お試しください。",
     "phone": "テレビの電源が入っていて、このスマートフォンが同じWi-Fiにあることを確認してから、もう一度お試しください。"

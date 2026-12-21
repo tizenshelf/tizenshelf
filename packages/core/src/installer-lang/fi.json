@@ -218,10 +218,7 @@
   "fail_generic_body": "Käynnistä televisio uudelleen ja yritä sitten uudelleen.",
   "fail_install": "Televisio ei pystynyt asentamaan TizenShelfiä.",
   "fail_install_said": "Televisio ei pystynyt asentamaan TizenShelfiä. Sen vastaus: {1}",
-  "fail_unreachable_title": {
-    "computer": "Televisio ei enää vastaa tälle tietokoneelle",
-    "phone": "Televisio ei enää vastaa tälle puhelimelle"
-  },
+  "fail_unreachable_title": "Televisio ei enää vastaa",
   "fail_unreachable_body": {
     "computer": "Varmista, että televisio on päällä ja tämä tietokone on yhä samassa verkossa, ja yritä sitten uudelleen.",
     "phone": "Varmista, että televisio on päällä ja tämä puhelin on yhä samassa Wi-Fi-verkossa, ja yritä sitten uudelleen."
