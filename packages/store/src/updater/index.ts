@@ -179,7 +179,8 @@ function selfScreen(tag: string, bar: Bar, hold: boolean): UpdateScreen {
   const w = wordsFor(TIZENSHELF_WORDS, tag);
   return createScreen({
     title: say(w, "updater.title", NAME),
-    line: say(w, "app.step.download"),
+    // (until its job says which step it is on)
+    line: say(w, "updater.ready"),
     note: say(w, "updater.dark"),
     landed: 0,
     rightToLeft: isRightToLeft(tag),
@@ -354,13 +355,14 @@ interface AppUpdate {
   host: Host;
 }
 
-function showAppScreen(u: Shown, app: AppUpdate): void {
+/** `known`: there is an update. Until the store knows that, the screen says nothing. */
+function showAppScreen(u: Shown, app: AppUpdate, known: boolean): void {
   app.tag = language();
   app.w = wordsFor(TIZENSHELF_WORDS, app.tag);
   close(u);
   u.screen = createScreen({
-    title: say(app.w, "updater.title", app.name),
-    line: say(app.w, "app.step.download"),
+    title: known ? say(app.w, "updater.title", app.name) : "",
+    line: known ? say(app.w, "updater.ready") : "",
     landed: 0,
     rightToLeft: isRightToLeft(app.tag),
     app: true
@@ -370,6 +372,7 @@ function showAppScreen(u: Shown, app: AppUpdate): void {
 function drawApp(u: Shown, store: Store, app: AppUpdate): void {
   if (!u.screen) return;
   u.screen.title(say(app.w, "updater.title", app.name));
+  u.screen.line(say(app.w, "updater.ready"));
   if (app.icon) u.screen.icon(BASE + "/icon/" + app.icon);
   app.tries = 0;
   attemptApp(u, store, app);
@@ -397,7 +400,7 @@ function appProblem(u: Shown, store: Store, app: AppUpdate, code: string): void 
     return;
   }
   failed(u, app.w, code, false, () => {
-    showAppScreen(u, app);
+    showAppScreen(u, app, true);
     drawApp(u, store, app);
   });
 }
@@ -462,7 +465,7 @@ function updateAskedApp(u: Shown, host: Host, app: AppUpdate, store: Store, view
   }
   const entry = state.catalog?.entries.find((item) => item.id === id);
   if (entry) app.name = entry.name;
-  if (!u.screen || app.tag !== language()) showAppScreen(u, app);
+  if (!u.screen || app.tag !== language()) showAppScreen(u, app, true);
   app.id = id;
   app.icon = state.icons?.[id];
   drawApp(u, store, app);
@@ -493,7 +496,7 @@ function updateApp(u: Shown, host: Host, asker: Asker): void {
     tries: 0,
     host: host
   };
-  if (app.own && app.name) showAppScreen(u, app);
+  if (app.own && app.name) showAppScreen(u, app, false);
   const wait = (): void => {
     const store = host.store;
     const view = store?.view();

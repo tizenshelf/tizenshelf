@@ -181,7 +181,8 @@ test(
     const updater = await openHelper("installing");
     await line(updater.page, "Installing");
     await updater.page.evaluate(() => document.fonts.ready);
-    assert.equal(await updater.page.$$eval(".up-row i.on", (all) => all.length), 4);
+    // (this page cannot read the plan: the tiles land once its service says that it installs)
+    await landed(updater.page, 4);
     const second = await place(updater.page);
     updater.state.step = "opening";
     await line(updater.page, "Opening TizenShelf");
@@ -325,7 +326,7 @@ test(
     t.after(() => (service.state.apps = []));
     const own = { caller: "TsNuvio123.NuvioTV", update: "TsNuvio123" };
     const { page, posts, context } = await open(own);
-    await line(page, "Downloading");
+    await line(page, "Getting ready");
     assert.equal(await page.textContent(".up-t"), "Updating Nuvio");
     await page.waitForFunction(() => window.play);
     while (!posts.length) await page.waitForTimeout(50);
@@ -351,7 +352,17 @@ test(
 
     // Nothing newer in the catalog (a forged notice): the app just opens again.
     nuvio.updateVersion = null;
+    service.state.catalogLoading = true;
     const none = await open(own);
+    // until the store knows that, the screen says nothing
+    await none.page.waitForSelector(".up");
+    assert.equal(
+      await none.page.$$eval(".up-t, .up-p", (all) => all.map((e) => e.textContent).join("")),
+      ""
+    );
+    service.state.catalogLoading = false;
+    await none.page.waitForFunction(() => window.play);
+    await play(none.page, "jellyfin", "done");
     while (!none.posts.length) await none.page.waitForTimeout(50);
     assert.deepEqual(none.posts, ["open nuvio"]);
     await none.page.waitForSelector(".up", { state: "detached" });
