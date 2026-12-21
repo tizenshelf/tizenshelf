@@ -1,43 +1,36 @@
-# TizenShelf
+<h1 align="center"><img src="site/assets/mark.svg" width="56" height="56" alt=""><br>TizenShelf</h1>
 
-A free, open-source app store for Samsung TVs. Set it up once from a phone or
-a computer, then install and update apps with the remote.
+<p align="center">Open-source apps for Samsung TVs. Install and update them with the remote.</p>
 
-[![TizenShelf on a TV, in 46 seconds. Select it to play the film.](docs/assets/readme-film.gif)](https://github.com/user-attachments/assets/d1724da8-00e6-4c9c-be96-b6fb1d7b1895)
+<p align="center">
+<a href="https://tizenshelf.github.io/tizenshelf/"><b>Website</b></a> ·
+<a href="https://tizenshelf.github.io/tizenshelf/apps.html"><b>Apps</b></a> ·
+<a href="docs/index.md"><b>Docs</b></a>
+</p>
 
-[![Latest release](https://img.shields.io/github/v/release/tizenshelf/tizenshelf?label=release)](https://github.com/tizenshelf/tizenshelf/releases/latest)
-[![Installer downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Ftizenshelf.github.io%2Ftizenshelf%2Fdownloads.json)](https://github.com/tizenshelf/tizenshelf/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/tizenshelf/tizenshelf/ci.yml?branch=main&label=CI)](https://github.com/tizenshelf/tizenshelf/actions/workflows/ci.yml)
+<p align="center">
+<a href="https://github.com/tizenshelf/tizenshelf/releases/latest"><img src="https://img.shields.io/github/v/release/tizenshelf/tizenshelf?label=release" alt="Latest release"></a>
+<a href="https://github.com/tizenshelf/tizenshelf/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Ftizenshelf.github.io%2Ftizenshelf%2Fdownloads.json" alt="Installer downloads"></a>
+<a href="https://github.com/tizenshelf/tizenshelf/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tizenshelf/tizenshelf/ci.yml?branch=main&label=CI" alt="CI"></a>
+</p>
 
-**[See the apps](https://tizenshelf.github.io/tizenshelf/apps.html)** ·
-**[Install](#install)** ·
-**[Documents](docs/index.md)**
+<p align="center"><a href="https://github.com/user-attachments/assets/d1724da8-00e6-4c9c-be96-b6fb1d7b1895"><img src="docs/assets/readme-film.gif" alt="TizenShelf on a TV, in 46 seconds. Select it to play the film."></a></p>
 
 ## Install
 
-You need:
+Open the installer on a computer or an Android phone on the TV's network, and follow it. It finds
+the TV, leads you through Developer mode and a Samsung sign-in, and installs the store in about a
+minute.
 
-- a Samsung TV from 2017 or newer (Tizen 3.0 or newer),
-- a phone or a computer on the same network as the TV,
-- a Samsung account.
+- **Android**: [APK][android]
+- **Windows**: [Most PCs][windows-x64] · [Arm][windows-arm64]
+- **Mac**: [Apple silicon][macos-arm64] · [Intel][macos-x64]
+- **Linux**: [Ubuntu][linux-x64-deb] · [Fedora][linux-x64-rpm] · [Flatpak][linux-x64-flatpak] ·
+  on Arm: [Ubuntu][linux-arm64-deb] · [Fedora][linux-arm64-rpm] · [Flatpak][linux-arm64-flatpak]
 
-1. Download the installer for the device that you will use.
-
-   | System                                                                           | Download                                                                                       |
-   | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-   | <img src="docs/assets/platform/android.svg" width="20" alt=""> **Android phone** | [Download][android]                                                                            |
-   | <img src="docs/assets/platform/windows.svg" width="20" alt=""> **Windows**       | [Most PCs][windows-x64] · [Arm][windows-arm64]                                                 |
-   | <img src="docs/assets/platform/macos.svg" width="20" alt=""> **Mac**             | [Apple silicon][macos-arm64] · [Intel][macos-x64]                                              |
-   | <img src="docs/assets/platform/linux.svg" width="20" alt=""> **Linux**           | [Debian, Ubuntu][linux-x64-deb] · [Fedora][linux-x64-rpm] · [Flatpak][linux-x64-flatpak]       |
-   | <img src="docs/assets/platform/linux.svg" width="20" alt=""> **Linux on Arm**    | [Debian, Ubuntu][linux-arm64-deb] · [Fedora][linux-arm64-rpm] · [Flatpak][linux-arm64-flatpak] |
-
-2. Install the package and open **TizenShelf Installer**.
-3. Follow the installer. It finds your TV, turns on Developer Mode with you,
-   asks you to sign in to Samsung and installs the store in about one minute.
-4. On the TV, open **TizenShelf** from the home screen.
-
-[Getting started](docs/getting-started.md) shows each step, and what to do
-[when your system warns about the download](docs/getting-started.md#when-the-system-warns-you).
+You need a Samsung TV from 2017 on (Tizen 3.0 or newer) and a free Samsung account.
+[Getting started](docs/getting-started.md) has each step, and what to do when your system warns
+about the file.
 
 [android]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk
 [windows-x64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.msi
@@ -51,54 +44,34 @@ You need:
 [linux-arm64-rpm]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.rpm
 [linux-arm64-flatpak]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.flatpak
 
-## What you get
+## Why TizenShelf
 
-- **A tile for each app.** Each app is on the TV's home screen and opens
-  without the store.
-- **Updates when you want them.** Each app has its own setting: automatic in
-  your quiet hours, ask me, or manual.
-  [Update settings](docs/using-the-store.md#update-settings)
-- **A way back.** You can undo an update for seven days.
-  [Undo an update](docs/using-the-store.md#undo-an-update)
-- **Apps that are checked.** The TV installs a file only when it is the file
-  that the signed [catalog](https://github.com/tizenshelf/tizenshelf-catalog)
-  names. [Catalog and trust](docs/trust.md)
-- **No TizenShelf account and no telemetry.** [Privacy](docs/privacy.md)
-  lists each address that the store contacts.
-- **TizenBrew stays.** Both run on the same TV, and a TizenBrew module works
-  in TizenShelf as it is. [TizenBrew modules](docs/tizenbrew.md)
+- **Each app is a tile on the TV's home screen** and opens without the store.
+- **Updates in your quiet hours**, or when you say. Undo one for seven days.
+  [Using the store](docs/using-the-store.md)
+- **Every file is pinned, scanned and signed**; the TV checks it again. [How](docs/trust.md)
+- **No TizenShelf account, no telemetry.** [Privacy](docs/privacy.md)
+- **TizenBrew modules work as they are.** [TizenBrew](docs/tizenbrew.md)
 
-## Where to go next
+## Docs
 
-| You want to                                    | Read                                                      |
-| ---------------------------------------------- | --------------------------------------------------------- |
-| Know if your TV works                          | [Which TVs work](docs/compatibility.md)                   |
-| Find, update, undo and remove apps             | [Using the store](docs/using-the-store.md)                |
-| Solve a problem                                | [Troubleshooting](docs/troubleshooting.md)                |
-| Know how an app is checked before it is listed | [Catalog and trust](docs/trust.md)                        |
-| Put your app in the catalog                    | [For developers](docs/developers.md)                      |
-| Build TizenShelf from source                   | [Build from source](docs/developers.md#build-from-source) |
-| Change the code, or translate the store        | [Contributing](CONTRIBUTING.md)                           |
-| Work on it with an AI agent                    | [For agents](AGENTS.md)                                   |
-| See every document                             | [All documents](docs/index.md)                            |
+**Use it:** [Which TVs work](docs/compatibility.md) · [Using the store](docs/using-the-store.md) ·
+[Troubleshooting](docs/troubleshooting.md) · [Support](SUPPORT.md)
 
-## Help
+**Build on it:** [Add your app](docs/developers.md) · [Contributing](CONTRIBUTING.md) ·
+[Architecture](docs/architecture.md) · [All docs](docs/index.md)
 
-- **Something does not work, or you have a question?** [Support](SUPPORT.md)
-  tells where to look and where to ask.
-- **You have a Samsung TV?** A
-  [TV test report](https://github.com/tizenshelf/tizenshelf/issues/new?template=tv-test.yml)
-  helps the project most, also when everything works. So far, only Tizen
-  9 is tested on a real TV.
+Have a Samsung TV? A
+[TV test report](https://github.com/tizenshelf/tizenshelf/issues/new?template=tv-test.yml) helps
+most, also when everything works.
 
 ## Licence
 
-GPL-3.0-only ([LICENSE](LICENSE)). Not affiliated with Samsung.
+GPL-3.0-only ([LICENSE](LICENSE)). Not affiliated with Samsung. Built on
+[TizenBrew](https://github.com/reisxd/TizenBrew) and
+[TizenBrew Installer](https://github.com/reisxd/TizenBrewInstaller) by reisxd and
+[NuvioTVSmart](https://github.com/NuvioMedia/NuvioTVSmart) by NuvioMedia;
+[credits](docs/index.md#credits).
 
-TizenShelf builds on [TizenBrew](https://github.com/reisxd/TizenBrew) and
-[TizenBrew Installer](https://github.com/reisxd/TizenBrewInstaller) by reisxd
-and on [NuvioTVSmart](https://github.com/NuvioMedia/NuvioTVSmart) by
-NuvioMedia. [Credits](docs/index.md#credits) lists every one.
-
-Parts of this project are written with AI tools. A maintainer decides what
-merges; tests and real TVs check it.
+Parts of this project are written with AI tools. A maintainer decides what merges; tests and real
+TVs check it.

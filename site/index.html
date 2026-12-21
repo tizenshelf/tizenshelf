@@ -149,7 +149,6 @@
         <ul>
           <li><a href="apps.html">Apps</a></li>
           <li><a href="safety.html">Safety</a></li>
-          <li><a href="#install">Install</a></li>
           <li><a href="docs/">Docs</a></li>
           <li><a href="https://github.com/tizenshelf/tizenshelf">GitHub</a></li>
         </ul>
@@ -159,107 +158,66 @@
     <main id="main">
       <div class="wrap">
         <div class="hero">
-          <h1>Open-source apps for your Samsung TV</h1>
-          <p class="lede">
-            Set TizenShelf up once from a computer or an Android phone. Then install and update apps
-            with the remote.
-          </p>
+          <h1>Apps for your Samsung TV</h1>
+          <p class="lede">Free and open source. Set up once, then install with the remote.</p>
           <div class="actions">
             <a id="get" class="btn primary" href="#download">Download the installer</a>
-            <a class="btn" href="apps.html">See every app</a>
+            <a class="btn" href="apps.html">See the apps</a>
           </div>
           <p id="get-note" class="note"></p>
-          <p class="note">Free and open source. No telemetry.</p>
         </div>
 
-        <figure class="shot hero-shot">
-          <picture>
-            <source
-              media="(max-width: 719px)"
-              srcset="assets/screens/hero-800.jpg"
-              width="800"
-              height="1000"
-            />
-            <img
-              src="assets/screens/hero-1600.jpg"
-              width="1600"
-              height="900"
-              alt="The TizenShelf store on a Samsung TV, showing its apps. A phone beside it shows the installer's last step."
-              fetchpriority="high"
-            />
-          </picture>
+        <figure class="screen">
+          <img
+            src="assets/screens/home-1600.jpg"
+            srcset="assets/screens/home-800.jpg 800w, assets/screens/home-1600.jpg 1600w"
+            sizes="(max-width: 719px) 760px, (max-width: 1212px) calc(100vw - 32px), 1180px"
+            width="1600"
+            height="900"
+            alt="The TizenShelf store on a TV: TizenTube featured, then the apps."
+            fetchpriority="high"
+          />
         </figure>
 
-        <section id="catalog" class="catalog" aria-labelledby="catalog-h">
-          <div class="head">
-            <h2 id="catalog-h">What is in the catalog</h2>
-            <p>
-              <span id="counts">Every app is pinned and scanned.</span>
-              Community apps install only after a warning.
-            </p>
-          </div>
-          <ul id="shelf" class="shelf">
-            <li class="all">
-              <a href="apps.html"
-                ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg
-                >All apps</a
-              >
-            </li>
-          </ul>
-        </section>
-
         <section id="install" aria-labelledby="install-h">
-          <div class="head">
-            <h2 id="install-h">Install once from a computer or phone</h2>
-          </div>
-          <ul class="needs" aria-label="What you need">
-            <li>
-              <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="2.5" y="4" width="19" height="13" rx="2.5" />
-                <path d="M8 21h8" />
-              </svg>
-              <span><b>A Samsung TV</b> with Tizen 3.0 or newer</span>
-            </li>
-            <li>
-              <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
-                <path d="M10.5 18.5h3" />
-              </svg>
-              <span><b>A computer or Android phone</b> on the same network as the TV</span>
-            </li>
-            <li>
-              <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
-              </svg>
-              <span><b>A free Samsung account</b> used once, for your TV's certificate</span>
-            </li>
-          </ul>
-
+          <h2 id="install-h">Install in three steps</h2>
+          <p class="sub">Once, from a computer or an Android phone on the TV's network.</p>
           <div class="install">
-            <div id="download" class="download">
-              <h3>Download the installer</h3>
+            <ol class="steps">
+              <li>
+                <h3>Download the installer</h3>
+                <p>
+                  Pick your system from the list. If it warns about the file, see
+                  <a href="docs/getting-started.html#when-the-system-warns-you">Getting started</a>.
+                </p>
+              </li>
+              <li>
+                <h3>Follow the installer</h3>
+                <p>It finds your TV and leads you through Developer mode and a Samsung sign-in.</p>
+              </li>
+              <li>
+                <h3>Open TizenShelf on the TV</h3>
+                <p>From the home screen, with the remote.</p>
+              </li>
+            </ol>
+            <div id="download">
+              <ul class="needs" aria-label="What you need">
+                <li><b>Samsung TV</b> from 2017 on (Tizen 3.0 or newer)</li>
+                <li><b>Samsung account</b>, free</li>
+              </ul>
               <!-- downloads -->
               <div class="dl">
                 <ul>
                   <li>
-                    <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
-                      <path d="M10.5 18.5h3" />
-                    </svg>
-                    <span class="dl-name">Android phone</span>
+                    <span class="dl-name">Android</span>
                     <span class="dl-get">
                       <a
                         href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk"
-                        >Download</a
+                        >APK</a
                       >
                     </span>
                   </li>
                   <li>
-                    <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                      <rect x="2.5" y="3.5" width="19" height="13" rx="2" />
-                      <path d="M12 3.5v13M2.5 10h19M8 20.5h8" />
-                    </svg>
                     <span class="dl-name">Windows</span>
                     <span class="dl-get">
                       <a
@@ -273,10 +231,6 @@
                     </span>
                   </li>
                   <li>
-                    <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                      <rect x="4.5" y="4.5" width="15" height="10.5" rx="1.5" />
-                      <path d="M2 18.5h20" />
-                    </svg>
                     <span class="dl-name">Mac</span>
                     <span class="dl-get">
                       <a
@@ -290,10 +244,6 @@
                     </span>
                   </li>
                   <li>
-                    <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                      <rect x="2.5" y="4" width="19" height="16" rx="2" />
-                      <path d="M6.5 9.5l3 2.5-3 2.5M12 15h5" />
-                    </svg>
                     <span class="dl-name">Linux</span>
                     <span class="dl-get">
                       <a
@@ -313,153 +263,78 @@
                 </ul>
                 <details class="dl-files">
                   <summary>Which file is this?</summary>
-                  <p>
-                    Every download comes from the latest release on GitHub. Arm is only for a
-                    computer with an Arm processor. On a Mac, About This Mac in the Apple menu shows
-                    Chip (Apple silicon) or Processor (Intel). On Linux, take the package of your
-                    system: .deb for Ubuntu and Debian, .rpm for Fedora, or Flatpak for any other.
-                    For Linux on Arm, take the file named below from
-                    <a href="https://github.com/tizenshelf/tizenshelf/releases/latest"
-                      >the latest release</a
-                    >.
-                  </p>
                   <ul>
-                    <li>Android phone: tizenshelf-installer-android.apk</li>
-                    <li>Windows, most PCs: tizenshelf-installer-windows-x64.msi</li>
-                    <li>Windows, Arm: tizenshelf-installer-windows-arm64.msi</li>
-                    <li>Mac, Apple silicon: tizenshelf-installer-macos-arm64.dmg</li>
-                    <li>Mac, Intel: tizenshelf-installer-macos-x64.dmg</li>
-                    <li>Linux, Debian and Ubuntu: tizenshelf-installer-linux-x64.deb</li>
-                    <li>Linux, Fedora: tizenshelf-installer-linux-x64.rpm</li>
-                    <li>Linux, Flatpak: tizenshelf-installer-linux-x64.flatpak</li>
-                    <li>Linux on Arm, Debian and Ubuntu: tizenshelf-installer-linux-arm64.deb</li>
-                    <li>Linux on Arm, Fedora: tizenshelf-installer-linux-arm64.rpm</li>
-                    <li>Linux on Arm, Flatpak: tizenshelf-installer-linux-arm64.flatpak</li>
+                    <li><b>Arm</b> is only for a computer with an Arm processor.</li>
+                    <li>
+                      <b>Mac</b>: About This Mac shows Chip (Apple silicon) or Processor (Intel).
+                    </li>
+                    <li>
+                      <b>Linux</b>: Ubuntu for Debian and Ubuntu, Fedora for Fedora, Flatpak for any
+                      other.
+                    </li>
+                    <li>
+                      <b>Linux on Arm</b>:
+                      <a
+                        href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.deb"
+                        >Ubuntu</a
+                      >,
+                      <a
+                        href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.rpm"
+                        >Fedora</a
+                      >,
+                      <a
+                        href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.flatpak"
+                        >Flatpak</a
+                      >.
+                    </li>
+                    <li>
+                      Every file is in
+                      <a href="https://github.com/tizenshelf/tizenshelf/releases/latest"
+                        >the latest release</a
+                      >, with its checksum.
+                    </li>
                   </ul>
                 </details>
               </div>
               <!-- /downloads -->
             </div>
-
-            <ol class="steps">
-              <li>
-                <h3>Open the installer</h3>
-                <p>Open the file and choose your TV.</p>
-              </li>
-              <li>
-                <h3>Turn on Developer Mode</h3>
-                <p>
-                  On the TV, open <b>Apps</b> and press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>
-                  <kbd>4</kbd> <kbd>5</kbd>. Set Host PC IP to the address the installer shows.
-                  Restart the TV.
-                </p>
-              </li>
-              <li>
-                <h3>Sign in to Samsung</h3>
-                <p>Samsung makes a certificate for your TV.</p>
-              </li>
-              <li>
-                <h3>Install TizenShelf</h3>
-                <p>The installer signs the store and installs it, in about one minute.</p>
-              </li>
-              <li>
-                <h3>Point Developer Mode back at the TV</h3>
-                <p>
-                  Set Host PC IP to <code>127.0.0.1</code> and restart the TV. Now only the TV
-                  installs apps.
-                </p>
-              </li>
-            </ol>
           </div>
-
-          <figure class="shot install-shot">
-            <img
-              src="assets/screens/install-1600.jpg"
-              srcset="assets/screens/install-800.jpg 800w, assets/screens/install-1600.jpg 1600w"
-              sizes="(max-width: 719px) 1200px, (max-width: 1260px) calc(100vw - 32px), 1180px"
-              width="1600"
-              height="900"
-              loading="lazy"
-              alt="Three steps of the Android installer: turn on Developer Mode, installing TizenShelf, and pointing Developer Mode back at the TV."
-            />
-          </figure>
-          <p class="aside">
-            Every step, and what to do when your system warns:
-            <a href="docs/getting-started.html">Getting started</a>.
-          </p>
         </section>
 
-        <section id="use" class="split" aria-labelledby="use-h">
-          <div class="head">
-            <h2 id="use-h">Updates at night, or when you say</h2>
-            <ul class="rows">
-              <li>Each app has its own update setting.</li>
-              <li>Automatic updates run only in your quiet hours.</li>
-              <li>Updates never stop a running app.</li>
-              <li><b>Undo update</b> brings the previous version back for seven days.</li>
-            </ul>
-            <p><a href="docs/using-the-store.html">Using the store</a></p>
-          </div>
-          <figure class="shot tv-shot">
-            <img
-              src="assets/screens/updates-1600.jpg"
-              srcset="assets/screens/updates-800.jpg 800w, assets/screens/updates-1600.jpg 1600w"
-              sizes="(max-width: 719px) 1600px, (max-width: 1100px) calc(100vw - 32px), 680px"
-              width="1600"
-              height="900"
-              loading="lazy"
-              alt="My apps on a TV: Nuvio with an update ready, and Twellie, updated at night, with Undo update, Update setting, Open and Remove."
-            />
-          </figure>
-        </section>
-
-        <section id="safety" class="split flip" aria-labelledby="safety-h">
-          <div class="head">
-            <h2 id="safety-h">How apps are checked</h2>
-            <ol class="rows">
-              <li><a href="safety.html#pinned">Pinned</a> to one version and one file</li>
-              <li><a href="safety.html#scanned">Scanned</a> for malware and undeclared sites</li>
-              <li><a href="safety.html#signed">Signed</a> in public with Sigstore</li>
-              <li><a href="safety.html#checked">Checked</a> again by your TV</li>
-            </ol>
-            <p><a href="safety.html">How your TV stays safe</a></p>
-          </div>
-          <figure class="shot tv-shot">
-            <img
-              src="assets/screens/app-1600.jpg"
-              srcset="assets/screens/app-800.jpg 800w, assets/screens/app-1600.jpg 1600w"
-              sizes="(max-width: 719px) 1600px, (max-width: 1100px) calc(100vw - 32px), 680px"
-              width="1600"
-              height="900"
-              loading="lazy"
-              alt="The TizenTube page in the store: its version, size and review, what it can access, and the line from its source to your TV."
-            />
-          </figure>
-        </section>
-
-        <section class="pair" aria-label="TizenBrew and developers">
-          <div id="tizenbrew">
-            <h2>If you use TizenBrew</h2>
-            <p>
-              TizenShelf installs each TizenBrew module as its own app. TizenBrew and its apps keep
-              working.
-            </p>
-            <p><a href="docs/tizenbrew.html">TizenBrew modules</a></p>
-          </div>
-          <div id="developers">
-            <h2>Add your app</h2>
-            <p>
-              Your module works as it is. The <code>tizenshelf</code> command checks it and opens
-              the pull request.
-            </p>
-            <p><a href="docs/developers.html">For developers</a></p>
+        <section id="catalog" aria-labelledby="counts">
+          <h2 id="counts">Every app is checked</h2>
+          <ul id="shelf" class="shelf">
+            <li class="all">
+              <a href="apps.html"
+                >All apps<svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" /></svg
+              ></a>
+            </li>
+          </ul>
+          <div class="facts">
+            <div>
+              <h3>Updates in your quiet hours</h3>
+              <p>
+                Or when you say. Undo for seven days.
+                <a href="docs/using-the-store.html">Using the store</a>
+              </p>
+            </div>
+            <div>
+              <h3>Pinned, scanned, signed</h3>
+              <p>Your TV checks every file again. <a href="safety.html">Safety</a></p>
+            </div>
+            <div>
+              <h3>Works beside TizenBrew</h3>
+              <p>
+                Its modules install as they are.
+                <a href="docs/tizenbrew.html">TizenBrew modules</a>
+              </p>
+            </div>
           </div>
         </section>
 
         <section id="faq" aria-labelledby="faq-h">
-          <div class="head">
-            <h2 id="faq-h">Questions</h2>
-          </div>
+          <h2 id="faq-h">Questions</h2>
           <div class="faq">
             <details>
               <summary>Does it cost anything?</summary>
@@ -520,32 +395,9 @@
             </details>
           </div>
           <p class="aside">
-            Something missing? Read the
-            <a href="docs/troubleshooting.html#questions">questions and answers</a> or ask in the
+            Something missing? See
+            <a href="docs/troubleshooting.html#questions">Troubleshooting</a> or ask in the
             <a href="https://github.com/tizenshelf/tizenshelf/issues">issues</a>.
-          </p>
-        </section>
-
-        <section id="credits" class="credits" aria-labelledby="credits-h">
-          <h2 id="credits-h">Built on the work of others</h2>
-          <ul>
-            <li>
-              <a href="https://github.com/reisxd/TizenBrew">TizenBrew</a> and
-              <a href="https://github.com/reisxd/TizenBrewInstaller">TizenBrew Installer</a> by
-              reisxd: the module format.
-            </li>
-            <li><a href="https://github.com/reisxd/TizenTube">TizenTube</a> by reisxd.</li>
-            <li>
-              <a href="https://github.com/NuvioMedia/NuvioTVSmart">NuvioTVSmart</a> by NuvioMedia:
-              the base of the signing and install engine.
-            </li>
-          </ul>
-          <p class="small">
-            App icons belong to their authors. Real and staged parts of the pictures:
-            <a
-              href="https://github.com/tizenshelf/tizenshelf/blob/main/site/assets/screens/PROVENANCE.md"
-              >PROVENANCE.md</a
-            >.
           </p>
         </section>
       </div>
@@ -564,6 +416,7 @@
               >Security policy</a
             >
           </li>
+          <li><a href="docs/developers.html">Add your app</a></li>
           <li><a href="docs/privacy.html">Privacy</a></li>
           <li>
             <a href="https://github.com/tizenshelf/tizenshelf/blob/main/CONTRIBUTING.md"
@@ -577,8 +430,16 @@
         Free software under the
         <a href="https://github.com/tizenshelf/tizenshelf/blob/main/LICENSE"
           >GNU General Public License 3.0</a
-        >. Not affiliated with Samsung. No cookies, no tracking. Set in Overpass, under the SIL Open
-        Font License.
+        >. Not affiliated with Samsung. No cookies, no tracking. Built on
+        <a href="https://github.com/reisxd/TizenBrew">TizenBrew</a> and
+        <a href="https://github.com/reisxd/TizenBrewInstaller">TizenBrew Installer</a> by reisxd and
+        <a href="https://github.com/NuvioMedia/NuvioTVSmart">NuvioTVSmart</a> by NuvioMedia. App
+        icons belong to their authors;
+        <a
+          href="https://github.com/tizenshelf/tizenshelf/blob/main/site/assets/screens/PROVENANCE.md"
+          >PROVENANCE.md</a
+        >
+        tells what the pictures show. Set in Overpass, under the SIL Open Font License.
       </p>
     </footer>
   </body>

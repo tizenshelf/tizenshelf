@@ -112,6 +112,11 @@ const phone = (src, x, y, w, h, r = 28) =>
   `<div class=phone style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${r}px">` +
   `<img src="${src}" style="border-radius:${r - 4}px"></div>`;
 
+/** An installer screen of size w x h at (x, y), with no device around it. */
+const flat = (src, x, y, w, h) =>
+  `<img src="${src}" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;` +
+  `object-fit:cover;object-position:top;border-radius:20px;box-shadow:0 0 0 1px rgba(255,255,255,.1)">`;
+
 /** The mark, the name and the line under it, placed by their baselines; the line wraps once. */
 const lockup = (x, markTop, markSize, name, nameBase, line, lineBase) =>
   `<img src="${mark}" style="position:absolute;left:${x}px;top:${markTop}px;width:${markSize}px">` +
@@ -179,7 +184,8 @@ const pictures = {
         phone(android("done", "1.0"), 512, 416, 250, 544, 38)
     )
   },
-  // Three steps of the Android installer: Developer Mode, the install, Developer Mode back.
+  // Three steps of the Android installer, side by side with no phone around them: Developer
+  // Mode, the install, Developer Mode back.
   install: {
     size: [1600, 900],
     small: true,
@@ -187,13 +193,18 @@ const pictures = {
       1600,
       900,
       ["dev", "installing", "lock"]
-        .map((n, i) => phone(android(n, "2.0"), 251 + i * 400, 118, 298, 646, 46))
+        .map((n, i) => flat(android(n, "2.0"), 151 + i * 453, 24, 393, 852))
         .join("")
     )
   },
   updates: { ...oneTv("my-apps"), small: true },
   app: { ...oneTv("app"), small: true },
-  home: { ...oneTv("home"), small: true },
+  // The site's home shows the screen itself, with no TV around it.
+  home: {
+    size: [1600, 900],
+    small: true,
+    html: page(1600, 900, `<img src="${store("home")}" style="display:block;width:100%">`)
+  },
   settings: { ...oneTv("settings"), small: true },
   "first-run": { ...oneTv("first-run"), small: true },
   // Search with the video filter on.
