@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Every screen state, drawn on the JVM in light and dark, at text size 1.0 and 2.0. The fallback
-// class runs on Android 11 (the installer's own colours), the dynamic one on Android 15; a small
-// phone at text size 1.3 draws the longest steps again.
+// Every screen state, drawn on the JVM in light and dark, at text size 1.0 and 2.0, on Android 11
+// and on Android 15 (drawn edge to edge); a small phone at text size 1.3 draws the longest steps again.
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.content.ComponentName
@@ -61,15 +60,21 @@ private fun JSONObject.there(now: String = "0.10.1", old: Boolean = true): JSONO
 private fun JSONObject.signed(): JSONObject = atTv().put("duid", "D").put("identity", JSONObject())
 
 /**
- * A state as the engine sends it; [tap] is what the person presses first, [waitMs] how long passes,
+ * A state as the engine sends it; [tap] is what the person presses first, in order, [waitMs] how long passes,
  * [localNetworkRefused] whether the person said no to Android's nearby devices dialog.
  */
-class Shot(val json: String, val tap: String? = null, val waitMs: Long = 0, val localNetworkRefused: Boolean = false)
+class Shot(val json: String, val tap: List<String> = emptyList(), val waitMs: Long = 0, val localNetworkRefused: Boolean = false)
 
 /** The states the screens draw differently; the same list the phone sweep fakes. */
 val STATES: Map<String, Shot> = linkedMapOf(
     "find-searching" to Shot(state("find") { put("busy", words("find_looking")) }),
     "find-one" to Shot(state("find") { put("tvs", JSONArray().put(TV)) }),
+    "find-many" to Shot(
+        state("find") {
+            put("tvs", JSONArray().put(TV).put(JSONObject().put("ip", "192.0.2.32").put("name", "Bedroom").put("model", "UE43AU8000")))
+        },
+    ),
+    "find-address" to Shot(state("find") { problem("NO_TV") }, tap = listOf("Enter address")),
     "find-update" to Shot(
         state("find") {
             put("tvs", JSONArray().put(TV))
@@ -87,21 +92,25 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "there-updated" to Shot(state("done") { there(now = "0.11.0") }),
     "warning" to Shot(state("warning") { there() }),
     "dev" to Shot(state("developer-mode") { atTv() }),
-    "dev-connecting" to Shot(state("developer-mode") { atTv().put("remote", "connecting").put("remoteFor", "open") }),
-    "dev-allow" to Shot(state("developer-mode") { atTv().put("remote", "allow").put("remoteFor", "open") }),
-    "dev-silent" to Shot(state("developer-mode") { atTv().put("remote", "failed").put("remoteFor", "open") }),
+    "dev-connecting" to Shot(state("developer-mode") { atTv().put("remote", "connecting").put("remoteFor", "set-up") }),
+    "dev-allow" to Shot(state("developer-mode") { atTv().put("remote", "allow").put("remoteFor", "set-up") }),
+    "dev-silent" to Shot(state("developer-mode") { atTv().put("remote", "failed").put("remoteFor", "set-up") }),
+    "dev-on" to Shot(state("developer-mode") { atTv().put("remote", "on").put("remoteFor", "set-up") }),
+    "dev-typed" to Shot(state("developer-mode") { atTv().put("remote", "sent").put("remoteFor", "type") }),
+    "dev-old" to Shot(state("developer-mode") { atTv().put("remoteStop", "old") }),
     "dev-late" to Shot(state("developer-mode") { atTv() }, waitMs = 31_000),
     "dev-paused" to Shot(state("developer-mode") { atTv().put("paused", true) }),
     "dev-restart" to Shot(state("developer-mode") { atTv().problem("TV_NOT_RESTARTED") }),
     "dev-problem" to Shot(state("developer-mode") { atTv().problem("HOST_IP_OTHER") }),
     "ready" to Shot(state("sign-in") { atTv().put("duid", "D") }),
-    "signin" to Shot(state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN) }, tap = "Continue"),
+    "signin" to Shot(state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN) }, tap = listOf("Continue")),
+    "signin-paste" to Shot(state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN) }, tap = listOf("Continue", "Paste instead")),
     "signin-refused" to Shot(
         state("sign-in") {
             atTv().put("duid", "D").put("signInUrl", SIGN_IN)
                 .problem("CERT_REQUEST_FAILED")
         },
-        tap = "Continue",
+        tap = listOf("Continue"),
     ),
     "sending" to Shot(
         state("install") {
@@ -119,11 +128,10 @@ val STATES: Map<String, Shot> = linkedMapOf(
             signed().problem("LOCK_NOT_SET", "192.0.2.24")
         },
     ),
-    "lock-restart" to Shot(state("lock") { signed().problem("LOCK_NOT_RESTARTED") }),
-    "lock-typing" to Shot(state("lock") { signed().problem("LOCK_NOT_SET", "192.0.2.24").put("remote", "sending").put("remoteFor", "type") }),
-    "lock-sent" to Shot(state("lock") { signed().problem("LOCK_NOT_SET", "192.0.2.24").put("remote", "sent").put("remoteFor", "type") }),
-    "lock-restarting" to Shot(state("lock") { signed().problem("LOCK_RESTARTING") }),
-    "lock-restart-late" to Shot(state("lock") { signed().problem("LOCK_NOT_RESTARTED").put("lockLate", "restart") }),
+    "lock-typing" to Shot(state("lock") { signed().problem("LOCK_NOT_SET", "192.0.2.24").put("remote", "sending").put("remoteFor", "set-up") }),
+    "lock-sent" to Shot(state("lock") { signed().put("remote", "sent").put("remoteFor", "type") }),
+    "lock-silent" to Shot(state("lock") { signed().problem("LOCK_NOT_SET", "192.0.2.24").put("remoteStop", "silent") }),
+    "lock-restart-late" to Shot(state("lock") { signed().put("lockLate", "restart") }),
     "lock-off" to Shot(state("lock") { signed().problem("LOCK_OFF") }),
     "lock-offline" to Shot(state("lock") { signed().problem("NO_HOST_IP") }),
     "done" to Shot(state("done") { atTv().put("duid", "D").put("restartSeen", true) }),
@@ -144,7 +152,7 @@ internal object EmptyActivity : TestRule {
     }
 }
 
-abstract class ScreenshotTest(private val colour: String) {
+abstract class ScreenshotTest(private val android: String) {
     private val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule val rules: RuleChain = RuleChain.outerRule(EmptyActivity).around(compose)
@@ -155,8 +163,7 @@ abstract class ScreenshotTest(private val colour: String) {
      */
     protected fun capture(theme: String, sizes: List<Float>, names: Collection<String> = STATES.keys, prefix: String = "") {
         val dir = System.getProperty("screenshots.dir") ?: error("screenshots.dir is not set")
-        // Animations off, as a person may set them: the wave rests in the middle of its line, so
-        // the images show it (a test clock never runs its loop) and the page's sheet can match it.
+        // Animations off, as a person may set them: each image shows the screen at rest.
         Settings.Global.putFloat(RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         var shot by mutableStateOf(0)
         var scale by mutableStateOf(1f)
@@ -177,13 +184,13 @@ abstract class ScreenshotTest(private val colour: String) {
                     scale = size
                     shot++
                 }
-                if (it.tap != null) compose.onNodeWithText(it.tap).performClick()
+                for (text in it.tap) compose.onNodeWithText(text).performClick()
                 if (it.waitMs > 0) {
                     // The wait starts once the step is on screen.
                     compose.waitForIdle()
                     compose.mainClock.advanceTimeBy(it.waitMs)
                 }
-                compose.onRoot().captureRoboImage("$dir/$prefix$name-$colour-$theme-${size}x.png")
+                compose.onRoot().captureRoboImage("$dir/$prefix$name-$android-$theme-${size}x.png")
                 if (name in LONGEST) lastActClear(name, mustFit = size == 1f)
             }
         }
@@ -206,18 +213,18 @@ abstract class ScreenshotTest(private val colour: String) {
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [30], qualifiers = "w393dp-h852dp-mdpi")
-class FallbackColourScreenshotTest : ScreenshotTest("fallback")
+class Android11ScreenshotTest : ScreenshotTest("android11")
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w393dp-h852dp-mdpi")
-class DynamicColourScreenshotTest : ScreenshotTest("dynamic")
+class Android15ScreenshotTest : ScreenshotTest("android15")
 
 /** A small phone with larger text: the longest steps scroll, and nothing hides under the actions. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [30], qualifiers = "w360dp-h640dp-mdpi")
-class SmallPhoneScreenshotTest : ScreenshotTest("fallback") {
+class SmallPhoneScreenshotTest : ScreenshotTest("android11") {
     @Test override fun light() = capture("light", listOf(1.3f), LONGEST, prefix = "small-")
 
     @Test @Config(qualifiers = "+night") override fun dark() = capture("dark", listOf(1.3f), LONGEST, prefix = "small-")

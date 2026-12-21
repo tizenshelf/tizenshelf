@@ -7,8 +7,8 @@
 apply plugin: 'io.github.takahirom.roborazzi'
 
 // Robolectric's Android for each SDK the tests run on, fetched by Gradle so the hashes in
-// gradle/verification-metadata.xml check it (SDK 30 draws the installer's own colours, 35 the
-// phone's dynamic colour); Robolectric itself then stays offline. One
+// gradle/verification-metadata.xml check it (SDK 30, and 35, which draws edge to edge);
+// Robolectric itself then stays offline. One
 // configuration each: in one, Gradle would keep only the newest version of the module.
 def robolectricJars = [
     'org.robolectric:android-all-instrumented:11-robolectric-6757853-i7',

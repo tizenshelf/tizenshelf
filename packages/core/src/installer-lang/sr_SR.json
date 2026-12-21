@@ -48,10 +48,9 @@
   "art_sign_in": "Samsung sertifikat za vaš televizor",
   "art_installing_desc": "Televizor na koji se instalira TizenShelf",
   "art_lock": "Ekran Developer mode na televizoru, režim je uključen, Host PC IP je 127.0.0.1",
-  "art_lock_restart": "Ekran Developer mode na televizoru, režim je uključen, Host PC IP je 127.0.0.1; televizor treba ponovo pokrenuti",
-  "art_restarting": "Televizor, taman dok se ponovo pokreće",
   "art_done": "TizenShelf među aplikacijama na televizoru",
   "find_looking": "Traženje televizora",
+  "find_searching": "Traženje",
   "find_body": "Uključite televizor ako je isključen.",
   "find_tvs": "Vaši televizori",
   "find_one_title": "Da li je ovo vaš televizor?",
@@ -70,8 +69,8 @@
     "phone": "Povežite se na Wi-Fi"
   },
   "find_wifi_body": {
-    "computer": "Koristite mrežu na kojoj je televizor. Traženje počinje samo kada se ovaj računar poveže.",
-    "phone": "Koristite Wi-Fi mrežu na kojoj je televizor. Traženje počinje samo kada se ovaj telefon poveže."
+    "computer": "Koristite mrežu na kojoj je televizor. Traženje počinje samo.",
+    "phone": "Koristite Wi-Fi mrežu na kojoj je televizor. Traženje počinje samo."
   },
   "find_local_title": "Dozvolite pristup uređajima u blizini",
   "find_local_body": {
@@ -86,7 +85,7 @@
   "address_label": "Adresa televizora",
   "address_go": "Poveži",
   "address_asking": "Šalje se upit televizoru na adresi {1}",
-  "address_none": "Nijedan Samsung televizor ne odgovara na adresi {1}. Na televizoru je adresa u: Podešavanja, Opšte, Mreža, Status mreže, IP podešavanja.",
+  "address_none": "Nijedan Samsung televizor ne odgovara na adresi {1}.",
   "wifi_title": {
     "computer": "Povežite ovaj računar na mrežu televizora",
     "phone": "Povežite ovaj telefon na Wi-Fi mrežu televizora"
@@ -98,7 +97,7 @@
   "wifi_settings": "Wi-Fi podešavanja",
   "dev_title": "Uključite režim za programere",
   "dev_step_apps": "Na televizoru otvorite <b>Apps</b>.",
-  "dev_step_keys": "Ili na daljinskom upravljaču pritisnite [1][2][3][4][5]. Nemate tastere sa brojevima? Pritisnite [123] da se prikažu na ekranu.",
+  "dev_step_keys": "Na daljinskom upravljaču pritisnite [1][2][3][4][5]. Nemate tastere sa brojevima? Pritisnite [123] da se prikažu na ekranu.",
   "dev_step_switch": "Uključite Developer mode, zatim pritisnite [Down] do Host PC IP.",
   "dev_address_label": {
     "computer": "Adresa ovog računara",
@@ -143,10 +142,7 @@
     "computer": "Televizor veruje ovom računaru",
     "phone": "Televizor veruje ovom telefonu"
   },
-  "ready_body": {
-    "computer": "Možete da odložite daljinski upravljač. Ostalo se odvija na ovom računaru.",
-    "phone": "Možete da odložite daljinski upravljač. Ostalo se odvija na ovom telefonu."
-  },
+  "ready_body": "Možete da odložite daljinski upravljač.",
   "ready_cert_until": {
     "computer": "Ovaj računar već ima sertifikat za ovaj televizor, koji važi do {1}. TizenShelf se instalira sa njim.",
     "phone": "Ovaj telefon već ima sertifikat za ovaj televizor, koji važi do {1}. TizenShelf se instalira sa njim."
@@ -156,10 +152,7 @@
     "phone": "Ovaj telefon već ima sertifikat za ovaj televizor. TizenShelf se instalira sa njim."
   },
   "sign_in_title": "Prijavite se na Samsung nalog",
-  "sign_in_body": {
-    "computer": "Samsung izdaje sertifikat prema kojem televizor proverava aplikacije. Lozinka ide samo kompaniji Samsung; sertifikat ostaje na ovom računaru i na televizoru.",
-    "phone": "Samsung izdaje sertifikat prema kojem televizor proverava aplikacije. Lozinka ide samo kompaniji Samsung; sertifikat ostaje na ovom telefonu i na televizoru."
-  },
+  "sign_in_body": "Samsung izdaje sertifikat prema kojem televizor proverava aplikacije. Lozinka ide samo kompaniji Samsung.",
   "sign_in_reinstall": "Novi sertifikat znači da aplikacije instalirane sa drugim sertifikatom, na primer Nuvio ili TizenBrew, moraju ponovo da se instaliraju.",
   "sign_in_asking": "Traženje sertifikata od kompanije Samsung",
   "sign_in_paste_instead": "Nalepi ručno",
@@ -168,9 +161,9 @@
   "sign_in_again": "Prijavi se ponovo",
   "sign_in_paste": "Nalepi odgovor",
   "sign_in_no_answer_title": "Odgovor kompanije Samsung nije stigao",
-  "sign_in_no_answer_body": "Ako ste završili prijavu, kopirajte adresu poslednje stranice koju je pregledač prikazao i nalepite je ovde. Ako niste, prijavite se ponovo.",
+  "sign_in_no_answer_body": "Ako ste završili prijavu, nalepite adresu poslednje stranice. Ako niste, prijavite se ponovo.",
   "sign_in_refused_title": "Samsung nije izdao sertifikat",
-  "sign_in_refused_body": "Vaš napredak je sačuvan. Samsung servis je možda zauzet: pokušajte ponovo za nekoliko minuta.",
+  "sign_in_refused_body": "Vaš napredak je sačuvan. Pokušajte ponovo za nekoliko minuta.",
   "sign_in_port_title": "Nakon prijave nalepite odgovor kompanije Samsung",
   "sign_in_port_body": {
     "computer": "Instalater ne može sam da dobije odgovor kompanije Samsung: njegov port možda koristi druga aplikacija na ovom računaru, a ta aplikacija može da vidi vašu prijavu.",
@@ -178,8 +171,9 @@
   },
   "sign_in_waiting_title": "Čekanje na prijavu na Samsung nalog",
   "sign_in_waiting_text": "Završite prijavu. Instalater sam preuzima odgovor kompanije Samsung.",
+  "sign_in_waiting": "Čeka se Samsung",
   "paste_title": "Nalepite odgovor kompanije Samsung",
-  "paste_body": "Nakon prijave Samsung stranica ima adresu. Kopirajte celu adresu i nalepite je ovde.",
+  "paste_body": "Kopirajte celu adresu stranice koju je Samsung prikazao posle prijave.",
   "paste_from_clipboard": "Nalepi iz privremene memorije",
   "paste_field": "Odgovor kompanije Samsung",
   "paste_send": "Pošalji",
@@ -200,6 +194,10 @@
   "install_phase_send": "Slanje na televizor",
   "install_phase_sent": "Poslato na televizor",
   "install_phase_install": "Instaliranje na televizor",
+  "install_sending_share": "{1} {2}",
+  "install_stage_sending": "Slanje",
+  "install_stage_sent": "Poslato",
+  "install_stage_installing": "Instaliranje",
   "install_looking": "Provera šta je instalirano na televizoru",
   "install_removing": "Uklanjanje stare verzije aplikacije TizenShelf sa televizora",
   "handoff_sending": "Predaja sertifikata televizoru",
@@ -244,9 +242,8 @@
   "fail_space_title": "Na televizoru nema dovoljno mesta",
   "fail_space_body": "Obrišite na televizoru aplikaciju koju više ne koristite, pa pokušajte ponovo.",
   "fail_other_cert_title": "TizenShelf je već na televizoru",
-  "fail_other_cert_body": "Instaliran je sa drugim sertifikatom, a televizor prihvata novi tek kada se ta kopija ukloni.",
-  "replace_lost_title": "Šta se uklanjanjem briše sa televizora",
-  "replace_lost_body": "Podešavanja aplikacije TizenShelf, spisak aplikacija koje je instalirala i kopije koje se čuvaju za opoziv ažuriranja. Aplikacije ostaju na televizoru, ali novi TizenShelf ne može da ih ažurira. Da biste ažurirali neku aplikaciju, obrišite je i instalirajte ponovo: to briše podatke aplikacije, na primer prijave.",
+  "fail_other_cert_body": "Ima drugi sertifikat. Prvo ga uklonite, onda novi odgovara.",
+  "replace_lost_body": "<b>Uklanjanjem se brišu</b> podešavanja TizenShelf-a i kopije ažuriranja. Aplikacije ostaju, ali novi TizenShelf ne može da ih ažurira.",
   "replace_action": "Ukloni i instaliraj",
   "fail_remove_title": "Televizor je zadržao stari TizenShelf",
   "fail_remove_body": "Obrišite ga na televizoru (Apps, držite OK na aplikaciji TizenShelf), pa pokušajte ponovo.",
@@ -267,7 +264,6 @@
     "phone": "Adresa ovog telefona na Wi-Fi mreži televizora nije adresa kućne mreže, a televizor ne prihvata sertifikat ni sa jedne druge adrese. Povežite ovaj telefon na isti ruter kao televizor, bez VPN veze, pa pokušajte ponovo."
   },
   "lock_title": "Prebacite režim za programere na sam televizor",
-  "lock_body": "Ostala su dva koraka: ova adresa, zatim ponovno pokretanje. Dok oba nisu gotova, TizenShelf ne može da instalira aplikacije.",
   "lock_waiting": "Čekanje da televizor dobije 127.0.0.1",
   "lock_step_address": "Ostavite Developer mode uključen, zatim pritisnite [Down] do Host PC IP.",
   "lock_or_enter": "Ili unesite <b>127.0.0.1</b>.",
@@ -277,21 +273,13 @@
     "computer": "Televizor još ima adresu ovog računara. Promenite je u 127.0.0.1.",
     "phone": "Televizor još ima adresu ovog telefona. Promenite je u 127.0.0.1."
   },
-  "restart_title": "Sada ponovo pokrenite televizor",
-  "restart_body": "Adresa je ispravna. TizenShelf može da instalira aplikacije tek posle ponovnog pokretanja.",
-  "restart_hold": "Držite <b>dugme za uključivanje</b> na daljinskom upravljaču oko 5 sekundi.",
-  "restart_release": "Pustite ga kada se televizor isključi i ponovo uključi.",
-  "restart_waiting": "Čekanje da se televizor isključi",
-  "restarting_title": "Televizor se ponovo pokreće",
-  "restarting_body": "To traje jedan do dva minuta. Sada ne morate ništa da radite: ostavite instalater otvoren.",
-  "restarting_waiting": "Čekanje da se televizor vrati",
   "restart_missed": "Već ste ga ponovo pokrenuli? Instalater to nije video.",
   "lock_still_waiting": "Televizor ne odgovara već 3 minuta. Da li je uključen i da li se ponovo pokrenuo?",
   "lock_restarted": "Televizor je ponovo pokrenut",
   "lock_notification_title": "Ostao je još jedan korak na televizoru",
   "lock_notification": "Vratite Host PC IP na 127.0.0.1 i ponovo pokrenite televizor da bi TizenShelf mogao da instalira aplikacije.",
-  "done_title": "TizenShelf je spreman",
-  "done_body": "Otvorite ga u <b>Apps</b> na televizoru. Od sada sve instalirate i ažurirate tamo, daljinskim upravljačem.",
+  "done_title": "TizenShelf je na vašem televizoru",
+  "done_body": "Otvorite ga u <b>Apps</b> na televizoru.",
   "done_on_tv": "TizenShelf je na televizoru",
   "done_restarted": "Televizor se ponovo pokrenuo i može da instalira aplikacije",
   "unproven_title": "Proverite jednu stvar na televizoru",
@@ -301,15 +289,23 @@
   "unproven_back": "Nazad na ponovno pokretanje",
   "done_notification": "Otvorite ga u Apps na televizoru.",
   "done_finished": "Instalater je završio. Možete da zatvorite ovaj prozor.",
-  "remote_open": "Otvori Developer mode",
   "remote_type": "Upiši {1}",
   "remote_connecting": "Povezivanje sa televizorom",
   "remote_allow": "Televizor traži dozvolu. Na televizoru izaberite <b>Dozvoli</b>.",
   "remote_sending": "Pritiskanje tastera na televizoru",
-  "remote_sent_open": "Tasteri su poslati. Da li se na televizoru otvorio prozor Developer mode?",
-  "remote_sent_type": "Adresa je poslata. Proverite je na televizoru, zatim izaberite <b>OK</b>.",
   "remote_denied": "Televizor to nije dozvolio. Pritisnite ponovo, zatim izaberite <b>Dozvoli</b>.",
   "remote_failed": "Televizor ne odgovara. Da li je uključen? Pritisnite ponovo.",
+  "auto_press": "Podesi na TV-u",
+  "auto_intro": {
+    "computer": "Instalacija otvara Developer mode na TV-u i upisuje adresu ovog računara. Za to vreme ne koristite daljinski.",
+    "phone": "Instalacija otvara Developer mode na TV-u i upisuje adresu ovog telefona. Za to vreme ne koristite daljinski."
+  },
+  "auto_lock_intro": "Instalacija otvara Developer mode na TV-u i upisuje 127.0.0.1. Za to vreme ne koristite daljinski.",
+  "auto_choose_on": "Na TV-u izaberite <b>On</b>.",
+  "auto_check": "Proverite da TV prikazuje ovu adresu, zatim izaberite <b>OK</b>:",
+  "auto_no_dialog": "Na TV-u nema prozora Developer mode? U Apps pritisnite [1][2][3][4][5], zatim:",
+  "auto_old": "Ovaj TV ne javlja instalaciji šta je na ekranu. Uradite ove korake daljinskim.",
+  "auto_silent": "TV je prestao da odgovara, pa instalacija više ne pritiska tastere. Uradite ove korake daljinskim.",
   "there_body": "Verzija {1}. Sam se ažurira na televizoru i zadržava podešavanja i aplikacije.",
   "there_current": "Verzija {1}. Ništa ne treba instalirati.",
   "there_open": "Otvori na televizoru",

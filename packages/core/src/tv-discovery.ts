@@ -134,7 +134,8 @@ export interface StoreOnTv {
 }
 
 /** The TV's REST address for TizenShelf: GET says whether it is there, POST opens it. */
-export const STORE_REST_PATH = "/api/v2/applications/TizenShelf.App";
+export const STORE_APP_ID = "TizenShelf.App";
+export const STORE_REST_PATH = "/api/v2/applications/" + STORE_APP_ID;
 
 /** The TV's answer at STORE_REST_PATH, or null when it does not name a TizenShelf with a version. */
 export function parseStoreOnTv(text: string): StoreOnTv | null {

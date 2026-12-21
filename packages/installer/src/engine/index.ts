@@ -6,7 +6,7 @@ import { choose, chooseAddress, followTv, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
 import { backToRestart, checkLocked, lockedByHand } from "./lock";
-import { pressOnTv } from "./remote";
+import { pressOnTv, resumeOnTv } from "./remote";
 import { newCertificate, signInAnew, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
 import { checkUpdated, openOnTv, showStore } from "./there";
@@ -41,7 +41,7 @@ export type Action =
   | { type: "handoff" }
   | { type: "open-store" }
   | { type: "set-up-again" }
-  | { type: "tv-open-developer-mode" }
+  | { type: "tv-set-up" }
   | { type: "tv-type-address" }
   | { type: "wake" }
   | { type: "back" };
@@ -89,7 +89,7 @@ async function lockCheck(context: Context, quiet: boolean): Promise<void> {
     return;
   }
   await checkLocked(context, quiet);
-  if (context.state().step === "lock") await followTv(context, !context.secret.lock?.silent);
+  if (context.state().step === "lock") await followTv(context, !context.secret.boot?.silent);
 }
 
 /** The check by hand: of the lock on its step, else of Developer Mode, then the sign-in starts. */
@@ -133,7 +133,7 @@ function setUpAgain(context: Context): void {
 /** The actions that wait for their turn; the others are answered at once (act). */
 type Queued = Exclude<
   Action,
-  { type: "cancel" | "open-store" | "tv-open-developer-mode" | "tv-type-address" | "wake" }
+  { type: "cancel" | "open-store" | "tv-set-up" | "tv-type-address" | "wake" }
 >;
 
 async function perform(context: Context, action: Queued): Promise<void> {
@@ -253,7 +253,7 @@ export function createEngine(deps: Deps): Engine {
       // What the keys on the TV did belongs to the step they were sent on.
       const remote =
         patch.step && patch.step !== state.step
-          ? { remote: null, remoteFor: null, addressAt: null }
+          ? { remote: null, remoteFor: null, remoteStop: null }
           : {};
       state = { ...state, ...remote, ...patch };
       const mark = [state.step, state.tv?.ip, state.hostIp, state.duid].join("|");
@@ -295,12 +295,13 @@ export function createEngine(deps: Deps): Engine {
         return;
       }
       // The page is in front again after a time away, where its timers were slowed or stopped: the
-      // check that is waiting for its turn runs now.
+      // check that is waiting for its turn runs now, and a set-up cut meanwhile starts again.
       if (action.type === "wake") {
         if (poller && !polling && !acting) {
           clearTimeout(poller);
           runPoll();
         }
+        await resumeOnTv(context);
         return;
       }
       // Nor are these: a button that reaches the TV answers the moment it is pressed.
@@ -308,8 +309,8 @@ export function createEngine(deps: Deps): Engine {
         await openOnTv(context);
         return;
       }
-      if (action.type === "tv-open-developer-mode" || action.type === "tv-type-address") {
-        await pressOnTv(context, action.type === "tv-type-address" ? "type" : "open");
+      if (action.type === "tv-set-up" || action.type === "tv-type-address") {
+        await pressOnTv(context, action.type === "tv-set-up" ? "set-up" : "type");
         return;
       }
       // One piece of work at a time. What the screen asks for meanwhile is not lost: a screen that

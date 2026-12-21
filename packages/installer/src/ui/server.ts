@@ -50,7 +50,7 @@ const PLAIN = [
   "back",
   "cancel",
   "locked",
-  "tv-open-developer-mode",
+  "tv-set-up",
   "tv-type-address"
 ] as const;
 

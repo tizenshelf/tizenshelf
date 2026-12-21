@@ -83,13 +83,11 @@ export const INSTALLER_STRINGS = {
   art_sign_in: "A certificate from Samsung for your TV",
   art_installing_desc: "The TV, with TizenShelf being installed",
   art_lock: "The TV's Developer mode screen, on, with Host PC IP 127.0.0.1",
-  art_lock_restart:
-    "The TV's Developer mode screen, on, with Host PC IP 127.0.0.1; the TV needs a restart",
-  art_restarting: "The TV, dark while it restarts",
   art_done: "TizenShelf among the apps on the TV",
 
   // 1. Find your TV
   find_looking: "Looking for your TV",
+  find_searching: "Searching",
   find_body: "Turn the TV on if it is off.",
   find_tvs: "Your TVs",
   find_one_title: "Is this your TV?",
@@ -101,8 +99,7 @@ export const INSTALLER_STRINGS = {
   find_none_title: "No TV found",
   find_none_body: "Turn the TV on, and put it on the same {network} as {here}.",
   find_wifi_title: "Connect to {theNetwork}",
-  find_wifi_body:
-    "Use the {network} your TV is on. The search starts by itself when {here} connects.",
+  find_wifi_body: "Use the {network} your TV is on. The search starts by itself.",
   find_local_title: "Allow access to nearby devices",
   find_local_body: "The installer needs it to find the TV on your {network}.",
   find_local_allow: "Allow",
@@ -113,8 +110,7 @@ export const INSTALLER_STRINGS = {
   address_label: "TV address",
   address_go: "Connect",
   address_asking: "Asking the TV at {1}",
-  address_none:
-    "No Samsung TV answers at {1}. On the TV, the address is under Settings, General, Network, Network status, IP settings.",
+  address_none: "No Samsung TV answers at {1}.",
   wifi_title: "Connect {here} to the TV's {network}",
   wifi_body: "{Here} has no address on the TV's {network}.",
   wifi_settings: "Wi-Fi settings",
@@ -139,7 +135,7 @@ export const INSTALLER_STRINGS = {
   dev_title: "Turn on Developer mode",
   dev_step_apps: "On the TV, open <b>Apps</b>.",
   dev_step_keys:
-    "Or press [1][2][3][4][5] on the remote. No number keys? Press [123] to show them on the screen.",
+    "Press [1][2][3][4][5] on the remote. No number keys? Press [123] to show them on the screen.",
   dev_step_switch: "Turn Developer mode on, then press [Down] to the Host PC IP.",
   dev_address_label: "{Here}'s address",
   dev_or_enter: "Or enter {here}'s address:",
@@ -166,7 +162,7 @@ export const INSTALLER_STRINGS = {
 
   // Ready
   ready_title: "Your TV trusts {here}",
-  ready_body: "You can put the remote down. The rest happens on {here}.",
+  ready_body: "You can put the remote down.",
   ready_cert_until:
     "{Here} already has a certificate for this TV, valid until {1}. TizenShelf is installed with it.",
   ready_cert: "{Here} already has a certificate for this TV. TizenShelf is installed with it.",
@@ -184,7 +180,7 @@ export const INSTALLER_STRINGS = {
   // 3. Samsung sign-in
   sign_in_title: "Sign in to Samsung",
   sign_in_body:
-    "Samsung makes the certificate your TV checks apps against. Your password goes only to Samsung; the certificate stays on {here} and your TV.",
+    "Samsung makes the certificate your TV checks apps against. Your password goes only to Samsung.",
   sign_in_reinstall:
     "A new certificate means that apps installed with another one, such as Nuvio or TizenBrew, must be installed again.",
   sign_in_asking: "Asking Samsung for the certificate",
@@ -195,18 +191,17 @@ export const INSTALLER_STRINGS = {
   sign_in_paste: "Paste answer",
   sign_in_no_answer_title: "Samsung's answer did not arrive",
   sign_in_no_answer_body:
-    "If you finished signing in, copy the address of the last page the browser showed and paste it here. If not, sign in again.",
+    "If you finished signing in, paste the address of the last page. If not, sign in again.",
   sign_in_refused_title: "Samsung did not give a certificate",
-  sign_in_refused_body:
-    "Your progress is kept. Samsung's service may be busy: try again in a few minutes.",
+  sign_in_refused_body: "Your progress is kept. Try again in a few minutes.",
   sign_in_port_title: "Paste Samsung's answer after you sign in",
   sign_in_port_body:
     "The installer cannot get Samsung's answer by itself: another app on {here} may use its port, and that app can see your sign-in.",
   sign_in_waiting_title: "Waiting for Samsung sign-in",
-  sign_in_waiting_text: "Finish signing in. The installer picks up Samsung's answer by itself.",
+  sign_in_waiting_text: "Finish signing in. The installer picks up the answer by itself.",
+  sign_in_waiting: "Waiting for Samsung",
   paste_title: "Paste Samsung's answer",
-  paste_body:
-    "After you sign in, Samsung's page has an address. Copy the whole address, then paste it here.",
+  paste_body: "Copy the whole address of the page Samsung showed after you signed in.",
   paste_from_clipboard: "Paste from clipboard",
   paste_field: "Samsung's answer",
   paste_send: "Send",
@@ -232,6 +227,10 @@ export const INSTALLER_STRINGS = {
   install_phase_send: "Sending to the TV",
   install_phase_sent: "Sent to the TV",
   install_phase_install: "Installing on the TV",
+  install_sending_share: "{1} {2}",
+  install_stage_sending: "Sending",
+  install_stage_sent: "Sent",
+  install_stage_installing: "Installing",
   install_looking: "Looking at what the TV has installed",
   install_removing: "Removing the old TizenShelf from the TV",
   handoff_sending: "Giving the TV its certificate",
@@ -271,11 +270,9 @@ export const INSTALLER_STRINGS = {
   fail_space_title: "The TV has no room for it",
   fail_space_body: "Delete an app you no longer use on the TV, then try again.",
   fail_other_cert_title: "TizenShelf is already on the TV",
-  fail_other_cert_body:
-    "It was installed with another certificate, and the TV takes the new one only once that copy is removed.",
-  replace_lost_title: "What removing it deletes on the TV",
+  fail_other_cert_body: "It has another certificate. Remove it first, then the new one fits.",
   replace_lost_body:
-    "TizenShelf's settings, its list of the apps it installed and the copies kept to undo updates. The apps stay on the TV, but the new TizenShelf cannot update them. To update one, delete it and install it again: this deletes the app's data, such as its sign-ins.",
+    "<b>Removing it deletes</b> TizenShelf's settings and the update copies. The apps stay, but the new TizenShelf cannot update them.",
   replace_action: "Remove and install",
   fail_remove_title: "The TV kept the old TizenShelf",
   fail_remove_body: "Delete it on the TV (Apps, hold OK on TizenShelf), then try again.",
@@ -297,22 +294,12 @@ export const INSTALLER_STRINGS = {
 
   // 5. Developer mode back to the TV
   lock_title: "Point Developer mode back at the TV",
-  lock_body:
-    "Two steps are left: this address, then a restart. Until both are done, TizenShelf cannot install apps.",
   lock_waiting: "Waiting for the TV to have 127.0.0.1",
   lock_step_address: "Leave Developer mode on, then press [Down] to the Host PC IP.",
   lock_or_enter: "Or enter <b>127.0.0.1</b>.",
   lock_hint_off: "Developer mode is off. Turn it back on: TizenShelf installs apps through it.",
   lock_hint_not_set: "The TV has {1} as Host PC IP. Change it to 127.0.0.1.",
   lock_hint_still_here: "The TV still has {here}'s address. Change it to 127.0.0.1.",
-  restart_title: "Now restart the TV",
-  restart_body: "The address is right. TizenShelf can install apps only after a restart.",
-  restart_hold: "Hold the <b>power button</b> on the remote for about 5 seconds.",
-  restart_release: "Let go when the TV has turned off and on again.",
-  restart_waiting: "Waiting for the TV to turn off",
-  restarting_title: "The TV is restarting",
-  restarting_body: "This takes one to two minutes. Nothing to do now: keep the installer open.",
-  restarting_waiting: "Waiting for the TV to come back",
   restart_missed: "Restarted it already? The installer did not see it.",
   lock_still_waiting: "The TV has not answered for 3 minutes. Is it on, and did it restart?",
   lock_restarted: "I restarted the TV",
@@ -321,20 +308,28 @@ export const INSTALLER_STRINGS = {
     "Set the Host PC IP back to 127.0.0.1 and restart the TV, so TizenShelf can install apps.",
 
   // On the Developer mode step and the last step: keys sent to the TV over the network
-  remote_open: "Open Developer mode",
   remote_type: "Type {1}",
   remote_connecting: "Connecting to the TV",
   remote_allow: "The TV asks for permission. Choose <b>Allow</b> on the TV.",
   remote_sending: "Pressing the keys on the TV",
-  remote_sent_open: "Keys sent. Is the Developer mode box open on the TV?",
-  remote_sent_type: "Address sent. Check it on the TV, then choose <b>OK</b>.",
   remote_denied: "The TV did not allow it. Press again, then choose <b>Allow</b>.",
   remote_failed: "The TV did not answer. Is it on? Press again.",
+  auto_press: "Set up on the TV",
+  auto_intro:
+    "The installer opens Developer mode on the TV and enters {here}'s address. Do not use the remote meanwhile.",
+  auto_lock_intro:
+    "The installer opens Developer mode on the TV and enters 127.0.0.1. Do not use the remote meanwhile.",
+  auto_choose_on: "On the TV, choose <b>On</b>.",
+  auto_check: "Check that the TV shows this address, then choose <b>OK</b>:",
+  auto_no_dialog: "No Developer mode box on the TV? In Apps, press [1][2][3][4][5], then:",
+  auto_old:
+    "This TV does not tell the installer what is on its screen. Do these steps with the remote.",
+  auto_silent:
+    "The TV stopped answering, so the installer stopped pressing keys. Do these steps with the remote.",
 
   // Done
-  done_title: "TizenShelf is ready",
-  done_body:
-    "Open it from <b>Apps</b> on the TV. From now on you install and update everything there, with the remote.",
+  done_title: "TizenShelf is on your TV",
+  done_body: "Open it from <b>Apps</b> on the TV.",
   done_on_tv: "TizenShelf is on the TV",
   done_restarted: "The TV restarted and can install apps",
   renewed_title: "The certificate is renewed",

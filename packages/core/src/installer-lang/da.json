@@ -48,10 +48,9 @@
   "art_sign_in": "Et certifikat fra Samsung til dit tv",
   "art_installing_desc": "Tv'et, hvor TizenShelf bliver installeret",
   "art_lock": "Tv'ets Developer mode-skærm, slået til, med Host PC IP 127.0.0.1",
-  "art_lock_restart": "Tv'ets Developer mode-skærm, slået til, med Host PC IP 127.0.0.1; tv'et skal genstartes",
-  "art_restarting": "Tv'et, mørkt mens det genstarter",
   "art_done": "TizenShelf blandt apps på tv'et",
   "find_looking": "Leder efter dit tv",
+  "find_searching": "Søger",
   "find_body": "Tænd tv'et, hvis det er slukket.",
   "find_tvs": "Dine tv'er",
   "find_one_title": "Er det dit tv?",
@@ -70,8 +69,8 @@
     "phone": "Opret forbindelse til Wi-Fi"
   },
   "find_wifi_body": {
-    "computer": "Brug det netværk, dit tv er på. Søgningen starter af sig selv, når denne computer har forbindelse.",
-    "phone": "Brug det Wi-Fi, dit tv er på. Søgningen starter af sig selv, når denne telefon har forbindelse."
+    "computer": "Brug det netværk, dit tv er på. Søgningen starter af sig selv.",
+    "phone": "Brug det Wi-Fi, dit tv er på. Søgningen starter af sig selv."
   },
   "find_local_title": "Giv adgang til enheder i nærheden",
   "find_local_body": {
@@ -86,7 +85,7 @@
   "address_label": "Tv'ets adresse",
   "address_go": "Opret forbindelse",
   "address_asking": "Spørger tv'et på {1}",
-  "address_none": "Intet Samsung-tv svarer på {1}. På tv'et står adressen under Indstillinger, Generelt, Netværk, Netværksstatus, IP-indstillinger.",
+  "address_none": "Intet Samsung-tv svarer på {1}.",
   "wifi_title": {
     "computer": "Forbind denne computer til tv'ets netværk",
     "phone": "Forbind denne telefon til tv'ets Wi-Fi"
@@ -98,7 +97,7 @@
   "wifi_settings": "Wi-Fi-indstillinger",
   "dev_title": "Slå Developer mode til",
   "dev_step_apps": "Åbn <b>Apps</b> på tv'et.",
-  "dev_step_keys": "Eller tryk [1][2][3][4][5] på fjernbetjeningen. Ingen taltaster? Tryk [123] for at vise dem på skærmen.",
+  "dev_step_keys": "Tryk [1][2][3][4][5] på fjernbetjeningen. Ingen taltaster? Tryk [123] for at vise dem på skærmen.",
   "dev_step_switch": "Slå Developer mode til, og tryk [Down] ned til Host PC IP.",
   "dev_address_label": {
     "computer": "Adressen på denne computer",
@@ -143,10 +142,7 @@
     "computer": "Dit tv stoler på denne computer",
     "phone": "Dit tv stoler på denne telefon"
   },
-  "ready_body": {
-    "computer": "Du kan lægge fjernbetjeningen fra dig. Resten sker på denne computer.",
-    "phone": "Du kan lægge fjernbetjeningen fra dig. Resten sker på denne telefon."
-  },
+  "ready_body": "Du kan lægge fjernbetjeningen fra dig.",
   "ready_cert_until": {
     "computer": "Denne computer har allerede et certifikat til dette tv, gyldigt til {1}. TizenShelf bliver installeret med det.",
     "phone": "Denne telefon har allerede et certifikat til dette tv, gyldigt til {1}. TizenShelf bliver installeret med det."
@@ -156,10 +152,7 @@
     "phone": "Denne telefon har allerede et certifikat til dette tv. TizenShelf bliver installeret med det."
   },
   "sign_in_title": "Log ind hos Samsung",
-  "sign_in_body": {
-    "computer": "Samsung udsteder det certifikat, som dit tv tjekker apps med. Din adgangskode går kun til Samsung; certifikatet bliver på denne computer og på dit tv.",
-    "phone": "Samsung udsteder det certifikat, som dit tv tjekker apps med. Din adgangskode går kun til Samsung; certifikatet bliver på denne telefon og på dit tv."
-  },
+  "sign_in_body": "Samsung udsteder det certifikat, som dit tv tjekker apps med. Din adgangskode går kun til Samsung.",
   "sign_in_reinstall": "Et nyt certifikat betyder, at apps, der er installeret med et andet, for eksempel Nuvio eller TizenBrew, skal installeres igen.",
   "sign_in_asking": "Beder Samsung om certifikatet",
   "sign_in_paste_instead": "Indsæt i stedet",
@@ -168,9 +161,9 @@
   "sign_in_again": "Log ind igen",
   "sign_in_paste": "Indsæt svar",
   "sign_in_no_answer_title": "Samsungs svar kom ikke frem",
-  "sign_in_no_answer_body": "Hvis du blev færdig med at logge ind, så kopiér adressen på den sidste side, browseren viste, og indsæt den her. Hvis ikke, så log ind igen.",
+  "sign_in_no_answer_body": "Hvis du er færdig med at logge ind, så indsæt adressen på den sidste side. Hvis ikke, så log ind igen.",
   "sign_in_refused_title": "Samsung udstedte ikke et certifikat",
-  "sign_in_refused_body": "Du kan fortsætte, hvor du slap. Samsungs tjeneste har måske travlt: prøv igen om nogle minutter.",
+  "sign_in_refused_body": "Du kan fortsætte, hvor du slap. Prøv igen om nogle minutter.",
   "sign_in_port_title": "Indsæt Samsungs svar, når du har logget ind",
   "sign_in_port_body": {
     "computer": "Installationsprogrammet kan ikke hente Samsungs svar selv: en anden app på denne computer bruger måske dets port, og den app kan se dit login.",
@@ -178,8 +171,9 @@
   },
   "sign_in_waiting_title": "Venter på login hos Samsung",
   "sign_in_waiting_text": "Gør dit login færdigt. Installationsprogrammet henter selv Samsungs svar.",
+  "sign_in_waiting": "Venter på Samsung",
   "paste_title": "Indsæt Samsungs svar",
-  "paste_body": "Når du har logget ind, har Samsungs side en adresse. Kopiér hele adressen, og indsæt den her.",
+  "paste_body": "Kopiér hele adressen på den side, Samsung viste, efter du loggede ind.",
   "paste_from_clipboard": "Indsæt fra udklipsholder",
   "paste_field": "Samsungs svar",
   "paste_send": "Send",
@@ -200,6 +194,10 @@
   "install_phase_send": "Sender til tv'et",
   "install_phase_sent": "Sendt til tv'et",
   "install_phase_install": "Installerer på tv'et",
+  "install_sending_share": "{1} {2}",
+  "install_stage_sending": "Sender",
+  "install_stage_sent": "Sendt",
+  "install_stage_installing": "Installerer",
   "install_looking": "Ser, hvad der er installeret på tv'et",
   "install_removing": "Fjerner det gamle TizenShelf fra tv'et",
   "handoff_sending": "Giver tv'et dets certifikat",
@@ -244,9 +242,8 @@
   "fail_space_title": "Der er ikke plads på tv'et",
   "fail_space_body": "Slet en app på tv'et, som du ikke bruger mere, og prøv igen.",
   "fail_other_cert_title": "TizenShelf er allerede på tv'et",
-  "fail_other_cert_body": "Det blev installeret med et andet certifikat, og tv'et tager først imod det nye, når den kopi er fjernet.",
-  "replace_lost_title": "Hvad fjernelsen sletter på tv'et",
-  "replace_lost_body": "TizenShelfs indstillinger, listen over de apps, det har installeret, og kopierne, der gemmes for at fortryde opdateringer. Apps bliver på tv'et, men det nye TizenShelf kan ikke opdatere dem. For at opdatere en skal du slette den og installere den igen: det sletter appens data, for eksempel dens logins.",
+  "fail_other_cert_body": "Den har et andet certifikat. Fjern den først, så passer det nye.",
+  "replace_lost_body": "<b>Når den fjernes, slettes</b> TizenShelfs indstillinger og opdateringskopierne. Apps bliver, men den nye TizenShelf kan ikke opdatere dem.",
   "replace_action": "Fjern og installer",
   "fail_remove_title": "Tv'et beholdt det gamle TizenShelf",
   "fail_remove_body": "Slet det på tv'et (Apps, hold OK nede på TizenShelf), og prøv igen.",
@@ -267,7 +264,6 @@
     "phone": "Adressen på denne telefon på tv'ets Wi-Fi er ikke en hjemmenetværksadresse, og tv'et tager ikke imod et certifikat fra nogen anden adresse. Forbind denne telefon til samme router som tv'et, uden VPN, og prøv igen."
   },
   "lock_title": "Peg Developer mode tilbage mod tv'et",
-  "lock_body": "Der er to trin tilbage: denne adresse og derefter en genstart. Før begge er gjort, kan TizenShelf ikke installere apps.",
   "lock_waiting": "Venter på, at tv'et får 127.0.0.1",
   "lock_step_address": "Lad Developer mode være slået til, og tryk [Down] ned til Host PC IP.",
   "lock_or_enter": "Eller indtast <b>127.0.0.1</b>.",
@@ -277,21 +273,13 @@
     "computer": "Tv'et har stadig adressen på denne computer. Ret den til 127.0.0.1.",
     "phone": "Tv'et har stadig adressen på denne telefon. Ret den til 127.0.0.1."
   },
-  "restart_title": "Genstart nu tv'et",
-  "restart_body": "Adressen er rigtig. TizenShelf kan først installere apps efter en genstart.",
-  "restart_hold": "Hold <b>tænd/sluk-knappen</b> på fjernbetjeningen nede i cirka 5 sekunder.",
-  "restart_release": "Slip den, når tv'et har slukket og tændt igen.",
-  "restart_waiting": "Venter på, at tv'et slukker",
-  "restarting_title": "Tv'et genstarter",
-  "restarting_body": "Det tager et til to minutter. Du skal ikke gøre noget nu: lad installationsprogrammet være åbent.",
-  "restarting_waiting": "Venter på, at tv'et kommer tilbage",
   "restart_missed": "Har du allerede genstartet det? Installationsprogrammet så det ikke.",
   "lock_still_waiting": "Tv'et har ikke svaret i 3 minutter. Er det tændt, og er det genstartet?",
   "lock_restarted": "Jeg har genstartet tv'et",
   "lock_notification_title": "Et trin mere på tv'et",
   "lock_notification": "Sæt Host PC IP tilbage til 127.0.0.1, og genstart tv'et, så TizenShelf kan installere apps.",
-  "done_title": "TizenShelf er klar",
-  "done_body": "Åbn det fra <b>Apps</b> på tv'et. Fra nu af installerer og opdaterer du alt dér, med fjernbetjeningen.",
+  "done_title": "TizenShelf er på dit tv",
+  "done_body": "Åbn det fra <b>Apps</b> på tv'et.",
   "done_on_tv": "TizenShelf er på tv'et",
   "done_restarted": "Tv'et er genstartet og kan installere apps",
   "unproven_title": "Tjek en enkelt ting på tv'et",
@@ -301,15 +289,23 @@
   "unproven_back": "Tilbage til genstarten",
   "done_notification": "Åbn det fra Apps på tv'et.",
   "done_finished": "Installationsprogrammet er færdigt. Du kan lukke dette vindue.",
-  "remote_open": "Åbn Developer mode",
   "remote_type": "Skriv {1}",
   "remote_connecting": "Opretter forbindelse til tv'et",
   "remote_allow": "Tv'et beder om tilladelse. Vælg <b>Tillad</b> på tv'et.",
   "remote_sending": "Trykker på tasterne på tv'et",
-  "remote_sent_open": "Tasterne er sendt. Er vinduet Developer mode åbent på tv'et?",
-  "remote_sent_type": "Adressen er sendt. Tjek den på tv'et, og vælg derefter <b>OK</b>.",
   "remote_denied": "Tv'et tillod det ikke. Tryk igen, og vælg derefter <b>Tillad</b>.",
   "remote_failed": "Tv'et svarer ikke. Er det tændt? Tryk igen.",
+  "auto_press": "Indstil på tv'et",
+  "auto_intro": {
+    "computer": "Installationen åbner Developer mode på tv'et og indtaster denne computers adresse. Brug ikke fjernbetjeningen imens.",
+    "phone": "Installationen åbner Developer mode på tv'et og indtaster denne telefons adresse. Brug ikke fjernbetjeningen imens."
+  },
+  "auto_lock_intro": "Installationen åbner Developer mode på tv'et og indtaster 127.0.0.1. Brug ikke fjernbetjeningen imens.",
+  "auto_choose_on": "Vælg <b>On</b> på tv'et.",
+  "auto_check": "Tjek, at tv'et viser denne adresse, og vælg så <b>OK</b>:",
+  "auto_no_dialog": "Ingen Developer mode-boks på tv'et? Tryk [1][2][3][4][5] i Apps, og derefter:",
+  "auto_old": "Dette tv fortæller ikke installationen, hvad der er på skærmen. Gør disse trin med fjernbetjeningen.",
+  "auto_silent": "Tv'et holdt op med at svare, så installationen holdt op med at trykke på taster. Gør disse trin med fjernbetjeningen.",
   "there_body": "Version {1}. Det opdaterer sig selv på tv'et og beholder sine indstillinger og apps.",
   "there_current": "Version {1}. Der skal ikke installeres noget.",
   "there_open": "Åbn på tv'et",

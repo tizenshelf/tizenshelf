@@ -8,7 +8,6 @@ import { installerLanguage, useInstallerLanguage } from "@tizenshelf/core/dist/i
 import { escapeHtml, tvBody, tvScreen } from "./art";
 import { install } from "./install-page";
 import {
-  BACK,
   CHECK,
   ERROR,
   EXTERNAL,
@@ -36,7 +35,6 @@ import {
   tvName,
   type Page,
   type ViewExtras,
-  wave,
   working
 } from "./parts";
 import { stylesheet } from "./style";
@@ -47,31 +45,32 @@ export type { ViewExtras };
 
 // ---- The pages ----------------------------------------------------------------------------
 
-/** The address entry: open when the person asks for it, in place of the step's own actions. */
+/** The address entry: a state of the find step, open when the person asks for it. */
 function addressSheet(state: InstallerState): string {
   const asking = state.busy?.key === "address_asking";
   const wrong =
     state.problem?.code === "NO_TV_AT_ADDRESS" ? sayWords(state, state.problem.words) : null;
   return (
-    '<form class="sheet" data-form="address" novalidate><h2 class="st">' +
+    '<form class="sheet" data-form="address" novalidate><h2 class="hl">' +
     escapeHtml(say(state, "address_title")) +
     "</h2>" +
-    '<label for="tv-ip">' +
+    (wrong ? "" : body(sayHtml(state, "address_where"))) +
+    '<label class="sr" for="tv-ip">' +
     escapeHtml(say(state, "address_label")) +
     "</label>" +
-    '<input id="tv-ip" name="ip" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="tv-ip-help"' +
-    (wrong ? ' aria-invalid="true"' : "") +
+    '<input id="tv-ip" name="ip" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="' +
+    escapeHtml(say(state, "address_label")) +
+    '"' +
+    (wrong ? ' aria-invalid="true" aria-describedby="tv-ip-help"' : "") +
     (asking ? " readonly" : "") +
     ">" +
-    '<p id="tv-ip-help" class="help' +
-    (wrong ? " bad" : "") +
-    '">' +
-    escapeHtml(wrong ?? say(state, "address_where")) +
-    "</p>" +
+    (wrong
+      ? '<p id="tv-ip-help" class="help bad">' + icon(ERROR) + escapeHtml(wrong) + "</p>"
+      : "") +
     actions(
       button("sec", say(state, "cancel"), { "data-close": "" }),
       asking
-        ? wave(null, sayWords(state, state.busy))
+        ? working(sayWords(state, state.busy), sayWords(state, state.busy))
         : '<button type="submit" class="btn pri">' +
             escapeHtml(say(state, "address_go")) +
             "</button>"
@@ -133,17 +132,17 @@ function find(state: InstallerState): Page {
       : "";
   let content: string;
   let main: string;
-  let art: "no-tv" | "found" = "found";
+  let art: "search" | "no-tv" | "wifi" | "found" = scanning ? "search" : "found";
   if (scanning || (state.tvs.length === 0 && !state.problem)) {
-    content =
-      headline(say(state, "find_looking")) +
-      body(sayHtml(state, "find_body")) +
-      (scanning ? wave(null, say(state, "find_looking")) : "");
+    content = headline(say(state, "find_looking")) + body(sayHtml(state, "find_body"));
     // The address can be typed while the search runs; it is asked once the search ends.
-    main = actions(button("sec", say(state, "find_enter_address"), { "data-open": "address" }), "");
+    main = actions(
+      button("sec", say(state, "find_enter_address"), { "data-open": "address" }),
+      working(say(state, "find_searching"), say(state, "find_looking"))
+    );
   } else if (code === "NO_HOST_IP") {
-    art = "no-tv";
     content = headline(say(state, "find_wifi_title")) + body(sayHtml(state, "find_wifi_body"));
+    art = "wifi";
     main = actions("", button("pri", say(state, "network_settings"), { "data-settings": "" }));
   } else if (state.tvs.length > 0) {
     content = foundTvs(state) + other;
@@ -151,11 +150,11 @@ function find(state: InstallerState): Page {
   } else {
     art = "no-tv";
     content =
-      headline(say(state, "find_none_title")) +
-      body(sayHtml(state, "find_none_body")) +
-      other +
-      button("sec inline", say(state, "address_title"), { "data-open": "address" }, busy);
-    main = actions("", again("pri"));
+      headline(say(state, "find_none_title")) + body(sayHtml(state, "find_none_body")) + other;
+    main = actions(
+      button("sec", say(state, "find_enter_address"), { "data-open": "address" }, busy),
+      again("pri")
+    );
   }
   const autoscan = state.tvs.length === 0 && !busy && !state.problem;
   return {
@@ -182,23 +181,30 @@ const DEVELOPER_PROBLEMS = [
 ];
 
 /**
- * The wait for the TV, which checks by itself: only its line at first. Once it has run a while
- * (the page sets data-late), the line asks the likeliest question and Check again appears.
+ * The wait for the TV, which checks by itself: the held button says what it waits for. Once it has
+ * run a while (the page sets data-late), the likeliest question shows and the button checks at once.
  */
 function waitLine(state: InstallerState, checking: boolean): string {
-  if (checking) {
-    const text = sayWords(state, state.busy);
-    return working(text, text) + button("sec if-late", say(state, "check_again"), {}, true);
-  }
+  if (checking) return waitingLine(sayWords(state, state.busy));
   return (
-    '<div class="working">' +
-    wave(null, say(state, "dev_waiting")) +
-    '<p role="status"><span class="if-early">' +
-    escapeHtml(say(state, "dev_waiting")) +
-    '</span><span class="if-late">' +
-    escapeHtml(say(state, "dev_late")) +
-    "</span></p></div>" +
+    '<span class="if-early">' +
+    waitingLine(say(state, "dev_waiting")) +
+    "</span>" +
+    mini(say(state, "dev_late"), " if-late") +
     button("sec if-late", say(state, "check_again"), { "data-act": act({ type: "check" }) })
+  );
+}
+
+/** A wait under a page whose main action is above it: the line under way, not a second button. */
+function waitingLine(text: string): string {
+  return '<p class="waiting" role="status">' + DOT + escapeHtml(text) + "</p>";
+}
+
+/** After the press, the restart: one line, and under it what the TV said about it, if anything. */
+function restartLine(state: InstallerState, hint: string | null): string {
+  return (
+    body(sayHtml(state, "dev_step_restart"), " after") +
+    (hint ? '<p class="att" role="status">' + escapeHtml(hint) + "</p>" : "")
   );
 }
 
@@ -212,9 +218,12 @@ function developerArt(
     return { art: "address-wrong", description: say(state, "art_address_wrong") };
   }
   if (code === "TV_CLOSES" || code === "TV_NOT_RESTARTED" || code === "TV_SILENT") {
-    return { art: "restart", description: say(state, "art_restart", hostIp) };
+    return { art: "set", description: say(state, "art_restart", hostIp) };
   }
-  if (code === "TV_NO_ANSWER") return { art: "set", description: say(state, "art_set", hostIp) };
+  // The drawing shows Developer mode on once the address was typed into it.
+  if (code === "TV_NO_ANSWER" || state.remote === "sent") {
+    return { art: "set", description: say(state, "art_set", hostIp) };
+  }
   return { art: "developer", description: say(state, "art_developer", hostIp) };
 }
 
@@ -229,16 +238,10 @@ function developerProblem(state: InstallerState, code: string): string {
       body(
         has ? sayHtml(state, "problem_address_has", has) : sayHtml(state, "problem_address_unknown")
       ) +
-      // The same acts as the step, with Developer mode already on.
-      '<ol class="steps">' +
-      step(sayHtml(state, "dev_step_apps")) +
-      step(press(state, "open", "", orElse(keys(say(state, "dev_step_keys")))), "", null, true) +
-      step(
-        keys(say(state, "lock_step_address")),
-        press(state, "type", state.hostIp ?? "", orElse(escapeHtml(say(state, "dev_or_enter")))) +
-          addressBox(state, state.hostIp ?? "", false)
-      ) +
-      "</ol>";
+      // The same press as the step: it types the right address over the wrong one.
+      (state.remoteStop
+        ? byHand(state, state.hostIp ?? "", "lock_step_address", "dev_or_enter")
+        : setUp(state, state.hostIp ?? "", sayHtml(state, "auto_intro")));
   } else if (code === "TV_NO_ANSWER") {
     // The heading says it; the line under it, where to look.
     content =
@@ -256,14 +259,15 @@ function developerProblem(state: InstallerState, code: string): string {
     "</div>" +
     actions(
       code === "NO_HOST_IP" ? "" : help(state),
-      primary(say(state, "try_again"), { type: "check" }, !!state.busy)
+      // A wrong address has the press above as its main action: checking is the other way.
+      button(
+        code === "HOST_IP_OTHER" || code === "HOST_IP_LOCAL" ? "sec" : "pri",
+        say(state, "try_again"),
+        { "data-act": act({ type: "check" }) },
+        !!state.busy
+      )
     )
   );
-}
-
-/** Whether the TV needs a restart, or is in one: then the restart act shows. */
-function restarting(code: string | null): boolean {
-  return code === "TV_NOT_RESTARTED" || code === "TV_CLOSES" || code === "TV_SILENT";
 }
 
 /** The line under the restart act when the TV says that act is the one left. */
@@ -285,78 +289,117 @@ function developerMode(state: InstallerState): Page {
   if (code && DEVELOPER_PROBLEMS.includes(code)) {
     return { ...page, words: developerProblem(state, code) };
   }
+  // Back here from a TV that answered: nothing is checked until the person asks.
+  const foot =
+    state.paused && !checking
+      ? actions("", primary(say(state, "dev_check_now"), { type: "check" }))
+      : '<div class="acts stack wait">' + waitLine(state, checking) + "</div>";
+  const restartAct = step(sayHtml(state, "dev_step_restart"), "", restartHint(state, code));
   return {
     ...page,
     words:
       '<div class="content">' +
       headline(say(state, "dev_title")) +
-      '<ol class="steps">' +
-      step(sayHtml(state, "dev_step_apps")) +
-      step(press(state, "open", "", orElse(keys(say(state, "dev_step_keys")))), "", null, true) +
-      step(
-        keys(say(state, "dev_step_switch")),
-        press(state, "type", hostIp, orElse(escapeHtml(say(state, "dev_or_enter")))) +
-          addressBox(state, hostIp, false)
-      ) +
-      // Only once the TV has had this device's address a while without trusting it.
-      (restarting(code)
-        ? step(sayHtml(state, "dev_step_restart"), "", restartHint(state, code))
-        : "") +
-      "</ol>" +
+      (state.remoteStop
+        ? body(sayHtml(state, STOP_WORDS[state.remoteStop])) +
+          byHand(state, hostIp, "dev_step_switch", "dev_or_enter", restartAct)
+        : setUp(state, hostIp, sayHtml(state, "auto_intro")) +
+          restartLine(state, restartHint(state, code))) +
       // Shown by the page after three minutes without an answer.
       mini(say(state, "dev_still_waiting"), " if-still") +
       "</div>" +
-      // Back here from a TV that answered: nothing is checked until the person asks.
-      (state.paused && !checking
-        ? actions("", primary(say(state, "dev_check_now"), { type: "check" }))
-        : '<div class="acts wait">' + waitLine(state, checking) + "</div>")
+      foot
   };
 }
 
 /**
- * A button that presses keys on the TV for the person: "open" the Developer mode dialog, or "type"
- * `address` into it. Under it stands `other`, the way to do it by hand, until the button is pressed:
- * then what the TV does stands there, in the same room, so nothing below moves for a short answer.
+ * The steps with the remote, where the installer cannot see the TV's screen: Apps, the keys, the
+ * dialog (`switchKey`), where the press types the address or the person enters it (`enterKey`).
  */
-function press(
+function byHand(
   state: InstallerState,
-  what: "open" | "type",
   address: string,
-  other: string
+  switchKey: "dev_step_switch" | "lock_step_address",
+  enterKey: "dev_or_enter" | "lock_or_enter",
+  after = ""
 ): string {
-  const remote = state.remoteFor === what ? state.remote : null;
+  return (
+    '<ol class="steps">' +
+    step(sayHtml(state, "dev_step_apps")) +
+    step(keys(say(state, "dev_step_keys"))) +
+    step(
+      keys(say(state, switchKey)),
+      typePress(state, address) +
+        orElse(sayHtml(state, enterKey)) +
+        (address === "127.0.0.1" ? "" : addressBox(state, address, false))
+    ) +
+    after +
+    "</ol>"
+  );
+}
+
+/** The smaller press that only types the address, into a dialog the person opened. */
+function typePress(state: InstallerState, address: string): string {
   const working = state.remote !== null && REMOTE_WORKING.includes(state.remote);
-  const action = { "data-act": act({ type: TYPE_OF_PRESS[what] }) };
-  const label = what === "open" ? say(state, "remote_open") : say(state, "remote_type", address);
-  const held = working && remote !== null ? " held" : "";
-  const sent = what === "open" ? "remote_sent_open" : "remote_sent_type";
-  const said =
-    remote === "connecting"
-      ? answer("work", DOT, sayHtml(state, "remote_connecting"))
-      : remote === "allow"
-        ? answer("ask", icon(TV), sayHtml(state, "remote_allow"))
-        : remote === "sending"
-          ? answer("work", DOT, sayHtml(state, "remote_sending"))
-          : remote === "sent"
-            ? answer("ok", icon(CHECK), sayHtml(state, sent))
-            : remote === "denied"
-              ? answer("bad", icon(ERROR), sayHtml(state, "remote_denied")) + other
-              : remote === "failed"
-                ? answer("bad", icon(ERROR), sayHtml(state, "remote_failed")) + other
-                : other;
   return (
     '<div class="press">' +
-    button("ton" + held, label, action, working || (what === "type" && !address)) +
-    '</div><div class="answer"><div role="status">' +
+    button(
+      "ton" + (working && state.remoteFor === "type" ? " held" : ""),
+      say(state, "remote_type", address),
+      { "data-act": act({ type: "tv-type-address" }) },
+      working || !address
+    ) +
+    "</div>"
+  );
+}
+
+/**
+ * The press that opens Developer mode on the TV, and under it what the person does next: the TV
+ * reports nothing of its dialog, so each line is an act, never a result. Before the press, and after
+ * a refusal, `intro` says what the press does. The press that types the address stands below, also
+ * for a TV where the dialog did not open.
+ */
+function setUp(state: InstallerState, address: string, intro: string): string {
+  const { remote } = state;
+  const working = remote !== null && REMOTE_WORKING.includes(remote);
+  let said: string;
+  if (remote === "connecting") said = answer("work", DOT, sayHtml(state, "remote_connecting"));
+  else if (remote === "allow") said = answer("ask", icon(TV), sayHtml(state, "remote_allow"));
+  else if (remote === "sending") said = answer("work", DOT, sayHtml(state, "remote_sending"));
+  else if (remote === "denied") said = answer("bad", icon(ERROR), sayHtml(state, "remote_denied"));
+  else if (remote === "failed") said = answer("bad", icon(ERROR), sayHtml(state, "remote_failed"));
+  else if (remote === "on" || remote === "sent") {
+    // A TV where the dialog did not open: the person opens it, and the smaller press types.
+    const noDialog = orElse(keys(say(state, "auto_no_dialog"))) + typePress(state, address);
+    said =
+      remote === "on"
+        ? answer("ask", icon(TV), sayHtml(state, "auto_choose_on")) + noDialog
+        : answer("ask", icon(TV), sayHtml(state, "auto_check")) +
+          addressBox(state, address, false, true) +
+          noDialog;
+  } else said = "";
+  return (
+    body(intro) +
+    '<div class="press">' +
+    button(
+      "pri" + (working && state.remoteFor === "set-up" ? " held" : ""),
+      say(state, "auto_press"),
+      { "data-act": act({ type: "tv-set-up" }) },
+      working
+    ) +
+    '</div><div class="answer"><div role="status" class="lines">' +
     said +
-    '</div><div class="keep" aria-hidden="true">' +
-    other +
     "</div></div>"
   );
 }
 
+/** Why the set-up stopped, said above the steps with the remote. */
+const STOP_WORDS = {
+  old: "auto_old",
+  silent: "auto_silent"
+} as const;
+
 const REMOTE_WORKING = ["connecting", "allow", "sending"];
-const TYPE_OF_PRESS = { open: "tv-open-developer-mode", type: "tv-type-address" };
 const DOT = '<i class="dot"></i>';
 
 function answer(kind: string, mark: string, html: string): string {
@@ -505,22 +548,26 @@ function pasteSheet(state: InstallerState, open: boolean): string {
   return (
     '<form class="sheet' +
     (open ? " open" : "") +
-    '" data-form="paste" novalidate><h2 class="st">' +
+    '" data-form="paste" novalidate><h2 class="hl">' +
     escapeHtml(say(state, "paste_title")) +
     "</h2>" +
-    body(sayHtml(state, "paste_body")) +
-    '<label for="answer">' +
+    (open ? "" : body(sayHtml(state, "paste_body"))) +
+    '<label class="sr" for="answer">' +
     escapeHtml(say(state, "paste_field")) +
     "</label>" +
-    '<textarea id="answer" name="answer" rows="3" spellcheck="false"' +
+    '<textarea id="answer" name="answer" rows="3" spellcheck="false" placeholder="' +
+    escapeHtml(say(state, "paste_field")) +
+    '"' +
     (wrong ? ' aria-invalid="true" aria-describedby="answer-help"' : "") +
     (asking ? " readonly" : "") +
     "></textarea>" +
-    (wrong ? '<p id="answer-help" class="help bad">' + escapeHtml(wrong) + "</p>" : "") +
+    (wrong
+      ? '<p id="answer-help" class="help bad">' + icon(ERROR) + escapeHtml(wrong) + "</p>"
+      : "") +
     actions(
       open ? "" : button("sec", say(state, "cancel"), { "data-close": "" }),
       asking
-        ? wave(null, sayWords(state, state.busy))
+        ? working(sayWords(state, state.busy), sayWords(state, state.busy))
         : '<button type="submit" class="btn pri">' +
             escapeHtml(say(state, "paste_send")) +
             "</button>"
@@ -550,26 +597,36 @@ function signInLink(
   );
 }
 
-/** What the sign-in step says under its headline: the wait, the note or what Samsung refused. */
+/**
+ * What the sign-in step says: the request, the wait while Samsung's page is out (data-tab), and
+ * Samsung's answer that did not come (data-noanswer); or the note or what Samsung refused.
+ */
 function signInLines(state: InstallerState, code: string | null): string {
-  const busy = sayWords(state, state.busy);
-  let content = busy ? working(busy, busy) : "";
-  if (code === null) {
-    content +=
-      body(sayHtml(state, "sign_in_body"), " if-answer") +
-      note(
-        say(state, "sign_in_no_answer_title"),
-        say(state, "sign_in_no_answer_body"),
-        " if-noanswer"
-      );
-  } else if (code === "CALLBACK_PORT_BUSY") {
-    // The note's title already says to paste; its line says only why.
-    content += note(say(state, "sign_in_port_title"), say(state, "sign_in_port_body"));
-  } else if (code === "RENEWAL_REFUSED") {
-    content += failure(say(state, "renew_refused_body"), say(state, "renew_refused_title"));
-  } else if (code !== "BAD_ANSWER") {
-    // What Samsung did, without its status codes; the line under it says what is kept.
-    content += failure(say(state, "sign_in_refused_body"), say(state, "sign_in_refused_title"));
+  let content: string;
+  if (code === null && !state.busy) {
+    content =
+      '<div class="if-answer if-notab">' +
+      headline(say(state, "sign_in_title")) +
+      body(sayHtml(state, "sign_in_body")) +
+      '</div><div class="if-answer if-tab">' +
+      headline(say(state, "sign_in_waiting_title")) +
+      body(sayHtml(state, "sign_in_waiting_text")) +
+      '</div><div class="if-noanswer">' +
+      headline(say(state, "sign_in_no_answer_title")) +
+      body(sayHtml(state, "sign_in_no_answer_body")) +
+      "</div>";
+  } else {
+    content = headline(say(state, "sign_in_title"));
+    if (code === null) content += body(sayHtml(state, "sign_in_body"));
+    else if (code === "CALLBACK_PORT_BUSY") {
+      // The note's title already says to paste; its line says only why.
+      content += note(say(state, "sign_in_port_title"), say(state, "sign_in_port_body"));
+    } else if (code === "RENEWAL_REFUSED") {
+      content += failure(say(state, "renew_refused_body"), say(state, "renew_refused_title"));
+    } else if (code !== "BAD_ANSWER") {
+      // What Samsung did, without its status codes; the line under it says what is kept.
+      content += failure(say(state, "sign_in_refused_body"), say(state, "sign_in_refused_title"));
+    }
   }
   return content + state.notices.map((notice) => mini(sayWords(state, notice))).join("");
 }
@@ -577,20 +634,29 @@ function signInLines(state: InstallerState, code: string | null): string {
 /** The sign-in's actions: one row while the answer may come by itself, one after it did not. */
 function signInActions(state: InstallerState, code: string | null, pasteOpen: boolean): string {
   const url = state.signInUrl;
-  if (state.busy) return actions("", "");
+  if (state.busy)
+    return actions("", working(sayWords(state, state.busy), sayWords(state, state.busy)));
   if (!url) return actions("", primary(say(state, "try_again"), { type: "check" }));
   const refused = code !== null && code !== "CALLBACK_PORT_BUSY" && code !== "BAD_ANSWER";
+  const pasteInstead = pasteOpen
+    ? ""
+    : button("sec", say(state, "sign_in_paste_instead"), { "data-open": "paste" });
   return (
     actions(
-      pasteOpen ? "" : button("sec", say(state, "sign_in_paste_instead"), { "data-open": "paste" }),
+      pasteInstead,
       // With the paste field open, Send is the one main button.
       signInLink(
         state,
         say(state, refused ? "try_again" : "sign_in_go"),
         url,
-        pasteOpen ? "ton" : "pri"
+        pasteOpen ? "sec" : "pri"
       ),
-      " if-answer"
+      " if-answer if-notab"
+    ) +
+    actions(
+      pasteInstead,
+      working(say(state, "sign_in_waiting"), say(state, "sign_in_waiting")),
+      " if-answer if-tab"
     ) +
     actions(
       signInLink(state, say(state, "sign_in_again"), url, "sec"),
@@ -610,28 +676,26 @@ function signIn(state: InstallerState): Page {
     art: "sign-in",
     description: say(state, "art_sign_in"),
     words:
+      // Open by itself, the paste field takes the step's place.
       '<div class="content"' +
       (idle ? " data-idle" : "") +
       ">" +
-      headline(say(state, "sign_in_title")) +
       signInLines(state, code) +
       "</div>" +
-      // Open by itself, the paste field comes after the sign-in it follows.
-      (pasteOpen ? main + pasteSheet(state, pasteOpen) : pasteSheet(state, pasteOpen) + main)
+      (pasteOpen ? pasteSheet(state, pasteOpen) : pasteSheet(state, pasteOpen) + main)
   };
 }
 
-/** A wait that ends by itself: the wave, and what it waits for. */
+/** A wait that ends by itself, under the press above it. */
 function waiting(text: string): string {
-  return '<div class="acts wait">' + working(text, text) + "</div>";
+  return '<div class="acts wait">' + waitingLine(text) + "</div>";
 }
 
 /**
- * The last step has three moments, each a page of its own: the address, the restart, and the TV on
- * its way back. Where the engine cannot see the restart, the person may say that there was one.
+ * The last step: the address and the restart, on one page. Where the engine cannot see the restart,
+ * the person may say that there was one.
  */
 function lock(state: InstallerState): Page {
-  const code = state.problem?.code ?? null;
   const foot = (text: string): string => {
     const missed =
       state.lockLate === "restart"
@@ -643,23 +707,10 @@ function lock(state: InstallerState): Page {
     return (
       '<div class="acts stack">' +
       mini(say(state, missed)) +
-      button("ton", say(state, "lock_restarted"), { "data-act": act({ type: "locked" }) }) +
+      button("pri", say(state, "lock_restarted"), { "data-act": act({ type: "locked" }) }) +
       "</div>"
     );
   };
-  if (code === "LOCK_NOT_RESTARTED") return restart(state, foot(say(state, "restart_waiting")));
-  if (code === "LOCK_RESTARTING") {
-    return {
-      art: "restarting",
-      description: say(state, "art_restarting"),
-      words:
-        '<div class="content">' +
-        headline(say(state, "restarting_title")) +
-        body(sayHtml(state, "restarting_body")) +
-        "</div>" +
-        foot(say(state, "restarting_waiting"))
-    };
-  }
   // Off the network the foot says so: the steps above wait for nothing then.
   return lockAddress(
     state,
@@ -670,18 +721,12 @@ function lock(state: InstallerState): Page {
 /** Developer Mode back to the TV itself: drawn as the Developer Mode step, with the TV's own address. */
 function lockAddress(state: InstallerState, foot: string): Page {
   const code = state.problem?.code ?? null;
-  // Still this device's address is what waiting looks like, until that is late: then it is said.
-  const other = code === "LOCK_NOT_SET" ? tvAddress(state) : null;
+  // What the TV started with after a restart in this step, or its silence: the engine names it.
   const hint =
-    code === "LOCK_OFF"
-      ? say(state, "lock_hint_off")
-      : code === "LOCK_SILENT"
-        ? say(state, "dev_hint_silent")
-        : state.lockLate === "not-set"
-          ? say(state, "lock_hint_still_here")
-          : other && other !== state.hostIp
-            ? say(state, "lock_hint_not_set", other)
-            : null;
+    code === "LOCK_OFF" || code === "LOCK_NOT_SET" || code === "LOCK_SILENT"
+      ? sayWords(state, state.problem?.words)
+      : null;
+  const restartAct = step(sayHtml(state, "dev_step_restart"));
   return {
     art: "set",
     address: "127.0.0.1",
@@ -689,33 +734,11 @@ function lockAddress(state: InstallerState, foot: string): Page {
     words:
       '<div class="content">' +
       headline(say(state, "lock_title")) +
-      body(sayHtml(state, "lock_body")) +
-      '<ol class="steps">' +
-      step(sayHtml(state, "dev_step_apps")) +
-      step(press(state, "open", "", orElse(keys(say(state, "dev_step_keys")))), "", null, true) +
-      step(
-        keys(say(state, "lock_step_address")),
-        press(state, "type", "127.0.0.1", orElse(sayHtml(state, "lock_or_enter"))),
-        hint
-      ) +
-      "</ol></div>" +
-      foot
-  };
-}
-
-function restart(state: InstallerState, foot: string): Page {
-  return {
-    art: "restart-now",
-    address: "127.0.0.1",
-    description: say(state, "art_lock_restart"),
-    words:
-      '<div class="content">' +
-      headline(say(state, "restart_title")) +
-      body(sayHtml(state, "restart_body")) +
-      '<ol class="steps">' +
-      step(sayHtml(state, "restart_hold")) +
-      step(sayHtml(state, "restart_release")) +
-      "</ol></div>" +
+      (state.remoteStop
+        ? body(sayHtml(state, STOP_WORDS[state.remoteStop])) +
+          byHand(state, "127.0.0.1", "lock_step_address", "lock_or_enter", restartAct)
+        : setUp(state, "127.0.0.1", sayHtml(state, "auto_lock_intro")) + restartLine(state, hint)) +
+      "</div>" +
       foot
   };
 }
@@ -741,7 +764,7 @@ function done(state: InstallerState, extras: ViewExtras): Page {
     return {
       art: "restart-now",
       address: "127.0.0.1",
-      description: say(state, "art_lock_restart"),
+      description: say(state, "art_lock"),
       words:
         '<div class="content">' +
         headline(say(state, "unproven_title")) +
@@ -766,10 +789,8 @@ function done(state: InstallerState, extras: ViewExtras): Page {
     words:
       '<div class="content">' +
       words +
-      '<ul class="phases">' +
-      version +
-      (seen ? row("done", CHECK, say(state, "done_restarted")) : "") +
-      "</ul>" +
+      // An update names the version the TV reported; a new install says it in its headline.
+      (updated ? '<ul class="phases">' + version + "</ul>" : "") +
       // In a browser the installer ends by itself a moment after this (server.ts, whenFinished).
       (extras.quits ? "" : mini(say(state, "done_finished"))) +
       "</div>" +
@@ -814,6 +835,10 @@ function position(state: InstallerState, number: number, extra = ""): string {
   );
 }
 
+/**
+ * The bar: the step's place and Help, and under it the line of the steps done. There is no back
+ * button: where a step back exists, Alt+Left (or the mouse's back button) takes it (client.ts).
+ */
 function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: string): string {
   const back =
     state.step === "there" ||
@@ -821,22 +846,23 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: st
     state.step === "warning" ||
     state.step === "sign-in" ||
     (state.step === "install" && !state.busy && (!!state.problem || first));
-  const left = back
-    ? '<button type="button" class="btn back" data-back>' +
-      icon(BACK, " flip") +
-      escapeHtml(say(state, "nav_back")) +
-      "</button>"
-    : '<span class="brand"><svg viewBox="0 0 64 64" aria-hidden="true">' +
-      '<rect width="64" height="64" rx="15" fill="url(#mark)"/><path d="M16 30v10a7 7 0 0 0 7 7h18a7 7 0 0 0 7-7V30" class="mk"/><rect x="24.5" y="15" width="15" height="15" rx="4" class="mb"/>' +
-      "</svg>TizenShelf</span>";
   const number = stepNumber(state);
   // Before Continue, the TV's answer still belongs to Developer Mode.
   const place =
     number === null
-      ? ""
+      ? '<span class="pos">' + escapeHtml(say(state, "done")) + "</span>"
       : first
         ? position(state, 2, " on-ready") + position(state, number, " on-work")
         : position(state, number);
+  const line = (n: number, extra = ""): string => '<i class="s' + String(n) + extra + '"></i>';
+  const done =
+    '<div class="sl" aria-hidden="true"' +
+    lang +
+    ">" +
+    (number !== null && first
+      ? line(2, " on-ready") + line(number, " on-work")
+      : line(number ?? 5)) +
+    "</div>";
   const install = extras.update?.install;
   const update = !extras.update
     ? ""
@@ -864,13 +890,14 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: st
   return (
     '<header class="bar"' +
     lang +
+    (back ? " data-can-back" : "") +
     ">" +
-    left +
     place +
     '<span class="fill"></span>' +
     update +
     helpLink +
-    "</header>"
+    "</header>" +
+    done
   );
 }
 

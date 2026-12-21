@@ -22,16 +22,17 @@ function atLock(tv, overrides = {}) {
 const OWN = { ...TV, developerIp: "127.0.0.1" };
 
 /**
- * The last step on a clock the test moves, with a TV that takes a new address at once, as Tizen 9
- * does: from then on it refuses this device, before any restart. `tv.live` is its REST answer.
+ * The last step on a clock the test moves. `tv.live` is the TV's REST answer: the Developer Mode it
+ * started with. `tv.trusts` is the address its sdbd lets in now, which a Tizen 9 TV changes at OK,
+ * before any restart; by default the one in its REST answer.
  */
 function atClock(live, overrides = {}) {
-  const tv = { live };
+  const tv = { live, trusts: undefined };
   let clock = Date.parse("2026-12-01T10:00:00Z");
   const engine = atLock(tv, {
     now: () => new Date(clock),
     sdbShell: () =>
-      tv.live?.developerIp === HERE
+      (tv.trusts ?? tv.live?.developerIp) === HERE
         ? Promise.resolve("TESTDUID123\n")
         : refused("SDB_UNREACHABLE")(),
     ...overrides
@@ -52,7 +53,7 @@ function atClock(live, overrides = {}) {
       await engine.act({ type: "check" });
       return engine.state();
     },
-    sleep: (seconds) => (clock += seconds * 1000)
+    trust: (address) => (tv.trusts = address)
   };
 }
 
@@ -62,190 +63,121 @@ test("an installer closed before the last step opens at it again", () => {
   assert.equal(engine.state().tv.ip, TV.ip);
 });
 
-test("a TV that still has this device's address is the step not yet done", async () => {
-  const engine = atLock({ live: { ...TV, developerIp: HERE } });
-  await engine.act({ type: "check" });
-  assert.equal(engine.state().step, "lock");
-  assert.equal(engine.state().problem.code, "LOCK_NOT_SET");
-  assert.deepEqual(engine.state().problem.words, {
-    key: "lock_hint_not_set",
-    values: ["192.0.2.18"]
-  });
+test("a TV that started with 127.0.0.1 is not right before it restarts", async () => {
+  // The owner's TV: Tizen 9 let this device in without a restart, so its REST answer still gives
+  // the 127.0.0.1 it started with, while its dialog holds this device's address.
+  const { say, trust } = atClock(OWN);
+  trust(HERE);
+  const state = await say(OWN);
+  assert.equal(state.step, "lock");
+  assert.equal(state.problem, null);
 });
 
-test("127.0.0.1 while this device still gets in means the restart is left", async () => {
-  const engine = atLock({ live: { ...TV, developerIp: "127.0.0.1" } });
-  await engine.act({ type: "check" });
-  assert.equal(engine.state().step, "lock");
-  assert.equal(engine.state().problem.code, "LOCK_NOT_RESTARTED");
+test("before a restart nothing the TV reports is said, whatever it gives", async () => {
+  for (const live of [{ ...TV, developerIp: HERE }, OWN, { ...TV, developerMode: false }]) {
+    const { say } = atClock(live);
+    const state = await say(live);
+    assert.equal(state.step, "lock");
+    assert.equal(state.problem, null, JSON.stringify(live));
+  }
 });
 
-test("a TV that takes 127.0.0.1 at once is not done until it has restarted", async () => {
+test("silent, then back with 127.0.0.1 and this device refused: done", async () => {
   for (const address of ["127.0.0.1", "1.0.0.127"]) {
     const own = { ...TV, developerIp: address };
-    const { say, pass } = atClock({ ...TV, developerIp: HERE });
-    assert.equal((await say(own)).problem.code, "LOCK_NOT_RESTARTED", address);
-    assert.equal((await pass(600)).step, "lock");
-    await say(null);
-    await pass(30);
+    const { say, trust } = atClock({ ...TV, developerIp: HERE });
+    await say({ ...TV, developerIp: HERE });
+    // At OK a Tizen 9 TV refuses this device at once: that is not the restart.
+    trust("127.0.0.1");
+    assert.equal((await say({ ...TV, developerIp: HERE })).step, "lock");
+    assert.equal((await say(null)).problem.code, "LOCK_SILENT");
     const state = await say(own);
     assert.equal(state.step, "done", address);
     assert.equal(state.restartSeen, true);
   }
 });
 
-test("an answer lost on the network is not a restart", async () => {
-  const { say, pass } = atClock(OWN);
-  await pass(3);
-  await say(null);
-  await pass(6);
-  const state = await say(OWN);
-  assert.equal(state.step, "lock");
-  assert.equal(state.problem.code, "LOCK_NOT_RESTARTED");
-});
-
-test("a device that slept, or is off the network, did not see a restart", async () => {
-  const slept = atClock(OWN);
-  await slept.say(null);
-  slept.sleep(90);
-  await slept.say(null);
-  assert.equal((await slept.say(OWN)).step, "lock");
-
-  let online = true;
-  const away = atClock(OWN, { hostIpFor: () => (online ? HERE : null) });
-  online = false;
-  await away.say(null);
-  await away.pass(60);
-  online = true;
-  assert.equal((await away.say(OWN)).step, "lock");
-});
-
-test("a restart before the address was right does not count", async () => {
-  const { say, pass } = atClock({ ...TV, developerIp: HERE });
-  await pass(3);
-  await say(null);
-  await pass(30);
+test("a restart this device did not see is known from the REST answer that changed", async () => {
+  const { say } = atClock({ ...TV, developerIp: HERE });
   await say({ ...TV, developerIp: HERE });
-  assert.equal((await say(OWN)).problem.code, "LOCK_NOT_RESTARTED");
-  assert.equal((await pass(60)).step, "lock");
-});
-
-test("the first answers after a restart may still hold the old address", async () => {
-  const { say, pass } = atClock(OWN);
-  await pass(3);
-  await say(null);
-  await pass(30);
-  assert.equal((await say({ ...TV, developerIp: HERE })).problem.code, "LOCK_RESTARTING");
   assert.equal((await say(OWN)).step, "done");
 });
 
-test("the restart is said as it happens, and not for one lost answer", async () => {
-  const { say, pass } = atClock(OWN);
-  await pass(3);
-  assert.equal((await say(null)).problem.code, "LOCK_NOT_RESTARTED");
-  assert.equal((await pass(3)).problem.code, "LOCK_RESTARTING");
-  // Gone for minutes: the person may say that it restarted.
-  assert.equal((await pass(190)).lockLate, "unseen");
-});
-
-test("from an end that did not see the restart, back leads to it and to the real end", async () => {
-  const { engine, pass, say } = atClock(OWN);
-  await pass(36);
-  await engine.act({ type: "locked" });
-  await engine.act({ type: "back" });
-  assert.equal(engine.state().step, "lock");
-  assert.equal(engine.state().problem.code, "LOCK_NOT_RESTARTED");
-  assert.equal(engine.state().lockLate, null);
-  await say(null);
-  await pass(30);
+test("a silence while this device is off the network is no restart", async () => {
+  let online = true;
+  const { say, pass } = atClock(OWN, { hostIpFor: () => (online ? HERE : null) });
   await say(OWN);
-  assert.equal(engine.state().step, "done");
-  assert.equal(engine.state().restartSeen, true);
-  // Nothing is left to do: no way back from here.
-  await engine.act({ type: "back" });
-  assert.equal(engine.state().step, "done");
+  online = false;
+  await say(null);
+  online = true;
+  assert.equal((await pass(3)).step, "lock");
 });
 
-test("a restart nobody saw is the person's to say, after half a minute", async () => {
+test("after a restart the TV's own address is said, and the steps stay", async () => {
+  const cases = [
+    [{ ...TV, developerIp: HERE }, "LOCK_NOT_SET", { key: "lock_hint_still_here" }],
+    [
+      { ...TV, developerIp: "192.0.2.77" },
+      "LOCK_NOT_SET",
+      { key: "lock_hint_not_set", values: ["192.0.2.77"] }
+    ],
+    [{ ...TV, developerMode: false, developerIp: null }, "LOCK_OFF", { key: "lock_hint_off" }]
+  ];
+  for (const [after, code, said] of cases) {
+    const { say } = atClock({ ...TV, developerIp: HERE });
+    await say({ ...TV, developerIp: HERE });
+    await say(null);
+    const state = await say(after);
+    assert.equal(state.step, "lock");
+    assert.equal(state.problem.code, code);
+    assert.deepEqual(state.problem.words.values ?? [], said.values ?? []);
+    assert.equal(state.problem.words.key, said.key);
+  }
+});
+
+test("after a restart, 127.0.0.1 is not done while this device still gets in", async () => {
+  const { say, trust } = atClock({ ...TV, developerIp: HERE });
+  await say({ ...TV, developerIp: HERE });
+  await say(null);
+  trust(HERE);
+  const state = await say(OWN);
+  assert.equal(state.step, "lock");
+  assert.equal(state.problem.code, "LOCK_NOT_SET");
+});
+
+test("a TV too slow to refuse this device is not taken as done", async () => {
+  const { say } = atClock({ ...TV, developerIp: HERE }, { sdbShell: refused("SDB_TIMEOUT") });
+  await say({ ...TV, developerIp: HERE });
+  await say(null);
+  const state = await say(OWN);
+  assert.equal(state.step, "lock");
+  assert.equal(state.problem, null);
+});
+
+test("no restart seen for half a minute is the person's to say; done then says it was not seen", async () => {
   // Closed while the TV restarted, and opened again: the TV has the address and refuses this device.
   const { engine, pass } = atClock(OWN);
   assert.equal((await pass(27)).lockLate, null);
-  const state = await pass(9);
-  assert.equal(state.step, "lock");
-  assert.equal(state.lockLate, "restart");
+  assert.equal((await pass(9)).lockLate, "restart");
   await engine.act({ type: "locked" });
   assert.equal(engine.state().step, "done");
   assert.equal(engine.state().restartSeen, false);
+  // Back from that end leads to the step, and a restart seen leads to the real end.
+  await engine.act({ type: "back" });
+  assert.equal(engine.state().step, "lock");
+  assert.equal(engine.state().lockLate, null);
 });
 
-test("a TV that still lets this device in has not restarted, whatever the person says", async () => {
+test("a TV silent for three minutes is the person's to say", async () => {
+  const { say, pass } = atClock(null);
+  assert.equal((await say(null)).problem.code, "LOCK_SILENT");
+  assert.equal((await pass(170)).lockLate, null);
+  assert.equal((await pass(12)).lockLate, "unseen");
+});
+
+test("a TV that still lets this device in, with no restart, is never late", async () => {
   const { pass } = atClock(OWN, { sdbShell: () => Promise.resolve("TESTDUID123\n") });
   const state = await pass(300);
-  assert.equal(state.problem.code, "LOCK_NOT_RESTARTED");
+  assert.equal(state.step, "lock");
   assert.equal(state.lockLate, null);
-});
-
-test("a TV that does not answer, or is too slow to refuse this device, is not taken as done", async () => {
-  const silent = atLock({ live: null });
-  await silent.act({ type: "check" });
-  assert.equal(silent.state().problem.code, "LOCK_SILENT");
-  const slow = atLock(
-    { live: { ...TV, developerIp: "127.0.0.1" } },
-    { sdbShell: refused("SDB_TIMEOUT") }
-  );
-  await slow.act({ type: "check" });
-  assert.equal(slow.state().step, "lock");
-  assert.equal(slow.state().problem.code, "LOCK_NOT_RESTARTED");
-});
-
-test("Developer Mode turned off is named: the store needs it on", async () => {
-  const engine = atLock({ live: { ...TV, developerMode: false, developerIp: "" } });
-  await engine.act({ type: "check" });
-  assert.equal(engine.state().problem.code, "LOCK_OFF");
-});
-
-test("moving on by hand never says that the restart was seen", async () => {
-  const engine = atLock({ live: null });
-  await engine.act({ type: "locked" });
-  assert.equal(engine.state().step, "done");
-  assert.equal(engine.state().restartSeen, false);
-});
-
-test("a TV back from a restart is starting until it has been back a while", async () => {
-  // Its sdbd may still let this device in: that is the TV starting, not the step left undone.
-  const { say, pass } = atClock(OWN, { sdbShell: () => Promise.resolve("TESTDUID123\n") });
-  await pass(3);
-  await say(null);
-  await pass(30);
-  assert.equal((await say({ ...TV, developerIp: HERE })).problem.code, "LOCK_RESTARTING");
-  await say(OWN);
-  assert.equal((await pass(18)).problem.code, "LOCK_RESTARTING");
-  // Back for longer than a start takes: what the TV says now is what it is.
-  assert.equal((await pass(30)).problem.code, "LOCK_NOT_RESTARTED");
-});
-
-test("late in the step is the same answer for three minutes, and only silence lets the person go on", async () => {
-  let live = { ...TV, developerIp: HERE };
-  let clock = Date.parse("2026-12-01T10:00:00Z");
-  const engine = atLock(
-    { live },
-    { probeTv: () => Promise.resolve(live), now: () => new Date(clock) }
-  );
-  const check = async (minutes) => {
-    clock += minutes * 60_000;
-    await engine.act({ type: "check" });
-    return engine.state().lockLate;
-  };
-  // The person is still entering the address: the TV says so, and no time makes it "unseen".
-  assert.equal(await check(0), null);
-  assert.equal(await check(2), null);
-  assert.equal(await check(1.5), "not-set");
-  // A new answer starts the count again.
-  live = null;
-  assert.equal(await check(0), null);
-  assert.equal(await check(2.5), null);
-  assert.equal(await check(1), "unseen");
-  assert.equal(engine.state().problem.code, "LOCK_SILENT");
-  await engine.act({ type: "locked" });
-  assert.equal(engine.state().lockLate, null);
 });

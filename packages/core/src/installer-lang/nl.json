@@ -48,10 +48,9 @@
   "art_sign_in": "Een certificaat van Samsung voor je tv",
   "art_installing_desc": "De tv, waarop TizenShelf wordt geïnstalleerd",
   "art_lock": "Het scherm Developer mode van de tv, aan, met Host PC IP 127.0.0.1",
-  "art_lock_restart": "Het scherm Developer mode van de tv, aan, met Host PC IP 127.0.0.1; de tv moet opnieuw opstarten",
-  "art_restarting": "De tv, donker terwijl hij opnieuw opstart",
   "art_done": "TizenShelf tussen de apps op de tv",
   "find_looking": "Zoeken naar je tv",
+  "find_searching": "Zoeken",
   "find_body": "Zet de tv aan als hij uit staat.",
   "find_tvs": "Je tv's",
   "find_one_title": "Is dit je tv?",
@@ -70,8 +69,8 @@
     "phone": "Verbind met wifi"
   },
   "find_wifi_body": {
-    "computer": "Gebruik het netwerk waar je tv op zit. Het zoeken begint vanzelf zodra deze computer verbonden is.",
-    "phone": "Gebruik het wifinetwerk waar je tv op zit. Het zoeken begint vanzelf zodra deze telefoon verbonden is."
+    "computer": "Gebruik het netwerk waar je tv op zit. Het zoeken begint vanzelf.",
+    "phone": "Gebruik het wifinetwerk waar je tv op zit. Het zoeken begint vanzelf."
   },
   "find_local_title": "Toegang tot apparaten in de buurt toestaan",
   "find_local_body": {
@@ -86,7 +85,7 @@
   "address_label": "Adres van de tv",
   "address_go": "Verbinden",
   "address_asking": "Contact zoeken met de tv op {1}",
-  "address_none": "Op {1} antwoordt geen Samsung-tv. Op de tv staat het adres bij Instellingen, Algemeen, Netwerk, Netwerkstatus, IP-instellingen.",
+  "address_none": "Op {1} antwoordt geen Samsung-tv.",
   "wifi_title": {
     "computer": "Verbind deze computer met het netwerk van de tv",
     "phone": "Verbind deze telefoon met het wifinetwerk van de tv"
@@ -98,7 +97,7 @@
   "wifi_settings": "Wifi-instellingen",
   "dev_title": "Zet Developer mode aan",
   "dev_step_apps": "Open op de tv <b>Apps</b>.",
-  "dev_step_keys": "Of druk op de afstandsbediening op [1][2][3][4][5]. Geen cijfertoetsen? Druk op [123] om ze op het scherm te tonen.",
+  "dev_step_keys": "Druk op de afstandsbediening op [1][2][3][4][5]. Geen cijfertoetsen? Druk op [123] om ze op het scherm te tonen.",
   "dev_step_switch": "Zet Developer mode aan en druk op [Down] tot Host PC IP.",
   "dev_address_label": {
     "computer": "Adres van deze computer",
@@ -143,10 +142,7 @@
     "computer": "Je tv vertrouwt deze computer",
     "phone": "Je tv vertrouwt deze telefoon"
   },
-  "ready_body": {
-    "computer": "Je kunt de afstandsbediening neerleggen. De rest gebeurt op deze computer.",
-    "phone": "Je kunt de afstandsbediening neerleggen. De rest gebeurt op deze telefoon."
-  },
+  "ready_body": "Je kunt de afstandsbediening neerleggen.",
   "ready_cert_until": {
     "computer": "Deze computer heeft al een certificaat voor deze tv, geldig tot {1}. TizenShelf wordt ermee geïnstalleerd.",
     "phone": "Deze telefoon heeft al een certificaat voor deze tv, geldig tot {1}. TizenShelf wordt ermee geïnstalleerd."
@@ -156,10 +152,7 @@
     "phone": "Deze telefoon heeft al een certificaat voor deze tv. TizenShelf wordt ermee geïnstalleerd."
   },
   "sign_in_title": "Log in bij Samsung",
-  "sign_in_body": {
-    "computer": "Samsung maakt het certificaat waarmee je tv apps controleert. Je wachtwoord gaat alleen naar Samsung; het certificaat blijft op deze computer en op je tv.",
-    "phone": "Samsung maakt het certificaat waarmee je tv apps controleert. Je wachtwoord gaat alleen naar Samsung; het certificaat blijft op deze telefoon en op je tv."
-  },
+  "sign_in_body": "Samsung maakt het certificaat waarmee je tv apps controleert. Je wachtwoord gaat alleen naar Samsung.",
   "sign_in_reinstall": "Een nieuw certificaat betekent dat apps die met een ander certificaat zijn geïnstalleerd, zoals Nuvio of TizenBrew, opnieuw moeten worden geïnstalleerd.",
   "sign_in_asking": "Het certificaat aanvragen bij Samsung",
   "sign_in_paste_instead": "Liever plakken",
@@ -168,9 +161,9 @@
   "sign_in_again": "Opnieuw inloggen",
   "sign_in_paste": "Antwoord plakken",
   "sign_in_no_answer_title": "Het antwoord van Samsung is niet aangekomen",
-  "sign_in_no_answer_body": "Als je het inloggen hebt afgerond, kopieer dan het adres van de laatste pagina die de browser toonde en plak het hier. Zo niet, log dan opnieuw in.",
+  "sign_in_no_answer_body": "Ben je klaar met inloggen, plak dan het adres van de laatste pagina. Zo niet, log dan opnieuw in.",
   "sign_in_refused_title": "Samsung heeft geen certificaat afgegeven",
-  "sign_in_refused_body": "Je voortgang blijft bewaard. De dienst van Samsung is misschien druk: probeer het over een paar minuten opnieuw.",
+  "sign_in_refused_body": "Je voortgang blijft bewaard. Probeer het over een paar minuten opnieuw.",
   "sign_in_port_title": "Plak het antwoord van Samsung na het inloggen",
   "sign_in_port_body": {
     "computer": "Het installatieprogramma kan het antwoord van Samsung niet zelf ophalen: een andere app op deze computer gebruikt misschien zijn poort, en die app kan je inlog zien.",
@@ -178,8 +171,9 @@
   },
   "sign_in_waiting_title": "Wachten op inloggen bij Samsung",
   "sign_in_waiting_text": "Rond het inloggen af. Het installatieprogramma haalt het antwoord van Samsung zelf op.",
+  "sign_in_waiting": "Wachten op Samsung",
   "paste_title": "Plak het antwoord van Samsung",
-  "paste_body": "Na het inloggen heeft de pagina van Samsung een adres. Kopieer het hele adres en plak het hier.",
+  "paste_body": "Kopieer het hele adres van de pagina die Samsung na het inloggen liet zien.",
   "paste_from_clipboard": "Plakken vanaf klembord",
   "paste_field": "Antwoord van Samsung",
   "paste_send": "Versturen",
@@ -200,6 +194,10 @@
   "install_phase_send": "Versturen naar de tv",
   "install_phase_sent": "Naar de tv verstuurd",
   "install_phase_install": "Installeren op de tv",
+  "install_sending_share": "{1} {2}",
+  "install_stage_sending": "Versturen",
+  "install_stage_sent": "Verstuurd",
+  "install_stage_installing": "Installeren",
   "install_looking": "Bekijken wat er op de tv is geïnstalleerd",
   "install_removing": "Het oude TizenShelf van de tv verwijderen",
   "handoff_sending": "De tv zijn certificaat geven",
@@ -244,9 +242,8 @@
   "fail_space_title": "De tv heeft geen ruimte meer",
   "fail_space_body": "Verwijder op de tv een app die je niet meer gebruikt en probeer het opnieuw.",
   "fail_other_cert_title": "TizenShelf staat al op de tv",
-  "fail_other_cert_body": "Het is met een ander certificaat geïnstalleerd, en de tv neemt het nieuwe pas aan als die kopie is verwijderd.",
-  "replace_lost_title": "Wat verwijderen op de tv wist",
-  "replace_lost_body": "De instellingen van TizenShelf, de lijst met apps die het heeft geïnstalleerd en de kopieën om updates ongedaan te maken. De apps blijven op de tv, maar het nieuwe TizenShelf kan ze niet bijwerken. Wil je er een bijwerken, verwijder hem dan en installeer hem opnieuw: dat wist de gegevens van de app, ook waarmee je bent ingelogd.",
+  "fail_other_cert_body": "Het heeft een ander certificaat. Verwijder het eerst, dan past het nieuwe.",
+  "replace_lost_body": "<b>Verwijderen wist</b> de instellingen van TizenShelf en de updatekopieën. De apps blijven, maar de nieuwe TizenShelf kan ze niet bijwerken.",
   "replace_action": "Verwijderen en installeren",
   "fail_remove_title": "De tv heeft het oude TizenShelf behouden",
   "fail_remove_body": "Verwijder het op de tv (Apps, houd OK ingedrukt op TizenShelf) en probeer het opnieuw.",
@@ -267,7 +264,6 @@
     "phone": "Het adres van deze telefoon op het wifinetwerk van de tv is geen thuisnetwerkadres, en de tv neemt van geen enkel ander adres een certificaat aan. Verbind deze telefoon met dezelfde router als de tv, zonder VPN, en probeer het opnieuw."
   },
   "lock_title": "Richt Developer mode weer op de tv",
-  "lock_body": "Er zijn nog twee stappen: dit adres en daarna een herstart. Tot beide klaar zijn, kan TizenShelf geen apps installeren.",
   "lock_waiting": "Wachten tot de tv 127.0.0.1 heeft",
   "lock_step_address": "Laat Developer mode aan en druk op [Down] tot Host PC IP.",
   "lock_or_enter": "Of voer <b>127.0.0.1</b> in.",
@@ -277,21 +273,13 @@
     "computer": "De tv heeft nog het adres van deze computer. Verander dat in 127.0.0.1.",
     "phone": "De tv heeft nog het adres van deze telefoon. Verander dat in 127.0.0.1."
   },
-  "restart_title": "Start nu de tv opnieuw op",
-  "restart_body": "Het adres klopt. TizenShelf kan pas na een herstart apps installeren.",
-  "restart_hold": "Houd de <b>aan/uit-knop</b> op de afstandsbediening ongeveer 5 seconden ingedrukt.",
-  "restart_release": "Laat los als de tv is uitgegaan en weer is aangegaan.",
-  "restart_waiting": "Wachten tot de tv uitgaat",
-  "restarting_title": "De tv start opnieuw op",
-  "restarting_body": "Dit duurt een tot twee minuten. Je hoeft nu niets te doen: laat het installatieprogramma open.",
-  "restarting_waiting": "Wachten tot de tv terug is",
   "restart_missed": "Al opnieuw opgestart? Het installatieprogramma heeft het niet gezien.",
   "lock_still_waiting": "De tv antwoordt al 3 minuten niet. Staat hij aan, en is hij opnieuw opgestart?",
   "lock_restarted": "Ik heb de tv opnieuw opgestart",
   "lock_notification_title": "Nog één stap op de tv",
   "lock_notification": "Zet Host PC IP terug op 127.0.0.1 en start de tv opnieuw op, zodat TizenShelf apps kan installeren.",
-  "done_title": "TizenShelf is klaar",
-  "done_body": "Open het via <b>Apps</b> op de tv. Voortaan doe je alle installaties en updates daar, met de afstandsbediening.",
+  "done_title": "TizenShelf staat op je tv",
+  "done_body": "Open het via <b>Apps</b> op de tv.",
   "done_on_tv": "TizenShelf staat op de tv",
   "done_restarted": "De tv is opnieuw opgestart en kan apps installeren",
   "unproven_title": "Controleer één ding op de tv",
@@ -301,15 +289,23 @@
   "unproven_back": "Terug naar de herstart",
   "done_notification": "Open het via Apps op de tv.",
   "done_finished": "Het installatieprogramma is klaar. Je kunt dit venster sluiten.",
-  "remote_open": "Developer mode openen",
   "remote_type": "{1} typen",
   "remote_connecting": "Verbinden met de tv",
   "remote_allow": "De tv vraagt toestemming. Kies <b>Toestaan</b> op de tv.",
   "remote_sending": "De toetsen worden op de tv ingedrukt",
-  "remote_sent_open": "Toetsen verstuurd. Is het venster Developer mode open op de tv?",
-  "remote_sent_type": "Adres verstuurd. Controleer het op de tv en kies daarna <b>OK</b>.",
   "remote_denied": "De tv stond het niet toe. Druk opnieuw en kies daarna <b>Toestaan</b>.",
   "remote_failed": "De tv antwoordt niet. Staat hij aan? Druk opnieuw.",
+  "auto_press": "Instellen op de tv",
+  "auto_intro": {
+    "computer": "Het installatieprogramma opent Developer mode op de tv en voert het adres van deze computer in. Gebruik intussen de afstandsbediening niet.",
+    "phone": "Het installatieprogramma opent Developer mode op de tv en voert het adres van deze telefoon in. Gebruik intussen de afstandsbediening niet."
+  },
+  "auto_lock_intro": "Het installatieprogramma opent Developer mode op de tv en voert 127.0.0.1 in. Gebruik intussen de afstandsbediening niet.",
+  "auto_choose_on": "Kies op de tv <b>On</b>.",
+  "auto_check": "Controleer of de tv dit adres toont en kies dan <b>OK</b>:",
+  "auto_no_dialog": "Geen Developer mode-venster op de tv? Druk in Apps op [1][2][3][4][5] en daarna:",
+  "auto_old": "Deze tv vertelt het installatieprogramma niet wat er op het scherm staat. Doe deze stappen met de afstandsbediening.",
+  "auto_silent": "De tv antwoordt niet meer, dus het installatieprogramma drukt geen toetsen meer. Doe deze stappen met de afstandsbediening.",
   "there_body": "Versie {1}. Het werkt zichzelf bij op de tv en houdt zijn instellingen en apps.",
   "there_current": "Versie {1}. Er hoeft niets geïnstalleerd te worden.",
   "there_open": "Openen op de tv",

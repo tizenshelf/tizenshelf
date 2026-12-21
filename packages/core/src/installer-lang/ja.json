@@ -48,10 +48,9 @@
   "art_sign_in": "お使いのテレビ用にSamsungが発行した証明書",
   "art_installing_desc": "TizenShelfをインストール中のテレビ",
   "art_lock": "テレビのDeveloper mode画面（オン）。Host PC IPは127.0.0.1",
-  "art_lock_restart": "テレビのDeveloper mode画面（オン）。Host PC IPは127.0.0.1で、テレビの再起動が必要です",
-  "art_restarting": "再起動中で画面が暗いテレビ",
   "art_done": "テレビのアプリの中にあるTizenShelf",
   "find_looking": "テレビを探しています",
+  "find_searching": "検索中",
   "find_body": "テレビの電源が切れている場合は入れてください。",
   "find_tvs": "お使いのテレビ",
   "find_one_title": "このテレビですか？",
@@ -70,8 +69,8 @@
     "phone": "Wi-Fiに接続してください"
   },
   "find_wifi_body": {
-    "computer": "テレビが接続しているネットワークを使ってください。このパソコンが接続すると、自動で検索が始まります。",
-    "phone": "テレビが接続しているWi-Fiを使ってください。このスマートフォンが接続すると、自動で検索が始まります。"
+    "computer": "テレビが接続しているネットワークを使ってください。検索は自動で始まります。",
+    "phone": "テレビが接続しているWi-Fiを使ってください。検索は自動で始まります。"
   },
   "find_local_title": "近くのデバイスへのアクセスを許可",
   "find_local_body": {
@@ -86,7 +85,7 @@
   "address_label": "テレビのアドレス",
   "address_go": "接続",
   "address_asking": "{1}のテレビに問い合わせています",
-  "address_none": "{1}からSamsungテレビの応答がありません。アドレスは、テレビの設定、一般、ネットワーク、ネットワークの状態、IP設定で確認できます。",
+  "address_none": "{1}からSamsungテレビの応答がありません。",
   "wifi_title": {
     "computer": "このパソコンをテレビのネットワークに接続",
     "phone": "このスマートフォンをテレビのWi-Fiに接続"
@@ -98,7 +97,7 @@
   "wifi_settings": "Wi-Fi設定",
   "dev_title": "Developer modeをオンにする",
   "dev_step_apps": "テレビで<b>Apps</b>を開きます。",
-  "dev_step_keys": "または、リモコンで[1][2][3][4][5]を押します。数字ボタンがない場合は、[123]を押すと画面に表示されます。",
+  "dev_step_keys": "リモコンで[1][2][3][4][5]を押します。数字ボタンがない場合は、[123]を押すと画面に表示されます。",
   "dev_step_switch": "Developer modeをオンにして、[Down]でHost PC IPまで移動します。",
   "dev_address_label": {
     "computer": "このパソコンのアドレス",
@@ -143,10 +142,7 @@
     "computer": "テレビがこのパソコンを信頼しました",
     "phone": "テレビがこのスマートフォンを信頼しました"
   },
-  "ready_body": {
-    "computer": "リモコンはもう置いてかまいません。残りはこのパソコンで行います。",
-    "phone": "リモコンはもう置いてかまいません。残りはこのスマートフォンで行います。"
-  },
+  "ready_body": "リモコンはもう置いてかまいません。",
   "ready_cert_until": {
     "computer": "このパソコンには、このテレビ用の証明書がすでにあり、{1}まで有効です。TizenShelfはこの証明書でインストールされます。",
     "phone": "このスマートフォンには、このテレビ用の証明書がすでにあり、{1}まで有効です。TizenShelfはこの証明書でインストールされます。"
@@ -156,10 +152,7 @@
     "phone": "このスマートフォンには、このテレビ用の証明書がすでにあります。TizenShelfはこの証明書でインストールされます。"
   },
   "sign_in_title": "Samsungにサインイン",
-  "sign_in_body": {
-    "computer": "Samsungは、テレビがアプリを確認するための証明書を発行します。パスワードはSamsungにだけ送られ、証明書はこのパソコンとテレビにだけ保存されます。",
-    "phone": "Samsungは、テレビがアプリを確認するための証明書を発行します。パスワードはSamsungにだけ送られ、証明書はこのスマートフォンとテレビにだけ保存されます。"
-  },
+  "sign_in_body": "Samsungは、テレビがアプリを確認するための証明書を発行します。パスワードはSamsungにだけ送られます。",
   "sign_in_reinstall": "新しい証明書を作ると、NuvioやTizenBrewなど、別の証明書でインストールしたアプリはインストールし直す必要があります。",
   "sign_in_asking": "Samsungに証明書を依頼しています",
   "sign_in_paste_instead": "代わりに貼り付ける",
@@ -168,9 +161,9 @@
   "sign_in_again": "もう一度サインイン",
   "sign_in_paste": "返答を貼り付け",
   "sign_in_no_answer_title": "Samsungからの返答が届きませんでした",
-  "sign_in_no_answer_body": "サインインを終えた場合は、ブラウザーに最後に表示されたページのアドレスをコピーして、ここに貼り付けてください。終えていない場合は、もう一度サインインしてください。",
+  "sign_in_no_answer_body": "サインインを終えた場合は、最後のページのアドレスを貼り付けてください。まだの場合は、もう一度サインインしてください。",
   "sign_in_refused_title": "Samsungが証明書を発行しませんでした",
-  "sign_in_refused_body": "進行状況は保存されています。Samsungのサービスが混み合っているかもしれません。数分後にもう一度お試しください。",
+  "sign_in_refused_body": "進行状況は保存されています。数分後にもう一度お試しください。",
   "sign_in_port_title": "サインイン後にSamsungの返答を貼り付けてください",
   "sign_in_port_body": {
     "computer": "インストーラーがSamsungの返答を自動で受け取れません。このパソコンの別のアプリがそのポートを使っている可能性があり、そのアプリにサインイン情報を見られるおそれがあります。",
@@ -178,8 +171,9 @@
   },
   "sign_in_waiting_title": "Samsungのサインインを待っています",
   "sign_in_waiting_text": "サインインを完了してください。Samsungの返答はインストーラーが自動で受け取ります。",
+  "sign_in_waiting": "Samsungを待っています",
   "paste_title": "Samsungの返答を貼り付け",
-  "paste_body": "サインインすると、Samsungのページにアドレスが表示されます。アドレス全体をコピーして、ここに貼り付けてください。",
+  "paste_body": "サインイン後にSamsungが表示したページのアドレスを、すべてコピーしてください。",
   "paste_from_clipboard": "クリップボードから貼り付け",
   "paste_field": "Samsungの返答",
   "paste_send": "送信",
@@ -200,6 +194,10 @@
   "install_phase_send": "テレビに送信中",
   "install_phase_sent": "テレビに送信済み",
   "install_phase_install": "テレビにインストール中",
+  "install_sending_share": "{1} {2}",
+  "install_stage_sending": "送信中",
+  "install_stage_sent": "送信済み",
+  "install_stage_installing": "インストール中",
   "install_looking": "テレビにインストールされているものを確認しています",
   "install_removing": "テレビから古いTizenShelfを削除しています",
   "handoff_sending": "テレビに証明書を渡しています",
@@ -244,9 +242,8 @@
   "fail_space_title": "テレビに空き容量がありません",
   "fail_space_body": "テレビで使わないアプリを削除してから、もう一度お試しください。",
   "fail_other_cert_title": "TizenShelfはすでにテレビにインストールされています",
-  "fail_other_cert_body": "別の証明書でインストールされており、そのコピーを削除しないと、テレビは新しい証明書を受け付けません。",
-  "replace_lost_title": "削除するとテレビから消えるもの",
-  "replace_lost_body": "TizenShelfの設定、TizenShelfがインストールしたアプリの一覧、更新を元に戻すために残してあるコピーです。アプリ自体はテレビに残りますが、新しいTizenShelfからは更新できません。更新するには、アプリを削除してからインストールし直してください。その際、サインイン情報などアプリのデータも削除されます。",
+  "fail_other_cert_body": "別の証明書が使われています。先に削除すると、新しい証明書が使えます。",
+  "replace_lost_body": "<b>削除すると</b>TizenShelfの設定と更新のコピーが消えます。アプリは残りますが、新しいTizenShelfでは更新できません。",
   "replace_action": "削除してインストール",
   "fail_remove_title": "テレビに古いTizenShelfが残っています",
   "fail_remove_body": "テレビで削除してから（Appsで、TizenShelfの上でOKを長押し）、もう一度お試しください。",
@@ -267,7 +264,6 @@
     "phone": "テレビのWi-Fi上でのこのスマートフォンのアドレスが、ホームネットワークのアドレスではありません。テレビはそれ以外のアドレスから証明書を受け取りません。このスマートフォンを、VPNを使わずにテレビと同じルーターに接続してから、もう一度お試しください。"
   },
   "lock_title": "Developer modeの接続先をテレビに戻す",
-  "lock_body": "残りは2つです。このアドレスの設定と、そのあとの再起動です。両方が終わるまで、TizenShelfはアプリをインストールできません。",
   "lock_waiting": "テレビが127.0.0.1になるのを待っています",
   "lock_step_address": "Developer modeはオンのままにして、[Down]でHost PC IPまで移動します。",
   "lock_or_enter": "または、<b>127.0.0.1</b>を入力します。",
@@ -277,21 +273,13 @@
     "computer": "テレビにはまだこのパソコンのアドレスが入っています。127.0.0.1に変更してください。",
     "phone": "テレビにはまだこのスマートフォンのアドレスが入っています。127.0.0.1に変更してください。"
   },
-  "restart_title": "テレビを再起動してください",
-  "restart_body": "アドレスは正しく設定されています。TizenShelfがアプリをインストールできるのは、再起動のあとです。",
-  "restart_hold": "リモコンの<b>電源ボタン</b>を約5秒間長押しします。",
-  "restart_release": "テレビの電源が切れ、もう一度入ったら離します。",
-  "restart_waiting": "テレビの電源が切れるのを待っています",
-  "restarting_title": "テレビが再起動しています",
-  "restarting_body": "1～2分かかります。今は何もする必要はありません。インストーラーを開いたままにしてください。",
-  "restarting_waiting": "テレビが戻るのを待っています",
   "restart_missed": "もう再起動しましたか？インストーラーは確認できませんでした。",
   "lock_still_waiting": "テレビが3分間応答していません。電源は入っていますか？再起動しましたか？",
   "lock_restarted": "テレビを再起動しました",
   "lock_notification_title": "テレビでの作業があと1つです",
   "lock_notification": "Host PC IPを127.0.0.1に戻してテレビを再起動すると、TizenShelfがアプリをインストールできます。",
-  "done_title": "TizenShelfの準備ができました",
-  "done_body": "テレビの<b>Apps</b>から開いてください。これからは、インストールも更新もすべてテレビでリモコンを使って行います。",
+  "done_title": "TizenShelfがテレビに入りました",
+  "done_body": "テレビの<b>Apps</b>から開いてください。",
   "done_on_tv": "TizenShelfはテレビに入っています",
   "done_restarted": "テレビは再起動し、アプリをインストールできます",
   "unproven_title": "テレビで1つ確認してください",
@@ -301,15 +289,23 @@
   "unproven_back": "再起動に戻る",
   "done_notification": "テレビのAppsから開いてください。",
   "done_finished": "インストーラーは完了しました。このウィンドウは閉じてかまいません。",
-  "remote_open": "Developer modeを開く",
   "remote_type": "{1}を入力",
   "remote_connecting": "テレビに接続しています",
   "remote_allow": "テレビが許可を求めています。テレビで<b>許可</b>を選んでください。",
   "remote_sending": "テレビのキーを押しています",
-  "remote_sent_open": "キーを送信しました。テレビにDeveloper modeの画面が開きましたか？",
-  "remote_sent_type": "アドレスを送信しました。テレビで確認してから<b>OK</b>を選んでください。",
   "remote_denied": "テレビが許可しませんでした。もう一度押してから<b>許可</b>を選んでください。",
   "remote_failed": "テレビが応答しません。電源は入っていますか？もう一度押してください。",
+  "auto_press": "テレビで設定",
+  "auto_intro": {
+    "computer": "インストーラーがテレビでDeveloper modeを開き、このパソコンのアドレスを入力します。その間はリモコンを使わないでください。",
+    "phone": "インストーラーがテレビでDeveloper modeを開き、このスマートフォンのアドレスを入力します。その間はリモコンを使わないでください。"
+  },
+  "auto_lock_intro": "インストーラーがテレビでDeveloper modeを開き、127.0.0.1を入力します。その間はリモコンを使わないでください。",
+  "auto_choose_on": "テレビで<b>On</b>を選びます。",
+  "auto_check": "テレビにこのアドレスが表示されていることを確認し、<b>OK</b>を選びます:",
+  "auto_no_dialog": "テレビにDeveloper modeの画面が出ませんか？Appsで[1][2][3][4][5]を押してから：",
+  "auto_old": "このテレビは画面の内容をインストーラーに伝えません。リモコンで次の手順を行ってください。",
+  "auto_silent": "テレビが応答しなくなったため、インストーラーはキー操作を止めました。リモコンで次の手順を行ってください。",
   "there_body": "バージョン{1}です。テレビ上で自動的に更新され、設定とアプリは残ります。",
   "there_current": "バージョン{1}です。インストールするものはありません。",
   "there_open": "テレビで開く",
