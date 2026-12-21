@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -82,6 +83,8 @@ class MainActivity : BridgeActivity() {
             statusBarStyle = SystemBarStyle.auto(0, 0),
             navigationBarStyle = SystemBarStyle.auto(0, 0),
         )
+        // The words run on under the three buttons too: the screens dim them there themselves.
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         // Posted: Capacitor's SystemBars plugin posts the window's colour, a second full-screen paint.
         Handler(Looper.getMainLooper()).post { window.setBackgroundDrawable(null) }
     }
