@@ -315,6 +315,7 @@
   "auto_lock_intro": "ตัวติดตั้งจะเปิด Developer mode บนทีวีและใส่ 127.0.0.1 ระหว่างนี้อย่าใช้รีโมท",
   "auto_choose_on": "บนทีวี เลือก <b>On</b>",
   "auto_choose_ok": "บนทีวี เลือก <b>OK</b>",
+  "auto_check": "ตรวจดูว่าทีวีแสดงที่อยู่นี้ แล้วเลือก <b>OK</b>:",
   "auto_on": "เปิด Developer mode แล้ว",
   "auto_address": "บันทึกที่อยู่ {1} แล้ว",
   "auto_no_dialog": "ไม่เห็นหน้าต่าง Developer mode บนทีวี? ใน Apps กด [1][2][3][4][5] แล้ว:",

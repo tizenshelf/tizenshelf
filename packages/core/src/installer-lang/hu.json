@@ -315,6 +315,7 @@
   "auto_lock_intro": "A telepítő megnyitja a Developer mode ablakot a tévén, és beírja: 127.0.0.1. Közben ne használd a távirányítót.",
   "auto_choose_on": "A tévén válaszd az <b>On</b> lehetőséget.",
   "auto_choose_ok": "A tévén válaszd az <b>OK</b> lehetőséget.",
+  "auto_check": "Ellenőrizd, hogy a tévé ezt a címet mutatja, majd válaszd az <b>OK</b> lehetőséget:",
   "auto_on": "Developer mode bekapcsolva",
   "auto_address": "A(z) {1} cím mentve",
   "auto_no_dialog": "Nincs Developer mode ablak a tévén? Az Apps menüben nyomd meg: [1][2][3][4][5], majd:",
