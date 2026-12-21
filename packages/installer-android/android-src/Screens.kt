@@ -567,7 +567,7 @@ private fun dialogView(state: EngineState, address: String, wrongAddress: String
     val reported = state.tv?.developerIp
     val typed = state.typed
     return when {
-        state.problem?.code == "TV_SILENT" || state.problem?.code == "LOCK_SILENT" -> TvView(Scene.BLACK, on = true, boxes = boxesOf(address), focus = 3)
+        state.problem?.code == "TV_SILENT" || state.problem?.code == "LOCK_SILENT" -> TvView(Scene.BLACK, on = true, boxes = boxesOf(address), typed = listOf(true, true, true, true), focus = 3)
         wrongAddress != null -> TvView(Scene.DIALOG, on = true, boxes = boxesOf(wrongAddress))
         state.remote == "sent" || state.problem?.code in setOf("TV_CLOSES", "TV_NOT_RESTARTED", "TV_NO_ANSWER") ->
             TvView(Scene.DIALOG, on = true, boxes = boxesOf(address), typed = listOf(true, true, true, true), focus = 3)
