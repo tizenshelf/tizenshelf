@@ -234,7 +234,7 @@
   "fail_space_body": "Törölj a tévéről egy alkalmazást, amelyet már nem használsz, majd próbáld újra.",
   "fail_other_cert_title": "A TizenShelf már a tévén van",
   "fail_other_cert_body": "Másik tanúsítványa van. Előbb távolítsd el, utána jó lesz az új.",
-  "replace_lost_body": "<b>Az eltávolítás törli</b> a TizenShelf beállításait és a frissítések másolatait. Az appok maradnak, de az új TizenShelf nem tudja frissíteni őket.",
+  "replace_lost_body": "<b>Az eltávolítás törli</b> a TizenShelf beállításait és a frissítések másolatait. Az appok maradnak, de a következő frissítésük törli az adataikat.",
   "replace_action": "Eltávolítás és telepítés",
   "fail_remove_title": "A régi TizenShelf a tévén maradt",
   "fail_remove_body": "Töröld a tévén (Apps, tartsd lenyomva az OK gombot a TizenShelf ikonján), majd próbáld újra.",

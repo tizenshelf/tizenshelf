@@ -234,7 +234,7 @@
   "fail_space_body": "Elimina un'app che non usi più sulla TV, poi riprova.",
   "fail_other_cert_title": "TizenShelf è già sulla TV",
   "fail_other_cert_body": "Ha un altro certificato. Rimuovilo prima, poi quello nuovo va bene.",
-  "replace_lost_body": "<b>Rimuoverlo cancella</b> le impostazioni di TizenShelf e le copie degli aggiornamenti. Le app restano, ma il nuovo TizenShelf non può aggiornarle.",
+  "replace_lost_body": "<b>Rimuoverlo cancella</b> le impostazioni di TizenShelf e le copie degli aggiornamenti. Le app restano, ma il loro prossimo aggiornamento ne cancella i dati.",
   "replace_action": "Rimuovi e installa",
   "fail_remove_title": "Il vecchio TizenShelf è ancora sulla TV",
   "fail_remove_body": "Eliminalo sulla TV (Apps, tieni premuto OK su TizenShelf), poi riprova.",
