@@ -25,6 +25,10 @@ about it, and the known limits. A way past a control it describes is a
 vulnerability. A limit it names is not, unless you found a way to make it
 worse.
 
+One answer of the store is open to your home network without a code: whether
+it can install apps now (`/ready`). It is one boolean, and the
+[threat model](docs/security/threat-model.md#the-store-on-the-tv) says why.
+
 [How it stays safe](docs/security-model.md) walks through the protections in
 order, and [Catalog and trust](docs/trust.md#check-a-release-yourself) shows
 how to check a release or a catalog signature yourself.

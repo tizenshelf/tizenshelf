@@ -130,6 +130,14 @@ data that we can lose.
 
   A phone cannot undo, remove or change settings.
 
+  On the same port, `GET /ready` answers anyone on the network, without a path
+  or a code: one boolean, whether the store can install apps now. The
+  installer's last step needs it (see [Ready](../handoff.md#ready)). It takes no
+  input. It makes at most one try of the TV's debug bridge every 2 seconds
+  and none while a job runs, so a flood of questions cannot hold up an
+  install. It tells less than the TV's own REST port (8001), which gives
+  Developer Mode and the Host PC IP to anyone on the network.
+
 - **Packages.** The download must match the pinned size and hash before the
   store unpacks it. The ZIP, tar, gzip and XML readers refuse absolute or
   `..` names, tar links, duplicate names, bombs, DOCTYPEs and other entities.

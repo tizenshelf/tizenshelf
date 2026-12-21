@@ -43,10 +43,10 @@ Each page names the functions in order, with their files:
 
 ## The store's ports
 
-| Port | Listens on               | What                                                          |
-| ---- | ------------------------ | ------------------------------------------------------------- |
-| 2790 | `127.0.0.1` only         | The store's API, for the store's page.                        |
-| 2792 | the TV's network address | The phone page, while the store is open, with a pairing code. |
+| Port | Listens on               | What                                                                                                                        |
+| ---- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| 2790 | `127.0.0.1` only         | The store's API, for the store's page.                                                                                      |
+| 2792 | the TV's network address | The phone page, with a pairing code, and `/ready` for the installer ([handoff](handoff.md#ready)), while the store is open. |
 
 ## Package ids on the TV
 

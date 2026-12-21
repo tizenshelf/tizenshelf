@@ -7,16 +7,18 @@
 // from elsewhere never keep the owner's phone out; the code is the guard that counts for everyone.
 // Reachable from the phone: browse, install (queued as "phone") and queue events. Undo, remove
 // and settings have no route here at all.
+// GET /ready needs no path and no code: one boolean for the installer (ready.ts, docs/handoff.md).
 
 import * as crypto from "crypto";
 import * as fs from "fs";
 import * as http from "http";
 import * as os from "os";
 import { codedError } from "@tizenshelf/core/dist/errors";
+import { READY_PATH, READY_PORT } from "@tizenshelf/core/dist/store-ready";
 import type { StoreEvent } from "./api";
 
 // Not 2712: other TV apps serve their own phone pages there (Nuvio's certificate sign-in does).
-export const PHONE_PORT = 2792;
+export const PHONE_PORT = READY_PORT;
 export const CODE_TTL_MS = 10 * 60 * 1000;
 const MAX_WRONG = 5;
 const WINDOW_MS = 60 * 1000;
@@ -61,6 +63,8 @@ export interface PhoneDeps {
   devPreview?(entry: unknown): void;
   /** Whether the TV allows a development install now (For developers is open there). */
   devAllowed?(): boolean;
+  /** Whether the TV takes the store's own connection, or null when that is not known now (ready.ts). */
+  ready(): Promise<boolean | null>;
   log(event: string, detail?: unknown): void;
 }
 
@@ -582,6 +586,22 @@ function outsideBase(
   notFound(response);
 }
 
+/** The one answer for anybody on the network: a boolean, or 503 while nothing sure is known. */
+function serveReady(
+  deps: PhoneDeps,
+  request: http.IncomingMessage,
+  response: http.ServerResponse
+): void {
+  if (request.method !== "GET") {
+    notFound(response);
+    return;
+  }
+  void deps.ready().then(function (tv) {
+    if (tv === null) fail(response, 503, "NOT_KNOWN");
+    else send(response, 200, { v: 1, tv: tv });
+  });
+}
+
 /** Whether the request is for this host and, when it says, from this page's origin. */
 function fromThisPage(request: http.IncomingMessage, host: string): boolean {
   const origin = request.headers.origin;
@@ -626,6 +646,11 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     // A page from another origin, or for another host: nothing to see.
     if (!fromThisPage(request, hostHeader())) {
       notFound(response);
+      return;
+    }
+    // Before the lockout: it is no guess at the path, and a locked address may still ask it.
+    if (request.url === READY_PATH) {
+      serveReady(deps, request, response);
       return;
     }
     // A paired phone goes on; anyone else is locked out as for wrong codes, the right path or not.

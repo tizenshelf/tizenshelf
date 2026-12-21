@@ -279,6 +279,54 @@ test("the state carries the phone page's address and code", async () => {
   off.store.stop();
 });
 
+test("/ready tries the TV as it is asked, and keeps quiet while a job uses it", async () => {
+  let refuses = false;
+  let commands = [];
+  let hold = null;
+  const tv = fakeTv();
+  const s = await running({
+    sdb: {
+      packageCommand: async (command, options) => {
+        await hold;
+        return tv.sdb.packageCommand(command, options);
+      },
+      sdbShell: async (command) => {
+        commands.push(command);
+        if (refuses) throw Object.assign(new Error("no"), { code: "SDB_CLOSED" });
+        return "0 getduid\nTESTDUID123\n";
+      }
+    }
+  });
+  try {
+    const page = new URL((await s.call("GET", "/state")).body.phone.url);
+    const ask = async () => {
+      const answer = await fetch(page.origin + "/ready");
+      return [answer.status, await answer.text()];
+    };
+    assert.deepEqual(await ask(), [200, '{"v":1,"tv":true}']);
+    // Not what the last check said: the TV is tried again.
+    refuses = true;
+    await s.until(async () => (await ask())[1] === '{"v":1,"tv":false}');
+    refuses = false;
+    assert.equal((await s.call("POST", "/catalog/refresh")).status, 200);
+    let go;
+    hold = new Promise((resolve) => (go = resolve));
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    await s.until(() => s.store.busy());
+    commands = [];
+    assert.equal((await ask())[0], 503);
+    assert.deepEqual(
+      commands.filter((command) => command === "0 getduid"),
+      []
+    );
+    go();
+    await s.idle();
+    await s.until(async () => (await ask())[0] === 200);
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("every field the screen fixtures give the page is in the real state", async () => {
   const screens = path.join(here, "fixtures", "screens");
   const used = new Set();
