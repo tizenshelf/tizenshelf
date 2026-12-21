@@ -398,6 +398,25 @@ test("an update refused for its key opens the question, no failure", async () =>
   await refresh({ failures: {} });
 });
 
+test("Voice Guide hears of an install only when one ended", async () => {
+  const catalog = { entries: [entry("new", "reviewed")], fetchedAt: "", expires: "", stale: false };
+  const ends = [
+    [{ apps: [] }, "NEW installed", false],
+    [{ apps: [app("new")] }, "NEW installed", true]
+  ];
+  for (const [end, words, heard] of ends) {
+    await refresh({ catalog });
+    await go("app", { id: "new" });
+    const job = { entryId: "new", kind: "install", reason: "user", state: "running" };
+    await refresh({ catalog, queue: [{ ...job, step: "download" }] });
+    await has("Downloading");
+    await refresh({ ...end, catalog });
+    await until(() => !text().includes("Downloading"), "the job ended");
+    await settle();
+    assert.equal(text().includes(words), heard);
+  }
+});
+
 test("a removed app that did not install again says so and offers it", async () => {
   const catalog = { entries: [entry("old", "reviewed")], fetchedAt: "", expires: "", stale: false };
   await refresh({ apps: [], catalog });
