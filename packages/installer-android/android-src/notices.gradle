@@ -13,6 +13,8 @@ def LICENCES = [
 ]
 def licenceTexts = rootProject.file('../../../LICENSES')
 def npmNotices = file('third-party-notices-npm.txt')
+// The screens' font (res/font/overpass.ttf), the store's own.
+def fontLicence = rootProject.file('../../runtime/fonts/OFL.txt')
 def outDir = layout.buildDirectory.dir('generated/notices').get().asFile
 // Made by the Android plugin after this script runs: looked up when the task runs.
 def runtime = provider { configurations.getByName('releaseRuntimeClasspath') }
@@ -21,6 +23,7 @@ def deps = dependencies
 def notices = tasks.register('thirdPartyNotices') {
     inputs.file(npmNotices)
     inputs.dir(licenceTexts)
+    inputs.file(fontLicence)
     inputs.property('modules', runtime.map { it.incoming.resolutionResult.allComponents*.id*.displayName.sort() })
     outputs.dir(outDir)
     doLast {
@@ -66,7 +69,8 @@ def notices = tasks.register('thirdPartyNotices') {
         out.parentFile.mkdirs()
         out.text = npmNotices.text.trim() + rule +
             'The Android installer also includes the following Maven modules.' + rule +
-            maven.join(rule) + '\n'
+            maven.join(rule) + rule +
+            'The screens use the font Overpass.\n\n' + fontLicence.text.trim() + '\n'
     }
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The installer page's building blocks: its words from the one table, headlines, buttons, the
-// progress wave, the numbered acts. Each returns markup; text is escaped here, never by the caller.
+// progress in the main button, the numbered acts. Each returns markup; text is escaped here, never by the caller.
 
 import type { InstallerState, Words } from "../engine/types";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
@@ -35,7 +35,6 @@ export function icon(path: string, extra = ""): string {
     '"/></svg>'
   );
 }
-export const BACK = "M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z";
 const COPY =
   "M9 18q-.8 0-1.4-.6T7 16V4q0-.8.6-1.4T9 2h9q.8 0 1.4.6T20 4v12q0 .8-.6 1.4T18 18zm0-2h9V4H9zm-4 6q-.8 0-1.4-.6T3 20V6h2v14h11v2z";
 export const CHECK = "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z";
@@ -162,40 +161,29 @@ export function actions(quiet: string, main: string, extra = ""): string {
 }
 
 /**
- * The installer's one progress indicator, the wave: determinate only when `share` is real. The
- * client sets the share as --p from data-p, as the page may carry no inline style.
+ * Work going on: the main button, held, says what it is; while the share done is known, a thin bar
+ * inside it shows it. The client sets the share as --p from data-p, as the page may carry no
+ * inline style. `spoken` is what a screen reader hears when the words show less.
  */
-export function wave(share: number | null, label: string): string {
-  return share === null
-    ? '<div class="wave busy" role="progressbar" aria-label="' +
-        escapeHtml(label) +
-        '"><i></i></div>'
-    : '<div class="wave' +
-        (share > 0.1 && share < 0.95 ? "" : " flat") +
-        '" role="progressbar" aria-label="' +
-        escapeHtml(label) +
+export function working(text: string, spoken: string, share: number | null = null): string {
+  const bar =
+    share === null
+      ? ""
+      : '<span class="pb" role="progressbar" aria-label="' +
+        escapeHtml(spoken) +
         '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
         String(Math.round(share * 100)) +
         '" data-p="' +
         share.toFixed(3) +
-        '"><i></i></div>';
-}
-
-/** Work going on: the wave, and under it what is happening; `amount` at the end when known. */
-export function working(
-  text: string,
-  spoken: string,
-  share: number | null = null,
-  amount = ""
-): string {
+        '"><i></i></span>';
   return (
-    '<div class="working">' +
-    wave(share, spoken) +
-    '<p role="status"><span>' +
-    escapeHtml(text) +
+    '<button type="button" class="btn pri held' +
+    (bar ? " withbar" : "") +
+    '" disabled><span role="status">' +
+    escapeHtml(text || spoken) +
     "</span>" +
-    (amount ? "<span>" + escapeHtml(amount) + "</span>" : "") +
-    "</p></div>"
+    bar +
+    "</button>"
   );
 }
 
@@ -229,10 +217,17 @@ export function step(
   );
 }
 
-/** This computer's address, large, with the clipboard one click away; `labelled` names it. */
-export function addressBox(state: InstallerState, address: string, labelled = true): string {
+/** This computer's address, with the clipboard one click away; `labelled` names it, `large` is to check it by. */
+export function addressBox(
+  state: InstallerState,
+  address: string,
+  labelled = true,
+  large = false
+): string {
   return (
-    '<div class="addr"><div>' +
+    '<div class="addr' +
+    (large ? " big" : "") +
+    '"><div>' +
     (labelled ? '<p class="lbl">' + escapeHtml(say(state, "dev_address_label")) + "</p>" : "") +
     '<p class="ip">' +
     escapeHtml(address) +
