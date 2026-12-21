@@ -26,6 +26,9 @@ data class Words(val key: String, val values: List<String>) {
 
 data class Problem(val code: String, val words: Words)
 
+/** The box of the TV's dialog under the focus (-1 the switch) and the digits typed into each box. */
+data class Typed(val focus: Int, val parts: List<String>)
+
 data class Progress(val sent: Long, val total: Long)
 
 /** A newer installer than this one: its tag and its release page on github.com (src/app.ts). */
@@ -68,6 +71,8 @@ data class EngineState(
     val remoteFor: String? = null,
     /** Where the set-up stopped (types.ts, remoteStop): old, silent; the person goes on with the remote. */
     val remoteStop: String? = null,
+    /** What the keys typed in the TV's dialog (types.ts, typed): the focused box, -1 for the switch. */
+    val typed: Typed? = null,
 ) {
     /** The install is writing to the TV: leaving now would leave it half done. */
     val writing: Boolean
@@ -127,6 +132,10 @@ data class EngineState(
                 remote = json.text("remote"),
                 remoteFor = json.text("remoteFor"),
                 remoteStop = json.text("remoteStop"),
+                typed = json.optJSONObject("typed")?.let { typed ->
+                    val parts = typed.optJSONArray("parts") ?: JSONArray()
+                    Typed(typed.optInt("focus", -1), (0 until parts.length()).map(parts::optString))
+                },
             )
         }
     }
