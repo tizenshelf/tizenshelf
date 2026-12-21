@@ -1,7 +1,6 @@
 # Design
 
-How the store looks and moves on a TV, and the limits that a change to a screen
-must keep. The values are in
+The values are in
 [`packages/store/src/page/tokens.ts`](../packages/store/src/page/tokens.ts).
 Use a token. Do not write a new colour, radius or duration in a screen.
 

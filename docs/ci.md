@@ -1,9 +1,6 @@
 # Continuous integration
 
-For a contributor with a red check, and for a maintainer: each workflow in
-`.github/workflows/`, what it checks, when it runs, the local command that
-does the same, and what to do when it is red. The `main` ruleset
-requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
+The `main` ruleset requires four checks: `required` (from `ci`), `analyze` (from `codeql`),
 `commitlint` (from `commits`) and `tv-pass` (from `release-pr`).
 
 | Workflow            | What it checks                                                                                                                                                                | When                                        | Locally                                                                           | When it is red                                                                                              |

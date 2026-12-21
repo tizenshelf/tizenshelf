@@ -1,8 +1,5 @@
 # Versions and support
 
-This page tells what a version number of TizenShelf means, how long a store
-can read the catalog, and which versions get fixes.
-
 ## Version numbers
 
 TizenShelf uses [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.

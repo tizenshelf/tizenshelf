@@ -1,8 +1,7 @@
 # Which TVs work
 
 TizenShelf is for Samsung TVs with Tizen 3.0 or newer: TVs from 2017 on.
-This page tells on which Tizen versions it is tested, how, and when. Only
-what is on this page is proven.
+Only what is on this page is proven.
 
 ## The tests
 

@@ -1,7 +1,7 @@
 # Follow one flow: install an app
 
-This page follows one install, from the **Install** button to the app on the
-TV. Each step names one function and its file.
+One install, from the **Install** button to the app on the TV. Each step
+names one function and its file.
 
 ## What starts it
 

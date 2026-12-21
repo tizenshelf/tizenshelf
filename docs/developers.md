@@ -1,8 +1,8 @@
 # For developers
 
-For people who make TV apps or TizenBrew modules: how to check your app, run
-it on your TV and propose it to the catalog, with the `tizenshelf` command.
-To work on TizenShelf itself, read [CONTRIBUTING.md](../CONTRIBUTING.md).
+The `tizenshelf` command checks your app or TizenBrew module, runs it on your
+TV and proposes it to the catalog. To work on TizenShelf itself, read
+[CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## The `tizenshelf` command
 

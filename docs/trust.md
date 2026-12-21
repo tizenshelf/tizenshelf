@@ -1,9 +1,7 @@
 # Catalog and trust
 
-For a person who wants to know why to trust an app from the store: where the
-apps come from, how the catalog checks them, how the catalog is signed and
-what your TV checks before an install. [How it stays safe](security-model.md)
-names the code that does each step.
+[How it stays safe](security-model.md) names the code behind each check on
+this page.
 
 The catalog is live at
 [tizenshelf.github.io/tizenshelf-catalog](https://tizenshelf.github.io/tizenshelf-catalog/).

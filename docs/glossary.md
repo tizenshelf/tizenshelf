@@ -1,7 +1,7 @@
 # Glossary
 
-The TizenShelf documents use one term for one thing. This page lists the
-terms. The names in **bold** are the names on the TV screen.
+One term for one thing. The names in **bold** are the names on the TV
+screen.
 
 | Term                | Meaning                                                                                                        | Do not write                       |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
