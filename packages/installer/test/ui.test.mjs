@@ -48,7 +48,9 @@ test("every step renders its words and its drawing of the TV", () => {
   assert.match(developer, /Set up on the TV<\/button>/);
   assert.match(developer, /enters this computer&#39;s address/);
   assert.match(developer, /data-art="developer"/);
-  assert.match(developer, /data-back/);
+  // No back button: the bar says a step back exists, and Alt+Left takes it (client.ts).
+  assert.match(developer, /<header class="bar" lang="en" data-can-back>/);
+  assert.doesNotMatch(developer, /data-back/);
 
   // The TV answered: the sign-in opens on the tick, and the page shows the rest after Continue.
   const signIn = renderView(
@@ -75,14 +77,16 @@ test("every step renders its words and its drawing of the TV", () => {
 
 test("the last screen says what was seen, and leads back to a restart that was not", () => {
   const done = renderView(at("done", { restartSeen: true }), NO_UPDATE);
-  assert.match(done, /TizenShelf is ready/);
-  assert.match(done, /The TV restarted and can install apps/);
+  assert.match(
+    done,
+    /TizenShelf is on your TV<\/h1><p class="body">Open it from <b>Apps<\/b> on the TV\./
+  );
   assert.match(done, /data-art="done"/);
   assert.doesNotMatch(done, /<button|Restart not seen/);
   const unseen = renderView(at("done"), { ...NO_UPDATE, quits: true });
   assert.match(unseen, /<h1[^>]*>Check one thing on the TV/);
   assert.match(unseen, /<li class="miss">[^]*Restart not seen/);
-  assert.doesNotMatch(unseen, /TizenShelf is ready|can install apps</);
+  assert.doesNotMatch(unseen, /TizenShelf is on your TV/);
   assert.match(unseen, /&quot;back&quot;\}">Back to the restart<[^]*data-quit>Done</);
 });
 
@@ -140,20 +144,24 @@ test("the last screen says the version the TV has, and is not ready after a rene
   assert.doesNotMatch(updated, /Restart|restarted/);
   const same = { version: "0.11.0", before: "0.11.0", old: false };
   const installed = done({ restartSeen: true, store: same });
-  assert.match(installed, /TizenShelf is ready[^]*Version 0\.11\.0 is on the TV/);
+  assert.match(installed, /<h1[^>]*>TizenShelf is on your TV</);
   const renewed = done({ restartSeen: true, identity: { validUntil: null, renewal: true } });
   assert.match(renewed, /<h1[^>]*>The certificate is renewed</);
-  assert.doesNotMatch(renewed, /is ready/);
+  assert.doesNotMatch(renewed, /is on your TV/);
 });
 
 test("Developer Mode back to the TV is drawn like the Developer Mode step, with the TV's own address", () => {
   const lock = renderView(at("lock"), NO_UPDATE);
   assert.match(lock, /Point Developer mode back at the TV/);
   assert.match(lock, /data-art="set"[^]*>127\.0\.0\.1<\/text>/);
-  assert.match(lock, /Set up on the TV<\/button>[^]*enters 127\.0\.0\.1\./);
-  // Waiting while the engine sees the TV: the wave, and no way past the step.
-  assert.match(lock, /class="working"/);
-  assert.doesNotMatch(lock, /I restarted the TV|data-back/);
+  // The line says what the press does, above the press; then the restart.
+  assert.match(lock, /enters 127\.0\.0\.1\.[^]*Set up on the TV<\/button>[^]*Restart the TV/);
+  // Waiting while the engine sees the TV: the line under way, and no way past the step.
+  assert.match(
+    lock,
+    /class="waiting" role="status"><i class="dot"><\/i>Waiting for the TV to have 127/
+  );
+  assert.doesNotMatch(lock, /I restarted the TV|data-can-back/);
   const notSet = (value, lockLate = null) =>
     renderView(
       at("lock", {
@@ -210,32 +218,31 @@ test("the install stops while nothing is on the TV, and says so", () => {
     /<h1 class="hl" tabindex="-1">Stopped<\/h1><p class="body">Nothing was installed\. The TV is as it was\./
   );
   assert.doesNotMatch(stopped, /role="alert"/, "the person's choice, not a failure");
-  assert.match(stopped, /data-art="trusted"/);
+  assert.match(stopped, /data-art="stopped"/);
   assert.match(stopped, /&quot;install&quot;\}">Install again/);
   assert.deepEqual(parseAction('{"type":"cancel"}'), { type: "cancel" });
 });
 
-test("the busy wave keeps moving under reduced motion and without registered properties", () => {
+test("a step change moves the words only where motion is welcome; nothing loops", () => {
   const css = stylesheet();
+  assert.match(css, /\.in \.words\{animation:fadein [^}]*,rise /);
   const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion:reduce)"));
-  assert.match(
-    reduced,
-    /\.wave\.busy i\{animation:breath [^}]*!important\}/,
-    "a slow breath of the head"
-  );
-  assert.match(css, /@keyframes breath\{from\{opacity:1\}to\{opacity:0\.4\}\}/, "opacity only");
-  assert.match(css, /\.plain \.wave\.busy i\{animation:glide-left /, "the head glides by left");
-  assert.match(css, /@keyframes glide-left\{from\{left:-34%\}to\{left:100%\}\}/);
+  assert.doesNotMatch(reduced.match(/\.in \.words\{[^}]*\}/)[0], /rise/, "opacity only");
+  assert.match(reduced, /\.out \.words\{transform:none\}/);
+  assert.doesNotMatch(css, /infinite/);
 });
 
-test("the wave is the one progress, determinate only while bytes are counted", () => {
+test("the main button holds the work, with a bar only while bytes are counted", () => {
   const searching = renderView(
     { ...initialState(), busy: { key: "find_looking", values: [] } },
     NO_UPDATE
   );
   assert.match(searching, /<main lang="en" class="stage" data-step="find">/);
-  assert.match(searching, /class="wave busy" role="progressbar"/);
-  assert.match(searching, /role="progressbar" aria-label="Looking for your TV"/);
+  assert.match(
+    searching,
+    /class="btn pri held" disabled><span role="status">Searching<\/span><\/button>/
+  );
+  assert.doesNotMatch(searching, /role="progressbar"/);
   assert.doesNotMatch(searching, />Next</, "no Next before there is a TV");
   // The address can be typed while the search runs.
   assert.match(searching, /class="btn sec" data-open="address">Enter address/);
@@ -244,9 +251,9 @@ test("the wave is the one progress, determinate only while bytes are counted", (
     at("install", { busy: { key: "install_phase_signing", values: [] } }),
     NO_UPDATE
   );
-  assert.equal(signing.match(/role="progressbar"/g).length, 1);
-  assert.match(signing, /class="wave busy"/);
-  assert.match(signing, /<li class="now"><i><\/i>Signing</);
+  assert.doesNotMatch(signing, /role="progressbar"/);
+  assert.match(signing, /<span role="status">Signing<\/span>/);
+  assert.match(signing, /<p class="stages" aria-hidden="true"><span class="on">Signing</);
   assert.doesNotMatch(signing, /on-ready/, "work under way is not interrupted by the tick");
 
   const sending = renderView(
@@ -256,9 +263,12 @@ test("the wave is the one progress, determinate only while bytes are counted", (
     }),
     NO_UPDATE
   );
-  assert.match(sending, /aria-valuenow="50" data-p="0\.500"/);
-  assert.match(sending, /5\.0 MB of 10\.0 MB/);
-  assert.match(sending, /<li class="done"><svg[^]*?Signed</);
+  assert.match(
+    sending,
+    /aria-label="Sending to the TV, 5\.0 MB of 10\.0 MB"[^>]*aria-valuenow="50" data-p="0\.500"/
+  );
+  assert.match(sending, /<span role="status">Sending to the TV 50%<\/span>/);
+  assert.match(sending, /<span>Signed<\/span><span class="on">Sending</);
   assert.doesNotMatch(sending, /data-act="\{&quot;type&quot;:&quot;install/);
 
   const phone = renderView(at("developer-mode", { device: "phone" }), NO_UPDATE);
@@ -276,7 +286,7 @@ test("a failure is stated once, then what to do, with the action that does it", 
   assert.match(timeout, /role="alert"[^]*bring this computer closer to the Wi-Fi router/);
   assert.match(timeout, /data-art="install-failed"/);
   assert.match(timeout, /&quot;install&quot;\}">Try again/);
-  assert.match(timeout, /data-back/, "a failed install may go back to Developer Mode");
+  assert.match(timeout, /data-can-back/, "a failed install may go back to Developer Mode");
   const unreachable = renderView(
     at("install", { problem: { code: "SDB_UNREACHABLE", words: { key: "done", values: [] } } }),
     NO_UPDATE
@@ -315,7 +325,7 @@ test("a failure is stated once, then what to do, with the action that does it", 
     NO_UPDATE
   );
   assert.match(restart, /class="att" role="status">The TV has the right address/);
-  assert.match(restart, /data-art="restart"/);
+  assert.match(restart, /data-art="set"/);
 });
 
 test("a TV the search does not reach can be typed in by its address", () => {
@@ -329,7 +339,7 @@ test("a TV the search does not reach can be typed in by its address", () => {
   );
   assert.match(none, /No TV found/);
   assert.match(none, /Turn the TV on, and put it on the same network as this computer\./);
-  assert.match(none, /data-open="address">Enter the TV&#39;s address/);
+  assert.match(none, /data-open="address">Enter address/);
   assert.match(none, /<form class="sheet" data-form="address"/);
   const wrong = renderView(
     {
@@ -338,7 +348,10 @@ test("a TV the search does not reach can be typed in by its address", () => {
     },
     NO_UPDATE
   );
-  assert.match(wrong, /aria-invalid="true"[^]*help bad">No Samsung TV answers at 192\.0\.2\.77/);
+  assert.match(
+    wrong,
+    /aria-invalid="true"[^]*help bad"><svg[^]*<\/svg>No Samsung TV answers at 192\.0\.2\.77\./
+  );
   assert.deepEqual(parseAction('{"type":"address","ip":"192.0.2.77"}'), {
     type: "address",
     ip: "192.0.2.77"
@@ -378,6 +391,10 @@ test("every colour and size comes from the tokens module", () => {
   }
   const page = renderPage(initialState(), NO_UPDATE);
   assert.match(page, /<link rel="stylesheet" href="style.css">/);
+  // The page carries the store's font as it is in the runtime package.
+  const { OVERPASS_WOFF2 } = require("../build/ui/font.js");
+  const font = path.join(here, "..", "..", "runtime", "fonts", "Overpass-latin.woff2");
+  assert.equal(OVERPASS_WOFF2, fs.readFileSync(font).toString("base64"));
 });
 
 test("the page script is plain and sends only what the server accepts", () => {
@@ -425,7 +442,10 @@ test("one press opens the dialog, the other types; each line is an act, never a 
   assert.doesNotMatch(typed, /saved|right address|Developer mode on</);
   assert.match(typed, /data-art="set"/);
   // Without the TV's help the remote is the way again, never a blind key.
-  assert.match(pressed("failed"), /did not answer[^]*<p class="or">The installer opens/);
+  assert.match(
+    pressed("failed"),
+    /The installer opens[^]*Set up on the TV<\/button>[^]*did not answer/
+  );
   const old = renderView(at("developer-mode", { remoteStop: "old" }), NO_UPDATE);
   assert.match(old, /does not tell the installer[^]*<kbd>1<\/kbd>[^]*Type 192\.0\.2\.18<\/button>/);
   assert.doesNotMatch(old, /tv-set-up/);
@@ -682,7 +702,7 @@ test("a TizenShelf from another certificate is answered with one button that rem
     NO_UPDATE
   );
   assert.match(asked, /Remove and install/);
-  assert.match(asked, /What removing it deletes on the TV/);
+  assert.match(asked, /<b>Removing it deletes<\/b> TizenShelf/);
   assert.doesNotMatch(asked, /role="alert"/, "a question, not a failure");
   assert.doesNotMatch(asked, /&quot;install&quot;/);
   assert.deepEqual(parseAction('{"type":"replace"}'), { type: "replace" });
@@ -823,7 +843,7 @@ test("the page speaks the system's language where the store has it, else English
   assert.match(italian, /<main lang="it" class="stage"/);
   assert.doesNotMatch(italian, /Looking for your TV/);
   const arabic = renderView(at("developer-mode"), { ...NO_UPDATE, lang: "ar-EG" });
-  assert.match(arabic, /<header class="bar" lang="ar" dir="rtl">/);
+  assert.match(arabic, /<header class="bar" lang="ar" dir="rtl"/);
   // The device is named in the language too: no English words in its place.
   assert.doesNotMatch(arabic, /this computer|\{here\}/);
   const serbian = renderView(initialState(), { ...NO_UPDATE, lang: "sr-Latn-RS" });

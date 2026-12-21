@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The desktop page as the app ships it (www/ from scripts/build.mjs) in a headless browser, frame by
 // frame, while "Search again" runs: a search that ends within 400 ms changes nothing on the screen;
-// a longer one shows "Looking" after 400 ms, through a fade, and nothing ever slides or scales. The
+// a longer one shows "Looking" after 400 ms, through a fade with a small rise, and nothing scales. The
 // Rust host is replaced in the page by answers with a delay the test sets.
 // Skipped where no Chromium is installed.
 /* global window, document, getComputedStyle, requestAnimationFrame -- page code. */
@@ -136,9 +136,16 @@ test("search again: no change under 400 ms, then a fade to Looking", { skip }, a
   // A fade through: the old words faded out before the new ones came, which then fade in.
   assert.ok(frames[changed - 1].opacity < 0.2, "faded out: " + frames[changed - 1].opacity);
   assert.ok(frames[changed].opacity < 0.5 && frames.at(-1).opacity === 1);
+  // The words only rise: at most 6 px up on the way out, from at most 10 px below on the way in;
+  // nothing scales, and at rest they have no transform.
+  const rise = (frame) =>
+    frame.transform === "none"
+      ? 0
+      : /^matrix\(1, 0, 0, 1, 0, (-?[\d.]+)\)$/.exec(frame.transform)?.[1];
   assert.ok(
-    frames.every((frame) => frame.transform === "none"),
-    "nothing slides or scales"
+    frames.every((frame) => rise(frame) !== undefined && rise(frame) >= -6 && rise(frame) <= 10),
+    "a small rise, nothing scales"
   );
+  assert.equal(frames.at(-1).transform, "none");
   assert.deepEqual(errors, []);
 });

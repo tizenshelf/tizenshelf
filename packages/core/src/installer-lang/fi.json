@@ -48,10 +48,9 @@
   "art_sign_in": "Samsungin varmenne televisiollesi",
   "art_installing_desc": "Televisio, johon TizenShelfiä asennetaan",
   "art_lock": "Television Developer mode -näyttö, päällä, Host PC IP on 127.0.0.1",
-  "art_lock_restart": "Television Developer mode -näyttö, päällä, Host PC IP on 127.0.0.1; televisio on käynnistettävä uudelleen",
-  "art_restarting": "Televisio, pimeänä uudelleenkäynnistyksen ajan",
   "art_done": "TizenShelf television sovellusten joukossa",
   "find_looking": "Etsitään televisiotasi",
+  "find_searching": "Haetaan",
   "find_body": "Kytke televisio päälle, jos se on pois päältä.",
   "find_tvs": "Televisiosi",
   "find_one_title": "Onko tämä televisiosi?",
@@ -70,8 +69,8 @@
     "phone": "Yhdistä Wi-Fi-verkkoon"
   },
   "find_wifi_body": {
-    "computer": "Käytä verkkoa, johon televisiosi on yhdistetty. Haku alkaa itsestään, kun tämä tietokone on yhdistetty.",
-    "phone": "Käytä Wi-Fi-verkkoa, johon televisiosi on yhdistetty. Haku alkaa itsestään, kun tämä puhelin on yhdistetty."
+    "computer": "Käytä verkkoa, johon televisiosi on yhdistetty. Haku alkaa itsestään.",
+    "phone": "Käytä Wi-Fi-verkkoa, johon televisiosi on yhdistetty. Haku alkaa itsestään."
   },
   "find_local_title": "Salli pääsy lähellä oleviin laitteisiin",
   "find_local_body": {
@@ -86,7 +85,7 @@
   "address_label": "Television osoite",
   "address_go": "Yhdistä",
   "address_asking": "Kysytään televisiolta osoitteessa {1}",
-  "address_none": "Osoitteesta {1} ei vastaa Samsung-televisio. Televisiossa osoite on kohdassa Asetukset, Yleiset, Verkko, Verkon tila, IP-asetukset.",
+  "address_none": "Osoitteesta {1} ei vastaa Samsung-televisio.",
   "wifi_title": {
     "computer": "Yhdistä tämä tietokone television verkkoon",
     "phone": "Yhdistä tämä puhelin television Wi-Fi-verkkoon"
@@ -143,10 +142,7 @@
     "computer": "Televisiosi luottaa tähän tietokoneeseen",
     "phone": "Televisiosi luottaa tähän puhelimeen"
   },
-  "ready_body": {
-    "computer": "Voit laskea kaukosäätimen kädestäsi. Loput tehdään tällä tietokoneella.",
-    "phone": "Voit laskea kaukosäätimen kädestäsi. Loput tehdään tällä puhelimella."
-  },
+  "ready_body": "Voit laskea kaukosäätimen kädestäsi.",
   "ready_cert_until": {
     "computer": "Tällä tietokoneella on jo tämän television varmenne. Sen viimeinen voimassaolopäivä on {1}. TizenShelf asennetaan sillä.",
     "phone": "Tällä puhelimella on jo tämän television varmenne. Sen viimeinen voimassaolopäivä on {1}. TizenShelf asennetaan sillä."
@@ -156,10 +152,7 @@
     "phone": "Tällä puhelimella on jo tämän television varmenne. TizenShelf asennetaan sillä."
   },
   "sign_in_title": "Kirjaudu Samsung-tilille",
-  "sign_in_body": {
-    "computer": "Samsung tekee varmenteen, jonka avulla televisiosi tarkistaa sovellukset. Salasanasi menee vain Samsungille; varmenne pysyy tällä tietokoneella ja televisiossasi.",
-    "phone": "Samsung tekee varmenteen, jonka avulla televisiosi tarkistaa sovellukset. Salasanasi menee vain Samsungille; varmenne pysyy tällä puhelimella ja televisiossasi."
-  },
+  "sign_in_body": "Samsung tekee varmenteen, jonka avulla televisiosi tarkistaa sovellukset. Salasanasi menee vain Samsungille.",
   "sign_in_reinstall": "Uusi varmenne tarkoittaa, että toisella varmenteella asennetut sovellukset, kuten Nuvio tai TizenBrew, on asennettava uudelleen.",
   "sign_in_asking": "Pyydetään varmennetta Samsungilta",
   "sign_in_paste_instead": "Liitä itse",
@@ -168,9 +161,9 @@
   "sign_in_again": "Kirjaudu uudelleen",
   "sign_in_paste": "Liitä vastaus",
   "sign_in_no_answer_title": "Samsungin vastaus ei tullut perille",
-  "sign_in_no_answer_body": "Jos kirjauduit loppuun asti, kopioi selaimen viimeksi näyttämän sivun osoite ja liitä se tähän. Jos et, kirjaudu uudelleen.",
+  "sign_in_no_answer_body": "Jos kirjauduit loppuun, liitä viimeisen sivun osoite. Muuten kirjaudu uudelleen.",
   "sign_in_refused_title": "Samsung ei antanut varmennetta",
-  "sign_in_refused_body": "Tähän asti tehty on tallessa. Samsungin palvelu voi olla ruuhkautunut: yritä uudelleen muutaman minuutin kuluttua.",
+  "sign_in_refused_body": "Tähän asti tehty on tallessa. Yritä uudelleen muutaman minuutin kuluttua.",
   "sign_in_port_title": "Liitä Samsungin vastaus kirjautumisen jälkeen",
   "sign_in_port_body": {
     "computer": "Asennusohjelma ei voi vastaanottaa Samsungin vastausta itse: jokin toinen sovellus tällä tietokoneella saattaa käyttää sen porttia, ja se sovellus voi nähdä kirjautumisesi.",
@@ -178,8 +171,9 @@
   },
   "sign_in_waiting_title": "Odotetaan kirjautumista Samsung-tilille",
   "sign_in_waiting_text": "Tee kirjautuminen loppuun. Asennusohjelma vastaanottaa Samsungin vastauksen itse.",
+  "sign_in_waiting": "Odotetaan Samsungia",
   "paste_title": "Liitä Samsungin vastaus",
-  "paste_body": "Kirjautumisen jälkeen Samsungin sivulla on osoite. Kopioi koko osoite ja liitä se tähän.",
+  "paste_body": "Kopioi koko osoite sivulta, jonka Samsung näytti kirjautumisen jälkeen.",
   "paste_from_clipboard": "Liitä leikepöydältä",
   "paste_field": "Samsungin vastaus",
   "paste_send": "Lähetä",
@@ -200,6 +194,10 @@
   "install_phase_send": "Lähetetään televisioon",
   "install_phase_sent": "Lähetetty televisioon",
   "install_phase_install": "Asennetaan televisioon",
+  "install_sending_share": "{1} {2}",
+  "install_stage_sending": "Lähetetään",
+  "install_stage_sent": "Lähetetty",
+  "install_stage_installing": "Asennetaan",
   "install_looking": "Katsotaan, mitä televisioon on asennettu",
   "install_removing": "Poistetaan vanha TizenShelf televisiosta",
   "handoff_sending": "Annetaan televisiolle sen varmenne",
@@ -244,9 +242,8 @@
   "fail_space_title": "Televisiossa ei ole sille tilaa",
   "fail_space_body": "Poista televisiosta sovellus, jota et enää käytä, ja yritä sitten uudelleen.",
   "fail_other_cert_title": "TizenShelf on jo televisiossa",
-  "fail_other_cert_body": "Se on asennettu toisella varmenteella, ja televisio hyväksyy uuden varmenteen vasta, kun se kopio on poistettu.",
-  "replace_lost_title": "Mitä poistaminen hävittää televisiosta",
-  "replace_lost_body": "TizenShelfin asetukset, luettelo sen asentamista sovelluksista ja päivitysten kumoamista varten säilytetyt kopiot. Sovellukset pysyvät televisiossa, mutta uusi TizenShelf ei voi päivittää niitä. Jos haluat päivittää sovelluksen, poista se ja asenna se uudelleen: tämä poistaa sovelluksen tiedot, kuten kirjautumiset.",
+  "fail_other_cert_body": "Siinä on toinen varmenne. Poista se ensin, sitten uusi sopii.",
+  "replace_lost_body": "<b>Poistaminen poistaa</b> TizenShelfin asetukset ja päivitysten kopiot. Sovellukset jäävät, mutta uusi TizenShelf ei voi päivittää niitä.",
   "replace_action": "Poista ja asenna",
   "fail_remove_title": "Vanha TizenShelf jäi televisioon",
   "fail_remove_body": "Poista se televisiosta (Apps, pidä OK painettuna TizenShelfin kohdalla) ja yritä sitten uudelleen.",
@@ -267,7 +264,6 @@
     "phone": "Tämän puhelimen osoite television Wi-Fi-verkossa ei ole kotiverkon osoite, eikä televisio ota varmennetta vastaan mistään muusta osoitteesta. Yhdistä tämä puhelin samaan reitittimeen kuin televisio ilman VPN:ää ja yritä sitten uudelleen."
   },
   "lock_title": "Palauta Developer mode osoittamaan televisioon",
-  "lock_body": "Jäljellä on kaksi vaihetta: tämä osoite ja sitten uudelleenkäynnistys. TizenShelf ei voi asentaa sovelluksia ennen kuin molemmat on tehty.",
   "lock_waiting": "Odotetaan, että televisiossa on 127.0.0.1",
   "lock_step_address": "Jätä Developer mode päälle ja paina [Down] Host PC IP -kenttään asti.",
   "lock_or_enter": "Tai kirjoita <b>127.0.0.1</b>.",
@@ -277,21 +273,13 @@
     "computer": "Televisiossa on yhä tämän tietokoneen osoite. Vaihda sen tilalle 127.0.0.1.",
     "phone": "Televisiossa on yhä tämän puhelimen osoite. Vaihda sen tilalle 127.0.0.1."
   },
-  "restart_title": "Käynnistä nyt televisio uudelleen",
-  "restart_body": "Osoite on oikein. TizenShelf voi asentaa sovelluksia vasta uudelleenkäynnistyksen jälkeen.",
-  "restart_hold": "Pidä kaukosäätimen <b>virtapainiketta</b> painettuna noin 5 sekuntia.",
-  "restart_release": "Päästä irti, kun televisio on sammunut ja käynnistynyt uudelleen.",
-  "restart_waiting": "Odotetaan, että televisio sammuu",
-  "restarting_title": "Televisio käynnistyy uudelleen",
-  "restarting_body": "Tämä kestää yhdestä kahteen minuuttia. Sinun ei tarvitse tehdä nyt mitään: pidä asennusohjelma auki.",
-  "restarting_waiting": "Odotetaan, että televisio palaa",
   "restart_missed": "Käynnistitkö sen jo uudelleen? Asennusohjelma ei nähnyt sitä.",
   "lock_still_waiting": "Televisio ei ole vastannut 3 minuuttiin. Onko se päällä, ja käynnistyikö se uudelleen?",
   "lock_restarted": "Käynnistin television uudelleen",
   "lock_notification_title": "Televisiossa on vielä yksi vaihe",
   "lock_notification": "Vaihda Host PC IP takaisin osoitteeksi 127.0.0.1 ja käynnistä televisio uudelleen, jotta TizenShelf voi asentaa sovelluksia.",
-  "done_title": "TizenShelf on valmis",
-  "done_body": "Avaa se television kohdasta <b>Apps</b>. Tästä lähtien asennat ja päivität kaiken siellä kaukosäätimellä.",
+  "done_title": "TizenShelf on televisiossasi",
+  "done_body": "Avaa se television kohdasta <b>Apps</b>.",
   "done_on_tv": "TizenShelf on televisiossa",
   "done_restarted": "Televisio käynnistyi uudelleen ja voi asentaa sovelluksia",
   "unproven_title": "Tarkista yksi asia televisiosta",
@@ -314,14 +302,10 @@
   },
   "auto_lock_intro": "Asennusohjelma avaa televisiossa Developer moden ja kirjoittaa 127.0.0.1. Älä käytä kaukosäädintä sillä aikaa.",
   "auto_choose_on": "Valitse televisiossa <b>On</b>.",
-  "auto_choose_ok": "Valitse televisiossa <b>OK</b>.",
   "auto_check": "Tarkista, että televisio näyttää tämän osoitteen, ja valitse sitten <b>OK</b>:",
-  "auto_on": "Developer mode päällä",
-  "auto_address": "Osoite {1} tallennettu",
   "auto_no_dialog": "Eikö televisiossa näy Developer mode -ikkunaa? Paina Apps-näkymässä [1][2][3][4][5] ja sitten:",
   "auto_old": "Tämä televisio ei kerro asennusohjelmalle, mitä sen näytöllä on. Tee nämä vaiheet kaukosäätimellä.",
   "auto_silent": "Televisio lakkasi vastaamasta, joten asennusohjelma lopetti näppäinten painamisen. Tee nämä vaiheet kaukosäätimellä.",
-  "auto_not_taken": "Osoite ei mennyt televisioon. Tee nämä vaiheet kaukosäätimellä.",
   "there_body": "Versio {1}. Se päivittyy itse televisiossa ja säilyttää asetuksensa ja sovelluksensa.",
   "there_current": "Versio {1}. Mitään ei tarvitse asentaa.",
   "there_open": "Avaa televisiossa",

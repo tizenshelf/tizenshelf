@@ -48,10 +48,9 @@
   "art_sign_in": "Samsung'un TV'niz için verdiği sertifika",
   "art_installing_desc": "TizenShelf'in yüklenmekte olduğu TV",
   "art_lock": "TV'nin Developer mode ekranı, açık, Host PC IP 127.0.0.1",
-  "art_lock_restart": "TV'nin Developer mode ekranı, açık, Host PC IP 127.0.0.1; TV'nin yeniden başlatılması gerekiyor",
-  "art_restarting": "Yeniden başlarken ekranı karanlık TV",
   "art_done": "TV'deki uygulamalar arasında TizenShelf",
   "find_looking": "TV'niz aranıyor",
+  "find_searching": "Aranıyor",
   "find_body": "Kapalıysa TV'yi açın.",
   "find_tvs": "TV'leriniz",
   "find_one_title": "TV'niz bu mu?",
@@ -70,8 +69,8 @@
     "phone": "Wi-Fi ağına bağlanın"
   },
   "find_wifi_body": {
-    "computer": "TV'nizin bağlı olduğu ağı kullanın. Bu bilgisayar bağlandığında arama kendiliğinden başlar.",
-    "phone": "TV'nizin bağlı olduğu Wi-Fi ağını kullanın. Bu telefon bağlandığında arama kendiliğinden başlar."
+    "computer": "TV'nizin bağlı olduğu ağı kullanın. Arama kendiliğinden başlar.",
+    "phone": "TV'nizin bağlı olduğu Wi-Fi ağını kullanın. Arama kendiliğinden başlar."
   },
   "find_local_title": "Yakındaki cihazlara erişime izin verin",
   "find_local_body": {
@@ -86,7 +85,7 @@
   "address_label": "TV adresi",
   "address_go": "Bağlan",
   "address_asking": "{1} adresindeki TV'ye soruluyor",
-  "address_none": "{1} adresinde yanıt veren bir Samsung TV yok. TV'de adres şurada yazar: Ayarlar, Genel, Ağ, Ağ Durumu, IP Ayarları.",
+  "address_none": "{1} adresinde yanıt veren bir Samsung TV yok.",
   "wifi_title": {
     "computer": "Bu bilgisayarı TV'nin bağlı olduğu ağa bağlayın",
     "phone": "Bu telefonu TV'nin bağlı olduğu Wi-Fi ağına bağlayın"
@@ -143,10 +142,7 @@
     "computer": "TV'niz bu bilgisayara güveniyor",
     "phone": "TV'niz bu telefona güveniyor"
   },
-  "ready_body": {
-    "computer": "Kumandayı bırakabilirsiniz. Gerisi bu bilgisayarda yapılır.",
-    "phone": "Kumandayı bırakabilirsiniz. Gerisi bu telefonda yapılır."
-  },
+  "ready_body": "Kumandayı bırakabilirsiniz.",
   "ready_cert_until": {
     "computer": "Bu bilgisayarda bu TV için zaten bir sertifika var; {1} tarihine kadar geçerli. TizenShelf bununla yüklenir.",
     "phone": "Bu telefonda bu TV için zaten bir sertifika var; {1} tarihine kadar geçerli. TizenShelf bununla yüklenir."
@@ -156,10 +152,7 @@
     "phone": "Bu telefonda bu TV için zaten bir sertifika var. TizenShelf bununla yüklenir."
   },
   "sign_in_title": "Samsung hesabınızda oturum açın",
-  "sign_in_body": {
-    "computer": "TV'nizin uygulamaları denetlerken kullandığı sertifikayı Samsung oluşturur. Parolanız yalnızca Samsung'a gider; sertifika bu bilgisayarda ve TV'nizde kalır.",
-    "phone": "TV'nizin uygulamaları denetlerken kullandığı sertifikayı Samsung oluşturur. Parolanız yalnızca Samsung'a gider; sertifika bu telefonda ve TV'nizde kalır."
-  },
+  "sign_in_body": "TV'nizin uygulamaları denetlerken kullandığı sertifikayı Samsung oluşturur. Parolanız yalnızca Samsung'a gider.",
   "sign_in_reinstall": "Yeni sertifika, Nuvio veya TizenBrew gibi başka bir sertifikayla yüklenmiş uygulamaların yeniden yüklenmesi gerektiği anlamına gelir.",
   "sign_in_asking": "Samsung'dan sertifika isteniyor",
   "sign_in_paste_instead": "Bunun yerine yapıştır",
@@ -168,9 +161,9 @@
   "sign_in_again": "Yeniden oturum aç",
   "sign_in_paste": "Yanıtı yapıştır",
   "sign_in_no_answer_title": "Samsung'un yanıtı gelmedi",
-  "sign_in_no_answer_body": "Oturum açmayı bitirdiyseniz tarayıcının gösterdiği son sayfanın adresini kopyalayıp buraya yapıştırın. Bitirmediyseniz yeniden oturum açın.",
+  "sign_in_no_answer_body": "Oturum açmayı bitirdiyseniz son sayfanın adresini yapıştırın. Bitirmediyseniz yeniden oturum açın.",
   "sign_in_refused_title": "Samsung sertifika vermedi",
-  "sign_in_refused_body": "Buraya kadar yaptıklarınız korundu. Samsung'un hizmeti yoğun olabilir: birkaç dakika sonra yeniden deneyin.",
+  "sign_in_refused_body": "Buraya kadar yaptıklarınız korundu. Birkaç dakika sonra yeniden deneyin.",
   "sign_in_port_title": "Oturum açtıktan sonra Samsung'un yanıtını yapıştırın",
   "sign_in_port_body": {
     "computer": "Yükleyici Samsung'un yanıtını kendisi alamıyor: bu bilgisayardaki başka bir uygulama onun bağlantı noktasını kullanıyor olabilir ve o uygulama oturum açma bilgilerinizi görebilir.",
@@ -178,8 +171,9 @@
   },
   "sign_in_waiting_title": "Samsung oturumu bekleniyor",
   "sign_in_waiting_text": "Oturum açmayı bitirin. Yükleyici Samsung'un yanıtını kendisi alır.",
+  "sign_in_waiting": "Samsung bekleniyor",
   "paste_title": "Samsung'un yanıtını yapıştırın",
-  "paste_body": "Oturum açtıktan sonra Samsung'un sayfasında bir adres olur. Adresin tamamını kopyalayıp buraya yapıştırın.",
+  "paste_body": "Oturum açtıktan sonra Samsung'un gösterdiği sayfanın adresinin tamamını kopyalayın.",
   "paste_from_clipboard": "Panodan yapıştır",
   "paste_field": "Samsung'un yanıtı",
   "paste_send": "Gönder",
@@ -200,6 +194,10 @@
   "install_phase_send": "TV'ye gönderiliyor",
   "install_phase_sent": "TV'ye gönderildi",
   "install_phase_install": "TV'ye yükleniyor",
+  "install_sending_share": "{1} {2}",
+  "install_stage_sending": "Gönderiliyor",
+  "install_stage_sent": "Gönderildi",
+  "install_stage_installing": "Yükleniyor",
   "install_looking": "TV'de yüklü olanlara bakılıyor",
   "install_removing": "Eski TizenShelf TV'den kaldırılıyor",
   "handoff_sending": "TV'ye sertifikası veriliyor",
@@ -244,9 +242,8 @@
   "fail_space_title": "TV'de bunun için yer yok",
   "fail_space_body": "TV'de artık kullanmadığınız bir uygulamayı silin, sonra yeniden deneyin.",
   "fail_other_cert_title": "TizenShelf zaten TV'de",
-  "fail_other_cert_body": "Başka bir sertifikayla yüklenmiş; TV yeni sertifikayı ancak o kopya kaldırıldıktan sonra kabul eder.",
-  "replace_lost_title": "Kaldırınca TV'den neler silinir",
-  "replace_lost_body": "TizenShelf'in ayarları, yüklediği uygulamaların listesi ve güncellemeleri geri almak için tutulan kopyalar. Uygulamalar TV'de kalır ama yeni TizenShelf onları güncelleyemez. Birini güncellemek için silip yeniden yükleyin: bu, uygulamanın oturum bilgileri gibi verilerini siler.",
+  "fail_other_cert_body": "Başka bir sertifikası var. Önce onu kaldırın, sonra yenisi uyar.",
+  "replace_lost_body": "<b>Kaldırmak siler:</b> TizenShelf'in ayarları ve güncelleme kopyaları. Uygulamalar kalır, ancak yeni TizenShelf onları güncelleyemez.",
   "replace_action": "Kaldır ve yükle",
   "fail_remove_title": "Eski TizenShelf TV'de kaldı",
   "fail_remove_body": "TV'de silin (Apps, TizenShelf üzerinde OK tuşunu basılı tutun), sonra yeniden deneyin.",
@@ -267,7 +264,6 @@
     "phone": "Bu telefonun TV'nin Wi-Fi ağındaki adresi bir ev ağı adresi değil ve TV başka hiçbir adresten sertifika almaz. Bu telefonu VPN olmadan TV ile aynı yönlendiriciye bağlayın, sonra yeniden deneyin."
   },
   "lock_title": "Developer mode yeniden TV'yi göstersin",
-  "lock_body": "İki adım kaldı: bu adres, sonra yeniden başlatma. İkisi de bitene kadar TizenShelf uygulama yükleyemez.",
   "lock_waiting": "TV'de 127.0.0.1 olması bekleniyor",
   "lock_step_address": "Developer mode'u açık bırakın, sonra Host PC IP alanına kadar [Down] tuşuna basın.",
   "lock_or_enter": "Ya da <b>127.0.0.1</b> girin.",
@@ -277,21 +273,13 @@
     "computer": "TV'de hâlâ bu bilgisayarın adresi yazıyor. Bunu 127.0.0.1 yapın.",
     "phone": "TV'de hâlâ bu telefonun adresi yazıyor. Bunu 127.0.0.1 yapın."
   },
-  "restart_title": "Şimdi TV'yi yeniden başlatın",
-  "restart_body": "Adres doğru. TizenShelf ancak yeniden başlatmadan sonra uygulama yükleyebilir.",
-  "restart_hold": "Kumandadaki <b>güç düğmesini</b> yaklaşık 5 saniye basılı tutun.",
-  "restart_release": "TV kapanıp yeniden açılınca bırakın.",
-  "restart_waiting": "TV'nin kapanması bekleniyor",
-  "restarting_title": "TV yeniden başlıyor",
-  "restarting_body": "Bu bir iki dakika sürer. Şimdi yapmanız gereken bir şey yok: yükleyiciyi açık tutun.",
-  "restarting_waiting": "TV'nin geri gelmesi bekleniyor",
   "restart_missed": "Zaten yeniden başlattınız mı? Yükleyici bunu görmedi.",
   "lock_still_waiting": "TV 3 dakikadır yanıt vermiyor. Açık mı ve yeniden başladı mı?",
   "lock_restarted": "TV'yi yeniden başlattım",
   "lock_notification_title": "TV'de bir adım kaldı",
   "lock_notification": "TizenShelf'in uygulama yükleyebilmesi için Host PC IP değerini yeniden 127.0.0.1 yapın ve TV'yi yeniden başlatın.",
-  "done_title": "TizenShelf hazır",
-  "done_body": "TV'de <b>Apps</b> ekranından açın. Bundan sonra her şeyi orada, kumandayla yükler ve güncellersiniz.",
+  "done_title": "TizenShelf TV'nizde",
+  "done_body": "TV'de <b>Apps</b> ekranından açın.",
   "done_on_tv": "TizenShelf TV'de",
   "done_restarted": "TV yeniden başladı ve uygulama yükleyebilir",
   "unproven_title": "TV'de bir şeyi denetleyin",
@@ -314,14 +302,10 @@
   },
   "auto_lock_intro": "Yükleyici TV'de Developer mode'u açar ve 127.0.0.1 girer. Bu sırada kumandayı kullanmayın.",
   "auto_choose_on": "TV'de <b>On</b>'u seçin.",
-  "auto_choose_ok": "TV'de <b>OK</b>'u seçin.",
   "auto_check": "TV'nin bu adresi gösterdiğini kontrol edin, sonra <b>OK</b>'u seçin:",
-  "auto_on": "Developer mode açık",
-  "auto_address": "{1} adresi kaydedildi",
   "auto_no_dialog": "TV'de Developer mode penceresi yok mu? Apps'te [1][2][3][4][5] tuşlarına basın, sonra:",
   "auto_old": "Bu TV ekranında ne olduğunu yükleyiciye söylemiyor. Bu adımları kumandayla yapın.",
   "auto_silent": "TV yanıt vermeyi bıraktı, bu yüzden yükleyici tuşlara basmayı bıraktı. Bu adımları kumandayla yapın.",
-  "auto_not_taken": "Adres TV'ye ulaşmadı. Bu adımları kumandayla yapın.",
   "there_body": "Sürüm {1}. TV'de kendini günceller; ayarlarını ve uygulamalarını korur.",
   "there_current": "Sürüm {1}. Yüklenecek bir şey yok.",
   "there_open": "TV'de aç",

@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The window and the splash are the screens' own surface, light or dark, so nothing flashes between them. -->
 <resources>
-    <color name="tizenshelf_surface">#fff8f5</color>
+    <color name="tizenshelf_surface">#faf8f6</color>
 
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/tizenshelf_surface</item>

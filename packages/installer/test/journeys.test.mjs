@@ -185,6 +185,8 @@ async function heading(page, text) {
 
 /** Clicks the visible control named `name`. */
 async function press(page, name) {
+  // A step back has no button: Alt+Left takes it.
+  if (name === "Back") return page.keyboard.press("Alt+ArrowLeft");
   await page
     .getByRole("button", { name, exact: true })
     .or(page.getByRole("link", { name, exact: true }))
@@ -222,11 +224,11 @@ test("from the first page to Done, with the lock step", { skip }, async (t) => {
   await toSignIn(page, tv);
   await signInByPaste(page);
   await heading(page, "Installing TizenShelf");
-  await page.waitForSelector(".wave[data-p]", { timeout: 4000 });
+  await page.waitForSelector(".pb[data-p]", { timeout: 4000 });
   await heading(page, "Point Developer mode back at the TV");
   tv.trusts = "127.0.0.1";
   tv.restart();
-  await heading(page, "TizenShelf is ready");
+  await heading(page, "TizenShelf is on your TV");
 });
 
 // At the installer's own pace: Developer Mode is checked every 3 s.
@@ -244,10 +246,10 @@ test("back and forth between the steps", { skip }, async (t) => {
   await heading(page, /^Your TV trusts/);
   await press(page, "Back");
   await heading(page, "Turn on Developer mode");
-  // The TV still trusts this computer, and Back stays back: past two background checks, no wave.
+  // The TV still trusts this computer, and Back stays back: past two background checks, no work.
   await pause(6500);
   await heading(page, "Turn on Developer mode");
-  assert.equal(await page.isVisible("#app .wave"), false);
+  assert.equal(await page.isVisible("#app .held"), false);
   await press(page, "Back");
   await heading(page, "Is this your TV?");
   await press(page, "Next");
@@ -306,14 +308,14 @@ test("each failure says what happened, and its button tries again", { skip }, as
   await page.waitForSelector("#app .att", { timeout: 4000 });
   tv.trusts = "127.0.0.1";
   tv.restart();
-  await heading(page, "TizenShelf is ready");
+  await heading(page, "TizenShelf is on your TV");
 });
 
 test("Stop while sending leaves the TV as it was", { skip }, async (t) => {
   const { tv, page } = await open(t);
   await toSignIn(page, tv);
   await signInByPaste(page);
-  await page.waitForSelector(".wave[data-p]", { timeout: 4000 });
+  await page.waitForSelector(".pb[data-p]", { timeout: 4000 });
   await press(page, "Stop");
   await heading(page, "Stopped");
   assert.equal(tv.has, false);
@@ -374,7 +376,7 @@ test("a reload in each step opens where the engine is", { skip }, async (t) => {
     await page.fill("#answer", ANSWER);
     await press(page, "Send");
   });
-  await page.waitForSelector(".wave[data-p]", { timeout: 4000 });
+  await page.waitForSelector(".pb[data-p]", { timeout: 4000 });
   await page.reload();
   await heading(page, /^Installing TizenShelf$|^Point Developer mode back at the TV$/);
   await heading(page, "Point Developer mode back at the TV");
@@ -382,9 +384,9 @@ test("a reload in each step opens where the engine is", { skip }, async (t) => {
   await heading(page, "Point Developer mode back at the TV");
   tv.trusts = "127.0.0.1";
   tv.restart();
-  await heading(page, "TizenShelf is ready");
+  await heading(page, "TizenShelf is on your TV");
   await page.reload();
-  await heading(page, "TizenShelf is ready");
+  await heading(page, "TizenShelf is on your TV");
 });
 
 test("two tabs show the same step, whichever one is used", { skip }, async (t) => {
