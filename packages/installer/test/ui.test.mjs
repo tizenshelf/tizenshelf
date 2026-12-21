@@ -484,7 +484,7 @@ test("one page per act on the TV; what a press does is a line of its own, never 
   const typed = pressed("sent", { remoteFor: "type" });
   assert.match(
     typed,
-    /aria-label="192\.0\.2\.18">[^]*shows this address, then choose <b>OK<\/b><\/div>/
+    /aria-label="192\.0\.2\.18">[^]*shows this address, then choose <b>OK<\/b>\.<\/div>/
   );
   assert.doesNotMatch(typed, /data-copy/, "the person types with the remote, not by pasting");
   // While the keys go, the address lights part by part as each part reaches the TV.

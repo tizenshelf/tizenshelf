@@ -285,7 +285,7 @@
   "remote_sending": "S'estan prement les tecles al televisor",
   "remote_denied": "El televisor no ho ha permès. Torna a prémer i després tria <b>Permet</b>.",
   "remote_failed": "El televisor no respon. Està encès? Torna a prémer.",
-  "auto_check": "Comprova que la TV mostra aquesta adreça i tria <b>OK</b>:",
+  "auto_check": "Comprova que la TV mostra aquesta adreça i tria <b>OK</b>.",
   "guided_apps": "Al televisor, obre <b>Apps</b>. Als televisors més nous, obre-hi <b>App settings</b>.",
   "guided_open": "Obre Developer mode",
   "guided_once": "Prem un cop i mira el televisor.",

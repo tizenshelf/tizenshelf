@@ -327,15 +327,13 @@ function guided(
   const lighting =
     remote === "sending" && state.remoteFor === "type" && !!state.typed?.parts.some(Boolean);
   if (remote === "sent" || lighting) {
-    // "...then choose OK:" leads into the address above it here.
-    const check = sayHtml(state, "auto_check").replace(/[:\uFF1A]\s*$/, "");
     return (
       '<div class="content">' +
       headline(say(state, "guided_check_title")) +
       addressParts(state, address) +
       (remote === "sent"
         ? '<ol class="steps">' +
-          step(check) +
+          step(sayHtml(state, "auto_check")) +
           step(sayHtml(state, "dev_step_restart"), "", hint) +
           "</ol>"
         : "") +

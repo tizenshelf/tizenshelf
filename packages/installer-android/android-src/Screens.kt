@@ -1007,12 +1007,6 @@ private fun stage(state: EngineState): Stage = when {
 
 private val pressing = setOf("connecting", "allow", "sending")
 
-/** A sentence that leads into the thing under it ("...choose OK:") stands alone in a list. */
-private fun AnnotatedString.closed(): AnnotatedString {
-    val end = text.trimEnd()
-    return if (end.endsWith(":") || end.endsWith("\uFF1A")) subSequence(0, end.length - 1) else this
-}
-
 /**
  * The words of the stage the person is at. [title] and [above] head the open stage (a wrong address
  * says what the TV has there); [hint] is what the TV said about the restart, under its act.
@@ -1042,7 +1036,7 @@ private fun GuidedWords(state: EngineState, address: String, title: String, abov
                     // The person's acts come once the last key went.
                     AnimatedVisibility(state.remote == "sent", enter = fadeIn(tween(320, easing = ExpoOut)), exit = fadeOut(tween(120))) {
                         Column(Modifier.padding(top = 6.dp)) {
-                            Act(1, html(R.string.auto_check).closed())
+                            Act(1, html(R.string.auto_check))
                             Act(2, AnnotatedString(stringResource(R.string.dev_step_restart)))
                         }
                     }
