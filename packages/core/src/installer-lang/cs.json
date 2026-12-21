@@ -106,7 +106,6 @@
   "dev_late": "Stále se čeká. Je režim Developer mode zapnutý a restartoval se televizor?",
   "dev_check_now": "Zkontrolovat teď",
   "check_again": "Zkontrolovat znovu",
-  "dev_hint_restart": "Televizor má správnou adresu.",
   "dev_hint_silent": "Televizor neodpovídá. To je při restartu normální.",
   "dev_address_changed": {
     "computer": "Tento počítač má novou adresu. Zadejte ji na televizoru.",
@@ -294,7 +293,7 @@
   "guided_yes": "Ano, napsat {1}",
   "guided_again": "Napsat znovu",
   "guided_no": "Ne",
-  "guided_manual": "V Apps na ovladači stiskněte [1][2][3][4][5]. Nemáte číselná tlačítka? Stiskněte [123], napište čísla a zvolte Done.",
+  "guided_manual": "V App settings stiskněte [123], napište [1][2][3][4][5] a zvolte Done.",
   "guided_check_title": "Zkontrolujte adresu a restartujte",
   "there_body": "Verze {1}. V televizoru se aktualizuje sám a ponechá si nastavení i aplikace.",
   "there_current": "Verze {1}. Nic není potřeba instalovat.",

@@ -106,7 +106,6 @@
   "dev_late": "Vẫn đang chờ. Developer mode đã bật chưa, và TV đã khởi động lại chưa?",
   "dev_check_now": "Kiểm tra ngay",
   "check_again": "Kiểm tra lại",
-  "dev_hint_restart": "TV đã có đúng địa chỉ.",
   "dev_hint_silent": "TV không trả lời. Điều này bình thường khi TV đang khởi động lại.",
   "dev_address_changed": {
     "computer": "Máy tính này có địa chỉ mới. Hãy nhập địa chỉ mới trên TV.",
@@ -294,7 +293,7 @@
   "guided_yes": "Có, nhập {1}",
   "guided_again": "Nhập lại",
   "guided_no": "Chưa",
-  "guided_manual": "Trong Ứng dụng, nhấn [1][2][3][4][5] trên điều khiển. Không có phím số? Nhấn [123], nhập các số, rồi chọn Done.",
+  "guided_manual": "Trong App settings, nhấn [123], nhập [1][2][3][4][5], rồi chọn Done.",
   "guided_check_title": "Kiểm tra địa chỉ, rồi khởi động lại",
   "there_body": "Phiên bản {1}. Ứng dụng tự cập nhật trên TV, giữ nguyên cài đặt và các ứng dụng.",
   "there_current": "Phiên bản {1}. Không cần cài đặt gì.",

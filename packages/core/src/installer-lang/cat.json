@@ -106,7 +106,6 @@
   "dev_late": "Encara s'està esperant. Developer mode està activat i s'ha reiniciat el televisor?",
   "dev_check_now": "Comprova ara",
   "check_again": "Torna a comprovar",
-  "dev_hint_restart": "El televisor té l'adreça correcta.",
   "dev_hint_silent": "El televisor no respon. És normal mentre es reinicia.",
   "dev_address_changed": {
     "computer": "Aquest ordinador té una adreça nova. Introdueix-la al televisor.",
@@ -294,7 +293,7 @@
   "guided_yes": "Sí, escriu {1}",
   "guided_again": "Torna a escriure",
   "guided_no": "No",
-  "guided_manual": "A Apps, prem [1][2][3][4][5] al comandament. No té botons numèrics? Prem [123], escriu els números i tria Done.",
+  "guided_manual": "A App settings, prem [123], escriu [1][2][3][4][5] i tria Done.",
   "guided_check_title": "Comprova l'adreça i reinicia",
   "there_body": "Versió {1}. S'actualitza sol al televisor i conserva la configuració i les apps.",
   "there_current": "Versió {1}. No cal instal·lar res.",

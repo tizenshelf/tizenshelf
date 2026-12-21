@@ -28,9 +28,9 @@ function explain(live: Tv | null, hostIp: string, failure: string | null = null)
   }
   // The TV accepts the connection and closes it at once: it does not trust this address yet, or
   // it still holds an earlier connection.
-  if (failure === "SDB_CLOSED") return { code: "TV_CLOSES", words: words("dev_hint_restart") };
+  if (failure === "SDB_CLOSED") return { code: "TV_CLOSES", words: words("dev_step_restart") };
   if (failure === "SDB_TIMEOUT") return NO_ANSWER;
-  return { code: "TV_NOT_RESTARTED", words: words("dev_hint_restart") };
+  return { code: "TV_NOT_RESTARTED", words: words("dev_step_restart") };
 }
 
 function rows(duid: string | null): Row[] {

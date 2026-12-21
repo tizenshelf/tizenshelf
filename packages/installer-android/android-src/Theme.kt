@@ -96,8 +96,11 @@ val Overpass = FontFamily(
 /** The phone's address, read across the room: digits of one width. */
 val AddressStyle = TextStyle(fontFamily = Overpass, fontSize = 17.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum")
 
-/** The address to check on the TV, read across the room. */
-val AddressLargeStyle = TextStyle(fontFamily = Overpass, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum")
+/**
+ * The address to check on the TV, read across the room. One line that does not change, so no tabular
+ * digits: shaping with a font feature the headline font has not used cost an 11 ms frame (trace, 12-21).
+ */
+val AddressLargeStyle = TextStyle(fontFamily = Overpass, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold)
 
 @Composable
 fun InstallerTheme(content: @Composable () -> Unit) {

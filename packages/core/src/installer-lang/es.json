@@ -106,7 +106,6 @@
   "dev_late": "Aún esperando. ¿Está activado Developer mode y se ha reiniciado la TV?",
   "dev_check_now": "Comprobar ahora",
   "check_again": "Comprobar de nuevo",
-  "dev_hint_restart": "La TV tiene la dirección correcta.",
   "dev_hint_silent": "La TV no responde. Es normal mientras se reinicia.",
   "dev_address_changed": {
     "computer": "Este ordenador tiene una dirección nueva. Introdúcela en la TV.",
@@ -294,7 +293,7 @@
   "guided_yes": "Sí, escribir {1}",
   "guided_again": "Escribir de nuevo",
   "guided_no": "No",
-  "guided_manual": "En Apps, pulsa [1][2][3][4][5] en el mando. ¿No tiene botones numéricos? Pulsa [123], escribe los números y elige Done.",
+  "guided_manual": "En App settings, pulsa [123], escribe [1][2][3][4][5] y elige Done.",
   "guided_check_title": "Comprueba la dirección y reinicia",
   "there_body": "Versión {1}. Se actualiza solo en la TV y conserva sus ajustes y sus apps.",
   "there_current": "Versión {1}. No hay nada que instalar.",

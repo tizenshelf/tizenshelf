@@ -106,7 +106,6 @@
   "dev_late": "Ainda a aguardar. O Developer mode está ativado e a TV foi reiniciada?",
   "dev_check_now": "Verificar agora",
   "check_again": "Verificar novamente",
-  "dev_hint_restart": "A TV tem o endereço certo.",
   "dev_hint_silent": "A TV não responde. É normal enquanto reinicia.",
   "dev_address_changed": {
     "computer": "Este computador tem um endereço novo. Introduza o novo na TV.",
@@ -294,7 +293,7 @@
   "guided_yes": "Sim, escrever {1}",
   "guided_again": "Escrever de novo",
   "guided_no": "Não",
-  "guided_manual": "Em Apps, prima [1][2][3][4][5] no comando. Sem teclas numéricas? Prima [123], escreva os números e escolha Done.",
+  "guided_manual": "Em App settings, prima [123], escreva [1][2][3][4][5] e escolha Done.",
   "guided_check_title": "Verifique o endereço e reinicie",
   "there_body": "Versão {1}. Atualiza-se sozinho na TV e mantém as definições e as apps.",
   "there_current": "Versão {1}. Não é preciso instalar nada.",
