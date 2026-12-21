@@ -99,7 +99,7 @@ function dialogView(state: InstallerState, art: Art, address: string): TvView {
   const code = state.problem?.code;
   const typed = state.typed;
   if (art === "restarting" || code === "TV_SILENT" || code === "LOCK_SILENT") {
-    return view("black", { on: true, boxes: boxesOf(address), focus: 3 });
+    return view("black", { on: true, boxes: boxesOf(address), typed: ALL, focus: 3 });
   }
   if (art === "address-wrong") return view("dialog", { on: true, boxes: boxesOf(address) });
   if (art === "set" || art === "restart-now" || state.remote === "sent") {
