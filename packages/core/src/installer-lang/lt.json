@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf yra televizoriuje",
   "done_restarted": "Televizorius pasileido iš naujo ir gali diegti programas",
   "unproven_title": "Patikrinkite vieną dalyką televizoriuje",
-  "unproven_body": "Diegimo programa nematė, kad televizorius pasileido iš naujo. Be to TizenShelf negali diegti programų.",
-  "unproven_row": "Paleidimo iš naujo nematyta",
+  "unproven_body": "TizenShelf televizoriuje nepatvirtino, kad gali diegti programas. Nepaleidus televizoriaus iš naujo, negali.",
+  "unproven_row": "Televizorius nepatvirtino",
   "unproven_check": "Televizoriuje atverkite TizenShelf, tada <b>Nustatymai</b>, <b>Būklės patikra</b>. Ten matysite, ar televizorių reikia paleisti iš naujo.",
   "unproven_back": "Atgal prie paleidimo iš naujo",
   "done_notification": "Atidarykite ją iš Apps televizoriuje.",
@@ -319,5 +319,15 @@
   "warn_ask": "Kol kas niekas nepašalinta. Diegimo programa prieš šalindama paklaus dar kartą.",
   "warn_go": "Nustatyti iš naujo",
   "renewed_title": "Sertifikatas atnaujintas",
-  "renewed_body": "Atidarykite TizenShelf iš <b>Apps</b> televizoriuje. Ten ji atsinaujina pati."
+  "renewed_body": "Atidarykite TizenShelf iš <b>Apps</b> televizoriuje. Ten ji atsinaujina pati.",
+  "lock_asking": "Klausiama TizenShelf televizoriuje",
+  "lock_standby_title": "Televizorių dar reikia paleisti iš naujo",
+  "lock_standby_body": "Jis veikė tik budėjimo režimu.",
+  "lock_unsaid_title": "Ar TizenShelf televizoriuje vis dar prašo kūrėjo režimo?",
+  "lock_unsaid_body": "Atsakymo nebuvo. Atidarykite jį televizoriuje ir pažiūrėkite.",
+  "yes": "Taip",
+  "no": "Ne",
+  "there_refused": "Jis dar negali diegti ar naujinti programų: televizorius neleidžia.",
+  "there_finish": "Baigti sąranką",
+  "lock_open": "Atidarykite TizenShelf televizoriuje"
 }

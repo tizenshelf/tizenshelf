@@ -11,6 +11,7 @@ import { signCheckedWgt } from "@tizenshelf/core/dist/sign";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { generateKeyPair, requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
+import { READY_PATH, READY_PORT } from "@tizenshelf/core/dist/store-ready";
 import { discoverTvs, parseTv, STORE_REST_PATH, type Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { REMOTE_TLS_PORT, sendKeys, SMART_VIEW_ROOT } from "@tizenshelf/core/dist/tv-remote";
 import type { Assets } from "./assets";
@@ -25,7 +26,7 @@ import { VERSION } from "./update-check";
 const HANDOFF_WAIT_MS = 3 * 60 * 1000;
 const HANDOFF_ACK_MS = 30 * 1000;
 
-/** A call to the TV's REST port, bounded in time and length; null for anything but a whole 200. */
+/** A call to the TV's REST port or the store's, bounded in time and length; null for anything but a whole 200. */
 function tvRest(
   ip: string,
   path: string,
@@ -93,6 +94,8 @@ export function productionDeps(dir: string, assets: Assets): Deps {
         : Promise.resolve(null),
     askForStore: (ip, open, timeoutMs) =>
       privateLan(ip) ? askForStore(ip, open, timeoutMs) : Promise.resolve(null),
+    askReady: (ip, timeoutMs) =>
+      privateLan(ip) ? tvRest(ip, READY_PATH, "GET", timeoutMs, READY_PORT) : Promise.resolve(null),
     version: VERSION,
     hostIpFor: (tvIp) => hostIpFor(tvIp, os.networkInterfaces()),
     addresses: () =>

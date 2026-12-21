@@ -104,3 +104,11 @@ test("the phone and the computer may ask the TV for TizenShelf by the core's app
     assert.ok(apps.includes('"' + STORE_APP_ID + '"'), host);
   }
 });
+
+test("both hosts let the engine read /ready, on the core's port and path", () => {
+  const { READY_PATH, READY_PORT } = require("@tizenshelf/core/dist/store-ready.js");
+  const kotlin = read(path.join(here, "..", "android-src", "TcpSocketPlugin.kt"));
+  assert.match(kotlin, new RegExp("TV_REST = .*\\(" + READY_PORT + "\\)" + READY_PATH + "\\)"));
+  const rust = read(path.join(packages, "installer-desktop", "src-tauri", "src", "tcp.rs"));
+  assert.ok(rust.includes("(" + READY_PORT + ', "' + READY_PATH + '")'));
+});

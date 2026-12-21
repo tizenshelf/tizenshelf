@@ -20,6 +20,7 @@ import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
 import { signCheckedWgt } from "@tizenshelf/core/dist/sign";
+import { READY_PATH, READY_PORT } from "@tizenshelf/core/dist/store-ready";
 import { discoverTvs, parseTv, STORE_APP_ID } from "@tizenshelf/core/dist/tv-discovery";
 import { REMOTE_TLS_PORT, sendKeys, SMART_VIEW_ROOT } from "@tizenshelf/core/dist/tv-remote";
 import authorCa from "../../core/ca/vd_tizen_dev_author_ca.cer";
@@ -104,6 +105,8 @@ export async function startEngine(device: Device): Promise<Host> {
     },
     askForStore: (host, open, timeoutMs) =>
       deps.askForApp(host, STORE_APP_ID, open ? "POST" : "GET", timeoutMs),
+    askReady: (host, timeoutMs) =>
+      httpGet("http://" + host + ":" + String(READY_PORT) + READY_PATH, timeoutMs),
     version: VERSION,
     hostIpFor: (tvIp) => hostIpFor(tvIp, { all: interfaces }),
     addresses: () => interfaces.map((entry) => entry.address),

@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf on televisiossa",
   "done_restarted": "Televisio käynnistyi uudelleen ja voi asentaa sovelluksia",
   "unproven_title": "Tarkista yksi asia televisiosta",
-  "unproven_body": "Asennusohjelma ei nähnyt television käynnistyvän uudelleen. Ilman uudelleenkäynnistystä TizenShelf ei voi asentaa sovelluksia.",
-  "unproven_row": "Uudelleenkäynnistystä ei nähty",
+  "unproven_body": "Television TizenShelf ei vahvistanut, että se voi asentaa sovelluksia. Ilman uudelleenkäynnistystä se ei voi.",
+  "unproven_row": "Televisio ei vahvistanut",
   "unproven_check": "Avaa televisiossa TizenShelf ja sitten <b>Asetukset</b>, <b>Kuntotarkistus</b>. Siellä kerrotaan, pitääkö televisio käynnistää uudelleen.",
   "unproven_back": "Takaisin uudelleenkäynnistykseen",
   "done_notification": "Avaa se television kohdasta Apps.",
@@ -319,5 +319,15 @@
   "warn_ask": "Mitään ei poisteta vielä. Asennusohjelma kysyy uudelleen ennen poistamista.",
   "warn_go": "Ota käyttöön alusta",
   "renewed_title": "Varmenne on uusittu",
-  "renewed_body": "Avaa TizenShelf television kohdasta <b>Apps</b>. Se päivittyy siellä itse."
+  "renewed_body": "Avaa TizenShelf television kohdasta <b>Apps</b>. Se päivittyy siellä itse.",
+  "lock_asking": "Kysytään television TizenShelfiltä",
+  "lock_standby_title": "Televisio on vielä käynnistettävä uudelleen",
+  "lock_standby_body": "Se oli vain valmiustilassa.",
+  "lock_unsaid_title": "Pyytääkö television TizenShelf yhä Developer modea?",
+  "lock_unsaid_body": "Se ei vastannut. Avaa se televisiossa ja katso.",
+  "yes": "Kyllä",
+  "no": "Ei",
+  "there_refused": "Se ei voi vielä asentaa tai päivittää sovelluksia: televisio ei salli sitä.",
+  "there_finish": "Viimeistele käyttöönotto",
+  "lock_open": "Avaa TizenShelf televisiossa"
 }

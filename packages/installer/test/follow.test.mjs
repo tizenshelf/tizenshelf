@@ -63,6 +63,9 @@ function deps(tv) {
     pollMs: POLL_MS,
     now: () => new Date(Date.now()),
     probeTv: () => (tv.silent ? later(SILENT_MS, null) : later(ANSWER_MS, tv.live)),
+    // TizenShelf on the TV: a connection to a TV that is off waits for its whole time.
+    askReady: (_ip, timeoutMs) =>
+      tv.silent ? later(timeoutMs, null) : later(ANSWER_MS, tv.ready ?? null),
     sdbShell: () => later(ANSWER_MS, tv.sdb())
   });
 }
@@ -104,6 +107,7 @@ test("the TV back from its restart with 127.0.0.1 shows as done within 4 s", asy
         sdb: () => refused("SDB_CLOSED"),
         change() {
           tv.silent = false;
+          tv.ready = '{"v":1,"tv":true}';
         }
       };
       setTimeout(() => (tv.silent = true), 5000);

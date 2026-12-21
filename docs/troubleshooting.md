@@ -169,8 +169,9 @@ away. Make a new one: sign in to Samsung again.
 
 The store installs and updates apps through the TV's own address,
 `127.0.0.1`. Until Developer Mode has it again as the Host PC IP and the TV
-has restarted, the store cannot install anything. The installer watches the
-TV and moves on by itself when both are done.
+has restarted, the store cannot install anything. After the restart the
+installer opens TizenShelf on the TV and asks it. The step ends when
+TizenShelf says that it can install apps.
 
 1. On the TV, open **Apps**. On newer TVs, open **App settings** in it.
 2. On the remote, press 1 2 3 4 5. In **App settings**, press **123**, type
@@ -186,20 +187,27 @@ A restart of the TV also ends its connection.
 **"The TV has … as Host PC IP."** Open Developer Mode on the TV again and
 change the Host PC IP to `127.0.0.1`. Leave Developer mode on.
 
-**"Now restart the TV."** The address is right, but the store can install
-apps only after a restart. Hold the power button on the remote until the TV
-turns off and on again, about 5 seconds.
+**"The TV still needs a restart."** The address is right, but the TV was only
+in standby and still uses the old one. Hold the power button on the remote
+until the TV turns off and on again, about 5 seconds.
+
+**"Open TizenShelf on the TV."** The TV did not let the installer open it. Open
+it from **Apps**: the installer goes on when it answers.
 
 **"Developer mode is off."** Turn it back on with Host PC IP `127.0.0.1`.
 The store installs apps through it.
 
-**The installer does not see the restart.** This happens when the phone slept,
-or the installer was closed, while the TV restarted. **I restarted the TV**
-shows after half a minute, or after three minutes when the TV does not answer
-at all. The last screen then says **Check one thing on the TV**: open
-TizenShelf on the TV, then **Settings** > **Health check**. The **Developer
-Mode** row says what to do. **Back to the restart** goes back, so that the
-installer can see the next restart.
+**"Does TizenShelf on the TV still ask for Developer mode?"** TizenShelf gave
+no answer for one minute: it is not open, or its version is too old to answer.
+Open it on the TV. If it shows **Point Developer mode back at the TV**, choose
+**Yes** and restart the TV. If not, choose **No**.
+
+**The installer does not see the restart.** **I restarted the TV** shows after
+half a minute, or after three minutes when the TV does not answer at all. When
+nothing on the TV answers, the last screen says **Check one thing on the TV**:
+open TizenShelf on the TV, then **Settings** > **Health check**. The
+**Install service** row says what to do. **Back to the restart** goes back to
+the step.
 
 **You closed the installer before this step.** Open it again: it opens at
 this step.

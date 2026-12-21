@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf er på tv'et",
   "done_restarted": "Tv'et er genstartet og kan installere apps",
   "unproven_title": "Tjek en enkelt ting på tv'et",
-  "unproven_body": "Installationsprogrammet så ikke tv'et genstarte. Uden en genstart kan TizenShelf ikke installere apps.",
-  "unproven_row": "Genstart ikke set",
+  "unproven_body": "TizenShelf på tv'et bekræftede ikke, at det kan installere apps. Uden en genstart kan det ikke.",
+  "unproven_row": "Ikke bekræftet af tv'et",
   "unproven_check": "Åbn TizenShelf på tv'et og derefter <b>Indstillinger</b>, <b>Systemtjek</b>. Der står, om tv'et skal genstartes.",
   "unproven_back": "Tilbage til genstarten",
   "done_notification": "Åbn det fra Apps på tv'et.",
@@ -319,5 +319,15 @@
   "warn_ask": "Intet er fjernet endnu. Installationsprogrammet spørger igen, før det fjerner noget.",
   "warn_go": "Sæt det op igen",
   "renewed_title": "Certifikatet er fornyet",
-  "renewed_body": "Åbn TizenShelf fra <b>Apps</b> på tv'et. Det opdaterer sig selv dér."
+  "renewed_body": "Åbn TizenShelf fra <b>Apps</b> på tv'et. Det opdaterer sig selv dér.",
+  "lock_asking": "Spørger TizenShelf på tv'et",
+  "lock_standby_title": "Tv'et mangler stadig en genstart",
+  "lock_standby_body": "Det var kun på standby.",
+  "lock_unsaid_title": "Beder TizenShelf på tv'et stadig om Developer mode?",
+  "lock_unsaid_body": "Det svarede ikke. Åbn det på tv'et, og se efter.",
+  "yes": "Ja",
+  "no": "Nej",
+  "there_refused": "Det kan ikke installere eller opdatere apps endnu: tv'et tillader det ikke.",
+  "there_finish": "Gør opsætningen færdig",
+  "lock_open": "Åbn TizenShelf på tv'et"
 }

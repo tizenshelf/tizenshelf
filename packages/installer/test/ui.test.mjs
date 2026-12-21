@@ -84,10 +84,10 @@ test("the last screen says what was seen, and leads back to a restart that was n
     /TizenShelf is on your TV<\/h1><p class="body">Open it from <b>Apps<\/b> on the TV\./
   );
   assert.match(done, /data-art="done"/);
-  assert.doesNotMatch(done, /<button|Restart not seen/);
+  assert.doesNotMatch(done, /<button|Not confirmed by the TV/);
   const unseen = renderView(at("done"), { ...NO_UPDATE, quits: true });
   assert.match(unseen, /<h1[^>]*>Check one thing on the TV/);
-  assert.match(unseen, /<li class="miss">[^]*Restart not seen/);
+  assert.match(unseen, /<li class="miss">[^]*Not confirmed by the TV/);
   assert.doesNotMatch(unseen, /TizenShelf is on your TV/);
   assert.match(unseen, /&quot;back&quot;\}">Back to the restart<[^]*data-quit>Done</);
 });
@@ -209,6 +209,41 @@ test("a restart not seen, or a TV silent for long, is the person's to say", () =
   assert.doesNotMatch(missed, /class="working"/);
   assert.match(at_("LOCK_SILENT", "unseen"), /3 minutes[^]*I restarted the TV/);
   assert.deepEqual(parseAction('{"type":"locked"}'), { type: "locked" });
+});
+
+test("after the restart only what TizenShelf on the TV says is shown", () => {
+  const after = (code, lockLate = null) =>
+    renderView(
+      at("lock", {
+        remote: "sent",
+        remoteFor: "type",
+        problem: code && { code, words: { key: "lock_asking", values: [] } },
+        lockLate
+      }),
+      NO_UPDATE
+    );
+  const asking = after("LOCK_ASKING");
+  assert.match(asking, /class="waiting"[^]*Asking TizenShelf on the TV/);
+  assert.doesNotMatch(asking, /<button[^>]*data-act|a restart|Restart the TV/);
+  // Only in standby: the one act left, and nothing to press.
+  const standby = after("LOCK_STANDBY");
+  assert.match(standby, /The TV still needs a restart<[^]*Restart the TV: hold the power button/);
+  assert.match(standby, /data-scene="dialog"/, "never drawn as restarted");
+  assert.doesNotMatch(standby, /<button[^>]*data-act/);
+  const unsaid = after("LOCK_ASKING", "unsaid");
+  assert.match(unsaid, /still ask for Developer mode\?/);
+  assert.match(unsaid, /locked&quot;\}">No<[^]*still-asks&quot;\}">Yes</);
+  assert.deepEqual(parseAction('{"type":"still-asks"}'), { type: "still-asks" });
+});
+
+test("a TizenShelf the TV does not let install says so, with the way to the last step", () => {
+  const store = { version: "0.10.1", before: "0.10.1", old: true };
+  const page = renderView(at("there", { store, refused: true, opening: "open" }), NO_UPDATE);
+  assert.match(page, /cannot install or update apps yet/);
+  assert.match(page, /point-back&quot;\}">Finish the set-up/);
+  assert.doesNotMatch(page, /My apps/);
+  assert.match(renderView(at("lock", { store }), NO_UPDATE), /data-can-back/);
+  assert.deepEqual(parseAction('{"type":"point-back"}'), { type: "point-back" });
 });
 
 test("the install stops while nothing is on the TV, and says so", () => {

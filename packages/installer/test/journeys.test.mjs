@@ -63,6 +63,8 @@ function fakeTv(pollMs) {
       clock += 5000;
       return Promise.resolve(null);
     },
+    askReady: () =>
+      Promise.resolve(!tv.silent && started === "127.0.0.1" ? '{"v":1,"tv":true}' : null),
     askForStore: () =>
       Promise.resolve(
         tv.app && JSON.stringify({ id: "TizenShelf.App", version: tv.app, visible: true })

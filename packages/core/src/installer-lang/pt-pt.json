@@ -275,8 +275,8 @@
   "done_on_tv": "O TizenShelf está na TV",
   "done_restarted": "A TV reiniciou e pode instalar apps",
   "unproven_title": "Verifique uma coisa na TV",
-  "unproven_body": "O instalador não viu a TV reiniciar. Sem um reinício, o TizenShelf não pode instalar apps.",
-  "unproven_row": "Reinício não visto",
+  "unproven_body": "O TizenShelf na TV não confirmou que pode instalar apps. Sem um reinício, não pode.",
+  "unproven_row": "Não confirmado pela TV",
   "unproven_check": "Na TV, abra o TizenShelf e depois <b>Definições</b>, <b>Verificação de estado</b>. Aí vê se a TV precisa de reiniciar.",
   "unproven_back": "Voltar ao reinício",
   "done_notification": "Abra-o em Apps na TV.",
@@ -319,5 +319,15 @@
   "warn_ask": "Ainda nada foi removido. O instalador volta a perguntar antes de o fazer.",
   "warn_go": "Configurar de novo",
   "renewed_title": "O certificado foi renovado",
-  "renewed_body": "Abra o TizenShelf em <b>Apps</b> na TV. Atualiza-se aí sozinho."
+  "renewed_body": "Abra o TizenShelf em <b>Apps</b> na TV. Atualiza-se aí sozinho.",
+  "lock_asking": "A perguntar ao TizenShelf na TV",
+  "lock_standby_title": "A TV ainda precisa de ser reiniciada",
+  "lock_standby_body": "Estava apenas em espera.",
+  "lock_unsaid_title": "O TizenShelf na TV ainda pede o Developer mode?",
+  "lock_unsaid_body": "Não respondeu. Abra-o na TV e veja.",
+  "yes": "Sim",
+  "no": "Não",
+  "there_refused": "Ainda não pode instalar nem atualizar apps: a TV não o permite.",
+  "there_finish": "Concluir a configuração",
+  "lock_open": "Abra o TizenShelf na TV"
 }

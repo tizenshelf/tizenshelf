@@ -60,10 +60,12 @@ data class EngineState(
     val paused: Boolean = false,
     /** The TV was just chosen and its first check runs (types.ts, firstCheck): no steps yet. */
     val firstCheck: Boolean = false,
-    /** The last step's answer has held for a while (types.ts, lockLate): unseen, restart. */
+    /** On its page: TizenShelf says that it cannot install, as the TV refuses it (types.ts, refused). */
+    val refused: Boolean = false,
+    /** The last step's answer has held for a while (types.ts, lockLate): unseen, restart, unsaid. */
     val lockLate: String? = null,
     val update: Release? = null,
-    /** On the last screen: the engine saw the TV restart, so the TV can install apps. */
+    /** On the last screen: TizenShelf on the TV said, after the restart, that it can install apps. */
     val restartSeen: Boolean = false,
     /** What the keys sent to the TV do (types.ts, remote): connecting, allow, sending, sent, denied, failed. */
     val remote: String? = null,
@@ -126,6 +128,7 @@ data class EngineState(
                 notices = (0 until notices.length()).mapNotNull { words(notices.optJSONObject(it)) },
                 paused = json.optBoolean("paused"),
                 firstCheck = json.optBoolean("firstCheck"),
+                refused = json.optBoolean("refused"),
                 lockLate = json.text("lockLate"),
                 restartSeen = json.optBoolean("restartSeen"),
                 update = update?.let { Release(it.optString("version"), it.optString("url")) },
@@ -147,6 +150,7 @@ fun previousStep(step: String, there: Boolean): String? = when (step) {
     "developer-mode" -> if (there) "there" else "find"
     "warning" -> if (there) "there" else "developer-mode"
     "sign-in", "install" -> "developer-mode"
+    "lock" -> if (there) "there" else null
     "done" -> "lock"
     else -> null
 }

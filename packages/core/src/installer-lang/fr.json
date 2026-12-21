@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf est sur le téléviseur",
   "done_restarted": "Le téléviseur a redémarré et peut installer des apps",
   "unproven_title": "Vérifiez une chose sur le téléviseur",
-  "unproven_body": "L'installateur n'a pas vu le téléviseur redémarrer. Sans redémarrage, TizenShelf ne peut pas installer d'apps.",
-  "unproven_row": "Redémarrage non vu",
+  "unproven_body": "TizenShelf sur le téléviseur n'a pas confirmé qu'il peut installer des apps. Sans redémarrage, il ne peut pas.",
+  "unproven_row": "Non confirmé par le téléviseur",
   "unproven_check": "Sur le téléviseur, ouvrez TizenShelf, puis <b>Paramètres</b>, <b>Bilan de santé</b>. Vous y verrez si le téléviseur doit redémarrer.",
   "unproven_back": "Retour au redémarrage",
   "done_notification": "Ouvrez-le depuis Apps sur le téléviseur.",
@@ -319,5 +319,15 @@
   "warn_ask": "Rien n'est encore supprimé. L'installateur redemande avant de le faire.",
   "warn_go": "Tout reconfigurer",
   "renewed_title": "Le certificat est renouvelé",
-  "renewed_body": "Ouvrez TizenShelf depuis <b>Apps</b> sur le téléviseur. Il s'y met à jour seul."
+  "renewed_body": "Ouvrez TizenShelf depuis <b>Apps</b> sur le téléviseur. Il s'y met à jour seul.",
+  "lock_asking": "Question posée à TizenShelf sur le téléviseur",
+  "lock_standby_title": "Le téléviseur doit encore redémarrer",
+  "lock_standby_body": "Il était seulement en veille.",
+  "lock_unsaid_title": "TizenShelf sur le téléviseur demande-t-il encore Developer mode ?",
+  "lock_unsaid_body": "Il n'a pas répondu. Ouvrez-le sur le téléviseur et regardez.",
+  "yes": "Oui",
+  "no": "Non",
+  "there_refused": "Il ne peut pas encore installer ni mettre à jour d'apps : le téléviseur ne le permet pas.",
+  "there_finish": "Terminer la configuration",
+  "lock_open": "Ouvrez TizenShelf sur le téléviseur"
 }

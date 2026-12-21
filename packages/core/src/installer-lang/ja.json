@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelfはテレビに入っています",
   "done_restarted": "テレビは再起動し、アプリをインストールできます",
   "unproven_title": "テレビで1つ確認してください",
-  "unproven_body": "テレビが再起動したことを、インストーラーは確認できませんでした。再起動しないと、TizenShelfはアプリをインストールできません。",
-  "unproven_row": "再起動を確認できません",
+  "unproven_body": "テレビのTizenShelfから、アプリをインストールできるという確認がありませんでした。再起動しないと、インストールできません。",
+  "unproven_row": "テレビで未確認",
   "unproven_check": "テレビでTizenShelfを開き、<b>設定</b>、<b>ヘルスチェック</b>の順に選びます。再起動が必要かどうかが表示されます。",
   "unproven_back": "再起動に戻る",
   "done_notification": "テレビのAppsから開いてください。",
@@ -319,5 +319,15 @@
   "warn_ask": "まだ何も削除されません。削除する前に、インストーラーがもう一度確認します。",
   "warn_go": "設定し直す",
   "renewed_title": "証明書が更新されました",
-  "renewed_body": "テレビの<b>Apps</b>からTizenShelfを開いてください。そこで自動的に更新されます。"
+  "renewed_body": "テレビの<b>Apps</b>からTizenShelfを開いてください。そこで自動的に更新されます。",
+  "lock_asking": "テレビのTizenShelfに確認しています",
+  "lock_standby_title": "テレビの再起動がまだ必要です",
+  "lock_standby_body": "スタンバイになっていただけです。",
+  "lock_unsaid_title": "テレビのTizenShelfは、まだDeveloper modeの設定を求めていますか？",
+  "lock_unsaid_body": "応答がありませんでした。テレビで開いて確認してください。",
+  "yes": "はい",
+  "no": "いいえ",
+  "there_refused": "まだアプリをインストールも更新もできません。テレビが許可していません。",
+  "there_finish": "設定を完了する",
+  "lock_open": "テレビでTizenShelfを開いてください"
 }

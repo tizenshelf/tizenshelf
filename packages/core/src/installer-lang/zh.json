@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf 已在電視上",
   "done_restarted": "電視已重新啟動，可以安裝應用程式",
   "unproven_title": "請在電視上確認一件事",
-  "unproven_body": "安裝程式沒有看到電視重新啟動。若未重新啟動，TizenShelf 無法安裝應用程式。",
-  "unproven_row": "沒有看到重新啟動",
+  "unproven_body": "電視上的 TizenShelf 沒有確認它可以安裝應用程式。若未重新啟動，就無法安裝。",
+  "unproven_row": "電視未確認",
   "unproven_check": "在電視上開啟 TizenShelf，然後選擇<b>設定</b>、<b>健康檢查</b>。那裡會說明電視是否需要重新啟動。",
   "unproven_back": "返回重新啟動",
   "done_notification": "從電視上的 Apps 開啟它。",
@@ -319,5 +319,15 @@
   "warn_ask": "目前還沒有移除任何東西。移除之前，安裝程式會再問一次。",
   "warn_go": "重新設定",
   "renewed_title": "憑證已續期",
-  "renewed_body": "從電視上的 <b>Apps</b> 開啟 TizenShelf。它會在那裡自行更新。"
+  "renewed_body": "從電視上的 <b>Apps</b> 開啟 TizenShelf。它會在那裡自行更新。",
+  "lock_asking": "正在詢問電視上的 TizenShelf",
+  "lock_standby_title": "電視仍需重新啟動",
+  "lock_standby_body": "電視只是進入了待機。",
+  "lock_unsaid_title": "電視上的 TizenShelf 還在要求設定 Developer mode 嗎？",
+  "lock_unsaid_body": "它沒有回應。請在電視上開啟它看看。",
+  "yes": "是",
+  "no": "否",
+  "there_refused": "它還不能安裝或更新應用程式：電視不允許。",
+  "there_finish": "完成設定",
+  "lock_open": "在電視上開啟 TizenShelf"
 }
