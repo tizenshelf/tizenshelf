@@ -50,4 +50,6 @@ test("text alone runs no job but its own", () => {
   const out = outputs(["README.md", "docs/a.png", "site/index.html"]);
   assert.ok(out.includes("site=true"));
   assert.ok(!out.includes("code=true"));
+  // the tests that read it need a build
+  assert.ok(outputs(["docs/troubleshooting.md"]).includes("code=true"));
 });

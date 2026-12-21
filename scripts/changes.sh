@@ -19,7 +19,8 @@ changed() {
 }
 
 # Text alone needs no build, tests or installers: Markdown, pictures under docs/, the site's pages.
-if [ "$EVENT" != pull_request ] ||
+# (not docs/troubleshooting.md: tests hold its headings to the links in the apps' error messages)
+if [ "$EVENT" != pull_request ] || changed '^docs/troubleshooting\.md$' ||
   grep -Evq '\.md$|^docs/.*\.(png|jpe?g|svg|webp)$|^site/[^/]*\.(html|txt)$' <<< "$files"; then
   code=true
   echo "code=true" >> "$GITHUB_OUTPUT"
