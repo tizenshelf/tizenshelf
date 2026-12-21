@@ -25,6 +25,7 @@ import { createPreviews } from "./previews";
 import { claimPort, listenFailed } from "./port";
 import { PACKAGE_ID, loadToken } from "./private-data";
 import type { JobEvent, Queue } from "./queue";
+import { createReady } from "./ready";
 import { createScheduler, TICK_MS, type Scheduler } from "./scheduler";
 import { STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
 import { createSettings } from "./settings";
@@ -334,6 +335,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     devInstall: devApps.request,
     devPreview: actions.preview,
     devAllowed: actions.devAllowed,
+    ready: createReady({ sdbShell: deps.sdb.sdbShell, busy: jobs.usesTv }),
     log: log
   });
 
@@ -345,9 +347,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     },
     state: state,
     icon: icons.read,
-    keepMade: function (name, data) {
-      return icons.keepMade(name, data);
-    },
+    keepMade: icons.keepMade,
     // The page's own stream: the phone page listens only while the store is open.
     subscribe: function (listener) {
       pageSeen = true;

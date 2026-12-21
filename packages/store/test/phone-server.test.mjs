@@ -45,6 +45,7 @@ async function start(extra = {}) {
       if (id === "taken-app") throw Object.assign(new Error("x"), { code: "JOB_RUNNING" });
     },
     emit: (event) => events.push(event),
+    ready: async () => true,
     log: () => {},
     ...extra
   });
@@ -686,4 +687,75 @@ test("a phone page closed before it listens lets its port go", async () => {
     next.listen(port, "127.0.0.1", resolve);
   });
   next.close();
+});
+
+test("anyone may ask /ready: one boolean, no path, no code, no lockout", async () => {
+  let known = true;
+  const ctx = await start({ ready: async () => known });
+  const ask = (more) => call(ctx, { raw: "/ready", ...more });
+  const yes = await ask();
+  assert.equal(yes.status, 200);
+  assert.equal(yes.text, '{"v":1,"tv":true}');
+  assert.equal(yes.headers["access-control-allow-origin"], undefined);
+  known = false;
+  assert.equal((await ask()).text, '{"v":1,"tv":false}');
+  // Not known now: no boolean at all.
+  known = null;
+  const unknown = await ask();
+  assert.equal(unknown.status, 503);
+  assert.equal(unknown.json.tv, undefined);
+  known = true;
+  assert.equal((await ask({ method: "POST" })).status, 404);
+  assert.equal((await call(ctx, { raw: "/ready?a=1" })).status, 404);
+  assert.equal((await ask({ headers: { Origin: "http://example.com" } })).status, 404);
+  assert.equal((await ask({ headers: { Host: "example.com" } })).status, 404);
+  // Asking is no guess: the phone's page still opens after many.
+  for (let i = 0; i < 20; i += 1) await ask();
+  assert.equal((await call(ctx, {})).status, 200);
+  // An address locked out for its guesses still gets this answer, and stays locked out.
+  for (let i = 0; i < 5; i += 1) await call(ctx, { raw: wrongPath(ctx) });
+  assert.equal((await call(ctx, {})).status, 429);
+  assert.equal((await ask()).status, 200);
+  assert.equal((await call(ctx, {})).status, 429);
+  ctx.phone.close();
+});
+
+test("however many ask, the TV is tried once at a time and once in a while", async () => {
+  const { createReady } = require("../build/service/ready.js");
+  const shareMs = 200;
+  const passed = () => new Promise((resolve) => setTimeout(resolve, shareMs + 100));
+  let answer;
+  let probes = 0;
+  let busy = false;
+  const ready = createReady({
+    sdbShell: () => {
+      probes += 1;
+      return new Promise((resolve, reject) => {
+        answer = (value) => (value instanceof Error ? reject(value) : resolve(value));
+      });
+    },
+    busy: () => busy,
+    shareMs
+  });
+  const asked = Array.from({ length: 50 }, ready);
+  answer("0 getduid\nABCDEF123456XYZ\n");
+  assert.ok((await Promise.all(asked)).every((tv) => tv === true));
+  assert.equal(await ready(), true);
+  assert.equal(probes, 1);
+  for (const [code, tv] of [
+    ["SDB_CLOSED", false],
+    ["SDB_UNREACHABLE", false],
+    ["SDB_TIMEOUT", null]
+  ]) {
+    await passed();
+    const again = ready();
+    answer(Object.assign(new Error(code), { code }));
+    assert.equal(await again, tv, code);
+  }
+  assert.equal(probes, 4);
+  // A job has the TV's sdbd: nothing is tried, nothing is said.
+  await passed();
+  busy = true;
+  assert.equal(await ready(), null);
+  assert.equal(probes, 4);
 });

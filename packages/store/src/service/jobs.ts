@@ -67,6 +67,8 @@ export interface Jobs {
   devApps: DevApps;
   /** Queues a job; its result is logged. */
   begin: (job: Job) => void;
+  /** Whether the TV's sdbd is in use: a job waits or runs, or the update helper has the store's update. */
+  usesTv: () => boolean;
   /** One job at a time per app: a request for another kind of job on a busy app is refused, not lost. */
   submit: (job: Job) => Promise<void>;
 }
@@ -104,6 +106,7 @@ export function createJobs(d: JobsDeps): Jobs {
       return d.settings.get().defaultPolicy;
     }
   });
+  let handedOver = false;
   const selfUpdate = createSelfUpdate({
     catalog: d.catalog,
     identity: d.identity,
@@ -123,7 +126,10 @@ export function createJobs(d: JobsDeps): Jobs {
     language: function () {
       return d.settings.get().language;
     },
-    handedOver: d.handedOver,
+    handedOver: function () {
+      handedOver = true;
+      if (d.handedOver) d.handedOver();
+    },
     log: d.log
   });
   const queue = createQueue({
@@ -191,6 +197,9 @@ export function createJobs(d: JobsDeps): Jobs {
     undo: undo,
     devApps: devApps,
     begin: begin,
+    usesTv: function () {
+      return handedOver || queue.list().length > 0;
+    },
     submit: submit
   };
 }

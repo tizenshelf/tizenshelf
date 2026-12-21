@@ -54,6 +54,7 @@ function serverDeps(d: PhoneWindowDeps): PhoneDeps | null {
     devInstall: d.devInstall,
     devPreview: d.devPreview,
     devAllowed: d.devAllowed,
+    ready: d.ready,
     log: d.log
   };
 }

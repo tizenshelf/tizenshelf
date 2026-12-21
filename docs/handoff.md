@@ -166,3 +166,34 @@ After the restart the installer asks the TV for the version of TizenShelf
 (`GET http://<tv>:8001/api/v2/applications/TizenShelf.App`). When it is older
 than the version in the installer, the installer opens the store (`POST` to
 the same address), and the store installs its own update.
+
+## Ready
+
+The installer's last step needs to know one thing: does the TV take the
+store's own connection at `127.0.0.1`? Only a program on the TV can try that.
+A TV that was in standby shows all the signs of a restart from outside, and
+its debug bridge (sdbd) still runs with the old address.
+
+```
+GET http://<tv>:2792/ready
+{"v":1,"tv":true}
+```
+
+- `tv` is the result of `0 getduid` over `127.0.0.1:26101`, tried when the
+  question comes. It is not the result of the last health check.
+- `503` means that the store does not know now: a job runs, the store is
+  replacing itself, or the TV was too slow to answer.
+- The store makes one try at a time. All who ask in the next 2 seconds get the
+  same answer.
+- The port is that of the phone page. It is open while the store is open, and
+  one minute longer. The question needs no path and no code, and it is not a
+  guess at them.
+
+The installer asks at each check of its last step, also when the TV's own REST
+port does not answer. Only `{"v":1,"tv":true}`, to the byte, ends the step as
+proven. After a restart that it saw, the installer opens the store once, so
+that something answers. Samsung's server on Tizen 5.0 refuses that request
+after 30 seconds, and answers nobody meanwhile (measured on the emulator). So
+the installer sends it at most twice, 40 seconds apart, and tells the person
+to open TizenShelf. When nothing answers for one minute, it asks the person,
+and the last screen says that the TV did not confirm.

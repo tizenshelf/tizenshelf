@@ -54,7 +54,7 @@ export interface IconCache {
   /** The page's drawings kept, by name (MADE). */
   made(): string[];
   /** Keeps a drawing of a kept picture; false when the name, the picture or the size is not one. */
-  keepMade(name: string, data: Buffer): boolean;
+  keepMade: (name: string, data: Buffer) => boolean;
 }
 
 /** The waits before each new try of a picture that did not arrive. */
