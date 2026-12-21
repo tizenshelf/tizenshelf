@@ -7,7 +7,7 @@
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
-import { actionFor, installedApp, isPreview, listed, textsOf } from "./entry-info";
+import { actionFor, asksFirst, installedApp, isPreview, listed, textsOf } from "./entry-info";
 import { addCss } from "./css";
 import { t } from "./i18n";
 import { Icon } from "./icons";
@@ -160,8 +160,8 @@ export function Hero(props: {
       // (a second press of the same Install opens nothing)
       if (!job?.asked) router.push("my-apps");
     }
-    // an app nobody reviewed installs only from its page, after the warning
-    else if (action === "install" && entry.badge === "community")
+    // an app that asks first installs only from its page, after the question
+    else if (action === "install" && asksFirst(entry))
       router.push("app", { id: entry.id, ask: "1" });
     else if (api && action === "install") void api.install(entry.id);
     else if (api && action === "update") void api.update(entry.id);

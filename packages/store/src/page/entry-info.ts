@@ -135,6 +135,11 @@ export function artColor(entry: CatalogEntry): string {
   return [0, 2, 4].map((at) => parseInt(hex.substr(at, 2), 16)).join(",");
 }
 
+/** An app nobody reviewed, or one that any device on the Wi-Fi can reach, asks before it installs. */
+export function asksFirst(e: CatalogEntry): boolean {
+  return e.badge === "community" || e.effects?.includes("listens") === true;
+}
+
 export type Action = "install" | "update" | "open" | "busy";
 export function actionFor(state: StoreState | null, id: string): Action {
   if (state?.queue.some((job) => job.entryId === id)) return "busy";
