@@ -45,9 +45,8 @@ test("every step renders its words and its drawing of the TV", () => {
 
   const developer = renderView(at("developer-mode"), NO_UPDATE);
   assert.match(developer, /Turn on Developer mode/);
-  assert.match(developer, /<p class="ip">192\.0\.2\.18<\/p>/);
-  assert.match(developer, /data-copy="192\.0\.2\.18"/);
-  assert.match(developer, /<kbd>1<\/kbd>/);
+  assert.match(developer, /Set up on the TV<\/button>/);
+  assert.match(developer, /enters this computer&#39;s address/);
   assert.match(developer, /data-art="developer"/);
   assert.match(developer, /data-back/);
 
@@ -151,7 +150,7 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
   const lock = renderView(at("lock"), NO_UPDATE);
   assert.match(lock, /Point Developer mode back at the TV/);
   assert.match(lock, /data-art="set"[^]*>127\.0\.0\.1<\/text>/);
-  assert.match(lock, /Or enter <b>127\.0\.0\.1<\/b>\./);
+  assert.match(lock, /Set up on the TV<\/button>[^]*enters 127\.0\.0\.1\./);
   // Waiting while the engine sees the TV: the wave, and no way past the step.
   assert.match(lock, /class="working"/);
   assert.doesNotMatch(lock, /I restarted the TV|data-back/);
@@ -267,7 +266,7 @@ test("the wave is the one progress, determinate only while bytes are counted", (
   assert.doesNotMatch(sending, /data-act="\{&quot;type&quot;:&quot;install/);
 
   const phone = renderView(at("developer-mode", { device: "phone" }), NO_UPDATE);
-  assert.match(phone, /Or enter this phone&#39;s address:/);
+  assert.match(phone, /enters this phone&#39;s address/);
   assert.doesNotMatch(phone, /computer/);
   assert.match(renderPage(initialState(), NO_UPDATE), /<div id="app" data-step="find">/);
 });
@@ -311,8 +310,8 @@ test("a failure is stated once, then what to do, with the action that does it", 
   );
   assert.match(wrong, /The TV has 192\.0\.2\.50 as Host PC IP/);
   assert.match(wrong, /data-art="address-wrong"/);
-  // The TV can be fixed from here too: the same two buttons as the steps.
-  assert.match(wrong, /Open Developer mode<\/button>[^]*Type 192\.0\.2\.18<\/button>/);
+  // The TV can be fixed from here too: the same press as the step.
+  assert.match(wrong, /data-act="[^"]*tv-set-up[^"]*"[^>]*>Set up on the TV<\/button>/);
   const restart = renderView(
     at("developer-mode", {
       problem: { code: "TV_NOT_RESTARTED", words: { key: "done", values: [] } }
@@ -397,31 +396,49 @@ test("the page script is plain and sends only what the server accepts", () => {
   assert.deepEqual(parseAction('{"type":"tv-type-address"}'), { type: "tv-type-address" });
 });
 
-test("the steps press keys on the TV: open, then type this device's address or 127.0.0.1", () => {
-  const typeButton = (html) =>
-    /data-act="([^"]*tv-type-address[^"]*)"[^>]*>([^<]*)</.exec(html)?.[2];
-  assert.equal(typeButton(renderView(at("developer-mode"), NO_UPDATE)), "Type 192.0.2.18");
-  assert.equal(typeButton(renderView(at("lock"), NO_UPDATE)), "Type 127.0.0.1");
-  const pressed = (remote, remoteFor = "type") =>
-    renderView(at("developer-mode", { remote, remoteFor }), NO_UPDATE);
-  // From the press until the keys are there, both buttons wait, and the pressed one says what goes on.
+test("one press sets up the TV; each line only once the TV reported it", () => {
+  const button = (html, type) =>
+    new RegExp('data-act="[^"]*' + type + '[^"]*"[^>]*>([^<]*)<').exec(html)?.[1];
+  const pressed = (remote, more = {}) =>
+    renderView(at("developer-mode", { remote, remoteFor: "set-up", ...more }), NO_UPDATE);
+  assert.equal(
+    button(renderView(at("developer-mode"), NO_UPDATE), "tv-set-up"),
+    "Set up on the TV"
+  );
+  assert.equal(button(renderView(at("lock"), NO_UPDATE), "tv-set-up"), "Set up on the TV");
+  // From the press until the keys are there, the press waits, and says what goes on.
   for (const [remote, words] of [
     ["connecting", "Connecting to the TV"],
     ["allow", "The TV asks for permission\\. Choose <b>Allow</b>"],
     ["sending", "Pressing the keys on the TV"]
   ]) {
     const html = pressed(remote);
-    assert.doesNotMatch(html, /tv-open-developer-mode|tv-type-address/, remote);
-    assert.match(
-      html,
-      new RegExp('held" disabled>Type 192[^]*role="status"><p class="said[^]*' + words)
-    );
+    assert.doesNotMatch(html, /data-act=[^>]*(tv-set-up|tv-type-address)/, remote);
+    assert.match(html, new RegExp('held" disabled>Set up on the TV[^]*role="status"[^]*' + words));
   }
-  assert.match(pressed("sent", "open"), /Is the Developer mode box open on the TV\?/);
-  assert.match(pressed("sent"), /Address sent\. Check it on the TV, then choose <b>OK<\/b>/);
-  // Without the TV's help the remote is the way again.
-  assert.match(pressed("failed", "open"), /did not answer[^]*<\/p><p class="or">Or press/);
-  assert.match(pressed("denied", "open"), /did not allow it[^]*<\/p><p class="or">Or press/);
+  // The person chooses On, then OK after the address; a TV without the dialog has the keys and the
+  // type press.
+  assert.match(
+    pressed("on"),
+    /choose <b>On<\/b>\.[^]*<kbd>1<\/kbd>[^]*Type 192\.0\.2\.18<\/button>/
+  );
+  const typed = pressed("sent");
+  assert.match(typed, /choose <b>OK<\/b>\./);
+  assert.doesNotMatch(typed, /Developer mode on</);
+  assert.match(typed, /<kbd>1<\/kbd>[^]*Type 192\.0\.2\.18<\/button>/);
+  assert.match(typed, /data-art="developer"/);
+  const on = pressed("sent", { remoteSeen: 1 });
+  assert.match(on, /Developer mode on<[^]*choose <b>OK<\/b>/);
+  assert.match(on, /data-art="set"/);
+  const saved = pressed("sent", { remoteSeen: 2 });
+  assert.match(saved, /Address 192\.0\.2\.18 saved/);
+  assert.doesNotMatch(saved, /choose <b>/);
+  assert.doesNotMatch(saved, /class="att"/);
+  // Without the TV's help the remote is the way again, never a blind key.
+  assert.match(pressed("failed"), /did not answer[^]*<p class="or">The installer opens/);
+  const old = renderView(at("developer-mode", { remoteStop: "old" }), NO_UPDATE);
+  assert.match(old, /does not tell the installer[^]*<kbd>1<\/kbd>[^]*Type 192\.0\.2\.18<\/button>/);
+  assert.doesNotMatch(old, /tv-set-up/);
 });
 
 function request(url, { method = "GET", headers = {}, body } = {}) {

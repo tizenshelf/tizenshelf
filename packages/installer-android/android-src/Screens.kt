@@ -121,6 +121,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -144,6 +145,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.CancellationException
@@ -515,7 +517,8 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
                 when {
                     wrong -> Art.ADDRESS_WRONG
                     restart -> Art.RESTART
-                    code == "TV_NO_ANSWER" -> Art.SET
+                    // Developer mode is drawn on only once the TV reported it.
+                    code == "TV_NO_ANSWER" || state.remoteSeen > 0 -> Art.SET
                     else -> Art.DEVELOPER
                 },
                 if (wrong) tvAddress(state).orEmpty() else hostIp,
@@ -866,50 +869,108 @@ private fun Act(
     }
 }
 
+/** Why the set-up stopped, said above the steps with the remote (types.ts, remoteStop). */
+private fun stopWords(stop: String?): Int = when (stop) {
+    "old" -> R.string.auto_old
+    "not-taken" -> R.string.auto_not_taken
+    else -> R.string.auto_silent
+}
+
+/** The smaller press that only types [address], into a dialog the person opened. */
+@Composable
+private fun TypePress(state: EngineState, address: String) {
+    val working = state.remote in setOf("connecting", "allow", "sending")
+    Tonal(
+        stringResource(R.string.remote_type, address),
+        { Engine.act("tv-type-address") },
+        enabled = !working && address.isNotEmpty(),
+        held = working && state.remoteFor == "type",
+    )
+}
+
 /**
- * A button that presses keys on the TV for the person: "open" the Developer mode dialog, or "type"
- * [address] into it. Under it stands [other], the way to do it by hand, until the button is pressed:
- * then what the TV does stands there, in the same room, so nothing below moves for a short answer.
+ * The press that sets Developer mode up on the TV, and under it what the TV did: each line only once
+ * the TV reported it. Before the press, and after a refusal, [intro] says what it does. Once the
+ * address is typed, the way on for a TV where the dialog did not open stands below.
  */
 @Composable
-private fun Press(state: EngineState, what: String, address: String, other: @Composable () -> Unit) {
-    val remote = state.remote.takeIf { state.remoteFor == what }
-    val working = state.remote in setOf("connecting", "allow", "sending")
+private fun SetUp(state: EngineState, address: String, intro: Int) {
+    val remote = state.remote
+    val working = remote in setOf("connecting", "allow", "sending")
     Column {
-        Tonal(
-            if (what == "open") stringResource(R.string.remote_open) else stringResource(R.string.remote_type, address),
-            { Engine.act(if (what == "open") "tv-open-developer-mode" else "tv-type-address") },
-            enabled = !working && (what == "open" || address.isNotEmpty()),
-            held = working && remote != null,
-        )
+        Tonal(stringResource(R.string.auto_press), { Engine.act("tv-set-up") }, enabled = !working, held = working && state.remoteFor == "set-up")
         // With large text the answer may stand under the edge of the screen: it comes into view, once
         // the words' column has grown to hold it (animateContentSize in StepFrame).
         val view = remember { BringIntoViewRequester() }
-        LaunchedEffect(remote) {
+        LaunchedEffect(remote, state.remoteSeen) {
             if (remote == null) return@LaunchedEffect
             delay(GROW_MS.toLong())
             view.bringIntoView()
         }
-        Box(Modifier.padding(top = 8.dp).bringIntoViewRequester(view)) {
-            if (remote == null) {
-                other()
-            } else {
-                Box(Modifier.alpha(0f).clearAndSetSemantics {}) { other() }
-                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    when (remote) {
-                        "connecting" -> Answer(null, R.string.remote_connecting)
-                        "allow" -> Answer(Icons.tv, R.string.remote_allow, strong = true)
-                        "sending" -> Answer(null, R.string.remote_sending)
-                        "sent" -> Answer(Icons.check, if (what == "open") R.string.remote_sent_open else R.string.remote_sent_type, LocalExtra.current.ok)
-                        else -> {
-                            Answer(Icons.error, if (remote == "denied") R.string.remote_denied else R.string.remote_failed, MaterialTheme.colorScheme.error)
-                            other()
-                        }
+        Column(
+            Modifier.padding(top = 8.dp).bringIntoViewRequester(view).semantics { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when (remote) {
+                "connecting" -> Answer(null, R.string.remote_connecting)
+                "allow" -> Answer(Icons.tv, R.string.remote_allow, strong = true)
+                "sending" -> Answer(null, R.string.remote_sending)
+                "on", "sent" -> {
+                    if (state.remoteSeen > 0) Answer(Icons.check, R.string.auto_on, LocalExtra.current.ok)
+                    if (state.remoteSeen == 2) {
+                        AutoLine(Icons.check, LocalExtra.current.ok, stringResource(R.string.auto_address, address))
+                    } else {
+                        Answer(Icons.tv, if (remote == "on") R.string.auto_choose_on else R.string.auto_choose_ok, strong = true)
+                        // A TV where the dialog did not open: the person opens it, and the smaller press types.
+                        val (noDialog, inline) = keys(stringResource(R.string.auto_no_dialog))
+                        OrElse(noDialog, inline)
+                        TypePress(state, address)
                     }
                 }
+                "denied", "failed" -> {
+                    Answer(Icons.error, if (remote == "denied") R.string.remote_denied else R.string.remote_failed, MaterialTheme.colorScheme.error)
+                    OrElse(html(intro))
+                }
+                else -> OrElse(html(intro))
             }
         }
     }
+}
+
+@Composable
+private fun AutoLine(mark: ImageVector, tint: Color, text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Mark(Modifier.size(20.dp)) { Icon(mark, null, tint = tint) }
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/**
+ * The steps with the remote, where the installer cannot see the TV's screen: Apps, the keys, the
+ * dialog ([switch]), where the press types the address or the person enters it ([enter]).
+ */
+@Composable
+private fun ByHand(state: EngineState, address: String, switch: Int, enter: AnnotatedString, attention: String? = null) {
+    Act(1, html(R.string.dev_step_apps))
+    val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
+    Act(2, keyText, inline = inline)
+    val (switchText, switchInline) = keys(stringResource(switch))
+    Act(
+        3,
+        switchText,
+        inline = switchInline,
+        attention = attention,
+        after = {
+            Spacer(Modifier.height(8.dp))
+            TypePress(state, address)
+            Spacer(Modifier.height(8.dp))
+            OrElse(enter)
+            if (address != LOCAL_IP) {
+                Spacer(Modifier.height(8.dp))
+                AddressBox(null, address, indent = 0.dp)
+            }
+        },
+    )
 }
 
 /** What the TV does with a press: a mark, a dot while it is under way, and a sentence. */
@@ -994,13 +1055,16 @@ private fun keys(text: String, container: Color): Pair<AnnotatedString, Map<Stri
     val inline = runs.distinct().associate { caps ->
         val widths = caps.map { 0.6f + 0.62f * it.length }
         "keys:" + caps.joinToString(",") to InlineTextContent(Placeholder(widths.sum().em, 1.45.em, PlaceholderVerticalAlign.TextCenter)) {
-            // The sentence already says the keys (the inline content's alternate text): the caps are drawn only.
-            Row(Modifier.fillMaxSize().clearAndSetSemantics {}) {
-                caps.forEachIndexed { index, key ->
-                    Box(
-                        Modifier.weight(widths[index]).fillMaxHeight().padding(horizontal = 1.dp).background(container, RoundedCornerShape(6.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(key, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            // The sentence already says the keys (the inline content's alternate text): the caps are drawn only,
+            // in the order they are pressed, also in a right-to-left language.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+                    caps.forEachIndexed { index, key ->
+                        Box(
+                            Modifier.weight(widths[index]).fillMaxHeight().padding(horizontal = 1.dp).background(container, RoundedCornerShape(6.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(key, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                    }
                 }
             }
         }
@@ -1331,38 +1395,21 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                 when (shownCode) {
                     null -> {
                         Headline(stringResource(R.string.dev_title))
-                        Act(1, html(R.string.dev_step_apps))
-                        val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
-                        Act(2, lead = { Press(state, "open", "") { OrElse(keyText, inline) } })
-                        val (switchText, switchInline) = keys(stringResource(R.string.dev_step_switch))
-                        Act(
-                            3,
-                            switchText,
-                            inline = switchInline,
-                            // Developer mode still off is what waiting looks like: no line for it.
-                            attention = if (memory.firstHostIp != null && state.hostIp != null && state.hostIp != memory.firstHostIp) {
-                                stringResource(R.string.dev_address_changed)
-                            } else {
-                                null
-                            },
-                            after = {
-                                Spacer(Modifier.height(8.dp))
-                                Press(state, "type", hostIp) { OrElse(AnnotatedString(stringResource(R.string.dev_or_enter))) }
-                                Spacer(Modifier.height(8.dp))
-                                AddressBox(null, hostIp, indent = 0.dp)
-                            },
-                        )
-                        // Only once the TV has had this phone's address a while without trusting it.
-                        AnimatedVisibility(code == "TV_NOT_RESTARTED" || code == "TV_CLOSES" || code == "TV_SILENT", enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                            Act(
-                                4,
-                                AnnotatedString(stringResource(R.string.dev_step_restart)),
-                                attention = when (code) {
-                                    "TV_NOT_RESTARTED", "TV_CLOSES" -> stringResource(R.string.dev_hint_restart)
-                                    "TV_SILENT" -> stringResource(R.string.dev_hint_silent)
-                                    else -> null
-                                },
-                            )
+                        // Once the TV reported the saved address, the tick above says it.
+                        val restartAttention = when {
+                            state.remoteSeen == 2 -> null
+                            code == "TV_NOT_RESTARTED" || code == "TV_CLOSES" -> stringResource(R.string.dev_hint_restart)
+                            code == "TV_SILENT" -> stringResource(R.string.dev_hint_silent)
+                            else -> null
+                        }
+                        if (state.remoteStop != null) {
+                            Body(stringResource(stopWords(state.remoteStop)))
+                            Spacer(Modifier.height(8.dp))
+                            ByHand(state, hostIp, R.string.dev_step_switch, AnnotatedString(stringResource(R.string.dev_or_enter)))
+                            Act(4, AnnotatedString(stringResource(R.string.dev_step_restart)), attention = restartAttention)
+                        } else {
+                            Act(1, lead = { SetUp(state, hostIp, R.string.auto_intro) })
+                            Act(2, AnnotatedString(stringResource(R.string.dev_step_restart)), attention = restartAttention)
                         }
                         AnimatedVisibility(memory.stillWaiting, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Mini(stringResource(R.string.dev_still_waiting), live = true)
@@ -1373,23 +1420,13 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                         // Name the TV's wrong number only when the engine read it.
                         val tvHas = tvAddress(state)
                         Body(if (tvHas != null) stringResource(R.string.problem_address_has, tvHas) else stringResource(R.string.problem_address_unknown))
-                        // The same acts as the step, with Developer mode already on.
+                        // The same press as the step: it types the right address over the wrong one.
                         Spacer(Modifier.height(8.dp))
-                        Act(1, html(R.string.dev_step_apps))
-                        val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
-                        Act(2, lead = { Press(state, "open", "") { OrElse(keyText, inline) } })
-                        val (switchText, switchInline) = keys(stringResource(R.string.lock_step_address))
-                        Act(
-                            3,
-                            switchText,
-                            inline = switchInline,
-                            after = {
-                                Spacer(Modifier.height(8.dp))
-                                Press(state, "type", hostIp) { OrElse(AnnotatedString(stringResource(R.string.dev_or_enter))) }
-                                Spacer(Modifier.height(8.dp))
-                                AddressBox(null, hostIp, indent = 0.dp)
-                            },
-                        )
+                        if (state.remoteStop != null) {
+                            ByHand(state, hostIp, R.string.lock_step_address, AnnotatedString(stringResource(R.string.dev_or_enter)))
+                        } else {
+                            Act(1, lead = { SetUp(state, hostIp, R.string.auto_intro) })
+                        }
                     }
                     "TV_NO_ANSWER" -> {
                         Headline(stringResource(R.string.problem_network_title))
@@ -1793,26 +1830,24 @@ private fun LockPage(state: EngineState) {
 private fun LockAddress(state: EngineState, code: String?) {
     Headline(stringResource(R.string.lock_title))
     Body(stringResource(R.string.lock_body))
-    Act(1, html(R.string.dev_step_apps))
-    val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
-    Act(2, lead = { Press(state, "open", "") { OrElse(keyText, inline) } })
-    val (addressText, addressInline) = keys(stringResource(R.string.lock_step_address))
-    Act(
-        3,
-        addressText,
-        inline = addressInline,
-        attention = when (code) {
-            "LOCK_OFF" -> stringResource(R.string.lock_hint_off)
-            "LOCK_SILENT" -> stringResource(R.string.dev_hint_silent)
-            // Still this phone's address is what waiting looks like, until it has been a while: then
-            // the TV still having it is worth saying.
-            "LOCK_NOT_SET" -> tvAddress(state)?.takeIf { it != state.hostIp || state.lockLate == "not-set" }
-                ?.let { stringResource(R.string.lock_hint_not_set, it) }
-            else -> null
-        },
-        after = {
-            Spacer(Modifier.height(8.dp))
-            Press(state, "type", LOCAL_IP) { OrElse(html(R.string.lock_or_enter)) }
-        },
-    )
+    val hint = when (code) {
+        "LOCK_OFF" -> stringResource(R.string.lock_hint_off)
+        "LOCK_SILENT" -> stringResource(R.string.dev_hint_silent)
+        // Still this phone's address is what waiting looks like, until it has been a while: then
+        // the TV still having it is worth saying.
+        "LOCK_NOT_SET" -> tvAddress(state)?.takeIf { it != state.hostIp || state.lockLate == "not-set" }
+            ?.let { stringResource(R.string.lock_hint_not_set, it) }
+        else -> null
+    }
+    Spacer(Modifier.height(8.dp))
+    if (state.remoteStop != null) {
+        Body(stringResource(stopWords(state.remoteStop)))
+        Spacer(Modifier.height(8.dp))
+        ByHand(state, LOCAL_IP, R.string.lock_step_address, html(R.string.lock_or_enter), hint)
+    } else {
+        SetUp(state, LOCAL_IP, R.string.auto_lock_intro)
+        if (hint != null) {
+            Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
 }
