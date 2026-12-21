@@ -6,7 +6,7 @@ import { choose, chooseAddress, followTv, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
 import { backToRestart, checkLocked, lockedByHand } from "./lock";
-import { pressOnTv, resumeOnTv } from "./remote";
+import { noDialog, pressOnTv, resumeOnTv } from "./remote";
 import { newCertificate, signInAnew, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
 import { checkUpdated, openOnTv, showStore } from "./there";
@@ -43,6 +43,7 @@ export type Action =
   | { type: "set-up-again" }
   | { type: "tv-set-up" }
   | { type: "tv-type-address" }
+  | { type: "tv-no-dialog" }
   | { type: "wake" }
   | { type: "back" };
 
@@ -98,6 +99,16 @@ async function checkNow(context: Context): Promise<void> {
   else if (await checkDeveloperMode(context)) await startIdentity(context);
 }
 
+/** A TV that trusts this device already goes on at once, without the steps of Developer Mode. */
+async function checkChosen(context: Context): Promise<void> {
+  if (context.state().step !== "developer-mode") return;
+  try {
+    await checkNow(context);
+  } finally {
+    context.set({ firstCheck: false });
+  }
+}
+
 /** An install that went through goes on to the handoff, when that is the step now. */
 async function thenHandoff(context: Context, installed: Promise<boolean>): Promise<void> {
   if ((await installed) && context.state().step === "handoff") await handoff(context);
@@ -133,7 +144,7 @@ function setUpAgain(context: Context): void {
 /** The actions that wait for their turn; the others are answered at once (act). */
 type Queued = Exclude<
   Action,
-  { type: "cancel" | "open-store" | "tv-set-up" | "tv-type-address" | "wake" }
+  { type: "cancel" | "open-store" | "tv-set-up" | "tv-type-address" | "tv-no-dialog" | "wake" }
 >;
 
 async function perform(context: Context, action: Queued): Promise<void> {
@@ -143,9 +154,11 @@ async function perform(context: Context, action: Queued): Promise<void> {
       return;
     case "choose":
       await choose(context, action.ip);
+      await checkChosen(context);
       return;
     case "address":
       await chooseAddress(context, action.ip);
+      await checkChosen(context);
       return;
     case "check":
       await checkNow(context);
@@ -307,6 +320,10 @@ export function createEngine(deps: Deps): Engine {
       // Nor are these: a button that reaches the TV answers the moment it is pressed.
       if (action.type === "open-store") {
         await openOnTv(context);
+        return;
+      }
+      if (action.type === "tv-no-dialog") {
+        noDialog(context);
         return;
       }
       if (action.type === "tv-set-up" || action.type === "tv-type-address") {

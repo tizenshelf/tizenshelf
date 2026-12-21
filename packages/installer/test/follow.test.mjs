@@ -167,7 +167,8 @@ async function onDeveloperMode(over, runMs = 0) {
     fakeDeps({ pollMs: POLL_MS, now: () => new Date(Date.now()), ...over })
   );
   engine.act({ type: "scan" }).then(() => engine.act({ type: "choose", ip: TV.ip }));
-  await runUntil(() => engine.state().step === "developer-mode", 2000);
+  // The check that the choice starts has answered.
+  await runUntil(() => engine.state().step === "developer-mode" && !engine.state().busy, 9000);
   await runUntil(() => false, runMs);
   return engine;
 }

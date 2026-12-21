@@ -143,11 +143,14 @@ test("the check in the background is silent, tries once, keeps its pace and neve
   while (asked.length < byHand + 5) await new Promise((resolve) => setTimeout(resolve, 5));
   engine.stop();
   assert.equal(most, 1);
-  assert.ok(asked.slice(0, byHand).every((call) => call.attempts === 1));
+  // The first check is the one the choice of the TV starts, with the core's retries.
+  assert.equal(asked[0].attempts, undefined);
+  assert.ok(asked.slice(1, byHand).every((call) => call.attempts === 1));
   assert.ok(asked.slice(byHand + 1).every((call) => call.attempts === 1));
-  // The first answer shows; after it only the check by hand does: its busy line, then the same answer.
+  // The answer came with the choice; after it only the check by hand shows: its busy line, then
+  // the same answer.
   assert.equal(seen.filter((state) => state.busy).length, 1);
-  assert.equal(seen.length, 3);
+  assert.equal(seen.length, 2);
   // The TV keeps refusing: the waits stay short, so a change on the TV shows soon.
   const gaps = asked.slice(byHand + 1).map((call, index) => call.at - asked[byHand + index].at);
   assert.ok(Math.max(...gaps) < 80, "waits grew: " + gaps.join(","));

@@ -7,7 +7,7 @@ import test from "node:test";
 import { startServer } from "./ws-server.mjs";
 
 const require = createRequire(import.meta.url);
-const { addressKeys, sendKeys, DEVELOPER_MODE_KEYS } = require("../dist/tv-remote.js");
+const { addressKeys, sendKeys, developerModeKeys } = require("../dist/tv-remote.js");
 
 /** A TV that answers the connection with `first` and keeps the keys it gets. */
 async function fakeTv(first) {
@@ -36,9 +36,15 @@ const to =
 
 test("a TV that knows the token takes the keys in order, masked", async () => {
   const tv = await fakeTv({ event: "ms.channel.connect", data: { token: "11223344" } });
-  const token = await sendKeys(to(tv.server.port), "127.0.0.1", "11223344", DEVELOPER_MODE_KEYS, {
-    gapMs: 0
-  });
+  const token = await sendKeys(
+    to(tv.server.port),
+    "127.0.0.1",
+    "11223344",
+    developerModeKeys(2018),
+    {
+      gapMs: 0
+    }
+  );
   assert.equal(token, "11223344");
   await tv.closed;
   assert.deepEqual(tv.keys, ["KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5"]);
@@ -125,7 +131,7 @@ test("a connection cut before the last key is REMOTE_CLOSED, not keys sent", asy
       connection.send(JSON.stringify({ event: "ms.channel.connect", data: {} }));
     }
   });
-  const sent = sendKeys(to(server.port), "127.0.0.1", "11223344", DEVELOPER_MODE_KEYS, {
+  const sent = sendKeys(to(server.port), "127.0.0.1", "11223344", developerModeKeys(2018), {
     gapMs: 50
   });
   await assert.rejects(sent, { code: "REMOTE_CLOSED" }).finally(() => server.close());
@@ -138,13 +144,19 @@ test("a TV that answers on neither port gives the first port's failure", async (
   });
 });
 
-test("an address is typed from the dialog's first focus, last box first, with no key that chooses", () => {
+test("an address is typed from any focus into the first box on, and nothing after it", () => {
   assert.deepEqual(
     addressKeys("192.0.2.18").join(" "),
-    "KEY_UP KEY_UP KEY_DOWN KEY_RIGHT KEY_RIGHT KEY_RIGHT KEY_1 KEY_8 KEY_LEFT KEY_2 " +
-      "KEY_LEFT KEY_0 KEY_LEFT KEY_1 KEY_9 KEY_2"
+    "KEY_UP KEY_UP KEY_ENTER KEY_DOWN KEY_LEFT KEY_LEFT KEY_LEFT KEY_LEFT " +
+      "KEY_1 KEY_9 KEY_2 KEY_RIGHT KEY_0 KEY_RIGHT KEY_2 KEY_RIGHT KEY_1 KEY_8"
   );
   for (const bad of ["127.0.0", "1.2.3.256", "a.b.c.d", "1.2.3.4.5", ""]) {
     assert.throws(() => addressKeys(bad), { code: "REMOTE_ADDRESS" }, bad);
   }
+});
+
+test("TVs of 2018 and 2019 get no Enter after the digits: their dialog opens on OK", () => {
+  assert.equal(developerModeKeys(2018).join(" "), "KEY_1 KEY_2 KEY_3 KEY_4 KEY_5");
+  assert.equal(developerModeKeys(2019).at(-1), "KEY_5");
+  for (const year of [2017, 2023, null]) assert.equal(developerModeKeys(year).at(-1), "KEY_ENTER");
 });

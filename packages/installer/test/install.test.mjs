@@ -18,7 +18,6 @@ async function atInstall(overrides) {
   );
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
-  await engine.act({ type: "check" });
   await engine.act({ type: "answer", text: '{"access_token":"t","userId":"u"}' });
   assert.equal(engine.state().step, "install");
   return engine;

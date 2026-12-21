@@ -118,6 +118,7 @@ export const INSTALLER_STRINGS = {
   // A TV that has TizenShelf already: opened there, it updates itself. The menu words are the store's.
   there_body: "Version {1}. It updates itself on the TV and keeps its settings and apps.",
   there_current: "Version {1}. Nothing has to be installed.",
+  there_nothing: "Nothing has to be installed.",
   there_open: "Open on the TV",
   there_broken: "It does not work",
   there_opening: "Opening TizenShelf on the TV",
@@ -133,12 +134,7 @@ export const INSTALLER_STRINGS = {
 
   // 2. Developer mode
   dev_title: "Turn on Developer mode",
-  dev_step_apps: "On the TV, open <b>Apps</b>.",
-  dev_step_keys:
-    "Press [1][2][3][4][5] on the remote. No number keys? Press [123] to show them on the screen.",
-  dev_step_switch: "Turn Developer mode on, then press [Down] to the Host PC IP.",
   dev_address_label: "{Here}'s address",
-  dev_or_enter: "Or enter {here}'s address:",
   dev_step_restart:
     "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
   dev_waiting: "Waiting for your TV",
@@ -295,8 +291,6 @@ export const INSTALLER_STRINGS = {
   // 5. Developer mode back to the TV
   lock_title: "Point Developer mode back at the TV",
   lock_waiting: "Waiting for the TV to have 127.0.0.1",
-  lock_step_address: "Leave Developer mode on, then press [Down] to the Host PC IP.",
-  lock_or_enter: "Or enter <b>127.0.0.1</b>.",
   lock_hint_off: "Developer mode is off. Turn it back on: TizenShelf installs apps through it.",
   lock_hint_not_set: "The TV has {1} as Host PC IP. Change it to 127.0.0.1.",
   lock_hint_still_here: "The TV still has {here}'s address. Change it to 127.0.0.1.",
@@ -314,18 +308,17 @@ export const INSTALLER_STRINGS = {
   remote_sending: "Pressing the keys on the TV",
   remote_denied: "The TV did not allow it. Press again, then choose <b>Allow</b>.",
   remote_failed: "The TV did not answer. Is it on? Press again.",
-  auto_press: "Set up on the TV",
-  auto_intro:
-    "The installer opens Developer mode on the TV and enters {here}'s address. Do not use the remote meanwhile.",
-  auto_lock_intro:
-    "The installer opens Developer mode on the TV and enters 127.0.0.1. Do not use the remote meanwhile.",
-  auto_choose_on: "On the TV, choose <b>On</b>.",
   auto_check: "Check that the TV shows this address, then choose <b>OK</b>:",
-  auto_no_dialog: "No Developer mode box on the TV? In Apps, press [1][2][3][4][5], then:",
-  auto_old:
-    "This TV does not tell the installer what is on its screen. Do these steps with the remote.",
-  auto_silent:
-    "The TV stopped answering, so the installer stopped pressing keys. Do these steps with the remote.",
+  guided_apps: "On the TV, open <b>Apps</b>. On newer TVs, open <b>App settings</b> in it.",
+  guided_open: "Open Developer mode",
+  guided_once: "Press once, then look at the TV.",
+  guided_ask_title: "Is Developer mode open on the TV?",
+  guided_yes: "Yes, type {1}",
+  guided_again: "Type again",
+  guided_no: "No",
+  guided_manual:
+    "In Apps, press [1][2][3][4][5] on the remote. No number keys? Press [123], type the numbers, then choose Done.",
+  guided_check_title: "Check the address, then restart",
 
   // Done
   done_title: "TizenShelf is on your TV",

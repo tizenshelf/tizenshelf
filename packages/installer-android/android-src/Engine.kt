@@ -54,6 +54,8 @@ data class EngineState(
     val notices: List<Words> = emptyList(),
     /** Back on Developer mode from a TV that answered: the engine checks only when asked. */
     val paused: Boolean = false,
+    /** The TV was just chosen and its first check runs (types.ts, firstCheck): no steps yet. */
+    val firstCheck: Boolean = false,
     /** The last step's answer has held for a while (types.ts, lockLate): unseen, restart. */
     val lockLate: String? = null,
     val update: Release? = null,
@@ -112,6 +114,7 @@ data class EngineState(
                 opening = json.text("opening"),
                 notices = (0 until notices.length()).mapNotNull { words(notices.optJSONObject(it)) },
                 paused = json.optBoolean("paused"),
+                firstCheck = json.optBoolean("firstCheck"),
                 lockLate = json.text("lockLate"),
                 restartSeen = json.optBoolean("restartSeen"),
                 update = update?.let { Release(it.optString("version"), it.optString("url")) },
