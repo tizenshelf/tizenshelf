@@ -65,3 +65,11 @@ test("Gradle's distribution server refusing with 403 is an outside service", () 
   );
   assert.doesNotMatch(other.stdout, /trying again|outside service/);
 });
+
+test("a server error as curl and git word it is an outside service", () => {
+  const r = retry('echo "curl: (22) The requested URL returned error: 503"; exit 22');
+  assert.match(r.stdout, /::error title=outside service::.* failed 3 times/);
+  // a 404 is a wrong address, which no wait mends
+  const wrong = retry('echo "curl: (22) The requested URL returned error: 404"; exit 22');
+  assert.doesNotMatch(wrong.stdout, /trying again|outside service/);
+});
