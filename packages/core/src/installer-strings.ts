@@ -139,7 +139,7 @@ export const INSTALLER_STRINGS = {
   dev_title: "Turn on Developer mode",
   dev_step_apps: "On the TV, open <b>Apps</b>.",
   dev_step_keys:
-    "Or press [1][2][3][4][5] on the remote. No number keys? Press [123] to show them on the screen.",
+    "Press [1][2][3][4][5] on the remote. No number keys? Press [123] to show them on the screen.",
   dev_step_switch: "Turn Developer mode on, then press [Down] to the Host PC IP.",
   dev_address_label: "{Here}'s address",
   dev_or_enter: "Or enter {here}'s address:",
@@ -321,15 +321,27 @@ export const INSTALLER_STRINGS = {
     "Set the Host PC IP back to 127.0.0.1 and restart the TV, so TizenShelf can install apps.",
 
   // On the Developer mode step and the last step: keys sent to the TV over the network
-  remote_open: "Open Developer mode",
   remote_type: "Type {1}",
   remote_connecting: "Connecting to the TV",
   remote_allow: "The TV asks for permission. Choose <b>Allow</b> on the TV.",
   remote_sending: "Pressing the keys on the TV",
-  remote_sent_open: "Keys sent. Is the Developer mode box open on the TV?",
-  remote_sent_type: "Address sent. Check it on the TV, then choose <b>OK</b>.",
   remote_denied: "The TV did not allow it. Press again, then choose <b>Allow</b>.",
   remote_failed: "The TV did not answer. Is it on? Press again.",
+  auto_press: "Set up on the TV",
+  auto_intro:
+    "The installer opens Developer mode on the TV and enters {here}'s address. Do not use the remote meanwhile.",
+  auto_lock_intro:
+    "The installer opens Developer mode on the TV and enters 127.0.0.1. Do not use the remote meanwhile.",
+  auto_choose_on: "On the TV, choose <b>On</b>.",
+  auto_choose_ok: "On the TV, choose <b>OK</b>.",
+  auto_on: "Developer mode on",
+  auto_address: "Address {1} saved",
+  auto_no_dialog: "No Developer mode box on the TV? In Apps, press [1][2][3][4][5], then:",
+  auto_old:
+    "This TV does not tell the installer what is on its screen. Do these steps with the remote.",
+  auto_silent:
+    "The TV stopped answering, so the installer stopped pressing keys. Do these steps with the remote.",
+  auto_not_taken: "The address did not reach the TV. Do these steps with the remote.",
 
   // Done
   done_title: "TizenShelf is ready",

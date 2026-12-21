@@ -41,7 +41,7 @@ export type Action =
   | { type: "handoff" }
   | { type: "open-store" }
   | { type: "set-up-again" }
-  | { type: "tv-open-developer-mode" }
+  | { type: "tv-set-up" }
   | { type: "tv-type-address" }
   | { type: "wake" }
   | { type: "back" };
@@ -133,7 +133,7 @@ function setUpAgain(context: Context): void {
 /** The actions that wait for their turn; the others are answered at once (act). */
 type Queued = Exclude<
   Action,
-  { type: "cancel" | "open-store" | "tv-open-developer-mode" | "tv-type-address" | "wake" }
+  { type: "cancel" | "open-store" | "tv-set-up" | "tv-type-address" | "wake" }
 >;
 
 async function perform(context: Context, action: Queued): Promise<void> {
@@ -253,7 +253,13 @@ export function createEngine(deps: Deps): Engine {
       // What the keys on the TV did belongs to the step they were sent on.
       const remote =
         patch.step && patch.step !== state.step
-          ? { remote: null, remoteFor: null, addressAt: null }
+          ? {
+              remote: null,
+              remoteFor: null,
+              remoteStop: null,
+              remoteSeen: 0 as const,
+              addressAt: null
+            }
           : {};
       state = { ...state, ...remote, ...patch };
       const mark = [state.step, state.tv?.ip, state.hostIp, state.duid].join("|");
@@ -308,8 +314,8 @@ export function createEngine(deps: Deps): Engine {
         await openOnTv(context);
         return;
       }
-      if (action.type === "tv-open-developer-mode" || action.type === "tv-type-address") {
-        await pressOnTv(context, action.type === "tv-type-address" ? "type" : "open");
+      if (action.type === "tv-set-up" || action.type === "tv-type-address") {
+        await pressOnTv(context, action.type === "tv-set-up" ? "set-up" : "type");
         return;
       }
       // One piece of work at a time. What the screen asks for meanwhile is not lost: a screen that
