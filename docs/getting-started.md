@@ -1,20 +1,12 @@
 # Getting started
 
-You install TizenShelf once, from a computer or an Android phone. After that,
-the TV installs and updates apps by itself.
+TizenShelf is set up once, from a computer or an Android phone on the TV's network. After that, the
+TV installs and updates apps by itself.
 
-## What you need
+**You need** a Samsung TV from 2017 on (Tizen 3.0 or newer, see
+[Which TVs work](compatibility.md)) and a free Samsung account.
 
-- A Samsung TV with Tizen 3.0 or newer (TVs from 2017 on).
-  [Which TVs work](compatibility.md) tells how each version is tested.
-- A Windows, Mac or Linux computer, or an Android phone. It must be on
-  the same network as the TV.
-- A Samsung account. The installer uses it to make a new certificate for the
-  TV.
-
-## Download
-
-Take the installer for the phone or computer that you will use. It is free.
+## 1. Download the installer
 
 <!-- downloads -->
 
@@ -41,101 +33,76 @@ Install the package, then open **TizenShelf Installer**:
   `sudo dnf install ./tizenshelf-installer-linux-*.rpm`. For the Flatpak, run
   `flatpak install --user tizenshelf-installer-linux-*.flatpak`.
 
-### When the system warns you
+<details id="when-the-system-warns-you">
+<summary>Your system warns about the file</summary>
 
-The installers are not signed with a paid code-signing certificate yet, so
-your system may warn you the first time. Check the file as shown below
-first, then:
+The installers have no paid code-signing certificate yet. Check the file first (below), then:
 
-- **Windows** shows "Windows protected your PC". Choose **More info**, then
-  **Run anyway**.
-- **Mac** says the file "cannot be opened" or that Apple "could not verify"
-  it. Open **System Settings** > **Privacy & Security**, scroll down and
-  choose **Open Anyway** next to the installer's name. Or run
-  `xattr -d com.apple.quarantine "/Applications/TizenShelf Installer.app"` in
+- **Windows** shows "Windows protected your PC". Choose **More info**, then **Run anyway**.
+- **Mac** says the file "cannot be opened" or that Apple "could not verify" it. Open
+  **System Settings** > **Privacy & Security** and choose **Open Anyway** next to the installer's
+  name. Or run `xattr -d com.apple.quarantine "/Applications/TizenShelf Installer.app"` in
   Terminal.
-- **Android** asks to allow installs from your browser or file app. Allow it
-  for this install, then turn it off again.
+- **Android** asks to allow installs from your browser or file app. Allow it for this install, then
+  turn it off again.
 
-To check the file, download `SHA256SUMS` from the same release and run this
-in the folder of both files:
+To check the file, download `SHA256SUMS` from the same release and run this in the folder of both
+files:
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-On a Mac, use `shasum -a 256 --check --ignore-missing SHA256SUMS`. On
-Windows, run `certutil -hashfile <file> SHA256` and compare the result with
-the line in `SHA256SUMS`. [Check a release yourself](trust.md#check-a-release-yourself)
-shows how to check the signature and the build provenance as well.
+On a Mac, use `shasum -a 256 --check --ignore-missing SHA256SUMS`. On Windows, run
+`certutil -hashfile <file> SHA256` and compare the result with the line in `SHA256SUMS`.
+[Check a release yourself](trust.md#check-a-release-yourself) also checks the signature and the
+build provenance.
 
-## The first install
+</details>
 
-A Samsung TV accepts its first app only from a computer or phone that it
-trusts. You tell the TV which one in Developer Mode. The installer uses this
-trust one time, to install the store.
+## 2. Follow the installer
 
-The installer shows the same five steps on a computer and on an Android
-phone.
+The installer shows the same five steps on a computer and on an Android phone. A Samsung TV accepts
+its first app only from a computer or phone that it trusts in Developer Mode; the installer uses
+this trust once, to install the store.
 
-![Three steps of the Android installer: turn on Developer Mode, installing TizenShelf, and pointing Developer Mode back at the TV.](../site/assets/screens/install-1600.jpg)
+![The Android installer: turn on Developer Mode, installing TizenShelf, and pointing Developer Mode back at the TV.](../site/assets/screens/install-1600.jpg)
 
-1. **Find your TV.** The installer looks for Samsung TVs on your network.
-   Choose your TV from the list. If no TV answers, make sure that the TV is on
-   and on the same network.
-2. **Developer Mode.**
-   1. On the TV, open **Apps**.
-   2. On the remote, press `1` `2` `3` `4` `5`.
-   3. Turn **Developer mode** on.
-   4. Enter the address that the installer shows as the Host PC IP, and
-      choose OK.
+1. **Find your TV.** Choose your TV from the list. If no TV answers, check that the TV is on and on
+   the same network.
+2. **Developer Mode.** On the TV, open **Apps** and press `1` `2` `3` `4` `5` on the remote. Turn
+   **Developer mode** on, enter the address that the installer shows as the Host PC IP, and choose
+   OK. The buttons **Open Developer mode** and **Type** do these key presses for you; the first
+   time, the TV asks you to allow "TizenShelf Installer".
 
-   The buttons **Open Developer mode** and **Type** in the installer do the
-   key presses on the TV for you. The first time, the TV asks you to allow
-   "TizenShelf Installer".
+   The installer checks the TV every 1.5 seconds and goes on when the TV trusts it. If the TV does
+   not trust it within 10 seconds, the installer asks you to restart the TV: hold the power button
+   on the remote for about 5 seconds, until the TV turns off and on again.
 
-   The installer checks the TV every 1.5 seconds and continues when the TV
-   trusts it. Many TVs trust it at once. If the TV does not trust it within
-   10 seconds, the installer asks you to restart the TV: hold the power
-   button on the remote until the TV turns off and on again, about 5 seconds.
+3. **Samsung sign-in.** Samsung makes a certificate for this TV. The TV accepts only apps signed
+   with a certificate made for it.
+4. **Install TizenShelf.** The installer signs the store and installs it, in about one minute. Then
+   it gives the certificate to the store over your network ([certificate handoff](handoff.md)).
+5. **Developer Mode back to the TV.** On the TV, open Developer Mode again, leave it on, set the
+   Host PC IP to `127.0.0.1` and restart the TV. The installer finishes when it sees both. From now
+   on only the TV itself can install apps.
 
-3. **Samsung sign-in.** Sign in to your Samsung account. Samsung makes a new
-   certificate for TizenShelf: the TV accepts only apps that are signed with
-   a certificate made for that TV.
-4. **Install TizenShelf.** The installer signs the store and installs it. This
-   takes about one minute. Then it gives the certificate to the store over
-   your network ([certificate handoff](handoff.md)).
-5. **Developer Mode back to the TV.** On the TV, open Developer Mode again,
-   leave it on, set the Host PC IP to `127.0.0.1` and restart the TV. The
-   installer checks the TV and finishes when it sees both. The store installs
-   and updates apps through the TV's own address, so now only the TV itself
-   can install apps.
+If the TV has TizenShelf already, the installer says so after step 1. Choose **Open on the TV**:
+the store updates itself and keeps its settings and your apps, with no Developer Mode and no
+sign-in. **It does not work** goes on with the steps above.
 
-If the TV has TizenShelf already, the installer says so after step 1. Choose
-**Open on the TV**: the store updates itself there and keeps its settings and
-your apps. You do not need Developer Mode or a sign-in for this.
-**It does not work** goes on with the steps above.
+The installer always makes its own certificate, never the one of TizenBrew Installer. Apps that
+TizenBrew installed keep working; to have the store update one, install it again through
+TizenShelf.
 
-If you use TizenBrew: the installer always makes its own certificate and
-never uses the one that TizenBrew Installer made. Apps that TizenBrew
-installed keep working. To have the store update one of them, install it
-again through TizenShelf.
+## 3. Open TizenShelf on the TV
 
-## The first run
-
-Open TizenShelf from the home screen. The first run asks one question: when
-apps may update.
+Open it from the home screen. The first run asks one question: when apps may update. Choose your
+quiet hours and the setting for new apps ([Update settings](using-the-store.md#update-settings)),
+then **Continue**. Only when the TV does not let the store install does a second screen show how to
+point Developer mode back at the TV. Then Home opens.
 
 ![First run of TizenShelf on a TV: the question when apps may update, with the quiet hours, the setting for new apps and Continue.](../site/assets/screens/first-run-1600.jpg)
 
-1. **Updates.** Choose your quiet hours and the update setting for new apps
-   (see [Update settings](using-the-store.md#update-settings)), then Continue.
-2. **Developer mode.** Only when the TV does not let the store install. The
-   screen shows how to point Developer mode back at the TV.
-
-Then Home opens.
-
-## Next steps
-
-- [Using the store](using-the-store.md): install your first app.
-- [Troubleshooting](troubleshooting.md): if a step does not work.
+Next: [Using the store](using-the-store.md) to install your first app, or
+[Troubleshooting](troubleshooting.md) when a step does not work.
