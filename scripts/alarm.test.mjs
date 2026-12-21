@@ -337,6 +337,50 @@ test("the sweep reads every workflow and the timestamp, then acts on the issues"
   assert.match(calls[2][2], /timestamp expiry\*\*: The live timestamp.json has no readable expiry/);
 });
 
+test("another repository's workflows go into the same issue, by its name", async () => {
+  const created = [];
+  const asked = [];
+  const cron = Buffer.from('    - cron: "41 3 * * 0"\n').toString("base64");
+  const github = {
+    paginate: async (method, { repo }) =>
+      method === "workflows"
+        ? [{ id: repo, name: "ci", path: ".github/workflows/ci.yml", state: "active" }]
+        : [],
+    rest: {
+      actions: {
+        listRepoWorkflows: "workflows",
+        listWorkflowRuns: async ({ workflow_id, event }) => {
+          asked.push([workflow_id, event]);
+          return {
+            data: { workflow_runs: [run(1, workflow_id === "r" ? "success" : "failure", "push")] }
+          };
+        }
+      },
+      repos: { getContent: async () => ({ data: { content: cron } }) },
+      issues: {
+        listForRepo: "issues",
+        create: async (args) => created.push([args.repo, args.body])
+      }
+    }
+  };
+  await sweep({
+    github,
+    context: { repo: { owner: "o", repo: "r" } },
+    fs: { readFileSync: () => "on: push\n" },
+    env: { ALSO_REPOS: "other" },
+    now: NOW
+  });
+  assert.equal(created.length, 1);
+  assert.equal(created[0][0], "r");
+  assert.match(created[0][1], /^- \*\*other ci\*\*: The latest push run ended failure\./m);
+  assert.doesNotMatch(created[0][1], /^- \*\*ci\*\*/m);
+  // its own workflow file, not this checkout's, says whether it has a schedule
+  assert.deepEqual(
+    asked.filter(([, event]) => event),
+    [["other", "schedule"]]
+  );
+});
+
 test("a workflow that no longer exists drops out of the list", () => {
   const gone = {
     number: 7,
