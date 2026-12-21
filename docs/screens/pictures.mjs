@@ -66,7 +66,7 @@ const android = (name, scale) =>
     path.join(
       repo,
       "packages/installer-android/android-src/screenshots",
-      name + "-fallback-dark-" + scale + "x.png"
+      name + "-android11-dark-" + scale + "x.png"
     )
   );
 const font = url(path.join(repo, "packages/runtime/fonts/Overpass-latin.woff2"));

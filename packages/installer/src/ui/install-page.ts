@@ -7,15 +7,12 @@ import type { InstallerState } from "../engine/types";
 import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
 import { escapeHtml } from "./art";
 import {
-  CHECK,
   actions,
   body,
   failure,
   headline,
   help,
-  icon,
   mini,
-  note,
   primary,
   say,
   sayHtml,
@@ -56,7 +53,7 @@ const FAILURES: Partial<Record<string, [InstallerString, InstallerString | null]
 function cancelled(state: InstallerState): Page {
   // The TV as it was, still trusting this computer.
   return {
-    art: "trusted",
+    art: "stopped",
     description: say(state, "art_trusted"),
     words:
       '<div class="content">' +
@@ -95,7 +92,7 @@ function installFailure(state: InstallerState, code: string, extras: ViewExtras)
     code === "INSTALL_REFUSED_AUTHOR"
       ? // A question, not a failure: what happens, then what it costs.
         body(escapeHtml(remedy)) +
-        note(say(state, "replace_lost_title"), say(state, "replace_lost_body"))
+        mini(say(state, "replace_lost_body")).replace(/&lt;(\/?b)&gt;/g, "<$1>")
       : failure(remedy);
   return (
     '<div class="content">' +
@@ -106,27 +103,22 @@ function installFailure(state: InstallerState, code: string, extras: ViewExtras)
   );
 }
 
-/** Signing, sending, installing: done, now or later. */
-function phaseList(state: InstallerState, phase: number): string {
-  const phases = [
+/** Signing, sending, installing: the phase under way in the text colour, the others quiet. */
+function stages(state: InstallerState, phase: number): string {
+  const words = [
     say(state, phase > 0 ? "install_phase_signed" : "install_phase_signing"),
-    say(state, phase > 1 ? "install_phase_sent" : "install_phase_send"),
-    say(state, "install_phase_install")
+    say(state, phase > 1 ? "install_stage_sent" : "install_stage_sending"),
+    say(state, "install_stage_installing")
   ];
   return (
-    '<ol class="phases">' +
-    phases
+    '<p class="stages" aria-hidden="true">' +
+    words
       .map(
         (text, index) =>
-          '<li class="' +
-          (index < phase ? "done" : index === phase ? "now" : "later") +
-          '">' +
-          (index < phase ? icon(CHECK) : "<i></i>") +
-          escapeHtml(text) +
-          "</li>"
+          (index === phase ? '<span class="on">' : "<span>") + escapeHtml(text) + "</span>"
       )
       .join("") +
-    "</ol>"
+    "</p>"
   );
 }
 
@@ -136,27 +128,44 @@ function installProgress(state: InstallerState, extras: ViewExtras): string {
   const busy = sayWords(state, state.busy);
   // A renewal signs, sends and installs nothing: only the certificate goes to the TV.
   const renewal = state.identity?.renewal === true;
+  const phaseKeys = [
+    "install_phase_signing",
+    "install_phase_send",
+    "install_phase_install"
+  ] as const;
+  const words =
+    phase < 0 || renewal || state.step === "handoff" ? busy : say(state, phaseKeys[phase]);
+  // Only the sending has a number: the bar in the button shows only then.
+  const share = progress ? progress.sent / progress.total : null;
+  const label =
+    share === null
+      ? words
+      : say(
+          state,
+          "install_sending_share",
+          words,
+          new Intl.NumberFormat(undefined, { style: "percent" }).format(share)
+        );
+  const spoken = progress
+    ? words + ", " + say(state, "install_sent", size(progress.sent), size(progress.total))
+    : words || say(state, renewal ? "renew_title" : "install_title");
   return (
     '<div class="content">' +
     headline(say(state, renewal ? "renew_title" : "install_title")) +
-    // Only the sending has a number; signing and installing show as going on, never as a share.
-    working(
-      phase < 0 || renewal ? busy : "",
-      busy || say(state, renewal ? "renew_title" : "install_title"),
-      progress ? progress.sent / progress.total : null,
-      progress ? say(state, "install_sent", size(progress.sent), size(progress.total)) : ""
-    ) +
-    (renewal ? "" : phaseList(state, phase)) +
-    mini(say(state, "install_keep_on")) +
+    body(sayHtml(state, "install_keep_on")) +
     // The TV fetches the certificate from this computer: the first time, the system may ask.
     (extras.firewall && state.step === "handoff" && state.busy
       ? mini(say(state, "install_firewall"))
       : "") +
     "</div>" +
+    '<div class="acts stack">' +
+    working(label, spoken, share) +
+    (renewal || state.step === "handoff" ? "" : stages(state, phase)) +
     // Until the TV installs, stopping leaves it as it was (install.ts, cancel).
     (state.step === "install" && state.busy && STOPPABLE.includes(state.busy.key)
-      ? actions("", secondary(say(state, "install_stop"), { type: "cancel" }))
-      : "")
+      ? secondary(say(state, "install_stop"), { type: "cancel" })
+      : "") +
+    "</div>"
   );
 }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The desktop page as the app ships it (www/ from scripts/build.mjs) in a headless browser, frame by
 // frame, while "Search again" runs: a search that ends within 400 ms changes nothing on the screen;
-// a longer one shows "Looking" after 400 ms, through a fade, and nothing ever slides or scales. The
+// a longer one shows "Looking" after 400 ms, through a fade with a small rise, and nothing scales. The
 // Rust host is replaced in the page by answers with a delay the test sets.
 // Skipped where no Chromium is installed.
 /* global window, document, getComputedStyle, requestAnimationFrame, MutationObserver -- page code. */
@@ -210,11 +210,22 @@ test("search again: no change under 400 ms, then a fade to Looking", { skip }, a
   assert.ok(shown.opacity < 0.5, "comes in from " + shown.opacity);
   const coming = await page.evaluate(faded, "in");
   assert.ok(coming.count > 0 && coming.opacity === 1, "faded in: " + coming.opacity);
-  assert.deepEqual([...out.moves, ...coming.moves], ["opacity", "opacity"], "only a fade");
-  frames = (await page.evaluate(() => window.frames)).filter((frame) => frame.at >= clicked);
-  assert.ok(
-    frames.every((frame) => frame.transform === "none"),
-    "nothing slides or scales"
+  assert.deepEqual(
+    [...out.moves, ...coming.moves].sort(),
+    ["opacity", "opacity", "transform", "transform"],
+    "only a fade and a rise"
   );
+  frames = (await page.evaluate(() => window.frames)).filter((frame) => frame.at >= clicked);
+  // The words only rise: at most 6 px up on the way out, from at most 10 px below on the way in;
+  // nothing scales, and at rest they have no transform.
+  const rise = (frame) =>
+    frame.transform === "none"
+      ? 0
+      : /^matrix\(1, 0, 0, 1, 0, (-?[\d.]+)\)$/.exec(frame.transform)?.[1];
+  assert.ok(
+    frames.every((frame) => rise(frame) !== undefined && rise(frame) >= -6 && rise(frame) <= 10),
+    "a small rise, nothing scales"
+  );
+  assert.equal(frames.at(-1).transform, "none");
   assert.deepEqual(errors, []);
 });

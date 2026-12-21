@@ -127,9 +127,9 @@ export const CLIENT_SCRIPT = `(function () {
     app.style.setProperty("--since", "0ms");
     if (app.offsetWidth >= 0) app.className = "in";
   }
-  // What the server's markup cannot carry: the wave's share, the drawing's change, the step's start.
+  // What the server's markup cannot carry: the bar's share, the drawing's change, the step's start.
   function settle(first) {
-    var waves = app.querySelectorAll(".wave[data-p]");
+    var waves = app.querySelectorAll(".pb[data-p]");
     for (var i = 0; i < waves.length; i++) waves[i].style.setProperty("--p", waves[i].getAttribute("data-p"));
     var screens = app.querySelectorAll(".scr");
     for (var j = 0; j < screens.length; j++) {
@@ -244,7 +244,7 @@ export const CLIENT_SCRIPT = `(function () {
     if (opener) opener.focus();
   }
   document.addEventListener("click", function (event) {
-    var target = event.target.closest("[data-copy],[data-quit],[data-settings],[data-update],[data-open],[data-close],[data-back],[data-ack],[data-choose],[data-signin],[data-act]");
+    var target = event.target.closest("[data-copy],[data-quit],[data-settings],[data-update],[data-open],[data-close],[data-ack],[data-choose],[data-signin],[data-act]");
     if (!target || target.disabled) return;
     if (target.hasAttribute("data-copy")) {
       if (navigator.clipboard) navigator.clipboard.writeText(target.getAttribute("data-copy"));
@@ -273,16 +273,6 @@ export const CLIENT_SCRIPT = `(function () {
       return;
     }
     if (target.hasAttribute("data-close")) return close();
-    if (target.hasAttribute("data-back")) {
-      // Back from the sign-in goes to "Your TV trusts this computer"; anywhere else, a step back.
-      if (step === "sign-in" && app.hasAttribute("data-ack")) {
-        app.removeAttribute("data-ack");
-        app.removeAttribute("data-open");
-        enter();
-        heading();
-      } else send({ type: "back" });
-      return;
-    }
     if (target.hasAttribute("data-signin")) {
       app.setAttribute("data-tab", "");
       app.removeAttribute("data-noanswer");
@@ -310,8 +300,23 @@ export const CLIENT_SCRIPT = `(function () {
     if (kind === "address") send({ type: "address", ip: value });
     else if (kind === "paste") send({ type: "answer", text: value });
   });
+  // A step back has no button: Alt+Left, or the mouse's back button, takes it where one exists.
+  function back() {
+    if (!app.querySelector("[data-can-back]")) return;
+    // Back from the sign-in goes to "Your TV trusts this computer"; anywhere else, a step back.
+    if (step === "sign-in" && app.hasAttribute("data-ack")) {
+      app.removeAttribute("data-ack");
+      app.removeAttribute("data-open");
+      enter();
+      heading();
+    } else send({ type: "back" });
+  }
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") close();
+    if ((event.altKey && event.key === "ArrowLeft") || event.key === "BrowserBack") back();
+  });
+  document.addEventListener("mouseup", function (event) {
+    if (event.button === 3) back();
   });
   // Back from Samsung's tab: an answer that has not come within a few seconds is not coming by itself.
   window.addEventListener("focus", function () {
