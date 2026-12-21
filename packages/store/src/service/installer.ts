@@ -41,6 +41,8 @@ export interface Job {
   entryId: string;
   /** "repack": the installed version packed again with the store's new runtime, never shown. */
   reason: "user" | "quiet-hours" | "first-run" | "repair" | "phone" | "repack";
+  /** The person agreed that a copy signed with another key is removed first, with its data. */
+  replace?: boolean;
 }
 
 export interface JobResult {
@@ -51,7 +53,7 @@ export interface JobResult {
   message?: string;
 }
 
-export type Step = "download" | "verify" | "pack" | "sign" | "install";
+export type Step = "download" | "verify" | "pack" | "sign" | "remove" | "install";
 
 export interface StepEvent {
   step: Step;
@@ -77,6 +79,10 @@ export interface InstallerDeps {
   defaultPolicy?: () => "auto" | "ask" | "manual";
   /** The app's own icon for its home-screen tile, checked against the entry's pin; null for the mark. */
   icon?: (entry: CatalogEntry) => Promise<Buffer | null>;
+  /** Records an app the TV has and the store does not know. */
+  find?: (entry: CatalogEntry) => Promise<void>;
+  /** Whether the TV's copy of an app is signed with another key than the store's own. */
+  otherKey?: (appId: string) => boolean;
   /** Free bytes on the TV's app storage; a TV that cannot say installs as before. */
   freeSpace?: () => Promise<number>;
   /** Waits (tests make it instant). */
@@ -98,6 +104,8 @@ export interface SignedInstall {
   policy?: "auto" | "ask" | "manual";
   /** The runtime packed into `signed` (runtimeHash), when it is known. */
   runtime?: string;
+  /** The TV's copy is removed first, with its data. */
+  replace?: boolean;
 }
 
 export interface Installer {
@@ -275,6 +283,7 @@ function installingRecord(d: InstallerDeps, input: SignedInstall, before: AppRec
   if (before) {
     if (before.sha256 !== undefined) record.sha256 = before.sha256;
     if (before.previous) record.previous = before.previous;
+    if (before.otherKey) record.otherKey = true;
   }
   return record;
 }
@@ -333,7 +342,6 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
   const started = installingRecord(d, input, before);
   d.apps.put(started);
   const digest = sha256Hex(input.signed);
-  report({ step: "install", percent: 0 });
   let staged: string | null = null;
   const unstageAny = function (): void {
     if (staged !== null) unstage(staged);
@@ -342,6 +350,10 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
     unstageAny();
     // Whatever the TV says, its own record decides what is installed now.
     const rethrow = function (): never {
+      const record = d.apps.get(input.entryId);
+      if (record && (error as Partial<CodedError>).code === "INSTALL_REFUSED_AUTHOR") {
+        d.apps.put({ ...record, otherKey: true });
+      }
       throw error;
     };
     return reconcileOne(d, started).then(rethrow, rethrow);
@@ -352,7 +364,18 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
       // more check of the content right before the install.
       staged = stageFile(d.stageDir, input.signed);
       verifySha256(fs.readFileSync(staged), digest);
-      return d.sdb.packageCommand("0 vd_appinstall " + input.packageId + " " + staged, {
+      if (input.replace !== true) return undefined;
+      // The new package is ready: only now does the old copy go. It may have been opened meanwhile.
+      report({ step: "remove" });
+      return notRunning(d, appIdOf(started), "Close the app first, then update it").then(
+        function () {
+          return uninstall(d, input.packageId);
+        }
+      );
+    })
+    .then(function () {
+      report({ step: "install", percent: 0 });
+      return d.sdb.packageCommand("0 vd_appinstall " + input.packageId + " " + String(staged), {
         timeoutMs: PACKAGE_TIMEOUT_MS,
         onOutput: installProgress(report)
       });
@@ -550,6 +573,12 @@ function build(
     });
 }
 
+function notRunning(d: InstallerDeps, appId: string, message: string): Promise<void> {
+  return d.isRunning(appId).then(function (busy) {
+    if (busy) throw codedError("BUSY_APP_RUNNING", message);
+  });
+}
+
 /** The entry to install and the record it replaces; throws why it cannot be installed. */
 function checkInstall(
   d: InstallerDeps,
@@ -575,6 +604,14 @@ function checkInstall(
   return { entry: entry, before: before };
 }
 
+/** Whether the TV would refuse an update for its key: asked of the TV, and kept in the record. */
+function signedByOther(d: InstallerDeps, record: AppRecord): boolean {
+  if (record.otherKey) return true;
+  if (!d.otherKey?.(appIdOf(record))) return false;
+  d.apps.put({ ...record, otherKey: true });
+  return true;
+}
+
 function install(
   d: InstallerDeps,
   job: Job,
@@ -588,34 +625,44 @@ function install(
     return rejected(error);
   }
   const entry = checked.entry;
-  const before = checked.before;
-  const running = before ? d.isRunning(appIdOf(before)) : Promise.resolve(false);
-  return running.then(function (busy) {
-    if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first, then update it");
-    // Asked before the download: a missing certificate costs no download.
-    const identity = signingIdentity(d);
-    return roomFor(d, entry.artifact.size)
-      .then(function () {
-        return build(d, entry, before, identity, report, cancel);
-      })
-      .then(function (built) {
-        return installSigned(
-          d,
-          {
-            entryId: entry.id,
-            packageId: packageIdFor(entry.id),
-            version: entryVersion(entry),
-            counter: built.counter,
-            signed: built.signed,
-            // a repack is the same version again: what can be undone to stays
-            mode: job.reason === "repack" ? "repair" : job.kind === "update" ? "update" : "install",
-            // Nobody reviewed a community app: its updates are only ever offered, never applied quietly.
-            policy: entry.badge === "community" ? "ask" : undefined,
-            runtime: built.runtime
-          },
-          report
-        );
-      });
+  const looked = checked.before || !d.find ? Promise.resolve() : d.find(entry); // one an earlier store installed
+  return looked.then(function () {
+    const before = d.apps.get(entry.id);
+    const running = before
+      ? notRunning(d, appIdOf(before), "Close the app first, then update it")
+      : Promise.resolve();
+    return running.then(function () {
+      const other = before !== null && signedByOther(d, before);
+      if (other && job.replace !== true) {
+        throw codedError("INSTALL_REFUSED_AUTHOR", "The TV's copy is signed with another key");
+      }
+      // Asked before the download: a missing certificate costs no download.
+      const identity = signingIdentity(d);
+      return roomFor(d, entry.artifact.size)
+        .then(function () {
+          return build(d, entry, before, identity, report, cancel);
+        })
+        .then(function (built) {
+          return installSigned(
+            d,
+            {
+              entryId: entry.id,
+              packageId: packageIdFor(entry.id),
+              version: entryVersion(entry),
+              counter: built.counter,
+              signed: built.signed,
+              // a repack is the same version again: what can be undone to stays
+              mode:
+                job.reason === "repack" ? "repair" : job.kind === "update" ? "update" : "install",
+              // Nobody reviewed a community app: its updates are only ever offered, never applied quietly.
+              policy: entry.badge === "community" ? "ask" : undefined,
+              replace: other,
+              runtime: built.runtime
+            },
+            report
+          );
+        });
+    });
   });
 }
 

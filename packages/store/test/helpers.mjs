@@ -225,6 +225,9 @@ export function fakeTv() {
     sdbShell: async (command) =>
       command === "0 vd_applist" ? appList(...tv.installed.keys()) : "0 getduid\nABCDEF123456XYZ\n",
     isRunning: async (appId) => tv.running.has(appId),
+    /** What signed an app, when the TV says it: application id to certificate. */
+    certs: new Map(),
+    authorCert: (appId) => tv.certs.get(appId) ?? null,
     appInfoError: null,
     appInfo: async (appId) => {
       if (tv.appInfoError) throw tv.appInfoError;

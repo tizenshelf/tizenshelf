@@ -21,7 +21,8 @@ export interface StoreEvent {
 /** What the routes do; the controller implements it. A rejection carries a `code`. */
 export interface StoreActions {
   install(entryId: string): Promise<void>;
-  update(entryId: string): Promise<void>;
+  /** `replace`: the person agreed that a copy signed with another key is removed first. */
+  update(entryId: string, replace?: boolean): Promise<void>;
   /** Stops the app's download; a job past its download goes on. */
   cancel(entryId: string): Promise<void>;
   /** The person was asked about the app's update. */
@@ -207,7 +208,7 @@ function appRoute(actions: StoreActions, route: string, body: Body): Promise<unk
     case "/install":
       return actions.install(entryIdOf(body));
     case "/update":
-      return actions.update(entryIdOf(body));
+      return actions.update(entryIdOf(body), body.replace === true);
     case "/cancel":
       return actions.cancel(entryIdOf(body));
     case "/asked":

@@ -115,6 +115,7 @@ async function running({
       runningApps: async () => [...tv.running],
       platformVersion: () => "9.0",
       appInfo: tv.appInfo,
+      authorCert: tv.authorCert,
       freeSpace: async () => 500 * 1024 * 1024,
       localNow: () => new Date(NOW),
       launch: async (id) => {
@@ -1618,6 +1619,7 @@ test("an app found changed outside the store stays flagged in health while the T
     tizen: {
       runningApps: async () => [],
       appInfo: tv.appInfo,
+      authorCert: tv.authorCert,
       freeSpace: async () => 500 * 1024 * 1024,
       localNow: () => new Date(NOW),
       launch: async () => {}
@@ -2266,9 +2268,77 @@ test("an update the TV refuses for its certificate says so, and the found app st
     await s.idle();
     assert.equal(s.store.state().failures["demo-app"].code, "INSTALL_REFUSED_AUTHOR");
     assert.deepEqual(
-      [demoOf(s).version, demoOf(s).counter, demoOf(s).status],
-      ["", 3, "installed"]
+      [demoOf(s).version, demoOf(s).counter, demoOf(s).status, demoOf(s).otherKey],
+      ["", 3, "installed", true]
     );
+  } finally {
+    s.store.stop();
+  }
+});
+
+// The same, and the store that comes back has a new key: the TV refuses its updates of the app.
+const otherKey = (_dataDir, _dir, tv) => {
+  onTv("1.0.7", "App")(_dataDir, _dir, tv);
+  tv.certs.set(FOUND + ".App", testIdentity().distributor.chain[0]);
+};
+const packageCommands = (s) => s.tv.commands.map((command) => command.split(" ")[1]);
+
+test("an update across keys waits for the person's yes", async () => {
+  const s = await running({ prepare: otherKey });
+  const steps = [];
+  s.store.queue.onChange((event) => steps.push(event.step));
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => demoOf(s));
+    assert.equal(demoOf(s).otherKey, true);
+    s.tv.commands.length = 0;
+    await s.call("POST", "/update", { entryId: "demo-app" });
+    await s.idle();
+    assert.equal(s.store.state().failures["demo-app"].code, "INSTALL_REFUSED_AUTHOR");
+    assert.deepEqual([packageCommands(s), steps], [[], ["queued", "failed"]]);
+    assert.equal(demoOf(s).status, "installed");
+
+    await s.call("POST", "/policy", { entryId: "demo-app", policy: "manual" });
+    await s.call("POST", "/update", { entryId: "demo-app", replace: true });
+    await s.idle();
+    assert.deepEqual(packageCommands(s), ["vd_appuninstall", "vd_appinstall"]);
+    assert.ok(steps.indexOf("remove") > steps.indexOf("sign"), "removed once the new one is ready");
+    assert.deepEqual(
+      [demoOf(s).version, demoOf(s).otherKey, demoOf(s).policy],
+      ["1.0.0", undefined, "manual"]
+    );
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an install finds the TV's own copy before it downloads", async () => {
+  const s = await running();
+  try {
+    await s.call("POST", "/catalog/refresh");
+    otherKey(null, null, s.tv);
+    s.tv.commands.length = 0;
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    assert.deepEqual(packageCommands(s), []);
+    assert.equal(s.store.state().failures["demo-app"].code, "INSTALL_REFUSED_AUTHOR");
+    assert.equal(demoOf(s).otherKey, true);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a yes removes nothing when the key is the store's own", async () => {
+  const s = await running({ prepare: onTv("1.0.7", "App") });
+  s.tv.certs.set(FOUND + ".App", testIdentity().author.chain[0]);
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => demoOf(s));
+    assert.equal(demoOf(s).otherKey, undefined);
+    s.tv.commands.length = 0;
+    await s.call("POST", "/update", { entryId: "demo-app", replace: true });
+    await s.idle();
+    assert.deepEqual(packageCommands(s), ["vd_appinstall"]);
   } finally {
     s.store.stop();
   }

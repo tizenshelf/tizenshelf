@@ -150,12 +150,17 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const due = waiting
       .filter(function (item) {
         const retry = retryDue(item.record.entryId, entryVersion(item.entry), now);
-        // An app found on the TV (no known version) waits for the person's first update.
+        // An app found on the TV (no known version) waits for the person's first update, and one
+        // signed with another key for a person's yes: its update removes its data.
         const rolledBack = item.record.rolledBack;
         const failedToStart =
           rolledBack !== undefined && sameVersion(rolledBack, entryVersion(item.entry));
         return (
-          item.record.policy === "auto" && item.record.version !== "" && retry && !failedToStart
+          item.record.policy === "auto" &&
+          item.record.version !== "" &&
+          !item.record.otherKey &&
+          retry &&
+          !failedToStart
         );
       })
       .map(function (item): { record: AppRecord; entry: CatalogEntry; reason: Job["reason"] } {

@@ -4,6 +4,7 @@
 // previews (previews.ts), which install as a catalog entry does and are kept as development apps.
 
 import * as fs from "fs";
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import type { RuntimeFiles } from "@tizenshelf/core/dist/packer";
@@ -54,6 +55,10 @@ export interface JobsDeps {
   tizen: Pick<TizenFacade, "runningApps" | "appInfo" | "freeSpace" | "platformVersion">;
   /** The store's clock. */
   now: () => Date;
+  /** Records an app the TV has and the store does not know, before it is installed. */
+  find: (entry: CatalogEntry) => Promise<void>;
+  /** Whether the TV's copy of an app is signed with another key than the store's own. */
+  otherKey: (appId: string) => boolean;
   /** The helper has the store's update: the package this service runs from is about to change. */
   handedOver?: () => void;
   log: (event: string, detail?: unknown) => void;
@@ -99,6 +104,8 @@ export function createJobs(d: JobsDeps): Jobs {
     isRunning: isRunning,
     appInfo: d.tizen.appInfo,
     freeSpace: d.tizen.freeSpace,
+    find: d.find,
+    otherKey: d.otherKey,
     stageDir: d.stageDir,
     packagesDir: d.dataDir + "/packages",
     now: d.now,

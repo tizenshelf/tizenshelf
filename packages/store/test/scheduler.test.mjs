@@ -606,7 +606,11 @@ test("an app found on the TV is not updated in the quiet hours before the person
   s.apps.put({ ...s.apps.get("auto-app"), version: "" });
   await s.scheduler.tick(at(23, 45));
   assert.deepEqual(s.enqueued, []);
-  s.apps.put({ ...s.apps.get("auto-app"), version: "1.0.0" });
+  // nor one signed with another key, ever: its update removes its data
+  s.apps.put({ ...s.apps.get("auto-app"), version: "1.0.0", otherKey: true });
+  await s.scheduler.tick(at(23, 45));
+  assert.deepEqual(s.enqueued, []);
+  s.apps.put({ ...s.apps.get("auto-app"), otherKey: undefined });
   await s.scheduler.tick(at(23, 45));
   assert.deepEqual(
     s.enqueued.map((job) => job.entryId),

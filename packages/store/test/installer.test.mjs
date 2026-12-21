@@ -1251,6 +1251,53 @@ test("an install the TV refuses over an app without a record does not claim that
   assert.equal(s.apps.get("demo-app"), null);
 });
 
+// An app under another key, and a yes to replace it.
+function replacing() {
+  const s = setup();
+  s.tv.installed.set(PACKAGE_ID + ".App", { version: core.widgetVersionFor(3) });
+  s.apps.put({
+    entryId: "demo-app",
+    packageId: PACKAGE_ID,
+    version: "",
+    counter: 3,
+    status: "installed",
+    policy: "ask",
+    installedAt: NOW.toISOString(),
+    otherKey: true
+  });
+  return { ...s, replace: () => s.queue.enqueue({ ...job("update"), replace: true }) };
+}
+
+test("a replaced app that does not install again is gone", async () => {
+  const s = replacing();
+  s.tv.failNext = "INSTALL_FAILED";
+  assert.equal((await s.replace()).code, "INSTALL_FAILED");
+  assert.equal(s.tv.installed.size, 0);
+  assert.equal(s.apps.get("demo-app"), null);
+  assert.equal((await s.queue.enqueue(job("install"))).ok, true);
+});
+
+test("an app that is open, or that the TV keeps, is not replaced", async () => {
+  const opened = replacing();
+  opened.queue.onChange((event) => {
+    if (event.step === "sign") opened.tv.running.add(PACKAGE_ID + ".App");
+  });
+  assert.equal((await opened.replace()).code, "BUSY_APP_RUNNING");
+  assert.deepEqual(opened.tv.commands, []);
+  const kept = replacing();
+  const send = kept.tv.sdb.packageCommand;
+  kept.deps.sdb.packageCommand = async (command, options) =>
+    command.includes("vd_appuninstall")
+      ? { ok: false, code: null, line: "refused", output: "", accepted: true }
+      : send(command, options);
+  assert.equal((await kept.replace()).code, "UNINSTALL_FAILED");
+  assert.deepEqual(kept.tv.commands, []);
+  for (const s of [opened, kept]) {
+    const { status, counter, otherKey } = s.apps.get("demo-app");
+    assert.deepEqual([status, counter, otherKey], ["installed", 3, true]);
+  }
+});
+
 test("an app with a version, or none, the store never gives is not installed over", async () => {
   const s = setup();
   for (const info of [{ version: "2.0.0" }, {}]) {

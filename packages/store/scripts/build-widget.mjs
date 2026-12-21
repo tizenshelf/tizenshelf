@@ -66,6 +66,8 @@ export const PRIVILEGES = [
   "http://tizen.org/privilege/tv.inputdevice",
   "http://tizen.org/privilege/filesystem.read",
   "http://tizen.org/privilege/filesystem.write",
+  // partner level, as the certificate Samsung makes for the installer: tells which key signed an app
+  "http://tizen.org/privilege/appmanager.certificate",
   "http://developer.samsung.com/privilege/productinfo"
 ];
 // The page talks to the service on the loopback only; kept icons and screenshots come from it too,

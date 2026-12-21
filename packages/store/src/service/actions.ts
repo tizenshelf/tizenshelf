@@ -127,7 +127,7 @@ export function createActions(d: ActionsDeps): Actions {
         }
       );
     },
-    update: function (entryId) {
+    update: function (entryId, replace) {
       return checked(
         function () {
           known(entryId);
@@ -137,7 +137,7 @@ export function createActions(d: ActionsDeps): Actions {
           // The store's own page is what runs when it updates itself, and the helper exists for that.
           if (entryId === STORE_ENTRY_ID) return d.submit(userJob("update", entryId));
           return notRunning(record).then(function () {
-            return d.submit(userJob("update", entryId));
+            return d.submit({ ...userJob("update", entryId), replace: replace });
           });
         }
       );

@@ -35,6 +35,8 @@ interface TizenApi {
     ): void;
     /** Synchronous: throws NotFoundError when no such app is installed. */
     getAppInfo(appId: string): TizenApplicationInformation;
+    /** Synchronous; needs the partner privilege appmanager.certificate. */
+    getAppCerts(appId: string): { type: string; value: string }[];
     getCurrentApplication(): {
       exit(): void;
       getRequestedAppControl(): { appControl: { data: TizenAppControlData[] } };

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The questions the store asks the TV through the Tizen web API.
 
+import { fromString } from "@tizenshelf/core/dist/buffers";
+
 /** What the service needs from the TV's Tizen API. */
 export interface TizenFacade {
   runningApps: () => Promise<string[]>;
@@ -9,6 +11,8 @@ export interface TizenFacade {
   /** The TV's local time. */
   localNow: () => Date;
   appInfo: (appId: string) => Promise<{ version?: string } | null>;
+  /** The certificate (DER) an installed app's author signed it with, or null when the TV does not say. */
+  authorCert: (appId: string) => Buffer | null;
   freeSpace: () => Promise<number>;
   /** The TV's Tizen version ("6.0"), or null when the TV does not say. */
   platformVersion: () => string | null;
@@ -60,6 +64,17 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
         }
         resolve(info.version === undefined ? {} : { version: info.version });
       });
+    },
+    authorCert: function (appId) {
+      try {
+        const signer = api?.application.getAppCerts(appId).find(function (cert) {
+          return cert.type === "AUTHOR_SIGNER";
+        });
+        return signer ? fromString(signer.value, "base64") : null;
+      } catch {
+        // No such app, or a store whose certificate is not at partner level.
+        return null;
+      }
     },
     launch: function (appId) {
       return new Promise<void>(function (resolve, reject) {

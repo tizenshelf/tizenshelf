@@ -25,6 +25,8 @@ export interface AppView {
   ask?: { why?: string } | null;
   /** Neither the catalog nor the community list names it any more; the TV keeps it. */
   unlisted?: boolean;
+  /** An earlier TizenShelf installed it: an update removes it first, with its data. */
+  otherKey?: boolean;
   /** A development app installed from a computer. */
   dev?: boolean;
   /** The tile name the store kept for a development app. */
