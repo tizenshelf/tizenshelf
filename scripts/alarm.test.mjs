@@ -70,6 +70,22 @@ test("the latest run that counts decides", () => {
   );
 });
 
+test("a push that passed does not hide a schedule that keeps failing", () => {
+  const push = run(1, "success", "push");
+  const twice = verdict([push, run(8, "failure"), run(32, "failure")], 24, NOW);
+  assert.equal(twice.failing, true);
+  assert.equal(twice.url, "https://example.test/runs/8");
+  assert.equal(verdict([push, run(8, "failure"), run(32, "success")], 24, NOW).failing, false);
+  assert.equal(verdict([push, run(60, "success")], 24, NOW).failing, true);
+  // It does clear the push before it, and so does a run by hand.
+  assert.equal(
+    verdict([push, run(2, "failure", "push"), run(8, "success")], 24, NOW).failing,
+    false
+  );
+  const byHand = run(1, "success", "workflow_dispatch");
+  assert.equal(verdict([byHand, run(8, "failure"), run(32, "failure")], 24, NOW).failing, false);
+});
+
 test("a run cut off at its limit fails; one replaced by a newer run does not", () => {
   const cutOff = verdict(
     [run(1, "cancelled", "schedule", 45), run(2, "cancelled", "schedule", 45)],
