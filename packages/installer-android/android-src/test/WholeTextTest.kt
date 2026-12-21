@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // No sentence of the installer is cut: every screen state in every language at the largest text, on a
-// small phone.
+// small phone; and the words of a step start at their title until something asks for the person.
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.content.res.Configuration
@@ -17,14 +17,19 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -79,10 +84,10 @@ class WholeTextTest {
         }
     }
 
-    private fun show(json: String) {
+    private fun show(json: String, fresh: Boolean = true) {
         compose.runOnUiThread {
             Engine.inject(json)
-            shot++
+            if (fresh) shot++
         }
         compose.waitForIdle()
     }
@@ -109,6 +114,21 @@ class WholeTextTest {
             }
         }
         assertEquals("", cut.distinct().joinToString("\n"))
+    }
+
+    @Test fun onlyWhatAsksForThePersonScrollsTheWords() {
+        start()
+        scale = 2f
+        val lock = STATES.getValue("lock-sent").json
+        fun offset(): ScrollAxisRange = compose.onNodeWithTag("words").fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        show(JSONObject(lock).put("lockLate", "restart").toString())
+        assertTrue("asked whether the TV restarted: the line under the words is shown", offset().value() > 0f)
+        show(lock, fresh = false)
+        assertTrue(offset().maxValue() > 0f)
+        assertEquals("answered: the title is back", 0f, offset().value())
+        val silent = JSONObject().put("code", "LOCK_SILENT").put("words", JSONObject().put("key", "dev_waiting_restart"))
+        show(JSONObject(lock).put("problem", silent).toString(), fresh = false)
+        assertEquals("a wait asks nothing", 0f, offset().value())
     }
 }
 
