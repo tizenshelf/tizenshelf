@@ -846,12 +846,16 @@ private fun StepFrame(
     actions: @Composable FlowRowScope.() -> Unit,
     status: (@Composable () -> Unit)? = null,
     news: Any? = null,
+    part: Any? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
-    LaunchedEffect(news) {
+    // [news] asks something of the person, under the words. Once it is answered, and with each new
+    // [part] of the step, the words start at their title again.
+    LaunchedEffect(news, part) {
         // The status line and the presses may both grow with the news: follow them until they stand.
         if (news != null) withTimeoutOrNull(700) { snapshotFlow { scroll.maxValue }.collectLatest { scroll.animateScrollTo(it) } }
+        else scroll.animateScrollTo(0)
     }
     val wide = LocalWide.current
     val words = @Composable {
@@ -1639,6 +1643,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
             }
         },
         news = if (late) "late" else state.remote.takeIf { it in needsPerson },
+        part = stage(state),
     ) {
         AnimatedContent(
             if (problem) code else if (first) "first" else null,
@@ -2023,6 +2028,7 @@ private fun AfterRestartPage(state: EngineState) {
             }
         },
         news = state.lockLate.takeIf { missed },
+        part = state.problem?.code to unsaid,
     ) {
         Headline(stringResource(if (unsaid) R.string.lock_unsaid_title else if (standby) R.string.lock_standby_title else if (state.problem?.code == "LOCK_OPEN") R.string.lock_open else R.string.dev_checking))
         if (unsaid) Body(stringResource(R.string.lock_unsaid_body))
@@ -2081,6 +2087,7 @@ private fun LockPage(state: EngineState) {
             }
         },
         news = missed ?: state.remote.takeIf { it in needsPerson },
+        part = stage(state),
     ) {
         GuidedWords(state, LOCAL_IP, stringResource(R.string.lock_title)) {
             if (hint != null) Note(null, hint, Icons.error, LocalExtra.current.bad)

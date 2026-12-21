@@ -231,9 +231,11 @@ export const CLIENT_SCRIPT = `(function () {
       if (document.activeElement === document.body) heading();
     }
     settle(false);
-    // What the TV does with a press stands under its button: with large text, or in a low window, that
-    // may be under the edge.
-    var said = app.querySelector(".said");
+    // New words start at their title.
+    if (fade) scrollTo(0, 0);
+    // What the TV wants of the person stands under a button: with large text, or in a low window, that
+    // may be under the edge. A line that only says what goes on moves nothing.
+    var said = app.querySelector(".said.ask,.said.bad");
     if (said && said.textContent !== told) said.scrollIntoView({ block: "nearest" });
     told = said ? said.textContent : "";
   }
