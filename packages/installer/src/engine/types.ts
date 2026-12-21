@@ -46,6 +46,7 @@ export function previousStep(step: StepId, there = false): StepId | null {
   if (step === "developer-mode") return there ? "there" : "find";
   if (step === "warning") return there ? "there" : "developer-mode";
   if (step === "sign-in" || step === "install") return "developer-mode";
+  if (step === "lock") return there ? "there" : null;
   // Only from a last screen that did not see the restart.
   if (step === "done") return "lock";
   return null;
@@ -91,6 +92,8 @@ export interface InstallerState {
   store: { version: string; before: string; old: boolean } | null;
   /** Opening it on the TV: asked, seen open, or not opened. */
   opening: "opening" | "open" | "failed" | null;
+  /** On its page: TizenShelf says that the TV refuses its own connection, so it cannot install or update. */
+  refused: boolean;
   /** Things the person should read, in order. */
   notices: Words[];
   /**
@@ -100,14 +103,15 @@ export interface InstallerState {
   paused: boolean;
   /** The TV was just chosen and its first check runs: whether it trusts this device decides the page. */
   firstCheck: boolean;
-  /** On the last screen: this device saw the TV restart with its own address, so it can install apps. */
+  /** On the last screen: TizenShelf on the TV said, after the restart, that it can install apps. */
   restartSeen: boolean;
   /**
    * The last step's answer has held for a while, and the person may say that the TV restarted:
-   * "unseen" (the TV silent for three minutes) or "restart" (it gives 127.0.0.1 and refuses this
-   * device for half a minute, and no restart was seen).
+   * "unseen" (the TV silent for three minutes), "restart" (it gives 127.0.0.1 and refuses this
+   * device for half a minute, and no restart was seen) or "unsaid" (after the restart, TizenShelf on
+   * the TV gave no answer for a minute).
    */
-  lockLate: "unseen" | "restart" | null;
+  lockLate: "unseen" | "restart" | "unsaid" | null;
   /**
    * Keys this device sends to the TV on the Developer Mode and last steps (remote.ts): "connecting"
    * from the press, "allow" while the TV asks the person to allow it, "sending", then "on" (the
@@ -181,6 +185,8 @@ export interface Deps {
     method: "GET" | "POST" | "DELETE",
     timeoutMs: number
   ): Promise<string | null>;
+  /** What TizenShelf on the TV answers at READY_PORT, READY_PATH (the core's parseReady reads it), or null. */
+  askReady(ip: string, timeoutMs: number): Promise<string | null>;
   /** The version of the TizenShelf this installer carries. */
   version: string;
   /** This computer's address as the TV at `tvIp` sees it. */
@@ -265,6 +271,20 @@ export interface Secret {
   duid?: string;
   /** The TV does not answer: since when, and when a search for it at another address last ran (find.ts, followTv). */
   lost?: { since: number; looked: number };
+  /**
+   * TizenShelf on the TV, asked since the restart (lock.ts, askStore): whether the TV took the request to
+   * open it, how often and when that was sent, and since when it says no, or nothing, or the TV is off.
+   */
+  asked?: {
+    opened: boolean;
+    tries: number;
+    tried: number;
+    refused?: number;
+    unsaid?: number;
+    off?: number;
+  };
+  /** On its page: what it last said of the TV's own connection (there.ts, checkReady). */
+  takes?: boolean;
   /** Since when the last step has had its present answer (lock.ts). */
   lockSince?: { key: string; at: number };
 }
@@ -292,6 +312,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     problem: null,
     store: null,
     opening: null,
+    refused: false,
     notices: [],
     paused: false,
     firstCheck: false,

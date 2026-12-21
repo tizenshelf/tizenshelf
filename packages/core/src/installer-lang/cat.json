@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf és al televisor",
   "done_restarted": "El televisor s'ha reiniciat i pot instal·lar apps",
   "unproven_title": "Comprova una cosa al televisor",
-  "unproven_body": "L'instal·lador no ha vist que el televisor es reiniciés. Sense un reinici, TizenShelf no pot instal·lar apps.",
-  "unproven_row": "No s'ha vist el reinici",
+  "unproven_body": "TizenShelf al televisor no ha confirmat que pugui instal·lar apps. Sense un reinici, no pot.",
+  "unproven_row": "El televisor no ho ha confirmat",
   "unproven_check": "Al televisor, obre TizenShelf i després <b>Configuració</b>, <b>Comprovació d'estat</b>. Diu si cal reiniciar el televisor.",
   "unproven_back": "Torna al reinici",
   "done_notification": "Obre'l des d'Apps al televisor.",
@@ -319,5 +319,15 @@
   "warn_ask": "Encara no s'elimina res. L'instal·lador ho torna a preguntar abans de fer-ho.",
   "warn_go": "Configura'l de nou",
   "renewed_title": "El certificat s'ha renovat",
-  "renewed_body": "Obre TizenShelf des d'<b>Apps</b> al televisor. Allà s'actualitza sol."
+  "renewed_body": "Obre TizenShelf des d'<b>Apps</b> al televisor. Allà s'actualitza sol.",
+  "lock_asking": "S'està preguntant a TizenShelf al televisor",
+  "lock_standby_title": "El televisor encara s'ha de reiniciar",
+  "lock_standby_body": "Només estava en espera.",
+  "lock_unsaid_title": "TizenShelf al televisor encara demana Developer mode?",
+  "lock_unsaid_body": "No ha respost. Obre'l al televisor i mira-ho.",
+  "yes": "Sí",
+  "no": "No",
+  "there_refused": "Encara no pot instal·lar ni actualitzar apps: el televisor no li ho permet.",
+  "there_finish": "Acaba la configuració",
+  "lock_open": "Obre TizenShelf al televisor"
 }

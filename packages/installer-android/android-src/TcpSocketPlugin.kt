@@ -58,7 +58,8 @@ private const val MAX_CSR = 4096
 private const val SAMSUNG_HOST = "svdca.samsungqbe.com"
 
 private val IPV4 = Regex("\\d{1,3}(\\.\\d{1,3}){3}")
-private val TV_REST = Regex("^http://([0-9.]+):8001/api/v2/$")
+private val TV_REST = Regex("^http://([0-9.]+):(?:(8001)/api/v2/|(2792)/ready)$")
+private const val READY_PORT = 2792
 private const val MAX_TV_ANSWER = 64 * 1024
 
 /** The apps the TV's REST port may be asked about: TizenShelf (packages/core/src/tv-discovery.ts) and Samsung's Apps. */
@@ -610,18 +611,19 @@ class TcpSocketPlugin : Plugin() {
         }
     }
 
-    // The TV's REST answer: plain HTTP to a private address on port 8001, through a socket, so the app can
-    // keep cleartext HTTP switched off everywhere else.
+    // The TV's REST answer, or what TizenShelf on it says of itself (docs/handoff.md, "Ready"): plain HTTP to a
+    // private address on their two ports and paths only, through a socket, so the app can keep cleartext HTTP switched off everywhere else.
     @PluginMethod
     fun httpGet(call: PluginCall) {
         val url = call.getString("url", "")!!
         val timeout = call.getInt("timeoutMs", 2000)!!
         val match = TV_REST.matchEntire(url)
         if (match == null || !privateHost(match.groupValues[1])) {
-            call.reject("Only the TV's REST answer can be read")
+            call.reject("Only the TV's own answers can be read")
             return
         }
-        tvRest(call, match.groupValues[1], "GET", "/api/v2/", timeout)
+        val (_, host, rest, _) = match.groupValues
+        if (rest.isNotEmpty()) tvRest(call, host, "GET", "/api/v2/", timeout) else tvRest(call, host, "GET", "/ready", timeout, READY_PORT)
     }
 
     // One app on the TV, by the same port: TizenShelf, or Samsung's Apps where Developer Mode opens.
@@ -638,15 +640,15 @@ class TcpSocketPlugin : Plugin() {
         tvRest(call, host!!, method!!, "/api/v2/applications/$id", call.getInt("timeoutMs", 2000)!!)
     }
 
-    /** One call to the TV's REST port, bounded in length and, as a whole, in time. */
-    private fun tvRest(call: PluginCall, host: String, method: String, path: String, timeout: Int) {
+    /** One call to the TV's REST port, or TizenShelf's, bounded in length and, as a whole, in time. */
+    private fun tvRest(call: PluginCall, host: String, method: String, path: String, timeout: Int, port: Int = 8001) {
         workers.execute {
             try {
                 Socket().use { socket ->
                     val end = SystemClock.elapsedRealtime() + timeout
-                    socket.connect(InetSocketAddress(host, 8001), timeout)
+                    socket.connect(InetSocketAddress(host, port), timeout)
                     socket.getOutputStream()
-                        .write("$method $path HTTP/1.0\r\nHost: $host:8001\r\nContent-Length: 0\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+                        .write("$method $path HTTP/1.0\r\nHost: $host:$port\r\nContent-Length: 0\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
                     val bytes = ByteArrayOutputStream()
                     val buffer = ByteArray(4096)
                     val input = socket.getInputStream()

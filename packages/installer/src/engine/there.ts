@@ -2,23 +2,64 @@
 // A TV that has TizenShelf already: the store updates itself there, with its own key and its data, so the
 // installer's work is to find it and to open it. The TV's REST port tells and opens it, without Developer Mode.
 
+import { parseReady } from "@tizenshelf/core/dist/store-ready";
 import { parseStoreOnTv, type StoreOnTv } from "@tizenshelf/core/dist/tv-discovery";
 import { isNewer } from "../update-check";
 import type { Context, InstallerState } from "./types";
 
 const ASK_TIMEOUT_MS = 2000;
 const OPEN_TIMEOUT_MS = 5000;
+/** TizenShelf tries the TV before it answers: a TV that refuses it costs it up to 4 s. */
+const READY_TIMEOUT_MS = 6000;
+/** What a host's own time limit may miss: a call that never ends must not hold the check after it. */
+export const SPARE_MS = 1000;
+
+/** The answer, or null once `ms` have passed or the call failed, whatever it does. */
+export function within<T>(ms: number, call: Promise<T | null>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>(function (resolve) {
+    timer = setTimeout(resolve, ms, null);
+  });
+  return Promise.race([call.catch(() => null), late]).finally(() => {
+    clearTimeout(timer);
+  });
+}
 
 /** What the TV says about TizenShelf on it; null when it has none or does not say. */
 export async function storeOnTv(ctx: Context, ip: string): Promise<StoreOnTv | null> {
-  const text = await ctx.deps.askForStore(ip, false, ASK_TIMEOUT_MS);
+  const text = await within(
+    ASK_TIMEOUT_MS + SPARE_MS,
+    ctx.deps.askForStore(ip, false, ASK_TIMEOUT_MS)
+  );
   return text === null ? null : parseStoreOnTv(text);
+}
+
+/**
+ * What TizenShelf on the TV says of the TV's own connection, tried as it is asked (docs/handoff.md,
+ * "Ready"): whether it can install. Null when it does not say: closed, busy, or a version before this.
+ */
+export async function storeReady(ctx: Context, ip: string): Promise<boolean | null> {
+  const text = await within(READY_TIMEOUT_MS + SPARE_MS, ctx.deps.askReady(ip, READY_TIMEOUT_MS));
+  return text === null ? null : parseReady(text);
+}
+
+/** On the page of a TV that has TizenShelf: a no is said there, until it is a yes. */
+async function checkReady(ctx: Context, ip: string): Promise<void> {
+  if (ctx.secret.takes) return;
+  const ready = await storeReady(ctx, ip);
+  if (ready === null || ctx.state().step !== "there" || ctx.state().tv?.ip !== ip) return;
+  ctx.secret.takes = ready;
+  ctx.set({ refused: !ready });
 }
 
 /** Shows the page of a TV that has TizenShelf; false when the TV does not say that it has. */
 export async function findStore(ctx: Context, ip: string): Promise<boolean> {
   const store = await storeOnTv(ctx, ip);
-  if (store) showStore(ctx, store.version);
+  if (store) {
+    showStore(ctx, store.version);
+    // Not waited for: the page is there, and TizenShelf answers only when it is open.
+    void checkReady(ctx, ip);
+  }
   return store !== null;
 }
 
@@ -32,12 +73,14 @@ export function beside(ctx: Context, version: string): NonNullable<InstallerStat
 }
 
 export function showStore(ctx: Context, version: string): void {
+  ctx.secret.takes = undefined;
   ctx.set({
     step: "there",
     busy: null,
     problem: null,
     store: beside(ctx, version),
-    opening: null
+    opening: null,
+    refused: false
   });
 }
 
@@ -45,8 +88,12 @@ export function showStore(ctx: Context, version: string): void {
  * Whether the TV took the request to open it. Its answers after that say nothing sure: a TV that
  * answered the request showed TizenShelf and still said it was not in front.
  */
-async function open(ctx: Context, ip: string): Promise<boolean> {
-  return (await ctx.deps.askForStore(ip, true, OPEN_TIMEOUT_MS)) !== null;
+export async function open(ctx: Context, ip: string): Promise<boolean> {
+  const taken = await within(
+    OPEN_TIMEOUT_MS + SPARE_MS,
+    ctx.deps.askForStore(ip, true, OPEN_TIMEOUT_MS)
+  );
+  return taken !== null;
 }
 
 /** Opens TizenShelf on the TV. It says so before anything else; a second press does nothing. */
@@ -62,6 +109,7 @@ export async function openOnTv(ctx: Context): Promise<void> {
 export async function checkUpdated(ctx: Context): Promise<void> {
   const { tv, step, store } = ctx.state();
   if (step !== "there" || !tv || !store) return;
+  await checkReady(ctx, tv.ip);
   const now = await storeOnTv(ctx, tv.ip);
   if (ctx.state().step !== "there" || !now || !isNewer(now.version, store.before)) return;
   ctx.set({ step: "done", store: { ...store, version: now.version } });

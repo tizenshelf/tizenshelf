@@ -46,10 +46,12 @@ const PLAIN = [
   "handoff",
   "open-store",
   "set-up-again",
+  "point-back",
   "new-certificate",
   "back",
   "cancel",
   "locked",
+  "still-asks",
   "tv-set-up",
   "tv-type-address"
 ] as const;

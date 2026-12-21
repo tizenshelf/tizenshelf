@@ -19,15 +19,19 @@ function atLock(tv, overrides = {}) {
   return createEngine(deps);
 }
 
+const YES = '{"v":1,"tv":true}';
+const NO = '{"v":1,"tv":false}';
 const OWN = { ...TV, developerIp: "127.0.0.1" };
 
 /**
  * The last step on a clock the test moves. `tv.live` is the TV's REST answer: the Developer Mode it
  * started with. `tv.trusts` is the address its sdbd lets in now, which a Tizen 9 TV changes at OK,
  * before any restart; by default the one in its REST answer.
+ * `tv.ready` is what TizenShelf on the TV answers when asked whether the TV lets it in; `tv.opened`
+ * counts how often it was opened.
  */
 function atClock(live, overrides = {}) {
-  const tv = { live, trusts: undefined };
+  const tv = { live, trusts: undefined, ready: null, opened: 0 };
   let clock = Date.parse("2026-12-01T10:00:00Z");
   const engine = atLock(tv, {
     now: () => new Date(clock),
@@ -35,6 +39,11 @@ function atClock(live, overrides = {}) {
       (tv.trusts ?? tv.live?.developerIp) === HERE
         ? Promise.resolve("TESTDUID123\n")
         : refused("SDB_UNREACHABLE")(),
+    askReady: () => Promise.resolve(tv.ready),
+    askForStore: (_ip, open) => {
+      if (open) tv.opened += 1;
+      return Promise.resolve(open ? "true" : null);
+    },
     ...overrides
   });
   /** Checks every 3 s for `seconds`, as the background check does on a silent TV. */
@@ -53,7 +62,8 @@ function atClock(live, overrides = {}) {
       await engine.act({ type: "check" });
       return engine.state();
     },
-    trust: (address) => (tv.trusts = address)
+    trust: (address) => (tv.trusts = address),
+    tv
   };
 }
 
@@ -82,15 +92,18 @@ test("before a restart nothing the TV reports is said, whatever it gives", async
   }
 });
 
-test("silent, then back with 127.0.0.1 and this device refused: done", async () => {
+test("silent, then back with 127.0.0.1, and TizenShelf there is let in: done", async () => {
   for (const address of ["127.0.0.1", "1.0.0.127"]) {
     const own = { ...TV, developerIp: address };
-    const { say, trust } = atClock({ ...TV, developerIp: HERE });
+    const { say, trust, tv } = atClock({ ...TV, developerIp: HERE });
     await say({ ...TV, developerIp: HERE });
     // At OK a Tizen 9 TV refuses this device at once: that is not the restart.
     trust("127.0.0.1");
     assert.equal((await say({ ...TV, developerIp: HERE })).step, "lock");
     assert.equal((await say(null)).problem.code, "LOCK_SILENT");
+    // The signs of a restart alone end nothing.
+    assert.equal((await say(own)).step, "lock");
+    tv.ready = YES;
     const state = await say(own);
     assert.equal(state.step, "done", address);
     assert.equal(state.restartSeen, true);
@@ -98,9 +111,77 @@ test("silent, then back with 127.0.0.1 and this device refused: done", async () 
 });
 
 test("a restart this device did not see is known from the REST answer that changed", async () => {
+  const { say, tv } = atClock({ ...TV, developerIp: HERE });
+  await say({ ...TV, developerIp: HERE });
+  assert.equal((await say(OWN)).problem.code, "LOCK_ASKING");
+  assert.equal(tv.opened, 1);
+});
+
+test("a yes ends the step while the TV's REST port stays silent for good", async () => {
+  const { say, pass, tv } = atClock({ ...TV, developerIp: HERE });
+  await say({ ...TV, developerIp: HERE });
+  await say(null);
+  assert.equal((await pass(60)).problem.code, "LOCK_SILENT");
+  tv.ready = YES;
+  const state = await pass(3);
+  assert.equal(state.step, "done");
+  assert.equal(state.restartSeen, true);
+});
+
+test("a TV that names no address and refuses this device is not said to have its address", async () => {
   const { say } = atClock({ ...TV, developerIp: HERE });
   await say({ ...TV, developerIp: HERE });
+  await say(null);
+  const state = await say({ ...TV, developerIp: null });
+  assert.equal(state.problem.code, "LOCK_ASKING");
+});
+
+test("a yes ends the step where no restart was seen", async () => {
+  const { say, tv } = atClock(OWN);
+  assert.equal((await say(OWN)).step, "lock");
+  tv.ready = YES;
   assert.equal((await say(OWN)).step, "done");
+});
+
+test("a no while the REST port is silent is a TV that is on, not a restart", async () => {
+  const { say, tv } = atClock({ ...TV, developerIp: HERE });
+  await say({ ...TV, developerIp: HERE });
+  tv.ready = NO;
+  assert.equal((await say(null)).problem, null);
+  assert.equal((await say(OWN)).step, "lock");
+});
+
+test("a check that never ends does not stop the next one", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const never = () => new Promise(() => {});
+  // Whichever call hangs: the TV's REST port, TizenShelf on it, this device's own sdb try.
+  for (const hangs of ["probeTv", "askReady", "sdbShell", "askForStore"]) {
+    const tv = { ready: NO, asked: 0 };
+    const engine = atLock(
+      { live: OWN },
+      {
+        pollMs: 1500,
+        askReady: () => {
+          tv.asked += 1;
+          // The first check hangs there; a later one is answered.
+          return hangs === "askReady" && tv.asked === 1 ? never() : Promise.resolve(tv.ready);
+        },
+        sdbShell: refused("SDB_UNREACHABLE"),
+        ...(hangs === "askReady" ? {} : { [hangs]: never })
+      }
+    );
+    const pass = async (seconds) => {
+      for (let spent = 0; spent < seconds; spent += 0.5) {
+        t.mock.timers.tick(500);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    };
+    await pass(10);
+    tv.ready = YES;
+    await pass(45);
+    assert.equal(engine.state().step, "done", hangs + " hangs");
+    engine.stop();
+  }
 });
 
 test("a silence while this device is off the network is no restart", async () => {
@@ -154,15 +235,133 @@ test("a TV too slow to refuse this device is not taken as done", async () => {
   assert.equal(state.problem, null);
 });
 
-test("no restart seen for half a minute is the person's to say; done then says it was not seen", async () => {
+/** Set to 127.0.0.1, silent for a moment, then back with it: a restart, or only standby. */
+async function back(clocked) {
+  await clocked.say({ ...TV, developerIp: HERE });
+  clocked.trust("127.0.0.1");
+  await clocked.say(null);
+  return clocked.say(OWN);
+}
+
+test("a TV that was only in standby does not end the step: the restart is still asked", async () => {
+  const slept = atClock({ ...TV, developerIp: HERE });
+  slept.tv.ready = NO;
+  // Every sign of a restart, and a no that a TV which has just started may give for a moment.
+  let state = await back(slept);
+  assert.equal(state.step, "lock");
+  assert.equal(state.problem.code, "LOCK_ASKING");
+  state = await slept.pass(12);
+  assert.equal(state.step, "lock");
+  assert.equal(state.problem.code, "LOCK_STANDBY");
+  state = await slept.pass(600);
+  assert.equal(state.step, "lock", "nothing but a yes ends it");
+  assert.equal(slept.tv.opened, 1, "opened once, however often it is asked");
+  // The restart: the page stays as it is while the TV is off, then TizenShelf is opened and asked again.
+  slept.tv.ready = null;
+  await slept.say(null);
+  assert.equal((await slept.pass(12)).problem.code, "LOCK_STANDBY");
+  assert.equal((await slept.say(OWN)).problem.code, "LOCK_ASKING");
+  assert.equal(slept.tv.opened, 2);
+  slept.tv.ready = YES;
+  state = await slept.pass(3);
+  assert.equal(state.step, "done");
+  assert.equal(state.restartSeen, true);
+});
+
+test("no answer from TizenShelf never ends the step: after a minute the person is asked", async () => {
+  // Also anything that is not exactly its answer.
+  const others = [
+    null,
+    "",
+    "true",
+    '{"tv":true}',
+    '{"v":1,"tv":"true"}',
+    YES + " ",
+    '{"v":2,"tv":true}'
+  ];
+  for (const text of others) {
+    const old = atClock({ ...TV, developerIp: HERE });
+    old.tv.ready = text;
+    let state = await back(old);
+    assert.equal(state.problem.code, "LOCK_ASKING");
+    assert.equal((await old.pass(57)).lockLate, null);
+    state = await old.pass(300);
+    assert.equal(state.step, "lock", String(text));
+    assert.equal(state.lockLate, "unsaid");
+  }
+  // It still asks for the step: the restart is to do. It does not: the end says it is not proven.
+  const asks = atClock({ ...TV, developerIp: HERE });
+  asks.tv.ready = null;
+  await back(asks);
+  await asks.pass(63);
+  await asks.engine.act({ type: "still-asks" });
+  assert.equal(asks.engine.state().problem.code, "LOCK_STANDBY");
+  assert.equal(asks.engine.state().lockLate, null);
+  assert.equal((await asks.pass(63)).lockLate, "unsaid");
+  await asks.engine.act({ type: "locked" });
+  assert.equal(asks.engine.state().step, "done");
+  assert.equal(asks.engine.state().restartSeen, false);
+});
+
+test("a TV that does not open TizenShelf is asked once more; the person is told to open it", async () => {
+  let requests = 0;
+  const shut = atClock(
+    { ...TV, developerIp: HERE },
+    {
+      askForStore: (_ip, open) => {
+        if (open) requests += 1;
+        return Promise.resolve(null);
+      }
+    }
+  );
+  assert.equal((await back(shut)).problem.code, "LOCK_OPEN");
+  await shut.pass(30);
+  assert.equal(requests, 1);
+  // Tizen 5.0's server holds the request and answers nobody meanwhile: that is no restart.
+  assert.equal((await shut.say(null)).problem.code, "LOCK_OPEN");
+  assert.equal((await shut.pass(6)).problem.code, "LOCK_OPEN");
+  await shut.say(OWN);
+  await shut.pass(300);
+  assert.equal(requests, 2, "not at every check");
+  shut.tv.ready = YES;
+  assert.equal((await shut.pass(3)).step, "done", "the person opened it");
+});
+
+test("a short silence of the TV does not open TizenShelf there again", async () => {
+  const blip = atClock({ ...TV, developerIp: HERE });
+  await back(blip);
+  await blip.say(null);
+  await blip.say(OWN);
+  assert.equal(blip.tv.opened, 1);
+});
+
+test("a restart the person says is asked of TizenShelf too, not taken for done", async () => {
+  const { engine, pass, tv } = atClock(OWN);
+  tv.ready = NO;
+  await pass(36);
+  await engine.act({ type: "locked" });
+  assert.equal(engine.state().step, "lock");
+  assert.equal((await pass(12)).problem.code, "LOCK_STANDBY");
+});
+
+test("no restart seen for half a minute is the person's to say, and TizenShelf then proves it", async () => {
   // Closed while the TV restarted, and opened again: the TV has the address and refuses this device.
-  const { engine, pass } = atClock(OWN);
+  const { engine, pass, tv } = atClock(OWN);
   assert.equal((await pass(27)).lockLate, null);
   assert.equal((await pass(9)).lockLate, "restart");
+  assert.equal(tv.opened, 0, "nothing covers the TV's dialog before a restart");
+  tv.ready = YES;
+  await engine.act({ type: "locked" });
+  assert.equal(engine.state().step, "done");
+  assert.equal(engine.state().restartSeen, true);
+});
+
+test("an end that is not proven leads back to the step", async () => {
+  const { engine, pass } = atClock(null);
+  await pass(186);
   await engine.act({ type: "locked" });
   assert.equal(engine.state().step, "done");
   assert.equal(engine.state().restartSeen, false);
-  // Back from that end leads to the step, and a restart seen leads to the real end.
   await engine.act({ type: "back" });
   assert.equal(engine.state().step, "lock");
   assert.equal(engine.state().lockLate, null);

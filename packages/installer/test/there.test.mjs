@@ -160,12 +160,41 @@ test("an installer closed on the page of a TV with TizenShelf opens on the searc
   assert.equal(createEngine(deps).state().step, "find");
 });
 
+test("a TizenShelf the TV does not let install leads to the last step, and back", async () => {
+  const tv = storeTv(CLOSED);
+  let ready = null;
+  const refuses = () => Promise.reject(Object.assign(new Error("no"), { code: "SDB_CLOSED" }));
+  const { engine } = await chosen(tv, {
+    askReady: () => Promise.resolve(ready),
+    sdbShell: refuses,
+    probeTv: () => Promise.resolve({ ...TV, developerIp: "127.0.0.1" }),
+    pollMs: 5
+  });
+  assert.equal(engine.state().refused, false, "closed, it says nothing");
+  // Open on the TV, it says that the TV refuses it.
+  ready = '{"v":1,"tv":false}';
+  await engine.act({ type: "open-store" });
+  await until(() => engine.state().refused);
+  await engine.act({ type: "point-back" });
+  assert.equal(engine.state().step, "lock");
+  await until(() => engine.state().problem?.code === "LOCK_ASKING");
+  await engine.act({ type: "back" });
+  assert.equal(engine.state().step, "there");
+  await engine.act({ type: "open-store" });
+  await until(() => engine.state().refused);
+  ready = '{"v":1,"tv":true}';
+  await until(() => !engine.state().refused);
+  assert.equal(engine.state().step, "there");
+  engine.stop();
+});
+
 /** The last step after a renewal, opened again, on a TV that then restarts with its own address. */
-async function restarted(tv) {
+async function restarted(tv, ready = '{"v":1,"tv":true}') {
   let silent = 0;
   const own = { ...TV, developerIp: "127.0.0.1" };
   const deps = fakeDeps({
     askForStore: tv.askForStore,
+    askReady: () => Promise.resolve(ready),
     now: () => new Date(tv.clock),
     probeTv: () => {
       tv.clock += 5000;

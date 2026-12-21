@@ -275,8 +275,8 @@
   "done_on_tv": "TizenShelf ist auf dem Fernseher",
   "done_restarted": "Der Fernseher hat neu gestartet und kann Apps installieren",
   "unproven_title": "Prüfe eine Sache am Fernseher",
-  "unproven_body": "Der Installer hat nicht gesehen, dass der Fernseher neu gestartet ist. Ohne Neustart kann TizenShelf keine Apps installieren.",
-  "unproven_row": "Neustart nicht gesehen",
+  "unproven_body": "TizenShelf auf dem Fernseher hat nicht bestätigt, dass es Apps installieren kann. Ohne Neustart kann es das nicht.",
+  "unproven_row": "Vom Fernseher nicht bestätigt",
   "unproven_check": "Öffne am Fernseher TizenShelf, dann <b>Einstellungen</b>, <b>Systemprüfung</b>. Dort steht, ob der Fernseher einen Neustart braucht.",
   "unproven_back": "Zurück zum Neustart",
   "done_notification": "Öffne es unter Apps am Fernseher.",
@@ -319,5 +319,15 @@
   "warn_ask": "Noch wird nichts entfernt. Der Installer fragt vorher noch einmal.",
   "warn_go": "Neu einrichten",
   "renewed_title": "Das Zertifikat ist erneuert",
-  "renewed_body": "Öffne TizenShelf unter <b>Apps</b> am Fernseher. Dort aktualisiert es sich selbst."
+  "renewed_body": "Öffne TizenShelf unter <b>Apps</b> am Fernseher. Dort aktualisiert es sich selbst.",
+  "lock_asking": "TizenShelf auf dem Fernseher wird gefragt",
+  "lock_standby_title": "Der Fernseher braucht noch einen Neustart",
+  "lock_standby_body": "Er war nur im Standby.",
+  "lock_unsaid_title": "Fragt TizenShelf auf dem Fernseher noch nach Developer mode?",
+  "lock_unsaid_body": "Es hat nicht geantwortet. Öffne es auf dem Fernseher und sieh nach.",
+  "yes": "Ja",
+  "no": "Nein",
+  "there_refused": "Es kann noch keine Apps installieren oder aktualisieren: Der Fernseher lässt es nicht zu.",
+  "there_finish": "Einrichtung abschließen",
+  "lock_open": "Öffne TizenShelf auf dem Fernseher"
 }
