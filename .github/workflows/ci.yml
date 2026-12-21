@@ -498,6 +498,8 @@ jobs:
           bad=$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "- \(.key): \(.value.result)"' <<< "$NEEDS")
           # A called workflow does not report failure when one of its jobs was cancelled (one that
           # never got a runner): those are read from the run itself.
+          # (read first: a call that fails inside the loop's <( ) would read as "none cancelled")
+          cancelled=$(gh api "$JOBS" --paginate --jq '.jobs[] | select(.conclusion == "cancelled") | "\(.id)\t\(.name)"')
           inner=""
           notrun=""
           while IFS=$'\t' read -r id name; do
@@ -510,7 +512,7 @@ jobs:
             else
               inner+="- $name: cancelled"$'\n'
             fi
-          done < <(gh api "$JOBS" --paginate --jq '.jobs[] | select(.conclusion == "cancelled") | "\(.id)\t\(.name)"')
+          done <<< "$cancelled"
           if [ -n "$notrun" ]; then
             { echo "### Not run"; echo; echo "$notrun"; echo "GitHub had no runner for these. Main and the release build them again."; } >> "$GITHUB_STEP_SUMMARY"
             echo "::warning title=not run::$(tr '\n' ' ' <<< "$notrun")"
