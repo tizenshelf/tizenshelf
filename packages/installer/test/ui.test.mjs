@@ -104,7 +104,7 @@ test("a TV that has TizenShelf opens it there, and the press answers on the page
     /&quot;open-store&quot;\}">Open on the TV<[^]*set-up-again[^]*>It does not work</
   );
   // A TV that has TizenShelf is no step of the set-up.
-  assert.doesNotMatch(first, /Step 1 of 5|class="sl"/);
+  assert.doesNotMatch(first, /Step 1 of 5|class="segs/);
   // A store built without a release says no version.
   const unreleased = there({ store: { version: "0.0.1", before: "0.0.1", old: false } });
   assert.match(unreleased, /<p class="body">Nothing has to be installed\.<\/p>/);

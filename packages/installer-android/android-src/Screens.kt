@@ -5,7 +5,6 @@ package io.github.tizenshelf.tizenshelf.installer
 
 import android.Manifest
 import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -32,18 +31,15 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.OutlinedButton
@@ -82,24 +78,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
@@ -108,7 +96,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -552,10 +539,6 @@ private fun Modifier.entering(order: Int): Modifier {
 
 /** What the TV drawing shows for a step, worked out once so one drawing serves every step. */
 private class ArtSpec(val view: TvView, val description: String)
-/**
- * Signing, sending, then installing and the hand-off, from the engine's own busy lines; -1 for
- * work before them (looking at the TV's apps, removing the other TizenShelf).
- */
 /** While the install can stop and leave the TV as it was (install.ts, cancel): nothing is installed yet. */
 private fun stoppable(state: EngineState): Boolean = state.step == "install" && state.busy?.key in setOf(
     "install_looking",
@@ -563,6 +546,10 @@ private fun stoppable(state: EngineState): Boolean = state.step == "install" && 
     "install_phase_send",
 )
 
+/**
+ * Signing, sending, then installing and the hand-off, from the engine's own busy lines; -1 for
+ * work before them (looking at the TV's apps, removing the other TizenShelf).
+ */
 private fun installPhase(state: EngineState): Int = when {
     state.step == "handoff" || state.busy?.key == "install_phase_install" -> 2
     state.progress != null || state.busy?.key == "install_phase_send" -> 1
@@ -1335,7 +1322,8 @@ private fun Secondary(text: String, onClick: () -> Unit, enabled: Boolean = true
 @Composable
 private fun Reference(text: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
-    TextButton(onClick, shape = shape, modifier = Modifier.heightIn(min = 48.dp).focusRing(shape), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
+    val width = if (LocalWide.current) Modifier else Modifier.fillMaxWidth()
+    TextButton(onClick, shape = shape, modifier = width.heightIn(min = 48.dp).focusRing(shape), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
         Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
     }
 }
