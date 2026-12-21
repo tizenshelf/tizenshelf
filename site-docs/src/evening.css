@@ -146,7 +146,7 @@ h1,
   font-weight: 600;
 }
 
-/* The download list, the same as on the home page. */
+/* The download list, the same as on the home page: one row per system, a link per file. */
 .dl > ul {
   margin: 1.5rem 0 0;
   padding: 0;
@@ -154,72 +154,51 @@ h1,
   border-top: 1px solid var(--sl-color-hairline);
 }
 .dl > ul > li {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
-  padding-block: 14px;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin: 0;
   border-bottom: 1px solid var(--sl-color-hairline);
-}
-.dl-icon {
-  width: 28px;
-  height: 28px;
-  fill: none;
-  stroke: var(--sl-color-gray-3);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .dl-name {
   color: var(--sl-color-white);
-  font-weight: 700;
 }
 .dl-get {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
+  gap: 0 20px;
 }
 .dl-get a {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 96px;
-  min-height: 44px;
-  padding: 10px 18px 8px;
-  border-radius: 999px;
-  background: var(--sl-color-gray-5);
-  color: var(--sl-color-white);
-  font-weight: 700;
+  min-height: 48px;
+  color: var(--sl-color-text-accent);
+  font-weight: 600;
   text-decoration: none;
 }
 .dl-get a:hover {
-  background: var(--sl-color-white);
-  color: var(--sl-color-black);
+  text-decoration: underline;
 }
 .dl-files {
-  margin-top: 14px;
+  margin-top: 8px;
   padding: 0;
   border: 0;
   color: var(--sl-color-gray-3);
   font-size: var(--sl-text-sm);
 }
 .dl-files summary {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
-  padding-block: 10px;
   color: var(--sl-color-text-accent);
   font-weight: 600;
   cursor: pointer;
 }
-.dl-files :is(p, ul) {
-  margin: 4px 0 0;
-}
 .dl-files ul {
+  margin: 4px 0 0;
   padding-left: 18px;
-}
-.dl-files li {
-  overflow-wrap: anywhere;
 }
 
 /* The name in the header reads as text, as on the rest of the site. */

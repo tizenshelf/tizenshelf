@@ -129,29 +129,24 @@
       <p id="empty" class="apps-empty" hidden></p>
 
       <section class="get" aria-labelledby="get-h">
-        <div id="download" class="download">
+        <div>
           <h2 id="get-h">Download the installer</h2>
+          <p class="sub">Then follow the <a href="./#install">three steps</a>.</p>
+        </div>
+        <div id="download">
           <!-- downloads -->
           <div class="dl">
             <ul>
               <li>
-                <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
-                  <path d="M10.5 18.5h3" />
-                </svg>
-                <span class="dl-name">Android phone</span>
+                <span class="dl-name">Android</span>
                 <span class="dl-get">
                   <a
                     href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk"
-                    >Download</a
+                    >APK</a
                   >
                 </span>
               </li>
               <li>
-                <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="2.5" y="3.5" width="19" height="13" rx="2" />
-                  <path d="M12 3.5v13M2.5 10h19M8 20.5h8" />
-                </svg>
                 <span class="dl-name">Windows</span>
                 <span class="dl-get">
                   <a
@@ -165,10 +160,6 @@
                 </span>
               </li>
               <li>
-                <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="4.5" y="4.5" width="15" height="10.5" rx="1.5" />
-                  <path d="M2 18.5h20" />
-                </svg>
                 <span class="dl-name">Mac</span>
                 <span class="dl-get">
                   <a
@@ -182,10 +173,6 @@
                 </span>
               </li>
               <li>
-                <svg class="dl-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="2.5" y="4" width="19" height="16" rx="2" />
-                  <path d="M6.5 9.5l3 2.5-3 2.5M12 15h5" />
-                </svg>
                 <span class="dl-name">Linux</span>
                 <span class="dl-get">
                   <a
@@ -205,33 +192,38 @@
             </ul>
             <details class="dl-files">
               <summary>Which file is this?</summary>
-              <p>
-                Every download comes from the latest release on GitHub. Arm is only for a computer
-                with an Arm processor. On a Mac, About This Mac in the Apple menu shows Chip (Apple
-                silicon) or Processor (Intel). On Linux, take the package of your system: .deb for
-                Ubuntu and Debian, .rpm for Fedora, or Flatpak for any other. For Linux on Arm, take
-                the file named below from
-                <a href="https://github.com/tizenshelf/tizenshelf/releases/latest"
-                  >the latest release</a
-                >.
-              </p>
               <ul>
-                <li>Android phone: tizenshelf-installer-android.apk</li>
-                <li>Windows, most PCs: tizenshelf-installer-windows-x64.msi</li>
-                <li>Windows, Arm: tizenshelf-installer-windows-arm64.msi</li>
-                <li>Mac, Apple silicon: tizenshelf-installer-macos-arm64.dmg</li>
-                <li>Mac, Intel: tizenshelf-installer-macos-x64.dmg</li>
-                <li>Linux, Debian and Ubuntu: tizenshelf-installer-linux-x64.deb</li>
-                <li>Linux, Fedora: tizenshelf-installer-linux-x64.rpm</li>
-                <li>Linux, Flatpak: tizenshelf-installer-linux-x64.flatpak</li>
-                <li>Linux on Arm, Debian and Ubuntu: tizenshelf-installer-linux-arm64.deb</li>
-                <li>Linux on Arm, Fedora: tizenshelf-installer-linux-arm64.rpm</li>
-                <li>Linux on Arm, Flatpak: tizenshelf-installer-linux-arm64.flatpak</li>
+                <li><b>Arm</b> is only for a computer with an Arm processor.</li>
+                <li><b>Mac</b>: About This Mac shows Chip (Apple silicon) or Processor (Intel).</li>
+                <li>
+                  <b>Linux</b>: Ubuntu for Debian and Ubuntu, Fedora for Fedora, Flatpak for any
+                  other.
+                </li>
+                <li>
+                  <b>Linux on Arm</b>:
+                  <a
+                    href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.deb"
+                    >Ubuntu</a
+                  >,
+                  <a
+                    href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.rpm"
+                    >Fedora</a
+                  >,
+                  <a
+                    href="https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.flatpak"
+                    >Flatpak</a
+                  >.
+                </li>
+                <li>
+                  Every file is in
+                  <a href="https://github.com/tizenshelf/tizenshelf/releases/latest"
+                    >the latest release</a
+                  >, with its checksum.
+                </li>
               </ul>
             </details>
           </div>
           <!-- /downloads -->
-          <p class="small">Then follow the <a href="./#install">five steps</a>.</p>
         </div>
       </section>
     </main>
