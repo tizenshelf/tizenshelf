@@ -264,6 +264,15 @@ test("a row's sentence: an install with its percent, an app the catalog dropped"
   );
 });
 
+test("an update that removes the app first waits for the person", async () => {
+  const { Board } = await import("../build/page/board-view.js");
+  const found = { ...state.apps[4], version: "", updateVersion: "2.0", otherKey: true };
+
+  const s = { ...state, apps: [found], queue: [] };
+  assert.equal(rowLine(boardRows(s, {})[0]), "Update ready. It needs your OK.");
+  assert.match(render(h(Board, { state: s, jobs: {}, api: null })), /Waiting for you/);
+});
+
 test("a withdrawn version says so with the catalog's reason as a sentence", () => {
   const why = "It sent data home";
   const line = (row) => rowLine({ policy: "ask", withdrawn: why, ...row });

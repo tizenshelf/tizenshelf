@@ -52,7 +52,7 @@ const FILTER_LABEL: Record<Filter, string> = {
 function groupOf(r: BoardRow): "progress" | "waiting" | "installed" {
   if (inProgress(r)) return "progress";
   if (r.withdrawn !== null) return "waiting";
-  return r.status === "available" && r.policy !== "auto" ? "waiting" : "installed";
+  return r.status === "available" && (r.policy !== "auto" || r.replace) ? "waiting" : "installed";
 }
 
 interface SheetState {
@@ -115,6 +115,7 @@ export function Board(props: {
     );
   const primary = (r: BoardRow, what: Primary): void => {
     if (what === "remove") setSheet({ id: r.id, ask: true });
+    else if (what === "update" && r.replace) router.push("app", { id: r.id, ask: "1" });
     else if (api && what === "update") void api.update(r.id);
     else if (api && what === "open") void api.open(r.id);
   };

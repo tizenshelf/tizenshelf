@@ -140,6 +140,17 @@ export function asksFirst(e: CatalogEntry): boolean {
   return e.badge === "community" || e.effects?.includes("listens") === true;
 }
 
+/**
+ * The app's last update ended with the TV's refusal of its key: no failure to report, the page has
+ * a question about it instead.
+ */
+export function refusedForKey(state: StoreState | null, id: string): boolean {
+  return (
+    state?.failures?.[id]?.code === "INSTALL_REFUSED_AUTHOR" &&
+    installedApp(state, id)?.otherKey === true
+  );
+}
+
 export type Action = "install" | "update" | "open" | "busy";
 export function actionFor(state: StoreState | null, id: string): Action {
   if (state?.queue.some((job) => job.entryId === id)) return "busy";

@@ -24,6 +24,7 @@ addStrings({
   "myApps.line.next": "Next in line.",
   "myApps.line.later": "Waiting in line.",
   "myApps.line.update": "Update ready: {from} to {to}.",
+  "myApps.line.replace": "Update ready. It needs your OK.",
   "myApps.line.updated": "Updated at {time}.",
   "myApps.line.updatedAgo": "Updated.",
   "myApps.line.undo": "Undo until {date}.",
@@ -89,6 +90,7 @@ function sentence(text: string): string {
 export function rowLine(r: BoardRow): string {
   const pct = r.percent === undefined ? null : String(Math.round(r.percent));
   if (pulled(r)) return t("myApps.line.pulled", { reason: sentence(r.withdrawn ?? "") });
+  if (r.status === "available" && r.replace) return t("myApps.line.replace");
   // found on the TV: which version it is, nobody knows
   if (!r.from && (r.status === "available" || r.status === "current")) return t("common.installed");
   switch (r.status) {

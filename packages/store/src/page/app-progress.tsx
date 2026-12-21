@@ -66,7 +66,7 @@ export function JobBar(props: { job: LiveJob | undefined }): VNode {
 export function jobShare(job: LiveJob | undefined): number {
   if (!job || job.step === "queued") return 0;
   if (job.step === "download") return ((job.percent ?? 0) / 100) * 0.6;
-  return job.step === "install" ? 0.9 : job.step === "sign" || job.step === "pack" ? 0.75 : 0.6;
+  return job.step === "install" ? 0.9 : ["sign", "pack", "remove"].includes(job.step) ? 0.75 : 0.6;
 }
 
 /**
@@ -75,7 +75,8 @@ export function jobShare(job: LiveJob | undefined): number {
  */
 export function Stages(props: { job: LiveJob | undefined }): VNode {
   const step = props.job?.step ?? "queued";
-  const now = step === "install" ? 2 : step === "sign" || step === "pack" ? 1 : 0;
+  const now =
+    step === "install" || step === "remove" ? 2 : step === "sign" || step === "pack" ? 1 : 0;
   const first =
     now > 0
       ? t("app.stage.got")
@@ -84,7 +85,11 @@ export function Stages(props: { job: LiveJob | undefined }): VNode {
         : t("app.step." + (step === "verify" ? "verify" : "download"));
   return (
     <div class="ap-stages">
-      {[first, t("app.step.sign"), t("app.step.install")].map((label, i) => (
+      {[
+        first,
+        t("app.step.sign"),
+        t(step === "remove" ? "app.step.remove" : "app.step.install")
+      ].map((label, i) => (
         <span key={String(i)} class={i < now ? "d" : i === now ? "n" : ""}>
           {i < now ? <Icon name="check" size={26} /> : null}
           {label}

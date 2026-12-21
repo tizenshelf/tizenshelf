@@ -86,7 +86,8 @@ export interface Api {
   /** Gives the store a drawing of a kept picture to keep (art.tsx). */
   keepArt(name: string, data: Blob): Promise<void>;
   install(entryId: string): Promise<void>;
-  update(entryId: string): Promise<void>;
+  /** `replace`: the person said yes to the question (app-extra.tsx, ReplaceConfirm). */
+  update(entryId: string, replace?: boolean): Promise<void>;
   /** Stops the app's download; a job past its download goes on. */
   cancel(entryId: string): Promise<void>;
   /** Tells the service that the person was asked about the app's update. */
@@ -151,7 +152,8 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     state: () => call("GET", "/state") as Promise<StoreState>,
     keepArt: (name, data) => post("/icon/" + name, data),
     install: (entryId) => post("/install", { entryId: entryId }),
-    update: (entryId) => post("/update", { entryId: entryId }),
+    update: (entryId, replace) =>
+      post("/update", replace ? { entryId: entryId, replace: true } : { entryId: entryId }),
     cancel: (entryId) => post("/cancel", { entryId: entryId }),
     asked: (entryId) => post("/asked", { entryId: entryId }),
     undo: (entryId) => post("/undo", { entryId: entryId }),

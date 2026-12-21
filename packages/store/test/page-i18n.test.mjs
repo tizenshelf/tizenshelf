@@ -198,9 +198,12 @@ test("every failure and health row has its help section", () => {
       .replace(/ /g, "-")
   );
   assert.equal(new Set(ids).size, ids.length, "no heading repeats another");
-  // fail.title, fail.remove and fail.undo are titles: the code under them follows the cause
+  // fail.title, fail.remove, fail.undo and fail.gone are titles: the code under them follows the cause
   const causes = Object.keys(read("en.json"))
-    .filter((key) => key.startsWith("fail.") && !["title", "remove", "undo"].includes(key.slice(5)))
+    .filter(
+      (key) =>
+        key.startsWith("fail.") && !["title", "remove", "undo", "gone"].includes(key.slice(5))
+    )
     .map((key) => key.slice(5));
   const health = readFileSync(path.join(here, "..", "src", "service", "health.ts"), "utf8");
   const rows = /interface HealthRow \{\s*id:([^;]*);/.exec(health)[1].match(/[\w-]+/g);

@@ -25,7 +25,7 @@ import {
   type JobView,
   type StoreState
 } from "./api";
-import { entryById, iconAddresses, installedApp, versionOf } from "./entry-info";
+import { entryById, iconAddresses, installedApp, refusedForKey, versionOf } from "./entry-info";
 import { setIconSources } from "./kit";
 import { setArtKeeper, setMade } from "./art";
 import { router } from "./router";
@@ -182,6 +182,14 @@ export function createStore(io: Io): Store {
     delete asking[entryId];
     if (refused && view.state) set({ state: withAsked(view.state) });
   };
+  // An update the TV refused for the app's key is a question the page asks, not a failure.
+  const realFailures = (patch: Partial<StoreView>): Record<string, Failure> => {
+    const failed = { ...(patch.failed ?? view.failed) };
+    Object.keys(failed).forEach((id) => {
+      if (refusedForKey(patch.state ?? null, id)) delete failed[id];
+    });
+    return failed;
+  };
   const set = (patch: Partial<StoreView>): void => {
     if (patch.state && oldService(patch.state)) {
       const apps = patch.state.apps.map((app) =>
@@ -189,6 +197,7 @@ export function createStore(io: Io): Store {
       );
       patch = { ...patch, state: { ...patch.state, apps: apps }, restart: true };
     }
+    if (patch.state) patch = { ...patch, failed: realFailures(patch) };
     if (patch.state && view.pairedAtStart === undefined)
       patch = { ...patch, pairedAtStart: patch.state.phone?.paired ?? 0 };
     view = { ...view, ...patch };

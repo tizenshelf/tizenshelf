@@ -104,6 +104,10 @@ Before each install the store also checks that:
 The store signs the app with your TV's own certificate. The certificate
 stays in the store's private data.
 
+The store asks the TV which certificate signed an app before it updates it.
+This needs `appmanager.certificate`, the one partner-level privilege of the
+store.
+
 Code: `packages/core/src/sigstore.ts`, `tuf-verify.ts` and `config-xml.ts`,
 and `packages/store/src/service/catalog-sync.ts` and `installer.ts`.
 

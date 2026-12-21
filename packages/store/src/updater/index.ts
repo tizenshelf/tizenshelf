@@ -351,6 +351,7 @@ interface AppUpdate {
   icon: string | undefined;
   /** Tries while the app that asked is still closing. */
   tries: number;
+  host: Host;
 }
 
 function showAppScreen(u: Shown, app: AppUpdate): void {
@@ -374,8 +375,18 @@ function drawApp(u: Shown, store: Store, app: AppUpdate): void {
   attemptApp(u, store, app);
 }
 
+/** The app's page asks before an update that removes the app first. */
+function askOnPage(u: Shown, app: AppUpdate, id: string): void {
+  close(u);
+  app.host.router?.push("app", { id: id, ask: "1" });
+}
+
 function appProblem(u: Shown, store: Store, app: AppUpdate, code: string): void {
   stopFollowing(u);
+  if (code === "INSTALL_REFUSED_AUTHOR") {
+    askOnPage(u, app, app.id);
+    return;
+  }
   // the app that asked needs a moment to close
   if (code === "BUSY_APP_RUNNING" && app.tries < CLOSE_TRIES) {
     app.tries += 1;
@@ -445,6 +456,10 @@ function updateAskedApp(u: Shown, host: Host, app: AppUpdate, store: Store, view
     void view.api?.open(id);
     return;
   }
+  if (record.otherKey) {
+    askOnPage(u, app, id);
+    return;
+  }
   const entry = state.catalog?.entries.find((item) => item.id === id);
   if (entry) app.name = entry.name;
   if (!u.screen || app.tag !== language()) showAppScreen(u, app);
@@ -475,7 +490,8 @@ function updateApp(u: Shown, host: Host, asker: Asker): void {
     w: wordsFor(TIZENSHELF_WORDS, tag),
     id: "",
     icon: undefined,
-    tries: 0
+    tries: 0,
+    host: host
   };
   if (app.own && app.name) showAppScreen(u, app);
   const wait = (): void => {

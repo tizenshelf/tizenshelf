@@ -26,7 +26,8 @@ paired phone can also start an install. Then the flow starts at step 3.
    [installer.ts](../../packages/store/src/service/installer.ts).
 4. **The checks before the download.** `checkInstall` in installer.ts needs a
    catalog that is not out of date. `signingIdentity` needs the certificate of
-   the TV. `roomFor` needs free space on the TV.
+   the TV. `roomFor` needs free space on the TV. `signedByOther` asks the TV
+   which key signed the copy that is there, if any.
 5. **Download, verify, pack, sign.** `build` in installer.ts downloads the
    file that the catalog pins. `verifySha256` in
    [hash.ts](../../packages/core/src/hash.ts) compares it with the pinned
@@ -55,12 +56,13 @@ model and software, the store version, the code, the step and the app
 (`failureReportUrl` in
 [report-failure.tsx](../../packages/store/src/page/report-failure.tsx)).
 
-| Code                     | Step | Cause                                  |
-| ------------------------ | ---- | -------------------------------------- |
-| `UNKNOWN_ENTRY`          | 3    | The catalog does not have the app.     |
-| `CATALOG_EXPIRED`        | 4    | The catalog is out of date.            |
-| `CATALOG_LATE`           | 4    | The catalog site serves a late list.   |
-| `NO_IDENTITY`            | 4    | The TV has no certificate yet.         |
-| `INSTALL_STAGING_FAILED` | 4, 6 | The TV has too little free space.      |
-| `HASH_MISMATCH`          | 5    | The download is not the pinned file.   |
-| `SDB_UNREACHABLE`        | 6    | The TV refuses the store's connection. |
+| Code                     | Step | Cause                                                                                              |
+| ------------------------ | ---- | -------------------------------------------------------------------------------------------------- |
+| `UNKNOWN_ENTRY`          | 3    | The catalog does not have the app.                                                                 |
+| `CATALOG_EXPIRED`        | 4    | The catalog is out of date.                                                                        |
+| `CATALOG_LATE`           | 4    | The catalog site serves a late list.                                                               |
+| `NO_IDENTITY`            | 4    | The TV has no certificate yet.                                                                     |
+| `INSTALL_STAGING_FAILED` | 4, 6 | The TV has too little free space.                                                                  |
+| `HASH_MISMATCH`          | 5    | The download is not the pinned file.                                                               |
+| `INSTALL_REFUSED_AUTHOR` | 4    | An earlier TizenShelf installed the app with another key. The app page asks before it replaces it. |
+| `SDB_UNREACHABLE`        | 6    | The TV refuses the store's connection.                                                             |

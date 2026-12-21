@@ -163,6 +163,8 @@ export function Hero(props: {
     // an app that asks first installs only from its page, after the question
     else if (action === "install" && asksFirst(entry))
       router.push("app", { id: entry.id, ask: "1" });
+    else if (action === "update" && installedApp(props.state, entry.id)?.otherKey)
+      router.push("app", { id: entry.id, ask: "1" });
     else if (api && action === "install") void api.install(entry.id);
     else if (api && action === "update") void api.update(entry.id);
   };

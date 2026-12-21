@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Full views of the app page: the warning before a community app installs, the question before a
-// removal, the report QR and the app's addresses as QR codes for a phone.
+// Full views of the app page: the warning before a community app installs, the questions before a
+// removal and before an update that removes the app first, the report QR and the app's addresses as QR codes for a phone.
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
@@ -17,6 +17,12 @@ import { FRAME, colX, ev, spanW, type } from "./tokens";
 addStrings({
   "preview.warnTitle": "This app is not in the catalog",
   "preview.warn": "Nobody checked it. Install it only to test it, and remove it when you are done.",
+  "replace.ask": "Remove {name} and install it again?",
+  "replace.why":
+    "An earlier TizenShelf installed it with another certificate. The TV takes the new version only once that copy is removed.",
+  "replace.lost": "This deletes the app's data on the TV, such as its sign-ins.",
+  "replace.yes": "Remove and install",
+  "replace.no": "Not now",
   "app.report": "Report this app",
   "app.phone": "Open on your phone",
   "app.phoneLead": "Scan a code with your phone's camera.",
@@ -222,6 +228,44 @@ export function PhoneView(props: {
             onSelect={props.onClose}
           />
         </div>
+      </At>
+    </div>
+  );
+}
+
+/** The question before an update that must remove the app first: Not now is where focus starts. */
+export function ReplaceConfirm(props: {
+  entry: CatalogEntry;
+  onReplace: () => void;
+  onCancel: () => void;
+}): VNode {
+  return (
+    <div>
+      <At x={colX(0)} y={TOP} w={spanW(10)} grid>
+        <ScrollArea max={COLUMN} bleed={40}>
+          <AppIcon id={props.entry.id} name={props.entry.name} size={144} />
+          <div class="ax-t ax-cw">
+            <bdi>{t("replace.ask", { name: props.entry.name })}</bdi>
+          </div>
+          <div class="ax-p">{t("replace.why")}</div>
+          <div class="ax-p">{t("replace.lost")}</div>
+          <div class="os-acts ax-a">
+            <Button
+              id="app-replace-no"
+              group="app-replace"
+              initial
+              kind="secondary"
+              label={t("replace.no")}
+              onSelect={props.onCancel}
+            />
+            <Button
+              id="app-replace-yes"
+              group="app-replace"
+              label={t("replace.yes")}
+              onSelect={props.onReplace}
+            />
+          </div>
+        </ScrollArea>
       </At>
     </div>
   );

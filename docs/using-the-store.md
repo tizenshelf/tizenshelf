@@ -69,6 +69,11 @@ A new app starts with the setting that you chose for new apps. The default is
 To update an app now, choose **Update** on its row in **My apps**. The app
 must be closed.
 
+An app that an earlier TizenShelf installed shows **Update ready. It needs
+your OK.** The TV takes its update only if the store removes the app first,
+with its data. The store asks before it does this, and never does it in the
+quiet hours or with **Update all**.
+
 The store never updates development apps (see
 [For developers](developers.md#tizenshelf-dev)).
 

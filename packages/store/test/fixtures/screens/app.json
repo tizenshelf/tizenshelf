@@ -159,6 +159,55 @@
       ]
     },
     {
+      "name": "replace",
+      "params": { "id": "tizentube", "ask": "1" },
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "tizentube",
+            "packageId": "sample.old",
+            "version": "",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "12.34.567-beta.12",
+            "otherKey": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "replace-long",
+      "params": { "id": "long-app", "ask": "1" },
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "long-app",
+            "packageId": "sample.old",
+            "version": "",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "12.34.567-beta.12",
+            "otherKey": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "replace-lost",
+      "params": { "id": "long-app" },
+      "state": {
+        "queue": [],
+        "apps": [],
+        "failures": { "long-app": { "kind": "update", "code": "SDB_TIMEOUT" } }
+      }
+    },
+    {
       "name": "report",
       "params": {
         "id": "tizentube"

@@ -347,6 +347,70 @@ test("Home asks before an app any device can reach, as its page does", async () 
   );
 });
 
+test("an update that removes the app asks first, wherever it starts", async () => {
+  const old = app("old", { version: "", updateVersion: "2.0.0", otherKey: true });
+  const catalog = { entries: [entry("old", "reviewed")], fetchedAt: "", expires: "", stale: false };
+  await refresh({ apps: [old], catalog });
+  const before = posts().length;
+  const updates = () =>
+    posts()
+      .slice(before)
+      .filter((c) => c[0] === "/update");
+  for (const [screen, button] of [
+    ["home", "home-primary"],
+    ["my-apps", "row-old"],
+    ["app", "app-primary"]
+  ]) {
+    await go(screen, screen === "app" ? { id: "old" } : {});
+    if (screen === "my-apps") await has("Update ready. It needs your OK.");
+    await press(button);
+    await focused("app-replace-no");
+    await has("This deletes the app's data on the TV, such as its sign-ins.");
+    await press("app-replace-no");
+    await focused("app-primary");
+  }
+  assert.deepEqual(updates(), []);
+  await press("app-primary");
+  await press("app-replace-yes");
+  await posted(["/update", { entryId: "old", replace: true }]);
+  assert.equal(updates().length, 1);
+});
+
+test("an update refused for its key opens the question, no failure", async () => {
+  const catalog = { entries: [entry("old", "reviewed")], fetchedAt: "", expires: "", stale: false };
+  const refusal = { old: { kind: "install", code: "INSTALL_REFUSED_AUTHOR" } };
+  const found = app("old", { version: "", updateVersion: "2.0.0", otherKey: true });
+  for (const [screen, button] of [
+    ["home", "home-primary"],
+    ["app", "app-primary"]
+  ]) {
+    // the store has not found the app yet: the button says Install
+    await refresh({ apps: [], catalog, failures: {} });
+    await go(screen, screen === "app" ? { id: "old" } : {});
+    await press(button);
+    await posted(["/install", { entryId: "old" }]);
+    await refresh({ apps: [found], catalog, failures: refusal });
+    await focused("app-replace-no");
+    await press("app-replace-no");
+    await focused("app-primary");
+    assert.ok(!text().includes(t("fail.title")));
+  }
+  await refresh({ failures: {} });
+});
+
+test("a removed app that did not install again says so and offers it", async () => {
+  const catalog = { entries: [entry("old", "reviewed")], fetchedAt: "", expires: "", stale: false };
+  await refresh({ apps: [], catalog });
+  await go("app", { id: "old" });
+  fake.events().handler({
+    type: "queue",
+    data: { entryId: "old", kind: "update", step: "failed", code: "SDB_TIMEOUT" }
+  });
+  await has("was removed, but not installed again");
+  await press("app-primary");
+  await posted(["/install", { entryId: "old" }]);
+});
+
 test("Home shows the featured app; its button installs, opens, updates or shows progress", async () => {
   const picks = ["a", "b", "c"].map((id) => entry(id, "verified"));
   const noisy = {

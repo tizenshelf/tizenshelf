@@ -9,7 +9,14 @@ import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { AppView, PhoneLink, StoreState } from "./api";
-import { CommunityConfirm, PhoneView, RemoveConfirm, ReportView, linksOf } from "./app-extra";
+import {
+  CommunityConfirm,
+  PhoneView,
+  RemoveConfirm,
+  ReplaceConfirm,
+  ReportView,
+  linksOf
+} from "./app-extra";
 import { Trust } from "./app-trust";
 import { About, ChecksList, Effects, Needs, NewIn, ReachList, Ribbon, Row } from "./app-parts";
 import { pictureOk, setBackdrop, sizeIcon, useFailedPictures } from "./art";
@@ -20,6 +27,7 @@ import {
   asksFirst,
   installedApp,
   isPreview,
+  refusedForKey,
   textsOf,
   versionOf,
   type Action
@@ -145,7 +153,7 @@ function sentence(text: string): string {
   return /[.!?]$/.test(text) ? text : text + ".";
 }
 
-type View = "main" | "confirm" | "report" | "failure" | "phone" | "remove" | "shot";
+type View = "main" | "confirm" | "replace" | "report" | "failure" | "phone" | "remove" | "shot";
 
 /**
  * The page's views: a view opened from an item gives focus back to that item when it closes, and
@@ -190,6 +198,13 @@ function useViews(first: View): {
   return { view: view, open: open, back: back, off: off };
 }
 
+/** The question the app's Install or Update asks before it runs; the page itself without one. */
+function questionFor(state: StoreState, e: CatalogEntry): View {
+  const action = actionFor(state, e.id);
+  if (action === "update" && installedApp(state, e.id)?.otherKey) return "replace";
+  return action === "install" && asksFirst(e) ? "confirm" : "main";
+}
+
 /** What the primary button acts on. */
 interface Primary {
   entry: CatalogEntry;
@@ -208,9 +223,12 @@ function runJob(p: Primary): void {
   if (!api) return;
   if (p.failed?.kind === "remove") void api.remove(id);
   else if (p.failed?.kind === "undo") void api.undo(id);
-  else if (p.action === "update") void api.update(id);
-  else if (asksFirst(p.entry)) p.open("confirm");
-  else void api.install(id);
+  else {
+    const question = questionFor(p.props.state, p.entry);
+    if (question !== "main") p.open(question);
+    else if (p.action === "update") void api.update(id);
+    else void api.install(id);
+  }
 }
 
 function pressPrimary(p: Primary): void {
@@ -273,6 +291,17 @@ function otherView(
           }}
         />
       );
+    case "replace":
+      return (
+        <ReplaceConfirm
+          entry={e}
+          onCancel={back}
+          onReplace={() => {
+            back("app-primary");
+            if (api) void api.update(e.id, true);
+          }}
+        />
+      );
     case "report":
       return (
         <ReportView
@@ -316,9 +345,11 @@ function primaryLabel(
   busy: boolean,
   job: LiveJob | undefined,
   problem: string | undefined,
-  action: Action
+  action: Action,
+  gone: boolean
 ): string {
   if (busy) return stepLabel(job);
+  if (gone) return t("common.install");
   if (problem) return t(refusedBy(problem) ? "settings.health.again" : "start.retry");
   return t("common." + action);
 }
@@ -341,8 +372,13 @@ function appHeader(e: CatalogEntry): VNode {
   );
 }
 
+/** The update removed the app first, and the new version did not install. */
+const isGone = (failed: Failure | undefined, installed: AppView | null): boolean =>
+  failed?.kind === "update" && !installed;
+
 /** A problem with the last job, or a version the catalog withdrew: a row under the buttons. */
 function appWarning(
+  name: string,
   problem: string | undefined,
   failed: Failure | undefined,
   installed: AppView | null,
@@ -356,7 +392,12 @@ function appWarning(
             <TvSteps />
           </Row>
         ) : (
-          <Row icon="warn" tone="w" title={failTitle(failed)} detail={failText(problem)} />
+          <Row
+            icon="warn"
+            tone="w"
+            title={isGone(failed, installed) ? t("fail.gone", { name: name }) : failTitle(failed)}
+            detail={failText(problem)}
+          />
         )}
         <HelpCode url={failHelp(problem)} />
       </div>
@@ -535,13 +576,22 @@ function useJobWords(
   return kind.current === "remove" ? "" : t("box.installed", { name: name });
 }
 
+/** The TV refused the update for its key while the page is open: the page asks at once. */
+function useRefusal(refused: boolean, views: ReturnType<typeof useViews>): void {
+  const known = useRef(refused);
+  useEffect(() => {
+    if (refused && !known.current && views.view === "main") views.open("replace");
+    known.current = refused;
+  }, [refused]);
+}
+
 export function AppParts(props: {
   entry: CatalogEntry;
   state: StoreState;
   store: StoreView;
   /** Draw the header first and the rest a frame later: opening the page then fits in a frame. */
   staged?: boolean;
-  /** Opened to install an unreviewed app: its warning shows first. */
+  /** Opened to install or update an app that asks first: its question shows at once. */
   ask?: boolean;
 }): VNode {
   const e = props.entry;
@@ -556,9 +606,7 @@ export function AppParts(props: {
   useEffect(() => {
     setRest(true);
   }, []);
-  const views = useViews(
-    props.ask && asksFirst(e) && actionFor(props.state, e.id) === "install" ? "confirm" : "main"
-  );
+  const views = useViews(props.ask ? questionFor(props.state, e) : "main");
   const [shot, setShot] = useState(0);
   const [aboutOpen, setAboutOpen] = useState(false);
   const shots = props.state.screenshots?.[e.id] ?? [];
@@ -578,7 +626,9 @@ export function AppParts(props: {
   const job = jobOf(props.store, e.id);
   const busy = action === "busy";
   const { failed, problem, setExplain } = useProblem(props.store, e.id, busy);
-  const words = useJobWords(e.name, busy, job, problem !== undefined);
+  const refused = refusedForKey(props.state, e.id);
+  useRefusal(refused, views);
+  const words = useJobWords(e.name, busy, job, problem !== undefined || refused);
   const other = otherView(views, e, props.store, installed, { list: shots, at: shot }, failed);
   if (other) return other;
   const open = views.open;
@@ -608,7 +658,7 @@ export function AppParts(props: {
               installed,
               busy,
               job,
-              primaryLabel(busy, job, problem, action),
+              primaryLabel(busy, job, problem, action, isGone(failed, installed)),
               () => {
                 pressPrimary(primary);
               },
@@ -623,7 +673,7 @@ export function AppParts(props: {
                 : null
             )}
             {busy ? <Stages job={job} /> : null}
-            {appWarning(problem, failed, installed, action)}
+            {appWarning(e.name, problem, failed, installed, action)}
             <Ribbon entry={e} version={installed?.version} />
             {rest
               ? appSections(e, phoneFor(props.state, e), installed, shots, about, open, openShot)
