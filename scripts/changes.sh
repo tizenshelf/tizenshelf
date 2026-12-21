@@ -10,13 +10,17 @@
 set -euo pipefail
 : "${EVENT:?}" "${GITHUB_OUTPUT:?}"
 
+# (read once, not piped into grep -q: grep ends at its first match, a long list then fails git with
+# SIGPIPE, and pipefail turned "changed" into "not changed")
+files=""
+if [ "$EVENT" = pull_request ]; then files=$(git diff --name-only HEAD^1 HEAD); fi
 changed() {
-  [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD | grep -Eq "$1"
+  [ "$EVENT" != pull_request ] || grep -Eq "$1" <<< "$files"
 }
 
 # Text alone needs no build, tests or installers: Markdown, pictures under docs/, the site's pages.
-if [ "$EVENT" != pull_request ] || git diff --name-only HEAD^1 HEAD |
-  grep -Evq '\.md$|^docs/.*\.(png|jpe?g|svg|webp)$|^site/[^/]*\.(html|txt)$'; then
+if [ "$EVENT" != pull_request ] ||
+  grep -Evq '\.md$|^docs/.*\.(png|jpe?g|svg|webp)$|^site/[^/]*\.(html|txt)$' <<< "$files"; then
   code=true
   echo "code=true" >> "$GITHUB_OUTPUT"
 fi
@@ -48,8 +52,8 @@ case "$EVENT" in
     ! git fetch -q --depth=1 origin "$BEFORE"; then range=(); else range=("$BEFORE" HEAD); fi ;;
   *) range=() ;;
 esac
-if [ ${#range[@]} = 0 ] || git diff --name-only "${range[@]}" | grep -Eq "$signing" ||
-  git diff "${range[@]}" -- .github/workflows | grep -Eq '^[-+].*cosign'; then
+if [ ${#range[@]} = 0 ] || grep -Eq "$signing" <<< "$(git diff --name-only "${range[@]}")" ||
+  grep -Eq '^[-+].*cosign' <<< "$(git diff "${range[@]}" -- .github/workflows)"; then
   echo "signing=true" >> "$GITHUB_OUTPUT"
 fi
 
