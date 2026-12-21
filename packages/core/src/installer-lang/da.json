@@ -315,6 +315,7 @@
   "auto_lock_intro": "Installationen åbner Developer mode på tv'et og indtaster 127.0.0.1. Brug ikke fjernbetjeningen imens.",
   "auto_choose_on": "Vælg <b>On</b> på tv'et.",
   "auto_choose_ok": "Vælg <b>OK</b> på tv'et.",
+  "auto_check": "Tjek, at tv'et viser denne adresse, og vælg så <b>OK</b>:",
   "auto_on": "Developer mode slået til",
   "auto_address": "Adressen {1} er gemt",
   "auto_no_dialog": "Ingen Developer mode-boks på tv'et? Tryk [1][2][3][4][5] i Apps, og derefter:",

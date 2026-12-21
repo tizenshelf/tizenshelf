@@ -95,25 +95,6 @@ function atLock(tv) {
   return createEngine(d);
 }
 
-test("127.0.0.1 entered on the TV shows within 4 s", async () => {
-  const worst = await worstDelay(
-    () => {
-      const tv = {
-        live: { ...TV, developerIp: HERE },
-        sdb: () => "TESTDUID123\n",
-        change() {
-          tv.live = { ...TV, developerIp: "127.0.0.1" };
-        }
-      };
-      return { engine: atLock(tv), tv };
-    },
-    0,
-    30_000,
-    (state) => state.problem?.code === "LOCK_NOT_RESTARTED"
-  );
-  assert.ok(worst <= LIMIT_MS, "worst " + worst + " ms");
-});
-
 test("the TV back from its restart with 127.0.0.1 shows as done within 4 s", async () => {
   const worst = await worstDelay(
     () => {
@@ -174,14 +155,6 @@ test("a TV that trusts the address at once is never asked to restart", async () 
   const { asked, state } = await restartAsked(2000, 15_000);
   assert.equal(state.step, "sign-in");
   assert.equal(asked, false);
-});
-
-test("a TV that does not trust the address in 10 s is asked to restart", async () => {
-  const early = await restartAsked(null, 9000);
-  assert.equal(early.asked, false);
-  // 10 s after the TV first showed the address, at the next check.
-  const late = await restartAsked(null, 10_000 + 2 * POLL_MS + 1000);
-  assert.equal(late.asked, true);
 });
 
 /** An engine on the Developer Mode step with the fake clock running; `over` replaces what the TV answers. */

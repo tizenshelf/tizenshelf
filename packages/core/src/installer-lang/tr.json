@@ -315,6 +315,7 @@
   "auto_lock_intro": "Yükleyici TV'de Developer mode'u açar ve 127.0.0.1 girer. Bu sırada kumandayı kullanmayın.",
   "auto_choose_on": "TV'de <b>On</b>'u seçin.",
   "auto_choose_ok": "TV'de <b>OK</b>'u seçin.",
+  "auto_check": "TV'nin bu adresi gösterdiğini kontrol edin, sonra <b>OK</b>'u seçin:",
   "auto_on": "Developer mode açık",
   "auto_address": "{1} adresi kaydedildi",
   "auto_no_dialog": "TV'de Developer mode penceresi yok mu? Apps'te [1][2][3][4][5] tuşlarına basın, sonra:",

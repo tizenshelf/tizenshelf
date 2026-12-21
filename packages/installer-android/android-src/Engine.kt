@@ -54,7 +54,7 @@ data class EngineState(
     val notices: List<Words> = emptyList(),
     /** Back on Developer mode from a TV that answered: the engine checks only when asked. */
     val paused: Boolean = false,
-    /** The last step's answer has held for a while (types.ts, lockLate): unseen, restart, not-set. */
+    /** The last step's answer has held for a while (types.ts, lockLate): unseen, restart. */
     val lockLate: String? = null,
     val update: Release? = null,
     /** On the last screen: the engine saw the TV restart, so the TV can install apps. */
@@ -65,8 +65,6 @@ data class EngineState(
     val remoteFor: String? = null,
     /** Where the set-up stopped (types.ts, remoteStop): old, silent; the person goes on with the remote. */
     val remoteStop: String? = null,
-    /** What the TV reported since the address was typed: 1 Developer Mode on, 2 the address saved too. */
-    val remoteSeen: Int = 0,
 ) {
     /** The install is writing to the TV: leaving now would leave it half done. */
     val writing: Boolean
@@ -120,7 +118,6 @@ data class EngineState(
                 remote = json.text("remote"),
                 remoteFor = json.text("remoteFor"),
                 remoteStop = json.text("remoteStop"),
-                remoteSeen = json.optInt("remoteSeen"),
             )
         }
     }

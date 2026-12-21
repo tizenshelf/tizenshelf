@@ -315,6 +315,7 @@
   "auto_lock_intro": "Instalátor otevře na televizoru Developer mode a zadá 127.0.0.1. Mezitím nepoužívejte ovladač.",
   "auto_choose_on": "Na televizoru zvolte <b>On</b>.",
   "auto_choose_ok": "Na televizoru zvolte <b>OK</b>.",
+  "auto_check": "Zkontrolujte, že televizor ukazuje tuto adresu, a zvolte <b>OK</b>:",
   "auto_on": "Developer mode zapnut",
   "auto_address": "Adresa {1} uložena",
   "auto_no_dialog": "Na televizoru není okno Developer mode? V Apps stiskněte [1][2][3][4][5] a pak:",

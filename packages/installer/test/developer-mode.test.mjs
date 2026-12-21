@@ -38,54 +38,80 @@ test("a TV whose sdbd answers moves on, with the rows the store shows", async ()
   assert.deepEqual(calls[0], ["0 getduid", { host: TV.ip, timeoutMs: 4000 }]);
 });
 
-test("a TV that trusts another computer is named, not left to a timeout", async () => {
-  const engine = await atDeveloperMode({
-    sdbShell: unreachable,
-    probeTv: () => Promise.resolve({ ...TV, developerMode: true, developerIp: "192.0.2.77" })
-  });
+/** The Developer Mode step on a TV that answers `before`, restarts, then answers `after`. */
+async function restartedTo(after, overrides = {}) {
+  let live = { ...TV, developerIp: "192.0.2.50" };
+  const engine = await atDeveloperMode({ probeTv: () => Promise.resolve(live), ...overrides });
   await engine.act({ type: "check" });
-  assert.equal(engine.state().step, "developer-mode");
-  assert.equal(engine.state().problem.code, "HOST_IP_OTHER");
-  assert.deepEqual(engine.state().problem.words.values, ["192.0.2.77"]);
-  assert.equal(engine.state().rows[0].ok, false);
-});
+  live = null;
+  await engine.act({ type: "check" });
+  live = after;
+  await engine.act({ type: "check" });
+  return engine;
+}
 
-test("each way the TV can refuse has its own words", async () => {
-  const cases = [
-    [null, "TV_SILENT"],
-    [{ ...TV, developerMode: false }, "DEVELOPER_MODE_OFF"],
-    [{ ...TV, developerIp: "127.0.0.1" }, "HOST_IP_LOCAL"],
-    [{ ...TV, developerIp: "1.0.0.127" }, "HOST_IP_LOCAL"],
-    [{ ...TV, developerIp: "192.0.2.18" }, "TV_NOT_RESTARTED"],
-    // Trusted, yet sdb fails: how it failed says why.
-    [{ ...TV, developerIp: "192.0.2.18" }, "TV_CLOSES", "SDB_CLOSED"],
-    [{ ...TV, developerIp: "192.0.2.18" }, "TV_NO_ANSWER", "SDB_TIMEOUT"]
-  ];
-  for (const [live, code, failure = "SDB_UNREACHABLE"] of cases) {
-    let now = Date.parse("2026-12-01T10:00:00Z");
+test("before a restart only the steps are shown, whatever the TV started with", async () => {
+  for (const live of [
+    { ...TV, developerMode: false },
+    { ...TV, developerIp: "192.0.2.77" },
+    { ...TV, developerIp: "127.0.0.1" }
+  ]) {
     const engine = await atDeveloperMode({
-      now: () => new Date(now),
-      sdbShell: () => Promise.reject(Object.assign(new Error("no"), { code: failure })),
+      sdbShell: unreachable,
       probeTv: () => Promise.resolve(live)
     });
     await engine.act({ type: "check" });
-    if (code === "TV_NOT_RESTARTED" || code === "TV_CLOSES") {
-      // With this device's address the TV may trust it at once: a restart is asked for later.
-      assert.equal(engine.state().problem, null);
-      now += 10_000;
-      await engine.act({ type: "check" });
-    }
-    assert.equal(engine.state().problem.code, code);
+    assert.equal(engine.state().step, "developer-mode");
+    assert.equal(engine.state().problem, null, JSON.stringify(live));
   }
+});
+
+test("let in before the TV started with this address is not done: it restarts first", async () => {
+  // Tizen 9 trusts a new address at OK; its REST answer gives the one it started with.
+  let live = { ...TV, developerIp: "127.0.0.1" };
+  const engine = await atDeveloperMode({ probeTv: () => Promise.resolve(live) });
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().step, "developer-mode");
+  assert.equal(engine.state().problem, null);
+  live = { ...TV, developerIp: "192.0.2.18" };
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().step, "sign-in");
+});
+
+test("after a restart, each way the TV refuses has its own words", async () => {
+  const cases = [
+    [{ ...TV, developerMode: false }, "DEVELOPER_MODE_OFF"],
+    [{ ...TV, developerIp: "127.0.0.1" }, "HOST_IP_LOCAL"],
+    [{ ...TV, developerIp: "1.0.0.127" }, "HOST_IP_LOCAL"],
+    [{ ...TV, developerIp: "192.0.2.77" }, "HOST_IP_OTHER", ["192.0.2.77"]],
+    [{ ...TV, developerIp: "192.0.2.18" }, "TV_NOT_RESTARTED"],
+    // The right address, yet sdb fails: how it failed says why.
+    [{ ...TV, developerIp: "192.0.2.18" }, "TV_CLOSES", null, "SDB_CLOSED"],
+    [{ ...TV, developerIp: "192.0.2.18" }, "TV_NO_ANSWER", null, "SDB_TIMEOUT"]
+  ];
+  for (const [after, code, values, failure = "SDB_UNREACHABLE"] of cases) {
+    const engine = await restartedTo(after, {
+      sdbShell: () => Promise.reject(Object.assign(new Error("no"), { code: failure }))
+    });
+    assert.equal(engine.state().problem.code, code);
+    if (values) assert.deepEqual(engine.state().problem.words.values, values);
+  }
+});
+
+test("a network that fails is said before a restart too", async () => {
+  const engine = await atDeveloperMode({
+    sdbShell: () => Promise.reject(Object.assign(new Error("no"), { code: "SDB_TIMEOUT" }))
+  });
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().problem.code, "TV_NO_ANSWER");
 });
 
 test("the address of this device is read again at every check", async () => {
   let address = "192.0.2.18";
-  const engine = await atDeveloperMode({
-    hostIpFor: () => address,
-    sdbShell: unreachable,
-    probeTv: () => Promise.resolve({ ...TV, developerIp: "192.0.2.18" })
-  });
+  const engine = await restartedTo(
+    { ...TV, developerIp: "192.0.2.18" },
+    { hostIpFor: () => address, sdbShell: unreachable }
+  );
   address = "192.0.2.44";
   await engine.act({ type: "check" });
   assert.equal(engine.state().hostIp, "192.0.2.44");

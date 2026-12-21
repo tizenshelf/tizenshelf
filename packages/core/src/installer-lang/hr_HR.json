@@ -315,6 +315,7 @@
   "auto_lock_intro": "Instalacija otvara Developer mode na TV-u i upisuje 127.0.0.1. Za to vrijeme ne koristite daljinski.",
   "auto_choose_on": "Na TV-u odaberite <b>On</b>.",
   "auto_choose_ok": "Na TV-u odaberite <b>OK</b>.",
+  "auto_check": "Provjerite prikazuje li TV ovu adresu, zatim odaberite <b>OK</b>:",
   "auto_on": "Developer mode uključen",
   "auto_address": "Adresa {1} spremljena",
   "auto_no_dialog": "Na TV-u nema prozora Developer mode? U Apps pritisnite [1][2][3][4][5], zatim:",
