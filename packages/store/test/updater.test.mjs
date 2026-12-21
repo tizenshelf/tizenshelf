@@ -477,6 +477,25 @@ test("several updates: one card; all of them, the store's own last", { skip }, a
   );
 });
 
+test("an update that removes the app is never in Update all", { skip }, async (t) => {
+  const replaced = app("nuvio", { version: "", otherKey: true });
+  const { page, posts, context } = await asks(t, [replaced, app("jellyfin")]);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await sent(page, posts, 3), [
+    "asked nuvio",
+    "asked jellyfin",
+    "update jellyfin"
+  ]);
+  await context.close();
+  // asked about alone, Update now leads to the question
+  const alone = await asks(t, [replaced]);
+  await alone.page.keyboard.press("ArrowLeft");
+  await alone.page.keyboard.press("Enter");
+  await alone.page.waitForSelector("#f-app-replace-no.f");
+  assert.deepEqual(alone.posts, ["asked nuvio"]);
+});
+
 test(
   "urgent: Update now has the focus, the reason is text, a held OK does not answer",
   { skip },

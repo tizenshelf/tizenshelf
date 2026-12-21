@@ -10,7 +10,8 @@ import { Fragment, h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { AppView, StoreState } from "./api";
 import { addCss } from "./css";
-import { installedApp } from "./entry-info";
+import { installedApp, refusedForKey } from "./entry-info";
+import { focus } from "./focus";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
 import { AppIcon, Spoken } from "./kit";
@@ -88,7 +89,8 @@ export function whatEnded(
   const failures: Record<string, string> = {};
   const failed = state.failures ?? {};
   Object.keys(failed).forEach((id) => {
-    if (id !== SELF) failures[id] = failed[id].kind + ":" + failed[id].code;
+    if (id !== SELF && !refusedForKey(state, id))
+      failures[id] = failed[id].kind + ":" + failed[id].code;
   });
   const now = { apps: apps, failures: failures };
   if (!told) return { ended: [], told: now };
@@ -129,8 +131,9 @@ export function boxesOf(ended: Ended[], state: StoreState): Box[] {
   const done = ended.filter((e) => !e.failed);
   ended.forEach((e) => {
     if (!e.failed) return;
+    // (an update that removed the app first and did not install it again leaves none)
     const key =
-      e.failed === "install"
+      e.failed === "install" || (e.failed === "update" && !installedApp(state, e.id))
         ? "box.notInstalled"
         : e.failed === "remove"
           ? "box.notRemoved"
@@ -165,6 +168,24 @@ export function boxesOf(ended: Ended[], state: StoreState): Box[] {
           : where
   });
   return boxes;
+}
+
+/**
+ * The TV refused, for its key, an update started from Home or My apps: while the focus is still on
+ * its button, the app's page opens with the question. (On that page itself the page asks.)
+ */
+function askAfterRefusal(
+  state: StoreState,
+  from: Record<string, string>,
+  known: Record<string, boolean>
+): void {
+  state.apps.forEach(({ entryId: id }) => {
+    const refused = refusedForKey(state, id);
+    const at = router.current().name === "home" ? "home-primary" : "row-" + id;
+    if (refused && !known[id] && from[id] === "user" && focus.current() === at)
+      router.push("app", { id: id, ask: "1" });
+    known[id] = refused;
+  });
 }
 
 function readTold(): Told | null {
@@ -314,6 +335,8 @@ export function ResultBox(props: { store: Store }): VNode {
   const queue = useRef<Box[]>([]);
   // each app's job reason as the queue showed it in this page's life
   const from = useRef<Record<string, string>>({});
+  // the refusals this page knows of
+  const refused = useRef<Record<string, boolean>>({});
   // what the page told, read from storage once and then kept here
   const told = useRef<{ told: Told | null; text: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -345,6 +368,7 @@ export function ResultBox(props: { store: Store }): VNode {
     state.queue.forEach((job) => {
       from.current[job.entryId] = job.reason;
     });
+    askAfterRefusal(state, from.current, refused.current);
     // behind another app: nothing is told, it waits until the store shows again
     if (!visible) return;
     const route = router.current();

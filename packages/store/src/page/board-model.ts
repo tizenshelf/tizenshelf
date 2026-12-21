@@ -29,6 +29,8 @@ export interface BoardRow {
   /** The date the kept older package is deleted, while Undo update is possible. */
   undoUntil: string | null;
   canUpdate: boolean;
+  /** Its update removes the app first: the app's page asks. */
+  replace?: boolean;
   /** Why the catalog withdrew the version the TV runs, or null. */
   withdrawn: string | null;
   /** The store itself: its own name and mark, and nothing to open (it is open). */
@@ -116,6 +118,7 @@ function boardRow(facts: BoardFacts, app: AppView): BoardRow {
     percent: live ? live.percent : job ? job.percent : undefined,
     undoUntil: app.previous ? app.previous.expires : null,
     canUpdate: app.updateVersion !== null && !isRunning && !isQueued,
+    replace: app.otherKey,
     withdrawn: app.withdrawn ?? null,
     self: app.entryId === SELF_ID
   };

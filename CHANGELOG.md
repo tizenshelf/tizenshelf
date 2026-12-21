@@ -16,6 +16,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 
 - Install, Update and Remove show at once that your press counted
 - My apps has a dot when an update waits, in place of a number
+- An app that an earlier TizenShelf installed can be updated: the store asks first, because the TV
+  removes the app and its data, then installs the new version
 
 ### Fixed
 

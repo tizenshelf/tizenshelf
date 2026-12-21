@@ -196,16 +196,18 @@ export function createAsker(options: AskerOptions): Asker {
         options.later();
       }
       undim();
-      // One after the other, so they are done in this order.
+      // One after the other, so they are done in this order. An app that its update would remove
+      // first waits in My apps; asked about alone, its page asks that question.
       void about.reduce(
         (before, app) =>
           before
             .then(() => api.asked(app.entryId))
-            .then(() => (now ? api.update(app.entryId) : undefined)),
+            .then(() => (now && !app.otherKey ? api.update(app.entryId) : undefined)),
         Promise.resolve()
       );
       // Where an update shows how far it is; the store's own covers the page by itself.
-      if (now && single && id !== SELF) router.push("app", { id: id });
+      if (now && single && id !== SELF)
+        router.push("app", about[0].otherKey ? { id: id, ask: "1" } : { id: id });
       else if (now && !single) router.push("my-apps");
     };
 

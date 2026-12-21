@@ -64,6 +64,18 @@ test("an app only found on the TV, or updated, is no news", () => {
   ]);
 });
 
+test("an update that needs a yes is no failure; one that lost the app is", () => {
+  const failures = { tizentube: { kind: "update", code: "INSTALL_REFUSED_AUTHOR" } };
+  const app = { entryId: "tizentube", status: "installed", version: "", otherKey: true };
+  const refused = whatEnded(told([]), state([], { apps: [app], failures }), "", {});
+  assert.deepEqual([refused.ended, refused.told.failures], [[], {}]);
+  const gone = state([], { failures: { tizentube: { kind: "update", code: "SDB_TIMEOUT" } } });
+  const lost = whatEnded(told(["tizentube"]), gone, "", {});
+  assert.deepEqual(titles(gone, lost.ended), [
+    ["TizenTube not installed", "Its page in TizenShelf says why"]
+  ]);
+});
+
 test("a failure always has a box, but not on the failed app's own page", () => {
   const failures = { jellyfin: { kind: "install", code: "ENOSPC" } };
   const now = state([], { failures });
