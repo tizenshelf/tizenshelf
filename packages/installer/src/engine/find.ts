@@ -75,3 +75,38 @@ export async function chooseAddress(ctx: Context, ip: string): Promise<void> {
   ctx.set({ tvs: tvs.concat([tv]) });
   await choose(ctx, tv.ip);
 }
+
+/** How long a TV is silent before the search looks for it at another address, and how often after. */
+const LOST_MS = 30_000;
+const LOOK_AGAIN_MS = 20_000;
+
+/**
+ * Called after each check that got no answer from the TV, and (`answered`) after each that did. A TV
+ * silent for LOST_MS may have a new address (a new lease, often after a restart): the one new TV of
+ * its name and model that a search finds takes its place. A TV the first search already listed is
+ * never taken, so a second TV of the same model is not mistaken for it.
+ */
+export async function followTv(ctx: Context, answered = false): Promise<void> {
+  const { tv, tvs } = ctx.state();
+  if (!tv) return;
+  if (answered) {
+    ctx.secret.lost = undefined;
+    return;
+  }
+  const now = ctx.deps.now().getTime();
+  const lost = (ctx.secret.lost ??= { since: now, looked: 0 });
+  if (now - lost.since < LOST_MS || now - lost.looked < LOOK_AGAIN_MS) return;
+  lost.looked = now;
+  const known = new Set(tvs.map((other) => other.ip).concat(tv.ip));
+  const same = (await ctx.deps.discover()).filter(
+    (other) => !known.has(other.ip) && other.name === tv.name && other.model === tv.model
+  );
+  if (same.length === 1 && ctx.state().tv?.ip === tv.ip) {
+    ctx.secret.lost = undefined;
+    ctx.set({
+      tv: same[0],
+      tvs: tvs.filter((other) => other.ip !== tv.ip).concat(same),
+      problem: null
+    });
+  }
+}

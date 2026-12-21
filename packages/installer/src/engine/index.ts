@@ -2,7 +2,7 @@
 // The installer's step machine: find, developer-mode, sign-in, install, handoff, done.
 
 import { checkDeveloperMode } from "./developer-mode";
-import { choose, chooseAddress, NO_ADDRESS, scan } from "./find";
+import { choose, chooseAddress, followTv, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
 import { backToRestart, checkLocked, lockedByHand } from "./lock";
@@ -79,7 +79,7 @@ function restored(deps: Deps): InstallerState {
   return { ...state, problem: NO_ADDRESS };
 }
 
-/** The last step's check; off the network it says so instead of reading the TV's silence. */
+/** The last step's check, and a look for the TV at another address when it stays silent. */
 async function lockCheck(context: Context, quiet: boolean): Promise<void> {
   const { tv } = context.state();
   // Off the network, the TV's silence says nothing about the TV: the person is told that instead.
@@ -88,6 +88,7 @@ async function lockCheck(context: Context, quiet: boolean): Promise<void> {
     return;
   }
   await checkLocked(context, quiet);
+  if (context.state().step === "lock") await followTv(context, !context.secret.lock?.silent);
 }
 
 /** The check by hand: of the lock on its step, else of Developer Mode, then the sign-in starts. */

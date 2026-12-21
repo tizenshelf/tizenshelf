@@ -227,6 +227,53 @@ test("a TV that is gone is shown in 4 s, not after the sdb try ends", async () =
   }
 });
 
+test("a TV that comes back at a new address is followed", async () => {
+  const MOVED = { ...TV, ip: "192.0.2.77" };
+  let found = [TV];
+  try {
+    const engine = await onDeveloperMode({
+      discover: () => later(ANSWER_MS, found),
+      probeTv: (ip) =>
+        ip === MOVED.ip ? later(ANSWER_MS, MOVED) : later(SILENT_MS, null),
+      sdbShell: (_, { host }) =>
+        later(
+          ANSWER_MS,
+          host === MOVED.ip ? "TESTDUID123\n" : refused("SDB_TIMEOUT"),
+        ),
+    });
+    // The first search listed only the old address; now the search finds the TV at another one.
+    found = [MOVED];
+    const spent = await runUntil(
+      () => engine.state().step === "sign-in",
+      60_000,
+    );
+    assert.equal(engine.state().tv.ip, MOVED.ip);
+    engine.stop();
+    assert.ok(spent <= 45_000, "followed after " + spent + " ms");
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("a second TV of the same model that the search already listed is never taken for it", async () => {
+  const NEIGHBOUR = { ...TV, ip: "192.0.2.77" };
+  try {
+    const engine = await onDeveloperMode({
+      discover: () => later(ANSWER_MS, [TV, NEIGHBOUR]),
+      probeTv: (ip) =>
+        ip === NEIGHBOUR.ip
+          ? later(ANSWER_MS, NEIGHBOUR)
+          : later(SILENT_MS, null),
+      sdbShell: () => later(ANSWER_MS, refused("SDB_TIMEOUT")),
+    });
+    await runUntil(() => false, 120_000);
+    assert.equal(engine.state().tv.ip, TV.ip);
+    engine.stop();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 test("off the network, the last step says so instead of that the TV is silent", async () => {
   mock.timers.enable({
     apis: ["setTimeout", "Date"],
