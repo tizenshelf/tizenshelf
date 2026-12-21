@@ -128,6 +128,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
                 .put("progress", JSONObject().put("sent", 7340032).put("total", 16777216))
         },
     ),
+    "handoff" to Shot(state("handoff") { signed().put("busy", words("handoff_waiting")) }),
     "installing" to Shot(state("install") { signed().put("busy", words("install_phase_install")) }),
     "install-tv-lost" to Shot(state("install") { signed().problem("SDB_UNREACHABLE") }),
     "install-no-space" to Shot(state("install") { signed().problem("INSTALL_STAGING_FAILED") }),
