@@ -4,15 +4,17 @@
 // removes the store, then itself.
 
 import { h, type VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { Api, StoreState } from "../../api";
-import { Note, PaneHead, Toggle, useAction } from "../../components/settings-parts";
+import { Note, PaneHead, Toggle } from "../../components/settings-parts";
 import { addCss } from "../../css";
 import { addStrings, t } from "../../i18n";
 import { At, Button } from "../../kit";
 import { Mark } from "../../mark";
 import { registerScreen, router } from "../../router";
-import { useStore } from "../../state";
+import { failText } from "../../install-problem";
+import { useStore, type Failure } from "../../state";
+import { SELF } from "../../updater-host";
 import { ScrollArea } from "../../scroll";
 import { FRAME, colX, ev, spanW, type as typeScale } from "../../tokens";
 
@@ -48,16 +50,41 @@ export function RemovePane(): VNode {
   );
 }
 
-function RemoveStore(props: { state: StoreState; api: Api | null }): VNode {
-  const [message, run] = useAction();
+/**
+ * The apps first, the store last and only once they are gone: its updater comes to the front and
+ * removes it. An app that stays (it is open, or the TV keeps it) keeps the store too.
+ */
+function useRemoval(state: StoreState, api: Api | null): [boolean, (withApps: boolean) => void] {
+  const [step, setStep] = useState<"" | "apps" | "store">("");
+  const apps = state.apps.filter((app) => app.entryId !== SELF);
+  const busy = (id: string): boolean => state.queue.some((job) => job.entryId === id);
+  const left = apps.length;
+  const working = apps.some((app) => busy(app.entryId));
+  useEffect(() => {
+    if (step !== "apps" || working) return;
+    setStep(left > 0 ? "" : "store");
+    if (left === 0 && api) void api.remove(SELF);
+  }, [step, working, left]);
+  const start = (withApps: boolean): void => {
+    if (!api || step === "apps" || busy(SELF)) return;
+    if (!withApps || left === 0) void api.remove(SELF);
+    else {
+      apps.forEach((app) => void api.remove(app.entryId));
+      setStep("apps");
+    }
+  };
+  return [step === "apps" || busy(SELF), start];
+}
+
+function RemoveStore(props: { state: StoreState; api: Api | null; failed?: Failure }): VNode {
   const [withApps, setWithApps] = useState(false);
-  const apps = props.state.apps.filter((app) => app.entryId !== "tizenshelf");
-  // The apps first (the queue runs one job at a time, in order), the store last: its updater
-  // comes to the front and removes it.
-  const remove = (api: Api): Promise<string> =>
-    Promise.all(withApps ? apps.map((app) => api.remove(app.entryId)) : [])
-      .then(() => api.remove("tizenshelf"))
-      .then(() => t("app.step.remove"));
+  const [removing, start] = useRemoval(props.state, props.api);
+  const apps = props.state.apps.filter((app) => app.entryId !== SELF);
+  const message = removing
+    ? t("app.step.remove")
+    : props.failed?.kind === "remove"
+      ? t("fail.remove") + ". " + failText(props.failed.code)
+      : "";
   return (
     <At x={colX(0)} y={TOP} w={spanW(8)} grid>
       {/* at a large text size, with its apps, the question scrolls like the app page's */}
@@ -96,8 +123,7 @@ function RemoveStore(props: { state: StoreState; api: Api | null }): VNode {
             class=" rm-x"
             label={t("common.remove")}
             onSelect={() => {
-              const api = props.api;
-              if (api && !message) void run(() => remove(api));
+              start(withApps);
             }}
           />
         </div>
@@ -116,7 +142,11 @@ registerScreen({
   rail: "settings",
   render: function () {
     const store = useStore();
-    return store.state ? <RemoveStore state={store.state} api={store.api} /> : <div />;
+    return store.state ? (
+      <RemoveStore state={store.state} api={store.api} failed={store.failed?.[SELF]} />
+    ) : (
+      <div />
+    );
   }
 });
 
