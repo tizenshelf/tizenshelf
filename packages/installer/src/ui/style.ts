@@ -281,9 +281,11 @@ ${stagger}
 .sl{padding:0 ${px(size.space3)}}
 .stage{display:flex;flex-direction:column;align-items:stretch;padding:${px(14)} ${px(12)} 0}
 .art{width:100%;aspect-ratio:388/318;max-height:min(${px(318)},38vh);margin:0 auto}
-.words{flex:1;padding:${px(28)} ${px(12)} ${px(28)}}
+.words{flex:1;padding:${px(28)} ${px(12)} 0}
 .words>.acts.wait{margin-top:${px(size.space2 + 2)};padding-top:0}
-.words>.acts:not(.wait){margin-top:auto;padding-top:${px(size.space2)};flex-direction:column;align-items:stretch}
+/* The actions float at the bottom while the words scroll under them, behind a fade into the ground;
+   in the flow, so the last line ends above them once scrolled to the end. */
+.words>.acts:not(.wait){position:sticky;bottom:0;z-index:1;margin-top:auto;padding:${px(28)} 0 ${px(20)};background:linear-gradient(${mix("var(--g)", 0)},var(--g) ${px(28)});flex-direction:column;align-items:stretch}
 .hl{font-size:${px(size.narrowHeadline)}}
 .parts{font-size:${px(size.narrowAddress)}}
 .acts .btn{flex:none;width:100%;min-width:0}
