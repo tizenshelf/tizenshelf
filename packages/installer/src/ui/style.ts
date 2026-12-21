@@ -259,7 +259,7 @@ kbd{font:inherit;font-size:${px(size.small - 2)};font-weight:${font.strong};disp
 .pb{position:relative;flex:0 0 100%;height:${px(size.progress)};margin-top:${px(2)};border-radius:${px(size.progress / 2)};background:var(--h);overflow:hidden}
 .pb i{position:absolute;inset:0;border-radius:inherit;background:var(--t);transform-origin:0 0;transform:scaleX(var(--p,0));transition:transform ${ms(motion.share)} ${expo}}
 [dir=rtl] .pb i{transform-origin:100% 0}
-.stages{display:flex;gap:${px(size.space3 - 2)};margin-top:${px(size.space2 - 2)};padding-inline-start:${px(4)};font-size:${px(14)};font-weight:${font.strong};color:var(--m)}
+.stages{display:flex;flex-wrap:wrap;gap:${px(4)} ${px(size.space3 - 2)};margin-top:${px(size.space2 - 2)};white-space:nowrap;font-size:${px(14)};font-weight:${font.strong};color:var(--m)}
 .stages .on{color:var(--t)}.stages .was{color:var(--t2)}
 .stages svg{width:${px(14)};height:${px(14)};vertical-align:${px(-2)};margin-inline-end:${px(4)};fill:none;stroke:var(--ok);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .phases{list-style:none;margin:${px(size.space1)} 0 ${px(size.space2)};padding:0}
