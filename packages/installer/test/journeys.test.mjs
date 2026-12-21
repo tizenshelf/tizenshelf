@@ -48,15 +48,18 @@ function fakeTv(pollMs) {
   };
   // As on Tizen 9, a new address counts at once: the TV refuses this computer before any restart.
   const sdbOpen = () => tv.trusts === HERE;
-  // A restart is some checks without an answer, each 5 s on the engine's clock.
+  // A restart is some checks without an answer, each 5 s on the engine's clock. The REST answer
+  // gives what the TV started with: no address before the first restart.
   let clock = Date.parse("2026-12-01T10:00:00Z");
   tv.restart = () => (tv.silent = 5);
+  let started = null;
   const deps = fakeDeps({
     discover: () => pause(150).then(() => (tv.found ? [TV] : [])),
     now: () => new Date(clock),
     probeTv: () => {
-      if (!tv.silent) return Promise.resolve({ ...TV, developerIp: tv.trusts });
+      if (!tv.silent) return Promise.resolve({ ...TV, developerIp: started });
       tv.silent -= 1;
+      if (!tv.silent) started = tv.trusts;
       clock += 5000;
       return Promise.resolve(null);
     },
@@ -222,7 +225,6 @@ test("from the first page to Done, with the lock step", { skip }, async (t) => {
   await page.waitForSelector(".wave[data-p]", { timeout: 4000 });
   await heading(page, "Point Developer mode back at the TV");
   tv.trusts = "127.0.0.1";
-  await heading(page, "Now restart the TV");
   tv.restart();
   await heading(page, "TizenShelf is ready");
 });
@@ -262,9 +264,11 @@ test("each failure says what happened, and its button tries again", { skip }, as
   await press(page, "Next");
   // The TV trusts another address.
   tv.trusts = "192.0.2.77";
+  tv.restart();
   await heading(page, "Check the TV's address");
   assert.match(await page.textContent("#app .words"), /The TV has 192\.0\.2\.77 as Host PC IP/);
   tv.trusts = HERE;
+  tv.restart();
   await heading(page, /^Your TV trusts/);
   // Samsung refuses, then answers.
   tv.samsung = "busy";
@@ -295,11 +299,12 @@ test("each failure says what happened, and its button tries again", { skip }, as
   await heading(page, "Point Developer mode back at the TV");
   // The TV is seen with this computer's address: waiting, and no way past the step.
   assert.equal(await page.isVisible("text=I restarted the TV"), false);
-  // The TV trusts another computer now: said on the lock step, which goes on by itself once done.
+  // The TV started with another computer's address: said on the lock step, which goes on by itself
+  // once done.
   tv.trusts = "192.0.2.77";
+  tv.restart();
   await page.waitForSelector("#app .att", { timeout: 4000 });
   tv.trusts = "127.0.0.1";
-  await heading(page, "Now restart the TV");
   tv.restart();
   await heading(page, "TizenShelf is ready");
 });
@@ -376,7 +381,6 @@ test("a reload in each step opens where the engine is", { skip }, async (t) => {
   await page.reload();
   await heading(page, "Point Developer mode back at the TV");
   tv.trusts = "127.0.0.1";
-  await heading(page, "Now restart the TV");
   tv.restart();
   await heading(page, "TizenShelf is ready");
   await page.reload();

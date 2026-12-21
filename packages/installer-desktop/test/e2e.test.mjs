@@ -366,11 +366,13 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   await until(step("install"), "the install step");
   await act({ type: "install" });
   await until(step("lock"), "the step back to 127.0.0.1");
-  hostPcIp = "127.0.0.1";
+  // The TV takes 127.0.0.1 at once and refuses this computer, while its REST answer still gives
+  // the address it started with: the steps stay, with the restart as the last act.
   tv.server.close();
   await act({ type: "check" });
-  await until((html) => html.includes("Now restart the TV"), "the restart");
+  await until((html) => html.includes("Restart the TV: hold the power button"), "the restart act");
   silent = 5;
+  hostPcIp = "127.0.0.1";
   await until((html) => {
     void act({ type: "check" });
     return step("done")(html);
