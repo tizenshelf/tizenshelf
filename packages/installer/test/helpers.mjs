@@ -28,6 +28,7 @@ export function fakeDeps(overrides = {}) {
     discover: () => Promise.resolve([TV]),
     probeTv: () => Promise.resolve(TV),
     askForStore: () => Promise.resolve(null),
+    askForApp: () => Promise.resolve(null),
     version: "0.11.0",
     sdbShell: () => Promise.resolve("TESTDUID123\n"),
     readWidget: () => Promise.resolve(Buffer.from("unsigned")),

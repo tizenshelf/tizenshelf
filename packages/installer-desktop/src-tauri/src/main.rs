@@ -104,14 +104,15 @@ async fn tcp_http_get(tcp: Host<'_>, url: String, timeout_ms: u64) -> Result<Ans
 }
 
 #[tauri::command]
-async fn tcp_tv_store(
+async fn tcp_tv_app(
     tcp: Host<'_>,
     host: String,
-    open: bool,
+    id: String,
+    method: String,
     timeout_ms: u64,
 ) -> Result<Answer, Failure> {
     let tcp = tcp.inner().clone();
-    let (status, body) = off_window(move || tcp.tv_store(&host, open, timeout_ms)).await?;
+    let (status, body) = off_window(move || tcp.tv_app(&host, &id, &method, timeout_ms)).await?;
     Ok(Answer { status, body })
 }
 
@@ -328,7 +329,7 @@ fn main() {
             tcp_listen_sign_in,
             tcp_stop_sign_in,
             tcp_http_get,
-            tcp_tv_store,
+            tcp_tv_app,
             tcp_http_post,
             tcp_interfaces,
             open_network_settings,

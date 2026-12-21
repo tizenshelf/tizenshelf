@@ -108,12 +108,27 @@ export interface InstallerState {
   lockLate: "unseen" | "restart" | "not-set" | null;
   /**
    * Keys this device sends to the TV on the Developer Mode and last steps (remote.ts): "connecting"
-   * from the press, "allow" while the TV asks the person to allow it, "sending", then "sent";
+   * from the press, "allow" while the TV asks the person to allow it, "on" while it waits for the
+   * person to choose On, "sending", then "sent" (the address is typed, the person chooses OK);
    * "denied" when the person did not allow it, "failed" when the TV did not answer.
    */
-  remote: "connecting" | "allow" | "sending" | "sent" | "denied" | "failed" | null;
-  /** The button `remote` answers: "open" the Developer Mode dialog or "type" the address. */
-  remoteFor: "open" | "type" | null;
+  remote: "connecting" | "allow" | "on" | "sending" | "sent" | "denied" | "failed" | null;
+  /**
+   * The button `remote` answers: "set-up" opens Apps and the Developer Mode dialog and types the
+   * address; "type" only types it, into a dialog the person opened.
+   */
+  remoteFor: "set-up" | "type" | null;
+  /**
+   * Where the set-up stopped: "old" when the TV does not say that Apps is in front, "silent" when
+   * it stopped answering, "not-taken" when the typed address did not reach the TV; the person then
+   * does the steps with the remote.
+   */
+  remoteStop: "old" | "silent" | "not-taken" | null;
+  /**
+   * What the TV reported since the address was typed: 1 Developer Mode on, 2 the address saved too.
+   * Only the TV's own answer counts.
+   */
+  remoteSeen: 0 | 1 | 2;
   /**
    * When the TV first showed this device's address as Host PC IP without trusting it yet (ms since
    * the epoch). Many TVs trust it at once; a restart is asked for only after RESTART_AFTER_MS.
@@ -162,6 +177,16 @@ export interface Deps {
    * with `open` the TV is asked to open it. Needs no Developer Mode.
    */
   askForStore(ip: string, open: boolean, timeoutMs: number): Promise<string | null>;
+  /**
+   * The TV's own REST answer about the app `id` (GET), or the TV asked to open (POST) or close
+   * (DELETE) it; null for anything but a whole 200.
+   */
+  askForApp(
+    ip: string,
+    id: string,
+    method: "GET" | "POST" | "DELETE",
+    timeoutMs: number
+  ): Promise<string | null>;
   /** The version of the TizenShelf this installer carries. */
   version: string;
   /** This computer's address as the TV at `tvIp` sees it. */
@@ -276,6 +301,8 @@ export function initialState(device: Device = "computer"): InstallerState {
     lockLate: null,
     remote: null,
     remoteFor: null,
+    remoteStop: null,
+    remoteSeen: 0,
     addressAt: null
   };
 }
