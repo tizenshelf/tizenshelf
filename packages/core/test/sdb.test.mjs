@@ -278,6 +278,13 @@ test("output beyond one mebibyte closes the connection", async () => {
   assert.match(result.error.message, /too much output/);
 });
 
+test("tizen 5.0 names another certificate in its own words", () => {
+  const line =
+    "app_id[TsCoreTst1] install failed[118, -12], reason: Check certificate error : " +
+    ":Package with the same id and different certificate has been already installed\n";
+  assert.equal(parsePackageOutput(line).code, "INSTALL_REFUSED_AUTHOR");
+});
+
 test("only the failure line decides the refusal code", () => {
   const result = parsePackageOutput(
     "installing /tmp/author.wgt\ninstalling[50]\napp_id[TsCoreTst1] install failed[1]\n"
