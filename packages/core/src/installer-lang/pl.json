@@ -285,7 +285,7 @@
   "remote_sending": "Naciskanie klawiszy na telewizorze",
   "remote_denied": "Telewizor na to nie zezwolił. Naciśnij ponownie, a potem wybierz <b>Zezwól</b>.",
   "remote_failed": "Telewizor nie odpowiada. Czy jest włączony? Naciśnij ponownie.",
-  "auto_check": "Sprawdź, czy telewizor pokazuje ten adres, i wybierz <b>OK</b>:",
+  "auto_check": "Sprawdź, czy telewizor pokazuje ten adres, i wybierz <b>OK</b>.",
   "guided_apps": "Na telewizorze otwórz <b>Apps</b>. Na nowszych telewizorach otwórz w nich <b>App settings</b>.",
   "guided_open": "Otwórz Developer mode",
   "guided_once": "Naciśnij raz, a potem spójrz na telewizor.",

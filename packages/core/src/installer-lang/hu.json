@@ -285,7 +285,7 @@
   "remote_sending": "Gombnyomások küldése a tévére",
   "remote_denied": "A tévé nem engedélyezte. Nyomd meg újra, majd válaszd: <b>Engedélyezés</b>.",
   "remote_failed": "A tévé nem válaszol. Be van kapcsolva? Nyomd meg újra.",
-  "auto_check": "Ellenőrizd, hogy a tévé ezt a címet mutatja, majd válaszd az <b>OK</b> lehetőséget:",
+  "auto_check": "Ellenőrizd, hogy a tévé ezt a címet mutatja, majd válaszd az <b>OK</b> lehetőséget.",
   "guided_apps": "A tévén nyisd meg az <b>Apps</b> menüt. Újabb tévéken azon belül nyisd meg az <b>App settings</b> részt.",
   "guided_open": "Developer mode megnyitása",
   "guided_once": "Nyomd meg egyszer, majd nézd a tévét.",

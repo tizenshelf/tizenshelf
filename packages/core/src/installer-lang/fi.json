@@ -285,7 +285,7 @@
   "remote_sending": "Painetaan näppäimiä televisiossa",
   "remote_denied": "Televisio ei sallinut sitä. Paina uudelleen ja valitse sitten <b>Salli</b>.",
   "remote_failed": "Televisio ei vastaa. Onko se päällä? Paina uudelleen.",
-  "auto_check": "Tarkista, että televisio näyttää tämän osoitteen, ja valitse sitten <b>OK</b>:",
+  "auto_check": "Tarkista, että televisio näyttää tämän osoitteen, ja valitse sitten <b>OK</b>.",
   "guided_apps": "Avaa televisiossa <b>Apps</b>. Uudemmissa televisioissa avaa siellä <b>App settings</b>.",
   "guided_open": "Avaa Developer mode",
   "guided_once": "Paina kerran ja katso televisiota.",

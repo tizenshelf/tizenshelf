@@ -285,7 +285,7 @@
   "remote_sending": "Pulsando las teclas en la TV",
   "remote_denied": "La TV no lo permitió. Pulsa de nuevo y después elige <b>Permitir</b>.",
   "remote_failed": "La TV no responde. ¿Está encendida? Pulsa de nuevo.",
-  "auto_check": "Comprueba que la TV muestra esta dirección y elige <b>OK</b>:",
+  "auto_check": "Comprueba que la TV muestra esta dirección y elige <b>OK</b>.",
   "guided_apps": "En la TV, abre <b>Apps</b>. En TV más nuevas, abre ahí <b>App settings</b>.",
   "guided_open": "Abrir Developer mode",
   "guided_once": "Pulsa una vez y mira la TV.",
