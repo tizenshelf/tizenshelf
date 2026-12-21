@@ -49,6 +49,7 @@ import {
   TvSteps,
   failText,
   failTitle,
+  notInstalled,
   refusedBy,
   tvFromRows,
   withdrawnAdvice
@@ -216,6 +217,10 @@ interface Primary {
   setExplain: (on: boolean) => void;
 }
 
+/** The app is there and up to date: a failed repair, or an update that is not offered any more. */
+const cannotRetry = (action: Action, failed: Failure | undefined): boolean =>
+  action === "open" && notInstalled(failed);
+
 /** Runs the app's job again: after a failure, the job that failed; else install or update. */
 function runJob(p: Primary): void {
   const api = p.props.store.api;
@@ -236,6 +241,10 @@ function pressPrimary(p: Primary): void {
   const dismiss = (): void => {
     if (p.failed) p.props.store.dismiss(p.entry.id);
   };
+  if (api && cannotRetry(p.action, p.failed)) {
+    void api.open(p.entry.id);
+    return;
+  }
   if (p.problem && refusedBy(p.problem)) {
     // checked again: once the TV takes the store's connection, the install runs
     if (!api) return;
@@ -346,10 +355,12 @@ function primaryLabel(
   job: LiveJob | undefined,
   problem: string | undefined,
   action: Action,
-  gone: boolean
+  gone: boolean,
+  failed: Failure | undefined
 ): string {
   if (busy) return stepLabel(job);
   if (gone) return t("common.install");
+  if (cannotRetry(action, failed)) return t("common.open");
   if (problem) return t(refusedBy(problem) ? "settings.health.again" : "start.retry");
   return t("common." + action);
 }
@@ -660,7 +671,7 @@ export function AppParts(props: {
               installed,
               busy,
               job,
-              primaryLabel(busy, job, problem, action, isGone(failed, installed)),
+              primaryLabel(busy, job, problem, action, isGone(failed, installed), failed),
               () => {
                 pressPrimary(primary);
               },
