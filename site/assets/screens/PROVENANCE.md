@@ -16,10 +16,11 @@ against `icon.sha256`. The Android installer's screens are the recorded screensh
 `packages/installer-android/android-src/screenshots/` (fallback colours, dark; text scale 1.0 beside a TV, 2.0 in the install picture).
 
 `node docs/screens/pictures.mjs` renders those states itself, downloads the icons
-(checked against their sha256) and sets each render in a plainly drawn TV or phone. It writes
-the pictures here as JPEG, the TV and installer pictures at 1600 and 800 pixels wide, with
-`../og.jpg`. Nothing inside a TV or a phone is drawn by the script. CI's `pictures` job runs it
-with `--check` and fails when a committed picture no longer matches the renders.
+(checked against their sha256) and sets the renders in a plainly drawn TV or phone; Home and
+the installer's screens stand alone. It writes the pictures here as JPEG, the TV and installer
+pictures at 1600 and 800 pixels wide, with `../og.jpg`. Nothing inside a TV or a phone is drawn
+by the script. CI's `pictures` job runs it with `--check` and names each committed picture that
+no longer matches the renders; the release pull request draws them again.
 
 The apps, names, authors, summaries, badges, versions, sizes, hosts and icons
 are the catalog's real entries. What happens on the TV is staged: which apps
@@ -35,7 +36,7 @@ documentation address) and the pairing code. The installer's TV address
 | `hero-1600.jpg`      | Home's All apps on a TV and the installer's last step, without the name |
 | `hero-800.jpg`       | The same at 800x1000, the TV above the phone                            |
 | `install-*.jpg`      | Android installer: Developer Mode, installing, Developer Mode back      |
-| `home-*.jpg`         | Home: TizenTube featured, the For the evening row                       |
+| `home-*.jpg`         | Home: TizenTube featured, the For the evening row; the screen alone     |
 | `app-*.jpg`          | App page of TizenTube                                                   |
 | `updates-*.jpg`      | My apps, focus on an app updated within the last seven days             |
 | `phone-*.jpg`        | Search, the Video line                                                  |

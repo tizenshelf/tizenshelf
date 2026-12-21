@@ -375,69 +375,6 @@ figure {
   margin-top: 6px;
 }
 
-/* The pictures are dark rooms with the TV or the phone in them: rounded, set on the ground. */
-.shot img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: var(--r-l);
-  background: #110d0b;
-}
-
-/* ---- the catalog's apps, from the signed index (home.js); All apps is the last tile ---- */
-
-.catalog {
-  padding-top: 96px;
-}
-
-.shelf {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 24px 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.shelf a {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.3;
-  text-align: center;
-  text-decoration: none;
-}
-
-.shelf .app-icon {
-  width: 72px;
-  height: 72px;
-  transition: transform 220ms var(--ease);
-}
-
-.shelf a:hover .app-icon {
-  transform: translateY(-3px);
-}
-
-.shelf .all a {
-  color: var(--link);
-}
-
-.shelf .all svg {
-  width: 72px;
-  height: 72px;
-  padding: 23px;
-  border-radius: 22.5%;
-  box-shadow: inset 0 0 0 1.5px var(--hair);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* ---- sections ---- */
 
 section {
@@ -465,151 +402,7 @@ section {
   font-size: 16px;
 }
 
-/* A section with its text beside a picture; .flip puts the picture first. */
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  align-items: center;
-  gap: 40px 64px;
-}
-
-.split .head {
-  margin: 0;
-}
-
-.split.flip {
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-}
-
-.split.flip .head {
-  order: 2;
-}
-
-/* TizenBrew and Add your app: two columns of plain text. */
-.pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 48px 64px;
-}
-
-.pair h2 {
-  font-size: 26px;
-}
-
-.pair p {
-  max-width: 56ch;
-  margin-top: 14px;
-}
-
-/* A short list beside a picture says more than a paragraph. */
-.head .rows {
-  margin-top: 24px;
-}
-
-.head .rows + p {
-  margin-top: 22px;
-}
-
 /* ---- install ---- */
-
-/* What you need: three things in one line, each with its icon. */
-.needs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 40px;
-  margin: -16px 0 56px;
-  padding: 0;
-  list-style: none;
-}
-
-.needs li {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding-top: 18px;
-  border-top: 1px solid var(--hair);
-}
-
-.needs .dl-icon {
-  flex: none;
-}
-
-.needs b {
-  display: block;
-}
-
-.install {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 48px 64px;
-  margin-bottom: 56px;
-}
-
-.download {
-  align-self: start;
-  padding: 28px 28px 26px;
-  border-radius: var(--r-l);
-  background: var(--raised);
-}
-
-.download ul {
-  margin: 16px 0 18px;
-  padding: 0;
-  list-style: none;
-}
-
-.download li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 18px;
-  padding-block: 12px;
-  border-top: 1px solid var(--hair);
-}
-
-.download li span {
-  flex: 1 1 8em;
-  color: var(--text);
-  font-weight: 600;
-}
-
-.download li a {
-  font-weight: 700;
-}
-
-.steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-}
-
-.steps li {
-  position: relative;
-  padding: 0 0 26px 52px;
-  counter-increment: step;
-}
-
-.steps li + li {
-  padding-top: 22px;
-  border-top: 1px solid var(--hair);
-}
-
-.steps li::before {
-  content: counter(step);
-  position: absolute;
-  left: 0;
-  color: var(--accent);
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-
-.steps p {
-  max-width: 36em;
-  margin-top: 6px;
-}
 
 /* ---- developers ---- */
 
@@ -640,10 +433,223 @@ section {
   font-style: normal;
 }
 
+/* ---- home: the store's own screen, no device around it ---- */
+
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-l);
+  background: #0d0c0b;
+  box-shadow: 0 30px 80px var(--sh);
+}
+
+.sub {
+  max-width: 40em;
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+/* ---- install: three steps beside what you need and the list of downloads ---- */
+
+.install {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 48px 64px;
+  margin-top: 40px;
+}
+
+.steps {
+  display: grid;
+  align-content: start;
+  gap: 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  padding-left: 44px;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.steps h3 {
+  font-size: 20px;
+}
+
+.steps p {
+  max-width: 36em;
+  margin-top: 2px;
+}
+
+.needs {
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hair);
+}
+
+.needs li {
+  padding-block: 14px 12px;
+  border-bottom: 1px solid var(--hair);
+}
+
+/* ---- downloads: one row per system, a link per file (scripts/downloads.html) ---- */
+
+.dl > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hair);
+}
+
+.dl > ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  border-bottom: 1px solid var(--hair);
+}
+
+/* The visitor's own system (home.js) leads the list. */
+.dl > ul > li.yours .dl-name {
+  font-weight: 700;
+}
+
+.dl-name {
+  color: var(--text);
+}
+
+.dl-get {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.dl-get a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dl-get a:hover {
+  text-decoration: underline;
+}
+
+.dl-files {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.dl-files summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dl-files ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+/* The download at the end of the Apps and Safety pages: the title beside the list. */
+.get {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px 64px;
+  padding-top: 112px;
+}
+
+/* ---- home: the apps, from the signed index (home.js), and three facts ---- */
+
+.shelf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelf .app-icon {
+  width: 64px;
+  height: 64px;
+  transition: transform 220ms var(--ease);
+}
+
+.shelf a:hover .app-icon {
+  transform: translateY(-3px);
+}
+
+.shelf .all a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-left: 8px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.shelf .all svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px;
+  margin-top: 40px;
+}
+
+.facts h3 {
+  font-size: 19px;
+}
+
+.facts p {
+  margin-top: 4px;
+}
+
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ---- questions ---- */
 
 .faq {
   max-width: 820px;
+  margin-top: 32px;
   border-top: 1px solid var(--hair);
 }
 
@@ -685,23 +691,6 @@ section {
 .faq details p {
   max-width: 68ch;
   padding: 0 16px 22px;
-}
-
-/* ---- credits ---- */
-
-.credits h2 {
-  font-size: 22px;
-}
-
-.credits ul {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px 48px;
-  margin: 28px 0 24px;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 16px;
 }
 
 /* ---- safety page ---- */
@@ -864,20 +853,6 @@ ol.rows li::before {
   max-width: 70ch;
   margin-top: 32px;
   color: var(--muted);
-}
-
-/* The download at the end of a page: the home page's card, on its own. */
-.get {
-  max-width: 560px;
-  padding-top: 112px;
-}
-
-.get h2 {
-  font-size: 26px;
-}
-
-.get .small {
-  margin-top: 4px;
 }
 
 /* ---- apps page: the live catalog, one row per app ---- */
@@ -1232,29 +1207,17 @@ button.btn {
 /* ---- narrower screens ---- */
 
 @media (max-width: 1100px) {
-  .split,
-  .split.flip,
-  .pair,
-  .install,
   .apps-head {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .split.flip .head {
-    order: 0;
-  }
-
-  .credits ul {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
 }
 
-@media (max-width: 760px) {
-  .needs {
+@media (max-width: 860px) {
+  .install,
+  .get,
+  .facts {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    margin-bottom: 40px;
+    gap: 40px;
   }
 }
 
@@ -1284,51 +1247,12 @@ button.btn {
     justify-content: center;
   }
 
-  .shot img {
-    border-radius: var(--r-m);
-  }
-
-  .catalog {
-    padding-top: 56px;
-  }
-
-  .shelf {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 20px 8px;
-  }
-
-  .shelf a {
-    font-size: 13px;
-  }
-
-  .shelf .app-icon,
-  .shelf .all svg {
-    width: 64px;
-    height: 64px;
-  }
-
-  .shelf .all svg {
-    padding: 20px;
-  }
-
   section {
     padding-top: 96px;
   }
 
   .head {
     margin-bottom: 32px;
-  }
-
-  .download {
-    padding: 22px 20px 20px;
-  }
-
-  .steps li {
-    padding-left: 40px;
-  }
-
-  .steps li::before {
-    font-size: 24px;
   }
 
   .term {
@@ -1425,43 +1349,18 @@ button.btn {
   }
 }
 
-/* On a phone the whole TV would be too small to read: the pictures show the left of the TV's
-   screen, and the installer picture its first phone, at a size whose text can be read. */
+/* On a phone the whole screen would be too small to read: it shows its left, the featured app
+   and the first tiles, at a size whose text can be read. */
 @media (max-width: 719px) {
-  .tv-shot,
-  .install-shot {
-    position: relative;
-    overflow: hidden;
-    border-radius: var(--r-m);
+  .screen {
+    margin-inline: -16px;
   }
 
-  .tv-shot {
-    aspect-ratio: 728 / 750;
-  }
-
-  .install-shot {
-    width: min(100%, 280px);
-    margin-inline: auto;
-    aspect-ratio: 322 / 676;
-  }
-
-  .tv-shot img,
-  .install-shot img {
-    position: absolute;
-    max-width: none;
+  .screen img {
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    object-position: left top;
     border-radius: 0;
-  }
-
-  .tv-shot img {
-    top: -9.8%;
-    left: -19.2%;
-    width: 219.5%;
-  }
-
-  .install-shot img {
-    top: -15.4%;
-    left: -74.5%;
-    width: 496.8%;
   }
 }
 
@@ -1497,122 +1396,6 @@ button.btn {
 .notice .icon {
   margin-top: 2px;
   color: var(--warn-ink);
-}
-
-/* ---- downloads: one row per system, a big link per choice (scripts/downloads.html) ---- */
-
-.dl {
-  margin-top: 16px;
-}
-
-.dl > ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--hair);
-}
-
-.dl > ul > li {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px 16px;
-  padding-block: 16px;
-  border-bottom: 1px solid var(--hair);
-}
-
-/* The visitor's own system (home.js): its row leads, its name in full white. */
-.dl > ul > li.yours .dl-icon {
-  stroke: var(--accent);
-}
-
-.dl-icon {
-  width: 28px;
-  height: 28px;
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.dl-name {
-  color: var(--text);
-  font-weight: 700;
-}
-
-.dl-get {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.dl-get a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 96px;
-  min-height: 44px;
-  padding: 10px 18px 8px;
-  border-radius: 999px;
-  background: var(--overlay);
-  color: var(--text);
-  font-size: 16px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.dl-get a:hover {
-  background: var(--text);
-  color: var(--ground);
-}
-
-.dl-get a:focus-visible {
-  border-radius: 999px;
-}
-
-.dl-files {
-  margin-top: 14px;
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.dl-files summary {
-  display: inline-block;
-  min-height: 44px;
-  padding-block: 10px;
-  color: var(--link);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.dl-files p,
-.dl-files ul {
-  margin: 4px 0 0;
-}
-
-.dl-files ul {
-  padding-left: 18px;
-}
-
-.dl-files li {
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 560px) {
-  .dl > ul > li {
-    grid-template-columns: 28px minmax(0, 1fr);
-  }
-
-  .dl-get {
-    grid-column: 1 / -1;
-    justify-content: stretch;
-  }
-
-  .dl-get a {
-    flex: 1 1 0;
-  }
 }
 
 /* Tap targets: the header's and footer's links and the switch are at least 44 px tall. */
