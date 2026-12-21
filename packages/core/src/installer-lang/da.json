@@ -218,10 +218,7 @@
   "fail_generic_body": "Genstart tv'et, og prøv igen.",
   "fail_install": "Tv'et kunne ikke installere TizenShelf.",
   "fail_install_said": "Tv'et kunne ikke installere TizenShelf. Tv'ets svar: {1}",
-  "fail_unreachable_title": {
-    "computer": "Tv'et svarer ikke denne computer mere",
-    "phone": "Tv'et svarer ikke denne telefon mere"
-  },
+  "fail_unreachable_title": "Tv'et svarer ikke mere",
   "fail_unreachable_body": {
     "computer": "Sørg for, at tv'et er tændt, og at denne computer stadig er på samme netværk, og prøv igen.",
     "phone": "Sørg for, at tv'et er tændt, og at denne telefon stadig er på samme Wi-Fi, og prøv igen."

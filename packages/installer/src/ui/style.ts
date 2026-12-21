@@ -269,13 +269,13 @@ kbd{font:inherit;font-size:${px(size.small - 2)};font-weight:${font.strong};disp
 .phases .miss .ic{fill:var(--bad)}
 
 .acts{display:flex;flex-wrap:wrap;align-items:center;gap:${px(size.space1 + 4)};margin-top:${px(size.space4)}}
-.acts .btn{flex:1 1 0}
+.acts .btn{flex:1 1 auto}
 .acts .btn:only-child{flex:none}
 .acts .ref{flex:none}
 .acts.stack{flex-direction:column;align-items:flex-start}
 .acts.stack .mini{margin:0}
 .acts.wait{order:5;margin-top:${px(size.space2 + 2)}}
-.btn{font:inherit;font-weight:${font.strong};display:inline-flex;align-items:center;justify-content:center;gap:${px(size.space1 + 2)};border:0;text-decoration:none;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}
+.btn{font:inherit;font-weight:${font.strong};display:inline-flex;align-items:center;justify-content:center;gap:${px(size.space1 + 2)};border:0;text-align:center;text-decoration:none;cursor:pointer;font-variant-numeric:tabular-nums}
 .pri{position:relative;min-width:${px(200)};min-height:${px(size.control)};padding:0 ${px(size.space3 + 4)};border-radius:${px(size.pill)};background:var(--pl);color:var(--onpl);transition:box-shadow ${ms(motion.state)},background-color ${ms(motion.state)},transform 120ms ${expo}}
 /* Another answer: a pill of the main one's size on the raised ground, its edge 3:1 or more on both grounds. */
 .sec{min-width:${px(200)};min-height:${px(size.control)};padding:0 ${px(size.space3 + 4)};border-radius:${px(size.pill)};background:var(--r);color:var(--t);box-shadow:inset 0 0 0 ${px(1.5)} var(--m);transition:transform 120ms ${expo}}

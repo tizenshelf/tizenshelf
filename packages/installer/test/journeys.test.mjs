@@ -283,7 +283,7 @@ test("each failure says what happened, and its button tries again", { skip }, as
   // The connection drops while sending, then the TV refuses the platform, then it works.
   tv.push = "lost";
   await heading(page, "Installing TizenShelf");
-  await heading(page, "The TV stopped answering this computer");
+  await heading(page, "The TV stopped answering");
   tv.push = "ok";
   tv.install = "platform";
   await press(page, "Try again");

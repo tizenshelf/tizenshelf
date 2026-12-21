@@ -218,10 +218,7 @@
   "fail_generic_body": "Redémarrez le téléviseur, puis réessayez.",
   "fail_install": "Le téléviseur n'a pas pu installer TizenShelf.",
   "fail_install_said": "Le téléviseur n'a pas pu installer TizenShelf. Sa réponse : {1}",
-  "fail_unreachable_title": {
-    "computer": "Le téléviseur ne répond plus à cet ordinateur",
-    "phone": "Le téléviseur ne répond plus à ce téléphone"
-  },
+  "fail_unreachable_title": "Le téléviseur ne répond plus",
   "fail_unreachable_body": {
     "computer": "Vérifiez que le téléviseur est allumé et que cet ordinateur est toujours sur le même réseau, puis réessayez.",
     "phone": "Vérifiez que le téléviseur est allumé et que ce téléphone est toujours sur le même Wi-Fi, puis réessayez."

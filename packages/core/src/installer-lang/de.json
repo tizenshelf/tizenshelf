@@ -218,10 +218,7 @@
   "fail_generic_body": "Starte den Fernseher neu und versuche es dann erneut.",
   "fail_install": "Der Fernseher konnte TizenShelf nicht installieren.",
   "fail_install_said": "Der Fernseher konnte TizenShelf nicht installieren. Seine Antwort: {1}",
-  "fail_unreachable_title": {
-    "computer": "Der Fernseher antwortet diesem Computer nicht mehr",
-    "phone": "Der Fernseher antwortet diesem Handy nicht mehr"
-  },
+  "fail_unreachable_title": "Der Fernseher antwortet nicht mehr",
   "fail_unreachable_body": {
     "computer": "Prüfe, ob der Fernseher an ist und dieser Computer noch im selben Netzwerk ist, und versuche es dann erneut.",
     "phone": "Prüfe, ob der Fernseher an ist und dieses Handy noch im selben WLAN ist, und versuche es dann erneut."

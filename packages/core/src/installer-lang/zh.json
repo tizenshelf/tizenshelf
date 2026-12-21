@@ -218,10 +218,7 @@
   "fail_generic_body": "請重新啟動電視，然後再試一次。",
   "fail_install": "電視無法安裝 TizenShelf。",
   "fail_install_said": "電視無法安裝 TizenShelf。電視的回應：{1}",
-  "fail_unreachable_title": {
-    "computer": "電視不再回應這台電腦",
-    "phone": "電視不再回應這支手機"
-  },
+  "fail_unreachable_title": "電視不再回應",
   "fail_unreachable_body": {
     "computer": "請確認電視已開啟，且這台電腦仍與它在同一個網路上，然後再試一次。",
     "phone": "請確認電視已開啟，且這支手機仍與它在同一個 Wi-Fi 上，然後再試一次。"
