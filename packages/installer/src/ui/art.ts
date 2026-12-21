@@ -24,7 +24,7 @@ export type Art =
   | "no-tv"
   | "wifi"
   | "developer"
-  | "switch"
+  | "developer-on"
   | "set"
   | "restart-now"
   | "restarting"
@@ -190,7 +190,7 @@ function labels(): Labels {
 }
 
 /** The TV's Developer mode box: the switch, and the Host PC IP with `address`; `focus` is the TV's focus. */
-function developer(on: boolean, address: string, focus: "switch" | "address" | null): string {
+function developer(on: boolean, address: string, focus: "address" | null): string {
   const words = labels();
   const w = SCREEN.w * 0.62;
   const x = MID.x - w / 2;
@@ -209,7 +209,6 @@ function developer(on: boolean, address: string, focus: "switch" | "address" | n
     text(words.developerMode, x + inset, y + 60, size, tv.panelText) +
     rect(right - 30, y + 48, 30, 16, 8, { fill: on ? tv.focus : tv.switchOff }) +
     el("circle", { cx: on ? right - 8 : right - 22, cy: y + 56, r: 6, fill: tv.white }) +
-    (focus === "switch" ? rect(right - 31, y + 47, 32, 18, 9, ring) : "") +
     rect(x + inset, y + 74, w - 2 * inset, 1, 0, { fill: tv.panelRule }) +
     text(words.hostPcIp, x + inset, y + 96, size, tv.panelText) +
     rect(right - field, y + 82, field, 20, 4.5, { fill: tv.field }) +
@@ -242,7 +241,7 @@ function screenOf(art: Art, address: string): string {
     );
   }
   if (art === "developer") return developer(false, address, null);
-  if (art === "switch") return developer(false, address, "switch");
+  if (art === "developer-on") return developer(true, address, null);
   if (art === "set" || art === "restart-now" || art === "address-wrong") {
     return developer(true, address, "address");
   }

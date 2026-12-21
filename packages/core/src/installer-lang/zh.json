@@ -106,7 +106,6 @@
   "dev_late": "仍在等待。Developer mode 開啟了嗎？電視重新啟動了嗎？",
   "dev_check_now": "立即檢查",
   "check_again": "再檢查一次",
-  "dev_hint_restart": "電視上的位址正確。",
   "dev_hint_silent": "電視沒有回應。重新啟動期間這是正常的。",
   "dev_address_changed": {
     "computer": "這台電腦的位址已變更。請在電視上輸入新的位址。",
@@ -294,7 +293,7 @@
   "guided_yes": "是，輸入 {1}",
   "guided_again": "再次輸入",
   "guided_no": "否",
-  "guided_manual": "在 Apps 中按遙控器的 [1][2][3][4][5]。沒有數字鍵嗎？按 [123]，輸入數字，再選擇 Done。",
+  "guided_manual": "在 App settings 中按 [123]，輸入 [1][2][3][4][5]，再選擇 Done。",
   "guided_check_title": "檢查位址，然後重新啟動",
   "there_body": "版本 {1}。它會在電視上自行更新，並保留設定與應用程式。",
   "there_current": "版本 {1}。不需要安裝任何東西。",

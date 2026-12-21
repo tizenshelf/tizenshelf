@@ -144,7 +144,7 @@ export function secondary(
 
 export function help(state: InstallerState): string {
   return (
-    '<a class="btn sec" href="' +
+    '<a class="btn ref" href="' +
     HELP_URL +
     '" target="_blank" rel="noopener noreferrer">' +
     escapeHtml(say(state, "get_help")) +

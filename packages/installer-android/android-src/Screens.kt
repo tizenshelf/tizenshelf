@@ -45,6 +45,12 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -541,9 +547,15 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
                     code == "NO_HOST_IP" -> Art.WIFI
                     // Developer mode is drawn on once the address was typed into it.
                     restart || code == "TV_NO_ANSWER" || state.remote == "sent" -> Art.SET
+                    // Before the typing, what the TV reported: its switch, and its address if any.
+                    state.tv?.developerMode == true -> Art.DEVELOPER_ON
                     else -> Art.DEVELOPER
                 },
-                if (wrong) tvAddress(state).orEmpty() else hostIp,
+                when {
+                    wrong -> tvAddress(state).orEmpty()
+                    restart || code == "TV_NO_ANSWER" || state.remote == "sent" -> hostIp
+                    else -> state.tv?.developerIp.orEmpty()
+                },
                 stringResource(
                     when {
                         wrong -> R.string.art_address_wrong
@@ -563,7 +575,12 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
             if (code != null && !state.writing) Art.INSTALL_FAILED else Art.INSTALLING, "", stringResource(R.string.art_installing_desc),
         )
         // The same drawing as the Developer Mode step, now with the TV's own address.
-        Page.LOCK -> if (code == "LOCK_OFF") ArtSpec(Art.DEVELOPER, hostIp, stringResource(R.string.art_lock)) else ArtSpec(Art.SET, LOCAL_IP, stringResource(R.string.art_lock))
+        // The typed address once it is typed; before, what the TV reported.
+        Page.LOCK -> if (state.remote == "sent") {
+            ArtSpec(Art.SET, LOCAL_IP, stringResource(R.string.art_lock))
+        } else {
+            ArtSpec(if (state.tv?.developerMode == true) Art.DEVELOPER_ON else Art.DEVELOPER, state.tv?.developerIp.orEmpty(), stringResource(R.string.art_lock))
+        }
         Page.DONE -> if (state.restartSeen || state.updated) {
             ArtSpec(Art.DONE, "", stringResource(R.string.art_done))
         } else {
@@ -672,14 +689,14 @@ private fun Stack(
                 // step, the install included: the install goes on while the page is open.
                 val update = state.update
                 if (update != null) {
-                    TextButton({ open(update.url) }, Modifier.widthIn(max = 200.dp).heightIn(min = 48.dp)) {
+                    TextButton({ open(update.url) }, Modifier.widthIn(max = 200.dp).heightIn(min = 48.dp).focusRing(RoundedCornerShape(8.dp))) {
                         Text(stringResource(R.string.update_out, update.version), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                     }
                 }
                 // Help keeps its room when it goes, so the notice beside it does not move.
                 Box(Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
                     androidx.compose.animation.AnimatedVisibility(helpShown(page, state), enter = fadeIn(), exit = fadeOut()) {
-                        TextButton(onClick = { open(helpFor(page)) }, Modifier.heightIn(min = 48.dp)) {
+                        TextButton(onClick = { open(helpFor(page)) }, Modifier.heightIn(min = 48.dp).focusRing(RoundedCornerShape(8.dp))) {
                             Text(stringResource(R.string.nav_help), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -915,7 +932,8 @@ private val pressing = setOf("connecting", "allow", "sending")
  */
 @Composable
 private fun GuidedWords(state: EngineState, address: String, title: String, hint: String?, above: @Composable () -> Unit = {}) {
-    AnimatedContent(stage(state) to (state.remote == "no-dialog"), transitionSpec = { fadeThrough() }, label = "guided") { (shown, manual) ->
+    val typing = state.remote in pressing
+    AnimatedContent(Triple(stage(state), state.remote == "no-dialog", typing), transitionSpec = { fadeThrough() }, label = "guided") { (shown, manual, typing) ->
         Column {
             when (shown) {
                 Stage.OPEN -> {
@@ -923,9 +941,10 @@ private fun GuidedWords(state: EngineState, address: String, title: String, hint
                     above()
                     Body(html(R.string.guided_apps))
                 }
+                // The question is answered while the address is typed: the step's own title stands then.
                 Stage.ASK -> {
-                    Headline(stringResource(R.string.guided_ask_title), still = true)
-                    if (manual) {
+                    Headline(if (typing) title else stringResource(R.string.guided_ask_title), still = true)
+                    if (manual && !typing) {
                         val (text, inline) = keys(stringResource(R.string.guided_manual))
                         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, inlineContent = inline, modifier = Modifier.widthIn(max = 420.dp).padding(bottom = 16.dp))
                     }
@@ -951,6 +970,12 @@ private fun GuidedWords(state: EngineState, address: String, title: String, hint
 @Composable
 private fun FlowRowScope.GuidedActions(state: EngineState, address: String, always: Boolean = false, foot: @Composable FlowRowScope.() -> Unit) {
     val busy = state.remote in pressing
+    // While the keys go, the presses give way to the line that says so.
+    if (busy && stage(state) != Stage.CHECK) {
+        PressStatus(state)
+        if (always) foot()
+        return
+    }
     when (stage(state)) {
         Stage.OPEN -> {
             Primary(stringResource(R.string.guided_open), { Engine.act("tv-set-up") }, enabled = !busy)
@@ -1111,7 +1136,7 @@ private fun Primary(
             enabled = enabled && !held,
             colors = colours,
             shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRing(RoundedCornerShape(14.dp)),
             contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 8.dp, bottom = if (progress != null) 16.dp else 8.dp),
         ) {
             Text(text, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center)
@@ -1126,11 +1151,46 @@ private fun Primary(
     }
 }
 
-/** Another way on: a link, in line with the words above it. */
+/** Another answer: a button of the main one's size, drawn by its edge. */
 @Composable
 private fun Secondary(text: String, onClick: () -> Unit, enabled: Boolean = true) {
-    TextButton(onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 0.dp, vertical = 10.dp)) {
+    val extra = LocalExtra.current
+    val shape = RoundedCornerShape(14.dp)
+    val width = if (LocalWide.current) Modifier.widthIn(min = 240.dp) else Modifier.fillMaxWidth()
+    OutlinedButton(
+        onClick,
+        enabled = enabled,
+        shape = shape,
+        border = BorderStroke(2.dp, extra.muted),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        modifier = width.heightIn(min = 56.dp).focusRing(shape),
+        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    }
+}
+
+/** A page to read: a link with a 48 dp target. */
+@Composable
+private fun Reference(text: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    TextButton(onClick, shape = shape, modifier = Modifier.heightIn(min = 48.dp).focusRing(shape), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
         Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** The ring a remote, D-pad or keyboard sees: 2 dp in the text colour, 3 dp outside the press. */
+@Composable
+private fun Modifier.focusRing(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val ring = MaterialTheme.colorScheme.onSurface
+    return onFocusChanged { focused = it.hasFocus }.drawWithContent {
+        drawContent()
+        if (focused) {
+            val out = 3.dp.toPx()
+            val outline = shape.createOutline(size.copy(size.width + 2 * out, size.height + 2 * out), layoutDirection, this)
+            translate(-out, -out) { drawOutline(outline, ring, style = Stroke(2.dp.toPx())) }
+        }
     }
 }
 
@@ -1379,7 +1439,6 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
     val first = state.firstCheck
     val wrong = code == "HOST_IP_OTHER" || code == "HOST_IP_LOCAL"
     val restartAttention = when (code) {
-        "TV_NOT_RESTARTED", "TV_CLOSES" -> stringResource(R.string.dev_hint_restart)
         "TV_SILENT" -> stringResource(R.string.dev_hint_silent)
         else -> null
     }
@@ -1402,7 +1461,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                         code == "NO_HOST_IP" -> Primary(stringResource(R.string.wifi_settings), { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
                         else -> {
                             Primary(stringResource(R.string.try_again), { Engine.act("check") }, enabled = !checking)
-                            Secondary(stringResource(R.string.get_help), { open(helpFor(Page.DEVELOPER)) })
+                            Reference(stringResource(R.string.get_help), { open(helpFor(Page.DEVELOPER)) })
                         }
                     }
                 }
@@ -1609,7 +1668,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                     "INSTALL_CANCELLED" -> Primary(stringResource(R.string.install_again), { Engine.act("install") })
                     else -> Primary(stringResource(R.string.try_again), { if (state.step == "handoff") Engine.act("handoff") else Engine.act("install") })
                 }
-                Secondary(stringResource(R.string.get_help), { open(helpFor(Page.INSTALL)) })
+                Reference(stringResource(R.string.get_help), { open(helpFor(Page.INSTALL)) })
             } else {
                 // Only the sending has a number: the bar shows only then. The button says the phase.
                 val share = progress?.let { it.sent.toFloat() / it.total }

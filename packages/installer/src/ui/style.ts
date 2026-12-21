@@ -48,7 +48,7 @@ a{color:var(--l)}
 .bar{height:${px(size.bar)};flex:none;display:flex;align-items:center;gap:${px(size.space2)};width:100%;max-width:${px(size.page)};margin:0 auto;padding:0 ${px(size.space3)}}
 .fill{flex:1}
 .pos{color:var(--m);font-size:${px(size.small)}}
-.bar .sec{font-size:${px(size.small)}}
+.bar .sec,.bar .ref{font-size:${px(size.small)}}
 .sl{height:${px(size.stepLine)};width:calc(100% - ${px(size.space6)});max-width:${px(size.page - size.space6)};margin:0 auto;background:var(--h);flex:none}
 .sl i{display:block;height:100%;background:var(--t);transform-origin:0 0;transition:transform ${ms(motion.art)} ${motion.decelerate}}
 [dir=rtl] .sl i{transform-origin:100% 0}
@@ -82,6 +82,8 @@ a{color:var(--l)}
 .lines{display:grid;gap:${px(size.space1 + 4)}}
 .keep{visibility:hidden}
 .status{min-height:${px(size.quiet)};margin-top:${px(size.space2)}}
+/* In the place of the presses, while the keys go. */
+.content+.status{margin-top:${px(size.space3 + 4)}}
 .status .mini{margin:0}
 .said{display:flex;gap:${px(size.space1 + 4)};color:var(--t)}
 .said .ic{width:${px(size.mark)};height:${px(size.mark)};margin-top:${px(size.space1 / 4 + 1)}}
@@ -124,7 +126,10 @@ kbd{font:inherit;font-size:${px(size.small - 2)};font-weight:${font.strong};disp
 .btn{font:inherit;font-weight:${font.strong};display:inline-flex;align-items:center;justify-content:center;gap:${px(size.space1 + 2)};border:0;text-decoration:none;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}
 .pri{position:relative;min-width:${px(size.controlWidth)};min-height:${px(size.control)};padding:0 ${px(size.space3 + 4)};border-radius:${px(size.radius)};background:var(--pl);color:var(--onpl);transition:box-shadow ${ms(motion.state)},background-color ${ms(motion.state)}}
 .ton{min-height:${px(size.quiet)};padding:0 ${px(size.space2 + 4)};border-radius:${px(size.radius)};background:var(--o);color:var(--t)}
-.sec{background:transparent;color:var(--l);padding:${px(size.space1 + 2)} 0;min-height:${px(size.touch)}}
+/* Another answer: a button of the same size as the main one, drawn by its edge. */
+.sec{min-width:${px(size.controlWidth)};min-height:${px(size.control)};padding:0 ${px(size.space3 + 4)};border-radius:${px(size.radius)};background:transparent;color:var(--t);border:${px(size.focus)} solid var(--m)}
+/* A page to read (help, release notes), and a press in the bar: a link with a touch-size target, no edge. */
+.ref,.bar .sec{min-width:0;min-height:${px(size.touch)};padding:0 ${px(size.space1 + 2)};border:0;color:var(--l)}
 .inline{margin:0 0 ${px(size.space1)}}
 .trail{width:${px(size.space2)};height:${px(size.space2)}}
 .btn:disabled{opacity:0.38;cursor:default}
@@ -136,9 +141,9 @@ kbd{font:inherit;font-size:${px(size.small - 2)};font-weight:${font.strong};disp
 :focus-visible{outline:${focus};outline-offset:${px(size.focus)}}
 @media (hover:hover){
 .btn:not(:disabled):hover,.icon:hover,.tvrow:hover{box-shadow:inset 0 0 0 ${px(size.page)} ${mix("currentColor", 8)}}
-.sec:not(:disabled):hover{box-shadow:none;text-decoration:underline;text-underline-offset:${px(size.underline)}}
+.ref:hover,.bar .sec:hover{box-shadow:none;text-decoration:underline;text-underline-offset:${px(size.underline)}}
 }
-.pri:not(:disabled):active,.ton:not(:disabled):active,.icon:active{box-shadow:inset 0 0 0 ${px(size.page)} ${mix("currentColor", 12)}}
+.pri:not(:disabled):active,.sec:not(:disabled):active,.ton:not(:disabled):active,.icon:active{box-shadow:inset 0 0 0 ${px(size.page)} ${mix("currentColor", 12)}}
 
 .offline{display:none;position:fixed;left:50%;bottom:${px(size.space6)};transform:translateX(-50%);max-width:${px(size.words)};margin:0;padding:${px(size.space2)} ${px(size.space3)};border-radius:${px(size.radius)};background:var(--t);color:var(--g);font-size:${px(size.small)}}
 #app[data-offline]+.offline{display:block}
@@ -167,7 +172,7 @@ input:not([type=radio]):focus,textarea:focus{outline:none;box-shadow:inset 0 0 0
 .words{max-width:${px(size.words)};width:100%;justify-self:center}
 .hl{font-size:${px(size.narrowHeadline)}}
 }
-@media (max-width:${px(size.words)}){.acts .pri{width:100%;min-width:0}}
+@media (max-width:${px(size.words)}){.acts .pri,.acts .sec{width:100%;min-width:0}}
 /* A 27-inch 1440p screen at 100 %: the same layout, a quarter larger, so it is not a small island. */
 @media (min-width:${px(size.wide)}) and (min-height:${px(size.wideHeight)}){.bar,.sl,.stage{zoom:1.25}}
 /* Reduced motion: opacity only, nothing slides. */

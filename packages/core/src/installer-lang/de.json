@@ -106,7 +106,6 @@
   "dev_late": "Der Installer wartet noch. Ist Developer mode an, und wurde der Fernseher neu gestartet?",
   "dev_check_now": "Jetzt prüfen",
   "check_again": "Erneut prüfen",
-  "dev_hint_restart": "Der Fernseher hat die richtige Adresse.",
   "dev_hint_silent": "Der Fernseher antwortet nicht. Das ist normal, während er neu startet.",
   "dev_address_changed": {
     "computer": "Dieser Computer hat eine neue Adresse. Gib die neue am Fernseher ein.",
@@ -294,7 +293,7 @@
   "guided_yes": "Ja, {1} eintippen",
   "guided_again": "Erneut eintippen",
   "guided_no": "Nein",
-  "guided_manual": "Drücke in Apps auf der Fernbedienung [1][2][3][4][5]. Keine Zifferntasten? Drücke [123], tippe die Zahlen ein und wähle Done.",
+  "guided_manual": "Drücke in App-Einstellungen [123], tippe [1][2][3][4][5] ein und wähle Done.",
   "guided_check_title": "Adresse prüfen, dann neu starten",
   "there_body": "Version {1}. Es aktualisiert sich selbst am Fernseher und behält seine Einstellungen und Apps.",
   "there_current": "Version {1}. Es muss nichts installiert werden.",
