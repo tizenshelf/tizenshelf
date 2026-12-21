@@ -193,7 +193,12 @@ const pictures = {
   },
   updates: { ...oneTv("my-apps"), small: true },
   app: { ...oneTv("app"), small: true },
-  home: { ...oneTv("home"), small: true },
+  // The site's home shows the screen itself, with no TV around it.
+  home: {
+    size: [1600, 900],
+    small: true,
+    html: page(1600, 900, `<img src="${store("home")}" style="display:block;width:100%">`)
+  },
   settings: { ...oneTv("settings"), small: true },
   "first-run": { ...oneTv("first-run"), small: true },
   // Search with the video filter on.
