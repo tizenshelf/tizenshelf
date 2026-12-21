@@ -10,7 +10,16 @@ import { isRtl, setLanguage } from "../page/i18n";
 import { setIconSources } from "../page/kit";
 import { install, loadState, pair, readAddress, type PairResult, type PhoneState } from "./net";
 import { Loading } from "../page/loading";
-import { DetailView, Dock, failedText, Header, ListBones, ListView, PairView } from "./views";
+import {
+  DetailView,
+  Dock,
+  failedText,
+  Header,
+  installFailed,
+  ListBones,
+  ListView,
+  PairView
+} from "./views";
 
 export function App(): ReturnType<typeof h> {
   const [state, setState] = useState<PhoneState | "unpaired" | "loading" | "unreachable">(
@@ -22,6 +31,7 @@ export function App(): ReturnType<typeof h> {
   const fromAddress = readAddress(location.hash);
   const [open, setOpen] = useState<string | null>(fromAddress.app);
   const [notice, setNotice] = useState("");
+  const [asked, setAsked] = useState("");
 
   const refresh = async (): Promise<void> => {
     const next = await loadState();
@@ -73,16 +83,20 @@ export function App(): ReturnType<typeof h> {
       );
     }
     const onInstall = (id: string): void => {
+      setAsked("");
       void install(id).then(async (code) => {
         setNotice(code === "" ? "" : failedText(code));
+        // (the state read first: it has no failure of an earlier try any more)
         await refresh();
+        if (code === "") setAsked(id);
       });
     };
+    const said = notice || installFailed(current, asked);
     const entry = open ? current.catalog?.entries.find((item) => item.id === open) : undefined;
     return (
       <div>
         <Header />
-        {notice ? <div class="msg">{notice}</div> : null}
+        {said ? <div class="msg">{said}</div> : null}
         {entry ? (
           <DetailView
             entry={entry}

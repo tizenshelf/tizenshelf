@@ -368,9 +368,15 @@ function phoneView(stateNow: unknown): unknown {
   const state = (stateNow ?? {}) as {
     apps?: { entryId: string; status: string; version: string; updateVersion?: string | null }[];
     queue?: unknown[];
+    failures?: Record<string, { code: string }>;
     catalog?: { entries?: unknown[] } | null;
     icons?: Record<string, string>;
   };
+  const failures = state.failures ?? {};
+  const codes: Record<string, string> = {};
+  Object.keys(failures).forEach(function (id) {
+    codes[id] = failures[id].code;
+  });
   return {
     apps: (state.apps ?? []).map(function (app) {
       return {
@@ -381,6 +387,7 @@ function phoneView(stateNow: unknown): unknown {
       };
     }),
     queue: state.queue ?? [],
+    failures: codes,
     catalog: state.catalog ? { entries: state.catalog.entries ?? [] } : null,
     icons: state.icons ?? {}
   };

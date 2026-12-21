@@ -104,6 +104,9 @@ test("the list shows icon, badge and an install button per state", async () => {
     )
   );
   assert.match(queued, />Queued</);
+  const job = { entryId: "demo-app", kind: "remove", state: "running" };
+  const removing = render(h(ListView, props(state({ queue: [job] }))));
+  assert.match(removing, />Removing</);
   const none = render(h(ListView, { ...props(state()), query: "zzz" }));
   assert.match(none, /No app matches/);
   assert.match(none, /0 apps/);
@@ -123,6 +126,20 @@ test("the app page has the checks and the access list with the DevTools warning"
   assert.match(out, /1\.9\.0/);
   assert.match(out, /2\.4 MB/);
   assert.match(out, /github\.com\/demo\/app/);
+});
+
+test("an install the TV could not finish says why on the phone", async () => {
+  const { installFailed } = await import("../build/phone/views.js");
+  const failures = { "demo-app": "INSTALL_REFUSED_AUTHOR", other: "SDB_TIMEOUT" };
+  assert.equal(
+    installFailed(state({ failures }), "demo-app"),
+    "An earlier TizenShelf installed this app. Update it on the TV."
+  );
+  assert.match(installFailed(state({ failures }), "other"), /could not add that app/);
+  // not what this phone asked for, and not while it is tried again
+  assert.equal(installFailed(state({ failures }), ""), "");
+  const queue = [{ entryId: "other", kind: "install", state: "queued" }];
+  assert.equal(installFailed(state({ failures, queue }), "other"), "");
 });
 
 test("the dock shows the running job with its percent", async () => {
