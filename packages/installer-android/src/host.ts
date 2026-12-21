@@ -202,7 +202,7 @@ export async function startEngine(device: Device): Promise<Host> {
     handoffWaitMs: HANDOFF_WAIT_MS,
     pollMs: POLL_MS,
     // The TV's remote control: on its TLS port the app trusts Samsung's Smart View root only.
-    sendKeys: (tvIp, token, keys, onStep) =>
+    sendKeys: (tvIp, token, keys, onStep, onKey) =>
       sendKeys(
         (host, port) =>
           // The bundle gives this shim for Node's net everywhere: it is the core's socket here.
@@ -214,7 +214,7 @@ export async function startEngine(device: Device): Promise<Host> {
         tvIp,
         token,
         keys,
-        { onStep }
+        { onStep, onKey }
       )
   };
   const engine = createEngine(deps);

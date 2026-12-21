@@ -266,7 +266,7 @@ export function createEngine(deps: Deps): Engine {
       // What the keys on the TV did belongs to the step they were sent on.
       const remote =
         patch.step && patch.step !== state.step
-          ? { remote: null, remoteFor: null, remoteStop: null }
+          ? { remote: null, remoteFor: null, remoteStop: null, typed: null }
           : {};
       state = { ...state, ...remote, ...patch };
       const mark = [state.step, state.tv?.ip, state.hostIp, state.duid].join("|");

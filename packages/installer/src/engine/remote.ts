@@ -21,6 +21,23 @@ export async function resumeOnTv(ctx: Context): Promise<void> {
   if (await ctx.deps.probeTv(tv.ip)) await pressOnTv(ctx, remoteFor);
 }
 
+/**
+ * Where the keys of addressKeys leave the dialog: Up and Enter stay on the switch, Down goes to the
+ * boxes (the first one is drawn: where it lands differs between TVs), Left and Right walk the boxes,
+ * and each digit goes into the box under the focus.
+ */
+export function typedBy(keys: string[]): { focus: number; parts: string[] } {
+  let focus = -1;
+  const parts = ["", "", "", ""];
+  for (const key of keys) {
+    if (key === "KEY_DOWN") focus = 0;
+    else if (key === "KEY_LEFT") focus = Math.max(0, focus - 1);
+    else if (key === "KEY_RIGHT") focus = Math.min(3, focus + 1);
+    else if (/^KEY_\d$/.test(key) && focus >= 0) parts[focus] += key.slice(4);
+  }
+  return { focus, parts };
+}
+
 /** The person says the dialog did not open: the page shows how to open it with the remote. */
 export function noDialog(ctx: Context): void {
   if (ctx.state().remote === "on") ctx.set({ remote: "no-dialog" });
@@ -37,7 +54,13 @@ export async function pressOnTv(ctx: Context, what: "set-up" | "type"): Promise<
   if (UNDER_WAY.includes(remote)) return;
   const address = step === "lock" ? OWN_ADDRESSES[0] : hostIp;
   if (!address) return;
-  ctx.set({ remote: "connecting", remoteFor: what, remoteStop: null, paused: false });
+  ctx.set({
+    remote: "connecting",
+    remoteFor: what,
+    remoteStop: null,
+    paused: false,
+    ...(what === "type" ? { typed: null } : {})
+  });
   // What the keys did belongs to the step they were sent on.
   const say = (patch: Partial<InstallerState>): void => {
     if (ctx.state().step === step && ctx.state().remoteFor === what) ctx.set(patch);
@@ -47,9 +70,17 @@ export async function pressOnTv(ctx: Context, what: "set-up" | "type"): Promise<
   const send = async (): Promise<void> => {
     ctx.secret.keysAt = ctx.deps.now().getTime();
     const next = await ctx.deps
-      .sendKeys(tv.ip, token, keys, (now) => {
-        say({ remote: now });
-      })
+      .sendKeys(
+        tv.ip,
+        token,
+        keys,
+        (now) => {
+          say({ remote: now });
+        },
+        (index) => {
+          if (what === "type") say({ typed: typedBy(keys.slice(0, index + 1)) });
+        }
+      )
       .finally(() => {
         ctx.secret.keysAt = ctx.deps.now().getTime();
       });
