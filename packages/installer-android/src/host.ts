@@ -222,8 +222,20 @@ export async function startEngine(device: Device): Promise<Host> {
     void refresh().then(() => {
       const changed = interfaces.map((entry) => entry.address).join() !== before;
       if (changed && engine.state().step === "find") void engine.act({ type: "scan" });
+      // The check that waits for its turn runs now: the address of this device is new.
+      void engine.act({ type: "wake" });
     });
   });
+  // A page out of sight has its timers slowed or stopped (a phone in the background, a window
+  // minimised): the check that waits runs the moment it is back, and once at the start.
+  const wake = (): void => {
+    if (typeof document === "undefined" || document.visibilityState !== "hidden") {
+      void engine.act({ type: "wake" });
+    }
+  };
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", wake);
+  if (typeof addEventListener === "function") addEventListener("focus", wake);
+  wake();
   // Samsung's redirect comes back to the device itself: the plugin listens on localhost while the step waits.
   let listening = "";
   void Tcp.addListener("signin", (payload) => {
