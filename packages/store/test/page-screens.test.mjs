@@ -449,6 +449,24 @@ test("the store goes only once the apps that go with it are gone", async () => {
   await has("It was not removed. The TV did not answer in time.");
 });
 
+test("a failed repair is no install to try again: the app opens", async () => {
+  const catalog = {
+    entries: [entry("mine", "reviewed")],
+    fetchedAt: "",
+    expires: "",
+    stale: false
+  };
+  await refresh({ apps: [app("mine")], catalog });
+  await go("app", { id: "mine" });
+  fake.events().handler({
+    type: "queue",
+    data: { entryId: "mine", kind: "repair", step: "failed", code: "HASH_MISMATCH" }
+  });
+  await has(t("fail.title"));
+  await press("app-primary");
+  await posted(["/open", { entryId: "mine" }]);
+});
+
 test("a removed app that did not install again says so and offers it", async () => {
   const catalog = { entries: [entry("old", "reviewed")], fetchedAt: "", expires: "", stale: false };
   await refresh({ apps: [], catalog });
