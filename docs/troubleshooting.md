@@ -135,7 +135,7 @@ be busy: try again in a few minutes.
 
 ### Installing TizenShelf
 
-**"The TV stopped answering this phone."** Make sure that the TV is on and that
+**"The TV stopped answering."** Make sure that the TV is on and that
 the phone is still on the same Wi-Fi, then choose **Try again**.
 
 **"The TV took too long to answer."** Keep the TV on and try again. If it

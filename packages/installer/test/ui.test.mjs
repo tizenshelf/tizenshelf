@@ -351,7 +351,7 @@ test("a failure is stated once, then what to do, with the action that does it", 
     at("install", { problem: { code: "SDB_UNREACHABLE", words: { key: "done", values: [] } } }),
     NO_UPDATE
   );
-  assert.match(unreachable, /The TV stopped answering this computer/);
+  assert.match(unreachable, />The TV stopped answering</);
   const contested = renderView(
     at("handoff", { problem: { code: "HANDOFF_CONTESTED", words: { key: "done", values: [] } } }),
     NO_UPDATE

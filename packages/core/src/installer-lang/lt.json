@@ -218,10 +218,7 @@
   "fail_generic_body": "Paleiskite televizorių iš naujo ir bandykite dar kartą.",
   "fail_install": "Televizorius negalėjo įdiegti TizenShelf.",
   "fail_install_said": "Televizorius negalėjo įdiegti TizenShelf. Jo atsakymas: {1}",
-  "fail_unreachable_title": {
-    "computer": "Televizorius nustojo atsakyti šiam kompiuteriui",
-    "phone": "Televizorius nustojo atsakyti šiam telefonui"
-  },
+  "fail_unreachable_title": "Televizorius nustojo atsakyti",
   "fail_unreachable_body": {
     "computer": "Įsitikinkite, kad televizorius įjungtas, o šis kompiuteris vis dar yra tame pačiame tinkle, ir bandykite dar kartą.",
     "phone": "Įsitikinkite, kad televizorius įjungtas, o šis telefonas vis dar yra tame pačiame Wi-Fi tinkle, ir bandykite dar kartą."

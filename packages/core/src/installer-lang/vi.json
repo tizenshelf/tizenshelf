@@ -218,10 +218,7 @@
   "fail_generic_body": "Hãy khởi động lại TV rồi thử lại.",
   "fail_install": "TV không cài được TizenShelf.",
   "fail_install_said": "TV không cài được TizenShelf. TV trả lời: {1}",
-  "fail_unreachable_title": {
-    "computer": "TV không còn trả lời máy tính này",
-    "phone": "TV không còn trả lời điện thoại này"
-  },
+  "fail_unreachable_title": "TV không còn trả lời",
   "fail_unreachable_body": {
     "computer": "Hãy chắc rằng TV đang bật và máy tính này vẫn ở cùng mạng, rồi thử lại.",
     "phone": "Hãy chắc rằng TV đang bật và điện thoại này vẫn ở cùng Wi-Fi, rồi thử lại."

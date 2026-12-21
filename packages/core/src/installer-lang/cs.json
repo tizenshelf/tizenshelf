@@ -218,10 +218,7 @@
   "fail_generic_body": "Restartujte televizor a zkuste to znovu.",
   "fail_install": "Televizor nedokázal TizenShelf nainstalovat.",
   "fail_install_said": "Televizor nedokázal TizenShelf nainstalovat. Jeho odpověď: {1}",
-  "fail_unreachable_title": {
-    "computer": "Televizor přestal odpovídat tomuto počítači",
-    "phone": "Televizor přestal odpovídat tomuto telefonu"
-  },
+  "fail_unreachable_title": "Televizor přestal odpovídat",
   "fail_unreachable_body": {
     "computer": "Zkontrolujte, že je televizor zapnutý a tento počítač je stále ve stejné síti, a zkuste to znovu.",
     "phone": "Zkontrolujte, že je televizor zapnutý a tento telefon je stále ve stejné síti Wi-Fi, a zkuste to znovu."

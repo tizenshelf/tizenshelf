@@ -257,7 +257,7 @@ export const INSTALLER_STRINGS = {
   fail_generic_body: "Restart the TV, then try again.",
   fail_install: "The TV could not install TizenShelf.",
   fail_install_said: "The TV could not install TizenShelf. Its answer: {1}",
-  fail_unreachable_title: "The TV stopped answering {here}",
+  fail_unreachable_title: "The TV stopped answering",
   fail_unreachable_body:
     "Make sure the TV is on and {here} is still on the same {network}, then try again.",
   fail_timeout_title: "The TV took too long to answer",

@@ -218,10 +218,7 @@
   "fail_generic_body": "Riavvia la TV, poi riprova.",
   "fail_install": "La TV non è riuscita a installare TizenShelf.",
   "fail_install_said": "La TV non è riuscita a installare TizenShelf. La sua risposta: {1}",
-  "fail_unreachable_title": {
-    "computer": "La TV non risponde più a questo computer",
-    "phone": "La TV non risponde più a questo telefono"
-  },
+  "fail_unreachable_title": "La TV non risponde più",
   "fail_unreachable_body": {
     "computer": "Controlla che la TV sia accesa e che questo computer sia ancora sulla stessa rete, poi riprova.",
     "phone": "Controlla che la TV sia accesa e che questo telefono sia ancora sullo stesso Wi-Fi, poi riprova."

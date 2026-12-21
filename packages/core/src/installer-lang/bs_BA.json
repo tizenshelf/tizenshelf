@@ -218,10 +218,7 @@
   "fail_generic_body": "Ponovo pokrenite televizor pa pokušajte ponovo.",
   "fail_install": "Televizor nije mogao instalirati TizenShelf.",
   "fail_install_said": "Televizor nije mogao instalirati TizenShelf. Njegov odgovor: {1}",
-  "fail_unreachable_title": {
-    "computer": "Televizor više ne odgovara ovom računaru",
-    "phone": "Televizor više ne odgovara ovom telefonu"
-  },
+  "fail_unreachable_title": "Televizor više ne odgovara",
   "fail_unreachable_body": {
     "computer": "Provjerite je li televizor uključen i je li ovaj računar još na istoj mreži, pa pokušajte ponovo.",
     "phone": "Provjerite je li televizor uključen i je li ovaj telefon još na istoj Wi-Fi mreži, pa pokušajte ponovo."
