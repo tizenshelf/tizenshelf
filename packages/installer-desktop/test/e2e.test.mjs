@@ -232,6 +232,11 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
         ? [{ family: "IPv4", internal: false, address: COMPUTER_IP, netmask: "255.255.255.0" }]
         : [{ family: "IPv4", internal: true, address: "127.0.0.1", netmask: "255.0.0.0" }],
     tcp_http_get: ({ url }) => {
+      // TizenShelf on the TV: let in once the TV has restarted with its own address.
+      if (url === "http://" + TV_IP + ":2792/ready") {
+        if (silent || hostPcIp !== "127.0.0.1") throw new Error("no answer");
+        return { status: 200, body: '{"v":1,"tv":true}' };
+      }
       if (silent) {
         // Each check of a TV that restarts is 5 s on the page's clock.
         silent -= 1;
@@ -359,18 +364,16 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   send("network", { id: 0 });
   await until((html) => html.includes("Living room"), "the TV in the list");
   await act({ type: "choose", ip: TV_IP });
-  await until(step("developer-mode"), "Developer Mode");
-  assert.ok((await view()).includes(COMPUTER_IP));
-  await act({ type: "check" });
-  // The certificate kept from the sign-in is used: the step goes straight to the install.
+  // The TV trusts this computer already, and the certificate kept from the sign-in is used: the
+  // steps of Developer Mode and the sign-in are not shown.
   await until(step("install"), "the install step");
   await act({ type: "install" });
   await until(step("lock"), "the step back to 127.0.0.1");
   // The TV takes 127.0.0.1 at once and refuses this computer, while its REST answer still gives
-  // the address it started with: the steps stay, with the restart as the last act.
+  // the address it started with: the step stays.
   tv.server.close();
   await act({ type: "check" });
-  await until((html) => html.includes("Restart the TV: hold the power button"), "the restart act");
+  await until((html) => html.includes("Open Developer mode"), "the step's first act");
   silent = 5;
   hostPcIp = "127.0.0.1";
   await until((html) => {
