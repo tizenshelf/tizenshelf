@@ -330,6 +330,8 @@ ${stagger}
 .words .acts:not(.wait) .sec{box-shadow:inset 0 0 0 ${px(1.5)} var(--m),0 ${px(4)} ${px(12)} ${mix("black", 18)}}
 .hl{font-size:${px(size.narrowHeadline)}}
 .parts{font-size:${px(size.narrowAddress)}}
+/* What the TV says of a press scrolls out from under the two presses, not only into the window (client.ts, draw). */
+.said{scroll-margin-bottom:${px(180)}}
 .parts.long{font-size:${px(size.narrowAddressLong)}}
 .acts .btn{flex:none;width:100%;min-width:0}
 }

@@ -848,15 +848,20 @@ private fun PageBody(page: Page, state: EngineState, memory: Memory, open: (Stri
 /**
  * The words of a step, the line of what is going on under them ([status]), and its actions. On a
  * phone the actions stand at the bottom, in reach of the thumb, the main one first; on a wide window
- * everything stands together, in the middle of the height. Large text scrolls.
+ * everything stands together, in the middle of the height. Large text scrolls. [news]: what the
+ * status line has to tell the person now; it scrolls out from under the actions.
  */
 @Composable
 private fun StepFrame(
     actions: @Composable FlowRowScope.() -> Unit,
     status: (@Composable () -> Unit)? = null,
+    news: Any? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
+    LaunchedEffect(news) {
+        // The status line and the presses may both grow with the news: follow them until they stand.
+        if (news != null) withTimeoutOrNull(700) { snapshotFlow { scroll.maxValue }.collectLatest { scroll.animateScrollTo(it) } }
     }
     val wide = LocalWide.current
     val words = @Composable {
@@ -1041,6 +1046,9 @@ private fun stage(state: EngineState): Stage = when {
 }
 
 private val pressing = setOf("connecting", "allow", "sending")
+
+/** What the TV did with a press that asks something of the person. */
+private val needsPerson = setOf("allow", "denied", "failed")
 
 /**
  * The words of the stage the person is at. [title] and [above] head the open stage (a wrong address
@@ -1520,8 +1528,8 @@ private fun TherePage(state: EngineState, leave: () -> Unit) {
         actions = {
             if (open) {
                 Primary(stringResource(R.string.done), leave)
-            } else {
-                Primary(stringResource(R.string.there_open), { Engine.act("open-store") }, held = state.opening == "opening")
+            } else if (state.opening != "opening") {
+                Primary(stringResource(R.string.there_open), { Engine.act("open-store") })
             }
             Secondary(stringResource(R.string.there_broken), { Engine.act("set-up-again") })
         },
@@ -1626,6 +1634,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                 }
             }
         },
+        news = if (late) "late" else state.remote.takeIf { it in needsPerson },
     ) {
         AnimatedContent(
             if (problem) code else if (first) "first" else null,
@@ -2028,6 +2037,7 @@ private fun LockPage(state: EngineState) {
                 }
             }
         },
+        news = missed ?: state.remote.takeIf { it in needsPerson },
     ) {
         GuidedWords(state, LOCAL_IP, stringResource(R.string.lock_title)) {
             if (hint != null) Note(null, hint, Icons.error, LocalExtra.current.bad)
