@@ -404,6 +404,8 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     var behind by remember { mutableStateOf<Page?>(null) }
     var fromLeft by remember { mutableStateOf(true) }
     var committed by remember { mutableStateOf(false) }
+    // The step a committed gesture leaves, as it was: it fades with its own words, not with the next ones.
+    var left by remember { mutableStateOf<Pair<Page, EngineState>?>(null) }
     val pageNow by rememberUpdatedState(page)
     PredictiveBackHandler(enabled = back != null || state.writing) { events ->
         val leaving = page
@@ -445,14 +447,16 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
             return@PredictiveBackHandler
         }
         committed = true
+        left = leaving to state
         back?.invoke()
         scope.launch {
             // The shrunken step fades off the copy of the one behind; once the engine is there too
-            // and its own screen has settled, that screen takes the copy's place unseen.
+            // and the camera of its own screen has settled, that screen takes the copy's place unseen.
             shown.animateTo(0f, tween(200, easing = FastOutLinearInEasing))
+            left = null
             val arrived = withTimeoutOrNull(1500) { snapshotFlow { pageNow }.first { it == target } } != null
             if (arrived) {
-                delay(320)
+                delay(CAMERA_MS.toLong())
                 shown.snapTo(1f)
                 drag.snapTo(0f)
             } else {
@@ -465,17 +469,18 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
         }
     }
 
-    val frame: @Composable (Page, Boolean) -> Unit = { shownPage, animated ->
-        Stack(shownPage, state, memory, open, leave, onAck = { acked = true }, animated = animated && !committed)
+    val frame: @Composable (Page, EngineState, Boolean) -> Unit = { shownPage, shownState, animated ->
+        Stack(shownPage, shownState, memory, open, leave, onAck = { acked = true }, animated = animated, still = !animated || committed)
     }
     val ground = MaterialTheme.colorScheme.surface
+    val edge = LocalExtra.current.hair
     Box(Modifier.fillMaxSize()) {
         val under = behind
         if (under != null && dragged != null) {
             Box(Modifier.fillMaxSize().drawWithContent {
                 drawContent()
-                drawRect(Color.Black, alpha = 0.18f * drag.value * shown.value)
-            }) { frame(under, false) }
+                drawRect(Color.Black, alpha = 0.5f * BackEasing.transform(drag.value) * shown.value)
+            }) { frame(under, state, false) }
         }
         Box(
             Modifier.fillMaxSize().graphicsLayer {
@@ -486,15 +491,21 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
                 val shrink = 1f - (if (behind == null) 0.02f else 0.1f) * v
                 scaleX = shrink
                 scaleY = shrink
-                translationX = (if (fromLeft) 1f else -1f) * 18.dp.toPx() * v
+                // Nothing behind it (the install stops where it is): it only gives a little.
+                if (behind != null) translationX = (if (fromLeft) 1f else -1f) * 18.dp.toPx() * v
                 shape = RoundedCornerShape(32.dp * v)
                 clip = true
                 shadowElevation = 12.dp.toPx() * v
-            }.drawBehind {
-                // Only while a step stands over the one behind it does it need a ground of its own.
+            }.drawWithContent {
+                // Only while a step stands over the one behind it does it need a ground and an edge of its own.
                 if (dragged != null) drawRect(ground)
+                drawContent()
+                if (behind != null) {
+                    val round = CornerRadius(32.dp.toPx() * BackEasing.transform(drag.value))
+                    drawRoundRect(edge, cornerRadius = round, style = Stroke(3.dp.toPx()))
+                }
             },
-        ) { frame(page, true) }
+        ) { frame(left?.first ?: page, left?.second ?: state, true) }
         SnackbarHost(
             snackbar,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 72.dp),
@@ -524,10 +535,14 @@ private fun stepChange() = ContentTransform(
     sizeTransform = null,
 )
 
+/** The step behind a back gesture, and the one a gesture went back to, stand at rest from their first frame. */
+private val LocalStill = staticCompositionLocalOf { false }
+
 /** A part of a new step: from 12 dp below in 320 ms, 40 ms after the part before it. */
 @Composable
 private fun Modifier.entering(order: Int): Modifier {
-    val shown = remember { Animatable(0f) }
+    val still = LocalStill.current
+    val shown = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(Unit) { shown.animateTo(1f, tween(320, delayMillis = 100 + order * 40, easing = ExpoOut)) }
     return graphicsLayer {
         alpha = shown.value
@@ -684,6 +699,7 @@ private fun Stack(
     leave: () -> Unit,
     onAck: () -> Unit,
     animated: Boolean,
+    still: Boolean,
 ) {
     val spec = artFor(page, state, memory)
     val extra = LocalExtra.current
@@ -695,7 +711,7 @@ private fun Stack(
         // As high as its picture, one height for every step; large text needs the room more than the drawing does.
         val artHeight = minOf((maxWidth - 24.dp) * WINDOW_RATIO, maxHeight * if (LocalDensity.current.fontScale > 1.5f) 0.26f else 0.36f)
         val words = @Composable { shown: Page, own: EngineState ->
-            CompositionLocalProvider(LocalWide provides wide) {
+            CompositionLocalProvider(LocalWide provides wide, LocalStill provides still) {
                 PageBody(shown, own, memory, open, leave, onAck)
             }
         }
@@ -703,7 +719,7 @@ private fun Stack(
             if (animated) {
                 AnimatedContent(
                     targetState = page,
-                    transitionSpec = { stepChange() using SizeTransform(clip = false) },
+                    transitionSpec = { (if (still) ContentTransform(EnterTransition.None, ExitTransition.None) else stepChange()) using SizeTransform(clip = false) },
                     label = "steps",
                 ) { shown ->
                     // A step on its way out keeps the state it had: the next step's is not for it, and
