@@ -119,6 +119,57 @@ test("no digit goes while Apps is not in front, and no address after Apps went a
   assert.equal(silent.engine.state().remoteStop, "silent");
 });
 
+/**
+ * A TV remote that notes the first key of each call and cuts the first address it is given, as
+ * Android cuts a phone app's connections in the background.
+ */
+function cutOnce(sent, onCut = () => undefined) {
+  let cut = false;
+  return (ip, given, keys) => {
+    if (keys[0] === "KEY_UP" && !cut) {
+      cut = true;
+      onCut();
+      return Promise.reject(Object.assign(new Error("cut"), { code: "REMOTE_CLOSED" }));
+    }
+    sent.push(keys[0]);
+    return Promise.resolve("11223344");
+  };
+}
+
+test("a press cut mid-way starts again from the TV's state, never from where it stopped", async () => {
+  const sent = [];
+  const back = await atDeveloperMode(undefined, { deps: { sendKeys: cutOnce(sent) } });
+  await back.engine.act({ type: "tv-set-up" });
+  // Apps is opened anew, and the digits go again before the address.
+  assert.deepEqual(sent, ["KEY_1", "KEY_1", "KEY_UP"]);
+  assert.equal(back.asked.filter((ask) => ask.startsWith("DELETE")).length, 2);
+  assert.equal(back.engine.state().remote, "sent");
+  back.engine.stop();
+
+  // Cut while the TV is out of reach: said as silent. When the page is in front again, the press
+  // starts again, and a TV that has the address by then gets no key.
+  for (const saved of [false, true]) {
+    sent.length = 0;
+    const live = { ...TV };
+    let reach = true;
+    const away = await atDeveloperMode(undefined, {
+      deps: {
+        probeTv: () => Promise.resolve(reach ? live : null),
+        sendKeys: cutOnce(sent, () => (reach = false))
+      }
+    });
+    await away.engine.act({ type: "tv-set-up" });
+    assert.equal(away.engine.state().remoteStop, "silent");
+    reach = true;
+    if (saved) live.developerIp = HERE;
+    await away.engine.act({ type: "wake" });
+    assert.equal(away.engine.state().remote, saved ? null : "sent");
+    assert.equal(away.engine.state().remoteStop, null);
+    assert.deepEqual(sent, saved ? ["KEY_1"] : ["KEY_1", "KEY_1", "KEY_UP"]);
+    away.engine.stop();
+  }
+});
+
 test("with Developer Mode off, the address waits for the person's On; then OK is asked", async () => {
   const live = { ...TV, developerMode: false, developerIp: "0.0.0.0" };
   const { engine, calls } = await atDeveloperMode(undefined, {
