@@ -15,7 +15,15 @@ import { About, ChecksList, Effects, Needs, NewIn, ReachList, Ribbon, Row } from
 import { pictureOk, setBackdrop, sizeIcon, useFailedPictures } from "./art";
 import { FullShot, Screenshots } from "./app-shots";
 import "./community";
-import { actionFor, installedApp, isPreview, textsOf, versionOf, type Action } from "./entry-info";
+import {
+  actionFor,
+  asksFirst,
+  installedApp,
+  isPreview,
+  textsOf,
+  versionOf,
+  type Action
+} from "./entry-info";
 import { addCss } from "./css";
 import { flipArrive, flipLeave } from "./flip";
 import { focus } from "./focus";
@@ -135,11 +143,6 @@ function Maker(props: { entry: CatalogEntry }): VNode {
 /** A reason from the catalog, ended as a sentence. */
 function sentence(text: string): string {
   return /[.!?]$/.test(text) ? text : text + ".";
-}
-
-/** An app nobody reviewed, or one that any device on the Wi-Fi can reach, asks before it installs. */
-function asksFirst(e: CatalogEntry): boolean {
-  return e.badge === "community" || e.effects?.includes("listens") === true;
 }
 
 type View = "main" | "confirm" | "report" | "failure" | "phone" | "remove" | "shot";

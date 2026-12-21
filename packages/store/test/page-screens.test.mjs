@@ -330,6 +330,23 @@ test("a listed app nobody reviewed asks first, from Home and from its page", asy
   await posted(["/install", { entryId: "wild" }]);
 });
 
+test("Home asks before an app any device can reach, as its page does", async () => {
+  const open = { ...entry("open", "reviewed"), effects: ["listens"] };
+  await refresh({
+    apps: [],
+    catalog: { entries: [open], fetchedAt: "", expires: "", stale: false }
+  });
+  const before = posts().length;
+  await go("home");
+  await press("home-primary");
+  await until(() => focus.set("app-confirm-cancel"), "the question is up");
+  assert.ok(
+    !posts()
+      .slice(before)
+      .some((c) => c[0] === "/install")
+  );
+});
+
 test("Home shows the featured app; its button installs, opens, updates or shows progress", async () => {
   const picks = ["a", "b", "c"].map((id) => entry(id, "verified"));
   const noisy = {
