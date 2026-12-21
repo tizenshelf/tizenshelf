@@ -337,7 +337,13 @@ test("state is trimmed: no settings, certificate or install counters", async () 
   const cookie = await paired(ctx);
   const reply = await call(ctx, { route: "state", cookie });
   assert.equal(reply.status, 200);
-  assert.deepEqual(Object.keys(reply.json).sort(), ["apps", "catalog", "icons", "queue"]);
+  assert.deepEqual(Object.keys(reply.json).sort(), [
+    "apps",
+    "catalog",
+    "failures",
+    "icons",
+    "queue"
+  ]);
   assert.deepEqual(reply.json.icons, {});
   assert.deepEqual(reply.json.apps[0], {
     entryId: "demo-app",
@@ -554,6 +560,7 @@ test("a store state with parts missing reads as empty lists for the phone", asyn
   assert.deepEqual((await call(ctx, { route: "state", cookie })).json, {
     apps: [],
     queue: [],
+    failures: {},
     catalog: null,
     icons: {}
   });
@@ -564,6 +571,10 @@ test("a store state with parts missing reads as empty lists for the phone", asyn
   const view = (await call(ctx, { route: "state", cookie })).json;
   assert.equal(view.apps[0].updateVersion, "2");
   assert.deepEqual(view.catalog, { entries: [] });
+  state = { failures: { "a-app": { kind: "install", code: "SDB_TIMEOUT", reason: "phone" } } };
+  assert.deepEqual((await call(ctx, { route: "state", cookie })).json.failures, {
+    "a-app": "SDB_TIMEOUT"
+  });
   state = { icons: { "a-app": "e".repeat(64) } };
   assert.deepEqual((await call(ctx, { route: "state", cookie })).json.icons, {
     "a-app": "e".repeat(64)

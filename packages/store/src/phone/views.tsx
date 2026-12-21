@@ -27,6 +27,7 @@ addStrings({
   "phone.installed": "Installed",
   "phone.queued": "Queued",
   "phone.installing": "Installing",
+  "phone.removing": "Removing",
   "phone.now": "Now",
   "phone.by": "by {author}",
   "phone.size": "{size} MB",
@@ -40,6 +41,8 @@ addStrings({
   "phone.stopReviewed": "Reviewed",
   "phone.stopTv": "Your TV",
   "phone.failed": "The TV could not add that app. Try again on the TV.",
+  "phone.failed.INSTALL_REFUSED_AUTHOR":
+    "An earlier TizenShelf installed this app. Update it on the TV.",
   "phone.failed.JOB_RUNNING": "That app is already on its way to the TV.",
   "phone.failed.UNKNOWN_ENTRY": "The TV's catalog does not offer that app right now.",
   "phone.failed.NOT_PAIRED": "This phone is no longer paired. Scan the code on the TV again.",
@@ -54,6 +57,12 @@ export function failedText(code: string): string {
   const key = "phone.failed." + (same[code] ?? code);
   const text = t(key);
   return text === key ? t("phone.failed") : text;
+}
+
+/** What became of the last install this phone asked for (`asked`), once it failed; else "". */
+export function installFailed(state: PhoneState, asked: string): string {
+  const code = state.failures?.[asked];
+  return code === undefined || jobOf(state, asked) ? "" : failedText(code);
 }
 
 const KNOWN_ACCESS: Record<string, { icon: IconName; key: string }> = {
@@ -99,7 +108,13 @@ export function InstallButton(props: {
   const job = jobOf(state, entry.id);
   const done = state.apps.some((app) => app.entryId === entry.id && app.status === "installed");
   const label = job
-    ? t(job.state === "running" ? "phone.installing" : "phone.queued")
+    ? t(
+        job.state !== "running"
+          ? "phone.queued"
+          : job.kind === "remove"
+            ? "phone.removing"
+            : "phone.installing"
+      )
     : done
       ? t("phone.installed")
       : t("phone.installOnTv");

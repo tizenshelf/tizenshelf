@@ -13,6 +13,8 @@ export interface PhoneJob {
 export interface PhoneState {
   apps: { entryId: string; status: "installed" | "installing"; version: string }[];
   queue: PhoneJob[];
+  /** Entry id to the code of its last job's failure, until its next job. */
+  failures?: Record<string, string>;
   catalog: { entries: CatalogEntry[] } | null;
   /** Entry id to the SHA-256 of its icon, for the apps whose icon the TV keeps. */
   icons?: Record<string, string>;
