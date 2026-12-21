@@ -322,14 +322,17 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
   await until((state) => state.step === "install", "the install step again");
   assert.equal(last().paused, false);
   act({ type: "install" });
-  // The store has its certificate; Developer Mode goes back to the TV. The person sets 127.0.0.1 and
-  // restarts the TV, which then refuses this phone: its sdbd is gone from here.
+  // The store has its certificate; Developer Mode goes back to the TV. The person sets 127.0.0.1,
+  // which this TV takes at once: it refuses this phone, while its REST answer still gives the
+  // address it started with. Only its restart, with 127.0.0.1, ends the step.
   await until((state) => state.step === "lock", "the step back to 127.0.0.1");
-  hostPcIp = "127.0.0.1";
   tv.server.close();
   act({ type: "check" });
-  await until((state) => state.problem?.code === "LOCK_NOT_RESTARTED", "the restart asked for");
+  await new Promise((resolve) => setTimeout(resolve, 3500));
+  assert.equal(last().step, "lock");
+  assert.equal(last().problem, null);
   silent = 5;
+  hostPcIp = "127.0.0.1";
   await until((state) => {
     act({ type: "check" });
     return state.step === "done";

@@ -4,17 +4,16 @@
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { followTv, NO_ADDRESS } from "./find";
-import { OWN_ADDRESSES } from "./lock";
+import { hasAddress, OWN_ADDRESSES, restartedInStep } from "./lock";
 import { words, type Context, type Problem, type Row } from "./types";
 
 const PROBE_TIMEOUT_MS = 4000;
-/** How long the TV may take to trust this device after it shows its address, before a restart. */
-export const RESTART_AFTER_MS = 10_000;
+const NO_ANSWER: Problem = { code: "TV_NO_ANSWER", words: words("problem_network_body") };
 
 /**
- * What to tell the person when the TV's sdb port does not answer this device: from the TV's REST
- * answer and how the connection failed (`failure`, the core's error code). The value of an address
- * problem is the Host PC IP the TV has.
+ * What to tell the person when the TV's sdb port does not answer this device, after a restart in
+ * this step: from the TV's REST answer and how the connection failed (`failure`, the core's error
+ * code). The value of an address problem is the Host PC IP the TV has.
  */
 function explain(live: Tv | null, hostIp: string, failure: string | null = null): Problem {
   if (!live) return { code: "TV_SILENT", words: words("dev_hint_silent") };
@@ -24,15 +23,13 @@ function explain(live: Tv | null, hostIp: string, failure: string | null = null)
     return { code: "HOST_IP_LOCAL", words: words("problem_address_has", "127.0.0.1") };
   }
   // Also what a phone sees after it changed network: the TV still has its old address.
-  if (live.developerIp && live.developerIp !== hostIp) {
+  if (live.developerIp && !hasAddress(live, hostIp)) {
     return { code: "HOST_IP_OTHER", words: words("problem_address_has", live.developerIp) };
   }
   // The TV accepts the connection and closes it at once: it does not trust this address yet, or
   // it still holds an earlier connection.
   if (failure === "SDB_CLOSED") return { code: "TV_CLOSES", words: words("dev_hint_restart") };
-  if (failure === "SDB_TIMEOUT") {
-    return { code: "TV_NO_ANSWER", words: words("problem_network_body") };
-  }
+  if (failure === "SDB_TIMEOUT") return NO_ANSWER;
   return { code: "TV_NOT_RESTARTED", words: words("dev_hint_restart") };
 }
 
@@ -80,29 +77,31 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
       hostIp,
       duid: null,
       problem: explain(null, hostIp),
-      rows: rows(null),
-      addressAt: null
+      rows: rows(null)
     });
   }
+  const restarted = restartedInStep(ctx, live);
   const { duid, failure } = await asked;
-  if (duid) {
+  // Let in, and the TV started with this address (or gives no address at all): the step is done.
+  // Let in before that is a TV that trusts a new address at once (Tizen 9): it restarts first.
+  if (duid && live && (!live.developerIp || hasAddress(live, hostIp))) {
     ctx.secret.duid = duid;
-    ctx.set({ busy: null, hostIp, duid, problem: null, rows: rows(duid), addressAt: null });
+    ctx.set({ busy: null, hostIp, duid, problem: null, rows: rows(duid) });
     return true;
   }
   if (!live) {
     await followTv(ctx);
     return false;
   }
-  let problem: Problem | null = explain(live, hostIp, failure);
-  // The TV has this device's address: it may trust it without a restart (Tizen 9 does at once).
-  let addressAt: number | null = null;
-  if (problem.code === "TV_NOT_RESTARTED" || problem.code === "TV_CLOSES") {
-    const now = ctx.deps.now().getTime();
-    addressAt = ctx.state().addressAt ?? now;
-    if (now - addressAt < RESTART_AFTER_MS) problem = null;
-  }
-  ctx.set({ busy: null, hostIp, duid: null, problem, rows: rows(null), addressAt });
+  // After a restart during the step, what the TV says is what it started with after the person's
+  // change. Before that the steps are shown, and only a network that fails is said.
+  const problem =
+    restarted && !duid
+      ? explain(live, hostIp, failure)
+      : failure === "SDB_TIMEOUT"
+        ? NO_ANSWER
+        : null;
+  ctx.set({ busy: null, hostIp, duid: null, problem, rows: rows(null) });
   return false;
 }
 

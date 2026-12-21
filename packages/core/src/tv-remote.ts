@@ -61,18 +61,20 @@ export interface RemoteOptions {
 export const DEVELOPER_MODE_KEYS = ["KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5"];
 
 /**
- * The keys that type `address` into the Developer Mode dialog's four boxes from any of them: four
- * Lefts reach the first box, then the digits of each part, with Right between the parts. What the
- * boxes held is typed over. The focus ends on the last box.
+ * The keys that type `address` into the Developer Mode dialog's four boxes, from where the dialog
+ * puts the focus when it opens (On or OK, by TV): two Ups reach On, Down the first box, three Rights
+ * the last. The parts are typed from the last box to the first, so that the focus ends on the first
+ * box, where Down goes to OK on every TV. Only keys that move or type: what the boxes held is typed
+ * over, and the person chooses On and OK.
  */
 export function addressKeys(address: string): string[] {
   const parts = address.split(".");
   if (parts.length !== 4 || !parts.every((part) => /^\d{1,3}$/.test(part) && +part < 256)) {
     throw codedError("REMOTE_ADDRESS", "Not an IPv4 address: " + address.slice(0, 40));
   }
-  const keys = ["KEY_LEFT", "KEY_LEFT", "KEY_LEFT", "KEY_LEFT"];
-  parts.forEach(function (part, index) {
-    if (index > 0) keys.push("KEY_RIGHT");
+  const keys = ["KEY_UP", "KEY_UP", "KEY_DOWN", "KEY_RIGHT", "KEY_RIGHT", "KEY_RIGHT"];
+  parts.reverse().forEach(function (part, index) {
+    if (index > 0) keys.push("KEY_LEFT");
     part.split("").forEach(function (digit) {
       keys.push("KEY_" + digit);
     });
@@ -179,20 +181,23 @@ function admitted(
   });
 }
 
+/** REMOTE_CLOSED when the connection is gone: the key and the ones after it did not go. */
 function press(client: WebSocketClient, key: string): void {
-  client.send(
+  const sent = client.send(
     JSON.stringify({
       method: "ms.remote.control",
       params: { Cmd: "Click", DataOfCmd: key, Option: "false", TypeOfRemote: "SendRemoteKey" }
     })
   );
+  if (!sent) throw codedError("REMOTE_CLOSED", "The connection closed before " + key);
 }
 
 /**
  * Connects to the TV at `host`, waits until it lets this device in, presses `keys` one after the
  * other and closes. Resolves with the token to use next time: the one the TV gave, else `token`.
- * Rejects with WS_CONNECT or WS_TIMEOUT when the TV does not answer, or REMOTE_DENIED or
- * REMOTE_CLOSED (see admitted).
+ * Rejects with WS_CONNECT or WS_TIMEOUT when the TV does not answer, REMOTE_DENIED (see admitted),
+ * or REMOTE_CLOSED when the connection closed before the last key (a phone app in the background
+ * has its connections cut by Android).
  */
 export function sendKeys(
   socket: OpenRemoteSocket,
@@ -205,6 +210,11 @@ export function sendKeys(
   const allowMs = options?.allowMs || ALLOW_WAIT_MS;
   return connect(socket, host, token).then(function (client) {
     let next: string | null = token;
+    // A key written just before the connection was cut is lost without an error.
+    let cut = false;
+    client.onClose(function () {
+      cut = true;
+    });
     return admitted(client, allowMs, function () {
       options?.onStep?.("allow");
     })
@@ -225,6 +235,7 @@ export function sendKeys(
         function () {
           // The last key reaches the TV before the close does.
           return wait(gapMs).then(function () {
+            if (cut) throw codedError("REMOTE_CLOSED", "The connection closed with the last keys");
             client.close();
             return next;
           });

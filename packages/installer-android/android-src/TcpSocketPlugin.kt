@@ -61,8 +61,8 @@ private val IPV4 = Regex("\\d{1,3}(\\.\\d{1,3}){3}")
 private val TV_REST = Regex("^http://([0-9.]+):8001/api/v2/$")
 private const val MAX_TV_ANSWER = 64 * 1024
 
-/** The TV's REST address of TizenShelf (packages/core/src/tv-discovery.ts). */
-private const val STORE_REST_PATH = "/api/v2/applications/TizenShelf.App"
+/** The apps the TV's REST port may be asked about: TizenShelf (packages/core/src/tv-discovery.ts) and Samsung's Apps. */
+private val TV_APPS = setOf("TizenShelf.App", "com.samsung.tv.store", "org.volt.apps")
 private val ACK_MAC = Regex("\"mac\"\\s*:\\s*\"([0-9a-f]{64})\"")
 
 private fun decode(text: String): ByteArray = Base64.decode(text, Base64.NO_WRAP)
@@ -624,15 +624,18 @@ class TcpSocketPlugin : Plugin() {
         tvRest(call, match.groupValues[1], "GET", "/api/v2/", timeout)
     }
 
-    // TizenShelf on the TV, by the same port: asked for, or opened there with `open`.
+    // One app on the TV, by the same port: TizenShelf, or Samsung's Apps where Developer Mode opens.
+    // Asked for (GET), opened (POST) or closed (DELETE); no other app and no other path.
     @PluginMethod
-    fun tvStore(call: PluginCall) {
+    fun tvApp(call: PluginCall) {
         val host = call.getString("host")
-        if (!privateHost(host)) {
-            call.reject("Only a TV on the home network can be asked")
+        val id = call.getString("id")
+        val method = call.getString("method")
+        if (!privateHost(host) || id !in TV_APPS || method !in setOf("GET", "POST", "DELETE")) {
+            call.reject("Only TizenShelf or Apps on a TV on the home network can be asked")
             return
         }
-        tvRest(call, host!!, if (call.getBoolean("open", false)!!) "POST" else "GET", STORE_REST_PATH, call.getInt("timeoutMs", 2000)!!)
+        tvRest(call, host!!, method!!, "/api/v2/applications/$id", call.getInt("timeoutMs", 2000)!!)
     }
 
     /** One call to the TV's REST port, bounded in length and, as a whole, in time. */
