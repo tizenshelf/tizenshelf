@@ -8,8 +8,9 @@
 
 import { Fragment, h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { StoreState } from "./api";
+import type { AppView, StoreState } from "./api";
 import { addCss } from "./css";
+import { installedApp } from "./entry-info";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
 import { AppIcon, Spoken } from "./kit";
@@ -58,9 +59,14 @@ export interface Ended {
   failed?: string;
 }
 
+/** An app the store found on the TV (it has no version), unless its install runs now. */
+function onlyFound(state: StoreState, app: AppView): boolean {
+  return app.version === "" && !state.queue.some((job) => job.entryId === app.entryId);
+}
+
 /**
  * What ended since `told`: apps installed since, and failures not told yet, but none of the app
- * whose page is open (`here`). `from` names each job's reason as the page saw it in the queue; an
+ * whose page is open (`here`). An app that was only found on the TV did not end anything. `from` names each job's reason as the page saw it in the queue; an
  * app the page never saw in it ended while the store was closed. No `told` (the first start):
  * nothing, all of it is known from now on.
  */
@@ -70,8 +76,14 @@ export function whatEnded(
   here: string,
   from: Record<string, string>
 ): { ended: Ended[]; told: Told } {
+  // (an app known already stays known while its update runs)
   const apps = state.apps
-    .filter((app) => app.status === "installed" && app.entryId !== SELF)
+    .filter(
+      (app) =>
+        app.entryId !== SELF &&
+        (told?.apps.includes(app.entryId) === true ||
+          (app.status === "installed" && (app.version !== "" || onlyFound(state, app))))
+    )
     .map((app) => app.entryId);
   const failures: Record<string, string> = {};
   const failed = state.failures ?? {};
@@ -84,7 +96,9 @@ export function whatEnded(
     !(id in from) ? "closed" : from[id] === "phone" ? "phone" : "tv";
   const ended: Ended[] = [];
   apps.forEach((id) => {
-    if (!told.apps.includes(id) && id !== here) ended.push({ id: id, from: source(id) });
+    const app = installedApp(state, id);
+    if (!told.apps.includes(id) && id !== here && app?.version !== "")
+      ended.push({ id: id, from: source(id) });
   });
   Object.keys(failures).forEach((id) => {
     if (told.failures[id] !== failures[id] && id !== here)
