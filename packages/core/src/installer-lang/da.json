@@ -102,11 +102,11 @@
   },
   "dev_step_restart": "Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder.",
   "dev_waiting": "Venter på dit tv",
+  "dev_waiting_restart": "Venter på, at tv'et genstarter",
   "dev_checking": "Tjekker tv'et",
   "dev_late": "Venter stadig. Er Developer mode slået til, og er tv'et genstartet?",
   "dev_check_now": "Tjek nu",
   "check_again": "Tjek igen",
-  "dev_hint_silent": "Tv'et svarer ikke. Det er normalt, mens det genstarter.",
   "dev_address_changed": {
     "computer": "Denne computer har en ny adresse. Indtast den nye på tv'et.",
     "phone": "Denne telefon har en ny adresse. Indtast den nye på tv'et."

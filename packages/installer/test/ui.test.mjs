@@ -197,7 +197,7 @@ test("a restart not seen, or a TV silent for long, is the person's to say", () =
   const at_ = (code, lockLate) =>
     renderView(
       at("lock", {
-        problem: code && { code, words: { key: "dev_hint_silent", values: [] } },
+        problem: code && { code, words: { key: "dev_waiting_restart", values: [] } },
         lockLate
       }),
       {

@@ -102,11 +102,11 @@
   },
   "dev_step_restart": "TV'yi yeniden başlatın: kumandadaki güç düğmesini TV kapanıp yeniden açılana kadar, yaklaşık 5 saniye basılı tutun.",
   "dev_waiting": "TV'niz bekleniyor",
+  "dev_waiting_restart": "TV'nin yeniden başlaması bekleniyor",
   "dev_checking": "TV denetleniyor",
   "dev_late": "Hâlâ bekleniyor. Developer mode açık mı ve TV yeniden başladı mı?",
   "dev_check_now": "Şimdi denetle",
   "check_again": "Yeniden denetle",
-  "dev_hint_silent": "TV yanıt vermiyor. Yeniden başlarken bu normaldir.",
   "dev_address_changed": {
     "computer": "Bu bilgisayarın adresi değişti. Yeni adresi TV'ye girin.",
     "phone": "Bu telefonun adresi değişti. Yeni adresi TV'ye girin."

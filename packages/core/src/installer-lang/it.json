@@ -102,11 +102,11 @@
   },
   "dev_step_restart": "Riavvia la TV: tieni premuto il tasto di accensione del telecomando finché la TV non si spegne e si riaccende, circa 5 secondi.",
   "dev_waiting": "In attesa della TV",
+  "dev_waiting_restart": "In attesa che la TV si riavvii",
   "dev_checking": "Controllo della TV in corso",
   "dev_late": "Ancora in attesa. La Developer mode è attiva e la TV è stata riavviata?",
   "dev_check_now": "Controlla ora",
   "check_again": "Controlla di nuovo",
-  "dev_hint_silent": "La TV non risponde. È normale mentre si riavvia.",
   "dev_address_changed": {
     "computer": "Questo computer ha un nuovo indirizzo. Inseriscilo sulla TV.",
     "phone": "Questo telefono ha un nuovo indirizzo. Inseriscilo sulla TV."

@@ -102,11 +102,11 @@
   },
   "dev_step_restart": "Käynnistä televisio uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes televisio sammuu ja käynnistyy uudelleen, noin 5 sekuntia.",
   "dev_waiting": "Odotetaan televisiotasi",
+  "dev_waiting_restart": "Odotetaan, että televisio käynnistyy uudelleen",
   "dev_checking": "Tarkistetaan televisiota",
   "dev_late": "Odotetaan yhä. Onko Developer mode päällä, ja käynnistyikö televisio uudelleen?",
   "dev_check_now": "Tarkista nyt",
   "check_again": "Tarkista uudelleen",
-  "dev_hint_silent": "Televisio ei vastaa. Se on normaalia uudelleenkäynnistyksen aikana.",
   "dev_address_changed": {
     "computer": "Tällä tietokoneella on uusi osoite. Kirjoita uusi osoite televisioon.",
     "phone": "Tällä puhelimella on uusi osoite. Kirjoita uusi osoite televisioon."
