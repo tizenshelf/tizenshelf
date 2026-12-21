@@ -13,17 +13,24 @@ test("the live step wins over the last state, a queued job waits in line", () =>
   const view = {
     status: "ready",
     api: null,
-    state: { queue },
+    state: { queue, apps: [] },
     jobs: { a: { kind: "install", step: "install" } }
   };
   assert.equal(jobOf(view, "a").step, "install");
   assert.equal(jobOf(view, "b").step, "queued");
   assert.equal(jobOf(view, "c"), undefined);
-  assert.equal(jobOf(view, "d").step, "install"); // running, its step not known yet
+  // running, its step not known yet: no step is claimed, also when the last event said queued
+  assert.equal(jobOf(view, "d").step, "ready");
+  view.jobs.d = { kind: "install", step: "queued" };
+  assert.equal(jobOf(view, "d").step, "ready");
+  // the TV took it before the service started anew
+  view.state.apps = [{ entryId: "e", status: "installing", version: "1.0" }];
+  assert.deepEqual(jobOf(view, "e"), { kind: "update", step: "install" });
 });
 
 test("the button names the step, with the percent while it downloads", () => {
   assert.equal(stepLabel({ kind: "install", step: "download", percent: 41.6 }), "Downloading 42 %");
+  assert.equal(stepLabel({ kind: "install", step: "ready" }), "Getting ready");
   assert.equal(stepLabel({ kind: "install", step: "sign" }), "Signing for this TV");
   assert.equal(stepLabel({ kind: "install", step: "something-new" }), "Installing");
   assert.equal(stepLabel(undefined), "Waiting in line");
@@ -34,6 +41,7 @@ test("the button names the step, with the percent while it downloads", () => {
 test("the bar fills with the download, then each step", async () => {
   const { jobShare } = await import("../build/page/app-progress.js");
   assert.equal(jobShare(undefined), 0);
+  assert.equal(jobShare({ kind: "install", step: "ready" }), 0);
   assert.equal(jobShare({ kind: "install", step: "download", percent: 50 }), 0.3);
   assert.ok(
     jobShare({ kind: "install", step: "sign" }) < jobShare({ kind: "install", step: "install" })

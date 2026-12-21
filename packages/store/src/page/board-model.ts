@@ -95,9 +95,13 @@ interface BoardFacts {
 
 function boardRow(facts: BoardFacts, app: AppView): BoardRow {
   const live = facts.jobs[app.entryId] as LiveJob | undefined;
-  const isRunning = live !== undefined || facts.running.includes(app.entryId);
+  // (a job the service only queued has a live step too; an install without a job is one the TV
+  // took, and that the service has not confirmed since it started anew)
   const isQueued =
-    !isRunning && (facts.queued.includes(app.entryId) || app.status === "installing");
+    facts.queued.includes(app.entryId) && (live === undefined || live.step === "queued");
+  const isRunning =
+    !isQueued &&
+    (live !== undefined || facts.running.includes(app.entryId) || app.status === "installing");
   const job = facts.state.queue.find((j) => j.entryId === app.entryId);
   const status = rowStatus(app, isRunning, isQueued);
   const versions = rowVersions(app, status);

@@ -273,6 +273,29 @@ test("an update that removes the app first waits for the person", async () => {
   assert.match(render(h(Board, { state: s, jobs: {}, api: null })), /Waiting for you/);
 });
 
+test("a job in line is not running, and one the TV works on is", () => {
+  const update = (id) => ({ entryId: id, kind: "update", reason: "user" });
+  const s = {
+    ...state,
+    apps: ["a", "b", "c"].map((id) => app(id, { updateVersion: "2.0" })),
+    queue: [
+      { ...update("a"), state: "running", step: "download", percent: 5 },
+      { ...update("b"), state: "queued" }
+    ]
+  };
+  // the page hears of each job as it is queued
+  const live = { b: { kind: "update", step: "queued" } };
+  const said = (rows) => rows.map((r) => [r.id, r.status]);
+  assert.deepEqual(said(boardRows(s, live)), [
+    ["a", "running"],
+    ["b", "waiting"],
+    ["c", "available"]
+  ]);
+  // the service started anew while the TV installs
+  const alone = { ...s, queue: [], apps: [app("a", { status: "installing" })] };
+  assert.deepEqual(said(boardRows(alone, {})), [["a", "running"]]);
+});
+
 test("a withdrawn version says so with the catalog's reason as a sentence", () => {
   const why = "It sent data home";
   const line = (row) => rowLine({ policy: "ask", withdrawn: why, ...row });

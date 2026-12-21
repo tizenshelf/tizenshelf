@@ -12,6 +12,7 @@ import { ev, move, type as typeScale } from "./tokens";
 
 addStrings({
   "app.step.queued": "Waiting in line",
+  "app.step.ready": "Getting ready",
   "app.step.download": "Downloading",
   "app.step.downloadPct": "Downloading {n} %",
   "app.stage.got": "Downloaded and checked",
@@ -25,10 +26,18 @@ addStrings({
 /** The app's job: the live step from the event stream, else what the last /state said. */
 export function jobOf(view: StoreView, id: string): LiveJob | undefined {
   const live = view.jobs[id] as LiveJob | undefined;
-  if (live) return live;
   const queued = view.state?.queue.find((j) => j.entryId === id);
-  if (!queued) return undefined;
-  const step = queued.state === "queued" ? "queued" : (queued.step ?? "install");
+  // (its turn came, and it has told no step of its own yet)
+  if (live?.step === "queued" && queued?.state === "running") return { ...live, step: "ready" };
+  if (live) return live;
+  if (!queued) {
+    // the TV took it, and the service that sent it has started anew since
+    const app = view.state?.apps.find((a) => a.entryId === id);
+    return app?.status === "installing"
+      ? { kind: app.version ? "update" : "install", step: "install" }
+      : undefined;
+  }
+  const step = queued.state === "queued" ? "queued" : (queued.step ?? "ready");
   return { kind: queued.kind, step: step, percent: queued.percent, asked: queued.asked };
 }
 
@@ -64,7 +73,7 @@ export function JobBar(props: { job: LiveJob | undefined }): VNode {
 
 /** How far the job is, 0 to 1, for the bar on the button: the download's percent, then the steps. */
 export function jobShare(job: LiveJob | undefined): number {
-  if (!job || job.step === "queued") return 0;
+  if (!job || job.step === "queued" || job.step === "ready") return 0;
   if (job.step === "download") return ((job.percent ?? 0) / 100) * 0.6;
   return job.step === "install" ? 0.9 : ["sign", "pack", "remove"].includes(job.step) ? 0.75 : 0.6;
 }
@@ -75,8 +84,15 @@ export function jobShare(job: LiveJob | undefined): number {
  */
 export function Stages(props: { job: LiveJob | undefined }): VNode {
   const step = props.job?.step ?? "queued";
+  // before the first step none of them has begun
   const now =
-    step === "install" || step === "remove" ? 2 : step === "sign" || step === "pack" ? 1 : 0;
+    step === "ready"
+      ? -1
+      : step === "install" || step === "remove"
+        ? 2
+        : step === "sign" || step === "pack"
+          ? 1
+          : 0;
   const first =
     now > 0
       ? t("app.stage.got")

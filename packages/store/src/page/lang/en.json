@@ -70,6 +70,7 @@
   "app.step.install": "Installing",
   "app.step.pack": "Packing for this TV",
   "app.step.queued": "Waiting in line",
+  "app.step.ready": "Getting ready",
   "app.step.remove": "Removing",
   "app.step.sign": "Signing for this TV",
   "app.step.verify": "Checking the file",
