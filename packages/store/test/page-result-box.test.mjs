@@ -45,6 +45,25 @@ test("an install from the phone or after leaving its page shows a box; on its ow
   assert.deepEqual(whatEnded(told([]), state(["tizenshelf"]), "", {}).ended, []);
 });
 
+test("an app only found on the TV, or updated, is no news", () => {
+  const found = state([], { apps: [{ entryId: "tizentube", status: "installed", version: "" }] });
+  const known = whatEnded(told([]), found, "", { tizentube: "user" });
+  assert.deepEqual(known.ended, []);
+  // from then on it is known, also while its update runs and once that ends
+  const now = (status, version) => state([], { apps: [{ ...found.apps[0], status, version }] });
+  const during = whatEnded(known.told, now("installing", ""), "", {});
+  const after = whatEnded(during.told, now("installed", "1.0"), "", {});
+  assert.deepEqual([during.ended, after.ended], [[], []]);
+  // the phone's install of it, on its way when it was found, is told at its end
+  const queue = [{ entryId: "tizentube", kind: "install", reason: "phone", state: "running" }];
+  const running = whatEnded(told([]), { ...found, queue }, "", {});
+  assert.deepEqual(running.ended, []);
+  const ended = whatEnded(running.told, now("installed", "1.0"), "", { tizentube: "phone" });
+  assert.deepEqual(titles(now("installed", "1.0"), ended.ended), [
+    ["TizenTube installed", "From your phone"]
+  ]);
+});
+
 test("a failure always has a box, but not on the failed app's own page", () => {
   const failures = { jellyfin: { kind: "install", code: "ENOSPC" } };
   const now = state([], { failures });
