@@ -43,6 +43,7 @@ export type Action =
   | { type: "set-up-again" }
   | { type: "tv-open-developer-mode" }
   | { type: "tv-type-address" }
+  | { type: "wake" }
   | { type: "back" };
 
 export interface Engine {
@@ -132,7 +133,7 @@ function setUpAgain(context: Context): void {
 /** The actions that wait for their turn; the others are answered at once (act). */
 type Queued = Exclude<
   Action,
-  { type: "cancel" | "open-store" | "tv-open-developer-mode" | "tv-type-address" }
+  { type: "cancel" | "open-store" | "tv-open-developer-mode" | "tv-type-address" | "wake" }
 >;
 
 async function perform(context: Context, action: Queued): Promise<void> {
@@ -291,6 +292,15 @@ export function createEngine(deps: Deps): Engine {
       // Not queued: it is for the work that runs now.
       if (action.type === "cancel") {
         cancel(context);
+        return;
+      }
+      // The page is in front again after a time away, where its timers were slowed or stopped: the
+      // check that is waiting for its turn runs now.
+      if (action.type === "wake") {
+        if (poller && !polling && !acting) {
+          clearTimeout(poller);
+          runPoll();
+        }
         return;
       }
       // Nor are these: a button that reaches the TV answers the moment it is pressed.
