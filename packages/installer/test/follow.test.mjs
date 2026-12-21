@@ -19,7 +19,10 @@ const LIMIT_MS = 4000;
 
 const later = (ms, value) =>
   new Promise((resolve, reject) =>
-    setTimeout(() => (value instanceof Error ? reject(value) : resolve(value)), ms)
+    setTimeout(
+      () => (value instanceof Error ? reject(value) : resolve(value)),
+      ms,
+    ),
   );
 const refused = (code) => Object.assign(new Error(code), { code });
 
@@ -28,7 +31,8 @@ async function runUntil(done, maxMs) {
   for (let spent = 0; spent <= maxMs; spent += TICK_MS) {
     if (done()) return spent;
     mock.timers.tick(TICK_MS);
-    for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    for (let i = 0; i < 5; i += 1)
+      await new Promise((resolve) => setImmediate(resolve));
   }
   return Infinity;
 }
@@ -40,7 +44,10 @@ async function runUntil(done, maxMs) {
 async function worstDelay(make, fromMs, toMs, reached) {
   let worst = 0;
   for (let at = fromMs; at <= toMs; at += 500) {
-    mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.parse("2026-12-01T10:00:00Z") });
+    mock.timers.enable({
+      apis: ["setTimeout", "Date"],
+      now: Date.parse("2026-12-01T10:00:00Z"),
+    });
     try {
       const { engine, tv } = make();
       await runUntil(() => false, at);
@@ -59,8 +66,9 @@ function deps(tv) {
   return fakeDeps({
     pollMs: POLL_MS,
     now: () => new Date(Date.now()),
-    probeTv: () => (tv.silent ? later(SILENT_MS, null) : later(ANSWER_MS, tv.live)),
-    sdbShell: () => later(ANSWER_MS, tv.sdb())
+    probeTv: () =>
+      tv.silent ? later(SILENT_MS, null) : later(ANSWER_MS, tv.live),
+    sdbShell: () => later(ANSWER_MS, tv.sdb()),
   });
 }
 
@@ -73,15 +81,17 @@ test("Developer Mode set on the TV shows within 4 s", async () => {
         change() {
           tv.live = { ...TV, developerIp: HERE };
           tv.sdb = () => "TESTDUID123\n";
-        }
+        },
       };
       const engine = createEngine(deps(tv));
-      engine.act({ type: "scan" }).then(() => engine.act({ type: "choose", ip: TV.ip }));
+      engine
+        .act({ type: "scan" })
+        .then(() => engine.act({ type: "choose", ip: TV.ip }));
       return { engine, tv };
     },
     0,
     30_000,
-    (state) => state.step === "sign-in"
+    (state) => state.step === "sign-in",
   );
   assert.ok(worst <= LIMIT_MS, "worst " + worst + " ms");
 });
@@ -100,13 +110,13 @@ test("127.0.0.1 entered on the TV shows within 4 s", async () => {
         sdb: () => "TESTDUID123\n",
         change() {
           tv.live = { ...TV, developerIp: "127.0.0.1" };
-        }
+        },
       };
       return { engine: atLock(tv), tv };
     },
     0,
     30_000,
-    (state) => state.problem?.code === "LOCK_NOT_RESTARTED"
+    (state) => state.problem?.code === "LOCK_NOT_RESTARTED",
   );
   assert.ok(worst <= LIMIT_MS, "worst " + worst + " ms");
 });
@@ -120,14 +130,14 @@ test("the TV back from its restart with 127.0.0.1 shows as done within 4 s", asy
         sdb: () => refused("SDB_CLOSED"),
         change() {
           tv.silent = false;
-        }
+        },
       };
       setTimeout(() => (tv.silent = true), 5000);
       return { engine: atLock(tv), tv };
     },
     35_000,
     40_000,
-    (state) => state.step === "done"
+    (state) => state.step === "done",
   );
   assert.ok(worst <= LIMIT_MS, "worst " + worst + " ms");
 });
@@ -137,7 +147,10 @@ test("the TV back from its restart with 127.0.0.1 shows as done within 4 s", asy
  * null); returns whether a restart was asked for before the step ended, and the state then.
  */
 async function restartAsked(trustMs, runMs) {
-  mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.parse("2026-12-01T10:00:00Z") });
+  mock.timers.enable({
+    apis: ["setTimeout", "Date"],
+    now: Date.parse("2026-12-01T10:00:00Z"),
+  });
   try {
     const start = Date.now();
     const engine = createEngine(
@@ -146,11 +159,13 @@ async function restartAsked(trustMs, runMs) {
         sdb: () =>
           trustMs !== null && Date.now() - start >= trustMs
             ? "TESTDUID123\n"
-            : refused("SDB_UNREACHABLE")
-      })
+            : refused("SDB_UNREACHABLE"),
+      }),
     );
     let asked = false;
-    engine.act({ type: "scan" }).then(() => engine.act({ type: "choose", ip: TV.ip }));
+    engine
+      .act({ type: "scan" })
+      .then(() => engine.act({ type: "choose", ip: TV.ip }));
     await runUntil(() => {
       const state = engine.state();
       if (state.problem?.code === "TV_NOT_RESTARTED") asked = true;
@@ -176,4 +191,63 @@ test("a TV that does not trust the address in 10 s is asked to restart", async (
   // 10 s after the TV first showed the address, at the next check.
   const late = await restartAsked(null, 10_000 + 2 * POLL_MS + 1000);
   assert.equal(late.asked, true);
+});
+
+/** An engine on the Developer Mode step with the fake clock running; `over` replaces what the TV answers. */
+async function onDeveloperMode(over, runMs = 0) {
+  mock.timers.enable({
+    apis: ["setTimeout", "Date"],
+    now: Date.parse("2026-12-01T10:00:00Z"),
+  });
+  const engine = createEngine(
+    fakeDeps({ pollMs: POLL_MS, now: () => new Date(Date.now()), ...over }),
+  );
+  engine
+    .act({ type: "scan" })
+    .then(() => engine.act({ type: "choose", ip: TV.ip }));
+  await runUntil(() => engine.state().step === "developer-mode", 2000);
+  await runUntil(() => false, runMs);
+  return engine;
+}
+
+test("a TV that is gone is shown in 4 s, not after the sdb try ends", async () => {
+  try {
+    const engine = await onDeveloperMode({
+      probeTv: () => later(SILENT_MS, null),
+      sdbShell: () => later(4000, refused("SDB_TIMEOUT")),
+    });
+    const spent = await runUntil(
+      () => engine.state().problem?.code === "TV_SILENT",
+      9000,
+    );
+    engine.stop();
+    assert.ok(spent <= LIMIT_MS, "shown after " + spent + " ms");
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("off the network, the last step says so instead of that the TV is silent", async () => {
+  mock.timers.enable({
+    apis: ["setTimeout", "Date"],
+    now: Date.parse("2026-12-01T10:00:00Z"),
+  });
+  try {
+    const d = deps({
+      live: null,
+      silent: true,
+      sdb: () => refused("SDB_TIMEOUT"),
+    });
+    d.hostIpFor = () => null;
+    save(d.dir, { step: "lock", tv: TV, hostIp: HERE, duid: "TESTDUID123" });
+    const engine = createEngine(d);
+    const spent = await runUntil(
+      () => engine.state().problem?.code === "NO_HOST_IP",
+      9000,
+    );
+    engine.stop();
+    assert.ok(spent <= LIMIT_MS, "shown after " + spent + " ms");
+  } finally {
+    mock.timers.reset();
+  }
 });
