@@ -106,7 +106,6 @@
   "dev_late": "Ainda esperando. O Developer mode está ativado e a TV foi reiniciada?",
   "dev_check_now": "Verificar agora",
   "check_again": "Verificar de novo",
-  "dev_hint_restart": "A TV tem o endereço certo.",
   "dev_hint_silent": "A TV não responde. Isso é normal enquanto ela reinicia.",
   "dev_address_changed": {
     "computer": "Este computador tem um endereço novo. Digite o novo na TV.",
@@ -294,7 +293,7 @@
   "guided_yes": "Sim, digitar {1}",
   "guided_again": "Digitar de novo",
   "guided_no": "Não",
-  "guided_manual": "Em Apps, pressione [1][2][3][4][5] no controle remoto. Sem teclas numéricas? Pressione [123], digite os números e escolha Done.",
+  "guided_manual": "Em App settings, pressione [123], digite [1][2][3][4][5] e escolha Done.",
   "guided_check_title": "Confira o endereço e reinicie",
   "there_body": "Versão {1}. Ele se atualiza sozinho na TV e mantém as configurações e os apps.",
   "there_current": "Versão {1}. Não há nada para instalar.",

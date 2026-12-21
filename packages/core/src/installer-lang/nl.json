@@ -106,7 +106,6 @@
   "dev_late": "Nog aan het wachten. Staat Developer mode aan, en is de tv opnieuw opgestart?",
   "dev_check_now": "Nu controleren",
   "check_again": "Opnieuw controleren",
-  "dev_hint_restart": "De tv heeft het juiste adres.",
   "dev_hint_silent": "De tv antwoordt niet. Dat is normaal terwijl hij opnieuw opstart.",
   "dev_address_changed": {
     "computer": "Deze computer heeft een nieuw adres. Voer het nieuwe adres in op de tv.",
@@ -294,7 +293,7 @@
   "guided_yes": "Ja, {1} typen",
   "guided_again": "Opnieuw typen",
   "guided_no": "Nee",
-  "guided_manual": "Druk in Apps op de afstandsbediening op [1][2][3][4][5]. Geen cijfertoetsen? Druk op [123], typ de cijfers en kies Done.",
+  "guided_manual": "Druk in App-instellingen op [123], typ [1][2][3][4][5] en kies Done.",
   "guided_check_title": "Controleer het adres en herstart",
   "there_body": "Versie {1}. Het werkt zichzelf bij op de tv en houdt zijn instellingen en apps.",
   "there_current": "Versie {1}. Er hoeft niets geïnstalleerd te worden.",

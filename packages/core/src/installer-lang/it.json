@@ -106,7 +106,6 @@
   "dev_late": "Ancora in attesa. La Developer mode è attiva e la TV è stata riavviata?",
   "dev_check_now": "Controlla ora",
   "check_again": "Controlla di nuovo",
-  "dev_hint_restart": "La TV ha l'indirizzo giusto.",
   "dev_hint_silent": "La TV non risponde. È normale mentre si riavvia.",
   "dev_address_changed": {
     "computer": "Questo computer ha un nuovo indirizzo. Inseriscilo sulla TV.",
@@ -294,7 +293,7 @@
   "guided_yes": "Sì, scrivi {1}",
   "guided_again": "Scrivi di nuovo",
   "guided_no": "No",
-  "guided_manual": "In Apps, premi [1][2][3][4][5] sul telecomando. Non ci sono i tasti numerici? Premi [123], scrivi i numeri, poi scegli Fine.",
+  "guided_manual": "In Impostazioni app, premi [123], scrivi [1][2][3][4][5], poi scegli Fine.",
   "guided_check_title": "Controlla l'indirizzo, poi riavvia",
   "there_body": "Versione {1}. Si aggiorna da solo sulla TV e conserva le impostazioni e le app.",
   "there_current": "Versione {1}. Non c'è nulla da installare.",

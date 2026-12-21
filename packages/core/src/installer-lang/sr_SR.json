@@ -106,7 +106,6 @@
   "dev_late": "Čekanje još traje. Da li je režim za programere uključen i da li se televizor ponovo pokrenuo?",
   "dev_check_now": "Proveri sada",
   "check_again": "Proveri ponovo",
-  "dev_hint_restart": "Televizor ima ispravnu adresu.",
   "dev_hint_silent": "Televizor ne odgovara. To je normalno dok se ponovo pokreće.",
   "dev_address_changed": {
     "computer": "Ovaj računar ima novu adresu. Unesite novu adresu na televizoru.",
@@ -294,7 +293,7 @@
   "guided_yes": "Da, upiši {1}",
   "guided_again": "Upiši ponovo",
   "guided_no": "Ne",
-  "guided_manual": "U Apps na daljinskom pritisnite [1][2][3][4][5]. Nemate tastere sa brojevima? Pritisnite [123], upišite brojeve, pa izaberite Done.",
+  "guided_manual": "U App settings pritisnite [123], upišite [1][2][3][4][5], pa izaberite Done.",
   "guided_check_title": "Proverite adresu, pa ponovo pokrenite",
   "there_body": "Verzija {1}. Sam se ažurira na televizoru i zadržava podešavanja i aplikacije.",
   "there_current": "Verzija {1}. Ništa ne treba instalirati.",

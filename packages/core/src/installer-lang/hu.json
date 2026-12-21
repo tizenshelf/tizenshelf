@@ -106,7 +106,6 @@
   "dev_late": "Még tart a várakozás. Be van kapcsolva a Developer mode, és újraindult a tévé?",
   "dev_check_now": "Ellenőrzés most",
   "check_again": "Ellenőrzés újra",
-  "dev_hint_restart": "A tévén a megfelelő cím van.",
   "dev_hint_silent": "A tévé nem válaszol. Újraindulás közben ez normális.",
   "dev_address_changed": {
     "computer": "Ennek a számítógépnek új címe van. Add meg az új címet a tévén.",
@@ -294,7 +293,7 @@
   "guided_yes": "Igen, {1} beírása",
   "guided_again": "Beírás újra",
   "guided_no": "Nem",
-  "guided_manual": "Az Apps menüben nyomd meg a távirányítón: [1][2][3][4][5]. Nincsenek számgombok? Nyomd meg a [123] gombot, írd be a számokat, majd válaszd a Done lehetőséget.",
+  "guided_manual": "Az App settings részben nyomd meg a [123] gombot, írd be: [1][2][3][4][5], majd válaszd a Done lehetőséget.",
   "guided_check_title": "Ellenőrizd a címet, majd indítsd újra",
   "there_body": "{1} verzió. A tévén magától frissül, és megtartja a beállításait és az alkalmazásait.",
   "there_current": "{1} verzió. Nem kell semmit telepíteni.",

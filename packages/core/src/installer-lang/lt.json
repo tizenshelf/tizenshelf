@@ -106,7 +106,6 @@
   "dev_late": "Vis dar laukiame. Ar kūrėjo režimas įjungtas ir ar televizorius paleistas iš naujo?",
   "dev_check_now": "Tikrinti dabar",
   "check_again": "Tikrinti dar kartą",
-  "dev_hint_restart": "Televizoriuje nustatytas tinkamas adresas.",
   "dev_hint_silent": "Televizorius neatsako. Tai normalu, kol jis paleidžiamas iš naujo.",
   "dev_address_changed": {
     "computer": "Šis kompiuteris turi naują adresą. Įveskite naują adresą televizoriuje.",
@@ -294,7 +293,7 @@
   "guided_yes": "Taip, įvesti {1}",
   "guided_again": "Įvesti dar kartą",
   "guided_no": "Ne",
-  "guided_manual": "Apps lange pulte paspauskite [1][2][3][4][5]. Nėra skaičių mygtukų? Paspauskite [123], įveskite skaičius ir pasirinkite Done.",
+  "guided_manual": "App settings lange paspauskite [123], įveskite [1][2][3][4][5] ir pasirinkite Done.",
   "guided_check_title": "Patikrinkite adresą ir paleiskite iš naujo",
   "there_body": "Versija {1}. Ji pati atsinaujina televizoriuje ir išsaugo savo nustatymus ir programas.",
   "there_current": "Versija {1}. Nieko diegti nereikia.",

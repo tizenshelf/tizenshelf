@@ -197,7 +197,7 @@ function waitingLine(text: string): string {
 function developerArt(
   state: InstallerState,
   code: string | null
-): Pick<Page, "art" | "description"> {
+): Pick<Page, "art" | "description"> & Partial<Pick<Page, "address">> {
   const hostIp = state.hostIp ?? "";
   if (code === "HOST_IP_OTHER" || code === "HOST_IP_LOCAL") {
     return { art: "address-wrong", description: say(state, "art_address_wrong") };
@@ -209,7 +209,15 @@ function developerArt(
   if (code === "TV_NO_ANSWER" || state.remote === "sent") {
     return { art: "set", description: say(state, "art_set", hostIp) };
   }
-  return { art: "developer", description: say(state, "art_developer", hostIp) };
+  return { ...asReported(state), description: say(state, "art_developer", hostIp) };
+}
+
+/** Before the typing, the drawing shows what the TV reported: its switch and its address, if any. */
+function asReported(state: InstallerState): Pick<Page, "art" | "address"> {
+  return {
+    art: state.tv?.developerMode ? "developer-on" : "developer",
+    address: state.tv?.developerIp ?? ""
+  };
 }
 
 /** A problem that stops the wait: what is wrong, and Try again. */
@@ -237,9 +245,11 @@ function developerProblem(state: InstallerState, code: string): string {
   );
 }
 
-/** The line under the restart when the TV says that act is the one left. */
+/**
+ * The line under the restart. Nothing says that the TV has the right address: the TV's REST answer is
+ * the one it started with, and the person may have changed the dialog since.
+ */
 function restartHint(state: InstallerState, code: string | null): string | null {
-  if (code === "TV_NOT_RESTARTED" || code === "TV_CLOSES") return say(state, "dev_hint_restart");
   if (code === "TV_SILENT") return say(state, "dev_hint_silent");
   return null;
 }
@@ -251,8 +261,8 @@ function developerMode(state: InstallerState): Page {
   const hostIp = state.hostIp ?? "";
   const wrong = code === "HOST_IP_OTHER" || code === "HOST_IP_LOCAL";
   const page = {
-    ...developerArt(state, code),
-    address: wrong ? (tvAddress(state) ?? "") : hostIp
+    address: wrong ? (tvAddress(state) ?? "") : hostIp,
+    ...developerArt(state, code)
   };
   if (code && DEVELOPER_PROBLEMS.includes(code)) {
     return { ...page, words: developerProblem(state, code) };
@@ -340,15 +350,17 @@ function guided(
     const manual = remote === "no-dialog";
     return (
       '<div class="content">' +
-      headline(say(state, "guided_ask_title")) +
-      (manual ? body(keys(say(state, "guided_manual"))) : "") +
+      // The question is answered while the address is typed: the step's own title stands then.
+      headline(working ? opening.title : say(state, "guided_ask_title")) +
+      (manual && !working ? body(keys(say(state, "guided_manual"))) : "") +
       "</div>" +
-      actions(
-        manual
-          ? open("sec")
-          : secondary(say(state, "guided_no"), { type: "tv-no-dialog" }, working),
-        type(say(state, manual ? "remote_type" : "guided_yes", address), "pri")
-      ) +
+      // While the keys go, the presses give way to the line that says so.
+      (working
+        ? ""
+        : actions(
+            manual ? open("sec") : secondary(say(state, "guided_no"), { type: "tv-no-dialog" }),
+            type(say(state, manual ? "remote_type" : "guided_yes", address), "pri")
+          )) +
       pressStatus(state) +
       after
     );
@@ -359,7 +371,7 @@ function guided(
     attention +
     opening.intro +
     "</div>" +
-    actions("", open("pri")) +
+    (working ? "" : actions("", open("pri"))) +
     pressStatus(state, say(state, "guided_once")) +
     after
   );
@@ -710,8 +722,9 @@ function lockAddress(state: InstallerState, foot: string): Page {
       : null;
   const opening = { title: say(state, "lock_title"), intro: body(sayHtml(state, "guided_apps")) };
   return {
-    art: "set",
-    address: "127.0.0.1",
+    ...(state.remote === "sent"
+      ? { art: "set" as const, address: "127.0.0.1" }
+      : asReported(state)),
     description: say(state, "art_lock"),
     words: guided(state, "127.0.0.1", opening, hint, foot, !!state.lockLate)
   };
@@ -852,7 +865,7 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: st
           say(state, install === "busy" ? "update_busy" : "update_now", extras.update.version)
         ) +
         "</button>"
-      : '<a class="btn sec" href="' +
+      : '<a class="btn ref" href="' +
         escapeHtml(extras.update.url) +
         '" target="_blank" rel="noopener noreferrer">' +
         escapeHtml(say(state, "update_out", extras.update.version)) +
@@ -860,7 +873,7 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: st
   const helpLink =
     state.step === "done"
       ? ""
-      : '<a class="btn sec" href="' +
+      : '<a class="btn ref" href="' +
         HELP_URL +
         '" target="_blank" rel="noopener noreferrer">' +
         escapeHtml(say(state, "nav_help")) +

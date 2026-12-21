@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Tv(val ip: String, val name: String, val model: String)
+/** A TV as its REST answer gave it: Developer mode and the Host PC IP it started with. */
+data class Tv(val ip: String, val name: String, val model: String, val developerMode: Boolean = false, val developerIp: String? = null)
 
 /**
  * A sentence the engine named (types.ts, Words): a key of installer_strings.xml and its values. The
@@ -86,7 +87,12 @@ data class EngineState(
         }
 
         private fun tv(json: JSONObject?): Tv? =
-            json?.let { Tv(it.optString("ip"), it.optString("name"), it.optString("model")) }
+            json?.let {
+                Tv(
+                    it.optString("ip"), it.optString("name"), it.optString("model"),
+                    it.optBoolean("developerMode"), if (it.isNull("developerIp")) null else it.optString("developerIp"),
+                )
+            }
 
         fun parse(text: String): EngineState {
             val json = JSONObject(text)

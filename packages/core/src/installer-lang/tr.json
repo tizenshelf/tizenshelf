@@ -106,7 +106,6 @@
   "dev_late": "Hâlâ bekleniyor. Developer mode açık mı ve TV yeniden başladı mı?",
   "dev_check_now": "Şimdi denetle",
   "check_again": "Yeniden denetle",
-  "dev_hint_restart": "TV'deki adres doğru.",
   "dev_hint_silent": "TV yanıt vermiyor. Yeniden başlarken bu normaldir.",
   "dev_address_changed": {
     "computer": "Bu bilgisayarın adresi değişti. Yeni adresi TV'ye girin.",
@@ -294,7 +293,7 @@
   "guided_yes": "Evet, {1} yaz",
   "guided_again": "Tekrar yaz",
   "guided_no": "Hayır",
-  "guided_manual": "Apps ekranında kumandada [1][2][3][4][5] tuşlarına basın. Rakam tuşları yok mu? [123] tuşuna basın, rakamları yazın ve Done seçin.",
+  "guided_manual": "App settings bölümünde [123] tuşuna basın, [1][2][3][4][5] yazın ve Done seçin.",
   "guided_check_title": "Adresi kontrol edin, sonra yeniden başlatın",
   "there_body": "Sürüm {1}. TV'de kendini günceller; ayarlarını ve uygulamalarını korur.",
   "there_current": "Sürüm {1}. Yüklenecek bir şey yok.",

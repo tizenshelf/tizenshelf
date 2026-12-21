@@ -142,7 +142,6 @@ export const INSTALLER_STRINGS = {
   dev_late: "Still waiting. Is Developer mode on, and did the TV restart?",
   dev_check_now: "Check now",
   check_again: "Check again",
-  dev_hint_restart: "The TV has the right address.",
   dev_hint_silent: "The TV does not answer. That is normal while it restarts.",
   dev_address_changed: "{Here} has a new address. Enter the new one on the TV.",
   dev_still_waiting:
@@ -316,8 +315,7 @@ export const INSTALLER_STRINGS = {
   guided_yes: "Yes, type {1}",
   guided_again: "Type again",
   guided_no: "No",
-  guided_manual:
-    "In Apps, press [1][2][3][4][5] on the remote. No number keys? Press [123], type the numbers, then choose Done.",
+  guided_manual: "In App settings, press [123], type [1][2][3][4][5], then choose Done.",
   guided_check_title: "Check the address, then restart",
 
   // Done

@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** What the TV shows. */
-enum class Art { SEARCH, FOUND, NO_TV, WIFI, DEVELOPER, SET, ADDRESS_WRONG, TRUSTED, SIGN_IN, INSTALLING, INSTALL_FAILED, STOPPED, DONE }
+enum class Art { SEARCH, FOUND, NO_TV, WIFI, DEVELOPER, DEVELOPER_ON, SET, ADDRESS_WRONG, TRUSTED, SIGN_IN, INSTALLING, INSTALL_FAILED, STOPPED, DONE }
 
 /** The TV's own colours: a TV screen is dark in any room. */
 private val Bezel = Color(0xFF1D1B1A)
@@ -116,6 +116,7 @@ private fun Screen(art: Art, address: String, width: Dp) {
             drawCircle(Dim, 2.2f, Offset(24f, 39.5f))
         }
         Art.DEVELOPER -> DeveloperDialog(width, on = false, address = address, focus = null)
+        Art.DEVELOPER_ON -> DeveloperDialog(width, on = true, address = address, focus = null)
         Art.SET, Art.ADDRESS_WRONG -> DeveloperDialog(width, on = true, address = address, focus = "address")
         Art.TRUSTED -> Box(Modifier.width(width * 0.22f).aspectRatio(1f).background(Ok.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize(0.46f)) { units(24f) { drawPath(tick, Ok, style = Stroke(2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round)) } }
