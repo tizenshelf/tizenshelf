@@ -556,7 +556,9 @@ function useJobWords(
   name: string,
   busy: boolean,
   job: LiveJob | undefined,
-  failed: boolean
+  failed: boolean,
+  // (a cancelled download ends with no failure, and nothing is installed)
+  done: boolean
 ): string {
   const kind = useRef<string | null>(null);
   if (busy) {
@@ -573,7 +575,7 @@ function useJobWords(
           : "box.notInstalled",
       { name: name }
     );
-  return kind.current === "remove" ? "" : t("box.installed", { name: name });
+  return done && kind.current !== "undo" ? t("box.installed", { name: name }) : "";
 }
 
 /** The TV refused the update for its key while the page is open: the page asks at once. */
@@ -628,7 +630,7 @@ export function AppParts(props: {
   const { failed, problem, setExplain } = useProblem(props.store, e.id, busy);
   const refused = refusedForKey(props.state, e.id);
   useRefusal(refused, views);
-  const words = useJobWords(e.name, busy, job, problem !== undefined || refused);
+  const words = useJobWords(e.name, busy, job, problem !== undefined || refused, action === "open");
   const other = otherView(views, e, props.store, installed, { list: shots, at: shot }, failed);
   if (other) return other;
   const open = views.open;
