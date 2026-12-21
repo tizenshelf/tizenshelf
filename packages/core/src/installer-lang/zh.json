@@ -24,6 +24,8 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
+  "art_tonight": "今晚",
+  "art_continue": "從上次停下的地方繼續",
   "art_find": {
     "computer": "一台電視，以及正在尋找它的這台電腦",
     "phone": "一台電視，以及正在尋找它的這支手機"

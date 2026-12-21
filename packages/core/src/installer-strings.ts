@@ -72,6 +72,8 @@ export const INSTALLER_STRINGS = {
   art_developer_mode: "Developer mode",
   art_host_pc_ip: "Host PC IP",
   art_apps: "Apps",
+  art_tonight: "Tonight",
+  art_continue: "Continue where you stopped",
   art_find: "A TV, and {here} looking for it",
   art_developer:
     "The TV's Developer mode screen, still off; {here}'s address {1} goes in Host PC IP",

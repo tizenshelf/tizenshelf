@@ -2,7 +2,7 @@
 // The few lines the page runs in the browser: show the current view, send what the person does,
 // and keep what only the page knows: the open sheet, the step acknowledged, the time waited.
 
-import { motion, size } from "./tokens";
+import { motion } from "./tokens";
 
 // The little of the DOM these two use; the package builds without the DOM types.
 interface Box {
@@ -128,7 +128,8 @@ export const CLIENT_SCRIPT = `(function () {
     app.style.setProperty("--since", "0ms");
     if (app.offsetWidth >= 0) app.className = "in";
   }
-  // The window onto the TV shows 970 of the TV's units across on a narrow page, 1047 on a wide one.
+  // The window onto the TV holds 1000 x 720 of the TV's units at any size (Art.kt, cameraOf): Home and
+  // Apps from their left margin, Home down to its tiles' labels, Apps from its title.
   function fit() {
     var win = visible(".win");
     if (!win) return;
@@ -136,7 +137,14 @@ export const CLIENT_SCRIPT = `(function () {
     var root = html.style;
     root.setProperty("--ww", String(win.clientWidth));
     root.setProperty("--wh", String(win.clientHeight));
-    var z = String(win.clientWidth / (innerWidth > ${String(size.narrow)} ? 1047 : 970));
+    var scale = Math.min(win.clientWidth / 1000, win.clientHeight / 720);
+    if (!scale) return;
+    var across = win.clientWidth / scale;
+    var down = win.clientHeight / scale;
+    root.setProperty("--left", String(across >= 1648 ? 824 : Math.min(76 + across / 2, 1648 - across / 2)));
+    root.setProperty("--home", String(918 - down / 2));
+    root.setProperty("--apps", String(Math.max(392, 24 + down / 2)));
+    var z = String(scale);
     if (root.getPropertyValue("--z") === z) return;
     html.removeAttribute("data-fit");
     root.setProperty("--z", z);
@@ -148,13 +156,9 @@ export const CLIENT_SCRIPT = `(function () {
   function settle(first) {
     var waves = app.querySelectorAll(".pb[data-p]");
     for (var i = 0; i < waves.length; i++) waves[i].style.setProperty("--p", waves[i].getAttribute("data-p"));
-    // The camera and the new tile's share, as custom properties: the page may carry no inline style.
-    var wins = app.querySelectorAll(".win[data-cx]");
-    for (var k = 0; k < wins.length; k++) {
-      wins[k].style.setProperty("--cx", wins[k].getAttribute("data-cx"));
-      wins[k].style.setProperty("--cy", wins[k].getAttribute("data-cy"));
-      wins[k].style.setProperty("--share", wins[k].getAttribute("data-share"));
-    }
+    // The new tile's share, as a custom property: the page may carry no inline style.
+    var wins = app.querySelectorAll(".win[data-share]");
+    for (var k = 0; k < wins.length; k++) wins[k].style.setProperty("--share", wins[k].getAttribute("data-share"));
     fit();
     // A part typed into a box of the TV's dialog drops in from above, as the key reaches the TV.
     var digits = app.querySelectorAll(".tb .v");

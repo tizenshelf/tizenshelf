@@ -24,6 +24,8 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
+  "art_tonight": "Esta noite",
+  "art_continue": "Continue onde ficou",
   "art_find": {
     "computer": "Uma TV, e este computador à procura dela",
     "phone": "Uma TV, e este telemóvel à procura dela"

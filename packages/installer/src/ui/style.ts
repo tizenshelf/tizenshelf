@@ -41,14 +41,16 @@ function segments(): string {
 function places(): string {
   const box = [64, 278, 492, 706];
   let out = "";
-  for (let i = 0; i < 7; i++) out += `.tile.p${String(i)}{left:${px(96 + i * 178)}}`;
-  for (let c = 0; c < 6; c++) out += `.at.k${String(c)}{left:${px(96 + c * 238)}}`;
+  // Home and Apps share one grid: columns 240 apart from 96, a tile 200 wide.
+  for (let c = 0; c < 6; c++) {
+    out += `.tile.p${String(c)},.at.k${String(c)}{left:${px(96 + c * 240)}}`;
+  }
   for (let r = 0; r < 3; r++) out += `.at.r${String(r)}{top:${px(220 + r * 156)}}`;
   box.forEach((x, i) => {
     out += `.tb.x${String(i)}{left:${px(x)}}.win[data-focus=b${String(i)}] .rbox{transform:translateX(${px(x)})}`;
     if (i < 3) out += `.bd.x${String(i)}{left:${px(x + 188)}}`;
   });
-  return out + `.tring{left:${px(96 + 3 * 178 - 12)}}.tlabel{left:${px(96 + 3 * 178 - 75)}}`;
+  return out + `.tring{left:${px(96 + 240 - 20)}}.tlabel{left:${px(96 + 240 - 75)}}`;
 }
 
 /** The TV in its own units (art.ts): every part at its place, as the phone draws it. */
@@ -66,29 +68,62 @@ function television(): string {
 /* The camera pans once the window has its size: opening or resizing the page does not zoom. */
 html[data-fit] .cam{transition:transform ${ms(motion.camera)} ${expo},opacity 320ms linear}
 .win[data-dim] .cam{opacity:.5}
+/* Where the camera looks (Art.kt, cameraOf): --left, --home and --apps follow the window's shape (client.ts, fit). */
+.win{--cx:var(--left,576);--cy:var(--home,558)}
+.win[data-scene=apps]{--cy:var(--apps,392)}
+.win[data-scene=dialog]{--cx:824;--cy:474}
+.win[data-scene=black]{--cx:824;--cy:660}
 .tvb{position:absolute;inset:0;border-radius:${px(22)};background:${tv.body};box-shadow:inset 0 0 0 ${px(2)} ${tv.rim};font-family:${font.family};color:${tv.ink}}
 .scr{position:absolute;left:${px(24)};top:${px(24)};width:${px(1600)};height:${px(900)};overflow:hidden;border-radius:${px(4)};background:${tv.glass}}
 .ly{position:absolute;inset:0;opacity:0;transition:opacity 260ms linear}
 .home{background:radial-gradient(${px(900)} ${px(520)} at 78% 18%,${tv.homeWarm},transparent 70%),radial-gradient(${px(1000)} ${px(640)} at 12% 0%,${tv.homeCool},transparent 70%),linear-gradient(170deg,${tv.homeTop},${tv.homeBottom} 64%)}
 .win[data-scene=home] .home{opacity:1;transition-duration:520ms}
-.clock{position:absolute;left:${px(96)};top:${px(70)};font-size:${px(30)};font-weight:${font.strong};color:${tv.ink2}}
-.tile{position:absolute;top:${px(650)};width:${px(150)};height:${px(150)};border-radius:${px(30)};overflow:hidden}
-.tile svg{display:block;width:100%;height:100%}
-.mine{overflow:visible;transition:transform 520ms ${expo}}
+.h1,.h3{position:absolute;left:${px(96)};white-space:nowrap}
+.h1{top:${px(318)};font-size:${px(64)};font-weight:${font.strong};line-height:1.25}
+.h1,.h3{transition:opacity 420ms ${expo}}
+/* The featured title gives way to the certificate over it. */
+.win[data-cert] .h1,.win[data-cert] .h3{opacity:0}
+.h3{top:${px(410)};font-size:${px(32)};color:${tv.ink3};line-height:1.35}
+.tile{position:absolute;top:${px(580)};width:${px(200)};height:${px(200)};border-radius:${px(40)};display:grid;place-items:center;transition:transform 420ms ${expo}}
+.tile svg{display:block;width:50%;height:50%;fill:${tv.ink}}
+/* The new tile takes the second place: the ones after it make room once. */
+.win[data-shelf] .home>.tile:not(.p0){transform:translateX(${px(240)})}
+.new{opacity:0;transition:opacity 420ms ${expo}}
+.win[data-shelf] .new{opacity:1}
+.mine{transition:transform 520ms ${expo}}
+.mine svg{width:100%;height:100%}
 .win[data-focused] .mine{transform:scale(1.08)}
-.veil{position:absolute;inset:0;border-radius:${px(30)};background:${tv.veil};transform-origin:50% 0;transform:scaleY(calc(1 - var(--share)));transition:transform ${ms(motion.share)} ${expo}}
-.alert{position:absolute;right:${px(-10)};top:${px(-10)};width:${px(40)};height:${px(40)};border-radius:50%;background:${tv.bad};box-shadow:0 0 0 ${px(6)} ${tv.glass};opacity:0}
+.under{position:absolute;inset:0;border-radius:${px(47)};overflow:hidden}
+.veil{position:absolute;inset:0;background:${tv.veil};transform-origin:50% 0;transform:scaleY(calc(1 - var(--share)));transition:transform ${ms(motion.share)} ${expo}}
+.alert{position:absolute;right:${px(-12)};top:${px(-12)};width:${px(48)};height:${px(48)};border-radius:50%;background:${tv.bad};box-shadow:0 0 0 ${px(6)} ${tv.glass};opacity:0}
 .win[data-failed] .alert{opacity:1}
-.tring{position:absolute;top:${px(638)};width:${px(174)};height:${px(174)};border-radius:${px(40)};box-shadow:inset 0 0 0 ${px(5)} ${tv.focus};opacity:0;transition:opacity 320ms linear}
-.tlabel{position:absolute;top:${px(834)};width:${px(300)};text-align:center;font-size:${px(24)};font-weight:${font.strong};opacity:0;transform:translateY(${px(8)});transition:opacity 360ms ${expo},transform 360ms ${expo}}
+.tring{position:absolute;top:${px(560)};width:${px(240)};height:${px(240)};border-radius:${px(63)};box-shadow:inset 0 0 0 ${px(6)} ${tv.focus};opacity:0;transition:opacity 320ms linear}
+.tlabel{position:absolute;top:${px(812)};width:${px(350)};text-align:center;font-size:${px(30)};font-weight:${font.strong};opacity:0;transform:translateY(${px(8)});transition:opacity 360ms ${expo},transform 360ms ${expo}}
 .win[data-focused] .tring,.win[data-focused] .tlabel{opacity:1;transform:none}
+.tick{position:absolute;left:${px(904)};top:${px(322)};width:${px(112)};height:${px(112)};border-radius:50%;background:${tv.trust};display:grid;place-items:center;opacity:0;transform:translateY(${px(24)});transition:opacity 320ms ${expo},transform 320ms ${expo}}
+.tick svg{width:70%;height:70%;fill:${tv.onWhite}}
+.win[data-trusted] .tick{opacity:1;transform:none}
+.dark{background:${tv.dark};transition:opacity 420ms ${expo}}
+.win[data-cert] .dark{opacity:1}
+.cert{position:absolute;left:${px(246)};top:${px(346)};width:${px(620)};height:${px(376)};border-radius:${px(20)};background:${tv.paper};color:${tv.onWhite};opacity:0;transform:translateY(${px(48)});transition:opacity 420ms ${expo},transform 420ms ${expo}}
+.win[data-cert] .cert{opacity:1;transform:none}
+.cs,.cm{position:absolute;left:${px(52)};white-space:nowrap}
+.cs{top:${px(46)};font-size:${px(48)};font-weight:${font.strong};line-height:1.25}
+.cm{top:${px(112)};font-size:${px(32)};line-height:1.35}
+.cl{position:absolute;left:${px(52)};height:${px(14)};border-radius:${px(7)};background:${tv.paperLine}}
+.cl.l1{top:${px(208)};width:${px(330)}}.cl.l2{top:${px(244)};width:${px(290)}}.cl.l3{top:${px(280)};width:${px(180)}}
+.cert svg{position:absolute;left:${px(440)};top:${px(188)};width:${px(132)};height:${px(164)}}
+.rib{fill:${tv.sealDeep}}.seal{fill:${tv.seal}}.edge{fill:none;stroke:${tv.sealEdge};stroke-width:3}.cert .ok{fill:${tv.white}}
 .apps{background:linear-gradient(170deg,${tv.appsTop},${tv.appsBottom} 70%)}
 .win[data-scene=apps] .apps,.win[data-scene=dialog] .apps{opacity:1;transition-duration:380ms}
-.h2{position:absolute;left:${px(96)};top:${px(76)};font-size:${px(52)};font-weight:${font.strong}}
+/* The title goes under the open dialog, or a long one shows a piece of a word beside it. */
+.h2{transition:opacity 220ms linear;position:absolute;left:${px(96)};top:${px(76)};font-size:${px(52)};font-weight:${font.strong}}
+.win[data-scene=dialog] .h2,.win[data-scene=black] .h2{opacity:0}
 .chip{position:absolute;right:${px(96)};top:${px(80)};width:${px(64)};height:${px(64)};border-radius:${px(32)};background:${tv.dialog};display:grid;place-items:center}
 .chip svg{width:${px(30)};height:${px(30)};fill:${tv.ink}}
-.at{position:absolute;width:${px(214)};height:${px(128)};border-radius:${px(20)};background:${tv.appTile};display:grid;place-items:center}
-.at i{width:${px(72)};height:${px(72)};border-radius:${px(16)}}
+.at{position:absolute;width:${px(200)};height:${px(128)};border-radius:${px(20)};background:${tv.appTile};display:grid;place-items:center}
+.at i{width:${px(72)};height:${px(72)};border-radius:${px(16)};display:grid;place-items:center}
+.at i svg{width:50%;height:50%;fill:${tv.ink}}
 ${tiles}
 .scrim{background:${tv.scrim};transition-duration:220ms}
 .dlg{position:absolute;left:${px(330)};top:${px(120)};width:${px(940)};height:${px(660)};border-radius:${px(28)};background:${tv.dialog};opacity:0;transform:scale(.94);transition:opacity 340ms ${expo},transform 340ms ${expo}}
@@ -117,7 +152,6 @@ ${places()}
 .win[data-focus=sw] .rsw,.win[data-focus^=b] .rbox{opacity:1}
 .black{background:${tv.black};transition:opacity 300ms ${motion.accelerate}}
 .win[data-scene=black] .black{opacity:1}
-.gloss{opacity:1;background:linear-gradient(118deg,${tv.gloss},${tv.clear} 38%);pointer-events:none}
 .led{position:absolute;left:${px(812)};top:${px(937)};width:${px(24)};height:${px(6)};border-radius:${px(3)};box-shadow:0 0 ${px(18)} ${px(6)} ${tv.ledGlow};background:${tv.led};opacity:0;transition:opacity 300ms linear}
 .win[data-scene=black] .led{opacity:1}
 `;
@@ -280,7 +314,7 @@ ${stagger}
 .bar{height:${px(56)};padding:0 ${px(size.space1 + 4)} 0 ${px(size.space3)}}
 .sl{padding:0 ${px(size.space3)}}
 .stage{display:flex;flex-direction:column;align-items:stretch;padding:${px(14)} ${px(12)} 0}
-.art{width:100%;aspect-ratio:388/318;max-height:min(${px(318)},38vh);margin:0 auto}
+.art{width:100%;aspect-ratio:1000/720;max-height:38vh}
 .words{flex:1;padding:${px(28)} ${px(12)} 0}
 .words>.acts.wait{margin-top:${px(size.space2 + 2)};padding-top:0}
 /* The actions float at the bottom while the words scroll under them, behind a fade into the ground;
@@ -299,8 +333,8 @@ ${stagger}
 .in .words>*,.in .content>*{animation:fadein ${ms(motion.reduced)} linear both}
 .segs i::before,.pb i,.veil,.part i::before{transition:none}
 .cam,html[data-fit] .cam{transition:opacity ${ms(motion.reduced)} linear}
-.ly,.dlg,.ring,.rbox,.tring,.tlabel,.black,.led,.ind,.mine,.part{transition:opacity ${ms(motion.reduced)} linear!important}
-.dlg,.mine,.tlabel{transform:none!important}
+.ly,.dlg,.ring,.rbox,.tring,.tlabel,.black,.led,.ind,.tile,.new,.tick,.cert,.h1,.h2,.h3,.part{transition:opacity ${ms(motion.reduced)} linear!important}
+.dlg,.mine,.tlabel,.tick,.cert{transform:none!important}
 .win[data-focused] .mine{transform:scale(1.08)!important}
 .pri:not(:disabled):active,.sec:not(:disabled):active{transform:none}
 }

@@ -88,22 +88,27 @@ export const tv = {
   appsBottom: "#0b0d11",
   /** Over the new tile, lifting as the install goes. */
   veil: "rgba(10, 12, 16, 0.74)",
-  gloss: "rgba(255, 255, 255, 0.05)",
-  clear: "rgba(255, 255, 255, 0)",
   white: "#ffffff",
   /** The TizenShelf mark's tile, top left to bottom right. */
   markLight: "#ffc58a",
   markMid: "#ff8a4c",
   markDeep: "#e5532e",
-  /** App tiles without names or logos, top left to bottom right. */
+  /** App tiles, top left to bottom right: quiet, so the new tile is the bright one. */
   tiles: [
-    ["#5b8def", "#2f5bc4"],
-    ["#e5484d", "#9e2a2f"],
-    ["#3fb68b", "#1e7a5a"],
-    ["#8e6be8", "#5a3db3"],
-    ["#f2b33d", "#b9781b"],
-    ["#4cc3d9", "#237f93"]
-  ]
+    ["#3e5f9e", "#22386a"],
+    ["#8e3a44", "#551f28"],
+    ["#2f7a63", "#184638"],
+    ["#65509e", "#3a2c68"],
+    ["#2d7284", "#17414d"]
+  ],
+  /** The tick of a TV that trusts this device, and Samsung's certificate with its seal. */
+  trust: "#82e09f",
+  paper: "#f4f1ec",
+  paperLine: "#cfc9c1",
+  seal: "#3e5f9e",
+  sealDeep: "#22386a",
+  sealEdge: "rgba(255, 255, 255, 0.5)",
+  dark: "rgba(0, 0, 0, 0.6)"
 } as const;
 
 /** Pixels. Space runs on a base of 8. */
