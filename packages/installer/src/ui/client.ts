@@ -110,6 +110,7 @@ export const CLIENT_SCRIPT = `(function () {
   var misses = 0;
   var still = 0;
   var late = 0;
+  var waiting = false;
   var morph = ${morph.toString()};
   var paint = ${paint.toString()};
   function visible(selector) {
@@ -148,14 +149,22 @@ export const CLIENT_SCRIPT = `(function () {
         ["data-open", "data-noanswer", "data-tab", "data-still", "data-late"].forEach(function (name) { app.removeAttribute(name); });
         if (now === "find" || now === "developer-mode") app.removeAttribute("data-ack");
       }
+      if (!first) heading();
+    }
+    // The wait for the TV starts once the address is typed (its line shows then): Check again and
+    // the likeliest question come 30 seconds after it, what usually went wrong after three minutes.
+    // The lock step needs none: the engine says when its answer is late (lockLate).
+    var waits = step === "developer-mode" && !!app.querySelector(".acts.stack.wait");
+    if (waits !== waiting) {
+      waiting = waits;
       clearTimeout(still);
       clearTimeout(late);
-      // The wait checks by itself: Check again and the likeliest question come after 30 seconds.
-      if (now === "developer-mode") late = setTimeout(function () { app.setAttribute("data-late", ""); }, 30000);
-      // Three minutes without an answer: the page says what usually went wrong, or how to move on.
-      // The lock step needs none: the engine says when its answer is late (lockLate).
-      if (now === "developer-mode") still = setTimeout(function () { app.setAttribute("data-still", ""); }, 180000);
-      if (!first) heading();
+      app.removeAttribute("data-late");
+      app.removeAttribute("data-still");
+      if (waits) {
+        late = setTimeout(function () { app.setAttribute("data-late", ""); }, 30000);
+        still = setTimeout(function () { app.setAttribute("data-still", ""); }, 180000);
+      }
     }
     if (!scanned && app.querySelector("[data-autoscan]")) {
       scanned = true;

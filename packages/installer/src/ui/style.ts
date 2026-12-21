@@ -76,19 +76,17 @@ a{color:var(--l)}
 .steps>li{counter-increment:s;position:relative;padding-inline-start:${px(size.stepBadge + size.space1 + 2)};margin-bottom:${px(size.space2 - 2)};color:var(--t2)}
 .steps>li::before{content:counter(s);position:absolute;inset-inline-start:0;top:${px(1)};width:${px(size.stepBadge)};height:${px(size.stepBadge)};border-radius:50%;background:var(--r);color:var(--t);display:grid;place-items:center;font-size:${px(size.small - 2)};font-weight:${font.strong};line-height:1}
 .att{color:var(--t);font-size:${px(size.small)};margin-top:${px(size.space1 / 2)}}
-.press{margin-top:${px(size.space1)}}
 .steps>li.lead::before{top:${px((size.control - size.stepBadge) / 2)}}
-.lead>div>.press{margin-top:0}
 .answer{display:grid;margin-top:${px(size.space1 + 4)}}
 .answer>*{grid-area:1/1;min-width:0}
 .lines{display:grid;gap:${px(size.space1 + 4)}}
 .keep{visibility:hidden}
+.status{min-height:${px(size.quiet)};margin-top:${px(size.space2)}}
+.status .mini{margin:0}
 .said{display:flex;gap:${px(size.space1 + 4)};color:var(--t)}
-.said+.or{margin-top:${px(size.space1)}}
 .said .ic{width:${px(size.mark)};height:${px(size.mark)};margin-top:${px(size.space1 / 4 + 1)}}
 .said.ask .ic{fill:var(--a)}.said.ok .ic{fill:var(--ok)}.said.bad .ic{fill:var(--bad)}
 .dot{flex:none;width:${px(size.space1)};height:${px(size.space1)};margin:${px(size.space1)} ${px(5)} 0;border-radius:50%;background:var(--a)}
-.or{color:var(--t2)}
 kbd{font:inherit;font-size:${px(size.small - 2)};font-weight:${font.strong};display:inline-block;min-width:${font.keyWidth};text-align:center;line-height:1.6;padding:0 ${px(size.space1 - 1)};margin:0 ${px(size.hairline)};border-radius:${px(size.keyRadius)};background:var(--o);color:var(--t)}
 .addr{display:flex;align-items:center;gap:${px(size.space1)};margin-top:${px(size.space1 + 6)};max-width:${px(size.line)};padding-block:${px(size.space1 / 2)};padding-inline:${px(size.space2)} ${px(size.space1 / 2)};border-radius:${px(size.radius - 2)};background:var(--r)}
 .addr>div{flex:1;min-width:0;display:flex;align-items:center;gap:${px(size.space1)}}
@@ -169,7 +167,7 @@ input:not([type=radio]):focus,textarea:focus{outline:none;box-shadow:inset 0 0 0
 .words{max-width:${px(size.words)};width:100%;justify-self:center}
 .hl{font-size:${px(size.narrowHeadline)}}
 }
-@media (max-width:${px(size.words)}){.acts .pri,.press .pri{width:100%;min-width:0}}
+@media (max-width:${px(size.words)}){.acts .pri{width:100%;min-width:0}}
 /* A 27-inch 1440p screen at 100 %: the same layout, a quarter larger, so it is not a small island. */
 @media (min-width:${px(size.wide)}) and (min-height:${px(size.wideHeight)}){.bar,.sl,.stage{zoom:1.25}}
 /* Reduced motion: opacity only, nothing slides. */

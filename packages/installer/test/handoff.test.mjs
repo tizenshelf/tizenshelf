@@ -90,7 +90,6 @@ async function atHandoff(overrides = {}, tv = TV, listed = "") {
   const engine = createEngine(deps);
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: tv.ip });
-  await engine.act({ type: "check" });
   // The warning, where the TV has a TizenShelf that did not answer.
   assert.equal(engine.state().step, listed ? "warning" : "sign-in");
   await engine.act({ type: "set-up-again" });
@@ -228,7 +227,6 @@ test("a store that gives a request for its key gets a renewal: nothing is instal
   const engine = createEngine(deps);
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
-  await engine.act({ type: "check" });
   assert.equal(engine.state().step, "sign-in");
   assert.deepEqual(engine.state().notices, []);
   await engine.act({

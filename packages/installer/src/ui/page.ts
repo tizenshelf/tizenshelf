@@ -3,6 +3,7 @@
 // (installer-android/android-src/Screens.kt), laid out for a desktop browser window: the TV
 // drawing on the left, the step's words and its actions on the right.
 
+import { UNRELEASED } from "../engine/there";
 import type { InstallerState } from "../engine/types";
 import { installerLanguage, useInstallerLanguage } from "@tizenshelf/core/dist/installer-strings";
 import { escapeHtml, tvBody, tvScreen } from "./art";
@@ -172,14 +173,6 @@ function find(state: InstallerState): Page {
   };
 }
 
-const DEVELOPER_PROBLEMS = [
-  "HOST_IP_OTHER",
-  "HOST_IP_LOCAL",
-  "TV_NO_ANSWER",
-  "NO_HOST_IP",
-  "FAILED"
-];
-
 /**
  * The wait for the TV, which checks by itself: the held button says what it waits for. Once it has
  * run a while (the page sets data-late), the likeliest question shows and the button checks at once.
@@ -198,14 +191,6 @@ function waitLine(state: InstallerState, checking: boolean): string {
 /** A wait under a page whose main action is above it: the line under way, not a second button. */
 function waitingLine(text: string): string {
   return '<p class="waiting" role="status">' + DOT + escapeHtml(text) + "</p>";
-}
-
-/** After the press, the restart: one line, and under it what the TV said about it, if anything. */
-function restartLine(state: InstallerState, hint: string | null): string {
-  return (
-    body(sayHtml(state, "dev_step_restart"), " after") +
-    (hint ? '<p class="att" role="status">' + escapeHtml(hint) + "</p>" : "")
-  );
 }
 
 /** The drawing: the TV's wrong address, a restart, the setting, or Developer Mode itself. */
@@ -230,19 +215,7 @@ function developerArt(
 /** A problem that stops the wait: what is wrong, and Try again. */
 function developerProblem(state: InstallerState, code: string): string {
   let content: string;
-  if (code === "HOST_IP_OTHER" || code === "HOST_IP_LOCAL") {
-    // Name the TV's wrong number only when the engine read it.
-    const has = tvAddress(state);
-    content =
-      headline(say(state, "problem_address_title")) +
-      body(
-        has ? sayHtml(state, "problem_address_has", has) : sayHtml(state, "problem_address_unknown")
-      ) +
-      // The same press as the step: it types the right address over the wrong one.
-      (state.remoteStop
-        ? byHand(state, state.hostIp ?? "", "lock_step_address", "dev_or_enter")
-        : setUp(state, state.hostIp ?? "", sayHtml(state, "auto_intro")));
-  } else if (code === "TV_NO_ANSWER") {
+  if (code === "TV_NO_ANSWER") {
     // The heading says it; the line under it, where to look.
     content =
       headline(say(state, "problem_network_title")) + failure(say(state, "problem_network_body"));
@@ -259,28 +232,23 @@ function developerProblem(state: InstallerState, code: string): string {
     "</div>" +
     actions(
       code === "NO_HOST_IP" ? "" : help(state),
-      // A wrong address has the press above as its main action: checking is the other way.
-      button(
-        code === "HOST_IP_OTHER" || code === "HOST_IP_LOCAL" ? "sec" : "pri",
-        say(state, "try_again"),
-        { "data-act": act({ type: "check" }) },
-        !!state.busy
-      )
+      button("pri", say(state, "try_again"), { "data-act": act({ type: "check" }) }, !!state.busy)
     )
   );
 }
 
-/** The line under the restart act when the TV says that act is the one left. */
+/** The line under the restart when the TV says that act is the one left. */
 function restartHint(state: InstallerState, code: string | null): string | null {
   if (code === "TV_NOT_RESTARTED" || code === "TV_CLOSES") return say(state, "dev_hint_restart");
   if (code === "TV_SILENT") return say(state, "dev_hint_silent");
   return null;
 }
 
+const DEVELOPER_PROBLEMS = ["TV_NO_ANSWER", "NO_HOST_IP", "FAILED"];
+
 function developerMode(state: InstallerState): Page {
   const code = state.problem?.code ?? null;
   const hostIp = state.hostIp ?? "";
-  const checking = !!state.busy;
   const wrong = code === "HOST_IP_OTHER" || code === "HOST_IP_LOCAL";
   const page = {
     ...developerArt(state, code),
@@ -289,115 +257,127 @@ function developerMode(state: InstallerState): Page {
   if (code && DEVELOPER_PROBLEMS.includes(code)) {
     return { ...page, words: developerProblem(state, code) };
   }
+  // Until the first check answered, the steps are not shown: a TV that trusts this device goes on.
+  if (state.firstCheck) {
+    return {
+      ...page,
+      words:
+        '<div class="content">' +
+        headline(say(state, "dev_title")) +
+        "</div>" +
+        waiting(say(state, "dev_checking"))
+    };
+  }
+  // A wrong address after the restart: what the TV has, then the same steps again.
+  const has = tvAddress(state);
+  const opening = wrong
+    ? {
+        title: say(state, "problem_address_title"),
+        intro:
+          body(
+            has
+              ? sayHtml(state, "problem_address_has", has)
+              : sayHtml(state, "problem_address_unknown")
+          ) + body(sayHtml(state, "guided_apps"))
+      }
+    : { title: say(state, "dev_title"), intro: body(sayHtml(state, "guided_apps")) };
   // Back here from a TV that answered: nothing is checked until the person asks.
   const foot =
-    state.paused && !checking
-      ? actions("", primary(say(state, "dev_check_now"), { type: "check" }))
-      : '<div class="acts stack wait">' + waitLine(state, checking) + "</div>";
-  const restartAct = step(sayHtml(state, "dev_step_restart"), "", restartHint(state, code));
+    state.paused && !state.busy
+      ? actions("", secondary(say(state, "dev_check_now"), { type: "check" }))
+      : '<div class="acts stack wait">' + waitLine(state, !!state.busy) + "</div>";
   return {
     ...page,
-    words:
-      '<div class="content">' +
-      headline(say(state, "dev_title")) +
-      (state.remoteStop
-        ? body(sayHtml(state, STOP_WORDS[state.remoteStop])) +
-          byHand(state, hostIp, "dev_step_switch", "dev_or_enter", restartAct)
-        : setUp(state, hostIp, sayHtml(state, "auto_intro")) +
-          restartLine(state, restartHint(state, code))) +
-      // Shown by the page after three minutes without an answer.
-      mini(say(state, "dev_still_waiting"), " if-still") +
-      "</div>" +
-      foot
+    // Back from a TV that answered, or a check by hand under way: the foot says so on every page.
+    words: guided(
+      state,
+      hostIp,
+      opening,
+      restartHint(state, code),
+      foot,
+      state.paused || !!state.busy
+    )
   };
 }
 
 /**
- * The steps with the remote, where the installer cannot see the TV's screen: Apps, the keys, the
- * dialog (`switchKey`), where the press types the address or the person enters it (`enterKey`).
+ * The steps on the TV, one page each as the person goes: open the dialog with a press ("open"),
+ * say whether it opened and have the address typed ("ask"), then check it, choose OK and restart
+ * ("check"). The TV reports nothing of its dialog, so each page asks for an act, never claims a
+ * result. What a press is doing is a line of its own under the buttons.
  */
-function byHand(
+function guided(
   state: InstallerState,
   address: string,
-  switchKey: "dev_step_switch" | "lock_step_address",
-  enterKey: "dev_or_enter" | "lock_or_enter",
-  after = ""
+  opening: { title: string; intro: string },
+  hint: string | null,
+  foot: string,
+  footAlways = false
 ): string {
-  return (
-    '<ol class="steps">' +
-    step(sayHtml(state, "dev_step_apps")) +
-    step(keys(say(state, "dev_step_keys"))) +
-    step(
-      keys(say(state, switchKey)),
-      typePress(state, address) +
-        orElse(sayHtml(state, enterKey)) +
-        (address === "127.0.0.1" ? "" : addressBox(state, address, false))
-    ) +
-    after +
-    "</ol>"
-  );
-}
-
-/** The smaller press that only types the address, into a dialog the person opened. */
-function typePress(state: InstallerState, address: string): string {
-  const working = state.remote !== null && REMOTE_WORKING.includes(state.remote);
-  return (
-    '<div class="press">' +
-    button(
-      "ton" + (working && state.remoteFor === "type" ? " held" : ""),
-      say(state, "remote_type", address),
-      { "data-act": act({ type: "tv-type-address" }) },
-      working || !address
-    ) +
-    "</div>"
-  );
-}
-
-/**
- * The press that opens Developer mode on the TV, and under it what the person does next: the TV
- * reports nothing of its dialog, so each line is an act, never a result. Before the press, and after
- * a refusal, `intro` says what the press does. The press that types the address stands below, also
- * for a TV where the dialog did not open.
- */
-function setUp(state: InstallerState, address: string, intro: string): string {
+  const after = footAlways ? foot : "";
   const { remote } = state;
   const working = remote !== null && REMOTE_WORKING.includes(remote);
-  let said: string;
+  const typing = state.remoteFor === "type" && remote !== "sent";
+  const type = (label: string, kind: string): string =>
+    button(kind, label, { "data-act": act({ type: "tv-type-address" }) }, working);
+  const open = (kind: string): string =>
+    button(kind, say(state, "guided_open"), { "data-act": act({ type: "tv-set-up" }) }, working);
+  const attention = hint ? '<p class="att" role="status">' + escapeHtml(hint) + "</p>" : "";
+  if (remote === "sent") {
+    return (
+      '<div class="content">' +
+      headline(say(state, "guided_check_title")) +
+      '<ol class="steps">' +
+      step(sayHtml(state, "auto_check"), addressBox(state, address, false, true)) +
+      step(sayHtml(state, "dev_step_restart"), "", hint) +
+      "</ol>" +
+      "</div>" +
+      actions(type(say(state, "guided_again"), "sec"), "") +
+      foot
+    );
+  }
+  if (remote === "on" || remote === "no-dialog" || typing) {
+    const manual = remote === "no-dialog";
+    return (
+      '<div class="content">' +
+      headline(say(state, "guided_ask_title")) +
+      (manual ? body(keys(say(state, "guided_manual"))) : "") +
+      "</div>" +
+      actions(
+        manual
+          ? open("sec")
+          : secondary(say(state, "guided_no"), { type: "tv-no-dialog" }, working),
+        type(say(state, manual ? "remote_type" : "guided_yes", address), "pri")
+      ) +
+      pressStatus(state) +
+      after
+    );
+  }
+  return (
+    '<div class="content">' +
+    headline(opening.title) +
+    attention +
+    opening.intro +
+    "</div>" +
+    actions("", open("pri")) +
+    pressStatus(state, say(state, "guided_once")) +
+    after
+  );
+}
+
+/** What a press is doing, or `idle` before it: a line in its own place, with room kept for it. */
+function pressStatus(state: InstallerState, idle = ""): string {
+  const { remote } = state;
+  let said = idle ? '<p class="mini">' + escapeHtml(idle) + "</p>" : "";
   if (remote === "connecting") said = answer("work", DOT, sayHtml(state, "remote_connecting"));
   else if (remote === "allow") said = answer("ask", icon(TV), sayHtml(state, "remote_allow"));
   else if (remote === "sending") said = answer("work", DOT, sayHtml(state, "remote_sending"));
   else if (remote === "denied") said = answer("bad", icon(ERROR), sayHtml(state, "remote_denied"));
-  else if (remote === "failed") said = answer("bad", icon(ERROR), sayHtml(state, "remote_failed"));
-  else if (remote === "on" || remote === "sent") {
-    // A TV where the dialog did not open: the person opens it, and the smaller press types.
-    const noDialog = orElse(keys(say(state, "auto_no_dialog"))) + typePress(state, address);
-    said =
-      remote === "on"
-        ? answer("ask", icon(TV), sayHtml(state, "auto_choose_on")) + noDialog
-        : answer("ask", icon(TV), sayHtml(state, "auto_check")) +
-          addressBox(state, address, false, true) +
-          noDialog;
-  } else said = "";
-  return (
-    body(intro) +
-    '<div class="press">' +
-    button(
-      "pri" + (working && state.remoteFor === "set-up" ? " held" : ""),
-      say(state, "auto_press"),
-      { "data-act": act({ type: "tv-set-up" }) },
-      working
-    ) +
-    '</div><div class="answer"><div role="status" class="lines">' +
-    said +
-    "</div></div>"
-  );
+  else if (remote === "failed" || state.remoteStop === "silent") {
+    said = answer("bad", icon(ERROR), sayHtml(state, "remote_failed"));
+  }
+  return '<div class="status" role="status">' + said + "</div>";
 }
-
-/** Why the set-up stopped, said above the steps with the remote. */
-const STOP_WORDS = {
-  old: "auto_old",
-  silent: "auto_silent"
-} as const;
 
 const REMOTE_WORKING = ["connecting", "allow", "sending"];
 const DOT = '<i class="dot"></i>';
@@ -466,7 +446,11 @@ function there(state: InstallerState, extras: ViewExtras): Page {
     words:
       '<div class="content">' +
       headline(say(state, "fail_other_cert_title")) +
-      body(sayHtml(state, store?.old ? "there_body" : "there_current", store?.version ?? "")) +
+      body(
+        !store || store.version === UNRELEASED
+          ? sayHtml(state, "there_nothing")
+          : sayHtml(state, store.old ? "there_body" : "there_current", store.version)
+      ) +
       openAnswer(state) +
       "</div>" +
       actions(broken, main)
@@ -499,11 +483,6 @@ function warning(state: InstallerState): Page {
         primary(say(state, "nav_back"), { type: "back" })
       )
   };
-}
-
-/** The other way to do what the button above it does: with the remote, or by hand. */
-function orElse(html: string): string {
-  return '<p class="or">' + html + "</p>";
 }
 
 /** The TV answered: the remote can go down. Shown before the sign-in or the install. */
@@ -707,7 +686,10 @@ function lock(state: InstallerState): Page {
     return (
       '<div class="acts stack">' +
       mini(say(state, missed)) +
-      button("pri", say(state, "lock_restarted"), { "data-act": act({ type: "locked" }) }) +
+      // The main press after the typing; beside an earlier stage's press, the quiet way.
+      button(state.remote === "sent" ? "pri" : "sec", say(state, "lock_restarted"), {
+        "data-act": act({ type: "locked" })
+      }) +
       "</div>"
     );
   };
@@ -726,20 +708,12 @@ function lockAddress(state: InstallerState, foot: string): Page {
     code === "LOCK_OFF" || code === "LOCK_NOT_SET" || code === "LOCK_SILENT"
       ? sayWords(state, state.problem?.words)
       : null;
-  const restartAct = step(sayHtml(state, "dev_step_restart"));
+  const opening = { title: say(state, "lock_title"), intro: body(sayHtml(state, "guided_apps")) };
   return {
     art: "set",
     address: "127.0.0.1",
     description: say(state, "art_lock"),
-    words:
-      '<div class="content">' +
-      headline(say(state, "lock_title")) +
-      (state.remoteStop
-        ? body(sayHtml(state, STOP_WORDS[state.remoteStop])) +
-          byHand(state, "127.0.0.1", "lock_step_address", "lock_or_enter", restartAct)
-        : setUp(state, "127.0.0.1", sayHtml(state, "auto_lock_intro")) + restartLine(state, hint)) +
-      "</div>" +
-      foot
+    words: guided(state, "127.0.0.1", opening, hint, foot, !!state.lockLate)
   };
 }
 
@@ -817,7 +791,7 @@ function readyFirst(state: InstallerState): boolean {
 
 /** The step's place in the flow, as the Android app's bar shows it; Done has none. */
 function stepNumber(state: InstallerState): number | null {
-  if (state.step === "find" || state.step === "there") return 1;
+  if (state.step === "find") return 1;
   if (state.step === "developer-mode") return 2;
   if (state.step === "warning" || state.step === "sign-in") return 3;
   if (state.step === "install" || state.step === "handoff") return 4;
@@ -848,21 +822,25 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: st
     (state.step === "install" && !state.busy && (!!state.problem || first));
   const number = stepNumber(state);
   // Before Continue, the TV's answer still belongs to Developer Mode.
-  const place =
-    number === null
+  // A TV that has TizenShelf is no step of the set-up: no place and no line.
+  const there = state.step === "there";
+  const place = there
+    ? ""
+    : number === null
       ? '<span class="pos">' + escapeHtml(say(state, "done")) + "</span>"
       : first
         ? position(state, 2, " on-ready") + position(state, number, " on-work")
         : position(state, number);
   const line = (n: number, extra = ""): string => '<i class="s' + String(n) + extra + '"></i>';
-  const done =
-    '<div class="sl" aria-hidden="true"' +
-    lang +
-    ">" +
-    (number !== null && first
-      ? line(2, " on-ready") + line(number, " on-work")
-      : line(number ?? 5)) +
-    "</div>";
+  const done = there
+    ? ""
+    : '<div class="sl" aria-hidden="true"' +
+      lang +
+      ">" +
+      (number !== null && first
+        ? line(2, " on-ready") + line(number, " on-work")
+        : line(number ?? 5)) +
+      "</div>";
   const install = extras.update?.install;
   const update = !extras.update
     ? ""

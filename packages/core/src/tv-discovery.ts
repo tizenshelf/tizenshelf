@@ -17,6 +17,8 @@ export interface Tv {
   developerMode: boolean;
   /** The Host PC IP the TV trusts, or null when it has none. */
   developerIp: string | null;
+  /** The model year its answer gives ("18_KANTM2_UHD" is 2018), when it gives one. */
+  year?: number;
   /** The TV's own id and Wi-Fi address as its answer gives them; not every model gives each. */
   id?: string;
   wifiMac?: string;
@@ -120,12 +122,14 @@ export function parseTv(ip: string, text: string): Tv | null {
     ? textOf(device.wifiMac).toLowerCase()
     : null;
   const own = id ?? topId;
+  const year = /^(\d\d)_/.exec(textOf(device.model));
   return {
     ip: ip,
     name: name,
     model: model,
     developerMode: textOf(device.developerMode) === "1" || device.developerMode === true,
     developerIp: developerIp || null,
+    ...(year ? { year: 2000 + Number(year[1]) } : {}),
     ...(own ? { id: own } : {}),
     ...(mac ? { wifiMac: mac } : {})
   };

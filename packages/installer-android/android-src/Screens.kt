@@ -239,7 +239,7 @@ private fun findState(state: EngineState): Int = when {
 }
 
 /** The problems the Developer Mode step shows as a problem screen rather than while waiting. */
-private val developerProblems = setOf("HOST_IP_OTHER", "HOST_IP_LOCAL", "TV_NO_ANSWER", "NO_HOST_IP", "FAILED")
+private val developerProblems = setOf("TV_NO_ANSWER", "NO_HOST_IP", "FAILED")
 
 /** The problems that deserve a buzz: the person has to act. Waiting for the TV does not. */
 private fun rejects(code: String): Boolean =
@@ -323,13 +323,16 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     LaunchedEffect(state.step) { if (state.step != "sign-in") memory.pasteOpen = false }
     // The remote in one hand, eyes on the TV: the phone stays awake while Developer Mode is set up.
     val remoteInHand = page == Page.DEVELOPER || page == Page.LOCK
-    // Paused after a back, the phone is not waiting for the TV: no "still no answer" either.
-    val waiting = page == Page.DEVELOPER && !state.paused
+    // The wait for the TV starts once the address is typed; paused after a back, the phone is not
+    // waiting for the TV: no "still no answer" either.
+    val waiting = page == Page.DEVELOPER && !state.paused && state.remote == "sent"
     DisposableEffect(remoteInHand) {
         view.keepScreenOn = remoteInHand
         onDispose { view.keepScreenOn = false }
     }
     LaunchedEffect(waiting) {
+        memory.late = false
+        memory.stillWaiting = false
         if (waiting) {
             delay(LATE_MS)
             memory.late = true
@@ -538,8 +541,6 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
                     code == "NO_HOST_IP" -> Art.WIFI
                     // Developer mode is drawn on once the address was typed into it.
                     restart || code == "TV_NO_ANSWER" || state.remote == "sent" -> Art.SET
-                    // The steps with the remote start at the switch.
-                    state.remoteStop != null -> Art.SWITCH
                     else -> Art.DEVELOPER
                 },
                 if (wrong) tvAddress(state).orEmpty() else hostIp,
@@ -588,6 +589,9 @@ private fun stepNumber(page: Page): Int? = when (page) {
 }
 
 private const val STEPS = 5
+
+/** The version of a store built without a release (there.ts, UNRELEASED). */
+private const val UNRELEASED = "0.0.1"
 
 /** On a wide window the words stand beside the drawing, in the middle of its height. */
 private val LocalWide = staticCompositionLocalOf { false }
@@ -655,9 +659,11 @@ private fun Stack(
         }
         Column(Modifier.fillMaxSize()) {
             val number = stepNumber(page)
+            // A TV that has TizenShelf is no step of the set-up: no place and no line.
+            val there = page == Page.THERE
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (number != null) stringResource(R.string.step_of, number.toString(), STEPS.toString()) else stringResource(R.string.done),
+                    if (there) "" else if (number != null) stringResource(R.string.step_of, number.toString(), STEPS.toString()) else stringResource(R.string.done),
                     style = MaterialTheme.typography.titleSmall,
                     color = extra.muted,
                     modifier = Modifier.weight(1f),
@@ -681,7 +687,7 @@ private fun Stack(
             }
             // The steps done, as a 2 dp line: it grows to the next step in 300 ms.
             val done by animateFloatAsState((number ?: STEPS) / STEPS.toFloat(), tween(300, easing = EmphasizedDecelerate), label = "steps done")
-            Box(Modifier.padding(horizontal = 24.dp).fillMaxWidth().height(2.dp).background(extra.hair)) {
+            Box(Modifier.padding(horizontal = 24.dp).fillMaxWidth().height(2.dp).graphicsLayer { alpha = if (there) 0f else 1f }.background(extra.hair)) {
                 Box(Modifier.fillMaxSize().graphicsLayer { scaleX = done; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }.background(MaterialTheme.colorScheme.onSurface))
             }
             if (wide) {
@@ -758,15 +764,19 @@ private fun ActionRow(modifier: Modifier = Modifier, actions: @Composable FlowRo
 
 // ---- Parts --------------------------------------------------------------------------------
 
+/** A step's heading; a new one fades through, unless [still] says the block around it already does. */
 @Composable
-private fun Headline(text: String) {
-    AnimatedContent(text, transitionSpec = { fadeThrough() }, label = "headline") { shown ->
-        Text(
-            shown,
-            style = MaterialTheme.typography.headlineLarge,
-            modifier = Modifier.padding(bottom = 10.dp).semantics { heading() },
-        )
+private fun Headline(text: String, still: Boolean = false) {
+    if (still) {
+        HeadlineText(text)
+        return
     }
+    AnimatedContent(text, transitionSpec = { fadeThrough() }, label = "headline") { HeadlineText(it) }
+}
+
+@Composable
+private fun HeadlineText(text: String) {
+    Text(text, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
 }
 
 @Composable
@@ -884,115 +894,112 @@ private fun Act(
     }
 }
 
-/** Why the set-up stopped, said above the steps with the remote (types.ts, remoteStop). */
-private fun stopWords(stop: String?): Int = when (stop) {
-    "old" -> R.string.auto_old
-    else -> R.string.auto_silent
+/**
+ * Where the person is on the TV (types.ts, remote): open the dialog with a press, say whether it
+ * opened and have the address typed, then check it, choose OK and restart. The TV reports nothing of
+ * its dialog, so each stage asks for an act, never claims a result.
+ */
+private enum class Stage { OPEN, ASK, CHECK }
+
+private fun stage(state: EngineState): Stage = when {
+    state.remote == "sent" -> Stage.CHECK
+    state.remote == "on" || state.remote == "no-dialog" || state.remoteFor == "type" -> Stage.ASK
+    else -> Stage.OPEN
 }
 
-/** The smaller press that only types [address], into a dialog the person opened. */
-@Composable
-private fun TypePress(state: EngineState, address: String) {
-    val working = state.remote in setOf("connecting", "allow", "sending")
-    Tonal(
-        stringResource(R.string.remote_type, address),
-        { Engine.act("tv-type-address") },
-        enabled = !working && address.isNotEmpty(),
-        held = working && state.remoteFor == "type",
-    )
-}
+private val pressing = setOf("connecting", "allow", "sending")
 
 /**
- * The press that opens Developer mode on the TV, and under it what the person does next: the TV
- * reports nothing of its dialog, so each line is an act, never a result. Before the press, and after
- * a refusal, [intro] says what it does. The press that types the address stands below, also for a TV
- * where the dialog did not open.
+ * The words of the stage the person is at. [title] and [above] head the open stage (a wrong address
+ * says what the TV has there); [hint] is what the TV said about the restart, under it.
  */
 @Composable
-private fun SetUp(state: EngineState, address: String, intro: Int) {
-    val remote = state.remote
-    val working = remote in setOf("connecting", "allow", "sending")
-    Column {
-        Body(html(intro))
-        Primary(stringResource(R.string.auto_press), { Engine.act("tv-set-up") }, enabled = !working, held = working && state.remoteFor == "set-up")
-        // With large text the answer may stand under the edge of the screen: it comes into view, once
-        // the words' column has grown to hold it (animateContentSize in StepFrame).
-        val view = remember { BringIntoViewRequester() }
-        LaunchedEffect(remote) {
-            if (remote == null) return@LaunchedEffect
-            delay(GROW_MS.toLong())
-            view.bringIntoView()
-        }
-        Column(
-            Modifier.padding(top = 8.dp).bringIntoViewRequester(view).semantics { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            when (remote) {
-                "connecting" -> Answer(null, R.string.remote_connecting)
-                "allow" -> Answer(Icons.tv, R.string.remote_allow, strong = true)
-                "sending" -> Answer(null, R.string.remote_sending)
-                "on", "sent" -> {
-                    if (remote == "on") {
-                        Answer(Icons.tv, R.string.auto_choose_on, strong = true)
-                    } else {
-                        // Typed: the person checks the address, large, and chooses OK.
-                        Answer(Icons.tv, R.string.auto_check, strong = true)
-                        AddressBox(null, address, indent = 0.dp, large = true)
-                    }
-                    // A TV where the dialog did not open: the person opens it, and the smaller press types.
-                    val (noDialog, inline) = keys(stringResource(R.string.auto_no_dialog))
-                    OrElse(noDialog, inline)
-                    TypePress(state, address)
+private fun GuidedWords(state: EngineState, address: String, title: String, hint: String?, above: @Composable () -> Unit = {}) {
+    AnimatedContent(stage(state) to (state.remote == "no-dialog"), transitionSpec = { fadeThrough() }, label = "guided") { (shown, manual) ->
+        Column {
+            when (shown) {
+                Stage.OPEN -> {
+                    Headline(title, still = true)
+                    above()
+                    Body(html(R.string.guided_apps))
                 }
-                "denied", "failed" -> Answer(Icons.error, if (remote == "denied") R.string.remote_denied else R.string.remote_failed, LocalExtra.current.bad)
+                Stage.ASK -> {
+                    Headline(stringResource(R.string.guided_ask_title), still = true)
+                    if (manual) {
+                        val (text, inline) = keys(stringResource(R.string.guided_manual))
+                        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, inlineContent = inline, modifier = Modifier.widthIn(max = 420.dp).padding(bottom = 16.dp))
+                    }
+                }
+                Stage.CHECK -> {
+                    Headline(stringResource(R.string.guided_check_title), still = true)
+                    Act(1, html(R.string.auto_check), after = {
+                        Spacer(Modifier.height(8.dp))
+                        AddressBox(null, address, indent = 0.dp, large = true)
+                    })
+                    Act(2, AnnotatedString(stringResource(R.string.dev_step_restart)), attention = hint)
+                }
             }
         }
     }
 }
 
-/** After the press, the restart: one line, and under it what the TV said about it, if anything. */
-@Composable
-private fun Restart(attention: String?) {
-    Text(stringResource(R.string.dev_step_restart), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(max = 420.dp).padding(top = 20.dp))
-    AnimatedVisibility(attention != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-        Text(attention.orEmpty(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
-    }
-}
-
-@Composable
-private fun AutoLine(mark: ImageVector, tint: Color, text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Mark(Modifier.size(18.dp)) { Icon(mark, null, tint = tint) }
-        Text(text, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
 /**
- * The steps with the remote, where the installer cannot see the TV's screen: Apps, the keys, the
- * dialog ([switch]), where the press types the address or the person enters it ([enter]).
+ * The presses of the stage, and under them what a press is doing, in a line of its own. [foot] is
+ * the wait for the TV, after the typing; with [always] it stands on every stage (a question to the
+ * person that does not wait for the keys).
  */
 @Composable
-private fun ByHand(state: EngineState, address: String, switch: Int, enter: AnnotatedString, attention: String? = null) {
-    Act(1, html(R.string.dev_step_apps))
-    val (keyText, inline) = keys(stringResource(R.string.dev_step_keys))
-    Act(2, keyText, inline = inline)
-    val (switchText, switchInline) = keys(stringResource(switch))
-    Act(
-        3,
-        switchText,
-        inline = switchInline,
-        attention = attention,
-        after = {
-            Spacer(Modifier.height(8.dp))
-            TypePress(state, address)
-            Spacer(Modifier.height(8.dp))
-            OrElse(enter)
-            if (address != LOCAL_IP) {
-                Spacer(Modifier.height(8.dp))
-                AddressBox(null, address, indent = 0.dp)
+private fun FlowRowScope.GuidedActions(state: EngineState, address: String, always: Boolean = false, foot: @Composable FlowRowScope.() -> Unit) {
+    val busy = state.remote in pressing
+    when (stage(state)) {
+        Stage.OPEN -> {
+            Primary(stringResource(R.string.guided_open), { Engine.act("tv-set-up") }, enabled = !busy)
+            PressStatus(state, stringResource(R.string.guided_once))
+            if (always) foot()
+        }
+        Stage.ASK -> {
+            val manual = state.remote == "no-dialog"
+            Primary(
+                stringResource(if (manual) R.string.remote_type else R.string.guided_yes, address),
+                { Engine.act("tv-type-address") },
+                enabled = !busy,
+            )
+            if (manual) {
+                Secondary(stringResource(R.string.guided_open), { Engine.act("tv-set-up") }, enabled = !busy)
+            } else {
+                Secondary(stringResource(R.string.guided_no), { Engine.act("tv-no-dialog") }, enabled = !busy)
             }
-        },
-    )
+            PressStatus(state)
+            if (always) foot()
+        }
+        Stage.CHECK -> {
+            Secondary(stringResource(R.string.guided_again), { Engine.act("tv-type-address") }, enabled = !busy)
+            foot()
+        }
+    }
+}
+
+/** What a press is doing, or [idle] before one; the line keeps its room, so the presses stay put. */
+@Composable
+private fun PressStatus(state: EngineState, idle: String? = null) {
+    val said = when {
+        state.remote == "connecting" -> R.string.remote_connecting
+        state.remote == "allow" -> R.string.remote_allow
+        state.remote == "sending" -> R.string.remote_sending
+        state.remote == "denied" -> R.string.remote_denied
+        state.remote == "failed" || state.remoteStop == "silent" -> R.string.remote_failed
+        else -> null
+    }
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.CenterStart) {
+        AnimatedContent(said, transitionSpec = { fadeThrough() }, label = "press") { shown ->
+            when (shown) {
+                null -> if (idle != null) Text(idle, style = MaterialTheme.typography.bodyMedium, color = LocalExtra.current.muted)
+                R.string.remote_allow -> Answer(Icons.tv, shown, strong = true)
+                R.string.remote_denied, R.string.remote_failed -> Answer(Icons.error, shown, LocalExtra.current.bad)
+                else -> Answer(null, shown)
+            }
+        }
+    }
 }
 
 /** What the TV does with a press: a mark, a dot while it is under way, and a sentence. */
@@ -1012,27 +1019,6 @@ private fun Mark(modifier: Modifier, content: @Composable () -> Unit) {
     val line = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
     Box(Modifier.heightIn(min = line), contentAlignment = Alignment.Center) {
         Box(modifier, contentAlignment = Alignment.Center) { content() }
-    }
-}
-
-/** The other way to do what the button above it does: with the remote, or by hand. */
-@Composable
-private fun OrElse(text: AnnotatedString, inline: Map<String, InlineTextContent> = emptyMap()) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, inlineContent = inline)
-}
-
-/** A press beside the main one, on a raised ground: it does part of what the main press does. */
-@Composable
-private fun Tonal(text: String, onClick: () -> Unit, enabled: Boolean = true, held: Boolean = false) {
-    val extra = LocalExtra.current
-    val colours = ButtonDefaults.buttonColors(
-        containerColor = extra.overlay,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        disabledContainerColor = extra.overlay.copy(alpha = if (held) 1f else 0.5f),
-        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (held) 1f else 0.5f),
-    )
-    Button(onClick, enabled = enabled && !held, colors = colours, shape = RoundedCornerShape(14.dp), modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 20.dp)) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1338,7 +1324,12 @@ private fun TherePage(state: EngineState, leave: () -> Unit) {
                     Mini(stringResource(R.string.update_none))
                 } else {
                     Headline(stringResource(R.string.fail_other_cert_title))
-                    Body(stringResource(if (old) R.string.there_body else R.string.there_current, state.store?.version.orEmpty()))
+                    val version = state.store?.version
+                    // A store built without a release says nothing of its version.
+                    Body(
+                        if (version == null || version == UNRELEASED) stringResource(R.string.there_nothing)
+                        else stringResource(if (old) R.string.there_body else R.string.there_current, version),
+                    )
                     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                         when (state.opening) {
                             "opening" -> Answer(null, R.string.there_opening)
@@ -1384,70 +1375,63 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
     val problem = code != null && code in developerProblems
     val hostIp = state.hostIp ?: memory.firstHostIp ?: ""
     val checking = state.busy != null
+    // Until the first check answered, no steps: a TV that trusts this phone goes on.
+    val first = state.firstCheck
+    val wrong = code == "HOST_IP_OTHER" || code == "HOST_IP_LOCAL"
+    val restartAttention = when (code) {
+        "TV_NOT_RESTARTED", "TV_CLOSES" -> stringResource(R.string.dev_hint_restart)
+        "TV_SILENT" -> stringResource(R.string.dev_hint_silent)
+        else -> null
+    }
     StepFrame(
         actions = {
-            AnimatedContent(problem, transitionSpec = { fadeThrough() }, label = "dev actions") { isProblem ->
+            AnimatedContent(if (problem) code else if (first) "first" else stage(state).name, transitionSpec = { fadeThrough() }, label = "dev actions") { shown ->
                 ActionRow(Modifier.fillMaxWidth()) {
-                    if (isProblem) {
-                        if (code == "NO_HOST_IP") {
-                            Primary(stringResource(R.string.wifi_settings), { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
-                        } else {
-                            // A wrong address has the press above as its main action: checking is the other way.
-                            if (code == "HOST_IP_OTHER" || code == "HOST_IP_LOCAL") {
-                                Secondary(stringResource(R.string.try_again), { Engine.act("check") }, enabled = !checking)
+                    when {
+                        shown == "first" -> Waiting(stringResource(R.string.dev_checking))
+                        // Back from a TV that answered, or a check by hand under way: the foot shows on every stage.
+                        !problem -> GuidedActions(state, hostIp, always = state.paused || checking) {
+                            if (state.paused && !checking) {
+                                // Back from a TV that answered: nothing is checked until the person asks.
+                                // Beside the stage's own press: the quiet way.
+                                Secondary(stringResource(R.string.dev_check_now), { Engine.act("check") })
                             } else {
-                                Primary(stringResource(R.string.try_again), { Engine.act("check") }, enabled = !checking)
+                                WaitLine(state.busy, memory.late)
                             }
+                        }
+                        code == "NO_HOST_IP" -> Primary(stringResource(R.string.wifi_settings), { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
+                        else -> {
+                            Primary(stringResource(R.string.try_again), { Engine.act("check") }, enabled = !checking)
                             Secondary(stringResource(R.string.get_help), { open(helpFor(Page.DEVELOPER)) })
                         }
-                    } else if (state.paused && !checking) {
-                        // Back from a TV that answered: nothing is checked until the person asks.
-                        Primary(stringResource(R.string.dev_check_now), { Engine.act("check") })
-                    } else {
-                        WaitLine(state.busy, memory.late)
                     }
                 }
             }
         },
     ) {
         AnimatedContent(
-            if (problem) code else null,
+            if (problem) code else if (first) "first" else null,
             transitionSpec = { fadeThrough() },
             label = "dev state",
         ) { shownCode ->
             Column {
                 when (shownCode) {
+                    "first" -> Headline(stringResource(R.string.dev_title))
                     null -> {
-                        Headline(stringResource(R.string.dev_title))
-                        val restartAttention = when {
-                            code == "TV_NOT_RESTARTED" || code == "TV_CLOSES" -> stringResource(R.string.dev_hint_restart)
-                            code == "TV_SILENT" -> stringResource(R.string.dev_hint_silent)
-                            else -> null
-                        }
-                        if (state.remoteStop != null) {
-                            Body(stringResource(stopWords(state.remoteStop)))
-                            Spacer(Modifier.height(8.dp))
-                            ByHand(state, hostIp, R.string.dev_step_switch, AnnotatedString(stringResource(R.string.dev_or_enter)))
-                            Act(4, AnnotatedString(stringResource(R.string.dev_step_restart)), attention = restartAttention)
-                        } else {
-                            SetUp(state, hostIp, R.string.auto_intro)
-                            Restart(restartAttention)
+                        GuidedWords(
+                            state,
+                            hostIp,
+                            stringResource(if (wrong) R.string.problem_address_title else R.string.dev_title),
+                            restartAttention,
+                        ) {
+                            if (wrong) {
+                                // Name the TV's wrong number only when the engine read it.
+                                val tvHas = tvAddress(state)
+                                Body(if (tvHas != null) stringResource(R.string.problem_address_has, tvHas) else stringResource(R.string.problem_address_unknown))
+                            }
                         }
                         AnimatedVisibility(memory.stillWaiting, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Mini(stringResource(R.string.dev_still_waiting), live = true)
-                        }
-                    }
-                    "HOST_IP_OTHER", "HOST_IP_LOCAL" -> {
-                        Headline(stringResource(R.string.problem_address_title))
-                        // Name the TV's wrong number only when the engine read it.
-                        val tvHas = tvAddress(state)
-                        Body(if (tvHas != null) stringResource(R.string.problem_address_has, tvHas) else stringResource(R.string.problem_address_unknown))
-                        // The same press as the step: it types the right address over the wrong one.
-                        Spacer(Modifier.height(8.dp))
-                        if (state.remoteStop != null) {
-                            ByHand(state, hostIp, R.string.lock_step_address, AnnotatedString(stringResource(R.string.dev_or_enter)))
-                        } else {
-                            SetUp(state, hostIp, R.string.auto_intro)
                         }
                     }
                     "TV_NO_ANSWER" -> {
@@ -1759,8 +1743,8 @@ private fun Seen(mark: ImageVector, tint: Color, text: String, strong: Boolean =
 // ---- 6. Developer Mode back to the TV ---------------------------------------------------------
 
 /**
- * The last step: the address and the restart, on one page. Where the engine cannot see the restart,
- * the person may say that there was one.
+ * The last step: the address and the restart, the same stages as Developer Mode. Where the engine
+ * cannot see the restart, the person may say that there was one.
  */
 @Composable
 private fun LockPage(state: EngineState) {
@@ -1770,29 +1754,6 @@ private fun LockPage(state: EngineState) {
         "unseen" -> R.string.lock_still_waiting
         else -> null
     }
-    StepFrame(
-        actions = {
-            if (missed != null) {
-                Text(
-                    stringResource(missed),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LocalExtra.current.muted,
-                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                )
-                Primary(stringResource(R.string.lock_restarted), { Engine.act("locked") })
-            } else {
-                // Off the network the steps above wait for nothing: the button says so.
-                Waiting(stringResource(if (code == "NO_HOST_IP") R.string.wifi_body else R.string.lock_waiting))
-            }
-        },
-    ) {
-        Column { LockAddress(state, code) }
-    }
-}
-
-@Composable
-private fun LockAddress(state: EngineState, code: String?) {
-    Headline(stringResource(R.string.lock_title))
     // What the TV started with after a restart in this step, or its silence: the engine names it.
     val hint = when (code) {
         "LOCK_OFF" -> stringResource(R.string.lock_hint_off)
@@ -1801,16 +1762,37 @@ private fun LockAddress(state: EngineState, code: String?) {
             ?: stringResource(R.string.lock_hint_still_here)
         else -> null
     }
-    if (state.remoteStop != null) {
-        Body(stringResource(stopWords(state.remoteStop)))
-        Spacer(Modifier.height(8.dp))
-        ByHand(state, LOCAL_IP, R.string.lock_step_address, html(R.string.lock_or_enter), hint)
-        Act(4, AnnotatedString(stringResource(R.string.dev_step_restart)))
-    } else {
-        SetUp(state, LOCAL_IP, R.string.auto_lock_intro)
-        Restart(null)
-        if (hint != null) {
-            Note(null, hint, Icons.error, LocalExtra.current.bad)
+    val late: @Composable FlowRowScope.() -> Unit = {
+        if (missed != null) {
+            Text(
+                stringResource(missed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalExtra.current.muted,
+                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            // The main press after the typing; beside an earlier stage's press, the quiet way.
+            if (stage(state) == Stage.CHECK) {
+                Primary(stringResource(R.string.lock_restarted), { Engine.act("locked") })
+            } else {
+                Secondary(stringResource(R.string.lock_restarted), { Engine.act("locked") })
+            }
+        } else {
+            // Off the network the steps above wait for nothing: the line says so.
+            Waiting(stringResource(if (code == "NO_HOST_IP") R.string.wifi_body else R.string.lock_waiting))
+        }
+    }
+    StepFrame(
+        actions = {
+            AnimatedContent(stage(state), transitionSpec = { fadeThrough() }, label = "lock actions") {
+                ActionRow(Modifier.fillMaxWidth()) {
+                    // A restart the installer did not see is the person's to say, at any stage.
+                    GuidedActions(state, LOCAL_IP, always = missed != null, foot = late)
+                }
+            }
+        },
+    ) {
+        GuidedWords(state, LOCAL_IP, stringResource(R.string.lock_title), null) {
+            if (hint != null) Note(null, hint, Icons.error, LocalExtra.current.bad)
         }
     }
 }

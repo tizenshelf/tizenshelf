@@ -4,7 +4,7 @@
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { followTv, NO_ADDRESS } from "./find";
-import { hasAddress, OWN_ADDRESSES, restartedInStep } from "./lock";
+import { afterKeys, hasAddress, OWN_ADDRESSES, restartedInStep } from "./lock";
 import { words, type Context, type Problem, type Row } from "./types";
 
 const PROBE_TIMEOUT_MS = 4000;
@@ -76,7 +76,8 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
       busy: null,
       hostIp,
       duid: null,
-      problem: explain(null, hostIp),
+      // Just after keys a real TV's REST is silent for a while: nothing to say then.
+      problem: afterKeys(ctx) ? null : explain(null, hostIp),
       rows: rows(null)
     });
   }

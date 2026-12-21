@@ -180,7 +180,6 @@ export async function atInstall(tv, overrides = {}) {
   const engine = createEngine(deps);
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
-  await engine.act({ type: "check" });
   // A TizenShelf that gives no request for its key: the warning before the sign-in, taken.
   if (tv.has) assert.equal(engine.state().step, "warning");
   await engine.act({ type: "set-up-again" });

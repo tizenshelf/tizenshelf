@@ -57,24 +57,42 @@ export interface RemoteOptions {
   onStep?: (step: "allow" | "sending") => void;
 }
 
-/** Pressed in Apps, these open the Developer Mode dialog. */
-export const DEVELOPER_MODE_KEYS = ["KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5"];
+/**
+ * Pressed in Apps (in App settings on newer TVs), these open the Developer Mode dialog. Enter commits
+ * the number pad of newer TVs (a 2023 TV on Tizen 9 opens the dialog only then); where the dialog
+ * opens on the digits alone with the focus on On, Enter chooses On. TVs of 2018 and 2019 put the
+ * focus on OK, where Enter would save and close the dialog: they get the digits only.
+ */
+export function developerModeKeys(year: number | null): string[] {
+  const digits = ["KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5"];
+  return year === 2018 || year === 2019 ? digits : digits.concat("KEY_ENTER");
+}
 
 /**
- * The keys that type `address` into the Developer Mode dialog's four boxes, from where the dialog
- * puts the focus when it opens (On or OK, by TV): two Ups reach On, Down the first box, three Rights
- * the last. The parts are typed from the last box to the first, so that the focus ends on the first
- * box, where Down goes to OK on every TV. Only keys that move or type: what the boxes held is typed
- * over, and the person chooses On and OK.
+ * The keys that type `address` into the open Developer Mode dialog, from any focus in it (measured
+ * on Tizen 3.0 to 10): two Ups reach On, Enter chooses it, Down goes to one of the four boxes (the
+ * first on 3.0 to 5.0, the third on later TVs) and four Lefts to the first. The parts go with a
+ * Right between them: no TV moves on by itself, and a digit types over what a box held. The focus
+ * stays on the last box: the way to OK differs by TV (Tizen 3.0 empties a box that Left moves back
+ * into), so the person checks the address and chooses OK.
  */
 export function addressKeys(address: string): string[] {
   const parts = address.split(".");
   if (parts.length !== 4 || !parts.every((part) => /^\d{1,3}$/.test(part) && +part < 256)) {
     throw codedError("REMOTE_ADDRESS", "Not an IPv4 address: " + address.slice(0, 40));
   }
-  const keys = ["KEY_UP", "KEY_UP", "KEY_DOWN", "KEY_RIGHT", "KEY_RIGHT", "KEY_RIGHT"];
-  parts.reverse().forEach(function (part, index) {
-    if (index > 0) keys.push("KEY_LEFT");
+  const keys = [
+    "KEY_UP",
+    "KEY_UP",
+    "KEY_ENTER",
+    "KEY_DOWN",
+    "KEY_LEFT",
+    "KEY_LEFT",
+    "KEY_LEFT",
+    "KEY_LEFT"
+  ];
+  parts.forEach(function (part, index) {
+    if (index > 0) keys.push("KEY_RIGHT");
     part.split("").forEach(function (digit) {
       keys.push("KEY_" + digit);
     });

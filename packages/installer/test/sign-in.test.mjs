@@ -14,7 +14,6 @@ async function atSignIn(overrides) {
   const engine = createEngine(deps);
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
-  await engine.act({ type: "check" });
   return { engine, deps };
 }
 

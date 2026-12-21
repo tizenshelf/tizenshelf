@@ -27,6 +27,18 @@ export function hasAddress(live: Tv, address: string): boolean {
 }
 
 /**
+ * A real TV's REST port goes silent for 1.5 to 19 s after keys reach it (measured on a Tizen 9 TV,
+ * 21 Dec), also when nothing restarts: a silence this soon after keys says nothing about the TV.
+ */
+const AFTER_KEYS_MS = 30_000;
+
+/** Whether keys from this device reached the TV so lately that its silence says nothing. */
+export function afterKeys(ctx: Context): boolean {
+  const at = ctx.secret.keysAt;
+  return at !== undefined && ctx.deps.now().getTime() - at < AFTER_KEYS_MS;
+}
+
+/**
  * Whether the TV has restarted since the step began, from what it reports only: it was silent and
  * answers again, or its REST answer changed, which it does only when it starts. Once seen it stays
  * seen for the step: what the TV says from then on is what it started with after the person's change.
@@ -36,8 +48,8 @@ export function restartedInStep(ctx: Context, live: Tv | null): boolean {
   if (ctx.secret.boot?.step !== step) ctx.secret.boot = { step };
   const boot = ctx.secret.boot;
   if (!live) {
-    // Off the TV's network the silence says nothing about the TV.
-    if (tv && ctx.deps.hostIpFor(tv.ip)) boot.silent = true;
+    // Off the TV's network, or just after keys, the silence says nothing about the TV.
+    if (tv && ctx.deps.hostIpFor(tv.ip) && !afterKeys(ctx)) boot.silent = true;
     return boot.restarted === true;
   }
   const answer = (live.developerMode ? "on " : "off ") + (live.developerIp ?? "");
@@ -70,7 +82,7 @@ export async function checkLocked(ctx: Context, quiet = false): Promise<void> {
   const live = await ctx.deps.probeTv(tv.ip);
   const restarted = restartedInStep(ctx, live);
   if (!live) {
-    show(ctx, null, SILENT, "unseen");
+    show(ctx, null, afterKeys(ctx) ? null : SILENT, "unseen");
     return;
   }
   const tvNow = { ...tv, developerMode: live.developerMode, developerIp: live.developerIp };

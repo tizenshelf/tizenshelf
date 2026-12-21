@@ -8,9 +8,6 @@ import type { Context, InstallerState } from "./types";
 
 const ASK_TIMEOUT_MS = 2000;
 const OPEN_TIMEOUT_MS = 5000;
-/** How long the TV may take to show TizenShelf after it was asked to open it. */
-const SHOWN_WITHIN_MS = 10_000;
-const LOOK_EVERY_MS = 500;
 
 /** What the TV says about TizenShelf on it; null when it has none or does not say. */
 export async function storeOnTv(ctx: Context, ip: string): Promise<StoreOnTv | null> {
@@ -25,9 +22,13 @@ export async function findStore(ctx: Context, ip: string): Promise<boolean> {
   return store !== null;
 }
 
+/** The version a store built without a release has: it says nothing about its age. */
+export const UNRELEASED = "0.0.1";
+
 /** The version on the TV, beside the one that this installer carries. */
 export function beside(ctx: Context, version: string): NonNullable<InstallerState["store"]> {
-  return { version, before: version, old: isNewer(ctx.deps.version, version) };
+  const old = version !== UNRELEASED && isNewer(ctx.deps.version, version);
+  return { version, before: version, old };
 }
 
 export function showStore(ctx: Context, version: string): void {
@@ -41,25 +42,11 @@ export function showStore(ctx: Context, version: string): void {
 }
 
 /**
- * Whether the TV opened it: it is on the screen, or it runs and did not before. A TV that does not
- * say counts as one that did.
+ * Whether the TV took the request to open it. Its answers after that say nothing sure: a TV that
+ * answered the request showed TizenShelf and still said it was not in front.
  */
-function shown(now: StoreOnTv, ranBefore: boolean): boolean {
-  return now.visible !== false || now.running === null || (now.running && !ranBefore);
-}
-
 async function open(ctx: Context, ip: string): Promise<boolean> {
-  const before = await storeOnTv(ctx, ip);
-  const asked = await ctx.deps.askForStore(ip, true, OPEN_TIMEOUT_MS);
-  const until = ctx.deps.now().getTime() + SHOWN_WITHIN_MS;
-  for (;;) {
-    const now = await storeOnTv(ctx, ip);
-    if (now && shown(now, before?.running === true)) return true;
-    // The TV answered neither: it is off, or away.
-    if (asked === null && !now) return false;
-    if (ctx.deps.now().getTime() >= until) return false;
-    await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY_MS));
-  }
+  return (await ctx.deps.askForStore(ip, true, OPEN_TIMEOUT_MS)) !== null;
 }
 
 /** Opens TizenShelf on the TV. It says so before anything else; a second press does nothing. */
