@@ -118,6 +118,10 @@ const fitDocs = ({ fileURL }) => {
     },
     list(node, ctx) {
       if (inDownloads) ctx.removeNode(node);
+    },
+    // The site has no diagram renderer: a diagram's source would show as text.
+    code(node) {
+      if (node.lang === "mermaid") throw new Error(`${relative(ROOT, file)}: a Mermaid diagram`);
     }
   };
 };
