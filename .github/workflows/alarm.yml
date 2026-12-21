@@ -2,7 +2,8 @@ name: alarm
 
 # Every hour, scripts/alarm.cjs keeps one issue, "Automation status" (label ci-failure), that lists
 # each workflow whose latest unattended run failed or whose schedule stopped, and closes it once
-# nothing fails. tizenshelf-catalog runs the same script.
+# nothing fails. tizenshelf-catalog runs the same script. tv-harness has no alarm of its own: its
+# workflows are listed here (ALSO_REPOS), as "tv-harness ci".
 # When it is red: the GitHub API failed or the script has a fault; the next hour's run reports it.
 # Test the script with node --test scripts/alarm.test.mjs.
 on:
@@ -30,6 +31,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          ALSO_REPOS: tv-harness
         with:
           # GitHub's API answers a 5xx now and then: up to three more tries.
           retries: 3

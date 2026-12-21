@@ -208,7 +208,10 @@ async function getJson(url) {
   return response.json();
 }
 
-/** The sweep, from github-script in alarm.yml, with the checkout as the working directory. */
+/**
+ * The sweep, from github-script in alarm.yml, with the checkout as the working directory.
+ * ALSO_REPOS names the owner's other public repositories to look at too, for this one issue.
+ */
 async function sweep({
   github,
   context,
@@ -219,30 +222,41 @@ async function sweep({
 }) {
   const { owner, repo } = context.repo;
   const states = new Map();
-  const workflows = await github.paginate(github.rest.actions.listRepoWorkflows, {
-    owner,
-    repo,
-    per_page: 100
-  });
-  for (const workflow of workflows) {
-    if (workflow.state !== "active" || !workflow.path.startsWith(".github/workflows/")) continue;
-    let text = "";
-    try {
-      text = fs.readFileSync(workflow.path, "utf8");
-    } catch {
-      // a workflow not on this checkout (deleted since): no schedule to keep
+  const others = (env.ALSO_REPOS ?? "").split(" ").filter(Boolean);
+  for (const from of [repo, ...others]) {
+    const at = { owner, repo: from };
+    const workflows = await github.paginate(github.rest.actions.listRepoWorkflows, {
+      ...at,
+      per_page: 100
+    });
+    for (const workflow of workflows) {
+      const { path } = workflow;
+      if (workflow.state !== "active" || !path.startsWith(".github/workflows/")) continue;
+      let text = "";
+      try {
+        text =
+          from === repo
+            ? fs.readFileSync(path, "utf8")
+            : Buffer.from(
+                (await github.rest.repos.getContent({ ...at, path })).data.content,
+                "base64"
+              ).toString();
+      } catch {
+        // a workflow not on this checkout (deleted since): no schedule to keep
+      }
+      const period = schedulePeriodHours(text);
+      const list = (query) =>
+        github.rest.actions.listWorkflowRuns({ ...at, workflow_id: workflow.id, ...query });
+      const runs = (await list({ per_page: 100 })).data.workflow_runs;
+      if (period) {
+        // Pull request runs can push the last scheduled success out of the recent ones.
+        const [last] = (await list({ event: "schedule", status: "success", per_page: 1 })).data
+          .workflow_runs;
+        if (last && !runs.some((run) => run.id === last.id)) runs.push(last);
+      }
+      const name = from === repo ? workflow.name : `${from} ${workflow.name}`;
+      states.set(name, verdict(runs, period, now, workflow.created_at));
     }
-    const period = schedulePeriodHours(text);
-    const list = (query) =>
-      github.rest.actions.listWorkflowRuns({ owner, repo, workflow_id: workflow.id, ...query });
-    const runs = (await list({ per_page: 100 })).data.workflow_runs;
-    if (period) {
-      // Pull request runs can push the last scheduled success out of the recent ones.
-      const [last] = (await list({ event: "schedule", status: "success", per_page: 1 })).data
-        .workflow_runs;
-      if (last && !runs.some((run) => run.id === last.id)) runs.push(last);
-    }
-    states.set(workflow.name, verdict(runs, period, now, workflow.created_at));
   }
   if (env.TIMESTAMP_URL) {
     let timestamp = null;
