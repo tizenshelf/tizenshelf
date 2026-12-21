@@ -53,3 +53,13 @@ test("text alone runs no job but its own", () => {
   // the tests that read it need a build
   assert.ok(outputs(["docs/troubleshooting.md"]).includes("code=true"));
 });
+
+test("what every installer is built with runs every installer", () => {
+  for (const file of ["scripts/build.mjs", "scripts/notices.mjs", "LICENSES/MIT.txt"]) {
+    const out = outputs([file]);
+    for (const kind of ["installer", "android", "desktop"]) {
+      assert.ok(out.includes(kind + "=true"), `${file}: ${kind}`);
+    }
+  }
+  assert.ok(!outputs(["packages/store/scripts/smooth.mjs"]).includes("installer=true"));
+});
