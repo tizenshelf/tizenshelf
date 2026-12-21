@@ -1,7 +1,7 @@
 # TizenShelf
 
-A free, open-source app store for Samsung TVs. You set it up once from a
-phone or a computer. After that, you install and update apps with the remote.
+A free, open-source app store for Samsung TVs. Set it up once from a phone or
+a computer, then install and update apps with the remote.
 
 [![TizenShelf on a TV, in 46 seconds. Select it to play the film.](docs/assets/readme-film.gif)](https://github.com/user-attachments/assets/d1724da8-00e6-4c9c-be96-b6fb1d7b1895)
 
@@ -32,14 +32,12 @@ You need:
    | <img src="docs/assets/platform/linux.svg" width="20" alt=""> **Linux on Arm**    | [Debian, Ubuntu][linux-arm64-deb] · [Fedora][linux-arm64-rpm] · [Flatpak][linux-arm64-flatpak] |
 
 2. Install the package and open **TizenShelf Installer**.
-3. Do what the installer shows. It finds your TV, turns on Developer Mode
-   with you and asks you to sign in to Samsung. Then it installs the store in
-   about one minute.
+3. Follow the installer. It finds your TV, turns on Developer Mode with you,
+   asks you to sign in to Samsung and installs the store in about one minute.
 4. On the TV, open **TizenShelf** from the home screen.
 
-[Getting started](docs/getting-started.md) shows each step with pictures. It
-also tells what to do
-[when Windows, macOS or Android warns about the download](docs/getting-started.md#when-the-system-warns-you).
+[Getting started](docs/getting-started.md) shows each step, and what to do
+[when your system warns about the download](docs/getting-started.md#when-the-system-warns-you).
 
 [android]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-android.apk
 [windows-x64]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-windows-x64.msi
