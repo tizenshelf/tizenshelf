@@ -120,11 +120,11 @@ test("a TV that answers on neither port gives the first port's failure", async (
   });
 });
 
-test("an address is typed from any box: four Lefts, the parts, Right between them", () => {
+test("an address is typed from the dialog's first focus, last box first, with no key that chooses", () => {
   assert.deepEqual(
     addressKeys("192.0.2.18").join(" "),
-    "KEY_LEFT KEY_LEFT KEY_LEFT KEY_LEFT KEY_1 KEY_9 KEY_2 KEY_RIGHT KEY_0 " +
-      "KEY_RIGHT KEY_2 KEY_RIGHT KEY_1 KEY_8"
+    "KEY_UP KEY_UP KEY_DOWN KEY_RIGHT KEY_RIGHT KEY_RIGHT KEY_1 KEY_8 KEY_LEFT KEY_2 " +
+      "KEY_LEFT KEY_0 KEY_LEFT KEY_1 KEY_9 KEY_2"
   );
   for (const bad of ["127.0.0", "1.2.3.256", "a.b.c.d", "1.2.3.4.5", ""]) {
     assert.throws(() => addressKeys(bad), { code: "REMOTE_ADDRESS" }, bad);

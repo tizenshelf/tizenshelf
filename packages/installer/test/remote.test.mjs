@@ -56,8 +56,8 @@ test("the first press asks the TV to allow this device; the token is kept for th
   assert.equal(calls[1].given, "11223344");
   assert.deepEqual(calls[1].said, ["connecting", "sending"]);
   assert.deepEqual(
-    calls[1].keys.slice(4).join(" "),
-    "KEY_1 KEY_9 KEY_2 KEY_RIGHT KEY_0 KEY_RIGHT KEY_2 KEY_RIGHT KEY_1 KEY_8"
+    calls[1].keys.slice(6).join(" "),
+    "KEY_1 KEY_8 KEY_LEFT KEY_2 KEY_LEFT KEY_0 KEY_LEFT KEY_1 KEY_9 KEY_2"
   );
   assert.equal(engine.state().remote, "sent");
   // The line goes under the button that was pressed.
@@ -84,8 +84,8 @@ test("the last step types the TV's own address, and what was typed goes with the
   engine = createEngine(deps);
   await engine.act({ type: "tv-type-address" });
   assert.equal(
-    tv.calls[0].keys.slice(4).join(" "),
-    "KEY_1 KEY_2 KEY_7 KEY_RIGHT KEY_0 KEY_RIGHT KEY_0 KEY_RIGHT KEY_1"
+    tv.calls[0].keys.slice(6).join(" "),
+    "KEY_1 KEY_LEFT KEY_0 KEY_LEFT KEY_0 KEY_LEFT KEY_1 KEY_2 KEY_7"
   );
   assert.equal(engine.state().remote, "sent");
   await engine.act({ type: "locked" });
