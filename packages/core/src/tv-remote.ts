@@ -181,20 +181,23 @@ function admitted(
   });
 }
 
+/** REMOTE_CLOSED when the connection is gone: the key and the ones after it did not go. */
 function press(client: WebSocketClient, key: string): void {
-  client.send(
+  const sent = client.send(
     JSON.stringify({
       method: "ms.remote.control",
       params: { Cmd: "Click", DataOfCmd: key, Option: "false", TypeOfRemote: "SendRemoteKey" }
     })
   );
+  if (!sent) throw codedError("REMOTE_CLOSED", "The connection closed before " + key);
 }
 
 /**
  * Connects to the TV at `host`, waits until it lets this device in, presses `keys` one after the
  * other and closes. Resolves with the token to use next time: the one the TV gave, else `token`.
- * Rejects with WS_CONNECT or WS_TIMEOUT when the TV does not answer, or REMOTE_DENIED or
- * REMOTE_CLOSED (see admitted).
+ * Rejects with WS_CONNECT or WS_TIMEOUT when the TV does not answer, REMOTE_DENIED (see admitted),
+ * or REMOTE_CLOSED when the connection closed before the last key (a phone app in the background
+ * has its connections cut by Android).
  */
 export function sendKeys(
   socket: OpenRemoteSocket,
@@ -207,6 +210,11 @@ export function sendKeys(
   const allowMs = options?.allowMs || ALLOW_WAIT_MS;
   return connect(socket, host, token).then(function (client) {
     let next: string | null = token;
+    // A key written just before the connection was cut is lost without an error.
+    let cut = false;
+    client.onClose(function () {
+      cut = true;
+    });
     return admitted(client, allowMs, function () {
       options?.onStep?.("allow");
     })
@@ -227,6 +235,7 @@ export function sendKeys(
         function () {
           // The last key reaches the TV before the close does.
           return wait(gapMs).then(function () {
+            if (cut) throw codedError("REMOTE_CLOSED", "The connection closed with the last keys");
             client.close();
             return next;
           });
