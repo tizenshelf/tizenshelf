@@ -140,7 +140,7 @@ export function BoardRowView(props: {
   open: boolean;
   /** The row itself has focus (not its More button). */
   focused: boolean;
-  /** OK on the row: its white button, or More when it has none. */
+  /** OK on the row: its white button, or More when it has none (its page while it first installs). */
   onPrimary: (what: Primary) => void;
   onMore: () => void;
 }): VNode {
@@ -168,7 +168,7 @@ export function BoardRowView(props: {
         </div>
       </div>
       {r.status === "running" ? <Progress row={r} /> : null}
-      {props.open ? (
+      {props.open && !r.coming ? (
         <div class="ma-acts">
           {primary ? (
             <span class={"os-btn ma-btn" + (rowFocused ? " f" : "")}>
