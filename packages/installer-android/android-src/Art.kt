@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The TV, close: a window onto its screen, drawn in the TV's own 1648 x 948 units at one scale. What
 // is on the screen follows the engine's state (Home, Apps, the Developer mode dialog with its four
-// boxes, the restart, the new tile), and a camera pans the window to what matters. The camera only
-// translates, one ease-out per move, never back the way it came; nothing settles from a larger
-// scale; nothing moves by itself while the installer waits. All motion is transform and opacity.
+// boxes, the restart, the certificate, the new tile), and a camera pans the window to what matters.
+// The camera only translates, one ease-out per move; nothing settles from a larger scale; nothing
+// moves by itself while the installer waits. All motion is transform and opacity.
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.graphics.ComposeShader
@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -58,9 +59,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -69,7 +72,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.max
+import kotlin.math.min
 
 /** What the TV's screen shows. */
 enum class Scene { HOME, APPS, DIALOG, BLACK }
@@ -82,6 +87,8 @@ const val FOCUS_NONE = -2
  * The TV as the person should see it. [boxes]: the four boxes of the Host PC IP; [typed]: which of
  * them this device typed (drawn bright, the others as the TV had them). [shelf]: the TizenShelf tile
  * is on Home, [share] how much of it is installed, [focused] whether the TV's focus is on it.
+ * [trusted]: a tick, the TV took this device; [certificate]: Samsung's certificate over Home, for the
+ * TV of this model.
  */
 @Immutable
 data class TvView(
@@ -95,6 +102,8 @@ data class TvView(
     val failed: Boolean = false,
     val focused: Boolean = false,
     val dim: Boolean = false,
+    val trusted: Boolean = false,
+    val certificate: String? = null,
 )
 
 val EMPTY_BOXES = listOf("0", "0", "0", "0")
@@ -120,6 +129,12 @@ private val Key = Color(0xFF3B4049)
 private val AppTile = Color(0xFF262A31)
 private val Focus = Color(0xFFFF8A4C)
 private val Bad = Color(0xFFFF9B8F)
+private val Trust = Color(0xFF82E09F)
+private val Paper = Color(0xFFF4F1EC)
+private val OnPaper = Color(0xFF151413)
+private val PaperLine = Color(0xFFCFC9C1)
+private val Seal = Color(0xFF3E5F9E)
+private val SealDeep = Color(0xFF22386A)
 
 /** The TV in its own units: the body, and the screen inside it at (24, 24). */
 private const val TV_W = 1648f
@@ -131,30 +146,38 @@ private val BOX = listOf(64f, 278f, 492f, 706f)
 private const val DLG_X = 330f
 private const val DLG_Y = 120f
 
-/** The Home row: six tiles of 150, 178 apart; TizenShelf takes the fourth place. */
-private fun tileX(i: Int) = 96f + i * 178f
-private const val TILE_Y = 650f
-private const val SHELF = 3
+/** Home and Apps share one grid: columns 240 apart from 96, a tile 200 wide. TizenShelf takes the second place on Home. */
+private const val COLUMN = 240f
+private fun columnX(i: Int) = 96f + i * COLUMN
+private const val TILE = 200f
+private const val TILE_Y = 580f
+private const val SHELF = 1
 
 /**
- * Where the camera looks (TV units, the body's corner at 0, 0) for each state. In the dialog it
- * leans towards the focused box, always to the right as the typing goes, and never so far that the
- * dialog leaves the window: the person compares all four boxes with the TV.
+ * What the window always holds: 1000 x 720 units, the dialog (940 x 660) with room on every side, or
+ * four columns of the grid from their left margin. A window of another shape shows more, never less.
  */
-private fun cameraOf(view: TvView, windowUnits: Float): Offset = when (view.scene) {
-    // Home: the row of tiles, the TV's lower edge kept out; Apps: its title and the first tiles.
-    Scene.HOME -> if (view.shelf) Offset(754f, 500f) else Offset(724f, 500f)
-    Scene.APPS -> Offset(615f, 440f)
-    // The restart: the dark screen and, under it, the TV's standby light.
-    Scene.BLACK -> Offset(824f, 660f)
-    Scene.DIALOG -> {
-        // The dialog's middle is at 824; it is 940 wide.
-        val room = maxOf(0f, (windowUnits - 940f) / 2 - 8f)
-        if (view.focus < 0) {
-            Offset(824f, 474f)
-        } else {
-            Offset(824f + minOf(room, max(0f, BOX[view.focus] + 85f - 470f) * 0.35f), 494f)
-        }
+private const val ACROSS = 1000f
+private const val DOWN = 720f
+
+/** How long the camera pans. */
+const val CAMERA_MS = 760
+
+/** The window's shape for that: its height over its width. */
+const val WINDOW_RATIO = DOWN / ACROSS
+
+/**
+ * Where the camera looks (TV units, the body's corner at 0, 0) in a window [w] by [h] units: Home and
+ * Apps from their left margin, Home down to its tiles' labels, Apps from its title; the dialog in the
+ * middle; the restart with the standby light under the dark screen.
+ */
+private fun cameraOf(scene: Scene, w: Float, h: Float): Offset {
+    val fromLeft = if (w >= TV_W) TV_W / 2 else min(76f + w / 2, TV_W - w / 2)
+    return when (scene) {
+        Scene.HOME -> Offset(fromLeft, 918f - h / 2)
+        Scene.APPS -> Offset(fromLeft, max(392f, SCREEN + h / 2))
+        Scene.DIALOG -> Offset(824f, 474f)
+        Scene.BLACK -> Offset(824f, 660f)
     }
 }
 
@@ -167,36 +190,37 @@ private class Units(val z: Float, val fontScale: Float) {
 private fun Modifier.at(u: Units, x: Float, y: Float, w: Float, h: Float) =
     this.offset(u(x), u(y)).requiredSize(u(w), u(h))
 
-/**
- * The window onto the TV. [wide]: the computer-sized window, which shows a little more of the TV
- * at a larger scale. [description] is what TalkBack reads for it.
- */
+/** The window onto the TV, laid out as the TV shows it in every language. [description] is what TalkBack reads for it. */
 @Composable
-fun TvWindow(view: TvView, description: String, modifier: Modifier = Modifier) {
+fun TvWindow(view: TvView, description: String, modifier: Modifier = Modifier) =
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Window(view, description, modifier) }
+
+@Composable
+private fun Window(view: TvView, description: String, modifier: Modifier) {
     val shape = RoundedCornerShape(28.dp)
     BoxWithConstraints(
         modifier.clip(shape).border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .clearAndSetSemantics { contentDescription = description },
     ) {
-        // The window shows 970 units across on a phone, 1047 on a wide window: the dialog fits.
-        val across = if (maxWidth >= 560.dp) 1047f else 970f
-        val z = maxWidth.value / across
+        // One scale for the window's size, whatever is on the TV: the camera pans, it does not zoom.
+        val z = min(maxWidth.value / ACROSS, maxHeight.value / DOWN)
         val density = LocalDensity.current
         val u = remember(z, density.fontScale) { Units(z, density.fontScale) }
         val pxPerUnit = with(density) { z.dp.toPx() }
-        val target = cameraOf(view, across)
+        val target = cameraOf(view.scene, maxWidth.value / z, maxHeight.value / z)
         val camera = remember { Animatable(target, Offset.VectorConverter) }
         LaunchedEffect(target) {
             // One move per change, from where the camera is: a change that comes during a move turns it, never reverses a whole pan.
-            camera.animateTo(target, tween(760, easing = Expo))
+            camera.animateTo(target, tween(CAMERA_MS, easing = Expo))
         }
         val dimmed by animateFloatAsState(if (view.dim) 0.5f else 1f, tween(320), label = "dim")
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
-        // The wall behind the TV, painted only where the TV does not cover it: under it, or through a dimmed one.
+        val besides = maxWidth.value / z > TV_W
+        // The wall behind the TV, painted only where the TV does not cover it: under it, beside it, or through a dimmed one.
         Box(
             Modifier.fillMaxSize().drawBehind {
-                val foot = if (dimmed < 1f) 0f else size.height / 2 + (TV_H - camera.value.y) * pxPerUnit - 1f
+                val foot = if (dimmed < 1f || besides) 0f else size.height / 2 + (TV_H - camera.value.y) * pxPerUnit - 1f
                 if (foot < size.height) drawRect(Glass, Offset(0f, foot), Size(size.width, size.height - foot))
             },
         )
@@ -245,26 +269,12 @@ private fun Tv(view: TvView, u: Units) {
                 else drawContent()
             },
         ) {
-            Layer({ apps.value }) { Apps(u) }
+            Layer({ apps.value }) { Apps(dialog, u) }
             Scrim(view)
         }
         Layer({ if (black.value < 1f) 1f else 0f }) { Dialog(view, dialog, u) }
         // The restart: the picture goes dark, then Home comes back.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = black.value; compositingStrategy = CompositingStrategy.ModulateAlpha }.background(Color(0xFF040405)))
-        // A faint reflection on the glass, drawn only over the corner where it is not clear.
-        Box(
-            Modifier.fillMaxSize().drawBehind {
-                val end = Offset(size.width, size.height * 1.6f)
-                val reach = 0.38f * (end.x * end.x + end.y * end.y)
-                val lit = Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(reach / end.x, 0f)
-                    lineTo(0f, reach / end.y)
-                    close()
-                }
-                drawPath(lit, Brush.linearGradient(0f to Color.White.copy(alpha = 0.05f), 0.38f to Color.Transparent, start = Offset.Zero, end = end))
-            },
-        )
     }
     // The standby light while the TV restarts: on, not blinking.
     val led by animateFloatAsState(if (view.scene == Scene.BLACK) 1f else 0f, tween(300), label = "led")
@@ -296,36 +306,110 @@ private fun Modifier.ground(top: Color, bottom: Color, until: Float, lights: (Si
     onDrawBehind { paints.forEach { drawRect(it) } }
 }
 
-/** App tiles without names or logos: other apps' marks are not ours to draw. */
-private val TileColours = listOf(
-    listOf(Color(0xFF5B8DEF), Color(0xFF2F5BC4)),
-    listOf(Color(0xFFE5484D), Color(0xFF9E2A2F)),
-    listOf(Color(0xFF3FB68B), Color(0xFF1E7A5A)),
-    listOf(Color(0xFF8E6BE8), Color(0xFF5A3DB3)),
-    listOf(Color(0xFFF2B33D), Color(0xFFB9781B)),
-    listOf(Color(0xFF4CC3D9), Color(0xFF237F93)),
+/** App tiles for what a TV has apps for, not real apps: other apps' marks are not ours to draw. Quiet, so the new tile is the bright one. */
+private class App(top: Long, bottom: Long, glyph: String) {
+    val colours = listOf(Color(top), Color(bottom))
+    val glyph: Path = PathParser().parsePathString(glyph).toPath()
+}
+
+private val APPS = listOf(
+    App(0xFF3E5F9E, 0xFF22386A, "M8 5v14l11-7z"),
+    App(0xFF8E3A44, 0xFF551F28, "M12 3v10.55a4 4 0 1 0 2 3.45V7h4V3z"),
+    App(0xFF2F7A63, 0xFF184638, "M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5z"),
+    App(0xFF65509E, 0xFF3A2C68, "M7.5 6h9a4 4 0 0 1 4 3.5l1 7A2.4 2.4 0 0 1 17.5 18.3L15 16H9l-2.5 2.3A2.4 2.4 0 0 1 2.5 16.5l1-7a4 4 0 0 1 4-3.5z"),
+    App(0xFF2D7284, 0xFF17414D, "M19.35 10.04a7.5 7.5 0 0 0-14-2A6 6 0 0 0 6 20h13a5 5 0 0 0 .35-9.96z"),
 )
+
+/** An app's tile or its icon in Apps: its colours, corner to corner, and its glyph at half the size. */
+private fun Modifier.app(app: App, radius: Float) = drawWithCache {
+    val ground = Brush.linearGradient(app.colours, Offset.Zero, Offset(size.width, size.height))
+    onDrawBehind {
+        drawRoundRect(ground, cornerRadius = CornerRadius(size.width * radius))
+        translate(size.width / 4, size.height / 4) {
+            scale(size.width / 48f, size.width / 48f, Offset.Zero) { drawPath(app.glyph, Color.White, alpha = 0.92f) }
+        }
+    }
+}
 
 @Composable
 private fun Home(view: TvView, u: Units) {
-    // The featured picture's light: cool from the top left, warm at the top right.
+    val sheet = animateFloatAsState(if (view.certificate != null) 1f else 0f, tween(420, easing = Expo), label = "certificate")
+    // What the certificate covers is not painted under it once it lies there.
     Box(
-        Modifier.fillMaxSize().ground(Color(0xFF1D2430), Color(0xFF0C0E12), 0.64f) { size ->
-            listOf(
-                Brush.radialGradient(listOf(Color(0x4D5A78BE), Color.Transparent), Offset(size.width * 0.12f, 0f), size.width * 0.62f),
-                Brush.radialGradient(listOf(Color(0x33FF8A4C), Color.Transparent), Offset(size.width * 0.78f, size.height * 0.18f), size.width * 0.56f),
-            )
+        Modifier.fillMaxSize().drawWithContent {
+            val k = size.width / 1600f
+            if (sheet.value == 1f) clipRect(256f * k, 356f * k, 856f * k, 712f * k, ClipOp.Difference) { this@drawWithContent.drawContent() }
+            else drawContent()
         },
-    )
-    Text("20:14", Modifier.at(u, 96f, 70f, 200f, 40f), style = TextStyle(fontFamily = Overpass, fontSize = u.sp(30f), fontWeight = FontWeight.Bold, color = Ink2), maxLines = 1)
-    val icons = if (view.shelf) 7 else 6
-    var other = 0
-    for (i in 0 until icons) {
-        if (view.shelf && i == SHELF) continue
-        val c = TileColours[other++ % TileColours.size]
-        Box(Modifier.at(u, tileX(i), TILE_Y, 150f, 150f).background(Brush.linearGradient(c), RoundedCornerShape(u(30f))))
+    ) {
+        // The featured picture's light: cool from the top left, warm at the top right.
+        Box(
+            Modifier.fillMaxSize().ground(Color(0xFF1D2430), Color(0xFF0C0E12), 0.64f) { size ->
+                listOf(
+                    Brush.radialGradient(listOf(Color(0x4D5A78BE), Color.Transparent), Offset(size.width * 0.12f, 0f), size.width * 0.62f),
+                    Brush.radialGradient(listOf(Color(0x40FF8A4C), Color.Transparent), Offset(size.width * 0.62f, size.height * 0.24f), size.width * 0.5f),
+                )
+            },
+        )
+        // The featured title gives way to the certificate over it.
+        val text = TextStyle(fontFamily = Overpass, color = Ink, fontWeight = FontWeight.Bold)
+        val title = Modifier.graphicsLayer { alpha = 1f - sheet.value; compositingStrategy = CompositingStrategy.ModulateAlpha }
+        Text(stringResource(R.string.art_tonight), Modifier.at(u, 96f, 318f, 780f, 80f).then(title), style = text.copy(fontSize = u.sp(64f)), maxLines = 1)
+        Text(stringResource(R.string.art_continue), Modifier.at(u, 96f, 410f, 780f, 44f).then(title), style = text.copy(fontSize = u.sp(32f), color = Ink3, fontWeight = FontWeight.Normal), maxLines = 1)
+        // The new tile takes its place in the row: the ones after it make room once.
+        val made = animateFloatAsState(if (view.shelf) 1f else 0f, tween(420, easing = Expo), label = "place")
+        APPS.forEachIndexed { i, app ->
+            Box(
+                Modifier.at(u, columnX(i), TILE_Y, TILE, TILE).graphicsLayer {
+                    translationX = if (i >= SHELF) made.value * COLUMN * u.z * density else 0f
+                }.app(app, 0.2f),
+            )
+        }
+        Layer({ made.value }) { Shelf(view, u) }
+        val tick = animateFloatAsState(if (view.trusted) 1f else 0f, tween(320, easing = Expo), label = "trusted")
+        Canvas(
+            Modifier.at(u, 904f, 322f, 112f, 112f).graphicsLayer {
+                alpha = tick.value
+                translationY = (1f - tick.value) * 24f * u.z * density
+            },
+        ) {
+            drawCircle(Trust)
+            units(24f) { translate(3.6f, 3.6f) { scale(0.7f, 0.7f, Offset.Zero) { drawPath(check, OnPaper) } } }
+        }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = sheet.value; compositingStrategy = CompositingStrategy.ModulateAlpha }.background(Color(0x99000000)))
     }
-    if (view.shelf) Shelf(view, u)
+    // The model stays on the sheet while it leaves.
+    val model = remember { arrayOf("") }
+    view.certificate?.let { model[0] = it }
+    Certificate(model[0], sheet, u)
+}
+
+/** Samsung's certificate for this TV, as a sheet of paper with its seal: what the sign-in gets. */
+@Composable
+private fun Certificate(model: String, shown: State<Float>, u: Units) {
+    Box(
+        Modifier.at(u, 246f, 346f, 620f, 376f).graphicsLayer {
+            alpha = shown.value
+            translationY = (1f - shown.value) * 48f * u.z * density
+        }.background(Paper, RoundedCornerShape(u(20f))),
+    ) {
+        val text = TextStyle(fontFamily = Overpass, fontWeight = FontWeight.Bold, color = OnPaper)
+        Text("Samsung", Modifier.at(u, 52f, 46f, 500f, 60f), style = text.copy(fontSize = u.sp(48f)), maxLines = 1)
+        Text(model, Modifier.at(u, 52f, 112f, 500f, 44f), style = text.copy(fontSize = u.sp(32f), fontWeight = FontWeight.Normal), maxLines = 1)
+        for ((y, w) in listOf(208f to 330f, 244f to 290f, 280f to 180f)) {
+            Box(Modifier.at(u, 52f, y, w, 14f).background(PaperLine, RoundedCornerShape(u(7f))))
+        }
+        // The seal: two ribbons, the disc and its tick.
+        Canvas(Modifier.at(u, 440f, 188f, 132f, 164f)) {
+            val k = size.width / 132f
+            scale(k, k, Offset.Zero) {
+                drawPath(ribbons, SealDeep)
+                drawCircle(Seal, 60f, Offset(66f, 62f))
+                drawCircle(Color.White, 48f, Offset(66f, 62f), alpha = 0.5f, style = Stroke(3f))
+                translate(36f, 32f) { scale(2.5f, 2.5f, Offset.Zero) { drawPath(check, Color.White) } }
+            }
+        }
+    }
 }
 
 /** The new tile: the veil over it lifts as the install goes; with the TV's focus it grows and gets its ring. */
@@ -335,27 +419,30 @@ private fun Shelf(view: TvView, u: Units) {
     val grow by animateFloatAsState(if (view.focused) 1.08f else 1f, tween(520, easing = Expo), label = "focus")
     val ring by animateFloatAsState(if (view.focused) 1f else 0f, tween(320), label = "ring")
     val label by animateFloatAsState(if (view.focused) 1f else 0f, tween(360, easing = Expo), label = "label")
-    val x = tileX(SHELF)
-    Box(Modifier.at(u, x, TILE_Y, 150f, 150f).graphicsLayer { scaleX = grow; scaleY = grow }) {
+    val x = columnX(SHELF)
+    Box(Modifier.at(u, x, TILE_Y, TILE, TILE).graphicsLayer { scaleX = grow; scaleY = grow }) {
         Canvas(Modifier.fillMaxSize()) { units(64f) { mark() } }
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                scaleY = 1f - share
-                transformOrigin = TransformOrigin(0.5f, 0f)
-            }.background(Color(0xBD0A0C10), RoundedCornerShape(u(30f))),
-        )
-        if (view.failed) Box(Modifier.align(Alignment.TopEnd).offset(u(10f), u(-10f)).size(u(40f)).border(u(6f), Glass, RoundedCornerShape(50)).background(Bad, RoundedCornerShape(50)))
+        // Clipped to the tile, so its lower edge stays straight while it lifts.
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(u(47f)))) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    scaleY = 1f - share
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                }.background(Color(0xBD0A0C10)),
+            )
+        }
+        if (view.failed) Box(Modifier.align(Alignment.TopEnd).offset(u(12f), u(-12f)).size(u(48f)).border(u(7f), Glass, RoundedCornerShape(50)).background(Bad, RoundedCornerShape(50)))
     }
     // The ring is drawn at the focused size from the start: it fades in, it does not shrink into place.
-    Box(Modifier.at(u, x - 12f, TILE_Y - 12f, 174f, 174f).graphicsLayer { alpha = ring; compositingStrategy = CompositingStrategy.ModulateAlpha }.border(u(5f), Focus, RoundedCornerShape(u(40f))))
+    Box(Modifier.at(u, x - 20f, TILE_Y - 20f, TILE + 40f, TILE + 40f).graphicsLayer { alpha = ring; compositingStrategy = CompositingStrategy.ModulateAlpha }.border(u(6f), Focus, RoundedCornerShape(u(63f))))
     Text(
         "TizenShelf",
-        Modifier.at(u, x - 75f, 834f, 300f, 34f).graphicsLayer {
+        Modifier.at(u, x - 75f, 816f, TILE + 150f, 38f).graphicsLayer {
             alpha = label
             compositingStrategy = CompositingStrategy.ModulateAlpha
             translationY = (1f - label) * 8f * u.z * density
         },
-        style = TextStyle(fontFamily = Overpass, fontSize = u.sp(24f), fontWeight = FontWeight.Bold, color = Ink, textAlign = TextAlign.Center),
+        style = TextStyle(fontFamily = Overpass, fontSize = u.sp(30f), fontWeight = FontWeight.Bold, color = Ink, textAlign = TextAlign.Center),
         maxLines = 1,
     )
 }
@@ -365,17 +452,18 @@ private val gear = PathParser().parsePathString(
 ).toPath()
 
 @Composable
-private fun Apps(u: Units) {
+private fun Apps(dialog: State<Float>, u: Units) {
     Box(Modifier.fillMaxSize().ground(Color(0xFF1A1F27), Color(0xFF0B0D11), 0.7f))
-    Text(stringResource(R.string.art_apps), Modifier.at(u, 96f, 76f, 700f, 66f), style = TextStyle(fontFamily = Overpass, fontSize = u.sp(52f), fontWeight = FontWeight.Bold, color = Ink), maxLines = 1)
+    // The title goes under the open dialog, or a long one shows a piece of a word beside it.
+    Text(stringResource(R.string.art_apps), Modifier.at(u, 96f, 76f, 700f, 66f).graphicsLayer { alpha = 1f - dialog.value; compositingStrategy = CompositingStrategy.ModulateAlpha }, style = TextStyle(fontFamily = Overpass, fontSize = u.sp(52f), fontWeight = FontWeight.Bold, color = Ink), maxLines = 1)
     // App settings, where newer TVs open Developer mode: its gear, as on the TV.
     Box(Modifier.at(u, 1600f - 96f - 64f, 80f, 64f, 64f).background(Color(0xFF2B2F36), RoundedCornerShape(u(32f))), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(u(30f))) { units(30f) { drawPath(gear, Ink) } }
     }
     for (r in 0 until 3) for (c in 0 until 6) {
         val k = r * 6 + c
-        Box(Modifier.at(u, 96f + c * 238f, 220f + r * 156f, 214f, 128f).background(AppTile, RoundedCornerShape(u(20f))), contentAlignment = Alignment.Center) {
-            if (k % 4 != 3) Box(Modifier.size(u(72f)).background(Brush.linearGradient(TileColours[k % 6]), RoundedCornerShape(u(16f))))
+        Box(Modifier.at(u, columnX(c), 220f + r * 156f, TILE, 128f).background(AppTile, RoundedCornerShape(u(20f))), contentAlignment = Alignment.Center) {
+            if (k % 4 != 3) Box(Modifier.size(u(72f)).app(APPS[k % APPS.size], 0.22f))
         }
     }
 }
@@ -431,15 +519,10 @@ private fun Switch(on: Boolean, u: Units) {
 @Composable
 private fun AddressBox(text: String, typed: Boolean, x: Float, u: Units) {
     Box(Modifier.at(u, x, 384f, 170f, 88f).background(Well, RoundedCornerShape(u(14f))).clip(RoundedCornerShape(u(14f))), contentAlignment = Alignment.Center) {
-        val land = remember { Animatable(1f) }
-        val seen = remember { arrayOf(text) }
-        LaunchedEffect(text) {
-            if (text != seen[0]) {
-                seen[0] = text
-                land.snapTo(0f)
-                land.animateTo(1f, tween(220, easing = Expo))
-            }
-        }
+        // A new part starts above its box in the frame it comes in; the first one stands already.
+        val first = remember { text }
+        val land = remember(text) { Animatable(if (text == first) 1f else 0f) }
+        LaunchedEffect(land) { land.animateTo(1f, tween(220, easing = Expo)) }
         Text(
             text,
             Modifier.graphicsLayer {
@@ -476,6 +559,8 @@ private inline fun DrawScope.units(side: Float, block: DrawScope.() -> Unit) {
 }
 
 private fun svg(d: String): Path = PathParser().parsePathString(d).toPath()
+private val check = svg("M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z")
+private val ribbons = svg("M30 90v74l20-14 14 14V100zM102 90v74l-20-14-14 14V100z")
 private val shelfLine = svg("M16 30v10a7 7 0 0 0 7 7h18a7 7 0 0 0 7-7V30")
 
 /** The TizenShelf mark: a warm tile, a shelf and a box, in its 64 x 64 units. */

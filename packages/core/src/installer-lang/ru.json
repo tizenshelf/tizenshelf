@@ -24,6 +24,8 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
+  "art_tonight": "Сегодня вечером",
+  "art_continue": "Продолжите с места остановки",
   "art_find": {
     "computer": "Телевизор и этот компьютер, который его ищет",
     "phone": "Телевизор и этот телефон, который его ищет"

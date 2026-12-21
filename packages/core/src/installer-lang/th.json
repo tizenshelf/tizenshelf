@@ -24,6 +24,8 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
+  "art_tonight": "คืนนี้",
+  "art_continue": "ดูต่อจากที่ค้างไว้",
   "art_find": {
     "computer": "ทีวีหนึ่งเครื่อง และคอมพิวเตอร์เครื่องนี้ที่กำลังค้นหาทีวี",
     "phone": "ทีวีหนึ่งเครื่อง และโทรศัพท์เครื่องนี้ที่กำลังค้นหาทีวี"

@@ -24,6 +24,8 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
+  "art_tonight": "Aquesta nit",
+  "art_continue": "Continua on ho vas deixar",
   "art_find": {
     "computer": "Un televisor i aquest ordinador, que el cerca",
     "phone": "Un televisor i aquest telèfon, que el cerca"

@@ -471,8 +471,8 @@ function warning(state: InstallerState): Page {
   const lost = (key: "warn_settings" | "warn_apps"): string =>
     '<li class="miss">' + icon(ERROR) + "<span>" + escapeHtml(say(state, key)) + "</span></li>";
   return {
-    art: "sign-in",
-    description: say(state, "art_sign_in"),
+    art: "there",
+    description: say(state, "art_done"),
     words:
       '<div class="content">' +
       headline(say(state, "warn_title")) +
