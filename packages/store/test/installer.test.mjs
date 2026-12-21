@@ -209,6 +209,21 @@ test("jobs for different apps run one after the other", async () => {
   ]);
 });
 
+test("a step without a percent does not keep the last one's", async () => {
+  const seen = [];
+  const queue = createQueue({
+    run: async (_job, report) => {
+      for (const event of [{ step: "download", percent: 100 }, { step: "sign" }]) {
+        report(event);
+        seen.push(queue.list()[0].percent);
+      }
+      return { ok: true };
+    }
+  });
+  await queue.enqueue(job("install"));
+  assert.deepEqual(seen, [100, undefined]);
+});
+
 test("a job that throws is a failed result, not a stuck queue", async () => {
   const queue = createQueue({
     run: (item) =>

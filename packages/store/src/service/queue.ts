@@ -136,7 +136,7 @@ export function createQueue(deps: QueueDeps): Queue {
                 job,
                 function (event) {
                   view.step = event.step;
-                  if (event.percent !== undefined) view.percent = event.percent;
+                  view.percent = event.percent;
                   tell({ ...stamp, ...event });
                 },
                 cancel
