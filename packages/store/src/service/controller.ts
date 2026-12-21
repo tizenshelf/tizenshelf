@@ -5,6 +5,7 @@ import * as fs from "fs";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { runtimeHash, type RuntimeFiles } from "@tizenshelf/core/dist/packer";
 import type { Fetch } from "@tizenshelf/core/dist/tuf-verify";
+import { parseCertificate } from "@tizenshelf/core/dist/x509";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import { createActions } from "./actions";
 import { startApi, API_PORT, type RunningApi, type StoreEvent } from "./api";
@@ -120,6 +121,46 @@ function readAuthorCert(widgetDir: string): Buffer | null {
   }
 }
 
+/** The public key in a certificate, or null for none. */
+function keyOf(certificate: Buffer | null): Buffer | null {
+  try {
+    return certificate && parseCertificate(certificate).publicKey;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the TV's copy of an app is signed with another key than `own`; false when it does not say. */
+function otherKeyCheck(own: Buffer | null, tizen: TizenFacade): (appId: string) => boolean {
+  const ownKey = keyOf(own);
+  return function (appId) {
+    const key = keyOf(tizen.authorCert(appId));
+    return ownKey !== null && key !== null && !key.equals(ownKey);
+  };
+}
+
+/** The store's events and who listens to them. */
+function createEvents(): {
+  emit: (event: StoreEvent) => void;
+  subscribe: (listener: (event: StoreEvent) => void) => () => void;
+} {
+  const listeners: ((event: StoreEvent) => void)[] = [];
+  return {
+    emit: function (event) {
+      listeners.slice().forEach(function (listener) {
+        listener(event);
+      });
+    },
+    subscribe: function (listener) {
+      listeners.push(listener);
+      return function () {
+        const at = listeners.indexOf(listener);
+        if (at >= 0) listeners.splice(at, 1);
+      };
+    }
+  };
+}
+
 /** Starts the service: the API first, so a second start of the service finds the port taken and does nothing. */
 /** A preview arrived or went: its pictures are fetched, and the page reads the state again. */
 function previewTold(
@@ -142,19 +183,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const log = function (event: string, detail?: unknown): void {
     deps.log(event, detail);
   };
-  const listeners: ((event: StoreEvent) => void)[] = [];
-  const emit = function (event: StoreEvent): void {
-    listeners.slice().forEach(function (listener) {
-      listener(event);
-    });
-  };
-  const subscribe = function (listener: (event: StoreEvent) => void): () => void {
-    listeners.push(listener);
-    return function () {
-      const at = listeners.indexOf(listener);
-      if (at >= 0) listeners.splice(at, 1);
-    };
-  };
+  const { emit, subscribe } = createEvents();
 
   // Expiries and windows never see a clock set back.
   const now = createClock(dir + "/clock.json", deps.now);
@@ -208,6 +237,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     now: deps.now,
     signedUntil: now.signedUntil
   });
+  const otherKey = otherKeyCheck(readAuthorCert(deps.widgetDir), deps.tizen);
   const jobs = createJobs({
     dataDir: dir,
     widgetDir: deps.widgetDir,
@@ -226,6 +256,10 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     sdb: deps.sdb,
     tizen: deps.tizen,
     now: now,
+    find: function (entry) {
+      return finder.find(entry);
+    },
+    otherKey: otherKey,
     handedOver: deps.handedOver,
     log: log
   });
@@ -255,6 +289,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     queue: queue,
     settings: settings,
     tizen: deps.tizen,
+    otherKey: otherKey,
     sdb: deps.sdb,
     now: now,
     log: log,

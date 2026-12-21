@@ -44,6 +44,11 @@ export interface AppRecord {
   rolledBack?: string;
   /** A development app installed from a PC: marked DEV, never updated by the store. */
   dev?: boolean;
+  /**
+   * The TV's copy is signed with another key (an earlier TizenShelf installed it): the TV takes an
+   * update only once that copy is removed, with its data.
+   */
+  otherKey?: boolean;
   /** The tile name, kept for development apps (the catalog has no entry for them). */
   name?: string;
 }

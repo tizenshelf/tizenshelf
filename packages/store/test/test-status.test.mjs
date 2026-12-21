@@ -61,6 +61,13 @@ test("the tizen facade lists running apps, finds an installed one and reads free
       getAppInfo: (id) => {
         if (id === "Os.App") return { id, version: "1.0.3" };
         throw Object.assign(new Error("nope"), { name: "NotFoundError" });
+      },
+      getAppCerts: (id) => {
+        if (id !== "Os.App") throw Object.assign(new Error("no"), { name: "SecurityError" });
+        return [
+          { type: "AUTHOR_ROOT", value: "cm9vdA==" },
+          { type: "AUTHOR_SIGNER", value: "c2lnbmVy" }
+        ];
       }
     },
     systeminfo: {
@@ -78,6 +85,10 @@ test("the tizen facade lists running apps, finds an installed one and reads free
   assert.deepEqual(await facade.runningApps(), ["A.App", "B.App"]);
   assert.deepEqual(await facade.appInfo("Os.App"), { version: "1.0.3" });
   assert.equal(await facade.appInfo("Gone.App"), null);
+  assert.equal(String(facade.authorCert("Os.App")), "signer");
+  // no such app, a TV that will not say, or no TV at all
+  assert.equal(facade.authorCert("Gone.App"), null);
+  assert.equal(createTizenFacade(undefined).authorCert("Os.App"), null);
   assert.equal(await facade.freeSpace(), 5e8);
   // Only "no such app" is not installed; any other failure is a failure to ask.
   const flaky = createTizenFacade({

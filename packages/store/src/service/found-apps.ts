@@ -5,7 +5,7 @@
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { counterOf, packageIdFor } from "@tizenshelf/core/dist/package-id";
 import type { StoreEvent } from "./api";
-import type { AppsStore } from "./apps";
+import type { AppRecord, AppsStore } from "./apps";
 import type { Sdb } from "./jobs";
 import type { TizenFacade } from "./tizen-facade";
 import type { Queue } from "./queue";
@@ -19,6 +19,8 @@ export interface FoundAppsDeps {
   queue: Pick<Queue, "active">;
   settings: SettingsStore;
   tizen: Pick<TizenFacade, "appInfo">;
+  /** Whether the TV's copy of an app is signed with another key than the store's own. */
+  otherKey: (appId: string) => boolean;
   sdb: Pick<Sdb, "sdbShell">;
   now: () => Date;
   log: (event: string, detail?: unknown) => void;
@@ -39,7 +41,12 @@ function appIds(d: FoundAppsDeps): Promise<string[]> {
   });
 }
 
-function recordIfFound(d: FoundAppsDeps, entry: CatalogEntry, ids: string[]): Promise<void> {
+function recordIfFound(
+  d: FoundAppsDeps,
+  entry: CatalogEntry,
+  ids: string[],
+  busy: (entryId: string) => unknown
+): Promise<void> {
   const packageId = packageIdFor(entry.id);
   const own = ids.find(function (id) {
     // the store's own services beside the app, should the TV list them with a tile
@@ -49,8 +56,8 @@ function recordIfFound(d: FoundAppsDeps, entry: CatalogEntry, ids: string[]): Pr
   // Asked again, for this app alone: the list may be older than a removal that just finished.
   return d.tizen.appInfo(own).then(function (info) {
     const counter = counterOf(info?.version ?? "");
-    if (counter === null || d.apps.get(entry.id) || d.queue.active(entry.id)) return;
-    d.apps.put({
+    if (counter === null || d.apps.get(entry.id) || busy(entry.id)) return;
+    const record: AppRecord = {
       entryId: entry.id,
       packageId: packageId,
       appId: own,
@@ -59,7 +66,9 @@ function recordIfFound(d: FoundAppsDeps, entry: CatalogEntry, ids: string[]): Pr
       status: "installed",
       policy: entry.badge === "community" ? "ask" : d.settings.get().defaultPolicy,
       installedAt: d.now().toISOString()
-    });
+    };
+    if (d.otherKey(own)) record.otherKey = true;
+    d.apps.put(record);
     d.log("app-found", entry.id);
     d.emit({ type: "catalog", data: { found: true } });
   });
@@ -74,7 +83,7 @@ function findApps(d: FoundAppsDeps): void {
     .then(function (ids) {
       return Promise.all(
         wanted.map(function (entry) {
-          return recordIfFound(d, entry, ids);
+          return recordIfFound(d, entry, ids, d.queue.active);
         })
       );
     })
@@ -87,6 +96,8 @@ export interface AppFinder {
   /** Looks for the first time. Until then look() does nothing: sdbd is not for use yet. */
   start: () => void;
   look: () => void;
+  /** Looks for one app, as its install begins. */
+  find: (entry: CatalogEntry) => Promise<void>;
 }
 
 export function createAppFinder(d: FoundAppsDeps): AppFinder {
@@ -99,6 +110,17 @@ export function createAppFinder(d: FoundAppsDeps): AppFinder {
       started = true;
       look();
     },
-    look: look
+    look: look,
+    find: function (entry) {
+      return appIds(d)
+        .then(function (ids) {
+          return recordIfFound(d, entry, ids, function () {
+            return false;
+          });
+        })
+        .then(undefined, function (error: unknown) {
+          d.log("find-apps-failed", String(error));
+        });
+    }
   };
 }
