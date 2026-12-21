@@ -18,6 +18,7 @@ import { longDate } from "./certificate";
 import { SELF_ID } from "../../board-model";
 import { two } from "../../entry-info";
 import { Icon } from "../../icons";
+import { tvFromRows, useTvWatch } from "../../install-problem";
 import { Bone, Loading, RunLine, useLoad, useShown } from "../../loading";
 
 addStrings({
@@ -84,6 +85,7 @@ function words(row: HealthRow): string {
   // Developer mode and the install service: the same steps as the TV's own screen
   if (row.code === "dev-off" || row.code === "no-answer")
     return text + " " + t("tv.step3") + " " + t("tv.step4");
+  if (row.code === "needs-restart") return text + " " + t("tv.step4");
   // why the handoff failed, as the service said it, on a line of its own
   return row.code === "handoff" && args.why ? text + "\n" + args.why : text;
 }
@@ -280,6 +282,16 @@ export function HealthPane(props: { api: Api | null; rows?: HealthRow[] }): VNod
       }
     }
   };
+  // the TV refuses the store: asked again by itself, without a word, until it takes it or the
+  // reason changes; a restart takes the store with it, standby does not
+  const said = JSON.stringify(rows?.map((r) => r.code));
+  useTvWatch(
+    !!api && !!rows && !tvFromRows(rows),
+    () => (api && !load.busy ? api.health() : Promise.reject(new Error("busy"))),
+    (now) => {
+      if (JSON.stringify(now.map((r) => r.code)) !== said) load.reload();
+    }
+  );
   const good = rows ? rows.filter((r) => r.ok).length : 0;
   // the catalog row after Refresh: it says how the download went in the summary line's words
   const refreshed = load.value?.refreshed === true;

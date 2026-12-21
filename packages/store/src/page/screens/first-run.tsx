@@ -55,11 +55,13 @@ export function FirstRun(): VNode | null {
   const [tvStep, setTvStep] = useState(false);
   // what the person picked here; before that, the saved choice
   const [picked, setPicked] = useState<Policy | null>(null);
-  const [tvRefuses, checkTv] = useTvRefuses(store.state, () =>
-    store.api ? store.api.health() : Promise.reject(new Error("not ready"))
+  const tv = useTvRefuses(
+    store.state,
+    () => (store.api ? store.api.health() : Promise.reject(new Error("not ready"))),
+    tvStep
   );
   // the TV takes the store's connection again: nothing is left to ask
-  const done = tvStep && !tvRefuses;
+  const done = tvStep && !tv.refuses;
   useEffect(() => {
     if (done) finish();
   }, [done]);
@@ -67,9 +69,9 @@ export function FirstRun(): VNode | null {
   if (!state || done) return null;
   if (tvStep)
     return (
-      <Step title={t("tv.title")} lead={t("tv.body")}>
+      <Step title={t("tv.title")} lead={t(tv.restart ? "health.needs-restart" : "tv.body")}>
         <div class="os-prob">
-          <TvSteps />
+          <TvSteps restart={tv.restart} />
         </div>
         <div class="os-sacts">
           <Button
@@ -77,7 +79,7 @@ export function FirstRun(): VNode | null {
             initial
             icon="refresh"
             label={t("settings.health.again")}
-            onSelect={checkTv}
+            onSelect={tv.check}
           />
           <Button id="fr-next" kind="secondary" label={t("firstrun.continue")} onSelect={finish} />
         </div>
@@ -138,7 +140,7 @@ export function FirstRun(): VNode | null {
           initial
           label={t("firstrun.continue")}
           onSelect={() => {
-            if (tvRefuses) setTvStep(true);
+            if (tv.refuses) setTvStep(true);
             else finish();
           }}
         />

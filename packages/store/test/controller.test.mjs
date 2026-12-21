@@ -128,6 +128,7 @@ async function running({
       packageCommand: tv.sdb.packageCommand,
       sdbShell: tv.sdbShell
     },
+    hasOwnAddress: async () => false,
     runtime: () => runtimeFiles(path.join(widgetDir, "runtime")),
     stageDir: path.join(dir, "sdk_tools"),
     now: () => NOW,
