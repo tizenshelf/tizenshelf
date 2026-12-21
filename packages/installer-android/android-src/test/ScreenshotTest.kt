@@ -100,6 +100,12 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "dev-on" to Shot(state("developer-mode") { atTv().put("remote", "on").put("remoteFor", "set-up") }),
     "dev-no-dialog" to Shot(state("developer-mode") { atTv().put("remote", "no-dialog").put("remoteFor", "set-up") }),
     "dev-typing" to Shot(state("developer-mode") { atTv().put("remote", "sending").put("remoteFor", "type") }),
+    "dev-typing-parts" to Shot(
+        state("developer-mode") {
+            atTv().put("remote", "sending").put("remoteFor", "type")
+                .put("typed", JSONObject().put("focus", 2).put("parts", JSONArray(listOf("192", "0", "2", ""))))
+        },
+    ),
     "dev-typed" to Shot(state("developer-mode") { atTv().put("remote", "sent").put("remoteFor", "type") }),
     "dev-late" to Shot(state("developer-mode") { atTv().put("remote", "sent").put("remoteFor", "type") }, waitMs = 31_000),
     "dev-paused" to Shot(state("developer-mode") { atTv().put("paused", true) }),
