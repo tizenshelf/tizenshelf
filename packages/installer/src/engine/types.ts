@@ -239,6 +239,8 @@ export interface Secret {
     /** It restarted with that address. */
     restarted?: boolean;
   };
+  /** The TV does not answer: since when, and when a search for it at another address last ran (find.ts, followTv). */
+  lost?: { since: number; looked: number };
   /** Since when the last step has had its present answer (lock.ts). */
   lockSince?: number;
 }

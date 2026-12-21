@@ -3,7 +3,7 @@
 
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
-import { NO_ADDRESS } from "./find";
+import { followTv, NO_ADDRESS } from "./find";
 import { OWN_ADDRESSES } from "./lock";
 import { words, type Context, type Problem, type Row } from "./types";
 
@@ -73,7 +73,8 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
     ctx.set({ busy: null, duid: null, problem: NO_ADDRESS, rows: rows(null) });
     return false;
   }
-  if (!live) {
+  if (live) await followTv(ctx, true);
+  else {
     ctx.set({
       busy: null,
       hostIp,
@@ -88,7 +89,10 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
     ctx.set({ busy: null, hostIp, duid, problem: null, rows: rows(duid), addressAt: null });
     return true;
   }
-  if (!live) return false;
+  if (!live) {
+    await followTv(ctx);
+    return false;
+  }
   let problem: Problem | null = explain(live, hostIp, failure);
   // The TV has this device's address: it may trust it without a restart (Tizen 9 does at once).
   let addressAt: number | null = null;
