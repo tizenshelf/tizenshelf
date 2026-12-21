@@ -285,7 +285,7 @@
   "remote_sending": "正在電視上按鍵",
   "remote_denied": "電視沒有允許。請再按一次，然後選擇<b>允許</b>。",
   "remote_failed": "電視沒有回應。電視開著嗎？請再按一次。",
-  "auto_check": "確認電視顯示此位址，然後選擇 <b>OK</b>：",
+  "auto_check": "確認電視顯示此位址，然後選擇 <b>OK</b>。",
   "guided_apps": "在電視上開啟 <b>Apps</b>。較新的電視請在其中開啟 <b>App settings</b>。",
   "guided_open": "開啟 Developer mode",
   "guided_once": "按一次，然後看電視。",

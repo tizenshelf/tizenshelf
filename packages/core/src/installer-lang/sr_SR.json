@@ -285,7 +285,7 @@
   "remote_sending": "Pritiskanje tastera na televizoru",
   "remote_denied": "Televizor to nije dozvolio. Pritisnite ponovo, zatim izaberite <b>Dozvoli</b>.",
   "remote_failed": "Televizor ne odgovara. Da li je uključen? Pritisnite ponovo.",
-  "auto_check": "Proverite da TV prikazuje ovu adresu, zatim izaberite <b>OK</b>:",
+  "auto_check": "Proverite da TV prikazuje ovu adresu, zatim izaberite <b>OK</b>.",
   "guided_apps": "Na televizoru otvorite <b>Apps</b>. Na novijim televizorima u njima otvorite <b>App settings</b>.",
   "guided_open": "Otvori režim za programere",
   "guided_once": "Pritisnite jednom, pa pogledajte televizor.",

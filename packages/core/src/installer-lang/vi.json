@@ -285,7 +285,7 @@
   "remote_sending": "Đang nhấn phím trên TV",
   "remote_denied": "TV không cho phép. Nhấn lại, rồi chọn <b>Cho phép</b>.",
   "remote_failed": "TV không phản hồi. TV có đang bật không? Nhấn lại.",
-  "auto_check": "Kiểm tra TV hiển thị địa chỉ này, rồi chọn <b>OK</b>:",
+  "auto_check": "Kiểm tra TV hiển thị địa chỉ này, rồi chọn <b>OK</b>.",
   "guided_apps": "Trên TV, mở <b>Ứng dụng</b>. Trên TV đời mới, mở <b>App settings</b> trong đó.",
   "guided_open": "Mở Developer mode",
   "guided_once": "Nhấn một lần, rồi nhìn vào TV.",

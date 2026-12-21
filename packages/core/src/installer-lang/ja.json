@@ -285,7 +285,7 @@
   "remote_sending": "テレビのキーを押しています",
   "remote_denied": "テレビが許可しませんでした。もう一度押してから<b>許可</b>を選んでください。",
   "remote_failed": "テレビが応答しません。電源は入っていますか？もう一度押してください。",
-  "auto_check": "テレビにこのアドレスが表示されていることを確認し、<b>OK</b>を選びます:",
+  "auto_check": "テレビにこのアドレスが表示されていることを確認し、<b>OK</b>を選びます。",
   "guided_apps": "テレビで<b>Apps</b>を開きます。新しいテレビでは、その中の<b>App settings</b>を開きます。",
   "guided_open": "Developer modeを開く",
   "guided_once": "一度押して、テレビを見てください。",
