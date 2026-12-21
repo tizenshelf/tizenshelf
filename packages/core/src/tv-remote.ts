@@ -61,18 +61,20 @@ export interface RemoteOptions {
 export const DEVELOPER_MODE_KEYS = ["KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5"];
 
 /**
- * The keys that type `address` into the Developer Mode dialog's four boxes from any of them: four
- * Lefts reach the first box, then the digits of each part, with Right between the parts. What the
- * boxes held is typed over. The focus ends on the last box.
+ * The keys that type `address` into the Developer Mode dialog's four boxes, from where the dialog
+ * puts the focus when it opens (On or OK, by TV): two Ups reach On, Down the first box, three Rights
+ * the last. The parts are typed from the last box to the first, so that the focus ends on the first
+ * box, where Down goes to OK on every TV. Only keys that move or type: what the boxes held is typed
+ * over, and the person chooses On and OK.
  */
 export function addressKeys(address: string): string[] {
   const parts = address.split(".");
   if (parts.length !== 4 || !parts.every((part) => /^\d{1,3}$/.test(part) && +part < 256)) {
     throw codedError("REMOTE_ADDRESS", "Not an IPv4 address: " + address.slice(0, 40));
   }
-  const keys = ["KEY_LEFT", "KEY_LEFT", "KEY_LEFT", "KEY_LEFT"];
-  parts.forEach(function (part, index) {
-    if (index > 0) keys.push("KEY_RIGHT");
+  const keys = ["KEY_UP", "KEY_UP", "KEY_DOWN", "KEY_RIGHT", "KEY_RIGHT", "KEY_RIGHT"];
+  parts.reverse().forEach(function (part, index) {
+    if (index > 0) keys.push("KEY_LEFT");
     part.split("").forEach(function (digit) {
       keys.push("KEY_" + digit);
     });
