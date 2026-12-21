@@ -48,10 +48,9 @@
   "art_sign_in": "Certifikát od Samsungu pro váš televizor",
   "art_installing_desc": "Televizor, do kterého se instaluje TizenShelf",
   "art_lock": "Obrazovka Developer mode na televizoru, režim je zapnutý, Host PC IP 127.0.0.1",
-  "art_lock_restart": "Obrazovka Developer mode na televizoru, režim je zapnutý, Host PC IP 127.0.0.1; televizor je třeba restartovat",
-  "art_restarting": "Televizor, tmavý během restartu",
   "art_done": "TizenShelf mezi aplikacemi v televizoru",
   "find_looking": "Hledá se váš televizor",
+  "find_searching": "Hledání",
   "find_body": "Pokud je televizor vypnutý, zapněte ho.",
   "find_tvs": "Vaše televizory",
   "find_one_title": "Je to váš televizor?",
@@ -70,8 +69,8 @@
     "phone": "Připojte se k Wi-Fi"
   },
   "find_wifi_body": {
-    "computer": "Použijte síť, ve které je váš televizor. Hledání začne samo, jakmile se tento počítač připojí.",
-    "phone": "Použijte síť Wi-Fi, ve které je váš televizor. Hledání začne samo, jakmile se tento telefon připojí."
+    "computer": "Použijte síť, ve které je váš televizor. Hledání začne samo.",
+    "phone": "Použijte síť Wi-Fi, ve které je váš televizor. Hledání začne samo."
   },
   "find_local_title": "Povolte přístup k zařízením v okolí",
   "find_local_body": {
@@ -86,7 +85,7 @@
   "address_label": "Adresa televizoru",
   "address_go": "Připojit",
   "address_asking": "Připojování k televizoru na adrese {1}",
-  "address_none": "Na adrese {1} neodpovídá žádný televizor Samsung. Adresu najdete na televizoru: Nastavení, Obecné, Síť, Stav sítě, Nastavení IP.",
+  "address_none": "Na adrese {1} neodpovídá žádný televizor Samsung.",
   "wifi_title": {
     "computer": "Připojte tento počítač k síti televizoru",
     "phone": "Připojte tento telefon k síti Wi-Fi televizoru"
@@ -143,10 +142,7 @@
     "computer": "Váš televizor důvěřuje tomuto počítači",
     "phone": "Váš televizor důvěřuje tomuto telefonu"
   },
-  "ready_body": {
-    "computer": "Ovladač můžete odložit. Zbytek proběhne na tomto počítači.",
-    "phone": "Ovladač můžete odložit. Zbytek proběhne na tomto telefonu."
-  },
+  "ready_body": "Ovladač můžete odložit.",
   "ready_cert_until": {
     "computer": "Tento počítač už má certifikát pro tento televizor, platný do {1}. TizenShelf se nainstaluje s ním.",
     "phone": "Tento telefon už má certifikát pro tento televizor, platný do {1}. TizenShelf se nainstaluje s ním."
@@ -156,10 +152,7 @@
     "phone": "Tento telefon už má certifikát pro tento televizor. TizenShelf se nainstaluje s ním."
   },
   "sign_in_title": "Přihlaste se k účtu Samsung",
-  "sign_in_body": {
-    "computer": "Samsung vydává certifikát, podle kterého televizor kontroluje aplikace. Heslo dostane jen Samsung; certifikát zůstane v tomto počítači a ve vašem televizoru.",
-    "phone": "Samsung vydává certifikát, podle kterého televizor kontroluje aplikace. Heslo dostane jen Samsung; certifikát zůstane v tomto telefonu a ve vašem televizoru."
-  },
+  "sign_in_body": "Samsung vydává certifikát, podle kterého televizor kontroluje aplikace. Heslo dostane jen Samsung.",
   "sign_in_reinstall": "Nový certifikát znamená, že aplikace nainstalované s jiným certifikátem, například Nuvio nebo TizenBrew, je nutné nainstalovat znovu.",
   "sign_in_asking": "Žádá se o certifikát u Samsungu",
   "sign_in_paste_instead": "Vložit ručně",
@@ -168,9 +161,9 @@
   "sign_in_again": "Přihlásit se znovu",
   "sign_in_paste": "Vložit odpověď",
   "sign_in_no_answer_title": "Odpověď Samsungu nedorazila",
-  "sign_in_no_answer_body": "Pokud je přihlášení dokončené, zkopírujte adresu poslední stránky, kterou prohlížeč zobrazil, a vložte ji sem. Pokud ne, přihlaste se znovu.",
+  "sign_in_no_answer_body": "Pokud jste přihlášení dokončili, vložte adresu poslední stránky. Pokud ne, přihlaste se znovu.",
   "sign_in_refused_title": "Samsung nevydal certifikát",
-  "sign_in_refused_body": "Váš postup zůstal uložen. Služba Samsungu může být vytížená: zkuste to znovu za pár minut.",
+  "sign_in_refused_body": "Váš postup zůstal uložen. Zkuste to znovu za pár minut.",
   "sign_in_port_title": "Po přihlášení vložte odpověď Samsungu",
   "sign_in_port_body": {
     "computer": "Instalátor nemůže odpověď Samsungu získat sám: jeho port může používat jiná aplikace v tomto počítači a ta může vaše přihlášení vidět.",
@@ -178,8 +171,9 @@
   },
   "sign_in_waiting_title": "Čeká se na přihlášení k Samsungu",
   "sign_in_waiting_text": "Dokončete přihlášení. Instalátor si odpověď Samsungu převezme sám.",
+  "sign_in_waiting": "Čeká se na Samsung",
   "paste_title": "Vložte odpověď Samsungu",
-  "paste_body": "Po přihlášení zkopírujte celou adresu stránky Samsungu a vložte ji sem.",
+  "paste_body": "Zkopírujte celou adresu stránky, kterou Samsung zobrazil po přihlášení.",
   "paste_from_clipboard": "Vložit ze schránky",
   "paste_field": "Odpověď Samsungu",
   "paste_send": "Odeslat",
@@ -200,6 +194,10 @@
   "install_phase_send": "Odesílání do televizoru",
   "install_phase_sent": "Odesláno do televizoru",
   "install_phase_install": "Instalace v televizoru",
+  "install_sending_share": "{1} {2}",
+  "install_stage_sending": "Odesílání",
+  "install_stage_sent": "Odesláno",
+  "install_stage_installing": "Instalace",
   "install_looking": "Zjišťuje se, co je v televizoru nainstalováno",
   "install_removing": "Odebírá se starý TizenShelf z televizoru",
   "handoff_sending": "Televizoru se předává certifikát",
@@ -244,9 +242,8 @@
   "fail_space_title": "V televizoru není místo",
   "fail_space_body": "Odstraňte z televizoru aplikaci, kterou už nepoužíváte, a zkuste to znovu.",
   "fail_other_cert_title": "TizenShelf už v televizoru je",
-  "fail_other_cert_body": "Byl nainstalován s jiným certifikátem a televizor přijme nový až po odebrání této kopie.",
-  "replace_lost_title": "Co se odebráním z televizoru smaže",
-  "replace_lost_body": "Nastavení TizenShelf, seznam aplikací, které nainstaloval, a kopie uložené pro vrácení aktualizací. Aplikace v televizoru zůstanou, ale nový TizenShelf je nemůže aktualizovat. Chcete-li některou aktualizovat, odstraňte ji a nainstalujte znovu: tím se smažou data aplikace, například přihlášení.",
+  "fail_other_cert_body": "Má jiný certifikát. Nejdřív ho odeberte, pak nový sedí.",
+  "replace_lost_body": "<b>Odebráním se smažou</b> nastavení TizenShelfu a kopie aktualizací. Aplikace zůstanou, ale nový TizenShelf je nemůže aktualizovat.",
   "replace_action": "Odebrat a nainstalovat",
   "fail_remove_title": "Televizor si starý TizenShelf ponechal",
   "fail_remove_body": "Odstraňte ho na televizoru (Apps, podržte OK na TizenShelf) a zkuste to znovu.",
@@ -267,7 +264,6 @@
     "phone": "Adresa tohoto telefonu v síti Wi-Fi televizoru není adresa domácí sítě a z jiné adresy televizor certifikát nepřijme. Připojte tento telefon ke stejnému routeru jako televizor, bez VPN, a zkuste to znovu."
   },
   "lock_title": "Nasměrujte režim Developer mode zpět na televizor",
-  "lock_body": "Zbývají dva kroky: tato adresa a potom restart. Dokud nejsou oba hotové, TizenShelf nemůže instalovat aplikace.",
   "lock_waiting": "Čeká se, až bude mít televizor 127.0.0.1",
   "lock_step_address": "Nechte Developer mode zapnutý a stiskněte [Down] k Host PC IP.",
   "lock_or_enter": "Nebo zadejte <b>127.0.0.1</b>.",
@@ -277,21 +273,13 @@
     "computer": "Televizor má stále adresu tohoto počítače. Změňte ji na 127.0.0.1.",
     "phone": "Televizor má stále adresu tohoto telefonu. Změňte ji na 127.0.0.1."
   },
-  "restart_title": "Teď televizor restartujte",
-  "restart_body": "Adresa je správná. TizenShelf může instalovat aplikace až po restartu.",
-  "restart_hold": "Podržte <b>tlačítko napájení</b> na ovladači asi 5 sekund.",
-  "restart_release": "Pusťte ho, až se televizor vypne a znovu zapne.",
-  "restart_waiting": "Čeká se, až se televizor vypne",
-  "restarting_title": "Televizor se restartuje",
-  "restarting_body": "Trvá to jednu až dvě minuty. Teď nemusíte nic dělat: nechte instalátor otevřený.",
-  "restarting_waiting": "Čeká se, až se televizor vrátí",
   "restart_missed": "Už jste ho restartovali? Instalátor to neviděl.",
   "lock_still_waiting": "Televizor už 3 minuty neodpovídá. Je zapnutý a restartoval se?",
   "lock_restarted": "Televizor je restartovaný",
   "lock_notification_title": "Na televizoru zbývá jeden krok",
   "lock_notification": "Nastavte Host PC IP zpět na 127.0.0.1 a restartujte televizor, aby TizenShelf mohl instalovat aplikace.",
-  "done_title": "TizenShelf je připravený",
-  "done_body": "Otevřete ho v <b>Apps</b> na televizoru. Odteď tam vše instalujete a aktualizujete ovladačem.",
+  "done_title": "TizenShelf je ve vašem televizoru",
+  "done_body": "Otevřete ho v <b>Apps</b> na televizoru.",
   "done_on_tv": "TizenShelf je v televizoru",
   "done_restarted": "Televizor se restartoval a může instalovat aplikace",
   "unproven_title": "Zkontrolujte jednu věc na televizoru",
@@ -314,14 +302,10 @@
   },
   "auto_lock_intro": "Instalátor otevře na televizoru Developer mode a zadá 127.0.0.1. Mezitím nepoužívejte ovladač.",
   "auto_choose_on": "Na televizoru zvolte <b>On</b>.",
-  "auto_choose_ok": "Na televizoru zvolte <b>OK</b>.",
   "auto_check": "Zkontrolujte, že televizor ukazuje tuto adresu, a zvolte <b>OK</b>:",
-  "auto_on": "Developer mode zapnut",
-  "auto_address": "Adresa {1} uložena",
   "auto_no_dialog": "Na televizoru není okno Developer mode? V Apps stiskněte [1][2][3][4][5] a pak:",
   "auto_old": "Tento televizor instalátoru neříká, co je na obrazovce. Udělejte tyto kroky ovladačem.",
   "auto_silent": "Televizor přestal odpovídat, a tak instalátor přestal mačkat klávesy. Udělejte tyto kroky ovladačem.",
-  "auto_not_taken": "Adresa se do televizoru nedostala. Udělejte tyto kroky ovladačem.",
   "there_body": "Verze {1}. V televizoru se aktualizuje sám a ponechá si nastavení i aplikace.",
   "there_current": "Verze {1}. Nic není potřeba instalovat.",
   "there_open": "Otevřít v televizoru",
