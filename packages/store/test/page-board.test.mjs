@@ -273,6 +273,34 @@ test("an update that removes the app first waits for the person", async () => {
   assert.match(render(h(Board, { state: s, jobs: {}, api: null })), /Waiting for you/);
 });
 
+test("a first install is in My apps from its start, under its name", async () => {
+  const { Board } = await import("../build/page/board-view.js");
+  const { router } = await import("../build/page/router.js");
+  const job = { kind: "install", reason: "user", state: "running", step: "download", percent: 40 };
+  const s = {
+    ...state,
+    apps: [],
+    queue: [
+      { ...job, entryId: "e" },
+      { ...job, entryId: "wild", state: "queued" }
+    ],
+    catalog: { ...state.catalog, community: [entry("wild", "Wild", "tools", "x")] }
+  };
+  assert.deepEqual(
+    boardRows(s, {}).map((r) => [r.name, rowLine(r)]),
+    [
+      ["Epsilon", "Installing, 40 %"],
+      ["Wild", "Next in line."]
+    ]
+  );
+  assert.equal(boardCounts(s, {}).installing, 2);
+  // nothing to set yet: OK leads to its page
+  const ids = await press(h(Board, { state: s, jobs: {}, api: service() }), ["row-e"]);
+  assert.ok(!ids.includes("act-e:more"));
+  assert.deepEqual(router.current(), { name: "app", params: { id: "e" } });
+  router.go("home");
+});
+
 test("a job in line is not running, and one the TV works on is", () => {
   const update = (id) => ({ entryId: id, kind: "update", reason: "user" });
   const s = {

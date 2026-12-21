@@ -3,7 +3,7 @@
 // Pure functions over the /state snapshot and the live queue steps, so they are tested without a DOM.
 
 import type { AppView, Policy, StoreState } from "./api";
-import { two } from "./entry-info";
+import { communityOf, entries, previewsOf, two } from "./entry-info";
 import type { LiveJob } from "./state";
 
 export type Filter = "all" | "updates" | "installing";
@@ -33,6 +33,8 @@ export interface BoardRow {
   replace?: boolean;
   /** Why the catalog withdrew the version the TV runs, or null. */
   withdrawn: string | null;
+  /** Its first install, on its way: nothing to set or open yet, only its page. */
+  coming?: boolean;
   /** The store itself: its own name and mark, and nothing to open (it is open). */
   self: boolean;
 }
@@ -124,8 +126,27 @@ function boardRow(facts: BoardFacts, app: AppView): BoardRow {
     canUpdate: app.updateVersion !== null && !isRunning && !isQueued,
     replace: app.otherKey,
     withdrawn: app.withdrawn ?? null,
+    coming: app.packageId === "",
     self: app.entryId === SELF_ID
   };
+}
+
+/** Apps on their way to the TV for the first time: the service keeps no record of them yet. */
+function comingApps(state: StoreState): AppView[] {
+  return state.queue
+    .filter(
+      (job) => job.kind === "install" && !state.apps.some((app) => app.entryId === job.entryId)
+    )
+    .map((job) => ({
+      entryId: job.entryId,
+      packageId: "",
+      version: "",
+      counter: 0,
+      status: "installing",
+      policy: "ask",
+      installedAt: "",
+      updateVersion: null
+    }));
 }
 
 function inFilter(filter: Filter, status: Status): boolean {
@@ -140,9 +161,11 @@ export function boardRows(
   filter: Filter = "all"
 ): BoardRow[] {
   const names: Record<string, { name: string; category: string }> = {};
-  (state.catalog ? state.catalog.entries : []).forEach((e) => {
-    names[e.id] = { name: e.name, category: e.category };
-  });
+  entries(state)
+    .concat(communityOf(state), previewsOf(state))
+    .forEach((e) => {
+      names[e.id] = { name: e.name, category: e.category };
+    });
   const facts: BoardFacts = {
     state: state,
     jobs: jobs,
@@ -151,6 +174,7 @@ export function boardRows(
     running: state.queue.filter((j) => j.state === "running").map((j) => j.entryId)
   };
   return state.apps
+    .concat(comingApps(state))
     .map((app) => boardRow(facts, app))
     .filter((r) => inFilter(filter, r.status))
     .map((r, i) => ({ r: r, i: i }))

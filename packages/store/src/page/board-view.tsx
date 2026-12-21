@@ -130,7 +130,8 @@ export function Board(props: {
         primary(r, what);
       }}
       onMore={() => {
-        setSheet({ id: r.id, ask: false });
+        if (r.coming) router.push("app", { id: r.id });
+        else setSheet({ id: r.id, ask: false });
       }}
     />
   );
