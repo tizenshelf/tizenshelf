@@ -850,7 +850,8 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: st
     "<i></i><i></i><i></i><i></i><i></i>" +
     "</span>";
   const done = there
-    ? ""
+    ? // The line's room stays, so the drawing does not move.
+      '<div class="sl"></div>'
     : '<div class="sl" aria-hidden="true"' +
       lang +
       ">" +
