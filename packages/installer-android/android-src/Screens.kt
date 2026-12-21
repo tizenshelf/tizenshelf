@@ -748,10 +748,21 @@ private fun Stack(
         } else {
             Column(Modifier.fillMaxSize()) {
                 top(Modifier)
-                TvWindow(spec.view, spec.description, Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp).fillMaxWidth().height(artHeight))
+                TvWindow(spec.view, spec.description, Modifier.underKeyboard().padding(start = 12.dp, end = 12.dp, top = 14.dp).fillMaxWidth().height(artHeight))
                 Box(Modifier.weight(1f).fillMaxWidth()) { body() }
             }
         }
+    }
+}
+
+/** The drawing gives the keyboard its height, as the keyboard comes: the words and their field go up into its room. */
+@Composable
+private fun Modifier.underKeyboard(): Modifier {
+    val keyboard = WindowInsets.ime
+    return clipToBounds().layout { measurable, constraints ->
+        val drawing = measurable.measure(constraints)
+        val height = maxOf(0, drawing.height - keyboard.getBottom(this))
+        layout(drawing.width, height) { drawing.place(0, height - drawing.height) }
     }
 }
 
@@ -859,7 +870,7 @@ private fun StepFrame(
         Box(Modifier.fillMaxSize()) {
             Column(
                 Modifier.align(Alignment.CenterStart).fillMaxWidth().verticalScroll(scroll).testTag("words")
-                    .windowInsetsPadding(WindowInsets.navigationBars).padding(vertical = 32.dp),
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(vertical = 32.dp),
             ) {
                 words()
                 ActionRow(Modifier.entering(2).widthIn(max = 560.dp).fillMaxWidth().padding(top = 32.dp).testTag("actions"), actions)
