@@ -114,6 +114,24 @@ test("a TV that refuses the TLS port is tried on the plain one, without a token"
   await tv.server.close();
 });
 
+test("a connection cut before the last key is REMOTE_CLOSED, not keys sent", async () => {
+  const keys = [];
+  const server = await startServer({
+    onConnection: (connection) => {
+      connection.on("message", (text) => {
+        keys.push(JSON.parse(text).params.DataOfCmd);
+        connection.destroy();
+      });
+      connection.send(JSON.stringify({ event: "ms.channel.connect", data: {} }));
+    }
+  });
+  const sent = sendKeys(to(server.port), "127.0.0.1", "11223344", DEVELOPER_MODE_KEYS, {
+    gapMs: 50
+  });
+  await assert.rejects(sent, { code: "REMOTE_CLOSED" }).finally(() => server.close());
+  assert.deepEqual(keys, ["KEY_1"]);
+});
+
 test("a TV that answers on neither port gives the first port's failure", async () => {
   await assert.rejects(sendKeys(to(1, [8002, 8001]), "127.0.0.1", null, ["KEY_1"], { gapMs: 0 }), {
     code: "WS_CONNECT"
