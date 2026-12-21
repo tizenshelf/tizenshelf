@@ -234,7 +234,7 @@
   "fail_space_body": "Hãy xóa một ứng dụng bạn không dùng nữa trên TV, rồi thử lại.",
   "fail_other_cert_title": "TizenShelf đã có trên TV",
   "fail_other_cert_body": "Nó có chứng chỉ khác. Hãy gỡ nó trước, rồi chứng chỉ mới sẽ dùng được.",
-  "replace_lost_body": "<b>Gỡ nó sẽ xóa</b> cài đặt của TizenShelf và các bản sao cập nhật. Ứng dụng vẫn còn, nhưng TizenShelf mới không thể cập nhật chúng.",
+  "replace_lost_body": "<b>Gỡ nó sẽ xóa</b> cài đặt của TizenShelf và các bản sao cập nhật. Ứng dụng vẫn còn, nhưng lần cập nhật tiếp theo sẽ xóa dữ liệu của chúng.",
   "replace_action": "Gỡ và cài đặt",
   "fail_remove_title": "TV vẫn giữ TizenShelf cũ",
   "fail_remove_body": "Hãy xóa bản đó trên TV (vào Ứng dụng, giữ OK trên TizenShelf), rồi thử lại.",

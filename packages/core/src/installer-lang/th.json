@@ -234,7 +234,7 @@
   "fail_space_body": "ลบแอปที่ไม่ได้ใช้แล้วบนทีวี แล้วลองอีกครั้ง",
   "fail_other_cert_title": "TizenShelf อยู่บนทีวีแล้ว",
   "fail_other_cert_body": "มีใบรับรองอื่นอยู่ ลบออกก่อน แล้วใบใหม่จะใช้ได้",
-  "replace_lost_body": "<b>การลบจะลบ</b>การตั้งค่าของ TizenShelf และสำเนาการอัปเดต แอปยังอยู่ แต่ TizenShelf ตัวใหม่อัปเดตแอปเหล่านั้นไม่ได้",
+  "replace_lost_body": "<b>การลบจะลบ</b>การตั้งค่าของ TizenShelf และสำเนาการอัปเดต แอปยังอยู่ แต่การอัปเดตครั้งถัดไปจะลบข้อมูลของแอป",
   "replace_action": "ลบและติดตั้ง",
   "fail_remove_title": "ทีวียังเก็บ TizenShelf ตัวเก่าไว้",
   "fail_remove_body": "ลบออกบนทีวี (ที่ Apps กด OK ค้างไว้บน TizenShelf) แล้วลองอีกครั้ง",
