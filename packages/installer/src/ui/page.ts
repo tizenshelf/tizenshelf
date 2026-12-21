@@ -660,7 +660,11 @@ function lock(state: InstallerState): Page {
         foot(say(state, "restarting_waiting"))
     };
   }
-  return lockAddress(state, foot(say(state, "lock_waiting")));
+  // Off the network the foot says so: the steps above wait for nothing then.
+  return lockAddress(
+    state,
+    foot(say(state, state.problem?.code === "NO_HOST_IP" ? "wifi_body" : "lock_waiting"))
+  );
 }
 
 /** Developer Mode back to the TV itself: drawn as the Developer Mode step, with the TV's own address. */

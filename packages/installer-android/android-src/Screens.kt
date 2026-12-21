@@ -1760,7 +1760,8 @@ private fun LockPage(state: EngineState) {
                         when (moment) {
                             "LOCK_NOT_RESTARTED" -> R.string.restart_waiting
                             "LOCK_RESTARTING" -> R.string.restarting_waiting
-                            else -> R.string.lock_waiting
+                            // Off the network the steps above wait for nothing: the foot says so.
+                            else -> if (code == "NO_HOST_IP") R.string.wifi_body else R.string.lock_waiting
                         },
                     ),
                     Modifier.weight(1f),
