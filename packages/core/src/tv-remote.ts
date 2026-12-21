@@ -55,6 +55,8 @@ export interface RemoteOptions {
   allowMs?: number;
   /** Told what happens once the TV answers: "allow" while it asks the person, then "sending". */
   onStep?: (step: "allow" | "sending") => void;
+  /** Told the index in `keys` of each key once it is written to the TV. */
+  onKey?: (index: number) => void;
 }
 
 /**
@@ -245,6 +247,7 @@ export function sendKeys(
         return keys.reduce(function (sent: Promise<void>, key, index) {
           return sent.then(function () {
             press(client, key);
+            options?.onKey?.(index);
             return index === keys.length - 1 ? undefined : wait(gapMs);
           });
         }, Promise.resolve());
