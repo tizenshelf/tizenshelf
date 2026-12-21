@@ -20,7 +20,7 @@ import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
 import { signCheckedWgt } from "@tizenshelf/core/dist/sign";
-import { discoverTvs, parseTv } from "@tizenshelf/core/dist/tv-discovery";
+import { discoverTvs, parseTv, STORE_APP_ID } from "@tizenshelf/core/dist/tv-discovery";
 import { REMOTE_TLS_PORT, sendKeys, SMART_VIEW_ROOT } from "@tizenshelf/core/dist/tv-remote";
 import authorCa from "../../core/ca/vd_tizen_dev_author_ca.cer";
 import distributorCa from "../../core/ca/vd_tizen_dev_partner2.crt";
@@ -94,14 +94,16 @@ export async function startEngine(device: Device): Promise<Host> {
       const text = await httpGet("http://" + ip + ":8001/api/v2/", 2000);
       return text === null ? null : parseTv(ip, text);
     },
-    askForStore: async (host, open, timeoutMs) => {
+    askForApp: async (host, id, method, timeoutMs) => {
       try {
-        const answer = await Tcp.tvStore({ host, open, timeoutMs });
+        const answer = await Tcp.tvApp({ host, id, method, timeoutMs });
         return answer.status === 200 ? answer.body : null;
       } catch {
         return null;
       }
     },
+    askForStore: (host, open, timeoutMs) =>
+      deps.askForApp(host, STORE_APP_ID, open ? "POST" : "GET", timeoutMs),
     version: VERSION,
     hostIpFor: (tvIp) => hostIpFor(tvIp, { all: interfaces }),
     addresses: () => interfaces.map((entry) => entry.address),

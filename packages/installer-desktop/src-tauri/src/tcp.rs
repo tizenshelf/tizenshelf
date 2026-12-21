@@ -40,7 +40,9 @@ const MAX_ANSWER: usize = 8192;
 const MAX_TV_ANSWER: usize = 64 * 1024;
 const MAX_SAMSUNG_ANSWER: u64 = 1024 * 1024;
 /// The TV's REST address of TizenShelf (packages/core/src/tv-discovery.ts).
-const STORE_REST_PATH: &str = "/api/v2/applications/TizenShelf.App";
+/// The apps on the TV this computer may ask for, open or close: TizenShelf, or Samsung's Apps where
+/// Developer Mode opens.
+const TV_APPS: [&str; 3] = ["TizenShelf.App", "com.samsung.tv.store", "org.volt.apps"];
 const SAMSUNG_HOST: &str = "svdca.samsungqbe.com";
 const SIGN_IN_PATH: &str = "/signin/callback";
 
@@ -841,17 +843,27 @@ impl Tcp {
         tv_rest((address, 8001).into(), "GET", "/api/v2/", timeout_ms)
     }
 
-    /// TizenShelf on the TV, by the same port: asked for, or opened there with `open`.
-    pub fn tv_store(
+    /// One app on the TV (TV_APPS), by the same port: asked for (GET), opened (POST) or closed
+    /// (DELETE); no other app and no other path.
+    pub fn tv_app(
         &self,
         host: &str,
-        open: bool,
+        id: &str,
+        method: &str,
         timeout_ms: u64,
     ) -> Result<(u16, String), Failure> {
-        let address = private_host(host)
-            .ok_or_else(|| fail("EACCES", "Only a TV on the home network can be asked"))?;
-        let method = if open { "POST" } else { "GET" };
-        tv_rest((address, 8001).into(), method, STORE_REST_PATH, timeout_ms)
+        let refused = || {
+            fail(
+                "EACCES",
+                "Only TizenShelf or Apps on a TV on the home network can be asked",
+            )
+        };
+        let address = private_host(host).ok_or_else(refused)?;
+        if !TV_APPS.contains(&id) || !["GET", "POST", "DELETE"].contains(&method) {
+            return Err(refused());
+        }
+        let path = format!("/api/v2/applications/{id}");
+        tv_rest((address, 8001).into(), method, &path, timeout_ms)
     }
 
     /// Samsung's certificate request: https to their service only; the answer comes back as base64.
@@ -964,7 +976,18 @@ mod tests {
         assert!(tcp.http_get("http://8.8.8.8:8001/api/v2/", 100).is_err());
         assert!(tcp.http_get("http://10.0.0.1:8001/other", 100).is_err());
         for host in ["8.8.8.8", "127.0.0.1", "tv.local", "10.0.0.1:8001/other?"] {
-            assert_eq!(tcp.tv_store(host, true, 100).unwrap_err().code, "EACCES");
+            assert_eq!(
+                tcp.tv_app(host, "TizenShelf.App", "POST", 100)
+                    .unwrap_err()
+                    .code,
+                "EACCES"
+            );
+        }
+        for (id, method) in [("other.App", "GET"), ("TizenShelf.App", "PUT")] {
+            assert_eq!(
+                tcp.tv_app("10.0.0.1", id, method, 100).unwrap_err().code,
+                "EACCES"
+            );
         }
         let none = HashMap::new();
         assert_eq!(
@@ -1116,7 +1139,8 @@ mod tests {
             }
         });
         for method in ["GET", "POST"] {
-            let (status, body) = tv_rest(address, method, STORE_REST_PATH, 2000).unwrap();
+            let (status, body) =
+                tv_rest(address, method, "/api/v2/applications/TizenShelf.App", 2000).unwrap();
             assert_eq!(status, 200);
             assert_eq!(
                 body,

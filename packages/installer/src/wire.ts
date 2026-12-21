@@ -29,7 +29,7 @@ const HANDOFF_ACK_MS = 30 * 1000;
 function tvRest(
   ip: string,
   path: string,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "DELETE",
   timeoutMs: number,
   port = 8001
 ): Promise<string | null> {
@@ -87,6 +87,10 @@ export function productionDeps(dir: string, assets: Assets): Deps {
     dir,
     discover: () => discoverTvs(),
     probeTv,
+    askForApp: (ip, id, method, timeoutMs) =>
+      privateLan(ip)
+        ? tvRest(ip, "/api/v2/applications/" + encodeURIComponent(id), method, timeoutMs)
+        : Promise.resolve(null),
     askForStore: (ip, open, timeoutMs) =>
       privateLan(ip) ? askForStore(ip, open, timeoutMs) : Promise.resolve(null),
     version: VERSION,
