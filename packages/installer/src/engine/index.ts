@@ -241,7 +241,7 @@ export function createEngine(deps: Deps): Engine {
     if (typeof poller === "object" && "unref" in poller) poller.unref();
   }
 
-  const secret: Secret = { identity: null };
+  const secret: Secret = { identity: null, ...(state.duid ? { duid: state.duid } : {}) };
   const context: Context = {
     deps,
     secret,

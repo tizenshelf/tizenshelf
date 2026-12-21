@@ -198,6 +198,11 @@ data that we can lose.
   store sends only a certificate request, which holds no secret. The author
   key does not leave the TV.
 
+- **A TV that moves to a new address.** The installer follows a TV to a new
+  address only when it gives the same id and Wi-Fi address. A device on the
+  home network can copy these fields, so following a TV gives no more trust
+  than the first choice of the TV. The certificate stays bound to the duid.
+
 ### Developers: `tizenshelf dev`
 
 The development server answers only the TV named by `--tv` and the computer

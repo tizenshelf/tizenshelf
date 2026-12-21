@@ -239,6 +239,8 @@ export interface Secret {
     /** It restarted with that address. */
     restarted?: boolean;
   };
+  /** The TV's duid, once seen: a check that fails clears the state's copy, this stays (find.ts, followTv). */
+  duid?: string;
   /** The TV does not answer: since when, and when a search for it at another address last ran (find.ts, followTv). */
   lost?: { since: number; looked: number };
   /** Since when the last step has had its present answer (lock.ts). */

@@ -214,8 +214,8 @@ test("a TV that is gone is shown in 4 s, not after the sdb try ends", async () =
 });
 
 test("a TV that comes back at a new address is followed", async () => {
-  const MOVED = { ...TV, ip: "192.0.2.77" };
-  let found = [TV];
+  const MOVED = { ...TV, id: "uuid:real-tv-1", ip: "192.0.2.77" };
+  let found = [{ ...TV, id: "uuid:real-tv-1" }];
   try {
     const engine = await onDeveloperMode({
       discover: () => later(ANSWER_MS, found),
@@ -288,4 +288,53 @@ test("off the network, the last step says so instead of that the TV is silent", 
   } finally {
     mock.timers.reset();
   }
+});
+
+/** A TV with an id, lost at its address; `after` is what a later search finds, `duid` what the new one says over sdb. */
+async function lostThenFound(after, duid, saved = {}) {
+  const OLD = { ...TV, id: "uuid:real-tv-1" };
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.parse("2026-12-01T10:00:00Z") });
+  const d = fakeDeps({
+    pollMs: POLL_MS,
+    now: () => new Date(Date.now()),
+    discover: () => later(ANSWER_MS, after),
+    probeTv: (ip) => (ip === OLD.ip ? later(SILENT_MS, null) : later(ANSWER_MS, after[0])),
+    sdbShell: (_, { host }) =>
+      host === OLD.ip ? later(ANSWER_MS, refused("SDB_TIMEOUT")) : later(ANSWER_MS, duid)
+  });
+  save(d.dir, { step: "developer-mode", tv: OLD, hostIp: HERE, ...saved });
+  const engine = createEngine(d);
+  await runUntil(() => false, 120_000);
+  const ip = engine.state().tv.ip;
+  engine.stop();
+  mock.timers.reset();
+  return ip;
+}
+
+test("a device with the same name and model but another id is not taken for the TV", async () => {
+  const impostor = { ...TV, id: "uuid:someone-else", ip: "192.0.2.77" };
+  assert.equal(await lostThenFound([impostor], "TESTDUID123\n"), TV.ip);
+});
+
+test("a TV that gives no id is never followed", async () => {
+  assert.equal(await lostThenFound([{ ...TV, ip: "192.0.2.77" }], "TESTDUID123\n"), TV.ip);
+});
+
+test("the same id at a new address is taken, with the same duid", async () => {
+  const moved = { ...TV, id: "uuid:real-tv-1", ip: "192.0.2.77" };
+  assert.equal(await lostThenFound([moved], "TESTDUID123\n", { duid: "TESTDUID123" }), moved.ip);
+});
+
+test("the same id with another Wi-Fi address is not taken", async () => {
+  const OLD = { wifiMac: "aa:bb:cc:dd:ee:01" };
+  const moved = { ...TV, id: "uuid:real-tv-1", wifiMac: "aa:bb:cc:dd:ee:02", ip: "192.0.2.77" };
+  assert.equal(
+    await lostThenFound([moved], "TESTDUID123\n", { tv: { ...TV, id: "uuid:real-tv-1", ...OLD } }),
+    TV.ip
+  );
+});
+
+test("a TV with the right id but another duid is refused", async () => {
+  const moved = { ...TV, id: "uuid:real-tv-1", ip: "192.0.2.77" };
+  assert.equal(await lostThenFound([moved], "OTHERDUID999\n", { duid: "TESTDUID123" }), TV.ip);
 });

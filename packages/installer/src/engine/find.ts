@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Step 1: find the TV on the local network and choose one.
 
+import { parseDuid } from "@tizenshelf/core/dist/device";
 import { privateLan } from "./lan";
 import { findStore } from "./there";
 import { words, type Context, type Problem } from "./types";
@@ -82,9 +83,10 @@ const LOOK_AGAIN_MS = 20_000;
 
 /**
  * Called after each check that got no answer from the TV, and (`answered`) after each that did. A TV
- * silent for LOST_MS may have a new address (a new lease, often after a restart): the one new TV of
- * its name and model that a search finds takes its place. A TV the first search already listed is
- * never taken, so a second TV of the same model is not mistaken for it.
+ * silent for LOST_MS may have a new address (a new lease, often after a restart): the one new TV that
+ * gives the same id (and the same Wi-Fi address when both give one) takes its place. Name and model
+ * are no identity. A TV without an id is never followed. Once the TV's duid is known, the new TV must
+ * give the same duid over sdb, except on the last step, where its sdbd refuses this device by design.
  */
 export async function followTv(ctx: Context, answered = false): Promise<void> {
   const { tv, tvs } = ctx.state();
@@ -97,16 +99,28 @@ export async function followTv(ctx: Context, answered = false): Promise<void> {
   const lost = (ctx.secret.lost ??= { since: now, looked: 0 });
   if (now - lost.since < LOST_MS || now - lost.looked < LOOK_AGAIN_MS) return;
   lost.looked = now;
+  if (!tv.id) return;
   const known = new Set(tvs.map((other) => other.ip).concat(tv.ip));
   const same = (await ctx.deps.discover()).filter(
-    (other) => !known.has(other.ip) && other.name === tv.name && other.model === tv.model
+    (other) =>
+      !known.has(other.ip) &&
+      other.id === tv.id &&
+      (!tv.wifiMac || !other.wifiMac || other.wifiMac === tv.wifiMac)
   );
-  if (same.length === 1 && ctx.state().tv?.ip === tv.ip) {
-    ctx.secret.lost = undefined;
-    ctx.set({
-      tv: same[0],
-      tvs: tvs.filter((other) => other.ip !== tv.ip).concat(same),
-      problem: null
-    });
+  if (same.length !== 1 || ctx.state().tv?.ip !== tv.ip) return;
+  const found = same[0];
+  const { step } = ctx.state();
+  const duid = ctx.secret.duid ?? ctx.state().duid;
+  if (duid && step !== "lock") {
+    const said = await ctx.deps
+      .sdbShell("0 getduid", { host: found.ip, timeoutMs: 4000, attempts: 1 })
+      .catch(() => "");
+    if (parseDuid(said) !== duid) return;
   }
+  ctx.secret.lost = undefined;
+  ctx.set({
+    tv: found,
+    tvs: tvs.filter((other) => other.ip !== tv.ip).concat([found]),
+    problem: null
+  });
 }

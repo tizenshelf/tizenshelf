@@ -17,6 +17,9 @@ export interface Tv {
   developerMode: boolean;
   /** The Host PC IP the TV trusts, or null when it has none. */
   developerIp: string | null;
+  /** The TV's own id and Wi-Fi address as its answer gives them; not every model gives each. */
+  id?: string;
+  wifiMac?: string;
 }
 
 export interface DiscoverOptions {
@@ -80,6 +83,10 @@ function textOf(value: unknown): string {
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
+/** What an id and a Wi-Fi address look like; anything else is dropped, never shown or put in markup. */
+const ID_PATTERN = /^[A-Za-z0-9:_-]{8,64}$/;
+const MAC_PATTERN = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i;
+
 /** The TV described by an `/api/v2/` answer, or null when the text is not from a Samsung TV. */
 export function parseTv(ip: string, text: string): Tv | null {
   let parsed: unknown;
@@ -100,12 +107,22 @@ export function parseTv(ip: string, text: string): Tv | null {
   } catch {
     // a name with a stray percent sign stays as it is
   }
+  const id = ID_PATTERN.test(textOf(device.id)) ? textOf(device.id) : null;
+  const topId = ID_PATTERN.test(textOf((parsed as { id?: unknown }).id))
+    ? textOf((parsed as { id?: unknown }).id)
+    : null;
+  const mac = MAC_PATTERN.test(textOf(device.wifiMac))
+    ? textOf(device.wifiMac).toLowerCase()
+    : null;
+  const own = id ?? topId;
   return {
     ip: ip,
     name: name,
     model: model,
     developerMode: textOf(device.developerMode) === "1" || device.developerMode === true,
-    developerIp: developerIp || null
+    developerIp: developerIp || null,
+    ...(own ? { id: own } : {}),
+    ...(mac ? { wifiMac: mac } : {})
   };
 }
 
