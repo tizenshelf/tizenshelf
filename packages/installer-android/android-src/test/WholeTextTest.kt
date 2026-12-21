@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// No sentence of the installer is cut: every screen state in every language at the largest text, on a
+// small phone.
+package io.github.tizenshelf.tizenshelf.installer
+
+import android.content.res.Configuration
+import android.os.LocaleList
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w360dp-h640dp-mdpi")
+class WholeTextTest {
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(EmptyActivity).around(compose)
+
+    private var shot by mutableStateOf(0)
+    private var scale by mutableStateOf(1f)
+    private var language by mutableStateOf("en")
+
+    /** Words left out, or a line wider than its box; `hasVisualOverflow` also counts parts of a pixel. */
+    private fun TextLayoutResult.isCut(): Boolean {
+        val words = layoutInput.text.text.trimEnd()
+        val shown = getLineEnd(lineCount - 1, visibleEnd = true)
+        return shown < words.length || (0 until lineCount).any { isLineEllipsized(it) || getLineRight(it) - getLineLeft(it) > size.width + 1.5f }
+    }
+
+    /** The words of a press, given in English, as the screen says them now. */
+    private fun inLanguage(english: String): String {
+        val app = RuntimeEnvironment.getApplication()
+        val id = R.string::class.java.fields.map { it.getInt(null) }.first { app.getString(it) == english }
+        val there = Configuration(app.resources.configuration).apply { setLocales(LocaleList(Locale.forLanguageTag(language))) }
+        return app.createConfigurationContext(there).getString(id)
+    }
+
+    private fun start() {
+        Settings.Global.putFloat(RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        compose.setContent {
+            key(shot) {
+                val configuration = Configuration(LocalConfiguration.current).apply { setLocales(LocaleList(Locale.forLanguageTag(language))) }
+                val context = LocalContext.current.createConfigurationContext(configuration)
+                CompositionLocalProvider(
+                    LocalContext provides context,
+                    LocalActivityResultRegistryOwner provides compose.activity,
+                    LocalConfiguration provides configuration,
+                    LocalResources provides context.resources,
+                    LocalDensity provides Density(LocalDensity.current.density, scale),
+                ) { InstallerApp(open = {}, leave = {}) }
+            }
+        }
+    }
+
+    private fun show(json: String) {
+        compose.runOnUiThread {
+            Engine.inject(json)
+            shot++
+        }
+        compose.waitForIdle()
+    }
+
+    @Test fun everyLanguageShowsWhole() {
+        start()
+        val cut = mutableListOf<String>()
+        for (tag in LANGUAGES) {
+            for ((name, it) in STATES) {
+                compose.runOnUiThread {
+                    language = tag
+                    scale = 2f
+                }
+                show(it.json)
+                for (english in it.tap) compose.onNodeWithText(inLanguage(english)).performClick()
+                if (it.waitMs > 0) compose.mainClock.advanceTimeBy(it.waitMs)
+                compose.waitForIdle()
+                for (node in compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
+                    val layouts = mutableListOf<TextLayoutResult>()
+                    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                    val text = layouts.firstOrNull() ?: continue
+                    if (text.isCut()) cut += "$tag $name: ${text.layoutInput.text}"
+                }
+            }
+        }
+        assertEquals("", cut.distinct().joinToString("\n"))
+    }
+}
+
+private val LANGUAGES = listOf(
+    "en", "it", "ar", "bs", "ca", "cs", "da", "de", "el", "es", "fi", "fr", "hr", "hu", "ja", "lt", "nl", "pl",
+    "pt-BR", "pt-PT", "ru", "sr", "sr-Latn", "th", "tr", "vi", "zh",
+)
