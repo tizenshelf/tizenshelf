@@ -315,6 +315,7 @@
   "auto_lock_intro": "Instalator otwiera Developer mode na telewizorze i wpisuje 127.0.0.1. W tym czasie nie używaj pilota.",
   "auto_choose_on": "Na telewizorze wybierz <b>On</b>.",
   "auto_choose_ok": "Na telewizorze wybierz <b>OK</b>.",
+  "auto_check": "Sprawdź, czy telewizor pokazuje ten adres, i wybierz <b>OK</b>:",
   "auto_on": "Developer mode włączony",
   "auto_address": "Adres {1} zapisany",
   "auto_no_dialog": "Na telewizorze nie ma okna Developer mode? W Apps naciśnij [1][2][3][4][5], a potem:",

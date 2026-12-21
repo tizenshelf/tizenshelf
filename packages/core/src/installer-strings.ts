@@ -334,6 +334,7 @@ export const INSTALLER_STRINGS = {
     "The installer opens Developer mode on the TV and enters 127.0.0.1. Do not use the remote meanwhile.",
   auto_choose_on: "On the TV, choose <b>On</b>.",
   auto_choose_ok: "On the TV, choose <b>OK</b>.",
+  auto_check: "Check that the TV shows this address, then choose <b>OK</b>:",
   auto_on: "Developer mode on",
   auto_address: "Address {1} saved",
   auto_no_dialog: "No Developer mode box on the TV? In Apps, press [1][2][3][4][5], then:",

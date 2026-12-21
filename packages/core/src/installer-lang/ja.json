@@ -315,6 +315,7 @@
   "auto_lock_intro": "インストーラーがテレビでDeveloper modeを開き、127.0.0.1を入力します。その間はリモコンを使わないでください。",
   "auto_choose_on": "テレビで<b>On</b>を選びます。",
   "auto_choose_ok": "テレビで<b>OK</b>を選びます。",
+  "auto_check": "テレビにこのアドレスが表示されていることを確認し、<b>OK</b>を選びます:",
   "auto_on": "Developer modeがオン",
   "auto_address": "アドレス{1}を保存しました",
   "auto_no_dialog": "テレビにDeveloper modeの画面が出ませんか？Appsで[1][2][3][4][5]を押してから：",

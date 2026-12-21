@@ -315,6 +315,7 @@
   "auto_lock_intro": "Het installatieprogramma opent Developer mode op de tv en voert 127.0.0.1 in. Gebruik intussen de afstandsbediening niet.",
   "auto_choose_on": "Kies op de tv <b>On</b>.",
   "auto_choose_ok": "Kies op de tv <b>OK</b>.",
+  "auto_check": "Controleer of de tv dit adres toont en kies dan <b>OK</b>:",
   "auto_on": "Developer mode aan",
   "auto_address": "Adres {1} opgeslagen",
   "auto_no_dialog": "Geen Developer mode-venster op de tv? Druk in Apps op [1][2][3][4][5] en daarna:",

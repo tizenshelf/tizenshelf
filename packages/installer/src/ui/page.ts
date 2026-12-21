@@ -214,8 +214,8 @@ function developerArt(
   if (code === "TV_CLOSES" || code === "TV_NOT_RESTARTED" || code === "TV_SILENT") {
     return { art: "restart", description: say(state, "art_restart", hostIp) };
   }
-  // The drawing shows Developer mode on only once the TV reported it.
-  if (code === "TV_NO_ANSWER" || state.remoteSeen > 0) {
+  // The drawing shows Developer mode on once the address was typed into it.
+  if (code === "TV_NO_ANSWER" || state.remote === "sent") {
     return { art: "set", description: say(state, "art_set", hostIp) };
   }
   return { art: "developer", description: say(state, "art_developer", hostIp) };
@@ -284,12 +284,7 @@ function developerMode(state: InstallerState): Page {
     state.paused && !checking
       ? actions("", primary(say(state, "dev_check_now"), { type: "check" }))
       : '<div class="acts wait">' + waitLine(state, checking) + "</div>";
-  // Once the TV reported the saved address, the tick above says it: no line in the warning colour.
-  const restartAct = step(
-    sayHtml(state, "dev_step_restart"),
-    "",
-    state.remoteSeen === 2 ? null : restartHint(state, code)
-  );
+  const restartAct = step(sayHtml(state, "dev_step_restart"), "", restartHint(state, code));
   return {
     ...page,
     words:
@@ -351,12 +346,13 @@ function typePress(state: InstallerState, address: string): string {
 }
 
 /**
- * The press that sets Developer mode up on the TV, and under it what the TV did: each line only once
- * the TV reported it. Before the press, and after a refusal, `intro` says what the press does. Once
- * the address is typed, the way on for a TV where the dialog did not open stands below.
+ * The press that opens Developer mode on the TV, and under it what the person does next: the TV
+ * reports nothing of its dialog, so each line is an act, never a result. Before the press, and after
+ * a refusal, `intro` says what the press does. The press that types the address stands below, also
+ * for a TV where the dialog did not open.
  */
 function setUp(state: InstallerState, address: string, intro: string): string {
-  const { remote, remoteSeen: seen } = state;
+  const { remote } = state;
   const working = remote !== null && REMOTE_WORKING.includes(remote);
   let said: string;
   if (remote === "connecting") said = answer("work", DOT, sayHtml(state, "remote_connecting"));
@@ -370,14 +366,11 @@ function setUp(state: InstallerState, address: string, intro: string): string {
     // A TV where the dialog did not open: the person opens it, and the smaller press types.
     const noDialog = orElse(keys(say(state, "auto_no_dialog"))) + typePress(state, address);
     said =
-      (seen > 0 ? answer("ok", icon(CHECK), sayHtml(state, "auto_on")) : "") +
-      (seen === 2
-        ? answer("ok", icon(CHECK), sayHtml(state, "auto_address", address))
-        : answer(
-            "ask",
-            icon(TV),
-            sayHtml(state, remote === "on" ? "auto_choose_on" : "auto_choose_ok")
-          ) + noDialog);
+      remote === "on"
+        ? answer("ask", icon(TV), sayHtml(state, "auto_choose_on")) + noDialog
+        : answer("ask", icon(TV), sayHtml(state, "auto_check")) +
+          addressBox(state, address, false) +
+          noDialog;
   } else said = orElse(intro);
   return (
     '<div class="press">' +
@@ -396,8 +389,7 @@ function setUp(state: InstallerState, address: string, intro: string): string {
 /** Why the set-up stopped, said above the steps with the remote. */
 const STOP_WORDS = {
   old: "auto_old",
-  silent: "auto_silent",
-  "not-taken": "auto_not_taken"
+  silent: "auto_silent"
 } as const;
 
 const REMOTE_WORKING = ["connecting", "allow", "sending"];
@@ -671,11 +663,10 @@ function waiting(text: string): string {
 }
 
 /**
- * The last step has three moments, each a page of its own: the address, the restart, and the TV on
- * its way back. Where the engine cannot see the restart, the person may say that there was one.
+ * The last step: the address and the restart, on one page. Where the engine cannot see the restart,
+ * the person may say that there was one.
  */
 function lock(state: InstallerState): Page {
-  const code = state.problem?.code ?? null;
   const foot = (text: string): string => {
     const missed =
       state.lockLate === "restart"
@@ -691,19 +682,6 @@ function lock(state: InstallerState): Page {
       "</div>"
     );
   };
-  if (code === "LOCK_NOT_RESTARTED") return restart(state, foot(say(state, "restart_waiting")));
-  if (code === "LOCK_RESTARTING") {
-    return {
-      art: "restarting",
-      description: say(state, "art_restarting"),
-      words:
-        '<div class="content">' +
-        headline(say(state, "restarting_title")) +
-        body(sayHtml(state, "restarting_body")) +
-        "</div>" +
-        foot(say(state, "restarting_waiting"))
-    };
-  }
   // Off the network the foot says so: the steps above wait for nothing then.
   return lockAddress(
     state,
@@ -714,18 +692,12 @@ function lock(state: InstallerState): Page {
 /** Developer Mode back to the TV itself: drawn as the Developer Mode step, with the TV's own address. */
 function lockAddress(state: InstallerState, foot: string): Page {
   const code = state.problem?.code ?? null;
-  // Still this device's address is what waiting looks like, until that is late: then it is said.
-  const other = code === "LOCK_NOT_SET" ? tvAddress(state) : null;
+  // What the TV started with after a restart in this step, or its silence: the engine names it.
   const hint =
-    code === "LOCK_OFF"
-      ? say(state, "lock_hint_off")
-      : code === "LOCK_SILENT"
-        ? say(state, "dev_hint_silent")
-        : state.lockLate === "not-set"
-          ? say(state, "lock_hint_still_here")
-          : other && other !== state.hostIp
-            ? say(state, "lock_hint_not_set", other)
-            : null;
+    code === "LOCK_OFF" || code === "LOCK_NOT_SET" || code === "LOCK_SILENT"
+      ? sayWords(state, state.problem?.words)
+      : null;
+  const restartAct = step(sayHtml(state, "dev_step_restart"));
   return {
     art: "set",
     address: "127.0.0.1",
@@ -736,27 +708,13 @@ function lockAddress(state: InstallerState, foot: string): Page {
       body(sayHtml(state, "lock_body")) +
       (state.remoteStop
         ? body(sayHtml(state, STOP_WORDS[state.remoteStop])) +
-          byHand(state, "127.0.0.1", "lock_step_address", "lock_or_enter")
-        : setUp(state, "127.0.0.1", sayHtml(state, "auto_lock_intro"))) +
+          byHand(state, "127.0.0.1", "lock_step_address", "lock_or_enter", restartAct)
+        : '<ol class="steps">' +
+          step(setUp(state, "127.0.0.1", sayHtml(state, "auto_lock_intro")), "", null, true) +
+          restartAct +
+          "</ol>") +
       (hint ? '<p class="att" role="status">' + escapeHtml(hint) + "</p>" : "") +
       "</div>" +
-      foot
-  };
-}
-
-function restart(state: InstallerState, foot: string): Page {
-  return {
-    art: "restart-now",
-    address: "127.0.0.1",
-    description: say(state, "art_lock_restart"),
-    words:
-      '<div class="content">' +
-      headline(say(state, "restart_title")) +
-      body(sayHtml(state, "restart_body")) +
-      '<ol class="steps">' +
-      step(sayHtml(state, "restart_hold")) +
-      step(sayHtml(state, "restart_release")) +
-      "</ol></div>" +
       foot
   };
 }

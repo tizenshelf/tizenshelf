@@ -315,6 +315,7 @@
   "auto_lock_intro": "L'installer apre la Developer mode sulla TV e inserisce 127.0.0.1. Nel frattempo non usare il telecomando.",
   "auto_choose_on": "Sulla TV, scegli <b>On</b>.",
   "auto_choose_ok": "Sulla TV, scegli <b>OK</b>.",
+  "auto_check": "Controlla che la TV mostri questo indirizzo, poi scegli <b>OK</b>:",
   "auto_on": "Developer mode attiva",
   "auto_address": "Indirizzo {1} salvato",
   "auto_no_dialog": "Sulla TV non c'è la finestra Developer mode? In Apps premi [1][2][3][4][5], poi:",

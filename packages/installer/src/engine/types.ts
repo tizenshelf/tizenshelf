@@ -101,39 +101,29 @@ export interface InstallerState {
   /** On the last screen: this device saw the TV restart with its own address, so it can install apps. */
   restartSeen: boolean;
   /**
-   * The last step's answer has held for a while: "unseen" (the TV silent for three minutes) or
-   * "restart" (the address right for half a minute, no restart seen), where the person may say that
-   * the TV restarted; "not-set" (the TV still has this device's address after three minutes).
+   * The last step's answer has held for a while, and the person may say that the TV restarted:
+   * "unseen" (the TV silent for three minutes) or "restart" (it gives 127.0.0.1 and refuses this
+   * device for half a minute, and no restart was seen).
    */
-  lockLate: "unseen" | "restart" | "not-set" | null;
+  lockLate: "unseen" | "restart" | null;
   /**
    * Keys this device sends to the TV on the Developer Mode and last steps (remote.ts): "connecting"
-   * from the press, "allow" while the TV asks the person to allow it, "on" while it waits for the
-   * person to choose On, "sending", then "sent" (the address is typed, the person chooses OK);
-   * "denied" when the person did not allow it, "failed" when the TV did not answer.
+   * from the press, "allow" while the TV asks the person to allow it, "sending", then "on" (the
+   * dialog's keys went: the person chooses On, then presses Type) or "sent" (the address is typed:
+   * the person checks it, chooses OK and restarts the TV); "denied" when the person did not allow
+   * it, "failed" when the TV did not answer.
    */
   remote: "connecting" | "allow" | "on" | "sending" | "sent" | "denied" | "failed" | null;
   /**
-   * The button `remote` answers: "set-up" opens Apps and the Developer Mode dialog and types the
-   * address; "type" only types it, into a dialog the person opened.
+   * The button `remote` answers: "set-up" opens Apps and the Developer Mode dialog; "type" types
+   * the address into the dialog.
    */
   remoteFor: "set-up" | "type" | null;
   /**
    * Where the set-up stopped: "old" when the TV does not say that Apps is in front, "silent" when
-   * it stopped answering, "not-taken" when the typed address did not reach the TV; the person then
-   * does the steps with the remote.
+   * it stopped answering; the person then does the steps with the remote.
    */
-  remoteStop: "old" | "silent" | "not-taken" | null;
-  /**
-   * What the TV reported since the address was typed: 1 Developer Mode on, 2 the address saved too.
-   * Only the TV's own answer counts.
-   */
-  remoteSeen: 0 | 1 | 2;
-  /**
-   * When the TV first showed this device's address as Host PC IP without trusting it yet (ms since
-   * the epoch). Many TVs trust it at once; a restart is asked for only after RESTART_AFTER_MS.
-   */
-  addressAt: number | null;
+  remoteStop: "old" | "silent" | null;
 }
 
 /** What serves the sealed certificate to the TV; see docs/handoff.md. */
@@ -253,15 +243,14 @@ export interface Secret {
   authorCsr?: Buffer | null;
   /** The person asked to stop the install (install.ts, cancel). */
   cancel?: boolean;
-  /** What the last step has seen of the TV (lock.ts). */
-  lock?: {
-    /** The silence under way: its first and its last check without an answer. */
-    silent?: { first: number; last: number };
-    /** When the TV answered again after a restart. */
-    back?: number;
-    /** Its last answer had its own address as Host PC IP. */
-    own?: boolean;
-    /** It restarted with that address. */
+  /** What the TV reported in this step (lock.ts, restartedInStep). */
+  boot?: {
+    step: StepId;
+    /** Its last REST answer: Developer mode and Host PC IP. */
+    answer?: string;
+    /** Its last check got no answer, while this device was on its network. */
+    silent?: boolean;
+    /** It restarted during the step. */
     restarted?: boolean;
   };
   /** The TV's duid, once seen: a check that fails clears the state's copy, this stays (find.ts, followTv). */
@@ -269,7 +258,7 @@ export interface Secret {
   /** The TV does not answer: since when, and when a search for it at another address last ran (find.ts, followTv). */
   lost?: { since: number; looked: number };
   /** Since when the last step has had its present answer (lock.ts). */
-  lockSince?: number;
+  lockSince?: { key: string; at: number };
 }
 
 export interface Context {
@@ -301,8 +290,6 @@ export function initialState(device: Device = "computer"): InstallerState {
     lockLate: null,
     remote: null,
     remoteFor: null,
-    remoteStop: null,
-    remoteSeen: 0,
-    addressAt: null
+    remoteStop: null
   };
 }

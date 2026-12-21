@@ -315,6 +315,7 @@
   "auto_lock_intro": "Diegimo programa televizoriuje atidaro Kūrėjo režimą ir įveda 127.0.0.1. Tuo metu nenaudokite pulto.",
   "auto_choose_on": "Televizoriuje pasirinkite <b>On</b>.",
   "auto_choose_ok": "Televizoriuje pasirinkite <b>OK</b>.",
+  "auto_check": "Patikrinkite, ar televizorius rodo šį adresą, tada pasirinkite <b>OK</b>:",
   "auto_on": "Kūrėjo režimas įjungtas",
   "auto_address": "Adresas {1} išsaugotas",
   "auto_no_dialog": "Televizoriuje nėra Kūrėjo režimo lango? Programoje Apps paspauskite [1][2][3][4][5], tada:",

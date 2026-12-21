@@ -315,6 +315,7 @@
   "auto_lock_intro": "يفتح برنامج التثبيت Developer mode على التلفزيون ويُدخل 127.0.0.1. لا تستخدم جهاز التحكم في الأثناء.",
   "auto_choose_on": "على التلفزيون، اختر <b>On</b>.",
   "auto_choose_ok": "على التلفزيون، اختر <b>OK</b>.",
+  "auto_check": "تأكد أن التلفزيون يعرض هذا العنوان، ثم اختر <b>OK</b>:",
   "auto_on": "Developer mode مفعّل",
   "auto_address": "تم حفظ العنوان {1}",
   "auto_no_dialog": "لا يظهر مربع Developer mode على التلفزيون؟ في Apps، اضغط [1][2][3][4][5]، ثم:",

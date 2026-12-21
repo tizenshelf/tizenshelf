@@ -315,6 +315,7 @@
   "auto_lock_intro": "Asennusohjelma avaa televisiossa Developer moden ja kirjoittaa 127.0.0.1. Älä käytä kaukosäädintä sillä aikaa.",
   "auto_choose_on": "Valitse televisiossa <b>On</b>.",
   "auto_choose_ok": "Valitse televisiossa <b>OK</b>.",
+  "auto_check": "Tarkista, että televisio näyttää tämän osoitteen, ja valitse sitten <b>OK</b>:",
   "auto_on": "Developer mode päällä",
   "auto_address": "Osoite {1} tallennettu",
   "auto_no_dialog": "Eikö televisiossa näy Developer mode -ikkunaa? Paina Apps-näkymässä [1][2][3][4][5] ja sitten:",

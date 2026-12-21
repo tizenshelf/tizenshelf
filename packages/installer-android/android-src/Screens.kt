@@ -517,8 +517,8 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
                 when {
                     wrong -> Art.ADDRESS_WRONG
                     restart -> Art.RESTART
-                    // Developer mode is drawn on only once the TV reported it.
-                    code == "TV_NO_ANSWER" || state.remoteSeen > 0 -> Art.SET
+                    // Developer mode is drawn on once the address was typed into it.
+                    code == "TV_NO_ANSWER" || state.remote == "sent" -> Art.SET
                     else -> Art.DEVELOPER
                 },
                 if (wrong) tvAddress(state).orEmpty() else hostIp,
@@ -541,11 +541,7 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
             if (code != null && !state.writing) Art.INSTALL_FAILED else Art.INSTALLING, "", stringResource(R.string.art_installing_desc),
         )
         // The same drawing as the first Developer Mode step, now with the TV's own address.
-        Page.LOCK -> when (code) {
-            "LOCK_NOT_RESTARTED" -> ArtSpec(Art.RESTART_NOW, LOCAL_IP, stringResource(R.string.art_lock_restart))
-            "LOCK_RESTARTING" -> ArtSpec(Art.RESTARTING, "", stringResource(R.string.art_restarting))
-            else -> ArtSpec(Art.SET, LOCAL_IP, stringResource(R.string.art_lock))
-        }
+        Page.LOCK -> ArtSpec(Art.SET, LOCAL_IP, stringResource(R.string.art_lock))
         Page.DONE -> if (state.restartSeen || state.updated) {
             ArtSpec(Art.DONE, "", stringResource(R.string.art_done))
         } else {
@@ -872,7 +868,6 @@ private fun Act(
 /** Why the set-up stopped, said above the steps with the remote (types.ts, remoteStop). */
 private fun stopWords(stop: String?): Int = when (stop) {
     "old" -> R.string.auto_old
-    "not-taken" -> R.string.auto_not_taken
     else -> R.string.auto_silent
 }
 
@@ -889,9 +884,10 @@ private fun TypePress(state: EngineState, address: String) {
 }
 
 /**
- * The press that sets Developer mode up on the TV, and under it what the TV did: each line only once
- * the TV reported it. Before the press, and after a refusal, [intro] says what it does. Once the
- * address is typed, the way on for a TV where the dialog did not open stands below.
+ * The press that opens Developer mode on the TV, and under it what the person does next: the TV
+ * reports nothing of its dialog, so each line is an act, never a result. Before the press, and after
+ * a refusal, [intro] says what it does. The press that types the address stands below, also for a TV
+ * where the dialog did not open.
  */
 @Composable
 private fun SetUp(state: EngineState, address: String, intro: Int) {
@@ -902,7 +898,7 @@ private fun SetUp(state: EngineState, address: String, intro: Int) {
         // With large text the answer may stand under the edge of the screen: it comes into view, once
         // the words' column has grown to hold it (animateContentSize in StepFrame).
         val view = remember { BringIntoViewRequester() }
-        LaunchedEffect(remote, state.remoteSeen) {
+        LaunchedEffect(remote) {
             if (remote == null) return@LaunchedEffect
             delay(GROW_MS.toLong())
             view.bringIntoView()
@@ -916,16 +912,17 @@ private fun SetUp(state: EngineState, address: String, intro: Int) {
                 "allow" -> Answer(Icons.tv, R.string.remote_allow, strong = true)
                 "sending" -> Answer(null, R.string.remote_sending)
                 "on", "sent" -> {
-                    if (state.remoteSeen > 0) Answer(Icons.check, R.string.auto_on, LocalExtra.current.ok)
-                    if (state.remoteSeen == 2) {
-                        AutoLine(Icons.check, LocalExtra.current.ok, stringResource(R.string.auto_address, address))
+                    if (remote == "on") {
+                        Answer(Icons.tv, R.string.auto_choose_on, strong = true)
                     } else {
-                        Answer(Icons.tv, if (remote == "on") R.string.auto_choose_on else R.string.auto_choose_ok, strong = true)
-                        // A TV where the dialog did not open: the person opens it, and the smaller press types.
-                        val (noDialog, inline) = keys(stringResource(R.string.auto_no_dialog))
-                        OrElse(noDialog, inline)
-                        TypePress(state, address)
+                        // Typed: the person checks the address, large, and chooses OK.
+                        Answer(Icons.tv, R.string.auto_check, strong = true)
+                        AddressBox(null, address, indent = 0.dp)
                     }
+                    // A TV where the dialog did not open: the person opens it, and the smaller press types.
+                    val (noDialog, inline) = keys(stringResource(R.string.auto_no_dialog))
+                    OrElse(noDialog, inline)
+                    TypePress(state, address)
                 }
                 "denied", "failed" -> {
                     Answer(Icons.error, if (remote == "denied") R.string.remote_denied else R.string.remote_failed, MaterialTheme.colorScheme.error)
@@ -1395,9 +1392,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                 when (shownCode) {
                     null -> {
                         Headline(stringResource(R.string.dev_title))
-                        // Once the TV reported the saved address, the tick above says it.
                         val restartAttention = when {
-                            state.remoteSeen == 2 -> null
                             code == "TV_NOT_RESTARTED" || code == "TV_CLOSES" -> stringResource(R.string.dev_hint_restart)
                             code == "TV_SILENT" -> stringResource(R.string.dev_hint_silent)
                             else -> null
@@ -1767,13 +1762,12 @@ private fun Seen(mark: ImageVector, tint: Color, text: String, strong: Boolean =
 // ---- 6. Developer Mode back to the TV ---------------------------------------------------------
 
 /**
- * The last step has three moments, each with its own words: the address, the restart, and the TV on
- * its way back. Where the engine cannot see the restart, the person may say that there was one.
+ * The last step: the address and the restart, on one page. Where the engine cannot see the restart,
+ * the person may say that there was one.
  */
 @Composable
 private fun LockPage(state: EngineState) {
     val code = state.problem?.code
-    val moment = code.takeIf { it == "LOCK_NOT_RESTARTED" || it == "LOCK_RESTARTING" }
     val missed = when (state.lockLate) {
         "restart" -> R.string.restart_missed
         "unseen" -> R.string.lock_still_waiting
@@ -1792,37 +1786,12 @@ private fun LockPage(state: EngineState) {
                     Tonal(stringResource(R.string.lock_restarted), { Engine.act("locked") })
                 }
             } else {
-                Working(
-                    stringResource(
-                        when (moment) {
-                            "LOCK_NOT_RESTARTED" -> R.string.restart_waiting
-                            "LOCK_RESTARTING" -> R.string.restarting_waiting
-                            // Off the network the steps above wait for nothing: the foot says so.
-                            else -> if (code == "NO_HOST_IP") R.string.wifi_body else R.string.lock_waiting
-                        },
-                    ),
-                    Modifier.weight(1f),
-                )
+                // Off the network the steps above wait for nothing: the foot says so.
+                Working(stringResource(if (code == "NO_HOST_IP") R.string.wifi_body else R.string.lock_waiting), Modifier.weight(1f))
             }
         },
     ) {
-        AnimatedContent(moment, transitionSpec = { fadeThrough() }, label = "lock state") { shown ->
-            Column {
-                when (shown) {
-                    "LOCK_NOT_RESTARTED" -> {
-                        Headline(stringResource(R.string.restart_title))
-                        Body(stringResource(R.string.restart_body))
-                        Act(1, html(R.string.restart_hold))
-                        Act(2, AnnotatedString(stringResource(R.string.restart_release)))
-                    }
-                    "LOCK_RESTARTING" -> {
-                        Headline(stringResource(R.string.restarting_title))
-                        Body(stringResource(R.string.restarting_body))
-                    }
-                    else -> LockAddress(state, code)
-                }
-            }
-        }
+        Column { LockAddress(state, code) }
     }
 }
 
@@ -1830,13 +1799,12 @@ private fun LockPage(state: EngineState) {
 private fun LockAddress(state: EngineState, code: String?) {
     Headline(stringResource(R.string.lock_title))
     Body(stringResource(R.string.lock_body))
+    // What the TV started with after a restart in this step, or its silence: the engine names it.
     val hint = when (code) {
         "LOCK_OFF" -> stringResource(R.string.lock_hint_off)
         "LOCK_SILENT" -> stringResource(R.string.dev_hint_silent)
-        // Still this phone's address is what waiting looks like, until it has been a while: then
-        // the TV still having it is worth saying.
-        "LOCK_NOT_SET" -> tvAddress(state)?.takeIf { it != state.hostIp || state.lockLate == "not-set" }
-            ?.let { stringResource(R.string.lock_hint_not_set, it) }
+        "LOCK_NOT_SET" -> tvAddress(state)?.takeIf { it != state.hostIp }?.let { stringResource(R.string.lock_hint_not_set, it) }
+            ?: stringResource(R.string.lock_hint_still_here)
         else -> null
     }
     Spacer(Modifier.height(8.dp))
@@ -1844,8 +1812,10 @@ private fun LockAddress(state: EngineState, code: String?) {
         Body(stringResource(stopWords(state.remoteStop)))
         Spacer(Modifier.height(8.dp))
         ByHand(state, LOCAL_IP, R.string.lock_step_address, html(R.string.lock_or_enter), hint)
+        Act(4, AnnotatedString(stringResource(R.string.dev_step_restart)))
     } else {
-        SetUp(state, LOCAL_IP, R.string.auto_lock_intro)
+        Act(1, lead = { SetUp(state, LOCAL_IP, R.string.auto_lock_intro) })
+        Act(2, AnnotatedString(stringResource(R.string.dev_step_restart)))
         if (hint != null) {
             Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
         }

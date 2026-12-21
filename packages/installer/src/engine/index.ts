@@ -89,7 +89,7 @@ async function lockCheck(context: Context, quiet: boolean): Promise<void> {
     return;
   }
   await checkLocked(context, quiet);
-  if (context.state().step === "lock") await followTv(context, !context.secret.lock?.silent);
+  if (context.state().step === "lock") await followTv(context, !context.secret.boot?.silent);
 }
 
 /** The check by hand: of the lock on its step, else of Developer Mode, then the sign-in starts. */
@@ -253,13 +253,7 @@ export function createEngine(deps: Deps): Engine {
       // What the keys on the TV did belongs to the step they were sent on.
       const remote =
         patch.step && patch.step !== state.step
-          ? {
-              remote: null,
-              remoteFor: null,
-              remoteStop: null,
-              remoteSeen: 0 as const,
-              addressAt: null
-            }
+          ? { remote: null, remoteFor: null, remoteStop: null }
           : {};
       state = { ...state, ...remote, ...patch };
       const mark = [state.step, state.tv?.ip, state.hostIp, state.duid].join("|");

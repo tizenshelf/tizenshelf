@@ -315,6 +315,7 @@
   "auto_lock_intro": "安裝程式會在電視上開啟 Developer mode，並輸入 127.0.0.1。期間請勿使用遙控器。",
   "auto_choose_on": "在電視上選擇 <b>On</b>。",
   "auto_choose_ok": "在電視上選擇 <b>OK</b>。",
+  "auto_check": "確認電視顯示此位址，然後選擇 <b>OK</b>：",
   "auto_on": "Developer mode 已開啟",
   "auto_address": "位址 {1} 已儲存",
   "auto_no_dialog": "電視上沒有 Developer mode 視窗？在 Apps 中按 [1][2][3][4][5]，然後：",

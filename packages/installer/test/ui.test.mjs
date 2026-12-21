@@ -162,32 +162,28 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
       }),
       NO_UPDATE
     );
-  assert.match(notSet("192.0.2.50"), /class="att" role="status">The TV has 192\.0\.2\.50 as Host/);
-  assert.doesNotMatch(notSet("192.0.2.18"), /class="att"/);
-  // Still this computer's address after three minutes: said, with no way past.
-  const late = notSet("192.0.2.18", "not-set");
-  assert.match(late, /class="att" role="status">The TV still has this computer(&#39;|')s address/);
-  assert.doesNotMatch(late, /I restarted the TV/);
+  // What the TV started with after a restart is said; the restart stays the last act.
+  const after = notSet("192.0.2.50");
+  assert.match(after, /class="att" role="status">The TV has 192\.0\.2\.50 as Host/);
+  assert.match(lock, /Restart the TV: hold the power button/);
+  assert.doesNotMatch(after, /I restarted the TV/);
 });
 
-test("the restart is a page of its own, then the TV on its way back", () => {
-  const at_ = (code, lockLate = null) =>
-    renderView(at("lock", { problem: { code, words: { key: "done", values: [] } }, lockLate }), {
-      ...NO_UPDATE
-    });
-  const restart = at_("LOCK_NOT_RESTARTED");
-  assert.match(restart, /data-art="restart-now"/);
-  assert.match(restart, /<h1[^>]*>Now restart the TV/);
-  assert.match(restart, /Hold the <b>power button<\/b>/);
-  assert.doesNotMatch(restart, /Open Developer mode|I restarted the TV/);
-  // Half a minute with the address right and no restart seen: the person may say there was one.
-  const missed = at_("LOCK_NOT_RESTARTED", "restart");
+test("a restart not seen, or a TV silent for long, is the person's to say", () => {
+  const at_ = (code, lockLate) =>
+    renderView(
+      at("lock", {
+        problem: code && { code, words: { key: "dev_hint_silent", values: [] } },
+        lockLate
+      }),
+      {
+        ...NO_UPDATE
+      }
+    );
+  const missed = at_(null, "restart");
   assert.match(missed, /did not see it[^]*&quot;locked&quot;\}">I restarted the TV/);
   assert.doesNotMatch(missed, /class="working"/);
-  const away = at_("LOCK_RESTARTING");
-  assert.match(away, /data-art="restarting"/);
-  assert.match(away, /Waiting for the TV to come back/);
-  assert.match(at_("LOCK_RESTARTING", "unseen"), /3 minutes[^]*I restarted the TV/);
+  assert.match(at_("LOCK_SILENT", "unseen"), /3 minutes[^]*I restarted the TV/);
   assert.deepEqual(parseAction('{"type":"locked"}'), { type: "locked" });
 });
 
@@ -396,7 +392,7 @@ test("the page script is plain and sends only what the server accepts", () => {
   assert.deepEqual(parseAction('{"type":"tv-type-address"}'), { type: "tv-type-address" });
 });
 
-test("one press sets up the TV; each line only once the TV reported it", () => {
+test("one press opens the dialog, the other types; each line is an act, never a result", () => {
   const button = (html, type) =>
     new RegExp('data-act="[^"]*' + type + '[^"]*"[^>]*>([^<]*)<').exec(html)?.[1];
   const pressed = (remote, more = {}) =>
@@ -416,24 +412,18 @@ test("one press sets up the TV; each line only once the TV reported it", () => {
     assert.doesNotMatch(html, /data-act=[^>]*(tv-set-up|tv-type-address)/, remote);
     assert.match(html, new RegExp('held" disabled>Set up on the TV[^]*role="status"[^]*' + words));
   }
-  // The person chooses On, then OK after the address; a TV without the dialog has the keys and the
-  // type press.
+  // The person chooses On, then types; a TV without the dialog has the keys and the same press.
   assert.match(
     pressed("on"),
     /choose <b>On<\/b>\.[^]*<kbd>1<\/kbd>[^]*Type 192\.0\.2\.18<\/button>/
   );
-  const typed = pressed("sent");
-  assert.match(typed, /choose <b>OK<\/b>\./);
-  assert.doesNotMatch(typed, /Developer mode on</);
-  assert.match(typed, /<kbd>1<\/kbd>[^]*Type 192\.0\.2\.18<\/button>/);
-  assert.match(typed, /data-art="developer"/);
-  const on = pressed("sent", { remoteSeen: 1 });
-  assert.match(on, /Developer mode on<[^]*choose <b>OK<\/b>/);
-  assert.match(on, /data-art="set"/);
-  const saved = pressed("sent", { remoteSeen: 2 });
-  assert.match(saved, /Address 192\.0\.2\.18 saved/);
-  assert.doesNotMatch(saved, /choose <b>/);
-  assert.doesNotMatch(saved, /class="att"/);
+  assert.match(pressed("on"), /data-art="developer"/);
+  // Typed: the person checks the address, large, chooses OK and restarts. Nothing says it is saved.
+  const typed = pressed("sent", { remoteFor: "type" });
+  assert.match(typed, /shows this address, then choose <b>OK<\/b>:[^]*class="ip">192\.0\.2\.18</);
+  assert.match(typed, /Type 192\.0\.2\.18<\/button>[^]*Restart the TV/);
+  assert.doesNotMatch(typed, /saved|right address|Developer mode on</);
+  assert.match(typed, /data-art="set"/);
   // Without the TV's help the remote is the way again, never a blind key.
   assert.match(pressed("failed"), /did not answer[^]*<p class="or">The installer opens/);
   const old = renderView(at("developer-mode", { remoteStop: "old" }), NO_UPDATE);

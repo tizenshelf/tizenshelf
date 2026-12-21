@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // On the Developer Mode step and the last step, this device presses keys on the TV for the person:
-// it opens Apps, presses 1 2 3 4 5 there, which opens the Developer Mode dialog, and types the address
-// into its boxes. It sends only keys that move or type. The person chooses On and OK on the TV; what
-// the TV then reports is shown as it comes.
+// "Set up" opens Apps and presses 1 2 3 4 5 there, which opens the Developer Mode dialog; "Type"
+// types the address into its boxes. It sends only keys that move or type. The TV reports nothing of
+// its dialog before a restart, so the person chooses On, checks the address, chooses OK and restarts.
 
 import { addressKeys, DEVELOPER_MODE_KEYS } from "@tizenshelf/core/dist/tv-remote";
 import { OWN_ADDRESSES } from "./lock";
@@ -21,33 +21,8 @@ const LOOK_EVERY_MS = 500;
  * and 1 2 3 4 5 sent then opened no dialog (emulator).
  */
 const APPS_SETTLED_MS = 2000;
-/** With Developer mode on before the press, how long after typing the TV must report the address. */
-const NOT_TAKEN_MS = 10_000;
-/** How long the TV's answer is followed after the address was typed, for the person's On and OK. */
-const FOLLOW_MS = 5 * 60 * 1000;
-
-/**
- * Whether the TV reported that the Developer Mode dialog is open, with its focus where the keys left
- * it. No answer of the TV is known to say it: on the emulators, Apps reports the same with and
- * without the dialog. While it is false, the installer sends no key that chooses, and the person
- * chooses On and OK.
- */
-export function dialogOpen(): Promise<boolean> {
-  return Promise.resolve(false);
-}
-
-/** With the dialog known open: On first, then the address, then OK (the focus ends on the first box). */
-function keysFor(address: string, chooses: boolean): string[] {
-  const keys = addressKeys(address);
-  return chooses ? ["KEY_UP", "KEY_UP", "KEY_ENTER", ...keys, "KEY_DOWN", "KEY_ENTER"] : keys;
-}
-
-/** A wait; one that only follows the TV (`hold` false) does not keep Node's process open. */
-function wait(ms: number, hold = true): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    if (!hold && typeof timer === "object" && "unref" in timer) timer.unref();
-  });
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** Samsung's Apps on the TV: its id, and whether it is in front; null when the TV has none. */
@@ -106,9 +81,9 @@ export async function resumeOnTv(ctx: Context): Promise<void> {
 }
 
 /**
- * One press at a time: "set-up" opens Apps and the dialog and types the address, "type" only types
- * it into a dialog the person opened. It runs beside the background check. Each key group goes only
- * after the TV said what it needs: Apps in front before the digits and before the address.
+ * One press at a time: "set-up" opens Apps and the dialog, "type" types the address into the
+ * dialog. It runs beside the background check. The digits go only after the TV said that Apps is
+ * in front, and the press stops when Apps left the front meanwhile.
  */
 export async function pressOnTv(ctx: Context, what: "set-up" | "type"): Promise<void> {
   const { tv, step, hostIp, remote } = ctx.state();
@@ -116,13 +91,7 @@ export async function pressOnTv(ctx: Context, what: "set-up" | "type"): Promise<
   if (UNDER_WAY.includes(remote)) return;
   const address = step === "lock" ? OWN_ADDRESSES[0] : hostIp;
   if (!address) return;
-  ctx.set({
-    remote: "connecting",
-    remoteFor: what,
-    remoteStop: null,
-    remoteSeen: 0,
-    paused: false
-  });
+  ctx.set({ remote: "connecting", remoteFor: what, remoteStop: null, paused: false });
   const mine = (): boolean => ctx.state().step === step && ctx.state().remoteFor === what;
   // What the keys did belongs to the step they were sent on.
   const say = (patch: Partial<InstallerState>): void => {
@@ -143,49 +112,30 @@ export async function pressOnTv(ctx: Context, what: "set-up" | "type"): Promise<
     token = next ?? token;
   };
 
-  /** The keys of one press: whether Developer mode was off at its start, null when it stopped. */
-  const keys = async (): Promise<boolean | null> => {
-    if (what === "set-up") {
-      // A TV that has the address already needs no key.
-      if (await follow(ctx, address, mine, 2)) {
-        say({ remote: null });
-        return null;
-      }
-      const id = await openApps(ctx, tv.ip);
-      if (!id) {
-        await stop();
-        return null;
-      }
-      await send(DEVELOPER_MODE_KEYS);
-      // The person may have left Apps meanwhile: then the keys would land elsewhere.
-      const after = await settled(ctx, tv.ip, id);
-      if (after !== "front") {
-        await stop(after === "silent");
-        return null;
-      }
+  /** The keys of one press; whether they all went. */
+  const keys = async (): Promise<boolean> => {
+    if (what === "type") {
+      await send(addressKeys(address));
+      return true;
     }
-    // Developer mode off: the person chooses On first. A box that is typed and then passed through
-    // on the way up to On is emptied (Tizen 3.0), and an address box may take no digits while off.
-    const off = !(await follow(ctx, address, mine, 1));
-    if (off) {
-      if (!(await ctx.deps.probeTv(tv.ip))) {
-        await stop();
-        return null;
-      }
-      say({ remote: "on" });
-      if (!(await follow(ctx, address, mine, 1, FOLLOW_MS))) {
-        say({ remote: null });
-        return null;
-      }
+    const id = await openApps(ctx, tv.ip);
+    if (!id) {
+      await stop();
+      return false;
     }
-    await send(keysFor(address, await dialogOpen()));
-    say({ remote: "sent" });
-    return off;
+    await send(DEVELOPER_MODE_KEYS);
+    // The person may have left Apps meanwhile: then the keys would land elsewhere.
+    const after = await settled(ctx, tv.ip, id);
+    if (after !== "front") {
+      await stop(after === "silent");
+      return false;
+    }
+    return true;
   };
 
-  let off: boolean | null;
+  let done: boolean;
   try {
-    off = await keys();
+    done = await keys();
   } catch (error) {
     const code = (error as { code?: unknown }).code;
     if (code === "REMOTE_DENIED") {
@@ -203,46 +153,13 @@ export async function pressOnTv(ctx: Context, what: "set-up" | "type"): Promise<
       await stop(true);
       return;
     }
-    say({ remote: "connecting", remoteSeen: 0 });
+    say({ remote: "connecting" });
     try {
-      off = await keys();
+      done = await keys();
     } catch (again) {
       say({ remote: (again as { code?: unknown }).code === "REMOTE_DENIED" ? "denied" : "failed" });
       return;
     }
   }
-  if (off === null) return;
-  // The person's OK is followed beside the press. On proved the dialog open; without it (Developer
-  // mode was on) an address the TV still does not have after NOT_TAKEN_MS went nowhere: the dialog
-  // did not open, and the steps with the remote are shown.
-  void follow(ctx, address, mine, 2, off ? FOLLOW_MS : NOT_TAKEN_MS).then((saved) => {
-    if (!off && !saved) say({ remote: null, remoteStop: "not-taken" });
-  });
-}
-
-/**
- * Follows the TV's answer for up to `ms` (one look without), until it reports `wanted`: 1 Developer
- * Mode on, 2 the address saved too. Each is said only once the TV reports it. Resolves whether it
- * did, while the press is still the one that started it.
- */
-async function follow(
-  ctx: Context,
-  address: string,
-  mine: () => boolean,
-  wanted: 1 | 2,
-  ms = 0
-): Promise<boolean> {
-  const { tv } = ctx.state();
-  const own = address === OWN_ADDRESSES[0] ? OWN_ADDRESSES : [address];
-  for (let look = 0; tv && mine(); look += 1) {
-    const live = await ctx.deps.probeTv(tv.ip);
-    if (live && mine()) {
-      const saved = own.includes(live.developerIp ?? "");
-      ctx.set({ remoteSeen: live.developerMode ? (saved ? 2 : 1) : 0 });
-    }
-    if (ctx.state().remoteSeen >= wanted) return mine();
-    if (look >= ms / LOOK_EVERY_MS) return false;
-    await wait(LOOK_EVERY_MS, false);
-  }
-  return false;
+  if (done) say({ remote: what === "set-up" ? "on" : "sent" });
 }
