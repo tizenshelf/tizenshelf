@@ -34,7 +34,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -217,6 +220,7 @@ private fun Window(view: TvView, description: String, modifier: Modifier) {
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
         val besides = maxWidth.value / z > TV_W
+        WarmUp(u)
         // The wall behind the TV, painted only where the TV does not cover it: under it, beside it, or through a dimmed one.
         Box(
             Modifier.fillMaxSize().drawBehind {
@@ -232,6 +236,44 @@ private fun Window(view: TvView, description: String, modifier: Modifier) {
             },
         ) { Tv(view, u) }
     }
+}
+
+/** Every picture the TV shows later, for [WarmUp]. */
+private val LATER = listOf(
+    TvView(Scene.APPS),
+    TvView(Scene.DIALOG, on = true, focus = FOCUS_SWITCH),
+    TvView(Scene.HOME, shelf = true, share = 0.5f, focused = true, trusted = true, certificate = "Samsung"),
+    TvView(Scene.HOME, shelf = true, share = 0.5f, focused = true),
+)
+private const val PASSES = 3
+private var warm = false
+
+/**
+ * The GPU compiles a shader the first time something is drawn with it, 5 to 20 ms each: the dialog's
+ * opening stood still for 60 ms on it, and most people run the installer once. So the app's first
+ * frames also draw what comes later behind the wall, where nobody sees it: whole, as a layer that
+ * fades, and as one that grows.
+ */
+@Composable
+private fun WarmUp(u: Units) {
+    var pass by remember { mutableIntStateOf(if (warm) PASSES else 0) }
+    if (pass == PASSES) return
+    LaunchedEffect(Unit) {
+        warm = true
+        while (pass < PASSES) withFrameNanos { pass++ }
+    }
+    Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(u(TV_W), u(TV_H))) {
+        for (view in LATER) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = if (pass == 0) 1f else 0.5f
+                    if (pass == 2) scaleX = 0.97f
+                    if (pass == 2) scaleY = 0.97f
+                },
+            ) { Tv(view, u) }
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Glass))
 }
 
 @Composable
