@@ -18,6 +18,8 @@ function storeTv(app) {
     // Each question takes the TV 3 s on the engine's clock.
     tv.clock += 3000;
     if (tv.app && open && tv.opens) tv.app = { ...tv.app, ...tv.opens };
+    // A TV that refuses the request answers it with an error.
+    if (open && !tv.opens) return Promise.resolve(null);
     return Promise.resolve(tv.app ? JSON.stringify({ id: "TizenShelf.App", ...tv.app }) : null);
   };
   return tv;
@@ -82,7 +84,9 @@ test("the same or a newer TizenShelf has nothing to install", async () => {
 
 test("a TV that does not say it has TizenShelf goes on to Developer Mode, without a message", async () => {
   for (const app of [null, { version: "newest" }, { version: 11 }]) {
-    const { engine } = await chosen(storeTv(app));
+    // A TV that does not trust this device yet: one that does goes on past Developer Mode.
+    const refuses = () => Promise.reject(Object.assign(new Error("no"), { code: "SDB_CLOSED" }));
+    const { engine } = await chosen(storeTv(app), { sdbShell: refuses });
     const { step, problem, busy, store } = engine.state();
     assert.deepEqual(
       { step, problem, busy, store },
@@ -97,23 +101,19 @@ test("a TV that does not say it has TizenShelf goes on to Developer Mode, withou
   }
 });
 
-test("opened is what the TV shows after the press, or a TV that does not say", async () => {
+test("opened is what the TV answers to the press, whatever it says after it", async () => {
   const cases = [
-    [{}, { running: true, visible: true }, "open"],
-    [{}, { running: true, visible: false }, "open"],
-    [{}, { visible: undefined }, "open"],
-    [{}, { running: undefined }, "open"],
-    [{}, null, "failed"],
-    // It ran behind another app already: that it runs says nothing about the press.
-    [{ running: true }, null, "failed"],
-    [{ running: true }, { visible: true }, "open"]
+    [{ running: true, visible: true }, "open"],
+    // The owner's TV: it took the request and showed TizenShelf, and still said it was not in front.
+    [{ running: false, visible: false }, "open"],
+    [null, "failed"]
   ];
-  for (const [before, opens, outcome] of cases) {
-    const tv = storeTv({ ...CLOSED, ...before });
+  for (const [opens, outcome] of cases) {
+    const tv = storeTv(CLOSED);
     tv.opens = opens;
     const { engine } = await chosen(tv);
     await engine.act({ type: "open-store" });
-    assert.equal(engine.state().opening, outcome, JSON.stringify([before, opens]));
+    assert.equal(engine.state().opening, outcome, JSON.stringify(opens));
     engine.stop();
   }
 });
@@ -124,7 +124,7 @@ test("a TV that went off is said at once, and the next press opens it", async ()
   tv.app = null;
   await engine.act({ type: "open-store" });
   assert.equal(engine.state().opening, "failed");
-  assert.deepEqual(tv.asked.slice(1), ["ask", "open", "ask"]);
+  assert.deepEqual(tv.asked.slice(1), ["open"]);
   tv.app = CLOSED;
   await engine.act({ type: "open-store" });
   assert.equal(engine.state().opening, "open");

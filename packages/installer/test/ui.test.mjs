@@ -45,8 +45,7 @@ test("every step renders its words and its drawing of the TV", () => {
 
   const developer = renderView(at("developer-mode"), NO_UPDATE);
   assert.match(developer, /Turn on Developer mode/);
-  assert.match(developer, /Set up on the TV<\/button>/);
-  assert.match(developer, /enters this computer&#39;s address/);
+  assert.match(developer, /open <b>Apps<\/b>[^]*>Open Developer mode<\/button>/);
   assert.match(developer, /data-art="developer"/);
   // No back button: the bar says a step back exists, and Alt+Left takes it (client.ts).
   assert.match(developer, /<header class="bar" lang="en" data-can-back>/);
@@ -101,7 +100,11 @@ test("a TV that has TizenShelf opens it there, and the press answers on the page
     first,
     /&quot;open-store&quot;\}">Open on the TV<[^]*set-up-again[^]*>It does not work</
   );
-  assert.match(first, /Step 1 of 5/);
+  // A TV that has TizenShelf is no step of the set-up.
+  assert.doesNotMatch(first, /Step 1 of 5|class="sl"/);
+  // A store built without a release says no version.
+  const unreleased = there({ store: { version: "0.0.1", before: "0.0.1", old: false } });
+  assert.match(unreleased, /<p class="body">Nothing has to be installed\.<\/p>/);
   assert.match(there({ opening: "opening" }), /class="btn pri held" disabled>Open on the TV/);
   assert.match(there({ opening: "opening" }), /Opening TizenShelf on the TV/);
   const failed = there({ opening: "failed" });
@@ -154,14 +157,16 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
   const lock = renderView(at("lock"), NO_UPDATE);
   assert.match(lock, /Point Developer mode back at the TV/);
   assert.match(lock, /data-art="set"[^]*>127\.0\.0\.1<\/text>/);
-  // The line says what the press does, above the press; then the restart.
-  assert.match(lock, /enters 127\.0\.0\.1\.[^]*Set up on the TV<\/button>[^]*Restart the TV/);
-  // Waiting while the engine sees the TV: the line under way, and no way past the step.
+  // Where to go on the TV, then the press that opens the dialog.
+  assert.match(lock, /open <b>Apps<\/b>[^]*>Open Developer mode<\/button>/);
+  assert.doesNotMatch(lock, /I restarted the TV|data-can-back/);
+  // Typed: the address to check, the restart, and the wait for the TV.
+  const typed = renderView(at("lock", { remote: "sent", remoteFor: "type" }), NO_UPDATE);
+  assert.match(typed, /class="ip">127\.0\.0\.1<[^]*Restart the TV: hold the power button/);
   assert.match(
-    lock,
+    typed,
     /class="waiting" role="status"><i class="dot"><\/i>Waiting for the TV to have 127/
   );
-  assert.doesNotMatch(lock, /I restarted the TV|data-can-back/);
   const notSet = (value, lockLate = null) =>
     renderView(
       at("lock", {
@@ -173,7 +178,6 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
   // What the TV started with after a restart is said; the restart stays the last act.
   const after = notSet("192.0.2.50");
   assert.match(after, /class="att" role="status">The TV has 192\.0\.2\.50 as Host/);
-  assert.match(lock, /Restart the TV: hold the power button/);
   assert.doesNotMatch(after, /I restarted the TV/);
 });
 
@@ -271,8 +275,14 @@ test("the main button holds the work, with a bar only while bytes are counted", 
   assert.match(sending, /<span>Signed<\/span><span class="on">Sending</);
   assert.doesNotMatch(sending, /data-act="\{&quot;type&quot;:&quot;install/);
 
-  const phone = renderView(at("developer-mode", { device: "phone" }), NO_UPDATE);
-  assert.match(phone, /enters this phone&#39;s address/);
+  const phone = renderView(
+    at("developer-mode", {
+      device: "phone",
+      problem: { code: "HOST_IP_OTHER", words: { key: "problem_address_has", values: ["x"] } }
+    }),
+    NO_UPDATE
+  );
+  assert.match(phone, /Change it to this phone&#39;s address/);
   assert.doesNotMatch(phone, /computer/);
   assert.match(renderPage(initialState(), NO_UPDATE), /<div id="app" data-step="find">/);
 });
@@ -317,9 +327,11 @@ test("a failure is stated once, then what to do, with the action that does it", 
   assert.match(wrong, /The TV has 192\.0\.2\.50 as Host PC IP/);
   assert.match(wrong, /data-art="address-wrong"/);
   // The TV can be fixed from here too: the same press as the step.
-  assert.match(wrong, /data-act="[^"]*tv-set-up[^"]*"[^>]*>Set up on the TV<\/button>/);
+  assert.match(wrong, /data-act="[^"]*tv-set-up[^"]*"[^>]*>Open Developer mode<\/button>/);
   const restart = renderView(
     at("developer-mode", {
+      remote: "sent",
+      remoteFor: "type",
       problem: { code: "TV_NOT_RESTARTED", words: { key: "done", values: [] } }
     }),
     NO_UPDATE
@@ -409,17 +421,25 @@ test("the page script is plain and sends only what the server accepts", () => {
   assert.deepEqual(parseAction('{"type":"tv-type-address"}'), { type: "tv-type-address" });
 });
 
-test("one press opens the dialog, the other types; each line is an act, never a result", () => {
+test("one page per act on the TV; what a press does is a line of its own, never in a button", () => {
   const button = (html, type) =>
     new RegExp('data-act="[^"]*' + type + '[^"]*"[^>]*>([^<]*)<').exec(html)?.[1];
   const pressed = (remote, more = {}) =>
     renderView(at("developer-mode", { remote, remoteFor: "set-up", ...more }), NO_UPDATE);
   assert.equal(
     button(renderView(at("developer-mode"), NO_UPDATE), "tv-set-up"),
-    "Set up on the TV"
+    "Open Developer mode"
   );
-  assert.equal(button(renderView(at("lock"), NO_UPDATE), "tv-set-up"), "Set up on the TV");
-  // From the press until the keys are there, the press waits, and says what goes on.
+  assert.equal(button(renderView(at("lock"), NO_UPDATE), "tv-set-up"), "Open Developer mode");
+  // Until the first check answered, no steps: a TV that trusts this device goes on.
+  const checking = renderView(
+    at("developer-mode", { busy: { key: "dev_checking", values: [] }, firstCheck: true }),
+    NO_UPDATE
+  );
+  assert.match(checking, /role="status"><i class="dot"><\/i>Checking the TV</);
+  assert.doesNotMatch(checking, /tv-set-up/);
+  // From the press until the keys are there, the button stays as it is, disabled, and the line
+  // under it says what goes on.
   for (const [remote, words] of [
     ["connecting", "Connecting to the TV"],
     ["allow", "The TV asks for permission\\. Choose <b>Allow</b>"],
@@ -427,28 +447,33 @@ test("one press opens the dialog, the other types; each line is an act, never a 
   ]) {
     const html = pressed(remote);
     assert.doesNotMatch(html, /data-act=[^>]*(tv-set-up|tv-type-address)/, remote);
-    assert.match(html, new RegExp('held" disabled>Set up on the TV[^]*role="status"[^]*' + words));
+    assert.doesNotMatch(html, /held/, remote);
+    assert.match(
+      html,
+      new RegExp('disabled>Open Developer mode</button>[^]*role="status"[^]*' + words)
+    );
   }
-  // The person chooses On, then types; a TV without the dialog has the keys and the same press.
-  assert.match(
-    pressed("on"),
-    /choose <b>On<\/b>\.[^]*<kbd>1<\/kbd>[^]*Type 192\.0\.2\.18<\/button>/
-  );
-  assert.match(pressed("on"), /data-art="developer"/);
+  // The person says whether the dialog opened: yes types, no shows the way with the remote.
+  const asked = pressed("on");
+  assert.match(asked, /Is Developer mode open on the TV\?/);
+  assert.equal(button(asked, "tv-type-address"), "Yes, type 192.0.2.18");
+  assert.equal(button(asked, "tv-no-dialog"), "No");
+  const manual = pressed("no-dialog");
+  assert.match(manual, /<kbd>1<\/kbd>[^]*<kbd>123<\/kbd>/);
+  assert.equal(button(manual, "tv-type-address"), "Type 192.0.2.18");
+  assert.equal(button(manual, "tv-set-up"), "Open Developer mode");
   // Typed: the person checks the address, large, chooses OK and restarts. Nothing says it is saved.
   const typed = pressed("sent", { remoteFor: "type" });
   assert.match(typed, /shows this address, then choose <b>OK<\/b>:[^]*class="ip">192\.0\.2\.18</);
-  assert.match(typed, /Type 192\.0\.2\.18<\/button>[^]*Restart the TV/);
+  assert.match(typed, /Restart the TV[^]*>Type again<\/button>/);
   assert.doesNotMatch(typed, /saved|right address|Developer mode on</);
   assert.match(typed, /data-art="set"/);
-  // Without the TV's help the remote is the way again, never a blind key.
+  // A press that failed says so under the press, which can go again.
+  assert.match(pressed("failed"), />Open Developer mode<\/button>[^]*did not answer/);
   assert.match(
-    pressed("failed"),
-    /The installer opens[^]*Set up on the TV<\/button>[^]*did not answer/
+    renderView(at("developer-mode", { remoteStop: "silent", remoteFor: "set-up" }), NO_UPDATE),
+    />Open Developer mode<\/button>[^]*did not answer/
   );
-  const old = renderView(at("developer-mode", { remoteStop: "old" }), NO_UPDATE);
-  assert.match(old, /does not tell the installer[^]*<kbd>1<\/kbd>[^]*Type 192\.0\.2\.18<\/button>/);
-  assert.doesNotMatch(old, /tv-set-up/);
 });
 
 function request(url, { method = "GET", headers = {}, body } = {}) {
@@ -636,7 +661,7 @@ test("the progress folder works when the temp folder has spaces and accents", as
     await engine.act({ type: "choose", ip: TV.ip });
     const ui = await startUiServer({ engine, token: "abc", update: () => null });
     try {
-      assert.match((await request(ui.url + "view")).text, /Turn on Developer mode/);
+      assert.match((await request(ui.url + "view")).text, /Your TV trusts this computer/);
     } finally {
       await ui.close();
     }

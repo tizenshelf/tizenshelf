@@ -181,3 +181,20 @@ test("a TV that still lets this device in, with no restart, is never late", asyn
   assert.equal(state.step, "lock");
   assert.equal(state.lockLate, null);
 });
+
+test("a silence just after keys is not a restart, and is not said", async () => {
+  // A real TV's REST goes silent for seconds after keys reach it, also without a restart.
+  const { engine, pass, say } = atClock(
+    { ...TV, developerIp: HERE },
+    { sendKeys: () => Promise.resolve("11223344") }
+  );
+  await engine.act({ type: "tv-type-address" });
+  // The TV took 127.0.0.1 at OK and refuses this device already; its REST still gives what it started with.
+  await say(null);
+  assert.equal(engine.state().problem, null);
+  const after = await say({ ...TV, developerIp: HERE });
+  assert.equal(after.step, "lock", "no restart was seen");
+  await pass(3);
+  assert.equal(engine.state().step, "lock");
+  engine.stop();
+});

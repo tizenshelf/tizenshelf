@@ -98,6 +98,8 @@ export interface InstallerState {
    * person (Check now, another TV), or it would carry them forward again at once.
    */
   paused: boolean;
+  /** The TV was just chosen and its first check runs: whether it trusts this device decides the page. */
+  firstCheck: boolean;
   /** On the last screen: this device saw the TV restart with its own address, so it can install apps. */
   restartSeen: boolean;
   /**
@@ -109,21 +111,17 @@ export interface InstallerState {
   /**
    * Keys this device sends to the TV on the Developer Mode and last steps (remote.ts): "connecting"
    * from the press, "allow" while the TV asks the person to allow it, "sending", then "on" (the
-   * dialog's keys went: the person chooses On, then presses Type) or "sent" (the address is typed:
-   * the person checks it, chooses OK and restarts the TV); "denied" when the person did not allow
-   * it, "failed" when the TV did not answer.
+   * dialog's keys went: the person says whether it opened), "no-dialog" (it did not: the page shows
+   * how to open it with the remote) or "sent" (the address is typed: the person checks it, chooses
+   * OK and restarts the TV); "denied" when the person did not allow it, "failed" when the TV did not
+   * answer.
    */
-  remote: "connecting" | "allow" | "on" | "sending" | "sent" | "denied" | "failed" | null;
-  /**
-   * The button `remote` answers: "set-up" opens Apps and the Developer Mode dialog; "type" types
-   * the address into the dialog.
-   */
+  remote:
+    "connecting" | "allow" | "on" | "no-dialog" | "sending" | "sent" | "denied" | "failed" | null;
+  /** The press `remote` answers: "set-up" opens the Developer Mode dialog; "type" types the address. */
   remoteFor: "set-up" | "type" | null;
-  /**
-   * Where the set-up stopped: "old" when the TV does not say that Apps is in front, "silent" when
-   * it stopped answering; the person then does the steps with the remote.
-   */
-  remoteStop: "old" | "silent" | null;
+  /** "silent": the keys were cut while the TV was out of reach; they go again when the page is back. */
+  remoteStop: "silent" | null;
 }
 
 /** What serves the sealed certificate to the TV; see docs/handoff.md. */
@@ -253,6 +251,8 @@ export interface Secret {
     /** It restarted during the step. */
     restarted?: boolean;
   };
+  /** When this device last sent keys to the TV (remote.ts): its REST goes silent for a while after. */
+  keysAt?: number;
   /** The TV's duid, once seen: a check that fails clears the state's copy, this stays (find.ts, followTv). */
   duid?: string;
   /** The TV does not answer: since when, and when a search for it at another address last ran (find.ts, followTv). */
@@ -286,6 +286,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     opening: null,
     notices: [],
     paused: false,
+    firstCheck: false,
     restartSeen: false,
     lockLate: null,
     remote: null,

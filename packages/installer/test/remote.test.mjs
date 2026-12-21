@@ -30,107 +30,59 @@ function remote(engine, { token = "11223344", code = null } = {}) {
   return { calls, sendKeys };
 }
 
-/** Samsung's Apps on a fake TV: in front once it was opened, unless `front` says otherwise. */
-function appsOnTv({ front = () => true, id = "com.samsung.tv.store", gone = () => false } = {}) {
-  const asked = [];
-  let opened = false;
-  const askForApp = (ip, app, method) => {
-    asked.push(method + " " + app);
-    if (app !== id || gone()) return Promise.resolve(null);
-    if (method === "POST") opened = true;
-    return Promise.resolve(
-      method === "GET" ? JSON.stringify({ visible: opened && front() }) : "true"
-    );
-  };
-  return { asked, askForApp };
-}
-
 async function atDeveloperMode(options, more = {}) {
   let engine;
   const tv = remote(() => engine, options);
-  const apps = appsOnTv(more.apps);
   engine = createEngine(
     fakeDeps({
       sendKeys: tv.sendKeys,
-      askForApp: apps.askForApp,
       sdbShell: () => Promise.reject(new Error("no")),
       ...more.deps
     })
   );
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
-  return { engine, calls: tv.calls, asked: apps.asked };
+  return { engine, calls: tv.calls };
 }
 
-/** Keys that choose something on the TV's screen: the installer never sends them. */
-const CHOOSING = /KEY_(ENTER|RETURN|HOME|POWER|EXIT)/;
+const DIGITS = ["KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5"];
 
-test("set up opens Apps anew and the dialog; type types the address; no key chooses", async () => {
-  const { engine, calls, asked } = await atDeveloperMode();
+test("open sends the digits and Enter; yes types the address; no shows the remote's way", async () => {
+  const { engine, calls } = await atDeveloperMode();
   await engine.act({ type: "tv-set-up" });
-  assert.equal(calls.length, 1);
-  // The person chooses On, then types.
-  assert.equal(engine.state().remote, "on");
-  await engine.act({ type: "tv-type-address" });
-  assert.deepEqual(asked.slice(0, 3), [
-    "GET com.samsung.tv.store",
-    "DELETE com.samsung.tv.store",
-    "POST com.samsung.tv.store"
-  ]);
-  assert.deepEqual(calls[0].keys, ["KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5"]);
+  assert.deepEqual(calls[0].keys, [...DIGITS, "KEY_ENTER"]);
   assert.deepEqual(calls[0].said, ["connecting", "allow", "sending"]);
+  // The TV says nothing of its dialog: the person is asked.
+  assert.equal(engine.state().remote, "on");
+  await engine.act({ type: "tv-no-dialog" });
+  assert.equal(engine.state().remote, "no-dialog");
+  await engine.act({ type: "tv-type-address" });
   // The token the TV gave is used for the address: no second question.
   assert.equal(calls[1].given, "11223344");
   assert.equal(
     calls[1].keys.join(" "),
-    "KEY_UP KEY_UP KEY_DOWN KEY_RIGHT KEY_RIGHT KEY_RIGHT KEY_1 KEY_8 KEY_LEFT KEY_2 " +
-      "KEY_LEFT KEY_0 KEY_LEFT KEY_1 KEY_9 KEY_2"
+    "KEY_UP KEY_UP KEY_ENTER KEY_DOWN KEY_LEFT KEY_LEFT KEY_LEFT KEY_LEFT " +
+      "KEY_1 KEY_9 KEY_2 KEY_RIGHT KEY_0 KEY_RIGHT KEY_2 KEY_RIGHT KEY_1 KEY_8"
   );
-  for (const call of calls) assert.doesNotMatch(call.keys.join(" "), CHOOSING);
   assert.equal(engine.state().remote, "sent");
   assert.equal(engine.state().remoteFor, "type");
   engine.stop();
 });
 
-test("what the TV reports during a press is no result: a TV that started with the address gets the keys", async () => {
+test("a TV of 2018 or 2019 gets the digits without Enter: its dialog opens with OK in focus", async () => {
   const { engine, calls } = await atDeveloperMode(undefined, {
-    deps: { probeTv: () => Promise.resolve({ ...TV, developerIp: HERE }) }
+    deps: { discover: () => Promise.resolve([{ ...TV, year: 2019 }]) }
   });
   await engine.act({ type: "tv-set-up" });
-  assert.deepEqual(calls[0].keys, ["KEY_1", "KEY_2", "KEY_3", "KEY_4", "KEY_5"]);
-  assert.equal(engine.state().remote, "on");
+  assert.deepEqual(calls[0].keys, DIGITS);
   engine.stop();
 });
 
-test("no digit goes while Apps is not in front, and a press stops when Apps went away", async () => {
-  // A TV that has no Apps the installer knows, but answers: it does not say what is on its screen.
-  const none = await atDeveloperMode(undefined, { apps: { id: "other" } });
-  await none.engine.act({ type: "tv-set-up" });
-  assert.equal(none.calls.length, 0);
-  assert.equal(none.engine.state().remoteStop, "old");
-  assert.equal(none.engine.state().remote, null);
-
-  // Apps is in front for the digits, then not: the dialog's keys would land elsewhere.
-  let looks = 0;
-  const left = await atDeveloperMode(undefined, { apps: { front: () => (looks += 1) <= 5 } });
-  await left.engine.act({ type: "tv-set-up" });
-  assert.equal(left.calls.length, 1);
-  assert.equal(left.engine.state().remoteStop, "old");
-
-  // Silent after the digits: said as silent.
-  let asks = 0;
-  const away = await atDeveloperMode(undefined, { apps: { gone: () => (asks += 1) >= 10 } });
-  await away.engine.act({ type: "tv-set-up" });
-  assert.equal(away.calls.length, 1);
-  assert.equal(away.engine.state().remoteStop, "silent");
-
-  // A TV that stops answering is said as such.
-  const silent = await atDeveloperMode(undefined, {
-    apps: { id: "other" },
-    deps: { probeTv: () => Promise.resolve(null) }
-  });
-  await silent.engine.act({ type: "tv-set-up" });
-  assert.equal(silent.engine.state().remoteStop, "silent");
+test("no only counts as an answer to the open press", async () => {
+  const { engine } = await atDeveloperMode();
+  await engine.act({ type: "tv-no-dialog" });
+  assert.equal(engine.state().remote, null);
+  engine.stop();
 });
 
 /**
@@ -150,18 +102,15 @@ function cutOnce(sent, onCut = () => undefined) {
   };
 }
 
-test("a press cut mid-way starts again from the TV's state, never from where it stopped", async () => {
+test("a press cut mid-way goes again whole, at once or when the page is back", async () => {
   const sent = [];
   const back = await atDeveloperMode(undefined, { deps: { sendKeys: cutOnce(sent) } });
-  await back.engine.act({ type: "tv-set-up" });
-  // Apps is opened anew, and the digits go again.
-  assert.deepEqual(sent, ["KEY_1"]);
-  assert.equal(back.asked.filter((ask) => ask.startsWith("DELETE")).length, 2);
-  assert.equal(back.engine.state().remote, "on");
+  await back.engine.act({ type: "tv-type-address" });
+  assert.deepEqual(sent, ["KEY_UP"]);
+  assert.equal(back.engine.state().remote, "sent");
   back.engine.stop();
 
-  // Cut while the TV is out of reach: said as silent. When the page is in front again, the press
-  // starts again.
+  // Cut while the TV is out of reach: nothing more goes until the page is in front again.
   sent.length = 0;
   let reach = true;
   const away = await atDeveloperMode(undefined, {
@@ -172,6 +121,7 @@ test("a press cut mid-way starts again from the TV's state, never from where it 
   });
   await away.engine.act({ type: "tv-set-up" });
   assert.equal(away.engine.state().remoteStop, "silent");
+  assert.deepEqual(sent, []);
   reach = true;
   await away.engine.act({ type: "wake" });
   assert.equal(away.engine.state().remote, "on");
@@ -180,14 +130,7 @@ test("a press cut mid-way starts again from the TV's state, never from where it 
   away.engine.stop();
 });
 
-test("type only types, into a dialog the person opened; a refusal or silence says which", async () => {
-  const { engine, calls, asked } = await atDeveloperMode();
-  await engine.act({ type: "tv-type-address" });
-  assert.equal(asked.length, 0);
-  assert.equal(calls.length, 1);
-  assert.match(calls[0].keys.join(" "), /^KEY_UP KEY_UP KEY_DOWN/);
-  assert.equal(engine.state().remoteFor, "type");
-  engine.stop();
+test("a refusal or silence says which", async () => {
   for (const [code, said] of [
     ["REMOTE_DENIED", "denied"],
     ["WS_CONNECT", "failed"],
@@ -207,8 +150,8 @@ test("the last step types the TV's own address, and what was typed goes with the
   engine = createEngine(deps);
   await engine.act({ type: "tv-type-address" });
   assert.equal(
-    tv.calls[0].keys.slice(6).join(" "),
-    "KEY_1 KEY_LEFT KEY_0 KEY_LEFT KEY_0 KEY_LEFT KEY_1 KEY_2 KEY_7"
+    tv.calls[0].keys.slice(8).join(" "),
+    "KEY_1 KEY_2 KEY_7 KEY_RIGHT KEY_0 KEY_RIGHT KEY_0 KEY_RIGHT KEY_1"
   );
   assert.equal(engine.state().remote, "sent");
   await engine.act({ type: "locked" });

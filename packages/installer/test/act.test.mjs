@@ -32,12 +32,17 @@ test("an action sent while work runs is held and runs after it; a second click d
   await scan;
   await new Promise((done) => setImmediate(done));
   assert.equal(scans, 1);
-  assert.equal(engine.state().step, "developer-mode");
+  // The held choice ran: the TV trusts this device, so it went on past Developer Mode.
+  assert.equal(engine.state().step, "sign-in");
 });
 
 test("a held action whose step has gone does nothing", async () => {
   const answer = later();
-  const engine = createEngine(fakeDeps({ sdbShell: () => answer.promise }));
+  let asked = 0;
+  // The check that the choice starts is refused; the one by hand waits for the answer.
+  const refused = Object.assign(new Error("no"), { code: "SDB_CLOSED" });
+  const sdbShell = () => ((asked += 1) === 1 ? Promise.reject(refused) : answer.promise);
+  const engine = createEngine(fakeDeps({ sdbShell }));
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
   const check = engine.act({ type: "check" });

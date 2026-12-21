@@ -35,6 +35,8 @@ test("reads the device fields of a Samsung TV", () => {
   assert.equal(off.developerMode, false);
   assert.equal(off.developerIp, null);
   assert.equal(off.name, "X");
+  assert.equal(parseTv("192.0.2.9", answer({ ...TV, model: "18_KANTM2_UHD" })).year, 2018);
+  assert.equal(parseTv("192.0.2.9", answer({ ...TV, model: "<b>" })).year, undefined);
 });
 
 test("something that is not a Samsung TV is not a TV", () => {

@@ -54,7 +54,8 @@ export async function choose(ctx: Context, ip: string): Promise<void> {
     store: null
   });
   if (await findStore(ctx, ip)) return;
-  ctx.set({ busy: null, step: "developer-mode" });
+  // Still checking: the step shows its steps only once the TV said it does not trust this device.
+  ctx.set({ busy: words("dev_checking"), step: "developer-mode", firstCheck: true });
 }
 
 /**

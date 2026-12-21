@@ -8,20 +8,25 @@ import { fakeDeps, TV } from "./helpers.mjs";
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
 
+/** A TV that does not trust this device yet: one that does goes on past Developer Mode. */
+const refuses = () => Promise.reject(Object.assign(new Error("no"), { code: "SDB_CLOSED" }));
+
 test("a scan lists the TVs and choosing one starts the Developer Mode step", async () => {
-  const engine = createEngine(fakeDeps());
+  const engine = createEngine(fakeDeps({ sdbShell: refuses }));
   assert.equal(engine.state().step, "find");
   await engine.act({ type: "scan" });
   assert.deepEqual(engine.state().tvs, [TV]);
   await engine.act({ type: "choose", ip: TV.ip });
   assert.equal(engine.state().step, "developer-mode");
   assert.equal(engine.state().hostIp, "192.0.2.18");
+  // The steps show once the first check said the TV does not trust this device.
+  assert.equal(engine.state().firstCheck, false);
   engine.stop();
 });
 
 test("back returns to the step before, and the first step has none", async () => {
   const { previousStep } = require("../build/engine/types.js");
-  const engine = createEngine(fakeDeps({ pollMs: 0 }));
+  const engine = createEngine(fakeDeps({ pollMs: 0, sdbShell: refuses }));
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
   await engine.act({ type: "back" });
@@ -125,6 +130,7 @@ test("a TV typed in by its address is asked, then chosen", async () => {
   const engine = createEngine(
     fakeDeps({
       pollMs: 0,
+      sdbShell: refuses,
       probeTv: (ip) => {
         asked.push(ip);
         return Promise.resolve(ip === TV.ip ? TV : null);
