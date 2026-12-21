@@ -8,6 +8,34 @@
       "name": "default"
     },
     {
+      "name": "needs-ok",
+      "state": {
+        "queue": [
+          {
+            "entryId": "nuvio",
+            "kind": "install",
+            "reason": "user",
+            "state": "running",
+            "step": "download",
+            "percent": 40
+          }
+        ],
+        "apps": [
+          {
+            "entryId": "tizentube",
+            "packageId": "sample.old",
+            "version": "",
+            "counter": 3,
+            "status": "installed",
+            "policy": "auto",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "1.2.0",
+            "otherKey": true
+          }
+        ]
+      }
+    },
+    {
       "name": "long",
       "entries": [
         {
