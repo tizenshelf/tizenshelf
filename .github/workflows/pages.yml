@@ -10,6 +10,8 @@ on:
       - "docs/**"
       - "site-docs/**"
       - "scripts/build-docs.mjs"
+      - "scripts/sitemap.mjs"
+      - "scripts/downloads.html"
       - "package-lock.json"
       - ".github/workflows/pages.yml"
   # Once a day, so the count of installer downloads on the site stays current.
