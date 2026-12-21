@@ -1,47 +1,34 @@
 # Architecture
 
-The packages of TizenShelf, where each part runs, and the ids and ports that
-the store uses on the TV.
-
-TizenShelf is one strict TypeScript codebase in npm workspaces. The code that
-runs on the TV compiles to ES5. Its pages run on Chromium 47 and newer. Its
-services run on Node 4.4.3 and newer. The tools for a computer or for CI need
-Node 22.
+TizenShelf is one strict TypeScript codebase in npm workspaces, one package
+for each folder in `packages/`. The code that runs on the TV compiles to ES5.
+Its pages run on Chromium 47 and newer. Its services run on Node 4.4.3 and
+newer. The tools for a computer or for CI need Node 22.
 
 ## Where each part runs
 
-```mermaid
-flowchart LR
-  subgraph TV
-    page["Store page<br>store/src/page"] -- "HTTP and events<br>127.0.0.1:2790" --> service["Store service<br>store/src/service"]
-    service -- "sdb" --> sdbd["The TV's sdb daemon"]
-    sdbd --> apps["Installed apps<br>runtime inside each"]
-    service -- "plan" --> helper["Updater helper<br>store/src/helper"]
-  end
-  phone["Phone page<br>store/src/phone"] -- "LAN :2792" --> service
-  subgraph Computer
-    installer["installer, cli"]
-  end
-  installer -- "sdb: the first install" --> sdbd
-  subgraph CI["Catalog CI"]
-    tools["catalog-tools<br>tizen-emulator"]
-  end
-  tools -- "signed catalog" --> service
-```
+| From                           | To                  | Over                            |
+| ------------------------------ | ------------------- | ------------------------------- |
+| Store page, on the TV          | Store service       | HTTP and events, port 2790      |
+| Phone page, on a phone         | Store service       | the network, port 2792          |
+| Store service                  | the TV's sdb daemon | sdb, to install and remove apps |
+| Store service                  | Updater helper      | a plan, to update the store     |
+| Installer or `cli`             | the TV's sdb daemon | sdb, for the first install      |
+| `catalog-tools`, in catalog CI | Store service       | the signed catalog              |
 
 ## Packages
 
-| Package                      | Runs on               | Job                                                                                        |
-| ---------------------------- | --------------------- | ------------------------------------------------------------------------------------------ |
-| `packages/core`              | everywhere            | Zip, tar, `config.xml`, signing, certificates, sdb, TV discovery, the catalog, the packer. |
-| `packages/runtime`           | inside every app      | The start page, the page shim and the guarded service runtime of a packed app.             |
-| `packages/store`             | TV                    | The store: its service, its page, the phone page and the updater helper app.               |
-| `packages/installer`         | Windows, macOS, Linux | The engine and the page of the first install. As one file, it opens the page in a browser. |
-| `packages/installer-desktop` | Windows, macOS, Linux | The installer that people download: the same engine and page in one native window.         |
-| `packages/installer-android` | Android               | The same engine behind native Android screens.                                             |
-| `packages/cli`               | developer computers   | The `tizenshelf` command: `check`, `pack`, `dev`, `preview`, `submit`.                     |
-| `packages/catalog-tools`     | catalog CI            | The `tizenshelf-catalog` command: scan, rebuild, run, merge rule, report, sign.            |
-| `packages/tizen-emulator`    | CI, laptops           | Runs a Tizen TV app in Chromium with stand-ins for the TV's web APIs.                      |
+| Package             | Runs on               | Job                                                                                        |
+| ------------------- | --------------------- | ------------------------------------------------------------------------------------------ |
+| `core`              | everywhere            | Zip, tar, `config.xml`, signing, certificates, sdb, TV discovery, the catalog, the packer. |
+| `runtime`           | inside every app      | The start page, the page shim and the guarded service runtime of a packed app.             |
+| `store`             | TV                    | The store: its service, its page, the phone page and the updater helper app.               |
+| `installer`         | Windows, macOS, Linux | The engine and the page of the first install. As one file, it opens the page in a browser. |
+| `installer-desktop` | Windows, macOS, Linux | The installer that people download: the same engine and page in one native window.         |
+| `installer-android` | Android               | The same engine behind native Android screens.                                             |
+| `cli`               | developer computers   | The `tizenshelf` command: `check`, `pack`, `dev`, `preview`, `submit`.                     |
+| `catalog-tools`     | catalog CI            | The `tizenshelf-catalog` command: scan, rebuild, run, merge rule, report, sign.            |
+| `tizen-emulator`    | CI, laptops           | Runs a Tizen TV app in Chromium with stand-ins for the TV's web APIs.                      |
 
 `core` has no runtime dependencies. Every package except `tizen-emulator`
 builds on it. No package depends on `store` or `cli`.
