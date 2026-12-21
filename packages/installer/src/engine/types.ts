@@ -120,6 +120,12 @@ export interface InstallerState {
     "connecting" | "allow" | "on" | "no-dialog" | "sending" | "sent" | "denied" | "failed" | null;
   /** The press `remote` answers: "set-up" opens the Developer Mode dialog; "type" types the address. */
   remoteFor: "set-up" | "type" | null;
+  /**
+   * What this device's keys did in the TV's Developer Mode dialog while it typed the address, read
+   * from the keys that went (remote.ts, typedBy): the box the focus is on (-1 for the switch) and the
+   * digits typed into each of the four boxes. Null before the typing.
+   */
+  typed: { focus: number; parts: string[] } | null;
   /** "silent": the keys were cut while the TV was out of reach; they go again when the page is back. */
   remoteStop: "silent" | null;
 }
@@ -224,13 +230,15 @@ export interface Deps {
   pollMs: number;
   /**
    * Presses `keys` on the TV's remote control (the core's tv-remote sendKeys); resolves with the
-   * token to use next time. `onStep`: the TV asks the person, or the keys go.
+   * token to use next time. `onStep`: the TV asks the person, or the keys go; `onKey`: the index of
+   * each key once it went.
    */
   sendKeys(
     tvIp: string,
     token: string | null,
     keys: string[],
-    onStep: (step: "allow" | "sending") => void
+    onStep: (step: "allow" | "sending") => void,
+    onKey?: (index: number) => void
   ): Promise<string | null>;
 }
 
@@ -291,6 +299,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     lockLate: null,
     remote: null,
     remoteFor: null,
+    typed: null,
     remoteStop: null
   };
 }

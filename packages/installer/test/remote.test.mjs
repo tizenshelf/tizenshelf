@@ -9,6 +9,7 @@ import { fakeDeps, TV } from "./helpers.mjs";
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
 const { save } = require("../build/engine/store.js");
+const { typedBy } = require("../build/engine/remote.js");
 
 const HERE = "192.0.2.18";
 
@@ -18,12 +19,13 @@ const HERE = "192.0.2.18";
  */
 function remote(engine, { token = "11223344", code = null } = {}) {
   const calls = [];
-  const sendKeys = (ip, given, keys, onStep) => {
+  const sendKeys = (ip, given, keys, onStep, onKey) => {
     const said = [engine().state().remote];
     for (const step of [...(given ? [] : ["allow"]), ...(code ? [] : ["sending"])]) {
       onStep(step);
       said.push(engine().state().remote);
     }
+    if (!code) keys.forEach((key, index) => onKey(index));
     calls.push({ ip, given, keys, said });
     return code ? Promise.reject(Object.assign(new Error(code), { code })) : Promise.resolve(token);
   };
@@ -66,7 +68,26 @@ test("open sends the digits and Enter; yes types the address; no shows the remot
   );
   assert.equal(engine.state().remote, "sent");
   assert.equal(engine.state().remoteFor, "type");
+  // The drawing follows the keys that went: each part in its box, the focus on the last one.
+  assert.deepEqual(engine.state().typed, { focus: 3, parts: ["192", "0", "2", "18"] });
   engine.stop();
+});
+
+test("the typing is drawn from the keys that went, one key at a time", () => {
+  const keys = [
+    "KEY_UP",
+    "KEY_UP",
+    "KEY_ENTER",
+    "KEY_DOWN",
+    "KEY_LEFT",
+    "KEY_1",
+    "KEY_0",
+    "KEY_RIGHT",
+    "KEY_7"
+  ];
+  assert.deepEqual(typedBy(keys.slice(0, 3)), { focus: -1, parts: ["", "", "", ""] });
+  assert.deepEqual(typedBy(keys.slice(0, 6)), { focus: 0, parts: ["1", "", "", ""] });
+  assert.deepEqual(typedBy(keys), { focus: 1, parts: ["10", "7", "", ""] });
 });
 
 test("a TV of 2018 or 2019 gets the digits without Enter: its dialog opens with OK in focus", async () => {
