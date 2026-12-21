@@ -102,11 +102,11 @@
   },
   "dev_step_restart": "Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang.",
   "dev_waiting": "Warten auf deinen Fernseher",
+  "dev_waiting_restart": "Warten, bis der Fernseher neu startet",
   "dev_checking": "Der Fernseher wird geprüft",
   "dev_late": "Der Installer wartet noch. Ist Developer mode an, und wurde der Fernseher neu gestartet?",
   "dev_check_now": "Jetzt prüfen",
   "check_again": "Erneut prüfen",
-  "dev_hint_silent": "Der Fernseher antwortet nicht. Das ist normal, während er neu startet.",
   "dev_address_changed": {
     "computer": "Dieser Computer hat eine neue Adresse. Gib die neue am Fernseher ein.",
     "phone": "Dieses Handy hat eine neue Adresse. Gib die neue am Fernseher ein."

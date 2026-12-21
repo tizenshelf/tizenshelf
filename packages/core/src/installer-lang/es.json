@@ -102,11 +102,11 @@
   },
   "dev_step_restart": "Reinicia la TV: mantén pulsado el botón de encendido del mando hasta que la TV se apague y se vuelva a encender, unos 5 segundos.",
   "dev_waiting": "Esperando a tu TV",
+  "dev_waiting_restart": "Esperando a que la TV se reinicie",
   "dev_checking": "Comprobando la TV",
   "dev_late": "Aún esperando. ¿Está activado Developer mode y se ha reiniciado la TV?",
   "dev_check_now": "Comprobar ahora",
   "check_again": "Comprobar de nuevo",
-  "dev_hint_silent": "La TV no responde. Es normal mientras se reinicia.",
   "dev_address_changed": {
     "computer": "Este ordenador tiene una dirección nueva. Introdúcela en la TV.",
     "phone": "Este teléfono tiene una dirección nueva. Introdúcela en la TV."

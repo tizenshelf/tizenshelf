@@ -138,11 +138,11 @@ export const INSTALLER_STRINGS = {
   dev_step_restart:
     "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
   dev_waiting: "Waiting for your TV",
+  dev_waiting_restart: "Waiting for the TV to restart",
   dev_checking: "Checking the TV",
   dev_late: "Still waiting. Is Developer mode on, and did the TV restart?",
   dev_check_now: "Check now",
   check_again: "Check again",
-  dev_hint_silent: "The TV does not answer. That is normal while it restarts.",
   dev_address_changed: "{Here} has a new address. Enter the new one on the TV.",
   dev_still_waiting:
     "Still no answer. Most often the address on the TV has a typo, or the power button was not held for about 5 seconds.",

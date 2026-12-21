@@ -5,7 +5,11 @@
 
 import { UNRELEASED } from "../engine/there";
 import type { InstallerState } from "../engine/types";
-import { installerLanguage, useInstallerLanguage } from "@tizenshelf/core/dist/installer-strings";
+import {
+  installerLanguage,
+  useInstallerLanguage,
+  type InstallerString
+} from "@tizenshelf/core/dist/installer-strings";
 import { escapeHtml, tvDefs, tvWindow } from "./art";
 import { install } from "./install-page";
 import {
@@ -177,11 +181,11 @@ function find(state: InstallerState): Page {
  * The wait for the TV, which checks by itself: the held button says what it waits for. Once it has
  * run a while (the page sets data-late), the likeliest question shows and the button checks at once.
  */
-function waitLine(state: InstallerState, checking: boolean): string {
+function waitLine(state: InstallerState, checking: boolean, silent: boolean): string {
   if (checking) return waitingLine(sayWords(state, state.busy));
   return (
     '<span class="if-early">' +
-    waitingLine(say(state, "dev_waiting")) +
+    waitingLine(say(state, silent ? "dev_waiting_restart" : "dev_waiting")) +
     "</span>" +
     mini(say(state, "dev_late"), " if-late") +
     button("sec if-late", say(state, "check_again"), { "data-act": act({ type: "check" }) })
@@ -245,15 +249,6 @@ function developerProblem(state: InstallerState, code: string): string {
   );
 }
 
-/**
- * The line under the restart. Nothing says that the TV has the right address: the TV's REST answer is
- * the one it started with, and the person may have changed the dialog since.
- */
-function restartHint(state: InstallerState, code: string | null): string | null {
-  if (code === "TV_SILENT") return say(state, "dev_hint_silent");
-  return null;
-}
-
 const DEVELOPER_PROBLEMS = ["TV_NO_ANSWER", "NO_HOST_IP", "FAILED"];
 
 function developerMode(state: InstallerState): Page {
@@ -295,18 +290,13 @@ function developerMode(state: InstallerState): Page {
   const foot =
     state.paused && !state.busy
       ? actions("", secondary(say(state, "dev_check_now"), { type: "check" }))
-      : '<div class="acts stack wait">' + waitLine(state, !!state.busy) + "</div>";
+      : '<div class="acts stack wait">' +
+        waitLine(state, !!state.busy, code === "TV_SILENT") +
+        "</div>";
   return {
     ...page,
     // Back from a TV that answered, or a check by hand under way: the foot says so on every page.
-    words: guided(
-      state,
-      hostIp,
-      opening,
-      restartHint(state, code),
-      foot,
-      state.paused || !!state.busy
-    )
+    words: guided(state, hostIp, opening, null, foot, state.paused || !!state.busy)
   };
 }
 
@@ -714,21 +704,24 @@ function lock(state: InstallerState): Page {
       "</div>"
     );
   };
-  // Off the network the foot says so: the steps above wait for nothing then.
   return lockAddress(
     state,
-    foot(say(state, state.problem?.code === "NO_HOST_IP" ? "wifi_body" : "lock_waiting"))
+    foot(say(state, LOCK_FOOT[state.problem?.code ?? ""] ?? "lock_waiting"))
   );
 }
+
+// Off the network the steps above wait for nothing; a silent TV is restarting.
+const LOCK_FOOT: Partial<Record<string, InstallerString>> = {
+  NO_HOST_IP: "wifi_body",
+  LOCK_SILENT: "dev_waiting_restart"
+};
 
 /** Developer Mode back to the TV itself: drawn as the Developer Mode step, with the TV's own address. */
 function lockAddress(state: InstallerState, foot: string): Page {
   const code = state.problem?.code ?? null;
   // What the TV started with after a restart in this step, or its silence: the engine names it.
   const hint =
-    code === "LOCK_OFF" || code === "LOCK_NOT_SET" || code === "LOCK_SILENT"
-      ? sayWords(state, state.problem?.words)
-      : null;
+    code === "LOCK_OFF" || code === "LOCK_NOT_SET" ? sayWords(state, state.problem?.words) : null;
   const opening = { title: say(state, "lock_title"), intro: body(sayHtml(state, "guided_apps")) };
   return {
     ...(state.remote === "sent"

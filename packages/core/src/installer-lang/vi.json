@@ -102,11 +102,11 @@
   },
   "dev_step_restart": "Hãy khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây.",
   "dev_waiting": "Đang chờ TV của bạn",
+  "dev_waiting_restart": "Đang chờ TV khởi động lại",
   "dev_checking": "Đang kiểm tra TV",
   "dev_late": "Vẫn đang chờ. Developer mode đã bật chưa, và TV đã khởi động lại chưa?",
   "dev_check_now": "Kiểm tra ngay",
   "check_again": "Kiểm tra lại",
-  "dev_hint_silent": "TV không trả lời. Điều này bình thường khi TV đang khởi động lại.",
   "dev_address_changed": {
     "computer": "Máy tính này có địa chỉ mới. Hãy nhập địa chỉ mới trên TV.",
     "phone": "Điện thoại này có địa chỉ mới. Hãy nhập địa chỉ mới trên TV."

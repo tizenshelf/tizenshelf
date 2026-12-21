@@ -102,11 +102,11 @@
   },
   "dev_step_restart": "請重新啟動電視：按住遙控器的電源鍵，直到電視關閉再重新開啟，約需 5 秒。",
   "dev_waiting": "正在等待你的電視",
+  "dev_waiting_restart": "正在等待電視重新啟動",
   "dev_checking": "正在檢查電視",
   "dev_late": "仍在等待。Developer mode 開啟了嗎？電視重新啟動了嗎？",
   "dev_check_now": "立即檢查",
   "check_again": "再檢查一次",
-  "dev_hint_silent": "電視沒有回應。重新啟動期間這是正常的。",
   "dev_address_changed": {
     "computer": "這台電腦的位址已變更。請在電視上輸入新的位址。",
     "phone": "這支手機的位址已變更。請在電視上輸入新的位址。"

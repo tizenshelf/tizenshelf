@@ -117,6 +117,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -127,9 +128,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -280,7 +284,7 @@ fun InstallerApp(open: (String) -> Unit, leave: () -> Unit) {
     }
     pxPerDp = LocalDensity.current.density
     InstallerTheme {
-        // The Surface gives every text and icon its colour on the surface, light or dark.
+        // The Surface is the one ground, and gives every text and icon its colour on it, light or dark.
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Flow(state, open, leave)
         }
@@ -459,6 +463,7 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     val frame: @Composable (Page, Boolean) -> Unit = { shownPage, animated ->
         Stack(shownPage, state, memory, open, leave, onAck = { acked = true }, animated = animated && !committed)
     }
+    val ground = MaterialTheme.colorScheme.surface
     Box(Modifier.fillMaxSize()) {
         val under = behind
         if (under != null && dragged != null) {
@@ -480,6 +485,9 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
                 shape = RoundedCornerShape(32.dp * v)
                 clip = true
                 shadowElevation = 12.dp.toPx() * v
+            }.drawBehind {
+                // Only while a step stands over the one behind it does it need a ground of its own.
+                if (dragged != null) drawRect(ground)
             },
         ) { frame(page, true) }
         SnackbarHost(
@@ -677,7 +685,7 @@ private fun Stack(
     val spec = artFor(page, state, memory)
     val extra = LocalExtra.current
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+        Modifier.fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
     ) {
         val wide = maxWidth >= 600.dp && maxWidth > maxHeight
@@ -795,7 +803,7 @@ private fun TopBar(page: Page, state: EngineState, open: (String) -> Unit, modif
 
 @Composable
 private fun PageBody(page: Page, state: EngineState, memory: Memory, open: (String) -> Unit, leave: () -> Unit, onAck: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    Box(Modifier.fillMaxSize()) {
         when (page) {
             Page.FIND -> FindPage(state, memory)
             Page.THERE -> TherePage(state, leave)
@@ -847,20 +855,28 @@ private fun StepFrame(
         }
         return
     }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Box(Modifier.fillMaxSize().verticalScroll(scroll).testTag("words").padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 16.dp)) {
-                words()
-            }
-            // Words that go on under the actions fade out at the edge, so the cut reads as "scroll".
-            val ground = MaterialTheme.colorScheme.surface
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
-                    .graphicsLayer { alpha = if (scroll.canScrollForward) 1f else 0f }
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground))),
-            )
+    // The actions float over the words: the words scroll under them, behind a fade into the ground,
+    // and end the actions' height (navigation bar included) above the bottom, so the last line clears.
+    var bar by remember { mutableIntStateOf(0) }
+    val ground = MaterialTheme.colorScheme.surface
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().verticalScroll(scroll).testTag("words")
+                .padding(start = 24.dp, end = 24.dp, top = 28.dp)
+                .padding(bottom = with(LocalDensity.current) { bar.toDp() } + 8.dp),
+        ) {
+            words()
         }
-        ActionRow(Modifier.entering(2).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 28.dp).testTag("actions"), actions)
+        ActionRow(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bar = it.height }
+                .drawBehind {
+                    // Clear at the top, the ground from a third down: one gradient, no blur, no layer.
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.35f to ground))
+                }
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .entering(2).padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 20.dp).testTag("actions"),
+            actions,
+        )
     }
 }
 
@@ -947,12 +963,11 @@ private fun ErrorCard(title: String?, body: String) = Box(Modifier.semantics { l
     Note(title, body, Icons.error, LocalExtra.current.bad)
 }
 
-/** A numbered act; [attention] puts a line under it when the TV says this act is the one left. */
+/** A numbered act. */
 @Composable
 private fun Act(
     number: Int,
     text: AnnotatedString? = null,
-    attention: String? = null,
     inline: Map<String, InlineTextContent> = emptyMap(),
     lead: (@Composable () -> Unit)? = null,
     after: @Composable () -> Unit = {},
@@ -970,14 +985,6 @@ private fun Act(
         Column {
             lead?.invoke()
             if (text != null) Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, inlineContent = inline)
-            AnimatedVisibility(attention != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                Text(
-                    attention.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
             after()
         }
     }
@@ -1011,7 +1018,7 @@ private fun AnnotatedString.closed(): AnnotatedString {
  * says what the TV has there); [hint] is what the TV said about the restart, under its act.
  */
 @Composable
-private fun GuidedWords(state: EngineState, address: String, title: String, hint: String?, above: @Composable () -> Unit = {}) {
+private fun GuidedWords(state: EngineState, address: String, title: String, above: @Composable () -> Unit = {}) {
     val typing = state.remote in pressing
     AnimatedContent(Triple(stage(state), state.remote == "no-dialog", typing && stage(state) != Stage.CHECK), transitionSpec = { fadeThrough() }, label = "guided") { (shown, manual, busy) ->
         Column {
@@ -1034,9 +1041,9 @@ private fun GuidedWords(state: EngineState, address: String, title: String, hint
                     AddressParts(address, state)
                     // The person's acts come once the last key went.
                     AnimatedVisibility(state.remote == "sent", enter = fadeIn(tween(320, easing = ExpoOut)), exit = fadeOut(tween(120))) {
-                        Column(Modifier.padding(top = 20.dp)) {
+                        Column(Modifier.padding(top = 6.dp)) {
                             Act(1, html(R.string.auto_check).closed())
-                            Act(2, AnnotatedString(stringResource(R.string.dev_step_restart)), attention = hint)
+                            Act(2, AnnotatedString(stringResource(R.string.dev_step_restart)))
                         }
                     }
                 }
@@ -1058,7 +1065,7 @@ private fun AddressParts(address: String, state: EngineState) {
     // An address reads left to right in every language.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
-            Modifier.padding(top = 10.dp).clearAndSetSemantics { contentDescription = address },
+            Modifier.padding(top = 10.dp, bottom = 14.dp).clearAndSetSemantics { contentDescription = address },
             verticalAlignment = Alignment.Bottom,
         ) {
             parts.forEachIndexed { index, part ->
@@ -1067,7 +1074,7 @@ private fun AddressParts(address: String, state: EngineState) {
                 val done = state.remote == "sent" || (typed?.getOrNull(index)?.isNotEmpty() == true && (state.typed?.focus ?: -1) > index)
                 val lit by animateFloatAsState(if (done) 1f else 0f, tween(360, easing = ExpoOut), label = "part")
                 Column(Modifier.width(IntrinsicSize.Max)) {
-                    Text(part, style = style, modifier = Modifier.graphicsLayer { alpha = 0.22f + 0.78f * lit })
+                    Text(part, style = style, modifier = Modifier.graphicsLayer { alpha = 0.22f + 0.78f * lit; compositingStrategy = CompositingStrategy.ModulateAlpha })
                     Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp).background(extra.hair, RoundedCornerShape(1.dp))) {
                         Box(
                             Modifier.fillMaxSize().graphicsLayer {
@@ -1537,10 +1544,6 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
     // Until the first check answered, no steps: a TV that trusts this phone goes on.
     val first = state.firstCheck
     val wrong = code == "HOST_IP_OTHER" || code == "HOST_IP_LOCAL"
-    val restartAttention = when (code) {
-        "TV_SILENT" -> stringResource(R.string.dev_hint_silent)
-        else -> null
-    }
     val late = memory.late && !checking
     StepFrame(
         actions = {
@@ -1570,7 +1573,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                             // Back from a TV that answered: nothing waits until the person asks.
                             state.paused -> {}
                             late -> Text(stringResource(R.string.dev_late), style = MaterialTheme.typography.bodyMedium, color = LocalExtra.current.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                            else -> Waiting(stringResource(R.string.dev_waiting))
+                            else -> Waiting(stringResource(if (code == "TV_SILENT") R.string.dev_waiting_restart else R.string.dev_waiting))
                         }
                     }
                 }
@@ -1590,7 +1593,6 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                             state,
                             hostIp,
                             stringResource(if (wrong) R.string.problem_address_title else R.string.dev_title),
-                            restartAttention,
                         ) {
                             if (wrong) {
                                 // Name the TV's wrong number only when the engine read it.
@@ -1944,7 +1946,6 @@ private fun LockPage(state: EngineState) {
     // What the TV started with after a restart in this step, or its silence: the engine names it.
     val hint = when (code) {
         "LOCK_OFF" -> stringResource(R.string.lock_hint_off)
-        "LOCK_SILENT" -> stringResource(R.string.dev_hint_silent)
         "LOCK_NOT_SET" -> tvAddress(state)?.takeIf { it != state.hostIp }?.let { stringResource(R.string.lock_hint_not_set, it) }
             ?: stringResource(R.string.lock_hint_still_here)
         else -> null
@@ -1965,12 +1966,16 @@ private fun LockPage(state: EngineState) {
                     Text(stringResource(missed), style = MaterialTheme.typography.bodyMedium, color = LocalExtra.current.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 } else {
                     // Off the network the steps above wait for nothing: the line says so.
-                    Waiting(stringResource(if (code == "NO_HOST_IP") R.string.wifi_body else R.string.lock_waiting))
+                    Waiting(stringResource(when (code) {
+                        "NO_HOST_IP" -> R.string.wifi_body
+                        "LOCK_SILENT" -> R.string.dev_waiting_restart
+                        else -> R.string.lock_waiting
+                    }))
                 }
             }
         },
     ) {
-        GuidedWords(state, LOCAL_IP, stringResource(R.string.lock_title), null) {
+        GuidedWords(state, LOCAL_IP, stringResource(R.string.lock_title)) {
             if (hint != null) Note(null, hint, Icons.error, LocalExtra.current.bad)
         }
     }

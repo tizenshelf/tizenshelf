@@ -60,6 +60,8 @@ class MainActivity : BridgeActivity() {
         // The engine's page is an empty document: nothing in it for TalkBack or for focus.
         webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         webView.isFocusable = false
+        // Nor anything to draw: the screens cover it, and at alpha 0 the GPU skips it (it still runs).
+        webView.alpha = 0f
         Engine.attach(webView) { script -> webView.post { webView.evaluateJavascript(script, null) } }
         addContentView(
             ComposeView(this).apply {
@@ -74,11 +76,15 @@ class MainActivity : BridgeActivity() {
         debugIntent(intent)
     }
 
-    /** Transparent bars whose icons follow light or dark. */
-    private fun edgeToEdge() = enableEdgeToEdge(
-        statusBarStyle = SystemBarStyle.auto(0, 0),
-        navigationBarStyle = SystemBarStyle.auto(0, 0),
-    )
+    /** Transparent bars whose icons follow light or dark, and one ground: the one the screens paint. */
+    private fun edgeToEdge() {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(0, 0),
+            navigationBarStyle = SystemBarStyle.auto(0, 0),
+        )
+        // Posted: Capacitor's SystemBars plugin posts the window's colour, a second full-screen paint.
+        Handler(Looper.getMainLooper()).post { window.setBackgroundDrawable(null) }
+    }
 
     // The activity handles a light/dark switch itself (configChanges uiMode): the bar icons must
     // be told, or they stay light on a light screen.
