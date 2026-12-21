@@ -102,11 +102,11 @@
   },
   "dev_step_restart": "Restartujte televizor: podržte tlačítko napájení na ovladači, dokud se televizor nevypne a znovu nezapne, asi 5 sekund.",
   "dev_waiting": "Čeká se na váš televizor",
+  "dev_waiting_restart": "Čeká se na restart televizoru",
   "dev_checking": "Kontroluje se televizor",
   "dev_late": "Stále se čeká. Je režim Developer mode zapnutý a restartoval se televizor?",
   "dev_check_now": "Zkontrolovat teď",
   "check_again": "Zkontrolovat znovu",
-  "dev_hint_silent": "Televizor neodpovídá. To je při restartu normální.",
   "dev_address_changed": {
     "computer": "Tento počítač má novou adresu. Zadejte ji na televizoru.",
     "phone": "Tento telefon má novou adresu. Zadejte ji na televizoru."

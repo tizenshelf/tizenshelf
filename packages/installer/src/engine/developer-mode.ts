@@ -16,7 +16,7 @@ const NO_ANSWER: Problem = { code: "TV_NO_ANSWER", words: words("problem_network
  * code). The value of an address problem is the Host PC IP the TV has.
  */
 function explain(live: Tv | null, hostIp: string, failure: string | null = null): Problem {
-  if (!live) return { code: "TV_SILENT", words: words("dev_hint_silent") };
+  if (!live) return { code: "TV_SILENT", words: words("dev_waiting_restart") };
   if (!live.developerMode) return { code: "DEVELOPER_MODE_OFF", words: words("dev_title") };
   const own = live.developerIp ?? "";
   if (own === "0.0.0.0" || OWN_ADDRESSES.includes(own)) {

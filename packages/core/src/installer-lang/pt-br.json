@@ -102,11 +102,11 @@
   },
   "dev_step_restart": "Reinicie a TV: segure o botão liga/desliga do controle remoto até a TV desligar e ligar de novo, cerca de 5 segundos.",
   "dev_waiting": "Esperando a sua TV",
+  "dev_waiting_restart": "Esperando a TV reiniciar",
   "dev_checking": "Verificando a TV",
   "dev_late": "Ainda esperando. O Developer mode está ativado e a TV foi reiniciada?",
   "dev_check_now": "Verificar agora",
   "check_again": "Verificar de novo",
-  "dev_hint_silent": "A TV não responde. Isso é normal enquanto ela reinicia.",
   "dev_address_changed": {
     "computer": "Este computador tem um endereço novo. Digite o novo na TV.",
     "phone": "Este celular tem um endereço novo. Digite o novo na TV."

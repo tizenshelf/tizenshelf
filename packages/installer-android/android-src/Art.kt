@@ -6,6 +6,9 @@
 // scale; nothing moves by itself while the installer waits. All motion is transform and opacity.
 package io.github.tizenshelf.tizenshelf.installer
 
+import android.graphics.ComposeShader
+import android.graphics.PorterDuff
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -28,22 +31,32 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
@@ -162,7 +175,7 @@ private fun Modifier.at(u: Units, x: Float, y: Float, w: Float, h: Float) =
 fun TvWindow(view: TvView, description: String, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(28.dp)
     BoxWithConstraints(
-        modifier.clip(shape).background(Glass).border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+        modifier.clip(shape).border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .clearAndSetSemantics { contentDescription = description },
     ) {
         // The window shows 970 units across on a phone, 1047 on a wide window: the dialog fits.
@@ -180,6 +193,13 @@ fun TvWindow(view: TvView, description: String, modifier: Modifier = Modifier) {
         val dimmed by animateFloatAsState(if (view.dim) 0.5f else 1f, tween(320), label = "dim")
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
+        // The wall behind the TV, painted only where the TV does not cover it: under it, or through a dimmed one.
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val foot = if (dimmed < 1f) 0f else size.height / 2 + (TV_H - camera.value.y) * pxPerUnit - 1f
+                if (foot < size.height) drawRect(Glass, Offset(0f, foot), Size(size.width, size.height - foot))
+            },
+        )
         Box(
             Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(u(TV_W), u(TV_H)).graphicsLayer {
                 translationX = widthPx / 2 - camera.value.x * pxPerUnit
@@ -192,28 +212,64 @@ fun TvWindow(view: TvView, description: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Tv(view: TvView, u: Units) {
-    Box(Modifier.at(u, 0f, 0f, TV_W, TV_H).background(Body, RoundedCornerShape(u(22f))).border(u(2f), Rim, RoundedCornerShape(u(22f))))
-    Box(Modifier.at(u, SCREEN, SCREEN, 1600f, 900f).clip(RoundedCornerShape(u(4f))).background(Glass)) {
-        // Read in the layers' drawing only: a fade redraws, it does not compose the TV again.
-        val home = animateFloatAsState(if (view.scene == Scene.HOME) 1f else 0f, tween(if (view.scene == Scene.HOME) 520 else 260), label = "home")
-        val apps = animateFloatAsState(if (view.scene == Scene.APPS || view.scene == Scene.DIALOG) 1f else 0f, tween(380), label = "apps")
+    // The body is drawn as the frame around the screen only: the screen paints its own middle.
+    Box(
+        Modifier.at(u, 0f, 0f, TV_W, TV_H).drawBehind {
+            val k = size.width / TV_W
+            val frame = Path().apply {
+                addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(22f * k)))
+                addRect(Rect(SCREEN * k, SCREEN * k, (SCREEN + 1600f) * k, (SCREEN + 900f) * k))
+                fillType = PathFillType.EvenOdd
+            }
+            drawPath(frame, Body)
+        }.border(u(2f), Rim, RoundedCornerShape(u(22f))),
+    )
+    // Read in the layers' drawing only: a fade redraws, it does not compose the TV again.
+    val home = animateFloatAsState(if (view.scene == Scene.HOME) 1f else 0f, tween(if (view.scene == Scene.HOME) 520 else 260), label = "home")
+    val apps = animateFloatAsState(if (view.scene == Scene.APPS || view.scene == Scene.DIALOG) 1f else 0f, tween(380), label = "apps")
+    val black = animateFloatAsState(if (view.scene == Scene.BLACK) 1f else 0f, tween(300, easing = FastOutLinearInEasing), label = "black")
+    Box(
+        Modifier.at(u, SCREEN, SCREEN, 1600f, 900f).clip(RoundedCornerShape(u(4f))).drawBehind {
+            // The glass shows only where no picture covers it yet.
+            if (maxOf(home.value, apps.value, black.value) < 1f) drawRect(Glass)
+        },
+    ) {
         Layer({ home.value }) { Home(view, u) }
-        Layer({ apps.value }) { Apps(u) }
-        Dialog(view, u)
+        val dialog = animateFloatAsState(if (view.scene == Scene.DIALOG || view.scene == Scene.BLACK) 1f else 0f, tween(340, easing = Expo), label = "dialog")
+        // Apps and the scrim are not painted under the open dialog, nor the dialog under the dark screen.
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { alpha = if (black.value < 1f) 1f else 0f }.drawWithContent {
+                val k = size.width / 1600f
+                val under = Rect((DLG_X + 9f) * k, (DLG_Y + 9f) * k, (DLG_X + 931f) * k, (DLG_Y + 651f) * k)
+                if (dialog.value == 1f) clipRect(under.left, under.top, under.right, under.bottom, ClipOp.Difference) { this@drawWithContent.drawContent() }
+                else drawContent()
+            },
+        ) {
+            Layer({ apps.value }) { Apps(u) }
+            Scrim(view)
+        }
+        Layer({ if (black.value < 1f) 1f else 0f }) { Dialog(view, dialog, u) }
         // The restart: the picture goes dark, then Home comes back.
-        val black by animateFloatAsState(if (view.scene == Scene.BLACK) 1f else 0f, tween(300, easing = FastOutLinearInEasing), label = "black")
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = black }.background(Color(0xFF040405)))
-        // A faint reflection on the glass.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = black.value; compositingStrategy = CompositingStrategy.ModulateAlpha }.background(Color(0xFF040405)))
+        // A faint reflection on the glass, drawn only over the corner where it is not clear.
         Box(
             Modifier.fillMaxSize().drawBehind {
-                drawRect(Brush.linearGradient(0f to Color.White.copy(alpha = 0.05f), 0.38f to Color.Transparent, start = Offset.Zero, end = Offset(size.width, size.height * 1.6f)))
+                val end = Offset(size.width, size.height * 1.6f)
+                val reach = 0.38f * (end.x * end.x + end.y * end.y)
+                val lit = Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(reach / end.x, 0f)
+                    lineTo(0f, reach / end.y)
+                    close()
+                }
+                drawPath(lit, Brush.linearGradient(0f to Color.White.copy(alpha = 0.05f), 0.38f to Color.Transparent, start = Offset.Zero, end = end))
             },
         )
     }
     // The standby light while the TV restarts: on, not blinking.
     val led by animateFloatAsState(if (view.scene == Scene.BLACK) 1f else 0f, tween(300), label = "led")
-    Box(Modifier.at(u, 784f, 920f, 80f, 40f).graphicsLayer { alpha = led }.background(Brush.radialGradient(listOf(Color(0x66FF3B30), Color.Transparent))))
-    Box(Modifier.at(u, 812f, 937f, 24f, 6f).graphicsLayer { alpha = led }.background(Color(0xFFFF3B30), RoundedCornerShape(u(3f))))
+    Box(Modifier.at(u, 784f, 920f, 80f, 40f).graphicsLayer { alpha = led; compositingStrategy = CompositingStrategy.ModulateAlpha }.background(Brush.radialGradient(listOf(Color(0x66FF3B30), Color.Transparent))))
+    Box(Modifier.at(u, 812f, 937f, 24f, 6f).graphicsLayer { alpha = led; compositingStrategy = CompositingStrategy.ModulateAlpha }.background(Color(0xFFFF3B30), RoundedCornerShape(u(3f))))
 }
 
 @Composable
@@ -221,9 +277,23 @@ private fun Layer(alpha: () -> Float, content: @Composable BoxScope.() -> Unit) 
     Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }, content = content)
 }
 
+/** The dark over Apps while the dialog is open. */
+@Composable
+private fun Scrim(view: TvView) {
+    val shown = view.scene == Scene.DIALOG || view.scene == Scene.BLACK
+    val scrim by animateFloatAsState(if (shown) 1f else 0f, tween(220), label = "scrim")
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = scrim; compositingStrategy = CompositingStrategy.ModulateAlpha }.background(Color(0xB8000000)))
+}
+
 /** A screen's ground: a cool gradient from the top, darker to the bottom right. */
-private fun Modifier.ground(top: Color, bottom: Color, until: Float) = drawBehind {
-    drawRect(Brush.linearGradient(0f to top, until to bottom, start = Offset(size.width * 0.4f, 0f), end = Offset(size.width * 0.6f, size.height * 1.1f)))
+private fun Modifier.ground(top: Color, bottom: Color, until: Float, lights: (Size) -> List<Brush> = { emptyList() }) = drawWithCache {
+    val ground = Brush.linearGradient(0f to top, until to bottom, start = Offset(size.width * 0.4f, 0f), end = Offset(size.width * 0.6f, size.height * 1.1f))
+    val all = listOf(ground) + lights(size)
+    // One paint for the ground and its lights; before Android 9 the GPU cannot nest them.
+    val paints = if (Build.VERSION.SDK_INT < 28) all else listOf(
+        ShaderBrush(all.map { (it as ShaderBrush).createShader(size) }.reduce { under, over -> ComposeShader(under, over, PorterDuff.Mode.SRC_OVER) }),
+    )
+    onDrawBehind { paints.forEach { drawRect(it) } }
 }
 
 /** App tiles without names or logos: other apps' marks are not ours to draw. */
@@ -240,9 +310,11 @@ private val TileColours = listOf(
 private fun Home(view: TvView, u: Units) {
     // The featured picture's light: cool from the top left, warm at the top right.
     Box(
-        Modifier.fillMaxSize().ground(Color(0xFF1D2430), Color(0xFF0C0E12), 0.64f).drawBehind {
-            drawRect(Brush.radialGradient(listOf(Color(0x4D5A78BE), Color.Transparent), Offset(size.width * 0.12f, 0f), size.width * 0.62f))
-            drawRect(Brush.radialGradient(listOf(Color(0x33FF8A4C), Color.Transparent), Offset(size.width * 0.78f, size.height * 0.18f), size.width * 0.56f))
+        Modifier.fillMaxSize().ground(Color(0xFF1D2430), Color(0xFF0C0E12), 0.64f) { size ->
+            listOf(
+                Brush.radialGradient(listOf(Color(0x4D5A78BE), Color.Transparent), Offset(size.width * 0.12f, 0f), size.width * 0.62f),
+                Brush.radialGradient(listOf(Color(0x33FF8A4C), Color.Transparent), Offset(size.width * 0.78f, size.height * 0.18f), size.width * 0.56f),
+            )
         },
     )
     Text("20:14", Modifier.at(u, 96f, 70f, 200f, 40f), style = TextStyle(fontFamily = Overpass, fontSize = u.sp(30f), fontWeight = FontWeight.Bold, color = Ink2), maxLines = 1)
@@ -275,11 +347,12 @@ private fun Shelf(view: TvView, u: Units) {
         if (view.failed) Box(Modifier.align(Alignment.TopEnd).offset(u(10f), u(-10f)).size(u(40f)).border(u(6f), Glass, RoundedCornerShape(50)).background(Bad, RoundedCornerShape(50)))
     }
     // The ring is drawn at the focused size from the start: it fades in, it does not shrink into place.
-    Box(Modifier.at(u, x - 12f, TILE_Y - 12f, 174f, 174f).graphicsLayer { alpha = ring }.border(u(5f), Focus, RoundedCornerShape(u(40f))))
+    Box(Modifier.at(u, x - 12f, TILE_Y - 12f, 174f, 174f).graphicsLayer { alpha = ring; compositingStrategy = CompositingStrategy.ModulateAlpha }.border(u(5f), Focus, RoundedCornerShape(u(40f))))
     Text(
         "TizenShelf",
         Modifier.at(u, x - 75f, 834f, 300f, 34f).graphicsLayer {
             alpha = label
+            compositingStrategy = CompositingStrategy.ModulateAlpha
             translationY = (1f - label) * 8f * u.z * density
         },
         style = TextStyle(fontFamily = Overpass, fontSize = u.sp(24f), fontWeight = FontWeight.Bold, color = Ink, textAlign = TextAlign.Center),
@@ -309,11 +382,8 @@ private fun Apps(u: Units) {
 
 /** Samsung's Developer mode dialog, as Tizen draws it: the switch, the four boxes, OK and Cancel. */
 @Composable
-private fun Dialog(view: TvView, u: Units) {
-    val shown = view.scene == Scene.DIALOG || view.scene == Scene.BLACK
-    val scrim by animateFloatAsState(if (shown) 1f else 0f, tween(220), label = "scrim")
-    val open by animateFloatAsState(if (shown) 1f else 0f, tween(340, easing = Expo), label = "dialog")
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = scrim }.background(Color(0xB8000000)))
+private fun Dialog(view: TvView, opened: State<Float>, u: Units) {
+    val open by opened
     Box(
         Modifier.at(u, DLG_X, DLG_Y, 940f, 660f).graphicsLayer {
             alpha = open
@@ -374,6 +444,7 @@ private fun AddressBox(text: String, typed: Boolean, x: Float, u: Units) {
             text,
             Modifier.graphicsLayer {
                 alpha = land.value
+                compositingStrategy = CompositingStrategy.ModulateAlpha
                 translationY = -(1f - land.value) * 14f * u.z * density
             },
             style = TextStyle(fontFamily = Overpass, fontSize = u.sp(44f), fontWeight = FontWeight.Bold, color = if (typed || text != "0") Ink else Zero),
@@ -389,10 +460,11 @@ private fun Rings(focus: Int, u: Units) {
     val onBox by animateFloatAsState(if (focus >= 0) 1f else 0f, tween(160), label = "box ring")
     val walk = remember { Animatable(BOX[maxOf(0, focus)]) }
     LaunchedEffect(focus) { if (focus >= 0) walk.animateTo(BOX[focus], tween(220, easing = Expo)) }
-    Box(Modifier.at(u, 583f, 135f, 157f, 70f).graphicsLayer { alpha = onSwitch }.border(u(5f), Focus, RoundedCornerShape(u(35f))))
+    Box(Modifier.at(u, 583f, 135f, 157f, 70f).graphicsLayer { alpha = onSwitch; compositingStrategy = CompositingStrategy.ModulateAlpha }.border(u(5f), Focus, RoundedCornerShape(u(35f))))
     Box(
         Modifier.at(u, -8f, 376f, 186f, 104f).graphicsLayer {
             alpha = onBox
+            compositingStrategy = CompositingStrategy.ModulateAlpha
             translationX = walk.value * u.z * density
         }.border(u(5f), Focus, RoundedCornerShape(u(20f))),
     )

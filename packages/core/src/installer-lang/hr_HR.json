@@ -102,11 +102,11 @@
   },
   "dev_step_restart": "Ponovno pokrenite televizor: držite tipku za uključivanje na daljinskom upravljaču dok se televizor ne isključi i ponovno uključi, oko 5 sekundi.",
   "dev_waiting": "Čekam vaš televizor",
+  "dev_waiting_restart": "Čekam da se televizor ponovno pokrene",
   "dev_checking": "Provjeravam televizor",
   "dev_late": "Još čekam. Je li Developer mode uključen i je li se televizor ponovno pokrenuo?",
   "dev_check_now": "Provjeri sada",
   "check_again": "Provjeri ponovno",
-  "dev_hint_silent": "Televizor ne odgovara. To je normalno dok se ponovno pokreće.",
   "dev_address_changed": {
     "computer": "Ovo računalo ima novu adresu. Upišite novu adresu na televizoru.",
     "phone": "Ovaj telefon ima novu adresu. Upišite novu adresu na televizoru."

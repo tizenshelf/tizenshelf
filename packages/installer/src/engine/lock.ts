@@ -10,7 +10,7 @@ import { beside, openOnTv, showStore, storeOnTv } from "./there";
 import { words, type Context, type InstallerState, type Problem } from "./types";
 
 const PROBE_TIMEOUT_MS = 4000;
-const SILENT: Problem = { code: "LOCK_SILENT", words: words("dev_hint_silent") };
+const SILENT: Problem = { code: "LOCK_SILENT", words: words("dev_waiting_restart") };
 /** The same answer for this long: the person is asked, as the installer may have missed it. */
 const LATE_MS = 3 * 60 * 1000;
 /** With 127.0.0.1 and this device refused, and no restart seen for this long, the person is asked. */
