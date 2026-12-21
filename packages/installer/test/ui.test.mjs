@@ -487,6 +487,14 @@ test("one page per act on the TV; what a press does is a line of its own, never 
     /aria-label="192\.0\.2\.18">[^]*shows this address, then choose <b>OK<\/b>\.<\/div>/
   );
   assert.doesNotMatch(typed, /data-copy/, "the person types with the remote, not by pasting");
+  // An address of more than 12 characters takes the smaller size that fits on one line.
+  assert.match(typed, /class="parts" role="img"/);
+  const long = at("developer-mode", {
+    hostIp: "198.51.100.123",
+    remote: "sent",
+    remoteFor: "type"
+  });
+  assert.match(renderView(long, NO_UPDATE), /class="parts long" role="img"/);
   // While the keys go, the address lights part by part as each part reaches the TV.
   const typing = pressed("sending", {
     remoteFor: "type",
