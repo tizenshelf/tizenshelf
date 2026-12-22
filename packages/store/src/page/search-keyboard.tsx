@@ -187,6 +187,7 @@ addCss(
     // pressed: down to its size at rest, as a button (css.ts)
     ".sk.f.p:after{transform:scale(1);transition-duration:" + String(ev.ms.press) + "ms}",
     // the field behind the TV's own keyboard: it holds the words, the title shows them
-    ".sk-tv{position:absolute;left:0;top:0;width:1px;height:1px;padding:0;border:0;opacity:0}"
+    // (over the frame's middle: the browser moves the page up for a field that the TV's keyboard covers)
+    ".sk-tv{position:absolute;left:0;top:-300px;width:1px;height:1px;padding:0;border:0;opacity:0}"
   ].join("\n")
 );
