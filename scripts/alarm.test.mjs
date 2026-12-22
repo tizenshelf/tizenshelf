@@ -50,6 +50,8 @@ test("the latest run that counts decides", () => {
   // row, or a run that could not start, are an alarm at once.
   assert.equal(verdict([run(1, "failure"), run(2, "success")], 24, NOW).failing, false);
   assert.equal(verdict([run(1, "failure")], 24, NOW, at(3)).failing, false);
+  // Of a weekly schedule the next run is a week away: one failure is an alarm.
+  assert.equal(verdict([run(1, "failure"), run(169, "success")], 168, NOW).failing, true);
   const twice = verdict(
     [run(1, "failure"), run(1.5, "success", "push"), run(2, "timed_out")],
     24,
@@ -259,7 +261,8 @@ test("the sweep reads every workflow and the timestamp, then acts on the issues"
       path: ".github/workflows/scan.yml",
       state: "active",
       created_at: at(1000)
-    }
+    },
+    { id: 7, name: "rescan", path: ".github/workflows/rescan.yml", state: "disabled_inactivity" }
   ];
   const runs = {
     1: [run(1, "success", "push")],
@@ -298,6 +301,7 @@ test("the sweep reads every workflow and the timestamp, then acts on the issues"
   const files = {
     ".github/workflows/timestamp.yml": '    - cron: "17 3,15 * * *"\n',
     ".github/workflows/scan.yml": '    - cron: "29 3 * * 0"\n',
+    ".github/workflows/rescan.yml": '    - cron: "53 2 * * 3"\n',
     ".github/workflows/release-pr.yml": "on: push\n"
   };
   const fs = {
@@ -325,6 +329,7 @@ test("the sweep reads every workflow and the timestamp, then acts on the issues"
     "Failing now:",
     "",
     "- **timestamp**: The latest push run ended failure. https://example.test/runs/30",
+    "- **rescan**: It has a schedule, but it is switched off (disabled_inactivity).",
     "- **timestamp expiry**: The live timestamp.json expires in 5.0 hours (alarm below 10).",
     "",
     "This issue closes itself once nothing fails."

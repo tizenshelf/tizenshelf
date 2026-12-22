@@ -1,13 +1,13 @@
 // The alarm for runs nobody watches (alarm.yml runs it every hour). A failure inside a run cannot
 // report itself when the run never starts (startup_failure) or is cut off at its time limit, and a
 // schedule that stopped firing fails nothing at all; so this looks at every workflow's recent runs
-// from the outside. A workflow fails when its latest run that counts failed (for a schedule, its
-// latest two), its schedule has not succeeded within twice its period plus three hours (GitHub
-// starts busy schedules late), or a run has waited over a day for a person's approval (a release's
-// "Approve and deploy"). One issue per repository, "Automation status" (label ci-failure),
-// lists what fails: opened when something fails, told when the list grows, reminded at most every
-// 12 hours while it lasts, and closed once nothing fails. When the catalog's timestamp runs low,
-// every message starts with the time TVs stop installing.
+// from the outside. A workflow fails when its latest run that counts failed (for a daily or faster
+// schedule, its latest two), its schedule is switched off or has not succeeded within twice its
+// period plus three hours (GitHub starts busy schedules late), or a run has waited over a day for a
+// person's approval (a release's "Approve and deploy"). One issue per repository,
+// "Automation status" (label ci-failure), lists what fails: opened when something fails, told when
+// the list grows, reminded at most every 12 hours while it lasts, and closed once nothing fails.
+// When the catalog's timestamp runs low, every message starts with the time TVs stop installing.
 // The same file runs in tizenshelf and tizenshelf-catalog; keep the two copies equal.
 "use strict";
 
@@ -91,8 +91,10 @@ function verdict(runs, periodHours, now, since = 0) {
     if (run.conclusion === "cancelled" && superseded(run, runs)) continue;
     // One failed scheduled run is not yet an alarm: an outside service that refused it once is
     // cleared by the next run. Two in a row are (and a schedule with no success for twice its
-    // period, below). A run that could not start does not clear itself: at once.
-    const once = run.event === "schedule" && run.conclusion !== "startup_failure";
+    // period, below). A run that could not start does not clear itself: at once. So is one of a
+    // schedule slower than daily, whose next run is days away.
+    const once =
+      run.event === "schedule" && run.conclusion !== "startup_failure" && !(periodHours > 24);
     if (once && !failedBefore(run, runs)) continue;
     const why =
       run.conclusion === "cancelled" ? "cancelled (likely its time limit)" : run.conclusion;
@@ -244,7 +246,7 @@ async function sweep({
     });
     for (const workflow of workflows) {
       const { path } = workflow;
-      if (workflow.state !== "active" || !path.startsWith(".github/workflows/")) continue;
+      if (!path.startsWith(".github/workflows/")) continue;
       let text = "";
       try {
         text =
@@ -258,6 +260,13 @@ async function sweep({
         // a workflow not on this checkout (deleted since): no schedule to keep
       }
       const period = schedulePeriodHours(text);
+      const name = from === repo ? workflow.name : `${from} ${workflow.name}`;
+      if (workflow.state !== "active") {
+        // GitHub switches a schedule off by itself after 60 quiet days.
+        const reason = `It has a schedule, but it is switched off (${workflow.state}).`;
+        if (period) states.set(name, { failing: true, reason, url: null });
+        continue;
+      }
       const list = (query) =>
         github.rest.actions.listWorkflowRuns({ ...at, workflow_id: workflow.id, ...query });
       const runs = (await list({ per_page: 100 })).data.workflow_runs;
@@ -267,7 +276,6 @@ async function sweep({
           .workflow_runs;
         if (last && !runs.some((run) => run.id === last.id)) runs.push(last);
       }
-      const name = from === repo ? workflow.name : `${from} ${workflow.name}`;
       states.set(name, verdict(runs, period, now, workflow.created_at));
     }
   }
