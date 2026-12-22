@@ -7,4 +7,5 @@ import "./testing";
 import "./search";
 import "./settings/index";
 import "./first-run";
+import "./invite";
 import "./whats-new";

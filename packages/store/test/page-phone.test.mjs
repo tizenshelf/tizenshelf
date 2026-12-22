@@ -106,6 +106,8 @@ async function key(code) {
   doc.dispatch("keydown", e);
   await settle();
 }
+/** What the screen says; an address may break after its dots (a space of no width). */
+const words = () => root.textContent.replace(/\u200b/g, "");
 const classOf = (cls) => root.querySelector("." + cls);
 /** The place of the large picture that shows: the later one lies over the other. */
 const place = () =>
@@ -223,6 +225,25 @@ test("an app's page has a code that opens it on a phone, while its button has th
   focus.set("app-primary");
   await until(() => place() !== "room-s code", "the app's picture is back");
   assert.doesNotMatch(root.textContent, /Scan the code/);
+});
+
+test("the invitation comes once, after first run, and gives way to the phone", async () => {
+  const settings = { ...state.settings, phoneInvited: false };
+  await now({ settings });
+  router.go("first-run");
+  await until(() => focus.set("fr-ask"), "the question");
+  await key(13);
+  await until(() => router.current().name === "invite", "the invitation");
+  await until(() => focus.current() === "invite-remote", "the remote's way on has the focus");
+  assert.match(words(), /Choose on your phone.*192\.0\.2\.14.*K7QF/);
+  await until(() => last("/settings").phoneInvited === true, "it is not shown again");
+  await key(13);
+  await until(() => router.current().name === "home", "Home");
+  await now({ settings: { ...settings, phoneInvited: true } });
+  router.go("first-run");
+  await until(() => focus.set("fr-ask"), "the question");
+  await key(13);
+  await until(() => router.current().name === "home", "never again");
 });
 
 test.after(() => {

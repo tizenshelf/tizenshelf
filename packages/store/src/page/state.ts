@@ -82,6 +82,13 @@ export function newToShow(state: StoreState): string {
   return running === state.settings.newShown ? "" : running;
 }
 
+/**
+ * The one invitation to scan the phone's code is still to come: after first run, or at a later
+ * start when there was no phone page then.
+ */
+export const invites = (state: StoreState | null): boolean =>
+  state?.phone != null && state.settings.phoneInvited === false;
+
 /** This page's version, from the TV's record of the package ("" outside a TV). */
 function pageVersion(): string {
   try {
@@ -262,6 +269,7 @@ export function createStore(io: Io): Store {
     if (fresh) void api.setSettings({ newShown: fresh }).then(undefined, () => undefined);
     if (!state.settings.firstRunDone) router.go("first-run");
     else if (fresh) router.go("whats-new");
+    else if (invites(state)) router.go("invite");
   };
   // The newest /state read: two can be on their way, and an older answer that comes last is dropped.
   let asked = 0;

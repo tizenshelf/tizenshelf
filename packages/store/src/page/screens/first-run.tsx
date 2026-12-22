@@ -17,7 +17,7 @@ import { At, Button } from "../kit";
 import { RunLine } from "../loading";
 import { registerScreen, router } from "../router";
 import { Qr } from "../search-qr";
-import { useStore } from "../state";
+import { invites, sharedStore, useStore } from "../state";
 import { FRAME, TOP, ev, move, type as typeScale } from "../tokens";
 import type { Policy } from "../api";
 import { ScrollArea } from "../scroll";
@@ -79,7 +79,7 @@ function finish(): void {
   if (extras.finishFirstRun) void extras.finishFirstRun();
 }
 const goHome = (): void => {
-  router.go("home");
+  router.go(invites(sharedStore().view().state) ? "invite" : "home");
 };
 
 export function FirstRun(): VNode | null {
