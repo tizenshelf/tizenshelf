@@ -1,12 +1,15 @@
 <h1 align="center"><img src="site/assets/mark.svg" width="56" height="56" alt=""><br>TizenShelf</h1>
 
-<p align="center">Open-source apps for Samsung TVs. Install and update them with the remote.</p>
+<p align="center">Apps for your Samsung TV. Free and open source.</p>
 
 <p align="center">
-<a href="https://tizenshelf.github.io/tizenshelf/"><b>Website</b></a> ·
+<a href="https://tizenshelf.github.io/tizenshelf/install.html"><b>Install</b></a> ·
 <a href="https://tizenshelf.github.io/tizenshelf/apps.html"><b>Apps</b></a> ·
-<a href="docs/index.md"><b>Docs</b></a>
+<a href="docs/index.md"><b>Docs</b></a> ·
+<a href="https://tizenshelf.github.io/tizenshelf/"><b>Website</b></a>
 </p>
+
+<p align="center"><a href="https://tizenshelf.github.io/tizenshelf/"><img src="site/assets/product/home.webp" alt="The TizenShelf store on a TV: Nuvio in large with Install and Details, and below it a row of apps."></a></p>
 
 <p align="center">
 <a href="https://github.com/tizenshelf/tizenshelf/releases/latest"><img src="https://img.shields.io/github/v/release/tizenshelf/tizenshelf?label=release" alt="Latest release"></a>
@@ -14,21 +17,19 @@
 <a href="https://github.com/tizenshelf/tizenshelf/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tizenshelf/tizenshelf/ci.yml?branch=main&label=CI" alt="CI"></a>
 </p>
 
-<p align="center"><a href="https://github.com/user-attachments/assets/d1724da8-00e6-4c9c-be96-b6fb1d7b1895"><img src="docs/assets/readme-film.gif" alt="TizenShelf on a TV, in 46 seconds. Select it to play the film."></a></p>
-
 ## Install
 
-Open the installer on a computer or an Android phone on the TV's network, and follow it. It finds
-the TV, leads you through Developer mode and a Samsung sign-in, and installs the store in about a
-minute.
+You need a Samsung TV from 2017 or newer and a free Samsung account. Open the installer on a
+computer or an Android phone on the TV's network, and follow it.
 
-- **Android**: [APK][android]
-- **Windows**: [Most PCs][windows-x64] · [Arm][windows-arm64]
-- **Mac**: [Apple silicon][macos-arm64] · [Intel][macos-x64]
-- **Linux**: [Ubuntu][linux-x64-deb] · [Fedora][linux-x64-rpm] · [Flatpak][linux-x64-flatpak] ·
-  on Arm: [Ubuntu][linux-arm64-deb] · [Fedora][linux-arm64-rpm] · [Flatpak][linux-arm64-flatpak]
+| System           | File                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| **Android**      | [APK][android]                                                                         |
+| **Windows**      | [Most PCs][windows-x64] · [Arm][windows-arm64]                                         |
+| **Mac**          | [Apple silicon][macos-arm64] · [Intel][macos-x64]                                      |
+| **Linux**        | [Ubuntu][linux-x64-deb] · [Fedora][linux-x64-rpm] · [Flatpak][linux-x64-flatpak]       |
+| **Linux on Arm** | [Ubuntu][linux-arm64-deb] · [Fedora][linux-arm64-rpm] · [Flatpak][linux-arm64-flatpak] |
 
-You need a Samsung TV from 2017 on (Tizen 3.0 or newer) and a free Samsung account.
 [Getting started](docs/getting-started.md) has each step, and what to do when your system warns
 about the file.
 
@@ -44,11 +45,11 @@ about the file.
 [linux-arm64-rpm]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.rpm
 [linux-arm64-flatpak]: https://github.com/tizenshelf/tizenshelf/releases/latest/download/tizenshelf-installer-linux-arm64.flatpak
 
-## Why TizenShelf
+## What it does
 
 - **Each app is a tile on the TV's home screen** and opens without the store.
-- **Updates in your quiet hours**, or when you say. Undo one for seven days.
-  [Using the store](docs/using-the-store.md)
+- **Updates in your quiet hours**, or when you say.
+  [Undo one for seven days](docs/using-the-store.md)
 - **Every file is pinned, scanned and signed**; the TV checks it again. [How](docs/trust.md)
 - **No TizenShelf account, no telemetry.** [Privacy](docs/privacy.md)
 - **TizenBrew modules work as they are.** [TizenBrew](docs/tizenbrew.md)
