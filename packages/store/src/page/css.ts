@@ -40,9 +40,8 @@ const base = [
   // icon lifts and its text brightens; only buttons and keys turn white, so the one white thing
   // on screen is always small. Only the icon's transform animates.
   ".os-row.f{background:" + ev.plate + "}",
-  // high contrast (tokens.ts): the focus is one white ring. A row whose icon takes it (My apps')
-  // keeps that; any other row takes it at its plate's edge, inside the plate
-  "html.os-hc .os-row.f:not(.ma-row){box-shadow:inset 0 0 0 4px #fff}",
+  // high contrast (tokens.ts): the focus is one white ring, at the plate's edge, inside it
+  "html.os-hc .os-row.f{box-shadow:inset 0 0 0 4px #fff}",
   // the icon grows from its start edge, which stays on the margin
   ".os-row .os-appicon{transform-origin:0 50%;transition:" + move("transform", ev.ms.focus) + "}",
   "html[dir=rtl] .os-row .os-appicon{transform-origin:100% 50%}",

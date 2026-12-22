@@ -23,7 +23,8 @@ export interface BoardRow {
   to: string;
   policy: Policy;
   status: Status;
-  percent?: number;
+  /** Its running or waiting job. */
+  job?: LiveJob;
   /** The running job takes the app off the TV. */
   removing?: boolean;
   /** The date the kept older package is deleted, while Undo update is possible. */
@@ -121,7 +122,12 @@ function boardRow(facts: BoardFacts, app: AppView): BoardRow {
     policy: app.policy,
     status: status,
     removing: isRunning && (live ? live.kind : job?.kind) === "remove",
-    percent: live ? live.percent : job ? job.percent : undefined,
+    job: isRunning
+      ? (live ??
+        (job
+          ? { kind: job.kind, step: job.step ?? "ready", percent: job.percent, asked: job.asked }
+          : { kind: app.version ? "update" : "install", step: "install" }))
+      : undefined,
     undoUntil: app.previous ? app.previous.expires : null,
     canUpdate: app.updateVersion !== null && !isRunning && !isQueued,
     replace: app.otherKey,
@@ -149,9 +155,12 @@ function comingApps(state: StoreState): AppView[] {
     }));
 }
 
-function inFilter(filter: Filter, status: Status): boolean {
-  if (filter === "updates") return status === "available" || status === "updated";
-  if (filter === "installing") return status === "running" || status === "waiting";
+export function inFilter(filter: Filter, r: BoardRow): boolean {
+  const coming = r.status === "running" || r.status === "waiting";
+  // (an update on its way is one still: its row and the count stay as it starts)
+  if (filter === "updates")
+    return r.status === "available" || r.status === "updated" || (coming && r.to !== "");
+  if (filter === "installing") return coming;
   return true;
 }
 
@@ -176,7 +185,7 @@ export function boardRows(
   return state.apps
     .concat(comingApps(state))
     .map((app) => boardRow(facts, app))
-    .filter((r) => inFilter(filter, r.status))
+    .filter((r) => inFilter(filter, r))
     .map((r, i) => ({ r: r, i: i }))
     .sort((a, b) => RANK[a.r.status] - RANK[b.r.status] || a.i - b.i)
     .map((x) => x.r);
