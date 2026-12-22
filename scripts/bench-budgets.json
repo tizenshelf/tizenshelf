@@ -41,6 +41,7 @@
   "smooth.walk-rest.rasterTiles": 225,
   "smooth.all-apps.rasterTiles": 105,
   "smooth.app-back.rasterTiles": 200,
+  "smooth.page-scroll.rasterTiles": 80,
   "smooth.start-warm.iconsShownMs": 300,
   "smooth.start-cold.iconsToHome": 4.5,
   "smooth.start-warm.heroShownMs": 500,
