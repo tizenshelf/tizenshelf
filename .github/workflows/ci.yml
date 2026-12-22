@@ -48,7 +48,7 @@ jobs:
       - id: changes
         name: changes
         env:
-          RELEASE: ${{ github.head_ref == 'release-next' || contains(github.event.pull_request.labels.*.name, 'release') }}
+          RELEASE: ${{ contains(github.event.pull_request.labels.*.name, 'release') }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
         run: |

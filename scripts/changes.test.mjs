@@ -10,11 +10,11 @@ import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("changes.sh", import.meta.url));
 
-/** What changes.sh writes for a pull request that adds `files`. */
-function outputs(files) {
+/** What changes.sh writes for a pull request (or `event`) that adds `files`. */
+function outputs(files, { event = "pull_request", branch = "topic", subject = "change" } = {}) {
   const cwd = mkdtempSync(path.join(tmpdir(), "changes-"));
   const written = path.join(cwd, "output");
-  const env = { ...process.env, EVENT: "pull_request", GITHUB_OUTPUT: written };
+  const env = { ...process.env, EVENT: event, GITHUB_HEAD_REF: branch, GITHUB_OUTPUT: written };
   for (const who of ["AUTHOR", "COMMITTER"]) {
     env[`GIT_${who}_NAME`] = "test";
     env[`GIT_${who}_EMAIL`] = "test@example.test";
@@ -30,7 +30,7 @@ function outputs(files) {
       ["update-index", "--index-info"],
       files.map((file) => `100644 ${blob}\t${file}\n`).join("")
     );
-    run("git", ["commit", "-q", "-m", "change"]);
+    run("git", ["commit", "-q", "-m", subject]);
     run("bash", [script]);
     return readFileSync(written, "utf8").split("\n");
   } finally {
@@ -62,4 +62,15 @@ test("what every installer is built with runs every installer", () => {
     }
   }
   assert.ok(!outputs(["packages/store/scripts/smooth.mjs"]).includes("installer=true"));
+});
+
+test("the full sweep moves from the release pull request to the release commit", () => {
+  const pull = outputs(["CHANGELOG.md"], { branch: "release-next" });
+  assert.ok(pull.includes("code=true"));
+  assert.ok(pull.includes("args=--pr"));
+  const push = (subject) => outputs(["CHANGELOG.md"], { event: "push", branch: "", subject });
+  assert.ok(push("chore(release): v1.2.0 (#9)").includes("args=--full"));
+  assert.ok(push("chore(release): v1.2.0 (#9)").includes("signing=true"));
+  assert.ok(push("docs(repo): x").includes("args=--pr"));
+  assert.ok(outputs(["a.md"], { event: "schedule" }).includes("args="));
 });
