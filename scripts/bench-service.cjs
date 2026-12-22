@@ -38,6 +38,13 @@ net.Server.prototype.listen = function () {
   else args[0] = moved;
   return listen.apply(this, args);
 };
+// No sdbd here: a TV too slow to answer. (Refused, the store would open on the step that asks for
+// Developer mode, not on Home.)
+var connect = net.connect;
+net.connect = function (options) {
+  if (options && options.port === 26101) return new net.Socket();
+  return connect.apply(net, arguments);
+};
 // Offline: names other than localhost never resolve (the catalog's mirrors), so only the
 // loopback answers.
 var lookup = dns.lookup;

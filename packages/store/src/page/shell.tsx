@@ -14,6 +14,7 @@ import { applyLanguage, stringsPending, t } from "./i18n";
 import { Icon } from "./icons";
 import { colors, radius, type } from "./tokens";
 import { At, Button } from "./kit";
+import { refusedBy } from "./install-problem";
 import { landing, takeBarKeep, TopBar } from "./rail";
 import { ResultBox } from "./result-box";
 import { Room, scrollRoom, setRoom } from "./room";
@@ -286,7 +287,7 @@ export function Shell(props: { store?: Store }): VNode {
             <At x={96} y={984} w={1200} h={72} class="os-notice" layer>
               {t("notice.restart")}
             </At>
-          ) : store.notice ? (
+          ) : store.notice && !refusedBy(store.notice) ? (
             <Notice code={store.notice} />
           ) : null}
           {topBar(screen, state)}

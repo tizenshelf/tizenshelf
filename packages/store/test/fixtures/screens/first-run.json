@@ -61,6 +61,15 @@
         }
       ],
       "focus": "fr-later"
+    },
+    {
+      "name": "tv-step",
+      "route": "tv",
+      "langs": ["en"],
+      "state": {
+        "tv": { "takes": false, "code": "SDB_CLOSED", "restart": false, "address": "10.0.0.50" }
+      },
+      "focus": "fr-later"
     }
   ]
 }

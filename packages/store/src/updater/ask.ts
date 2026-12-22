@@ -148,7 +148,9 @@ export function createAsker(options: AskerOptions): Asker {
   const answeredElsewhere = (view: View, card: { ids: string[]; away: () => void }): void => {
     const started = (id: string): boolean =>
       id in view.jobs || (view.state?.queue ?? []).some((job) => job.entryId === id);
-    if (!options.free() || card.ids.some(started)) card.away();
+    // (a TV that begins to refuse every update takes the question away too)
+    const refused = view.state?.tv?.takes === false;
+    if (refused || !options.free() || card.ids.some(started)) card.away();
   };
 
   // Home is on its way.
