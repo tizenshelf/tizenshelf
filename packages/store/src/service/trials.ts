@@ -159,6 +159,10 @@ export function createTrials(d: TrialsDeps): Trials {
         ) {
           throw codedError("TRIAL_OTHER_APP", "The app on this TV is from somebody else");
         }
+        // (the entry names the same source, but its author can change the file's address)
+        if (before.packageId === packageIdFor(was.id) && !fromItsSource(entry)) {
+          throw codedError("TRIAL_OTHER_APP", "The file is not from the app's source");
+        }
         if (!free(entry.id, before.packageId)) throw taken();
         return before.packageId;
       });
