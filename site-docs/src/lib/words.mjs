@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The catalog's values in the website's words.
+import { tvYear, versionLabel, versionParts } from "../../../packages/core/src/labels.ts";
+import { accessFor } from "../../../packages/store/src/page/privileges.ts";
+
+export const CATEGORY = {
+  video: "Video",
+  audio: "Audio",
+  photos: "Photos",
+  tools: "Tools",
+  games: "Games",
+  developers: "Developers"
+};
+
+const EFFECTS = {
+  listens: {
+    icon: "wifi",
+    title: "Devices on your Wi-Fi can connect to it while it runs",
+    warn: true
+  },
+  "home-network": { icon: "home", title: "Connects to devices in your home" },
+  "comes-forward": { icon: "undo", title: "Comes back when you close another app" },
+  service: { icon: "refresh", title: "Keeps running after you leave it" }
+};
+
+/** What an app can do on the TV, as rows; what needs attention is first and has `warn`. */
+export function accessOf(app) {
+  const rows = (app.effects ?? []).map((name) => EFFECTS[name]).filter(Boolean);
+  if (app.debugStart)
+    rows.push({
+      icon: "warn",
+      title: "Its debugger is open to your home network while it runs",
+      warn: true
+    });
+  if (app.background?.includes("service-start"))
+    rows.push({ icon: "power", title: "Starts when the TV turns on" });
+  const sites = app.hosts.length + (app.siteHosts?.length ?? 0);
+  rows.push({
+    icon: "globe",
+    title: app.hosts.includes("*")
+      ? "Connects to any site"
+      : `Connects to ${String(sites)} sites that the list names`
+  });
+  for (const privilege of app.privileges) {
+    if (!privilege.endsWith("/internet")) rows.push(accessFor(privilege));
+  }
+  return rows.sort((a, b) => Number(b.warn ?? false) - Number(a.warn ?? false));
+}
+
+/** "Version 1.6.5", or "Build of 16 Dec 2026". */
+export function versionText(app) {
+  const version = app.source.tag ?? app.source.version;
+  const label = versionLabel(version);
+  return versionParts(version).kind === "build" ? label : `Version ${label}`;
+}
+
+/** The size as the store shows it. */
+export const sizeText = (bytes) =>
+  bytes >= 1048576
+    ? `${(bytes / 1048576).toFixed(1)} MB`
+    : `${String(Math.max(1, Math.round(bytes / 1024)))} KB`;
+
+export function tvsText(app) {
+  const year = tvYear(app.minTizen);
+  return year ? `${String(year)} TVs and newer` : `Tizen ${app.minTizen} and newer`;
+}
