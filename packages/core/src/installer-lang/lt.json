@@ -326,5 +326,10 @@
   "no": "Ne",
   "there_refused": "Jis dar negali diegti ar naujinti programų: televizorius neleidžia.",
   "there_finish": "Baigti sąranką",
-  "lock_open": "Atidarykite TizenShelf televizoriuje"
+  "lock_open": "Atidarykite TizenShelf televizoriuje",
+  "repair_title": "Pataisyti TizenShelf",
+  "repair_keeps": "Diegimo programa dar turi jos sertifikatą. Nustatymai ir programos lieka.",
+  "repair_new": "Dar kartą prisijungiate prie Samsung. Tada diegimo programa paklaus jūsų prieš pašalindama seną kopiją.",
+  "repair_renew": "Atnaujinti sertifikatą",
+  "repair_renew_hint": "TizenShelf prašo naujo sertifikato? Atnaujinkite jį: niekas neištrinama."
 }

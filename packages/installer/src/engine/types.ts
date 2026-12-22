@@ -23,12 +23,14 @@ export function words(key: InstallerString, ...values: string[]): Words {
 }
 
 /**
- * "there": the TV has TizenShelf already (there.ts). "warning": a new certificate removes the one on
- * the TV, said before the sign-in. A first install has neither.
+ * "there": the TV has TizenShelf already (there.ts). "repair": what installing it again does, before
+ * the person chooses it (repair.ts). "warning": the certificate the person wanted renewed cannot be,
+ * and a new one removes the TizenShelf on the TV. A first install has none of them.
  */
 export type StepId =
   | "find"
   | "there"
+  | "repair"
   | "developer-mode"
   | "warning"
   | "sign-in"
@@ -43,7 +45,8 @@ export type StepId =
  */
 export function previousStep(step: StepId, there = false): StepId | null {
   if (step === "there") return "find";
-  if (step === "developer-mode") return there ? "there" : "find";
+  if (step === "repair") return there ? "there" : "developer-mode";
+  if (step === "developer-mode") return there ? "repair" : "find";
   if (step === "warning") return there ? "there" : "developer-mode";
   if (step === "sign-in" || step === "install") return "developer-mode";
   if (step === "lock") return there ? "there" : null;
@@ -94,6 +97,13 @@ export interface InstallerState {
   opening: "opening" | "open" | "failed" | null;
   /** On its page: TizenShelf says that the TV refuses its own connection, so it cannot install or update. */
   refused: boolean;
+  /**
+   * What the person chose on the page "repair" (repair.ts): "install" always installs, "renew" gives
+   * the TizenShelf on the TV a new certificate and installs nothing. Null for a first install.
+   */
+  repair: "install" | "renew" | null;
+  /** On that page: this device has the certificate that installed it, so its settings and apps stay. */
+  keeps: boolean;
   /** Things the person should read, in order. */
   notices: Words[];
   /**
@@ -313,6 +323,8 @@ export function initialState(device: Device = "computer"): InstallerState {
     store: null,
     opening: null,
     refused: false,
+    repair: null,
+    keeps: false,
     notices: [],
     paused: false,
     firstCheck: false,

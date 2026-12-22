@@ -327,9 +327,12 @@ test("TizenShelf already on the TV is a question first", { skip }, async (t) => 
   await press(page, "Next");
   await heading(page, "Turn on Developer mode");
   tv.trusts = HERE;
-  // It gave no request for its key: what goes is said first, and the sign-in opens at once after it.
-  await heading(page, "Setting it up again deletes its data");
-  await press(page, "Set it up again");
+  // What goes is said first, and the TV that trusts this computer is not set up twice.
+  await heading(page, "Repair TizenShelf");
+  await focusIsHeading(page);
+  await press(page, "Install again");
+  await heading(page, "Your TV trusts this computer");
+  await press(page, "Continue");
   await heading(page, "Sign in to Samsung");
   await press(page, "Paste instead");
   await page.fill("#answer", ANSWER);

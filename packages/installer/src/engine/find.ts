@@ -51,7 +51,9 @@ export async function choose(ctx: Context, ip: string): Promise<void> {
     problem: null,
     rows: [],
     notices: [],
-    store: null
+    store: null,
+    refused: false,
+    repair: null
   });
   if (await findStore(ctx, ip)) return;
   // Still checking: the step shows its steps only once the TV said it does not trust this device.

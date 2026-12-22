@@ -326,5 +326,10 @@
   "no": "Nem",
   "there_refused": "Még nem tud alkalmazásokat telepíteni vagy frissíteni: a tévé nem engedi.",
   "there_finish": "Beállítás befejezése",
-  "lock_open": "Nyissa meg a TizenShelfet a tévén"
+  "lock_open": "Nyissa meg a TizenShelfet a tévén",
+  "repair_title": "A TizenShelf javítása",
+  "repair_keeps": "A telepítőnek még megvan a tanúsítványa. A beállítások és az appok megmaradnak.",
+  "repair_new": "Újra bejelentkezel a Samsungnál. Ezután a telepítő megkérdez, mielőtt eltávolítja a régi példányt.",
+  "repair_renew": "Tanúsítvány megújítása",
+  "repair_renew_hint": "A TizenShelf új tanúsítványt kér? Újítsd meg: semmi sem törlődik."
 }

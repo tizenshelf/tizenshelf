@@ -326,5 +326,10 @@
   "no": "Não",
   "there_refused": "Ainda não pode instalar nem atualizar apps: a TV não o permite.",
   "there_finish": "Concluir a configuração",
-  "lock_open": "Abra o TizenShelf na TV"
+  "lock_open": "Abra o TizenShelf na TV",
+  "repair_title": "Reparar o TizenShelf",
+  "repair_keeps": "O instalador ainda tem o certificado dele. As definições e as apps ficam.",
+  "repair_new": "Inicia sessão novamente na Samsung. Depois, o instalador pergunta antes de remover a cópia antiga.",
+  "repair_renew": "Renovar o certificado",
+  "repair_renew_hint": "O TizenShelf pede um certificado novo? Renove-o: nada é apagado."
 }

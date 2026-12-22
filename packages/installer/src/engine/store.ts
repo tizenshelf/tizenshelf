@@ -16,6 +16,8 @@ interface Saved {
   duid?: string | null;
   /** The TV got a renewed certificate: nothing was installed. */
   renewal?: boolean;
+  /** What the person chose for a TizenShelf already on the TV (repair.ts). */
+  repair?: InstallerState["repair"];
 }
 
 /** The folder of one TV below `root`; the address is the only thing in its name. */
@@ -33,7 +35,8 @@ export function save(root: string, state: InstallerState): void {
     tv: state.tv,
     hostIp: state.hostIp,
     duid: state.duid,
-    renewal: state.identity?.renewal
+    renewal: state.identity?.renewal,
+    repair: state.repair
   };
   const file = path.join(dir, "state.json");
   fs.writeFileSync(file + ".part", JSON.stringify(saved), { mode: 0o600 });

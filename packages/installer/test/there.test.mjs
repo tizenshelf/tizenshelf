@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A TV that has TizenShelf already: found and opened over its REST port, updated by itself there.
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { fakeDeps, LISTED, TV } from "./helpers.mjs";
+import { fakeDeps, identityFile, LISTED, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
-const { save } = require("../build/engine/store.js");
+const { fromPlain, markInstalled, save, saveIdentity } = require("../build/engine/store.js");
 
 /** A TV whose REST answer about TizenShelf is `tv.app`; a press that works makes it `tv.opens`. */
 function storeTv(app) {
@@ -131,27 +132,124 @@ test("a TV that went off is said at once, and the next press opens it", async ()
   engine.stop();
 });
 
-test("set up again goes through Developer Mode to the warning, and back leads to the page before", async () => {
+test("a renewal that cannot be goes to the warning, and back leads to the page before", async () => {
   const tv = storeTv(CLOSED);
+  let trusts = false;
   const { engine } = await chosen(tv, {
-    sdbShell: (command) => Promise.resolve(command === "0 vd_applist" ? LISTED : "TESTDUID123\n")
+    sdbShell: (command) =>
+      trusts
+        ? Promise.resolve(command === "0 vd_applist" ? LISTED : "TESTDUID123\n")
+        : Promise.reject(Object.assign(new Error("no"), { code: "SDB_CLOSED" }))
   });
   await engine.act({ type: "set-up-again" });
-  assert.equal(engine.state().step, "developer-mode");
+  assert.equal(engine.state().step, "repair");
   await engine.act({ type: "back" });
   assert.equal(engine.state().step, "there");
   await engine.act({ type: "set-up-again" });
-  await engine.act({ type: "check" });
+  await engine.act({ type: "renew" });
+  assert.equal(engine.state().step, "developer-mode");
+  await engine.act({ type: "back" });
+  assert.equal(engine.state().step, "repair");
+  trusts = true;
+  await engine.act({ type: "renew" });
   assert.equal(engine.state().step, "warning");
   assert.equal(engine.state().signInUrl, null, "no sign-in before the person chose");
   await engine.act({ type: "back" });
   assert.equal(engine.state().step, "there");
   await engine.act({ type: "set-up-again" });
-  await engine.act({ type: "check" });
+  await engine.act({ type: "renew" });
   await engine.act({ type: "set-up-again" });
   assert.equal(engine.state().step, "sign-in");
   assert.ok(engine.state().signInUrl);
   engine.stop();
+});
+
+/** A TizenShelf that answers the ask for its certificate request: what a renewal would take. */
+function answering(tv) {
+  const { authorCsrPem, buildAuthorCsr } = require("@tizenshelf/core/dist/samsung-cert");
+  const key = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const csr = authorCsrPem(
+    buildAuthorCsr({
+      privateKeyPem: key.privateKey.export({ type: "pkcs8", format: "pem" }),
+      publicKeyDer: key.publicKey.export({ type: "spki", format: "der" })
+    })
+  );
+  const never = new Promise(() => {});
+  tv.installs = [];
+  return {
+    askForStore: tv.askForStore,
+    now: () => new Date(tv.clock),
+    allowHost: () => true,
+    sdbShell: (command) => Promise.resolve(command === "0 vd_applist" ? LISTED : "TESTDUID123\n"),
+    serveHandoff: () =>
+      Promise.resolve({
+        port: 1,
+        acked: Promise.resolve(),
+        contested: never,
+        notNeeded: never,
+        csr: Promise.resolve(csr),
+        fetched: () => true,
+        close: () => Promise.resolve()
+      }),
+    packageCommand: (command) => {
+      if (/vd_app(un)?install/.test(command)) tv.installs.push(command.split(" ")[1]);
+      if (command.includes("vd_appuninstall")) tv.gone = true;
+      return Promise.resolve({ ok: true, code: null, line: "" });
+    }
+  };
+}
+
+test("install again installs, though TizenShelf on the TV would take a renewed certificate", async () => {
+  const tv = storeTv(CLOSED);
+  const { sdbShell, ...deps } = answering(tv);
+  let keys = null;
+  const { engine } = await chosen(tv, {
+    ...deps,
+    sdbShell: (command) => (tv.gone ? Promise.resolve("TESTDUID123\n") : sdbShell(command)),
+    requestIdentity: (options) => ((keys = options.keys), Promise.resolve(identityFile))
+  });
+  await engine.act({ type: "set-up-again" });
+  assert.equal(engine.state().step, "repair");
+  assert.equal(engine.state().keeps, false);
+  await engine.act({ type: "set-up-again" });
+  assert.equal(engine.state().step, "sign-in", "a TV that trusts this device is not set up again");
+  await engine.act({ type: "answer", text: '{"access_token":"t","userId":"u"}' });
+  assert.equal(keys.author.privateKeyPem, "KEY", "a new key, not the one on the TV");
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
+  assert.deepEqual(tv.installs, [], "nothing is removed before the person agreed");
+  await engine.act({ type: "replace" });
+  assert.deepEqual(tv.installs, ["vd_appuninstall", "vd_appinstall"]);
+  assert.equal(engine.state().step, "lock");
+  engine.stop();
+});
+
+test("with the certificate that installed it, install again installs over it", async () => {
+  const tv = storeTv(CLOSED);
+  const { engine, deps } = await chosen(tv, answering(tv));
+  saveIdentity(deps.dir, TV.ip, fromPlain(identityFile));
+  markInstalled(deps.dir, TV.ip);
+  await engine.act({ type: "set-up-again" });
+  assert.equal(engine.state().keeps, true);
+  await engine.act({ type: "set-up-again" });
+  assert.equal(engine.state().step, "install");
+  await engine.act({ type: "install" });
+  assert.deepEqual(tv.installs, ["vd_appinstall"]);
+  assert.equal(engine.state().step, "lock");
+  engine.stop();
+});
+
+test("an installer closed during a repair still installs when it is opened again", async () => {
+  const tv = storeTv(CLOSED);
+  const { engine, deps } = await chosen(tv, answering(tv));
+  await engine.act({ type: "set-up-again" });
+  await engine.act({ type: "set-up-again" });
+  engine.stop();
+  const again = createEngine(deps);
+  await again.act({ type: "check" });
+  assert.equal(again.state().step, "sign-in");
+  assert.equal(again.state().repair, "install");
+  again.stop();
 });
 
 test("an installer closed on the page of a TV with TizenShelf opens on the search", async () => {

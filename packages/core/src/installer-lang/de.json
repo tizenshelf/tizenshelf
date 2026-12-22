@@ -326,5 +326,10 @@
   "no": "Nein",
   "there_refused": "Es kann noch keine Apps installieren oder aktualisieren: Der Fernseher lässt es nicht zu.",
   "there_finish": "Einrichtung abschließen",
-  "lock_open": "Öffne TizenShelf auf dem Fernseher"
+  "lock_open": "Öffne TizenShelf auf dem Fernseher",
+  "repair_title": "TizenShelf reparieren",
+  "repair_keeps": "Der Installer hat noch das Zertifikat. Einstellungen und Apps bleiben.",
+  "repair_new": "Du meldest dich erneut bei Samsung an. Dann fragt dich der Installer, bevor er die alte Kopie entfernt.",
+  "repair_renew": "Zertifikat erneuern",
+  "repair_renew_hint": "TizenShelf verlangt ein neues Zertifikat? Erneuere es: Nichts wird gelöscht."
 }

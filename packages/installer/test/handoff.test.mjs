@@ -90,9 +90,14 @@ async function atHandoff(overrides = {}, tv = TV, listed = "") {
   const engine = createEngine(deps);
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: tv.ip });
-  // The warning, where the TV has a TizenShelf that did not answer.
-  assert.equal(engine.state().step, listed ? "warning" : "sign-in");
-  await engine.act({ type: "set-up-again" });
+  if (listed) {
+    // The renewal, asked of a TizenShelf that does not answer: the warning, and a new certificate.
+    assert.equal(engine.state().step, "repair");
+    await engine.act({ type: "renew" });
+    assert.equal(engine.state().step, "warning");
+    await engine.act({ type: "set-up-again" });
+  }
+  assert.equal(engine.state().step, "sign-in");
   await engine.act({
     type: "answer",
     text: '{"access_token":"t","userId":"u","inputEmailID":"a@example.com"}'
@@ -158,7 +163,7 @@ test("the real store takes what the installer leaves, with the real parser and a
   assert.equal(setup.engine.state().step, "lock");
 });
 
-test("a store that gives a request for its key gets a renewal: nothing is installed, and the store keeps its key", async () => {
+test("a renewal the person chose takes the store's request for its key: nothing is installed, and the store keeps its key", async () => {
   const { takeHandoff } = require("../../store/build/service/handoff.js");
   const { parseCsr } = require("@tizenshelf/core/dist/x509");
   const own = tempDir("store own ");
@@ -227,6 +232,7 @@ test("a store that gives a request for its key gets a renewal: nothing is instal
   const engine = createEngine(deps);
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
+  await engine.act({ type: "renew" });
   assert.equal(engine.state().step, "sign-in");
   assert.deepEqual(engine.state().notices, []);
   await engine.act({

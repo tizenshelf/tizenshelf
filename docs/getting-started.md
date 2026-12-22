@@ -114,7 +114,8 @@ phone.
 If the TV has TizenShelf already, the installer says so after step 1. Choose
 **Open on the TV**: the store updates itself there and keeps its settings and
 your apps. You do not need Developer Mode or a sign-in for this.
-**It does not work** goes on with the steps above.
+**It does not work** installs it again, or renews its certificate
+([TizenShelf is already on the TV](troubleshooting.md#tizenshelf-is-already-on-the-tv)).
 
 If you use TizenBrew: the installer always makes its own certificate and
 never uses the one that TizenBrew Installer made. Apps that TizenBrew

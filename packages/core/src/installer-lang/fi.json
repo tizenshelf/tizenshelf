@@ -326,5 +326,10 @@
   "no": "Ei",
   "there_refused": "Se ei voi vielä asentaa tai päivittää sovelluksia: televisio ei salli sitä.",
   "there_finish": "Viimeistele käyttöönotto",
-  "lock_open": "Avaa TizenShelf televisiossa"
+  "lock_open": "Avaa TizenShelf televisiossa",
+  "repair_title": "Korjaa TizenShelf",
+  "repair_keeps": "Asennusohjelmalla on yhä sen varmenne. Asetukset ja sovellukset säilyvät.",
+  "repair_new": "Kirjaudut Samsungille uudelleen. Sitten asennusohjelma kysyy sinulta, ennen kuin se poistaa vanhan kopion.",
+  "repair_renew": "Uusi varmenne",
+  "repair_renew_hint": "Pyytääkö TizenShelf uutta varmennetta? Uusi se: mitään ei poisteta."
 }

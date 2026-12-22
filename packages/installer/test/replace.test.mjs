@@ -6,10 +6,12 @@ import { atInstall, DONE, REFUSED, TV } from "./helpers.mjs";
 const require = createRequire(import.meta.url);
 const { markInstalled } = require("../build/engine/store.js");
 
-/** The commands of the install: after the TV's id, and the look at its apps before the sign-in. */
+/** The commands of the install: after the look at the TV's apps, and the TV asked again once the person chose. */
 const installCommands = (seen) => {
   assert.deepEqual(seen.slice(0, 2), ["0 getduid", "0 vd_applist"]);
-  return seen.slice(2).filter((command) => command !== "0 was_execute TizenShelf.App");
+  return seen
+    .slice(2)
+    .filter((command) => command !== "0 was_execute TizenShelf.App" && command !== "0 getduid");
 };
 
 test("a TizenShelf from another certificate is asked about before the wait, then removed and replaced", async () => {

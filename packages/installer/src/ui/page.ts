@@ -4,7 +4,7 @@
 // drawing on the left, the step's words and its actions on the right.
 
 import { UNRELEASED } from "../engine/there";
-import type { InstallerState } from "../engine/types";
+import { previousStep, type InstallerState } from "../engine/types";
 import {
   installerLanguage,
   useInstallerLanguage,
@@ -474,6 +474,37 @@ function there(state: InstallerState, extras: ViewExtras): Page {
   };
 }
 
+/**
+ * What installing it again does to the TizenShelf on the TV, before the person chooses it. Where the TV
+ * refuses the store, the set-up left over comes first; where the store asks for a certificate, only the
+ * person knows, so the renewal is theirs to press.
+ */
+function repair(state: InstallerState): Page {
+  const { refused, keeps } = state;
+  const again = { type: "set-up-again" } as const;
+  return {
+    art: "done",
+    description: say(state, "art_done"),
+    words:
+      '<div class="content">' +
+      headline(say(state, "repair_title")) +
+      (refused ? failure(say(state, "there_refused")) : "") +
+      body(sayHtml(state, keeps ? "repair_keeps" : "repair_new")) +
+      (keeps ? "" : mini(say(state, "replace_lost_body")).replace(/&lt;(\/?b)&gt;/g, "<$1>")) +
+      (keeps || refused ? "" : mini(say(state, "repair_renew_hint"))) +
+      "</div>" +
+      (refused
+        ? actions(
+            secondary(say(state, "install_again"), again),
+            primary(say(state, "there_finish"), { type: "point-back" })
+          )
+        : actions(
+            keeps ? "" : secondary(say(state, "repair_renew"), { type: "renew" }),
+            primary(say(state, "install_again"), again)
+          ))
+  };
+}
+
 /** A new certificate deletes what the TizenShelf on the TV has: said before the sign-in, the way back first. */
 function warning(state: InstallerState): Page {
   const lost = (key: "warn_settings" | "warn_apps"): string =>
@@ -835,6 +866,7 @@ function done(state: InstallerState, extras: ViewExtras): Page {
 function work(state: InstallerState, extras: ViewExtras): Page {
   if (state.step === "find") return find(state);
   if (state.step === "there") return there(state, extras);
+  if (state.step === "repair") return repair(state);
   if (state.step === "developer-mode") return developerMode(state);
   if (state.step === "warning") return warning(state);
   if (state.step === "sign-in") return signIn(state);
@@ -875,16 +907,13 @@ function position(state: InstallerState, number: number, extra = ""): string {
  */
 function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: string): string {
   const back =
-    state.step === "there" ||
-    state.step === "developer-mode" ||
-    state.step === "warning" ||
-    state.step === "sign-in" ||
-    (state.step === "lock" && !!state.store) ||
-    (state.step === "install" && !state.busy && (!!state.problem || first));
+    previousStep(state.step, !!state.store) !== null &&
+    state.step !== "done" &&
+    (state.step !== "install" || (!state.busy && (!!state.problem || first)));
   const number = stepNumber(state);
   // Before Continue, the TV's answer still belongs to Developer Mode.
   // A TV that has TizenShelf is no step of the set-up: no place and no line.
-  const there = state.step === "there";
+  const there = state.step === "there" || state.step === "repair";
   const place = there
     ? ""
     : number === null
