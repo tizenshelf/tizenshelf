@@ -88,6 +88,8 @@ export interface InstallerDeps {
   trialName: Trials["nameFor"];
   /** Ends an app if it runs; `false` when the TV left it running (Tizen 3.0 does). */
   endApp: (appId: string) => Promise<boolean>;
+  /** Whether the TV went off in the middle of this app's last install. */
+  cutOff?: (entryId: string) => boolean;
   /** Free bytes on the TV's app storage; a TV that cannot say installs as before. */
   freeSpace?: () => Promise<number>;
   /** Waits (tests make it instant). */
@@ -394,6 +396,22 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
   const unstageAny = function (): void {
     if (staged !== null) unstage(staged);
   };
+  const put = function (): Promise<void> {
+    report({ step: "install", percent: 0 });
+    return d.sdb
+      .packageCommand("0 vd_appinstall " + input.packageId + " " + String(staged), {
+        timeoutMs: PACKAGE_TIMEOUT_MS,
+        onOutput: installProgress(report)
+      })
+      .then(function (result) {
+        return confirmInstall(
+          d,
+          result,
+          started,
+          widgetVersionFor(input.counter, input.dev?.trial !== undefined)
+        );
+      });
+  };
   const fail = function (error: unknown): Promise<never> {
     unstageAny();
     // Whatever the TV says, its own record decides what is installed now.
@@ -424,20 +442,12 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
     .then(function () {
       return checkName(d, input, before);
     })
+    .then(put)
     .then(function () {
-      report({ step: "install", percent: 0 });
-      return d.sdb.packageCommand("0 vd_appinstall " + input.packageId + " " + String(staged), {
-        timeoutMs: PACKAGE_TIMEOUT_MS,
-        onOutput: installProgress(report)
-      });
-    })
-    .then(function (result) {
-      return confirmInstall(
-        d,
-        result,
-        started,
-        widgetVersionFor(input.counter, input.dev?.trial !== undefined)
-      );
+      // The TV keeps the empty files of an install that was cut off, also under the next one. Only
+      // an uninstall deletes them, and it needs an installed app.
+      if (before || !d.cutOff?.(input.entryId)) return undefined;
+      return uninstall(d, input.packageId).then(put);
     })
     .then(function () {
       unstageAny();

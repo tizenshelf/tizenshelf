@@ -1326,27 +1326,37 @@ test("a development app installs under TsDev, is marked DEV, is never updated an
   }
 });
 
-test("an install that was cut off is told at the next start, once", async () => {
+test("an install that was cut off is told at the next start, and the next one starts clean", async () => {
   const note = (dataDir) => path.join(dataDir, "installing.json");
+  const asked = [];
   let during;
   const s = await running({
     prepare: (dataDir, _dir, tv) => {
-      writeFileSync(note(dataDir), '"try_7"');
+      writeFileSync(note(dataDir), '"demo-app"');
       const install = tv.sdb.packageCommand;
       tv.sdb.packageCommand = (...args) => {
         during = readFileSync(note(dataDir), "utf8");
+        const [, command, packageId] = args[0].split(" ");
+        if (packageId !== "TizenShlfU") asked.push(command);
         return install(...args);
       };
     }
   });
   try {
     const { failures } = (await s.call("GET", "/state")).body;
-    assert.deepEqual(failures, { try_7: { kind: "install", reason: "user", code: "CUT_OFF" } });
-    assert.equal(readFileSync(note(s.dataDir), "utf8"), "null");
+    assert.deepEqual(failures, {
+      "demo-app": { kind: "install", reason: "user", code: "CUT_OFF" }
+    });
     await s.call("POST", "/catalog/refresh");
     await s.call("POST", "/install", { entryId: "demo-app" });
     await s.idle();
     assert.deepEqual([during, readFileSync(note(s.dataDir), "utf8")], ['"demo-app"', "null"]);
+    // (the TV keeps the cut install's empty files until an uninstall)
+    assert.deepEqual(asked, ["vd_appinstall", "vd_appuninstall", "vd_appinstall"]);
+    assert.equal(
+      s.store.state().apps.find((app) => app.entryId === "demo-app").status,
+      "installed"
+    );
   } finally {
     s.store.stop();
   }
