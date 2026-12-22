@@ -179,7 +179,7 @@ GET http://<tv>:2792/ready
 {"v":1,"tv":true}
 ```
 
-- `tv` is the result of `0 getduid` over `127.0.0.1:26101`, tried when the
+- `tv` is the result of `0 vd_applist` (what an install needs too) over `127.0.0.1:26101`, tried when the
   question comes. It is not the result of the last health check.
 - `503` means that the store does not know now: a job runs, the store is
   replacing itself, or the TV was too slow to answer.

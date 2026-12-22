@@ -295,7 +295,7 @@ test("/ready tries the TV as it is asked, and keeps quiet while a job uses it", 
       sdbShell: async (command) => {
         commands.push(command);
         if (refuses) throw Object.assign(new Error("no"), { code: "SDB_CLOSED" });
-        return "0 getduid\nTESTDUID123\n";
+        return "app_tizen_id = TizenShelf.App\n";
       }
     }
   });
@@ -318,7 +318,7 @@ test("/ready tries the TV as it is asked, and keeps quiet while a job uses it", 
     commands = [];
     assert.equal((await ask())[0], 503);
     assert.deepEqual(
-      commands.filter((command) => command === "0 getduid"),
+      commands.filter((command) => command === "0 vd_applist"),
       []
     );
     go();

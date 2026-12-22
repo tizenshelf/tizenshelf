@@ -409,7 +409,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     devApps: devApps,
     queue: queue,
     apps: apps,
-    ready: createReady({ sdbShell: deps.sdb.sdbShell, busy: jobs.usesTv }),
+    ready: createReady({ sdbShell: deps.sdb.sdbShell, busy: jobs.usesTv, log: log }),
     log: log
   });
 

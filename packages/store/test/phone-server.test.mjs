@@ -906,10 +906,11 @@ test("however many ask, the TV is tried once at a time and once in a while", asy
       });
     },
     busy: () => busy,
+    log() {},
     shareMs
   });
   const asked = Array.from({ length: 50 }, ready);
-  answer("0 getduid\nABCDEF123456XYZ\n");
+  answer("app_tizen_id = TizenShelf.App\n");
   assert.ok((await Promise.all(asked)).every((tv) => tv === true));
   assert.equal(await ready(), true);
   assert.equal(probes, 1);

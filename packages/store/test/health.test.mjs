@@ -21,9 +21,12 @@ const goodView = {
   stale: false
 };
 
+const LIST = "app_tizen_id = TizenShelf.App\n";
+const tvSays = (command) => (command === "0 vd_applist" ? LIST : "0 getduid\n" + DUID + "\n");
+
 function deps(overrides = {}) {
   return {
-    sdbShell: async () => "0 getduid\n" + DUID + "\n",
+    sdbShell: async (command) => tvSays(command),
     hasOwnAddress: async () => false,
     freeSpace: async () => MIN_FREE_BYTES * 3,
     identity: () => goodIdentity,
@@ -54,14 +57,20 @@ test("everything fine: six rows, all ok, in a fixed order", async () => {
   );
 });
 
-test("developer mode and the install service come from one probe of the TV", async () => {
+test("developer mode and the install service come from what an install needs", async () => {
   const seen = [];
   await checkHealth(
     deps({
-      sdbShell: async (command, options) => (seen.push([command, options.timeoutMs]), "x\n" + DUID)
+      sdbShell: async (command, options) => (
+        seen.push([command, options.timeoutMs]),
+        tvSays(command)
+      )
     })
   );
-  assert.deepEqual(seen, [["0 getduid", 3000]]);
+  assert.deepEqual(seen, [
+    ["0 getduid", 3000],
+    ["0 vd_applist", 15000]
+  ]);
   const off = byId(
     await checkHealth(
       deps({
@@ -89,20 +98,32 @@ test("developer mode and the install service come from one probe of the TV", asy
   const busy = byId(
     await checkHealth(
       deps({
-        sdbShell: async (_command, options) => {
+        sdbShell: async (command, options) => {
           timeouts.push(options.timeoutMs);
           if (timeouts.length === 1)
             throw Object.assign(new Error("slow"), { code: "SDB_TIMEOUT" });
-          return "0 getduid\nABCDEF123456XYZ\n";
+          return tvSays(command);
         }
       })
     )
   );
   assert.equal(busy["install-service"].ok, true);
-  assert.deepEqual(timeouts, [3000, 15000]);
+  assert.deepEqual(timeouts, [3000, 15000, 15000]);
   const odd = byId(await checkHealth(deps({ sdbShell: async () => "error: no such command\n" })));
   assert.equal(odd["developer-mode"].ok, true);
   assert.equal(odd["install-service"].ok, false);
+});
+
+test("a TV that gives its id and refuses its list of apps lets nothing install", async () => {
+  // the owner's Tizen 9 TV, switched off and on after its Host PC IP changed
+  const sdbShell = async (command) => {
+    if (command === "0 getduid") return tvSays(command);
+    throw Object.assign(new Error("closed"), { code: "SDB_CLOSED" });
+  };
+  const rows = byId(await checkHealth(deps({ sdbShell, hasOwnAddress: async () => true })));
+  assert.equal(rows["install-service"].code, "needs-restart");
+  const { createReady } = require("../build/service/ready.js");
+  assert.equal(await createReady({ sdbShell, busy: () => false, log() {} })(), false);
 });
 
 test("a TV with its own address that still refuses needs only the restart", async () => {

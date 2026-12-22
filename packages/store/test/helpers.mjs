@@ -231,7 +231,7 @@ export function fakeTv() {
     sdbShell: async (command) => {
       if (command.startsWith("0 was_kill ")) tv.running.delete(command.slice(11));
       return command === "0 vd_applist"
-        ? appList(...tv.installed.keys())
+        ? appList("TizenShelf.App", ...tv.installed.keys())
         : "0 getduid\nABCDEF123456XYZ\n";
     },
     isRunning: async (appId) => tv.running.has(appId),
