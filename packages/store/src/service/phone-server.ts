@@ -34,8 +34,8 @@ const MAX_WRONG_ALL = 20;
 const COOKIE = "os_phone";
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 symbols: no I and O, no 0 and 1
 const MAX_BODY_BYTES = 2048;
-/** A sign of life: the page says that the TV does not answer when a few of them are missing. */
-const ALIVE_MS = 2000;
+/** A sign of life: the page says that the TV does not answer when two of them are missing. */
+const ALIVE_MS = 1000;
 /** The most event streams at once; the oldest ends for a new one. */
 const MAX_STREAMS = 16;
 /** Texts for Search in a second, from all phones. */

@@ -788,11 +788,11 @@ test("without kept pictures a paired phone gets no icon, and a route it does not
   ctx.phone.close();
 });
 
-test("the stream gives a sign of life every two seconds, and ends with the phone's 30 days", async () => {
+test("the stream gives a sign of life each second, and ends with the phone's 30 days", async () => {
   const realSetInterval = globalThis.setInterval;
   const beats = [];
   globalThis.setInterval = (fn, ms, ...rest) =>
-    ms === 2000
+    ms === 1000
       ? (beats.push(fn), realSetInterval(() => {}, 1e9))
       : realSetInterval(fn, ms, ...rest);
   const ctx = await start();
