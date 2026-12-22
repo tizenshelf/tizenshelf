@@ -290,7 +290,7 @@ test("the top bar shows while the focus is in it, also over a page left scrolled
     focus.register("rail-my-apps", { x: 0, y: 0, w: 10, h: 10 });
     focus.set("rail-my-apps");
     setBarHidden(true);
-    assert.equal(el.className, "os-bar");
+    assert.equal(el.className, "os-bar now");
     focus.register("row", { x: 0, y: 500, w: 10, h: 10 });
     focus.set("row");
     setBarHidden(true);

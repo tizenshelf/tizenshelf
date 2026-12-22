@@ -5,7 +5,7 @@
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { tvYear } from "@tizenshelf/core/dist/labels";
+import { tvYear, versionParts } from "@tizenshelf/core/dist/labels";
 import { listedPrivileges } from "@tizenshelf/core/dist/privileges";
 import {
   dayText,
@@ -26,7 +26,6 @@ import { accessFor, type Access } from "./privileges";
 import { ev, type as typeScale } from "./tokens";
 
 addStrings({
-  "app.category": "Category",
   "app.version": "Version",
   "app.updated": "Updated",
   "app.size": "Size",
@@ -145,7 +144,7 @@ export function Row(props: {
   );
 }
 
-// ---- the fact ribbon ----
+// ---- the facts ----
 // Columns across the grid that share the spare room, hairlines between them; a label over a value that ends in an
 // ellipsis when it does not fit.
 addCss(
@@ -168,6 +167,16 @@ addCss(
     ".ap-rib b{display:flex;align-items:center;font-weight:600;white-space:nowrap}" +
     ".ap-rib b>bdi,.ap-rib b>span{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
     ".ap-ribw.small{margin-top:8px}" +
+    // the first screen's: plain words with hairlines between them (the one before a line's first
+    // fact lies outside the box)
+    ".ap-facts{overflow:hidden;line-height:1.35;font-weight:500;color:" +
+    ev.text2 +
+    "}" +
+    ".ap-facts>div{display:flex;flex-wrap:wrap;margin-left:-45px}" +
+    ".ap-facts .it{position:relative;margin-left:22px;padding-left:23px;white-space:nowrap}" +
+    ".ap-facts .it:before{content:'';position:absolute;left:0;top:50%;width:1px;height:20px;margin-top:-10px;background:" +
+    ev.sep +
+    "}" +
     // the app's own facts: each as wide as its words, the language list shortened when needed
     ".ap-rib.small>div{flex:none;max-width:100%}" +
     ".ap-rib.small>div.fill{flex:0 1 auto;min-width:0}"
@@ -199,16 +208,28 @@ export function worksOn(minTizen: string): string {
     : t("app.tvYear", { year: String(year) });
 }
 
-/** Category, version, when it was released, size and the TVs it runs on. */
+/** One line of plain facts: its version, size, when it was released and the TVs it runs on. */
 export function Ribbon(props: { entry: CatalogEntry; version?: string }): VNode {
   const e = props.entry;
-  const facts: Fact[] = [[t("app.category"), t("common." + e.category)]];
   // "" is an app found on the TV, whose version nobody knows
   const version = props.version ?? versionOf(e);
-  if (version) facts.push([t("app.version"), <bdi key="v">{versionWords(version)}</bdi>]);
-  if (e.released) facts.push([t("app.updated"), dayText(e.released + "T12:00:00")]);
-  facts.push([t("app.size"), sizeText(e.artifact.size)], [t("app.worksOn"), worksOn(e.minTizen)]);
-  return <Facts facts={facts} />;
+  const facts = [sizeText(e.artifact.size), worksOn(e.minTizen)];
+  if (e.released) facts.splice(1, 0, t("app.updated") + " " + dayText(e.released + "T12:00:00"));
+  if (version) {
+    const words = versionWords(version);
+    facts.unshift(versionParts(version).kind === "build" ? words : t("app.version") + " " + words);
+  }
+  return (
+    <div class="ap-facts">
+      <div>
+        {facts.map((fact) => (
+          <span key={fact} class="it">
+            <bdi>{fact}</bdi>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 // ---- the second screen ----

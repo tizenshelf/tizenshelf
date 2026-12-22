@@ -23,20 +23,12 @@ addStrings({
 addCss(
   // a layer for good: a screen rising under it or a bar moving near it would otherwise make it one
   // and drop it again, repainting it each time
-  ".os-bar{position:absolute;left:0;top:0;width:1920px;height:140px;will-change:transform;transition:" +
-    move("opacity", ev.ms.card) +
-    "," +
-    move("transform", ev.ms.scroll) +
-    "}" +
-    // scrolled away with the content below it; back as soon as the page is at its top again (once
-    // faded out it is not there at all: visibility flips after the fade, it never animates)
-    ".os-bar.hide{opacity:0;transform:translateY(-36px);visibility:hidden;transition:" +
-    move("opacity", ev.ms.card) +
-    "," +
-    move("transform", ev.ms.scroll) +
-    ",visibility 0s linear " +
-    String(ev.ms.card) +
-    "ms}" +
+  ".os-bar{position:absolute;left:0;top:0;width:1920px;height:140px;will-change:opacity;transition:" +
+    move("opacity", ev.ms.rest, ev.fadeEase) +
+    " 260ms}" +
+    // gone in one frame as the page under it moves up; back once that has come down again, or at
+    // once when the focus goes to it
+    ".os-bar.hide{opacity:0;transition:none}.os-bar.now{transition:none}" +
     ".os-brand{display:flex;align-items:center;font-weight:700;letter-spacing:-.01em}" +
     ".os-brand svg{flex:none;margin-right:16px}" +
     // the catalog the store could not update: said where it stays in sight, never shown as current
@@ -192,8 +184,9 @@ export function setBarHidden(hidden: boolean | "always"): void {
 /** The bar shows while the focus is in it, also over a page left scrolled (a tab reopens it). */
 function paintBar(): void {
   const bar = typeof document === "undefined" ? null : document.getElementById("os-bar");
-  const hide = barHidden === "always" || (barHidden && !isBar(focus.current()));
-  if (bar) bar.className = "os-bar" + (hide ? " hide" : "");
+  const here = isBar(focus.current());
+  const hide = barHidden === "always" || (barHidden && !here);
+  if (bar) bar.className = "os-bar" + (hide ? " hide" : here ? " now" : "");
 }
 
 const isBar = (id: string | null): boolean => id?.startsWith("rail-") === true;

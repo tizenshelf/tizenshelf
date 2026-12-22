@@ -1,27 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Home (Evening): the shown app over its key art, the Reviewed shelf, and every app's card peeking
-// at the bottom (its heading and names show once focus moves down to it). Moving along the shelf
-// crossfades the backdrop and the hero's words to the focused app once focus rests; Down to All
-// apps moves the whole page up (one transform) until its title stands where the hero's top was,
-// and the top bar away; each row further down moves it up a row more. Coming back (Back from an
-// app page) finds the same app, card and row.
+// Home: the shown app's words and buttons beside its large picture (room.tsx), the Reviewed shelf,
+// and every app's card peeking at the bottom (its heading and names show once focus moves down to
+// it). Moving along the shelf takes the words away; once the focus rests, the new app's words,
+// picture and light come once. Down to All apps moves the whole page up (one transform) until its
+// title stands where the hero's top was, and the top bar away; each row further down moves it up a
+// row more. Coming back (Back from an app page) finds the same app, card and row.
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "../api";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { pictureOk, prefetchArt, setBackdrop, useFailedPictures } from "../art";
+import { prefetchArt } from "../art";
 import { addCss } from "../css";
 import { communityOf, dayText, listed, previewsOf } from "../entry-info";
 import { focus } from "../focus";
 import { layoutRect } from "../focusable";
 import { Hero, heldFeatured } from "../home-hero";
-import { AllApps, GRID, Shelf, shelfOf } from "../home-tiles";
+import { AllApps, GRID, lean, Shelf, shelfOf } from "../home-tiles";
 import { addStrings, t } from "../i18n";
 import { Button, Empty, At, iconState, Same } from "../kit";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
+import { setRoom, warmTile } from "../room";
 import { sharedStore, useStore } from "../state";
 import { ev, FRAME, move } from "../tokens";
 import { warmOnRest } from "../warm-text";
@@ -34,7 +35,7 @@ addStrings({
 });
 
 /** Rows' tops, and where All apps' title stands while it has focus. */
-const ROWS = { shelf: 590, all: 1000, title: 132 };
+const ROWS = { shelf: 604, all: 1004, title: 131 };
 
 /**
  * How far the page moves up for All apps' card `at` (-1: focus is above it), its top at `top`,
@@ -65,10 +66,21 @@ addCss(
     // up (24 tiles on a TV in the move's first 150 ms)
     ".hm-hero{position:absolute;left:0;top:0;width:1920px;height:1080px}" +
     ".hm-hero,.hm-sh{will-change:transform}" +
+    // (the rows as one: they go and come back together as an app's page opens over Home and closes)
+    ".hm-low{position:absolute;left:0;top:0;width:1920px;height:1080px;will-change:opacity,transform;transition:" +
+    move("opacity", ev.ms.text, ev.fadeEase) +
+    " 40ms}" +
+    ".under .hm-hero{transform:translateX(-1920px)}" +
+    ".under .hm-low{opacity:0;transform:translateX(-1920px);transition:" +
+    move("opacity", 120, ev.fadeEase) +
+    ",transform 0s linear 120ms}" +
+    "@keyframes hm-up{from{transform:translateY(24px)}to{transform:none}}" +
+    ".back .hm-low{animation:hm-up 300ms " +
+    ev.ease +
+    " 40ms backwards}" +
     ".hm.down .hm-hero,.hm.down .hm-sh{transform:translateX(-1920px)}" +
-    // All apps peeking at the bottom edge: its title, names (and the community shield) show once
-    // it has focus. A row in full view (no shelf above it) shows them from the start.
-    ".hm:not(.down) .hm-peek h4,.hm:not(.down) .hm-peek .lab,.hm:not(.down) .hm-peek .hm-cm svg{visibility:hidden}"
+    // (over the rule that ends every move with the TV's setting for less motion: short fades stay)
+    "@media (prefers-reduced-motion:reduce){.back .hm-low{animation:none}.ev .hm-low,.ev .hm-tx,.ev .hm-st,.ev .hm-sh-c{transition-duration:160ms,0s!important;transition-delay:0s!important}}"
 );
 
 /** What Home showed last: the same app, card and icon when it comes back (to the same store). */
@@ -143,10 +155,14 @@ function Home(): VNode | null {
   // (listening before the focus lands on a card, as Back puts it)
   useLayoutEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let was: string | null = null;
     const off = focus.onChange((id) => {
       // (a screen opened over Home: the hero stays as it was left)
       if (router.current().name !== "home" && timer !== undefined) clearTimeout(timer);
       if (id === null || router.current().name !== "home") return;
+      if (was !== null && /^home-(card|all)-/.exec(was)?.[0] === /^home-(card|all)-/.exec(id)?.[0])
+        lean(was, id);
+      was = /^home-(card|all)-/.test(id) ? id : null;
       // All apps takes the screen only when the focused card is not whole in the safe area where
       // it stands: a page that fits does not move
       const el = document.getElementById("f-" + id);
@@ -174,13 +190,15 @@ function Home(): VNode | null {
         return;
       }
       setOut(true);
-      // the new app's words once the card's lift is over: nothing but the move during a move
+      const next = shelf.find((e) => e.id === card);
+      if (next) warmTile(next);
+      // the new app once the focus rests: nothing but the move during a move
       timer = setTimeout(() => {
         timer = undefined;
         memo.app = card;
         setApp(card);
         setOut(false);
-      }, ev.ms.card);
+      }, ev.ms.rest);
     });
     return () => {
       off();
@@ -188,38 +206,34 @@ function Home(): VNode | null {
     };
   }, [key, allKey]);
   const hero = shelf.find((e) => e.id === app) ?? lead;
-  // a picture that will not load: the hero falls back to the icon (Home draws again)
-  useFailedPictures();
   // the apps whose last job failed: their cards say so
   const failedKey = Object.keys(store.failed ?? {}).join(",");
   const owned = ownedOf(state);
   const ownedKey = JSON.stringify(owned);
   // the icons kept and given up: a card drawn while its icon was on its way draws again
   const iconsKey = JSON.stringify(state?.icons ?? {});
-  // the art prepared for the store, else the lit icon (a screenshot is never a hero)
-  const shotOf = (e: CatalogEntry): string | undefined => [e.art?.hero?.sha256].find(pictureOk);
-  const shot = hero ? shotOf(hero) : undefined;
+  useLayoutEffect(() => {
+    if (!onTop) return;
+    if (hero)
+      setRoom({
+        picture: hero,
+        light: out ? 0 : 1,
+        ms: out ? 120 : undefined,
+        away: down,
+        back: 260
+      });
+    else setRoom({ picture: "mark", dim: true, light: 0.15 });
+  }, [hero?.id, hero && iconState(hero.id), out, down, onTop]);
+  // the other shelf apps' large pictures, drawn while nothing else happens
   useEffect(() => {
-    // with All apps focused the art goes: the cards stand on the plain ground
-    if (onTop) setBackdrop(down ? null : hero, "hero", shot);
-  }, [hero?.id, shot, down, onTop]);
-  // the other shelf apps' key art, drawn while nothing else happens
-  useEffect(() => {
-    // (an app whose icon is on its way has no hero yet)
-    const drawable = shelf.filter((e) => shotOf(e) ?? iconState(e.id) !== "wait");
-    prefetchArt(drawable, ["hero", "veil"], shotOf);
+    // (an app whose icon is on its way has none yet)
     prefetchArt(
-      drawable.filter((e) => !shotOf(e)),
-      ["lit"]
-    );
-    // the app page's soft copy, only from art prepared for the store: without it the ground is plain
-    prefetchArt(
-      shelf.filter((e) => e.art?.hero),
-      ["soft"]
+      shelf.filter((e) => iconState(e.id) !== "wait"),
+      "tile"
     );
     // (again as icons arrive, after an install)
   }, [key, iconsKey]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setBarHidden(onTop && down);
   }, [down, onTop]);
   // The first date formatter loads the TV's locale data (tens of ms on a TV): do it while Home
@@ -289,43 +303,38 @@ function Home(): VNode | null {
           : undefined
       }
     >
-      <Hero entry={hero} state={state} store={store} out={out} art={!!shot} />
-      {/* the rows draw again only when what they show changes, not when the hero does */}
-      {shelf.length > 0 ? (
-        <Same k={key + "|" + String(col) + "|" + failedKey + "|" + iconsKey + "|" + ownedKey}>
-          <At x={0} y={ROWS.shelf} w={1920} class="hm-sh">
-            <Shelf entries={shelf} col={col} failed={store.failed} owned={owned} />
+      <Hero entry={hero} state={state} store={store} out={out} />
+      {/* the rows draw again only when what they show changes, not when the hero does. (All apps
+          first: the strips over its names never cover the shelf's) */}
+      <div class="hm-low">
+        <Same
+          k={[allKey, community, allRow, failedKey, iconsKey, ownedKey, pitch, String(peeks)].join(
+            "|"
+          )}
+        >
+          <At x={0} y={allTop} w={1920} class="hm-all">
+            <AllApps
+              entries={all}
+              community={community}
+              row={allRow}
+              peeks={peeks}
+              pitch={pitch}
+              failed={store.failed}
+              owned={owned}
+              onCommunity={() => {
+                router.push("search");
+              }}
+            />
           </At>
         </Same>
-      ) : null}
-      <Same
-        k={
-          allKey +
-          "|" +
-          String(community) +
-          "|" +
-          String(allRow) +
-          "|" +
-          failedKey +
-          "|" +
-          iconsKey +
-          "|" +
-          ownedKey
-        }
-      >
-        <At x={0} y={allTop} w={1920} class={"hm-all" + (peeks ? " hm-peek" : "")}>
-          <AllApps
-            entries={all}
-            community={community}
-            row={allRow}
-            failed={store.failed}
-            owned={owned}
-            onCommunity={() => {
-              router.push("search");
-            }}
-          />
-        </At>
-      </Same>
+        {shelf.length > 0 ? (
+          <Same k={[key, col, failedKey, iconsKey, ownedKey].join("|")}>
+            <At x={0} y={ROWS.shelf} w={1920} class="hm-sh">
+              <Shelf entries={shelf} col={col} failed={store.failed} owned={owned} />
+            </At>
+          </Same>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -333,7 +342,8 @@ function Home(): VNode | null {
 registerScreen({
   name: "home",
   rail: "home",
-  art: true,
+  room: true,
+  still: true,
   render: function () {
     return <Home />;
   }

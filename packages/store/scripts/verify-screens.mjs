@@ -1006,7 +1006,7 @@ const lum = (c) => {
 };
 
 /**
- * The words of Home's hero and of the top bar against what is behind them: their boxes are
+ * The words beside the large picture and of the top bar against what is behind them: their boxes are
  * measured, the words made transparent, and every pixel behind the middle of each line (above any
  * underline, below any accent) is read from a screenshot. The ratio is the text's colour (with its
  * alpha, over that pixel) against the pixel, the lowest in the box: under 4.5:1 fails, whatever
@@ -1015,8 +1015,9 @@ const lum = (c) => {
 async function wordsContrast(page) {
   const boxes = await page.evaluate(`(function () {
     var out = [];
-    // (only over a backdrop: elsewhere the words are on the plain ground the tokens were set on)
-    if (!document.querySelector(".os-bd-l.on .os-art")) return out;
+    // (only over the light: elsewhere the words are on the plain ground the tokens were set on)
+    var light = document.querySelector(".room-l");
+    if (!light || !(+getComputedStyle(light).opacity > 0)) return out;
     var seen = function (el) {
       for (var a = el; a; a = a.parentElement) {
         var s = getComputedStyle(a);
@@ -1024,7 +1025,7 @@ async function wordsContrast(page) {
       }
       return true;
     };
-    var all = document.querySelectorAll(".hm-hero *, #os-bar *");
+    var all = document.querySelectorAll(".hm-hero *, .ap-wd *, .ap-st *, .ap-low *, #os-bar *");
     for (var i = 0; i < all.length; i += 1) {
       var el = all[i];
       var text = Array.prototype.filter.call(el.childNodes, function (n) {
@@ -1060,7 +1061,7 @@ async function wordsContrast(page) {
   if (boxes.length === 0) return { weak: [], lowest: null };
   const hide = await page.addStyleTag({
     content:
-      ".hm-hero *,#os-bar *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}"
+      ".hm-hero *, .ap-wd *, .ap-st *, .ap-low *, #os-bar *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}"
   });
   const shot = readPng(await page.screenshot({ type: "png" }));
   await hide.evaluate((el) => el.remove());
@@ -1081,52 +1082,6 @@ async function wordsContrast(page) {
     lowest = Math.min(lowest, worst);
   }
   return { weak, lowest };
-}
-
-/**
- * The shown hero picture's box: flush with the screen's end side, and its outermost pixels on
- * the words' side, at the top and at the bottom (where no word, top bar pill or row is over it)
- * within 6 levels of the ground. Null with no picture shown; else
- * what fails ("<edge> <worst step>").
- */
-async function pictureEdges(page) {
-  const box = await page.evaluate(`(function () {
-    var el = document.querySelector(".os-bd-l.on img.pic.on");
-    if (!el) return null;
-    var b = el.getBoundingClientRect();
-    var over = [].slice.call(document.querySelectorAll(".os-nav,.hm-hero *,.hm-row")).map(function (e) {
-      var o = e.getBoundingClientRect();
-      return [o.left, o.right, o.top, o.bottom];
-    });
-    return { l: b.left, r: b.right, t: b.top, b: b.bottom, rtl: document.documentElement.dir === "rtl", over: over };
-  })()`);
-  if (!box) return null;
-  const shot = readPng(await page.screenshot({ type: "png" }));
-  const ground = [13, 12, 11];
-  const step = (x, y) => {
-    if (box.over.some((o) => x >= o[0] - 2 && x < o[1] + 2 && y >= o[2] - 2 && y < o[3] + 2))
-      return 0;
-    const i = (y * shot.w + x) * shot.k;
-    return Math.max(...[0, 1, 2].map((c) => Math.abs(shot.px[i + c] - ground[c])));
-  };
-  const l = Math.round(box.l);
-  const r = Math.round(box.r) - 1;
-  const t = Math.max(0, Math.round(box.t));
-  const b = Math.min(shot.h, Math.round(box.b)) - 1;
-  const worst = (pts) => Math.max(0, ...pts.map(([x, y]) => step(x, y)));
-  const column = (x) => Array.from({ length: b - t + 1 }, (_, i) => [x, t + i]);
-  const row = (y) => Array.from({ length: r - l + 1 }, (_, i) => [l + i, y]);
-  const out = [];
-  if (box.rtl ? l > 0 : r < shot.w - 1) out.push("not flush with the screen's end");
-  for (const [edge, pts] of [
-    ["words side", column(box.rtl ? r : l)],
-    ["top", row(t)],
-    ["bottom", row(b)]
-  ]) {
-    const w = worst(pts);
-    if (w > 6) out.push(edge + " " + w);
-  }
-  return out;
 }
 
 /**
@@ -1643,26 +1598,6 @@ async function check(page, r) {
     peeking.length === 0,
     peeking.slice(0, 3).join(" ")
   );
-  // the hero's picture is the catalog's file as it is: never a copy encoded again, and never
-  // shown much larger than its own pixels (blurred and blocky on a TV)
-  const pics = await page.evaluate(
-    "Array.prototype.map.call(document.querySelectorAll('.os-bd-l.on img.pic.on'), function (el) { var b = el.getBoundingClientRect(); return { src: el.src, scale: Math.max(b.width / el.naturalWidth, b.height / el.naturalHeight) }; })"
-  );
-  const soft = pics.filter((p) => /^(blob|data):/.test(p.src) || !(p.scale <= 1.25));
-  record(
-    r.name,
-    "hero picture is its own file, at about its size",
-    soft.length === 0,
-    soft
-      .slice(0, 2)
-      .map((p) => p.src.slice(0, 40) + " x" + p.scale.toFixed(2))
-      .join(" ")
-  );
-  // the picture never shows a hard edge: flush to the screen's end, and along its other edges
-  // (the words' side, the top under the bar, the bottom) what shows is the ground
-  const edges = await pictureEdges(page);
-  if (edges)
-    record(r.name, "hero picture edges dissolve", edges.length === 0, edges.slice(0, 3).join("; "));
   // one grid, one look: every card is its app's icon, never a picture
   const pictured = await page.evaluate(
     "Array.prototype.map.call(document.querySelectorAll('.hm-card .os-art.on:not([data-fit])'), function (el) { return el.closest('.hm-card').id; })"

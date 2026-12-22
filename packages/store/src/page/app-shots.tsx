@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The app page's screenshots: a strip right under the facts, three and a peek of the fourth, moved
+// The app page's screenshots: a strip right under the facts, three across the safe area, moved
 // by Left and Right; OK shows one full screen. Only pictures the service keeps (checked against
 // the catalog's pins) are listed, so nothing here loads an address the catalog named.
 
@@ -21,12 +21,12 @@ import { ev, move, type as typeScale } from "./tokens";
 const W = 560;
 const H = 315;
 // (a focused screenshot and its ring take 15 px on each side: 10 px stay between it and the next)
-const GAP = 25;
+const GAP = 24;
 /** The mark beside a badge's words: as tall as their capitals and a little more. */
 const MARK = 22;
 
 addCss(
-  ".ap-shots{margin-top:40px;white-space:nowrap}" +
+  ".ap-shots{margin-top:33px;white-space:nowrap}" +
     // (a layer of its own from the start, as the page and its rows of buttons: app-view.tsx)
     ".ap-shots-c{will-change:transform;transition:" +
     move("transform", ev.ms.scroll) +

@@ -16,6 +16,7 @@ registerScreen({
   name: "search",
   parent: "home",
   rail: "search",
+  room: true,
   still: true,
   render: function (params) {
     return <Search params={params} />;

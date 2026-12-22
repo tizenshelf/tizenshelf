@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The Home hero: the shown app's name, its one-line summary and a meta line (category, how it was
-// checked, author) over its key art (the backdrop), with Install (or Open, Update, See progress)
-// and Details under it. The shown app follows focus along the shelf; its words fade out while
-// focus moves and back in once it rests.
+// The lines beside the large picture (room.tsx), the same on Home and on an app's page: the app's
+// name and its one-line summary, whose last line always ends at the same height, the buttons under
+// them and one line of status. On Home they follow the focus along the shelf: the words go while it
+// moves and the new app's come once it rests.
 
-import { h, type VNode } from "preact";
+import { h, type ComponentChildren, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
 import { actionFor, asksFirst, installedApp, isPreview, listed, textsOf } from "./entry-info";
 import { addCss } from "./css";
 import { t } from "./i18n";
-import { Icon } from "./icons";
-import { AppIcon, At, Button, Spoken } from "./kit";
+import { Icon, type IconName } from "./icons";
+import { At, Button, Spoken } from "./kit";
 import { notInstalled } from "./install-problem";
 import { router } from "./router";
 import { ev, move } from "./tokens";
@@ -20,56 +20,45 @@ import { JobBar, jobOf, stepLabel, stepWords } from "./app-progress";
 
 /** Names longer than this many characters are set smaller (96 px fits about 17 in 1000 px). */
 const LONG_NAME = 16;
-/** The same beside the icon, in the 872 px left of it. */
-const LONG_NAME_ICON = 13;
 
-/** Where the hero's words end and its buttons start. */
-const HERO = { textBottom: 446, buttons: 474 };
+/** Where the words end, the buttons start and the status stands; the room under them is the screen's. */
+export const LINES = { words: 446, buttons: 466, status: 558, below: 628 };
 
 addCss(
-  ".hm-tx{will-change:opacity;transition:" +
+  // the words grow upwards from their last line, so a long name never meets the buttons. The
+  // stylesheet alone decides: nothing is measured while the focus moves along the shelf
+  ".hm-tx{position:absolute;left:0;right:0;bottom:0;max-width:1100px;will-change:opacity;transition:" +
     move("opacity", ev.ms.text, ev.fadeEase) +
     "}" +
-    ".hm-tx.out{opacity:0}" +
-    // two lines at most, growing upwards; a long name is set smaller. The stylesheet alone decides:
-    // nothing is measured while focus moves along the shelf
-    // with key art the icon stands beside the name (without, the art is the icon)
-    ".hm-ttl{display:flex;align-items:center;margin:0 0 18px}" +
-    ".hm-ttl>.os-appicon{flex:none;margin-right:32px}" +
-    ".hm-tx .hm-ttl>h2{flex:1;min-width:0;margin:0}" +
+    ".hm-tx.out,.hm-st.out{opacity:0;transition-duration:90ms}" +
     // (set tight: at the largest text size the name still starts clear under the top bar)
-    ".hm-tx h2{margin:0 0 12px;font-size:96px;letter-spacing:-.035em;line-height:1.04;-webkit-line-clamp:2;word-wrap:break-word}" +
+    ".hm-tx h2{margin:0;font-size:96px;letter-spacing:-.035em;line-height:1.04;-webkit-line-clamp:2;word-wrap:break-word;will-change:transform}" +
     // a long name takes two lines: set smaller, with one line of summary under it, so the words
     // stay under the top bar at the largest text size too
     ".hm-tx h2.l{font-size:68px}" +
-    ".hm-tx h2.l+p{-webkit-line-clamp:1}" +
+    ".hm-tx h2.l~p{-webkit-line-clamp:1}" +
     // two lines at most (the app page has the rest), ending in an ellipsis
-    ".hm-tx p{margin:0 0 12px;max-width:30em;-webkit-line-clamp:2;color:" +
+    ".hm-tx p{margin:12px 0 0;max-width:29em;line-height:1.35;-webkit-line-clamp:2;color:" +
     ev.text2 +
     "}" +
-    ".os-acts{display:flex}.os-acts>*+*{margin-left:22px}" +
+    ".os-acts{display:flex}" +
+    // (room for a lifted button: 12 px clear of the next one)
+    ".os-acts>*+*{margin-left:28px}" +
     // while it installs the words change with the percent: a width that holds them
     ".os-acts>.hm-busy{min-width:440px}" +
-    // (room for a lifted button: 12 px clear of the next one, as on the app page)
-    ".ev .os-acts>*+*{margin-left:28px}" +
-    // the meta line: words with small dots between them, no badges
-    // (brighter than other muted words: it stands on the app's wash, not on the dark ground)
-    ".hm-meta{display:flex;align-items:center;font-size:24px;font-weight:600;white-space:nowrap;color:" +
-    ev.meta +
+    // the status: what is true now, in one line of its own
+    ".hm-st{display:flex;align-items:center;min-height:32px;font-size:24px;font-weight:600;white-space:nowrap;color:" +
+    ev.mutedLit +
+    ";will-change:opacity;transition:" +
+    move("opacity", ev.ms.text, ev.fadeEase) +
     "}" +
-    ".hm-meta>span{display:flex;align-items:center;flex:none}" +
-    ".hm-meta>.x{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}" +
-    ".hm-meta svg{margin-right:8px}" +
-    // a job for the app failed: the app page's title of it, in the attention colour
-    ".hm-fail{display:flex;align-items:center;margin-top:16px;font-size:24px;font-weight:600;color:" +
+    ".hm-st>span{display:flex;align-items:center;flex:none}" +
+    ".hm-st>.x{flex:0 1 auto;min-width:0}.hm-st>.x>bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
+    ".hm-st svg{flex:none;margin-right:9px;position:relative;top:-2px}" +
+    ".hm-st .w{color:" +
     ev.attention +
-    "}" +
-    ".hm-fail svg{flex:none;margin-right:10px}" +
-    ".hm-meta i{flex:none;width:5px;height:5px;margin:0 14px;border-radius:50%;background:" +
-    ev.meta +
-    "}" +
-    ".hm-meta .ok{color:" +
-    ev.passed +
+    "}.hm-st .ok{color:" +
+    ev.text +
     "}"
 );
 
@@ -98,59 +87,75 @@ export function heldFeatured(state: StoreState, held: string): CatalogEntry | nu
   return kept ?? featured(state);
 }
 
-/** "Video · Reviewed · reisxd": what it is, how it was checked, who made it. */
-export function MetaWords(props: { entry: CatalogEntry; author?: boolean }): VNode {
+/** The name and the summary, with what an app's page says between them (who made it). */
+export function Words(props: {
+  entry: CatalogEntry;
+  /** They fade out while the focus moves on. */
+  out?: boolean;
+  children?: ComponentChildren;
+}): VNode {
   const e = props.entry;
-  const checked = isPreview(e) ? (
-    <span class="w">
-      <Icon name="warn" size={26} />
-      {t("preview.not")}
-    </span>
-  ) : e.badge === "verified" ? (
-    <span class="ok">
-      <Icon name="shieldok" size={26} />
-      {t("common.verified")}
-    </span>
-  ) : e.badge === "reviewed" ? (
-    <span>
-      <Icon name="shield" size={26} />
-      {t("common.reviewed")}
-    </span>
-  ) : (
-    <span>{t("common.community")}</span>
-  );
   return (
-    <div class="hm-meta">
-      <span>{t("common." + e.category)}</span>
-      <i />
-      {checked}
-      {props.author === false || !e.author.confirmed
-        ? null
-        : [
-            <i key="d" />,
-            // the author gives way first: an ellipsis (the app page has it in full)
-            <span key="a" class="x" data-trunc="1">
-              <bdi>{e.author.name}</bdi>
-            </span>
-          ]}
+    <div class={"hm-tx" + (props.out ? " out" : "")} data-app={e.id}>
+      <h2 class={"os-clamp" + (e.name.length > LONG_NAME ? " l" : "")} data-trunc="1">
+        <bdi>{e.name}</bdi>
+      </h2>
+      {props.children}
+      <p class="os-clamp" data-trunc="1">
+        <bdi>{textsOf(e).summary}</bdi>
+      </p>
     </div>
   );
+}
+
+/** A part of the status line: a sign and its words; `w` in the attention colour, `ok` in white. */
+export interface StatusPart {
+  icon?: IconName;
+  tone?: "w" | "ok";
+  text: string;
+}
+
+/** The status line; a part that does not fit gives way at its end. */
+export function Status(props: { parts: StatusPart[]; out?: boolean }): VNode {
+  const last = props.parts.length - 1;
+  return (
+    <div class={"hm-st" + (props.out ? " out" : "")}>
+      {props.parts.map((p, i) => [
+        i > 0 ? <i key={"s" + String(i)} class="os-sep" /> : null,
+        <span
+          key={String(i)}
+          class={[p.tone ?? "", i === last ? "x" : ""].join(" ").trim()}
+          data-trunc={i === last ? "1" : undefined}
+        >
+          {p.icon ? <Icon name={p.icon} size={26} /> : null}
+          <bdi>{p.text}</bdi>
+        </span>
+      ])}
+    </div>
+  );
+}
+
+/** How the app was checked. */
+export function checkedPart(e: CatalogEntry): StatusPart {
+  if (isPreview(e)) return { icon: "warn", tone: "w", text: t("preview.not") };
+  if (e.badge === "verified") return { icon: "shieldok", tone: "ok", text: t("common.verified") };
+  return e.badge === "reviewed"
+    ? { icon: "shield", text: t("common.reviewed") }
+    : { text: t("community.notReviewed") };
 }
 
 export function Hero(props: {
   entry: CatalogEntry;
   state: StoreState;
   store: StoreView;
-  /** The words are fading out while focus moves along the shelf. */
+  /** The words are out while the focus moves along the shelf. */
   out?: boolean;
-  /** The backdrop is the app's key art, not its icon: the icon stands beside the name. */
-  art?: boolean;
 }): VNode {
   const entry = props.entry;
   const action = actionFor(props.state, entry.id);
   const api = props.store.api;
   const job = jobOf(props.store, entry.id);
-  // its install or update failed: as on the app page, the button tries again and a line says so
+  // its install or update failed: as on the app page, the button tries again and the status says so
   const failed =
     (action === "install" || action === "update") && notInstalled(props.store.failed?.[entry.id]);
   const primary = (): void => {
@@ -168,46 +173,17 @@ export function Hero(props: {
     else if (api && action === "install") void api.install(entry.id);
     else if (api && action === "update") void api.update(entry.id);
   };
-  const title = (
-    <h2
-      class={
-        "os-clamp" + (entry.name.length > (props.art ? LONG_NAME_ICON : LONG_NAME) ? " l" : "")
-      }
-      data-trunc="1"
-    >
-      <bdi>{entry.name}</bdi>
-    </h2>
-  );
+  const state: StatusPart = failed
+    ? { icon: "warn", tone: "w", text: t("fail.title") }
+    : installedApp(props.state, entry.id)?.status === "installed"
+      ? { icon: "check", tone: "ok", text: t("common.installed") }
+      : checkedPart(entry);
   return (
     <div class="hm-hero">
-      {/* the words grow upwards from just above the buttons, so a long name never meets them */}
-      <At
-        x={ev.safe.x}
-        y={0}
-        w={1000}
-        class={"hm-tx" + (props.out ? " out" : "")}
-        style={{ top: "auto", bottom: 1080 - HERO.textBottom }}
-      >
-        {props.art ? (
-          <div class="hm-ttl">
-            <AppIcon id={entry.id} name={entry.name} size={96} />
-            {title}
-          </div>
-        ) : (
-          title
-        )}
-        <p class="os-clamp" data-trunc="1">
-          <bdi>{textsOf(entry).summary}</bdi>
-        </p>
-        <MetaWords entry={entry} />
-        {failed ? (
-          <div class="hm-fail">
-            <Icon name="warn" size={28} />
-            <span>{t("fail.title")}</span>
-          </div>
-        ) : null}
+      <At x={ev.safe.x} y={0} w={1100} h={LINES.words}>
+        <Words entry={entry} out={props.out} />
       </At>
-      <At x={ev.safe.x} y={HERO.buttons} w={1728} class="os-acts">
+      <At x={ev.safe.x} y={LINES.buttons} w={1200} class="os-acts">
         <Button
           id="home-primary"
           group="home-actions"
@@ -230,6 +206,9 @@ export function Hero(props: {
             router.push("app", { id: entry.id });
           }}
         />
+      </At>
+      <At x={ev.safe.x} y={LINES.status} w={1300}>
+        <Status parts={[state, { text: t("common." + entry.category) }]} out={props.out} />
       </At>
     </div>
   );

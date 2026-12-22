@@ -33,7 +33,7 @@ const base = [
   ".os-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}",
   ".os-label{font-size:" + String(type.secondary) + "px;font-weight:600;color:" + c.muted + "}",
   // words in the attention colour, one rule for every screen's
-  ".hm-meta .w,.ap-r .g.w,.ma-l.warn,.ma-row.x .ma-l.warn,.os-li em.warn,.os-hr.w b{color:" +
+  ".ap-r .g.w,.ma-l.warn,.ma-row.x .ma-l.warn,.os-li em.warn,.os-hr.w b{color:" +
     ev.attention +
     "}",
   // Focus, one recipe per kind. A row (a list line, a setting) takes a translucent plate, its
@@ -119,8 +119,9 @@ const base = [
     " backwards}.os-scr.still{animation:none}",
   // Home under another screen is moved off the frame, not taken out of the page: its
   // boxes and its layers stay, so Back lays nothing out and draws nothing again (a TV's Back key
-  // laid out 290 boxes and drew 27 tiles again, 100 ms before Home showed). It rises as it returns
-  '.os-scr[data-held="1"]{animation:none;transform:translateX(-1920px)}',
+  // laid out 290 boxes and drew 27 tiles again, 100 ms before Home showed)
+  // (under an app's page only its parts move: home.tsx, .under)
+  '.os-scr[data-held="1"]{animation:none;transform:translateX(-1920px)}.os-scr.under[data-held="1"]{transform:none}',
   // the item the TV's Voice Guide reads has DOM focus too (tv-settings.ts): the page draws its focus
   ".os-frame :focus{outline:0}",
   // words for Voice Guide alone (kit Spoken): in the page, not on the screen
