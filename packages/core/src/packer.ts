@@ -62,6 +62,10 @@ export interface PackInput {
   files: Map<string, Buffer>;
   /** The store's install counter for this app, from 1. */
   counter: number;
+  /** The package id, when it is not the entry's own (an app that is only tried). */
+  packageId?: string;
+  /** Only tried, not from the catalog: its versions stay below 1.0.0 (widgetVersionFor). */
+  trial?: boolean;
   runtime: RuntimeFiles;
   /** The app's own icon (a PNG the store checked against the entry's pin) for its home-screen tile. */
   icon?: Buffer;
@@ -218,7 +222,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
       ? undefined
       : modulePath(files, manifest.serviceFile, "serviceFile");
 
-  const packageId = packageIdFor(entry.id);
+  const packageId = input.packageId ?? packageIdFor(entry.id);
   const origins = hostOrigins(entry.hosts);
   const isMods = manifest.packageType === "mods";
   // A site modification's script is injected over DevTools; without the relaunch the site would run
@@ -235,7 +239,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
   const config = buildConfigXml({
     packageId,
     appName: entry.name,
-    version: widgetVersionFor(input.counter),
+    version: widgetVersionFor(input.counter, input.trial),
     widgetId: "https://tizenshelf.invalid/app/" + packageId,
     contentSrc: "index.html",
     icon: input.icon ? "tizenshelf/icon.png" : "tizenshelf/mark.png",
@@ -532,8 +536,8 @@ export function repackWgt(input: PackInput): Map<string, Buffer> {
   const { entry, files, runtime } = input;
   const configBytes = files.get("config.xml");
   if (!configBytes) throw invalid("The widget has no config.xml");
-  const packageId = packageIdFor(entry.id);
-  const version = widgetVersionFor(input.counter);
+  const packageId = input.packageId ?? packageIdFor(entry.id);
+  const version = widgetVersionFor(input.counter, input.trial);
   const configText = configBytes.toString("utf8");
   let config: string;
   try {

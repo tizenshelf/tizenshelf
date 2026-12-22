@@ -30,27 +30,38 @@ export function packageIdFor(entryId: string): string {
 }
 
 /**
+ * The package id of an app that is only tried, when it may not have the name of `packageIdFor`:
+ * "TsTry" and five characters of the key's hash. The lower-case letters keep it apart from every
+ * name of a catalog entry.
+ */
+export function trialPackageIdFor(key: string): string {
+  return "TsTry" + packageIdFor(key).slice(2, 7);
+}
+
+/**
  * The widget version for the store's install counter n (1, 2, ...):
  * 1.<n / 256>.<n % 256>, so every install is an upgrade to the TV whatever the
  * module's own version says. Throws VERSION_EXHAUSTED above 65,535.
+ * An app that is only tried counts below 1.0.0: the approved app is always an upgrade of it, and
+ * `counterOf` never takes it for an app of the catalog.
  */
-export function widgetVersionFor(counter: number): string {
+export function widgetVersionFor(counter: number, trial?: boolean): string {
   if (Math.floor(counter) !== counter || counter < 1) {
     throw codedError("VERSION_INVALID", "The install counter must be a whole number from 1");
   }
   if (counter > MAX_COUNTER) {
     throw codedError("VERSION_EXHAUSTED", "A widget version cannot count past 65,535 installs");
   }
-  return "1." + String(Math.floor(counter / 256)) + "." + String(counter % 256);
+  return (trial ? "0." : "1.") + String(Math.floor(counter / 256)) + "." + String(counter % 256);
 }
 
 /**
  * The install counter a widget version came from; null for a version `widgetVersionFor` never
- * gives, which is a package the store did not make.
+ * gives (with the same `trial`), which is a package the store did not make.
  */
-export function counterOf(version: string): number | null {
-  const match = /^1\.(\d{1,3})\.(\d{1,3})$/.exec(version);
+export function counterOf(version: string, trial?: boolean): number | null {
+  const match = /^[01]\.(\d{1,3})\.(\d{1,3})$/.exec(version);
   const counter = match ? Number(match[1]) * 256 + Number(match[2]) : 0;
   if (counter < 1 || counter > MAX_COUNTER) return null;
-  return widgetVersionFor(counter) === version ? counter : null;
+  return widgetVersionFor(counter, trial) === version ? counter : null;
 }
