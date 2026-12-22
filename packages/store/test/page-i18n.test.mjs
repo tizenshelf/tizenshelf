@@ -601,3 +601,11 @@ test("the TV's language: a browser without tizen, a locale without a language, n
     delete globalThis.window;
   }
 });
+
+test("the code of a TV that refuses installs carries its address after the #, or opens the help", () => {
+  const { tvHelp, failHelp } = require("../build/page/help-link.js");
+  const no = { takes: false, code: "SDB_CLOSED", restart: false, address: "10.0.0.50" };
+  assert.equal(tvHelp(no), "https://tizenshelf.github.io/tizenshelf/tv/#10.0.0.50");
+  assert.equal(tvHelp({ ...no, address: null }), failHelp("SDB_CLOSED"));
+  assert.equal(tvHelp(null), failHelp("SDB_CLOSED"));
+});

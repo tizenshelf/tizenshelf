@@ -8,7 +8,7 @@
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import type { AppView, PhoneLink, StoreState } from "./api";
+import type { AppView, PhoneLink, StoreState, TvRefusal } from "./api";
 import {
   CommunityConfirm,
   PhoneView,
@@ -67,7 +67,7 @@ import {
   withdrawnAdvice
 } from "./install-problem";
 import { FailureReport } from "./report-failure";
-import { failHelp, HelpCode } from "./help-link";
+import { failHelp, HelpCode, tvHelp } from "./help-link";
 import { FRAME, ev, move, type as typeScale } from "./tokens";
 import { liveRegions } from "./tv-settings";
 
@@ -435,13 +435,12 @@ function Reason(props: {
   gone: boolean;
   installed: AppView | null;
   update: boolean;
-  /** The TV has its own address: only the restart is missing. */
-  restart: boolean;
+  tv: TvRefusal | null;
 }): VNode {
   const { problem, installed } = props;
   const [cause, act] = problem
     ? refusedBy(problem)
-      ? [t("tv.title"), props.restart ? t("health.needs-restart") : ""]
+      ? [t("tv.title"), props.tv?.restart ? t("health.needs-restart") : ""]
       : props.gone
         ? [t("fail.gone", { name: props.name }), failText(problem)]
         : twoParts(failText(problem))
@@ -461,9 +460,11 @@ function Reason(props: {
             <bdi>{act}</bdi>
           </p>
         ) : null}
-        {problem && refusedBy(problem) ? <TvSteps restart={props.restart} /> : null}
+        {problem && refusedBy(problem) ? <TvSteps restart={props.tv?.restart} /> : null}
       </div>
-      {problem ? <HelpCode url={failHelp(problem)} size={200} /> : null}
+      {problem ? (
+        <HelpCode url={refusedBy(problem) ? tvHelp(props.tv) : failHelp(problem)} size={200} />
+      ) : null}
     </div>
   );
 }
@@ -847,7 +848,7 @@ export function AppParts(props: {
                 gone={isGone(failed, installed)}
                 installed={installed}
                 update={action === "update"}
-                restart={refusal(props.state)?.restart === true}
+                tv={refusal(props.state)}
               />
             ) : null}
             <div class="ap-low">

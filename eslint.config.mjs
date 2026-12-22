@@ -101,8 +101,8 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser }
   },
   {
-    // The website's one script, run by browsers that open the Apps page.
-    files: ["site/*.js"],
+    // The website's scripts, run by the browsers that open its pages.
+    files: ["site/**/*.js"],
     extends: [js.configs.recommended],
     languageOptions: { sourceType: "script", globals: globals.browser }
   },
