@@ -4,15 +4,16 @@
 // person does on a phone: letters go into Search, an install takes Home to its app. It follows only
 // from Home and Search, and only when nobody has pressed a key of the remote for a while.
 
-import type { JobView, Showing } from "./api";
+import type { JobView, PhoneLink, Showing } from "./api";
 import { focus } from "./focus";
 import { roomApp } from "./room";
 import { router } from "./router";
+import { keepQr, phoneText } from "./search-qr";
 
 /** The remote's person has the screen for this long after a key. */
 const HANDS_OFF_MS = 10000;
-/** What is shown is told once no key has come for this long. */
-const QUIET_MS = 250;
+/** What is shown is told once no key has come for this long: a new screen has opened by then. */
+const QUIET = { phone: 400, none: 1000 };
 /** A card that is still to be drawn is tried for again after this long, so many times. */
 const TRY = { ms: 25, times: 40 };
 
@@ -22,6 +23,8 @@ let linked = false;
 let send: ((view: Showing) => Promise<void>) | null = null;
 /** Whether a phone has the page open: only then are the app and the letters of use. */
 let watched = false;
+/** What the code for a phone says: it is asked for in a quiet moment, before Search shows it. */
+let scan = "";
 let told: Showing | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -46,26 +49,26 @@ function shown(): Showing {
   };
 }
 
+const quiet = (): number => (watched ? QUIET.phone : QUIET.none);
 function tell(): void {
   timer = undefined;
-  const left = lastKey + QUIET_MS - Date.now();
+  const left = lastKey + quiet() - Date.now();
   if (left > 0) {
     timer = setTimeout(tell, left);
     return;
   }
+  if (scan) keepQr(scan);
   const now = shown();
   if (!send || (told?.page === now.page && !watched)) return;
   if (told?.page === now.page && told.app === now.app && told.letters === now.letters) return;
   told = now;
-  send(now).catch(() => {
-    // the service was away: it is told again once its state is read
-    told = null;
-  });
+  // (a service that is away is told again when it answers: tellShowing)
+  send(now).catch(() => undefined);
 }
 
 /** Something on the screen changed. */
 export function showingChanged(): void {
-  if (send && linked) timer = timer ?? setTimeout(tell, QUIET_MS);
+  if (send && linked) timer = timer ?? setTimeout(tell, quiet());
 }
 
 /** The service answers (`to`), or its stream broke: what it knew of the screen may be gone. */
@@ -103,7 +106,7 @@ function toCard(id: string, tries = 0): void {
 
 let known: string[] | null = null;
 /** Each new state: an install that a phone started is shown, and who is there. */
-export function phoneState(queue: JobView[], here: string[]): void {
+export function phoneState(queue: JobView[], phone: PhoneLink | null): void {
   const mine = queue
     .filter((job) => job.reason === "phone" && job.kind === "install")
     .map((job) => job.entryId);
@@ -114,9 +117,14 @@ export function phoneState(queue: JobView[], here: string[]): void {
     if (router.current().name !== "home") router.go("home");
     toCard(fresh);
   }
-  const changed = here.length > 0 !== watched;
-  watched = here.length > 0;
-  if (changed || told === null) showingChanged();
+  const was = [watched, scan].join();
+  watched = (phone?.here ?? []).length > 0;
+  scan = phone ? phoneText(phone) : "";
+  if ([watched, scan].join() === was) return;
+  // (a phone that comes in is told soon)
+  if (timer !== undefined) clearTimeout(timer);
+  timer = undefined;
+  showingChanged();
 }
 
 /** Starts to listen: once, when the page starts. */
