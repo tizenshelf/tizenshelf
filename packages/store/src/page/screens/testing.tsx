@@ -8,7 +8,7 @@
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { jobOf, jobShare, useJobRoom, usePace } from "../app-progress";
-import { prefetchArt } from "../art";
+import { atRest, prefetchArt } from "../art";
 import { addCss } from "../css";
 import { focus } from "../focus";
 import { Focusable, focusAt } from "../focusable";
@@ -141,7 +141,12 @@ function usePrefetch(apps: TestApp[]): void {
       ready.map((a) => a.entry),
       "tile"
     );
-  }, [ready.map((a) => a.id).join()]);
+    // (and every small one: no tile is without its picture as a held key passes it)
+    prefetchArt(
+      apps.map((a) => a.entry),
+      "card"
+    );
+  }, [ready.map((a) => a.id).join(), apps.length]);
 }
 
 /** Finds an app by its id, also once the store took it over while its page was open. */
@@ -451,17 +456,20 @@ type Place = ReturnType<typeof usePlace>;
 /**
  * The rows come one a frame: no frame has more than six tiles to make. A new choice has its first
  * row at once (its field is over it); as the list comes, the words and the choices are before it.
+ * The rows below the frame (after the third) come while the remote rests, unless the focus is
+ * about to reach them.
  */
-function useRows(reading: boolean, pick: Choice): number {
+function useRows(reading: boolean, pick: Choice, all: number, near: number): number {
   const [drawn, setDrawn] = useState({ pick: pick, rows: 0 });
   const rows = drawn.pick === pick ? drawn.rows : 1;
   useEffect(() => {
-    if (reading || rows > 3) return;
-    return nextPart(() => {
+    if (reading || rows >= all) return;
+    const add = (): void => {
       setDrawn({ pick: pick, rows: rows + 1 });
-    });
-  }, [reading, pick, rows]);
-  return rows > 3 ? Infinity : rows;
+    };
+    return rows < near + 3 ? nextPart(add) : atRest(add);
+  }, [reading, pick, rows, all, rows < near + 3]);
+  return near > 0 ? Math.max(rows, Math.min(near + 3, all)) : rows;
 }
 
 /** A question's two buttons: the one that changes nothing has the focus. */
@@ -675,7 +683,7 @@ function Testing(props: { id?: string }): VNode | null {
   const place = usePlace(props.id, view, answer, lists);
   const { reading, pick, apps, shown, follow, question, asks } = place;
   const [refused, again] = usePinned(place.page ? (shown?.id ?? null) : null, shown, view);
-  const most = useRows(reading, pick);
+  const most = useRows(reading, pick, Math.floor(apps.length / GRID.cols) + 1, follow.near);
   // (its tab in the bar keeps the focus that opened it, also when the list comes later)
   const [enters] = useState(() => focusAt() !== "rail-testing");
   // the frame is about a computer, not an app
