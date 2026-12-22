@@ -15,7 +15,8 @@ import { Focusable, focusAt } from "../focusable";
 import { GRID } from "../home-tiles";
 import { t } from "../i18n";
 import { notInstalled } from "../install-problem";
-import { At, iconState, nextPart } from "../kit";
+import { At, iconState } from "../kit";
+import { nextPart } from "../next-part";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { setRoom, warmTile } from "../room";
@@ -460,8 +461,12 @@ type Place = ReturnType<typeof usePlace>;
  * drawn, unless the focus is about to reach them.
  */
 function useRows(reading: boolean, pick: Choice, all: number, near: number): number {
-  const [drawn, setDrawn] = useState({ pick: pick, rows: 0 });
-  const rows = drawn.pick === pick ? drawn.rows : 1;
+  // (no choice yet: while the list is read `pick` is not the one that it opens on)
+  const [drawn, setDrawn] = useState<{ pick: Choice | null; rows: number }>({
+    pick: null,
+    rows: 0
+  });
+  const rows = drawn.pick === pick || drawn.pick === null ? drawn.rows : 1;
   useEffect(() => {
     if (reading || rows >= all) return;
     const add = (): void => {

@@ -13,6 +13,7 @@
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { focus, type Rect } from "./focus";
+import { nextPart } from "./next-part";
 
 export interface FocusableProps {
   id: string;
@@ -163,13 +164,25 @@ export function registerDrawn(): void {
 
 /** Every item on the page now, shown or held: what registers it if the engine does not know it. */
 const mounted: { current: () => void }[] = [];
+/** Items registered where they stood when their screen was hidden: measured after the next frame. */
+let again: (() => void)[] = [];
 /**
  * Registers the items the engine does not know that are drawn and shown: those of a screen kept
- * drawn while hidden (Home under an app's page), as it shows again.
+ * drawn while hidden (Home under an app's page), as it shows again. Each stands where it stood:
+ * measuring them lays the whole screen out inside the key press (35 ms on a TV), so that waits
+ * until the frame is out.
  */
 export function registerShown(): void {
   mounted.forEach((item) => {
     item.current();
+  });
+  if (again.length > 0) nextPart(measureAgain);
+}
+function measureAgain(): void {
+  const all = again;
+  again = [];
+  all.forEach((register) => {
+    register();
   });
 }
 
@@ -179,9 +192,11 @@ export function Focusable(props: FocusableProps): VNode {
   const select = useRef(props.onSelect);
   select.current = props.onSelect;
   // (a screen kept drawn while hidden has no items until it shows: registerShown)
-  const register = (): void => {
-    if (ref.current && !ref.current.closest('[data-held="1"]'))
-      focus.register(props.id, layoutRect(ref.current), {
+  const box = useRef<Rect | null>(null);
+  const register = (stood?: Rect | null): void => {
+    if (ref.current && !ref.current.closest('[data-held="1"]')) {
+      box.current = stood ?? layoutRect(ref.current);
+      focus.register(props.id, box.current, {
         group: props.group,
         initial: props.initial,
         remembered: props.remembered,
@@ -193,6 +208,7 @@ export function Focusable(props: FocusableProps): VNode {
           if (select.current) select.current();
         }
       });
+    }
   };
   // An item the engine does not know (just drawn, or forgotten at a screen change while it stays
   // on screen, as the top bar's tabs) registers as soon as the page is drawn, before the browser
@@ -203,7 +219,9 @@ export function Focusable(props: FocusableProps): VNode {
   });
   const known = useRef(register);
   known.current = (): void => {
-    if (!focus.has(props.id)) register();
+    if (focus.has(props.id)) return;
+    if (box.current) again.push(register);
+    register(box.current);
   };
   useLayoutEffect(() => {
     mounted.push(known);
@@ -212,7 +230,9 @@ export function Focusable(props: FocusableProps): VNode {
     };
   }, []);
   // after every render, once it is painted: its box, which may have moved
-  useEffect(register);
+  useEffect(() => {
+    register();
+  });
   // (undone as it was done: a box gone before its first paint leaves no item behind)
   useLayoutEffect(
     () => () => {
