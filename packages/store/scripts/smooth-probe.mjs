@@ -189,12 +189,15 @@ export const TESTING = [
 
 /**
  * An app's page with screenshots, from its first screenful down to its end and back up, a key at a
- * time as a person reads it: the focus goes over a screenshot both ways, and the page glides.
+ * time as a person reads it: the focus goes over a screenshot both ways, and the page glides. It is
+ * the second visit: the pictures are the kept copies, as on a TV (the first draws them itself).
  */
 export const PAGE = [
   {
     name: "page-scroll",
-    setup: [step("down", 1500), step("end", 1500), step("ok", 2500)],
+    setup: [step("down", 1500), step("end", 1500), step("ok", 3000), step("back", 1500)].concat(
+      step("ok", 2500)
+    ),
     keys: times(7, "down", 450).concat(times(7, "up", 450), [step(null, 700)])
   }
 ];

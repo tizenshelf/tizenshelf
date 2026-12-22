@@ -225,30 +225,30 @@ test("the strip's copy of a screenshot: made on the first visit, the store's fil
     strip("a", [shot, "bad-shot"]);
     assert.deepEqual(pics(), ["-", "-"]);
     await until(() => pics()[0] === "canvas", "the copy is shown");
-    await until(() => sent.length === 1, "the copy is kept");
-    assert.deepEqual(sent, [[shot + ".shot1.jpg", "image/jpeg"]]);
+    await until(() => sent.length > 0, "the copy is kept");
+    assert.deepEqual(sent[0], [shot + ".shot1.jpg", "image/jpeg"]);
     await until(() => !art.pictureOk("bad-shot"), "the broken one was tried");
     await new Promise((r) => setTimeout(r, 5));
     assert.deepEqual(pics(), ["canvas", "-"]);
-    // focused, it is shown larger: a larger copy is made then, and lies over the first
+    // over it lies the copy that the focus lifts; a larger one takes its place, for the first
+    // screenshot before the focus comes
     const over = () => shown(root.querySelector(".ap-pic")).map((el) => el.className);
-    assert.deepEqual(over(), ["os-ld-in"]);
-    focus.set("app-shot-0");
-    await until(() => over().length === 2, "the larger copy is shown");
-    assert.deepEqual(over(), ["os-ld-in", "lf"]);
+    const lifts = () => shown(root.querySelector(".ap-pic"))[1];
     await until(() => sent.length === 2, "the larger copy is kept");
     assert.deepEqual(sent[1], [shot + ".lift1.jpg", "image/jpeg"]);
+    assert.deepEqual(over(), ["os-ld-in", "lf"]);
+    assert.ok(lifts().width > shown(root.querySelector(".ap-pic"))[0].width);
     // the same visit again: the copy as the browser holds it encoded, an image
     preact.render(null, root);
     strip("a", [shot, "bad-shot"]);
     await until(() => pics()[0] === "img", "the copy is shown as an image");
     assert.match(shown(root.querySelector(".ap-pic"))[0].src, /^blob:/);
     // (it is there as the page comes in: no fade, which would make it a layer of its own)
-    assert.deepEqual(over(), [""]);
+    assert.deepEqual(over(), ["", "lf"]);
     assert.deepEqual(pics(), ["img", "-"]);
     // a later start: the store's file, nothing drawn or kept again
     preact.render(null, root);
-    art.setMade([shot + ".shot1.jpg"]);
+    art.setMade([shot + ".shot1.jpg", shot + ".lift1.jpg"]);
     strip("t", [shot]);
     await until(() => pics()[0] === "img", "the kept copy is shown");
     assert.match(shown(root.querySelector(".ap-pic"))[0].src, /\/icon\/9{64}\.shot1\.jpg$/);

@@ -6,7 +6,7 @@
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { copyOf, pictureOk, requestArt } from "./art";
+import { atRest, copyOf, pictureOk, requestArt } from "./art";
 import { addCss } from "./css";
 import { focus } from "./focus";
 import { Focusable, focusAt } from "./focusable";
@@ -22,6 +22,12 @@ const W = 560;
 const H = 315;
 // (a focused screenshot and its ring take 15 px on each side: 10 px stay between it and the next)
 const GAP = 24;
+/** What a lifted screenshot reaches past its place on each side: its lift, in whole px. */
+const OUT_X = 7;
+const OUT_Y = 4;
+const corner = (side: string, x: number): string =>
+  side + ".ap-shot.f b{transform:translate(" + String(x) + "px," + String(OUT_Y) + "px)}";
+const REST = "transform:scale(" + String(W / (W + 2 * OUT_X)) + ")";
 /** The mark beside a badge's words: as tall as their capitals and a little more. */
 const MARK = 22;
 
@@ -38,34 +44,54 @@ addCss(
     "px;margin-right:" +
     String(GAP) +
     "px;z-index:0}" +
-    // the whole picture, letterboxed when its shape differs: never cropped. The picture lifts with
-    // the ring of a focused card and its shadow around it: drawn once, they only fade in. (On a
-    // dark page a dark picture's growth alone does not show.)
+    // the whole picture, letterboxed when its shape differs: never cropped. What lifts is a second
+    // copy over it and the ring of a focused card with its shadow around it, both drawn at their
+    // lifted size and shown smaller. (On a dark page a dark picture's growth alone does not show.)
+    // Once the remote rests (.rest, scroll.tsx), those of the one Up and Down come to are
+    // layers, all but clear, so such a key draws nothing: drawn as the focus came, they held the
+    // page's move back three frames. Not before, and not the others': each is one more layer to
+    // put into every frame of the page's coming and going
     ".ap-shot>i{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
     String(ev.radius.card) +
-    "px;overflow:hidden;transition:" +
-    move("transform", ev.ms.focus) +
-    "}" +
+    "px}" +
+    ".rest .ap-lifts>i,.rest .ap-lifts .ap-pic>b{will-change:transform}" +
+    // (a plate without its picture lifts itself)
+    ".ap-shot.f>i:not(.in){transform:scale(" +
+    String(ev.lift.row) +
+    ")}" +
     // (its plate is its own, so that it fades with it)
-    ".ap-pic img,.ap-pic canvas{background:#0d0c0b}" +
+    ".ap-pic img,.ap-pic canvas{background:#0d0c0b;border-radius:inherit}" +
     // (both copies at the box's own corner: neither takes room in it)
     ".ap-pic>:not(b){position:absolute;width:100%;height:100%;object-fit:contain}" +
-    ".ap-pic>.lf{opacity:0}.ap-shot.f .lf{opacity:1}" +
-    ".ap-shot:before{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:" +
+    ".ap-shot:before,.ap-pic>.lf{left:-" +
+    String(OUT_X) +
+    "px;top:-" +
+    String(OUT_Y) +
+    "px;width:" +
+    String(W + 2 * OUT_X) +
+    "px;height:" +
+    String(H + 2 * OUT_Y) +
+    "px;opacity:0;" +
+    REST +
+    "}.rest .ap-lifts:before,.rest .ap-lifts .lf{opacity:.001;will-change:transform,opacity}" +
+    // (it covers the picture at once, and goes once it is back at that one's size)
+    ".ap-pic>.lf{transition:" +
+    move("transform", ev.ms.focus) +
+    ",opacity 0s linear " +
+    String(ev.ms.focus) +
+    "ms}" +
+    ".ap-shot:before{content:'';position:absolute;z-index:-1;border-radius:" +
     String(ev.radius.card) +
     "px;box-shadow:" +
     ev.ring +
     "," +
     ev.shadow.card +
-    ";opacity:0;transition:" +
+    ";transition:" +
     move("transform", ev.ms.focus) +
     "," +
     move("opacity", ev.ms.focus) +
     "}" +
-    ".ap-shot.f>i,.ap-shot.f:before{transform:scale(" +
-    String(ev.lift.row) +
-    ")}" +
-    ".ap-shot.f:before{opacity:1}" +
+    ".ap-shots .f:before,.ap-shots .f .lf{transform:none;opacity:1}.ap-shot.f .lf{transition-delay:0s}" +
     ".ap-full{background:#000 center/contain no-repeat}" +
     // waiting, a skeleton's plate (loading.tsx), still: breathing would give each plate a layer of
     // its own; gone once a copy shows (one made now fades in). A picture that failed: its words,
@@ -82,7 +108,12 @@ addCss(
     // the mark a little taller than the words' capitals (a rounded tile looks smaller than a
     // letter), its centre on theirs (they are set down .1em)
     ".ap-bdg svg{width:.8em;height:.8em;position:relative;top:-.06em}" +
-    ".ap-pic>b{position:absolute;left:12px;bottom:12px;z-index:1}.ap-shot:not(.f) b span{display:none}" +
+    // (it goes with the lifted picture's corner)
+    ".ap-pic>b{position:absolute;left:12px;bottom:12px;z-index:1;transition:" +
+    move("transform", ev.ms.focus) +
+    "}.ap-shot:not(.f) b span{display:none}" +
+    corner("", -OUT_X) +
+    corner("html[dir=rtl] ", OUT_X) +
     ".ap-fby{position:absolute;left:96px;bottom:72px}"
 );
 
@@ -114,55 +145,83 @@ function Badge(props: { words: string; class?: string }): VNode {
 /**
  * A screenshot in the strip: copies of it at the strip's sizes, which the store keeps once they
  * are made, so that the page never decodes and scales the whole screen it was taken from (three
- * of them took a TV a few hundred ms at every visit). There are two: one at the size at rest,
- * shown pixel for pixel, and over it once the screenshot is focused a larger one, since the
- * lifted picture is scaled and a copy scaled up by a few per cent is soft. The first time each
- * is made while the remote rests and shown from its canvas; later it is an image that joins the
- * page once decoded. A picture that will not load leaves its plate.
+ * of them took a TV a few hundred ms at every visit). At rest one at the size shown, pixel for
+ * pixel. Over it lies the one that lifts: the same copy at first, then a larger one, since a copy
+ * scaled up by a few per cent is soft. The first time each is made while the remote rests and
+ * shown from its canvas; later it is an image that joins the page once decoded. A picture that
+ * will not load leaves its plate.
  */
-function ShotPic(props: { entry: CatalogEntry; sha: string; id: string; badge: boolean }): VNode {
+function ShotPic(props: {
+  entry: CatalogEntry;
+  sha: string;
+  id: string;
+  /** The first a key comes to: its larger copy is there before the focus. */
+  next: boolean;
+  badge: boolean;
+}): VNode {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     let live = true;
-    const shown: HTMLElement[] = [];
+    let shown: HTMLElement[] = [];
+    let lift: HTMLElement | null = null;
     const box = ref.current;
+    const show = (el: HTMLElement, lifts: boolean, made?: boolean): void => {
+      if (!live || !box) return;
+      shown.push(el);
+      box.className = "ap-pic in";
+      // (the copy that lifts lies over the other) A copy made now comes late and fades in over
+      // its plate. A kept one is there while the page still comes in, and shows at once: fading,
+      // each is a layer of its own, and three of them drawn with the moving page took a frame
+      // more than its time
+      el.className = lifts ? "lf" : made ? "os-ld-in" : "";
+      box.insertBefore(el, lifts ? null : box.firstChild);
+      if (!lifts) return;
+      if (lift) {
+        box.removeChild(lift);
+        shown = shown.filter((x) => x !== lift);
+      }
+      lift = el;
+    };
     const want = (kind: "shot" | "lift"): void => {
-      const show = (el: HTMLElement, made?: boolean): void => {
-        if (!live || !box) return;
-        shown.push(el);
-        box.className = "ap-pic in";
-        // (the focused copy lies over the other) A copy made now comes late and fades in over its
-        // plate. A kept one is there while the page still comes in, and shows at once: fading,
-        // each is a layer of its own, and three of them drawn with the moving page took a frame
-        // more than its time
-        el.className = kind === "lift" ? "lf" : made ? "os-ld-in" : "";
-        box.insertBefore(el, kind === "lift" ? null : box.firstChild);
-      };
       requestArt(props.entry, kind, props.sha, (art) => {
         if (!live || !pictureOk(props.sha)) return;
-        if (typeof art === "string") {
+        const give = (make: () => HTMLElement, made?: boolean): void => {
+          if (kind === "shot") show(make(), false, made);
+          if (kind === "lift" || !lift) show(make(), true);
+        };
+        if (typeof art !== "string") {
+          give(() => copyOf(art), true);
+          return;
+        }
+        const image = (): HTMLImageElement => {
           const img = document.createElement("img");
           img.alt = "";
           img.src = art;
-          whenDecoded(img, () => {
-            show(img);
-          });
-        } else {
-          show(copyOf(art), true);
-        }
+          return img;
+        };
+        const first = image();
+        whenDecoded(first, () => {
+          give(() => (first.parentNode ? image() : first));
+        });
       });
     };
     want("shot");
-    // the larger copy only for a screenshot that gets the focus, and from then on
-    let lifted = false;
+    // the larger copy only for a screenshot that gets the focus, and only once the remote rests:
+    // it is decoded and drawn, which a glide has no time for
+    let stop: (() => void) | undefined;
+    const ask = (): void => {
+      stop ??= atRest(() => {
+        want("lift");
+      });
+    };
+    if (props.next) ask();
     const off = focus.onChange((id) => {
-      if (id !== props.id || lifted) return;
-      lifted = true;
-      want("lift");
+      if (id === props.id) ask();
     });
     return () => {
       live = false;
       off();
+      stop?.();
       shown.forEach((el) => {
         if (el.parentNode) el.parentNode.removeChild(el);
       });
@@ -208,7 +267,7 @@ export function Screenshots(props: {
             key={String(i)}
             id={"app-shot-" + String(i)}
             group="app-shots"
-            class="ap-shot"
+            class={"ap-shot" + (i === first ? " ap-lifts" : "")}
             label={shotLabel(i, props.shas.length)}
             onSelect={() => {
               props.onOpen(i);
@@ -219,6 +278,7 @@ export function Screenshots(props: {
                 entry={props.entry}
                 sha={sha}
                 id={"app-shot-" + String(i)}
+                next={i === first}
                 // (on the three in view only: the fourth peeks, cut by the screen's edge)
                 badge={i >= first && i <= first + 2 && ours(props.entry, sha)}
               />

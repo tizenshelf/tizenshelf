@@ -13,6 +13,7 @@
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { atRest } from "./art";
 import { addCss } from "./css";
 import type { Dir, Focus } from "./focus";
 import { t } from "./i18n";
@@ -51,7 +52,7 @@ addCss(
     // ground drawn over the edge. A mask looks the same, and a TV draws its gradient as large as
     // the whole area before the page can change again (100 ms for an app's page), and stands
     // still for 300 ms the first time it shows one.
-    ".os-sa.long>.os-sa-v:after,.os-sa.fold>.os-sa-v:after,.os-sa-v[data-off]:not([data-off='0']):before{content:'';position:absolute;z-index:1;left:0;right:0;bottom:0;height:" +
+    ".os-sa.long>.os-sa-v:after,.os-sa-e:after,.os-sa-v[data-off]:not([data-off='0']):before{content:'';position:absolute;z-index:1;left:0;right:0;bottom:0;height:" +
     String(FOLD) +
     "px;background:linear-gradient(to top," +
     colors.ground +
@@ -59,11 +60,21 @@ addCss(
     ".os-sa-v:before{top:0;transform:scaleY(-1)}" +
     // (at the end nothing more is below: no fade over the last button)
     "[data-end='1']:after{display:none}" +
-    // a whole page's fold is shorter: its first screenful ends in pictures with a ring
-    ".os-sa.fold>.os-sa-v.pg:after{height:" +
-    String(PAGE_FOLD) +
+    // a whole page's fades are boxes of their own, and all but clear while they do not show, once
+    // the remote rests (.rest; the opening has no time for them): a TV draws nothing that is wholly
+    // clear, and drew them as the page set off. (The fade is inside the box that changes: what
+    // changes itself is drawn again)
+    ".os-sa-v.pg:before{display:none}" +
+    ".os-sa-e{position:absolute;z-index:1;left:0;top:0;width:100%;height:" +
+    String(FOLD) +
     "px}" +
-    ".os-sa-v.pg>.os-sa-c{transition:" +
+    // (the fold is shorter: the first screenful ends in pictures with a ring)
+    ".os-sa-e.b{top:auto;bottom:0;height:" +
+    String(PAGE_FOLD) +
+    "px}.os-sa-e:after{height:100%}.os-sa-e.t:after{transform:scaleY(-1)}" +
+    "[data-off='0']>.os-sa-e.t,[data-end='1']>.os-sa-e.b{opacity:0}" +
+    ".rest>.os-sa-e{will-change:opacity}.rest[data-off='0']>.os-sa-e.t,.rest[data-end='1']>.os-sa-e.b{opacity:.001}" +
+    ".os-sa-v.pg>.os-sa-c{will-change:transform;transition:" +
     move("transform", ev.ms.scroll) +
     "}"
 );
@@ -171,11 +182,21 @@ export function ScrollArea(props: {
       watch.disconnect();
     };
   }, [max]);
+  const [rest, setRest] = useState(false);
+  useEffect(
+    () =>
+      props.page
+        ? atRest(() => {
+            setRest(true);
+          })
+        : undefined,
+    [props.page]
+  );
   const b = props.bleed ?? 0;
   return (
     <div ref={ref} class="os-sa">
       <div
-        class={"os-sa-v" + (props.page ? " pg" : "")}
+        class={"os-sa-v" + (props.page ? " pg" : "") + (rest ? " rest" : "")}
         data-scroll="1"
         data-bleed={String(b)}
         data-page={props.page ? "1" : undefined}
@@ -196,6 +217,7 @@ export function ScrollArea(props: {
         >
           {props.children}
         </div>
+        {props.page ? [<i key="t" class="os-sa-e t" />, <i key="b" class="os-sa-e b" />] : null}
       </div>
       {props.hint ? null : (
         <div class="os-more" data-layer="1" style={{ visibility: "hidden" }}>
