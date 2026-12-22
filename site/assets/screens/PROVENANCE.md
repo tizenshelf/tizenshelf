@@ -46,19 +46,18 @@ documentation address) and the pairing code. The installer's TV address
 
 ## Product pictures
 
-**Stand-ins: the product pictures are sketches, not renders.**
-
 `../product/` holds the store and the installer as the website shows them: the
 layers of Home that the opening moves, two close-ups, and the installer beside
-the TV. One command writes all of them from renders, and takes the line about
-stand-ins away. The site is not published while that line is here.
+the TV. One command draws all of them from the real pages, with the apps of
+`docs/screens/showcase.json`. The phone's screens are the Android installer's
+recorded ones.
 
 ```sh
-node docs/screens/product.mjs <folder-with-the-renders>
+npm run build
+node docs/screens/product.mjs
 ```
 
-The table in `docs/screens/product.mjs` names each picture, its size and what it
-shows. The TV that the installer draws is a plain drawing, not Samsung's screen.
+The TV that the installer draws is a plain drawing, not Samsung's screen.
 Its addresses (`192.0.2.*`) are documentation addresses.
 
 ## App icons

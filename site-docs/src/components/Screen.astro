@@ -7,7 +7,7 @@ import { BASE } from "../lib/site.mjs";
 
 const { apps } = Astro.props;
 const src = (name) => `${BASE}assets/product/${name}.webp`;
-const APPS = ["jellyfin", "tizentube", "nuvio"];
+const APPS = ["nuvio", "tizentube"];
 // The picture that the page's shelf shows too; the drawn one when the app has left the catalog.
 const tiles = {};
 for (const id of APPS) {
@@ -34,16 +34,8 @@ const off = (shown) => (shown ? "" : " off");
       </>
     ))
   }
-  <img class="status status-down off" src={src("st-down")} alt="" />
   <img class="buttons buttons-rest off" src={src("btn-rest")} alt="" />
   <img class="buttons buttons-install" src={src("btn-install")} alt="" />
-  <img class="buttons buttons-well off" src={src("btn-well")} alt="" />
-  <img class="buttons buttons-down off" src={src("btn-down")} alt="" />
-  <div class="bar off"><i></i></div>
-  <div class="fill tile"><div><img src={src("tile-nuvio-dark")} alt="" /><u></u></div></div>
-  <img class="sub sub-video" src={src("sub-video")} alt="" />
-  <img class="sub sub-down off" src={src("sub-down")} alt="" />
-  <img class="sub sub-in off" src={src("sub-in")} alt="" />
   {
     APPS.map((app) => (
       <div class={`focus focus-${app} off`}>
@@ -51,5 +43,4 @@ const off = (shown) => (shown ? "" : " off");
       </div>
     ))
   }
-  <div class="fill card"><div><img src={src("tile-nuvio-dark")} alt="" /><u></u></div></div>
 </div>
