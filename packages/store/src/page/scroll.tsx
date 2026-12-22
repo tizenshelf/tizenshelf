@@ -169,17 +169,25 @@ export function ScrollArea(props: {
   useEffect(() => {
     if (ref.current && props.page) sync(ref.current, max);
   });
-  // Content that changes on its own (a pane whose rows arrive later) is measured again.
+  // Content that changes on its own (a pane whose rows arrive later) is measured again, once for
+  // all the changes before a frame: each measuring lays the whole area out.
   useEffect(() => {
     if (typeof MutationObserver === "undefined") return;
     const area = ref.current as HTMLElement;
     const content = (area.firstElementChild as HTMLElement).firstElementChild as HTMLElement;
+    let due = 0;
     const watch = new MutationObserver(() => {
-      sync(area, max);
+      due =
+        due ||
+        requestAnimationFrame(() => {
+          due = 0;
+          sync(area, max);
+        });
     });
     watch.observe(content, { childList: true, subtree: true, characterData: true });
     return () => {
       watch.disconnect();
+      cancelAnimationFrame(due);
     };
   }, [max]);
   const [rest, setRest] = useState(false);
