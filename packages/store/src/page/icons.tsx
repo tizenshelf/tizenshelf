@@ -80,6 +80,8 @@ export function Icon(props: { name: IconName | "mark"; size?: number; class?: st
     width: size,
     height: size,
     viewBox: VIEWBOX[props.name] ?? "0 0 24 24",
-    dangerouslySetInnerHTML: { __html: P[props.name] }
+    // (marks of two sizes have a gradient each: when the first one with an id leaves the page, a
+    // TV of 2019 draws the others without their ground)
+    dangerouslySetInnerHTML: { __html: P[props.name].replace(/os-mk/g, "os-mk" + String(size)) }
   } as object);
 }
