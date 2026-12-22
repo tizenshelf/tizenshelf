@@ -7,12 +7,12 @@ below sees your IP address, as with any download.
 
 The store contacts these hosts:
 
-| Host                                                                      | When                                                                                               | What it gets                                  |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `tizenshelf.github.io`, or `cdn.jsdelivr.net` when GitHub does not answer | Every 6 hours while the store runs, and when you open the store on a copy older than 15 minutes    | A request for the signed catalog              |
-| The host that a catalog entry names, for example `github.com`             | When you install or update an app, or when the store updates itself                                | A request for the package, icon or screenshot |
-| `cdn.jsdelivr.net`                                                        | When you install or update a TizenBrew module                                                      | A request for the module's files              |
-| `api.github.com`, `raw.githubusercontent.com`                             | Only when you open **Settings** > **For developers**, which lists the catalog's open pull requests | Requests without a sign-in                    |
+| Host                                                                      | When                                                                                            | What it gets                                  |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `tizenshelf.github.io`, or `cdn.jsdelivr.net` when GitHub does not answer | Every 6 hours while the store runs, and when you open the store on a copy older than 15 minutes | A request for the signed catalog              |
+| The host that a catalog entry names, for example `github.com`             | When you install or update an app, or when the store updates itself                             | A request for the package, icon or screenshot |
+| `cdn.jsdelivr.net`                                                        | When you install or update a TizenBrew module                                                   | A request for the module's files              |
+| `api.github.com`, `raw.githubusercontent.com`                             | Only while **Testing** is on: for the list of apps that wait for a review, and their pictures   | Requests without a sign-in                    |
 
 The store sends nothing about you or your TV to these hosts. It sends no
 list of your apps, no usage data and no crash reports.
