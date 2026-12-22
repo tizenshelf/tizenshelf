@@ -136,8 +136,12 @@ addCss(
     ".ap.pre .ap-low{opacity:0;transform:translateY(32px)}" +
     ".ap.pre .ap-sh{opacity:0;transform:translateY(48px)}" +
     '.os-scr.gone[data-held="1"]{transform:none}' +
+    // (without screenshots the sections stand in sight, where the row's cards were: each comes and
+    // goes with the page, but not again as a view over the page closes)
+    ".ap-sh:empty~.ap-sec,.ap-sh:empty~.ap-two>.ap-sec{will-change:opacity}" +
+    ".ap.new>.ap-sh:empty~.ap-sec,.ap.new>.ap-sh:empty~.ap-two>.ap-sec{animation:os-ld-in 240ms ease-out 120ms backwards}" +
     // (a picture drawn on this visit is a canvas, a layer by itself: the pictures fade one by one)
-    ".gone .ap .ap-low,.gone .ap .ap-shot:before,.gone .ap .ap-shot>span,.gone .ap-pic canvas,.gone .ap-pic img,.gone .ap-pic b,.gone .ap-pic s{opacity:0;transition:" +
+    ".gone .ap .ap-low,.gone .ap-sh:empty~.ap-sec,.gone .ap-sh:empty~.ap-two>.ap-sec,.gone .ap .ap-shot:before,.gone .ap .ap-shot>span,.gone .ap-pic canvas,.gone .ap-pic img,.gone .ap-pic b,.gone .ap-pic s{opacity:0;transition:" +
     move("opacity", 120, ev.fadeEase) +
     "}" +
     ".gone .hm-tx .ap-mk,.gone .hm-tx p{opacity:0;transition:" +
@@ -700,6 +704,33 @@ function useRefusal(refused: boolean, views: ReturnType<typeof useViews>): void 
   }, [refused]);
 }
 
+/**
+ * How a page opened from its icon comes in: `rest` is drawn a frame after the header, and `coming`
+ * are the classes of its film. A view over the page ends it (`stay`): the page is there after it.
+ */
+function useComing(staged: boolean): { rest: boolean; coming: string; stay: () => void } {
+  const [rest, setRest] = useState(!staged);
+  // (the parts come in with a transition: Back on the way turns it round)
+  const [pre, setPre] = useState(staged);
+  const fresh = useRef(staged);
+  useEffect(() => {
+    setPre(false);
+    const later = setTimeout(() => {
+      setRest(true);
+    }, 0);
+    return () => {
+      clearTimeout(later);
+    };
+  }, []);
+  return {
+    rest: rest,
+    coming: (pre ? " pre" : "") + (fresh.current ? " new" : ""),
+    stay: () => {
+      fresh.current = false;
+    }
+  };
+}
+
 export function AppParts(props: {
   entry: CatalogEntry;
   state: StoreState;
@@ -710,18 +741,7 @@ export function AppParts(props: {
   ask?: boolean;
 }): VNode {
   const e = props.entry;
-  const [rest, setRest] = useState(props.staged !== true);
-  // (the parts come in with a transition: Back on the way turns it round)
-  const [pre, setPre] = useState(props.staged === true);
-  useEffect(() => {
-    setPre(false);
-    const later = setTimeout(() => {
-      setRest(true);
-    }, 0);
-    return () => {
-      clearTimeout(later);
-    };
-  }, []);
+  const { rest, coming, stay } = useComing(props.staged === true);
   const views = useViews(props.ask ? questionFor(props.state, e) : "main");
   const [shot, setShot] = useState(0);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -750,7 +770,10 @@ export function AppParts(props: {
   useRefusal(refused, views);
   const words = useJobWords(e.name, busy, job, problem !== undefined || refused, action === "open");
   const other = otherView(views, e, props.store, installed, { list: shots, at: shot }, failed);
-  if (other) return other;
+  if (other) {
+    stay();
+    return other;
+  }
   const open = views.open;
   // (what went wrong stands where the screenshots are)
   const why = problem !== undefined || (!busy && Boolean(installed?.withdrawn));
@@ -783,7 +806,7 @@ export function AppParts(props: {
           start={views.off.current}
           hint=".ap-sec h3"
         >
-          <div class={"ap" + (pre ? " pre" : "")}>
+          <div class={"ap" + coming}>
             <div class="ap-wd">
               <Words entry={e} line={code.line}>
                 <Maker entry={e} />
