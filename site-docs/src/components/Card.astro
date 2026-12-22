@@ -1,0 +1,26 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+// An app's card: its picture, or its first letter when the catalog's icon cannot be shown.
+import { BASE } from "../lib/site.mjs";
+import { picturesOf } from "../lib/pictures.mjs";
+
+const { app, lazy = false } = Astro.props;
+const { card } = await picturesOf(app);
+---
+
+{
+  card ? (
+    <img
+      class="art"
+      src={`${BASE}apps/${card.name}`}
+      width="400"
+      height="400"
+      alt=""
+      loading={lazy ? "lazy" : undefined}
+    />
+  ) : (
+    <span class="art letter" aria-hidden="true">
+      {app.name.charAt(0).toUpperCase()}
+    </span>
+  )
+}

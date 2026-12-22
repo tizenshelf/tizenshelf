@@ -1,7 +1,8 @@
 name: pages
 
 # Builds and deploys the site to GitHub Pages: on a push to main that changes it and once a day
-# (the download count), then checks that the live pages agree with the signed catalog.
+# (the apps of the signed catalog, the download count), then checks that the live pages agree with
+# the catalog. When the build fails, the site that is online stays.
 on:
   push:
     branches: [main]
@@ -40,10 +41,12 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      # Only the documentation site's packages (site-docs/); install scripts stay off.
+      # Only the site's packages (site-docs/); install scripts stay off.
       - run: bash scripts/retry.sh npm ci --prefix site-docs --ignore-scripts
-      # Starlight renders docs/**/*.md into site/docs; fails on a broken link or anchor.
+      # Writes site-docs/dist; fails on a broken link or anchor, and when the catalog does not verify.
       - run: npm run docs
+        env:
+          GH_TOKEN: ${{ github.token }} # reads the sizes of the newest release's files
       # The README's badge reads this file. Only the installers count: the checksum, signature and
       # store files are fetched by scans and by TVs that update, not by a person who installs.
       - name: Count installer downloads
@@ -58,12 +61,12 @@ jobs:
           # Retried as a whole, so a failed try's output never reaches the file.
           bash scripts/retry.sh bash -c 'gh api --paginate "repos/$REPO/releases" --jq "$ASSETS" > "$RUNNER_TEMP/counts"'
           awk -v own="$OWN_CHECKS" '{ sum += $1 } END { sum = sum > own ? sum - own : 0; printf "{\"schemaVersion\":1,\"label\":\"installer downloads\",\"message\":\"%d\",\"color\":\"informational\"}\n", sum }' \
-            "$RUNNER_TEMP/counts" > site/downloads.json
-          cat site/downloads.json
+            "$RUNNER_TEMP/counts" > site-docs/dist/downloads.json
+          cat site-docs/dist/downloads.json
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: site
+          path: site-docs/dist
 
   deploy:
     name: deploy

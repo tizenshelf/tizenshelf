@@ -55,11 +55,12 @@ changed() {
   [ "$EVENT" != pull_request ] || grep -Eq "$1" <<< "$files"
 }
 
-# Text alone needs no build, tests or installers: Markdown, pictures under docs/, the site's pages.
+# Text alone needs no build, tests or installers: Markdown, pictures under docs/, the site's pages
+# (the changes job builds and checks those).
 # (not docs/troubleshooting.md: tests hold its headings to the links in the apps' error messages;
 # not the release pull request, which may change the changelog alone: its build goes to a real TV)
 if [ "$EVENT" != pull_request ] || [ "${GITHUB_HEAD_REF:-}" = release-next ] || changed '^docs/troubleshooting\.md$' ||
-  grep -Evq '\.md$|^docs/.*\.(png|jpe?g|svg|webp)$|^site/[^/]*\.(html|txt)$' <<< "$files"; then
+  grep -Evq '\.md$|^docs/.*\.(png|jpe?g|svg|webp)$|^site/[^/]*\.txt$|^site-docs/src/.*\.(astro|css)$' <<< "$files"; then
   code=true
   echo "code=true" >> "$GITHUB_OUTPUT"
 fi
@@ -79,8 +80,9 @@ fi
 # its sources, what it is built with, and what judges it.
 shown='^(docs/screens/|packages/(core|runtime|store)/src/|packages/runtime/scripts/words\.mjs$|packages/store/((package|tsconfig[^/]*)\.json$|test/fixtures/screens/|scripts/(build-page|verify-screens|smooth|smooth-probe|bench-store)\.mjs$)|scripts/(bench-budgets\.json|calibrate\.mjs)$|package-lock\.json$|packages/installer-android/android-src/screenshots/|site/assets/(screens/|og\.jpg$)|\.github/workflows/ci\.yml$)'
 if changed "$shown"; then echo "pictures=true" >> "$GITHUB_OUTPUT"; fi
-# The documentation site (site-docs/ builds docs/): built and its links checked in the changes job.
-site='^(docs/|site/|site-docs/|scripts/(build-docs|sitemap)\.mjs$|scripts/downloads\.html$|package\.json$)'
+# The website (site-docs/ builds it, with docs/ and some of the store's sources): built and its links
+# checked in the changes job.
+site='^(docs/|site/|site-docs/|scripts/(build-docs|sitemap)\.mjs$|packages/core/src/(catalog|labels|sigstore|tuf-verify)\.ts$|packages/store/src/page/(field|privileges)\.ts$|package\.json$)'
 if [ "${code:-}" != true ] || changed "$site"; then echo "site=true" >> "$GITHUB_OUTPUT"; fi
 
 # Live signing with Sigstore's public services (floors): only when the signing code, the TV's

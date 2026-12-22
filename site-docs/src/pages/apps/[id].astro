@@ -1,0 +1,118 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+// One app, as its page in the store: the same card, light, warning and access.
+import Card from "../../components/Card.astro";
+import Icon from "../../components/Icon.astro";
+import Page from "../../components/Page.astro";
+import { catalog } from "../../lib/catalog.mjs";
+import { isReviewed, line } from "../../lib/entries.mjs";
+import { picturesOf } from "../../lib/pictures.mjs";
+import { BASE, dayText } from "../../lib/site.mjs";
+import { accessOf, sizeText, tvsText, versionText } from "../../lib/words.mjs";
+
+export async function getStaticPaths() {
+  const { apps } = await catalog();
+  return apps.map((app) => ({ params: { id: app.id }, props: { app } }));
+}
+
+const { app } = Astro.props;
+const { light, preview, shots } = await picturesOf(app);
+const access = accessOf(app);
+const warning = access.find((row) => row.warn);
+const half = Math.ceil(access.length / 2);
+---
+
+<Page
+  title={`${app.name} on Samsung TVs`}
+  description={line(`${app.summary} In TizenShelf, the open-source app store for Samsung TVs.`, 155)}
+  path={`apps/${app.id}.html`}
+  now="Apps"
+  preview={preview
+    ? { src: `apps/${preview.name}`, alt: `The icon of ${app.name}` }
+    : undefined}
+>
+  <main id="main" class="wrap app" data-app={app.id}>
+    <div class="spill" aria-hidden="true"><i style={`--light: ${light.join(" ")}`}></i></div>
+    <p class="crumb"><a href={BASE + "apps.html"}>Apps</a></p>
+    <div class="first">
+      <div>
+        <h1>{app.name}</h1>
+        <p class="maker">{app.maker}</p>
+        <p class="lead">{app.summary}</p>
+        <div class="acts">
+          <a class="btn main" href={BASE + "install.html"}>Get TizenShelf</a>
+          {
+            app.links.source && (
+              <a class="btn" href={app.links.source}>
+                Source code
+              </a>
+            )
+          }
+        </div>
+        <p class="note ontv">Have it already? On the TV, choose {app.name} on Home.</p>
+        <ul class="line">
+          <li>
+            {
+              isReviewed(app) ? (
+                <>
+                  <Icon name="shield" />
+                  Reviewed {app.rollout.approvedBy === "human" && dayText(app.rollout.mergedAt)}
+                </>
+              ) : (
+                <>
+                  <Icon name="eye-off" />
+                  Scanned, not read by a person
+                </>
+              )
+            }
+          </li>
+          {
+            warning && (
+              <li class="amber">
+                <Icon name="warn" />
+                {warning.title}
+              </li>
+            )
+          }
+        </ul>
+      </div>
+      <div><Card {app} /></div>
+    </div>
+    <ul class="facts">
+      <li>{versionText(app)}</li>
+      <li>{sizeText(app.artifact.size)}</li>
+      {app.released && <li>{dayText(app.released)}</li>}
+      <li>{tvsText(app)}</li>
+    </ul>
+    {
+      shots.length > 0 && (
+        <div class="shots">
+          {shots.map(({ name }, i) => (
+            <img
+              src={`${BASE}apps/${name}`}
+              width="800"
+              height="450"
+              alt={`${app.name} on a TV, picture ${String(i + 1)}`}
+              loading="lazy"
+            />
+          ))}
+        </div>
+      )
+    }
+    <section class="can" aria-labelledby="can-h">
+      <h2 id="can-h">What it can do on your TV</h2>
+      {
+        [access.slice(0, half), access.slice(half)].map((rows) => (
+          <ul>
+            {rows.map(({ icon, title, warn }) => (
+              <li class={warn ? "amber" : undefined}>
+                <Icon name={icon} />
+                {title}
+              </li>
+            ))}
+          </ul>
+        ))
+      }
+    </section>
+  </main>
+</Page>

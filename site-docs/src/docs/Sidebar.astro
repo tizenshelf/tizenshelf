@@ -1,0 +1,18 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+// The list of documents: beside the text, and behind "Documents" on a phone.
+const { sidebar } = Astro.locals.starlightRoute;
+---
+
+{
+  sidebar.map(({ label, entries }) => (
+    <>
+      <b>{label}</b>
+      {entries.map((entry) => (
+        <a href={entry.href} aria-current={entry.isCurrent ? "page" : undefined}>
+          {entry.label}
+        </a>
+      ))}
+    </>
+  ))
+}

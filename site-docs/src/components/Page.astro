@@ -1,0 +1,61 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+// The frame of every page but the documents: Starlight has a head of its own, see docs/.
+import "../site.css";
+import early from "../open.js?raw";
+import { BASE, SITE } from "../lib/site.mjs";
+import Foot from "./Foot.astro";
+import Top from "./Top.astro";
+
+const {
+  title,
+  description,
+  path,
+  now,
+  preview = { src: "assets/og.jpg", alt: "The TizenShelf store on a Samsung TV, with its apps." },
+  hidden = false
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {hidden ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={SITE + path} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={SITE + path} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={SITE + preview.src} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={preview.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0d0c0b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#faf8f6" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href={BASE + "assets/mark.svg"} type="image/svg+xml" />
+    <link
+      rel="preload"
+      href={BASE + "assets/fonts/Overpass-latin.woff2"}
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <script is:inline set:html={early} />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <Top now={now} />
+    <slot />
+    <Foot />
+    <script>
+      import "../site.js";
+    </script>
+  </body>
+</html>

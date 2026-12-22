@@ -1,0 +1,24 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+import { BASE, REPO } from "../lib/site.mjs";
+---
+
+<footer class="wrap">
+  <div class="foot">
+    <ul>
+      <li><a href={BASE + "safety.html"}>Safety</a></li>
+      <li><a href={BASE + "docs/privacy.html"}>Privacy</a></li>
+      <li><a href={BASE + "docs/developers.html"}>Add your app</a></li>
+      <li><a href={REPO + "/issues/new/choose"}>Report a problem</a></li>
+      <li><a href={REPO}>Source</a></li>
+    </ul>
+    <span>Not affiliated with Samsung</span>
+    <p>
+      Free software, <a href={REPO + "/blob/main/LICENSE"}>GPL-3.0</a>. No cookies, no tracking.
+      Built on <a href="https://github.com/reisxd/TizenBrew">TizenBrew</a> and <a
+        href="https://github.com/reisxd/TizenBrewInstaller">TizenBrew Installer</a
+      > by reisxd and <a href="https://github.com/NuvioMedia/NuvioTVSmart">NuvioTVSmart</a> by
+      NuvioMedia. App icons belong to their authors.
+    </p>
+  </div>
+</footer>

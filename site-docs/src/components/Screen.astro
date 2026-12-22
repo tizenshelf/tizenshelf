@@ -1,0 +1,46 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+// The store's Home on a TV, in the layers that the opening moves (lib/film.mjs). As it stands it
+// shows Nuvio with Install focused; every other layer is there for the scene only.
+import { BASE } from "../lib/site.mjs";
+
+const src = (name) => `${BASE}assets/product/${name}.webp`;
+const APPS = ["jellyfin", "tizentube", "nuvio"];
+const off = (shown) => (shown ? "" : " off");
+---
+
+<div
+  class="screen"
+  role="img"
+  aria-label="The TizenShelf store on a TV: Nuvio, with Install, and five more apps."
+>
+  {APPS.map((app) => <i class={`wash light-${app}${off(app === "nuvio")}`} />)}
+  <img class="all" src={src("base")} alt="" />
+  {
+    APPS.map((app) => (
+      <>
+        <img class={`words words-${app}${off(app === "nuvio")}`} src={src(`words-${app}`)} alt="" />
+        <img class={`tile tile-${app}${off(app === "nuvio")}`} src={src(`tile-${app}`)} alt="" />
+        <img class={`status status-${app}${off(app === "nuvio")}`} src={src(`st-${app}`)} alt="" />
+      </>
+    ))
+  }
+  <img class="status status-down off" src={src("st-down")} alt="" />
+  <img class="buttons buttons-rest off" src={src("btn-rest")} alt="" />
+  <img class="buttons buttons-install" src={src("btn-install")} alt="" />
+  <img class="buttons buttons-well off" src={src("btn-well")} alt="" />
+  <img class="buttons buttons-down off" src={src("btn-down")} alt="" />
+  <div class="bar off"><i></i></div>
+  <div class="fill tile"><div><img src={src("tile-nuvio-dark")} alt="" /><u></u></div></div>
+  <img class="sub sub-video" src={src("sub-video")} alt="" />
+  <img class="sub sub-down off" src={src("sub-down")} alt="" />
+  <img class="sub sub-in off" src={src("sub-in")} alt="" />
+  {
+    APPS.map((app) => (
+      <div class={`focus focus-${app} off`}>
+        <img class="all" src={src(`tile-${app}`)} alt="" />
+      </div>
+    ))
+  }
+  <div class="fill card"><div><img src={src("tile-nuvio-dark")} alt="" /><u></u></div></div>
+</div>

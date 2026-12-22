@@ -1,0 +1,219 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+import Card from "../components/Card.astro";
+import Icon from "../components/Icon.astro";
+import Page from "../components/Page.astro";
+import Screen from "../components/Screen.astro";
+import { catalog } from "../lib/catalog.mjs";
+import { isReviewed } from "../lib/entries.mjs";
+import { BASE, REPO, SITE } from "../lib/site.mjs";
+import { CATEGORY } from "../lib/words.mjs";
+
+const { apps, version } = await catalog();
+const product = BASE + "assets/product/";
+const STEPS = [
+  ["Get the installer", "For a computer or an Android phone on the TV’s network."],
+  ["Follow it", "It finds the TV and leads you through Developer mode and a Samsung sign-in."],
+  ["Open TizenShelf on the TV", "Install and update apps with the remote."]
+];
+const QUESTIONS = [
+  [
+    "Do I need a Samsung account?",
+    "Yes, a free one. The installer uses it to make your TV’s certificate."
+  ],
+  [
+    "Will it slow my TV down?",
+    "Your apps start without the store. It waits with installs and updates while a video app runs."
+  ],
+  [
+    "What about apps that TizenBrew installed?",
+    "They keep working. To have the store update one, install it again through TizenShelf."
+  ],
+  [
+    "Which TVs were tested?",
+    "A Tizen 9 TV at home, and Samsung’s emulator for Tizen 3.0 to 10."
+  ],
+  [
+    "What if an update breaks an app?",
+    "Press Undo update in My apps within seven days. The app’s data stays."
+  ],
+  [
+    "What if Samsung closes its sign-in?",
+    "A TV that is set up keeps its store until its certificate ends. Settings, Certificate shows the day."
+  ]
+];
+const title = "TizenShelf, an open-source app store for Samsung TVs";
+const description =
+  "A free, open-source app store for Samsung TVs. Set it up from a computer or an Android phone, then install apps with the remote.";
+// what search engines show for the store and its questions
+const facts = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: "TizenShelf",
+      description: "A free, open-source app store for Samsung TVs with Tizen.",
+      url: SITE,
+      operatingSystem: "Tizen",
+      applicationCategory: "UtilitiesApplication",
+      license: "https://www.gnu.org/licenses/gpl-3.0.html",
+      downloadUrl: REPO + "/releases/latest",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: QUESTIONS.map(([name, text]) => ({
+        "@type": "Question",
+        name,
+        acceptedAnswer: { "@type": "Answer", text }
+      }))
+    }
+  ]
+};
+---
+
+<Page {title} {description} path="">
+  <Fragment slot="head">
+    <link rel="stylesheet" href={BASE + "film.css"} />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(facts)} />
+  </Fragment>
+  <main id="main">
+    <div class="hero wrap" data-play>
+      <div class="spill">
+        <i class="light-jellyfin off"></i><i class="light-tizentube off"></i><i class="light-nuvio"
+        ></i>
+      </div>
+      <div class="intro">
+        <div>
+          <h1>Apps for your Samsung TV</h1>
+          <p class="lead">
+            Free and open source. Install apps with the remote.
+          </p>
+        </div>
+        <div class="acts" id="download">
+          <a class="btn main" id="get" href="install.html">Get the installer</a>
+          <a class="btn" href="apps.html">See the apps</a>
+        </div>
+      </div>
+      <ul class="line">
+        <li><Icon name="tv" /><a href="docs/compatibility.html">Samsung TVs from 2017</a></li>
+        <li><Icon name="shield" /><a href="safety.html">Every app scanned</a></li>
+        <li><Icon name="eye-off" /><a href="docs/privacy.html">No tracking</a></li>
+      </ul>
+      <figure class="tv"><div class="window"><Screen /></div></figure>
+    </div>
+
+    <section class="wrap" id="install" aria-labelledby="install-h">
+      <div class="steps" data-play>
+        <div>
+          <h2 id="install-h">On your TV in three steps</h2>
+          <ol>
+            {
+              STEPS.map(([name, text]) => (
+                <li>
+                  <span class="segment">
+                    <i />
+                  </span>
+                  <h3>{name}</h3>
+                  <p>{text}</p>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+        <figure
+          class="window"
+          role="img"
+          aria-label="The TV’s Home screen with TizenShelf in the row of apps."
+        >
+          <img class="full" src={product + "tv-before.webp"} alt="" loading="lazy" />
+          <img class="full after" src={product + "tv-installing.webp"} alt="" loading="lazy" />
+          <img class="new-tile" src={product + "tv-tile.webp"} alt="" loading="lazy" />
+          <i class="scrim"></i>
+          <img class="dialog" src={product + "tv-dialog.webp"} alt="" loading="lazy" />
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap" aria-labelledby="apps-h">
+      <div class="headrow">
+        <h2 id="apps-h">{apps.length} apps</h2><a href="apps.html">All apps</a>
+      </div>
+      <ul
+        class="shelf"
+        data-catalog-version={version}
+        data-apps={apps.length}
+        data-reviewed={apps.filter(isReviewed).length}
+      >
+        {
+          apps.map((app) => (
+            <li data-app={app.id} data-version={app.source.tag ?? app.source.version}>
+              <a href={`apps/${app.id}.html`}>
+                <Card {app} lazy />
+                <b>{app.name}</b>
+                <span>{isReviewed(app) ? "Reviewed" : CATEGORY[app.category]}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="wrap proof" aria-label="What you see before and after an install">
+      <figure class="first">
+        <div class="window">
+          <img
+            src={product + "close-app.webp"}
+            width="1180"
+            height="540"
+            alt="Nuvio’s page in the store: reviewed, devices on your Wi-Fi can connect to it while it runs, version, size, date."
+            loading="lazy"
+          />
+        </div>
+        <figcaption>
+          <h3>See what an app can do first</h3>
+          <p>
+            Then your TV checks the file against the signed list. <a href="safety.html">Safety</a>
+          </p>
+          <p class="small amber tick">
+            <Icon name="warn" />Nuvio: devices on your Wi-Fi can connect to it while it runs
+          </p>
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="window">
+          <img
+            src={product + "close-updates.webp"}
+            width="960"
+            height="456"
+            alt="My apps in the store: Twellie, updated at 03:12, with Undo for seven days."
+            loading="lazy"
+          />
+        </div>
+        <figcaption>
+          <h3>Updates at night, if you like</h3>
+          <p>
+            Undo one for seven days. <a
+              href="docs/using-the-store.html#update-settings"
+              aria-label="How updates work">How</a
+            >
+          </p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="wrap" aria-labelledby="faq">
+      <h2 id="faq">Questions</h2>
+      <div class="faq">
+        {
+          QUESTIONS.map(([question, answer]) => (
+            <details>
+              <summary>{question}</summary>
+              <p>{answer}</p>
+            </details>
+          ))
+        }
+      </div>
+    </section>
+  </main>
+</Page>

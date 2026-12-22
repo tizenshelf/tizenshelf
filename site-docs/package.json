@@ -3,7 +3,7 @@
   "private": true,
   "license": "GPL-3.0-only",
   "type": "module",
-  "description": "The documentation site: Starlight builds docs/ into site/docs. Run it from the root: npm run docs.",
+  "description": "The website: Astro builds it into dist/, Starlight builds docs/. Run it from the root: npm run docs.",
   "dependencies": {
     "@astrojs/markdown-satteri": "0.5.0",
     "@astrojs/starlight": "0.43.3",

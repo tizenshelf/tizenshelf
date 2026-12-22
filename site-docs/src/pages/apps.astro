@@ -1,0 +1,75 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+import Card from "../components/Card.astro";
+import Icon from "../components/Icon.astro";
+import Page from "../components/Page.astro";
+import { catalog } from "../lib/catalog.mjs";
+import { isReviewed } from "../lib/entries.mjs";
+import { CATALOG_REPO, dayText } from "../lib/site.mjs";
+
+const { apps, version } = await catalog();
+const read = apps.filter(isReviewed);
+const scanned = apps.filter((app) => !isReviewed(app));
+---
+
+<Page
+  title="Apps for Samsung TVs, TizenShelf"
+  description="Every app in the TizenShelf store for Samsung TVs: what it is, who read it, and what it can do on your TV."
+  path="apps.html"
+  now="Apps"
+>
+  <main
+    id="main"
+    class="wrap list"
+    data-catalog-version={version}
+    data-apps={apps.length}
+    data-reviewed={read.length}
+  >
+    <h1>Apps</h1>
+    <p class="lead">The signed list that your TV reads.</p>
+    {
+      read.length > 0 && (
+        <section aria-labelledby="read">
+          <h2 id="read">Read by a person</h2>
+          <ul class="two">
+            {read.map((app) => (
+              <li id={app.id} data-app={app.id} data-version={app.source.tag ?? app.source.version}>
+                <a class="entry" href={`apps/${app.id}.html`}>
+                  <Card {app} />
+                  <div>
+                    <h3>{app.name}</h3>
+                    <p>{app.summary}</p>
+                    <span class="note">
+                      <Icon name="shield" />
+                      Reviewed {app.rollout.approvedBy === "human" && dayText(app.rollout.mergedAt)}
+                    </span>
+                  </div>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+    <section aria-labelledby="scanned">
+      <h2 id="scanned">Scanned, not read by a person</h2>
+      <p class="note">Your TV asks before it installs one.</p>
+      <ul class="many">
+        {
+          scanned.map((app) => (
+            <li id={app.id} data-app={app.id} data-version={app.source.tag ?? app.source.version}>
+              <a class="entry" href={`apps/${app.id}.html`}>
+                <Card {app} lazy />
+                <div>
+                  <h3>{app.name}</h3>
+                  <p>{app.summary}</p>
+                </div>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+    <p class="miss">Missing one? <a href={CATALOG_REPO + "/issues/new/choose"}>Propose it</a></p>
+  </main>
+</Page>

@@ -101,10 +101,10 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser }
   },
   {
-    // The website's scripts, run by the browsers that open its pages.
-    files: ["site/**/*.js"],
+    // The website's scripts, run by browsers.
+    files: ["site-docs/src/*.js"],
     extends: [js.configs.recommended],
-    languageOptions: { sourceType: "script", globals: globals.browser }
+    languageOptions: { globals: globals.browser }
   },
   {
     files: ["scripts/**/*.cjs", "fuzz/**/*.js"],

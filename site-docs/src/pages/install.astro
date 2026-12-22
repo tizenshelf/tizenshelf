@@ -1,0 +1,208 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+// open.js names the visitor's system on <html>, and the styles show that system's part. Without a
+// script, or on a system that has no installer here, the page leads to the list of all files.
+import Icon from "../components/Icon.astro";
+import Page from "../components/Page.astro";
+import { INSTALLERS, downloadUrl, filesHtml, sizeOf } from "../lib/installers.mjs";
+import { BASE } from "../lib/site.mjs";
+
+const product = BASE + "assets/product/";
+const filesOf = (name) => INSTALLERS.find(({ system }) => system === name).files;
+const NO_CERTIFICATE = "TizenShelf has no paid code-signing certificate.";
+
+// The first file is on the button; the words of the others stand beside it.
+const SYSTEMS = [
+  {
+    id: "windows",
+    label: "Download for Windows",
+    files: filesOf("Windows"),
+    warning: "Windows will warn you",
+    steps: [
+      "Open the file. Windows says that it protected your PC.",
+      "Choose <b>More info</b>, then <b>Run anyway</b>."
+    ],
+    why: NO_CERTIFICATE
+  },
+  {
+    id: "mac",
+    label: "Download for Mac",
+    first: "Apple silicon",
+    files: filesOf("Mac"),
+    warning: "Your Mac will warn you",
+    steps: [
+      "Open the file and drag the installer to <b>Applications</b>. Open it: the Mac stops it.",
+      "In <b>System Settings</b>, <b>Privacy &amp; Security</b>, choose <b>Open Anyway</b>."
+    ],
+    why: NO_CERTIFICATE
+  },
+  {
+    id: "linux",
+    label: "Download for Ubuntu",
+    files: filesOf("Linux"),
+    warning: "Which file is yours",
+    steps: [
+      "<b>Ubuntu</b> is also for Debian. <b>Flatpak</b> is for any other system than Fedora.",
+      "Open the file in your software app and install it."
+    ]
+  },
+  {
+    id: "android",
+    label: "Download for Android",
+    files: filesOf("Android"),
+    warning: "Android will ask you",
+    steps: ["Open the file. Android asks about unknown apps.", "Allow your browser for this install."],
+    why: "It asks this for apps that are not from Google Play."
+  }
+];
+const sizes = await Promise.all(SYSTEMS.map(({ files }) => sizeOf(files[0][1])));
+
+const SEE = [
+  { name: "It finds your TV", text: "Choose it from the list.", tv: "before", phone: "find" },
+  {
+    name: "It opens Developer mode with you",
+    text: "You see the same digits on both.",
+    tv: "check",
+    phone: "check"
+  },
+  {
+    name: "It installs the store",
+    text: "Once a free Samsung sign-in is done. About a minute.",
+    tv: "installing",
+    phone: "install"
+  },
+  { name: "Open it from Apps", text: "It stands on the TV’s home screen.", tv: "after", phone: "done" }
+];
+---
+
+<Page
+  title="Put TizenShelf on your TV"
+  description="Download the TizenShelf installer for Windows, Mac, Linux or Android, see what your system will ask, and set up a Samsung TV from 2017 or newer."
+  path="install.html"
+  now="Install"
+>
+  <main id="main">
+    <div class="wrap setup">
+      <div>
+        <h1>Put TizenShelf on your TV</h1>
+        <ul class="needs">
+          <li>
+            <Icon name="tv" /><span
+              >A Samsung TV from 2017 or newer. <a href="docs/compatibility.html">Is mine?</a></span
+            >
+          </li>
+          <li>
+            <Icon name="wifi" /><span
+              ><span class="this-computer">This computer</span><span class="this-phone"
+                >This phone</span
+              ><span class="this-other">A computer or an Android phone</span> on the TV’s network</span
+            >
+          </li>
+          <li><Icon name="person" />A free Samsung account</li>
+        </ul>
+        {
+          SYSTEMS.map(({ id, label, first, files, warning, steps, why }, i) => (
+            <div class={`system ${id}`}>
+              <div class="get">
+                <a class="btn main" href={downloadUrl(files[0][1])}>
+                  {label}
+                </a>
+                <span class="well off">
+                  <Icon name="check" />
+                  <span role="status" />
+                </span>
+                <span class="size note">
+                  {[first, sizes[i]].filter(Boolean).join(", ")}
+                  {files.slice(1).map(([name, file]) => (
+                    <a href={downloadUrl(file)}>{name}</a>
+                  ))}
+                </span>
+              </div>
+              <div class="warn">
+                <i class="edge off" />
+                <h2>
+                  <Icon name={why ? "warn" : "info"} />
+                  {warning}
+                </h2>
+                <ol>
+                  {steps.map((step) => (
+                    <li>
+                      <span set:html={step} />
+                    </li>
+                  ))}
+                </ol>
+                <p class="note">
+                  {why} <a href="docs/getting-started.html#when-the-system-warns-you">Check the file yourself</a>
+                </p>
+              </div>
+            </div>
+          ))
+        }
+        <div class="system iphone">
+          <p class="lead">
+            There is no installer for iPhone or iPad. Open this page on a computer or an Android
+            phone.
+          </p>
+          <div class="get"><button class="btn main" id="send" type="button">Send this page</button></div>
+        </div>
+        <div class="system none">
+          <div class="get"><a class="btn main" href="#files">Choose your file</a></div>
+        </div>
+      </div>
+      <figure class="pic window">
+        <img
+          src={product + "pc-check.webp"}
+          width="1280"
+          height="800"
+          alt="The installer: the TV’s address and the TV’s Developer mode, side by side."
+        />
+      </figure>
+    </div>
+
+    <section class="wrap" aria-labelledby="see-h">
+      <h2 id="see-h">What you will see</h2>
+      <ol class="see">
+        {
+          SEE.map(({ name, text, tv, phone }) => (
+            <li>
+              <div class="window on-computer">
+                <img
+                  class="tvw"
+                  src={`${product}tv-${tv}.webp`}
+                  width="698"
+                  height="566"
+                  alt=""
+                  loading="lazy"
+                />
+              </div>
+              <div class="window on-phone">
+                <picture>
+                  <source
+                    srcset={`${product}ph-${phone}-light.webp`}
+                    media="(prefers-color-scheme: light)"
+                  />
+                  <img
+                    src={`${product}ph-${phone}.webp`}
+                    width="540"
+                    height="1095"
+                    alt=""
+                    loading="lazy"
+                  />
+                </picture>
+              </div>
+              <p>
+                <b>{name}</b>
+                {text}
+              </p>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section class="wrap" aria-labelledby="files">
+      <h2 id="files">Every file</h2>
+      <Fragment set:html={filesHtml()} />
+    </section>
+  </main>
+</Page>

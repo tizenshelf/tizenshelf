@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The documentation site: Starlight renders docs/**/*.md into site/docs/, with search.
+// The website: the pages of src/pages/ and, with Starlight, docs/**/*.md under docs/, with search.
 // Build: npm run docs. Preview with reload while you write: npm run docs:dev.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -7,67 +7,38 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import { satteri } from "@astrojs/markdown-satteri";
+import { filesHtml } from "./src/lib/installers.mjs";
+import { BASE, REPO } from "./src/lib/site.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DOCS = join(ROOT, "docs");
 const SITE = join(ROOT, "site");
-const REPO = "https://github.com/tizenshelf/tizenshelf";
-const BASE = "/tizenshelf/docs";
 
-// The sidebar, in reading order. Every document in docs/ must be listed here.
+// The list beside each document, in reading order. docs/index.md lists every document.
 const NAV = {
-  "Use TizenShelf": [
-    "index",
-    "getting-started",
-    "compatibility",
-    "using-the-store",
-    "troubleshooting",
-    "tizenbrew",
-    "privacy",
-    "versioning"
-  ],
-  "Make apps": ["developers"],
-  "Work on the code": [
-    "architecture",
-    "flows/install-an-app",
-    "flows/update-the-store",
-    "flows/catalog-check",
-    "design",
-    "translating",
-    "ci",
-    "handoff",
-    "glossary"
-  ],
-  Security: ["trust", "security-model", "security/threat-model", "security/trust-recovery"]
+  "Use it": {
+    "getting-started": "Getting started",
+    compatibility: "Which TVs work",
+    "using-the-store": "Using the store",
+    troubleshooting: "Troubleshooting",
+    tizenbrew: "TizenBrew modules",
+    privacy: "Privacy"
+  },
+  "Build on it": {
+    developers: "Add your app",
+    architecture: "Architecture",
+    translating: "Translate",
+    index: "All documents"
+  }
 };
-const LABEL = { index: "All documents", handoff: "Certificate handoff" };
 
 const slugOf = (file) =>
   relative(DOCS, file).split(sep).join("/").replace(/\.md$/, "").toLowerCase();
-const listed = Object.values(NAV).flat();
+const all = readFileSync(join(DOCS, "index.md"), "utf8");
 const unlisted = readdirSync(DOCS, { recursive: true })
-  .filter((file) => file.endsWith(".md"))
-  .map((file) => slugOf(join(DOCS, file)))
-  .filter((slug) => !listed.includes(slug));
-if (unlisted.length)
-  throw new Error(`docs not in the sidebar of site-docs/astro.config.mjs: ${unlisted.join(", ")}`);
-
-// The download list of the home page, in place of the Markdown list between the same markers.
-const DOWNLOADS = readFileSync(join(ROOT, "scripts", "downloads.html"), "utf8");
-
-// The home, Safety and Apps pages carry a copy between the same markers; it must not differ.
-const squash = (text) =>
-  text
-    .replace(/\s*([<>])\s*/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
-for (const name of ["index.html", "apps.html", "safety.html"]) {
-  const copy = /<!-- downloads -->([\s\S]*?)<!-- \/downloads -->/.exec(
-    readFileSync(join(SITE, name), "utf8")
-  );
-  if (squash(copy?.[1] ?? "") !== squash(DOWNLOADS))
-    throw new Error(`site/${name}: the download list differs from scripts/downloads.html`);
-}
+  .map((file) => file.split(sep).join("/"))
+  .filter((file) => file.endsWith(".md") && file !== "index.md" && !all.includes(`](${file}`));
+if (unlisted.length) throw new Error(`docs/index.md does not list ${unlisted.join(", ")}`);
 
 /** Links in docs/ work on GitHub; this points them at the same thing on the site. */
 function siteLink(url, file) {
@@ -79,10 +50,10 @@ function siteLink(url, file) {
   }
   if (target.startsWith(DOCS + sep) && target.endsWith(".md")) {
     const slug = slugOf(target);
-    return `${BASE}/${slug === "index" ? "" : slug + ".html"}${frag}`;
+    return `${BASE}docs/${slug === "index" ? "" : slug + ".html"}${frag}`;
   }
   if (target.startsWith(SITE + sep))
-    return `/tizenshelf/${relative(SITE, target).split(sep).join("/")}${frag}`;
+    return `${BASE}${relative(SITE, target).split(sep).join("/")}${frag}`;
   return `${REPO}/${statSync(target).isDirectory() ? "tree" : "blob"}/main/${inRepo}${frag}`;
 }
 
@@ -109,7 +80,7 @@ const fitDocs = ({ fileURL }) => {
         inDownloads = true;
         ctx.replaceNode(node, {
           type: "html",
-          value: `<div class="not-content">${DOWNLOADS}</div>`
+          value: filesHtml()
         });
       } else if (node.value.trim() === "<!-- /downloads -->") {
         inDownloads = false;
@@ -129,45 +100,64 @@ const fitDocs = ({ fileURL }) => {
 export default defineConfig({
   site: "https://tizenshelf.github.io",
   base: BASE,
-  // Built inside this folder, where its packages resolve; scripts/build-docs.mjs moves it to site/docs.
-  outDir: "./dist",
-  // using-the-store.html, as before Starlight, so old addresses keep working.
+  publicDir: "../site",
+  // apps.html and docs/using-the-store.html, as before Astro, so old addresses keep working.
   build: { format: "file", inlineStylesheets: "never" },
   trailingSlash: "ignore",
+  // Astro's own default also takes a line break between a word and a link away.
+  compressHTML: true,
+  // Scripts are files too: the pages' policy allows an inline script only by its hash.
+  vite: {
+    build: { assetsInlineLimit: 0 },
+    // the store's sources, which the pages read, name the core package that way
+    resolve: { alias: { "@tizenshelf/core/dist": join(ROOT, "packages/core/src") } }
+  },
   // Prism marks code with classes for the theme to colour; other highlighters write inline styles.
   markdown: { processor: satteri({ mdastPlugins: [fitDocs] }), syntaxHighlight: "prism" },
   integrations: [
     starlight({
-      title: "TizenShelf docs",
+      title: "TizenShelf",
       description: "How to set up TizenShelf, use the store, and build and check it.",
-      favicon: "../assets/mark.svg",
-      logo: { src: "../site/assets/mark.svg", alt: "" },
-      social: [{ icon: "github", label: "GitHub", href: REPO }],
+      favicon: "/assets/mark.svg",
       editLink: { baseUrl: `${REPO}/edit/main/docs/` },
-      customCss: ["./src/evening.css"],
+      customCss: ["./src/site.css", "./src/docs/docs.css"],
+      // The site's bar and foot round one list and one column.
+      components: Object.fromEntries(
+        [
+          "ContentPanel",
+          "Footer",
+          "Header",
+          "PageFrame",
+          "PageTitle",
+          "Sidebar",
+          "ThemeProvider",
+          "TwoColumnContent"
+        ].map((name) => [name, `./src/docs/${name}.astro`])
+      ),
+      tableOfContents: false,
       // The site's own font, loaded early so the text does not move when it arrives.
       head: [
         {
           tag: "link",
           attrs: {
             rel: "preload",
-            href: "/tizenshelf/assets/fonts/Overpass-latin.woff2",
+            href: `${BASE}assets/fonts/Overpass-latin.woff2`,
             as: "font",
             type: "font/woff2",
             crossorigin: ""
           }
         }
       ],
-      markdown: { processedDirs: ["../docs"] },
+      markdown: { processedDirs: ["../docs"], headingLinks: false },
       expressiveCode: false,
       disable404Route: true,
-      sidebar: [
-        { label: "TizenShelf home", link: "https://tizenshelf.github.io/tizenshelf/" },
-        ...Object.entries(NAV).map(([label, slugs]) => ({
-          label,
-          items: slugs.map((slug) => (LABEL[slug] ? { slug, label: LABEL[slug] } : slug))
+      sidebar: Object.entries(NAV).map(([label, pages]) => ({
+        label,
+        items: Object.entries(pages).map(([slug, name]) => ({
+          slug: slug === "index" ? "docs" : `docs/${slug}`,
+          label: name
         }))
-      ]
+      }))
     })
   ]
 });

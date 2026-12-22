@@ -1,0 +1,18 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+import Search from "virtual:starlight/components/Search";
+import Foot from "../components/Foot.astro";
+import Icon from "../components/Icon.astro";
+---
+
+<slot name="header" />
+<div class="wrap docs">
+  <Search />
+  <nav class="side" aria-label="Documents"><slot name="sidebar" /></nav>
+  <details class="menu">
+    <summary><Icon name="menu" />Documents</summary>
+    <nav class="side" aria-label="Documents"><slot name="sidebar" /></nav>
+  </details>
+  <slot />
+</div>
+<Foot />
