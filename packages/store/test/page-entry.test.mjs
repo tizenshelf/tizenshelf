@@ -38,8 +38,8 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
       ["$WEBAPIS/webapis/webapis.js", "lang-it.js"]
     );
     await until(() => store.view().status === "ready", "the store is ready");
-    // Ready, but the strings are not: the splash stays, rather than a screen in English.
-    assert.match(root.textContent, /Starting TizenShelf/);
+    // Ready, but the strings are not: the start stays, rather than a screen in English.
+    assert.match(root.textContent, /^TizenShelf/);
     assert.doesNotMatch(root.textContent, /Search|Cerca/);
 
     // lang-it.js arrives and hands its strings over.

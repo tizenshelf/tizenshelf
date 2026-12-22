@@ -2,7 +2,7 @@
 // First run: one question with three answers, and OK on one answers it and goes on. The TV's
 // Developer Mode follows only while the TV refuses the store's own connection: that step asks the
 // TV by itself, and ends by itself. A scene of its own, with the store's mark large where Home has
-// its first app's picture, and no top bar.
+// its first app's picture (start-frame.tsx keeps it there), and no top bar.
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -15,7 +15,6 @@ import { addStrings, t } from "../i18n";
 import { Icon } from "../icons";
 import { At, Button } from "../kit";
 import { RunLine } from "../loading";
-import { Mark } from "../mark";
 import { registerScreen, router } from "../router";
 import { Qr } from "../search-qr";
 import { useStore } from "../state";
@@ -74,11 +73,6 @@ function Tile(props: { class: string; children: ComponentChildren }): VNode {
     </At>
   );
 }
-const MarkTile = (): VNode => (
-  <Tile class="fr-m">
-    <Mark size={TILE} />
-  </Tile>
-);
 
 /** Setup is done: the service stops showing first run. */
 function finish(): void {
@@ -134,7 +128,6 @@ export function FirstRun(): VNode | null {
             <span>{t("firstrun.ready")}</span>
           </h1>
         </Words>
-        <MarkTile />
       </div>
     );
   if (tvStep)
@@ -207,7 +200,6 @@ export function FirstRun(): VNode | null {
         </div>
         <p class="fr-s">{t("firstrun.later")}</p>
       </Words>
-      <MarkTile />
     </div>
   );
 }
@@ -242,8 +234,6 @@ addCss(
       String(OUT_MS) +
       "ms!important}}",
     ".fr-t{border-radius:35px;box-shadow:0 30px 50px rgba(0,0,0,.5)}",
-    // (the mark's own colours, so its rounder corners do not show)
-    ".fr-m{overflow:hidden;background:linear-gradient(135deg,#ffc58a,#ff8a4c 55%,#e5532e)}",
     ".fr-qr{display:flex;flex-direction:column;align-items:center;padding:44px 24px 0;text-align:center;background:#1a1817;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}",
     ".fr-qr b{margin-top:32px;" + small + ";font-weight:600;line-height:1.35}",
     ".fr-as{width:900px;margin-top:41px}",

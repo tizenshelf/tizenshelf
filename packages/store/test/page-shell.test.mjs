@@ -41,8 +41,7 @@ test("the shell renders the start state, then the routed screen under the top ba
   const fake = fakeIo();
   const store = createStore(fake.io);
   const starting = render(h(Shell, { store }));
-  assert.match(starting, /Starting TizenShelf/);
-  assert.match(starting, /os-splash/);
+  assert.match(starting, /os-start.*TizenShelf.*Starting/);
   assert.doesNotMatch(starting, /id="os-bar"/);
   store.start();
   await until(() => store.view().status === "ready", "the store is ready");
@@ -56,7 +55,7 @@ test("the shell renders the start state, then the routed screen under the top ba
   store.stop();
 });
 
-test("the shell keeps the splash until the first real data can render", async () => {
+test("the shell keeps the start until the first real data can render", async () => {
   const { Shell } = await import("../build/page/shell.js");
   const fake = fakeIo();
   const store = createStore(fake.io);
@@ -66,10 +65,10 @@ test("the shell keeps the splash until the first real data can render", async ()
     const view = store.view();
     return render(h(Shell, { store: { ...store, view: () => ({ ...view, state }) } }));
   };
-  // No snapshot yet, or the first catalog still downloading: the splash, never an empty screen.
-  assert.match(shown(null), /os-splash/);
+  // No snapshot yet, or the first catalog still downloading: the start, never an empty screen.
+  assert.match(shown(null), /os-start/);
   const loading = shown({ ...store.view().state, catalog: null, catalogLoading: true });
-  assert.match(loading, /os-splash/);
+  assert.match(loading, /os-start/);
   assert.doesNotMatch(loading, /id="os-bar"/);
   assert.match(shown({ ...store.view().state, catalogLoading: false }), /id="os-bar"/);
   store.stop();
@@ -124,7 +123,7 @@ test("a start that cannot finish says why and offers one retry on OK", async () 
     options.vnode = before;
     assert.match(html, title);
     assert.match(html, /Try again/);
-    assert.doesNotMatch(html, /os-splash|rail-home/);
+    assert.doesNotMatch(html, /os-start|rail-home/);
     // The one focusable item (the Button and its Focusable carry the same id).
     assert.deepEqual([...new Set(seen.map((p) => p.id))], ["start-retry"]);
     seen.pop().onSelect();
@@ -167,7 +166,7 @@ test("the page bundle is ES5 and its stylesheet has nothing Chromium 47 lacks", 
   assert.match(css, /#ff8a4c/);
   // the shell's own rules ship too, not only the screens'
   assert.match(css, /\.os-notice\{/);
-  assert.match(css, /@keyframes os-sp-stock\{/);
+  assert.match(css, /@keyframes st-up\{/);
   // the search field's caret blinks, as a text field's does
   assert.match(css, /\.sr-q i\{[^}]*animation:sr-blink [^}]*infinite/);
   assert.match(css, /@keyframes sr-blink\{50%\{opacity:0\}/);
