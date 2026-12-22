@@ -79,6 +79,13 @@ test("a version on revocations.json is never proposed, by the entry's id and tag
   assert.equal((await bumpEntry(current, resolver, download, other)).source.tag, "v1.1.0");
 });
 
+test("a release older than the listed one is refused and named", async () => {
+  const listed = { ...current, released: "2026-11-20" };
+  const bump = (released) => bumpEntry(listed, resolverFor({ ...next, released }), download);
+  await assert.rejects(bump("2026-11-19"), /demo-app: .* is older than the listed/);
+  assert.equal((await bump("2026-11-20")).released, "2026-11-20");
+});
+
 test("an entry that is already on the newest version is left alone", async () => {
   assert.equal(
     await bumpEntry(
