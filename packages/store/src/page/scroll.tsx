@@ -180,7 +180,15 @@ export function ScrollArea(props: {
         data-bleed={String(b)}
         data-page={props.page ? "1" : undefined}
         data-hint={props.hint}
-        data-off={start > 0 ? String(start) : undefined}
+        // (from here on as `sync` leaves an area with nothing below, which most are: it then
+        // changes nothing, and the area is laid out once as it opens, not twice)
+        data-off={String(start)}
+        data-end="1"
+        style={{
+          margin: "-" + String(b) + "px",
+          padding: String(b) + "px",
+          maxHeight: String(max + 2 * b) + "px"
+        }}
       >
         <div
           class="os-sa-c"
@@ -190,7 +198,7 @@ export function ScrollArea(props: {
         </div>
       </div>
       {props.hint ? null : (
-        <div class="os-more" data-layer="1">
+        <div class="os-more" data-layer="1" style={{ visibility: "hidden" }}>
           <Icon name="more" size={26} />
           <span>{t("common.moreBelow")}</span>
         </div>
