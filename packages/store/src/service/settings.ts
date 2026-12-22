@@ -19,6 +19,8 @@ export interface Settings {
   defaultPolicy: "auto" | "ask" | "manual";
   /** The first-run screens were finished. */
   firstRunDone: boolean;
+  /** The page showed its one invitation to scan the phone's code. */
+  phoneInvited: boolean;
   /** The store version whose "What is new" the page showed ("" for none). */
   newShown: string;
   /** Apps can be tried before they are in the catalog, and a computer can send them. */
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   earlyGroup: false,
   defaultPolicy: "ask",
   firstRunDone: false,
+  phoneInvited: false,
   newShown: "",
   testing: false
 };
@@ -68,6 +71,7 @@ function checked(key: keyof Settings, value: unknown): Settings[keyof Settings] 
       if (value !== "auto" && value !== "ask" && value !== "manual") throw bad(key);
       return value;
     case "firstRunDone":
+    case "phoneInvited":
     case "unreviewed":
     case "earlyGroup":
     case "testing":
@@ -83,7 +87,9 @@ export function createSettings(file: string, earlierVersionRan: boolean): Settin
   // store is set up. Only a TV with no settings file and no earlier store is a fresh install.
   let current: Settings = {
     ...DEFAULT_SETTINGS,
-    firstRunDone: saved !== null || earlierVersionRan
+    firstRunDone: saved !== null || earlierVersionRan,
+    // (the invitation is for a new store, too)
+    phoneInvited: saved !== null || earlierVersionRan
   };
   (Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]).forEach(function (key) {
     try {

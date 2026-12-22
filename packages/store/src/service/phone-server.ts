@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The phone page's server: a second listener on the TV's LAN address, only while the store runs.
-// A random path of six digits per start, a 4-character code shown on the TV pairs one phone, the
-// phone gets a session cookie. Five wrong paths or codes from one address in a minute lock that
+// Six digits in the path, a 4-character code shown on the TV pairs one phone, the phone gets a
+// cookie for 30 days, of which the TV keeps the hash (phones.ts). Five wrong paths or codes from one address in a minute lock that
 // address for a minute. Twenty wrong codes from all addresses together lock everyone and change the
 // code: a wrong code needs the right path, so only someone who knows it can do that. Wrong paths
 // from elsewhere never keep the owner's phone out; the code is the guard that counts for everyone.
-// Reachable from the phone: browse, install (queued as "phone") and queue events. Undo, remove
-// and settings have no route here at all.
+// Reachable from a phone that is in: browse, install (queued as "phone"; an app that asks first needs
+// the person's yes), stop the download it started, words for the TV's Search, and events. Undo,
+// remove and settings have no route here at all.
 // Under /computer, with a secret of its own, a computer sends apps to try (computer-routes.ts).
 // GET /ready needs no path and no code: one boolean for the installer (ready.ts, docs/handoff.md).
 
@@ -17,8 +18,11 @@ import type { Socket } from "net";
 import * as os from "os";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { READY_PATH, READY_PORT } from "@tizenshelf/core/dist/store-ready";
-import type { StoreEvent } from "./api";
+import { LETTERS_MAX, type Showing, type StoreEvent } from "./api";
 import type { ComputerRoutes } from "./computer-routes";
+import type { Phones } from "./phones";
+import { REMEMBER_MS, type Device } from "./remembered";
+import { plain } from "./util";
 
 // Not 2712: other TV apps serve their own phone pages there (Nuvio's certificate sign-in does).
 export const PHONE_PORT = READY_PORT;
@@ -30,7 +34,12 @@ const MAX_WRONG_ALL = 20;
 const COOKIE = "os_phone";
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 symbols: no I and O, no 0 and 1
 const MAX_BODY_BYTES = 2048;
-const KEEPALIVE_MS = 15000;
+/** A sign of life: the page says that the TV does not answer when a few of them are missing. */
+const ALIVE_MS = 2000;
+/** The most event streams at once; the oldest ends for a new one. */
+const MAX_STREAMS = 16;
+/** Texts for Search in a second, from all phones. */
+const MAX_TEXTS = 10;
 const ENTRY_ID = /^[a-z0-9-]{3,40}$/;
 const FILES: Record<string, string> = {
   "index.html": "text/html; charset=utf-8",
@@ -40,7 +49,7 @@ const FILES: Record<string, string> = {
 };
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
-  "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
+  "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 export interface PhoneDeps {
   /** The widget's folder; the phone page's files are in `<widgetDir>/phone`. */
@@ -50,13 +59,19 @@ export interface PhoneDeps {
   /** 0 picks a free port (tests). */
   port?: number;
   now(): number;
-  /** The store's /state; the phone gets a trimmed copy. */
+  /** The phones that are in, and the address's digits. */
+  phones: Phones;
+  /** The store's /state, only with apps for the phone; the phone gets a trimmed copy. */
   state(): unknown;
+  /** The TV's name and what the store shows there. */
+  tv(): PhoneTv;
   subscribe(listener: (event: StoreEvent) => void): () => void;
   emit(event: StoreEvent): void;
   /** Queues an install with reason "phone"; a rejection carries a `code`. */
-  install(entryId: string): Promise<void>;
-  /** A kept app icon by its SHA-256, or null. */
+  install(entryId: string, agreed: boolean): Promise<void>;
+  /** Stops a download that a phone started. */
+  stop(entryId: string): boolean;
+  /** A kept app icon or screenshot by its SHA-256, or null. */
   icon?(sha256: string): Buffer | null;
   /** What a computer may ask, under /computer (computer-routes.ts). */
   computer?: ComputerRoutes;
@@ -65,18 +80,26 @@ export interface PhoneDeps {
   log(event: string, detail?: unknown): void;
 }
 
+export interface PhoneTv extends Showing {
+  name: string;
+}
+
 export interface PhoneServer {
   /** `http://<tv-ip>:<port>/<six digits>/`, "" until the listener is up. */
   readonly url: string;
   /** The pairing code now valid (a fresh one once it expired or was used). */
   readonly code: string;
-  /** How many phones are paired in this run. */
+  /** How many phones paired in this run. */
   readonly paired: number;
   /** What kind of device paired last, for the TV's words: "android", "iphone", "ipad" or "". */
   readonly device: string;
   readonly port: number;
   /** Resolves true once listening, false when the port could not be taken. */
   ready: Promise<boolean>;
+  /** The TV shows something else: the phones hear it. */
+  tvChanged(): void;
+  /** Ends every phone; the page has a new address at once. */
+  forget(): void;
   close(): void;
 }
 
@@ -249,8 +272,8 @@ interface Pairing {
    * twentieth wrong code from all addresses together locks pairing for everyone.
    */
   wrong(ip: string, isCode: boolean): void;
-  /** Whether that address, or everyone, may not guess now. */
-  locked(ip: string): boolean;
+  /** For how many seconds that address, or everyone, may not guess now; 0 when it may. */
+  rest(ip: string): number;
   /** Stops the expiry timer. */
   stop(): void;
 }
@@ -302,10 +325,10 @@ function createPairing(now: () => number, renewed: () => void): Pairing {
         pairing.renew(at);
       }
     },
-    locked: function (ip) {
-      const at = now();
+    rest: function (ip) {
       const entry = failures[ip] as { lockedUntil: number } | undefined;
-      return (entry !== undefined && entry.lockedUntil > at) || everyone.lockedUntil > at;
+      const until = Math.max(entry?.lockedUntil ?? 0, everyone.lockedUntil);
+      return Math.max(0, Math.ceil((until - now()) / 1000));
     },
     stop: function () {
       clearTimeout(expiry);
@@ -317,14 +340,51 @@ function createPairing(now: () => number, renewed: () => void): Pairing {
 /** What one start of the phone server keeps. */
 interface PhoneRun {
   deps: PhoneDeps;
-  /** "/<six digits>/" */
-  base: string;
-  /** The session cookies of paired phones. */
-  sessions: Record<string, true>;
   pairing: Pairing;
-  streams: http.ServerResponse[];
+  streams: { phone: string; response: http.ServerResponse }[];
+  /** Entry id to the phone that started its install. */
+  started: Record<string, string>;
+  /** When the last texts for Search came. */
+  texts: number[];
   paired: number;
   device: string;
+}
+
+/** "/<six digits>/" */
+function baseOf(run: PhoneRun): string {
+  return "/" + run.deps.phones.digits() + "/";
+}
+
+function cookieFor(run: PhoneRun, secret: string): object {
+  const seconds = secret === "" ? 0 : REMEMBER_MS / 1000;
+  return {
+    "Set-Cookie":
+      COOKIE +
+      "=" +
+      secret +
+      "; Path=" +
+      baseOf(run) +
+      "; Max-Age=" +
+      String(seconds) +
+      "; HttpOnly; SameSite=Strict"
+  };
+}
+
+function tell(response: http.ServerResponse, event: string, data: unknown): void {
+  response.write("event: " + event + "\ndata: " + JSON.stringify(data) + "\n\n");
+}
+
+/** Ends the streams of phones that are not in any more, however they went. */
+function endForgotten(run: PhoneRun): void {
+  const known = run.deps.phones.list();
+  run.streams.slice().forEach(function (stream) {
+    const isIn = known.some(function (phone) {
+      return phone.id === stream.phone;
+    });
+    if (isIn) return;
+    tell(stream.response, "forgotten", {});
+    stream.response.end();
+  });
 }
 
 /** Answers 429 and returns true while that address, or everyone, may not guess. */
@@ -333,8 +393,9 @@ function refuseWhileLocked(
   request: http.IncomingMessage,
   response: http.ServerResponse
 ): boolean {
-  if (!run.pairing.locked(ipOf(request))) return false;
-  send(response, 429, { code: "TOO_MANY" }, { "Retry-After": "60" });
+  const seconds = run.pairing.rest(ipOf(request));
+  if (seconds === 0) return false;
+  send(response, 429, { code: "TOO_MANY", seconds: seconds }, { "Retry-After": String(seconds) });
   return true;
 }
 
@@ -354,8 +415,6 @@ function pair(
   }
   // One pairing per code: the next phone needs the code the TV shows after this one.
   run.pairing.renew(now);
-  const token = crypto.randomBytes(16).toString("hex");
-  run.sessions[token] = true;
   run.paired += 1;
   // (a browser on Android sends no model over plain http, only that it is Android)
   const agent = String(request.headers["user-agent"]);
@@ -367,22 +426,21 @@ function pair(
         ? "android"
         : "";
   run.deps.log("phone-paired", run.paired);
-  send(
-    response,
-    200,
-    { ok: true },
-    { "Set-Cookie": COOKIE + "=" + token + "; Path=" + run.base + "; HttpOnly; SameSite=Strict" }
-  );
+  const secret = run.deps.phones.add(run.device || "phone");
+  // (the ninth phone took the place of one)
+  endForgotten(run);
+  send(response, 200, { ok: true }, cookieFor(run, secret));
 }
 
 /** The store's state trimmed to what the phone page shows. */
-function phoneView(stateNow: unknown): unknown {
-  const state = (stateNow ?? {}) as {
+function phoneView(run: PhoneRun, phone: Device): unknown {
+  const state = (run.deps.state() ?? {}) as {
     apps?: { entryId: string; status: string; version: string; updateVersion?: string | null }[];
     queue?: unknown[];
     failures?: Record<string, { code: string }>;
     catalog?: { entries?: unknown[] } | null;
     icons?: Record<string, string>;
+    screenshots?: Record<string, string[]>;
   };
   const failures = state.failures ?? {};
   const codes: Record<string, string> = {};
@@ -401,31 +459,44 @@ function phoneView(stateNow: unknown): unknown {
     queue: state.queue ?? [],
     failures: codes,
     catalog: state.catalog ? { entries: state.catalog.entries ?? [] } : null,
-    icons: state.icons ?? {}
+    icons: state.icons ?? {},
+    screenshots: state.screenshots ?? {},
+    tv: run.deps.tv(),
+    // what this phone started, and so may stop
+    mine: Object.keys(run.started).filter(function (id) {
+      return run.started[id] === phone.id;
+    })
   };
 }
 
-/** The queue events, as Server-Sent Events. */
-function openStream(run: PhoneRun, response: http.ServerResponse): void {
+/**
+ * What happens on the TV, as Server-Sent Events: "queue" (a job's step), "state" (read it again),
+ * "tv" (what the TV shows), "alive", and as the last one "closed" or "forgotten".
+ */
+function openStream(run: PhoneRun, response: http.ServerResponse, phone: Device): void {
   response.writeHead(200, {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-store",
     Connection: "keep-alive"
   });
-  response.write(": ready\n\n");
-  run.streams.push(response);
+  tell(response, "alive", {});
+  const stream = { phone: phone.id, response: response };
+  run.streams.push(stream);
+  if (run.streams.length > MAX_STREAMS) run.streams[0].response.end();
   const unsubscribe = run.deps.subscribe(function (event) {
-    if (event.type !== "queue") return;
-    response.write("event: queue\ndata: " + JSON.stringify(event.data) + "\n\n");
+    if (event.type === "queue") tell(response, "queue", event.data);
+    if (event.type === "catalog") tell(response, "state", {});
   });
-  const keepalive = setInterval(function () {
-    response.write(": ping\n\n");
-  }, KEEPALIVE_MS);
+  const alive = setInterval(function () {
+    tell(response, "alive", {});
+    // (a phone's 30 days can end while its page is open)
+    endForgotten(run);
+  }, ALIVE_MS);
   // `end()` (a stop) emits "finish", not "close": either way nothing may write to it again.
   const release = function (): void {
-    clearInterval(keepalive);
+    clearInterval(alive);
     unsubscribe();
-    const at = run.streams.indexOf(response);
+    const at = run.streams.indexOf(stream);
     if (at >= 0) run.streams.splice(at, 1);
   };
   response.on("close", release);
@@ -458,26 +529,55 @@ function sendIcon(data: Buffer | null, response: http.ServerResponse): void {
     return;
   }
   response.writeHead(200, {
-    "Content-Type": "image/png",
+    "Content-Type": data[0] === 0xff ? "image/jpeg" : "image/png",
     "Cache-Control": "max-age=31536000, immutable",
     "X-Content-Type-Options": "nosniff"
   });
   response.end(data);
 }
 
-function install(
-  deps: PhoneDeps,
-  request: http.IncomingMessage,
-  response: http.ServerResponse
-): void {
-  const queued = readBody(request).then(function (body) {
-    const id = body.entryId;
-    if (typeof id !== "string" || !ENTRY_ID.test(id)) {
-      throw codedError("BAD_REQUEST", "entryId must be a catalog id");
-    }
-    return deps.install(id);
+function entryIdOf(body: Record<string, unknown>): string {
+  const id = body.entryId;
+  if (typeof id !== "string" || !ENTRY_ID.test(id)) {
+    throw codedError("BAD_REQUEST", "entryId must be a catalog id");
+  }
+  return id;
+}
+
+function install(run: PhoneRun, phone: Device, body: Record<string, unknown>): Promise<void> {
+  const id = entryIdOf(body);
+  return run.deps.install(id, body.agreed === true).then(function () {
+    run.started[id] = phone.id;
   });
-  answerQueued(deps, response, queued);
+}
+
+/** Stops only what this phone started; a job past its download goes on. */
+function stop(run: PhoneRun, phone: Device, body: Record<string, unknown>): void {
+  const id = entryIdOf(body);
+  if (!has(run.started, id) || run.started[id] !== phone.id || !run.deps.stop(id)) {
+    throw codedError("NOT_STOPPED", "There is no download of this phone to stop");
+  }
+}
+
+/** Words for the TV's Search: only while the store shows Home or Search. */
+function search(run: PhoneRun, body: Record<string, unknown>): void {
+  if (typeof body.text !== "string") throw codedError("BAD_REQUEST", "text must be a text");
+  const now = run.deps.now();
+  run.texts = run.texts.filter(function (at) {
+    return now - at < 1000;
+  });
+  if (run.texts.length >= MAX_TEXTS) throw codedError("TOO_FAST", "Too many texts in a second");
+  run.texts.push(now);
+  const page = run.deps.tv().page;
+  if (page !== "home" && page !== "search") return;
+  run.deps.emit({ type: "phone", data: { search: plain(body.text, LETTERS_MAX) } });
+}
+
+/** The phone leaves by itself. */
+function leave(run: PhoneRun, phone: Device, response: http.ServerResponse): void {
+  run.deps.phones.drop(phone.id);
+  endForgotten(run);
+  send(response, 200, { ok: true }, cookieFor(run, ""));
 }
 
 /** What a paired phone may ask, by "<method> <route>". */
@@ -485,17 +585,42 @@ function servePaired(
   run: PhoneRun,
   key: string,
   request: http.IncomingMessage,
-  response: http.ServerResponse
+  response: http.ServerResponse,
+  phone: Device
 ): void {
+  const withBody = function (work: (body: Record<string, unknown>) => void | Promise<void>): void {
+    answerQueued(run.deps, response, readBody(request).then(work));
+  };
   switch (key) {
     case "GET state":
-      send(response, 200, phoneView(run.deps.state()));
+      // used: its 30 days start again, on the TV and in the browser
+      send(
+        response,
+        200,
+        phoneView(run, phone),
+        run.deps.phones.used(phone.id) ? cookieFor(run, cookieOf(request)) : undefined
+      );
       return;
     case "GET events":
-      openStream(run, response);
+      openStream(run, response, phone);
       return;
     case "POST install":
-      install(run.deps, request, response);
+      withBody(function (body) {
+        return install(run, phone, body);
+      });
+      return;
+    case "POST stop":
+      withBody(function (body) {
+        stop(run, phone, body);
+      });
+      return;
+    case "POST search":
+      withBody(function (body) {
+        search(run, body);
+      });
+      return;
+    case "POST leave":
+      leave(run, phone, response);
       return;
     default:
       fail(response, 404, "NOT_FOUND");
@@ -508,7 +633,7 @@ function serveRoute(
   request: http.IncomingMessage,
   response: http.ServerResponse,
   route: string,
-  session: boolean
+  phone: Device | null
 ): void {
   if (request.method === "GET" && (route === "" || has(FILES, route))) {
     serveFile(run.deps.widgetDir, response, route === "" ? "index.html" : route);
@@ -527,7 +652,7 @@ function serveRoute(
       .then(undefined, dropRequest(run.deps, response));
     return;
   }
-  if (!session) {
+  if (!phone) {
     fail(response, 401, "NOT_PAIRED");
     return;
   }
@@ -536,7 +661,7 @@ function serveRoute(
     sendIcon(run.deps.icon ? run.deps.icon(icon[1]) : null, response);
     return;
   }
-  servePaired(run, String(request.method) + " " + route, request, response);
+  servePaired(run, String(request.method) + " " + route, request, response, phone);
 }
 
 /** A path outside the base: the address without its last slash, or a guess. */
@@ -546,9 +671,10 @@ function outsideBase(
   response: http.ServerResponse,
   path: string
 ): void {
-  if (path === run.base.slice(0, -1)) {
-    // the address as the TV shows it, without the last slash
-    response.writeHead(301, { Location: run.base });
+  const base = baseOf(run);
+  if (path === base.slice(0, -1)) {
+    // the address as the TV shows it, without the last slash; not for good: "Forget phones" ends it
+    response.writeHead(302, { Location: base });
     response.end();
     return;
   }
@@ -590,10 +716,6 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
   }
   const run: PhoneRun = {
     deps: deps,
-    // digits type on a phone's keyboard next to the address's own; a million of them, at most five
-    // guesses a minute from one address
-    base: "/" + sixDigits() + "/",
-    sessions: {},
     pairing: createPairing(
       function () {
         return deps.now();
@@ -603,6 +725,8 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
       }
     ),
     streams: [],
+    started: {},
+    texts: [],
     paired: 0,
     device: ""
   };
@@ -614,7 +738,8 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
   const sockets: Socket[] = [];
 
   const codeIsRight = function (request: http.IncomingMessage, code: string): boolean {
-    const right = !run.pairing.locked(ipOf(request)) && code.toUpperCase() === run.pairing.code();
+    const right =
+      run.pairing.rest(ipOf(request)) === 0 && code.toUpperCase() === run.pairing.code();
     // One computer or phone per code: the next needs the one the TV shows after it.
     if (right) run.pairing.renew(deps.now());
     else run.pairing.wrong(ipOf(request), true);
@@ -638,10 +763,19 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
       return;
     }
     // A paired phone goes on; anyone else is locked out as for wrong codes, the right path or not.
-    const inBase = path.startsWith(run.base);
-    const session = has(run.sessions, cookieOf(request));
-    if (!(session && inBase) && refuseWhileLocked(run, request, response)) return;
-    if (inBase) serveRoute(run, request, response, path.substring(run.base.length), session);
+    const base = baseOf(run);
+    const inBase = path.startsWith(base);
+    const known = inBase ? deps.phones.find(cookieOf(request)) : null;
+    // (the page itself says how long to wait. It comes for any six digits, so it tells nobody
+    // whether a guess was right)
+    const file = /^\/[0-9]{6}\/([a-z0-9.]*)$/.exec(path);
+    const isPage = request.method === "GET" && file && (file[1] === "" || has(FILES, file[1]));
+    if (isPage && run.pairing.rest(ipOf(request)) > 0) {
+      serveFile(deps.widgetDir, response, file[1] || "index.html");
+      return;
+    }
+    if (!known && refuseWhileLocked(run, request, response)) return;
+    if (inBase) serveRoute(run, request, response, path.substring(base.length), known);
     else outsideBase(run, request, response, path);
   };
   const server = http.createServer(function (request, response) {
@@ -669,7 +803,7 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
 
   const phone: PhoneServer = {
     get url() {
-      return host === "" ? "" : "http://" + host + run.base;
+      return host === "" ? "" : "http://" + host + baseOf(run);
     },
     get code() {
       return run.pairing.code();
@@ -702,6 +836,17 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
         resolve(true);
       });
     }),
+    tvChanged: function () {
+      const tv = deps.tv();
+      run.streams.forEach(function (stream) {
+        tell(stream.response, "tv", tv);
+      });
+    },
+    forget: function () {
+      deps.phones.forget();
+      run.pairing.renew(deps.now());
+      endForgotten(run);
+    },
     close: function () {
       closed = true;
       run.pairing.stop();
@@ -712,8 +857,10 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
       // The event streams end as a phone expects; every other connection is dropped (Node 4 has no
       // closeAllConnections). A stream that does not end is refused at its next request.
       const ending = run.streams.map(function (stream) {
-        const socket = stream.socket;
-        stream.end(function () {
+        const socket = stream.response.socket;
+        // (a TV that is switched off sends no such word: the page then says that it does not answer)
+        tell(stream.response, "closed", {});
+        stream.response.end(function () {
           if (socket) socket.destroy();
         });
         return socket;

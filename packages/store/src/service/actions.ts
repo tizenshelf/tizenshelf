@@ -2,7 +2,9 @@
 // What the page and the phone may ask the service to do, each request checked before it is
 // queued. Every refusal is a coded error, sent back as a rejected promise.
 
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { codedError } from "@tizenshelf/core/dist/errors";
+import { asksFirst } from "@tizenshelf/core/dist/labels";
 import type { Policy, StoreActions } from "./api";
 import { appIdOf, type AppRecord, type AppsStore } from "./apps";
 import type { Asks } from "./asks";
@@ -10,6 +12,8 @@ import type { CatalogSync } from "./catalog-sync";
 import type { DevApps } from "./dev-apps";
 import type { IdentityStore } from "./identity-store";
 import type { Job } from "./installer";
+import type { PhoneWindow } from "./phone-window";
+import type { Queue } from "./queue";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
 import type { StoreHealth } from "./store-health";
@@ -29,8 +33,8 @@ export interface ActionsDeps {
   tizen: TizenFacade;
   /** Queues a job unless another kind of job for that app waits or runs. */
   submit: (job: Job) => Promise<void>;
-  /** Stops the app's job while it downloads (queue.ts). */
-  cancel: (entryId: string) => boolean;
+  queue: Pick<Queue, "active" | "cancel">;
+  phones: () => Pick<PhoneWindow, "showing" | "forget">;
   /** Tells the installed apps what the store knows now (the notice file). */
   tellApps: () => void;
   refreshCatalog: () => Promise<void>;
@@ -38,7 +42,12 @@ export interface ActionsDeps {
 }
 
 export type Actions = StoreActions & {
-  install: (entryId: string, reason?: Job["reason"]) => Promise<void>;
+  /** From the phone. `agreed`: the person was asked first, where the app asks. */
+  installFromPhone: (entryId: string, agreed: boolean) => Promise<void>;
+  /** Stops a download that a phone started, and no other. */
+  stopFromPhone: (entryId: string) => boolean;
+  /** The app is in the phone's list: in the catalog, and not one that Settings hides there. */
+  onPhone: (entryId: string) => boolean;
 };
 
 /** Unreviewed (community) apps stay off the phone, which shows no warning, while the switch is off. */
@@ -100,22 +109,51 @@ export function createActions(d: ActionsDeps): Actions {
     return { kind: kind, entryId: entryId, reason: "user" };
   };
 
+  // An app to try and one of the community's own list install only from the TV: neither is here.
+  const phoneEntry = function (entryId: string): CatalogEntry | null {
+    const entry = d.catalog.entry(entryId);
+    return entry && !hiddenOnPhone(entry, d.settings) ? entry : null;
+  };
+
   return {
-    install: function (entryId: string, reason: Job["reason"] = "user") {
+    onPhone: function (entryId) {
+      return phoneEntry(entryId) !== null;
+    },
+    installFromPhone: function (entryId, agreed) {
+      return checked(
+        function () {
+          const entry = phoneEntry(entryId);
+          if (!entry) throw codedError("UNKNOWN_ENTRY", "The catalog has no such app");
+          if (d.apps.get(entryId)) throw codedError("JOB_RUNNING", "That app is already installed");
+          if (asksFirst(entry) && !agreed) {
+            throw codedError("NOT_AGREED", "This app is installed only after a yes");
+          }
+        },
+        function () {
+          return d.submit({ kind: "install", entryId: entryId, reason: "phone" });
+        }
+      );
+    },
+    stopFromPhone: function (entryId) {
+      return d.queue.active(entryId)?.reason === "phone" && d.queue.cancel(entryId);
+    },
+    forgetPhones: function () {
+      return checked(d.phones().forget, resolved);
+    },
+    showing: function (view) {
+      return checked(function () {
+        d.phones().showing(view);
+      }, resolved);
+    },
+    install: function (entryId) {
       return checked(
         function () {
           // (on the TV the page warns before a listed community app is installed)
           known(entryId, true);
-          // (an app to try installs only from the TV, which says first that it is not in the catalog)
-          const hidden =
-            d.testing.entry(entryId) ?? hiddenOnPhone(d.catalog.entry(entryId), d.settings);
-          if (reason === "phone" && hidden) {
-            throw codedError("UNKNOWN_ENTRY", "The catalog has no such app");
-          }
           if (d.apps.get(entryId)) throw codedError("JOB_RUNNING", "That app is already installed");
         },
         function () {
-          return d.submit({ kind: "install", entryId: entryId, reason: reason });
+          return d.submit(userJob("install", entryId));
         }
       );
     },
@@ -136,7 +174,7 @@ export function createActions(d: ActionsDeps): Actions {
     },
     cancel: function (entryId) {
       // past its download the job goes on: a half install on the TV is worse than the wait
-      d.cancel(entryId);
+      d.queue.cancel(entryId);
       return Promise.resolve();
     },
     asked: function (entryId) {

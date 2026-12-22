@@ -433,8 +433,14 @@ minutes. Enter the code that the TV shows now.
 minute, the TV locks your phone's address. Wait, then enter the code that the
 TV shows now.
 
-**The page stopped working.** The phone page closes one minute after you
-close the store. Open the store and scan the new code.
+**"TizenShelf is closed."** The phone page closes one minute after you close
+the store. Open the store on the TV. The page goes on by itself.
+
+**"The TV does not answer."** The TV is off, or the phone is not in the same
+Wi-Fi. The page tries again by itself.
+
+**"Scan the code again."** The TV forgot this phone: somebody disconnected it,
+or you did not use it for 30 days.
 
 ## Questions
 

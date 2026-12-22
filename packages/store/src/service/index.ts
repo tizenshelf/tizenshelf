@@ -14,7 +14,7 @@ import { NOTICE_FILE } from "./notice-file";
 import { findDataDir } from "./private-data";
 import { endWhenReplaced } from "./replaced";
 import { createTizenFacade, locateDataDir } from "./tizen-facade";
-import { hasOwnAddress } from "./tv-rest";
+import { hasOwnAddress, tvName } from "./tv-rest";
 import { testConfig } from "./test-config";
 
 const STAGE_DIR = "/home/owner/share/tmp/sdk_tools";
@@ -89,6 +89,9 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
       log: sink.log,
       hasOwnAddress: function () {
         return hasOwnAddress();
+      },
+      tvName: function () {
+        return tvName();
       },
       handedOver: watchVersion,
       ...(test ? { mirrors: test.mirrors, root: test.root } : {}),

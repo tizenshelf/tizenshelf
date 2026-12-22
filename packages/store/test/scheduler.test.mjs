@@ -595,8 +595,10 @@ test("first run is not done on a fresh install, and done for a store in use befo
   const dir = tempDir("os-settings-");
   const file = path.join(dir, "settings.json");
   assert.equal(createSettings(file, false).get().firstRunDone, false, "no settings file");
+  assert.equal(createSettings(file, false).get().phoneInvited, false, "one invitation to come");
   writeFileSync(file, JSON.stringify({ quietStart: "22:00" }));
   assert.equal(createSettings(file, false).get().firstRunDone, true, "an older store's file");
+  assert.equal(createSettings(file, false).get().phoneInvited, true, "no invitation there");
   writeFileSync(file, JSON.stringify({ firstRunDone: false }));
   assert.equal(createSettings(file, false).get().firstRunDone, false, "first run left unfinished");
 });
