@@ -69,7 +69,7 @@ export { checkImage, imageInfo, imageType } from "./image";
 export { readPng, startColours, titleContrast } from "./start-colours";
 export { packModule, repackWgt } from "./packer";
 export type { PackInput, RuntimeFiles } from "./packer";
-export { counterOf, packageIdFor, widgetVersionFor } from "./package-id";
+export { counterOf, packageIdFor, trialPackageIdFor, widgetVersionFor } from "./package-id";
 export { moduleFileUrl, parseModuleSpec, readModuleManifest } from "./module-source";
 export type { ModuleManifest, ModuleSpec } from "./module-source";
 export { sdbPull, sdbPush } from "./sdb-sync";
