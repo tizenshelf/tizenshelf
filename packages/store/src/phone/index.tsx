@@ -1,141 +1,240 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The phone page's entry: pairs with the TV (code from the QR's #fragment or typed), then shows the
-// catalog and the queue, or the one app an app page's QR named. State is the phone server's
-// trimmed /state plus its queue events.
+// The phone page: lets the phone in with the code of the QR (or a typed one), then follows what the
+// TV does. This file holds what is true now; stage.tsx shows it. Each place (an app, its question,
+// the TV's page) is a step of the browser's Back.
 
-import { h, render } from "preact";
-import { useEffect, useState } from "preact/hooks";
-import { iconAddresses } from "../page/entry-info";
-import { isRtl, setLanguage } from "../page/i18n";
-import { setIconSources } from "../page/kit";
-import { install, loadState, pair, readAddress, type PairResult, type PhoneState } from "./net";
-import { Loading } from "../page/loading";
+import { h, render, type VNode } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { isRtl, language, setLanguage } from "../page/i18n";
 import {
-  DetailView,
-  Dock,
-  failedText,
-  Header,
-  installFailed,
-  ListBones,
-  ListView,
-  PairView
-} from "./views";
+  ask,
+  listen,
+  loadState,
+  pair,
+  readAddress,
+  type PhoneJob,
+  type PhoneState,
+  type Refusal
+} from "./net";
+import { type Place, Stage } from "./stage";
+import { CodePage, EndedPage, type Front, LockedPage, type Refused } from "./views";
 
-export function App(): ReturnType<typeof h> {
-  const [state, setState] = useState<PhoneState | "unpaired" | "loading" | "unreachable">(
-    "loading"
+/** Why the page shows no apps. "left": the phone disconnected itself. */
+type Door = Exclude<Refusal, { is: "lost" }> | { is: "left" };
+
+/** The TV is tried again this long after it did not answer. */
+const RETRY_MS = 1000;
+
+function App(): VNode {
+  const address = useRef(readAddress(location.hash));
+  const [state, setState] = useState<PhoneState | null>(null);
+  const [front, setFront] = useState<Front | null>(
+    address.current.code.length === 4 ? "wait" : null
   );
-  const [pairError, setPairError] = useState<Exclude<PairResult, "ok"> | null>(null);
+  const [door, setDoor] = useState<Door | null>(null);
+  const [wrong, setWrong] = useState("");
   const [busy, setBusy] = useState(false);
-  const [query, setQuery] = useState("");
-  const fromAddress = readAddress(location.hash);
-  const [open, setOpen] = useState<string | null>(fromAddress.app);
-  const [notice, setNotice] = useState("");
-  const [asked, setAsked] = useState("");
+  const [place, setPlace] = useState<Place>({});
+  const [asked, setAsked] = useState<string[]>([]);
+  const [refused, setRefused] = useState<Refused | null>(null);
+  const [listening, setListening] = useState(false);
+  const first = useRef(false);
+  const now = useRef({ state, front, asks: 0 });
+  now.current = { ...now.current, state, front };
 
-  const refresh = async (): Promise<void> => {
-    const next = await loadState();
-    // Relative to the page, under the phone server's random path.
-    if (next && next !== "unpaired") setIconSources(iconAddresses("icon/", next.icons));
-    setState(next === null ? "unreachable" : next);
+  /** What the TV answered. A phone that is let in, or in again, hears "Connected" first. */
+  const take = (answer: PhoneState | Refusal, joined: boolean): void => {
+    if (!("is" in answer)) {
+      const { front: before, state: had } = now.current;
+      setState(answer);
+      setDoor(null);
+      setListening(true);
+      if (!had) {
+        const app = address.current.app ?? (history.state as Place | null)?.app;
+        history.replaceState({}, "");
+        if (app && answer.catalog?.entries.some((entry) => entry.id === app)) to({ app });
+      }
+      if (joined || before === "lost" || before === "closed") setFront("joined");
+      else if (before === "wait") setFront(null);
+      return;
+    }
+    setListening(false);
+    if (answer.is !== "lost") {
+      setState(null);
+      setPlace({});
+      setDoor(answer);
+      return;
+    }
+    setDoor(null);
+    if (now.current.front !== "closed") setFront("lost");
   };
-  const doPair = async (code: string): Promise<void> => {
+  /** Reads the state; an answer that a later question overtook is dropped. */
+  const refresh = async (joined = false, patience?: number): Promise<void> => {
+    const mine = (now.current.asks += 1);
+    const answer = await loadState(patience);
+    if (mine === now.current.asks) take(answer, joined);
+  };
+  const enter = async (code: string): Promise<void> => {
     setBusy(true);
-    const result = await pair(code);
+    const answer = await pair(code);
+    if (answer === "ok") {
+      first.current = true;
+      setFront("wait");
+      await refresh(true);
+    } else if (answer === "bad") {
+      setWrong(code);
+      setDoor({ is: "code" });
+    } else take(answer, false);
     setBusy(false);
-    setPairError(result === "ok" ? null : result);
-    // after a refused code too: a code from the QR that fails leaves the page on its bones otherwise
-    await refresh();
+  };
+  const to = (next: Place): void => {
+    history.pushState(next, "");
+    setPlace(next);
+  };
+  const leaving = useRef(false);
+  const back = (): void => {
+    // (a second touch before the browser went back would leave the page)
+    if (leaving.current || Object.keys((history.state as Place | null) ?? {}).length === 0) return;
+    leaving.current = true;
+    history.back();
   };
 
   useEffect(() => {
-    // The QR carries the code after the #; use it once and drop it from the address bar.
-    const fromQr = fromAddress.code;
-    if (fromQr.length === 4) {
-      history.replaceState(null, "", location.pathname);
-      void doPair(fromQr).then(() => undefined);
-    } else {
-      void refresh();
-    }
+    const stepped = (event: PopStateEvent): void => {
+      leaving.current = false;
+      setPlace((event.state as Place | null) ?? {});
+    };
+    addEventListener("popstate", stepped);
+    // the QR's code is used once, and is gone from the address
+    if (location.hash) history.replaceState(history.state, "", location.pathname);
+    if (address.current.code.length === 4) void enter(address.current.code);
+    else void refresh();
+    // (a phone that the TV knows sees the apps at once, or after a moment that the TV waits)
+    const slow = setTimeout(() => {
+      if (!now.current.state) setFront((is) => is ?? "wait");
+    }, 300);
+    return () => {
+      clearTimeout(slow);
+      removeEventListener("popstate", stepped);
+    };
   }, []);
 
-  const paired = typeof state === "object";
   useEffect(() => {
-    if (!paired) return;
-    const stream = new EventSource("events");
-    stream.addEventListener("queue", () => {
-      void refresh();
+    if (!listening) return;
+    return listen({
+      job: (job: PhoneJob) => {
+        setState((had) => {
+          const at = had?.queue.find((one) => one.entryId === job.entryId);
+          if (!had || !at) return had;
+          const next: PhoneJob = { ...at, state: "running", step: job.step, percent: job.percent };
+          return { ...had, queue: had.queue.map((one) => (one === at ? next : one)) };
+        });
+        // a step of a job that runs is all there is to know; else something began or ended
+        const runs = now.current.state?.queue.some((one) => one.entryId === job.entryId);
+        if (!runs || ["queued", "done", "failed", "cancelled"].includes(String(job.step)))
+          void refresh();
+      },
+      state: () => void refresh(),
+      tv: (tv) => {
+        setState((had) => had && { ...had, tv });
+      },
+      end: (how) => {
+        setListening(false);
+        if (how === "forgotten") setDoor({ is: "ended" });
+        else setFront(how === "closed" ? "closed" : "lost");
+      }
     });
-    return () => {
-      stream.close();
-    };
-  }, [paired]);
+  }, [listening]);
 
-  // What the TV answered: pairing, or the list and an app's page.
-  const page = (current: Exclude<typeof state, "loading">): ReturnType<typeof h> => {
-    if (typeof current !== "object") {
-      return (
-        <PairView
-          error={current === "unreachable" ? "error" : pairError}
-          busy={busy}
-          onPair={(code) => void doPair(code)}
-        />
+  // the TV is away: asked again and again. It is back: "Connected", and then the page as it was.
+  useEffect(() => {
+    if (front === "joined") {
+      const timer = setTimeout(
+        () => {
+          setFront(null);
+        },
+        first.current ? 1550 : 1300
       );
+      return () => {
+        clearTimeout(timer);
+      };
     }
-    const onInstall = (id: string): void => {
-      setAsked("");
-      void install(id).then(async (code) => {
-        setNotice(code === "" ? "" : failedText(code));
-        // (the state read first: it has no failure of an earlier try any more)
-        await refresh();
-        if (code === "") setAsked(id);
-      });
+    if (front !== "lost" && front !== "closed") return;
+    let here = true;
+    const again = async (): Promise<void> => {
+      await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+      while (here) {
+        if (!document.hidden) await refresh(false, RETRY_MS);
+        await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+      }
     };
-    const said = notice || installFailed(current, asked);
-    const entry = open ? current.catalog?.entries.find((item) => item.id === open) : undefined;
+    void again();
+    return () => {
+      here = false;
+    };
+  }, [front]);
+
+  const install = async (id: string, agreed: boolean): Promise<void> => {
+    setAsked((had) => had.concat(id));
+    setRefused(null);
+    const code = await ask("install", { entryId: id, agreed });
+    if (code && code !== "NETWORK" && code !== "JOB_RUNNING" && code !== "NOT_PAIRED")
+      setRefused({ id, code });
+    await refresh();
+    setAsked((had) => had.filter((one) => one !== id));
+  };
+
+  if (door) {
+    const text =
+      door.is === "code" ? (
+        <CodePage wrong={wrong} busy={busy} onCode={(code) => void enter(code)} />
+      ) : door.is === "locked" ? (
+        <LockedPage
+          seconds={door.seconds}
+          onOver={() => {
+            setWrong("");
+            void refresh();
+          }}
+        />
+      ) : (
+        <EndedPage here={door.is === "left"} />
+      );
     return (
-      <div>
-        <Header />
-        {said ? <div class="msg">{said}</div> : null}
-        {entry ? (
-          <DetailView
-            entry={entry}
-            state={current}
-            onBack={() => {
-              setOpen(null);
-            }}
-            onInstall={onInstall}
-          />
-        ) : (
-          <ListView
-            state={current}
-            query={query}
-            onQuery={setQuery}
-            onOpen={setOpen}
-            onInstall={onInstall}
-          />
-        )}
-        <Dock state={current} />
+      <div class="f">
+        <div class="v co" key={door.is}>
+          {text}
+        </div>
       </div>
     );
-  };
-  // Bones until the first answer comes (none at all when it comes at once), then the page.
+  }
+  if (!state && !front) return <div class="f" />;
   return (
-    <Loading busy={state === "loading"} skeleton={<ListBones />}>
-      {state === "loading" ? null : page(state)}
-    </Loading>
+    <Stage
+      state={state}
+      front={front ?? (place.tv ? "tv" : null)}
+      place={place}
+      first={first}
+      asked={asked}
+      refused={refused}
+      onOpen={to}
+      onBack={back}
+      onInstall={(id, agreed) => void install(id, agreed)}
+      onStop={(id) => void ask("stop", { entryId: id }).then(() => refresh())}
+      onLeave={() => {
+        setListening(false);
+        void ask("leave").then(() => {
+          setState(null);
+          setDoor({ is: "left" });
+        });
+      }}
+    />
   );
 }
 
 const root = document.getElementById("root");
 if (root) {
   setLanguage(navigator.language);
-  document.documentElement.lang = navigator.language;
+  document.documentElement.lang = language();
   document.documentElement.dir = isRtl() ? "rtl" : "ltr";
-  render(
-    <div>
-      <App />
-    </div>,
-    root
-  );
+  render(<App />, root);
 }

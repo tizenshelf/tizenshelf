@@ -27,34 +27,38 @@
       "name": "Sample Media Centre Extended Edition Pro",
       "category": "audio",
       "badge": "reviewed",
-      "tag": "v12.34.567-beta.12"
+      "tag": "v12.34.567-beta.12",
+      "requires": ["own-server", "account", "subscription"]
     },
     {
       "id": "sample-game",
       "name": "Sample Game",
       "category": "games",
-      "badge": "community"
+      "badge": "community",
+      "effects": ["listens"]
     }
   ],
   "states": [
     {
-      "name": "pair",
+      "name": "code",
       "status": 401
     },
     {
-      "name": "pair-wrong",
+      "name": "code-wrong",
       "status": 401,
       "pair": 403,
       "hash": "ABCD"
     },
     {
       "name": "locked",
-      "status": 401,
-      "pair": 429,
-      "hash": "ABCD"
+      "status": 429
     },
     {
-      "name": "unreachable",
+      "name": "ended",
+      "status": 404
+    },
+    {
+      "name": "lost",
       "status": 500
     },
     {
@@ -65,30 +69,105 @@
           "status": "installed",
           "version": "1.2.0"
         }
-      ]
+      ],
+      "tv": {
+        "page": "home",
+        "app": "nuvio"
+      }
     },
     {
-      "name": "search",
-      "apps": [
+      "name": "list-busy",
+      "queue": [
+        {
+          "entryId": "tizentube",
+          "kind": "install",
+          "state": "running",
+          "step": "download",
+          "percent": 42
+        },
         {
           "entryId": "jellyfin",
-          "status": "installed",
-          "version": "1.2.0"
+          "kind": "install",
+          "state": "queued"
         }
       ],
-      "type": "sample"
+      "tv": {
+        "page": "home",
+        "app": "tizentube"
+      }
+    },
+    {
+      "name": "search-one",
+      "type": "extended",
+      "tv": {
+        "page": "search",
+        "letters": "extended"
+      }
     },
     {
       "name": "search-none",
-      "type": "zzzz"
+      "type": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
     },
     {
-      "name": "installing",
+      "name": "app",
+      "click": ["[data-id=\"sample-media\"] button"]
+    },
+    {
+      "name": "app-asks",
+      "click": ["[data-id=\"sample-game\"] button", ".ap1 .wh"]
+    },
+    {
+      "name": "app-down",
+      "click": ["[data-id=\"sample-media\"] button"],
+      "queue": [
+        {
+          "entryId": "sample-media",
+          "kind": "install",
+          "state": "running",
+          "step": "download",
+          "percent": 100
+        }
+      ],
+      "mine": ["sample-media"]
+    },
+    {
+      "name": "app-wait",
+      "click": ["[data-id=\"sample-media\"] button"],
+      "queue": [
+        {
+          "entryId": "sample-media",
+          "kind": "install",
+          "state": "running",
+          "step": "sign"
+        }
+      ]
+    },
+    {
+      "name": "app-done",
+      "click": ["[data-id=\"sample-media\"] button"],
       "apps": [
         {
-          "entryId": "jellyfin",
+          "entryId": "sample-media",
           "status": "installed",
           "version": "1.2.0"
+        }
+      ]
+    },
+    {
+      "name": "app-failed",
+      "click": ["[data-id=\"sample-media\"] button"],
+      "failures": {
+        "sample-media": "INSTALL_REFUSED_AUTHOR"
+      }
+    },
+    {
+      "name": "your-tv",
+      "click": [".tvb"],
+      "apps": [
+        {
+          "entryId": "sample-media",
+          "status": "installed",
+          "version": "v12.34.567-beta.12"
         }
       ],
       "queue": [
@@ -97,22 +176,13 @@
           "kind": "install",
           "state": "running",
           "step": "download",
-          "percent": 40
-        },
-        {
-          "entryId": "nuvio",
-          "kind": "install",
-          "state": "queued"
+          "percent": 42
         }
-      ]
-    },
-    {
-      "name": "detail",
-      "click": ".row"
-    },
-    {
-      "name": "detail-dated",
-      "click": ".row:nth-child(3)"
+      ],
+      "tv": {
+        "page": "home",
+        "app": "tizentube"
+      }
     }
   ]
 }

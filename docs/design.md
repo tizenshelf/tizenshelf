@@ -12,7 +12,7 @@ bring the colour, and the thing with the focus lifts.
 - The ground is a warm near-black. Text is white. Secondary text is the same
   white, less opaque, never a grey of its own.
 - Colour comes from the apps' pictures and icons. The store adds none.
-- Terracotta belongs to the mark and the phone page only.
+- Terracotta belongs to the mark only.
 - Amber means attention: a warning or a failure. Success is white text with a
   tick.
 - Never use colour alone to say something. Put a word or a sign with it.
@@ -57,6 +57,13 @@ The focus is the pointer. A person must find it at once, from the sofa.
 - A shadow is drawn once, on a layer of its own. Its opacity changes, the
   shadow does not.
 - The TV's setting for less motion is obeyed.
+
+## The phone page
+
+It has the same look, for a hand
+([`css.ts`](../packages/store/src/phone/css.ts)). What a person presses is at
+the bottom, at least 44 px high. Text grows to 200 %. The small TV is drawn
+from the store's own state, never from a picture of the screen.
 
 ## What the TV's browser cannot do
 

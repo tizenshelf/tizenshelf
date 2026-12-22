@@ -33,6 +33,11 @@ const entry = (extra = {}) => ({
 const state = (extra = {}) => ({
   apps: [],
   queue: [],
+  failures: {},
+  icons: {},
+  screenshots: {},
+  mine: [],
+  tv: { name: "", page: "home", app: "", letters: "" },
   catalog: { entries: [entry()] },
   ...extra
 });
@@ -43,10 +48,10 @@ test("the phone page builds for modern browsers and is served by the phone serve
   assert.match(html, /name="viewport"/);
   assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)[^>]*>/i);
   const css = readFileSync(path.join(stage, "phone", "phone.css"), "utf8");
-  assert.match(css, /#fff8f5/); // the light surface
-  assert.match(css, /#9a4521/); // the terracotta primary
-  assert.match(css, /@media \(prefers-color-scheme:dark\)\{[^}]*#1a110d/); // the dark scheme
-  assert.doesNotMatch(css, /var\(--|display:grid|[{;]gap:|backdrop-filter/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
+  // what moves, moves by transform (and scale) and opacity alone
+  for (const [, what] of css.matchAll(/transition:([^;}]*)/g))
+    assert.match(what, /^(scale|opacity|none)/);
   const js = readFileSync(path.join(stage, "phone", "phone.js"), "utf8");
   assert.doesNotMatch(js, /tizenshelf\.local/);
   const { startPhoneServer } = require("../build/service/phone-server.js");
@@ -83,232 +88,178 @@ test("every phone string key used in the views is defined", async () => {
   for (const key of used) assert.notEqual(t(key), key, key);
 });
 
-test("the list shows icon, badge and an install button per state", async () => {
-  const { ListView } = await import("../build/phone/views.js");
-  const props = (s) => ({ state: s, query: "", onQuery() {}, onOpen() {}, onInstall() {} });
-  const idle = render(h(ListView, props(state())));
-  assert.match(idle, /Demo App/);
-  assert.match(idle, /Reviewed/);
-  assert.match(idle, />Install on TV</);
-  const installed = render(
-    h(
-      ListView,
-      props(state({ apps: [{ entryId: "demo-app", status: "installed", version: "1" }] }))
-    )
-  );
-  assert.match(installed, /disabled/);
-  assert.match(installed, />Installed</);
-  const queued = render(
-    h(
-      ListView,
-      props(state({ queue: [{ entryId: "demo-app", kind: "install", state: "queued" }] }))
-    )
-  );
-  assert.match(queued, />Queued</);
-  const job = { entryId: "demo-app", kind: "remove", state: "running" };
-  const removing = render(h(ListView, props(state({ queue: [job] }))));
-  assert.match(removing, />Removing</);
-  const none = render(h(ListView, { ...props(state()), query: "zzz" }));
-  assert.match(none, /No app matches/);
-  assert.match(none, /0 apps/);
-  assert.match(render(h(ListView, { ...props(state()), query: "VIDEO" })), /Demo App/);
-});
+const view = async (name, props) => {
+  const views = await import("../build/phone/views.js");
+  return render(h(views[name], props));
+};
+const none = () => undefined;
 
-test("the app page has the checks and the access list with the DevTools warning", async () => {
-  const { DetailView } = await import("../build/phone/views.js");
-  const out = render(
-    h(DetailView, { entry: entry(), state: state(), onBack() {}, onInstall() {} })
-  );
-  for (const stop of ["Source", "Pinned", "Reviewed", "Your TV"])
-    assert.match(out, new RegExp(">" + stop + "<"));
-  assert.match(out, /Sites it may reach<ul><li>youtube\.com<\/li><\/ul>/);
-  assert.match(out, /Media keys on the remote/);
-  assert.match(out, /DevTools open on your network/);
-  assert.match(out, /1\.9\.0/);
-  assert.match(out, /2\.4 MB/);
-  assert.match(out, /github\.com\/demo\/app/);
-});
-
-test("an install the TV could not finish says why on the phone", async () => {
-  const { installFailed } = await import("../build/phone/views.js");
-  const failures = { "demo-app": "INSTALL_REFUSED_AUTHOR", other: "SDB_TIMEOUT" };
+test("an app stands where the TV's queue, its apps and its last failure say", async () => {
+  const { standingOf } = await import("../build/phone/views.js");
+  const at = (extra, ...more) => standingOf(state(extra), "demo-app", ...more);
+  const job = (extra) => ({ queue: [{ entryId: "demo-app", kind: "install", ...extra }] });
+  assert.deepEqual(at({}), { is: "free" });
+  assert.deepEqual(at(job({ state: "running", step: "download", percent: 42 })), {
+    is: "down",
+    share: 0.42
+  });
+  assert.equal(at(job({ state: "running", step: "sign" })).words, "phone.sign");
+  assert.equal(at(job({ state: "running", step: "install" })).words, "phone.installing");
   assert.equal(
-    installFailed(state({ failures }), "demo-app"),
-    "An earlier TizenShelf installed this app. Update it on the TV."
+    at({ queue: [{ ...job().queue[0], kind: "remove", state: "running" }] }).words,
+    "phone.remove"
   );
-  assert.match(installFailed(state({ failures }), "other"), /could not add that app/);
-  // not what this phone asked for, and not while it is tried again
-  assert.equal(installFailed(state({ failures }), ""), "");
-  const queue = [{ entryId: "other", kind: "install", state: "queued" }];
-  assert.equal(installFailed(state({ failures, queue }), "other"), "");
+  // alone in the queue it starts at once; behind another it waits
+  assert.equal(at(job({ state: "queued" })).is, "down");
+  const behind = job({ state: "queued" }).queue.concat({ entryId: "other", state: "running" });
+  assert.equal(at({ queue: behind }).is, "next");
+  const apps = [{ entryId: "demo-app", status: "installed", version: "1" }];
+  assert.equal(at({ apps }).is, "on");
+  // asked for and not yet in the queue: the page does not wait for the TV
+  assert.equal(at({}, ["demo-app"]).is, "down");
+  assert.deepEqual(at({ failures: { "demo-app": "SDB_TIMEOUT" } }), {
+    is: "failed",
+    code: "SDB_TIMEOUT"
+  });
+  assert.equal(at({}, [], { id: "demo-app", code: "NOT_AGREED" }).code, "NOT_AGREED");
+  assert.equal(at({}, [], { id: "other", code: "NOT_AGREED" }).is, "free");
 });
 
-test("the dock shows the running job with its percent", async () => {
-  const { Dock } = await import("../build/phone/views.js");
-  const out = render(
-    h(Dock, {
-      state: state({
-        queue: [{ entryId: "demo-app", kind: "install", state: "running", step: "x", percent: 64 }]
-      })
-    })
-  );
-  assert.match(out, />Now</);
-  assert.match(out, /Demo App/);
-  assert.match(out, /width:64%/);
-  assert.equal(render(h(Dock, { state: state() })), "");
+test("the list has every app with what the TV says of it, and all of them when nothing matches", async () => {
+  const other = entry({ id: "other", name: "Other", badge: "community", category: "tools" });
+  const list = (query, standing = { is: "free" }) =>
+    view("Browse", {
+      state: state({ catalog: { entries: [entry(), other] } }),
+      query,
+      standing: () => standing,
+      onOpen: none
+    });
+  const all = await list("");
+  assert.match(all, /Choose an app for your TV/);
+  assert.match(all, /Demo App.*Reviewed.*Other.*Community/s);
+  assert.match(await list("", { is: "on" }), /On your TV/);
+  assert.match(await list("", { is: "down", share: 0.42 }), /Downloading 42 %/);
+  const one = await list("oth");
+  assert.doesNotMatch(one, /Demo App|Choose/);
+  assert.match(one, /Does one thing well/, "the only match says what it is");
+  const nothing = await list("<b>kodi");
+  assert.match(nothing, /No app matches “&lt;b>kodi”/, "typed words are words, never markup");
+  assert.match(nothing, /Demo App.*Other/s);
 });
 
-test("pairing view shows the right message per failure", async () => {
-  const { PairView } = await import("../build/phone/views.js");
-  const view = (error) => render(h(PairView, { error, busy: false, onPair() {} }));
-  assert.match(view("bad"), /not right/);
-  assert.match(view("locked"), /Wait a minute/);
-  assert.match(view("error"), /does not answer/);
-  assert.doesNotMatch(view(null), /class="err"/);
+test("the bottom of an app's page says what is true and offers the one thing to press", async () => {
+  const bar = (standing, extra = {}) =>
+    view("AppBar", {
+      entry: entry(),
+      standing,
+      mine: false,
+      onBack: none,
+      onInstall: none,
+      onStop: none,
+      ...extra
+    });
+  assert.match(await bar({ is: "free" }), /Reviewed.*Install on the TV/s);
+  assert.match(
+    await bar({ is: "free" }, { entry: entry({ badge: "community" }) }),
+    /Nobody has reviewed this app/
+  );
+  const down = { is: "down", share: 0.42 };
+  assert.match(await bar(down, { mine: true }), /Downloading.*42 %.*Stop/s);
+  // another phone's or the TV's own download is not this phone's to stop
+  assert.doesNotMatch(await bar(down), />Stop</);
+  assert.match(await bar(down), /More apps/);
+  assert.doesNotMatch(await bar({ is: "wait", words: "phone.sign" }, { mine: true }), />Stop</);
+  assert.match(await bar({ is: "on" }), /On your TV.*remote.*More apps/s);
+  assert.match(
+    await bar({ is: "failed", code: "INSTALL_REFUSED_AUTHOR" }),
+    /Not installed.*another certificate.*Try again/s
+  );
+});
+
+test("the question says who made it, and what an app that listens opens", async () => {
+  const ask = (extra) =>
+    view("Question", { entry: entry(extra), state: state(), onNo: none, onYes: none });
+  const community = await ask({ badge: "community" });
+  assert.match(
+    community,
+    /Nobody has reviewed Demo App.*only scanned it.*Made by.*demo.*Cancel.*Install anyway/s
+  );
+  assert.doesNotMatch(community, /Wi-Fi/);
+  assert.match(
+    await ask({ effects: ["listens"] }),
+    /Demo App is open to your home network.*Wi-Fi/s
+  );
+  assert.match(
+    await ask({ badge: "community", effects: ["listens"] }),
+    /Nobody has reviewed.*Wi-Fi/s
+  );
+});
+
+test("the drawn TV shows what the store says of itself, and nothing when it is off", async () => {
+  const tv = (shown, extra = {}) =>
+    view("DrawnTv", {
+      state: shown && state({ tv: { name: "Den", page: "home", app: "", letters: "", ...shown } }),
+      off: false,
+      joined: false,
+      standing: () => ({ is: "free" }),
+      ...extra
+    });
+  assert.match(await tv({ app: "demo-app" }), /class="nm">Demo App</);
+  // the letters, completed by the first app that they find
+  assert.match(await tv({ page: "search", letters: "de" }), /De<s><\/s><u>mo App</);
+  assert.match(await tv({ page: "search" }), /class="qr"/);
+  assert.match(
+    await tv({ page: "search" }, { joined: true }),
+    /class="os-ic ph"|class="[^"]*ph[^"]*"/
+  );
+  assert.match(await tv({ page: "settings" }), />TizenShelf</);
+  assert.doesNotMatch(await tv({ app: "demo-app" }, { off: true }), /Demo App/);
+  assert.match(await tv(null), /class="qr"/, "before the phone is in");
+});
+
+test("your TV lists what runs, what waits and what is installed", async () => {
+  const queue = [{ entryId: "demo-app", state: "running" }];
+  const apps = [
+    { entryId: "demo-app", status: "installed", version: "v1.2.0" },
+    { entryId: "gone", version: "1" }
+  ];
+  const out = await view("TvLists", {
+    state: state({ queue, apps }),
+    standing: () => ({ is: "down", share: 0.42 })
+  });
+  assert.match(out, /In progress.*Downloading 42 %.*On your TV.*1\.2\.0/s);
+  assert.doesNotMatch(out, /gone/, "an app that the catalog does not name is not shown");
 });
 
 test("the phone's calls map replies to results", async () => {
   const net = await import("../build/phone/net.js");
-  const reply = (status, body) => async () => ({
-    ok: status < 300,
-    status,
-    json: async () => body
-  });
   const run = async (status, body, call) => {
-    globalThis.fetch = reply(status, body);
+    globalThis.fetch = async () => ({ ok: status < 300, status, json: async () => body });
     return call();
   };
-  assert.equal(await run(200, {}, () => net.pair("ABCD")), "ok");
-  assert.equal(await run(403, {}, () => net.pair("ABCD")), "bad");
-  assert.equal(await run(429, {}, () => net.pair("ABCD")), "locked");
-  assert.equal(await run(500, {}, () => net.pair("ABCD")), "error");
-  assert.equal(await run(401, {}, () => net.loadState()), "unpaired");
-  assert.deepEqual(await run(200, { apps: [] }, () => net.loadState()), { apps: [] });
-  assert.equal(await run(500, {}, () => net.loadState()), null);
-  assert.equal(await run(200, {}, () => net.install("demo-app")), "");
-  assert.equal(
-    await run(409, { code: "JOB_RUNNING" }, () => net.install("demo-app")),
-    "JOB_RUNNING"
-  );
-  assert.equal(
-    await run(500, {}, () => net.install("demo-app")),
-    "INTERNAL",
-    "a refusal with no code"
-  );
-  globalThis.fetch = async () => {
-    throw new Error("offline");
-  };
-  assert.equal(await net.install("demo-app"), "NETWORK");
-  // a refusal reads as words, never as its code
-  const { failedText } = await import("../build/phone/views.js");
-  assert.equal(failedText("JOB_RUNNING"), "That app is already on its way to the TV.");
-  assert.equal(failedText("BAD_CODE"), failedText("NOT_PAIRED"));
-  assert.equal(failedText("INTERNAL"), "The TV could not add that app. Try again on the TV.");
-  assert.equal(await net.pair("ABCD"), "error");
-  assert.equal(await net.loadState(), null);
-  assert.equal(net.versionOf(entry()), "1.9.0");
-  assert.equal(
-    net.versionOf(
-      entry({ source: { type: "npm", package: "p", version: "2.0.0", maintainers: [] } })
-    ),
-    "2.0.0"
-  );
-});
-
-test("taps and keys on the list and the app page call back with the entry id", async () => {
-  const { ListView, DetailView } = await import("../build/phone/views.js");
-  const calls = [];
-  const fake = {
-    key: "Enter",
-    stopPropagation() {},
-    preventDefault() {},
-    currentTarget: { value: "pod" }
-  };
-  const press = (node) => {
-    if (node === null || typeof node !== "object") return;
-    if (Array.isArray(node)) return node.forEach(press);
-    if (typeof node.type === "function") return press(node.type(node.props));
-    for (const [name, value] of Object.entries(node.props ?? {})) {
-      if (/^on[A-Z]/.test(name) && typeof value === "function") value(fake);
-    }
-    press(node.props?.children);
-  };
-  const on = {
-    onQuery: (q) => calls.push("query:" + q),
-    onOpen: (id) => calls.push("open:" + id),
-    onInstall: (id) => calls.push("install:" + id),
-    onBack: () => calls.push("back")
-  };
-  press(ListView({ state: state(), query: "", ...on }));
-  assert.deepEqual(new Set(calls), new Set(["query:pod", "open:demo-app", "install:demo-app"]));
-  calls.length = 0;
-  press(DetailView({ entry: entry(), state: state(), ...on }));
-  assert.deepEqual(new Set(calls), new Set(["back", "install:demo-app"]));
-});
-
-test("the phone's views at their edges: npm and verified apps, no catalog, the dock's states", async () => {
-  const { DetailView, Dock, InstallButton, ListView, Header } =
-    await import("../build/phone/views.js");
-  const none = () => undefined;
-  const npm = entry({
-    badge: "verified",
-    source: { type: "npm", package: "demo", version: "2.0.0", maintainers: [] }
-  });
-  const detail = render(
-    h(DetailView, { entry: npm, state: state(), onBack: none, onInstall: none })
-  );
-  assert.doesNotMatch(detail, /github\.com/, "an npm app names no repository");
-  assert.match(detail, /os-badge/);
-  const community = render(
-    h(DetailView, {
-      entry: entry({ badge: "community" }),
-      state: state(),
-      onBack: none,
-      onInstall: none
-    })
-  );
-  assert.match(community, /<li class="o"><i><\/i>Reviewed/, "the review stop is open");
-  assert.match(
-    render(
-      h(ListView, {
-        state: state({ catalog: null }),
-        query: "",
-        onQuery: none,
-        onOpen: none,
-        onInstall: none
-      })
-    ),
-    /class="empty"/
-  );
-  const running = state({ queue: [{ entryId: "demo-app", state: "running" }] });
-  assert.match(
-    render(h(InstallButton, { entry: entry(), state: running, onInstall: none })),
-    /Installing/
-  );
-  // no running job: the first queued one, by id when the catalog does not name it, at 0 %
-  const queued = render(
-    h(Dock, { state: state({ queue: [{ entryId: "gone", state: "queued" }] }) })
-  );
-  assert.match(queued, /Queued/);
-  assert.match(queued, />gone</);
-  assert.match(queued, /width:0%/);
-  // running with no percent yet: the line runs, no number
-  const step = render(
-    h(Dock, { state: state({ queue: [{ entryId: "gone", state: "running" }] }) })
-  );
-  assert.match(step, /class="os-run pr"/);
-  assert.doesNotMatch(step, /\d%</);
-  assert.equal(render(h(Dock, { state: state() })), "");
-  const early = state({
-    catalog: null,
-    queue: [{ entryId: "first", state: "running", percent: 5 }]
-  });
-  assert.match(render(h(Dock, { state: early })), />first</, "no catalog yet: the id");
-  globalThis.location = { hostname: "tizenshelf.local" };
+  const realFetch = globalThis.fetch;
   try {
-    assert.match(render(h(Header, {})), /tizenshelf\.local/);
+    assert.equal(await run(200, {}, () => net.pair("ABCD")), "ok");
+    assert.equal(await run(403, {}, () => net.pair("ABCD")), "bad");
+    assert.deepEqual(await run(404, {}, () => net.pair("ABCD")), { is: "ended" });
+    const locked = { is: "locked", seconds: 48 };
+    assert.deepEqual(await run(429, { seconds: 48 }, () => net.pair("ABCD")), locked);
+    assert.deepEqual(await run(429, { seconds: 48 }, () => net.loadState()), locked);
+    assert.deepEqual(await run(401, {}, () => net.loadState()), { is: "code" });
+    assert.deepEqual(await run(404, {}, () => net.loadState()), { is: "ended" });
+    assert.deepEqual(await run(500, {}, () => net.loadState()), { is: "lost" });
+    assert.deepEqual(await run(200, { apps: [] }, () => net.loadState()), { apps: [] });
+    assert.equal(await run(200, {}, () => net.ask("install")), "");
+    assert.equal(await run(409, { code: "NOT_AGREED" }, () => net.ask("install")), "NOT_AGREED");
+    assert.equal(await run(500, {}, () => net.ask("install")), "INTERNAL");
+    globalThis.fetch = async () => {
+      throw new Error("offline");
+    };
+    assert.equal(await net.ask("stop"), "NETWORK");
+    assert.deepEqual(await net.pair("ABCD"), { is: "lost" });
+    assert.deepEqual(await net.loadState(), { is: "lost" });
   } finally {
-    delete globalThis.location;
+    globalThis.fetch = realFetch;
   }
 });
 
@@ -321,42 +272,56 @@ test("an app page's QR opens that app: the id after the code, only in an id's sh
     assert.equal(readAddress("#K7QF/" + odd).app, null, odd);
 });
 
-test("the pairing form sends the code in capitals, only once it has four characters", async () => {
-  const preact = require("preact");
-  const { fakeDocument, until } = await import("./page-fake.mjs");
-  const { PairView } = await import("../build/phone/views.js");
-  globalThis.document = fakeDocument();
+test("a stream that falls silent, ends or forgets the phone says so once", async (t) => {
+  const { listen } = await import("../build/phone/net.js");
+  const heard = [];
+  let stream;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  globalThis.window = globalThis;
+  globalThis.document = { hidden: false, addEventListener: none, removeEventListener: none };
+  globalThis.EventSource = class {
+    constructor() {
+      this.on = {};
+      stream = this;
+    }
+    addEventListener(name, fn) {
+      this.on[name] = fn;
+    }
+    close() {
+      heard.push("shut");
+    }
+  };
+  const start = () =>
+    listen({
+      job: (job) => heard.push(job.entryId),
+      state: () => heard.push("state"),
+      tv: (tv) => heard.push(tv.page),
+      end: (how) => heard.push(how)
+    });
   try {
-    const box = globalThis.document.createElement("div");
-    const paired = [];
-    preact.render(
-      h(PairView, { error: null, busy: false, onPair: (code) => paired.push(code) }),
-      box
+    start();
+    stream.on.alive({ data: "" });
+    stream.on.queue({ data: '{"entryId":"demo-app"}' });
+    stream.on.tv({ data: '{"page":"home"}' });
+    t.mock.timers.tick(2000);
+    stream.on.alive({ data: "" });
+    t.mock.timers.tick(2400);
+    assert.deepEqual(
+      heard,
+      ["state", "demo-app", "home"],
+      "read again once, at the first sign of life"
     );
-    const form = box.firstChild;
-    const input = form.querySelector('[type="text"]');
-    const button = form.querySelector('[type="submit"]');
-    // as a browser does: every listener of that type, called on the element
-    const fire = (el, type, event) => {
-      for (const name of Object.keys(el.listeners)) {
-        if (name.toLowerCase() === type) {
-          for (const fn of el.listeners[name]) fn.call(el, { type: name, ...event });
-        }
-      }
-    };
-    const type = (text) => fire(input, "input", { currentTarget: { value: text } });
-    let prevented = 0;
-    const submit = () => fire(form, "submit", { preventDefault: () => prevented++ });
-    type("ab1");
-    assert.notEqual(button.getAttribute("disabled"), null);
-    submit();
-    type("ab12");
-    await until(() => button.getAttribute("disabled") === null, "the button is enabled");
-    submit();
-    assert.deepEqual(paired, ["AB12"]);
-    assert.equal(prevented, 2, "the page never reloads");
-    preact.render(null, box);
+    t.mock.timers.tick(200);
+    assert.deepEqual(heard.splice(0), ["state", "demo-app", "home", "shut", "silent"]);
+    for (const how of ["closed", "forgotten"]) {
+      start();
+      stream.on[how]({ data: "" });
+      t.mock.timers.tick(9000);
+      assert.deepEqual(heard.splice(0), ["shut", how]);
+    }
   } finally {
+    delete globalThis.window;
     delete globalThis.document;
+    delete globalThis.EventSource;
   }
 });
