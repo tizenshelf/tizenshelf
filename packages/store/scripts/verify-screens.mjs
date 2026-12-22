@@ -782,6 +782,7 @@ const service = createServer((req, res) => {
   }
   if (url.pathname === "/state") return json(snapshot(render, url.searchParams.get("doc")));
   if (url.pathname === "/health") return json(render.fx.health ?? HEALTH);
+  if (url.pathname === "/tv") return json({ ...render.fx.state, ...render.fx.later }.tv ?? null);
   // (what "testing" of a state says goes over what the fixture says of every state)
   if (url.pathname === "/testing") return json(render.fx.testing);
   if (url.pathname === "/events") {

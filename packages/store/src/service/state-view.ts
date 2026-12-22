@@ -88,8 +88,11 @@ export function createStateView(d: StateDeps): () => StoreState {
     return {
       ...record,
       updateVersion: next ? entryVersion(next) : null,
-      // Set when the page is to ask about it.
-      ask: next && !d.queue.active(record.entryId) ? d.asks.ask(record, next) : null,
+      // Set when the page is to ask about it: not while the TV refuses every update.
+      ask:
+        next && !d.queue.active(record.entryId) && d.tv()?.takes !== false
+          ? d.asks.ask(record, next)
+          : null,
       // Gone from the catalog and the community list (the saved copies, switch or not).
       unlisted: !!view && record.dev !== true && !listed(record.entryId),
       // The catalog withdrew the version installed: why, or null.

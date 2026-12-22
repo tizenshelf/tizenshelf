@@ -641,7 +641,8 @@ test("the page's own store connects through the browser: token file, /whoami, /s
       "phone",
       "preview",
       "queue",
-      "testing"
+      "testing",
+      "tv"
     ]);
     assert.equal(sharedStore(), store, "one store for the page");
   } finally {

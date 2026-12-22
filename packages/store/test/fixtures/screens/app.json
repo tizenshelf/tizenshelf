@@ -305,8 +305,7 @@
           "restart": false,
           "address": "10.0.0.50"
         }
-      },
-      "keys": ["Enter"]
+      }
     },
     {
       "name": "undo-failed",

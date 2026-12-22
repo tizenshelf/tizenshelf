@@ -10,7 +10,7 @@ import { tvYear } from "@tizenshelf/core/dist/labels";
 import { sizeText, textsOf, versionOf, versionText } from "../page/entry-info";
 import { addStrings, language, t } from "../page/i18n";
 import { Icon, type IconName } from "../page/icons";
-import { failText } from "../page/install-problem";
+import { failText, refusedBy } from "../page/install-problem";
 import { completed, searchEntries } from "../page/search-model";
 import { go, SOFT } from "./motion";
 import type { PhoneState, PhoneTv } from "./net";
@@ -707,7 +707,7 @@ export function AppBar(props: {
                 {t("phone.failed")}
               </Marked>
             </div>
-            <small>{failText(standing.code)}</small>
+            <small>{refusedBy(standing.code) ? t("tv.title") : failText(standing.code)}</small>
           </Fragment>,
           [back, install("phone.again")]
         );

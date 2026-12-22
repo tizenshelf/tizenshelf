@@ -12,7 +12,7 @@ import { addCss } from "./css";
 import { t } from "./i18n";
 import { Icon, type IconName } from "./icons";
 import { At, Button, Spoken } from "./kit";
-import { notInstalled } from "./install-problem";
+import { notInstalled, refusal } from "./install-problem";
 import { router } from "./router";
 import { ev, move } from "./tokens";
 import type { StoreView } from "./state";
@@ -179,6 +179,12 @@ export function Hero(props: {
   const busy = action === "busy" || landed;
   const control = useJobControl(entry.id, job, api?.cancel);
   const ms = usePace(jobShare(job));
+  // the TV takes no installs: no button that must fail, but the way to the step that ends that
+  const refused = !busy && refusal(props.state) !== null;
+  const toStep = refused && action !== "open";
+  const allow = (): void => {
+    router.push("tv");
+  };
   const primary = (): void => {
     if (failed) props.store.dismiss(entry.id);
     if (api && action === "open" && !landed) void api.open(entry.id);
@@ -193,11 +199,13 @@ export function Hero(props: {
   };
   const fromPhone =
     busy && props.state.queue.some((j) => j.entryId === entry.id && j.reason === "phone");
-  const state: StatusPart = failed
-    ? { icon: "warn", tone: "w", text: t("fail.title") }
-    : installedApp(props.state, entry.id)?.status === "installed"
-      ? { icon: "check", tone: "ok", text: t("common.installed") }
-      : checkedPart(entry);
+  const state: StatusPart = refused
+    ? { icon: "warn", tone: "w", text: t("tv.not") }
+    : failed
+      ? { icon: "warn", tone: "w", text: t("fail.title") }
+      : installedApp(props.state, entry.id)?.status === "installed"
+        ? { icon: "check", tone: "ok", text: t("common.installed") }
+        : checkedPart(entry);
   return (
     <div class="hm-hero">
       <At x={ev.safe.x} y={0} w={1100} h={LINES.words}>
@@ -212,8 +220,16 @@ export function Hero(props: {
           id="home-primary"
           group="home-actions"
           initial
-          label={busy ? control.label : failed ? t("start.retry") : t("common." + action)}
-          onSelect={primary}
+          label={
+            busy
+              ? control.label
+              : toStep
+                ? t("tv.allow")
+                : failed
+                  ? t("start.retry")
+                  : t("common." + action)
+          }
+          onSelect={toStep ? allow : primary}
         />
         <Button
           key="more"
@@ -228,6 +244,16 @@ export function Hero(props: {
             })
           }
         />
+        {refused && !toStep ? (
+          <Button
+            key="tv"
+            id="home-tv"
+            group="home-actions"
+            kind="secondary"
+            label={t("tv.allow")}
+            onSelect={allow}
+          />
+        ) : null}
         <Spoken text={busy ? stepWords(job) : ""} />
       </At>
       <At x={ev.safe.x} y={LINES.status} w={1300}>

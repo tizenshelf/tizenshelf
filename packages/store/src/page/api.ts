@@ -18,7 +18,8 @@ import type {
   SettingsView,
   Showing,
   StoreState,
-  TestingState
+  TestingState,
+  TvAnswer
 } from "./state-types";
 
 export { BASE };
@@ -45,10 +46,10 @@ export type ConnectStatus = "starting" | "impostor" | "port" | "silent";
  * A server-sent event: "queue" carries a job step, "catalog" and "notice" are small summaries,
  * "preview" names a preview that arrived (`open`: from a computer, so the page shows it),
  * "testing" says that Api.testing() has something new, "phone" that somebody types on a phone
- * (`search`), or that one opened or left the page.
+ * (`search`), or that one opened or left the page, "tv" carries StoreState.tv.
  */
 export interface StoreEvent {
-  type: "queue" | "catalog" | "notice" | "preview" | "testing" | "phone";
+  type: "queue" | "catalog" | "notice" | "preview" | "testing" | "phone" | "tv";
   data: unknown;
 }
 /** A refusal from the service: its error code and HTTP status (0 when no service answered). */
@@ -111,6 +112,8 @@ export interface Api {
   /** The store is on the screen again: the service compares its apps with the TV's. */
   look(): Promise<void>;
   health(): Promise<HealthRow[]>;
+  /** Asks the TV now whether it takes installs; null when it does not say. */
+  tv(): Promise<TvAnswer | null>;
   /** Starts an installed app; rejects NOT_INSTALLED when the store has no such app. */
   open(entryId: string): Promise<void>;
   removeSharedCopy(): Promise<void>;
@@ -194,6 +197,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     refreshCatalog: () => post("/catalog/refresh"),
     look: () => post("/look"),
     health: () => call("GET", "/health") as Promise<HealthRow[]>,
+    tv: () => call("GET", "/tv") as Promise<TvAnswer | null>,
     open: (entryId) => post("/open", { entryId: entryId }),
     removeSharedCopy: () => post("/certificate/remove-shared"),
     devtools: (entryId, on) =>
@@ -527,15 +531,17 @@ export function browserIo(): Io {
       }),
     openEvents: (path, onEvent, onError) => {
       const source = new EventSource(BASE + path);
-      (["queue", "catalog", "notice", "preview", "testing", "phone"] as const).forEach((type) => {
-        source.addEventListener(type, (event) => {
-          try {
-            onEvent({ type: type, data: JSON.parse(event.data as string) });
-          } catch {
-            // A malformed event is dropped.
-          }
-        });
-      });
+      (["queue", "catalog", "notice", "preview", "testing", "phone", "tv"] as const).forEach(
+        (type) => {
+          source.addEventListener(type, (event) => {
+            try {
+              onEvent({ type: type, data: JSON.parse(event.data as string) });
+            } catch {
+              // A malformed event is dropped.
+            }
+          });
+        }
+      );
       source.onerror = onError;
       return {
         close: () => {

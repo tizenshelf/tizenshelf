@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { fakeClock } from "./helpers.mjs";
-import { isDeepStrictEqual } from "node:util";
 import { until } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
@@ -10,8 +9,6 @@ const { render } = require("preact-render-to-string");
 // The screen gets there in its own time: each check waits for it rather than for a clock.
 const sees = (el, pattern, what = String(pattern)) =>
   until(() => pattern.test(el.textContent), what + " is on screen");
-const equals = (read, expected, what) =>
-  until(() => isDeepStrictEqual(read(), expected), what + " is " + JSON.stringify(expected));
 
 test("first run asks when apps may update, tells the service, then opens Home", async () => {
   const { fakeDocument, fakeIo } = await import("./page-fake.mjs");
@@ -70,9 +67,11 @@ test("first run asks when apps may update, tells the service, then opens Home", 
   }
 });
 
+const no = { takes: false, code: "SDB_CLOSED", restart: false, address: null };
+
 test("first run asks about Developer mode next while the TV refuses the store", async (context) => {
-  const { fakeDocument } = await import("./page-fake.mjs");
-  const { sharedStore } = require("../build/page/state.js");
+  const { fakeDocument, fakeIo } = await import("./page-fake.mjs");
+  const { createStore, replaceShared } = require("../build/page/state.js");
   const { focus } = require("../build/page/focus.js");
   const { router } = require("../build/page/router.js");
   const { t } = require("../build/page/i18n.js");
@@ -84,84 +83,110 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     focus.select();
     await settle();
   };
-  // the page's one store, as the test above left it
-  const store = sharedStore();
-  const live = store.view();
-  const sent = [];
-  const setSettings = live.api.setSettings;
-  live.api.setSettings = async (patch) => {
-    sent.push(patch);
+  const fake = fakeIo();
+  Object.assign(fake.state, {
+    settings: { quietStart: "02:00", quietEnd: "05:00", firstRunDone: false },
+    tv: no
+  });
+  const request = fake.io.request;
+  let asked = 0;
+  let answer = () => Promise.reject(new Error("no answer"));
+  fake.io.request = (method, path, ...rest) => {
+    if (path !== "/tv") return request(method, path, ...rest);
+    asked += 1;
+    return answer().then((body) => ({ status: 200, body }));
   };
-  const health = live.api.health;
+  const saved = () => fake.log.requests.filter((r) => r[1] === "/settings").map((r) => r[3]);
+  const done = () => saved().some((patch) => patch.firstRunDone);
+  const clock = fakeClock(context, ["setInterval"]);
+  const store = createStore(fake.io);
+  replaceShared(store);
   globalThis.document = fakeDocument();
   globalThis.getComputedStyle = () => ({ paddingTop: "0", paddingBottom: "0" });
   const draw = async () => {
     const box = globalThis.document.createElement("div");
+    router.go("first-run");
     preact.render(preact.h(FirstRun), box);
     await settle();
     return box;
   };
   try {
-    live.state.tv = { takes: false, code: "SDB_CLOSED", restart: false, address: null };
-    let answer = () => Promise.reject(new Error("no answer"));
-    live.api.health = () => answer();
-    router.go("first-run");
+    store.start();
+    await until(() => store.view().status === "ready", "the store is connected");
     const tv = await draw();
     await press("fr-ask");
     await sees(tv, new RegExp(t("tv.title")));
     assert.match(tv.textContent, /127\.0\.0\.1/);
-    assert.ok(!sent.some((patch) => patch.firstRunDone), "not done while the TV refuses");
-    preact.render(null, tv);
-    await settle();
-    // Its address right, the TV still refuses: the restart comes first. Then, by itself, the step ends.
-    live.state.tv = { takes: false, code: "SDB_CLOSED", restart: true, address: null };
-    router.go("first-run");
-    const clock = fakeClock(context, ["setInterval"]);
-    const waits = await draw();
-    await press("fr-ask");
-    await sees(waits, new RegExp(t("tv.again").replace("?", "\\?")));
-    assert.ok(waits.textContent.indexOf(t("tv.step4")) < waits.textContent.indexOf(t("tv.step1")));
+    assert.ok(!done(), "not done while the TV refuses");
+    // Its address right, the TV still refuses: the restart comes first.
+    fake.state.tv = { ...no, restart: true };
+    fake.events().handler({ type: "tv", data: fake.state.tv });
+    await sees(tv, new RegExp(t("tv.again").replace("?", "\\?")));
+    assert.ok(tv.textContent.indexOf(t("tv.step4")) < tv.textContent.indexOf(t("tv.step1")));
     clock.tick(5000); // no answer: the step stays
     await settle();
-    await sees(waits, new RegExp(t("tv.title")));
-    let asked = 0;
+    await sees(tv, new RegExp(t("tv.title")));
+    // Then, by itself, the step ends.
+    asked = 0;
     let settleAsk;
-    answer = () => {
-      asked += 1;
-      return new Promise((resolve) => (settleAsk = resolve));
-    };
+    answer = () => new Promise((resolve) => (settleAsk = resolve));
     clock.tick(15000);
-    assert.equal(asked, 1, "one question at a time");
-    settleAsk([
-      { id: "developer-mode", ok: true, code: "dev-on" },
-      { id: "install-service", ok: true, code: "service-ok" }
-    ]);
-    await sees(waits, new RegExp(t("firstrun.ready")));
-    await equals(() => sent.at(-1), { firstRunDone: true }, "the last setting");
-    await until(() => router.current().name === "home", "the router is on home");
-    preact.render(null, waits);
     await settle();
+    assert.equal(asked, 1, "one question at a time");
+    fake.state.tv = { takes: true };
+    settleAsk(fake.state.tv);
+    await sees(tv, new RegExp(t("firstrun.ready")));
+    await until(done, "first run is done");
+    await until(() => router.current().name === "home", "the router is on home");
+    preact.render(null, tv);
     clock.tick(15000);
-    assert.equal(asked, 1, "nothing asks once the step is gone");
-    live.state.tv = { ...live.state.tv, restart: false };
+    await settle();
+    assert.equal(asked, 1, "nothing asks a TV that takes the store");
     // Not now goes Home too, the TV still refusing
-    answer = () => Promise.reject(new Error("no answer"));
-    router.go("first-run");
+    fake.state.tv = no;
+    fake.events().handler({ type: "tv", data: no });
+    fake.log.requests.length = 0;
     const again = await draw();
     await press("fr-ask");
     await sees(again, new RegExp(t("tv.title")));
-    sent.length = 0;
+    assert.ok(!done());
     await press("fr-later");
     await until(() => router.current().name === "home", "the router is on home");
-    assert.deepEqual(sent, [{ firstRunDone: true }]);
+    assert.ok(done());
     preact.render(null, again);
     await settle();
   } finally {
-    live.api.health = health;
-    live.api.setSettings = setSettings;
-    delete live.state.tv;
+    store.stop();
     delete globalThis.document;
     delete globalThis.getComputedStyle;
+  }
+});
+
+test("the store opens on the TV's step at each start while the TV refuses it", async () => {
+  const { fakeIo } = await import("./page-fake.mjs");
+  const { createStore } = require("../build/page/state.js");
+  const { router } = require("../build/page/router.js");
+  for (const [atStart, later, opens] of [
+    [no, undefined, "first-run"],
+    [null, no, "first-run"], // known a moment after the page started
+    [null, { takes: true }, "home"],
+    [{ takes: true }, no, "first-run"], // what the service knew was old
+    [{ takes: true }, null, "home"]
+  ]) {
+    router.go("home");
+    const fake = fakeIo();
+    fake.state.tv = atStart;
+    const store = createStore(fake.io);
+    store.start();
+    await until(() => store.view().status === "ready", "the store is connected");
+    if (later) {
+      fake.state.tv = later;
+      fake.events().handler({ type: "tv", data: later });
+    }
+    const what = JSON.stringify([atStart, later]);
+    assert.equal(router.current().name, opens, what);
+    assert.deepEqual(router.current().params, opens === "home" ? {} : { tv: "1" }, what);
+    store.stop();
   }
 });
 
