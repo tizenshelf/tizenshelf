@@ -22,7 +22,7 @@ import {
 } from "./app-progress";
 import { worksOn } from "./app-parts";
 import { addCss } from "./css";
-import { hostGroups, sizeText } from "./entry-info";
+import { dayText, hostGroups, sizeText } from "./entry-info";
 import { Focusable } from "./focusable";
 import { LINES, Status, type StatusPart } from "./home-hero";
 import { t } from "./i18n";
@@ -415,7 +415,7 @@ function closedNow(p: PageProps, tried: StatusPart, at: string): Now {
   return {
     acts: [removeAct(p), keep],
     status: [onTv(), tried],
-    why: [t("testing.closed"), t("testing.closedText", { day: whenText(at) })]
+    why: [t("testing.closed"), t("testing.closedText", { day: dayText(at) })]
   };
 }
 

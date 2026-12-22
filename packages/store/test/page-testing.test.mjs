@@ -161,6 +161,7 @@ const { focus } = require("../build/page/focus.js");
 const { router } = require("../build/page/router.js");
 const { Shell } = require("../build/page/shell.js");
 const { t } = require("../build/page/i18n.js");
+const { dayText } = require("../build/page/entry-info.js");
 globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
 globalThis.cancelAnimationFrame = clearTimeout;
 
@@ -292,6 +293,12 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   assert.equal(root.textContent.includes(t("testing.approvedText")), false);
   router.back();
 
+  // closed today: the day, not the hour
+  const closed = { ...trial, answer: { what: "closed", at: new Date().toISOString() } };
+  set([onTv("try_7", { name: "App 7", trial: closed })], answer([rows[0]]));
+  await press("tg-t-try_7");
+  await sees(t("testing.closedText", { day: dayText(closed.answer.at) }));
+  router.back();
   set([onTv("try_7", { name: "App 7", trial })], answer(rows));
 
   // the same from Settings, and every computer forgotten
