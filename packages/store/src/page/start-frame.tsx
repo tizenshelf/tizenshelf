@@ -88,7 +88,7 @@ export function useArrival(ready: boolean, name: string, stuck: boolean): Arriva
   return { phase, frame };
 }
 
-const PLACE = { w: ev.card.w + ev.card.gap, y: 664, next: 1064 };
+const PLACE = { y: 664, next: 1064 };
 /** Where the row's cards come, and the tops of the next row's. */
 function Places(props: { outline?: boolean }): VNode {
   return (
@@ -180,19 +180,17 @@ addCss(
     ".st-w h1{position:absolute;left:0;bottom:0;margin:0;font-size:96px;letter-spacing:-.035em;line-height:1.04}",
     ".st-w p{margin:22px 0 0;font-weight:500;line-height:1.35;color:" + ev.text2 + "}",
     ".st-w{transition:" + move("opacity", MS.leave, ev.fadeEase) + "}",
-    ".st-p>div{position:absolute;left:0;width:1728px;height:" + String(ev.card.h) + "px}",
-    ".st-p i{float:left;width:" +
+    ".st-p>div{position:absolute;left:0;display:flex}",
+    ".st-p i{width:" +
       String(ev.card.w) +
       "px;height:" +
       String(ev.card.h) +
-      "px;margin-right:" +
-      String(ev.card.gap) +
       "px;border-radius:" +
       String(ev.radius.card) +
       "px;background:" +
       ev.panel +
       "}",
-    ".st-p i:last-child{margin-right:0}",
+    ".st-p i+i{margin-left:" + String(ev.card.gap) + "px}",
     ".st-p.o i{background:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}",
     // all of the lead: it says what to do
     ".st-stuck .hm-tx h2~p{display:block}",
