@@ -40,7 +40,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   is one press away. A page there shows your own app from a computer, with its log
 - The page for your phone is new. It shows your TV and what happens on it. A phone stays connected for
   30 days after its last use, follows an install to its end, and can stop it
-- The code for your phone is in Search and on the page of each app. The TV shows which phones are there. What you type on a phone stands in the
+- The code for your phone is in Search and on the page of each app (**On your phone**). The TV shows which phones are there. What you type on a phone stands in the
   TV's Search, and an install from a phone shows on Home
 - `tizenshelf dev` finds the TV by itself, asks one time, runs a `.wgt` file too, and prints what the
   app logs. When the TV cannot install the app, the command says why

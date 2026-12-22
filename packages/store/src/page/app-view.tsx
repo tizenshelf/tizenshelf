@@ -34,12 +34,13 @@ import {
 } from "./entry-info";
 import { addCss } from "./css";
 import { focus } from "./focus";
+import { phoneText } from "./search-qr";
 import { Focusable, focusComing, registerDrawn } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { At, Button, Label, Spoken, iconState } from "./kit";
 import { checkedPart, LINES, Status, Words, type StatusPart } from "./home-hero";
 import { setBarHidden } from "./rail";
-import { setRoom } from "./room";
+import { setRoom, type RoomState } from "./room";
 import { router } from "./router";
 import { SELF_ID } from "./board-model";
 import { ScrollArea, scrolled } from "./scroll";
@@ -377,7 +378,7 @@ function otherView(
         />
       ) : null;
     case "phone":
-      return <PhoneView entry={e} phone={phoneFor(store.state, e)} onClose={back} />;
+      return <PhoneView entry={e} onClose={back} />;
     case "remove":
       return (
         <RemoveConfirm
@@ -480,10 +481,41 @@ function phoneFor(state: StoreState | null, e: CatalogEntry): PhoneLink | null {
   return isPreview(e) ? null : (state?.phone ?? null);
 }
 
+const ON_PHONE = "app-on-phone";
+/**
+ * The code that opens this app on a phone, in the picture's place: its button brings it and takes
+ * it away. It goes too when the focus leaves the button, and when a phone has used it.
+ */
+function usePhoneCode(
+  link: PhoneLink | null,
+  e: CatalogEntry
+): { text?: string; line?: string; press: (() => void) | null } {
+  // (the app and the count of phones it was asked for: another of either, and it is gone)
+  const key = e.id + " " + String(link?.paired);
+  const [asked, setAsked] = useState("");
+  const on = asked === key;
+  useEffect(() => {
+    if (!on) return undefined;
+    return focus.onChange((now) => {
+      if (now !== ON_PHONE) setAsked("");
+    });
+  }, [on]);
+  if (!link) return { press: null };
+  const press = (): void => {
+    setAsked(on ? "" : key);
+  };
+  return on
+    ? {
+        text: phoneText(link) + "/" + e.id,
+        line: t("app.phoneScan", { name: e.name }),
+        press: press
+      }
+    : { press: press };
+}
+
 /** The second screen: needs, what is new, about, reach and checks, the end buttons. */
 function appSections(
   e: CatalogEntry,
-  phone: PhoneLink | null,
   installed: AppView | null,
   about: { open: boolean; show: () => void },
   open: (next: View) => void
@@ -498,12 +530,12 @@ function appSections(
       <ChecksList entry={e} installedAt={installed?.installedAt} />
     </div>,
     <div key="e" class="ap-acts ap-end">
-      {phone || linksOf(e).length > 0 ? (
+      {linksOf(e).length > 0 ? (
         <Button
           id="app-phone"
           group="app-end"
           kind="secondary"
-          label={t("app.phone")}
+          label={t("app.links")}
           onSelect={() => {
             open("phone");
           }}
@@ -540,7 +572,10 @@ function useProblem(
   return { failed: failed, problem: problem, setExplain: setExplain };
 }
 
-/** The buttons: the main one with its job's line before it, then Stop, or Remove and Report. */
+/**
+ * The buttons: the main one with its job's line before it, then Stop, or Remove and the way to a
+ * phone (after a failure, and without a phone page, Report).
+ */
 function appActions(p: {
   installed: AppView | null;
   busy: boolean;
@@ -553,6 +588,8 @@ function appActions(p: {
   open: (next: View) => void;
   failed: Failure | undefined;
   preview: boolean;
+  /** Brings the code for a phone; null without a phone page. */
+  onPhone: (() => void) | null;
 }): VNode {
   const { installed, control, open } = p;
   return (
@@ -593,7 +630,15 @@ function appActions(p: {
           }}
         />
       ) : null}
-      {p.preview || p.busy ? null : (
+      {p.onPhone && !p.busy && !p.failed ? (
+        <Button
+          id={ON_PHONE}
+          group="app-actions"
+          kind="secondary"
+          label={t("app.phone")}
+          onSelect={p.onPhone}
+        />
+      ) : p.preview || p.busy ? null : (
         <Button
           id="app-report-btn"
           group="app-actions"
@@ -636,6 +681,14 @@ function useJobWords(
       { name: name }
     );
   return done && kind.current !== "undo" ? t("box.installed", { name: name }) : "";
+}
+
+/** The large picture beside a view: some have a picture of their own. */
+function roomOf(view: View, e: CatalogEntry, room: Partial<RoomState>): RoomState {
+  if (!["main", "confirm", "replace", "remove"].includes(view)) return { picture: null };
+  // (a question may scroll: it stands on the plain ground, beside the picture)
+  const plain = view === "main" ? {} : { light: 0, ms: 120 };
+  return { picture: e, back: 260, ...room, ...plain };
 }
 
 /** The TV refused the update for its key while the page is open: the page asks at once. */
@@ -687,21 +740,12 @@ export function AppParts(props: {
   const ms = usePace(jobShare(job));
   const landed = useLanded(e.id, busy, installed !== null);
   const control = useJobControl(e.id, job, props.store.api?.cancel);
+  const code = usePhoneCode(phoneFor(props.state, e), e);
   const dark = problem !== undefined && !installed;
   const room = useJobRoom(e.id, busy ? job : undefined, dark, ms);
   useLayoutEffect(() => {
-    setRoom(
-      ["main", "confirm", "replace", "remove"].includes(views.view)
-        ? // (a question may scroll: it stands on the plain ground, beside the picture)
-          {
-            picture: e,
-            back: 260,
-            ...room,
-            ...(views.view === "main" ? {} : { light: 0, ms: 120 })
-          }
-        : { picture: null }
-    );
-  }, [e.id, iconState(e.id), views.view, room.light, room.cover]);
+    setRoom(roomOf(views.view, e, { ...room, code: code.text }));
+  }, [e.id, iconState(e.id), views.view, room.light, room.cover, code.text]);
   const refused = refusedForKey(props.state, e.id);
   useRefusal(refused, views);
   const words = useJobWords(e.name, busy, job, problem !== undefined || refused, action === "open");
@@ -741,7 +785,7 @@ export function AppParts(props: {
         >
           <div class={"ap" + (pre ? " pre" : "")}>
             <div class="ap-wd">
-              <Words entry={e}>
+              <Words entry={e} line={code.line}>
                 <Maker entry={e} />
               </Words>
             </div>
@@ -759,7 +803,8 @@ export function AppParts(props: {
               open: open,
               // the failure shows (not while the job runs again)
               failed: problem ? failed : undefined,
-              preview: isPreview(e)
+              preview: isPreview(e),
+              onPhone: code.press
             })}
             <div class="ap-st">
               {busy ? (
@@ -790,11 +835,11 @@ export function AppParts(props: {
             <div class="ap-sh">
               {rest && !why ? <Screenshots entry={e} shas={shots} onOpen={openShot} /> : null}
             </div>
-            {rest ? appSections(e, phoneFor(props.state, e), installed, about, open) : null}
+            {rest ? appSections(e, installed, about, open) : null}
           </div>
         </ScrollArea>
       </At>
-      <Spoken text={words} end={!busy} />
+      <Spoken text={code.line ?? words} end={!busy} />
     </div>
   );
 }
