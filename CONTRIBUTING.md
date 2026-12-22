@@ -189,10 +189,22 @@ The pages in `docs/` are also the website's pages. To see them as on the
 website while you write, run `npm run docs:dev` and open the address that it
 shows. The page reloads when you save a file.
 
-`npm run docs` builds the website's pages into `site/docs/` with
-[Starlight](https://starlight.astro.build) and checks every link and anchor.
-It fails on a broken link. CI runs it too. The sidebar is in
-`site-docs/astro.config.mjs`: add a new page there, or the build fails.
+`npm run docs` builds the whole website into `site-docs/dist/` with
+[Astro](https://astro.build) and checks every link and anchor. It fails on a
+broken link. CI runs it too. Add a new document to [docs/index.md](docs/index.md),
+or the build fails.
+
+| Part of the website                         | Where                           |
+| ------------------------------------------- | ------------------------------- |
+| Home, Install, Apps, Safety, Page not found | `site-docs/src/pages/`          |
+| The frame of the documents (Starlight)      | `site-docs/src/docs/`           |
+| The apps, read from the signed catalog      | `site-docs/src/lib/catalog.mjs` |
+| The two scenes of the home page             | `site-docs/src/lib/film.mjs`    |
+| Files that go on the site as they are       | `site/`                         |
+| Pictures of the store and the installer     | `node docs/screens/product.mjs` |
+
+The site reads the catalog and the apps' pictures from the network when it is
+built. An entry that it cannot use is left out, and the log names it.
 
 The site has its own packages in `site-docs/`, so the store does not need
 them. Both commands install them the first time. After a change to

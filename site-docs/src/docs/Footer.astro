@@ -1,0 +1,9 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+const { editUrl, pagination } = Astro.locals.starlightRoute;
+---
+
+<div class="next">
+  <a class="edit" href={editUrl}>Edit this page</a>
+  {pagination.next && <a href={pagination.next.href}>Next: {pagination.next.label}</a>}
+</div>

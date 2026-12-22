@@ -1,0 +1,304 @@
+/* The documents: the site's own bar, one list, one column. Loaded after site.css. */
+:root {
+  --sl-font: Overpass, Wait, system-ui, sans-serif;
+  --sl-color-white: var(--text);
+  --sl-color-gray-1: var(--text);
+  --sl-color-gray-2: var(--text-2);
+  --sl-color-gray-3: var(--muted);
+  --sl-color-gray-4: var(--muted);
+  --sl-color-gray-5: var(--overlay);
+  --sl-color-gray-6: var(--raised);
+  --sl-color-black: var(--ground);
+  --sl-color-text: var(--text-2);
+  --sl-color-text-accent: var(--link);
+  --sl-color-accent: var(--link);
+  --sl-color-accent-high: var(--link);
+  --sl-color-accent-low: var(--raised);
+  --sl-color-hairline: var(--hair);
+  --sl-color-hairline-light: var(--hair);
+  --sl-color-backdrop-overlay: rgba(0, 0, 0, 0.6);
+}
+
+.docs {
+  display: grid;
+  grid-template: auto 1fr / 248px minmax(0, 720px);
+  gap: 24px 88px;
+  padding-top: 36px;
+}
+.docs > main {
+  grid-area: 1 / 2 / 3 / 3;
+}
+.docs > .side {
+  font-size: 16px;
+}
+.side a {
+  display: block;
+  padding: 7px 0;
+  color: var(--text-2);
+  text-decoration: none;
+}
+.side a:hover {
+  color: var(--text);
+}
+.side a[aria-current] {
+  color: var(--text);
+  font-weight: 700;
+}
+.side b {
+  display: block;
+  margin: 26px 0 6px;
+}
+.side b:first-child {
+  margin-top: 0;
+}
+.menu {
+  display: none;
+}
+
+/* Search: Starlight's button, as a field */
+site-search button[data-open-modal] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: none;
+  height: 44px;
+  padding: 2px 16px 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--raised);
+  color: var(--muted);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+site-search button[data-open-modal] kbd {
+  display: none;
+}
+site-search dialog {
+  border: 0;
+  border-radius: 22px;
+  background: var(--ground);
+}
+/* The results keep Starlight's own spacing, which the site's reset would take away. */
+site-search p {
+  padding: revert-layer;
+}
+
+/* The text. Its spacing is here because the site's own reset takes Starlight's away. */
+.docs h1 {
+  font-size: 52px;
+}
+.sl-markdown-content > p:first-child {
+  margin-top: 14px;
+  font-size: 21px;
+  line-height: 1.4;
+}
+.sl-markdown-content h2 {
+  margin-top: 56px;
+  font-size: 30px;
+}
+.sl-markdown-content h3 {
+  margin-top: 36px;
+}
+.sl-markdown-content h3 + p {
+  margin-top: 4px;
+}
+.sl-markdown-content h4 {
+  margin: 28px 0 0;
+  color: var(--text);
+  font-size: 18px;
+}
+.sl-markdown-content :is(p, ul, ol, table, pre, blockquote, details, img) {
+  margin-top: 14px;
+}
+.sl-markdown-content :is(ul, ol):not(.files) {
+  padding-left: 24px;
+}
+.sl-markdown-content ul:not(.files) {
+  list-style: disc;
+}
+.sl-markdown-content ol {
+  list-style: decimal;
+}
+.sl-markdown-content li:not(.files li) + li {
+  margin-top: 8px;
+}
+.sl-markdown-content li::marker {
+  color: var(--muted);
+}
+.sl-markdown-content li > :is(ul, ol) {
+  margin-top: 8px;
+}
+.sl-markdown-content strong {
+  color: var(--text);
+  font-weight: 700;
+}
+.sl-markdown-content table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.sl-markdown-content :is(th, td) {
+  padding: 12px 24px 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  text-align: left;
+  vertical-align: top;
+}
+.sl-markdown-content th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.sl-markdown-content code {
+  font-size: 0.9em;
+}
+.sl-markdown-content :not(pre) > code {
+  padding: 0.15em 0.4em 0.05em;
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* Code is dark on both grounds. Prism marks the tokens. */
+.sl-markdown-content pre {
+  padding: 20px 24px;
+  border: 0;
+  border-radius: 18px;
+  background: #1a1817;
+  color: #d6d5d8;
+  line-height: 1.75;
+  overflow-x: auto;
+}
+.sl-markdown-content pre .token.comment {
+  color: #a3a2a5;
+}
+.sl-markdown-content pre .token:is(.string, .number) {
+  color: #ffb08a;
+}
+.sl-markdown-content pre .token:is(.function, .builtin, .keyword) {
+  color: #f5f5f7;
+  font-weight: 600;
+}
+.sl-markdown-content :is(blockquote, details) {
+  padding: 15px 20px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--raised);
+}
+.sl-markdown-content :is(blockquote, details) > :first-child {
+  margin-top: 0;
+}
+.sl-markdown-content summary {
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.sl-markdown-content img {
+  border-radius: 16px;
+}
+/* a step of the installer: its picture of the TV beside its words */
+.sl-markdown-content p:has(> img[src*="/tv-"]) {
+  float: left;
+  clear: left;
+  width: 300px;
+  margin: 26px 28px 14px 0;
+}
+.sl-markdown-content p > img[src*="/tv-"] {
+  outline: 1px solid rgba(255, 255, 255, 0.1);
+  outline-offset: -1px;
+  margin: 0;
+}
+.sl-markdown-content p:has(> img[src*="/tv-"]) + h3 {
+  margin-top: 0;
+  padding-top: 60px;
+}
+.sl-markdown-content :is(details, h2) {
+  clear: left;
+}
+.docs .files {
+  margin-top: 18px;
+}
+.docs .files li {
+  grid-template-columns: 120px 1fr;
+  margin: 0;
+  padding: 11px 0;
+}
+
+.next {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 64px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hair);
+  font-weight: 600;
+}
+.next .edit {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+@media (max-width: 1180px) {
+  .docs {
+    grid-template-columns: 220px minmax(0, 1fr);
+    column-gap: 48px;
+  }
+}
+@media (max-width: 719px) {
+  .docs {
+    position: relative;
+    display: block;
+    padding-top: 8px;
+  }
+  .docs > .side {
+    display: none;
+  }
+  .menu {
+    display: block;
+    margin-bottom: 22px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .menu summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 48px;
+    color: var(--text);
+    font-weight: 600;
+    font-size: 16px;
+    cursor: pointer;
+    list-style: none;
+  }
+  .menu .side {
+    padding: 8px 0 20px;
+  }
+  .menu .side a {
+    padding: 10px 0;
+  }
+  site-search {
+    display: block;
+    position: absolute;
+    top: 10px;
+    right: 0;
+  }
+  site-search button[data-open-modal] {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+    background: none;
+    color: var(--text);
+  }
+  .docs h1 {
+    font-size: 40px;
+  }
+  .sl-markdown-content p:has(> img[src*="/tv-"]) {
+    float: none;
+    width: auto;
+    margin-right: 0;
+  }
+  .sl-markdown-content p:has(> img[src*="/tv-"]) + h3 {
+    padding-top: 14px;
+  }
+}

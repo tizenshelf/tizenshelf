@@ -1,0 +1,43 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+// GitHub Pages serves this file for any missing address, at any depth: every path is absolute.
+import Card from "../components/Card.astro";
+import Page from "../components/Page.astro";
+import { catalog } from "../lib/catalog.mjs";
+import { BASE } from "../lib/site.mjs";
+
+const { apps } = await catalog();
+---
+
+<Page
+  title="Page not found, TizenShelf"
+  description="This page does not exist. TizenShelf, the open-source app store for Samsung TVs, starts on its home page."
+  path=""
+  hidden
+>
+  <main id="main" class="wrap lost">
+    <ul class="shelf" aria-hidden="true">
+      {
+        apps.slice(0, 3).map((app) => (
+          <li>
+            <Card {app} />
+          </li>
+        ))
+      }
+      <li><div class="gap"></div></li>
+      {
+        apps.slice(3, 6).map((app) => (
+          <li>
+            <Card {app} />
+          </li>
+        ))
+      }
+    </ul>
+    <h1>Nothing on this shelf</h1>
+    <p class="lead">This page does not exist, or its address has changed.</p>
+    <div class="acts">
+      <a class="btn main" href={BASE + "apps.html"}>See the apps</a>
+      <a class="btn" href={BASE}>Home</a>
+    </div>
+  </main>
+</Page>

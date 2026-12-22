@@ -1,0 +1,209 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+import Icon from "../components/Icon.astro";
+import Page from "../components/Page.astro";
+
+const COMMANDS = `<b>$</b> curl -sO https://tizenshelf.github.io/tizenshelf-catalog/timestamp.json
+<b>$</b> jq -cjS .signed timestamp.json > signed.json
+<b>$</b> jq .bundle timestamp.json > bundle.sigstore.json
+<b>$</b> cosign verify-blob --bundle bundle.sigstore.json \\
+    --certificate-identity-regexp '^https://github.com/tizenshelf/tizenshelf-catalog/\\.github/workflows/(publish|timestamp)\\.yml@refs/heads/main$' \\
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com signed.json`;
+---
+
+<Page
+  title="How your TV stays safe · TizenShelf"
+  description="How TizenShelf keeps bad apps off your Samsung TV: pinned, scanned and reviewed in the catalog, signed in public, and checked again on the TV."
+  path="safety.html"
+  now="Safety"
+>
+<main id="main" class="wrap safety">
+      <div class="page-head">
+        <h1>How your TV stays safe</h1>
+        <p class="lead">Every app passes four checks in the catalog. Your TV checks it again.</p>
+      </div>
+
+      <div class="rail">
+        <section class="leg" aria-labelledby="leg-catalog">
+          <h2 id="leg-catalog" class="leg-name">In the catalog</h2>
+
+          <article class="stage" id="pinned" aria-labelledby="pinned-h">
+            <span class="node" aria-hidden="true"
+              ><Icon name="pin" /></span>
+            <div class="stage-copy">
+              <h3 id="pinned-h">Pinned</h3>
+              <p>Each app is one JSON file. The TV refuses a file with another size or hash.</p>
+            </div>
+            <ul class="rows">
+              <li>The version and its download address</li>
+              <li>The file's size, in bytes</li>
+              <li>The file's SHA-256 hash</li>
+              <li>The author's account by its numeric id, or the npm maintainers</li>
+            </ul>
+          </article>
+
+          <article class="stage" id="scanned" aria-labelledby="scanned-h">
+            <span class="node" aria-hidden="true"
+              ><Icon name="search" /></span>
+            <div class="stage-copy">
+              <h3 id="scanned-h">Scanned</h3>
+              <p>Every pull request is scanned, with no secrets.</p>
+            </div>
+            <ul class="rows">
+              <li><b>Malware scanners</b>: ClamAV, OSV-Scanner and YARA</li>
+              <li>
+                <b>A static scan</b> for privileges, hosts, <code>eval</code>, remote scripts,
+                obfuscated code and binaries
+              </li>
+              <li><b>A TV emulator run</b> up to a year ahead. An undeclared site is a finding.</li>
+              <li><b>A source check</b> with GitHub and npm directly</li>
+            </ul>
+          </article>
+
+          <article class="stage" id="reviewed" aria-labelledby="reviewed-h">
+            <span class="node" aria-hidden="true"
+              ><Icon name="person" /></span>
+            <div class="stage-copy">
+              <h3 id="reviewed-h">Reviewed</h3>
+              <p>The TV shows the badge before you install. One maintainer approves every change.</p>
+              <p><a href="apps.html">See every app</a></p>
+            </div>
+            <ul class="rows badges">
+              <li>
+                <span class="badge verified"
+                  ><Icon name="shieldok" />Verified</span
+                >
+                <p>
+                  Rebuilt identical from source, clean in the emulator, confirmed by its author.
+                  None yet.
+                </p>
+              </li>
+              <li>
+                <span class="badge reviewed"
+                  ><Icon name="shield" />Reviewed</span
+                >
+                <p>A person read the package and its entry.</p>
+              </li>
+              <li>
+                <span class="badge community"
+                  ><Icon name="eye" />Community</span
+                >
+                <p>Nobody read its code. Your TV warns you before it installs one.</p>
+              </li>
+            </ul>
+          </article>
+
+          <article class="stage" id="signed" aria-labelledby="signed-h">
+            <span class="node" aria-hidden="true"
+              ><Icon name="sign" /></span>
+            <div class="stage-copy">
+              <h3 id="signed-h">Signed</h3>
+              <p>
+                No person holds a signing key. The catalog's workflows sign it on
+                <code>main</code> only.
+              </p>
+            </div>
+            <ol class="rows">
+              <li>GitHub gives the workflow an identity token.</li>
+              <li>Sigstore's Fulcio gives it a certificate for ten minutes.</li>
+              <li>The signature goes into Sigstore's public <b>Rekor</b> log.</li>
+            </ol>
+          </article>
+        </section>
+
+        <section class="leg" aria-labelledby="leg-tv">
+          <h2 id="leg-tv" class="leg-name">On your TV</h2>
+
+          <article class="stage" id="checked" aria-labelledby="checked-h">
+            <span class="node" aria-hidden="true"
+              ><Icon name="tv" /></span>
+            <div class="stage-copy">
+              <h3 id="checked-h">Checked</h3>
+              <p>Before each install or update, the store checks offline:</p>
+            </div>
+            <ul class="rows">
+              <li>The signature is from the catalog's workflow on <code>main</code></li>
+              <li>Rekor recorded the signature</li>
+              <li>The catalog is fresh and not rolled back</li>
+              <li>The file's size and SHA-256 match the catalog</li>
+              <li>The app gets only the access and sites its entry declares</li>
+            </ul>
+          </article>
+
+          <article class="stage" id="revoked" aria-labelledby="revoked-h">
+            <span class="node" aria-hidden="true"
+              ><Icon name="ban" /></span>
+            <div class="stage-copy">
+              <h3 id="revoked-h">Revoked</h3>
+              <p>An unsafe version goes on the signed revocations list, which only grows.</p>
+              <p>
+                Report an app with <b>Report this app</b> on the TV, or in the
+                <a href="https://github.com/tizenshelf/tizenshelf-catalog/issues"
+                  >catalog's issues</a
+                >.
+              </p>
+            </div>
+            <ul class="rows">
+              <li>The store never offers it again</li>
+              <li>The catalog never pins it again</li>
+            </ul>
+          </article>
+
+          <article class="stage" id="undo" aria-labelledby="undo-h">
+            <span class="node" aria-hidden="true"
+              ><Icon name="undo" /></span>
+            <div class="stage-copy">
+              <h3 id="undo-h">Undo</h3>
+              <p>
+                <b>Undo update</b> brings the previous version back, for seven days after an update. First the TV
+                checks:
+              </p>
+            </div>
+            <ul class="rows">
+              <li>The catalog is fresh</li>
+              <li>The previous version is not revoked</li>
+              <li>The kept file still has its hash</li>
+            </ul>
+          </article>
+        </section>
+      </div>
+
+      <section class="verify" aria-labelledby="verify-h">
+        <h2 id="verify-h">Check it yourself</h2>
+        <p>
+          Check the signature as the TV does, with
+          <a href="https://docs.sigstore.dev/cosign/system_config/installation/">cosign</a>:
+        </p>
+        <pre class="term" tabindex="0"><code set:html={COMMANDS} /></pre>
+        <p class="small">
+          <a href="docs/trust.html#the-catalogs-signature">Catalog and trust</a> explains each step.
+        </p>
+      </section>
+
+      <section class="limits" aria-labelledby="limits-h">
+        <h2 id="limits-h">What these checks cannot stop</h2>
+        <ul class="rows">
+          <li>
+            <b>Whoever can change the catalog's <code>main</code> can sign.</b> Branch protection
+            guards it.
+          </li>
+          <li>
+            <b>Sigstore and GitHub are trusted.</b> An attack there would still show in Rekor.
+          </li>
+          <li>
+            <b>Sigstore's keys change.</b> A store without updates stops refreshing the catalog.
+          </li>
+          <li><b>A review is not a proof.</b> People and scans can miss bad code.</li>
+        </ul>
+        <p class="read-more">
+          More: <a href="docs/trust.html">Catalog and trust</a>, the
+          <a href="https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/review.md"
+            >catalog's review rules</a
+          >, and the
+          <a href="https://github.com/tizenshelf/tizenshelf/blob/main/SECURITY.md"
+            >security policy</a
+          >.
+        </p>
+      </section>
+    </main>
+</Page>

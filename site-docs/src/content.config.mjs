@@ -20,7 +20,20 @@ const plain = (md) =>
     .replace(/[`*_]/g, "")
     .trim();
 
-const files = glob({ base: "../docs", pattern: "**/*.md" });
+const files = glob({
+  base: "../docs",
+  pattern: "**/*.md",
+  generateId: ({ entry }) =>
+    entry === "index.md" ? "docs" : `docs/${entry.replace(/\.md$/, "").toLowerCase()}`
+});
+
+// The list has "Which TVs work" after it; a person who has just installed goes on here.
+const NEXT = {
+  "docs/getting-started": {
+    link: "/tizenshelf/docs/using-the-store.html",
+    label: "Using the store"
+  }
+};
 
 export const collections = {
   docs: defineCollection({
@@ -39,6 +52,7 @@ export const collections = {
               data: {
                 title: title && plain(title),
                 description: lead && clip(plain(lead.replace(/\s+/g, " "))),
+                next: NEXT[rest.id],
                 ...data
               }
             });

@@ -3,47 +3,35 @@
 // catalog's own page, each mark the catalog version they show, with the number of apps and the
 // number a person reviewed, on an element with data-catalog-version, data-apps and data-reviewed.
 // This opens the three pages in Chromium and checks each against the signed files of the version
-// it names, counted by the site's own site/catalog.js; the home and Apps pages also by the
-// version of each app they show. Pages that name different versions are not wrong: a catalog
-// published between two deploys does that. A page fails only when it does not match the version
-// it names, or when it still names an older version than the one signed now.
+// it names; the home and Apps pages also by the version of each app they show. The site's pages
+// are written when the site is built, so they may name an older version than the one signed now;
+// the catalog's page reads the catalog itself and may not.
 //
 // It reads them again each minute for --wait minutes (GitHub Pages serves a page up to ten
 // minutes old after a deploy) and exits 1 only when a problem is still there at the end.
 //
 //   node scripts/site-agree.mjs [--site <url>] [--catalog <url>] [--wait <minutes>]
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import vm from "node:vm";
+import { pathToFileURL } from "node:url";
+import { isApp, isReviewed } from "../site-docs/src/lib/entries.mjs";
 
 const SITE = "https://tizenshelf.github.io/tizenshelf/";
 const CATALOG = "https://tizenshelf.github.io/tizenshelf-catalog/";
 const MARK = "[data-catalog-version]";
 
-const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const sandbox = {};
-sandbox.globalThis = sandbox;
-vm.runInNewContext(readFileSync(path.join(repo, "site", "catalog.js"), "utf8"), sandbox);
-const { summary, versionOf } = sandbox.TizenShelfCatalog;
-
 /** What one page shows: the three numbers, and the version of each app it lists. */
-async function read(context, url, { showAll = false } = {}) {
+async function read(context, url) {
   const page = await context.newPage();
   try {
     await page.goto(url, { waitUntil: "load" });
     await page.waitForSelector(MARK, { state: "attached", timeout: 30000 });
-    if (showAll && (await page.isVisible("#unreviewed"))) await page.check("#unreviewed");
     // Runs in the page.
     return await page.evaluate((mark) => {
       const { document } = globalThis;
       const el = document.querySelector(mark);
       const apps = {};
-      for (const v of document.querySelectorAll("[data-version]")) {
-        const id = v.closest("li[id]")?.id ?? decodeURIComponent(v.hash?.slice(1) ?? "");
-        if (id) apps[id] = v.dataset.version;
-      }
+      for (const item of document.querySelectorAll("[data-app][data-version]"))
+        apps[item.dataset.app] = item.dataset.version;
       return {
         version: el.dataset.catalogVersion,
         apps: el.dataset.apps,
@@ -62,7 +50,7 @@ async function read(context, url, { showAll = false } = {}) {
 export async function readPages(context, site = SITE, catalog = CATALOG) {
   return {
     home: await read(context, site),
-    apps: await read(context, new URL("apps.html", site).href, { showAll: true }),
+    apps: await read(context, new URL("apps.html", site).href),
     catalog: await read(context, catalog)
   };
 }
@@ -93,17 +81,17 @@ export async function signedVersion(version, catalog = CATALOG) {
     if (sha256(buf) !== hash) throw new Error(name + " of version " + version + " differs");
     entries.push(JSON.parse(buf));
   }
-  const { apps, reviewed } = summary(entries);
+  const apps = entries.filter(isApp);
   return {
     apps: String(apps.length),
-    reviewed: String(reviewed),
-    versions: Object.fromEntries(apps.map((app) => [app.id, versionOf(app)]))
+    reviewed: String(apps.filter(isReviewed).length),
+    versions: Object.fromEntries(apps.map((app) => [app.id, app.source.tag ?? app.source.version]))
   };
 }
 
 /**
  * What is wrong with the pages, as sentences; none means every page is true to the version it
- * names and none names an older one than `current`. `signed` holds each named version's truth.
+ * names, and the catalog's page names `current`. `signed` holds each named version's truth.
  */
 export function compare(pages, signed, current) {
   const problems = [];
@@ -113,7 +101,7 @@ export function compare(pages, signed, current) {
       problems.push(name + " names catalog " + page.version + ", which is not signed");
       continue;
     }
-    if (Number(page.version) < Number(current)) {
+    if (name === "catalog" && Number(page.version) < Number(current)) {
       problems.push(name + " still shows catalog " + page.version + "; " + current + " is signed");
     }
     for (const key of ["apps", "reviewed"]) {

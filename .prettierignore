@@ -19,4 +19,3 @@ packages/installer-desktop/out
 packages/installer-desktop/src-tauri/target
 packages/installer-desktop/src-tauri/icons
 packages/installer-desktop/src-tauri/gen
-site/docs
