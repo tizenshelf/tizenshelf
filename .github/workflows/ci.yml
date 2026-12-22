@@ -105,7 +105,12 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       # The same tests as npm test, under c8 and its floors (.c8rc.json).
-      - run: npm run coverage
+      # Without its browser a test skips and passes, so one that skipped here fails the job.
+      - name: coverage
+        run: |
+          set -o pipefail
+          npm run coverage | tee "$RUNNER_TEMP/tests.txt"
+          grep -Eq '^(#|ℹ) skipped 0$' "$RUNNER_TEMP/tests.txt" || { echo "::error::A test was skipped: search this log for SKIP, its line has the reason"; exit 1; }
       # A released store that cannot read today's catalog, or its own state after a self-update,
       # cannot fetch its own fix. Each tag's build is cached: a tag never changes.
       - id: tags
