@@ -1434,6 +1434,47 @@
       }
     },
     {
+      "name": "approved-other",
+      "params": {
+        "id": "try_231"
+      },
+      "state": {
+        "apps": [
+          {
+            "entryId": "try_231",
+            "packageId": "TsTrial231",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Frigate",
+            "trial": {
+              "id": "frigate",
+              "pull": 231,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "approved",
+                "at": "2026-12-01T10:00:00Z"
+              }
+            }
+          }
+        ]
+      },
+      "testing": {
+        "apps": [
+          {
+            "entryId": "try_231",
+            "update": false,
+            "apart": "maker"
+          }
+        ]
+      }
+    },
+    {
       "name": "refused",
       "params": {
         "id": "try_233"
