@@ -94,6 +94,13 @@ export async function bumpEntry(
   if (version(next) === version(entry)) return null;
   // A revoked version is never proposed: publish would leave it out.
   if (isRevoked(next, version(next), revocations)) return null;
+  // An upstream can mark an old release as its latest: no app goes back without a person.
+  if (latest.released && entry.released && latest.released < entry.released) {
+    throw new Error(
+      `${entry.id}: ${version(next)} of ${latest.released} is older than the listed ` +
+        `${version(entry)} of ${entry.released}`
+    );
+  }
   const data = await download(latest.artifactUrl, MAX_ARTIFACT_BYTES);
   const sha256 = createHash("sha256").update(data).digest("hex");
   if (latest.sha256 !== undefined && latest.sha256 !== sha256) {
