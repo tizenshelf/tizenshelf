@@ -114,7 +114,13 @@ function catalogView() {
   const trusted = JSON.parse(
     readFileSync(pkg("store", "src", "service", "trusted-root.json"), "utf8")
   );
-  delete trusted.testRoot;
+  // The root as the bundled service has it: a module's names in order, "default" among them.
+  const module = { ...trusted, default: trusted };
+  const root = Object.fromEntries(
+    Object.keys(module)
+      .sort()
+      .map((key) => [key, module[key]])
+  );
   const entries = Array.from({ length: ENTRY_COUNT }, (_, i) =>
     core.validateEntry({
       id: "bench-app-" + i,
@@ -145,7 +151,10 @@ function catalogView() {
     community: [],
     fetchedAt: new Date().toISOString(),
     expires: new Date(Date.now() + 30 * 86400000).toISOString(),
-    rootDigest: createHash("sha256").update(JSON.stringify(trusted)).digest("hex")
+    // (as in catalog-sync.ts, which throws away a list from another root)
+    rootDigest: createHash("sha256")
+      .update(JSON.stringify({ sigstore: root, signers: core.CATALOG_SIGNERS }))
+      .digest("hex")
   };
 }
 
@@ -159,12 +168,14 @@ function cpuMs(pid) {
   }
 }
 
-/** Starts the store service with a fresh private folder (the catalog already on disk). */
+/** Starts the store service with a fresh private folder (set up, the catalog already on disk). */
 async function startStoreService() {
   const data = mkdtempSync(path.join(work, "data-"));
   const priv = path.join(data, "wgt-private");
   mkdirSync(path.join(priv, "catalog"), { recursive: true });
   writeFileSync(path.join(priv, "catalog", "view.json"), JSON.stringify(catalogView()));
+  // (a store with saved settings is set up: it starts on Home, not in first run)
+  writeFileSync(path.join(priv, "settings.json"), "{}");
   const port = await freePort();
   const started = performance.now();
   const child = spawn(
@@ -311,12 +322,12 @@ const TIZEN_STUB = `(function () {
   };
 })();`;
 
-// When the first usable screen is up (Home's icons begin to land), when all of Home is (its
+// When the first usable screen is up (Home's icons begin to land: without an app it never is), when all of Home is (its
 // arrival is over: start-frame.tsx), and every focus move's latency: key press to the second frame
 // after the focused item's class changes.
 const PROBES = `window.__ready = window.__home = 0;
 (function poll() {
-  if (!window.__ready && document.querySelector(".os-scr")) window.__ready = performance.now();
+  if (!window.__ready && document.querySelector(".os-scr .hm-card")) window.__ready = performance.now();
   if (window.__ready && !document.querySelector(".os-frame.arr,.os-frame.arr-l")) window.__home = performance.now();
   else requestAnimationFrame(poll);
 })();
