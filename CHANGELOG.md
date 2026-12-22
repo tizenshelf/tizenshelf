@@ -43,6 +43,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - The code for your phone is in Search, on the page of each app (**On your phone**), and one time
   after the first start. The TV shows which phones are there. What you type on a phone stands in the
   TV's Search, and an install from a phone shows on Home
+- **Settings** > **Phones** > **Forget phones** ends the connection of every phone
 - `tizenshelf dev` finds the TV by itself, asks one time, runs a `.wgt` file too, and prints what the
   app logs. When the TV cannot install the app, the command says why
 
