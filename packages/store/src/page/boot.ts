@@ -92,7 +92,7 @@ loadIfAsked();
 try {
   if (localStorage.getItem(UPDATING)) loadUpdater();
 } catch {
-  // no storage: the usual splash
+  // no storage: the usual start
 }
 
 afterStart(function () {

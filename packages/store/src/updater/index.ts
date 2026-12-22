@@ -208,7 +208,7 @@ function keepUpdating(tag: string): void {
   try {
     localStorage.setItem(UPDATING, JSON.stringify({ version: version, language: tag }));
   } catch {
-    // no storage: the new store starts with its usual splash
+    // no storage: the new store starts as usual
   }
 }
 

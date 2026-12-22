@@ -322,7 +322,7 @@ function BoxView(props: { box: Box; out: boolean; state: StoreState | null }): V
 }
 
 // How many pairings of `of` the person was told of: counted from the store's first state, not from
-// the first one the box saw (the box is drawn after the splash, and drawn anew after it shows again).
+// the first one the box saw (the box is drawn after the start, and drawn anew after it shows again).
 let pairedTold: { of: Store; n: number } | null = null;
 
 /** The boxes, one at a time, in the shell over every screen: what the shell's `store` ended. */

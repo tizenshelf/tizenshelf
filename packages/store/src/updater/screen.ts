@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The update screen: the mark in the middle with its square lifted out, the words under it, and
-// the splash's shelf filling with six tiles. A tile lands when a step has really ended; the next
+// a shelf filling with six tiles. A tile lands when a step has really ended; the next
 // one hovers, so a long step still moves.
 //
 // The store's page, the updater app and the new store's page draw it one after the other, each
-// going on where the last one stopped: everything stands at fixed places of the 1920x1080 frame,
-// the splash's own. Plain DOM and one style element, so it runs wherever it is loaded. Only
+// going on where the last one stopped: everything stands at fixed places of the 1920x1080 frame.
+// Plain DOM and one style element, so it runs wherever it is loaded. Only
 // transform and opacity move.
 
 /* eslint-disable @typescript-eslint/restrict-plus-operands -- px sizes join into CSS text */
