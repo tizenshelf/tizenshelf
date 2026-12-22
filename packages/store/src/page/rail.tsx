@@ -4,10 +4,10 @@
 // new) only the mark, and first run has none. Its focus ids are "rail-*".
 
 import { h, type VNode } from "preact";
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { dayText } from "./entry-info";
 import { Focusable } from "./focusable";
-import { addStrings, t } from "./i18n";
+import { addStrings, isRtl, t } from "./i18n";
 import { Icon, type IconName } from "./icons";
 import { router, screenFor, type RailItem } from "./router";
 import { At } from "./kit";
@@ -43,7 +43,9 @@ addCss(
     ".os-nav-at{text-align:center}" +
     // the track: one pill moves along it, inset by the same 12 px on every side (the room every
     // focus plate keeps)
-    ".os-nav{display:inline-flex;padding:12px;border-radius:40px;background:" +
+    ".os-nav{position:relative;display:inline-flex;padding:12px}" +
+    ".os-track{position:absolute;left:0;top:0;right:0;bottom:0}" +
+    ".os-track,.os-seg{border-radius:40px;background:" +
     ev.bar +
     ";box-shadow:inset 0 0 0 1px " +
     ev.hair +
@@ -81,7 +83,12 @@ addCss(
     // an app has an update: a dot in the tab's own room, so the bar keeps its width
     ".os-tab i{position:absolute;right:14px;top:21px;width:8px;height:8px;border-radius:4px;background:" +
     ev.text +
-    "}" +
+    ";animation:os-dot 420ms " +
+    ev.ease +
+    " both}@keyframes os-dot{from{opacity:0;transform:scale(0)}to{opacity:1;transform:none}}" +
+    // (after the bar has made room for its tab)
+    ".os-tab.dt i{animation-delay:240ms}" +
+    "@media (prefers-reduced-motion:reduce){.os-tab i{animation:none}}" +
     ".os-tab.f i{background:" +
     ev.ink +
     "}" +
@@ -96,6 +103,70 @@ const TABS: { id: RailItem; key: string; icon?: IconName }[] = [
   { id: "search", key: "rail.search", icon: "search" },
   { id: "settings", key: "rail.settings", icon: "gear" }
 ];
+
+const TAB_MS = 360;
+
+/**
+ * Testing comes into the bar and leaves it while the bar shows: the track grows from its middle or
+ * closes, the tabs on both sides glide to their places, and the new tab fades in between them.
+ */
+function useTestingTab(on: boolean): { current: HTMLDivElement | null } {
+  const nav = useRef<HTMLDivElement>(null);
+  const was = useRef(on);
+  const tab = (): HTMLElement | null => document.getElementById("f-rail-testing");
+  // (as it leaves, it is read from the drawing before: a copy of it fades while the gap closes)
+  const old = was.current && !on ? tab() : null;
+  const gone = old && {
+    width: old.offsetWidth,
+    x: old.offsetLeft,
+    copy: old.cloneNode(true) as HTMLElement
+  };
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (was.current === on) return;
+    was.current = on;
+    if (!el || typeof el.animate !== "function") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const own = tab();
+    const width = on ? (own?.offsetWidth ?? 0) : (gone?.width ?? 0);
+    const from = (part: Element, transform: string): void => {
+      part.animate([{ transform: transform }, { transform: "none" }], {
+        duration: TAB_MS,
+        easing: ev.ease
+      });
+    };
+    const now = el.offsetWidth;
+    from(el.children[0], "scaleX(" + String((now + (on ? -width : width)) / now) + ")");
+    const before = TABS.findIndex((t) => t.id === "testing");
+    const side = (isRtl() ? -1 : 1) * (on ? 1 : -1) * (width / 2);
+    Array.from(el.children)
+      .slice(1)
+      .forEach((part, i) => {
+        if (part !== own) from(part, "translateX(" + String(i < before ? side : -side) + "px)");
+      });
+    if (gone) {
+      const { copy } = gone;
+      copy.id = "";
+      copy.style.position = "absolute";
+      copy.style.left = String(gone.x - width / 2) + "px";
+      el.appendChild(copy);
+      copy.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 80,
+        easing: ev.fadeEase,
+        fill: "forwards"
+      }).onfinish = () => {
+        el.removeChild(copy);
+      };
+    }
+    own?.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 220,
+      delay: 100,
+      easing: ev.fadeEase,
+      fill: "backwards"
+    });
+  }, [on]);
+  return nav;
+}
 
 /**
  * The top bar: the mark, then Home / My apps (a dot: an update waits) / Search / Settings in one
@@ -115,6 +186,7 @@ export function TopBar(props: {
 }): VNode {
   // focus in the bar: the focused tab is the open one, the only mark
   const [inBar, setInBar] = useState(isBar(focus.current()));
+  const nav = useTestingTab(props.testing !== undefined);
   // (listening before the focus lands, as Back or the first screen puts it)
   useLayoutEffect(
     () =>
@@ -142,7 +214,8 @@ export function TopBar(props: {
       {/* centred on the frame, clear of the mark */}
       {props.brandOnly ? null : (
         <At x={480} y={48} w={960} class="os-nav-at">
-          <div class={"os-nav" + (inBar ? " in" : "")}>
+          <div ref={nav} class={"os-nav" + (inBar ? " in" : "")}>
+            <div class="os-track" />
             {TABS.filter((tab) => tab.id !== "testing" || props.testing).map((tab) => (
               <Focusable
                 key={tab.id}

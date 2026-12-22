@@ -16,6 +16,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 
 - Install, Update and Remove show at once that your press counted
 - My apps has a dot when an update waits, in place of a number
+- In Settings, the mark of a choice glides to the new one, the hours roll, and Testing comes into the
+  bar at the top and leaves it in one motion
 - An app that an earlier TizenShelf installed can be updated: the store asks first, because the TV
   removes the app and its data, then installs the new version
 - Search needs about a third fewer presses. The keyboard is over the apps it finds, the first match
@@ -56,6 +58,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 
 ### Fixed
 
+- The store stays still when the TV's own keyboard opens and closes
+- Testing keeps its pace when you hold a key through a long list
 - An app's page moves at once when you press Up or Down
 - The start's film no longer stops after its first picture on some TVs
 - The start of an app looks the same from its first moment until the app draws: its icon on its
