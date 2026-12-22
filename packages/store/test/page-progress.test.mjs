@@ -66,7 +66,22 @@ test("every code a failed job can carry has words, or is named here as one with 
   const tv = ["SDB_UNREACHABLE", "SDB_CLOSED"];
   // codes no job ends with: requests, the installer's pairing, the catalog's checks, dev tools
   const notJobs = [
+    // an app that is tried: the words come with the screens for it
+    "DEVTOOLS_FAILED",
+    "PACKAGE_NAME_TAKEN",
+    "PREVIEW_INVALID",
+    "TESTING_OFF",
+    "TRIAL_BLOCKED",
+    "TRIAL_GONE",
+    "TRIAL_HOLDS_NAME",
+    "TRIAL_NAME_TAKEN",
+    "TRIAL_NEEDS_TIZEN",
+    "TRIAL_OTHER_APP",
+    "TRIAL_VIRUS",
+    "TRIAL_WITHDRAWN",
     "BAD_CERTIFICATE",
+    // a computer that asks: the command line has the words
+    "BAD_CODE",
     "BAD_METADATA",
     "BAD_PASSWORD",
     "BAD_REQUEST",
@@ -75,6 +90,10 @@ test("every code a failed job can carry has words, or is named here as one with 
     "CANONICAL_UNSUPPORTED",
     "CA_MISSING",
     "CERT_REQUEST_FAILED",
+    "COMPUTER_BUSY",
+    "COMPUTER_CLOSED",
+    "COMPUTER_GONE",
+    "DEV_URL_OTHER",
     "EADDRINUSE",
     "ECONNREFUSED",
     "EHOSTUNREACH",
@@ -90,6 +109,9 @@ test("every code a failed job can carry has words, or is named here as one with 
     "IMPLAUSIBLE",
     "INTERNAL",
     "KEYS_NEEDED",
+    // a file that did not change since the last fetch
+    "NOT_MODIFIED",
+    "NOT_PAIRED",
     "PULL_NOT_ENTRY",
     "PULL_NOT_SCANNED",
     // the installer's key presses on the TV: its own lines say what happened
