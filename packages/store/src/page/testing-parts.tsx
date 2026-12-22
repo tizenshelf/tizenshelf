@@ -296,6 +296,9 @@ function Tile(props: {
 export const shiftFor = (row: number, pitch: number): number =>
   row < 1 ? 0 : AT.tiles - AT.top + (row - 1) * pitch;
 
+/** So many rows on each side of the focus stay drawn: a held key then moves the page and no more. */
+const KEPT = 16;
+
 /** The tiles, six a row. `near`: the row that the drawn ones are around. */
 export function Tiles(props: {
   apps: TestApp[];
@@ -321,7 +324,7 @@ export function Tiles(props: {
   }, [apps.length > 0]);
   const drawn = (i: number): boolean => {
     const row = Math.floor(i / GRID.cols);
-    return row < props.most && row >= near - 2 && row <= near + 2;
+    return row < props.most && row >= near - KEPT && row <= near + KEPT;
   };
   return (
     <div ref={box} class="tg-ts hm-row" data-pitch={String(pitch)}>
