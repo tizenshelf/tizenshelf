@@ -15,6 +15,7 @@ import { fromString } from "@tizenshelf/core/dist/buffers";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { httpFetch } from "@tizenshelf/core/dist/fetch";
 import { sha256Hex, verifySha256 } from "@tizenshelf/core/dist/hash";
+import { packageIdFor } from "@tizenshelf/core/dist/package-id";
 import {
   CATALOG_RECOVERY_SIGNERS,
   CATALOG_SIGNERS,
@@ -77,6 +78,10 @@ export interface CatalogSync {
   installable(id: string, community: boolean): CatalogEntry | null;
   /** An entry of the last good catalog, whether or not it is offered (for undo and removal). */
   knownEntry(id: string): CatalogEntry | null;
+  /** An app the last good catalog names, reviewed or in the community rows, offered or not. */
+  listed(id: string): CatalogEntry | null;
+  /** Whether an app that the catalog lists, or ever withdrew, has this package id. */
+  names(packageId: string): boolean;
   /** Whether a version of an entry is revoked, by the entry or by the signed revocation list. */
   revoked(entry: CatalogEntry, version: string): boolean;
   /**
@@ -495,6 +500,27 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
       return late;
     },
     knownEntry: known,
+    listed: function (id) {
+      const rows = saved?.community ?? [];
+      return (
+        known(id) ??
+        rows.find(function (row) {
+          return row.id === id;
+        }) ??
+        null
+      );
+    },
+    names: function (packageId) {
+      if (!saved) return false;
+      const ids: { id: string }[] = [
+        ...saved.entries,
+        ...(saved.community ?? []),
+        ...saved.revocations.revoked
+      ];
+      return ids.some(function (item) {
+        return packageIdFor(item.id) === packageId;
+      });
+    },
     revoked: revoked,
     withdrawn: function (entryId, version) {
       if (!saved) return null;
