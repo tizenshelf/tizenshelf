@@ -15,7 +15,7 @@ import { jobOf, jobShare, useJobRoom, usePace } from "../app-progress";
 import { communityOf, dayText, installedApp, listed, previewsOf } from "../entry-info";
 import { focus } from "../focus";
 import { layoutRect } from "../focusable";
-import { Hero, heldFeatured } from "../home-hero";
+import { Hero, heldFeatured, offered } from "../home-hero";
 import { AllApps, GRID, lean, Shelf, shelfOf } from "../home-tiles";
 import { addStrings, t } from "../i18n";
 import { Button, At, iconState, nextPart, Same } from "../kit";
@@ -244,7 +244,7 @@ function Home(): VNode | null {
   const first = state ? heldFeatured(state, held.current) : null;
   held.current = first ? first.id : "";
   const all = listed(state);
-  const shelf = shelfWithPreviews(state, all, first);
+  const shelf = shelfWithPreviews(state, offered(state), first);
   const ids = shelf.map((e) => e.id);
   const lead = shelf.length > 0 ? shelf[0] : first;
   const [app, setApp] = useState(memo.app && ids.includes(memo.app) ? memo.app : (lead?.id ?? ""));

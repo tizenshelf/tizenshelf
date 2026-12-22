@@ -58,6 +58,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 
 ### Fixed
 
+- Home shows another app in its large place, not the store that is open already
 - The store stays still when the TV's own keyboard opens and closes
 - Testing keeps its pace when you hold a key through a long list
 - An app's page moves at once when you press Up or Down
