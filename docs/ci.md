@@ -69,6 +69,10 @@ The `main` ruleset requires four checks: `required` (from `ci`), `analyze` (from
   No check starts a Mac file. A fault that only a Mac shows comes from users'
   reports.
 
+- The release pull request runs what any other code change runs, also when it
+  changes only the changelog. The full screen sweep (every language, text size
+  and resolution) runs on the release commit after the merge. The bot tags that
+  commit only when the sweep is green. The nightly run sweeps everything too.
 - A pull request labelled `release` gets the full screen sweep from its next
   push.
 - Live signing with Sigstore's public services (in `floors`) runs only when
@@ -113,8 +117,10 @@ changelog under that version.
    checks it there, and sets the label `tv-pass`. The pull request cannot
    merge without it. A new commit on the pull request takes the label off.
 2. A maintainer approves the pull request. It merges once every check passes.
-3. `ci` runs again on the merged commit on `main`. Only when it finishes
-   green does the bot tag that commit.
+3. `ci` runs again on the merged commit on `main`, with the full screen sweep
+   (about 30 minutes). Only when it finishes green does the bot tag that
+   commit. If the sweep finds a fault, fix it on `main`, run `ci` there by
+   hand, and tag `main` with "Run workflow" on `release-pr`.
 4. The tag starts `release`. It checks again that the tagged commit is on
    `main` and passed `ci`, then builds everything. It waits for a maintainer
    to approve the `release` environment before it signs and publishes.

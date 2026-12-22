@@ -3,8 +3,8 @@
 # code, installer, android, desktop, mac, pictures, site, signing (true or nothing), and the screen sweep:
 # args and shards, or skip. A pull request is read as its merge commit against its base, so check
 # out with fetch-depth 2. Every other event needs everything, except live signing on a push.
-# Environment: EVENT (github.event_name), RELEASE (true for a release pull request), BEFORE (the
-# commit before a push).
+# Environment: EVENT (github.event_name), RELEASE (true for the full sweep on a pull request, its
+# label `release`), BEFORE (the commit before a push), GITHUB_HEAD_REF (a pull request's branch).
 # To see what it decides for a commit: EVENT=pull_request RELEASE=false GITHUB_OUTPUT=/dev/stdout
 # bash scripts/changes.sh
 set -euo pipefail
@@ -19,8 +19,9 @@ changed() {
 }
 
 # Text alone needs no build, tests or installers: Markdown, pictures under docs/, the site's pages.
-# (not docs/troubleshooting.md: tests hold its headings to the links in the apps' error messages)
-if [ "$EVENT" != pull_request ] || changed '^docs/troubleshooting\.md$' ||
+# (not docs/troubleshooting.md: tests hold its headings to the links in the apps' error messages;
+# not the release pull request, which may change the changelog alone: its build goes to a real TV)
+if [ "$EVENT" != pull_request ] || [ "${GITHUB_HEAD_REF:-}" = release-next ] || changed '^docs/troubleshooting\.md$' ||
   grep -Evq '\.md$|^docs/.*\.(png|jpe?g|svg|webp)$|^site/[^/]*\.(html|txt)$' <<< "$files"; then
   code=true
   echo "code=true" >> "$GITHUB_OUTPUT"
@@ -46,10 +47,12 @@ if [ "${code:-}" != true ] || changed "$site"; then echo "site=true" >> "$GITHUB
 # Live signing with Sigstore's public services (floors): only when the signing code, the TV's
 # verifier, the trusted root or the cosign pin changed, for a release commit, and on a schedule or
 # by hand. Every other run has the tests on recorded bundles. A push is read against BEFORE.
+release=""
+if [ "$EVENT" = push ]; then release=$(bash "$(dirname "$0")/release.sh" version HEAD); fi
 signing='^(packages/catalog-tools/src/(signer|metadata)\.ts|packages/core/src/(sigstore|tuf-verify|x509|der|canonical-json)\.ts|packages/store/src/service/trusted-root\.json|scripts/sigstore-e2e(-verify)?\.(mjs|cjs))$'
 case "$EVENT" in
   pull_request) range=(HEAD^1 HEAD) ;;
-  push) if [[ "${BEFORE:-0}" =~ ^0+$ ]] || git log -1 --format=%s | grep -q '^chore(release): ' ||
+  push) if [[ "${BEFORE:-0}" =~ ^0+$ ]] || [ -n "$release" ] ||
     ! git fetch -q --depth=1 origin "$BEFORE"; then range=(); else range=("$BEFORE" HEAD); fi ;;
   *) range=() ;;
 esac
@@ -58,11 +61,12 @@ if [ ${#range[@]} = 0 ] || grep -Eq "$signing" <<< "$(git diff --name-only "${ra
   echo "signing=true" >> "$GITHUB_OUTPUT"
 fi
 
-# The sweep: every language and size for a release pull request (--full) or a run that is neither
-# a push nor a pull request (nothing), a part (--pr) for any other code change.
-if [ "${RELEASE:-false}" = true ]; then
+# The sweep: every language and size for a release commit on main, which is tagged only once that
+# run is green (--full: also what passed before), and for a run that is neither a push nor a pull
+# request (nothing); a part (--pr) for any other code change, the release pull request too.
+if [ "${RELEASE:-false}" = true ] || [ -n "$release" ]; then
   args=--full
-elif [ "$EVENT" != pull_request ] && { [ "$EVENT" != push ] || git log -1 --format=%s | grep -q '^chore(release): '; }; then
+elif [ "$EVENT" != pull_request ] && [ "$EVENT" != push ]; then
   args=
 elif [ "${code:-}" = true ]; then
   args=--pr
