@@ -2,7 +2,7 @@
 // The script that runs one Tizen web service in its own Node process.
 
 // Like the TV's service host: require the service file, call onStart(), call
-// onStop() on SIGTERM. On top of that it shifts the clock (also inside every vm
+// onStop() when it is told to stop. On top of that it shifts the clock (also inside every vm
 // context a service makes), reports every outgoing connection and its CPU time
 // to the emulator, and, when asked, refuses connections beyond the machine.
 
@@ -119,12 +119,14 @@ process.once("message", function (config) {
   };
   var service = require(config.file);
   if (typeof service.onStart === "function") service.onStart();
-  process.on("SIGTERM", function () {
+  process.once("message", function () {
     try {
       if (typeof service.onStop === "function") service.onStop();
     } finally {
       process.exit(0);
     }
   });
+  // Waiting for that keeps no service alive that has ended.
+  process.channel.unref();
 });
 `;
