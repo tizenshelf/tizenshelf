@@ -291,9 +291,11 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
     if (to > 0 && (key !== colour || flipped !== isRtl())) {
       // the old colour leaves first
       if (level > 0) {
-        fade(light, 0, MS.out);
+        // (at once when the page turned right to left: its box moved to the other side)
+        const out = lessMotion() || flipped !== isRtl() ? 0 : MS.out;
+        fade(light, 0, out);
         level = 0;
-        outBy = performance.now() + (lessMotion() ? 0 : MS.out);
+        outBy = performance.now() + out;
       }
       // (its colour is not known until its picture is there: `tile` calls again)
       if (!rgb) return;
@@ -459,6 +461,8 @@ export function Room(): VNode {
       paint = null;
     };
   }, []);
+  // (the page turns right to left once that language is there)
+  useLayoutEffect(show, [isRtl()]);
   return (
     <div class="room" aria-hidden="true" data-layer="1">
       <canvas ref={light} class="room-l" width={LIGHT.w} height={LIGHT.h} />
