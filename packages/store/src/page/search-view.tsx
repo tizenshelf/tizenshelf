@@ -17,7 +17,7 @@ import { focusAt, registerDrawn } from "./focusable";
 import { addStrings, language, t } from "./i18n";
 import { Icon } from "./icons";
 import { hasPlay, PLAY } from "./keys";
-import { At, iconState, Same, Spoken } from "./kit";
+import { At, iconState, nextPart, Same, Spoken } from "./kit";
 import { RunLine } from "./loading";
 import { onPhoneLetters, showingChanged } from "./phone-link";
 import { PhoneIn, useJoined, type Joined } from "./phone-in";
@@ -408,9 +408,16 @@ export function SearchView(props: {
   const [keys, setKeys] = useState(!tab);
   const [rows, setRows] = useState(!tab);
   useEffect(() => {
-    setKeys(true);
-    setRows(keys);
-    setRowQuery(query);
+    const next = (): void => {
+      setKeys(true);
+      setRows(keys);
+      setRowQuery(query);
+    };
+    if (rows) {
+      next();
+      return;
+    }
+    return nextPart(next);
   }, [query, keys]);
   // (a key of the remote pressed before that finds them: they are drawn before it is handled)
   useLayoutEffect(() => {

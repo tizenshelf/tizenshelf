@@ -19,7 +19,7 @@ import { layoutRect } from "../focusable";
 import { Hero, heldFeatured } from "../home-hero";
 import { AllApps, GRID, lean, Shelf, shelfOf } from "../home-tiles";
 import { addStrings, t } from "../i18n";
-import { Button, At, iconState, Same } from "../kit";
+import { Button, At, iconState, nextPart, Same } from "../kit";
 import { notInstalled } from "../install-problem";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
@@ -184,18 +184,16 @@ function useRows(apps: number): { rows: number; whole: boolean; allRows: () => v
   const whole = rows * GRID.cols >= apps;
   useEffect(() => {
     if (whole) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const next = (): void => {
-      timer = setTimeout(() => {
-        setRows((n) => n + 1);
-      }, 0);
-    };
     let cancel: (() => void) | undefined;
+    const next = (): void => {
+      cancel = nextPart(() => {
+        setRows((n) => n + 1);
+      });
+    };
     if (isArriving()) cancel = onArrived(next);
     else next();
     return () => {
       if (cancel) cancel();
-      if (timer !== undefined) clearTimeout(timer);
     };
   }, [rows, whole]);
   return {

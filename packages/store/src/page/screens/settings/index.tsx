@@ -12,7 +12,7 @@ import { focus } from "../../focus";
 import { focusAt, Focusable } from "../../focusable";
 import { addStrings, t } from "../../i18n";
 import { Icon } from "../../icons";
-import { At, Label } from "../../kit";
+import { At, Label, nextPart } from "../../kit";
 import { ScrollArea } from "../../scroll";
 import { registerScreen, router } from "../../router";
 import { sharedStore, useStore } from "../../state";
@@ -186,9 +186,13 @@ function SettingsScreen(props: { pane?: PaneId; ask?: boolean }): VNode | null {
   const { pane, page, list } = usePane(opened);
   // (opened from its tab, the page comes a frame after the list: both do not fit in one)
   const [rest, setRest] = useState(!(focusAt() ?? "").startsWith("rail-"));
-  useEffect(() => {
-    setRest(true);
-  }, []);
+  useEffect(
+    () =>
+      nextPart(() => {
+        setRest(true);
+      }),
+    []
+  );
   const [health, setHealth] = useState<HealthPhase>("");
   // Back inside a page goes up one level, to its row in the list (not to Home)
   const paneRef = useRef(pane);
