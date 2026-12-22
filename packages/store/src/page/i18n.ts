@@ -172,11 +172,15 @@ interface TizenLocale {
     ): void;
   };
 }
-/** Reads the TV's language (tizen.systeminfo LOCALE, else the browser's); `done` runs when it is known (re-render then). */
+/**
+ * Reads the TV's language (tizen.systeminfo LOCALE, else the browser's); `done` runs when it is
+ * another one than the page was drawn in so far (re-render then).
+ */
 export function detectTvLocale(done?: () => void): void {
+  const drawn = pickLanguage(tvTag);
   const known = (tag: string | undefined): void => {
     if (tag) tvTag = tag;
-    if (done) done();
+    if (done && pickLanguage(tvTag) !== drawn) done();
   };
   // `globalThis` is Chrome 71+; `window` exists on every TV browser.
   const tizen =
