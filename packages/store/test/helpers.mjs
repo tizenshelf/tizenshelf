@@ -147,6 +147,7 @@ export function fakeCatalog(...artifacts) {
     names: (packageId) => [...byId.keys()].some((id) => core.packageIdFor(id) === packageId),
     revokedVersions: new Set(),
     revoked: (entry, version) => catalog.revokedVersions.has(entry.id + "@" + version),
+    withdrawn: (id, version) => (catalog.revokedVersions.has(id + "@" + version) ? "broken" : null),
     artifact: async (entry, onBytes) => {
       const found = byId.get(entry.id);
       if (!found) throw Object.assign(new Error("no such file"), { code: "NOT_FOUND" });

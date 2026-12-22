@@ -795,9 +795,8 @@ function readKeptCopy(d: InstallerDeps, record: AppRecord, sha: string): Buffer 
   if (sha256Hex(kept) !== sha) {
     throw codedError("HASH_MISMATCH", "The store's copy of the package was changed on disk");
   }
-  // A copy the catalog has since withdrawn is flagged, not put back.
-  const listed = d.catalog.knownEntry(record.entryId);
-  if (listed && d.catalog.revoked(listed, record.version)) {
+  // A copy the catalog has since withdrawn is flagged, not put back, also when its app is gone from it.
+  if (d.catalog.withdrawn(record.entryId, record.version) !== null) {
     throw codedError("UNDO_REVOKED", "That version has been withdrawn: update the app instead");
   }
   return kept;
