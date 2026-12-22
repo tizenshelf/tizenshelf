@@ -312,6 +312,19 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   router.back();
   await press("tg-c-here");
 
+  // an app of a computer shows its own lines, not those of the one before it
+  const line = (app, text) => ({ app, at: "2026-12-02T10:00:00Z", level: "log", text });
+  const mine = [onTv("dev-mine", { name: "Mine" })];
+  const log = [line("dev-other", "of the other"), line("dev-mine", "of mine")];
+  set(mine, { ...answer([]), log });
+  await press("tg-c-pc");
+  await press("tg-t-dev-mine");
+  await sees("of mine");
+  assert.equal(root.textContent.includes("of the other"), false);
+  router.back();
+  set([onTv("try_7", { name: "App 7", trial })], answer(rows));
+  await press("tg-c-here");
+
   // the same from Settings, and every computer forgotten
   router.go("settings", { pane: "dev" });
   await press("set-dev-removeall");

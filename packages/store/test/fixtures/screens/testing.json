@@ -1933,31 +1933,37 @@
         },
         "log": [
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:08Z",
             "level": "log",
             "text": "app started, 1920 x 1080"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:09Z",
             "level": "key",
             "text": "keys: MediaPlayPause, ColorF0Red"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:10Z",
             "level": "log",
             "text": "GET https://api.example.org/v1/rows 200, 184 ms"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:11Z",
             "level": "log",
             "text": "36 rows <b>of</b> them"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:12Z",
             "level": "error",
             "text": "TypeError: Cannot read property 'src' of undefined, row.js:41"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:13Z",
             "level": "log",
             "text": "focus: row 2, tile 4, and a line that goes on and on until it is far too long for the width of the log on this page of the store"
@@ -2011,31 +2017,37 @@
         },
         "log": [
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:08Z",
             "level": "log",
             "text": "app started, 1920 x 1080"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:09Z",
             "level": "key",
             "text": "keys: MediaPlayPause, ColorF0Red"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:10Z",
             "level": "log",
             "text": "GET https://api.example.org/v1/rows 200, 184 ms"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:11Z",
             "level": "log",
             "text": "36 rows <b>of</b> them"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:12Z",
             "level": "error",
             "text": "TypeError: Cannot read property 'src' of undefined, row.js:41"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:13Z",
             "level": "log",
             "text": "focus: row 2, tile 4, and a line that goes on and on until it is far too long for the width of the log on this page of the store"
@@ -2099,31 +2111,37 @@
         },
         "log": [
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:08Z",
             "level": "log",
             "text": "app started, 1920 x 1080"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:09Z",
             "level": "key",
             "text": "keys: MediaPlayPause, ColorF0Red"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:10Z",
             "level": "log",
             "text": "GET https://api.example.org/v1/rows 200, 184 ms"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:11Z",
             "level": "log",
             "text": "36 rows <b>of</b> them"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:12Z",
             "level": "error",
             "text": "TypeError: Cannot read property 'src' of undefined, row.js:41"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:13Z",
             "level": "log",
             "text": "focus: row 2, tile 4, and a line that goes on and on until it is far too long for the width of the log on this page of the store"
@@ -2186,31 +2204,37 @@
         },
         "log": [
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:08Z",
             "level": "log",
             "text": "app started, 1920 x 1080"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:09Z",
             "level": "key",
             "text": "keys: MediaPlayPause, ColorF0Red"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:10Z",
             "level": "log",
             "text": "GET https://api.example.org/v1/rows 200, 184 ms"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:11Z",
             "level": "log",
             "text": "36 rows <b>of</b> them"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:12Z",
             "level": "error",
             "text": "TypeError: Cannot read property 'src' of undefined, row.js:41"
           },
           {
+            "app": "dev-my-tv-app",
             "at": "2026-12-01T17:58:13Z",
             "level": "log",
             "text": "focus: row 2, tile 4, and a line that goes on and on until it is far too long for the width of the log on this page of the store"
