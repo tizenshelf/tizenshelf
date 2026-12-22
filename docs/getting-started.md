@@ -95,9 +95,9 @@ phone.
    "TizenShelf Installer".
 
    The installer checks the TV every 1.5 seconds and continues when the TV
-   trusts it. Many TVs trust it at once. If the TV does not trust it within
-   10 seconds, the installer asks you to restart the TV: hold the power
-   button on the remote until the TV turns off and on again, about 5 seconds.
+   trusts it. Many TVs trust it at once, and the installer continues without
+   a restart. If yours does not, restart the TV: hold the power button on the
+   remote until the TV turns off and on again, about 5 seconds.
 
 3. **Samsung sign-in.** Sign in to your Samsung account. Samsung makes a new
    certificate for TizenShelf: the TV accepts only apps that are signed with
@@ -108,6 +108,8 @@ phone.
 5. **Developer Mode back to the TV.** On the TV, open Developer Mode again,
    leave it on, set the Host PC IP to `127.0.0.1` and restart the TV. The
    installer finishes when the store on the TV says that it can install apps.
+   On many TVs that is at once, and the installer says that no restart is
+   needed.
    The store installs and updates apps through the TV's own address, so now
    only the TV itself can install apps.
 

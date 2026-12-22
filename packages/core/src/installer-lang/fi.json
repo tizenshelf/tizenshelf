@@ -270,7 +270,7 @@
   "done_title": "TizenShelf on televisiossasi",
   "done_body": "Avaa se television kohdasta <b>Apps</b>.",
   "done_on_tv": "TizenShelf on televisiossa",
-  "done_restarted": "Televisio käynnistyi uudelleen ja voi asentaa sovelluksia",
+  "done_at_once": "Tätä televisiota ei tarvitse käynnistää uudelleen.",
   "unproven_title": "Tarkista yksi asia televisiosta",
   "unproven_body": "Television TizenShelf ei vahvistanut, että se voi asentaa sovelluksia. Ilman uudelleenkäynnistystä se ei voi.",
   "unproven_row": "Televisio ei vahvistanut",

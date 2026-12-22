@@ -113,8 +113,10 @@ export interface InstallerState {
   paused: boolean;
   /** The TV was just chosen and its first check runs: whether it trusts this device decides the page. */
   firstCheck: boolean;
-  /** On the last screen: TizenShelf on the TV said, after the restart, that it can install apps. */
+  /** On the last screen: TizenShelf on the TV said that it can install apps. */
   restartSeen: boolean;
+  /** With `restartSeen`: it said so before any restart, as the TV took its own address at OK. */
+  atOnce: boolean;
   /**
    * The last step's answer has held for a while, and the person may say that the TV restarted:
    * "unseen" (the TV silent for three minutes), "restart" (it gives 127.0.0.1 and refuses this
@@ -329,6 +331,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     paused: false,
     firstCheck: false,
     restartSeen: false,
+    atOnce: false,
     lockLate: null,
     remote: null,
     remoteFor: null,
