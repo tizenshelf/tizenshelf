@@ -38,7 +38,10 @@ function start(root: HTMLElement): void {
   trackContent(focus);
   followBar(focus);
   // A window other than 1920x1080 (1280x720 on some TVs) shows the whole frame, scaled to fit.
+  // (the TV's own keyboard takes the lower half of the window from the page while a field is in use:
+  // the frame stays as large as it is, under it)
   const fit = (): void => {
+    if (document.activeElement?.tagName === "INPUT") return;
     const k = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
     FRAME.k = k > 0 ? k : 1;
     // the frame's own box, at the top left in either direction, scaled from that corner
