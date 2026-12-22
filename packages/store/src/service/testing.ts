@@ -18,7 +18,7 @@ import type { AppsStore } from "./apps";
 import { entryVersion, type CatalogSync } from "./catalog-sync";
 import { createComputers, type Computers } from "./computers";
 import { createGithubPulls } from "./github-pulls";
-import { trialEntry, type TrialEntry, type Trials } from "./trials";
+import { apartFrom, trialEntry, type TrialEntry, type Trials } from "./trials";
 import type { Queue } from "./queue";
 import type { SettingsStore } from "./settings";
 import { createWaitingList, strangersEntry, type Row } from "./waiting-list";
@@ -270,7 +270,8 @@ export function createTesting(d: TestingDeps): Testing {
             const sha = row?.entry?.artifact.sha256;
             return {
               entryId: record.entryId,
-              update: sha !== undefined && sha !== record.trial?.sha256
+              update: sha !== undefined && sha !== record.trial?.sha256,
+              apart: record.trial && apartFrom(record, d.catalog.listed(record.trial.id))
             };
           }),
         computer: {

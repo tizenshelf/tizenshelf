@@ -10,6 +10,7 @@ import { tvYear } from "@tizenshelf/core/dist/labels";
 import type { Refusal } from "./state-types";
 import {
   findingsOf,
+  isApproved,
   isGrave,
   shortName,
   type Finding,
@@ -171,8 +172,7 @@ export const triedText = (iso: string): string =>
 
 /** The line under a tile's name: how it stands with the app. `dot`, `tick`: the sign before it. */
 export function underName(a: TestApp): { text: string; sign?: "dot" | "tick" } {
-  if (a.adopted !== undefined || a.app?.trial?.answer?.what === "approved")
-    return { text: t("testing.inStore"), sign: "tick" };
+  if (isApproved(a)) return { text: t("testing.inStore"), sign: "tick" };
   if (a.app?.trial?.answer?.what === "closed" && !a.app.trial.kept)
     return { text: t("testing.refused") };
   if (a.app && a.update) return { text: t("testing.newBuild") };
