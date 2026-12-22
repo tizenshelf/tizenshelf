@@ -29,8 +29,10 @@ export interface Screen {
   art?: boolean;
   /** Its parts are in their places from its first frame: it does not rise as it comes in. */
   still?: boolean;
-  /** A scene of its own (first run): the top bar shows the brand only, nothing to navigate to. */
+  /** A scene of its own (what is new): the top bar shows the brand only, nothing to navigate to. */
   scene?: boolean;
+  /** It shows the mark itself (first run): no top bar at all. */
+  bare?: boolean;
   render(params: Params): VNode;
 }
 
