@@ -31,7 +31,13 @@ export interface TestApp {
   fine: boolean;
   /** When it moved to the store (ISO). */
   adopted?: string;
+  /** Why it cannot become the store's app of its id (TestingState). */
+  apart?: "maker" | "name";
 }
+
+/** Its pull request was approved, and the catalog's app of its id is this one, or will be. */
+export const isApproved = (a: TestApp): boolean =>
+  a.adopted !== undefined || (a.app?.trial?.answer?.what === "approved" && a.apart !== "maker");
 
 /** Two letters: "TL", "Ko". Four of the apps that wait begin with a T. */
 export function letters(name: string): string {
@@ -154,7 +160,8 @@ export function listsOf(
       update: false,
       fresh: false,
       fine: false,
-      adopted: a.dev ? undefined : adopted[a.entryId]
+      adopted: a.dev ? undefined : adopted[a.entryId],
+      apart: testing?.apps.find((b) => b.entryId === a.entryId)?.apart
     };
   };
   const newest = (a: TestApp, b: TestApp): number =>

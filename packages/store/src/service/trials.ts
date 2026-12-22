@@ -69,6 +69,16 @@ function sameSource(a: Source, b: Source): boolean {
   return a.ownerId === b.ownerId && a.repo.toLowerCase() === b.repo.toLowerCase();
 }
 
+/** Why the catalog's app of the same id is not this tried one; undefined when it is, or without one. */
+export function apartFrom(
+  record: AppRecord,
+  listed: CatalogEntry | null
+): "maker" | "name" | undefined {
+  if (!record.trial || !listed) return undefined;
+  if (!sameSource(record.trial.source, listed.source)) return "maker";
+  return record.packageId === packageIdFor(listed.id) ? undefined : "name";
+}
+
 /** Whether the download is a file of the source that the entry names, and not somebody else's. */
 export function fromItsSource(entry: CatalogEntry): boolean {
   const source = entry.source;
@@ -172,13 +182,7 @@ export function createTrials(d: TrialsDeps): Trials {
         const trial = record.trial;
         if (!trial || record.status !== "installed" || busy(record.entryId)) return;
         const entry = d.catalog.listed(trial.id);
-        if (
-          !entry ||
-          record.packageId !== packageIdFor(entry.id) ||
-          !sameSource(trial.source, entry.source) ||
-          d.apps.get(entry.id) ||
-          busy(entry.id)
-        ) {
+        if (!entry || apartFrom(record, entry) || d.apps.get(entry.id) || busy(entry.id)) {
           return;
         }
         const own: AppRecord = {

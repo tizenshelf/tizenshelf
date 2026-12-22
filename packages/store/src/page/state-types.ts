@@ -130,8 +130,12 @@ export interface TestingState {
   rows: (WaitingRow & { refused: Refusal | null; entryId: string })[];
   /** The hashes of the small pictures the TV has. */
   pictures: string[];
-  /** The apps on the TV that are tried or in development; `update`: the list has a new build. */
-  apps: { entryId: string; update: boolean }[];
+  /**
+   * The apps on the TV that are tried or in development; `update`: the list has a new build.
+   * `apart`: the catalog has an app of its id that cannot take its place: it is from another maker,
+   * or this one has a package name of its own.
+   */
+  apps: { entryId: string; update: boolean; apart?: "maker" | "name" }[];
   computer: {
     open: boolean;
     /** Ten tries went wrong: closed until the page opens again. */

@@ -6,6 +6,7 @@ import test from "node:test";
 import { fakeCatalog, moduleArtifact, tempDir } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
+const { packageIdFor } = require("@tizenshelf/core/dist/package-id.js");
 const { createAppsStore } = require("../build/service/apps.js");
 const { createTesting } = require("../build/service/testing.js");
 const { readList, WAITING_BASE } = require("../build/service/waiting-list.js");
@@ -306,6 +307,28 @@ test("what became of a pull request is asked once and kept", async () => {
   await s.testing.refresh();
   await settled();
   assert.equal(s.asked.filter(([url]) => url.endsWith("/pulls/5")).length, 1);
+});
+
+test("an approved app that the catalog has from another maker is told apart", async () => {
+  const s = place({});
+  const { entry } = moduleArtifact("new-app");
+  const theirs = moduleArtifact("their-app").entry;
+  const tried = (id, packageId, source) => {
+    s.apps.put({
+      entryId: id,
+      packageId,
+      dev: true,
+      trial: { id: "new-app", author: "ann", pull: 7, source, sha256: "a" }
+    });
+  };
+  const own = packageIdFor("new-app");
+  tried("try_7", own, entry.source);
+  tried("try_8", own, theirs.source);
+  tried("try_9", "TsTryABCDE", entry.source);
+  const apart = () => s.testing.view().apps.map((app) => app.apart);
+  assert.deepEqual(apart(), [undefined, undefined, undefined], "the catalog has no such app yet");
+  s.catalog.byId.set("new-app", { entry });
+  assert.deepEqual(apart(), [undefined, "maker", "name"]);
 });
 
 test("a new build is not slipped in behind the one that was looked at", async () => {

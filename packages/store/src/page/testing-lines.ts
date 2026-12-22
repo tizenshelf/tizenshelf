@@ -6,7 +6,7 @@ import { sizeText } from "./entry-info";
 import type { StatusPart } from "./home-hero";
 import { t } from "./i18n";
 import type { ComputerAsk, TestingState } from "./state-types";
-import { findingsOf, type Choice, type Lists, type TestApp } from "./testing-model";
+import { findingsOf, isApproved, type Choice, type Lists, type TestApp } from "./testing-model";
 import { findingText, triedText, verdictOf, whenText } from "./testing-words";
 
 /** The computer that may put apps here, and whether it does so now (its lines come in). */
@@ -40,9 +40,8 @@ function triedHead(app: TestApp): StatusPart {
       text: t("testing.newBuild") + ": \u202a" + (app.row?.app?.version ?? "") + "\u202c"
     };
   const answer = app.app?.trial?.answer;
-  if (app.adopted !== undefined || answer?.what === "approved")
-    return { icon: "check", tone: "ok", text: t("testing.inStore") };
-  return { text: t(answer ? "testing.refused" : "testing.here") };
+  if (isApproved(app)) return { icon: "check", tone: "ok", text: t("testing.inStore") };
+  return { text: t(answer?.what === "closed" ? "testing.refused" : "testing.here") };
 }
 
 function triedParts(app: TestApp, installedAt: string): StatusPart[] {

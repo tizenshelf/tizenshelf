@@ -391,6 +391,18 @@ function approvedNow(p: PageProps): Now {
   };
 }
 
+/** The store has an app of its id that cannot take its place: this one gets no updates. */
+function apartNow(p: PageProps, tried: StatusPart): Now {
+  return {
+    acts: [removeAct(p), openAct(p, t("common.open"))],
+    status: [onTv(), tried],
+    why:
+      p.app.apart === "maker"
+        ? [t("refuse.gone"), failText("TRIAL_OTHER_APP")]
+        : [t("testing.approved"), ""]
+  };
+}
+
 /** Its pull request was closed: it may stay, but nothing new comes. */
 function closedNow(p: PageProps, tried: StatusPart, at: string): Now {
   const keep: Act = {
@@ -411,8 +423,9 @@ function closedNow(p: PageProps, tried: StatusPart, at: string): Now {
 function triedNow(p: PageProps, mine: AppView): Now {
   const { app, view } = p;
   const answer = mine.trial?.answer;
-  if (app.adopted !== undefined || answer?.what === "approved") return approvedNow(p);
   const tried: StatusPart = { text: triedText(mine.installedAt) };
+  if (answer?.what === "approved" && app.apart) return apartNow(p, tried);
+  if (app.adopted !== undefined || answer?.what === "approved") return approvedNow(p);
   if (answer && !mine.trial?.kept) return closedNow(p, tried, answer.at);
   const status = [onTv(), tried, { text: t("testing.notYet") }];
   if (app.update) {
