@@ -203,7 +203,8 @@ test("what the app logs is printed here and sent to the TV", async () => {
     assert.equal((await post(dev.url + "/__tizenshelf/log", lines)).status, 200);
     assert.deepEqual(out.slice(-2), ["[error] a [2Jb", "[log] c"]);
     await wait(50);
-    assert.equal(f.bodies("POST /computer/log")[0].lines.length, 2);
+    const sent = f.bodies("POST /computer/log")[0];
+    assert.deepEqual([sent.id, sent.lines.length], ["dev-demo-app", 2]);
     assert.equal((await post(dev.url + "/__tizenshelf/log", 7)).status, 400);
   } finally {
     dev.close();

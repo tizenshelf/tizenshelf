@@ -9,7 +9,7 @@
 //   POST /computer/dev      a module that the computer serves -> {id}
 //   POST /computer/widget   the bytes of a .wgt -> {id}
 //   POST /computer/preview  {entry} -> {id}
-//   POST /computer/log      {lines: [{level, text}]}
+//   POST /computer/log      {id, lines: [{level, text}]}
 //   GET  /computer/job?id=  {state, step?, percent?, code?, port?}
 //
 // No route takes a path, and a page in a browser cannot use any: a request with an Origin is refused.
@@ -124,7 +124,7 @@ export function createComputerRoutes(d: ComputerRoutesDeps): ComputerRoutes {
         });
       case "POST /computer/log":
         return readBody(request, MAX_LOG).then(function (body) {
-          computers.log(body.lines);
+          computers.log(body.id, body.lines);
           return {};
         });
       case "GET /computer/job":

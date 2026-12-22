@@ -1356,9 +1356,9 @@ test("a computer sends apps only with the TV's yes, from its own address", async
 
     // its lines are text for the page, cut and cleaned
     const lines = [{ level: "<b>", text: "a\u202e\n" + "x".repeat(900) }];
-    assert.equal((await send("POST", "/log", { lines })).status, 200);
+    assert.equal((await send("POST", "/log", { id: "dev-demo", lines })).status, 200);
     const { log } = (await s.call("GET", "/testing")).body;
-    assert.deepEqual([log[0].level, log[0].text.length], ["log", 500]);
+    assert.deepEqual([log[0].app, log[0].level, log[0].text.length], ["dev-demo", "log", 500]);
 
     await s.call("POST", "/testing/forget");
     assert.equal((await send("GET", "/job?id=dev-none")).status, 401);

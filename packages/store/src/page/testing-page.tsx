@@ -762,7 +762,9 @@ export function BuildPage(props: PageProps & { host: string; connected: string }
     <div class="tg-pg">
       <Upper id="build" acts={acts} status={status} busy={busy} />
       {lower && failed ? <Why words={[t("pc.wrong"), wrongText(failed, n)]} /> : null}
-      {lower && !failed && app.app ? <Log lines={testing?.log ?? []} /> : null}
+      {lower && !failed && app.app ? (
+        <Log lines={(testing?.log ?? []).filter((line) => line.app === app.id)} />
+      ) : null}
       {lower && !failed && tools.dev ? (
         <DevTools address={props.host + ":" + String(tools.dev.port)} until={tools.dev.until} />
       ) : null}
