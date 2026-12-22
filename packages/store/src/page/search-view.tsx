@@ -20,12 +20,14 @@ import { hasPlay, PLAY } from "./keys";
 import { At, iconState, Same, Spoken } from "./kit";
 import { RunLine } from "./loading";
 import { onPhoneLetters, showingChanged } from "./phone-link";
+import { PhoneIn, useJoined, type Joined } from "./phone-in";
 import { router } from "./router";
 import { setRoom, type Picture } from "./room";
 import { applyKey, KB, Keyboard } from "./search-keyboard";
 import { completed, keepSearched, lastSearched, searchEntries } from "./search-model";
+import { phoneText } from "./search-qr";
 import { placesOf, ResultRow, RowPlaces, type Row } from "./search-row";
-import { ev, type as typeScale } from "./tokens";
+import { ev, TOP, type as typeScale } from "./tokens";
 
 addStrings({
   "search.placeholder": "Search apps",
@@ -38,7 +40,7 @@ addStrings({
 });
 
 /** The words end over the keys; the cards stand where the rings of their lift clear the heading. */
-const Y = { textBottom: 308, keys: 332, meta: 554, row: 604, cards: 664 };
+const Y = { textBottom: 308, keys: 332, meta: 554, row: 604, cards: 664, phone: 572 };
 /** Names and queries longer than this many characters are set smaller. */
 const LONG = 20;
 
@@ -259,6 +261,56 @@ function Meta(props: { app: CatalogEntry; play: boolean; phone: boolean }): VNod
   );
 }
 
+/** Under the code, for a phone without a camera: its address and the letters that let it in. */
+function ScanWords(props: { phone: PhoneLink; on: boolean }): VNode {
+  return (
+    <At
+      x={1920 - ev.safe.x - ev.tile * 2}
+      y={Y.phone}
+      w={ev.tile * 2}
+      class={"sr-ph sr-fd" + (props.on ? "" : " go")}
+    >
+      <div>{t("link.scan")}</div>
+      <p>
+        <Address address={addressOf(props.phone.url)} /> <b dir="ltr">{props.phone.code}</b>
+      </p>
+    </At>
+  );
+}
+
+/** What stands in the large picture's place: the app, or the code for a phone while nothing is typed. */
+function usePicture(state: StoreState, picture: Picture): { on: boolean; joined: Joined } {
+  const link = phoneOf(state);
+  const on = picture === "store" && link !== null;
+  const joined = useJoined(link);
+  const code = on ? phoneText(link) : undefined;
+  useLayoutEffect(() => {
+    setRoom({ picture: picture, code: code, out: on && joined !== "" });
+  }, [typeof picture === "string" ? picture : picture.id + iconState(picture.id), code, joined]);
+  return { on: on, joined: joined };
+}
+
+/** The words under the code; the phone that scanned it, for a moment, in its place. */
+function PhonePlace(props: { state: StoreState; on: boolean; joined: Joined }): VNode | null {
+  const link = phoneOf(props.state);
+  if (!link) return null;
+  return (
+    <div>
+      <ScanWords phone={link} on={props.on && props.joined === ""} />
+      {props.on ? (
+        <PhoneIn
+          x={1920 - ev.safe.x - ev.tile}
+          y={TOP}
+          size={ev.tile}
+          joined={props.joined}
+          device={link.device ?? ""}
+          apps={listed(props.state)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 /** The letters of a phone (phone-link.ts), as if typed; true until a key of the remote types. */
 function useLetters(
   query: string,
@@ -440,9 +492,7 @@ export function SearchView(props: {
   }, [allKey, state.icons]);
 
   const picture = app ?? emptyPicture(state, query);
-  useLayoutEffect(() => {
-    setRoom({ picture: picture });
-  }, [typeof picture === "string" ? picture : picture.id + iconState(picture.id)]);
+  const code = usePicture(state, picture);
 
   // a new query starts its row at the first place
   const at = rowQuery === query ? col : 0;
@@ -484,6 +534,7 @@ export function SearchView(props: {
           <Meta app={app} play={!overApp && !fromPhone && hasPlay()} phone={fromPhone} />
         ) : null}
       </At>
+      <PhonePlace state={state} {...code} />
       {loading ? (
         <At x={0} y={Y.cards} w={1920}>
           <RowPlaces />
@@ -547,6 +598,15 @@ addCss(
       "}",
     // (a long name gives way: what the app is stays whole)
     ".sr-m>span{flex:none}.sr-m>.sr-op{flex:0 1 auto;min-width:0}.sr-op bdi{overflow:hidden;text-overflow:ellipsis}.sr-op>*{flex:none}.sr-op>bdi{flex:0 1 auto}.sr-m svg{margin-right:10px}",
+    // (in the middle under the code; a longer line grows away from the frame's edge)
+    ".sr-ph{font-weight:600;line-height:1.2;text-align:center}",
+    ".sr-ph>*{display:table;min-width:" + String(ev.tile) + "px;margin-left:auto}",
+    ".sr-ph p{margin-top:4px;font-size:" +
+      String(typeScale.secondary) +
+      "px;line-height:1.2;font-weight:400;white-space:nowrap;color:" +
+      ev.muted +
+      "}",
+    ".sr-ph b{margin-left:14px;letter-spacing:.06em;color:" + ev.text + "}",
     // the key's sign, as it is on the remote: a line around it, never a button's plate
     ".sr-m em{display:flex;align-items:center;justify-content:center;width:54px;height:36px;margin-right:14px;border-radius:9px;box-shadow:inset 0 0 0 2px " +
       ev.muted +

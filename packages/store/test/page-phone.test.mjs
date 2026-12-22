@@ -106,6 +106,14 @@ async function key(code) {
   doc.dispatch("keydown", e);
   await settle();
 }
+const classOf = (cls) => root.querySelector("." + cls);
+/** The place of the large picture that shows: the later one lies over the other. */
+const place = () =>
+  root
+    .querySelectorAll(".room-s")
+    .filter((el) => Number(el.style.opacity) > 0)
+    .at(-1)?.className;
+
 test("the page tells what it shows; app and letters only while a phone is there", async () => {
   installKeys({ focus, router });
   linkPhones();
@@ -118,6 +126,7 @@ test("the page tells what it shows; app and letters only while a phone is there"
   assert.equal(sent("/showing").length, told, "no phone: the walk along the row is not told");
   await now({ phone: { ...LINK, here: ["android"], known: ["android"] } });
   await until(() => last("/showing").app === "nuvio", "the phone's page gets the app");
+  assert.match(root.textContent, /Android phone/);
   router.push("app", { id: "nuvio" });
   await until(() => last("/showing").page === "app", "the app's page is told");
   assert.deepEqual(last("/showing"), { page: "app", app: "nuvio", letters: "" });
@@ -161,6 +170,27 @@ test("a phone's letters open Search and stand there as typed, once the remote re
   event({ search: "nu" });
   await settle();
   assert.equal(router.current().params.q, "twe0", "the remote has it for ten seconds");
+});
+
+test("Search has the code while nothing is typed; the phone that scans it takes its place", async () => {
+  router.go("search");
+  await until(() => place() === "room-s code", "the code is the picture");
+  assert.equal(sent("/qr").at(-1).text, LINK.url + "#K7QF");
+  assert.match(classOf("sr-ph").textContent, /Scan with your phone.*K7QF/);
+  assert.equal(classOf("sr-ph").className, "sr-ph sr-fd");
+  await key(48);
+  assert.equal(classOf("sr-ph").className, "sr-ph sr-fd go", "a letter: the app has the place");
+  focus.set("kb-clear");
+  await key(13);
+  await until(() => place() === "room-s code", "nothing typed again");
+  await now({ phone: { ...LINK, code: "M2AB", paired: 1, device: "iphone" } });
+  await until(() => classOf("pi"), "the phone is shown");
+  assert.equal(classOf("pi").textContent, "iPhoneiPhone", "its name, and for Voice Guide");
+  assert.equal(place(), undefined, "the code has gone");
+  assert.equal(root.querySelectorAll(".os-box").length, 0, "and no box says it again");
+  await until(() => !classOf("pi"), "it goes after three seconds");
+  await until(() => place() === "room-s code", "the code is back");
+  assert.equal(sent("/qr").at(-1).text, LINK.url + "#M2AB", "the code for the next person");
 });
 
 test("an install from a phone takes Home to its app; not while the remote is in use", async () => {

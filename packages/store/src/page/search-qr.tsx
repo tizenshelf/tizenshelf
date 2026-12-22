@@ -16,7 +16,11 @@ export const phoneText = (p: PhoneLink): string => p.url + "#" + p.code;
 /** Asks the service for the code of `text`; `done` once it is there. */
 export function keepQr(text: string, done?: () => void): void {
   const api = sharedStore().view().api;
-  if (codes[text] || !api) return;
+  if (codes[text]) {
+    if (done) done();
+    return;
+  }
+  if (!api) return;
   api.qr(text).then(
     (code) => {
       codes[text] = code;
@@ -30,11 +34,12 @@ export function keepQr(text: string, done?: () => void): void {
  * `size` px plate, quiet zone of 4 modules inside it. The modules are worked out after the screen's
  * first frame (tens of milliseconds on a TV), not in it: until then the plate is empty.
  */
-export function Qr(props: { text: string; size: number }): VNode {
+export function Qr(props: { text: string; size: number; radius?: number }): VNode {
   const q = codes[props.text];
   const [, drawn] = useState(0);
   useEffect(() => {
     let live = true;
+    if (codes[props.text]) return;
     keepQr(props.text, () => {
       if (live) drawn((n) => n + 1);
     });
@@ -50,7 +55,11 @@ export function Qr(props: { text: string; size: number }): VNode {
       height={props.size}
       viewBox={"0 0 " + String(box) + " " + String(box)}
       shape-rendering="crispEdges"
-      style={{ display: "block", borderRadius: ev.radius.card, background: ev.text }}
+      style={{
+        display: "block",
+        borderRadius: props.radius ?? ev.radius.card,
+        background: ev.text
+      }}
     >
       {q ? (
         <path
