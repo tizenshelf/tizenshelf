@@ -618,6 +618,9 @@ img.tvw {
 .needs .ic {
   color: var(--muted);
 }
+.needs a {
+  white-space: nowrap;
+}
 .get {
   display: grid;
   grid-template-columns: minmax(230px, auto) 1fr;
@@ -629,6 +632,18 @@ img.tvw {
 .get .well {
   grid-area: 1 / 1;
   justify-self: start;
+}
+.open .btn {
+  width: 100%;
+}
+.open .note {
+  display: none;
+  margin-top: 12px;
+  color: var(--amber);
+  text-align: center;
+}
+.open .note:target {
+  display: block;
 }
 .well {
   min-height: 56px;
@@ -1538,4 +1553,16 @@ ol.rows li::before {
   .badges li {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* The page of the code on the TV. */
+.allow .acts {
+  margin-top: 28px;
+}
+.allow .acts ~ .note {
+  margin-top: 14px;
+}
+.allow .rows {
+  max-width: 44rem;
+  margin: 18px 0;
 }

@@ -1,0 +1,50 @@
+---
+// SPDX-License-Identifier: GPL-3.0-only
+// The code on the TV opens this page while the TV refuses TizenShelf's installs (the store's
+// help-link.tsx). tv.js reads the TV's address, which is only in the browser.
+import Page from "../../components/Page.astro";
+import { BASE } from "../../lib/site.mjs";
+---
+
+<Page
+  title="Let your TV install apps, TizenShelf"
+  description="Your TV does not let TizenShelf install apps. Open the installer to allow it, or do it with the remote."
+  path="tv/"
+  hidden
+>
+  <main id="main" class="wrap list allow">
+    <h1>Let your TV install apps</h1>
+    <p class="lead">The TV needs its own address back. The installer types it for you.</p>
+    <div class="acts">
+      <a class="btn main" id="open" href={BASE + "install.html"}>Get the installer</a>
+    </div>
+    <p class="note" id="without" hidden>
+      Not on this phone? <a href={BASE + "install.html"}>Get the installer</a>
+    </p>
+    <p class="note" id="note"></p>
+
+    <section aria-labelledby="remote-h">
+      <h2 id="remote-h">Or use the remote</h2>
+      <ol class="rows">
+        <li>On the TV, open <b>Apps</b>. On newer TVs, open <b>App settings</b> in it.</li>
+        <li>
+          Press 1 2 3 4 5. In App settings, press <b>123</b>, type 1 2 3 4 5, then choose <b>Done</b>.
+        </li>
+        <li>Leave Developer mode on. Enter <b>127.0.0.1</b> as the Host PC IP and choose <b>OK</b>.</li>
+        <li>
+          If TizenShelf still asks, hold the power button on the remote for about 5 seconds, until the
+          TV turns off and on again.
+        </li>
+      </ol>
+      <p class="note">
+        Still refused? See <a
+          href={BASE + "docs/troubleshooting.html#point-developer-mode-back-at-the-tv"}
+          >Troubleshooting</a
+        >.
+      </p>
+    </section>
+  </main>
+  <script>
+    import "../../tv.js";
+  </script>
+</Page>
