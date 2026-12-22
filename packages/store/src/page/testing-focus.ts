@@ -99,7 +99,8 @@ export function useFollow(now: {
       setRow(0);
       setNear(0);
       if (to === last.current.pick) {
-        stop();
+        // (from its own tiles: the app that was just reached still comes into the frame)
+        if (coming.current !== null) stop();
         return;
       }
       clear();
