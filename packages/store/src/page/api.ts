@@ -137,6 +137,8 @@ export interface Api {
   testingForget(): Promise<void>;
   /** Tells the phones that are in what the page shows. */
   showing(view: Showing): Promise<void>;
+  /** Forgets every phone, and gives their page a new address. */
+  forgetPhones(): Promise<void>;
   /** A QR code of `text`: the SVG path of its dark modules and the modules per side. */
   qr(text: string): Promise<{ d: string; n: number }>;
   /** Subscribes to the event stream (reconnects with backoff); returns the unsubscriber. */
@@ -205,6 +207,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     testingAnswer: (id, allow) => post("/testing/answer", { id: id, allow: allow }),
     testingForget: () => post("/testing/forget"),
     showing: (view) => post("/showing", view),
+    forgetPhones: () => post("/phones/forget"),
     qr: (text) => call("POST", "/qr", { text: text }) as Promise<{ d: string; n: number }>,
     events: function (listener, onBreak) {
       let closed = false;
