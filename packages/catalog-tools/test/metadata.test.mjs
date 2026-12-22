@@ -230,7 +230,7 @@ test("a site that lost a file it names is not signed over", async () => {
   );
 });
 
-test("an npm entry is pinned by its version: a revoked one cannot be listed", async () => {
+test("an npm entry is pinned by its version: a revoked one is left out", async () => {
   const { dir, site, signers } = await newSite();
   const entries = path.join(dir, "apps");
   const mod = entry("mod-app", {
@@ -254,7 +254,8 @@ test("an npm entry is pinned by its version: a revoked one cannot be listed", as
       revocationsPath: revocations
     });
   revoke("2.0.0");
-  await assert.rejects(publish(), /mod-app\.json: version 2\.0\.0 is revoked/);
+  await publish();
+  assert.deepEqual(Object.keys((await refresh(site)).targets), ["revocations.json"]);
   revoke("1.0.0");
   await publish();
   assert.ok("mod-app.json" in (await refresh(site)).targets);
@@ -578,9 +579,36 @@ test("stampRollout reads the merge time and the bot from git history", async () 
   const alone = core.validateEntry(JSON.parse(await target(site, "human-app.json")));
   assert.equal(alone.source.tag, "v2.0.0");
   assert.equal(alone.staged, undefined);
+  // a revoked update is not listed: the version everyone has stays, whichever list names it
+  const update = path.join(repo, "apps", "human-app.json");
+  const publishWith = (list, own) => {
+    writeFileSync(revocations, JSON.stringify({ revoked: list }));
+    writeFileSync(update, JSON.stringify({ ...updated, ...own }));
+    return tools.publish({
+      entriesDir: path.join(repo, "apps"),
+      siteDir: site,
+      now: NOW,
+      ...signers,
+      rollout: staged,
+      revocationsPath: revocations
+    });
+  };
+  const versions = ["v2.0.0"];
+  for (const given of [
+    [[{ id: "human-app", versions, reason: "bad" }], {}],
+    [[], { revoked: { versions, reason: "bad" } }]
+  ]) {
+    await publishWith(...given);
+    const kept = core.validateEntry(JSON.parse(await target(site, "human-app.json")));
+    assert.equal(kept.source.tag, "v1.0.0");
+    assert.equal(kept.staged, undefined);
+    // the signed list names it, so a TV that has it says so
+    const list = core.readRevocations(await target(site, "revocations.json"));
+    assert.equal(core.revocationReason({ id: "human-app" }, "v2.0.0", list), "bad");
+  }
 });
 
-test("revocations.json is published as a signed target, the client reads it, and a revoked version cannot be listed", async () => {
+test("revocations.json is published as a signed target, the client reads it, and a revoked version is left out", async () => {
   const { dir, site, signers } = await newSite();
   const entries = writeEntries(path.join(dir, "apps"), ["alpha-app"]);
   const revocations = path.join(dir, "revocations.json");
@@ -609,21 +637,19 @@ test("revocations.json is published as a signed target, the client reads it, and
   );
   assert.equal(core.isRevoked(alpha, "v0.9.0", list), true);
   assert.equal(core.isRevoked(alpha, "v1.0.0", list), false);
-  // Pinning a revoked version is refused, by the list or by the entry's own.
+  // A revoked version stops no publish: its entry is left out, and the list says why.
   writeFileSync(
     revocations,
     JSON.stringify({ revoked: [{ id: "alpha-app", versions: ["v1.0.0"], reason: "r" }] })
   );
-  await assert.rejects(
-    tools.publish({
-      entriesDir: entries,
-      siteDir: site,
-      now: NOW,
-      ...signers,
-      revocationsPath: revocations
-    }),
-    /revoked and cannot be listed/
-  );
+  await tools.publish({
+    entriesDir: entries,
+    siteDir: site,
+    now: NOW,
+    ...signers,
+    revocationsPath: revocations
+  });
+  assert.deepEqual(Object.keys((await refresh(site)).targets), ["revocations.json"]);
   writeFileSync(revocations, "not json");
   await assert.rejects(
     tools.publish({
@@ -643,16 +669,14 @@ test("revocations.json is published as a signed target, the client reads it, and
       revoked: { versions: ["v1.0.0"], reason: "r" }
     })
   );
-  await assert.rejects(
-    tools.publish({
-      entriesDir: entries,
-      siteDir: site,
-      now: NOW,
-      ...signers,
-      revocationsPath: revocations
-    }),
-    /revoked and cannot be listed/
-  );
+  await tools.publish({
+    entriesDir: entries,
+    siteDir: site,
+    now: NOW,
+    ...signers,
+    revocationsPath: revocations
+  });
+  assert.deepEqual(Object.keys((await refresh(site)).targets), ["revocations.json"]);
 });
 
 test("resign keeps the catalog from expiring: timestamp every time, targets when they run low", async () => {

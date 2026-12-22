@@ -170,6 +170,9 @@ function verifiedBlocker(entry: CatalogEntry, proof: Verification | undefined): 
   return undefined;
 }
 
+const versionOf = ({ source }: CatalogEntry): string =>
+  source.type === "npm" ? source.version : source.tag;
+
 function readEntryFiles(
   entriesDir: string,
   stamps: Record<string, Rollout> | undefined,
@@ -185,11 +188,19 @@ function readEntryFiles(
   const names = readdirSync(entriesDir)
     .filter((name) => name.endsWith(".json"))
     .sort();
-  const files = names.map((name) => {
+  const revoked = [...(list?.revoked ?? [])];
+  const files = names.flatMap((name) => {
     const text = readFileSync(join(entriesDir, name));
     const entry = validateEntry(JSON.parse(text.toString("utf8")));
+    if (name !== entry.id + ".json") {
+      throw new Error(`${name} must be named ${entry.id}.json after its id`);
+    }
+    // An entry names its own revoked versions too: the signed list carries them, for the TVs that
+    // have the version when the entry that names it is no longer listed.
+    if (entry.revoked) revoked.push({ id: entry.id, ...entry.revoked });
+    const listable = !isRevoked(entry, versionOf(entry), list);
     // The badge is not the entry's word: this job needs the rebuild and the dynamic result itself.
-    if (entry.badge === "verified") {
+    if (listable && entry.badge === "verified") {
       const blocker = verifiedBlocker(
         entry,
         Object.prototype.hasOwnProperty.call(verification, entry.id)
@@ -199,34 +210,42 @@ function readEntryFiles(
       if (blocker)
         throw new Error(`${name}: the verified badge needs the checks to pass here: ${blocker}`);
     }
-    if (name !== entry.id + ".json") {
-      throw new Error(`${name} must be named ${entry.id}.json after its id`);
-    }
-    const pinned = entry.source.type === "npm" ? entry.source.version : entry.source.tag;
-    if (isRevoked(entry, pinned, list)) {
-      throw new Error(`${name}: version ${pinned} is revoked and cannot be listed`);
-    }
-    if (!stamps) return { path: name, data: text };
+    if (listable && !stamps) return [{ path: name, data: text }];
     // The rollout is the merge's, never the pull request's: publish writes it.
-    if (!Object.prototype.hasOwnProperty.call(stamps, entry.id)) {
+    if (listable && !Object.prototype.hasOwnProperty.call(stamps, entry.id)) {
       throw new Error(`${name}: there is no rollout stamp for ${entry.id}`);
     }
-    const { settled, ...rollout } = stamps[entry.id];
-    const stamped = { ...(JSON.parse(text.toString("utf8")) as object), rollout: rollout };
-    let listed: object = stamped;
+    const { settled, ...rollout } = stamps?.[entry.id] ?? {};
+    const stamped = { ...(JSON.parse(text.toString("utf8")) as object), rollout };
+    let listed: object | undefined = listable ? stamped : undefined;
     if (settled) {
       const before = validateEntry({ ...(settled.entry as object), rollout: settled.rollout });
-      const version = before.source.type === "npm" ? before.source.version : before.source.tag;
       if (before.id !== entry.id) throw new Error(`${name}: its earlier version has another id`);
       // A revoked earlier version is never listed again: the newest stands alone, held back.
-      if (!isRevoked(before, version, list)) {
-        listed = { ...(settled.entry as object), rollout: settled.rollout, staged: stamped };
+      if (!isRevoked(before, versionOf(before), { revoked })) {
+        listed = {
+          ...(settled.entry as object),
+          rollout: settled.rollout,
+          ...(listable ? { staged: stamped } : {})
+        };
       }
     }
-    return { path: name, data: Buffer.from(JSON.stringify(listed, null, 2) + "\n") };
+    // One revoked version stops no publish: the revocation itself would then reach no TV.
+    if (!listable) {
+      console.error(
+        `${name}: version ${versionOf(entry)} is revoked; ` +
+          (listed ? "the version before it is listed" : "the app is left out")
+      );
+    }
+    return listed
+      ? [{ path: name, data: Buffer.from(JSON.stringify(listed, null, 2) + "\n") }]
+      : [];
   });
   // The revocation list travels in the same signed catalog, so every TV gets it with the entries.
-  if (revocations) files.push({ path: REVOCATIONS_TARGET, data: revocations });
+  if (revoked.length > (list?.revoked.length ?? 0)) {
+    const data = Buffer.from(JSON.stringify({ revoked }, null, 2) + "\n");
+    files.push({ path: REVOCATIONS_TARGET, data });
+  } else if (revocations) files.push({ path: REVOCATIONS_TARGET, data: revocations });
   // The community list is signed as it is, after the same checks discover applied.
   if (communityPath !== undefined) {
     const data = readFileSync(communityPath);
