@@ -34,6 +34,10 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
     globalThis.window.innerHeight = 1080;
     listeners.resize();
     assert.equal(root.style.transform, "");
+    // (the TV's keyboard takes a part of the height, and gives it back in steps)
+    globalThis.window.innerHeight = 620;
+    listeners.resize();
+    assert.equal(root.style.transform, "");
 
     // (and the TV's webapis.js, for its accessibility settings)
     assert.deepEqual(
