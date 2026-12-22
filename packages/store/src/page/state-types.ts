@@ -72,7 +72,7 @@ export interface HealthRow {
   /** The page words it: its string `health.<code>` with `args`. */
   code: string;
   args?: Record<string, string>;
-  fix?: "renew-certificate" | "refresh-catalog" | "remove-shared-copy" | "update-store";
+  fix?: "renew-certificate" | "refresh-catalog" | "update-store";
 }
 /** The /state snapshot. */
 export interface PhoneLink {

@@ -27,11 +27,28 @@ const state = {
   health: { ok: false, problems: 1 }
 };
 
-test("quiet hours step by half an hour around midnight", async () => {
-  const { shiftTime } = await import("../build/page/screens/settings/updates.js");
-  assert.equal(shiftTime("23:30", 30), "00:00");
-  assert.equal(shiftTime("00:00", -30), "23:30");
-  assert.equal(shiftTime("07:00", 30), "07:30");
+test("quiet hours step by the hour, around midnight, from a half hour to the next full one", async () => {
+  const { nextHour } = await import("../build/page/screens/settings/updates.js");
+  assert.equal(nextHour("23:00", 1), "00:00");
+  assert.equal(nextHour("00:00", -1), "23:00");
+  assert.equal(nextHour("23:30", 1), "00:00");
+  assert.equal(nextHour("23:30", -1), "23:00");
+});
+
+test("the certificate's answer says when it ends, and warns two weeks before", async () => {
+  const { certificateAnswer } = await import("../build/page/screens/settings/certificate.js");
+  const inDays = (n) => ({
+    ...state.certificate,
+    validUntil: new Date(Date.now() + n * 86400000).toISOString()
+  });
+  const read = (c) => {
+    const { title, warn } = certificateAnswer(c);
+    return [title.split(" ")[0], warn];
+  };
+  assert.deepEqual(read(inDays(200)), ["Valid", false]);
+  assert.deepEqual(read(inDays(10)), ["Ends", true]);
+  assert.deepEqual(read(inDays(-10)), ["Ended", true]);
+  assert.deepEqual(read({ present: false, deviceIds: [], signsApps: false }), ["No", true]);
 });
 
 test("the settings panes render their content from /state", async () => {
@@ -49,16 +66,14 @@ test("the settings panes render their content from /state", async () => {
   assert.match(cert, /Valid until/);
   assert.match(cert, /ID ending 7F2A/);
   assert.match(cert, /A copy is kept for other apps/);
-  // nothing that is not finished: no renew button; the last line says how to renew
-  assert.doesNotMatch(cert, /set-cert-renew/);
-  assert.match(cert, /To renew, run the installer on your phone or computer again\.<\/p><\/div>$/);
+  assert.match(cert, /<b>Renew it from your phone<\/b>/);
   assert.doesNotMatch(
     render(
       h(CertificatePane, {
         state: { ...state, certificate: { ...state.certificate, sharedCopyPresent: false } }
       })
     ),
-    /can read a copy/
+    /A copy is kept/
   );
   const health = render(
     h(HealthPane, {
@@ -89,7 +104,9 @@ test("the settings panes render their content from /state", async () => {
       ]
     })
   );
-  assert.match(health, /1 of 5 fine/);
+  assert.match(health, /4 things to fix/);
+  // what is fine takes one line, by its names
+  assert.match(health, /<b>Fine<\/b><span class="d">Free space<\/span>/);
   // the page words the row; a certificate is renewed by the installer, so there is no button
   assert.match(health, /The certificate ends on March 14, 2028\. To renew, run the installer/);
   assert.doesNotMatch(health, /set-fix-certificate/);
@@ -106,11 +123,11 @@ test("the settings panes render their content from /state", async () => {
   assert.match(health, /<b>brand-new<\/b><span class="d"><\/span>/);
   const own = { entryId: "tizenshelf", version: "v0.5.2", widget: "0.5.2" };
   const release = render(h(AboutPane, { state: { apps: [own], release: true } }));
-  assert.match(release, /<b>0\.5\.2<\/b>/);
+  assert.match(release, /TizenShelf 0\.5\.2</);
   assert.doesNotMatch(release, /Test build/);
   // a store not built from a release tag says so, so nobody takes it for one
   const test = render(h(AboutPane, { state: { apps: [{ ...own, widget: "0.0.1" }] } }));
-  assert.match(test, /<b>0\.0\.1<\/b><em class="os-about-test">Test build, not a release<\/em>/);
+  assert.match(test, /TizenShelf 0\.0\.1<.*Test build, not a release/);
   // the catalog's signed version and time, where to read more and where to report, each with its QR
   const day = new Date();
   day.setHours(18, 50);
@@ -120,7 +137,7 @@ test("the settings panes render their content from /state", async () => {
   assert.match(fetched, /Version 37\. Updated today at 18:50/);
   assert.match(
     fetched,
-    /tizenshelf\.github\.io\/tizenshelf<.*github\.com\/tizenshelf\/tizenshelf\/issues\/new</
+    /tizenshelf\.github\.io\/\u200btizenshelf<.*github\.com\/\u200btizenshelf\/\u200btizenshelf\/\u200bissues</
   );
   assert.equal((fetched.match(/<svg/g) ?? []).length, 2);
   assert.match(fetched, /GPL-3\.0, free software/);
@@ -148,7 +165,7 @@ test("the certificate's date is in the page's language, also while the setting i
     throw new RangeError("Incorrect locale information provided");
   };
   try {
-    assert.equal(longDate("2028-03-14T00:00:00Z", "en"), "2028-03-14");
+    assert.equal(longDate("2028-03-15T00:00:00Z", "en"), "2028-03-15");
   } finally {
     Date.prototype.toLocaleDateString = own;
   }
@@ -208,7 +225,7 @@ test("panes on screen: a health check with no service, actions and their failure
     await press("set-dev");
     preact.render(null, box);
 
-    // no service: the checks never load and Check again does nothing; a passing check with a fix is secondary
+    // no service: the checks never load and Check again does nothing
     box = await show(preact.h(HealthPane, { api: null }));
     await press("set-health-again");
     await sees(t("settings.health.checking"));
@@ -216,23 +233,18 @@ test("panes on screen: a health check with no service, actions and their failure
     box = await show(
       preact.h(HealthPane, {
         api: null,
-        rows: [{ id: "catalog", ok: true, code: "catalog-ok", fix: "refresh-catalog" }]
+        rows: [{ id: "catalog", ok: false, code: "catalog-none", fix: "refresh-catalog" }]
       })
     );
-    assert.doesNotMatch(box.querySelector(".os-btn").getAttribute("class"), /pri/);
     await press("set-fix-catalog"); // no service to refresh with: nothing happens
     preact.render(null, box);
 
     // entered while it loads, at the only button there is: the answer moves the focus to the
     // pane's first one that removes nothing, or, with none above, brings the focused one back in view
     for (const [rows, at, lands] of [
+      [[{ id: "shared-copy", ok: true, code: "shared" }], "", "set-health-again"],
       [
-        [{ id: "shared-copy", ok: false, code: "shared", fix: "remove-shared-copy" }],
-        "",
-        "set-health-again"
-      ],
-      [
-        [{ id: "catalog", ok: true, code: "catalog-ok", fix: "refresh-catalog" }],
+        [{ id: "catalog", ok: false, code: "catalog-none", fix: "refresh-catalog" }],
         "",
         "set-fix-catalog"
       ],
@@ -242,7 +254,7 @@ test("panes on screen: a health check with no service, actions and their failure
         "set-health-again"
       ],
       [
-        [{ id: "catalog", ok: true, code: "catalog-ok", fix: "refresh-catalog" }],
+        [{ id: "catalog", ok: false, code: "catalog-none", fix: "refresh-catalog" }],
         "set-li-health",
         "set-li-health"
       ]
@@ -257,7 +269,7 @@ test("panes on screen: a health check with no service, actions and their failure
       // the pane asks for the checks in an effect after it is drawn: wait for the request itself
       await until(() => answer !== undefined, "the checks were asked for");
       answer(rows);
-      await sees(/of 1 fine/);
+      await sees(/Checked at/);
       await settle();
       assert.equal(focus.current(), lands);
       assert.equal(told.includes(lands), !at, "the page scrolls to it");
@@ -278,16 +290,15 @@ test("panes on screen: a health check with no service, actions and their failure
     const asked = [];
     const failing = {
       health: async () => (asked.push("health"), [staleRow]),
-      refreshCatalog: async () => (asked.push("refresh"), undefined)
+      refreshCatalog: () => (asked.push("refresh"), new Promise((done) => setTimeout(done, 100)))
     };
     box = await show(preact.h(HealthPane, { api: failing }));
-    await sees(/of 1 fine/);
+    await sees(/Checked at/);
     await press("set-fix-catalog");
-    // (the catalog row, where the focus is, says it: the summary line may be out of view)
-    const result = () => box.querySelector(".tx").querySelector(".err");
-    await until(result, "the row says how it went");
+    await sees(t("home.refreshing"));
+    await sees(/could not be refreshed/);
     assert.deepEqual(asked, ["health", "refresh", "health"]);
-    assert.match(result().textContent, /could not be refreshed/);
+    assert.equal(focus.current(), "set-fix-catalog", "the focus stayed on the button");
     preact.render(null, box);
 
     // removing the shared copy says what it stops, and needs a second press
@@ -295,37 +306,25 @@ test("panes on screen: a health check with no service, actions and their failure
     extras.removeSharedCopy = async () => {
       removed += 1;
     };
-    box = await show(
-      preact.h(HealthPane, {
-        api: null,
-        rows: [{ id: "shared-copy", ok: false, code: "shared", fix: "remove-shared-copy" }]
-      })
-    );
-    assert.match(box.textContent, new RegExp(t("settings.cert.removeCopy")));
-    assert.equal(focus.restore("set-pane", true), "set-health-again", "entered off the removal");
-    await press("set-fix-shared-copy");
+    box = await show(preact.h(CertificatePane, { state }));
+    const label = () => box.querySelector('[id="f-set-cert-remove"]').textContent;
+    await press("set-cert-remove");
     await sees(t("settings.cert.removeWarn"));
-    await until(
-      () => box.querySelector('[id="f-set-fix-shared-copy"]').textContent === "Remove",
-      "the second press removes"
-    );
+    await until(() => label() === "Remove", "the second press removes");
     assert.equal(removed, 0);
-    // the focus leaves and comes back: disarmed, so the next OK only arms it again
-    focus.set("set-health-again");
-    await until(
-      () =>
-        box.querySelector('[id="f-set-fix-shared-copy"]').textContent ===
-        t("settings.cert.removeCopy"),
-      "disarmed once the focus left"
-    );
-    await press("set-fix-shared-copy");
+    // the focus leaves: disarmed, so the next OK only arms it again
+    focus.register("away", { x: 0, y: 0, w: 1, h: 1 });
+    focus.set("away");
+    await until(() => label() === t("settings.cert.removeCopy"), "disarmed once the focus left");
+    await press("set-cert-remove");
     assert.equal(removed, 0);
-    await press("set-fix-shared-copy");
+    await press("set-cert-remove");
     await until(() => removed === 1, "the copy was removed");
     delete extras.removeSharedCopy; // a page without the call: both presses do nothing
-    await press("set-fix-shared-copy");
-    await press("set-fix-shared-copy");
+    await press("set-cert-remove");
+    await press("set-cert-remove");
     assert.equal(removed, 1);
+    focus.unregister("away");
     preact.render(null, box);
 
     // no language saved at all: the TV's language, as "auto"
@@ -371,6 +370,8 @@ test("panes on screen: a health check with no service, actions and their failure
     await lost(/offline/);
     preact.render(null, box);
   } finally {
+    // (a drawn QR code is kept in the page's one store, which it starts)
+    require("../build/page/state.js").sharedStore().stop();
     for (const key of Object.keys(extras)) delete extras[key];
     Object.assign(extras, saved);
     delete globalThis.document;

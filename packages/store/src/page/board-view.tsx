@@ -357,7 +357,7 @@ export function Sheet(props: {
                 // the store's own removal has its own question, in Settings
                 if (r.self) {
                   close();
-                  router.push("remove-store");
+                  router.push("settings", { pane: "remove", ask: "1" });
                 } else props.onAsk(true);
               }}
             />

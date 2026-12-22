@@ -1,15 +1,27 @@
 {
   "screen": "settings",
   "states": [
-    { "name": "updates" },
+    {
+      "name": "updates"
+    },
     {
       "name": "list",
       "saved": "auto",
-      "state": { "health": { "ok": false, "problems": 1 }, "settings": { "unreviewed": true } }
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 1
+        },
+        "settings": {
+          "unreviewed": true
+        }
+      }
     },
     {
       "name": "cert",
-      "params": { "pane": "cert" },
+      "params": {
+        "pane": "cert"
+      },
       "state": {
         "certificate": {
           "validUntil": "2027-06-01T00:00:00Z",
@@ -22,8 +34,10 @@
     },
     {
       "name": "cert-remove",
-      "params": { "pane": "cert" },
-      "keys": ["ArrowRight", "ArrowDown", "Enter"],
+      "params": {
+        "pane": "cert"
+      },
+      "keys": ["ArrowRight", "Enter"],
       "state": {
         "certificate": {
           "validUntil": "2027-06-01T00:00:00Z",
@@ -35,209 +49,480 @@
       }
     },
     {
+      "name": "cert-ends",
+      "params": {
+        "pane": "cert"
+      },
+      "state": {
+        "certificate": {
+          "validUntil": "2026-12-08T00:00:00Z",
+          "deviceIds": ["ABCDEF0123456789"],
+          "signsApps": true,
+          "sharedCopyPresent": true,
+          "present": true
+        }
+      }
+    },
+    {
+      "name": "cert-ended",
+      "params": {
+        "pane": "cert"
+      },
+      "state": {
+        "certificate": {
+          "validUntil": "2026-11-20T00:00:00Z",
+          "deviceIds": ["ABCDEF0123456789"],
+          "signsApps": true,
+          "sharedCopyPresent": false,
+          "present": true
+        }
+      }
+    },
+    {
       "name": "health",
-      "params": { "pane": "health" },
-      "state": { "health": { "ok": false, "problems": 1 } },
+      "params": {
+        "pane": "health"
+      },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 1
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": true, "code": "service-ok" },
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
         {
           "id": "free-space",
           "ok": true,
-
           "code": "space-ok",
-          "args": { "mb": "1228" }
+          "args": {
+            "mb": "1228"
+          }
         },
         {
           "id": "certificate",
           "ok": false,
-
           "code": "cert-ends",
-          "args": { "date": "2026-12-08" },
+          "args": {
+            "date": "2026-12-08"
+          },
           "fix": "renew-certificate"
         },
         {
           "id": "catalog",
           "ok": true,
-
           "code": "catalog-ok",
-          "args": { "date": "2026-12-05" },
-          "fix": "refresh-catalog"
+          "args": {
+            "date": "2026-12-05"
+          }
         },
         {
           "id": "shared-copy",
-          "ok": false,
-
-          "code": "shared",
-          "fix": "remove-shared-copy"
+          "ok": true,
+          "code": "shared"
         }
       ]
     },
     {
-      "params": { "pane": "health" },
-      "state": { "health": { "ok": false, "problems": 1 } },
+      "name": "health-fine",
+      "params": {
+        "pane": "health"
+      },
+      "state": {
+        "health": {
+          "ok": true,
+          "problems": 0
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": true, "code": "service-ok" },
-        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "1228" } },
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "1228"
+          }
+        },
+        {
+          "id": "certificate",
+          "ok": true,
+          "code": "cert-valid",
+          "args": {
+            "date": "2027-06-01"
+          }
+        },
+        {
+          "id": "catalog",
+          "ok": true,
+          "code": "catalog-ok",
+          "args": {
+            "date": "2026-12-05"
+          }
+        },
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared"
+        }
+      ]
+    },
+    {
+      "params": {
+        "pane": "health"
+      },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 1
+        }
+      },
+      "health": [
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "1228"
+          }
+        },
         {
           "id": "certificate",
           "ok": false,
           "code": "cert-ends",
-          "args": { "date": "2026-12-08" },
+          "args": {
+            "date": "2026-12-08"
+          },
           "fix": "renew-certificate"
         },
         {
           "id": "catalog",
           "ok": true,
           "code": "catalog-ok",
-          "args": { "date": "2026-12-05" },
-          "fix": "refresh-catalog"
+          "args": {
+            "date": "2026-12-05"
+          }
         },
-        { "id": "shared-copy", "ok": false, "code": "shared", "fix": "remove-shared-copy" }
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared"
+        }
       ],
       "name": "health-help-focus",
-      "keys": ["ArrowEnd", "ArrowDown", "ArrowDown", "ArrowEnd"],
+      "keys": ["ArrowEnd", "ArrowEnd"],
       "focus": "set-health-help"
     },
     {
-      "params": { "pane": "health" },
-      "state": { "health": { "ok": false, "problems": 1 } },
+      "params": {
+        "pane": "health"
+      },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 1
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": true, "code": "service-ok" },
-        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "1228" } },
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "1228"
+          }
+        },
         {
           "id": "certificate",
           "ok": false,
           "code": "cert-ends",
-          "args": { "date": "2026-12-08" },
+          "args": {
+            "date": "2026-12-08"
+          },
           "fix": "renew-certificate"
         },
         {
           "id": "catalog",
           "ok": true,
           "code": "catalog-ok",
-          "args": { "date": "2026-12-05" },
-          "fix": "refresh-catalog"
+          "args": {
+            "date": "2026-12-05"
+          }
         },
-        { "id": "shared-copy", "ok": false, "code": "shared", "fix": "remove-shared-copy" }
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared"
+        }
       ],
       "name": "health-help",
       "lands": true,
-      "keys": ["ArrowEnd", "ArrowDown", "ArrowDown", "ArrowEnd", "Enter"],
+      "keys": ["ArrowEnd", "ArrowEnd", "Enter"],
       "focus": "set-health-help-close"
     },
     {
-      "params": { "pane": "health" },
-      "state": { "health": { "ok": false, "problems": 1 } },
+      "params": {
+        "pane": "health"
+      },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 1
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": true, "code": "service-ok" },
-        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "1228" } },
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "1228"
+          }
+        },
         {
           "id": "certificate",
           "ok": false,
           "code": "cert-ends",
-          "args": { "date": "2026-12-08" },
+          "args": {
+            "date": "2026-12-08"
+          },
           "fix": "renew-certificate"
         },
         {
           "id": "catalog",
           "ok": true,
           "code": "catalog-ok",
-          "args": { "date": "2026-12-05" },
-          "fix": "refresh-catalog"
+          "args": {
+            "date": "2026-12-05"
+          }
         },
-        { "id": "shared-copy", "ok": false, "code": "shared", "fix": "remove-shared-copy" }
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared"
+        }
       ],
       "name": "health-help-back",
       "lands": true,
-      "keys": ["ArrowEnd", "ArrowDown", "ArrowDown", "ArrowEnd", "Enter", "Escape"],
+      "keys": ["ArrowEnd", "ArrowEnd", "Enter", "Escape"],
       "focus": "set-health-help"
     },
     {
-      "params": { "pane": "health" },
-      "state": { "health": { "ok": false, "problems": 1 } },
+      "params": {
+        "pane": "health"
+      },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 1
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": true, "code": "service-ok" },
-        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "1228" } },
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "1228"
+          }
+        },
         {
           "id": "certificate",
           "ok": false,
           "code": "cert-ends",
-          "args": { "date": "2026-12-08" },
+          "args": {
+            "date": "2026-12-08"
+          },
           "fix": "renew-certificate"
         },
         {
           "id": "catalog",
           "ok": true,
           "code": "catalog-ok",
-          "args": { "date": "2026-12-05" },
-          "fix": "refresh-catalog"
+          "args": {
+            "date": "2026-12-05"
+          }
         },
-        { "id": "shared-copy", "ok": false, "code": "shared", "fix": "remove-shared-copy" }
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared"
+        }
       ],
       "name": "health-help-close",
       "lands": true,
-      "keys": ["ArrowEnd", "ArrowDown", "ArrowDown", "ArrowEnd", "Enter", "Enter"],
+      "keys": ["ArrowEnd", "ArrowEnd", "Enter", "Enter"],
       "focus": "set-health-help"
     },
     {
       "name": "health-help-three",
-      "params": { "pane": "health" },
-      "state": { "health": { "ok": false, "problems": 2 } },
+      "params": {
+        "pane": "health"
+      },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 2
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": true, "code": "service-ok" },
-        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "1228" } },
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "1228"
+          }
+        },
         {
           "id": "certificate",
           "ok": false,
           "code": "cert-ends",
-          "args": { "date": "2026-12-08" },
+          "args": {
+            "date": "2026-12-08"
+          },
           "fix": "renew-certificate"
         },
         {
           "id": "catalog",
           "ok": false,
           "code": "catalog-stale",
-          "args": { "date": "2026-12-11" },
+          "args": {
+            "date": "2026-12-11"
+          },
           "fix": "refresh-catalog"
         },
-        { "id": "shared-copy", "ok": false, "code": "shared", "fix": "remove-shared-copy" }
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared"
+        }
       ],
       "keys": ["ArrowEnd"]
     },
-    { "name": "language", "params": { "pane": "language" }, "saved": "auto" },
+    {
+      "name": "language",
+      "params": {
+        "pane": "language"
+      },
+      "saved": "auto"
+    },
     {
       "name": "language-focus",
-      "params": { "pane": "language" },
+      "params": {
+        "pane": "language"
+      },
       "saved": "auto",
       "keys": ["ArrowRight"]
     },
     {
       "name": "language-down",
-      "params": { "pane": "language" },
+      "params": {
+        "pane": "language"
+      },
       "saved": "auto",
       "keys": ["ArrowEnd", "ArrowDown"],
       "focus": "set-lang-bs"
     },
     {
       "name": "language-up",
-      "params": { "pane": "language" },
+      "params": {
+        "pane": "language"
+      },
       "saved": "auto",
       "keys": ["ArrowEnd", "ArrowDown", "ArrowEnd", "ArrowEnd", "ArrowUp"],
       "focus": "set-lang-auto"
     },
-    { "name": "unreviewed", "params": { "pane": "unreviewed" } },
+    {
+      "name": "unreviewed",
+      "params": {
+        "pane": "unreviewed"
+      }
+    },
     {
       "name": "dev",
-      "params": { "pane": "dev" },
-      "entries": [{ "id": "long-app" }],
+      "params": {
+        "pane": "dev"
+      },
+      "entries": [
+        {
+          "id": "long-app"
+        }
+      ],
       "state": {
-        "phone": { "url": "http://192.0.2.10:2792/531904/", "code": "K7QF", "paired": 1 },
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 1
+        },
         "apps": [
           {
             "entryId": "long-app",
@@ -272,13 +557,25 @@
             "name": "My module under development with a long name"
           }
         ],
-        "devtools": { "nuvio": "2026-12-01T21:30:00" }
+        "devtools": {
+          "nuvio": "2026-12-01T21:30:00"
+        }
       }
     },
-    { "name": "dev-empty", "params": { "pane": "dev" }, "state": { "apps": [] } },
+    {
+      "name": "dev-empty",
+      "params": {
+        "pane": "dev"
+      },
+      "state": {
+        "apps": []
+      }
+    },
     {
       "name": "about",
-      "params": { "pane": "about" },
+      "params": {
+        "pane": "about"
+      },
       "state": {
         "apps": [
           {
@@ -295,28 +592,58 @@
         ]
       }
     },
-    { "name": "health-loading", "params": { "pane": "health" }, "pending": ["/health"] },
-    { "name": "health-failed", "params": { "pane": "health" }, "fail": ["/health"] },
+    {
+      "name": "health-loading",
+      "params": {
+        "pane": "health"
+      },
+      "pending": ["/health"]
+    },
+    {
+      "name": "health-failed",
+      "params": {
+        "pane": "health"
+      },
+      "fail": ["/health"]
+    },
     {
       "name": "health-withdrawn",
-      "params": { "pane": "health" },
-      "state": { "health": { "ok": false, "problems": 2 } },
+      "params": {
+        "pane": "health"
+      },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 2
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": true, "code": "service-ok" },
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
         {
           "id": "withdrawn",
           "ok": false,
-
           "code": "withdrawn",
-          "args": { "apps": "Nuvio 1.1.0" }
+          "args": {
+            "apps": "Nuvio 1.1.0"
+          }
         },
         {
           "id": "self-update",
           "ok": false,
-
           "code": "self-update",
-          "args": { "version": "1.4.0", "why": "INSTALL_FAILED" },
+          "args": {
+            "version": "1.4.0",
+            "why": "INSTALL_FAILED"
+          },
           "fix": "update-store"
         }
       ]
@@ -329,9 +656,14 @@
     },
     {
       "name": "health-no-cert",
-      "params": { "pane": "health" },
+      "params": {
+        "pane": "health"
+      },
       "state": {
-        "health": { "ok": false, "problems": 1 },
+        "health": {
+          "ok": false,
+          "problems": 1
+        },
         "certificate": {
           "validUntil": null,
           "deviceIds": [],
@@ -341,23 +673,50 @@
         }
       },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": true, "code": "service-ok" },
-        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "1228" } },
-        { "id": "certificate", "ok": false, "code": "cert-none", "fix": "renew-certificate" },
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "1228"
+          }
+        },
+        {
+          "id": "certificate",
+          "ok": false,
+          "code": "cert-none",
+          "fix": "renew-certificate"
+        },
         {
           "id": "catalog",
           "ok": true,
           "code": "catalog-ok",
-          "args": { "date": "2026-12-05" },
-          "fix": "refresh-catalog"
+          "args": {
+            "date": "2026-12-05"
+          }
         },
-        { "id": "shared-copy", "ok": false, "code": "shared", "fix": "remove-shared-copy" }
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared"
+        }
       ]
     },
     {
       "name": "cert-none",
-      "params": { "pane": "cert" },
+      "params": {
+        "pane": "cert"
+      },
       "state": {
         "certificate": {
           "validUntil": null,
@@ -370,7 +729,9 @@
     },
     {
       "name": "back-from-pane",
-      "params": { "pane": "language" },
+      "params": {
+        "pane": "language"
+      },
       "saved": "auto",
       "keys": ["ArrowEnd", "Escape"],
       "focus": "set-li-language",
@@ -378,55 +739,114 @@
     },
     {
       "name": "health-enter",
-      "params": { "pane": "health" },
-      "state": { "health": { "ok": false, "problems": 1 } },
+      "params": {
+        "pane": "health"
+      },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 1
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": true, "code": "service-ok" },
-        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "1228" } },
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "1228"
+          }
+        },
         {
           "id": "certificate",
           "ok": false,
           "code": "cert-ends",
-          "args": { "date": "2026-12-08" },
+          "args": {
+            "date": "2026-12-08"
+          },
           "fix": "renew-certificate"
         },
         {
           "id": "catalog",
           "ok": true,
           "code": "catalog-ok",
-          "args": { "date": "2026-12-05" },
-          "fix": "refresh-catalog"
+          "args": {
+            "date": "2026-12-05"
+          }
         },
-        { "id": "shared-copy", "ok": false, "code": "shared", "fix": "remove-shared-copy" }
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared"
+        }
       ],
       "langs": ["en", "ar"],
       "keys": ["ArrowEnd"],
-      "focus": "set-fix-catalog"
+      "focus": "set-health-again"
     },
     {
       "name": "health-refreshed",
-      "params": { "pane": "health" },
-      "state": { "health": { "ok": false, "problems": 2 } },
+      "params": {
+        "pane": "health"
+      },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 2
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": true, "code": "service-ok" },
-        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "1228" } },
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "1228"
+          }
+        },
         {
           "id": "certificate",
           "ok": false,
           "code": "cert-ends",
-          "args": { "date": "2026-12-08" },
+          "args": {
+            "date": "2026-12-08"
+          },
           "fix": "renew-certificate"
         },
         {
           "id": "catalog",
           "ok": false,
           "code": "catalog-stale",
-          "args": { "date": "2026-12-11" },
+          "args": {
+            "date": "2026-12-11"
+          },
           "fix": "refresh-catalog"
         },
-        { "id": "shared-copy", "ok": false, "code": "shared", "fix": "remove-shared-copy" }
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared"
+        }
       ],
       "langs": ["en", "xl", "ar"],
       "keys": ["ArrowEnd", "Enter"],
@@ -434,20 +854,56 @@
     },
     {
       "name": "health-notes",
-      "params": { "pane": "health" },
+      "params": {
+        "pane": "health"
+      },
       "langs": ["en", "it", "xl", "ar"],
-      "state": { "health": { "ok": false, "problems": 3 } },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 3
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": true, "code": "service-ok" },
-        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "1228" } },
-        { "id": "tampered", "ok": false, "code": "tampered", "args": { "apps": "Nuvio" } },
-        { "id": "handoff", "ok": false, "code": "handoff" },
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": true,
+          "code": "service-ok"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "1228"
+          }
+        },
+        {
+          "id": "tampered",
+          "ok": false,
+          "code": "tampered",
+          "args": {
+            "apps": "Nuvio"
+          }
+        },
+        {
+          "id": "handoff",
+          "ok": false,
+          "code": "handoff"
+        },
         {
           "id": "downgrade",
           "ok": false,
           "code": "downgrade",
-          "args": { "found": "0.6.0", "expected": "0.7.0" }
+          "args": {
+            "found": "0.6.0",
+            "expected": "0.7.0"
+          }
         }
       ],
       "keys": ["ArrowEnd"],
@@ -455,83 +911,225 @@
     },
     {
       "name": "health-rows-tv-off",
-      "params": { "pane": "health" },
+      "params": {
+        "pane": "health"
+      },
       "langs": ["en", "xl", "ar"],
-      "state": { "health": { "ok": false, "problems": 5 } },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 5
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": false, "code": "dev-off" },
-        { "id": "install-service", "ok": false, "code": "needs-dev" },
-        { "id": "free-space", "ok": false, "code": "space-unknown" },
-        { "id": "certificate", "ok": false, "code": "cert-expired", "fix": "renew-certificate" },
-        { "id": "catalog", "ok": false, "code": "catalog-none", "fix": "refresh-catalog" },
-        { "id": "shared-copy", "ok": true, "code": "shared-none" }
+        {
+          "id": "developer-mode",
+          "ok": false,
+          "code": "dev-off"
+        },
+        {
+          "id": "install-service",
+          "ok": false,
+          "code": "needs-dev"
+        },
+        {
+          "id": "free-space",
+          "ok": false,
+          "code": "space-unknown"
+        },
+        {
+          "id": "certificate",
+          "ok": false,
+          "code": "cert-expired",
+          "fix": "renew-certificate"
+        },
+        {
+          "id": "catalog",
+          "ok": false,
+          "code": "catalog-none",
+          "fix": "refresh-catalog"
+        },
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared-none"
+        }
       ]
     },
     {
       "name": "health-rows-restart",
-      "params": { "pane": "health" },
+      "params": {
+        "pane": "health"
+      },
       "langs": ["en", "xl", "ar"],
-      "state": { "health": { "ok": false, "problems": 1, "tv": false, "restart": true } },
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 1,
+          "tv": false,
+          "restart": true
+        }
+      },
       "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": false, "code": "needs-restart" },
-        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "4200" } },
-        { "id": "certificate", "ok": true, "code": "cert-valid", "args": { "date": "2028-01-01" } },
-        { "id": "catalog", "ok": true, "code": "catalog-ok", "args": { "date": "2026-12-05" } },
-        { "id": "shared-copy", "ok": true, "code": "shared-none" }
-      ]
-    },
-    {
-      "name": "health-rows-silent",
-      "params": { "pane": "health" },
-      "langs": ["en", "xl", "ar"],
-      "state": { "health": { "ok": false, "problems": 4 } },
-      "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": false, "code": "no-answer" },
-        { "id": "free-space", "ok": false, "code": "space-low", "args": { "mb": "42" } },
-        { "id": "certificate", "ok": false, "code": "cert-other", "fix": "renew-certificate" },
         {
-          "id": "catalog",
+          "id": "developer-mode",
           "ok": true,
-          "code": "catalog-ok",
-          "args": { "date": "2026-12-05" },
-          "fix": "refresh-catalog"
+          "code": "dev-on"
         },
-        { "id": "shared-copy", "ok": false, "code": "shared", "fix": "remove-shared-copy" }
-      ]
-    },
-    {
-      "name": "health-rows-no-id",
-      "params": { "pane": "health" },
-      "langs": ["en", "xl", "ar"],
-      "state": { "health": { "ok": false, "problems": 1 } },
-      "health": [
-        { "id": "developer-mode", "ok": true, "code": "dev-on" },
-        { "id": "install-service", "ok": false, "code": "no-id" },
-        { "id": "free-space", "ok": true, "code": "space-ok", "args": { "mb": "1228" } },
+        {
+          "id": "install-service",
+          "ok": false,
+          "code": "needs-restart"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "4200"
+          }
+        },
         {
           "id": "certificate",
           "ok": true,
           "code": "cert-valid",
-          "args": { "date": "2027-06-01" }
+          "args": {
+            "date": "2028-01-01"
+          }
         },
         {
           "id": "catalog",
           "ok": true,
           "code": "catalog-ok",
-          "args": { "date": "2026-12-05" },
-          "fix": "refresh-catalog"
+          "args": {
+            "date": "2026-12-05"
+          }
         },
-        { "id": "shared-copy", "ok": true, "code": "shared-none" }
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared-none"
+        }
+      ]
+    },
+    {
+      "name": "health-rows-silent",
+      "params": {
+        "pane": "health"
+      },
+      "langs": ["en", "xl", "ar"],
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 4
+        }
+      },
+      "health": [
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": false,
+          "code": "no-answer"
+        },
+        {
+          "id": "free-space",
+          "ok": false,
+          "code": "space-low",
+          "args": {
+            "mb": "42"
+          }
+        },
+        {
+          "id": "certificate",
+          "ok": false,
+          "code": "cert-other",
+          "fix": "renew-certificate"
+        },
+        {
+          "id": "catalog",
+          "ok": true,
+          "code": "catalog-ok",
+          "args": {
+            "date": "2026-12-05"
+          }
+        },
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared"
+        }
+      ]
+    },
+    {
+      "name": "health-rows-no-id",
+      "params": {
+        "pane": "health"
+      },
+      "langs": ["en", "xl", "ar"],
+      "state": {
+        "health": {
+          "ok": false,
+          "problems": 1
+        }
+      },
+      "health": [
+        {
+          "id": "developer-mode",
+          "ok": true,
+          "code": "dev-on"
+        },
+        {
+          "id": "install-service",
+          "ok": false,
+          "code": "no-id"
+        },
+        {
+          "id": "free-space",
+          "ok": true,
+          "code": "space-ok",
+          "args": {
+            "mb": "1228"
+          }
+        },
+        {
+          "id": "certificate",
+          "ok": true,
+          "code": "cert-valid",
+          "args": {
+            "date": "2027-06-01"
+          }
+        },
+        {
+          "id": "catalog",
+          "ok": true,
+          "code": "catalog-ok",
+          "args": {
+            "date": "2026-12-05"
+          }
+        },
+        {
+          "id": "shared-copy",
+          "ok": true,
+          "code": "shared-none"
+        }
       ]
     },
     {
       "name": "dev-pulls",
-      "params": { "pane": "dev" },
+      "params": {
+        "pane": "dev"
+      },
       "state": {
         "apps": [],
-        "phone": { "url": "http://192.0.2.10:2792/531904/", "code": "K7QF", "paired": 1 },
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 1
+        },
         "pulls": [
           {
             "number": 212,
@@ -543,17 +1141,27 @@
             "title": "Add Retro Arcade Collection for Tizen 6 and newer TVs",
             "user": "arcade-maker"
           },
-          { "number": 204, "title": "Add Weather Now", "user": "skyline-apps" }
+          {
+            "number": 204,
+            "title": "Add Weather Now",
+            "user": "skyline-apps"
+          }
         ]
       },
       "keys": ["ArrowRight"]
     },
     {
       "name": "dev-pulls-shown",
-      "params": { "pane": "dev" },
+      "params": {
+        "pane": "dev"
+      },
       "state": {
         "apps": [],
-        "phone": { "url": "http://192.0.2.10:2792/531904/", "code": "K7QF", "paired": 1 },
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 1
+        },
         "pulls": [
           {
             "number": 212,
@@ -565,7 +1173,11 @@
             "title": "Add Retro Arcade Collection for Tizen 6 and newer TVs",
             "user": "arcade-maker"
           },
-          { "number": 204, "title": "Add Weather Now", "user": "skyline-apps" }
+          {
+            "number": 204,
+            "title": "Add Weather Now",
+            "user": "skyline-apps"
+          }
         ],
         "previews": [
           {
@@ -586,13 +1198,19 @@
               "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
               "size": 2516582
             },
-            "author": { "name": "lumen-dev", "confirmed": false },
+            "author": {
+              "name": "lumen-dev",
+              "confirmed": false
+            },
             "badge": "community",
             "privileges": ["http://tizen.org/privilege/internet"],
             "hosts": ["example.com"],
             "minTizen": "3.0",
             "debugStart": false,
-            "rollout": { "approvedBy": "auto", "mergedAt": "2026-12-12T09:00:00Z" },
+            "rollout": {
+              "approvedBy": "auto",
+              "mergedAt": "2026-12-12T09:00:00Z"
+            },
             "preview": true,
             "pull": 212
           }
@@ -601,23 +1219,67 @@
     },
     {
       "name": "dev-pulls-none",
-      "params": { "pane": "dev" },
+      "params": {
+        "pane": "dev"
+      },
       "state": {
         "apps": [],
-        "phone": { "url": "http://192.0.2.10:2792/531904/", "code": "K7QF", "paired": 1 },
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 1
+        },
         "pulls": []
       }
     },
-    { "name": "remove", "params": { "pane": "remove" } },
     {
-      "name": "remove-from-pane",
-      "params": { "pane": "remove" },
-      "keys": ["ArrowEnd", "Enter"],
-      "open": "remove-store"
+      "name": "remove",
+      "params": {
+        "pane": "remove"
+      }
     },
-    { "name": "remove-ask", "route": "remove-store" },
-    { "name": "remove-ask-apps", "route": "remove-store", "keys": ["ArrowUp", "Enter"] },
-    { "name": "remove-ask-focus", "route": "remove-store", "keys": ["ArrowEnd"] },
-    { "name": "remove-ask-none", "route": "remove-store", "state": { "apps": [] } }
+    {
+      "name": "remove-keep",
+      "params": {
+        "pane": "remove"
+      },
+      "keys": ["ArrowEnd"],
+      "focus": "rm-keep"
+    },
+    {
+      "name": "remove-yes",
+      "params": {
+        "pane": "remove"
+      },
+      "keys": ["ArrowEnd", "ArrowEnd"],
+      "focus": "rm-yes"
+    },
+    {
+      "name": "remove-apps",
+      "params": {
+        "pane": "remove"
+      },
+      "keys": ["ArrowEnd", "ArrowUp", "Enter"],
+      "focus": "rm-apps"
+    },
+    {
+      "name": "remove-none",
+      "params": {
+        "pane": "remove"
+      },
+      "state": {
+        "apps": []
+      },
+      "keys": ["ArrowEnd"],
+      "focus": "rm-keep"
+    },
+    {
+      "name": "remove-kept",
+      "params": {
+        "pane": "remove"
+      },
+      "keys": ["ArrowEnd", "Enter"],
+      "focus": "set-li-remove"
+    }
   ]
 }

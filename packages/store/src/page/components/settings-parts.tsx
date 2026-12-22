@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Building blocks of the Settings panes and first run that the shared kit does not have yet
-// (kit candidates: Toggle, Segmented, Stepper, Warning, Facts, StateLine).
+// (kit candidates: Toggle, Segmented, Stepper, Facts).
 
-import { h, type ComponentChildren, type VNode } from "preact";
+import { h, type VNode } from "preact";
 import { useState } from "preact/hooks";
 import { Focusable } from "../focusable";
 import { addCss } from "../css";
@@ -133,37 +133,6 @@ export function Stepper(props: {
   );
 }
 
-/**
- * A problem as a row, not a box: the icon and the title in the attention (or error) colour, the
- * detail under the title, an optional button at the row's end.
- */
-export function Warning(props: {
-  tone: "warn" | "err";
-  title: string;
-  body: string;
-  children?: ComponentChildren;
-}): VNode {
-  return (
-    <div class={"os-warn " + props.tone}>
-      <Icon name={props.tone === "err" ? "cross" : "warn"} size={36} />
-      <div class="tx">
-        <b>{props.title}</b>
-        <span>{props.body}</span>
-      </div>
-      {props.children}
-    </div>
-  );
-}
-
-export function StateLine(props: { ok: boolean; text: string }): VNode {
-  return (
-    <div class={"os-stline " + (props.ok ? "ok" : "warn")}>
-      <Icon name={props.ok ? "shieldok" : "warn"} size={48} />
-      <span>{props.text}</span>
-    </div>
-  );
-}
-
 export function Facts(props: { rows: { label: string; value: string }[] }): VNode {
   return (
     <div class="os-sfacts">
@@ -177,10 +146,14 @@ export function Facts(props: { rows: { label: string; value: string }[] }): VNod
   );
 }
 
-export function PaneHead(props: { title: string; lead?: string }): VNode {
+/** A page's first line, in the size of a title: its answer. `warn`: it needs the person. */
+export function PaneHead(props: { title: string; lead?: string; warn?: boolean }): VNode {
   return (
     <div>
-      <h2 class="os-ph">{props.title}</h2>
+      <h2 class={"os-ph" + (props.warn ? " warn" : "")}>
+        {props.warn ? <Icon name="warn" size={60} /> : null}
+        <span>{props.title}</span>
+      </h2>
       {props.lead ? <p class="os-lead">{props.lead}</p> : null}
     </div>
   );
@@ -190,29 +163,25 @@ export function Note(props: { text: string }): VNode | null {
   return props.text ? <div class="os-note">{props.text}</div> : null;
 }
 
-// ev has no error colour yet: the one error tone is the legacy one
 const muted = ev.muted;
+const small = "font-size:" + String(typeScale.secondary) + "px";
 addCss(
   [
-    // a pane's own heading: the head step under the screen's title
-    ".os-ph{margin:0;font-size:" +
-      String(typeScale.head) +
-      "px;letter-spacing:-.01em;line-height:1.2}",
-    ".os-lead{margin:12px 0 0;max-width:960px;line-height:1.4;color:" + ev.text2 + "}",
-    ".os-note{margin-top:20px;font-size:" + String(typeScale.secondary) + "px;color:" + muted + "}",
-    // the plate reaches 28 px past the text on the sides and 16 px above and below; a toggle that
-    // opens a group hangs its plate into the gap above, so its text sits where the gap ends
-    ".os-tog{display:flex;align-items:center;padding:16px 28px;margin:0 -28px;border-radius:" +
+    ".os-ph{display:flex;margin:0;font-size:" +
+      String(typeScale.title) +
+      "px;font-weight:700;letter-spacing:-.03em;line-height:1.1}",
+    ".os-ph.warn{color:" + ev.attention + "}",
+    ".os-ph>svg{flex:none;margin-top:4px;margin-right:20px}",
+    ".os-ph>span{min-width:0}",
+    ".os-lead{margin:14px 0 0;max-width:1100px;line-height:1.4;color:" + ev.text2 + "}",
+    ".os-note{margin-top:20px;" + small + ";color:" + muted + "}",
+    // the plate reaches 28 px past the text on the sides and 16 px above and below
+    ".os-tog{display:flex;align-items:center;padding:16px 28px;margin:24px -28px 0;border-radius:" +
       String(ev.radius.row) +
       "px}",
-    ".os-gap>.os-tog:first-child{margin-top:-16px}",
     ".os-tog-t{flex:1;min-width:0}",
     ".os-tog-t b{display:block;font-weight:600}",
-    ".os-tog-t span{display:block;font-size:" +
-      String(typeScale.secondary) +
-      "px;color:" +
-      muted +
-      ";line-height:1.35;margin-top:4px}",
+    ".os-tog-t span{display:block;" + small + ";color:" + muted + ";line-height:1.35}",
     ".os-sw{flex:none;margin-left:32px;width:88px;height:48px;border-radius:24px;background:" +
       ev.fill +
       ";position:relative}",
@@ -221,33 +190,19 @@ addCss(
       "}",
     ".os-sw.on{background:" + ev.text + "}",
     ".os-sw.on i{left:48px;background:" + ev.ink + "}",
-    // on the focused plate the switch keeps its state readable: off a dark track, on the ink
-    ".os-tog.f .os-sw{background:rgba(0,0,0,.12)}",
-    ".os-tog.f .os-sw.on{background:" + ev.ink + "}",
-    ".os-tog.f .os-sw.on i{background:" + ev.text + "}",
     ".os-seg .os-tab{min-width:0}",
-    ".os-step{display:flex;align-items:center}",
-    ".os-step .os-label{min-width:130px;padding-right:16px;white-space:nowrap}",
-    ".os-step b{width:150px;text-align:center;font-size:40px}",
-    ".os-btn.os-sq{min-width:0;padding:0;width:78px;justify-content:center;font-size:40px}",
-    ".os-warn{display:flex;align-items:center;margin-top:44px;color:" + ev.attention + "}",
-    ".os-warn>svg{flex:none;align-self:flex-start}",
-    ".os-warn>.tx{flex:1;min-width:0;margin:0 24px}",
-    ".os-warn>.tx b{display:block;font-weight:600}",
-    ".os-warn>.tx span{display:block;margin-top:4px;font-size:" +
-      String(typeScale.secondary) +
-      "px;color:" +
-      ev.text2 +
-      ";line-height:1.4}",
-    ".os-warn>.os-btn{flex:none}",
-    ".os-stline{display:flex;align-items:center;margin-top:40px;font-size:40px;font-weight:700}",
-    ".os-stline>*+*{margin-left:18px}",
-    ".os-sfacts{display:flex;margin-top:34px;border-top:2px solid " + ev.hair + "}",
-    ".os-sfacts>div{flex:1;padding:16px 16px 0 0}",
-    ".os-sfacts .os-label{display:block}",
-    ".os-about-test{display:block;margin-top:4px;font-style:normal;font-weight:600;color:" +
-      ev.attention +
+    // a value and its two buttons: the value is the large thing
+    ".os-step{display:flex;align-items:center;padding-top:16px}",
+    ".os-step .os-label{width:150px;padding-right:16px;font-weight:400}",
+    ".os-step b{width:260px;text-align:center;font-size:" +
+      String(typeScale.title) +
+      "px;letter-spacing:-.03em;line-height:78px;padding-top:6px}",
+    ".os-btn.os-sq{min-width:0;padding:0;width:78px;font-size:36px}",
+    ".os-sfacts{display:flex;margin-top:32px;padding-top:18px;border-top:2px solid " +
+      ev.hair +
       "}",
+    ".os-sfacts>div{margin-right:72px}",
+    ".os-sfacts .os-label{display:block;font-weight:400}",
     ".os-sfacts b{display:block;font-weight:600;margin-top:4px}",
     // a row of actions wraps when its labels are long (Greek, at a large text size) instead of
     // cutting them or running past the safe area; 24 px between buttons both ways

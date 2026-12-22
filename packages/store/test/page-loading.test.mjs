@@ -160,7 +160,7 @@ test("Settings > Health check: named rows while it runs, then the rows; errors a
       { id: "free-space", ok: true, code: "space-ok", args: { mb: "3174" } },
       { id: "catalog", ok: false, code: "catalog-none", fix: "refresh-catalog" }
     ]);
-    await sees("1 of 2 fine");
+    await sees("1 thing to fix");
     await until(() => !box.querySelectorAll(".os-ld").length, "the skeleton gone");
 
     // checked again: the rows stay, the summary line runs; a failure keeps them, dated
@@ -169,10 +169,10 @@ test("Settings > Health check: named rows while it runs, then the rows; errors a
     assert.ok(focus.set("set-health-again"));
     focus.select();
     await sees(t("settings.health.checking"));
-    assert.ok(seen("3174 MB"), "the last rows stay");
+    assert.ok(seen(t("health.catalog-none")), "the last rows stay");
     reply.reject(new Error("down"));
     await sees("The check did not finish. These results are from");
-    assert.ok(seen("3174 MB"));
+    assert.ok(seen(t("health.catalog-none")));
 
     // the catalog's fix refreshes it, then checks again
     reply = deferred();
@@ -180,7 +180,7 @@ test("Settings > Health check: named rows while it runs, then the rows; errors a
     focus.select();
     await until(() => refreshed.length === 1 && calls === 3, "refreshed, then checked");
     reply.resolve([{ id: "catalog", ok: true, code: "catalog-ok", args: { date: "2026-12-05" } }]);
-    await sees("1 of 1 fine");
+    await sees(t("settings.health.fine"));
     preact.render(null, box);
 
     // the first check fails: no rows, the error says what to do

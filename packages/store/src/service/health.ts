@@ -24,7 +24,7 @@ export interface HealthRow {
   /** What the page words: its string `health.<code>` with `args` ("date" is a day, YYYY-MM-DD). */
   code: string;
   args?: Record<string, string>;
-  fix?: "renew-certificate" | "refresh-catalog" | "remove-shared-copy" | "update-store";
+  fix?: "renew-certificate" | "refresh-catalog" | "update-store";
 }
 
 export interface HealthDeps {
@@ -202,21 +202,13 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
         args: { date: day(view.fetchedAt) }
       };
     }
-    // Any app can read the shared copy and sign with it, so it is a warning. It can only be removed
-    // once the store has its own; TizenBrew Installer and apps that update themselves stop working then.
-    let shared: HealthRow = {
+    // A copy that TizenBrew Installer and other apps sign with stops no install: it is said, not
+    // counted as a problem. The Certificate page can remove it.
+    const shared: HealthRow = {
       id: "shared-copy",
       ok: true,
-      code: "shared-none"
+      code: identity.sharedCopyPresent ? "shared" : "shared-none"
     };
-    if (identity.sharedCopyPresent) {
-      shared = {
-        id: "shared-copy",
-        ok: false,
-        code: "shared"
-      };
-      if (identity.present) shared.fix = "remove-shared-copy";
-    }
     return done[0].concat([done[1], certificate, catalog, shared], deps.extra ? deps.extra() : []);
   });
 }

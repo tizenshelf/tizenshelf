@@ -399,11 +399,11 @@ and choose **It does not work**.
 
 ### Shared copy
 
-**The health check warns about the shared certificate copy.** TizenBrew
-Installer keeps its certificate and password in the TV's shared folder. Any
-app on the TV can read them and use them to replace the apps that TizenBrew
-Installer installed. Remove the file with **Remove the copy** unless you
-still install with TizenBrew Installer. The store's own certificate is a
+**"A copy is kept for other apps."** TizenBrew Installer keeps its certificate and
+password in the TV's shared folder. Any app on the TV can read them and use
+them to replace the apps that TizenBrew Installer installed. Unless you still
+install with TizenBrew Installer, remove the file: **Settings** >
+**Certificate** > **Remove the copy**. The store's own certificate is a
 different one and is not in that folder.
 
 **TizenBrew Installer cannot install any more.** Check **Settings** >

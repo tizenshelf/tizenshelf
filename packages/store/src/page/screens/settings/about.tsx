@@ -4,13 +4,14 @@
 import { h, type VNode } from "preact";
 import { addCss } from "../../css";
 import { ev, type as typeScale } from "../../tokens";
-import { PaneHead } from "../../components/settings-parts";
+import { Facts, PaneHead } from "../../components/settings-parts";
 import { Focusable } from "../../focusable";
 import { addStrings, t } from "../../i18n";
 import type { StoreState } from "../../api";
 import { dayText, timeText } from "../../entry-info";
 import { Qr } from "../../search-qr";
 import { WEBSITE } from "../../help-link";
+import { SELF } from "../../updater-host";
 
 const REPORT = "https://github.com/tizenshelf/tizenshelf/issues/new?template=bug.yml";
 /** The address as a person types it: no scheme, no form choice, no closing slash. */
@@ -18,31 +19,41 @@ const shown = (url: string): string =>
   url
     .replace(/^https:\/\//, "")
     .replace(/\?.*$/, "")
-    .replace(/\/$/, "");
+    .replace(/\/new$|\/$/, "");
 
-/** The signed catalog's version and when it was last fetched, in the page's words. */
-function catalogLine(state: StoreState | null): string {
-  const catalog = state?.catalog;
-  const at = catalog?.fetchedAt;
-  if (!catalog || !at || isNaN(Date.parse(at))) return t("settings.about.catalogNone");
+/** When the catalog was last fetched, in the page's words; nothing before the first time. */
+export function catalogTime(state: StoreState | null): string {
+  const at = state?.catalog?.fetchedAt;
+  if (!at || isNaN(Date.parse(at))) return "";
   const time = timeText(at);
-  const n = catalog.version;
-  return (
-    (n === undefined ? "" : t("settings.about.catalogVersion", { n: String(n) }) + " ") +
-    (new Date(at).toDateString() === new Date().toDateString()
-      ? t("settings.about.catalogToday", { time: time })
-      : t("settings.about.catalogDay", { date: dayText(at), time: time }))
-  );
+  return new Date(at).toDateString() === new Date().toDateString()
+    ? t("settings.about.catalogToday", { time: time })
+    : t("settings.about.catalogDay", { date: dayText(at), time: time });
+}
+/** The signed catalog's version and time. */
+function catalogLine(state: StoreState | null): string {
+  const time = catalogTime(state);
+  const n = state?.catalog?.version;
+  if (time === "") return t("settings.about.catalogNone");
+  return (n === undefined ? "" : t("settings.about.catalogVersion", { n: String(n) }) + " ") + time;
+}
+/** The store's own version, from its config.xml as the service read it at start. */
+export function ownVersion(state: StoreState | null): string {
+  const own = state?.apps.find((app) => app.entryId === SELF);
+  return own?.widget ?? own?.version ?? "";
 }
 
 /** A QR with its name and its address as text, for a phone's camera or to type. */
 function Link(props: { title: string; url: string }): VNode {
   return (
-    <div class="os-about-l">
+    <div class="ab-l">
       <Qr text={props.url} size={160} />
       <div>
         <b>{props.title}</b>
-        <em>{shown(props.url)}</em>
+        <em dir="ltr">
+          {/* it may break after a slash */}
+          {shown(props.url).replace(/\//g, "/\u200b")}
+        </em>
       </div>
     </div>
   );
@@ -51,7 +62,6 @@ function Link(props: { title: string; url: string }): VNode {
 addStrings({
   "settings.about": "About TizenShelf",
   "settings.about.lead": "A store for apps on your Samsung TV, made by the community.",
-  "settings.about.version": "Version",
   "settings.about.licence": "Licence",
   "settings.about.gpl": "GPL-3.0, free software",
   "settings.about.catalog": "Catalog",
@@ -66,47 +76,33 @@ addStrings({
   "settings.about.test": "Test build, not a release"
 });
 
-const CREDITS = [
-  { name: "TizenBrew", by: "reisxd", url: "github.com/reisxd/TizenBrew" },
-  { name: "TizenBrew Installer", by: "reisxd", url: "github.com/reisxd/TizenBrew-Installer" },
-  { name: "TizenTube", by: "reisxd", url: "github.com/reisxd/TizenTube" },
-  { name: "NuvioTVSmart", by: "NuvioMedia", url: "github.com/NuvioMedia/NuvioTVSmart" }
+const CREDITS: [string, string][] = [
+  ["TizenBrew, TizenBrew Installer, TizenTube", "reisxd"],
+  ["NuvioTVSmart", "NuvioMedia"]
 ];
 
 /** The pane has nothing to press: it takes focus as a whole, so Right enters it and Down scrolls it. */
 export function AboutPane(props: { state: StoreState | null }): VNode {
-  // The store's own version, from its config.xml as the service read it at start.
-  const own = props.state?.apps.find((app) => app.entryId === "tizenshelf");
   const test = props.state !== null && props.state.release !== true;
   return (
     <Focusable id="set-about" group="set-pane" class="os-pane-f">
-      <PaneHead title={t("settings.about")} lead={t("settings.about.lead")} />
-      <div class="os-sfacts">
-        <div>
-          <span class="os-label">{t("settings.about.version")}</span>
-          <b>{own?.widget ?? own?.version ?? "?"}</b>
-          {test ? <em class="os-about-test">{t("settings.about.test")}</em> : null}
-        </div>
-        <div>
-          <span class="os-label">{t("settings.about.catalog")}</span>
-          <b>{catalogLine(props.state)}</b>
-        </div>
-        <div>
-          <span class="os-label">{t("settings.about.licence")}</span>
-          <b>{t("settings.about.gpl")}</b>
-        </div>
-      </div>
-      <div class="os-about-ls">
+      <PaneHead title={"TizenShelf " + ownVersion(props.state)} lead={t("settings.about.lead")} />
+      {test ? <p class="ab-test">{t("settings.about.test")}</p> : null}
+      <Facts
+        rows={[
+          { label: t("settings.about.catalog"), value: catalogLine(props.state) },
+          { label: t("settings.about.licence"), value: t("settings.about.gpl") }
+        ]}
+      />
+      <div class="ab-ls">
         <Link title={t("settings.about.website")} url={WEBSITE} />
         <Link title={t("settings.about.report")} url={REPORT} />
       </div>
-      <h3 class="os-h3">{t("settings.about.credits")}</h3>
-      <div class="os-credits">
-        {CREDITS.map((c) => (
-          <div key={c.name}>
-            <b>{c.name}</b>
-            <span>{t("settings.about.by", { name: c.by })}</span>
-            <em>{c.url}</em>
+      <div class="ab-c">
+        <span class="os-label">{t("settings.about.credits")}</span>
+        {CREDITS.map(([names, by]) => (
+          <div key={by}>
+            {names} <em>{t("settings.about.by", { name: by })}</em>
           </div>
         ))}
       </div>
@@ -114,17 +110,20 @@ export function AboutPane(props: { state: StoreState | null }): VNode {
   );
 }
 
+const small = "font-style:normal;font-size:" + String(typeScale.secondary) + "px;color:" + ev.muted;
 addCss(
   [
-    ".os-about-ls{margin-top:24px}",
-    ".os-about-l{display:flex;align-items:center;margin-top:16px}",
-    ".os-about-l svg{flex:none}",
-    ".os-about-l>div{min-width:0;margin:0 24px}",
-    ".os-about-l b{display:block;font-weight:600}",
-    ".os-about-l em{display:block;margin-top:8px;font-style:normal;font-size:" +
-      String(typeScale.secondary) +
-      "px;color:" +
-      ev.muted +
-      ";word-wrap:break-word}"
+    ".ab-test{margin:8px 0 0;font-weight:600;color:" + ev.attention + "}",
+    ".ab-ls{display:flex}",
+    ".ab-l{display:flex;align-items:center;flex:0 1 560px;min-width:0;margin-top:28px}",
+    ".ab-l svg{flex:none}",
+    ".ab-l>div{min-width:0;margin:0 28px}",
+    ".ab-l b{display:block;margin-bottom:8px;font-weight:700;line-height:1.2}",
+    ".ab-l em{display:block;" + small + ";line-height:1.35}",
+    ".ab-c{margin-top:40px;padding-top:22px;border-top:2px solid " +
+      ev.hair +
+      ";font-weight:500;line-height:1.45}",
+    ".ab-c .os-label{display:block;margin-bottom:6px;font-weight:400}",
+    ".ab-c em{" + small + "}"
   ].join("\n") + "\n"
 );

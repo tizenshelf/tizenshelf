@@ -553,9 +553,12 @@ export function focusWalk() {
   var settled = function () {
     return new Promise(function (ok) {
       var tries = 0;
+      var still = 0;
       var wait = function () {
         tries += 1;
-        if (tries > 2 && (!document.querySelector(".os-ld") || tries > 120)) ok();
+        // (loading, or a Settings page that still waits for the focus to rest on its row)
+        still = document.querySelector(".os-ld,.set-p.go") ? 0 : still + 1;
+        if (still > 2 || tries > 120) ok();
         else requestAnimationFrame(wait);
       };
       wait();

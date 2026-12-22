@@ -261,9 +261,9 @@ test("a store starts, syncs the catalog, installs, changes policy, undoes nothin
       ["developer-mode", "install-service", "free-space", "certificate", "catalog", "shared-copy"]
     );
     assert.equal(health.find((row) => row.id === "catalog").ok, true);
-    // TizenBrew Installer's copy is still there, and every app can read it: a warning the store can fix.
+    // TizenBrew Installer's copy is still there: the check says so
     const shared = health.find((row) => row.id === "shared-copy");
-    assert.deepEqual([shared.ok, shared.fix], [false, "remove-shared-copy"]);
+    assert.deepEqual([shared.ok, shared.code], [true, "shared"]);
   } finally {
     s.store.stop();
   }

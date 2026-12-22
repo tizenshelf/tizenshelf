@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Settings: the list on the left, the pane of the highlighted entry on the right.
-// The list is words only: no glyph per row. A row's value (the language, "2 to fix") sits under
-// its label, and a label longer than the column takes a second line: each reads in full at rest.
-// The pane follows focus, so moving down the list shows each pane; Right enters it.
+// Settings: the list on the left, the page of the highlighted entry on the right. The list says each
+// page's answer under its name, so most visits end there. A page begins with that answer, in the
+// size of a title. It follows the focus once that rests: on the key itself only the plate moves and
+// the old page starts to fade. Right enters the page, and draws it at once if it is still to come.
 
 import { h, type VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -16,22 +16,20 @@ import { At, Label } from "../../kit";
 import { ScrollArea } from "../../scroll";
 import { registerScreen, router } from "../../router";
 import { sharedStore, useStore } from "../../state";
-import { FRAME, TOP, colX, ev, spanW, type as typeScale } from "../../tokens";
-import { AboutPane } from "./about";
-import { CertificatePane } from "./certificate";
+import { FRAME, TOP, colX, ev, move, spanW, type as typeScale } from "../../tokens";
+import { AboutPane, ownVersion } from "./about";
+import { CertificatePane, certificateAnswer } from "./certificate";
 import { DeveloperPane } from "./developer";
-import { HealthPane } from "./health";
+import { HealthPane, type HealthPhase } from "./health";
 import { LanguagePane, languageName } from "./language";
 import { RemovePane } from "./remove";
 import { UnreviewedPane } from "./unreviewed";
 import { UpdatesPane } from "./updates";
+import { SELF } from "../../updater-host";
 
 addStrings({
-  "settings.title": "Settings",
-  "settings.hidden": "Hidden",
-  "settings.shown": "Shown",
-  "settings.health.toFix": "{n} to fix",
   "settings.dev": "For developers",
+  "settings.dev.pulls": "{n, plural, one {# pull request} other {# pull requests}}",
   "settings.about": "About TizenShelf"
 });
 
@@ -57,221 +55,279 @@ const TITLES: Record<PaneId, string> = {
   remove: "settings.remove"
 };
 
-function Value(props: { id: PaneId; state: StoreState }): VNode | null {
-  const s = props.state;
-  if (props.id === "health" && s.health && s.health.problems > 0) {
-    return (
-      <em class="warn">
-        <Icon name="warn" size={24} />
-        <Label text={t("settings.health.toFix", { n: s.health.problems })} />
-      </em>
-    );
+/** What the last check found; nothing before the first one has ended. */
+function problems(n: number | undefined): [string, boolean] {
+  if (n === undefined) return ["", false];
+  return n > 0 ? [t("settings.health.toFix", { n }), true] : [t("settings.health.fine"), false];
+}
+
+/** What the list says under an entry's name: its page's answer, and whether it needs the person. */
+function answerOf(id: PaneId, s: StoreState, health: HealthPhase): [string, boolean] {
+  switch (id) {
+    case "updates":
+      return [s.settings.quietStart + " – " + s.settings.quietEnd, false];
+    case "cert": {
+      const answer = certificateAnswer(s.certificate);
+      return [answer.short, answer.warn];
+    }
+    case "health":
+      if (health === "run") return [t("settings.health.checking"), false];
+      if (health === "failed") return [t("settings.health.failed"), true];
+      return problems(health === "" ? s.health?.problems : health);
+    case "language":
+      return [languageName(s.settings.language), false];
+    case "unreviewed":
+      return [t(s.settings.unreviewed ? "settings.shown" : "settings.hidden"), false];
+    case "dev":
+      // (known once the page has asked for them)
+      return [s.pulls?.length ? t("settings.dev.pulls", { n: s.pulls.length }) : "", false];
+    case "about":
+      return [ownVersion(s), false];
+    case "remove":
+      return ["", false];
   }
-  if (props.id === "language") {
-    return (
-      <em>
-        <Label text={languageName(s.settings.language)} />
-      </em>
-    );
-  }
-  if (props.id === "unreviewed") {
-    return (
-      <em>
-        <Label text={t(s.settings.unreviewed ? "settings.shown" : "settings.hidden")} />
-      </em>
-    );
-  }
-  return null;
+}
+
+/** Settings opens on what needs the person, else on its first page. */
+function firstPane(s: StoreState | null): PaneId {
+  const needs = (["cert", "health"] as PaneId[]).filter((id) => s && answerOf(id, s, "")[1]);
+  return needs[0] ?? "updates";
 }
 
 /** The pane open last: Settings opens on it again, while the same store runs. */
 let last: { store: unknown; pane: PaneId } | null = null;
 
-function SettingsScreen(props: { pane?: PaneId }): VNode | null {
-  const store = useStore();
-  // the pane it opens on, fixed while it is open: the focus starts there
-  const [opened] = useState<PaneId>(
-    props.pane ?? (last?.store === sharedStore() ? last.pane : "updates")
-  );
+/** How long the focus rests on an entry before its page is drawn: a held key passes pages by. */
+const REST_MS = 160;
+const LIST = "set-li-";
+const inList = (id: string | null): boolean => id?.startsWith(LIST) === true;
+
+/**
+ * The page drawn, following the focus in the list. `page` is the box around it: a layer for good,
+ * which fades out from the key on (90 ms) and in again (200 ms) once the next page is drawn.
+ * `list` says with its class whether the focus is in it.
+ */
+function usePane(opened: PaneId): {
+  pane: PaneId;
+  page: { current: HTMLDivElement | null };
+  list: { current: HTMLDivElement | null };
+} {
   const [pane, setPane] = useState<PaneId>(opened);
+  const page = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const wanted = useRef(opened);
+  const drawn = useRef(opened);
+  drawn.current = pane;
+  const show = (on: boolean): void => {
+    if (page.current) page.current.className = on ? "set-p" : "set-p go";
+  };
+  // (listening before the focus lands on the list, as Back puts it)
+  useLayoutEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = (): void => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+    };
+    const draw = (): void => {
+      stop();
+      setPane(wanted.current);
+    };
+    const off = focus.onChange((id) => {
+      if (list.current) list.current.className = inList(id) ? "set-l in" : "set-l";
+      if (id === null || !inList(id)) return;
+      const to = id.slice(LIST.length) as PaneId;
+      last = { store: sharedStore(), pane: to };
+      if (to === wanted.current) return;
+      wanted.current = to;
+      stop();
+      // (back on the page's own entry before the next one was drawn: it stays)
+      show(to === drawn.current);
+      if (to !== drawn.current) timer = setTimeout(draw, REST_MS);
+    });
+    // any key but Up and Down is for the page of this entry: it is drawn before the key is handled
+    const onKey = (event: KeyboardEvent): void => {
+      if (timer !== undefined && event.keyCode !== 38 && event.keyCode !== 40) draw();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      off();
+      stop();
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (pane === wanted.current) show(true);
+  }, [pane]);
+  return { pane, page, list };
+}
+
+/** `ask`: Remove was pressed on another page. The question has the focus, and No leads back there. */
+function SettingsScreen(props: { pane?: PaneId; ask?: boolean }): VNode | null {
+  const store = useStore();
+  const state = store.state;
+  // the page it opens on, fixed while it is open: the focus starts there
+  const [opened] = useState<PaneId>(
+    () => props.pane ?? (last?.store === sharedStore() ? last.pane : firstPane(state))
+  );
+  const { pane, page, list } = usePane(opened);
+  const [health, setHealth] = useState<HealthPhase>("");
+  // Back inside a page goes up one level, to its row in the list (not to Home)
   const paneRef = useRef(pane);
   paneRef.current = pane;
-  // (listening before the focus lands on the list, as Back puts it)
-  useLayoutEffect(
-    () =>
-      focus.onChange((id) => {
-        if (id?.startsWith("set-li-") !== true) return;
-        last = { store: sharedStore(), pane: id.slice(7) as PaneId };
-        setPane(last.pane);
-      }),
-    []
-  );
-  // Back inside a pane goes up one level, to the pane's row in the list (not to Home)
   useLayoutEffect(
     () =>
       router.pushBack(() => {
         const id = focus.current();
-        if (id === null || id.startsWith("set-li-") || id.startsWith("rail-")) return false;
-        return focus.set("set-li-" + paneRef.current);
+        if (props.ask || id === null || inList(id) || id.startsWith("rail-")) return false;
+        return focus.set(LIST + paneRef.current);
       }),
     []
   );
-  const state = store.state;
   if (!state) return null;
   return (
     <div>
-      <At x={colX(0)} y={TOP} grid>
-        <h1 class="os-st">{t("settings.title")}</h1>
-      </At>
       {/* rows on the ground, no panel: their plates hang 24 px past the text */}
-      <At x={colX(0) - 24} y={BODY + 12} w={spanW(3) + 48}>
-        {/* at a large text size, with labels on two lines, the list scrolls like the pane */}
-        <ScrollArea max={FRAME.h - FRAME.safeY - BODY - 12} bleed={16}>
-          {PANES.map((id) => (
-            <Focusable
-              key={id}
-              id={"set-li-" + id}
-              group="set-list"
-              initial={id === opened}
-              class={"os-row os-li" + (pane === id ? " on" : "")}
-              open={pane === id}
-              remembered={pane === id}
-              onSelect={() => {
-                focus.restore("set-pane", true);
-              }}
-            >
-              <div class="os-li-t" data-whole>
-                <Label text={t(TITLES[id])} />
-                <Value id={id} state={state} />
-              </div>
-            </Focusable>
-          ))}
-        </ScrollArea>
-      </At>
-      <At x={colX(4)} y={BODY} w={spanW(8)} grid>
-        <ScrollArea key={pane} max={FRAME.h - FRAME.safeY - BODY} bleed={40}>
-          <div class="os-pane">
-            {pane === "updates" ? <UpdatesPane state={state} api={store.api} /> : null}
-            {pane === "cert" ? <CertificatePane state={state} /> : null}
-            {pane === "health" ? <HealthPane api={store.api} /> : null}
-            {pane === "language" ? <LanguagePane state={state} api={store.api} /> : null}
-            {pane === "unreviewed" ? <UnreviewedPane state={state} api={store.api} /> : null}
-            {pane === "dev" ? <DeveloperPane state={state} api={store.api} /> : null}
-            {pane === "about" ? <AboutPane state={state} /> : null}
-            {pane === "remove" ? <RemovePane /> : null}
+      <At x={colX(0) - 24} y={TOP - 8} w={552}>
+        {/* at a large text size, with labels on two lines, the list scrolls like the page */}
+        <ScrollArea max={FRAME.h - FRAME.safeY - TOP + 8} bleed={16}>
+          <div ref={list} class="set-l">
+            {PANES.map((id) => {
+              const [answer, warn] = answerOf(id, state, health);
+              return (
+                <Focusable
+                  key={id}
+                  id={LIST + id}
+                  group="set-list"
+                  initial={id === opened && !props.ask}
+                  class={"os-row os-li" + (pane === id ? " on" : "")}
+                  open={pane === id}
+                  remembered={pane === id}
+                  onSelect={() => {
+                    focus.restore("set-pane", true);
+                  }}
+                >
+                  <div class="os-li-t" data-whole>
+                    <Label text={t(TITLES[id])} />
+                    {answer ? (
+                      <em class={warn ? "warn" : undefined}>
+                        {warn ? <Icon name="warn" size={24} /> : null}
+                        <Label text={answer} />
+                      </em>
+                    ) : null}
+                  </div>
+                </Focusable>
+              );
+            })}
           </div>
         </ScrollArea>
+      </At>
+      <At x={colX(4)} y={TOP} w={spanW(8)} grid>
+        <div ref={page} class="set-p">
+          <ScrollArea key={pane} max={FRAME.h - FRAME.safeY - TOP} bleed={40}>
+            <div class="os-pane">
+              {pane === "updates" ? <UpdatesPane state={state} api={store.api} /> : null}
+              {pane === "cert" ? <CertificatePane state={state} /> : null}
+              {pane === "health" ? (
+                <HealthPane api={store.api} state={state} onPhase={setHealth} />
+              ) : null}
+              {pane === "language" ? <LanguagePane state={state} api={store.api} /> : null}
+              {pane === "unreviewed" ? <UnreviewedPane state={state} api={store.api} /> : null}
+              {pane === "dev" ? <DeveloperPane state={state} api={store.api} /> : null}
+              {pane === "about" ? <AboutPane state={state} /> : null}
+              {pane === "remove" ? (
+                <RemovePane
+                  state={state}
+                  api={store.api}
+                  failed={store.failed?.[SELF]}
+                  ask={props.ask}
+                />
+              ) : null}
+            </div>
+          </ScrollArea>
+        </div>
       </At>
     </div>
   );
 }
 
-/** Where the list and the pane start, under the title. */
-const BODY = TOP + 104;
-
 registerScreen({
   name: "settings",
   parent: "home",
   rail: "settings",
+  still: true,
   render: function (params) {
-    return <SettingsScreen pane={params.pane as PaneId | undefined} />;
+    return <SettingsScreen pane={params.pane as PaneId | undefined} ask={params.ask === "1"} />;
   }
 });
 
 const muted = ev.muted;
+const small = "font-size:" + String(typeScale.secondary) + "px";
 addCss(
   [
-    // the screen title's one recipe (My apps and Search set theirs the same way)
-    ".os-st{margin:0;font-size:" +
-      String(typeScale.title) +
-      "px;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}",
-    // a row is the label, with its value (if any) on a line under it
-    ".os-li{display:flex;align-items:center;min-height:80px;padding:12px 24px;box-sizing:border-box;border-radius:" +
-      String(ev.radius.row) +
-      "px;font-weight:600;color:" +
+    ".set-p{will-change:opacity;transition:" + move("opacity", 200, ev.fadeEase) + "}",
+    ".set-p.go{opacity:0;transition-duration:90ms}",
+    // a row is the label, with its page's answer on a line under it
+    ".os-li{position:relative;z-index:0;padding:12px 24px;font-weight:600;line-height:1.25;color:" +
       muted +
       "}",
-    ".os-li-t{flex:1;min-width:0}",
-    // a long label, and the value under it, wrap instead of running as a marquee
+    // the plate is a layer of each row, made with the screen: a key only changes its opacity. It is
+    // on the next row in the key's own frame, and fades from the one before
+    ".os-row.os-li.f{background:none}",
+    ".os-li:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:" +
+      String(ev.radius.row) +
+      "px;background:" +
+      ev.plate +
+      ";opacity:0;transition:" +
+      move("opacity", 140, ev.fadeEase) +
+      "}",
+    ".set-l .os-li:after{will-change:opacity}",
+    ".os-li.f:after{opacity:1;transition-duration:0s}",
+    ".os-li-t{min-width:0}",
+    // a long label, and the answer under it, wrap instead of running as a marquee
     ".os-li-t .os-mq{white-space:normal}",
-    // the open pane's row, while focus is in the pane: full white words and a short bar at its
+    // the open page's row, while the focus is in the page: full white words and a short bar at its
     // start, no plate (the plate is focus)
-    ".os-li{position:relative}",
-    ".os-li.on{color:" + ev.text + "}",
+    ".os-li.f,.os-li.on{color:" + ev.text + "}",
+    ".set-l.in .os-li.on:not(.f){color:" + muted + "}",
     ".os-li.on:not(.f):before{content:'';position:absolute;left:0;top:50%;width:4px;height:32px;margin-top:-16px;border-radius:2px;background:" +
       ev.text +
       "}",
-    ".os-li em{display:flex;align-items:center;margin-top:2px;font-style:normal;font-size:" +
-      String(typeScale.secondary) +
-      "px;color:" +
+    ".set-l.in .os-li:before{display:none}",
+    ".os-li em{display:flex;align-items:center;font-style:normal;font-weight:400;line-height:1.3;" +
+      small +
+      ";color:" +
       muted +
       "}",
+    ".os-li.f em{color:" + ev.mutedLit + "}",
+    ".set-l .os-li em.warn{font-weight:600;color:" + ev.attention + "}",
     ".os-li em>.os-mq{min-width:0}",
     ".os-li em svg{flex:none;margin-right:8px}",
     ".os-pane .os-label{color:" + muted + "}",
-    ".os-gap{margin-top:40px}",
-    // a pane with nothing to press is focused as a whole (About): the row's light fill, inset
+    // a page with nothing to press is focused as a whole (About): the row's light fill, inset
     ".os-pane-f{margin:-16px -28px 0;padding:16px 28px 24px;border-radius:" +
       String(ev.radius.panel) +
       "px}",
     ".os-pane-f.f{background:" + ev.panel + "}",
     // high contrast: the white ring at its edge (css.ts, as a row with no icon)
     "html.os-hc .os-pane-f.f{box-shadow:inset 0 0 0 4px #fff}",
-    ".os-gap>.os-label{display:block;margin-bottom:16px}",
-    ".os-gap .os-step+.os-step{margin-top:16px}",
     // three columns of plain rows; a row's plate hangs 24 px past its text, so the columns sit
     // 24 px apart at rest and their plates meet; Automatic takes a line of its own
     ".os-langs{display:flex;flex-wrap:wrap;margin:24px -24px 0}",
     ".os-row.os-lang{display:flex;align-items:center;width:" +
       String(Math.floor((spanW(8) + 48) / 3)) +
-      "px;height:56px;padding:0 24px;border-radius:" +
+      "px;height:58px;padding:0 24px;border-radius:" +
       String(ev.radius.button) +
       "px;font-weight:500}",
-    ".os-lang>.os-mq{flex:1;min-width:0}",
+    // (as high as the row: a tighter line cuts the caron of "Čeština")
+    ".os-lang>.os-mq{flex:1;min-width:0;line-height:58px}",
     ".os-lang>svg{flex:none;margin-left:12px}",
-    ".os-row.os-lang.auto{width:" + String(spanW(8) + 48) + "px;margin-bottom:8px}",
-    ".os-sum{margin-top:12px;font-size:" + String(typeScale.secondary) + "px;color:" + muted + "}",
-    // the summary line while a check runs (the run line, then "Checking…") or after it failed
-    ".os-sum.run,.os-sum.err{display:flex;align-items:center;min-height:34px}",
-    ".os-sum>*+*{margin-left:18px}",
-    // the checks: icon, the name over its detail, the fix at the row's end; ruled, no plates
-    ".os-hc{margin-top:24px}",
-    ".os-hr{display:flex;align-items:center;min-height:84px;padding:14px 0;border-top:2px solid " +
-      ev.hair +
-      "}",
-    ".os-hr:first-child{border-top:0}",
-    ".os-hr>.tx{flex:1;min-width:0;margin:0 24px}",
-    ".os-hr b{display:block;font-weight:600}",
-    // the row's words, all of them: a row that fails says how to fix it
-    ".os-hr .d{display:block;white-space:pre-line;margin-top:4px;font-size:" +
-      String(typeScale.secondary) +
-      "px;line-height:1.35;color:" +
-      ev.text2 +
-      "}",
-    ".os-hr>.os-btn{flex:none}",
-    ".os-hr .ok{display:flex;flex:none}",
-    ".os-hr .warn{color:" + ev.attention + ";display:flex;flex:none}",
-    // a command to type on a computer: its own line, never wrapped
+    ".os-row.os-lang.auto{width:" + String(spanW(8) + 48) + "px}",
+    // for developers: a command to type on a computer, its own line, never wrapped
     ".os-cmd{display:block;margin-top:12px;font-weight:600}",
     ".os-gap-s{margin-top:16px}",
     ".os-gap-s>.os-label{display:block}",
     ".os-dev{margin-top:16px;font-weight:600}",
     ".os-dev+.os-acts{margin-top:24px}",
-    ".os-h3{margin:48px 0 0;font-size:" + String(typeScale.body) + "px}",
-    ".os-credits{margin-top:12px}",
-    ".os-credits>div{display:flex;align-items:baseline;padding:14px 0;border-top:2px solid " +
-      ev.hair +
-      "}",
-    ".os-credits b{width:330px;font-weight:600}",
-    ".os-credits span{width:230px;font-size:" +
-      String(typeScale.secondary) +
-      "px;color:" +
-      muted +
-      "}",
-    ".os-credits em{font-style:normal;font-size:" +
-      String(typeScale.secondary) +
-      "px;color:" +
-      ev.text2 +
-      "}"
+    ".os-h3{margin:48px 0 0;font-size:" + String(typeScale.body) + "px}"
   ].join("\n") + "\n"
 );
