@@ -111,7 +111,7 @@ export function sixDigits(bytes: (n: number) => Buffer = crypto.randomBytes): st
   return digits.slice(0, 6);
 }
 
-function randomCode(): string {
+export function randomCode(): string {
   const bytes = crypto.randomBytes(4);
   let code = "";
   for (let i = 0; i < 4; i += 1) code += ALPHABET.charAt(bytes[i] & 31);
