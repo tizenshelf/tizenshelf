@@ -14,7 +14,6 @@
 <p align="center">
 <a href="https://github.com/tizenshelf/tizenshelf/releases/latest"><img src="https://img.shields.io/github/v/release/tizenshelf/tizenshelf?label=release" alt="Latest release"></a>
 <a href="https://github.com/tizenshelf/tizenshelf/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Ftizenshelf.github.io%2Ftizenshelf%2Fdownloads.json" alt="Installer downloads"></a>
-<a href="https://github.com/tizenshelf/tizenshelf/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tizenshelf/tizenshelf/ci.yml?branch=main&label=CI" alt="CI"></a>
 </p>
 
 ## Install
