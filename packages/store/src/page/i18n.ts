@@ -337,12 +337,10 @@ addStrings({
   "rail.myApps": "My apps",
   "rail.settings": "Settings",
   "start.impostor.title": "Another app is in TizenShelf's way",
-  "start.impostor.body":
-    "An app on this TV answered in TizenShelf's place. Restart the TV, or remove the app you installed last.",
+  "start.impostor.body": "Restart the TV, or remove the app you installed last.",
   // another app (often an old copy of the store) holds the port the store's service listens on
   "start.port.title": "Another app is in TizenShelf's way",
-  "start.port.body":
-    "TizenShelf cannot start while another app on this TV holds its place. Restart the TV, or remove the app you installed last, then try again.",
+  "start.port.body": "Restart the TV, or remove the app you installed last, then try again.",
   // nothing answered for 30 s
   "start.silent.title": "TizenShelf is not answering",
   "start.silent.body":
