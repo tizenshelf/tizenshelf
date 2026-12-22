@@ -2,11 +2,12 @@
 // The installer's step machine: find, developer-mode, sign-in, install, handoff, done.
 
 import { checkDeveloperMode } from "./developer-mode";
-import { choose, chooseAddress, followTv, NO_ADDRESS, scan } from "./find";
+import { choose, chooseAddress, chooseLinked, followTv, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
+import { linkedTv } from "./lan";
 import { backToRestart, checkLocked, lockedByHand, pointBack, stillAsks } from "./lock";
-import { noDialog, pressOnTv, resumeOnTv } from "./remote";
+import { noDialog, pressOnTv, resumeOnTv, UNDER_WAY } from "./remote";
 import { showRepair, startRepair } from "./repair";
 import { newCertificate, signInAnew, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
@@ -33,6 +34,7 @@ export type Action =
   | { type: "scan" }
   | { type: "choose"; ip: string }
   | { type: "address"; ip: string }
+  | { type: "link"; link: string }
   | { type: "check" }
   | { type: "answer"; text: string }
   | { type: "sign-in-blocked" }
@@ -194,6 +196,9 @@ async function perform(context: Context, action: Queued): Promise<void> {
     case "address":
       await chooseAddress(context, action.ip);
       await checkChosen(context);
+      return;
+    case "link":
+      await chooseLinked(context, linkedTv(action.link) ?? "");
       return;
     case "check":
       await checkNow(context);
@@ -374,6 +379,12 @@ export function createEngine(deps: Deps): Engine {
       if (action.type === "tv-set-up" || action.type === "tv-type-address") {
         await pressOnTv(context, action.type === "tv-set-up" ? "set-up" : "type");
         return;
+      }
+      // A link comes from outside: a bad one does nothing, nor does a good one while work runs. On the
+      // search it waits for its turn like the choice of a TV.
+      if (action.type === "link") {
+        const working = state.busy !== null || acting > 0 || UNDER_WAY.includes(state.remote);
+        if (!linkedTv(action.link) || (working && state.step !== "find")) return;
       }
       // One piece of work at a time. What the screen asks for meanwhile is not lost: a screen that
       // starts the install by itself as the step opens may ask while the check before it ends.

@@ -75,6 +75,13 @@ class MainActivity : BridgeActivity() {
             Engine.state.collect { state -> if (state?.writing == true) InstallService.start(this@MainActivity) }
         }
         debugIntent(intent)
+        // An activity made again, or opened from the recent apps, has its old link: it was followed.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) follow(intent)
+    }
+
+    /** The code on the TV: a link that names the TV. The engine checks it (lan.ts, linkedTv). */
+    private fun follow(intent: Intent) {
+        if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let { LocalNetwork.open(this, it) }
     }
 
     /** Transparent bars whose icons follow light or dark, and one ground: the one the screens paint. */
@@ -99,6 +106,7 @@ class MainActivity : BridgeActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         debugIntent(intent)
+        follow(intent)
     }
 
     override fun onStart() {

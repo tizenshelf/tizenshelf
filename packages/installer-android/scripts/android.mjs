@@ -197,6 +197,11 @@ xml = xml
     /android:configChanges="(?![^"]*fontScale)([^"]*)"/,
     'android:configChanges="$1|fontScale"'
   )
+  // The code that TizenShelf shows on the TV opens the app at that TV: tizenshelf://tv/<its address>.
+  .replace(
+    "</activity>",
+    '<intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="tizenshelf" android:host="tv" /></intent-filter>\n        </activity>'
+  )
   // The install runs in a foreground service with a progress notification, so Android does not
   // stop it when the person leaves the app; it holds Wi-Fi awake while it writes to the TV.
   .replace(
