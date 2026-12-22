@@ -213,7 +213,7 @@ export function createJobs(d: JobsDeps): Jobs {
         : installer.run(job, report, cancel);
       return running.then(function (result) {
         if (result.ok && job.entryId === cutOff) cutOff = null;
-        if (job.entryId !== cutOff) noteInstalling(null);
+        noteInstalling(cutOff);
         return result;
       });
     }
