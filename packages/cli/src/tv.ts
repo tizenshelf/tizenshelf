@@ -117,9 +117,12 @@ export const defaultSend: Send = (method, url, options = {}) =>
       }
     );
     request.on("socket", (socket) => {
-      socket.once("connect", () => {
+      const connected = (): void => {
         from = (socket.localAddress ?? "").replace(/^::ffff:/, "");
-      });
+      };
+      // (a kept connection is connected already)
+      if (socket.connecting) socket.once("connect", connected);
+      else connected();
     });
     request.on("timeout", () => request.destroy(new Error("The TV did not answer")));
     request.on("error", fail);
