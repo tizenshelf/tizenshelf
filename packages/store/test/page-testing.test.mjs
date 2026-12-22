@@ -163,6 +163,7 @@ const { Shell } = require("../build/page/shell.js");
 const { t } = require("../build/page/i18n.js");
 globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
 globalThis.cancelAnimationFrame = clearTimeout;
+globalThis.cancelAnimationFrame = clearTimeout;
 
 const fake = fakeIo();
 const replies = {};
