@@ -136,6 +136,7 @@
   "fail.BUSY_APP_RUNNING": "Die App ist auf dem Fernseher geöffnet. Schließe sie und versuche es erneut.",
   "fail.CATALOG_EXPIRED": "Der Katalog ist veraltet. Verbinde den Fernseher mit dem Internet und versuche es erneut.",
   "fail.CATALOG_LATE": "Die App-Liste ist nicht aktuell. TizenShelf versucht es selbst erneut.",
+  "fail.CUT_OFF": "Es wurde vor dem Ende unterbrochen. Versuche es erneut.",
   "fail.DEVTOOLS_FAILED": "Der Fernseher hat keine DevTools geöffnet. Schließe die App und versuche es noch einmal.",
   "fail.INSTALL_REFUSED_AUTHOR": "Der Fernseher hat diese App schon, mit einem anderen Zertifikat signiert. Lösche sie auf dem Fernseher (Apps, OK darauf gedrückt halten) und installiere sie dann hier.",
   "fail.INSTALL_REFUSED_CERT": "Der Fernseher hat das Zertifikat von TizenShelf abgelehnt. Führe das Installationsprogramm auf deinem Telefon oder Computer noch einmal aus.",

@@ -136,6 +136,7 @@
   "fail.BUSY_APP_RUNNING": "De app is geopend op de tv. Sluit hem en probeer het opnieuw.",
   "fail.CATALOG_EXPIRED": "De catalogus is verouderd. Verbind de tv met internet en probeer het opnieuw.",
   "fail.CATALOG_LATE": "De lijst met apps is verouderd. TizenShelf probeert het zelf opnieuw.",
+  "fail.CUT_OFF": "Het werd afgebroken voor het klaar was. Probeer het opnieuw.",
   "fail.DEVTOOLS_FAILED": "De tv heeft geen DevTools geopend. Sluit de app en probeer het opnieuw.",
   "fail.INSTALL_REFUSED_AUTHOR": "De tv heeft deze app al, ondertekend met een ander certificaat. Verwijder hem op de tv (Apps, houd OK erop ingedrukt) en installeer hem daarna hier.",
   "fail.INSTALL_REFUSED_CERT": "De tv weigerde het certificaat van TizenShelf. Voer het installatieprogramma op je telefoon of computer opnieuw uit.",

@@ -19,6 +19,7 @@ import { createInstaller, type Installer, type Job, type JobResult } from "./ins
 import { createQueue, type Queue } from "./queue";
 import { createSelfUpdate, STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
 import type { SettingsStore } from "./settings";
+import { readJson, writeJsonAtomic } from "./state";
 import type { TizenFacade } from "./tizen-facade";
 import { createTrials, type TrialEntry, type Trials } from "./trials";
 import { createUndo, type Undo } from "./undo";
@@ -184,13 +185,35 @@ export function createJobs(d: JobsDeps): Jobs {
     },
     log: d.log
   });
+  // The app a person installs, on disk while that runs: a store that finds it at its start was cut
+  // off (the TV went off), and says so.
+  const installingFile = d.dataDir + "/installing.json";
+  const cutOff = readJson<string | null>(installingFile, null);
+  const noteInstalling = function (entryId: string | null): void {
+    try {
+      writeJsonAtomic(installingFile, entryId);
+    } catch {
+      // A full disk: the install itself says so.
+    }
+  };
+  if (cutOff !== null) noteInstalling(null);
   const queue = createQueue({
+    failed:
+      cutOff === null ? {} : { [cutOff]: { kind: "install", reason: "user", code: "CUT_OFF" } },
     run: function (job, report, cancel) {
       if (job.kind === "update" && job.reason !== "repack") d.asks.trying(job.entryId);
       if (job.kind === "undo") return undo.run(job, report);
-      if (job.kind === "install" && devApps.owns(job.entryId)) return devApps.run(job, report);
       if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report, cancel);
-      return installer.run(job, report, cancel);
+      if (job.kind !== "install") return installer.run(job, report, cancel);
+      noteInstalling(job.entryId);
+      const done = function (): void {
+        noteInstalling(null);
+      };
+      const running = devApps.owns(job.entryId)
+        ? devApps.run(job, report)
+        : installer.run(job, report, cancel);
+      running.then(done, done);
+      return running;
     }
   });
   const undo = createUndo({

@@ -136,6 +136,7 @@
   "fail.BUSY_APP_RUNNING": "Aplikacija je otvorena na televizoru. Zatvorite je i pokušajte ponovo.",
   "fail.CATALOG_EXPIRED": "Katalog je zastario. Povežite televizor s internetom i pokušajte ponovo.",
   "fail.CATALOG_LATE": "Lista aplikacija nije ažurna. TizenShelf sam pokušava ponovo.",
+  "fail.CUT_OFF": "Prekinuto je prije kraja. Pokušajte ponovo.",
   "fail.DEVTOOLS_FAILED": "Televizor nije otvorio DevTools. Zatvorite aplikaciju pa pokušajte ponovo.",
   "fail.INSTALL_REFUSED_AUTHOR": "Televizor već ima ovu aplikaciju potpisanu drugim certifikatom. Izbrišite je na televizoru (Apps, držite OK na njoj), pa je instalirajte ovdje.",
   "fail.INSTALL_REFUSED_CERT": "TV je odbio TizenShelfov certifikat. Ponovo pokrenite instalater na telefonu ili računaru.",

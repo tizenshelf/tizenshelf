@@ -30,6 +30,7 @@ addStrings({
   "fail.undo": "The update was not undone",
   // an update that had to remove the app first
   "fail.gone": "{name} was removed, but not installed again",
+  "fail.CUT_OFF": "It was cut off before the end. Try again.",
   "fail.SDB_TIMEOUT": "The TV did not answer in time. Try again in a minute.",
   "fail.download":
     "The download did not finish. Check the TV's internet connection, then try again.",

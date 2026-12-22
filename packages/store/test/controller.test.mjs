@@ -1326,6 +1326,32 @@ test("a development app installs under TsDev, is marked DEV, is never updated an
   }
 });
 
+test("an install that was cut off is told at the next start, once", async () => {
+  const note = (dataDir) => path.join(dataDir, "installing.json");
+  let during;
+  const s = await running({
+    prepare: (dataDir, _dir, tv) => {
+      writeFileSync(note(dataDir), '"try_7"');
+      const install = tv.sdb.packageCommand;
+      tv.sdb.packageCommand = (...args) => {
+        during = readFileSync(note(dataDir), "utf8");
+        return install(...args);
+      };
+    }
+  });
+  try {
+    const { failures } = (await s.call("GET", "/state")).body;
+    assert.deepEqual(failures, { try_7: { kind: "install", reason: "user", code: "CUT_OFF" } });
+    assert.equal(readFileSync(note(s.dataDir), "utf8"), "null");
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    assert.deepEqual([during, readFileSync(note(s.dataDir), "utf8")], ['"demo-app"', "null"]);
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("a computer sends apps only with the TV's yes, from its own address", async () => {
   const s = await running();
   try {
