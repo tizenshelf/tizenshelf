@@ -92,7 +92,7 @@ export async function bumpEntry(
   const latest = await resolver.latest(entry);
   const next: CatalogEntry = { ...entry, source: latest.source };
   if (version(next) === version(entry)) return null;
-  // A revoked version is never proposed: publish would refuse the whole catalog over it.
+  // A revoked version is never proposed: publish would leave it out.
   if (isRevoked(next, version(next), revocations)) return null;
   const data = await download(latest.artifactUrl, MAX_ARTIFACT_BYTES);
   const sha256 = createHash("sha256").update(data).digest("hex");

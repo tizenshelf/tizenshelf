@@ -3,7 +3,8 @@
 // read it cannot fetch the update that would fix it. This publishes a catalog with this commit's
 // catalog tools (every category, kind, source type and optional field, and an update staged over
 // an earlier version), then runs the catalog reader of each release tag (its own packages/core,
-// built from the tag by tag-build.mjs) over it: the signed metadata, every entry, and which apps it lists.
+// built from the tag by tag-build.mjs) over it: the signed metadata, every
+// entry, the revoked versions, and which apps it lists.
 //
 //   node scripts/catalog-compat.mjs     needs the release tags (a full clone: fetch-depth 0)
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -158,6 +159,7 @@ async function listed(dist, site) {
   });
   const ids = [];
   const problems = [];
+  if (!catalog.targets["revocations.json"]) problems.push("revocations.json is missing");
   for (const name of Object.keys(catalog.targets).filter((n) => n.endsWith(".json"))) {
     const data = await tuf.fetchTarget({
       mirrors: MIRRORS,
@@ -166,6 +168,13 @@ async function listed(dist, site) {
       path: name
     });
     try {
+      // The list of revoked versions: a store that cannot read it refuses the whole catalog.
+      if (name === "revocations.json") {
+        const { revoked } = cat.readRevocations(data);
+        if (!revoked.some((r) => r.id === "full-app" && r.versions.includes("v0.9.0")))
+          problems.push(name + " does not name full-app v0.9.0");
+        continue;
+      }
       const e = cat.validateEntry(JSON.parse(data.toString("utf8")));
       if (cat.isRolledOut(e, NOW, false)) ids.push(e.id);
       else problems.push(name + " is not offered to every TV");
