@@ -2087,9 +2087,9 @@ pageServer.close();
 
 // ---- summary: failures grouped by state and check, with the renders they happened in ----
 const failed = results.filter((r) => !r.ok);
-// The verdicts: a render with no failed check is cached under its key and the style rules its
-// state's classes (from this run and before) can match.
-const bad = new Set(failed.map((f) => f.render));
+// The verdicts: a render with no failed check, its throttled load included, is cached under its key
+// and the style rules its state's classes (from this run and before) can match.
+const bad = new Set(failed.map((f) => f.render.replace(" (throttled)", "")));
 for (const r of todo)
   if (r.classes)
     cache.classes[r.fx.id] = [...new Set([...(cache.classes[r.fx.id] ?? []), ...r.classes])].sort();
